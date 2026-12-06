@@ -40,11 +40,20 @@ export interface LiveRunCliInfo {
   installCommand?: string | undefined;
 }
 
+export interface LiveRunOperationStatus {
+  action: "start" | "stop";
+  state: "in_progress" | "succeeded" | "failed";
+  startedAt: number;
+  finishedAt?: number | undefined;
+  message: string;
+}
+
 export interface LiveRunProcessState {
-  state: "running" | "stopped" | "unavailable";
+  state: "running" | "stopped" | "starting" | "stopping" | "unavailable";
   running: boolean;
   detail: string;
   projectDir?: string | undefined;
+  operation?: LiveRunOperationStatus | undefined;
 }
 
 export interface LiveRunStatus {
@@ -67,6 +76,9 @@ export interface LiveRunMachineStats {
 
 export interface LiveRunActionResult {
   ok: boolean;
+  accepted?: boolean | undefined;
+  inProgress?: boolean | undefined;
+  action?: "start" | "stop" | undefined;
   running: boolean;
   message?: string | undefined;
   error?: string | undefined;

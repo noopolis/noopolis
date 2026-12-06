@@ -51,11 +51,20 @@ export interface CliInfo {
   installCommand?: string | undefined;
 }
 
+export interface RunOperationStatus {
+  action: "start" | "stop";
+  state: "in_progress" | "succeeded" | "failed";
+  startedAt: number;
+  finishedAt?: number | undefined;
+  message: string;
+}
+
 export interface SpawnfileRunState {
-  state: "running" | "stopped" | "unavailable";
+  state: "running" | "stopped" | "starting" | "stopping" | "unavailable";
   running: boolean;
   detail: string;
   projectDir?: string | undefined;
+  operation?: RunOperationStatus | undefined;
 }
 
 export interface ControlRunResult {

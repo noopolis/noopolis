@@ -264,3 +264,91 @@ test("writing an agent model change back to the project emits Spawnfile executio
   assert.match(secondRaw, /name: gpt-5\.4/);
   assert.match(secondRaw, /method: codex/);
 });
+
+test("start and stop return asynchronously with 202, report progress via polling, and refuse concurrent operations", async (t) => {
+  const root = await tempFolder(t);
+  let resolveControl: ((value: { ok: boolean; running: boolean; message: string }) => void) | null = null;
+  let running = false;
+  let calls = 0;
+  const probes = stubProbes({
+    async detectClis() {
+      return {
+        spawnfile: { installed: true, version: "0.2.0", installCommand: "npm install -g spawnfile" },
+        simfile: { installed: false },
+      };
+    },
+    async probeRun() {
+      return running
+        ? { state: "running", running: true, detail: "Running" }
+        : { state: "stopped", running: false, detail: "Stopped" };
+    },
+    controlRun(_root, action) {
+      calls += 1;
+      return new Promise((resolve) => {
+        resolveControl = (res) => {
+          if (res.ok) running = action === "start";
+          resolve(res);
+        };
+      });
+    },
+  });
+  const { server, url, token } = await startNoopolis({ folder: root, port: 0, liveRunProbes: probes });
+  t.onTestFinished(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const origin = url.replace(/\/$/, "");
+  const post = (endpoint: string) =>
+    fetch(new URL(endpoint, url), {
+      method: "POST",
+      headers: { "X-Noopolis-Token": token, Origin: origin, "Content-Type": "application/json" },
+      body: "{}",
+    });
+
+  // Start returns 202 immediately while controlRun is still pending (never blocks for 60s).
+  const startRes = await post("api/live-run/start");
+  assert.equal(startRes.status, 202);
+  const startBody = (await startRes.json()) as { ok: boolean; accepted?: boolean; inProgress?: boolean; action?: string };
+  assert.equal(startBody.ok, true);
+  assert.equal(startBody.accepted, true);
+  assert.equal(startBody.inProgress, true);
+  assert.equal(startBody.action, "start");
+
+  // Concurrent start and stop are both refused with 409 while the lock is held.
+  const dupStart = await post("api/live-run/start");
+  assert.equal(dupStart.status, 409);
+  const dupStop = await post("api/live-run/stop");
+  assert.equal(dupStop.status, 409);
+  assert.equal(calls, 1);
+
+  // Status and stats polling report starting state while in progress.
+  const midStatsRes = await fetch(new URL("api/live-run/stats", url), {
+    headers: { "X-Noopolis-Token": token },
+  });
+  assert.equal(midStatsRes.status, 200);
+  const midStats = (await midStatsRes.json()) as {
+    run: { state: string; running: boolean; operation?: { action: string; state: string } };
+  };
+  assert.equal(midStats.run.state, "starting");
+  assert.equal(midStats.run.running, false);
+  assert.equal(midStats.run.operation?.action, "start");
+  assert.equal(midStats.run.operation?.state, "in_progress");
+
+  // Finish the background start operation and verify polling observes running + succeeded.
+  assert.ok(resolveControl);
+  resolveControl({ ok: true, running: true, message: "Started via Spawnfile CLI." });
+  await new Promise((r) => setTimeout(r, 10));
+
+  const afterStatsRes = await fetch(new URL("api/live-run/stats", url), {
+    headers: { "X-Noopolis-Token": token },
+  });
+  const afterStats = (await afterStatsRes.json()) as {
+    run: { state: string; running: boolean; operation?: { action: string; state: string; message: string } };
+  };
+  assert.equal(afterStats.run.state, "running");
+  assert.equal(afterStats.run.running, true);
+  assert.equal(afterStats.run.operation?.state, "succeeded");
+
+  // Lock is released, so stop is accepted now.
+  const stopRes = await post("api/live-run/stop");
+  assert.equal(stopRes.status, 202);
+  assert.ok(resolveControl);
+  resolveControl({ ok: true, running: false, message: "Stopped via Spawnfile CLI." });
+});
