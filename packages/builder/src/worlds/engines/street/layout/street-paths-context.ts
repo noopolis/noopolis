@@ -3,6 +3,7 @@ import type { Society } from "@noopolis/model";
 import { streetLocator } from "../../../shared/layout/live-anchors.ts";
 import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
 import { cityMapLoaded, loadCityMap } from "./city-map-data.ts";
+import { offlineCityMapText, provideCityMapFiles } from "#city-maps";
 import { adoptMapLayoutPart, cityMapLaidOut, cityMapLayoutParts, type MapLayoutPart } from "./city-map-layout.ts";
 import { inOneStep, type WorkSteps } from "../../../contract/steps.ts";
 import { cityMapScene, cityMapSceneInSteps } from "./city-map-scene.ts";
@@ -49,6 +50,13 @@ export const streetDataReady = (project: Society): boolean => {
 export const loadStreetData = (project: Society): Promise<void> => {
   const city = mapped(project);
   return city ? loadCityMap(city) : Promise.resolve();
+};
+export const offlineStreetData = (project: Society): { city: string; text: string } | null => {
+  const city = mapped(project), text = city ? offlineCityMapText(city) : null;
+  return city && text !== null ? { city, text } : null;
+};
+export const provideStreetData = (city: string, text: string): void => {
+  provideCityMapFiles(city, text);
 };
 
 // A real-map layout takes a few hundred milliseconds to work out, so a page has a worker work it out in parts and

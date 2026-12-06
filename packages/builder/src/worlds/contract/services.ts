@@ -6,7 +6,8 @@ import type { StreetScene } from "../engines/street/layout/street-scene.ts";
 import { metropolisScene as metropolis, neighborhoodScene as neighborhood } from "../engines/street/layout/street-models.ts";
 import { romanEmpireScene as romanEmpire } from "../engines/street/layout/roman-empire-scene.ts";
 import {
-  adoptStreetLayoutPart as adoptPart, loadStreetData as loadData, streetContext as context, streetDataReady as dataReady,
+  adoptStreetLayoutPart as adoptPart, loadStreetData as loadData, offlineStreetData as offlineData,
+  provideStreetData as provideData, streetContext as context, streetDataReady as dataReady,
   streetLayoutHeavy as layoutHeavy, streetLayoutParts as layoutParts, streetSceneModel as sceneModel,
 } from "../engines/street/layout/street-paths-context.ts";
 import type { StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter } from "../engines/street/layout/street-paths-context.ts";
@@ -33,6 +34,8 @@ export const mapAreas = (layout: string | undefined): { id: string; name: string
     .map(({ id, name }) => ({ id, name }));
 // A real-map layout (Amsterdam) needs its map, a lazy chunk in browsers: await loadStreetData before laying it out.
 export const loadStreetData: (project: Society) => Promise<void> = loadData;
+export const offlineStreetData: (project: Society) => { city: string; text: string } | null = offlineData;
+export const provideStreetData: (city: string, text: string) => void = provideData;
 export const streetDataReady: (project: Society) => boolean = dataReady;
 // A real-map layout is worked out on a worker in parts the page keeps (after loadStreetData on both sides).
 export const streetLayoutHeavy: (project: Society) => boolean = layoutHeavy;

@@ -3,17 +3,26 @@
 // Where workers are missing (plain Node) or the worker fails, the design compiles (and lays out) in place with the
 // same functions.
 import type { Society } from "@noopolis/model";
-import { adoptStreetLayoutPart, loadStreetData, streetLayoutHeavy, type StreetLayoutPart } from "../../worlds/contract/index.ts";
+import { adoptStreetLayoutPart, loadStreetData, offlineStreetData, streetLayoutHeavy, type StreetLayoutPart } from "../../worlds/contract/index.ts";
 import { prepareLoadedSession, type CompileReply, type CompileRequest, type PreparedInput } from "./session-compile.ts";
 
 let worker: Worker | null | undefined;
 let next = 0;
+const sentMaps = new Set<string>();
 const waiting = new Map<number, { project: Society; done(prepared: PreparedInput): void }>();
 const laying = new Map<number, (part?: StreetLayoutPart) => void>();
+
+function handOfflineMap(port: Worker, project: Society): void {
+  const offline = offlineStreetData(project);
+  if (!offline || sentMaps.has(offline.city)) return;
+  sentMaps.add(offline.city);
+  port.postMessage({ type: "city-map", ...offline } satisfies CompileRequest);
+}
 
 function fallBack(): void {
   worker?.terminate();
   worker = null;
+  sentMaps.clear();
   for (const [id, { project, done }] of waiting) {
     waiting.delete(id);
     void prepareLoadedSession(project).then(done);
@@ -46,7 +55,10 @@ export function compileSession(project: Society): Promise<PreparedInput> {
   return new Promise((done) => {
     const id = ++next;
     waiting.set(id, { project, done });
-    try { port.postMessage({ type: "compile", id, project } satisfies CompileRequest); }
+    try {
+      handOfflineMap(port, project);
+      port.postMessage({ type: "compile", id, project } satisfies CompileRequest);
+    }
     catch { fallBack(); }
   });
 }
@@ -65,7 +77,10 @@ export function layOutWorld(project: Society): Promise<void> {
       adopted = adopted.then(() => { if (part) adoptStreetLayoutPart(project, part); });
       if (!part || "layout" in part) adopted.then(done, fail);
     });
-    try { port.postMessage({ type: "lay-out", id, project } satisfies CompileRequest); }
+    try {
+      handOfflineMap(port, project);
+      port.postMessage({ type: "lay-out", id, project } satisfies CompileRequest);
+    }
     catch { fallBack(); }
   });
 }

@@ -22,6 +22,9 @@ test("offline CSS preserves quoted SVG data URLs and embeds adjacent assets", as
   });
   const offline = outputs.get("offline.html");
   assert.ok(offline?.includes(`<style>.mark{background:${svg},${otherSvg},url(data:image/webp;base64,AQID)}</style>`));
+  assert.ok(offline?.includes('<script type="application/json" id="noopolis-city-map-amsterdam">'), "amsterdam map embedded as inert JSON");
+  assert.ok(offline?.includes('<script type="application/json" id="noopolis-city-map-tokyo">'), "tokyo map embedded as inert JSON");
+  assert.match(offline ?? "", /^[\0-\x7f]*$/, "offline.html remains pure 8-bit ASCII");
 });
 
 test("the offline file's script, styles and markup come out as ASCII meaning the same characters", () => {

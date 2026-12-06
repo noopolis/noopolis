@@ -3,7 +3,7 @@
 // the input back; the main thread only clones the design out and the input in. Both paths call `prepareSession`,
 // so a worker's input is byte-identical to one compiled in the page.
 import { cityEnvironment, compileProject, type Society } from "@noopolis/model";
-import { loadStreetData, streetLayoutParts, type StreetLayoutPart } from "../../worlds/contract/index.ts";
+import { loadStreetData, provideStreetData, streetLayoutParts, type StreetLayoutPart } from "../../worlds/contract/index.ts";
 import { liveSessionFiles } from "./live-design.ts";
 import { sessionInput } from "./live-input.ts";
 import type { SessionInput } from "./live-types.ts";
@@ -29,7 +29,9 @@ export const prepareLoadedSession = (project: Society): Promise<PreparedInput> =
 
 // The compile worker's messages: the page asks with a design and an id, the worker answers with that id. It also
 // lays a design's world out: each part of the layout as it is done, then a reply with no part.
-export type CompileRequest = { type: "compile"; id: number; project: Society } | { type: "lay-out"; id: number; project: Society };
+export type CompileRequest = { type: "compile"; id: number; project: Society }
+  | { type: "lay-out"; id: number; project: Society }
+  | { type: "city-map"; city: string; text: string };
 export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
 
 export interface CompilePort {
@@ -55,6 +57,10 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
   const compile = (project: Society): Promise<PreparedInput> => loadStreetData(project).catch(() => {})
     .then(() => new Promise((next) => setTimeout(next))).then(() => laying).then(() => prepareLoadedSession(project));
   port.onmessage = ({ data }) => {
+    if (data.type === "city-map") {
+      provideStreetData(data.city, data.text);
+      return;
+    }
     if (data.type === "lay-out") {
       const { id, project } = data;
       const laid = loadStreetData(project).then(() => { for (const part of streetLayoutParts(project)) port.postMessage({ type: "laid-out", id, part }); })

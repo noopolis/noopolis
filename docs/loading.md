@@ -278,3 +278,22 @@ within 110 runs of the reference workload (`workload-driver.ts`, shared with `ap
 no profile of a load showed the landmarks' work in a long task. On this machine under load
 it passes most runs; what it still catches, at 51 to 98 ms, are the boot (module evaluation, first render), a mount
 step stretched by load and opening the place finder, all under 30 ms when the machine is quiet.
+
+### Inert city maps in the offline file (eighth pass)
+
+Adding Tokyo pushed `dist/offline.html` from 10.0 MB to 13.02 MB because Rollup inlined every city's `map.json` and
+`settled.json` into the main `noopolis-app` script and again as escaped JSON inside the session compile worker blob.
+Every city added ~3 MB of script text to parse at boot.
+
+- `city-maps-browser.ts` now imports city `map.json` and `settled.json` as lazy URL assets on the static site and dev
+  server, and reads them in `offline.html` from inert `<script type="application/json" id="noopolis-city-map-<id>">`
+  elements written once per city by `scripts/vite-static.ts`.
+- `session-compiler.ts` hands the raw inert JSON string to the worker once per city before its first layout or compile
+  request (`city-map` message), so the worker parses it off the main thread without duplicating map bytes in the worker
+  blob. `cityMapLoaded` stays false while `decodeSliced` is slicing the map into 8 ms tasks so no caller triggers
+  synchronous decoding early.
+- Result with both Amsterdam and Tokyo registered: `dist/offline.html` drops from 13.02 MB (4.81 MB gzip) to 9.39 MB
+  (3.67 MB gzip), while the parsed `noopolis-app` script stays flat (~5.1 MB) regardless of how many cities are added.
+  Module evaluation in `offline.html` measures ~30 ms; both `amsterdam-long-tasks-browser.test.ts` (4.55 s, 0 long
+  tasks) and `tokyo-long-tasks-browser.test.ts` (5.16 s, 0 long tasks), plus both `*-load-budget-browser.test.ts`
+  suites (4.55 s and 4.72 s), pass when run alone.

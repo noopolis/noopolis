@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import type { Plugin } from "vite";
 import { packageFile } from "./package-file.ts";
@@ -63,21 +64,44 @@ const offlineShells = (html: string): string => {
 // does each chunk the worker imports (the Amsterdam map). The split output, built first, wrote them to assets/.
 const workerUrl = /new URL\(""\+new URL\("[^"]*?([^/"]+-worker-[^"/]+\.js)",import\.meta\.url\)\.href,import\.meta\.url\)/g;
 const chunkImport = /import\("\.\/([^"/]+\.js)"\)/g;
+const jsonAssetUrl = /new URL\("[^"]+\.json",import\.meta\.url\)\.href/g;
 const blobUrl = (code: string): string => "URL.createObjectURL(new Blob([" + JSON.stringify(code) + "],{type:\"text/javascript\"}))";
 async function inlined(code: string, assets: () => string): Promise<string> {
   const workers = new Map<string, string>(), read = (name: string): Promise<string> => readFile(path.join(assets(), name), "utf8");
   for (const [, name = ""] of code.matchAll(workerUrl)) {
-    const worker = await read(name), chunks = new Map<string, string>();
+    const worker = (await read(name)).replace(jsonAssetUrl, '""'), chunks = new Map<string, string>();
     for (const [, chunk = ""] of worker.matchAll(chunkImport)) chunks.set(chunk, await read(chunk));
     workers.set(name, worker.replace(chunkImport, (_, chunk: string) => "import(" + blobUrl(chunks.get(chunk) ?? "") + ")"));
   }
-  return code.replaceAll("__VITE_PRELOAD__", "void 0").replace(workerUrl, (_, name: string) => blobUrl(workers.get(name) ?? ""));
+  return code
+    .replaceAll("__VITE_PRELOAD__", "void 0")
+    .replace(jsonAssetUrl, '""')
+    .replace(workerUrl, (_, name: string) => blobUrl(workers.get(name) ?? ""));
 }
 
-// The element that holds the offline file's code, and the module that runs it from a blob (then drops the text).
+// The element that holds the offline file's code, inert JSON elements for each city's baked map (never parsed as
+// JavaScript at boot; decoded only when that city opens), and the module that runs the app from a blob.
 const APP_CODE = "noopolis-app";
-const appLoader = `const code=document.getElementById("${APP_CODE}");import(URL.createObjectURL(new Blob([code.textContent],` +
+const CITY_MAP_PREFIX = "noopolis-city-map-";
+const appLoader = `globalThis.__noopolisCityMap=(id)=>document.getElementById("${CITY_MAP_PREFIX}"+id)?.textContent??null;` +
+  `const code=document.getElementById("${APP_CODE}");import(URL.createObjectURL(new Blob([code.textContent],` +
   `{type:"text/javascript"})));code.remove()`;
+
+async function offlineCityMaps(): Promise<string> {
+  const citiesDir = path.join(path.dirname(packageFile("@noopolis/registry", "registry.json")), "cities");
+  if (!existsSync(citiesDir)) return "";
+  const ids = (await readdir(citiesDir)).sort();
+  const tags: string[] = [];
+  for (const id of ids) {
+    const mapPath = path.join(citiesDir, id, "map.json"), settledPath = path.join(citiesDir, id, "settled.json");
+    if (!existsSync(mapPath) || !existsSync(settledPath)) continue;
+    const [mapRaw, settledRaw] = await Promise.all([readFile(mapPath, "utf8"), readFile(settledPath, "utf8")]);
+    const payload = asciiScript('{"map":' + mapRaw.trim() + ',"settled":' + settledRaw.trim() + "}")
+      .replace(/<\/script/gi, "<\\/script");
+    tags.push('<script type="application/json" id="' + CITY_MAP_PREFIX + id + '">' + payload + "</script>");
+  }
+  return tags.length ? tags.join("\n") + "\n" : "";
+}
 
 // Two outputs build the app: the split one the site serves (three.js, the world engines and the simulation
 // engines in lazy chunks), and one with every dynamic import inlined, which becomes the single offline file.
@@ -118,15 +142,17 @@ export function staticPages(): Plugin {
       const style = files.find((file) => file.fileName.endsWith(".css"));
       if (!style) throw Error("Missing the stylesheet in the build.");
       const entry = await inlined(text(script, "the entry script"), assets);
-      // The shell and its styles come first; the app's code follows as text, which a one-line module hands the browser
-      // as a blob after the body has painted: a module it fetches compiles off the main thread, where one written
-      // inline would compile on it (about 50 ms of the page frozen).
+      const cityMaps = await offlineCityMaps();
+      // The shell and its styles come first; the app's code follows as text, inert city map JSON elements sit beside it
+      // without being parsed as JavaScript, and a one-line module hands the app code to the browser as a blob after the
+      // body has painted (compiling off the main thread).
       const offline = asciiHtml(offlineShells(html))
         .replace(/<script\b[^>]*\bsrc="[^"]+"[^>]*><\/script>\s*/, "")
         // The font is inlined in the styles below; there is no file to preload.
         .replace(/<link\b[^>]*\brel="preload"[^>]*>\s*/g, "")
         .replace("</body>", () =>
           '<script type="text/plain" id="' + APP_CODE + '">' + asciiScript(entry).replace(/<\/script/gi, "<\\/script") + "</script>\n" +
+          cityMaps +
           '<script type="module">' + appLoader + "</script>\n</body>")
         .replace(/<link\b[^>]*\brel="stylesheet"[^>]*>/, () => "<style>" + asciiCss(offlineCss(style, bundle, base)) + "</style>")
         .replace("</head>", () => "<!--\n" + asciiHtml(license.replaceAll("--", "  ")) + "\n-->\n</head>");

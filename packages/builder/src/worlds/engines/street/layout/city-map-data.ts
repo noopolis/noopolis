@@ -74,7 +74,7 @@ async function decodeSliced(id: string): Promise<void> {
 }
 // How long a decoding task runs before the page gets the thread back.
 const SLICE_MS = 8;
-export const cityMapLoaded = (id: string): boolean => !!cityMapFiles(id);
+export const cityMapLoaded = (id: string): boolean => decoded.has(id) || (!!cityMapFiles(id) && !decoding.has(id));
 
 const decoded = new Map<string, { file: CityMapFile; map: CityMap }>();
 
