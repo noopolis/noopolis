@@ -1,0 +1,104 @@
+// "Agents & models" section of the floating Live Run drawer: editable runtime + Spawnfile model intent per agent.
+import * as React from "react";
+import { agentRuntimeId, readAgentModel, type ExecutionModelTarget, type Person } from "@noopolis/model";
+import type { LiveRunAuthProbe } from "../../simulation/export/index.ts";
+import { runtimes } from "../shared/index.ts";
+import { buildModelOptions, modelOptionKey, resolveAuthBadge } from "./model-options.ts";
+
+export interface LiveRunAgentsProps {
+  people: readonly Person[];
+  auth: readonly LiveRunAuthProbe[];
+  savingAgentId: string | null;
+  onChangeAgent(personId: string, patch: { runtime?: string; model?: ExecutionModelTarget }): void;
+}
+
+export function LiveRunAgents({ people, auth, savingAgentId, onChangeAgent }: LiveRunAgentsProps): React.JSX.Element {
+  const [query, setQuery] = React.useState("");
+  const trimmed = query.trim().toLowerCase();
+  const visible = React.useMemo(() => {
+    if (!trimmed) return people;
+    return people.filter((p) =>
+      p.name.toLowerCase().includes(trimmed) || p.role.toLowerCase().includes(trimmed) || p.id.toLowerCase().includes(trimmed),
+    );
+  }, [people, trimmed]);
+
+  const baseOptions = React.useMemo(() => buildModelOptions(null, auth), [auth]);
+
+  return (
+    <section className="lr-section" aria-label="Agents and models">
+      <div className="lr-sec-head">
+        <span className="lr-sec-label">Agents &amp; models</span>
+        <span className="lr-sec-hint">{people.length} in project</span>
+      </div>
+      {people.length > 8 && (
+        <input
+          type="search"
+          className="lr-agent-filter"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Filter agents..."
+          aria-label="Filter agents in live run panel"
+        />
+      )}
+      {visible.length === 0 ? (
+        <p className="lr-note">No agents match this filter.</p>
+      ) : (
+        <div className="lr-agent-list">
+          {visible.map((person) => {
+            const currentRuntime = agentRuntimeId(person);
+            const currentModel = readAgentModel(person);
+            const currentKey = modelOptionKey(currentModel);
+            const options = currentModel && !baseOptions.some((o) => o.key === currentKey)
+              ? buildModelOptions(currentModel, auth)
+              : baseOptions;
+            const badge = resolveAuthBadge(currentModel, auth);
+            const busy = savingAgentId === person.id;
+            const runtimeChoices = runtimes.some(([id]) => id === currentRuntime)
+              ? runtimes
+              : [...runtimes, [currentRuntime, currentRuntime] as const];
+
+            return (
+              <div key={person.id} className="lr-agent-row" data-agent-id={person.id}>
+                <div className="lr-agent-top">
+                  <div className="lr-agent-id">
+                    <span className="lr-agent-name">{person.name}</span>
+                    {person.role && <span className="lr-agent-role">{person.role}</span>}
+                  </div>
+                  <span className={`lr-auth-pill ${badge.tone}`} title={badge.title}>
+                    {busy ? "Saving..." : badge.label}
+                  </span>
+                </div>
+                <div className="lr-agent-controls">
+                  <select
+                    className="lr-select"
+                    value={currentRuntime}
+                    aria-label={`Runtime for ${person.name}`}
+                    onChange={(e) => onChangeAgent(person.id, { runtime: e.target.value })}
+                  >
+                    {runtimeChoices.map(([id, label]) => (
+                      <option key={id} value={id}>{label}</option>
+                    ))}
+                  </select>
+                  <select
+                    className="lr-select lr-model-select"
+                    value={currentKey}
+                    aria-label={`Model for ${person.name}`}
+                    onChange={(e) => {
+                      const chosen = options.find((o) => o.key === e.target.value);
+                      if (chosen) onChangeAgent(person.id, { model: chosen.target });
+                    }}
+                  >
+                    {!currentKey && <option value="">Choose model...</option>}
+                    {options.map((opt) => (
+                      <option key={opt.key} value={opt.key}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}

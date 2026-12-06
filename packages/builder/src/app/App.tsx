@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Society } from "@noopolis/model";
 import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
+import { hasLocalLauncher } from "../simulation/export/index.ts";
 import { Agents } from "../workbench/agents/index.ts";
 import { Bulletin } from "../workbench/bulletin/index.ts";
 import { LazyCivicsSection } from "../workbench/civics/index.ts";
@@ -11,6 +12,7 @@ import { Palette } from "../workbench/editor/index.ts";
 import type { CreateProject } from "../workbench/home/index.ts";
 import { Inspector } from "../workbench/inspector/index.ts";
 import type { LibraryStore } from "../workbench/library/index.ts";
+import { LazyLiveRunPanel } from "../workbench/live-run/index.ts";
 import { ProjectOutline, type OutlineAction } from "../workbench/outline/index.ts";
 import type { ViewState } from "../workbench/shared/index.ts";
 import { WorldBuilderDrawer } from "../workbench/world-pane/index.ts";
@@ -43,7 +45,8 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
   const palette = ui.page === "map" && ui.shelf;
   const activity = ui.page === "map" && !palette && !!ui.sessionActivityOpen;
   const worldBuilder = ui.page === "map" && !palette && !activity && !!ui.worldBuilderOpen;
-  const inspector = !palette && !activity && !worldBuilder && !!ui.inspectorOpen;
+  const liveRun = ui.page === "map" && !!ui.folder && hasLocalLauncher() && !palette && !activity && !worldBuilder && !!ui.liveRunOpen;
+  const inspector = !palette && !activity && !worldBuilder && !liveRun && !!ui.inspectorOpen;
   const aside = palette || inspector || activity || worldBuilder;
   // The outline docks beside the work area on the project canvas, so the render keeps clear of it.
   const outline = ui.page === "map" && !!ui.outline;
@@ -53,6 +56,7 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
         "shell" +
         (palette ? " palette-open" : aside ? " inspect-open" : "") +
         (worldBuilder ? " world-builder-open" : "") +
+        (liveRun ? " live-run-open" : "") +
         (outline ? " outline-open" : "") +
         (ui.mobileInspector || palette || activity || worldBuilder ? " show-mobile-inspector" : "")
       }
@@ -84,6 +88,13 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
           project={project}
           persist={editor.tools.persist}
           close={() => editor.tools.setWorldBuilder(false)}
+        />
+      ) : liveRun ? (
+        <LazyLiveRunPanel
+          key={project.id}
+          project={project}
+          onSaveProject={editor.tools.saveLiveRunProject}
+          close={() => editor.tools.setLiveRun(false)}
         />
       ) : inspector ? (
         <Inspector data={data} project={project} ui={ui} />

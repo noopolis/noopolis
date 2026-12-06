@@ -4,7 +4,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { CanvasPane, type CanvasActions, type CanvasGraph } from "../workbench/editor/index.ts";
-import type { CanvasView, InspectNode, ProjectView, ViewState, WorldSlotProps } from "../workbench/shared/index.ts";
+import { recordSessionFrame, type CanvasView, type InspectNode, type ProjectView, type ViewState, type WorldSlotProps } from "../workbench/shared/index.ts";
 import { WorldPane, type WorldMount } from "../workbench/world-pane/index.ts";
 import { LivePlayback } from "../workbench/timeline/index.ts";
 
@@ -32,6 +32,8 @@ export interface EditorTools extends CanvasActions {
   persistLive(placesChanged?: boolean, options?: { keepPlaying?: boolean }): void;
   setSessionActivity(open: boolean): void;
   setWorldBuilder(open: boolean): void;
+  setLiveRun(open: boolean): void;
+  saveLiveRunProject(project: Society): Promise<void>;
 }
 
 export interface EditorSurfaceProps {
@@ -63,6 +65,7 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
       liveMount: () => panes.current.world?.liveMount ?? null,
       setLiveFrame: (frame, animate) => {
         panes.current.frame = frame;
+        recordSessionFrame(project, frame);
         panes.current.world?.graph.setLiveFrame(frame, animate);
       },
       draw: () => {

@@ -1,0 +1,143 @@
+// Browser client for the CLI's token-protected loopback Live Run endpoints (/api/live-run/*).
+// Returns false for hasLocalLauncher() on website/static builds so Live Run chrome never renders there.
+import type { RoomSummary, RunTargetsFile } from "@noopolis/model";
+
+export interface LiveRunDockerInfo {
+  installed: boolean;
+  running: boolean;
+  version?: string | undefined;
+}
+
+export interface LiveRunMachineInfo {
+  platform: string;
+  osLabel: string;
+  arch: string;
+  cpuModel: string;
+  cpuCores: number;
+  memoryTotalBytes: number;
+  docker: LiveRunDockerInfo;
+}
+
+export interface LiveRunContainerStats {
+  available: boolean;
+  running: number;
+  total: number;
+}
+
+export interface LiveRunAuthProbe {
+  id: "claude-code" | "codex" | "ollama";
+  label: string;
+  installed: boolean;
+  loggedIn: boolean;
+  running?: boolean | undefined;
+  models?: string[] | undefined;
+  detail: string;
+}
+
+export interface LiveRunCliInfo {
+  installed: boolean;
+  version?: string | undefined;
+  installCommand?: string | undefined;
+}
+
+export interface LiveRunProcessState {
+  state: "running" | "stopped" | "unavailable";
+  running: boolean;
+  detail: string;
+  projectDir?: string | undefined;
+}
+
+export interface LiveRunStatus {
+  machine: LiveRunMachineInfo;
+  clis: { spawnfile: LiveRunCliInfo; simfile: LiveRunCliInfo };
+  auth: LiveRunAuthProbe[];
+  targets: RunTargetsFile;
+  run: LiveRunProcessState;
+  rooms: RoomSummary[];
+}
+
+export interface LiveRunMachineStats {
+  cpuPercent: number;
+  memoryUsedBytes: number;
+  memoryTotalBytes: number;
+  containers: LiveRunContainerStats;
+  sampledAt: number;
+  run: LiveRunProcessState;
+}
+
+export interface LiveRunActionResult {
+  ok: boolean;
+  running: boolean;
+  message?: string | undefined;
+  error?: string | undefined;
+}
+
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+export function localSessionToken(): string | null {
+  if (typeof document === "undefined" || typeof location === "undefined") return null;
+  if (!LOOPBACK_HOSTS.has(location.hostname) || location.protocol !== "http:") return null;
+  if (!document.querySelector('meta[name="noopolis-folder"]')) return null;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="noopolis-token"]');
+  const token = meta?.content?.trim() ?? "";
+  return token || null;
+}
+
+export function hasLocalLauncher(): boolean {
+  return localSessionToken() !== null;
+}
+
+function authHeaders(write = false): Record<string, string> {
+  const token = localSessionToken();
+  if (!token) throw new Error("Local launcher session token is unavailable.");
+  return write
+    ? { "X-Noopolis-Token": token, "Content-Type": "application/json" }
+    : { "X-Noopolis-Token": token };
+}
+
+async function readJson<T>(response: Response, fallback: string): Promise<T> {
+  const data = (await response.json().catch(() => null)) as (T & { error?: string; message?: string }) | null;
+  if (!response.ok || !data) {
+    throw new Error(data?.error || data?.message || fallback);
+  }
+  return data;
+}
+
+export async function fetchLiveRunStatus(signal?: AbortSignal): Promise<LiveRunStatus> {
+  const response = await fetch("/api/live-run/status", {
+    cache: "no-store",
+    headers: authHeaders(false),
+    ...(signal ? { signal } : {}),
+  });
+  return readJson<LiveRunStatus>(response, "Could not read local run status.");
+}
+
+export async function fetchLiveRunStats(signal?: AbortSignal): Promise<LiveRunMachineStats> {
+  const response = await fetch("/api/live-run/stats", {
+    cache: "no-store",
+    headers: authHeaders(false),
+    ...(signal ? { signal } : {}),
+  });
+  return readJson<LiveRunMachineStats>(response, "Could not read machine stats.");
+}
+
+export async function saveLiveRunTargets(targets: RunTargetsFile): Promise<RunTargetsFile> {
+  const response = await fetch("/api/live-run/targets", {
+    method: "POST",
+    headers: authHeaders(true),
+    body: JSON.stringify(targets),
+  });
+  return readJson<RunTargetsFile>(response, "Could not save run targets.");
+}
+
+export async function triggerLiveRun(action: "start" | "stop"): Promise<LiveRunActionResult> {
+  const response = await fetch("/api/live-run/" + action, {
+    method: "POST",
+    headers: authHeaders(true),
+    body: "{}",
+  });
+  const data = (await response.json().catch(() => null)) as LiveRunActionResult | null;
+  if (!data) throw new Error("Could not reach the local launcher.");
+  if (!response.ok) return { ok: false, running: false, message: data.error || data.message || `Could not ${action} run.` };
+  return data;
+}
