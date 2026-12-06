@@ -1,0 +1,266 @@
+import assert from "node:assert/strict";
+import http, { type IncomingMessage } from "node:http";
+import type { AddressInfo } from "node:net";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test, type TestContext } from "vitest";
+import { parse } from "yaml";
+import {
+  demo,
+  readAgentModel,
+  RUN_TARGETS_FORMAT,
+  setAgentModel,
+  setAgentRuntime,
+} from "@noopolis/model";
+import type { LiveRunProbes } from "./live-run-probes.ts";
+import { hasValidToken } from "./live-run-api.ts";
+import { startNoopolis, validHost } from "./server.ts";
+import { loadWorkspace, saveWorkspace } from "./workspace.ts";
+
+async function tempFolder(t: TestContext): Promise<string> {
+  const dir = await mkdtemp(path.join(tmpdir(), "noopolis-live-run-"));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function stubProbes(overrides: Partial<LiveRunProbes> = {}): LiveRunProbes {
+  return {
+    async detectMachine() {
+      return {
+        platform: "darwin",
+        osLabel: "macOS",
+        arch: "arm64",
+        cpuModel: "Apple M3",
+        cpuCores: 12,
+        memoryTotalBytes: 36 * 1024 ** 3,
+        docker: { installed: true, running: true, version: "27.0.0" },
+      };
+    },
+    async sampleStats() {
+      return {
+        cpuPercent: 18,
+        memoryUsedBytes: 12 * 1024 ** 3,
+        memoryTotalBytes: 36 * 1024 ** 3,
+        containers: { available: true, running: 2, total: 4 },
+        sampledAt: 1700000000000,
+      };
+    },
+    async detectAuth() {
+      return [
+        { id: "claude-code", label: "Claude Code", installed: true, loggedIn: true, detail: "Signed in" },
+        { id: "codex", label: "Codex", installed: true, loggedIn: false, detail: "Not signed in" },
+        { id: "ollama", label: "Ollama", installed: false, loggedIn: false, running: false, models: [], detail: "Not installed" },
+      ];
+    },
+    async detectClis() {
+      return {
+        spawnfile: { installed: false, installCommand: "npm install -g spawnfile" },
+        simfile: { installed: false },
+      };
+    },
+    async probeRun(_root, installed) {
+      return installed
+        ? { state: "stopped", running: false, detail: "Stopped" }
+        : { state: "unavailable", running: false, detail: "Spawnfile CLI not installed" };
+    },
+    async controlRun(_root, _action, installed) {
+      return installed
+        ? { ok: true, running: false, message: "Stopped" }
+        : { ok: false, running: false, message: "Spawnfile CLI not found. Run: npm install -g spawnfile" };
+    },
+    ...overrides,
+  };
+}
+
+function rawRequest(port: number, reqPath: string, headers: Record<string, string>): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: "127.0.0.1", port, path: reqPath, method: "GET", headers }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on("data", (c: Buffer) => chunks.push(c));
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString("utf8") }));
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+test("stats endpoint requires the launcher session token and enforces loopback-only host checks", async (t) => {
+  const root = await tempFolder(t);
+  const { server, url, token } = await startNoopolis({ folder: root, port: 0, liveRunProbes: stubProbes() });
+  t.onTestFinished(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const addr = server.address() as AddressInfo;
+  assert.equal(addr.address, "127.0.0.1", "launcher binds 127.0.0.1 only");
+
+  // Direct check that non-loopback remote addresses are rejected even with a matching Host header.
+  const spoofedReq = {
+    socket: { remoteAddress: "192.168.1.99", localPort: addr.port },
+    headers: { host: `127.0.0.1:${addr.port}` },
+  } as unknown as IncomingMessage;
+  assert.equal(validHost(spoofedReq), false);
+  const loopbackReq = {
+    socket: { remoteAddress: "127.0.0.1", localPort: addr.port },
+    headers: { host: `127.0.0.1:${addr.port}` },
+  } as unknown as IncomingMessage;
+  assert.equal(validHost(loopbackReq), true);
+
+  // Missing token -> 401.
+  const noToken = await fetch(new URL("api/live-run/stats", url));
+  assert.equal(noToken.status, 401);
+
+  // Wrong token -> 401.
+  const badToken = await fetch(new URL("api/live-run/stats", url), {
+    headers: { "X-Noopolis-Token": "0".repeat(token.length) },
+  });
+  assert.equal(badToken.status, 401);
+  assert.equal(hasValidToken({ headers: { "x-noopolis-token": "wrong" } } as unknown as IncomingMessage, token), false);
+
+  // DNS-rebinding Host header -> 421 even with the valid token.
+  const badHost = await rawRequest(addr.port, "/api/live-run/stats", {
+    Host: `evil.example:${addr.port}`,
+    "X-Noopolis-Token": token,
+  });
+  assert.equal(badHost.status, 421);
+
+  // Valid loopback + valid token -> 200 with live stats and honest non-running state.
+  const ok = await fetch(new URL("api/live-run/stats", url), {
+    headers: { "X-Noopolis-Token": token },
+  });
+  assert.equal(ok.status, 200);
+  const stats = (await ok.json()) as {
+    cpuPercent: number;
+    memoryUsedBytes: number;
+    memoryTotalBytes: number;
+    containers: { available: boolean; running: number; total: number };
+    run: { state: string; running: boolean };
+  };
+  assert.equal(stats.cpuPercent, 18);
+  assert.equal(stats.containers.running, 2);
+  assert.equal(stats.run.running, false);
+  assert.equal(stats.run.state, "unavailable");
+});
+
+test("targets persist to .noopolis/run-targets.json and start refuses without Spawnfile CLI or on remote targets", async (t) => {
+  const root = await tempFolder(t);
+  const { server, url, token } = await startNoopolis({ folder: root, port: 0, liveRunProbes: stubProbes() });
+  t.onTestFinished(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const origin = url.replace(/\/$/, "");
+
+  const statusRes = await fetch(new URL("api/live-run/status", url), {
+    headers: { "X-Noopolis-Token": token },
+  });
+  assert.equal(statusRes.status, 200);
+  const status = (await statusRes.json()) as {
+    clis: { spawnfile: { installed: boolean; installCommand?: string } };
+    targets: { selectedTargetId: string; targets: { id: string; host: string }[] };
+  };
+  assert.equal(status.clis.spawnfile.installed, false);
+  assert.equal(status.clis.spawnfile.installCommand, "npm install -g spawnfile");
+  assert.equal(status.targets.selectedTargetId, "local");
+
+  // Cross-origin POST without Origin is rejected even with token.
+  const noOrigin = await fetch(new URL("api/live-run/targets", url), {
+    method: "POST",
+    headers: { "X-Noopolis-Token": token, "Content-Type": "application/json" },
+    body: JSON.stringify(status.targets),
+  });
+  assert.equal(noOrigin.status, 403);
+
+  // Save a declared LAN target into the project folder.
+  const updatedTargets = {
+    format: RUN_TARGETS_FORMAT,
+    selectedTargetId: "lan-4090",
+    targets: [
+      { id: "lan-4090", name: "Studio GPU", kind: "lan", host: "192.168.1.42", detail: "RTX 4090 · Ollama" },
+      { id: "cloud-box", name: "Cloud box", kind: "cloud", host: "fsn1.example", detail: "SSH tunnel" },
+    ],
+  };
+  const saveRes = await fetch(new URL("api/live-run/targets", url), {
+    method: "POST",
+    headers: {
+      "X-Noopolis-Token": token,
+      Origin: origin,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(updatedTargets),
+  });
+  assert.equal(saveRes.status, 200);
+  const onDisk = JSON.parse(await readFile(path.join(root, ".noopolis/run-targets.json"), "utf8")) as typeof updatedTargets;
+  assert.equal(onDisk.selectedTargetId, "lan-4090");
+  assert.equal(onDisk.targets[0]?.host, "192.168.1.42");
+
+  // Starting while a remote target is selected is refused plainly.
+  const startRemote = await fetch(new URL("api/live-run/start", url), {
+    method: "POST",
+    headers: { "X-Noopolis-Token": token, Origin: origin, "Content-Type": "application/json" },
+    body: "{}",
+  });
+  assert.equal(startRemote.status, 409);
+  const startRemoteBody = (await startRemote.json()) as { running: boolean; error: string };
+  assert.equal(startRemoteBody.running, false);
+  assert.match(startRemoteBody.error, /later slice/i);
+
+  // Switch back to local: starting still refuses because Spawnfile CLI is absent.
+  await fetch(new URL("api/live-run/targets", url), {
+    method: "POST",
+    headers: { "X-Noopolis-Token": token, Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ ...updatedTargets, selectedTargetId: "local" }),
+  });
+  const startLocal = await fetch(new URL("api/live-run/start", url), {
+    method: "POST",
+    headers: { "X-Noopolis-Token": token, Origin: origin, "Content-Type": "application/json" },
+    body: "{}",
+  });
+  assert.equal(startLocal.status, 409);
+  const startLocalBody = (await startLocal.json()) as { running: boolean; message: string };
+  assert.equal(startLocalBody.running, false);
+  assert.match(startLocalBody.message, /npm install -g spawnfile/);
+});
+
+test("writing an agent model change back to the project emits Spawnfile execution.model.primary", async (t) => {
+  const root = await tempFolder(t);
+  const initial = (await loadWorkspace(root)).view;
+  const society = demo();
+  const agent = society.people[0];
+  assert.ok(agent);
+
+  setAgentRuntime(agent, "openclaw");
+  setAgentModel(agent, {
+    provider: "anthropic",
+    name: "claude-sonnet-4-5",
+    auth: { method: "claude-code" },
+  });
+
+  const saved = await saveWorkspace(root, { revision: initial.revision, society });
+  const manifestRaw = await readFile(path.join(root, saved.target, "agents", agent.id, "Spawnfile"), "utf8");
+  const manifest = parse(manifestRaw) as {
+    runtime?: string;
+    execution?: { model?: { primary?: { provider?: string; name?: string; auth?: { method?: string } } } };
+  };
+  assert.equal(manifest.runtime, "openclaw");
+  assert.deepEqual(manifest.execution?.model?.primary, {
+    provider: "anthropic",
+    name: "claude-sonnet-4-5",
+    auth: { method: "claude-code" },
+  });
+
+  // Update the model again and verify the new revision round-trips through loadWorkspace.
+  setAgentModel(agent, {
+    provider: "openai",
+    name: "gpt-5.4",
+    auth: { method: "codex" },
+  });
+  const second = await saveWorkspace(root, { revision: saved.revision, society });
+  const reloaded = (await loadWorkspace(root)).view.society;
+  const reloadedAgent = reloaded?.people.find((p) => p.id === agent.id);
+  assert.ok(reloadedAgent);
+  assert.deepEqual(readAgentModel(reloadedAgent), {
+    provider: "openai",
+    name: "gpt-5.4",
+    auth: { method: "codex" },
+  });
+  const secondRaw = await readFile(path.join(root, second.target, "agents", agent.id, "Spawnfile"), "utf8");
+  assert.match(secondRaw, /provider: openai/);
+  assert.match(secondRaw, /name: gpt-5\.4/);
+  assert.match(secondRaw, /method: codex/);
+});
