@@ -139,25 +139,17 @@ test("entering and leaving a summit connects the hall to its place in the neighb
   assert.equal(await zoom(), streetZoom);
 });
 
-// Twelve sweeps of thirty real wheel events: headless Chrome acknowledges each one only after about
-// three rendered frames. The two-core CI runner draws this street with software GL, so the budget
-// follows that frame count instead of a fast desktop GPU.
-test("every Lakeside roof reveals its rooms and occupants on zoom and closes again in the street", { ...options, timeout: 180000 }, async (t) => {
+test("every Lakeside place stays closed on zoom, opens on click and closes on Escape", { ...options, timeout: 180000 }, async (t) => {
   const project = registryWorld("society/european-summit-district");
   const page = await open(t, project);
   await choosePlace(page, "lakeside");
   const city = page.locator('.orbit-pane[data-skin="city"]');
   const url = page.url();
 
-  async function wheel(delta: number) {
-    for (let i = 0; i < 30; i++) await page.mouse.wheel(0, delta);
-    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
-  }
   for (const place of cityLayout(sceneBranch(project, "lakeside")).places.values()) {
     const entrance = page.getByRole("button", { name: "Open " + place.name, exact: true });
     const roof = await signPoint(entrance);
-    await page.mouse.move(roof.x, roof.y);
-    await wheel(-180);
+    await page.mouse.click(roof.x, roof.y);
     assert.equal(await city.getAttribute("data-cutaway"), place.id, place.name);
     assert.ok(Number(await city.getAttribute("data-cut-depth")) > 0.98, place.name);
     const rooms = await city.locator(".city-room").allTextContents();
@@ -165,12 +157,14 @@ test("every Lakeside roof reveals its rooms and occupants on zoom and closes aga
     const occupants = await city.locator(".city-resident")
       .evaluateAll((nodes: HTMLElement[]) => nodes.map((n) => n.dataset["orbitId"]));
     assert.deepEqual(occupants.sort(), place.members.map((p) => p.id).sort(), place.name);
-    assert.equal(page.url(), url);
 
-    await wheel(180);
-    assert.ok(Number(await city.getAttribute("data-cut-depth")) < 0.1, place.name);
+    await page.keyboard.press("Escape");
+    assert.equal(await city.getAttribute("data-cutaway"), "", place.name);
+    assert.equal(await city.getAttribute("data-cut-depth"), "0", place.name);
     assert.equal(await city.locator(".city-room").count(), 0);
     assert.equal(page.url(), url);
+    await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
+    await choosePlace(page, "lakeside");
     if (place.childSkin) {
       await entrance.press("Enter");
       const hall = page.locator('.city-pane[data-city-scope="' + place.id + '"]');

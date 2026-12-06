@@ -87,7 +87,7 @@ test("the same Roman canvas takes the camera through two cities, a household's s
     assert.deepEqual(errors, []);
   });
 
-test("wheel zoom opens and closes the actual building in the Library world without a screen handoff",
+test("wheel zoom keeps buildings closed until clicked and Escape closes the interior without a screen handoff",
   { skip: !driver, timeout: 35000 }, async t => {
     const browser = await launch();
     t.onTestFinished(() => browser.close());
@@ -108,11 +108,21 @@ test("wheel zoom opens and closes the actual building in the Library world witho
     await wheelUntil(page, -200, () => home.isVisible(), 65);
     const label = await home.boundingBox();
     assert.ok(label);
-    await page.mouse.move(label.x + label.width / 2, label.y + label.height * .82);
-    await wheelUntil(page, -200, async () => Number(await pane.getAttribute("data-cut-depth")) >= .99, 65);
+    const hitX = label.x + label.width / 2, hitY = label.y + label.height * .82;
+    await page.mouse.move(hitX, hitY);
+    await wheelUntil(page, -200, async () => parseInt((await world.locator("[data-zoom]").textContent()) ?? "0") >= 600, 35);
+    assert.equal(await pane.getAttribute("data-cutaway"), "");
+    assert.equal(await pane.getAttribute("data-cut-depth"), "0");
+    const zoomed = await home.boundingBox();
+    assert.ok(zoomed);
+    await page.mouse.click(zoomed.x + zoomed.width / 2, zoomed.y + zoomed.height + 8);
     assert.equal(await pane.getAttribute("data-cutaway"), "@apartments/ostia-household");
+    assert.equal(await pane.getAttribute("data-cut-depth"), "1");
     await world.getByRole("button", { name: "Go up one floor" }).click();
     assert.ok((await world.locator(".city-room").allTextContents()).includes("Bedroom"));
+    await page.keyboard.press("Escape");
+    assert.equal(await pane.getAttribute("data-cutaway"), "");
+    assert.equal(await pane.getAttribute("data-cut-depth"), "0");
     const floor = await world.locator(".orbit-space").boundingBox();
     assert.ok(floor);
     await page.mouse.move(floor.x + floor.width / 2, floor.y + floor.height / 2);
