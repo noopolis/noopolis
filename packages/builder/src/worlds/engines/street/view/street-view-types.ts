@@ -19,6 +19,7 @@ export interface StreetUi extends WorldUi, CameraPose {
   inspectorOpen?: boolean;
   showWalkways?: boolean;
   showVitals?: boolean;
+  showSentiments?: boolean;
   floorEntry?: { id: string; index: number } | null;
 }
 

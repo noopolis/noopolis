@@ -4,6 +4,7 @@ import type { Bounds4 } from "../layout/indoor-walk.ts";
 import type { Point, SceneCamera } from "../layout/scene-camera.ts";
 import { cityLabels, citySymbols, cityVitalsOverlay } from "./city-labels.ts";
 import type { AgentPoseOf, AgentVitalsOf, CityLabelUi, LabelDistrict, LabelInside, LabelPlace, PositionLabels } from "./city-labels.ts";
+import { citySentimentOverlay, type AgentSentimentsOf } from "./city-sentiments.ts";
 import { iconNode } from "./icon-node.ts";
 import { placeLabel, type Occupied } from "./scene-labels.ts";
 
@@ -94,6 +95,27 @@ export function vitalsLayerButton(
   return button;
 }
 
+export function sentimentLayerButton(
+  pane: HTMLElement,
+  ui: { showSentiments?: boolean | undefined },
+  redraw: () => void,
+): HTMLButtonElement {
+  const on = ui.showSentiments !== false;
+  const button = viewLayerButton(pane, "sentiment", "Sentiment", on);
+  button.dataset["sentimentToggle"] = "";
+  button.setAttribute("aria-label", "Show agent sentiments");
+  button.title = "Show floating sentiment speech bubbles above visible agents";
+  button.setAttribute("aria-description", button.title);
+  button.onclick = () => {
+    const next = ui.showSentiments === false;
+    ui.showSentiments = next;
+    button.setAttribute("aria-pressed", String(next));
+    pane.dataset["showSentiments"] = String(next);
+    redraw();
+  };
+  return button;
+}
+
 // A settlement of the empire map, as far as the town under the camera is concerned.
 interface TownLike { type: string; bounds: Bounds4; anchor: Point }
 export function townAt<R extends TownLike>(regions: ReadonlyMap<string, R>, camera: SceneCamera): R | undefined {
@@ -126,13 +148,18 @@ export type WorldLabels = (camera: SceneCamera, inside: LabelInside | null | und
 // Only labels change with distance. The streets, rooftops and landmarks always occupy the same mesh.
 export function streetWorldLabels(layer: HTMLElement, project: Society, ui: CityLabelUi, city: LabelledScene,
   districts: ReadonlyMap<string, LabelDistrict>, agentPose?: AgentPoseOf,
-  vitalsOf?: AgentVitalsOf, hoveredId?: () => string | null | undefined): WorldLabels {
-  const cityLayer = document.createElement("div"), mapLayer = document.createElement("div"), vitalsLayer = document.createElement("div");
+  vitalsOf?: AgentVitalsOf, hoveredId?: () => string | null | undefined,
+  sentimentsOf?: AgentSentimentsOf): WorldLabels {
+  const cityLayer = document.createElement("div"), mapLayer = document.createElement("div");
+  const vitalsLayer = document.createElement("div"), sentimentsLayer = document.createElement("div");
   for (const el of [cityLayer, mapLayer]) el.className = "orbit-nodes";
   vitalsLayer.className = "orbit-nodes city-vitals-layer";
   vitalsLayer.hidden = !ui.showVitals;
-  layer.replaceChildren(cityLayer, mapLayer, vitalsLayer);
+  sentimentsLayer.className = "orbit-nodes city-sentiments-layer";
+  sentimentsLayer.hidden = ui.showSentiments === false;
+  layer.replaceChildren(cityLayer, mapLayer, vitalsLayer, sentimentsLayer);
   const updateVitals = cityVitalsOverlay(vitalsLayer, project, ui, agentPose, vitalsOf, hoveredId);
+  const updateSentiments = citySentimentOverlay(sentimentsLayer, project, ui, agentPose, sentimentsOf);
   const labels = Array.from(city.regions?.values() || []).map(region => {
     const el = document.createElement("button");
     el.type = "button";
@@ -147,7 +174,8 @@ export function streetWorldLabels(layer: HTMLElement, project: Society, ui: City
     const local = city.regions ? townAt(city.regions, camera) : district;
     const key = local?.id || "";
     if (vitalsOnly) {
-      updateVitals(camera, inside, lastOccupied);
+      const afterVitals = updateVitals(camera, inside, lastOccupied);
+      updateSentiments(camera, inside, afterVitals);
       return lastOccupied;
     }
     if (previous !== key || !position) {
@@ -167,7 +195,8 @@ export function streetWorldLabels(layer: HTMLElement, project: Society, ui: City
       }
     }
     lastOccupied = occupied;
-    updateVitals(camera, inside, occupied);
+    const afterVitals = updateVitals(camera, inside, occupied);
+    updateSentiments(camera, inside, afterVitals);
     return occupied;
   };
 }

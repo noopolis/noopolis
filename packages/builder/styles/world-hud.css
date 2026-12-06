@@ -970,3 +970,71 @@
   border-radius: var(--radius-pill);
   background: var(--vital-color);
 }
+
+/* Floating agent sentiment speech bubbles: built-in crisp SVG glyphs, semantic tokens only. */
+.city-sentiments-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.city-pane .orbit-nodes .city-sentiment-bubble {
+  --sentiment-color: var(--sentiment-happy);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 23px;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--sentiment-color) 62%, var(--sentiment-bubble-line));
+  border-radius: 10px;
+  background: var(--sentiment-bubble-fill);
+  box-shadow: 0 4px 12px var(--sentiment-bubble-shadow);
+  color: var(--sentiment-color);
+  pointer-events: auto;
+  cursor: pointer;
+  transform-origin: 50% 100%;
+  transition: opacity 150ms ease, border-color 150ms ease;
+}
+.city-pane .orbit-nodes .city-sentiment-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 6px;
+  height: 6px;
+  background: var(--sentiment-bubble-fill);
+  border-right: 1.5px solid color-mix(in srgb, var(--sentiment-color) 62%, var(--sentiment-bubble-line));
+  border-bottom: 1.5px solid color-mix(in srgb, var(--sentiment-color) 62%, var(--sentiment-bubble-line));
+  transform: translateX(-50%) rotate(45deg);
+  pointer-events: none;
+}
+.city-pane .orbit-nodes .city-sentiment-bubble:is(.is-focused, :hover, :focus-visible) {
+  z-index: 5;
+  border-color: var(--sentiment-color);
+}
+.city-pane .orbit-nodes .city-sentiment-bubble:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.city-pane .orbit-nodes .city-sentiment-bubble[data-sentiment="happy"] { --sentiment-color: var(--sentiment-happy); }
+.city-pane .orbit-nodes .city-sentiment-bubble[data-sentiment="love"] { --sentiment-color: var(--sentiment-love); }
+.city-pane .orbit-nodes .city-sentiment-bubble[data-sentiment="excited"] { --sentiment-color: var(--sentiment-excited); }
+.city-pane .orbit-nodes .city-sentiment-bubble[data-sentiment="tired"] { --sentiment-color: var(--sentiment-tired); }
+.city-pane .orbit-nodes .city-sentiment-bubble[data-sentiment="hungry"] { --sentiment-color: var(--sentiment-hungry); }
+.city-pane .orbit-nodes .city-sentiment-bubble[data-sentiment="lonely"] { --sentiment-color: var(--sentiment-lonely); }
+.city-pane .orbit-nodes .city-sentiment-bubble[data-sentiment="annoyed"] { --sentiment-color: var(--sentiment-annoyed); }
+.city-pane .orbit-nodes .city-sentiment-bubble[data-sentiment="doubtful"] { --sentiment-color: var(--sentiment-doubtful); }
+.city-pane .orbit-nodes .city-sentiment-bubble[data-sentiment="sad"] { --sentiment-color: var(--sentiment-sad); }
+.city-sentiment-glyph {
+  display: block;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .city-pane .orbit-nodes .city-sentiment-bubble { transition: none; }
+}

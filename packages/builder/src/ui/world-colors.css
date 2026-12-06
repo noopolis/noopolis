@@ -298,4 +298,18 @@
   --world-hud-live-play-fill: var(--accent);
   --world-hud-live-popover-fill: var(--glass-strong);
   --world-hud-live-popover-shadow: var(--shadow-lg);
+  /* Sentiment speech bubbles: crisp legibility over dark and light worlds, CVD-safe hues + distinct glyphs. */
+  --sentiment-bubble-fill: var(--glass-strong);
+  --sentiment-bubble-line: var(--glass-line-hover);
+  --sentiment-bubble-shadow: var(--shadow-md);
+  --sentiment-bubble-ink: var(--ink-strong);
+  --sentiment-happy: var(--positive);
+  --sentiment-love: var(--series-7);
+  --sentiment-excited: var(--series-1);
+  --sentiment-tired: var(--info);
+  --sentiment-hungry: var(--warning);
+  --sentiment-lonely: var(--series-5);
+  --sentiment-annoyed: var(--series-6);
+  --sentiment-doubtful: var(--brand);
+  --sentiment-sad: var(--series-2);
 }

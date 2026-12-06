@@ -2,18 +2,21 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "vitest";
 import { emptySociety, type Society } from "@noopolis/model";
 import { enrichLiveFrame, recordLiveFrame, resetAgentPov, type PovInput } from "./agent-pov.ts";
-import type { FrameReply } from "../timeline/live-log.ts";
+
+type FrameReply = Parameters<typeof recordLiveFrame>[0];
 
 function makeSociety(): Society {
   const s = emptySociety("Sentiment Test");
+  const baseTeam = { parentId: null, color: "blue", description: "", mode: "flat", dynamics: "" };
   s.teams.push(
-    { id: "home-1", name: "Home", parentId: null, kind: "household", buildingUse: "house", mapSymbol: "house", people: [] },
-    { id: "work-1", name: "Office", parentId: null, kind: "team", buildingUse: "office", mapSymbol: "office", people: [] },
-    { id: "cafe-1", name: "Cafe", parentId: null, kind: "team", buildingUse: "cafe", mapSymbol: "office", people: [] },
+    { ...baseTeam, id: "home-1", name: "Home", groupType: "Household", buildingUse: "house", mapSymbol: "house" },
+    { ...baseTeam, id: "work-1", name: "Office", groupType: "Team", buildingUse: "office", mapSymbol: "office" },
+    { ...baseTeam, id: "cafe-1", name: "Cafe", groupType: "Team", buildingUse: "cafe", mapSymbol: "office" },
   );
+  const basePerson = { story: "", goal: "", instructions: "", tools: [] };
   s.people.push(
-    { id: "alice", name: "Alice", role: "Analyst", teamIds: ["home-1", "work-1"] },
-    { id: "bob", name: "Bob", role: "Designer", teamIds: ["home-1", "work-1"] },
+    { ...basePerson, id: "alice", name: "Alice", role: "Analyst", teamIds: ["home-1", "work-1"] },
+    { ...basePerson, id: "bob", name: "Bob", role: "Designer", teamIds: ["home-1", "work-1"] },
   );
   return s;
 }
@@ -35,7 +38,7 @@ function makeReply(
     loop: 0,
     localMinute: minute,
     daylight: { minute, light: 0.9, phase: "day" },
-    weather: { rain: 0, sun: 0.6, cloud: 0.1, wind: 0.1, wet: 0, fog: 0 },
+    weather: { rain: 0, sun: 0.6, cloud: 0.1, wind: 0.1, wet: 0, fog: 0, direction: 0 },
     agents,
   };
   const enriched = enrichLiveFrame(project, baseFrame, povInput.settings.anchors);

@@ -16,6 +16,7 @@ import { liftCabSolids } from "../../../shared/layout/vertical-links.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
 import type { DotDraw } from "../../../shared/three/scene-frame.ts";
 import type { LiveAgent, LiveAgentVitals } from "../../../contract/live-frame.ts";
+import { createSentimentTracker, deriveFrameSentiments, type LiveAgentSentiment } from "../../../contract/live-sentiment.ts";
 import { createStreetRouter } from "../layout/street-paths.ts";
 import { streetPose, streetServices, walkwayMesh, type CohortDoor, type PoseFields, type RecordedPlaces, type StreetPose } from "../three/street-movement.ts";
 import { streetFleet, type FleetCar } from "../layout/street-vehicles.ts";
@@ -78,6 +79,7 @@ export interface StreetLive {
   readonly lighting: CityLight;
   readonly motion: LiveLayer["motion"];
   readonly vitals: Readonly<Record<string, LiveAgentVitals>> | undefined;
+  readonly sentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
   atmosphere(camera: SceneCamera): Atmosphere;
   network(overlay: StreetCut | undefined, show: boolean | undefined): StreetCut | undefined;
   traffic(overlay: StreetCut | undefined, camera: SceneCamera, selectedId?: string | null): DrawnTraffic;
@@ -151,6 +153,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const locations = new Map<string, Map<string | undefined, Anchor>>(), stationary = new Map<string, { place: string | undefined; phase: HousePhase; pose: StreetPose }>();
   const byId = new Map<string, StreetPose>(), vehiclePoses = new Map<string, TrafficPose>(), seats = new WeakMap<CityMesh, Set<string>>();
   const walkGait = createWalkGaitTracker();
+  const sentimentTracker = createSentimentTracker();
+  let cachedSentimentFrame: unknown = null;
+  let cachedSentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
   const scale = city.residentScale ?? 1;
   const architecture = city.dressedAs ?? sceneArchitecture(project);
   const streetLamps = streetLampPools(city);
@@ -301,6 +306,14 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     get lighting() { return layer.lighting; },
     get motion() { return layer.motion; },
     get vitals() { return layer.frame?.vitals; },
+    get sentiments() {
+      const f = layer.frame;
+      if (f !== cachedSentimentFrame) {
+        cachedSentimentFrame = f;
+        cachedSentiments = deriveFrameSentiments(f, sentimentTracker);
+      }
+      return cachedSentiments;
+    },
     atmosphere(camera) {
       const frame = layer.frame;
       // Before the first frame the lamps burn as the session will open.
@@ -409,6 +422,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       if (idle !== undefined) cancelIdleCallback(idle);
       clearTimeout(timer);
       walkGait.reset();
+      sentimentTracker.reset();
+      cachedSentimentFrame = null;
+      cachedSentiments = undefined;
       layer.dispose();
     },
   };

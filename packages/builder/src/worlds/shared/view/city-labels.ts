@@ -14,6 +14,7 @@ export interface CityLabelUi {
   buildingRoom?: string | null | undefined;
   cityPlan?: boolean | undefined;
   showVitals?: boolean | undefined;
+  showSentiments?: boolean | undefined;
   zoom: number;
 }
 // A name set into the mesh: the button follows it when the signs are used.
@@ -273,14 +274,14 @@ function createVitalBadge(person: Person): VitalBadgeNode {
 export function cityVitalsOverlay(
   layer: HTMLElement, society: Society, ui: CityLabelUi,
   agentPose?: AgentPoseOf, vitalsOf?: AgentVitalsOf, hoveredId?: () => string | null | undefined,
-): (camera: SceneCamera, inside: LabelInside | null | undefined, reserved?: readonly Occupied[] | null) => void {
+): (camera: SceneCamera, inside: LabelInside | null | undefined, reserved?: readonly Occupied[] | null) => Occupied[] {
   const pool = new Map<string, VitalBadgeNode>();
   const pane = layer.closest<HTMLElement>(".orbit-pane");
   const smallSociety = society.people.length <= 12;
 
   return (camera, inside, reserved) => {
     const vitalsMap = ui.showVitals ? vitalsOf?.() : undefined;
-    if (!vitalsMap) { if (!layer.hidden) layer.hidden = true; return; }
+    if (!vitalsMap) { if (!layer.hidden) layer.hidden = true; return [...(reserved || [])]; }
     if (layer.hidden) layer.hidden = false;
 
     const w = camera.w, h = camera.h, camScale = camera.scale;
@@ -377,5 +378,6 @@ export function cityVitalsOverlay(
     for (const [id, node] of pool) {
       if (!shown.has(id) && !node.el.hidden) node.el.hidden = true;
     }
+    return taken;
   };
 }

@@ -60,7 +60,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   if (city.regions) pane.classList.add("roman-empire-pane");
   const agentPose = (id: string): ActorPose | undefined => actorPose(live.agentPose(id));
   const trackingPose = (entry: FollowEntry): ActorPose | undefined => actorPose(live.trackingPose(entry));
-  const positionLabels = streetWorldLabels(layer, project, ui, city, districtViews, agentPose, () => live.vitals, () => live.hoveredAgent);
+  const positionLabels = streetWorldLabels(layer, project, ui, city, districtViews, agentPose, () => live.vitals, () => live.hoveredAgent, () => live.sentiments);
   const { toolbar, finderButton, planToggle } = streetToolbar(pane, ui.cityPlan, ui);
   const abort = new AbortController(), { signal } = abort;
   mountMapCredit(space, city.attribution, signal);
