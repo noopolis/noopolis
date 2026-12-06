@@ -1,0 +1,203 @@
+import assert from "node:assert/strict";
+import { afterEach, describe, test } from "vitest";
+import { BufferGeometry, Vector4, type Mesh, type Scene, type WebGLRenderer, type WebGLRenderTarget } from "three";
+import { pinQuality } from "../../contract/quality.ts";
+import { screenToPlane, type AxisView } from "../layout/scene-camera.ts";
+import { cityLighting } from "../layout/city-lighting.ts";
+import { dayOfYear } from "../layout/sun-position.ts";
+import { SunShadowPass, type ShadowCaster } from "./sun-shadow-pass.ts";
+
+interface StubRenderer {
+  renderer: WebGLRenderer;
+  renders: number;
+  clears: number;
+  lastTarget: WebGLRenderTarget | null;
+  lastScene: Scene | null;
+}
+
+function makeStubRenderer(): StubRenderer {
+  let current: WebGLRenderTarget | null = null;
+  const stub: StubRenderer = {
+    renders: 0,
+    clears: 0,
+    lastTarget: null,
+    lastScene: null,
+    renderer: null as unknown as WebGLRenderer,
+  };
+  stub.renderer = {
+    getRenderTarget: () => current,
+    setRenderTarget(target: WebGLRenderTarget | null) {
+      current = target;
+      if (target) stub.lastTarget = target;
+    },
+    clearDepth() {
+      stub.clears++;
+    },
+    render(scene: Scene) {
+      stub.renders++;
+      stub.lastScene = scene;
+    },
+  } as unknown as WebGLRenderer;
+  return stub;
+}
+
+// Simple isometric-like orthographic AxisView looking south-down onto the origin.
+function makeView(scale = 8, w = 1280, h = 800): AxisView {
+  return {
+    w,
+    h,
+    scale,
+    ox: w * 0.5,
+    oy: h * 0.5,
+    right: [1, 0, 0],
+    down: [0, -0.6, 0.8],
+    front: [0, 0.8, 0.6],
+  };
+}
+
+function clearDawnSun() {
+  const light = cityLighting(
+    { minute: 480, light: 0.85 },
+    { cloud: 0.05, sun: 0.95, rain: 0 },
+    { lat: 52.3731, lon: 4.8929, dayOfYear: dayOfYear(2026, 4, 15), timeZone: "Europe/Amsterdam" },
+  );
+  assert.ok(light.sun);
+  return light.sun;
+}
+
+function makeCaster(instanced = false): ShadowCaster {
+  return { geometry: new BufferGeometry(), instanced };
+}
+
+afterEach(() => {
+  pinQuality(null);
+});
+
+describe("SunShadowPass", () => {
+  test("scales shadow map size, PCF mode and close-up traffic casters by quality tier", () => {
+    const sun = clearDawnSun();
+    const closeView = makeView(8); // across = 160 <= 320
+    const farView = makeView(2); // across = 640 > 320
+    const caster = makeCaster(false);
+
+    pinQuality("high");
+    const highStub = makeStubRenderer();
+    const highPass = new SunShadowPass(highStub.renderer);
+    assert.equal(highPass.wantsTrafficCasters(closeView, sun), true);
+    assert.equal(highPass.wantsTrafficCasters(farView, sun), false);
+    highPass.render(sun, closeView, 200, [caster], "tile-1");
+    assert.equal(highStub.renders, 1);
+    assert.equal(highStub.lastTarget?.width, 2048);
+    assert.equal(highPass.uniforms.sunShadowParams.value[0], 1);
+    assert.equal(highPass.uniforms.sunShadowParams.value[1], 1 / 2048);
+    assert.equal(highPass.uniforms.sunShadowParams.value[2], 1);
+    highPass.dispose();
+
+    pinQuality("medium");
+    const medStub = makeStubRenderer();
+    const medPass = new SunShadowPass(medStub.renderer);
+    assert.equal(medPass.wantsTrafficCasters(closeView, sun), false);
+    medPass.render(sun, closeView, 200, [caster], "tile-1");
+    assert.equal(medStub.renders, 1);
+    assert.equal(medStub.lastTarget?.width, 1024);
+    assert.equal(medPass.uniforms.sunShadowParams.value[0], 1);
+    assert.equal(medPass.uniforms.sunShadowParams.value[1], 1 / 1024);
+    assert.equal(medPass.uniforms.sunShadowParams.value[2], 0);
+    medPass.dispose();
+
+    pinQuality("low");
+    const lowStub = makeStubRenderer();
+    const lowPass = new SunShadowPass(lowStub.renderer);
+    assert.equal(lowPass.wantsTrafficCasters(closeView, sun), false);
+    lowPass.prepare();
+    lowPass.render(sun, closeView, 200, [caster], "tile-1");
+    assert.equal(lowStub.renders, 0);
+    assert.equal(lowStub.lastTarget, null);
+    assert.equal(lowPass.uniforms.sunShadowParams.value[0], 0);
+    lowPass.dispose();
+  });
+
+  test("fits viewport corners into NDC [-1, 1] and orders up-sun heights closer to the light", () => {
+    pinQuality("high");
+    const stub = makeStubRenderer();
+    const pass = new SunShadowPass(stub.renderer);
+    const sun = clearDawnSun();
+    const view = makeView(6);
+    pass.render(sun, view, 240, [makeCaster(false)], "tile-1");
+
+    const m = pass.uniforms.sunLightMatrix.value;
+    for (const [sx, sy] of [[0, 0], [view.w, 0], [view.w, view.h], [0, view.h]] as const) {
+      const [gx, gy, gz] = screenToPlane(view, sx, sy, 0);
+      const p = new Vector4(gx, gy, gz, 1).applyMatrix4(m);
+      assert.ok(p.x >= -1.01 && p.x <= 1.01, `corner x out of shadow frustum: ${p.x}`);
+      assert.ok(p.y >= -1.01 && p.y <= 1.01, `corner y out of shadow frustum: ${p.y}`);
+      assert.ok(p.z >= -1.01 && p.z <= 1.01, `corner z out of shadow frustum: ${p.z}`);
+    }
+
+    // A roof point shifted up along shadowDirection must have smaller NDC z than the ground beneath it.
+    const [cx, , cz] = screenToPlane(view, view.w * 0.5, view.h * 0.5, 0);
+    const [dx, dy, dz] = sun.shadowDirection;
+    const groundClip = new Vector4(cx, 0, cz, 1).applyMatrix4(m);
+    const upSunClip = new Vector4(cx + dx * 20, dy * 20, cz + dz * 20, 1).applyMatrix4(m);
+    assert.ok(upSunClip.z < groundClip.z, `up-sun roof (${upSunClip.z}) must be closer than ground (${groundClip.z})`);
+    pass.dispose();
+  });
+
+  test("caches static shadow maps, re-renders for instanced casters, pools meshes and honours deferral", () => {
+    pinQuality("high");
+    const stub = makeStubRenderer();
+    const pass = new SunShadowPass(stub.renderer);
+    const sun = clearDawnSun();
+    const view = makeView(8);
+    const b1 = makeCaster(false), b2 = makeCaster(false), robot = makeCaster(true);
+
+    // Deferred first frame skips render and flags pending().
+    pass.render(sun, view, 200, [b1], "sig-1", true);
+    assert.equal(stub.renders, 0);
+    assert.equal(pass.pending(), true);
+    assert.equal(pass.uniforms.sunShadowParams.value[0], 0);
+
+    // Normal render draws shadow map and clears pending().
+    pass.render(sun, view, 200, [b1, b2], "sig-2", false);
+    assert.equal(stub.renders, 1);
+    assert.equal(pass.pending(), false);
+    assert.equal(stub.lastScene?.children.length, 2);
+    assert.equal(stub.lastScene?.children.filter((c) => c.visible).length, 2);
+
+    // Identical static inputs hit the cache (zero extra renders).
+    pass.render(sun, view, 200, [b1, b2], "sig-2", false);
+    assert.equal(stub.renders, 1);
+
+    // Deferred frame after first render preserves active shadow map (mode 1) and flags pending().
+    pass.render(sun, view, 200, [b1], "sig-1", true);
+    assert.equal(stub.renders, 1);
+    assert.equal(pass.pending(), true);
+    assert.equal(pass.uniforms.sunShadowParams.value[0], 1);
+
+    // Shrinking caster count hides pooled mesh instead of removing it from the scene.
+    pass.render(sun, view, 200, [b1], "sig-1", false);
+    assert.equal(stub.renders, 2);
+    assert.equal(stub.lastScene?.children.length, 2);
+    assert.equal(stub.lastScene?.children.filter((c) => c.visible).length, 1);
+
+    // Instanced traffic casters assign the instanced material and re-render every frame.
+    const [staticMat, instancedMat] = pass.materials();
+    pass.render(sun, view, 200, [b1, robot], "sig-inst", false);
+    assert.equal(stub.renders, 3);
+    assert.equal((stub.lastScene?.children[0] as Mesh).material, staticMat);
+    assert.equal((stub.lastScene?.children[1] as Mesh).material, instancedMat);
+    pass.render(sun, view, 200, [b1, robot], "sig-inst", false);
+    assert.equal(stub.renders, 4);
+
+    // Legacy mode (no sun) and dark night (shadowStrength 0) disable shadow sampling without rendering.
+    pass.render(undefined, view, 200, [b1], "sig-1");
+    assert.equal(pass.uniforms.sunShadowParams.value[0], -1);
+    assert.equal(stub.renders, 4);
+
+    pass.render({ ...sun, shadowStrength: 0 }, view, 200, [b1], "sig-1");
+    assert.equal(pass.uniforms.sunShadowParams.value[0], 0);
+    assert.equal(stub.renders, 4);
+
+    pass.dispose();
+  });
+});
