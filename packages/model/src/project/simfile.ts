@@ -166,7 +166,8 @@ function lowerRecord(
       const actor: LooseRecord = isRecord(actors[id]) ? { ...actors[id] } : {};
       if (actor.policy === undefined && !Object.hasOwn(presence, id)) actor.policy = "agent";
       if (grant.entity !== undefined) actor.entity = String(grant.entity);
-      const fromSet = typeof actor.access === "string" && isRecord(accessSets[actor.access]) ? accessSets[actor.access] : undefined;
+      const accessEntry = typeof actor.access === "string" ? accessSets[actor.access] : undefined;
+      const fromSet = isRecord(accessEntry) ? accessEntry : undefined;
       for (const kind of ["senses", "affordances"] as const) {
         const inherited = new Set(uniqueStrings(fromSet?.[kind]));
         const inline = uniqueStrings(actor[kind], grant[kind]).filter((ref) => !inherited.has(ref));

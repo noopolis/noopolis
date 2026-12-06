@@ -1,15 +1,17 @@
 import { parse } from "yaml";
 import { vehicleDeclarations } from "./live-fleet.ts";
 import type { FleetWorld } from "./live-fleet.ts";
-import { roadSections, tickMinutes, writtenWorld } from "@noopolis/model";
-import type { ProjectFiles, SimClock, SimNavigation } from "@noopolis/model";
+import { roadSections, simfileAgentIds, tickMinutes, writtenWorld } from "@noopolis/model";
+import type { ProjectFiles, SimActor, SimClock, SimNavigation } from "@noopolis/model";
 import type { SessionInput, SessionSettings } from "./live-types.ts";
 
 // The parts of the session's Simfile the input reads.
 interface InputWorld extends FleetWorld {
   spawnfile?: string;
   clock: SimClock;
+  actors?: Record<string, SimActor>;
   presence?: Record<string, string>;
+  world?: { id?: string; [key: string]: unknown };
   variables?: Record<string, { scope?: string }>;
   bodies?: Record<string, { size?: unknown; place?: string }>;
   services?: Record<string, { mode?: string; terminal?: string; stops: { id: string; dwell_ticks?: unknown }[] }>;
@@ -27,7 +29,7 @@ export function sessionInput(files: Readonly<ProjectFiles>): SessionInput {
   }));
   // A world just compiled on this thread is the object its text was written from: no need to read it back.
   const parsed = (writtenWorld(world) ?? parse(world)) as InputWorld;
-  if (settings.worldOnly && (parsed.spawnfile || manifests.Spawnfile || Object.keys(parsed.presence || {}).length))
+  if (settings.worldOnly && (parsed.spawnfile || manifests.Spawnfile || Object.keys(parsed.presence || {}).length || simfileAgentIds(parsed).length))
     throw Error("This world declares an organization. Include its Spawnfile in the session.");
   const segments = settings.world.split("/").slice(0, -1);
   const ref = parsed.spawnfile || (settings.world === "Simfile" ? "./Spawnfile" : "../Spawnfile");
