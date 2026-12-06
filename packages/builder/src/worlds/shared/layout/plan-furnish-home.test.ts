@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import type { Person } from "@noopolis/model";
+import { citySolids } from "./city-solids.ts";
+import type { InteriorPlace, PlanRoom } from "./interior-types.ts";
+import { furnishHome } from "./plan-furnish-home.ts";
+import { passable } from "./plan-standing.ts";
+
+const sleeper = (id: string): Person => ({
+  id, name: id, role: "Resident", householdRole: "adult", teamIds: ["home"], tools: [], traits: [],
+  story: "", goal: "", instructions: "", runtime: { name: "picoclaw" },
+});
+
+test("narrow two-person bedrooms narrow the double bed against the far wall so both sleepers can walk out past each other", () => {
+  const place: InteriorPlace = { id: "home", kind: "house", use: "house", unitSites: [], plan: { floors: [] } };
+  const room: PlanRoom = { type: "bedroom", name: "Bedroom", people: [sleeper("david"), sleeper("miriam")] };
+  // Dimensions taken from Amsterdam's narrowest couple bedrooms (home-cohen 2.47x3.38, home-de-vries 2.23x3.39, home-van-dijk 2.20x3.53).
+  const cases: [number, number, number][] = [
+    [2.47, 3.38, 0.53],
+    [2.23, 3.39, -0.41],
+    [2.20, 3.53, -0.40],
+  ];
+  for (const [w, d, doorX] of cases) {
+    const m = citySolids();
+    const walk = { door: [doorX, d / 2] as [number, number], apron: 0.9 };
+    const result = furnishHome({ m, w, d, back: -d / 2, front: d / 2 - 1.5 }, place, room, { index: 0, i: 0, width: w, depth: d, front: 1.5, walk });
+    assert.ok(result, `${w}x${d} furnishes`);
+    assert.equal(result.seats.length, 2);
+    const [a, b] = result.seats;
+    assert.ok(passable([a!.x, a!.z], [b!.x, b!.z], walk), `${w}x${d}: both sleepers have mutually passable exit paths`);
+    for (const face of m.faces)
+      for (const [x] of face.points)
+        assert.ok(Math.abs(x!) <= w / 2 + 1e-6, `${w}x${d}: furniture stays inside walls (${x!.toFixed(2)} > ${(w / 2).toFixed(2)})`);
+  }
+});
