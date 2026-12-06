@@ -58,6 +58,13 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
   const plan = input.privateVehicles === undefined ? vehicleDeclarations(parse(source) as FleetWorld) : input.privateVehicles;
   const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking);
   const parkedByPlace = new Map<string, Map<string, number>>();
+  const sessionTraffic = settings.trafficSignals?.length || (settings.trafficPlaces && Object.keys(settings.trafficPlaces).length)
+    ? {
+      driveSide: settings.trafficDriveSide ?? "right" as const,
+      signals: settings.trafficSignals ?? [],
+      places: settings.trafficPlaces ?? {},
+    }
+    : undefined;
   let observed: Record<string, number | undefined> = {};
   function buildStep(
     sample: SimSample,
@@ -75,18 +82,19 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
       else if (event.kind === "service.boarded") transfers.set(event.actor, event.payload);
       else if (event.kind === "profile.switched") {
         const p = event.payload as { place?: string; from?: string; to?: string; parked?: boolean; reclaimed?: boolean };
-        if (typeof p.place === "string") {
+        if (typeof p.place === "string" && p.place) {
+          const place = p.place;
           const adjust = (profileId: string | undefined, delta: number): void => {
             if (!profileId) return;
-            let row = parkedByPlace.get(p.place!);
+            let row = parkedByPlace.get(place);
             if (!row) {
               if (delta <= 0) return;
-              parkedByPlace.set(p.place!, (row = new Map()));
+              parkedByPlace.set(place, (row = new Map()));
             }
             const next = Math.max(0, (row.get(profileId) ?? 0) + delta);
             if (next === 0) row.delete(profileId);
             else row.set(profileId, next);
-            if (row.size === 0) parkedByPlace.delete(p.place!);
+            if (row.size === 0) parkedByPlace.delete(place);
           };
           if (p.parked) adjust(p.from, 1);
           if (p.reclaimed) adjust(p.to, -1);
@@ -159,7 +167,8 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
       : undefined;
     const frame: LiveFrame = { tick: sample.tick, loop, agents, ...(crowd && { crowd }),
       ...(sample.flows && { flows: sample.flows }), ...(sample.fidelity && { fidelity: sample.fidelity }),
-      ...(parkedAt && { parkedAt }), weather: frameWeather(sample.variables),
+      ...(parkedAt && { parkedAt }), ...(sessionTraffic && sample.tick === 0 && { traffic: sessionTraffic }),
+      weather: frameWeather(sample.variables),
       ...(input.physicalWalk && { physicalWalk: true }),
       ...(input.roadSections?.length && { roadSections: input.roadSections, closedRoads: sample.closedSections ?? [] }),
       ...(daylight && { daylight, simTime: sample.sim_time }),

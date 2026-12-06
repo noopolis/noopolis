@@ -91,6 +91,7 @@ export interface NormalizedLiveFrame {
   fidelity?: LiveFidelity | undefined;
   seeking?: LiveSeekState | undefined;
   parkedAt?: Record<string, Record<string, number>> | undefined;
+  traffic?: unknown;
   vehicles?: unknown[];
   daylight?: LiveDaylight;
   weather: LiveWeather | null;
@@ -230,7 +231,8 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
     loop: num(frame.loop) ? frame.loop : 0,
     trafficDistance: num(frame.trafficDistance) ? frame.trafficDistance : undefined,
     agents, ...(crowd ? { crowd } : {}), ...(flows ? { flows } : {}), ...(fidelity ? { fidelity } : {}), ...(seeking ? { seeking } : {}),
-    ...(parkedAt ? { parkedAt } : {}), ...(Array.isArray(frame.vehicles) ? { vehicles: frame.vehicles } : {}),
+    ...(parkedAt ? { parkedAt } : {}), ...(frame.traffic && typeof frame.traffic === "object" ? { traffic: frame.traffic } : {}),
+    ...(Array.isArray(frame.vehicles) ? { vehicles: frame.vehicles } : {}),
     ...(num(daylight.minute) && num(daylight.light)
       ? { daylight: { minute: wrap(daylight.minute, 1440), light: unit(daylight.light), phase: daylight.phase } } : {}),
     weather: w && liveWeather(w),

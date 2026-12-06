@@ -156,10 +156,14 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     if (timelineOpen) panelRef.current.dataset["timelineExpanded"] = "true";
     else delete panelRef.current.dataset["timelineExpanded"];
   }, [timelineOpen]);
+  const s = prepared?.input?.settings;
+  const sessionTraffic = React.useMemo(() => (s?.trafficSignals?.length || (s?.trafficPlaces && Object.keys(s.trafficPlaces).length))
+    ? { driveSide: s.trafficDriveSide ?? ("right" as const), signals: s.trafficSignals ?? [], places: s.trafficPlaces ?? {} } : undefined, [s]);
   function show(frame: LiveFrame | null | undefined, animate?: boolean): void {
     if (!frame) { handle.current?.setLiveFrame(null, animate); return; }
     const preview = roads.current.preview, rt = frame.renderTick ?? frame.tick;
-    handle.current?.setLiveFrame({ ...frame, ...preview, rainTime: rt * timing.rainSecPerTick, cloudSecPerTick: timing.cloudSecPerTick, tickSeconds: timing.tickSeconds, skyEpoch: skyEpoch.current }, animate);
+    const base = sessionTraffic && !frame.traffic ? { ...frame, traffic: sessionTraffic } : frame;
+    handle.current?.setLiveFrame({ ...base, ...preview, rainTime: rt * timing.rainSecPerTick, cloudSecPerTick: timing.cloudSecPerTick, tickSeconds: timing.tickSeconds, skyEpoch: skyEpoch.current }, animate);
   }
   React.useEffect(() => {
     setOutput(null); setError(""); setEntries([]); setLaws([]); previousFrame.current = null; frameRef.current = null; playback.current = {};
