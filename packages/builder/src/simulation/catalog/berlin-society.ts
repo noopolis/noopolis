@@ -3,6 +3,7 @@
 // coordinates: the Berlin world preset lays it out on the real map, and any other street world relocates it intact.
 import { minuteOf, teamFields } from "@noopolis/model";
 import type { OutdoorPlace, Person, Relation, Society, Team, Trip } from "@noopolis/model";
+import { cityTransitLineSpecs } from "../../worlds/contract/index.ts";
 import { berlinDistricts, berlinPlace, berlinPlaces, type BerlinPlace } from "./berlin-places.ts";
 import { berlinHouseholds, extendedFamilies, interests, type Household, type Resident } from "./berlin-residents.ts";
 
@@ -103,13 +104,14 @@ function routine({ stage, home, place, mode, shift: [start, end] }: Day, index: 
   return trips;
 }
 
-function resident(home: Household, [given, stage, role, place, mode, trait, shift]: Resident, index: number): Day {
+function resident(home: Household, [given, stage, role, place, mode, trait, shift, travelTrait]: Resident, index: number): Day {
   const name = given + " " + home.surname, area = berlinDistricts.find((d) => d.id === home.district)?.name ?? home.district;
   const [hobby, goal] = interests[trait] ?? ["walking along the Spree", "meet a new neighbor"];
   const site = berlinPlace(place), child = stage === "C";
   const doing = child ? "goes to " + site.name : stage === "S" ? "studies at " + site.name : "works as " + role.toLowerCase() + " at " + site.name;
   const person: Person = {
-    id: slug(name), name, role, householdRole: child ? "child" : "adult", teamIds: [home.id, place], tools: [], traits: [trait],
+    id: slug(name), name, role, householdRole: child ? "child" : "adult", teamIds: [home.id, place], tools: [],
+    traits: travelTrait ? [trait, travelTrait] : [trait],
     story: name + " lives with the " + home.surname + " household at " + home.address + " in " + area + " and " + doing +
       ". A favorite pastime is " + hobby + ".",
     goal: "This week, " + goal + ".",
@@ -146,7 +148,8 @@ export function berlinSociety(): Society {
     worldLayout: "berlin",
     behavior: "behavior/modern-city",
     // A minute a second: the real map is kilometres across, and in real time nothing moves before seven.
-    liveSession: { speed: 60, publicTransport: { buses: {}, rail: { mode: "tram" } } },
+    liveSession: { speed: 60, publicTransport: { lines: cityTransitLineSpecs("berlin") } },
+    population: "population/berlin-mitte",
     // Weather drawn from the climate calibrated to DWD Berlin-Tempelhof normals.
     liveWeather: { mode: "climate", preset: "berlin" },
     teams: [], people: [], relations: [], outdoorPlaces: [],

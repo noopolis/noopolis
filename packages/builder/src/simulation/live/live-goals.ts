@@ -1,0 +1,293 @@
+// Compiles named residents' daily schedules into Simfile 0.2 actors, goals, policies and a route
+// planner instrument when a society runs real transit lines, so residents dynamically choose between
+// walking, cycling and riding/transferring across the real network instead of following fixed scripts.
+import {
+  DEFAULT_STREET_LEAD_MINUTES, DEFAULT_STREET_TICK, personModePreferences, physicalTravelTicks,
+  tickMinutes, tripPlace, tripSites, worldUnitsPerMeter,
+  type Person, type SimActor, type SimPolicy, type Society, type Trip,
+} from "@noopolis/model";
+import type { LiveWorld } from "./live-routines.ts";
+import type { LiveStreets, LiveStreetsReader } from "./live-streets.ts";
+import type { SessionSettings } from "./live-types.ts";
+
+const DEFAULT_FOOT_DIAMETER = 0.65;
+const round3 = (value: number): number => Math.round(value * 1000) / 1000;
+
+const minutesOf = (time: string): number => {
+  const [h = 0, m = 0] = time.split(":").map(Number);
+  return h * 60 + m;
+};
+
+const formatClock = (minutes: number): string => {
+  const wrapped = ((Math.round(minutes) % 1440) + 1440) % 1440;
+  return String(Math.floor(wrapped / 60)).padStart(2, "0") + ":" + String(wrapped % 60).padStart(2, "0");
+};
+
+interface PlannedTrip extends Trip { from: string; to: string }
+
+function orderedTrips(person: Person, sites: ReturnType<typeof tripSites>, clockStart: number): PlannedTrip[] {
+  const afterStart = (time: string) => (minutesOf(time) - clockStart + 1440) % 1440;
+  const out: PlannedTrip[] = [];
+  for (const trip of [...(person.trips ?? [])].sort((a, b) => afterStart(a.departure) - afterStart(b.departure))) {
+    const from = tripPlace(trip.from, person, sites);
+    const to = tripPlace(trip.to, person, sites);
+    if (from && to && from !== to) out.push({ ...trip, from, to });
+  }
+  return out;
+}
+
+/**
+ * Prepares places, presence, clock and `local_minute` for a society whose residents will be compiled
+ * as Simfile 0.2 goal actors (instead of scripted `addRoutines` rules/routes).
+ */
+export function prepareGoalWorld(
+  project: Society,
+  world: LiveWorld,
+): { startMinute: number; ticks: number } {
+  const places: NonNullable<LiveWorld["places"]> = {};
+  const presence: Record<string, string> = {};
+  const sites = tripSites(project);
+  const byPlace = new Map(sites.map((site) => [site.id, site]));
+  const definition = (id: string) => {
+    const site = byPlace.get(id);
+    return { label: site?.name || project.name, ...(site && "kind" in site && site.kind === "park" ? { kind: "square" } : {}) };
+  };
+  const people = [...project.people].sort((a, b) => a.id.localeCompare(b.id));
+  const clockStart = project.liveSession?.startMinute ?? world.variables?.local_minute?.initial ?? 0;
+  let earliest = 1440;
+  let hasTrips = false;
+
+  for (const person of people) {
+    const trips = orderedTrips(person, sites, clockStart);
+    if (trips.length) {
+      hasTrips = true;
+      earliest = Math.min(earliest, minutesOf(trips[0]!.departure));
+    }
+    const start = trips[0]?.from || person.teamIds[0] || project.rootGroupId || project.id;
+    presence[person.id] = start;
+    places[start] = definition(start);
+    for (const trip of trips) {
+      places[trip.from] ??= definition(trip.from);
+      places[trip.to] ??= definition(trip.to);
+    }
+  }
+  if (hasTrips && !project.worldFiles?.Simfile) world.clock.sim_per_tick = DEFAULT_STREET_TICK;
+  const step = tickMinutes(world.clock);
+  const startMinute = project.liveSession?.startMinute ?? world.variables?.local_minute?.initial
+    ?? (hasTrips ? Math.max(0, earliest - Math.max(DEFAULT_STREET_LEAD_MINUTES, step * 2)) : 0);
+  if (hasTrips && !world.variables?.local_minute && !world.generators?.commute_clock) {
+    world.variables ??= {};
+    world.generators ??= {};
+    world.variables.local_minute = { scope: "global", initial: startMinute, range: "0..1440" };
+    world.generators.commute_clock = { kind: "deterministic", variable: "local_minute", set_eq: "mod(" + startMinute + " + t / 60, 1440)" };
+  }
+  Object.assign(world, { places, presence, routes: world.routes ?? {} });
+  return { startMinute, ticks: Math.max(30, Math.ceil(1440 / step)) };
+}
+
+function largestWalkComponent(links: readonly unknown[][]): number[] {
+  const adjacency = new Map<number, number[]>();
+  const add = (a: number, b: number): void => {
+    const list = adjacency.get(a);
+    if (list) list.push(b); else adjacency.set(a, [b]);
+  };
+  for (const link of links) {
+    const [from, to, section] = link;
+    if (typeof from !== "number" || typeof to !== "number") continue;
+    if (typeof section !== "string" || !section.startsWith("walk/")) continue;
+    add(from, to);
+    add(to, from);
+  }
+  const visited = new Set<number>();
+  let best: number[] = [];
+  for (const start of adjacency.keys()) {
+    if (visited.has(start)) continue;
+    const comp: number[] = [], queue = [start];
+    visited.add(start);
+    for (let i = 0; i < queue.length; i++) {
+      const node = queue[i]!;
+      comp.push(node);
+      for (const next of adjacency.get(node) ?? []) {
+        if (!visited.has(next)) { visited.add(next); queue.push(next); }
+      }
+    }
+    if (comp.length > best.length) best = comp;
+  }
+  return best;
+}
+
+function bindAllPlaceWalkNodes(world: LiveWorld, session: SessionSettings, streets: LiveStreets | undefined): void {
+  const nav = world.navigation;
+  const nodes = nav && Array.isArray(nav.nodes) ? (nav.nodes as number[][]) : undefined;
+  const links = nav?.links;
+  if (!nodes?.length || !links?.length || !streets) return;
+  const component = largestWalkComponent(links);
+  if (!component.length) return;
+  const used = new Set<number>();
+  for (const place of Object.values(world.places ?? {})) {
+    if (typeof place.at === "number") used.add(place.at);
+  }
+  for (const [placeId, place] of Object.entries(world.places ?? {})) {
+    if (place.at !== undefined) continue;
+    const anchor = session.anchors?.[placeId] || placeId;
+    const located = streets.locate(anchor, "");
+    const building = streets.city.buildings?.get(anchor);
+    const target = located.door ?? located.at ?? building?.entrance ?? building?.stay ?? building?.anchor;
+    if (!Array.isArray(target) || target.length < 3) continue;
+    const [tx = 0, ty = 0, tz = 0] = target;
+    let bestNode: number | undefined, bestDist = Infinity;
+    for (const nodeIdx of component) {
+      if (used.has(nodeIdx)) continue;
+      const pose = nodes[nodeIdx];
+      if (!pose) continue;
+      const dx = (pose[0] ?? 0) - tx, dy = (pose[1] ?? 0) - ty, dz = (pose[2] ?? 0) - tz;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < bestDist) { bestDist = d2; bestNode = nodeIdx; }
+    }
+    if (bestNode !== undefined) {
+      place.at = bestNode;
+      used.add(bestNode);
+    }
+  }
+}
+
+function worldModes(world: LiveWorld): string[] {
+  const modes = new Set<string>(["walk"]);
+  for (const service of Object.values(world.services ?? {})) {
+    if (typeof service.mode === "string" && service.mode) modes.add(service.mode.toLowerCase());
+  }
+  for (const route of Object.values(world.routes ?? {})) {
+    if (typeof route.mode === "string" && route.mode) modes.add(route.mode.toLowerCase());
+  }
+  return [...modes].sort();
+}
+
+/**
+ * Installs Simfile 0.2 `actors`, `policies`, `access`, `instruments.planner` and `movement.walk_speed`
+ * for all named residents in `project`, letting the route planner choose walk, bike or transit with transfers.
+ */
+export function installResidentGoals(
+  project: Society,
+  world: LiveWorld,
+  session: SessionSettings,
+  getStreets: LiveStreetsReader,
+): boolean {
+  if (!project.people.length) return false;
+  const streets = getStreets();
+  const streetScale = streets?.city.residentScale ?? 1;
+  const speedScale = worldUnitsPerMeter(streetScale);
+  const stepSeconds = tickMinutes(world.clock) * 60;
+
+  bindAllPlaceWalkNodes(world, session, streets);
+  if (world.navigation?.links?.length) {
+    world.navigation.foot_spacing ??= DEFAULT_FOOT_DIAMETER * streetScale;
+    world.navigation.foot_detail ??= "adaptive";
+  }
+
+  world.movement = { ...world.movement, walk_speed: Math.min(3, Math.max(0.3, round3(1.34 * speedScale))) };
+  const plannerId = "planner";
+  world.instruments = {
+    [plannerId]: { kind: "route_planner", latency: "5m", refresh: "30m" },
+    ...world.instruments,
+  };
+  world.access = {
+    ...world.access,
+    "resident-planner": {
+      senses: ["sense:agenda", "sense:here", `sense:instrument/${plannerId}`],
+      affordances: ["affordance:go"],
+    },
+  };
+  world.policies ??= {};
+  world.actors ??= {};
+  world.routes ??= {};
+
+  const sites = tripSites(project);
+  const people = [...project.people].sort((a, b) => a.id.localeCompare(b.id));
+  const bikeRouteKeys = new Map<string, string>();
+  let bikeSeq = 0;
+
+  // First pass: emit compact bicycle routes for residents whose preferences allow cycling.
+  const ensureBikeRoute = (from: string, to: string, actorId: string): void => {
+    if (!streets) return;
+    const key = from < to ? `${from}|${to}` : `${to}|${from}`;
+    if (bikeRouteKeys.has(key)) return;
+    const a = streets.locate(from, actorId), b = streets.locate(to, actorId);
+    if (!a?.siteId || !b?.siteId || a.offstage || b.offstage) return;
+    const routed = streets.router(a.siteId, b.siteId, "bicycle");
+    if (!routed?.length || !Number.isFinite(routed.length)) return;
+    const ticks = physicalTravelTicks(routed.length, "bicycle", stepSeconds, streetScale);
+    const id = `bike-${++bikeSeq}`;
+    bikeRouteKeys.set(key, id);
+    world.routes![id] = { from, to, mode: "bicycle", direction: "bidirectional", travel_ticks: ticks };
+  };
+
+  for (const person of people) {
+    const rawPrefs = personModePreferences(person, ["walk", "bicycle", "car", "bus", "tram", "subway", "train", "ferry"]);
+    if ((rawPrefs.bicycle ?? 0) <= 0) continue;
+    for (const trip of orderedTrips(person, sites, session.startMinute)) {
+      ensureBikeRoute(trip.from, trip.to, person.id);
+    }
+  }
+
+  const available = worldModes(world);
+  const policyIdByKey = new Map<string, string>();
+  const registerPolicy = (spec: SimPolicy): string => {
+    const key = JSON.stringify(spec);
+    const existing = policyIdByKey.get(key);
+    if (existing) return existing;
+    let id = "resident-transit";
+    for (let i = 2; Object.hasOwn(world.policies!, id); i++) id = `resident-transit-${i}`;
+    world.policies![id] = spec;
+    policyIdByKey.set(key, id);
+    return id;
+  };
+
+  const startMinute = session.startMinute;
+  for (const person of people) {
+    const trips = orderedTrips(person, sites, startMinute);
+    if (!trips.length) continue;
+    const modes = personModePreferences(person, available);
+    const policyId = registerPolicy({
+      kind: "goal_seeker",
+      estimate: "planner",
+      planner: plannerId,
+      margin: "4m",
+      learn: 0.5,
+      modes,
+      replan: true,
+    });
+
+    const goals: Record<string, unknown>[] = [];
+    let prevSimMin = 1;
+    for (let i = 0; i < trips.length; i++) {
+      const trip = trips[i]!;
+      const depOffset = (minutesOf(trip.departure) - startMinute + 1440) % 1440;
+      const travelAllowance = Math.max(15, trip.minutes);
+      const notBeforeMin = i === 0
+        ? Math.max(1, Math.min(depOffset, Math.max(1, depOffset - 15)))
+        : Math.max(prevSimMin + 2, depOffset - 2);
+      const byMin = Math.min(1435, Math.max(notBeforeMin + 5, depOffset + travelAllowance));
+      prevSimMin = byMin;
+      const goal: Record<string, unknown> = {
+        at: trip.to,
+        not_before: formatClock(notBeforeMin),
+        by: formatClock(byMin),
+        early: "20m",
+        late: "25m",
+        give_up: "2h",
+      };
+      if (i + 1 < trips.length) goal.stay = "5m";
+      goals.push(goal);
+    }
+
+    const actor: SimActor = {
+      policy: policyId,
+      access: "resident-planner",
+      walk_speed: Math.min(3, Math.max(0.3, round3(1.34 * speedScale))),
+      goals,
+    };
+    world.actors[person.id] = actor;
+  }
+
+  return true;
+}

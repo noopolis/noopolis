@@ -20,7 +20,11 @@ const districtNames = {
 };
 const worlds = ["amsterdam", "tokyo", "city", "metropolis", "roman-empire"];
 
-interface Compiled { simfile: string; warnings: string[]; session: { publicTransport?: { buses?: object; rail?: { mode?: string } } } }
+interface Compiled {
+  simfile: string;
+  warnings: string[];
+  session: { publicTransport?: { lines?: { mode: string }[]; buses?: object; rail?: { mode?: string } } };
+}
 function compiled(project: Society): Compiled {
   const files: ProjectFiles = compileProject(project, liveSessionFiles);
   const rawSession = Object.entries(files).find(([name]) => name.endsWith("live-session.json"))?.[1];
@@ -28,7 +32,7 @@ function compiled(project: Society): Compiled {
   const session = JSON.parse(String(rawSession)) as {
     world: string;
     warnings: string[];
-    publicTransport?: { buses?: object; rail?: { mode?: string } };
+    publicTransport?: { lines?: { mode: string }[]; buses?: object; rail?: { mode?: string } };
   };
   const simfile = files[session.world.startsWith("preview/") ? session.world : "preview/" + session.world] ?? files[session.world];
   assert.equal(typeof simfile, "string", "the session names its compiled Simfile");
@@ -79,7 +83,10 @@ test("Berlin declares six real districts, places with affordances, households an
   assert.equal(s.sceneRenderer, "berlin");
   assert.equal(s.behavior, "behavior/modern-city");
   assert.deepEqual(s.liveWeather, { mode: "climate", preset: "berlin" });
-  assert.deepEqual(s.liveSession?.publicTransport, { buses: {}, rail: { mode: "tram" } });
+  const lines = s.liveSession?.publicTransport?.lines ?? [];
+  assert.ok(lines.length >= 15, lines.length + " real Berlin lines");
+  for (const mode of ["train", "subway", "tram", "bus"])
+    assert.ok(lines.some((line) => line.mode === mode), "Berlin runs " + mode);
 });
 
 test("residents commute, eat out and go out across districts, with family, colleague and room ties", () => {
@@ -123,8 +130,12 @@ test("Berlin compiles in its own world under the 1 MB UTF-8 cap with no warnings
   const { simfile, warnings, session } = compiled(s);
   assert.deepEqual(warnings, []);
   assert.ok(utf8ByteLength(simfile) <= MAX_WORLD_UTF8_BYTES, utf8ByteLength(simfile) + " bytes");
-  assert.ok(session.publicTransport?.buses, "buses are enabled");
-  assert.equal(session.publicTransport?.rail?.mode, "tram", "trams are enabled");
+  const lines = session.publicTransport?.lines ?? [];
+  assert.ok(lines.length >= 15, "real Berlin transit lines are enabled");
+  assert.ok(lines.some((line) => line.mode === "train"), "S-Bahn lines are enabled");
+  assert.ok(lines.some((line) => line.mode === "subway"), "U-Bahn lines are enabled");
+  assert.ok(lines.some((line) => line.mode === "tram"), "tram lines are enabled");
+  assert.ok(lines.some((line) => line.mode === "bus"), "bus lines are enabled");
 });
 
 test("every other world relocates the same districts, households, places and residents, and lays them out anew", () => {

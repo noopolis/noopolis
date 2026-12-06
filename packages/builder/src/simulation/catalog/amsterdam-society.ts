@@ -3,6 +3,7 @@
 // coordinates: the Amsterdam world preset lays it out on the real map, and any other street world relocates it intact.
 import { applyBlueprint, minuteOf, teamFields } from "@noopolis/model";
 import type { OutdoorPlace, Person, Relation, Society, Team, Trip } from "@noopolis/model";
+import { cityTransitLineSpecs } from "../../worlds/contract/index.ts";
 import { amsterdamDistricts, amsterdamPlace, amsterdamPlaces, type AmsterdamPlace } from "./amsterdam-places.ts";
 import { amsterdamHouseholds, extendedFamilies, interests, type Household, type Resident } from "./amsterdam-residents.ts";
 
@@ -105,7 +106,8 @@ function resident(home: Household, [given, stage, role, place, mode, trait, shif
   const site = amsterdamPlace(place), child = stage === "C";
   const doing = child ? "goes to " + site.name : stage === "S" ? "studies at " + site.name : "works as " + role.toLowerCase() + " at " + site.name;
   const person: Person = {
-    id: slug(name), name, role, householdRole: child ? "child" : "adult", teamIds: [home.id, place], tools: [], traits: [trait],
+    id: slug(name), name, role, householdRole: child ? "child" : "adult", teamIds: [home.id, place], tools: [],
+    traits: mode === "Bicycle" ? [trait, "Bike lover"] : mode === "Tram" || mode === "Bus" ? [trait, "Transit commuter"] : [trait, "Never drives"],
     story: name + " lives with the " + home.surname + " household at " + home.address + " in " + area + " and " + doing +
       ". A favorite pastime is " + hobby + ".",
     goal: "This week, " + goal + ".",
@@ -139,7 +141,7 @@ export function amsterdamSociety(): Society {
   const s: Society = {
     id: "amsterdam", name: "Amsterdam", projectType: "society", description: "",
     // A minute a second: the real map is kilometres across, and in real time nothing moves before seven.
-    liveSession: { speed: 60, publicTransport: { buses: {}, rail: { mode: "tram" } } },
+    liveSession: { speed: 60, publicTransport: { lines: cityTransitLineSpecs("amsterdam") } },
     // Weather drawn from the climate calibrated to KNMI's Schiphol normals.
     liveWeather: { mode: "climate", preset: "amsterdam" },
     teams: [], people: [], relations: [], outdoorPlaces: [],

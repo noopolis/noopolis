@@ -2,6 +2,7 @@
 // rules (docs/cities.md). This is the configuration's schema and the projection every city shares; the map itself is
 // baked from OpenStreetMap beside it.
 import { z } from "zod";
+import { transitLineSpecSchema } from "../project/transit-lines.ts";
 
 export const CITY_FORMAT = "noopolis.city.v1";
 // Metres per scene unit, the same in every street world: a lot of 6 to 8 metres is 2.5 to 3.3 units.
@@ -155,6 +156,7 @@ export const cityDefinitionSchema = z.strictObject({
   transport: z.strictObject({
     tram: z.boolean(),
     bus: z.boolean(),
+    lines: z.array(transitLineSpecSchema).optional(),
     trains: z.strictObject({
       from: latLon, to: latLon, count: z.number().int().positive(), headway: z.number().positive(),
       terminus: z.boolean().optional(),

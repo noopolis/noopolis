@@ -159,7 +159,894 @@
         ["intercity", "sprinter", "high-speed", "sprinter"],
         ["sprinter", "high-speed", "sprinter", "intercity"]
       ]
-    }
+    },
+    "lines": [
+      {
+        "id": "s3",
+        "name": "S3 Stadtbahn",
+        "ref": "S3",
+        "mode": "train",
+        "colour": "#055A99",
+        "operator": "S-Bahn Berlin",
+        "stops": [
+          {
+            "id": "jannowitzbrucke",
+            "name": "Jannowitzbrücke"
+          },
+          {
+            "id": "alexanderplatz",
+            "name": "Alexanderplatz"
+          },
+          {
+            "id": "hackescher-markt",
+            "name": "Hackescher Markt"
+          },
+          {
+            "id": "friedrichstrasse",
+            "name": "Friedrichstraße"
+          },
+          {
+            "id": "hauptbahnhof",
+            "name": "Hauptbahnhof"
+          }
+        ],
+        "headway": {
+          "peak": 10,
+          "offPeak": 10,
+          "night": 20
+        },
+        "dwellSeconds": 25,
+        "hours": {
+          "from": "04:30",
+          "to": "01:30"
+        },
+        "speedKmh": 40,
+        "vehicleModel": "sbahn-br481",
+        "capacity": 400
+      },
+      {
+        "id": "s5",
+        "name": "S5 Stadtbahn",
+        "ref": "S5",
+        "mode": "train",
+        "colour": "#F25721",
+        "operator": "S-Bahn Berlin",
+        "stops": [
+          {
+            "id": "jannowitzbrucke",
+            "name": "Jannowitzbrücke"
+          },
+          {
+            "id": "alexanderplatz",
+            "name": "Alexanderplatz"
+          },
+          {
+            "id": "hackescher-markt",
+            "name": "Hackescher Markt"
+          },
+          {
+            "id": "friedrichstrasse",
+            "name": "Friedrichstraße"
+          },
+          {
+            "id": "hauptbahnhof",
+            "name": "Hauptbahnhof"
+          }
+        ],
+        "headway": {
+          "peak": 10,
+          "offPeak": 10,
+          "night": 20
+        },
+        "dwellSeconds": 25,
+        "hours": {
+          "from": "04:30",
+          "to": "01:30"
+        },
+        "speedKmh": 40,
+        "vehicleModel": "sbahn-br481",
+        "capacity": 400
+      },
+      {
+        "id": "s7",
+        "name": "S7 Stadtbahn",
+        "ref": "S7",
+        "mode": "train",
+        "colour": "#8070B7",
+        "operator": "S-Bahn Berlin",
+        "stops": [
+          {
+            "id": "jannowitzbrucke",
+            "name": "Jannowitzbrücke"
+          },
+          {
+            "id": "alexanderplatz",
+            "name": "Alexanderplatz"
+          },
+          {
+            "id": "hackescher-markt",
+            "name": "Hackescher Markt"
+          },
+          {
+            "id": "friedrichstrasse",
+            "name": "Friedrichstraße"
+          },
+          {
+            "id": "hauptbahnhof",
+            "name": "Hauptbahnhof"
+          }
+        ],
+        "headway": {
+          "peak": 10,
+          "offPeak": 10,
+          "night": 20
+        },
+        "dwellSeconds": 25,
+        "hours": {
+          "from": "04:30",
+          "to": "01:30"
+        },
+        "speedKmh": 40,
+        "vehicleModel": "sbahn-br481",
+        "capacity": 400
+      },
+      {
+        "id": "s1",
+        "name": "S1 Nord-Sued",
+        "ref": "S1",
+        "mode": "train",
+        "colour": "#D474AE",
+        "operator": "S-Bahn Berlin",
+        "stops": [
+          {
+            "id": "oranienburger-strasse",
+            "name": "Oranienburger Straße"
+          },
+          {
+            "id": "friedrichstrasse",
+            "name": "Friedrichstraße"
+          },
+          {
+            "id": "brandenburger-tor",
+            "name": "Brandenburger Tor"
+          },
+          {
+            "id": "potsdamer-platz",
+            "name": "Potsdamer Platz"
+          }
+        ],
+        "headway": {
+          "peak": 10,
+          "offPeak": 10,
+          "night": 20
+        },
+        "dwellSeconds": 25,
+        "hours": {
+          "from": "04:30",
+          "to": "01:30"
+        },
+        "speedKmh": 38,
+        "vehicleModel": "sbahn-br481",
+        "capacity": 400,
+        "underground": true
+      },
+      {
+        "id": "s2",
+        "name": "S2 Nord-Sued",
+        "ref": "S2",
+        "mode": "train",
+        "colour": "#018A47",
+        "operator": "S-Bahn Berlin",
+        "stops": [
+          {
+            "id": "oranienburger-strasse",
+            "name": "Oranienburger Straße"
+          },
+          {
+            "id": "friedrichstrasse",
+            "name": "Friedrichstraße"
+          },
+          {
+            "id": "brandenburger-tor",
+            "name": "Brandenburger Tor"
+          },
+          {
+            "id": "potsdamer-platz",
+            "name": "Potsdamer Platz"
+          }
+        ],
+        "headway": {
+          "peak": 10,
+          "offPeak": 10,
+          "night": 20
+        },
+        "dwellSeconds": 25,
+        "hours": {
+          "from": "04:30",
+          "to": "01:30"
+        },
+        "speedKmh": 38,
+        "vehicleModel": "sbahn-br481",
+        "capacity": 400,
+        "underground": true
+      },
+      {
+        "id": "u2",
+        "name": "U2 Mitte",
+        "ref": "U2",
+        "mode": "subway",
+        "colour": "#DA421E",
+        "operator": "BVG",
+        "stops": [
+          {
+            "id": "senefelderplatz",
+            "name": "Senefelderplatz"
+          },
+          {
+            "id": "rosa-luxemburg-platz",
+            "name": "Rosa-Luxemburg-Platz"
+          },
+          {
+            "id": "alexanderplatz",
+            "name": "Alexanderplatz"
+          },
+          {
+            "id": "klosterstrasse",
+            "name": "Klosterstraße"
+          },
+          {
+            "id": "markisches-museum",
+            "name": "Märkisches Museum"
+          },
+          {
+            "id": "spittelmarkt",
+            "name": "Spittelmarkt"
+          },
+          {
+            "id": "hausvogteiplatz",
+            "name": "Hausvogteiplatz"
+          },
+          {
+            "id": "stadtmitte",
+            "name": "Stadtmitte"
+          },
+          {
+            "id": "anton-wilhelm-amo-strasse",
+            "name": "Anton-Wilhelm-Amo-Straße"
+          },
+          {
+            "id": "potsdamer-platz",
+            "name": "Potsdamer Platz"
+          }
+        ],
+        "headway": {
+          "peak": 4,
+          "offPeak": 5,
+          "night": 15
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "04:30",
+          "to": "01:00"
+        },
+        "speedKmh": 32,
+        "vehicleModel": "yellow-tram",
+        "capacity": 320,
+        "underground": true
+      },
+      {
+        "id": "u5",
+        "name": "U5 Unter den Linden",
+        "ref": "U5",
+        "mode": "subway",
+        "colour": "#7E5330",
+        "operator": "BVG",
+        "stops": [
+          {
+            "id": "schillingstrasse",
+            "name": "Schillingstraße"
+          },
+          {
+            "id": "alexanderplatz",
+            "name": "Alexanderplatz"
+          },
+          {
+            "id": "rotes-rathaus",
+            "name": "Rotes Rathaus"
+          },
+          {
+            "id": "museumsinsel",
+            "name": "Museumsinsel"
+          },
+          {
+            "id": "unter-den-linden",
+            "name": "Unter den Linden"
+          },
+          {
+            "id": "brandenburger-tor",
+            "name": "Brandenburger Tor"
+          },
+          {
+            "id": "bundestag",
+            "name": "Bundestag"
+          },
+          {
+            "id": "hauptbahnhof",
+            "name": "Hauptbahnhof"
+          }
+        ],
+        "headway": {
+          "peak": 5,
+          "offPeak": 5,
+          "night": 15
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "04:30",
+          "to": "01:00"
+        },
+        "speedKmh": 34,
+        "vehicleModel": "yellow-tram",
+        "capacity": 350,
+        "underground": true
+      },
+      {
+        "id": "u6",
+        "name": "U6 Friedrichstrasse",
+        "ref": "U6",
+        "mode": "subway",
+        "colour": "#8C6DAB",
+        "operator": "BVG",
+        "stops": [
+          {
+            "id": "stadtmitte",
+            "name": "Stadtmitte"
+          },
+          {
+            "id": "unter-den-linden",
+            "name": "Unter den Linden"
+          },
+          {
+            "id": "friedrichstrasse",
+            "name": "Friedrichstraße"
+          },
+          {
+            "id": "oranienburger-tor",
+            "name": "Oranienburger Tor"
+          },
+          {
+            "id": "naturkundemuseum",
+            "name": "Naturkundemuseum"
+          }
+        ],
+        "headway": {
+          "peak": 4,
+          "offPeak": 5,
+          "night": 15
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "04:30",
+          "to": "01:00"
+        },
+        "speedKmh": 32,
+        "vehicleModel": "yellow-tram",
+        "capacity": 320,
+        "underground": true
+      },
+      {
+        "id": "u8",
+        "name": "U8 Alexanderplatz",
+        "ref": "U8",
+        "mode": "subway",
+        "colour": "#224F86",
+        "operator": "BVG",
+        "stops": [
+          {
+            "id": "heinrich-heine-strasse",
+            "name": "Heinrich-Heine-Straße"
+          },
+          {
+            "id": "jannowitzbrucke",
+            "name": "Jannowitzbrücke"
+          },
+          {
+            "id": "alexanderplatz",
+            "name": "Alexanderplatz"
+          },
+          {
+            "id": "weinmeisterstrasse",
+            "name": "Weinmeisterstraße"
+          },
+          {
+            "id": "rosenthaler-platz",
+            "name": "Rosenthaler Platz"
+          }
+        ],
+        "headway": {
+          "peak": 5,
+          "offPeak": 5,
+          "night": 15
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "04:30",
+          "to": "01:00"
+        },
+        "speedKmh": 32,
+        "vehicleModel": "yellow-tram",
+        "capacity": 320,
+        "underground": true
+      },
+      {
+        "id": "m1",
+        "name": "MetroTram M1",
+        "ref": "M1",
+        "mode": "tram",
+        "colour": "#BE1414",
+        "operator": "BVG",
+        "stops": [
+          {
+            "id": "am-kupfergraben",
+            "name": "Am Kupfergraben"
+          },
+          {
+            "id": "georgenstrasse-am-kupfergraben",
+            "name": "Georgenstraße/Am Kupfergraben"
+          },
+          {
+            "id": "s-u-friedrichstrasse",
+            "name": "S+U Friedrichstraße"
+          },
+          {
+            "id": "u-oranienburger-tor",
+            "name": "U Oranienburger Tor"
+          },
+          {
+            "id": "s-oranienburger-strasse",
+            "name": "S Oranienburger Straße"
+          },
+          {
+            "id": "monbijouplatz",
+            "name": "Monbijouplatz"
+          },
+          {
+            "id": "s-hackescher-markt",
+            "name": "S Hackescher Markt"
+          },
+          {
+            "id": "u-weinmeisterstrasse-gipsstrasse",
+            "name": "U Weinmeisterstraße/Gipsstraße"
+          },
+          {
+            "id": "u-rosenthaler-platz",
+            "name": "U Rosenthaler Platz"
+          }
+        ],
+        "headway": {
+          "peak": 5,
+          "offPeak": 10,
+          "night": 30
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 18,
+        "vehicleModel": "yellow-tram",
+        "capacity": 180
+      },
+      {
+        "id": "m4",
+        "name": "MetroTram M4",
+        "ref": "M4",
+        "mode": "tram",
+        "colour": "#BE1414",
+        "operator": "BVG",
+        "stops": [
+          {
+            "id": "mollstrasse-otto-braun-strasse",
+            "name": "Mollstraße/Otto-Braun-Straße"
+          },
+          {
+            "id": "mollstr-otto-braun-strasse",
+            "name": "Mollstr./Otto-Braun-straße"
+          },
+          {
+            "id": "u-alexanderplatz",
+            "name": "U Alexanderplatz"
+          },
+          {
+            "id": "spandauer-strasse-marienkirche",
+            "name": "Spandauer Straße/Marienkirche"
+          },
+          {
+            "id": "s-hackescher-markt",
+            "name": "S Hackescher Markt"
+          }
+        ],
+        "headway": {
+          "peak": 5,
+          "offPeak": 5,
+          "night": 30
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 18,
+        "vehicleModel": "yellow-tram",
+        "capacity": 180
+      },
+      {
+        "id": "m5",
+        "name": "MetroTram M5",
+        "ref": "M5",
+        "mode": "tram",
+        "colour": "#BE1414",
+        "operator": "BVG",
+        "stops": [
+          {
+            "id": "clara-jaschke-strasse",
+            "name": "Clara-Jaschke-Straße"
+          },
+          {
+            "id": "s-u-hauptbahnhof",
+            "name": "S+U Hauptbahnhof"
+          },
+          {
+            "id": "invalidenpark",
+            "name": "Invalidenpark"
+          },
+          {
+            "id": "u-naturkundemuseum",
+            "name": "U Naturkundemuseum"
+          },
+          {
+            "id": "hannoversche-strasse",
+            "name": "Hannoversche Straße"
+          },
+          {
+            "id": "s-oranienburger-strasse",
+            "name": "S Oranienburger Straße"
+          },
+          {
+            "id": "monbijouplatz",
+            "name": "Monbijouplatz"
+          },
+          {
+            "id": "s-hackescher-markt",
+            "name": "S Hackescher Markt"
+          },
+          {
+            "id": "spandauer-strasse-marienkirche",
+            "name": "Spandauer Straße/Marienkirche"
+          },
+          {
+            "id": "s-u-alexanderplatz",
+            "name": "S+U Alexanderplatz"
+          },
+          {
+            "id": "mollstrasse-otto-braun-strasse",
+            "name": "Mollstraße/Otto-Braun-Straße"
+          }
+        ],
+        "headway": {
+          "peak": 10,
+          "offPeak": 10,
+          "night": 30
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 18,
+        "vehicleModel": "yellow-tram",
+        "capacity": 180
+      },
+      {
+        "id": "m10",
+        "name": "MetroTram M10",
+        "ref": "M10",
+        "mode": "tram",
+        "colour": "#BE1414",
+        "operator": "BVG",
+        "stops": [
+          {
+            "id": "s-nordbahnhof",
+            "name": "S Nordbahnhof"
+          },
+          {
+            "id": "u-naturkundemuseum",
+            "name": "U Naturkundemuseum"
+          },
+          {
+            "id": "invalidenpark",
+            "name": "Invalidenpark"
+          },
+          {
+            "id": "s-u-hauptbahnhof",
+            "name": "S+U Hauptbahnhof"
+          }
+        ],
+        "headway": {
+          "peak": 5,
+          "offPeak": 5,
+          "night": 30
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 18,
+        "vehicleModel": "yellow-tram",
+        "capacity": 180
+      },
+      {
+        "id": "bus-100",
+        "name": "Bus 100",
+        "ref": "100",
+        "mode": "bus",
+        "colour": "#95276E",
+        "operator": "BVG",
+        "stops": [
+          {
+            "id": "s-u-alexanderplatz",
+            "name": "S+U Alexanderplatz"
+          },
+          {
+            "id": "spandauer-strasse-marienkirche",
+            "name": "Spandauer Straße/Marienkirche"
+          },
+          {
+            "id": "u-museumsinsel",
+            "name": "U Museumsinsel"
+          },
+          {
+            "id": "staatsoper",
+            "name": "Staatsoper"
+          },
+          {
+            "id": "u-unter-den-linden",
+            "name": "U Unter den Linden"
+          },
+          {
+            "id": "s-u-brandenburger-tor",
+            "name": "S+U Brandenburger Tor"
+          },
+          {
+            "id": "reichstag-bundestag",
+            "name": "Reichstag/Bundestag"
+          },
+          {
+            "id": "platz-der-republik",
+            "name": "Platz der Republik"
+          }
+        ],
+        "headway": {
+          "peak": 5,
+          "offPeak": 7.5
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:00",
+          "to": "00:30"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "double-decker-bus",
+        "capacity": 90
+      },
+      {
+        "id": "bus-200",
+        "name": "Bus 200",
+        "ref": "200",
+        "mode": "bus",
+        "colour": "#95276E",
+        "operator": "BVG",
+        "stops": [
+          {
+            "id": "mollstrasse-otto-braun-strasse",
+            "name": "Mollstraße/Otto-Braun-Straße"
+          },
+          {
+            "id": "s-u-alexanderplatz",
+            "name": "S+U Alexanderplatz"
+          },
+          {
+            "id": "spandauer-strasse-marienkirche",
+            "name": "Spandauer Straße/Marienkirche"
+          },
+          {
+            "id": "u-rotes-rathaus",
+            "name": "U Rotes Rathaus"
+          },
+          {
+            "id": "fischerinsel",
+            "name": "Fischerinsel"
+          },
+          {
+            "id": "u-spittelmarkt",
+            "name": "U Spittelmarkt"
+          },
+          {
+            "id": "jerusalemer-strasse",
+            "name": "Jerusalemer Straße"
+          },
+          {
+            "id": "u-stadtmitte",
+            "name": "U Stadtmitte"
+          },
+          {
+            "id": "leipziger-strasse-wilhelmstrasse",
+            "name": "Leipziger Straße/Wilhelmstraße"
+          },
+          {
+            "id": "s-u-potsdamer-platz",
+            "name": "S+U Potsdamer Platz"
+          },
+          {
+            "id": "varian-fry-strasse-potsdamer-platz",
+            "name": "Varian-Fry-Straße/Potsdamer Platz"
+          },
+          {
+            "id": "philharmonie",
+            "name": "Philharmonie"
+          }
+        ],
+        "headway": {
+          "peak": 7.5,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:00",
+          "to": "00:30"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "double-decker-bus",
+        "capacity": 90
+      },
+      {
+        "id": "bus-147",
+        "name": "Bus 147",
+        "ref": "147",
+        "mode": "bus",
+        "colour": "#95276E",
+        "operator": "BVG",
+        "stops": [
+          {
+            "id": "heinrich-heine-platz",
+            "name": "Heinrich-Heine-Platz"
+          },
+          {
+            "id": "heinrich-heine-strasse-annenstrasse",
+            "name": "Heinrich-Heine-Straße/Annenstraße"
+          },
+          {
+            "id": "u-markisches-museum",
+            "name": "U Märkisches Museum"
+          },
+          {
+            "id": "fischerinsel",
+            "name": "Fischerinsel"
+          },
+          {
+            "id": "neumannsgasse",
+            "name": "Neumannsgasse"
+          },
+          {
+            "id": "berliner-schloss",
+            "name": "Berliner Schloss"
+          },
+          {
+            "id": "werderscher-markt",
+            "name": "Werderscher Markt"
+          },
+          {
+            "id": "franzosische-strasse",
+            "name": "Französische Straße"
+          },
+          {
+            "id": "u-unter-den-linden",
+            "name": "U Unter den Linden"
+          },
+          {
+            "id": "s-u-friedrichstrasse",
+            "name": "S+U Friedrichstraße"
+          },
+          {
+            "id": "deutsches-theater",
+            "name": "Deutsches Theater"
+          },
+          {
+            "id": "schumannstrasse",
+            "name": "Schumannstraße"
+          },
+          {
+            "id": "charite-campus-mitte",
+            "name": "Charité - Campus Mitte"
+          },
+          {
+            "id": "invalidenpark",
+            "name": "Invalidenpark"
+          },
+          {
+            "id": "s-u-hauptbahnhof",
+            "name": "S+U Hauptbahnhof"
+          },
+          {
+            "id": "lydia-rabinowitsch-strasse",
+            "name": "Lydia-Rabinowitsch-Straße"
+          }
+        ],
+        "headway": {
+          "peak": 10,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "00:00"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "double-decker-bus",
+        "capacity": 75
+      },
+      {
+        "id": "bus-245",
+        "name": "Bus 245",
+        "ref": "245",
+        "mode": "bus",
+        "colour": "#95276E",
+        "operator": "BVG",
+        "stops": [
+          {
+            "id": "dorotheenstrasse-friedrichstrasse",
+            "name": "Dorotheenstraße/Friedrichstraße"
+          },
+          {
+            "id": "s-u-friedrichstrasse",
+            "name": "S+U Friedrichstraße"
+          },
+          {
+            "id": "deutsches-theater",
+            "name": "Deutsches Theater"
+          },
+          {
+            "id": "karlplatz",
+            "name": "Karlplatz"
+          },
+          {
+            "id": "futurium",
+            "name": "Futurium"
+          },
+          {
+            "id": "s-u-hauptbahnhof-washingtonplatz",
+            "name": "S+U Hauptbahnhof/Washingtonplatz"
+          },
+          {
+            "id": "katharina-paulus-strasse",
+            "name": "Katharina-Paulus-Straße"
+          }
+        ],
+        "headway": {
+          "peak": 10,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "00:30"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "double-decker-bus",
+        "capacity": 75
+      }
+    ]
   },
   "night": {
     "windows": [

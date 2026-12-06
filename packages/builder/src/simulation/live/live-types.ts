@@ -1,8 +1,9 @@
 // The shapes a live session exchanges: what the Simfile and Spawnfile browser engines report each tick,
 // the session input the builder prepares, and the frames the scene draws.
-import type { WeatherReading } from "@noopolis/model";
-import type { ResolvedCorridorTable, RoadChange } from "@noopolis/model";
-import type { LiveAgentVitals, LiveEconomySummary } from "../../worlds/contract/index.ts";
+import type { WeatherReading, ResolvedCorridorTable, RoadChange, TransitLineSpec } from "@noopolis/model";
+import type {
+  LiveAgentVitals, LiveEconomySummary, SessionTransitHubMeta, SessionTransitLineMeta,
+} from "../../worlds/contract/index.ts";
 
 // x, y, z and heading.
 export type Pose = number[];
@@ -186,8 +187,12 @@ export interface VehicleOwner { driver: string; mode: VehicleMode; id: string }
 export interface ParkedVehicle extends VehicleOwner { place: string | undefined }
 export interface VehiclePlan { moves: VehicleMove[]; parked: ParkedVehicle[] }
 
-// The public transport a session runs: a bus fleet, a rail line or both.
-export interface SessionTransport { buses?: { count?: number }; rail?: { mode: "bus" | "train" | "tram" } }
+// The public transport a session runs: a list of real lines, or legacy bus fleet and rail line.
+export interface SessionTransport {
+  lines?: TransitLineSpec[];
+  buses?: { count?: number };
+  rail?: { mode: "bus" | "train" | "tram" };
+}
 
 // live-session.json as the builder writes it.
 export interface SessionSettings {
@@ -209,6 +214,9 @@ export interface SessionSettings {
   // Each corridor class of the navigation graph: the modes that fit it and their rule (navigationCorridorClasses).
   corridors?: ResolvedCorridorTable;
   transitStopLabels?: Record<string, Record<string, string>>;
+  transitLines?: Record<string, SessionTransitLineMeta>;
+  transitHubs?: Record<string, SessionTransitHubMeta>;
+  transitStopPoses?: Record<string, Record<string, [number, number, number]>>;
   [key: string]: unknown;
 }
 
