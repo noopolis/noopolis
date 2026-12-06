@@ -59,7 +59,7 @@ const BRANDENBURGER_TOR: MapLandmark = {
 };
 
 const REICHSTAG_ROOMS: readonly (readonly (readonly [string, string])[])[] = [
-  [["office", "Fraktionsbuero"], ["meeting", "Westfoyer"], ["meeting", "Ostfoyer"], ["office", "Abgeordnetenbuero"]],
+  [["office", "Fraktionsbüro"], ["meeting", "Westfoyer"], ["meeting", "Ostfoyer"], ["office", "Abgeordnetenbüro"]],
   [["meeting", "Pressegalerie"], ["gallery", "Dachterrasse"], ["gallery", "Kuppelzugang"]],
 ];
 
@@ -71,7 +71,7 @@ const REICHSTAG: MapLandmark = {
     return {
       floors: [
         [room("council", "Plenarsaal", 3), room("meeting", "Westfoyer", 2), room("meeting", "Ostfoyer", 2)],
-        [room("meeting", "Besuchertribuene", 2), room("gallery", "Dachterrasse", 2)],
+        [room("meeting", "Besuchertribüne", 2), room("gallery", "Dachterrasse", 2)],
       ],
       spare: (floor, slot) => cycle(REICHSTAG_ROOMS[Math.min(floor, 1)]!)(floor, slot),
       storeys: 2, eave: REICHSTAG_CORNICE, axis, hall: { width: Math.min(14, gap), through },
@@ -162,7 +162,7 @@ const KONZERTHAUS: MapLandmark = {
     const axis: Point2 = v[0] > 0 ? v : [-v[0], -v[1]];
     return {
       floors: [
-        [room("lobby", "Vestibuel", 2), room("meeting", "Werner-Otto-Saal", 2)],
+        [room("lobby", "Vestibül", 2), room("meeting", "Werner-Otto-Saal", 2)],
         [room("theater", "Kleiner Saal", 2), room("breakroom", "Musikclub", 2)],
       ],
       spare: cycle([["meeting", "Probenraum"], ["storage", "Garderobe"], ["lobby", "Foyer"]]),

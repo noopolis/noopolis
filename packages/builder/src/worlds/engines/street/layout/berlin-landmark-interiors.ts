@@ -91,7 +91,7 @@ export function reichstagFixtures(frame: PlaceFrame): FloorFixtures[] {
 
   return [
     { faces: plenary.faces, labels: [{ name: "Plenarsaal", at: [midX, .9, midZ] }, { name: "Bundesadler", at: [midX + r * .72, 2.5, midZ] }] },
-    { faces: gallery.faces, labels: [{ name: "Besuchertribuene", at: [midX, 1.1, midZ + r * .78] }, { name: "Glaskuppel", at: [midX, 2.8, midZ] }] },
+    { faces: gallery.faces, labels: [{ name: "Besuchertribüne", at: [midX, 1.1, midZ + r * .78] }, { name: "Glaskuppel", at: [midX, 2.8, midZ] }] },
   ];
 }
 
@@ -183,7 +183,7 @@ export function rotesRathausFixtures(frame: PlaceFrame): FloorFixtures[] {
     }
   }
   return [
-    { faces: ground.faces, labels: [{ name: "Saeulenhalle", at: [midX, .9, midZ] }] },
+    { faces: ground.faces, labels: [{ name: "Säulenhalle", at: [midX, .9, midZ] }] },
     { faces: upper.faces, labels: [{ name: "Festsaal", at: [midX, 1.1, midZ] }, { name: "Senatssaal", at: [x0 + 2.5, 1.1, midZ] }] },
   ];
 }
@@ -238,8 +238,8 @@ export function konzerthausFixtures(frame: PlaceFrame): FloorFixtures[] {
     }
   }
   return [
-    { faces: ground.faces, labels: [{ name: "Vestibuel", at: [midX, .9, midZ] }] },
-    { faces: hall.faces, labels: [{ name: "Grosser Saal", at: [midX, 1.1, midZ] }, { name: "Konzertorgel", at: [stageX + 1.2, 2.9, midZ] }] },
+    { faces: ground.faces, labels: [{ name: "Vestibül", at: [midX, .9, midZ] }] },
+    { faces: hall.faces, labels: [{ name: "Großer Saal", at: [midX, 1.1, midZ] }, { name: "Konzertorgel", at: [stageX + 1.2, 2.9, midZ] }] },
   ];
 }
 
