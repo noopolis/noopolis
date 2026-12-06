@@ -260,7 +260,8 @@ const round4 = (v: number): number => Math.round(v * 10000) / 10000;
 const round6 = (v: number): number => Math.round(v * 1e6) / 1e6;
 
 /** Converts a 2D polyline segment into Simfile keyframes `[progress, x, y, z, heading]`. */
-export function buildCourse(points: readonly Point2[], y: number): number[][] {
+export function buildCourse(points: readonly Point2[], y: number | ((point: Point2) => number)): number[][] {
+  const heightOf = typeof y === "function" ? y : () => y;
   const clean: Point2[] = [points[0]!];
   for (let i = 1; i < points.length; i++) {
     const prev = clean.at(-1)!, cur = points[i]!;
@@ -269,7 +270,8 @@ export function buildCourse(points: readonly Point2[], y: number): number[][] {
   if (clean.length < 2) {
     const a = points[0]!, b = points.at(-1) ?? a;
     const h = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    return [[0, round4(a[0]), round4(y), round4(a[1]), round4(h)], [1, round4(a[0] + 0.05), round4(y), round4(a[1]), round4(h)]];
+    const ya = round4(heightOf(a));
+    return [[0, round4(a[0]), ya, round4(a[1]), round4(h)], [1, round4(a[0] + 0.05), ya, round4(a[1]), round4(h)]];
   }
   const cum: number[] = [0];
   for (let i = 1; i < clean.length; i++) {
@@ -283,11 +285,11 @@ export function buildCourse(points: readonly Point2[], y: number): number[][] {
     const heading = Math.atan2(b[1] - a[1], b[0] - a[0]);
     const rawProg = i === 0 ? 0 : i === clean.length - 1 ? 1 : round6(cum[i]! / total);
     if (rows.length && rawProg <= rows.at(-1)![0]!) continue;
-    rows.push([rawProg, round4(p[0]), round4(y), round4(p[1]), round4(heading)]);
+    rows.push([rawProg, round4(p[0]), round4(heightOf(p)), round4(p[1]), round4(heading)]);
   }
   if (rows.length < 2) {
     const p = clean[0]!;
-    rows.push([1, round4(p[0] + 0.05), round4(y), round4(p[1]), 0]);
+    rows.push([1, round4(p[0] + 0.05), round4(heightOf(p)), round4(p[1]), 0]);
   }
   rows[0]![0] = 0;
   rows[rows.length - 1]![0] = 1;

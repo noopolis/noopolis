@@ -5,6 +5,7 @@ import { RAIL_Y, ROAD_Y, TRACK_Y, WALK_Y, WATER_Y } from "./city-map-levels.ts";
 import {
   buildCourse, offsetPolyline, resolveCityTransit, sliceLineSegments, stitchCircuitPaths, type ResolvedTransitLine,
 } from "./city-transit-hubs.ts";
+import { viaductProfile } from "./city-transit-elevation.ts";
 import type { Point2 } from "./street-path-types.ts";
 import { transitSize, type TransitMode } from "./street-transit-fleet.ts";
 
@@ -199,6 +200,8 @@ export function installCityTransitLines(
     if (k < 2) continue;
     const serviceId = `line-${line.id}`;
     const y = elevationOf(line, line.underground ? undergroundIndex++ : 0);
+    const viaduct = viaductProfile(network.cityId, line, y);
+    const heightAt = viaduct ? viaduct.heightAt : y;
     const segments = sliceLineSegments(line.points, line.stops);
     const speedMps = (line.speedKmh * 1000) / 3600;
     const baseDwell = Math.max(1, Math.round(line.dwellSeconds / tickSeconds));
@@ -214,21 +217,23 @@ export function installCityTransitLines(
     }
     const circuit: CircuitEntry[] = [];
     for (let i = 0; i < k - 1; i++) {
-      const stop = line.stops[i]!, seg = offsetPolyline(segments[i]!, laneOffset);
+      const stop = line.stops[i]!, shifted = offsetPolyline(segments[i]!, laneOffset);
+      const seg = viaduct ? viaduct.densify(shifted) : shifted;
       const travelTicks = Math.max(2, Math.round((segmentLength(seg) * CITY_UNIT) / speedMps / tickSeconds));
       const dwellTicks = stop.dwellSeconds ? Math.max(1, Math.round(stop.dwellSeconds / tickSeconds)) : baseDwell;
       circuit.push({
         stopId: stop.id, name: stop.name, hubId: line.hubIds[i]!, at: stop.at,
-        dwellTicks, travelTicks, path: buildCourse(seg, y),
+        dwellTicks, travelTicks, path: buildCourse(seg, heightAt),
       });
     }
     for (let i = k - 1; i >= 1; i--) {
-      const stop = line.stops[i]!, seg = offsetPolyline([...segments[i - 1]!].reverse(), laneOffset);
+      const stop = line.stops[i]!, shifted = offsetPolyline([...segments[i - 1]!].reverse(), laneOffset);
+      const seg = viaduct ? viaduct.densify(shifted) : shifted;
       const travelTicks = Math.max(2, Math.round((segmentLength(seg) * CITY_UNIT) / speedMps / tickSeconds));
       const dwellTicks = stop.dwellSeconds ? Math.max(1, Math.round(stop.dwellSeconds / tickSeconds)) : baseDwell;
       circuit.push({
         stopId: i === k - 1 ? stop.id : `${stop.id}-r`, name: stop.name, hubId: line.hubIds[i]!, at: stop.at,
-        dwellTicks, travelTicks, path: buildCourse(seg, y),
+        dwellTicks, travelTicks, path: buildCourse(seg, heightAt),
       });
     }
 
@@ -265,7 +270,8 @@ export function installCityTransitLines(
     const poses: Record<string, [number, number, number]> = {};
     for (const entry of circuit) {
       labels[entry.stopId] = entry.name;
-      poses[entry.stopId] = [round4(entry.at[0]), round4(WALK_Y), round4(entry.at[1])];
+      const stopY = viaduct ? viaduct.heightAt(entry.at) : WALK_Y;
+      poses[entry.stopId] = [round4(entry.at[0]), round4(stopY), round4(entry.at[1])];
     }
     session.transitStopLabels[serviceId] = labels;
     session.transitStopPoses[serviceId] = poses;

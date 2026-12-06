@@ -336,8 +336,9 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     let body: TrafficBody | undefined;
     let riders: SeatedRider[] | undefined;
     const saddle = saddles[model];
-    const seats = !pose.underground && isEnclosedVehicle(model) ? vehicleSeats(model) : undefined;
-    const occupants = seats ? vehicleOccupants(model, pose, seats.length || 16) : [];
+    const enclosed = !pose.underground && isEnclosedVehicle(model);
+    const seats = enclosed ? vehicleSeats(model) : undefined;
+    const occupants = enclosed ? vehicleOccupants(model, pose, seats?.length || 16) : [];
     if (mode === "walk") {
       const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
         ? pose.posture : "standing";
