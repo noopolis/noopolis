@@ -90,8 +90,10 @@ function notify(prefs: UserPreferences): void {
 
 /** Reads the current user preferences, falling back cleanly when storage is absent or corrupted. */
 export function readPreferences(): UserPreferences {
+  // A change storage refused to write lives in memory and wins over what storage still reads back.
+  if (memoryFallback) return { ...memoryFallback };
   const { available, raw } = readRaw();
-  if (!available) return memoryFallback ? { ...memoryFallback } : { ...DEFAULT_PREFERENCES };
+  if (!available) return { ...DEFAULT_PREFERENCES };
   return parsePreferences(raw);
 }
 

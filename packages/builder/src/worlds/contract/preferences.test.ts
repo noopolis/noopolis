@@ -76,3 +76,16 @@ test("continues working in memory when storage throws or is unavailable", (t) =>
   assert.deepEqual(readPreferences(), { cameraTransition: "cut", showMinimap: false });
   assert.deepEqual(resetPreferences(), DEFAULT_PREFERENCES);
 });
+
+test("keeps an update in memory when storage reads but refuses writes", (t) => {
+  const readOnly: PreferenceStorage = {
+    getItem: () => null,
+    setItem: () => { throw new Error("QuotaExceededError"); },
+    removeItem: () => { throw new Error("SecurityError"); },
+  };
+  setPreferenceStorage(readOnly);
+  t.onTestFinished(() => { resetPreferences(); setPreferenceStorage(null); });
+
+  updatePreferences({ cameraTransition: "cut", showMinimap: false });
+  assert.deepEqual(readPreferences(), { cameraTransition: "cut", showMinimap: false });
+});
