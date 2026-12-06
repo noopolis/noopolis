@@ -1,6 +1,7 @@
 // Researched operator timetable metadata per city for scripts/city-transit-bake.ts.
 // Sources and service details are documented in docs/cities/<id>/transit.md.
 import type { BakedTransitHeadway, BakedTransitMode } from "../src/worlds/engines/street/layout/city-transit-format.ts";
+import { PARIS_TIMETABLES } from "./city-transit-timetables-paris.ts";
 
 export interface CityLineTimetable {
   /** OSM route tag(s) to match (e.g. ["light_rail", "train"] or ["tram"]). */
@@ -307,4 +308,5 @@ export const CITY_TIMETABLES: Readonly<Record<string, readonly CityLineTimetable
       speedKmh: 16, capacity: 85, vehicleModel: "at-bus",
     },
   ],
+  paris: PARIS_TIMETABLES,
 };
