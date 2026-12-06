@@ -2,7 +2,8 @@
 
 The bar a real-city world must meet, taken from what Amsterdam needed. A city is done when every item is
 checked, with a screenshot or a test as evidence. Skins stay looks only; layout is structure; behavior is
-configuration.
+configuration. A city is a folder of data ([cities.md](cities.md)); `pnpm city:verify <id>` checks every item a
+machine can check and lists the screenshots the rest need (`--browser` also runs the load budget tests).
 
 ## 1. Map, baked once
 

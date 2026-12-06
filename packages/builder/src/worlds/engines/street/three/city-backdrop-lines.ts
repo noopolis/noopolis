@@ -1,5 +1,5 @@
 // The linear solids of the Amsterdam backdrop: the low parapets along every bridge and the elms, and the ribbon edges
-// the ground (amsterdam-ground*.ts) and the street detail lay their strips along.
+// the ground (city-ground*.ts) and the street detail lay their strips along.
 import { BRIDGE_Y, GROUND_Y } from "../layout/city-map-levels.ts";
 import { WAY_BRIDGE, WAY_TUNNEL, type WayKind } from "../layout/city-map-format.ts";
 import type { MapWay } from "../layout/city-map-data.ts";

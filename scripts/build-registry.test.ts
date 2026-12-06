@@ -64,3 +64,17 @@ test("layout and blueprint entries join the model's rules: every street layout, 
   assert.deepEqual(blueprints.all.map((blueprint) => blueprint.id), ["city", "amsterdam", "berlin", "tokyo", "metropolis", "roman-empire"]);
   assert.deepEqual([blueprints.get("amsterdam")?.layout, blueprints.get("amsterdam")?.skin], ["amsterdam", "amsterdam"]);
 });
+
+test("each city folder holds its configuration, areas and baked map, naming registry entries that exist", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { parseCityAreas, parseCityDefinition, climatePreset } = await import("@noopolis/model");
+  const root = path.join(registryRoot, "cities"), refs = new Set(entries.map((entry) => entryRef(entry)));
+  for (const id of await readdir(root)) {
+    assert.deepEqual((await readdir(path.join(root, id))).sort(), ["areas.geo.json", "city.json", "map.json", "settled.json"], id);
+    const read = async (name: string): Promise<unknown> => JSON.parse(await readFile(path.join(root, id, name), "utf8"));
+    const city = parseCityDefinition(await read("city.json"), id);
+    parseCityAreas(await read("areas.geo.json"));
+    for (const ref of ["layout/" + city.layout, "skin/" + city.skin, "behavior/" + city.behavior]) assert.ok(refs.has(ref), id + " names " + ref);
+    assert.ok(climatePreset(city.climate), id + " names climate " + city.climate);
+  }
+});

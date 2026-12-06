@@ -14,6 +14,12 @@ are the source of truth. The zod schemas that check them live in
 | `behaviors/<slug>/` | behavior | How a world runs: `settings` with `travelModes`, line tuning per kind (`speed`, `dwell`, `fleet`), and optionally `modeShare`, `speedKmh`, `corridors` (a rule per corridor class and mode, optionally within `hours`) and `lines` (the corridor classes each line runs on). `modern-city` is today's defaults. |
 | `blueprints/<slug>/` | blueprint | A one-click world preset: one `layout`, one `skin` and optionally one `behavior`. Applying it sets them together; each stays editable apart. Its bundle must match the model's blueprint rule. |
 
+Beside the kinds, `cities/<id>/` holds a real city as data (docs/cities.md): `city.json` (map origin and clip,
+anchors, typologies, landmark builders, transport, night light, climate), `areas.geo.json` (extent, districts,
+neighbourhoods, landmarks) and the baked `map.json` and `settled.json`, which only the bake writes. A city is not a
+Library entry: worlds reach it through the layout its `city.json` names. `scripts/build-registry.test.ts` checks each
+city folder; `pnpm city:verify <id>` checks it against the fidelity checklist.
+
 Each entry folder holds `entry.json` (kind, slug, name, description, version,
 Library `order`, `tags`, the `skin` it is drawn in, optionally the `layout` it is
 laid out on (else the skin engine's default) and the `behavior` it runs by, and how
