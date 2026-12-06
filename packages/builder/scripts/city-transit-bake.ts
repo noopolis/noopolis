@@ -322,11 +322,12 @@ const json = JSON.stringify(output, null, 2) + "\n";
 await writeFile(new URL("transit.json", folder), json);
 
 // Sync the lightweight line metadata (without stops or polylines; those live in transit.json) into
-// city.json's `transport.lines` so societies know the city's lines synchronously without bloating the bundle.
+// city.json's `transport.lines` while preserving the file's existing formatting and compact arrays.
 const cityJsonUrl = new URL("city.json", folder);
-const cityRaw = JSON.parse(await readFile(cityJsonUrl, "utf8")) as Record<string, unknown>;
+const cityRawText = await readFile(cityJsonUrl, "utf8");
+const cityRaw = JSON.parse(cityRawText) as Record<string, unknown>;
 const transportRaw = (cityRaw["transport"] ?? {}) as Record<string, unknown>;
-transportRaw["lines"] = bakedLines.map((line) => ({
+const syncedLines = bakedLines.map((line) => ({
   id: line.id,
   name: line.name,
   ref: line.ref,
@@ -341,9 +342,18 @@ transportRaw["lines"] = bakedLines.map((line) => ({
   capacity: line.capacity,
   ...(line.underground ? { underground: true } : {}),
 }));
+transportRaw["lines"] = syncedLines;
 cityRaw["transport"] = transportRaw;
 parseCityDefinition(cityRaw, id);
-await writeFile(cityJsonUrl, JSON.stringify(cityRaw, null, 2) + "\n");
+const linesBlock = JSON.stringify(syncedLines, null, 2)
+  .split("\n")
+  .map((l, i) => (i === 0 ? l : `    ${l}`))
+  .join("\n");
+const updatedCityText = /"lines": \[[\s\S]*?\n {4}\]/.test(cityRawText)
+  ? cityRawText.replace(/"lines": \[[\s\S]*?\n {4}\]/, `"lines": ${linesBlock}`)
+  : cityRawText.replace(/("transport": \{[\s\S]*?)\n {2}\}/, `$1,\n    "lines": ${linesBlock}\n  }`);
+parseCityDefinition(JSON.parse(updatedCityText), id);
+await writeFile(cityJsonUrl, updatedCityText);
 
 console.log(`${id}: baked ${bakedLines.length} lines (${(json.length / 1024).toFixed(1)} KB)`);
 for (const line of bakedLines) {

@@ -44,6 +44,12 @@ export const CITY_TIMETABLES: Readonly<Record<string, readonly CityLineTimetable
       headway: { peak: 10, offPeak: 10, night: 20 }, dwellSeconds: 25, hours: { from: "04:30", to: "01:30" },
       speedKmh: 40, capacity: 400, vehicleModel: "sbahn-br481",
     },
+    {
+      osmRoutes: ["light_rail", "train"], ref: "S9", id: "s9", name: "S9 Stadtbahn", mode: "train",
+      colour: "#9A3052", operator: "S-Bahn Berlin",
+      headway: { peak: 20, offPeak: 20, night: 20 }, dwellSeconds: 25, hours: { from: "04:30", to: "01:30" },
+      speedKmh: 40, capacity: 400, vehicleModel: "sbahn-br481",
+    },
     // S-Bahn Berlin Nord-Sued tunnel (Nordbahnhof - Oranienburger Strasse - Friedrichstrasse - Brandenburger Tor - Potsdamer Platz)
     {
       osmRoutes: ["light_rail", "train"], ref: "S1", id: "s1", name: "S1 Nord-Sued", mode: "train",
@@ -102,6 +108,12 @@ export const CITY_TIMETABLES: Readonly<Record<string, readonly CityLineTimetable
       speedKmh: 18, capacity: 180, vehicleModel: "yellow-tram",
     },
     {
+      osmRoutes: ["tram"], ref: "M8", id: "m8", name: "MetroTram M8", mode: "tram",
+      colour: "#BE1414", operator: "BVG",
+      headway: { peak: 10, offPeak: 10, night: 30 }, dwellSeconds: 20, hours: { from: "00:00", to: "23:59" },
+      speedKmh: 18, capacity: 180, vehicleModel: "yellow-tram",
+    },
+    {
       osmRoutes: ["tram"], ref: "M10", id: "m10", name: "MetroTram M10", mode: "tram",
       colour: "#BE1414", operator: "BVG",
       headway: { peak: 5, offPeak: 5, night: 30 }, dwellSeconds: 20, hours: { from: "00:00", to: "23:59" },
@@ -113,6 +125,18 @@ export const CITY_TIMETABLES: Readonly<Record<string, readonly CityLineTimetable
       colour: "#95276E", operator: "BVG",
       headway: { peak: 5, offPeak: 7.5 }, dwellSeconds: 20, hours: { from: "05:00", to: "00:30" },
       speedKmh: 16, capacity: 90, vehicleModel: "double-decker-bus",
+    },
+    {
+      osmRoutes: ["bus"], ref: "120", id: "bus-120", name: "Bus 120", mode: "bus",
+      colour: "#95276E", operator: "BVG",
+      headway: { peak: 10, offPeak: 10 }, dwellSeconds: 20, hours: { from: "05:00", to: "00:30" },
+      speedKmh: 16, capacity: 75, vehicleModel: "double-decker-bus",
+    },
+    {
+      osmRoutes: ["bus"], ref: "123", id: "bus-123", name: "Bus 123", mode: "bus",
+      colour: "#95276E", operator: "BVG",
+      headway: { peak: 10, offPeak: 10 }, dwellSeconds: 20, hours: { from: "05:00", to: "00:30" },
+      speedKmh: 16, capacity: 75, vehicleModel: "double-decker-bus",
     },
     {
       osmRoutes: ["bus"], ref: "200", id: "bus-200", name: "Bus 200", mode: "bus",

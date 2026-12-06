@@ -3,15 +3,32 @@
 // behavior and lives here; how a service looks is the skin's (`transport.train.trains`).
 import type { RailService } from "@noopolis/model";
 import { sampledPath, StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
-import { landmarkTrackElevation } from "./city-map-landmarks.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { CITY_UNIT, WAY_SIDING, WAY_TUNNEL } from "./city-map-format.ts";
 import { TRACK_Y } from "./city-map-levels.ts";
 import { simplifyRuns } from "./city-map-simplify.ts";
 import { grandStation } from "./city-map-station.ts";
 import { cityById } from "./city-registry.ts";
-import type { Point3 } from "./street-path-types.ts";
+import { railElevationProfile } from "./city-transit-elevation.ts";
+import type { Point2, Point3 } from "./street-path-types.ts";
 import type { SceneryTrain } from "./street-router-types.ts";
+
+function elevatedTrainPath(map: CityMap, legs: readonly { from: Point3; to: Point3; length: number }[]) {
+  if (legs.length <= 1) return null;
+  const rawPts: Point2[] = [[legs[0]!.from[0], legs[0]!.from[2]], ...legs.map((edge): Point2 => [edge.to[0], edge.to[2]])];
+  const profile = railElevationProfile(map, rawPts, TRACK_Y);
+  if (!profile) return sampledPath(legs.map((edge) => ({ ...edge, mode: "train" })));
+  const pts = profile.densify(rawPts);
+  const elevated: { from: Point3; to: Point3; length: number; mode: string }[] = [];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!, b = pts[i]!;
+    const from: Point3 = [a[0], profile.heightAt(a), a[1]];
+    const to: Point3 = [b[0], profile.heightAt(b), b[1]];
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    elevated.push({ from, to, length, mode: "train" });
+  }
+  return sampledPath(elevated);
+}
 
 /** Up to the city's `count` through-routes (city.json `transport.trains`) between the track ends west of `from` and
  *  east of `to`, each on its own pair of end tracks, its services in the city's rotations: every service stops at the
@@ -28,22 +45,20 @@ export function passingTrains(map: CityMap): SceneryTrain[] {
   const toD = northSouth ? toPt[0] * ux + toPt[1] * uz : toPt[0];
   const runs = simplifyRuns(map.rails.filter((rail) => rail.kind === "rail" && !(rail.flags & (WAY_TUNNEL | WAY_SIDING))).map((rail) => rail.points), .2);
   const track = new StreetGraph(false, ["train"]);
-  const elev = landmarkTrackElevation(map);
-  const trackY = elev ? (x: number, z: number): number => elev(x, z) ?? TRACK_Y : (): number => TRACK_Y;
   for (const run of runs) for (let i = 1; i < run.length; i++) {
     const a = run[i - 1]!, b = run[i]!;
-    track.link([a[0], trackY(a[0], a[1]), a[1]], [b[0], trackY(b[0], b[1]), b[1]], "rail");
+    track.link([a[0], TRACK_Y, a[1]], [b[0], TRACK_Y, b[1]], "rail");
   }
   const ends = [...track.nodes.values()].filter((node) => node.out.size === 1).map((node) => node.at);
   const station = map.buildings.find(grandStation)?.centre;
-  if (config.terminus) return terminusTrains(track, ends, fromPt, toPt, count, config.headway, rotations);
+  if (config.terminus) return terminusTrains(map, track, ends, fromPt, toPt, count, config.headway, rotations);
   const west = ends.filter((p) => along(p) < fromD).sort((a, b) => along(a) - along(b));
   const east = ends.filter((p) => along(p) > toD).sort((a, b) => along(b) - along(a));
   const trains: SceneryTrain[] = [], used = new Set<Point3>();
   for (const from of west) for (const to of east) {
     if (trains.length >= count || used.has(from) || used.has(to)) continue;
     const legs = track.paths(from).to(to);
-    const path = legs && legs.length > 1 && sampledPath(legs.map((edge) => ({ ...edge, mode: "train" })));
+    const path = legs ? elevatedTrainPath(map, legs) : null;
     if (!path || path.length < 300) continue;
     used.add(from);
     used.add(to);
@@ -58,7 +73,7 @@ export function passingTrains(map: CityMap): SceneryTrain[] {
 
 // Dead-end terminus routes (Firenze SMN): each route enters from an outer throat end near `from` and runs into a
 // distinct platform buffer stop near `to`, then reverses back out along the same track after dwelling.
-function terminusTrains(track: StreetGraph, ends: readonly Point3[], fromRef: readonly [number, number], toRef: readonly [number, number],
+function terminusTrains(map: CityMap, track: StreetGraph, ends: readonly Point3[], fromRef: readonly [number, number], toRef: readonly [number, number],
   count: number, headway: number, rotations: readonly (readonly RailService[])[]): SceneryTrain[] {
   const dist = (p: Point3, ref: readonly [number, number]): number => Math.hypot(p[0] - ref[0], p[2] - ref[1]);
   const buffers = ends.filter((p) => dist(p, toRef) < 95).sort((a, b) => dist(a, toRef) - dist(b, toRef));
@@ -71,7 +86,7 @@ function terminusTrains(track: StreetGraph, ends: readonly Point3[], fromRef: re
     let chosen: ReturnType<typeof sampledPath> | null = null;
     for (const throat of throats) {
       const legs = track.paths(throat).to(buffer);
-      const path = legs && legs.length > 1 ? sampledPath(legs.map((edge) => ({ ...edge, mode: "train" }))) : null;
+      const path = legs ? elevatedTrainPath(map, legs) : null;
       if (path && path.length >= 130 && (!chosen || path.length > chosen.length)) chosen = path;
     }
     if (!chosen) continue;

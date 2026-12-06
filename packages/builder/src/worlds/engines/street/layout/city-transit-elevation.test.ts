@@ -4,28 +4,34 @@ import { parse } from "yaml";
 import { compileProject, validateSociety } from "@noopolis/model";
 import { amsterdamSociety, berlinSociety } from "../../../../simulation/catalog/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
+import { findHauptbahnhof, HBF_STADTBAHN_Y } from "./berlin-landmark-hauptbahnhof-frame.ts";
 import { cityMap } from "./city-map-data.ts";
-import { RAIL_Y, TRACK_Y } from "./city-map-levels.ts";
+import { GROUND_Y, RAIL_Y, TRACK_Y } from "./city-map-levels.ts";
 import { pointInRing } from "./city-map-plane.ts";
 import { grandStation } from "./city-map-station.ts";
+import { passingTrains } from "./city-map-trains.ts";
 
 interface ServiceDef {
   mode: string;
   stops: { id: string; path: number[][] }[];
 }
 
-test("Berlin Stadtbahn S3/S5/S7 run on top of viaduct buildings with zero clipping", () => {
+test("Berlin Stadtbahn S3/S5/S7/S9 clear viaduct roofs and match Hauptbahnhof +10 m deck with passingTrains", () => {
   const files = compileProject(validateSociety(berlinSociety()), liveSessionFiles);
   const world = parse(String(files["preview/Simfile"])) as { services?: Record<string, ServiceDef> };
   const map = cityMap("berlin");
+  const hbf = findHauptbahnhof(map)!;
+  const hbfDeckY = GROUND_Y + HBF_STADTBAHN_Y;
   const solidViaduct = map.buildings.filter((b) => !b.hidden && !b.outline && !grandStation(b) && (b.base ?? 0) <= 1.5);
 
-  for (const serviceId of ["line-s3", "line-s5", "line-s7"]) {
+  for (const serviceId of ["line-s3", "line-s5", "line-s7", "line-s9"]) {
     const svc = world.services?.[serviceId];
     assert.ok(svc, `missing ${serviceId}`);
     let maxY = 0;
     let clips = 0;
+    let hbfStopY = 0;
     for (const stop of svc.stops) {
+      if (stop.id === "hauptbahnhof") hbfStopY = stop.path[0]?.[2] ?? 0;
       for (let i = 0; i + 1 < stop.path.length; i++) {
         const a = stop.path[i]!;
         const b = stop.path[i + 1]!;
@@ -47,17 +53,41 @@ test("Berlin Stadtbahn S3/S5/S7 run on top of viaduct buildings with zero clippi
         }
       }
     }
-    assert.ok(maxY >= 5, `${serviceId} rises onto 5.0 viaduct arches (maxY=${maxY.toFixed(2)})`);
+    assert.ok(maxY >= 5, `${serviceId} rises onto viaduct arches (maxY=${maxY.toFixed(2)})`);
+    assert.ok(Math.abs(hbfStopY - hbfDeckY) < 0.1, `${serviceId} stops on Hauptbahnhof +10 m deck (${hbfStopY.toFixed(2)} vs ${hbfDeckY.toFixed(2)})`);
     assert.equal(clips, 0, `${serviceId} has ${clips} samples clipping through viaduct buildings`);
+  }
+
+  // Scenery passingTrains use the same unified elevation mechanism through Hauptbahnhof and the viaduct.
+  const trains = passingTrains(map);
+  assert.ok(trains.length >= 3);
+  for (const tr of trains) {
+    const stopPt = tr.path.atDistance(tr.stop).at;
+    assert.ok(Math.hypot(stopPt[0] - hbf.centre[0], stopPt[2] - hbf.centre[1]) < 80);
+    assert.ok(Math.abs(stopPt[1] - hbfDeckY) < 0.15, `${tr.id} matches Hauptbahnhof +10 m deck (${stopPt[1].toFixed(2)})`);
   }
 });
 
-test("Amsterdam ground-level trams remain at RAIL_Y", () => {
-  const files = compileProject(validateSociety(amsterdamSociety()), liveSessionFiles);
-  const world = parse(String(files["preview/Simfile"])) as { services?: Record<string, ServiceDef> };
-  const tram = world.services?.["line-tram-2"];
-  assert.ok(tram);
-  for (const stop of tram.stops) {
+test("Berlin ground trams at Invalidenstrasse and Amsterdam trams remain at RAIL_Y", () => {
+  const berlin = parse(String(compileProject(validateSociety(berlinSociety()), liveSessionFiles)["preview/Simfile"])) as {
+    services?: Record<string, ServiceDef>;
+  };
+  for (const id of ["line-m5", "line-m8", "line-m10"]) {
+    const tram = berlin.services?.[id];
+    assert.ok(tram, `missing ${id}`);
+    for (const stop of tram.stops) {
+      for (const wp of stop.path) {
+        assert.equal(wp[2], RAIL_Y, `${id} stays at RAIL_Y (${RAIL_Y})`);
+      }
+    }
+  }
+
+  const amsterdam = parse(String(compileProject(validateSociety(amsterdamSociety()), liveSessionFiles)["preview/Simfile"])) as {
+    services?: Record<string, ServiceDef>;
+  };
+  const tram2 = amsterdam.services?.["line-tram-2"];
+  assert.ok(tram2);
+  for (const stop of tram2.stops) {
     for (const wp of stop.path) {
       assert.equal(wp[2], RAIL_Y, `Amsterdam tram 2 stays at RAIL_Y (${RAIL_Y})`);
     }
