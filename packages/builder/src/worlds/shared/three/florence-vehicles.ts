@@ -1,9 +1,11 @@
-// Florence transit vehicles: Autolinee Toscane urban Mercedes-Benz Citaro bus and GEST AnsaldoBreda Sirio tram.
+// Florence transit vehicles: Autolinee Toscane urban Mercedes-Benz Citaro bus, compact electric
+// Linee C minibus (Rampini Ale EL class) and GEST AnsaldoBreda Sirio tram.
 // Local +X is the direction of travel, +Y up; every dimension is in the city's model metres.
 import { illuminated, type MeshSink } from "./city-mesh.ts";
 import { chrome, glass, profile, tyres, wheel, type Pair } from "./vehicle-parts.ts";
 
 const busSeatXs = [1.20, .54, -.12, -.78, -1.44];
+const minibusSeatXs = [.68, .08, -.52];
 const tramSeatXs = [1.18, .56, -.56, -1.18];
 
 const cabinFloor = "#2c393c";
@@ -26,6 +28,10 @@ const sirioRoofPod = "#8f8987";
 const busLength = 4.18;
 const busWidth = 1.12;
 const busHalf = busLength / 2;
+
+const minibusLength = 2.68;
+const minibusWidth = .90;
+const minibusHalf = minibusLength / 2;
 
 const tramHalf = 2.02;
 const tramWidth = .92;
@@ -102,6 +108,66 @@ export function atBusCanopy(m: MeshSink): void {
   m.box(-busHalf + .02, .70, 0, .025, .49, busWidth - .14, glass);
   m.box(0, 1.24, 0, busLength - .18, .04, busWidth - .16, busCobalt);
   m.box(-.45, 1.28, 0, 1.05, .09, .72, busPod);
+}
+
+function minibusRunningGear(m: MeshSink): void {
+  m.box(0, .12, 0, minibusLength - .14, .26, minibusWidth - .10, tyres);
+  for (const side of [-1, 1]) {
+    for (const axle of [-1, 1]) wheel(m, axle * minibusHalf * .62, .185, side * (minibusWidth / 2 - .05), .182, .11);
+    m.box(minibusHalf + .02, .38, side * .29, .04, .075, .14, illuminated("#fff0b0"));
+    m.box(-minibusHalf - .015, .39, side * .29, .03, .095, .10, "#c53838");
+    m.box(0, .56, side * (minibusWidth / 2 + .006), minibusLength - .16, .04, .015, busTeal);
+    m.box(-minibusHalf + .32, .40, side * (minibusWidth / 2 + .007), .11, .11, .015, sirioRed);
+  }
+  m.box(minibusHalf + .002, .94, 0, .038, .095, minibusWidth * .56, illuminated("#eabe73"));
+  m.box(-minibusHalf - .008, .44, 0, .015, .10, .10, sirioRed);
+}
+
+/** Closed Autolinee Toscane compact electric Linee C minibus for Florence's medieval ZTL streets. */
+export function atMinibus(m: MeshSink): void {
+  m.box(0, .24, 0, minibusLength, .36, minibusWidth, busWhite);
+  m.box(0, .60, 0, minibusLength - .06, .46, minibusWidth - .025, darkGlass);
+  m.box(0, 1.05, 0, minibusLength + .03, .11, minibusWidth + .03, busCobalt);
+  for (const side of [-1, 1]) {
+    const z = side * (minibusWidth / 2 - .012);
+    m.box(minibusHalf - .05, .60, z, .095, .46, .055, busCobalt);
+    m.box(-minibusHalf + .05, .60, z, .095, .46, .055, busWhite);
+    for (let x = -minibusHalf + .56; x < minibusHalf - .38; x += .68) {
+      m.box(x, .60, side * (minibusWidth / 2 - .004), .04, .46, .02, darkGlass);
+    }
+  }
+  minibusRunningGear(m);
+  m.box(-.16, 1.15, 0, .96, .085, .62, busTeal);
+}
+
+/** Open-cabin Autolinee Toscane electric Linee C minibus. */
+export function openAtMinibus(m: MeshSink): void {
+  m.box(0, .24, 0, minibusLength, .16, minibusWidth, busWhite);
+  m.box(0, .39, 0, minibusLength - .12, .03, minibusWidth - .10, cabinFloor);
+  m.box(minibusHalf - .055, .39, 0, .11, .22, minibusWidth, busWhite);
+  m.box(-minibusHalf + .055, .39, 0, .11, .22, minibusWidth, busWhite);
+  m.box(minibusHalf - .19, .41, 0, .22, .20, minibusWidth - .12, dashTone);
+  for (const side of [-1, 1]) {
+    m.box(0, .39, side * (minibusWidth / 2 - .035), minibusLength, .22, .07, busWhite);
+    m.box(minibusHalf - .05, .60, side * (minibusWidth / 2 - .028), .095, .46, .06, busCobalt);
+    m.box(-minibusHalf + .05, .60, side * (minibusWidth / 2 - .028), .095, .46, .06, busWhite);
+    m.box(0, 1.05, side * (minibusWidth / 2 - .035), minibusLength + .03, .10, .075, busCobalt);
+  }
+  m.box(minibusHalf - .035, 1.05, 0, .12, .10, minibusWidth + .03, busCobalt);
+  m.box(-minibusHalf + .035, 1.05, 0, .12, .10, minibusWidth + .03, busCobalt);
+  minibusRunningGear(m);
+  for (const x of minibusSeatXs) for (const z of [-.19, .19]) interiorSeat(m, x, .50, z, .22);
+}
+
+/** Translucent glazing and roof canopy drawn over riders inside openAtMinibus. */
+export function atMinibusCanopy(m: MeshSink): void {
+  for (const side of [-1, 1]) {
+    m.box(0, .61, side * (minibusWidth / 2 - .018), minibusLength - .12, .44, .022, glass);
+  }
+  m.box(minibusHalf - .018, .61, 0, .022, .44, minibusWidth - .12, glass);
+  m.box(-minibusHalf + .018, .61, 0, .022, .44, minibusWidth - .12, glass);
+  m.box(0, 1.09, 0, minibusLength - .14, .04, minibusWidth - .14, busCobalt);
+  m.box(-.16, 1.13, 0, .96, .085, .60, busTeal);
 }
 
 function sirioBellowsAndGear(m: MeshSink, open: boolean): void {

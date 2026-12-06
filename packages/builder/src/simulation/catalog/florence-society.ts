@@ -3,6 +3,7 @@
 // never coordinates: the Florence world preset lays it out on the real map, and any other street world relocates it.
 import { applyBlueprint, minuteOf, teamFields } from "@noopolis/model";
 import type { OutdoorPlace, Person, Relation, Society, Team, Trip } from "@noopolis/model";
+import { cityTransitLineSpecs } from "../../worlds/contract/index.ts";
 import { florenceDistricts, florencePlace, florencePlaces, type FlorencePlace } from "./florence-places.ts";
 import { extendedFamilies, florenceHouseholds, interests, type Household, type Resident } from "./florence-residents.ts";
 
@@ -110,7 +111,8 @@ function resident(home: Household, [given, stage, role, place, mode, trait, shif
   const site = florencePlace(place), child = stage === "C";
   const doing = child ? "goes to " + site.name : stage === "S" ? "studies at " + site.name : "works as " + role.toLowerCase() + " at " + site.name;
   const person: Person = {
-    id: slug(name), name, role, householdRole: child ? "child" : "adult", teamIds: [home.id, place], tools: [], traits: [trait],
+    id: slug(name), name, role, householdRole: child ? "child" : "adult", teamIds: [home.id, place], tools: [],
+    traits: mode === "Bicycle" ? [trait, "Bike lover"] : mode === "Tram" || mode === "Bus" ? [trait, "Transit commuter"] : [trait, "Never drives"],
     story: name + " lives with the " + home.surname + " household at " + home.address + " in " + area + " and " + doing +
       ". A favorite pastime is " + hobby + ".",
     goal: "This week, " + goal + ".",
@@ -144,7 +146,7 @@ export function florenceSociety(): Society {
   const s: Society = {
     id: "florence", name: "Florence", projectType: "society", description: "",
     // A minute a second: the real map spans the historic centre across the Arno.
-    liveSession: { speed: 60, publicTransport: { buses: {}, rail: { mode: "tram" } } },
+    liveSession: { speed: 60, publicTransport: { lines: cityTransitLineSpecs("florence") } },
     liveWeather: { mode: "climate", preset: "florence" },
     teams: [], people: [], relations: [], outdoorPlaces: [],
     polities: [{ id: polityId, name: "Comune di Firenze" }],
