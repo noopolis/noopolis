@@ -58,7 +58,7 @@ test("home and library pass axe", options, async (t) => {
   await page.getByRole("heading", { name: "Welcome to Noopolis" }).waitFor();
   assert.deepEqual(await violations(page), []);
   await page.goto(app.href + "?page=library");
-  await page.getByRole("button", { name: /Visual skins/ }).waitFor();
+  await page.getByRole("button", { name: /Worlds/ }).waitFor();
   assert.deepEqual(await violations(page), []);
 });
 
@@ -77,6 +77,10 @@ test("the world, its trends, Add dock, outline and session panels, and the canva
   await page.getByRole("button", { name: "Show session activity" }).click();
   await page.getByRole("region", { name: "Session activity" }).waitFor();
   assert.deepEqual(await violations(page), [], "session activity");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.locator("dialog[open]").getByRole("heading", { name: "Settings" }).waitFor();
+  assert.deepEqual(await violations(page), [], "settings dialog");
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Canvas", exact: true }).click();
   await page.locator(".viewport").waitFor();
   await page.locator(".group-title").first().click();
@@ -114,7 +118,7 @@ test("light mode applies cleanly and passes axe on world, home and library", opt
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
   assert.deepEqual(await violations(page), [], "light home");
   await page.goto(app.href + "?page=library");
-  await page.getByRole("button", { name: /Visual skins/ }).waitFor();
+  await page.getByRole("button", { name: /Worlds/ }).waitFor();
   assert.deepEqual(await violations(page), [], "light library");
   await page.evaluate(() => {
     localStorage.setItem("noopolis:theme", "dark");
