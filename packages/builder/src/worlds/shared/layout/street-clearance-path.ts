@@ -53,7 +53,18 @@ function stations(path: SampledPath, fromDoor: boolean | number | undefined, toD
       end = round(progress(metres), pScale);
     }
     if (!leg.curve) {
-      const heading = Math.atan2(leg.to[2] - leg.from[2], leg.to[0] - leg.from[0]);
+      const heading = leg.heading ?? Math.atan2(leg.to[2] - leg.from[2], leg.to[0] - leg.from[0]);
+      const prev = rows.at(-1);
+      if (prev && Math.abs(yaw(prev[4]!, heading)) > Math.PI / 2 &&
+          Math.hypot(leg.from[0] - prev[1]!, leg.from[2] - prev[3]!) < 0.01) {
+        // Pivot in place in the clear apron before backing straight into a perpendicular stall.
+        const base = progress(begin), next = progress(metres), turnSpan = Math.min((next - base) * 0.2, 0.002);
+        const steps = 4, delta = yaw(prev[4]!, heading);
+        for (let s = 1; s <= steps; s++)
+          add(base + (turnSpan * s) / steps, pose(leg.from, s === steps ? heading : yaw(0, prev[4]! + (delta * s) / steps)));
+        add(next, pose(leg.to, heading));
+        continue;
+      }
       add(progress(begin), pose(leg.from, heading));
       add(progress(metres), pose(leg.to, heading));
       continue;

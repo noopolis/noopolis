@@ -34,10 +34,14 @@ interface Candidate { ride: Point3; access: number; id?: string }
 const coord = (p: Point3) => Math.round(p[0] * 10000) + "/" + Math.round(p[2] * 10000);
 const feet = (legs: StreetEdge[]): RoadLeg[] => legs.map((e) => ({ ...e, mode: "walk" }));
 
-function maneuver(points: Point3[], mode: string): RoadLeg[] {
+function maneuver(points: Point3[], mode: string, parkedHeading?: number): RoadLeg[] {
   return points.slice(1).map((to, i) => {
     const from = points[i]!;
-    return { from, to, mode, surface: "parking", length: Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) };
+    const dir = Math.atan2(to[2] - from[2], to[0] - from[0]);
+    const heading = i === points.length - 2 && parkedHeading !== undefined && Math.cos(dir - parkedHeading) < -0.5
+      ? parkedHeading : undefined;
+    return { from, to, mode, surface: "parking", length: Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]),
+      ...(heading !== undefined && { heading }) };
   });
 }
 
@@ -145,7 +149,7 @@ export function createStreetRouter(city: RouterCity): StreetRoute {
       const exit = from(network.walk, bBay.at).to(b.walk);
       if (!access || !street || !exit) return null;
       return sampledPath([...feet(access), ...maneuver(aBay.departure, mode),
-        ...street.map(e => ({ ...e, mode })), ...maneuver(bBay.approach, mode), ...feet(exit)]);
+        ...street.map(e => ({ ...e, mode })), ...maneuver(bBay.approach, mode, bBay.heading), ...feet(exit)]);
     }
     const arrive = from(network.walk, b.walk);
     const transit = network.stops[mode];

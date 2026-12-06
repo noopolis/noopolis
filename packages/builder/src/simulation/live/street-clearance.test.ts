@@ -233,4 +233,5 @@ test("bicycles emit slim road clearance bodies and reserve parked slots at origi
   assert.ok(slots && slots[home] && slots[office] && slots[home] !== slots[office]);
   assert.deepEqual(body.at, clearance.path[0]?.slice(1));
   assert.deepEqual(clearance.path.at(-1)?.slice(1), clearance.reverse_path[0]?.slice(1));
+  assert.deepEqual(clearance.reverse_path.at(-1)?.slice(1), body.at);
 });
