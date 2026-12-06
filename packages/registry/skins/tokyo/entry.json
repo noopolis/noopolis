@@ -61,6 +61,10 @@
     },
     "tram": {
       "name": "Toden tram"
+    },
+    "subway": {
+      "name": "Metro",
+      "color": "#009bbf"
     }
   },
   "networks": {},

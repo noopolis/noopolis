@@ -90,12 +90,16 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
     const id = transportKindOf(mode);
     return (id && transport[id]?.name) || mode;
   };
+  const lineColor = (mode: string): string | undefined => {
+    const id = transportKindOf(mode);
+    return id ? transport[id]?.color : undefined;
+  };
   if (!build) return undefined;
   const sceneSteps = build;
   function* inSteps(project: Society, furniture?: boolean, includeDistricts?: boolean): WorkSteps<DrawnStreetScene> {
     const inventory = new Set<string>();
     const dressing: StreetDressing = { ...streetLettering, networks: skin.networks ?? {}, furniture: skin.furniture, places: skin.places, architecture,
-      inventory, lineName, roofName: (solids, place) => { mountRoofName(solids, place, architecture); } };
+      inventory, lineName, lineColor, roofName: (solids, place) => { mountRoofName(solids, place, architecture); } };
     const teams = new Map(project.teams.map(team => [team.id, team]));
     const districtArt = new Map<string, StreetDressing>();
     const localSkin = (id: string) => {

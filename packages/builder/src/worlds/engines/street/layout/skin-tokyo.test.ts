@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { rendererRegistry } from "@noopolis/model";
 import { registryWorld } from "../../../../simulation/catalog/index.ts";
+import { citySolids } from "../../../shared/layout/city-solids.ts";
 import { skins } from "../../../contract/index.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import { neighborhoodScene } from "./street-models.ts";
+import { furnishPlacedStop } from "./street-transit-furniture.ts";
 import { TOKYO_CROSSING, TOKYO_ROAD, TOKYO_TENJI, TOKYO_YAMANOTE_GREEN } from "./skin-tokyo.ts";
 
 const baseDressing: StreetDressing = { roofName() {}, parkName() {}, boardName() {} };
@@ -26,6 +28,30 @@ test("tokyo skin resolves cleanly in model and registry catalog with Japanese vo
   assert.equal(skin.vocabulary["district"], "ward");
   assert.equal(skin.places["police-station"]?.name, "Koban");
   assert.equal(skin.transport["train"]?.name, "JR & Shinkansen");
+  assert.equal(skin.transport["subway"]?.name, "Metro");
+  assert.equal(skin.transport["subway"]?.color, "#009bbf");
+});
+
+test("subway entrance label and accent colour come from skin transport dressing, not architecture checks", () => {
+  const boards: string[] = [];
+  const dressed = citySolids();
+  furnishPlacedStop(dressed, [0, 0], [0, 1], [0, 0, 0], [0, 0, 1], "subway", "shelter", 1, "sub-dressed", {
+    ...baseDressing,
+    boardName(_sink, name) { boards.push(name); },
+    lineName: (mode) => (mode === "subway" ? "Metro" : mode),
+    lineColor: (mode) => (mode === "subway" ? "#009bbf" : undefined),
+  });
+  assert.ok(boards.includes("METRO"), "subway shelter reads METRO from dressing.lineName");
+  assert.ok(dressed.faces.some((f) => f.paint.css === hexCss("#009bbf")), "subway shelter reads accent colour from dressing.lineColor");
+
+  const archOnlyBoards: string[] = [];
+  const archOnly = citySolids();
+  furnishPlacedStop(archOnly, [0, 0], [0, 1], [0, 0, 0], [0, 0, 1], "subway", "shelter", 1, "sub-arch", {
+    ...tokyoDressing,
+    boardName(_sink, name) { archOnlyBoards.push(name); },
+  });
+  assert.ok(archOnlyBoards.includes("SUBWAY"), "without lineName, subway shelter falls back to SUBWAY even for tokyo architecture");
+  assert.ok(!archOnly.faces.some((f) => f.paint.css === hexCss("#009bbf")), "without lineColor, subway shelter does not hardcode Tokyo teal");
 });
 
 test("tokyo skin paints distinct Japanese facades, kanban signs, chochin lanterns and street palette without shifting layout", () => {

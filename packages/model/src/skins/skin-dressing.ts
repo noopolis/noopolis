@@ -154,6 +154,7 @@ export type TrainModel = (typeof trainModels)[number];
 // railway kind may also name the train sets drawn for each service class, taken in turn by the trains of that class.
 export const transportDressingSchema = z.strictObject({
   name: z.string().min(1),
+  color: z.string().regex(/^#[0-9a-f]{6}$/, "Write a transport colour as #rrggbb.").optional(),
   model: z.enum(vehicleModels).optional(),
   trains: z.partialRecord(z.enum(railServices), z.array(z.enum(trainModels)).min(1)).optional(),
 });

@@ -43,7 +43,7 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
   const florence = dressing?.architecture === "florence";
   const berlin = dressing?.architecture === "berlin";
   const paris = dressing?.architecture === "paris";
-  const m = citySolids(), accent = (mode === "subway" ? (tokyo ? "#009bbf" : colors["subway"])
+  const m = citySolids(), accent = (mode === "subway" ? (dressing?.lineColor?.(mode) ?? colors["subway"])
     : berlin ? BERLIN_BVG_YELLOW : amsterdam ? AMSTERDAM_GVB_BLUE
     : florence ? (mode === "bus" ? FLORENCE_BUS_BLUE : FLORENCE_TRAM_RED)
     : paris ? PARIS_IDFM_BLUE
@@ -51,7 +51,8 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
     steel = berlin ? BERLIN_IRON : amsterdam ? "#2c3640" : florence ? "#353436" : paris ? PARIS_VERT_WAGON : tokyo ? "#47525c" : "#4c6267",
     ivory = amsterdam ? AMSTERDAM_GVB_WHITE : florence ? FLORENCE_BUS_WHITE : paris ? "#eef0f2" : tokyo ? TOKYO_YAMANOTE_SILVER : "#f1deb3";
   const rail = mode !== "bus" && mode !== "subway", width = rail ? (mode === "train" ? 5.4 : 4.05) : 2.6;
-  const name = mode === "subway" ? (tokyo ? "METRO" : "SUBWAY") : (dressing?.lineName?.(mode) ?? mode).toUpperCase() + " STATION";
+  const label = (dressing?.lineName?.(mode) ?? mode).toUpperCase();
+  const name = mode === "subway" ? label : label + " STATION";
   if (entrance) {
     if (paris) {
       drawParisMetroEntrance(m, mode, dressing);
