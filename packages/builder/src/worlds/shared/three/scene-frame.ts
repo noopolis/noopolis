@@ -37,6 +37,12 @@ export interface BodyBatch {
   bodies: readonly BodyInstance[];
 }
 
+// Flat packed far-walker dot instances (DOT_INSTANCE_FLOATS per dot) drawn in one instanced call.
+export interface DotDraw {
+  readonly data: Float32Array;
+  readonly count: number;
+}
+
 // A weather stream: seven floats per vertex (x, y, z, r, g, b, coverage), the first `count` active.
 // `version` changes when the stream is rewritten. `indices` (relative to a batch's base) order the
 // blended particles back to front.
@@ -115,6 +121,7 @@ export interface SceneFrame {
   base: LayerDraw | null;
   districts: DistrictDraw | null;
   traffic: readonly BodyBatch[];
+  dots?: DotDraw | null | undefined;
   layers: readonly LayerDraw[];
   atmosphere: Atmosphere | null;
 }

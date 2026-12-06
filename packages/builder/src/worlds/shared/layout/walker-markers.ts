@@ -1,0 +1,137 @@
+// Pure LOD, group colour and non-colour shape cues for far-distance walkers.
+// Below WALKER_FAR_FULL_PX, walkers draw as constant-screen-size dots (2 to 4 CSS px);
+// between WALKER_FAR_FULL_PX and WALKER_NEAR_FULL_PX they crossfade smoothly to 3D robots.
+import { personColor, type Society } from "@noopolis/model";
+import { smooth } from "../../contract/live-frame.ts";
+import { screenToPlane, type AxisView } from "./scene-camera.ts";
+
+export type GroupColorKey = "blue" | "coral" | "green" | "gold";
+
+// Standing robot screen height thresholds in CSS pixels (1.2 * scale * camera.scale).
+export const WALKER_FAR_FULL_PX = 2.5;
+export const WALKER_NEAR_FULL_PX = 5.0;
+
+// Constant screen diameters in CSS pixels (within the 2 to 4 px budget).
+export const CROWD_DOT_PX = 3.0;
+export const NAMED_DOT_PX = 4.0;
+
+// Floats packed per far-walker dot instance: x, y, z, sizePx, r, g, b, alpha, shape, ring.
+export const DOT_INSTANCE_FLOATS = 10;
+
+// CVD-safe group RGB values mirroring ui/colors.css (--group-blue/coral/green/gold).
+export const GROUP_MARKER_RGB: Readonly<Record<GroupColorKey, readonly [number, number, number]>> = {
+  blue: [0x8d / 255, 0xa8 / 255, 0xeb / 255],
+  coral: [0xee / 255, 0x8c / 255, 0x80 / 255],
+  green: [0x72 / 255, 0xe5 / 255, 0xcc / 255],
+  gold: [0xf5 / 255, 0xc9 / 255, 0x65 / 255],
+};
+
+// Non-colour shape cue paired with each group colour: 0 circle, 1 diamond, 2 rounded square, 3 triangle.
+export const GROUP_MARKER_SHAPE: Readonly<Record<GroupColorKey, number>> = {
+  blue: 0,
+  coral: 1,
+  green: 2,
+  gold: 3,
+};
+
+const GROUP_KEYS: readonly GroupColorKey[] = ["coral", "gold", "green", "blue"];
+
+export interface WalkerLod {
+  readonly dotAlpha: number;
+  readonly robotAlpha: number;
+}
+
+/** Crossfade opacities between a far screen-space dot and a 3D robot for a given robot CSS height. */
+export function walkerLod(robotPixels: number): WalkerLod {
+  if (!Number.isFinite(robotPixels) || robotPixels <= WALKER_FAR_FULL_PX) {
+    return { dotAlpha: 1, robotAlpha: 0 };
+  }
+  if (robotPixels >= WALKER_NEAR_FULL_PX) {
+    return { dotAlpha: 0, robotAlpha: 1 };
+  }
+  const t = smooth(WALKER_FAR_FULL_PX, WALKER_NEAR_FULL_PX, robotPixels);
+  return { dotAlpha: 1 - t, robotAlpha: t };
+}
+
+export function normalizeGroupColor(color: string | undefined): GroupColorKey {
+  if (color === "blue" || color === "coral" || color === "green" || color === "gold") return color;
+  return "gold";
+}
+
+function hashKey(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** Maps a Simfile cohort id (e.g. "day-workers-planner") to one of the four CVD-safe group colours. */
+export function cohortGroupColor(cohortId: string): GroupColorKey {
+  const base = cohortId.replace(/-(?:planner|habit)(?:-[a-z0-9-]+)?$/u, "");
+  if (base.includes("student") || base.includes("school")) return "green";
+  if (base.includes("hospitality") || base.includes("evening") || base.includes("night")) return "gold";
+  if (base.includes("regular") || base.includes("tourist") || base.includes("visitor") || base.includes("resident")) return "blue";
+  if (base.includes("worker") || base.includes("commuter") || base.includes("office")) return "coral";
+  return GROUP_KEYS[hashKey(base) % GROUP_KEYS.length] ?? "coral";
+}
+
+/** Precomputes each named person's group colour from their society teams. */
+export function projectWalkerGroups(project: Pick<Society, "people" | "teams">): ReadonlyMap<string, GroupColorKey> {
+  const map = new Map<string, GroupColorKey>();
+  for (const person of project.people) {
+    map.set(person.id, normalizeGroupColor(personColor(project as Society, person)));
+  }
+  return map;
+}
+
+/** Group colour for any agent id: named person from their team, or cohort member from their cohort prefix. */
+export function walkerGroupColor(id: string, namedGroups: ReadonlyMap<string, GroupColorKey>): GroupColorKey {
+  const dot = id.indexOf(".");
+  if (dot > 0) return cohortGroupColor(id.slice(0, dot));
+  return namedGroups.get(id) ?? "gold";
+}
+
+/**
+ * Visible world XZ bounding box on a horizontal ground plane, padded in world units.
+ * Used to cull crowd placement and street polylines before generating instances.
+ */
+export function visibleGroundBounds(
+  camera: AxisView,
+  groundY = 0,
+  pad = 8,
+): readonly [minX: number, maxX: number, minZ: number, maxZ: number] {
+  const c0 = screenToPlane(camera, 0, 0, groundY);
+  const c1 = screenToPlane(camera, camera.w, 0, groundY);
+  const c2 = screenToPlane(camera, camera.w, camera.h, groundY);
+  const c3 = screenToPlane(camera, 0, camera.h, groundY);
+  const minX = Math.min(c0[0], c1[0], c2[0], c3[0]) - pad;
+  const maxX = Math.max(c0[0], c1[0], c2[0], c3[0]) + pad;
+  const minZ = Math.min(c0[2], c1[2], c2[2], c3[2]) - pad;
+  const maxZ = Math.max(c0[2], c1[2], c2[2], c3[2]) + pad;
+  return [minX, maxX, minZ, maxZ];
+}
+
+/** Writes one far-walker dot instance (10 floats) into `out` at `offset` and returns the next offset. */
+export function writeDotInstance(
+  out: Float32Array,
+  offset: number,
+  x: number,
+  y: number,
+  z: number,
+  group: GroupColorKey,
+  alpha: number,
+  named: boolean,
+  selected = false,
+): number {
+  const rgb = GROUP_MARKER_RGB[group];
+  out[offset] = x;
+  out[offset + 1] = y;
+  out[offset + 2] = z;
+  out[offset + 3] = named || selected ? NAMED_DOT_PX : CROWD_DOT_PX;
+  out[offset + 4] = rgb[0];
+  out[offset + 5] = rgb[1];
+  out[offset + 6] = rgb[2];
+  out[offset + 7] = alpha;
+  out[offset + 8] = GROUP_MARKER_SHAPE[group];
+  out[offset + 9] = named || selected ? 1 : 0;
+  return offset + DOT_INSTANCE_FLOATS;
+}
