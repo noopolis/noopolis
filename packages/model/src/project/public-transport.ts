@@ -3,6 +3,7 @@ import { layoutFamily } from "../world/axes.ts";
 import { rendererRegistry } from "../skins/renderers.ts";
 import type { PublicTransport, Society } from "./schema.ts";
 import type { SimWorld } from "./simfile.ts";
+import { transitLineSpecSchema } from "./transit-lines.ts";
 
 // The transport parts of an authored Simfile.
 interface TransportWorld extends SimWorld {
@@ -22,8 +23,13 @@ const nativeSources = new WeakMap<object, { source: string; world: TransportWorl
 export function readPublicTransport(project: Partial<ProjectInput> | null | undefined): PublicTransport | undefined {
   const input: unknown = project?.liveSession?.publicTransport;
   if (input === undefined) return;
-  if (!known(input, ["buses", "rail"])) throw Error("Choose bus or rail service for this city.");
+  if (!known(input, ["lines", "buses", "rail"])) throw Error("Choose bus or rail service for this city.");
   const result: PublicTransport = {};
+  if (Object.hasOwn(input, "lines")) {
+    const rawLines = input.lines;
+    if (!Array.isArray(rawLines)) throw Error("Public transport lines must be a list of line definitions.");
+    result.lines = rawLines.map((line) => transitLineSpecSchema.parse(line));
+  }
   if (Object.hasOwn(input, "buses")) {
     const buses = input.buses;
     if (!known(buses, ["count"]) || (buses.count !== undefined && (!Number.isSafeInteger(buses.count) || Number(buses.count) < 1)))
