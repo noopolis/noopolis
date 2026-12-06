@@ -32,7 +32,7 @@ export function orbitView(canvas: HTMLCanvasElement, s: Society, u: OrbitUi, ins
   const pages = find(stage, ".orbit-pages", HTMLElement), badge = stage?.querySelector("[data-zoom]");
   const prev = find(pages, '[data-orbit-page="-1"]', HTMLButtonElement), next = find(pages, '[data-orbit-page="1"]', HTMLButtonElement);
   const abort = new AbortController(), { signal } = abort;
-  const flight: Flight = cameraFlight(signal), live = graphLive(canvas, s), renderer = orbitRenderer(canvas);
+  const flight: Flight = cameraFlight(signal, space.parentElement ?? undefined), live = graphLive(canvas, s), renderer = orbitRenderer(canvas);
   let scene: OrbitScope, layout: OrbitLayoutResult | null = null, sizeKey = "", hovered: string | null = null;
   let hits: DrawnNode[] = [], elements = new Map<string, HTMLElement>();
 

@@ -1,5 +1,5 @@
 import { sceneCamera as cityCamera, type CameraPose, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import { framingPose, type CameraFlight } from "../../../shared/view/camera-flight.ts";
+import type { CameraFlight } from "../../../shared/view/camera-flight.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { streetOccludes } from "../three/street-vehicle-picking.ts";
@@ -43,9 +43,8 @@ export function frameStreetLandmark(place: FrameTarget, city: DrawnStreetScene, 
     space.clientWidth,space.clientHeight,ui.cityPlan,ui.cityAnchor);
   if (ride && !ui.cityPlan) Object.assign(ui, platformView(walk, ride, city, cameraFor));
   const end = cameraFor();
-  const normal = cityCamera(city.frame || city.bounds,city.height,ui,end.w,end.h,ui.cityPlan);
-  const pose = framingPose(ui,from,end,normal.fit);
-  flight.start(t => { pose(t); draw(); });
+  const normal = cityCamera(city.frame || city.bounds, city.height, ui, end.w, end.h, ui.cityPlan);
+  flight.flyTo(ui, from, end, normal.fit, draw, { minScale: normal.fit });
 }
 
 // The editor and view steps a found place can lead to.

@@ -63,7 +63,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const abort = new AbortController(), { signal } = abort;
   mountMapCredit(space, city.attribution, signal);
   const showRooms = roomLocator(toolbar, ui, go, signal);
-  const flight = cameraFlight(signal);
+  const flight = cameraFlight(signal, pane);
   const inspectDriver = (id: string): void => inspect(id, true, true, true);
   const live = streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, draw, inspectDriver);
   const follow = streetFollow(pane, finderButton, project, ui, { trackingPose }, { signal, dressing, cancel: flight.cancel, inspect: inspectDriver,
@@ -257,8 +257,12 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       ui.cityAnchor = [...end.center];
       fit = cityCamera(scopeBounds, scopeHeight, state, from.w, from.h).fit;
     }
-    const pose = framingPose(ui, from, end, fit || end.fit, before.left - after.left, before.top - after.top);
-    flight.start(t => { pose(t); draw(); }, local ? undefined : enter);
+    flight.flyTo(ui, from, end, fit || end.fit, draw, {
+      offsetX: before.left - after.left,
+      offsetY: before.top - after.top,
+      minScale: worldFit,
+      ...(local ? {} : { done: enter }),
+    });
     if (focusOnMap && document.activeElement === document.body) space.focus({ preventScroll: true });
     return true;
   }
@@ -306,8 +310,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   draw();
   if (previous && camera && previous !== initial) {
     const from = cityCamera(placeBounds(previous.building), previous.building.shell.height, ui, camera.w, camera.h);
-    const pose = framingPose(ui, from, camera, camera.fit);
-    flight.start(t => { pose(t); draw(); });
+    flight.flyTo(ui, from, camera, camera.fit, draw, { minScale: worldFit });
   }
 
   return {

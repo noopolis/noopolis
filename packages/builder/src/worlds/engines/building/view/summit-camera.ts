@@ -23,12 +23,12 @@ export interface SummitCamera {
 interface Flight { start(pose: (t: number) => void, done?: () => void): void; cancel(): void }
 type Pose = (t: number) => void;
 
-const flightOf: (signal: AbortSignal) => Flight = cameraFlight;
+const flightOf: (signal: AbortSignal, host?: HTMLElement) => Flight = cameraFlight;
 const framing: (state: SummitState, from: SceneCamera, to: SceneCamera, baseFit: number) => Pose = framingPose;
 const zoomTo: (state: CameraPose, next: number, camera: SceneCamera, at?: { x: number; y: number }) => void = zoomAt;
 
-export function summitCamera(state: SummitState, b: BuildingLayout, refresh: () => void, signal: AbortSignal): SummitCamera {
-  const flight = flightOf(signal);
+export function summitCamera(state: SummitState, b: BuildingLayout, refresh: () => void, signal: AbortSignal, host?: HTMLElement): SummitCamera {
+  const flight = flightOf(signal, host);
   let current: SceneCamera | undefined, home: SceneCamera | undefined, scene: SummitScene | undefined, floorMove: Pose | null = null;
   const stop = (): void => {
     flight.cancel();

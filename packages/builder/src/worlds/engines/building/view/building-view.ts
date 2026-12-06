@@ -72,7 +72,7 @@ export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingU
   let labelFocus: BuildingRoom | null | undefined, cam: SceneCamera | undefined, roomCamera: SceneCamera | undefined;
   const floors = floorSections(b), outlines = contours(space), painter = scenePainter(canvas), live = buildingLive(canvas, b, s);
   let away: ReadonlySet<string> | null = null;
-  const summitNav = b.summit ? summitCamera(u, b, draw, signal) : null;
+  const summitNav = b.summit ? summitCamera(u, b, draw, signal, pane) : null;
   const nav = navigation<Visit>(pane, {
     signal, draw, overview: b.summit,
     change(index, visit) {

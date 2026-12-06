@@ -14,6 +14,15 @@
   outline-offset: -3px;
 }
 .orbit-space #orbit { background: transparent; pointer-events: none; }
+.orbit-space .camera-cut-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: var(--surface-base);
+  opacity: 0;
+}
+.orbit-space .camera-cut-veil[hidden] { display: none !important; }
 .orbit-space .map-credit {
   position: absolute; right: 14px; bottom: 74px; font: 500 11px var(--sans, sans-serif); color: var(--text-faint);
   pointer-events: none; text-shadow: 0 1px 3px var(--city-district-shadow);
