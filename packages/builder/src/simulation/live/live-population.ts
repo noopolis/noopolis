@@ -215,6 +215,7 @@ export function installPopulationCohorts(
     availableModes: availableWorldModes(world),
     startMinute: session.startMinute,
     walkSpeedScale: speedScale,
+    staggerWakeMinutes: 20,
   });
   if (!compiled.memberCount) return false;
 

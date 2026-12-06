@@ -151,3 +151,13 @@ test("shifts goal clock times by startMinute so cohort routines align with sessi
   assert.deepEqual(officePlanner.goals?.[0]?.by, { uniform: ["03:00", "04:00"] });
   assert.deepEqual(officePlanner.goals?.[1]?.not_before, { uniform: ["12:00", "13:30"] });
 });
+
+test("staggerWakeMinutes prepends a deterministic zero-stay home wake gate before the first trip", () => {
+  const first = compilePopulation({ settings, places, startMinute: 300, staggerWakeMinutes: 20 });
+  const second = compilePopulation({ settings, places, startMinute: 300, staggerWakeMinutes: 20 });
+  assert.equal(stringify(first, { lineWidth: 0 }), stringify(second, { lineWidth: 0 }));
+  const officePlanner = first.cohorts["office-planner"];
+  assert.ok(officePlanner);
+  assert.deepEqual(officePlanner.goals?.[0], { at: "home", not_before: { uniform: ["00:01", "00:20"] } });
+  assert.deepEqual(officePlanner.goals?.[1]?.by, { uniform: ["03:00", "04:00"] });
+});

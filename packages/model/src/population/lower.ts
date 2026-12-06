@@ -205,3 +205,36 @@ export function lowerGoal(
   }
   return goal;
 }
+
+function earliestGoalMinute(by: unknown): number | undefined {
+  if (typeof by === "string") return parseClockMinutes(by);
+  if (by && typeof by === "object") {
+    if ("uniform" in by && Array.isArray(by.uniform) && typeof by.uniform[0] === "string") {
+      return parseClockMinutes(by.uniform[0]);
+    }
+    if ("normal" in by && Array.isArray(by.normal) && typeof by.normal[0] === "string") {
+      return parseClockMinutes(by.normal[0]);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Prepends a deterministic, zero-stay home wake-up gate so cohort members stay asleep at tick 0
+ * and plan their first trip on demand across the opening window instead of all at once.
+ */
+export function staggerWakeGoal(
+  homeAnchor: string,
+  firstGoal: Record<string, unknown> | undefined,
+  maxWindowMinutes: number,
+): Record<string, unknown> | undefined {
+  if (!firstGoal || firstGoal.at === homeAnchor || firstGoal.not_before !== undefined) return undefined;
+  const earliest = earliestGoalMinute(firstGoal.by);
+  const endMinute = earliest !== undefined && earliest >= 35
+    ? Math.max(2, Math.min(Math.round(maxWindowMinutes), earliest - 20))
+    : Math.max(2, Math.min(3, Math.round(maxWindowMinutes)));
+  return {
+    at: homeAnchor,
+    not_before: { uniform: ["00:01", formatClockMinutes(endMinute)] },
+  };
+}

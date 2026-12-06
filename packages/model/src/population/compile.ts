@@ -11,6 +11,7 @@ import {
   normalizeModes,
   resolveAnchorPlaces,
   safeAnchorName,
+  staggerWakeGoal,
   type PopulationPlace,
 } from "./lower.ts";
 import { resolvePopulationGroups, type ResolvedLeafGroup } from "./merge.ts";
@@ -29,6 +30,8 @@ export interface CompilePopulationOptions {
   startMinute?: number | undefined;
   /** Scene units per metre (default 1 for 1 m/unit standalone worlds). */
   walkSpeedScale?: number | undefined;
+  /** Deterministic morning wake-up spread in minutes so cohorts do not all plan on tick 0. */
+  staggerWakeMinutes?: number | undefined;
 }
 
 export interface CompiledPopulation {
@@ -230,7 +233,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
       };
       const policyId = registerPolicy(policySpec, bucket.usePlanner ? "crowd-planner" : "crowd-habit");
 
-      const goals = activities.map((activity) => {
+      const loweredGoals = activities.map((activity) => {
         const lowered = lowerGoal(activity, { home: homeAnchor, work: workAnchor }, places, avgLikes, avgAversion, startMinute);
         trackPlaces(lowered.at as string | Record<string, number>);
         if (Array.isArray(lowered.through)) {
@@ -238,6 +241,10 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
         }
         return lowered;
       });
+      const wakeGoal = options.staggerWakeMinutes && options.staggerWakeMinutes > 0
+        ? staggerWakeGoal(homeAnchor, loweredGoals[0], options.staggerWakeMinutes)
+        : undefined;
+      const goals = wakeGoal ? [wakeGoal, ...loweredGoals] : loweredGoals;
 
       const params: Record<string, unknown> = {
         walk_speed: lowerWalkSpeed(leaf.walkSpeed, avgSpeedMult, walkSpeedScale),
