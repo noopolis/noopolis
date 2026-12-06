@@ -245,7 +245,7 @@ interface VisitorStream {
 
 ## Data sources for presets
 
-Baked once by scripts beside the map bake (`scripts/amsterdam-map-fetch.ts` and `-bake.ts` exist), committed as
+Baked once by scripts beside the map bake (`scripts/city-map-fetch.ts` and `-bake.ts` exist), committed as
 preset data, never fetched at run time. Each baked file records source, year, licence and the scale factor
 (a 5,000 crowd is a sample of the real centre, and the preset says one in how many).
 

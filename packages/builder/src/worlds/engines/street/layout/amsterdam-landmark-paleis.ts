@@ -10,12 +10,12 @@ import {
   band, centreOf, COG, colonnade, edgesOf, lathe, onEdge, opening, pilaster, polygon, prism, vane, walls, type Edge,
 } from "./amsterdam-landmark-kit.ts";
 import { drawMass, type MassStyle, type PartRoof } from "./amsterdam-landmark-mass.ts";
-import type { AmsterdamMap, MapBuilding } from "./amsterdam-map-data.ts";
-import { AMSTERDAM_UNIT } from "./amsterdam-map-format.ts";
+import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { CITY_UNIT } from "./city-map-format.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import { PALEIS_LOOK as LOOK } from "./skin-amsterdam-landmarks.ts";
 
-const metres = (m: number): number => m / AMSTERDAM_UNIT;
+const metres = (m: number): number => m / CITY_UNIT;
 // The cornice, the cupola's top under the ship, and the storeys of windows: sill and head over the ground.
 export const PALEIS_CORNICE = metres(24.5), PALEIS_TOP = metres(51);
 const BAY = metres(3.3);
@@ -25,7 +25,7 @@ const ROWS: readonly [sill: number, head: number, kind: "tall" | "low"][] = [
 ];
 
 /** The palace's parts: its masses on the ground, and the cupola standing on the roof. */
-export function paleisParts(map: AmsterdamMap, b: MapBuilding): { ground: MapBuilding[]; cupola?: MapBuilding } {
+export function paleisParts(map: CityMap, b: MapBuilding): { ground: MapBuilding[]; cupola?: MapBuilding } {
   const pieces = b.parts?.length ? b.parts.map((i) => map.buildings[i]!).filter(Boolean) : [b];
   const cupola = pieces.find((p) => p.base > 1);
   return { ground: pieces.filter((p) => p !== cupola), ...(cupola && { cupola }) };
@@ -60,7 +60,7 @@ function facade(m: CitySolids, e: Edge, from: number, to: number, seed: number):
 }
 
 /** The palace: its wings and pavilions, the front and back bays, then the cupola. Returns the ship's top. */
-export function drawPaleis(m: CitySolids, map: AmsterdamMap, b: MapBuilding): number {
+export function drawPaleis(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const { ground, cupola } = paleisParts(map, b), centre = b.centre;
   const style: MassStyle = {
     roof, wall: () => LOOK.stone, roofColor: (piece) => piece.roof === "pyramidal" ? LOOK.lead : LOOK.slate,

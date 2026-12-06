@@ -1,5 +1,5 @@
 // Inside the Paleis op de Dam, whose plan's hall runs east to west between the two courtyards
-// (amsterdam-map-landmarks.ts): on the ground floor the galleries behind the Vierschaar; on the main floor the
+// (city-map-landmarks.ts): on the ground floor the galleries behind the Vierschaar; on the main floor the
 // Burgerzaal, its white marble floor inlaid with the two hemispheres of the earth and between them the northern
 // sky, marble pilasters along its walls and Atlas carrying the heavens at its west end. Fixtures in the plan frame
 // about its origin, heights above each floor.

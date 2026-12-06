@@ -7,16 +7,16 @@ import { illuminated, type CitySolids } from "../../../shared/layout/city-solids
 import { orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import { band, centreOf, clock, COCKEREL, colonnade, edgesOf, lathe, opening, pilaster, polygon, prism, vane, walls } from "./amsterdam-landmark-kit.ts";
 import { drawMass, mappedRoof, type MassStyle } from "./amsterdam-landmark-mass.ts";
-import type { AmsterdamMap, MapBuilding } from "./amsterdam-map-data.ts";
-import { AMSTERDAM_UNIT } from "./amsterdam-map-format.ts";
+import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { CITY_UNIT } from "./city-map-format.ts";
 import { OUDE_KERK_LOOK as LOOK } from "./skin-amsterdam-landmarks.ts";
 
-const metres = (m: number): number => m / AMSTERDAM_UNIT;
+const metres = (m: number): number => m / CITY_UNIT;
 // The tower's full height to the cockerel's feet, and the houses against the church: any part this low.
 export const OUDE_KERK_TOWER = metres(67), HOUSE_TOP = 7.5;
 
 /** The church's parts on the ground, its tower shaft among them, and the stages mapped on the shaft. */
-export function oudeKerkParts(map: AmsterdamMap, b: MapBuilding): { ground: MapBuilding[]; stages: MapBuilding[]; shaft?: MapBuilding } {
+export function oudeKerkParts(map: CityMap, b: MapBuilding): { ground: MapBuilding[]; stages: MapBuilding[]; shaft?: MapBuilding } {
   const pieces = b.parts?.length ? b.parts.map((i) => map.buildings[i]!).filter(Boolean) : [b];
   const ground = pieces.filter((p) => p.base < .3), stages = pieces.filter((p) => p.base >= .3).sort((p, q) => p.base - q.base);
   const shaft = ground.filter((p) => p.top > 11 && ringArea(p.rings[0] ?? []) < 30).sort((p, q) => q.top - p.top)[0];
@@ -59,7 +59,7 @@ const style: MassStyle = {
 };
 
 /** The church: its masses, then the tower over the shaft. Returns the top of the cockerel. */
-export function drawOudeKerk(m: CitySolids, map: AmsterdamMap, b: MapBuilding): number {
+export function drawOudeKerk(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const { ground, stages, shaft } = oudeKerkParts(map, b);
   drawMass(m, ground, style);
   if (!shaft) return Math.max(...ground.map((p) => p.top));

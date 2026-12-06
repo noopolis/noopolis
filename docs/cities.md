@@ -39,6 +39,7 @@ Cities sit beside the registry's entry kinds but are not Library entries: a city
   },
   "arrival": [52.37829, 4.89938],
   "numbering": [52.38173, 4.8929],
+  "quarters": [[52.3757, 4.8795]],
   "labels": { "aliases": { "Nationale Opera en Ballet": "Stopera · Stadhuis en Opera" }, "skip": "^(gebouw|parking)\\b" },
   "anchors": { "oude-kerk": { "building": "Oude Kerk" }, "dam-square": { "cover": "Dam" }, "cafe-t-mandje": { "street": "Zeedijk", "number": 63 } },
   "typologies": [
@@ -70,7 +71,8 @@ Cities sit beside the registry's entry kinds but are not Library entries: a city
   Singelgracht ring closed along the IJ).
 - `map.maxBytes`: the bake's size budget, checked by the verifier.
 - `arrival`: where visitors enter the world (Amsterdam: the Stationsplein). `numbering`: the end streets number
-  from (Amsterdam numbers from the IJ). Points in the configuration snap to the map's tenth-of-a-unit grid.
+  from (Amsterdam numbers from the IJ). `quarters`: where a society's districts settle, in the order they are met,
+  when the city has no area of their id. Points in the configuration snap to the map's tenth-of-a-unit grid.
 - `labels`: the names people use where the map's differ (`aliases`) and the mapped names a visitor would not look
   for (`skip`, a regular expression), for the map's landmark labels.
 - `anchors`: places of the city's reference society at their real addresses: a named building, a named open space

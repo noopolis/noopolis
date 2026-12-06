@@ -61,14 +61,14 @@ worlds/
   the host, the manifest and three.js (`session-reads-layout`). ESLint bans DOM globals in `layout/`. `three/` code that needs the DOM
   reaches it only through `globalThis` at call time (native sign glyphs), so plain Node still loads it.
 - The Amsterdam layout is the real map of the old centre (`engines/street/layout/amsterdam-map-*.ts`). Its data,
-  `amsterdam-map.json`, is baked once from OpenStreetMap: `node scripts/amsterdam-map-fetch.ts` downloads into
-  `.local/osm/`, `node scripts/amsterdam-map-bake.ts` writes the file; never edit it by hand, and keep the
+  `amsterdam-map.json`, is baked once from OpenStreetMap: `node scripts/city-map-fetch.ts` downloads into
+  `.local/osm/`, `node scripts/city-map-bake.ts` writes the file; never edit it by hand, and keep the
   OpenStreetMap credit (ODbL) shown over the view. Browsers load it as a lazy chunk (`#amsterdam-map`): await
   `loadStreetData(project)` before laying such a world out. Decoding settles the buildings OpenStreetMap maps twice
-  over (`amsterdam-map-settle.ts`: misfiled parts, a building inside or laid across others, crossing walls), so no two
+  over (`city-map-settle.ts`: misfiled parts, a building inside or laid across others, crossing walls), so no two
   drawn buildings share more than a sliver of ground; what that changes is worked out once and kept beside the map
-  (`amsterdam-map-settled.json`, written by the bake or `scripts/amsterdam-map-settle.ts`, checked by
-  `amsterdam-map-settled.test.ts`), and decoding applies it; a building it hides is `hidden` and found by nothing that looks
+  (`amsterdam-map-settled.json`, written by the bake or `scripts/city-map-settle.ts`, checked by
+  `city-map-settled.test.ts`), and decoding applies it; a building it hides is `hidden` and found by nothing that looks
   by place, and drawing code skips it as it skips outlines. Only a whole world runs on the map: a district that sets
   `worldLayout: "amsterdam"` inside a grid world is laid out as any grid district. Places take real buildings by
   address or landmark, the walk, road and tram networks are the mapped ways pruned to the trips between doors and stops
@@ -79,14 +79,14 @@ worlds/
   tiles off the canvas, builds those in view nearest the middle first a time slice per frame, keeps them under a vertex
   budget and hands dropped ones back; the renderer uploads a tile once, drops its arrays and frees its buffers when it
   comes back. The building a cutaway opens is left out of its tiles, and the map buildings in front of its open floor
-  draw as faint ghosts with their contours (`backdrop-painter.ts`, `amsterdam-backdrop-ghosts.ts`).
+  draw as faint ghosts with their contours (`backdrop-painter.ts`, `city-backdrop-ghosts.ts`).
   A place's floors follow its real footprint: `shared/layout/footprint-plan.ts` fixes its plan frame (along the
   footprint's long side), storeys from its height and how its rooms spread over them; `footprint-floor.ts` cuts each
   floor into room pieces. Floors, seats, walks and guest places are worked out in that plan frame and turned into
   the world where they leave it (`place-frame.ts`); a place without a frame is its own plan, so grid worlds are
   unchanged.
   The great landmarks (the Oude Kerk, the Paleis op de Dam, the Westerkerk and its tower) are found by their mapped
-  names (`amsterdam-map-landmarks.ts`) and drawn as themselves (`amsterdam-landmark-*.ts`) wherever they appear: as a
+  names (`city-map-landmarks.ts`) and drawn as themselves (`amsterdam-landmark-*.ts`) wherever they appear: as a
   place, opened for a visit, or in the backdrop's tiles. Inside, each lays its floors out by its own program: the plan
   frame takes the landmark's axis and its great hall (a nave, the Burgerzaal) as the spine its rooms open from, and
   floor fixtures furnish what is not a room (pews, pillars, vault, organ, the marble maps). Their colours are the

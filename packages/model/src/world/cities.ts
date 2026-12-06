@@ -1,0 +1,126 @@
+// Real cities: a folder of data per city (packages/registry/cities/<id>/), laid out by the street engine's general
+// rules (docs/cities.md). This is the configuration's schema and the projection every city shares; the map itself is
+// baked from OpenStreetMap beside it.
+import { z } from "zod";
+
+export const CITY_FORMAT = "noopolis.city.v1";
+// Metres per scene unit, the same in every street world: a lot of 6 to 8 metres is 2.5 to 3.3 units.
+export const CITY_UNIT = 2.4;
+// The baked map's grid: coordinates are kept to a tenth of a unit.
+export const MAP_QUANTUM = 10;
+
+const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use a lowercase, hyphenated slug.");
+const latLon = z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]);
+const box = z.tuple([z.number(), z.number(), z.number(), z.number()]);
+export type LatLon = z.infer<typeof latLon>;
+
+const anchorSchema = z.union([
+  z.strictObject({ building: z.string().min(1) }),
+  z.strictObject({ cover: z.string().min(1) }),
+  z.strictObject({ street: z.string().min(1), number: z.number().int().positive() }),
+]);
+export type CityAnchor = z.infer<typeof anchorSchema>;
+
+// When a typology lays a home out: every condition given must hold.
+const typologyWhen = z.strictObject({
+  builtFrom: z.number().int().optional(),
+  builtBefore: z.number().int().optional(),
+  yearUnknown: z.boolean().optional(),
+  // The footprint's short side, in metres, and its long side over its short side.
+  maxWidth: z.number().positive().optional(),
+  minDepthRatio: z.number().positive().optional(),
+  uses: z.array(z.string().min(1)).optional(),
+  districts: z.array(slug).optional(),
+});
+export const homePrograms = ["narrow-house", "flats"] as const;
+export const typologySchema = z.strictObject({
+  id: slug,
+  program: z.enum(homePrograms),
+  // A shower room in each flat as well as the WC.
+  shower: z.boolean().optional(),
+  // What the home is, as a visitor is told.
+  what: z.string().min(1).optional(),
+  when: typologyWhen,
+});
+export type CityTypology = z.infer<typeof typologySchema>;
+
+// A stretch of a street: north of where cross streets meet it, or between two cross streets on their side.
+const stretchSchema = z.union([
+  z.strictObject({ street: z.string().min(1), northOf: z.array(z.string().min(1)).min(1) }),
+  z.strictObject({ street: z.string().min(1), between: z.tuple([z.string().min(1), z.string().min(1)]), side: z.number().positive() }),
+]);
+export type CityStretch = z.infer<typeof stretchSchema>;
+
+export const cityDefinitionSchema = z.strictObject({
+  format: z.literal(CITY_FORMAT),
+  id: slug,
+  name: z.string().min(1),
+  // The layout whose worlds run on this map, and the skin and behavior the city is checked against.
+  layout: slug,
+  skin: slug,
+  behavior: slug,
+  climate: slug,
+  map: z.strictObject({
+    origin: latLon,
+    fetch: z.array(box).min(1),
+    clip: z.union([
+      z.literal("extent"),
+      z.strictObject({ hull: z.strictObject({ waterways: z.array(z.string().min(1)), points: z.array(latLon), grow: z.number().min(0) }) }),
+    ]),
+    maxBytes: z.number().int().positive(),
+  }),
+  arrival: latLon,
+  numbering: latLon,
+  // Where a society's districts settle, in the order they are met, when the city has no area of their id.
+  quarters: z.array(latLon).min(1),
+  labels: z.strictObject({ aliases: z.record(z.string(), z.string()), skip: z.string() }),
+  anchors: z.record(z.string(), anchorSchema),
+  typologies: z.array(typologySchema),
+  landmarks: z.record(slug, z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, "Name a builder as city/name.")),
+  transport: z.strictObject({
+    tram: z.boolean(),
+    bus: z.boolean(),
+    trains: z.strictObject({
+      from: latLon, to: latLon, count: z.number().int().positive(), headway: z.number().positive(),
+      rotations: z.array(z.array(z.enum(["intercity", "sprinter", "high-speed"])).min(1)).min(1),
+    }).optional(),
+  }),
+  night: z.strictObject({
+    windows: z.array(z.strictObject({
+      streets: z.array(z.string().min(1)),
+      stretches: z.array(stretchSchema).optional(),
+      uses: z.array(z.string().min(1)).min(1),
+    })),
+  }),
+});
+export type CityDefinition = z.infer<typeof cityDefinitionSchema>;
+
+/** A projection from latitude and longitude to scene units about an origin: x east, z south. */
+export interface CityProjection {
+  project(lat: number, lon: number): [x: number, z: number];
+  unproject(x: number, z: number): [lat: number, lon: number];
+  // A configuration point on the map's grid of tenths of a unit.
+  point(at: readonly [number, number]): [x: number, z: number];
+}
+
+export function cityProjection(origin: readonly [number, number]): CityProjection {
+  const [lat0, lon0] = origin;
+  const perLat = 111_132.954 - 559.822 * Math.cos(2 * lat0 * Math.PI / 180), perLon = 111_412.84 * Math.cos(lat0 * Math.PI / 180);
+  const project = (lat: number, lon: number): [number, number] => [(lon - lon0) * perLon / CITY_UNIT, -(lat - lat0) * perLat / CITY_UNIT];
+  const snap = (v: number): number => Math.round(v * MAP_QUANTUM) / MAP_QUANTUM;
+  return {
+    project,
+    unproject: (x, z) => [lat0 - z * CITY_UNIT / perLat, lon0 + x * CITY_UNIT / perLon],
+    point: ([lat, lon]) => {
+      const [x, z] = project(lat, lon);
+      return [snap(x), snap(z)];
+    },
+  };
+}
+
+/** Parses a city's configuration, read as unknown, and checks it names its own folder. */
+export function parseCityDefinition(input: unknown, folder?: string): CityDefinition {
+  const city = cityDefinitionSchema.parse(input);
+  if (folder !== undefined && city.id !== folder) throw Error("cities/" + folder + "/city.json declares id " + city.id + ".");
+  return city;
+}

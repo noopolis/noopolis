@@ -39,6 +39,8 @@ export * from "./world/layouts.ts";
 export * from "./world/blueprints.ts";
 export * from "./world/districts.ts";
 export * from "./world/corridors.ts";
+export * from "./world/cities.ts";
+export * from "./world/city-areas.ts";
 export * from "./skins/registry.ts";
 export * from "./skins/renderers.ts";
 export * from "./skins/catalog.ts";

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { trainModels, type TrainModel } from "@noopolis/model";
 import type { CityMesh } from "../../../shared/three/city-mesh.ts";
-import { AMSTERDAM_UNIT } from "../layout/amsterdam-map-format.ts";
-import { RAILWAY_PLATFORM_Y, TRACK_Y } from "../layout/amsterdam-map-levels.ts";
+import { CITY_UNIT } from "../layout/city-map-format.ts";
+import { RAILWAY_PLATFORM_Y, TRACK_Y } from "../layout/city-map-levels.ts";
 import { carKind, carPivots, doorPositions, trainCarMesh } from "./train-car-mesh.ts";
 import { carLength, CONTACT_WIRE, LOADING_GAUGE, setLength, TRAIN_SETS } from "./train-sets.ts";
 
@@ -43,10 +43,10 @@ describe("train sets", () => {
   });
 
   it("are drawn on the map's scale, where a unit is 2.4 m and the platforms stand 76 cm over the rails", () => {
-    expect(AMSTERDAM_UNIT).toBe(2.4);
-    expect((RAILWAY_PLATFORM_Y - TRACK_Y) * AMSTERDAM_UNIT).toBeCloseTo(.76, 1);
+    expect(CITY_UNIT).toBe(2.4);
+    expect((RAILWAY_PLATFORM_Y - TRACK_Y) * CITY_UNIT).toBeCloseTo(.76, 1);
     // The sprinter's floor is level with the platform; the double-deck intercity has two window rows.
-    expect(Math.abs(TRAIN_SETS["ns-sng"].floor - (RAILWAY_PLATFORM_Y - TRACK_Y) * AMSTERDAM_UNIT)).toBeLessThan(.05);
+    expect(Math.abs(TRAIN_SETS["ns-sng"].floor - (RAILWAY_PLATFORM_Y - TRACK_Y) * CITY_UNIT)).toBeLessThan(.05);
     expect(TRAIN_SETS["ns-virm"].rows).toHaveLength(2);
     for (const model of trainModels) if (model !== "ns-virm") expect(TRAIN_SETS[model].rows, model).toHaveLength(1);
     expect(TRAIN_SETS["ns-sng"].articulated).toBe(true);

@@ -263,6 +263,11 @@ export const newsReplaySchema = z.looseObject({
   archive: z.array(record),
 });
 
+export const mapAreaSchema = z.union([
+  z.strictObject({ area: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) }),
+  z.strictObject({ polygon: z.array(z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)])).min(3) }),
+]);
+
 export const societySchema = z.looseObject({
   ...nodeFields,
   description: z.string(),
@@ -291,8 +296,12 @@ export const societySchema = z.looseObject({
   districts: z.array(districtSchema).optional(),
   places: z.array(placeSchema).optional(),
   corridors: z.array(corridorEdgeSchema).optional(),
+  // Where on a real city's map the society is laid out (docs/cities.md): an area of the city's areas.geo.json, or a
+  // drawn polygon of latitude, longitude points. Without it, places take their real addresses across the whole map.
+  mapArea: mapAreaSchema.optional(),
 });
 
+export type MapArea = z.infer<typeof mapAreaSchema>;
 export type Position = z.infer<typeof positionSchema>;
 export type Connection = z.infer<typeof connectionSchema>;
 export type Toolset = z.infer<typeof toolsetSchema>;

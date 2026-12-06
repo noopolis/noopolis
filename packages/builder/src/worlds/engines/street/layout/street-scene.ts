@@ -216,7 +216,9 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   regions?: Map<string, StreetRegion>;
   scale?: number;
   waterPolygons?: Point2[][];
-  // A real-map world: the map buildings the scene draws itself as places; the view draws every other one.
+  // A real-map world: the city it is laid out on, and the map buildings the scene draws itself as places; the view
+  // draws every other one.
+  mapCity?: string;
   mapSkip?: ReadonlySet<number>;
   // The credit a real map's data asks for, shown over the view.
   attribution?: string;

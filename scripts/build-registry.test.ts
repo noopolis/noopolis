@@ -23,7 +23,7 @@ test("registry.json lists every entry folder as its manifest says", async () => 
 
 test("the registry is one package and each folder holds only its manifest and data", async () => {
   const top = (await readdir(registryRoot)).sort();
-  assert.deepEqual(top, ["AGENTS.md", "CLAUDE.md", ...Object.values(kindFolders), "package.json", "registry.json"].sort());
+  assert.deepEqual(top, ["AGENTS.md", "CLAUDE.md", ...Object.values(kindFolders), "cities", "package.json", "registry.json"].sort());
   for (const entry of entries) {
     const world = "world" in entry ? entry.world : undefined;
     const expected = ["entry.json", ...(world && "file" in world ? ["project.json"] : []),

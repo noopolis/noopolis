@@ -10,15 +10,15 @@ import {
   band, centreOf, clock, COCKEREL, colonnade, edgesOf, lathe, onEdge, opening, pilaster, polygon, prism, vane, type Edge,
 } from "./amsterdam-landmark-kit.ts";
 import { drawMass, type MassStyle, type PartRoof } from "./amsterdam-landmark-mass.ts";
-import type { AmsterdamMap, MapBuilding } from "./amsterdam-map-data.ts";
-import { AMSTERDAM_UNIT } from "./amsterdam-map-format.ts";
+import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { CITY_UNIT } from "./city-map-format.ts";
 import { CROWN_BLUE, WESTERKERK_LOOK as LOOK } from "./skin-amsterdam-landmarks.ts";
 
-const metres = (m: number): number => m / AMSTERDAM_UNIT;
+const metres = (m: number): number => m / CITY_UNIT;
 // The tower to the vane's tip, and the church's side walls under the roofs.
 export const WESTERTOREN_TOP = metres(87), SIDE_WALL = metres(15.5);
 
-const piecesOf = (map: AmsterdamMap, b: MapBuilding): MapBuilding[] =>
+const piecesOf = (map: CityMap, b: MapBuilding): MapBuilding[] =>
   b.parts?.length ? b.parts.map((i) => map.buildings[i]!).filter(Boolean) : [b];
 
 // Stone bands across the brick every metre and a half, the Renaissance way.
@@ -57,14 +57,14 @@ const church: MassStyle = {
 };
 
 /** The church's masses. Returns its roof top. */
-export function drawWesterkerk(m: CitySolids, map: AmsterdamMap, b: MapBuilding): number {
+export function drawWesterkerk(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const pieces = piecesOf(map, b);
   drawMass(m, pieces, church);
   return Math.max(...pieces.map((p) => p.top));
 }
 
 /** The tower over its mapped shaft. Returns the vane's tip. */
-export function drawWestertoren(m: CitySolids, map: AmsterdamMap, b: MapBuilding): number {
+export function drawWestertoren(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const pieces = piecesOf(map, b).sort((p, q) => p.base - q.base), shaft = pieces[0] ?? b, ring = shaft.rings[0] ?? [];
   const [x, z] = centreOf(ring), { u, lo, hi } = orientedBox(ring), side = Math.min(hi[0] - lo[0], hi[1] - lo[1]), phase = Math.atan2(u[1], u[0]);
   const top = shaft.top > 8 ? shaft.top : metres(40);

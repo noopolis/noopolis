@@ -2,10 +2,11 @@ import { sceneLayout } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 import { streetLocator } from "../../../shared/layout/live-anchors.ts";
 import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
-import { amsterdamMapLoaded, loadAmsterdamMap } from "./amsterdam-map-data.ts";
-import { adoptMapLayoutPart, amsterdamMapLaidOut, amsterdamMapLayoutParts, type MapLayoutPart } from "./amsterdam-map-layout.ts";
+import { cityMapLoaded, loadCityMap } from "./city-map-data.ts";
+import { adoptMapLayoutPart, cityMapLaidOut, cityMapLayoutParts, type MapLayoutPart } from "./city-map-layout.ts";
 import { inOneStep, type WorkSteps } from "../../../contract/steps.ts";
-import { amsterdamMapScene, amsterdamMapSceneInSteps } from "./amsterdam-map-scene.ts";
+import { cityMapScene, cityMapSceneInSteps } from "./city-map-scene.ts";
+import { cityOfLayout } from "./city-registry.ts";
 import { romanEmpireScene } from "./roman-empire-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import type { StreetSceneBuilder } from "./street-models.ts";
@@ -24,31 +25,41 @@ const crowdRouter = (route: StreetRoute): StreetRouter => route as StreetRouter;
 export interface StreetContext { city: StreetScene; router: StreetRouter; locate: PedestrianLocate }
 export type StreetContextReader = () => StreetContext | null;
 
-// The empire outlines its settlements' districts whenever it is furnished.
-const cities: Record<string, StreetSceneBuilder | undefined> = { city: neighborhoodScene,
-  amsterdam: amsterdamMapScene, berlin: neighborhoodScene, tokyo: neighborhoodScene,
+// The empire outlines its settlements' districts whenever it is furnished. A layout a real city runs on is drawn on
+// its map (city-registry.ts).
+const models: Record<string, StreetSceneBuilder | undefined> = { city: neighborhoodScene,
+  berlin: neighborhoodScene, tokyo: neighborhoodScene,
   metropolis: metropolisScene,
   "roman-empire": (project, furniture, _districts, dressing) => romanEmpireScene(project, furniture, dressing) };
-export const streetSceneModel = (kind: string): StreetSceneBuilder | undefined => cities[kind];
+export const streetSceneModel = (kind: string): StreetSceneBuilder | undefined => cityOfLayout(kind) ? cityMapScene : models[kind];
 // The same builders in steps that pause between parts of the scene (a real map's places); others build in one.
 export type StreetSceneSteps = (...args: Parameters<StreetSceneBuilder>) => WorkSteps<StreetScene>;
 export function streetSceneModelInSteps(kind: string): StreetSceneSteps | undefined {
-  if (kind === "amsterdam") return amsterdamMapSceneInSteps;
-  const build = cities[kind];
+  if (cityOfLayout(kind)) return cityMapSceneInSteps;
+  const build = models[kind];
   return build && ((...args) => inOneStep(() => build(...args)));
 }
 
 // Layouts drawn on a real map need its data, a lazy chunk in browsers. Await this before building such a scene.
-const mapped = (kind: string): boolean => kind === "amsterdam";
-export const streetDataReady = (project: Society): boolean => !mapped(sceneLayout(project)) || amsterdamMapLoaded();
-export const loadStreetData = (project: Society): Promise<void> => mapped(sceneLayout(project)) ? loadAmsterdamMap() : Promise.resolve();
+const mapped = (project: Society): string | undefined => cityOfLayout(sceneLayout(project))?.id;
+export const streetDataReady = (project: Society): boolean => {
+  const city = mapped(project);
+  return !city || cityMapLoaded(city);
+};
+export const loadStreetData = (project: Society): Promise<void> => {
+  const city = mapped(project);
+  return city ? loadCityMap(city) : Promise.resolve();
+};
 
 // A real-map layout takes a few hundred milliseconds to work out, so a page has a worker work it out in parts and
 // keeps them: `streetLayoutParts` on the worker (after loadStreetData), `adoptStreetLayoutPart` on the page with each.
 export type StreetLayoutPart = MapLayoutPart;
 /** Whether the design's layout is worth working out on a worker: a real-map world this thread has not laid out. */
-export const streetLayoutHeavy = (project: Society): boolean => mapped(sceneLayout(project)) && !(amsterdamMapLoaded() && amsterdamMapLaidOut(project));
-export const streetLayoutParts = (project: Society): Iterable<StreetLayoutPart> => mapped(sceneLayout(project)) ? amsterdamMapLayoutParts(project) : [];
+export const streetLayoutHeavy = (project: Society): boolean => {
+  const city = mapped(project);
+  return !!city && !(cityMapLoaded(city) && cityMapLaidOut(project));
+};
+export const streetLayoutParts = (project: Society): Iterable<StreetLayoutPart> => mapped(project) ? cityMapLayoutParts(project) : [];
 export const adoptStreetLayoutPart = (project: Society, part: StreetLayoutPart): void => adoptMapLayoutPart(project, part);
 
 // One compilation sees one immutable placement of doors, curbs, bays and roads.

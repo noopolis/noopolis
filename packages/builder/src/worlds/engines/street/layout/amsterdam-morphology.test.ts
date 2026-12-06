@@ -11,7 +11,7 @@ import { skins } from "../../../contract/skins.ts";
 import * as cityLayoutModule from "../../../shared/layout/city-layout.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { drawnStreetModel } from "../three/street-drawing.ts";
-import { amsterdamMapScene } from "./amsterdam-map-scene.ts";
+import { cityMapScene } from "./city-map-scene.ts";
 import { neighborhoodScene } from "./street-models.ts";
 import { createStreetRouter } from "./street-paths.ts";
 import type { StreetNetwork } from "./street-path-types.ts";
@@ -66,7 +66,7 @@ function streetGeometry(network: StreetNetwork) {
 test.each([6, 50])("Ward %i keeps byte-identical parcel geometry, networks and Simfile across street skins", count => {
   const project = asAmsterdam(canalWard(count));
   // The Amsterdam layout is the real map: every skin draws the same places, streets and Simfile on it.
-  const baseline = amsterdamMapScene(project, true, false, { ...letters, architecture: "amsterdam" });
+  const baseline = cityMapScene(project, true, false, { ...letters, architecture: "amsterdam" });
   const expected = [...baseline.buildings.values()].map(parcel);
   const paths = JSON.stringify(streetGeometry(baseline.streetPaths));
   const original = compileWorld(project).source;
@@ -117,7 +117,7 @@ test("Tokyo and Berlin skins retain districts, and a district asking for the Ams
 
 test("Ward 50 on the real map resolves every compiled trip on its network", () => {
   const project = asAmsterdam(canalWard(50));
-  const scene = amsterdamMapScene(project);
+  const scene = cityMapScene(project);
   assert.equal([...scene.buildings.values()].filter(b => b.kind === "house").length, 50);
   const { world } = compileWorld(project);
   const routes = Object.values(world.routes);

@@ -57,7 +57,7 @@ export type RouteBay = { [Field in keyof StreetParkingBay]: StreetParkingBay[Fie
 export interface RouteOptions { vehicleId?: unknown; fromParking?: unknown; toParking?: unknown }
 export interface RouteService { id: string; mode: string; path: SampledPath }
 
-/** A through-track that scenery trains cross a map on, one at a time, stopping at its station (amsterdam-map-trains.ts). */
+/** A through-track that scenery trains cross a map on, one at a time, stopping at its station (city-map-trains.ts). */
 export interface SceneryTrain extends RouteService {
   // The services departing on this track in turn, and whether they run from the path's end back to its start.
   services: readonly RailService[];

@@ -4,7 +4,7 @@
 // pilasters, clock faces and weather vanes. World units; nothing here knows a colour of its own.
 import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
 import { earClip, inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import { drawRidgeRoof, ridgeOver } from "./amsterdam-map-roofs.ts";
+import { drawRidgeRoof, ridgeOver } from "./city-map-roofs.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 const TAU = Math.PI * 2;

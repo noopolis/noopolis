@@ -172,7 +172,7 @@ compile worker, a blob, could not import the map chunk. Headless Chrome on an M-
 | After | 790 (604 to 1003) | 1610 (1241 to 1825) | 1 to 3, 57 to 69 |
 
 - The session worker lays the world out (`layOutWorld`): the layout as numbers and typed arrays first, then each
-  building's planned floors; the page assembles the same layout from them (`amsterdam-map-layout.ts`) in about 7 ms.
+  building's planned floors; the page assembles the same layout from them (`city-map-layout.ts`) in about 7 ms.
   Node and workers build through the same parts, so every Node test covers the hand-over.
 - The networks are pruned with flat path searches that stop once their terminals settle, and map lines are looked up
   by numeric cells: the layout takes 220 instead of 370 ms, with the same output.
@@ -254,8 +254,8 @@ until the whole compile was done (0.6 to 0.9 s). From the trains merge (7e5d376)
   out first (`attachCompileWorker`); `session-compile.test.ts` asks for the session first and requires the layout back
   first.
 - What settling changes (90 of 17,292 buildings) is worked out once and kept beside the map
-  (`amsterdam-map-settled.json`, written by the bake or `scripts/amsterdam-map-settle.ts`, held to the map by
-  `amsterdam-map-settled.test.ts`); decoding applies it. Settling itself, where it still runs, pauses every 200
+  (`amsterdam-map-settled.json`, written by the bake or `scripts/city-map-settle.ts`, held to the map by
+  `city-map-settled.test.ts`); decoding applies it. Settling itself, where it still runs, pauses every 200
   buildings (a step of 1,500 took 40 to 50 ms).
 - The homes' footprint grids (canal house, portiek, Amsterdam School) are worked out with the layout on the worker; the
   page adopting the layout built them all again in one task (42 ms).

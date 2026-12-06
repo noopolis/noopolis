@@ -6,11 +6,11 @@ import { floatParkName, mountRoofName } from "../../../shared/three/city-signs.t
 import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/model";
 import type { CharacterDressing, FurnitureDressing, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
 import { skins } from "../../../contract/skins.ts";
-import { amsterdamBackdrop, shellPaint } from "./amsterdam-backdrop.ts";
-import { trainShedBodies } from "./amsterdam-train-sheds.ts";
+import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
+import { trainShedBodies } from "./city-train-sheds.ts";
 import type { TrafficItem } from "../../../shared/three/scene-input.ts";
-import { amsterdamMap } from "../layout/amsterdam-map-data.ts";
-import { mapVisits, type MapVisits } from "../layout/amsterdam-map-visit.ts";
+import { cityMap } from "../layout/city-map-data.ts";
+import { mapVisits, type MapVisits } from "../layout/city-map-visit.ts";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import type { StreetDressing } from "../layout/street-dressing.ts";
@@ -37,12 +37,13 @@ export const drawnScene = (scene: StreetScene): DrawnStreetScene => finishSteps(
 // The same in steps: the mesh, the map around it, then its train sheds.
 function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
   const drawn: DrawnStreetScene = Object.assign(scene, { mesh: asMesh(scene.mesh) });
-  if (drawn.mapSkip) {
+  if (drawn.mapSkip && drawn.mapCity) {
     yield;
-    drawn.mesh.backdrop = amsterdamBackdrop(amsterdamMap(), drawn.mapSkip);
-    drawn.visits = mapVisits(amsterdamMap(), drawn.mapSkip, shellPaint);
+    const map = cityMap(drawn.mapCity);
+    drawn.mesh.backdrop = cityBackdrop(map, drawn.mapSkip);
+    drawn.visits = mapVisits(map, drawn.mapSkip, shellPaint);
     yield;
-    drawn.sheds = trainShedBodies(amsterdamMap());
+    drawn.sheds = trainShedBodies(map);
   }
   return drawn;
 }

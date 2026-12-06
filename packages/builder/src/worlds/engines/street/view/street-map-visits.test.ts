@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamMap } from "../layout/amsterdam-map-data.ts";
-import { mapVisits } from "../layout/amsterdam-map-visit.ts";
+import { cityMap } from "../layout/city-map-data.ts";
+import { mapVisits } from "../layout/city-map-visit.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { streetMapVisits } from "./street-map-visits.ts";
 
 // Two map buildings the view points at in one frame (one closing, one opening) both stay open, so neither is rebuilt
 // every frame and the closing cutaway keeps its shell.
 test("buildings stay open while the view points at them and close once it leaves", () => {
-  const map = amsterdamMap(), source = mapVisits(map, new Set());
+  const map = cityMap("amsterdam"), source = mapVisits(map, new Set());
   const [a, b] = map.buildings.filter((building) => !building.outline && building.partOf === undefined && building.top > 4).slice(0, 2)
     .map((building) => "map/" + building.index);
   const closed: string[] = [];
