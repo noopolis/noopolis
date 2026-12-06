@@ -118,8 +118,10 @@ function hydrateElements(raw: readonly RawElement[]): RawElement[] {
   for (const el of dedup.values()) {
     if (el.type === "node" && keepNode(el.tags)) out.push(el);
     else if (el.type === "relation" && el.tags?.["type"] === "multipolygon") {
-      const members = (el.members ?? []).map((m) =>
-        m.type === "way" && !m.geometry && wayGeom.has(m.ref) ? { ...m, geometry: wayGeom.get(m.ref) } : m);
+      const members = (el.members ?? []).map((m): RawMember => {
+        const geom = m.type === "way" && !m.geometry ? wayGeom.get(m.ref) : undefined;
+        return geom ? { ...m, geometry: geom } : m;
+      });
       out.push({ ...el, members });
     }
   }

@@ -2,7 +2,7 @@
 // Ningyocho), eighteen places anchored to real buildings and parks, and eighteen households whose daily routines
 // cross avenues, rivers and viaducts.
 import { applyBlueprint, minuteOf, teamFields } from "@noopolis/model";
-import type { OutdoorPlace, Person, PlaceAffordance, Relation, Society, Team, Trip } from "@noopolis/model";
+import type { Person, PlaceAffordance, Society, Team, Trip } from "@noopolis/model";
 
 interface TokyoDistrict { id: string; name: string; streets: string; description: string }
 interface TokyoPlace {
@@ -37,13 +37,13 @@ export const tokyoDistricts: readonly TokyoDistrict[] = [
 
 export const tokyoPlaces: readonly TokyoPlace[] = [
   // Kokyo & Uchibori
-  { id: "otemon-gate", name: "Otemon East Gardens Gate", district: "kokyo", use: "civic",
+  { id: "otemon-gate", name: "Otemon East Gardens Gate", district: "kokyo", use: "museum",
     description: "Historic Edo Castle main barbican guarding the Imperial Palace East Gardens.",
     affordances: [offer("social", ["social", "leisure"], ["09:00", "17:00"], "ideological"), work(["08:30", "17:30"], "governance")] },
   { id: "kokyo-gaien", name: "Kokyo Gaien Pine Lawn", district: "kokyo", use: "park", outdoor: true,
     description: "Sweeping gravel esplanade and black pine groves beside Nijubashi and the inner moats.",
     affordances: [offer("social", ["social", "leisure"], ["00:00", "24:00"])] },
-  { id: "sakuradamon", name: "Sakuradamon Gatehouse", district: "kokyo", use: "civic",
+  { id: "sakuradamon", name: "Sakuradamon Gatehouse", district: "kokyo", use: "city-hall",
     description: "Monumental 1663 Edo Castle gatehouse spanning the Sakuradabori moat.",
     affordances: [offer("errands", ["errands", "leisure"], ["08:00", "20:00"], "governance"), work(day, "governance")] },
   // Marunouchi & Otemachi
@@ -81,7 +81,7 @@ export const tokyoPlaces: readonly TokyoPlace[] = [
     affordances: [offer("store_goods", ["store_goods", "shopping"], shop, "economic"),
       offer("eating", ["eating", "hunger"], ["08:00", "20:00"], "economic"), work(shop, "economic")] },
   // Ginza & Higashi-Ginza
-  { id: "ginza-wako", name: "Ginza Wako Clock Tower", district: "ginza", use: "shop",
+  { id: "ginza-wako", name: "Ginza Wako Clock Tower", district: "ginza", use: "market",
     description: "1932 curved granite horology house at Ginza 4-chome crossing.",
     affordances: [offer("shopping", ["shopping", "errands"], ["10:30", "19:00"], "economic"), work(["09:30", "19:30"], "economic")] },
   { id: "kabukiza", name: "Kabuki-za Theatre", district: "ginza", use: "theater",
@@ -196,7 +196,7 @@ const households: readonly Household[] = [
     pupil("Sakura", "ningyocho-school", "Walk", "Inventive"),
   ] },
   { id: "home-shimizu", surname: "Shimizu", district: "ningyocho", address: "Nihonbashi-Kayabacho 1-chome", members: [
-    ["Osamu", "A", "Taxi driver", "tokyo-station", "Car", "Sociable", ["07:30", "17:00"]],
+    ["Osamu", "A", "Bus driver", "tokyo-station", "Bus", "Sociable", ["07:30", "17:00"]],
     ["Noriko", "A", "Clinic receptionist", "nihonbashi-clinic", "Walk", "Patient"],
     ["Tetsuo", "E", "Bathhouse regular", "ningyocho-sento", "Walk", "Observant"],
   ] },
