@@ -1,5 +1,6 @@
 // Every bespoke landmark builder, by the name a city's city.json gives it (`<city>/<name>`). A city adds its own here.
 import { amsterdamLandmarks } from "./amsterdam-landmark-builders.ts";
+import { florenceLandmarks } from "./florence-landmark-builders.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 
-export const landmarkBuilders: Readonly<Record<string, MapLandmark>> = { ...amsterdamLandmarks };
+export const landmarkBuilders: Readonly<Record<string, MapLandmark>> = { ...amsterdamLandmarks, ...florenceLandmarks };
