@@ -95,9 +95,18 @@ function roofShape(t: Tags): number {
   const index = ROOF_SHAPES.indexOf(shape as never);
   return index < 0 ? 0 : index;
 }
-function heights(t: Tags, use: BuildingUse): [top: number, base: number] {
+function heights(t: Tags, use: BuildingUse, areaUnits = 0, hasCourtyard = false, aspect = 1, seed = 0): [top: number, base: number] {
   const levels = metres(t["building:levels"]), roofLevels = metres(t["roof:levels"]) ?? 0;
-  const fallback = use === "houseboat" ? 3 : use === "works" ? 5 : use === "church" ? 22 : 12;
+  let fallback = use === "houseboat" ? 3 : use === "works" ? 5 : use === "church" ? 22 : use === "station" ? 15 : 12;
+  if (metres(t["height"]) === undefined && levels === undefined && (use === "house" || use === "shop" || use === "civic")) {
+    const sqm = areaUnits * CITY_UNIT * CITY_UNIT;
+    const step = (seed % 5) * 0.9;
+    if (use === "civic") fallback = 16 + (seed % 4) * 1.2;
+    else if (sqm < 25) fallback = 4.5 + (seed % 3) * 0.8;
+    else if (hasCourtyard || sqm >= 340) fallback = 17 + (seed % 5) * 1.2;
+    else if (sqm <= 85 && aspect <= 1.6 && seed % 4 === 0) fallback = 16 + (seed % 5) * 1.4;
+    else fallback = 11 + step;
+  }
   const top = metres(t["height"]) ?? (levels !== undefined ? (levels + roofLevels) * 3.1 + 1 : fallback);
   const minLevel = metres(t["building:min_level"]);
   const base = metres(t["min_height"]) ?? (minLevel !== undefined ? minLevel * 3.1 : t["building"] === "roof" ? Math.max(0, top - 1) : 0);
@@ -119,9 +128,24 @@ encodeRun(outline, file.outline);
 // Buildings. An outline with parts (Simple 3D Buildings) is kept as an undrawn outline that carries the name, and
 // its parts draw it, so a church shows its tower and the station its halls.
 // A building under the street (a metro station's hall) is left out: drawn, it would stand over the houses above it.
-const underground = (t: Tags): boolean => t["location"] === "underground" || (Number.parseInt(t["layer"] ?? "0", 10) || 0) < 0;
+// Above-ground buildings that also declare underground levels (like Firenze SMN) are kept.
+const underground = (t: Tags): boolean =>
+  (t["location"] === "underground" && !((metres(t["building:levels"]) ?? 0) > 0)) || (Number.parseInt(t["layer"] ?? "0", 10) || 0) < 0;
 const parts = all.filter((e) => e.tags?.["building:part"] && e.tags["building:part"] !== "no" && closed(e) && !underground(e.tags));
 const shells = all.filter((e) => e.tags?.["building"] && e.tags["building"] !== "no" && !e.tags["building:part"] && !underground(e.tags));
+// Named bridges that carry unnamed buildings (like Ponte Vecchio's shops) become the outline owning those buildings.
+const bridgeShells: Element[] = [];
+const bridgeOwned = new Map<Element, Element>();
+for (const e of all) {
+  if (e.type === "node" || !e.tags || e.tags["man_made"] !== "bridge" || !e.tags["name"]) continue;
+  const main = areaRings(e).outer[0];
+  if (!main || main.length < 3 || !within(centroid(main))) continue;
+  const hosted = shells.filter((s) => !s.tags?.["name"] && areaRings(s).outer.some((r) => r.length > 2 && pointInPolygon(centroid(r), main)));
+  if (hosted.length > 0) {
+    bridgeShells.push(e);
+    for (const h of hosted) bridgeOwned.set(h, e);
+  }
+}
 const partShell = new Map<Element, Element>();
 const shellRings = new Map(shells.map((e) => [e, areaRings(e).outer[0]] as const));
 for (const part of parts) {
@@ -132,20 +156,26 @@ for (const part of parts) {
     .reduce<Element | undefined>((best, e) => !best || size(e) < size(best) ? e : best, undefined);
   if (shell) partShell.set(part, shell);
 }
-const outlined = new Set(partShell.values()), shellIndex = new Map<Element, number>();
+for (const [child, bridge] of bridgeOwned) partShell.set(child, bridge);
+const outlined = new Set([...partShell.values(), ...bridgeShells]), shellIndex = new Map<Element, number>();
 let buildingCount = 0;
-for (const e of [...shells, ...parts]) {
+for (const e of [...bridgeShells, ...shells, ...parts]) {
   const { outer, inner } = areaRings(e);
   const main = outer[0];
   if (!main || main.length < 3) continue;
   const shell = partShell.get(e);
   if (!within(centroid(main)) || (shell && !shellIndex.has(shell))) continue;
-  const own = buildingUse(e.tags!);
-  const use = shell && (e.tags!["building:part"] === "yes" || own === "house") ? buildingUse(shell.tags!) : own;
-  const [top, base] = heights(e.tags!, use);
+  const isBridge = bridgeShells.includes(e);
+  const own = isBridge ? "shop" : buildingUse(e.tags!);
+  const use = shell && (e.tags!["building:part"] === "yes" || own === "house") && !bridgeShells.includes(shell) ? buildingUse(shell.tags!) : own;
   for (const piece of outer) {
     if (piece.length < 3) continue;
     const holes = inner.filter((hole) => hole.length > 2 && pointInPolygon(hole[0]!, piece));
+    const pieceArea = Math.abs(signedArea(piece));
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const [px, pz] of piece) { minX = Math.min(minX, px); maxX = Math.max(maxX, px); minZ = Math.min(minZ, pz); maxZ = Math.max(maxZ, pz); }
+    const dx = Math.max(0.1, maxX - minX), dz = Math.max(0.1, maxZ - minZ), aspect = Math.max(dx / dz, dz / dx);
+    const [top, base] = isBridge ? [120, 0] : heights(e.tags!, use, pieceArea, holes.length > 0, aspect, Math.abs(e.id));
     file.buildings.rings.push(1 + holes.length);
     encodeRun(ccw(piece, true), file.buildings.rings);
     for (const hole of holes) encodeRun(ccw(hole, false), file.buildings.rings);
@@ -217,6 +247,28 @@ for (const { e, kind } of covers) {
     file.cover.kind.push(kind);
     file.cover.name.push(nameOf(e.tags!["name"]));
   }
+}
+// Open linear railway platforms (common in Italian stations like Firenze SMN): buffer into platform island polygons.
+const platformKind = COVER_KINDS.indexOf("platform");
+for (const e of all) {
+  if (e.type !== "way" || closed(e) || !e.tags || e.tags["railway"] !== "platform" || e.tags["tram"] === "yes") continue;
+  const pts = line(e.geometry);
+  if (pts.length < 2) continue;
+  const half = 2.6 / CITY_UNIT;
+  const left: P[] = [], right: P[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[Math.max(0, i - 1)]!, b = pts[Math.min(pts.length - 1, i + 1)]!;
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
+    const nx = -dz / len, nz = dx / len;
+    left.push([pts[i]![0] + nx * half, pts[i]![1] + nz * half]);
+    right.push([pts[i]![0] - nx * half, pts[i]![1] - nz * half]);
+  }
+  const poly = clipPolygon(ccw([...left, ...right.reverse()], true), outline);
+  if (poly.length < 3 || Math.abs(signedArea(poly)) < 1) continue;
+  file.cover.rings.push(1);
+  encodeRun(poly, file.cover.rings);
+  file.cover.kind.push(platformKind);
+  file.cover.name.push(nameOf(e.tags["ref"] ? "Binario " + e.tags["ref"] : e.tags["name"]));
 }
 for (const e of all) {
   const w = e.type === "way" ? e.tags?.["waterway"] : undefined;
@@ -329,6 +381,36 @@ const furniture: { kind: number; at: P }[] = [];
 for (const e of all) {
   const kind = e.type === "node" && e.tags ? furnitureKind(e.tags) : -1, at = kind >= 0 ? project(e as LatLon) : null;
   if (at && within(at)) furniture.push({ kind, at });
+}
+// When OSM street_lamp coverage is sparse, place procedural lamps along mapped streets and squares during bake.
+const lampKind = FURNITURE_KINDS.indexOf("lamp");
+const mappedLamps = furniture.filter((item) => item.kind === lampKind).length;
+if (mappedLamps < file.ways.kind.length / 4) {
+  const seenCell = new Set<string>();
+  const keyOf = (p: P): string => Math.round(p[0] / 8) + "," + Math.round(p[1] / 8);
+  for (const item of furniture) if (item.kind === lampKind) seenCell.add(keyOf(item.at));
+  for (const e of all) {
+    if (e.type !== "way" || !e.tags) continue;
+    const wk = wayKind(e.tags);
+    if (!wk || !["main", "street", "pedestrian"].includes(wk) || e.tags["tunnel"]) continue;
+    const pts = line(e.geometry);
+    let carry = 4;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i]!, b = pts[i + 1]!, dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+      if (len < 0.5) continue;
+      const nx = -dz / len, nz = dx / len, offset = wk === "main" ? 2.4 : 1.5;
+      for (let d = carry; d < len; d += 12) {
+        const side = Math.round(d) % 2 === 0 ? 1 : -1;
+        const p: P = [a[0] + (dx / len) * d + nx * offset * side, a[1] + (dz / len) * d + nz * offset * side];
+        const k = keyOf(p);
+        if (within(p) && !seenCell.has(k)) {
+          seenCell.add(k);
+          furniture.push({ kind: lampKind, at: p });
+        }
+      }
+      carry = (carry + len) % 12;
+    }
+  }
 }
 furniture.sort((a, b) => a.kind - b.kind || a.at[1] - b.at[1] || a.at[0] - b.at[0]);
 file.furniture.kind = furniture.map((item) => item.kind);

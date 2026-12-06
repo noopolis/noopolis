@@ -1,0 +1,257 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "centro-storico",
+      "properties": {
+        "role": "extent",
+        "name": "Historic Centre inside the Viali and Oltrarno Walls"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [11.2385, 43.7715],
+            [11.2392, 43.7775],
+            [11.2418, 43.7832],
+            [11.2485, 43.7838],
+            [11.2565, 43.7832],
+            [11.2625, 43.7835],
+            [11.2682, 43.7795],
+            [11.2718, 43.7722],
+            [11.2712, 43.7662],
+            [11.2665, 43.7625],
+            [11.2602, 43.7618],
+            [11.2555, 43.7618],
+            [11.2512, 43.7602],
+            [11.2442, 43.7595],
+            [11.2398, 43.7645],
+            [11.2378, 43.7695],
+            [11.2385, 43.7715]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "san-giovanni",
+      "properties": {
+        "role": "district",
+        "name": "San Giovanni"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [11.2518, 43.771],
+            [11.2518, 43.7825],
+            [11.2645, 43.7825],
+            [11.267, 43.7755],
+            [11.2615, 43.771],
+            [11.2518, 43.771]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "santa-maria-novella",
+      "properties": {
+        "role": "district",
+        "name": "Santa Maria Novella"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [11.2392, 43.7705],
+            [11.2418, 43.7825],
+            [11.2518, 43.7825],
+            [11.2518, 43.7685],
+            [11.245, 43.7695],
+            [11.2392, 43.7705]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "santa-croce",
+      "properties": {
+        "role": "district",
+        "name": "Santa Croce"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [11.2518, 43.7665],
+            [11.2518, 43.771],
+            [11.2615, 43.771],
+            [11.267, 43.7755],
+            [11.2708, 43.772],
+            [11.2702, 43.7662],
+            [11.262, 43.7652],
+            [11.2518, 43.7665]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "santo-spirito",
+      "properties": {
+        "role": "district",
+        "name": "Santo Spirito"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [11.2385, 43.7695],
+            [11.2518, 43.7685],
+            [11.263, 43.7655],
+            [11.2655, 43.7628],
+            [11.2512, 43.7608],
+            [11.2442, 43.7602],
+            [11.2405, 43.7648],
+            [11.2385, 43.7695]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "duomo-centro",
+      "properties": { "role": "neighbourhood", "district": "san-giovanni", "name": "Duomo / Centro" },
+      "geometry": { "type": "Polygon", "coordinates": [[[11.252, 43.7712], [11.252, 43.7742], [11.259, 43.7742], [11.259, 43.7712], [11.252, 43.7712]]] }
+    },
+    {
+      "type": "Feature",
+      "id": "san-lorenzo",
+      "properties": { "role": "neighbourhood", "district": "san-giovanni", "name": "San Lorenzo" },
+      "geometry": { "type": "Polygon", "coordinates": [[[11.2518, 43.7742], [11.2518, 43.7782], [11.2565, 43.7782], [11.2565, 43.7742], [11.2518, 43.7742]]] }
+    },
+    {
+      "type": "Feature",
+      "id": "san-marco",
+      "properties": { "role": "neighbourhood", "district": "san-giovanni", "name": "San Marco / Santissima Annunziata" },
+      "geometry": { "type": "Polygon", "coordinates": [[[11.2565, 43.775], [11.2565, 43.782], [11.264, 43.782], [11.264, 43.775], [11.2565, 43.775]]] }
+    },
+    {
+      "type": "Feature",
+      "id": "stazione-smn",
+      "properties": { "role": "neighbourhood", "district": "santa-maria-novella", "name": "Santa Maria Novella / Stazione" },
+      "geometry": { "type": "Polygon", "coordinates": [[[11.245, 43.7735], [11.245, 43.781], [11.2515, 43.781], [11.2515, 43.7735], [11.245, 43.7735]]] }
+    },
+    {
+      "type": "Feature",
+      "id": "tornabuoni-ognissanti",
+      "properties": { "role": "neighbourhood", "district": "santa-maria-novella", "name": "Tornabuoni / Ognissanti" },
+      "geometry": { "type": "Polygon", "coordinates": [[[11.243, 43.7695], [11.243, 43.7735], [11.2518, 43.7735], [11.2518, 43.7695], [11.243, 43.7695]]] }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-al-prato",
+      "properties": { "role": "neighbourhood", "district": "santa-maria-novella", "name": "Porta al Prato / Fortezza" },
+      "geometry": { "type": "Polygon", "coordinates": [[[11.2398, 43.774], [11.2398, 43.781], [11.245, 43.781], [11.245, 43.774], [11.2398, 43.774]]] }
+    },
+    {
+      "type": "Feature",
+      "id": "signoria-uffizi",
+      "properties": { "role": "neighbourhood", "district": "santa-croce", "name": "Signoria / Uffizi" },
+      "geometry": { "type": "Polygon", "coordinates": [[[11.252, 43.7672], [11.252, 43.7708], [11.2585, 43.7708], [11.2585, 43.7672], [11.252, 43.7672]]] }
+    },
+    {
+      "type": "Feature",
+      "id": "santa-croce-rione",
+      "properties": { "role": "neighbourhood", "district": "santa-croce", "name": "Santa Croce" },
+      "geometry": { "type": "Polygon", "coordinates": [[[11.2585, 43.7662], [11.2585, 43.7708], [11.2655, 43.7708], [11.2655, 43.7662], [11.2585, 43.7662]]] }
+    },
+    {
+      "type": "Feature",
+      "id": "sant-ambrogio",
+      "properties": { "role": "neighbourhood", "district": "santa-croce", "name": "Sant'Ambrogio" },
+      "geometry": { "type": "Polygon", "coordinates": [[[11.264, 43.769], [11.264, 43.7742], [11.2702, 43.7742], [11.2702, 43.769], [11.264, 43.769]]] }
+    },
+    {
+      "type": "Feature",
+      "id": "santo-spirito-pitti",
+      "properties": { "role": "neighbourhood", "district": "santo-spirito", "name": "Santo Spirito / Pitti" },
+      "geometry": { "type": "Polygon", "coordinates": [[[11.2455, 43.763], [11.2455, 43.7685], [11.2535, 43.7685], [11.2535, 43.763], [11.2455, 43.763]]] }
+    },
+    {
+      "type": "Feature",
+      "id": "san-frediano",
+      "properties": { "role": "neighbourhood", "district": "santo-spirito", "name": "San Frediano" },
+      "geometry": { "type": "Polygon", "coordinates": [[[11.2402, 43.766], [11.2402, 43.77], [11.246, 43.77], [11.246, 43.766], [11.2402, 43.766]]] }
+    },
+    {
+      "type": "Feature",
+      "id": "san-niccolo",
+      "properties": { "role": "neighbourhood", "district": "santo-spirito", "name": "San Niccolo / Costa San Giorgio" },
+      "geometry": { "type": "Polygon", "coordinates": [[[11.254, 43.7628], [11.254, 43.766], [11.2645, 43.766], [11.2645, 43.7628], [11.254, 43.7628]]] }
+    },
+    {
+      "type": "Feature",
+      "id": "duomo",
+      "properties": { "role": "landmark", "name": "Cattedrale di Santa Maria del Fiore" },
+      "geometry": { "type": "Point", "coordinates": [11.256672, 43.773131] }
+    },
+    {
+      "type": "Feature",
+      "id": "campanile",
+      "properties": { "role": "landmark", "name": "Campanile di Giotto" },
+      "geometry": { "type": "Point", "coordinates": [11.2557, 43.77285] }
+    },
+    {
+      "type": "Feature",
+      "id": "battistero",
+      "properties": { "role": "landmark", "name": "Battistero di San Giovanni" },
+      "geometry": { "type": "Point", "coordinates": [11.25503, 43.773148] }
+    },
+    {
+      "type": "Feature",
+      "id": "palazzo-vecchio",
+      "properties": { "role": "landmark", "name": "Palazzo Vecchio" },
+      "geometry": { "type": "Point", "coordinates": [11.256435, 43.769278] }
+    },
+    {
+      "type": "Feature",
+      "id": "uffizi",
+      "properties": { "role": "landmark", "name": "Galleria degli Uffizi" },
+      "geometry": { "type": "Point", "coordinates": [11.255461, 43.768516] }
+    },
+    {
+      "type": "Feature",
+      "id": "ponte-vecchio",
+      "properties": { "role": "landmark", "name": "Ponte Vecchio" },
+      "geometry": { "type": "Point", "coordinates": [11.253089, 43.767985] }
+    },
+    {
+      "type": "Feature",
+      "id": "palazzo-pitti",
+      "properties": { "role": "landmark", "name": "Palazzo Pitti" },
+      "geometry": { "type": "Point", "coordinates": [11.250107, 43.765097] }
+    },
+    {
+      "type": "Feature",
+      "id": "basilica-santa-croce",
+      "properties": { "role": "landmark", "name": "Basilica di Santa Croce" },
+      "geometry": { "type": "Point", "coordinates": [11.262904, 43.768361] }
+    },
+    {
+      "type": "Feature",
+      "id": "basilica-smn",
+      "properties": { "role": "landmark", "name": "Basilica di Santa Maria Novella" },
+      "geometry": { "type": "Point", "coordinates": [11.249349, 43.774824] }
+    },
+    {
+      "type": "Feature",
+      "id": "smn-station",
+      "properties": { "role": "landmark", "name": "Stazione di Santa Maria Novella" },
+      "geometry": { "type": "Point", "coordinates": [11.247564, 43.776527] }
+    }
+  ]
+}

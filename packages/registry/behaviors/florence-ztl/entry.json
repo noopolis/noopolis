@@ -1,0 +1,93 @@
+{
+  "kind": "behavior",
+  "slug": "florence-ztl",
+  "name": "Florence ZTL",
+  "description": "A pedestrian-first historic centre (Zona a Traffico Limitato): walking leads inside the medieval lanes, Tramvia T1 and T2 link SMN to San Marco and the Viali, and Autolinee Toscane buses serve the quarters.",
+  "version": "0.1.0",
+  "order": 16,
+  "tags": [
+    "modern",
+    "european"
+  ],
+  "settings": {
+    "travelModes": [
+      "walk",
+      "bicycle",
+      "car"
+    ],
+    "modeShare": {
+      "walk": 0.48,
+      "tram": 0.22,
+      "bus": 0.14,
+      "bicycle": 0.11,
+      "car": 0.05
+    },
+    "transport": {
+      "bus": {
+        "fleet": 2
+      }
+    },
+    "speedKmh": {
+      "bicycle": 14,
+      "car": 22
+    },
+    "corridors": {
+      "alley": {
+        "walk": "priority",
+        "bicycle": "allow",
+        "car": "forbid"
+      },
+      "shared-street": {
+        "walk": "priority",
+        "bicycle": "allow",
+        "car": "oneway"
+      },
+      "quay": {
+        "walk": "priority",
+        "bicycle": "allow",
+        "car": "oneway"
+      },
+      "bike-path": {
+        "walk": "allow",
+        "bicycle": "priority"
+      },
+      "bike-bridge": {
+        "walk": "priority",
+        "bicycle": "allow"
+      },
+      "tram-street": {
+        "walk": "allow",
+        "bicycle": "allow",
+        "car": "forbid",
+        "tram": "priority",
+        "bus": "forbid"
+      },
+      "ring-road": {
+        "walk": "allow",
+        "bicycle": "allow",
+        "car": "allow",
+        "tram": "priority",
+        "bus": "priority"
+      },
+      "waterway": {
+        "boat": "allow"
+      },
+      "rail": {
+        "train": "priority"
+      }
+    },
+    "lines": {
+      "tram": {
+        "runsOn": [
+          "tram-street",
+          "ring-road"
+        ]
+      },
+      "bus": {
+        "runsOn": [
+          "ring-road"
+        ]
+      }
+    }
+  }
+}

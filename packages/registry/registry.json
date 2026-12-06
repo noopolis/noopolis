@@ -22,6 +22,25 @@
     },
     {
       "kind": "society",
+      "slug": "florence",
+      "name": "Florence",
+      "description": "48 residents in 16 households across San Giovanni, Santa Maria Novella, Santa Croce and Santo Spirito. Follow artisan workshops, museum staff, students and evenings across the Arno.",
+      "version": "0.1.0",
+      "order": 6,
+      "tags": [
+        "city",
+        "historic",
+        "european"
+      ],
+      "skin": "skin/florence",
+      "behavior": "behavior/florence-ztl",
+      "layout": "layout/florence",
+      "world": {
+        "generator": "florence"
+      }
+    },
+    {
+      "kind": "society",
       "slug": "canal-ward",
       "name": "Canal Ward",
       "description": "200 residents in 50 families. Follow family ties, commutes, schools and workplaces in a canal town.",
@@ -645,6 +664,20 @@
     },
     {
       "kind": "layout",
+      "slug": "florence",
+      "name": "Florence",
+      "description": "The real map of Florence's historic centre from OpenStreetMap: Renaissance palazzi, medieval lanes, the Arno bridges, Oltrarno and the SMN terminus.",
+      "version": "0.1.0",
+      "order": 22,
+      "tags": [
+        "street",
+        "historic",
+        "map"
+      ],
+      "engine": "street"
+    },
+    {
+      "kind": "layout",
       "slug": "metropolis",
       "name": "Metropolis",
       "description": "Dense towers on wide avenues, with transit hubs and several districts on one grid.",
@@ -1213,6 +1246,193 @@
         },
         "plaza": {
           "name": "Kiezplatz",
+          "model": "town-square"
+        }
+      },
+      "characters": {
+        "roles": {
+          "civilian": {
+            "outfit": "plain"
+          },
+          "police": {
+            "outfit": "police-uniform"
+          },
+          "government": {
+            "outfit": "suit"
+          },
+          "judge": {
+            "outfit": "judge-robe"
+          }
+        },
+        "places": {
+          "police-station": "police-uniform",
+          "courthouse": "judge-robe",
+          "city-hall": "suit",
+          "bank": "suit"
+        }
+      }
+    },
+    {
+      "kind": "skin",
+      "slug": "florence",
+      "name": "Florence",
+      "description": "Warm ochre intonaco, rusticated pietra forte palazzi, cool pietra serena frames, terracotta roofs, lastrico stone paving, GEST Tramvia and Italian main-line trains.",
+      "version": "0.1.0",
+      "order": 36,
+      "tags": [
+        "street",
+        "historic",
+        "european"
+      ],
+      "look": {
+        "engine": "street",
+        "artSet": "florence"
+      },
+      "picker": {
+        "tab": "Florence",
+        "icon": "home"
+      },
+      "preview": "society/florence",
+      "vocabulary": {
+        "district": "quartiere",
+        "neighborhood": "rione",
+        "canal": "fiume",
+        "bicycle": "bici",
+        "boat": "renaiolo",
+        "tram": "Tramvia"
+      },
+      "transport": {
+        "walk": {
+          "name": "Walk"
+        },
+        "bicycle": {
+          "name": "Bici"
+        },
+        "car": {
+          "name": "Auto"
+        },
+        "boat": {
+          "name": "Barca"
+        },
+        "bus": {
+          "name": "Autolinee Toscane",
+          "model": "at-bus"
+        },
+        "train": {
+          "name": "Treno FS / Italo",
+          "trains": {
+            "intercity": [
+              "fs-rock",
+              "fs-pop"
+            ],
+            "sprinter": [
+              "fs-pop",
+              "fs-rock"
+            ],
+            "high-speed": [
+              "fs-frecciarossa-1000",
+              "italo-evo"
+            ]
+          }
+        },
+        "tram": {
+          "name": "Tramvia Sirio",
+          "model": "sirio-tram"
+        }
+      },
+      "networks": {},
+      "corridorArt": {
+        "alley": {
+          "color": "#706d72",
+          "surface": "stone-paving"
+        },
+        "quay": {
+          "color": "#8b8378",
+          "surface": "stone-paving"
+        },
+        "shared-street": {
+          "color": "#706d72",
+          "surface": "stone-paving"
+        },
+        "bike-path": {
+          "color": "#8d7c6b"
+        },
+        "bike-bridge": {
+          "color": "#8d7c6b",
+          "surface": "stone-paving"
+        },
+        "tram-street": {
+          "color": "#646164",
+          "surface": "asphalt"
+        },
+        "ring-road": {
+          "color": "#585654",
+          "surface": "asphalt"
+        },
+        "waterway": {
+          "color": "#5d6552",
+          "surface": "canal"
+        }
+      },
+      "places": {
+        "city-hall": {
+          "name": "Palazzo Vecchio",
+          "model": "clock-tower-hall"
+        },
+        "courthouse": {
+          "name": "Tribunale",
+          "model": "columned-courthouse"
+        },
+        "police-station": {
+          "name": "Questura",
+          "model": "police-station"
+        },
+        "fire-station": {
+          "name": "Vigili del Fuoco",
+          "model": "bay-door-firehouse"
+        },
+        "hospital": {
+          "name": "Ospedale Santa Maria Nuova",
+          "model": "glass-hospital"
+        },
+        "post-office": {
+          "name": "Poste",
+          "model": "post-office"
+        },
+        "temple": {
+          "name": "Basilica",
+          "model": "spire-temple"
+        },
+        "theater": {
+          "name": "Teatro",
+          "model": "playhouse"
+        },
+        "stadium": {
+          "name": "Arena",
+          "model": "stadium-bowl"
+        },
+        "baths": {
+          "name": "Terme",
+          "model": "bathhouse"
+        },
+        "bank": {
+          "name": "Banca",
+          "model": "bank-hall"
+        },
+        "museum": {
+          "name": "Galleria",
+          "model": "gallery-museum"
+        },
+        "library": {
+          "name": "Biblioteca",
+          "model": "reading-library"
+        },
+        "archive": {
+          "name": "Archivio di Stato",
+          "model": "records-hall"
+        },
+        "plaza": {
+          "name": "Piazza",
           "model": "town-square"
         }
       },
@@ -1861,6 +2081,99 @@
     },
     {
       "kind": "behavior",
+      "slug": "florence-ztl",
+      "name": "Florence ZTL",
+      "description": "A pedestrian-first historic centre (Zona a Traffico Limitato): walking leads inside the medieval lanes, Tramvia T1 and T2 link SMN to San Marco and the Viali, and Autolinee Toscane buses serve the quarters.",
+      "version": "0.1.0",
+      "order": 16,
+      "tags": [
+        "modern",
+        "european"
+      ],
+      "settings": {
+        "travelModes": [
+          "walk",
+          "bicycle",
+          "car"
+        ],
+        "transport": {
+          "bus": {
+            "fleet": 2
+          }
+        },
+        "modeShare": {
+          "walk": 0.48,
+          "tram": 0.22,
+          "bus": 0.14,
+          "bicycle": 0.11,
+          "car": 0.05
+        },
+        "speedKmh": {
+          "bicycle": 14,
+          "car": 22
+        },
+        "corridors": {
+          "alley": {
+            "walk": "priority",
+            "bicycle": "allow",
+            "car": "forbid"
+          },
+          "shared-street": {
+            "walk": "priority",
+            "bicycle": "allow",
+            "car": "oneway"
+          },
+          "quay": {
+            "walk": "priority",
+            "bicycle": "allow",
+            "car": "oneway"
+          },
+          "bike-path": {
+            "walk": "allow",
+            "bicycle": "priority"
+          },
+          "bike-bridge": {
+            "walk": "priority",
+            "bicycle": "allow"
+          },
+          "tram-street": {
+            "walk": "allow",
+            "bicycle": "allow",
+            "car": "forbid",
+            "tram": "priority",
+            "bus": "forbid"
+          },
+          "ring-road": {
+            "walk": "allow",
+            "bicycle": "allow",
+            "car": "allow",
+            "tram": "priority",
+            "bus": "priority"
+          },
+          "waterway": {
+            "boat": "allow"
+          },
+          "rail": {
+            "train": "priority"
+          }
+        },
+        "lines": {
+          "tram": {
+            "runsOn": [
+              "tram-street",
+              "ring-road"
+            ]
+          },
+          "bus": {
+            "runsOn": [
+              "ring-road"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "behavior",
       "slug": "historical-rome",
       "name": "Historical Rome",
       "description": "Roman transport as it was: on foot, on horseback, by cart or by boat, and any line is slow, rare and long at rest.",
@@ -1922,6 +2235,22 @@
       "layout": "layout/amsterdam",
       "skin": "skin/amsterdam",
       "behavior": "behavior/amsterdam-cycle"
+    },
+    {
+      "kind": "blueprint",
+      "slug": "florence",
+      "name": "Florence",
+      "description": "Florence looks on Renaissance palazzi, ochre intonaco rows and terracotta roofs, run by the historic ZTL.",
+      "version": "0.1.0",
+      "order": 22,
+      "tags": [
+        "street",
+        "historic",
+        "european"
+      ],
+      "layout": "layout/florence",
+      "skin": "skin/florence",
+      "behavior": "behavior/florence-ztl"
     },
     {
       "kind": "blueprint",

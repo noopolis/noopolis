@@ -1,0 +1,19 @@
+{
+  "kind": "society",
+  "slug": "florence",
+  "name": "Florence",
+  "description": "48 residents in 16 households across San Giovanni, Santa Maria Novella, Santa Croce and Santo Spirito. Follow artisan workshops, museum staff, students and evenings across the Arno.",
+  "version": "0.1.0",
+  "order": 6,
+  "tags": [
+    "city",
+    "historic",
+    "european"
+  ],
+  "skin": "skin/florence",
+  "layout": "layout/florence",
+  "behavior": "behavior/florence-ztl",
+  "world": {
+    "generator": "florence"
+  }
+}
