@@ -12,8 +12,11 @@ import {
 import {
   fetchLiveRunStats,
   fetchLiveRunStatus,
+  saveLiveRunAgent,
   saveLiveRunTargets,
   triggerLiveRun,
+  type LiveRunAgentPatchRequest,
+  type LiveRunAgentPatchResult,
   type LiveRunMachineStats,
   type LiveRunStatus,
 } from "../../simulation/export/index.ts";
@@ -25,11 +28,30 @@ import { LiveRunTargets } from "./LiveRunTargets.tsx";
 
 export interface LiveRunPanelProps {
   project: Society;
-  onSaveProject(project: Society): Promise<void>;
+  onAgentSaved(project: Society, nextRevision?: string): void;
   close(): void;
 }
 
-export function LiveRunPanel({ project, onSaveProject, close }: LiveRunPanelProps): React.JSX.Element {
+/** Sends a targeted agent Spawnfile edit first; updates in-memory project state only after the write succeeds. */
+export async function applyLiveRunAgentChange(
+  project: Society,
+  personId: string,
+  patch: { runtime?: string; model?: ExecutionModelTarget },
+  saveAgent: (req: LiveRunAgentPatchRequest) => Promise<LiveRunAgentPatchResult>,
+  onAgentSaved: (project: Society, nextRevision?: string) => void,
+): Promise<{ file: string; personName: string } | null> {
+  const person = project.people.find((p) => p.id === personId);
+  if (!person) return null;
+  const result = await saveAgent({ agentId: person.id, ...patch });
+  if (result.runtime !== undefined) person.runtime = result.runtime;
+  else if (patch.runtime) setAgentRuntime(person, patch.runtime);
+  if (result.execution !== undefined) person.execution = result.execution;
+  else if (patch.model) setAgentModel(person, patch.model);
+  onAgentSaved(project, result.revision);
+  return { file: result.file, personName: person.name };
+}
+
+export function LiveRunPanel({ project, onAgentSaved, close }: LiveRunPanelProps): React.JSX.Element {
   const [status, setStatus] = React.useState<LiveRunStatus | null>(null);
   const [stats, setStats] = React.useState<LiveRunMachineStats | null>(null);
   const [targets, setTargets] = React.useState<RunTargetsFile>(() => defaultRunTargets());
@@ -143,16 +165,12 @@ export function LiveRunPanel({ project, onSaveProject, close }: LiveRunPanelProp
   }
 
   async function handleAgentChange(personId: string, patch: { runtime?: string; model?: ExecutionModelTarget }): Promise<void> {
-    const person = project.people.find((p) => p.id === personId);
-    if (!person) return;
-    if (patch.runtime) setAgentRuntime(person, patch.runtime);
-    if (patch.model) setAgentModel(person, patch.model);
     setSavingAgentId(personId);
     setError("");
     setNotice("");
     try {
-      await onSaveProject(project);
-      setNotice(`Saved ${person.name} to project Spawnfiles.`);
+      const saved = await applyLiveRunAgentChange(project, personId, patch, saveLiveRunAgent, onAgentSaved);
+      if (saved) setNotice(`Saved ${saved.personName} to ${saved.file}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not write change to project folder.");
     } finally {

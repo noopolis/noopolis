@@ -1,6 +1,6 @@
 // Browser client for the CLI's token-protected loopback Live Run endpoints (/api/live-run/*).
 // Returns false for hasLocalLauncher() on website/static builds so Live Run chrome never renders there.
-import type { RoomSummary, RunTargetsFile } from "@noopolis/model";
+import type { ExecutionModelTarget, RoomSummary, Runtime, RunTargetsFile } from "@noopolis/model";
 
 export interface LiveRunDockerInfo {
   installed: boolean;
@@ -149,6 +149,30 @@ export async function saveLiveRunTargets(targets: RunTargetsFile): Promise<RunTa
     body: JSON.stringify(targets),
   });
   return readJson<RunTargetsFile>(response, "Could not save run targets.");
+}
+
+export interface LiveRunAgentPatchRequest {
+  agentId: string;
+  runtime?: string | undefined;
+  model?: ExecutionModelTarget | undefined;
+}
+
+export interface LiveRunAgentPatchResult {
+  ok: boolean;
+  file: string;
+  agentId: string;
+  runtime?: Runtime | undefined;
+  execution?: Record<string, unknown> | undefined;
+  revision?: string | undefined;
+}
+
+export async function saveLiveRunAgent(patch: LiveRunAgentPatchRequest): Promise<LiveRunAgentPatchResult> {
+  const response = await fetch("/api/live-run/agent", {
+    method: "POST",
+    headers: authHeaders(true),
+    body: JSON.stringify(patch),
+  });
+  return readJson<LiveRunAgentPatchResult>(response, "Could not update agent Spawnfile.");
 }
 
 export async function triggerLiveRun(action: "start" | "stop"): Promise<LiveRunActionResult> {

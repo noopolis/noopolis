@@ -17,6 +17,13 @@ export interface FolderView {
   unmapped: string[];
   outlets?: RoomSummary[];
 }
+export interface AgentManifestRef {
+  id: string;
+  slot: string;
+  docName: string;
+  file: string;
+  inlineMemberId?: string | undefined;
+}
 interface Manifest { doc: SpawnfileDoc; file: string; dir: string }
 
 const manifestNames = ["Spawnfile", "Spawnfile.yaml", "Spawnfile.yml", "spawnfile.yaml", "spawnfile.yml"];
@@ -71,7 +78,7 @@ export async function originalRooms(root: string, society: Society): Promise<{ r
   return { rooms, revision: native.revision, society: native.society };
 }
 
-async function readSpawnfile(root: string, design?: Society): Promise<FolderView> {
+async function readSpawnfile(root: string, design?: Society, agentRefs?: AgentManifestRef[]): Promise<FolderView> {
   const files = new Map<string, string>(),
     bySource = new Map<string, Team | Person>(),
     used = new Set<string>(),
@@ -196,6 +203,16 @@ async function readSpawnfile(root: string, design?: Society): Promise<FolderView
         teamIds: parent ? [parent] : [],
       };
       bySource.set(file, p);
+      if (agentRefs) {
+        const hash = file.indexOf("#");
+        agentRefs.push({
+          id: key,
+          slot,
+          docName: text(doc.name),
+          file: hash >= 0 ? file.slice(0, hash) : file,
+          ...(hash >= 0 ? { inlineMemberId: file.slice(hash + 1) } : {}),
+        });
+      }
       s.people.push(p);
       return key;
     }
@@ -240,4 +257,11 @@ async function readSpawnfile(root: string, design?: Society): Promise<FolderView
   }
   if (unmapped.size) s.sourceNotes = [...unmapped];
   return { society: validateSociety(s), revision: digest(files), source: "imported", outlets, unmapped: [...unmapped] };
+}
+
+/** Walks the root Spawnfile tree and returns each agent's real manifest path and IDs. */
+export async function resolveAgentManifests(root: string): Promise<AgentManifestRef[]> {
+  const refs: AgentManifestRef[] = [];
+  await readSpawnfile(root, undefined, refs);
+  return refs;
 }

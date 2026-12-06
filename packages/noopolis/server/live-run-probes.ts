@@ -191,7 +191,10 @@ async function probeOllama(): Promise<AuthProbe> {
   return { id: "ollama", label: "Ollama", installed, loggedIn: running, running, models, detail };
 }
 
-async function resolveProjectSpawnfileDir(root: string): Promise<string | null> {
+export async function resolveProjectSpawnfileDir(root: string): Promise<string | null> {
+  for (const name of ["Spawnfile", "Spawnfile.yaml", "Spawnfile.yml", "spawnfile.yaml", "spawnfile.yml"]) {
+    if (await readContained(root, name, 64_000)) return root;
+  }
   const pointer = await readContained(root, ".noopolis/current.json", 64_000);
   if (pointer) {
     try {
@@ -202,11 +205,8 @@ async function resolveProjectSpawnfileDir(root: string): Promise<string | null> 
         if (manifest) return path.join(root, revRel);
       }
     } catch {
-      // Fall back to checking root Spawnfile.
+      // Ignore corrupt pointer.
     }
-  }
-  for (const name of ["Spawnfile", "Spawnfile.yaml", "Spawnfile.yml"]) {
-    if (await readContained(root, name, 64_000)) return root;
   }
   return null;
 }

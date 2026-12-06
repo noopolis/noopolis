@@ -402,3 +402,134 @@ test("moltnet reports reachable only when its /healthz endpoint actually respond
   assert.equal(up.moltnet.reachable, true);
   assert.equal(up.moltnet.detail, "Running");
 });
+
+test("POST /api/live-run/agent edits only model and runtime in the real root agent Spawnfile byte-for-byte", async (t) => {
+  const { mkdir, writeFile, access } = await import("node:fs/promises");
+  const root = await tempFolder(t);
+  await writeFile(
+    path.join(root, "Spawnfile"),
+    [
+      'spawnfile_version: "0.1"',
+      "kind: team",
+      "name: newsroom",
+      "members:",
+      "  - id: chief_editor",
+      "    ref: ./agents/Chief_Folder_99/Spawnfile",
+      "",
+    ].join("\n"),
+  );
+  await mkdir(path.join(root, "agents", "Chief_Folder_99"), { recursive: true });
+  await writeFile(path.join(root, "agents", "Chief_Folder_99", "AGENTS.md"), "# Chief\n");
+  const originalAgentYaml = [
+    "# Hand-edited agent manifest comment",
+    'spawnfile_version: "0.1"',
+    "kind: agent",
+    "name: chief_editor",
+    "description: Runs the desk # keep description comment",
+    "runtime: openclaw # keep runtime comment",
+    "workspace:",
+    "  docs:",
+    "    system: AGENTS.md",
+    "  skills:",
+    "    - fact-check",
+    "    - copy-edit",
+    "  resources:",
+    "    - id: style-guide",
+    "      kind: volume",
+    "      source: ./style",
+    "environment:",
+    "  vars:",
+    "    EDITION: morning",
+    "execution:",
+    "  sandbox:",
+    "    mode: strict # keep sandbox comment",
+    "  model:",
+    "    primary:",
+    "      provider: openai",
+    "      name: gpt-4o",
+    "      auth:",
+    "        method: api_key",
+    "    fallbacks:",
+    "      - provider: anthropic",
+    "        name: claude-haiku-4-5",
+    "",
+  ].join("\n");
+  await writeFile(path.join(root, "agents", "Chief_Folder_99", "Spawnfile"), originalAgentYaml);
+
+  // Even if a stale .noopolis/current.json exists, resolveProjectSpawnfileDir must prefer the real root Spawnfile.
+  const staleSha = "a".repeat(64);
+  await mkdir(path.join(root, ".noopolis", "revisions", staleSha), { recursive: true });
+  await writeFile(path.join(root, ".noopolis", "revisions", staleSha, "Spawnfile"), 'spawnfile_version: "0.1"\nkind: team\nname: stale\nmembers: []\n');
+  const currentJson = JSON.stringify({ format: "noopolis.folder.v1", revision: staleSha, draft: false }) + "\n";
+  await writeFile(path.join(root, ".noopolis", "current.json"), currentJson);
+
+  const { server, url, token } = await startNoopolis({ folder: root, port: 0, liveRunProbes: stubProbes() });
+  t.onTestFinished(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const origin = url.replace(/\/$/, "");
+
+  // Missing token -> 401.
+  const noToken = await fetch(new URL("api/live-run/agent", url), {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ agentId: "chief-editor", runtime: "picoclaw" }),
+  });
+  assert.equal(noToken.status, 401);
+
+  // Unknown agent -> 409 and untouched file.
+  const missingAgent = await fetch(new URL("api/live-run/agent", url), {
+    method: "POST",
+    headers: { "X-Noopolis-Token": token, Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ agentId: "nobody", runtime: "picoclaw" }),
+  });
+  assert.equal(missingAgent.status, 409);
+  assert.equal(await readFile(path.join(root, "agents", "Chief_Folder_99", "Spawnfile"), "utf8"), originalAgentYaml);
+
+  // Targeted edit using the slug id ("chief-editor") updates the real custom-named folder file.
+  const editRes = await fetch(new URL("api/live-run/agent", url), {
+    method: "POST",
+    headers: { "X-Noopolis-Token": token, Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      agentId: "chief-editor",
+      runtime: "picoclaw",
+      model: { provider: "anthropic", name: "claude-sonnet-4-5", auth: { method: "claude-code" } },
+    }),
+  });
+  assert.equal(editRes.status, 200);
+  const edited = (await editRes.json()) as { ok: boolean; file: string; runtime?: string };
+  assert.equal(edited.ok, true);
+  assert.equal(edited.file, "agents/Chief_Folder_99/Spawnfile");
+  assert.equal(edited.runtime, "picoclaw");
+
+  const updatedRaw = await readFile(path.join(root, "agents", "Chief_Folder_99", "Spawnfile"), "utf8");
+  // Every untouched field and comment is preserved byte for byte.
+  for (const preserved of [
+    "# Hand-edited agent manifest comment",
+    "description: Runs the desk # keep description comment",
+    "runtime: picoclaw # keep runtime comment",
+    "  skills:\n    - fact-check\n    - copy-edit",
+    "  resources:\n    - id: style-guide\n      kind: volume\n      source: ./style",
+    "environment:\n  vars:\n    EDITION: morning",
+    "  sandbox:\n    mode: strict # keep sandbox comment",
+    "    fallbacks:\n      - provider: anthropic\n        name: claude-haiku-4-5",
+  ]) {
+    assert.ok(updatedRaw.includes(preserved), `missing preserved text: ${preserved}\n--- got ---\n${updatedRaw}`);
+  }
+  const parsedUpdated = parse(updatedRaw) as {
+    runtime?: string;
+    execution?: { model?: { primary?: { provider?: string; name?: string; auth?: { method?: string } } } };
+  };
+  assert.equal(parsedUpdated.runtime, "picoclaw");
+  assert.deepEqual(parsedUpdated.execution?.model?.primary, {
+    provider: "anthropic",
+    name: "claude-sonnet-4-5",
+    auth: { method: "claude-code" },
+  });
+
+  // Folder name was not rewritten to slug, and .noopolis/current.json was not touched.
+  await assert.rejects(access(path.join(root, "agents", "chief-editor")));
+  assert.equal(await readFile(path.join(root, ".noopolis", "current.json"), "utf8"), currentJson);
+
+  // resolveProjectSpawnfileDir prefers the real root Spawnfile over .noopolis/current.json.
+  const { resolveProjectSpawnfileDir } = await import("./live-run-probes.ts");
+  assert.equal(await resolveProjectSpawnfileDir(root), root);
+});

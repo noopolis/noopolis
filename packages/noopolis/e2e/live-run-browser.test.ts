@@ -2,17 +2,17 @@
 // edits write Spawnfile model intent back to the folder, and the button/panel are absent in the website build.
 import assert from "node:assert/strict";
 import { createReadStream, existsSync, statSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { emptyWorkspace, FORMAT, type Society } from "@noopolis/model";
+import { compileProject, emptyWorkspace, FORMAT, type Society } from "@noopolis/model";
 import { openWithWorkspace } from "@noopolis/builder/drivers/workspace";
+import { liveSessionFiles } from "@noopolis/builder/live";
 import { canalWard } from "@noopolis/builder/presets";
 import { BUILDER_ROOT, startNoopolis } from "../server/server.ts";
-import { loadWorkspace } from "../server/workspace.ts";
 import { closed, driver, launch } from "./browser.ts";
 
 const DIST_DIR = path.join(BUILDER_ROOT, "dist");
@@ -50,6 +50,19 @@ test("Live run floating panel opens over a live world in local mode, saves model
   const society = canalWard(3) as Society;
   const firstAgent = society.people[0];
   assert.ok(firstAgent, "society has at least one agent");
+  const compiled = compileProject(society, liveSessionFiles);
+  for (const [rel, content] of Object.entries(compiled)) {
+    const abs = path.join(dir, rel);
+    await mkdir(path.dirname(abs), { recursive: true });
+    await writeFile(abs, content);
+  }
+  const agentManifestPath = path.join(dir, "agents", firstAgent.id, "Spawnfile");
+  const baseManifest = await readFile(agentManifestPath, "utf8");
+  const handEditedManifest =
+    "# Hand-edited root comment\n"
+    + baseManifest.replace("workspace:\n", "workspace:\n  skills:\n    - editorial-verify\n")
+    + "environment:\n  vars:\n    DESK_SHIFT: morning\n";
+  await writeFile(agentManifestPath, handEditedManifest);
   await writeFile(path.join(dir, "noopolis.json"), JSON.stringify({ format: FORMAT, society }));
 
   const { server, url } = await startNoopolis({ folder: dir, port: 55776 });
@@ -57,7 +70,7 @@ test("Live run floating panel opens over a live world in local mode, saves model
   const browser = await launch();
   t.onTestFinished(() => browser.close());
 
-  // 1. Local launcher mode: button appears, panel floats over the live world, model edit persists to Spawnfile.
+  // 1. Local launcher mode: button appears, panel floats over the live world, model edit persists to root Spawnfile.
   const localPage = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   t.onTestFinished(() => localPage.close());
   const errors: string[] = [];
@@ -77,23 +90,29 @@ test("Live run floating panel opens over a live world in local mode, saves model
   assert.ok(worldBox && worldBox.height > 400 && worldBox.width > 800, "world remains visible behind the panel");
   assert.ok(drawerBox && drawerBox.width >= 320 && drawerBox.x > worldBox.x, "drawer floats on the right over the world");
 
-  // Machine & simulation stats table loads real CPU/memory and browser session values.
-  const stats = drawer.getByTestId("live-run-stats");
-  await stats.getByText(/%/).waitFor();
-  await stats.getByText(/GB/).waitFor();
-  await stats.getByText(/\/ s/).waitFor();
+  // Host stats ("This Mac") and Browser preview stats are clearly split.
+  const hostStats = drawer.getByTestId("live-run-host-stats");
+  await hostStats.getByText(/%/).waitFor();
+  await hostStats.getByText(/GB/).waitFor();
+  assert.equal(await hostStats.getByText("Agents awake").count(), 0);
+  const previewStats = drawer.getByTestId("live-run-preview-stats");
+  await previewStats.getByText(/\/ s/).waitFor();
+  assert.ok((await drawer.getByText("Browser preview").count()) >= 1);
 
-  // Remote targets clearly say Later slice, never fake Connected.
+  // Remote targets clearly say Later slice, never fake Connected, and hide local host CPU/GB when selected.
   assert.ok((await drawer.getByText("Later slice").count()) >= 1);
   assert.equal(await drawer.getByText(/^Connected$/).count(), 0);
 
-  // Edit first agent's model and verify it writes back to the project folder's Spawnfile.
+  // Edit first agent's model and verify it patches the real root Spawnfile in place without touching .noopolis/current.json.
   const modelSelect = drawer.getByLabel(`Model for ${firstAgent.name}`);
   await modelSelect.selectOption("anthropic::claude-sonnet-4-5::claude-code");
-  await drawer.getByText(`Saved ${firstAgent.name} to project Spawnfiles.`).waitFor();
+  await drawer.getByText(`Saved ${firstAgent.name} to agents/${firstAgent.id}/Spawnfile.`).waitFor();
 
-  const saved = (await loadWorkspace(dir)).view;
-  const manifestRaw = await readFile(path.join(dir, saved.target, "agents", firstAgent.id, "Spawnfile"), "utf8");
+  const manifestRaw = await readFile(agentManifestPath, "utf8");
+  assert.ok(manifestRaw.includes("# Hand-edited root comment"));
+  assert.ok(manifestRaw.includes("  skills:\n    - editorial-verify"));
+  assert.ok(manifestRaw.includes("environment:\n  vars:\n    DESK_SHIFT: morning"));
+  await assert.rejects(access(path.join(dir, ".noopolis", "current.json")));
   const manifest = parse(manifestRaw) as {
     execution?: { model?: { primary?: { provider?: string; name?: string; auth?: { method?: string } } } };
   };
