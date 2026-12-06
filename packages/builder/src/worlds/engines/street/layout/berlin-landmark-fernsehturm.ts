@@ -14,7 +14,6 @@ import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
 import { BERLIN_PALETTE as P, FERNSEHTURM_FINISH } from "./skin-berlin-landmarks.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
-import type { StreetRoom } from "./street-scene.ts";
 
 const TAU = Math.PI * 2;
 const FLOOR = .136;
@@ -359,7 +358,8 @@ export const FERNSEHTURM: MapLandmark = {
       ],
       spare(floor, slot) {
         const list = floor === 0 ? PAVILION_SPARES : floor === 1 ? DECK_SPARES : CAFE_SPARES;
-        return room(...list[slot % list.length]!);
+        const [type, name] = list[slot % list.length]!;
+        return room(type, name);
       },
       storeys: 3,
       eave: metres(10),

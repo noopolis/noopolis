@@ -1,6 +1,6 @@
 import { busFootDistance } from "./street-bus-walk.ts";
 import type { BusPlace } from "./street-bus-walk.ts";
-import { indoorTripFraction, nativeRoadRange, streetClearancePath } from "./street-clearance-path.ts";
+import { nativeRoadRange, streetClearancePath } from "./street-clearance-path.ts";
 import type { ClearanceRows } from "./street-clearance-path.ts";
 import { tripIndoorFractions } from "./vertical-links.ts";
 import type { SampledPath, StreetGraph, StreetNode, StreetPaths } from "./street-paths-graph.ts";
