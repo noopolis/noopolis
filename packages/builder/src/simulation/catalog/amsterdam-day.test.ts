@@ -19,7 +19,11 @@ function must<T>(value: T | null | undefined, label: string): T {
 interface Services { services: Record<string, { stops: { travel_ticks: number; dwell_ticks: number }[] }> }
 
 test("an Amsterdam day: every trip arrives, and none stands still for long but to wait for a vehicle on its way", async () => {
-  const input = must(prepareSession(amsterdamSociety()).input, "a session input");
+  // Exercise all 63 named residents across the full 24-hour day; the 2,000-member statistical crowd added in aff6c1f
+  // is verified separately in live-population.test.ts so this full-day sweep stays within the test budget.
+  const society = amsterdamSociety();
+  delete society.population;
+  const input = must(prepareSession(society).input, "a session input");
   const { services }: Services = parse(input.world);
   // A rider waits at most a lap and a half of the line: the vehicle is always on its way round.
   const lap = new Map(Object.entries(services).map(([id, line]) => [id, line.stops.reduce((sum, s) => sum + s.travel_ticks + s.dwell_ticks, 0)]));
