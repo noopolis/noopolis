@@ -3,7 +3,7 @@
 // structure beneath every train at every zoom level, with zero bytes added to the compiled Simfile.
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
-import { GROUND_Y, PLATFORM_OVER_TRACK, VIADUCT_DECK_THICK, WATER_Y } from "../layout/city-map-levels.ts";
+import { GROUND_Y, PLATFORM_OVER_TRACK, TRACK_Y, VIADUCT_DECK_THICK, WATER_Y } from "../layout/city-map-levels.ts";
 import { pointInRing } from "../layout/city-map-plane.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
@@ -16,7 +16,8 @@ const metres = (m: number): number => m / CITY_UNIT;
 
 // Deck half-width (3.3 m each side = 6.6 m total) so parallel tracks merge cleanly into one continuous deck
 // and dual-lane offset trains always rest solidly on the viaduct slab with a walkway shoulder.
-const DECK_HALF = metres(3.3);
+export const RAIL_VIADUCT_DECK_HALF = metres(3.3);
+const DECK_HALF = RAIL_VIADUCT_DECK_HALF;
 // Negative cap extends ribbon ends outward in ribbonEdges so consecutive OSM rail ways seal cleanly around bends.
 const DECK_CAP = -0.35;
 // Overview ballast deck top sits 0.095 units below rail heads (detail ballast sits just above at -0.083).
@@ -92,23 +93,27 @@ function inWater(entries: readonly WaterEntry[], x: number, z: number): boolean 
   return false;
 }
 
-// Subdivide long rail segments so ramps (e.g. Hauptbahnhof approach) follow smooth curves.
-function subdivide(points: readonly Point2[]): Point2[] {
-  const out: Point2[] = [];
+// Subdivide long rail segments so ramps (e.g. Hauptbahnhof or bridge approaches) follow smooth curves.
+function subdivideWithArc(points: readonly Point2[]): { pts: Point2[]; arcs: number[] } {
+  const pts: Point2[] = [], arcs: number[] = [];
+  let acc = 0;
   for (const p of points) {
-    const last = out.at(-1);
+    const last = pts.at(-1);
     if (last && last[0] === p[0] && last[1] === p[1]) continue;
     if (last) {
       const len = Math.hypot(p[0] - last[0], p[1] - last[1]);
       const cuts = Math.max(1, Math.ceil(len / SUBDIV_STEP));
       for (let k = 1; k <= cuts; k++) {
-        out.push(k === cuts ? p : [last[0] + (p[0] - last[0]) * (k / cuts), last[1] + (p[1] - last[1]) * (k / cuts)]);
+        pts.push(k === cuts ? p : [last[0] + (p[0] - last[0]) * (k / cuts), last[1] + (p[1] - last[1]) * (k / cuts)]);
+        arcs.push(acc + (len * k) / cuts);
       }
+      acc += len;
     } else {
-      out.push(p);
+      pts.push(p);
+      arcs.push(0);
     }
   }
-  return out;
+  return { pts, arcs };
 }
 
 function quad(sink: BackdropSink, a: Point3, b: Point3, c: Point3, d: Point3, color: Rgb, light: number): void {
@@ -141,18 +146,30 @@ function drawMasonrySide(
   const light = wallLight(nx, nz);
   const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
   if (len < 0.15) return;
-  const copA = topA + COPING_H, copB = topB + COPING_H;
-  const parA = topA + PARAPET_TOP, parB = topB + PARAPET_TOP;
+  // Taper coping and parapet cleanly to zero as a ramp descends to ground track height.
+  const fadeA = Math.max(0, Math.min(1, (topA - (TRACK_Y - DECK_DROP)) / 0.45));
+  const fadeB = Math.max(0, Math.min(1, (topB - (TRACK_Y - DECK_DROP)) / 0.45));
+  const copA = topA + COPING_H * fadeA, copB = topB + COPING_H * fadeB;
+  const parA = topA + PARAPET_TOP * fadeA, parB = topB + PARAPET_TOP * fadeB;
 
   // Spandrel masonry wall from deck soffit to deck top, plus granite coping band and low parapet.
   quad(sink, [a[0], botA, a[1]], [b[0], botB, b[1]], [b[0], topB, b[1]], [a[0], topA, a[1]], BRICK_WALL, light);
-  quad(sink, [a[0], topA, a[1]], [b[0], topB, b[1]], [b[0], copB, b[1]], [a[0], copA, a[1]], COPING_STONE, light);
-  quad(sink, [a[0], copA, a[1]], [b[0], copB, b[1]], [b[0], parB, b[1]], [a[0], parA, a[1]], PARAPET, light);
-  // Parapet top cap facing sky.
-  const inX = -nx * 0.16, inZ = -nz * 0.16;
-  quad(sink, [a[0], parA, a[1]], [b[0], parB, b[1]], [b[0] + inX, parB, b[1] + inZ], [a[0] + inX, parA, a[1] + inZ], COPING_STONE, 1);
+  if (fadeA > 0.02 || fadeB > 0.02) {
+    quad(sink, [a[0], topA, a[1]], [b[0], topB, b[1]], [b[0], copB, b[1]], [a[0], copA, a[1]], COPING_STONE, light);
+    quad(sink, [a[0], copA, a[1]], [b[0], copB, b[1]], [b[0], parB, b[1]], [a[0], parA, a[1]], PARAPET, light);
+    // Parapet top cap facing sky.
+    const inX = -nx * 0.16, inZ = -nz * 0.16;
+    quad(sink, [a[0], parA, a[1]], [b[0], parB, b[1]], [b[0] + inX, parB, b[1] + inZ], [a[0] + inX, parA, a[1] + inZ], COPING_STONE, 1);
+  }
 
-  // Lower masonry arcade with recessed arch bays between solid brick piers down to GROUND_Y.
+  // Lower masonry arcade with recessed arch bays between solid brick piers down to GROUND_Y
+  // (low ramp abutments below arch clearance use a solid masonry retaining wall).
+  if (Math.min(botA, botB) <= GROUND_Y + 0.4) {
+    if (Math.max(botA, botB) > GROUND_Y + 0.01) {
+      quad(sink, [a[0], GROUND_Y, a[1]], [b[0], GROUND_Y, b[1]], [b[0], botB, b[1]], [a[0], botA, a[1]], BRICK_WALL, light);
+    }
+    return;
+  }
   const bays = Math.max(1, Math.round(len / ARCH_BAY));
   const insetX = -nx * 0.18, insetZ = -nz * 0.18;
   for (let k = 0; k < bays; k++) {
@@ -250,7 +267,7 @@ export function drawRailViaducts(
     if (!elev.isElevatedRail(ri)) continue;
     const rail = map.rails[ri];
     if (!rail || rail.points.length < 2) continue;
-    const pts = subdivide(rail.points);
+    const { pts, arcs } = subdivideWithArc(rail.points);
     if (pts.length < 2) continue;
     const nearWater = railWaterOverlap(waters, pts);
     const [left, right] = ribbonEdges(pts, DECK_HALF, 0, false, DECK_CAP);
@@ -258,25 +275,31 @@ export function drawRailViaducts(
       const a = pts[i]!, b = pts[i + 1]!;
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       if (elev.inLandmarkDeck(mx, mz)) continue;
-      const ya = elev.elevatedYAt(a[0], a[1]), yb = elev.elevatedYAt(b[0], b[1]);
+      const ya = elev.railYAtArc(ri, arcs[i]!, a[0], a[1]);
+      const yb = elev.railYAtArc(ri, arcs[i + 1]!, b[0], b[1]);
+      if (ya <= TRACK_Y + 0.02 && yb <= TRACK_Y + 0.02) continue;
       const topA = ya - DECK_DROP, topB = yb - DECK_DROP;
-      const botA = ya - VIADUCT_DECK_THICK, botB = yb - VIADUCT_DECK_THICK;
+      const botA = Math.max(GROUND_Y, ya - VIADUCT_DECK_THICK);
+      const botB = Math.max(GROUND_Y, yb - VIADUCT_DECK_THICK);
       const l0 = left[i]!, l1 = left[i + 1]!, r1 = right[i + 1]!, r0 = right[i]!;
 
-      // Trackbed deck top and underside soffit.
+      // Trackbed deck top and underside soffit (omit soffit once a ramp touches ground).
       quad(sink, [l0[0], topA, l0[1]], [l1[0], topB, l1[1]], [r1[0], topB, r1[1]], [r0[0], topA, r0[1]], DECK_BALLAST, 0.96);
-      quad(sink, [r0[0], botA, r0[1]], [r1[0], botB, r1[1]], [l1[0], botB, l1[1]], [l0[0], botA, l0[1]], DECK_SOFFIT, 0.62);
+      if (botA > GROUND_Y + 0.02 || botB > GROUND_Y + 0.02) {
+        quad(sink, [r0[0], botA, r0[1]], [r1[0], botB, r1[1]], [l1[0], botB, l1[1]], [l0[0], botA, l0[1]], DECK_SOFFIT, 0.62);
+      }
 
       // Outer-edge masonry arch wall or steel bridge girder (skip interior walls between parallel tracks).
       const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
       if (len < 0.2) continue;
       const nx = -dz / len, nz = dx / len;
       let checkedBridge = false, overWater = false, crossesRoad = false;
+      const hasBridgeClearance = Math.min(botA, botB) > GROUND_Y + 0.4;
 
       for (const side of [1, -1] as const) {
         const probeX = mx + nx * side * 2.5, probeZ = mz + nz * side * 2.5;
         if (elev.hasOtherElevatedRail(probeX, probeZ, 1.5, ri)) continue;
-        if (!checkedBridge) {
+        if (hasBridgeClearance && !checkedBridge) {
           checkedBridge = true;
           overWater = nearWater.length > 0 && inWater(nearWater, mx, mz);
           crossesRoad = !overWater && !!detail.nearestRoad(mx, mz, 2.4);
@@ -284,7 +307,7 @@ export function drawRailViaducts(
         const edgeA = side > 0 ? l0 : r0;
         const edgeB = side > 0 ? l1 : r1;
         const outNx = nx * side, outNz = nz * side;
-        if (overWater || crossesRoad) {
+        if (hasBridgeClearance && (overWater || crossesRoad)) {
           drawBridgeGirderSide(sink, edgeA, edgeB, outNx, outNz, topA, topB, botA, botB, overWater, i);
         } else {
           drawMasonrySide(sink, edgeA, edgeB, outNx, outNz, topA, topB, botA, botB);

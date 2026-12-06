@@ -11,6 +11,12 @@ import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } 
 import { drawChochinQuad, signQuad } from "./city-backdrop-neon.ts";
 import { lerp2, spots } from "./city-detail-parts.ts";
 import type { DetailIndex, Line, Owned } from "./city-detail-index.ts";
+import { RAIL_VIADUCT_DECK_HALF } from "./city-rail-viaduct.ts";
+
+// Align gado-shita brick viaduct walls directly with the elevated viaduct deck edge (just outside to avoid z-fighting).
+export const TOKYO_VIADUCT_WALL_OFF = RAIL_VIADUCT_DECK_HALF + 0.02;
+const SHOP_WALL_OFF = TOKYO_VIADUCT_WALL_OFF + 0.04;
+const SHOP_PROBE_OFF = TOKYO_VIADUCT_WALL_OFF + 0.50;
 
 const BRICK = rgb("#8b4636");
 const BRICK_DARK = rgb("#6c3528");
@@ -68,8 +74,8 @@ function drawGadoshitaBay(
 ): void {
   const [ux, uz] = along, [nx, nz] = outN;
   const h = hashOf(seed);
-  // Wall face sits just outside the brick viaduct pier line.
-  const wallOff = 2.02;
+  // Wall face sits flush against the brick viaduct retaining wall aligned with the deck edge.
+  const wallOff = SHOP_WALL_OFF;
   const wx = at[0] + nx * wallOff, wz = at[1] + nz * wallOff;
   const bayHalf = 1.25;
 
@@ -164,10 +170,11 @@ export function drawTokyoViaducts(
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       const corridor = viaductShopCorridorAt(index.map.city, mx, mz);
       if (!corridor) continue;
-      const trackY = elev.railYAt(mapRailIdx, mx, mz);
-      const wallTop = trackY > TRACK_Y + 0.5 ? trackY + 0.35 : TRACK_Y + 0.74;
-      const copingTop = wallTop + 0.10;
-      const girderBot = trackY > TRACK_Y + 0.5 ? trackY - VIADUCT_DECK_THICK - 0.06 : GROUND_Y + 0.02;
+      const ya = elev.railYAt(mapRailIdx, a[0], a[1]), yb = elev.railYAt(mapRailIdx, b[0], b[1]);
+      if (Math.min(ya, yb) <= TRACK_Y + 0.5) continue;
+      const wallTopA = ya + 0.35, wallTopB = yb + 0.35;
+      const copingTopA = wallTopA + 0.10, copingTopB = wallTopB + 0.10;
+      const girderBotA = ya - VIADUCT_DECK_THICK - 0.06, girderBotB = yb - VIADUCT_DECK_THICK - 0.06;
 
       const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
       if (len < 0.2) continue;
@@ -178,29 +185,29 @@ export function drawTokyoViaducts(
       for (const side of [1, -1] as const) {
         if (!isOuterSide(index, n, [mx, mz], normal, side)) continue;
         const nx = normal[0] * side, nz = normal[1] * side;
-        const off = 1.95;
+        const off = TOKYO_VIADUCT_WALL_OFF;
         const ax = a[0] + nx * off, az = a[1] + nz * off;
         const bx = b[0] + nx * off, bz = b[1] + nz * off;
         const light = wallLight(nx, nz);
 
         if (bridge && crossesRoad) {
           // Riveted steel plate-girder viaduct parapet spanning cleanly overhead across a cross street.
-          sink.quad([ax, girderBot, az], [bx, girderBot, bz], [bx, wallTop + 0.14, bz], [ax, wallTop + 0.14, az], GIRDER, light);
-          sink.quad([ax, wallTop + 0.14, az], [bx, wallTop + 0.14, bz], [bx - nx * 0.14, wallTop + 0.14, bz - nz * 0.14],
-            [ax - nx * 0.14, wallTop + 0.14, az - nz * 0.14], GIRDER_RIB, 1);
+          sink.quad([ax, girderBotA, az], [bx, girderBotB, bz], [bx, wallTopB + 0.14, bz], [ax, wallTopA + 0.14, az], GIRDER, light);
+          sink.quad([ax, wallTopA + 0.14, az], [bx, wallTopB + 0.14, bz], [bx - nx * 0.14, wallTopB + 0.14, bz - nz * 0.14],
+            [ax - nx * 0.14, wallTopA + 0.14, az - nz * 0.14], GIRDER_RIB, 1);
         } else {
           // Meiji red-brick viaduct retaining wall with pale granite coping band.
-          sink.quad([ax, GROUND_Y, az], [bx, GROUND_Y, bz], [bx, wallTop, bz], [ax, wallTop, az], BRICK, light);
-          sink.quad([ax, wallTop, az], [bx, wallTop, bz], [bx, copingTop, bz], [ax, copingTop, az], GRANITE, light);
-          sink.quad([ax, copingTop, az], [bx, copingTop, bz], [bx - nx * 0.16, copingTop, bz - nz * 0.16],
-            [ax - nx * 0.16, copingTop, az - nz * 0.16], GRANITE, 1);
+          sink.quad([ax, GROUND_Y, az], [bx, GROUND_Y, bz], [bx, wallTopB, bz], [ax, wallTopA, az], BRICK, light);
+          sink.quad([ax, wallTopA, az], [bx, wallTopB, bz], [bx, copingTopB, bz], [ax, copingTopA, az], GRANITE, light);
+          sink.quad([ax, copingTopA, az], [bx, copingTopB, bz], [bx - nx * 0.16, copingTopB, bz - nz * 0.16],
+            [ax - nx * 0.16, copingTopA, az - nz * 0.16], GRANITE, 1);
         }
 
         // Gado-shita brick-arch izakaya shopfronts tucked along the viaduct flank (skipping road crossings & buildings).
         if (!crossesRoad) {
           for (const [t, k] of spots(line.at, i, 2.8, 1.4)) {
             const [at] = railFrame(line, i, t);
-            const probeX = at[0] + nx * 2.45, probeZ = at[1] + nz * 2.45;
+            const probeX = at[0] + nx * SHOP_PROBE_OFF, probeZ = at[1] + nz * SHOP_PROBE_OFF;
             if (index.inBuilding(probeX, probeZ)) continue;
             if (index.nearestRoad(probeX, probeZ, 0.85)) continue;
             drawGadoshitaBay(sink, facades, at, along, [nx, nz], n * 97 + k * 13 + (side > 0 ? 1 : 2));

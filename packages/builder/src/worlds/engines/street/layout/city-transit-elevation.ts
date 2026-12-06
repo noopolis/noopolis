@@ -2,23 +2,19 @@
 // (city-transit-lower.ts, street-transit-world.ts) and the view's drawn viaducts, tracks, platforms and sheds.
 // Pure layout geometry (no three.js, no DOM).
 import { cityMap, type CityMap, type MapCover } from "./city-map-data.ts";
-import { WAY_BRIDGE, WAY_SIDING, WAY_TUNNEL } from "./city-map-format.ts";
+import { WAY_BRIDGE } from "./city-map-format.ts";
 import { landmarkTrackDeck, landmarkTrackElevation, mapLandmark } from "./city-map-landmarks.ts";
 import { GROUND_Y, PLATFORM_OVER_TRACK, TRACK_Y, VIADUCT_DECK_THICK, VIADUCT_TRACK_Y } from "./city-map-levels.ts";
 import { pointInRing, projectOnSegment } from "./city-map-plane.ts";
+import { buildRailGraph, projectRailArc, rampTrackY } from "./city-rail-graph.ts";
 import type { ResolvedTransitLine } from "./city-transit-hubs.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-// Endpoint merge distance when grouping surface rail ways into connected corridors.
-const CONNECT_DIST = 3;
-// Minimum non-siding rail length and bridge fraction for a connected rail system to form an elevated viaduct.
-const MIN_VIADUCT_LEN = 200;
-const MIN_BRIDGE_SHARE = 0.5;
-// Maximum distance from an elevated viaduct system for a short bridge spur to join it.
-const SPUR_REACH = 12;
-// Spatial cell size for elevated rail segment lookups.
+// Spatial cell size for rail segment lookups.
 const SEG_CELL = 10;
-// Sampling spacing for densifying sloped ramps (e.g. Hauptbahnhof approach) without bloating flat viaducts.
+// Subdivision spacing when indexing ramping rail segments into the spatial grid.
+const RAMP_INDEX_STEP = 8;
+// Sampling spacing for densifying sloped ramps without bloating flat viaducts.
 const RAMP_SAMPLE_STEP = 4;
 const CORRIDOR_SAMPLE_STEP = 8;
 const MIN_CORRIDOR_ELEVATED_SHARE = 0.35;
@@ -26,9 +22,9 @@ const MIN_CORRIDOR_ELEVATED_SHARE = 0.35;
 const MAX_ARCH_BUILDING_TOP = 10;
 
 export interface ViaductProfile {
-  /** Returns the elevated track Y at any 2D point along the corridor. */
+  /** Returns the track Y at any 2D point along the corridor. */
   heightAt(point: Point2): number;
-  /** Inserts vertices along elevation ramps so linear segments follow smooth station approaches. */
+  /** Inserts vertices along elevation ramps so linear segments follow smooth approaches. */
   densify(points: readonly Point2[]): Point2[];
 }
 
@@ -36,17 +32,20 @@ export interface RailElevationModel {
   readonly hasElevated: boolean;
   readonly maxTrackY: number;
   isElevatedRail(railIndex: number): boolean;
+  isRampRail(railIndex: number): boolean;
   isElevatedPoint(x: number, z: number, reach?: number): boolean;
   hasOtherElevatedRail(x: number, z: number, reach: number, excludeRailIndex: number): boolean;
   elevatedYAt(x: number, z: number): number;
+  nearestRailY(x: number, z: number, reach?: number): number | undefined;
   trackYAt(x: number, z: number, baseY?: number): number;
   railYAt(railIndex: number, x: number, z: number): number;
+  railYAtArc(railIndex: number, arc: number, x: number, z: number): number;
   platformYAt(cover: MapCover): number | undefined;
   inLandmarkDeck(x: number, z: number): boolean;
   buildingCap(buildingIndex: number): number | undefined;
 }
 
-type Seg = readonly [ax: number, az: number, bx: number, bz: number, isBridge: boolean, railIndex: number];
+type Seg = readonly [ax: number, az: number, bx: number, bz: number, ya: number, yb: number, isBridge: boolean, railIndex: number];
 
 const cellKey = (cx: number, cz: number): number => (cx + 32768) * 65536 + (cz + 32768);
 const modelCache = new WeakMap<CityMap, RailElevationModel>();
@@ -57,166 +56,125 @@ function addCell<T>(map: Map<number, T[]>, key: number, value: T): void {
   else map.set(key, [value]);
 }
 
-function segmentDistance(x: number, z: number, [ax, az, bx, bz]: Seg): number {
+function segmentProjection(x: number, z: number, [ax, az, bx, bz]: Seg): readonly [dist: number, t: number] {
   const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
   const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
-  return Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+  return [Math.hypot(x - (ax + dx * t), z - (az + dz * t)), t];
 }
 
 function buildRailElevation(map: CityMap): RailElevationModel {
   const landmarkElev = landmarkTrackElevation(map);
   const landmarkDeck = landmarkTrackDeck(map);
+  const graph = buildRailGraph(map, landmarkElev);
+  const { hasElevated, railIndices, flatElevated, rampRails, elevatedRails } = graph;
 
-  // Collect surface heavy-rail ways with their indices in map.rails.
-  const railIndices: number[] = [];
-  for (let i = 0; i < map.rails.length; i++) {
-    const r = map.rails[i]!;
-    if (r.kind === "rail" && !(r.flags & WAY_TUNNEL) && r.points.length >= 2) railIndices.push(i);
-  }
-
-  // Group surface rails into connected components by endpoint proximity.
-  const count = railIndices.length;
-  const parent = new Int32Array(count);
-  for (let i = 0; i < count; i++) parent[i] = i;
-  const find = (x: number): number => {
-    while (parent[x] !== x) { parent[x] = parent[parent[x]!]!; x = parent[x]!; }
-    return x;
-  };
-  const unite = (a: number, b: number): void => {
-    const ra = find(a), rb = find(b);
-    if (ra !== rb) parent[ra] = rb;
-  };
-
-  const endGrid = new Map<number, [Point2, number][]>();
-  const registerEnd = (p: Point2, localIdx: number): void => {
-    const cx = Math.floor(p[0] / CONNECT_DIST), cz = Math.floor(p[1] / CONNECT_DIST);
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dz = -1; dz <= 1; dz++) {
-        for (const [q, other] of endGrid.get(cellKey(cx + dx, cz + dz)) ?? []) {
-          if (Math.hypot(p[0] - q[0], p[1] - q[1]) <= CONNECT_DIST) unite(localIdx, other);
-        }
-      }
-    }
-    addCell(endGrid, cellKey(cx, cz), [p, localIdx]);
-  };
-  for (let i = 0; i < count; i++) {
-    const pts = map.rails[railIndices[i]!]!.points;
-    registerEnd(pts[0]!, i);
-    registerEnd(pts[pts.length - 1]!, i);
-  }
-
-  interface CompStats {
-    nonSidingLen: number;
-    nonSidingBridgeLen: number;
-    hasLandmark: boolean;
-  }
-  const stats = new Map<number, CompStats>();
-  for (let i = 0; i < count; i++) {
-    const r = map.rails[railIndices[i]!]!;
-    const root = find(i);
-    let st = stats.get(root);
-    if (!st) stats.set(root, (st = { nonSidingLen: 0, nonSidingBridgeLen: 0, hasLandmark: false }));
-    let len = 0;
-    for (let k = 1; k < r.points.length; k++) {
-      len += Math.hypot(r.points[k]![0] - r.points[k - 1]![0], r.points[k]![1] - r.points[k - 1]![1]);
-    }
-    if (!(r.flags & WAY_SIDING)) {
-      st.nonSidingLen += len;
-      if (r.flags & WAY_BRIDGE) st.nonSidingBridgeLen += len;
-    }
-    if (landmarkElev && !st.hasLandmark) {
-      for (const p of r.points) {
-        if ((landmarkElev(p[0], p[1], TRACK_Y) ?? TRACK_Y) > TRACK_Y + 0.5) { st.hasLandmark = true; break; }
-      }
-    }
-  }
-
-  const elevatedRoots = new Set<number>();
-  for (const [root, st] of stats) {
-    if (st.hasLandmark || (st.nonSidingLen >= MIN_VIADUCT_LEN && st.nonSidingBridgeLen / st.nonSidingLen >= MIN_BRIDGE_SHARE)) {
-      elevatedRoots.add(root);
-    }
-  }
-
-  const elevatedRails = new Set<number>();
-  for (let i = 0; i < count; i++) {
-    if (elevatedRoots.has(find(i))) elevatedRails.add(railIndices[i]!);
-  }
-
-  const segCells = new Map<number, Seg[]>();
-  let railL = Infinity, railR = -Infinity, railN = Infinity, railF = -Infinity;
-  const indexRail = (railIndex: number): void => {
-    const r = map.rails[railIndex]!;
-    const pts = r.points;
-    const isBridge = !!(r.flags & WAY_BRIDGE);
-    for (let k = 0; k + 1 < pts.length; k++) {
-      const a = pts[k]!, b = pts[k + 1]!;
-      const seg: Seg = [a[0], a[1], b[0], b[1], isBridge, railIndex];
-      const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]);
-      const z0 = Math.min(a[1], b[1]), z1 = Math.max(a[1], b[1]);
-      if (x0 < railL) railL = x0;
-      if (x1 > railR) railR = x1;
-      if (z0 < railN) railN = z0;
-      if (z1 > railF) railF = z1;
-      const minCx = Math.floor(x0 / SEG_CELL), maxCx = Math.floor(x1 / SEG_CELL);
-      const minCz = Math.floor(z0 / SEG_CELL), maxCz = Math.floor(z1 / SEG_CELL);
-      for (let cx = minCx; cx <= maxCx; cx++) {
-        for (let cz = minCz; cz <= maxCz; cz++) addCell(segCells, cellKey(cx, cz), seg);
-      }
-    }
-  };
-  for (const ri of elevatedRails) indexRail(ri);
-
-  const isElevatedPoint = (x: number, z: number, reach = 10): boolean => {
-    if (!elevatedRails.size) return false;
-    const span = Math.ceil(reach / SEG_CELL);
-    const cx = Math.floor(x / SEG_CELL), cz = Math.floor(z / SEG_CELL);
-    for (let dx = -span; dx <= span; dx++) {
-      for (let dz = -span; dz <= span; dz++) {
-        const list = segCells.get(cellKey(cx + dx, cz + dz));
-        if (!list) continue;
-        for (const seg of list) {
-          if (segmentDistance(x, z, seg) <= reach) return true;
-        }
-      }
-    }
-    return false;
-  };
-
-  const hasOtherElevatedRail = (x: number, z: number, reach: number, excludeRailIndex: number): boolean => {
-    if (!elevatedRails.size) return false;
-    const span = Math.ceil(reach / SEG_CELL);
-    const cx = Math.floor(x / SEG_CELL), cz = Math.floor(z / SEG_CELL);
-    for (let dx = -span; dx <= span; dx++) {
-      for (let dz = -span; dz <= span; dz++) {
-        const list = segCells.get(cellKey(cx + dx, cz + dz));
-        if (!list) continue;
-        for (const seg of list) {
-          if (seg[5] !== excludeRailIndex && segmentDistance(x, z, seg) <= reach) return true;
-        }
-      }
-    }
-    return false;
-  };
-
-  // Absorb short disconnected WAY_BRIDGE spurs sitting directly beside an elevated viaduct.
-  if (elevatedRails.size) {
-    for (const ri of railIndices) {
-      if (elevatedRails.has(ri)) continue;
-      const r = map.rails[ri]!;
-      if (!(r.flags & WAY_BRIDGE)) continue;
-      const mid = r.points[Math.floor(r.points.length / 2)]!;
-      if (isElevatedPoint(mid[0], mid[1], SPUR_REACH)) {
-        elevatedRails.add(ri);
-        indexRail(ri);
-      }
-    }
-  }
-
-  const hasElevated = elevatedRails.size > 0;
   const elevatedYAt = (x: number, z: number): number => {
     const lm = landmarkElev ? landmarkElev(x, z, VIADUCT_TRACK_Y) : undefined;
     return lm !== undefined && lm > VIADUCT_TRACK_Y ? lm : VIADUCT_TRACK_Y;
+  };
+  const withLandmark = (x: number, z: number, y: number): number => {
+    const lm = landmarkElev ? landmarkElev(x, z, y) : undefined;
+    return lm !== undefined && lm > y ? lm : y;
+  };
+
+  const segCells = new Map<number, Seg[]>();
+  const elevSegCells = new Map<number, Seg[]>();
+  let railL = Infinity, railR = -Infinity, railN = Infinity, railF = -Infinity;
+
+  if (hasElevated) {
+    const addSegment = (seg: Seg): void => {
+      const [ax, az, bx, bz, ya, yb] = seg;
+      const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx);
+      const z0 = Math.min(az, bz), z1 = Math.max(az, bz);
+      const isElev = Math.max(ya, yb) > TRACK_Y + 0.02;
+      if (Math.max(ya, yb) > TRACK_Y + 0.5) {
+        if (x0 < railL) railL = x0; if (x1 > railR) railR = x1;
+        if (z0 < railN) railN = z0; if (z1 > railF) railF = z1;
+      }
+      const minCx = Math.floor(x0 / SEG_CELL), maxCx = Math.floor(x1 / SEG_CELL);
+      const minCz = Math.floor(z0 / SEG_CELL), maxCz = Math.floor(z1 / SEG_CELL);
+      for (let cx = minCx; cx <= maxCx; cx++) {
+        for (let cz = minCz; cz <= maxCz; cz++) {
+          const key = cellKey(cx, cz);
+          addCell(segCells, key, seg);
+          if (isElev) addCell(elevSegCells, key, seg);
+        }
+      }
+    };
+
+    for (const ri of railIndices) {
+      const r = map.rails[ri]!;
+      const pts = r.points;
+      const isBridge = !!(r.flags & WAY_BRIDGE);
+      const ramp = rampRails.get(ri);
+      if (ramp) {
+        for (let k = 0; k + 1 < pts.length; k++) {
+          const a = pts[k]!, b = pts[k + 1]!;
+          const arc0 = ramp.cumLen[k]!, arc1 = ramp.cumLen[k + 1]!;
+          const segLen = arc1 - arc0;
+          const cuts = Math.max(1, Math.ceil(segLen / RAMP_INDEX_STEP));
+          for (let c = 0; c < cuts; c++) {
+            const t0 = c / cuts, t1 = (c + 1) / cuts;
+            const ax = a[0] + (b[0] - a[0]) * t0, az = a[1] + (b[1] - a[1]) * t0;
+            const bx = a[0] + (b[0] - a[0]) * t1, bz = a[1] + (b[1] - a[1]) * t1;
+            const ya = rampTrackY(ramp, arc0 + segLen * t0);
+            const yb = rampTrackY(ramp, arc0 + segLen * t1);
+            addSegment([ax, az, bx, bz, ya, yb, isBridge, ri]);
+          }
+        }
+      } else {
+        const y = flatElevated.has(ri) ? VIADUCT_TRACK_Y : TRACK_Y;
+        for (let k = 0; k + 1 < pts.length; k++) {
+          const a = pts[k]!, b = pts[k + 1]!;
+          addSegment([a[0], a[1], b[0], b[1], y, y, isBridge, ri]);
+        }
+      }
+    }
+  }
+
+  const nearestRailY = (x: number, z: number, reach = 10): number | undefined => {
+    if (!hasElevated) return undefined;
+    const span = Math.ceil(reach / SEG_CELL);
+    const cx = Math.floor(x / SEG_CELL), cz = Math.floor(z / SEG_CELL);
+    let bestDist = reach + 1e-6;
+    let bestY: number | undefined;
+    for (let dx = -span; dx <= span; dx++) {
+      for (let dz = -span; dz <= span; dz++) {
+        const list = segCells.get(cellKey(cx + dx, cz + dz));
+        if (!list) continue;
+        for (const seg of list) {
+          const [d, t] = segmentProjection(x, z, seg);
+          if (d < bestDist) {
+            bestDist = d;
+            bestY = seg[4] + (seg[5] - seg[4]) * t;
+          }
+        }
+      }
+    }
+    return bestY;
+  };
+
+  const isElevatedPoint = (x: number, z: number, reach = 10): boolean => {
+    const y = nearestRailY(x, z, reach);
+    return y !== undefined && y > TRACK_Y + 0.02;
+  };
+
+  const hasOtherElevatedRail = (x: number, z: number, reach: number, excludeRailIndex: number): boolean => {
+    if (!hasElevated) return false;
+    const span = Math.ceil(reach / SEG_CELL);
+    const cx = Math.floor(x / SEG_CELL), cz = Math.floor(z / SEG_CELL);
+    for (let dx = -span; dx <= span; dx++) {
+      for (let dz = -span; dz <= span; dz++) {
+        const list = elevSegCells.get(cellKey(cx + dx, cz + dz));
+        if (!list) continue;
+        for (const seg of list) {
+          if (seg[7] === excludeRailIndex || Math.max(seg[4], seg[5]) <= TRACK_Y + 0.3) continue;
+          const [d] = segmentProjection(x, z, seg);
+          if (d <= reach) return true;
+        }
+      }
+    }
+    return false;
   };
 
   let maxTrackY = TRACK_Y;
@@ -239,15 +197,7 @@ function buildRailElevation(map: CityMap): RailElevationModel {
     if (buildingCaps.has(buildingIndex)) return buildingCaps.get(buildingIndex);
     const bld = map.buildings[buildingIndex];
     let result: number | undefined;
-    if (
-      bld &&
-      !bld.hidden &&
-      !bld.outline &&
-      !bld.shed &&
-      bld.base < 1.5 &&
-      bld.top < MAX_ARCH_BUILDING_TOP &&
-      bld.top > minDeckCap
-    ) {
+    if (bld && !bld.hidden && !bld.outline && !bld.shed && bld.base < 1.5 && bld.top < MAX_ARCH_BUILDING_TOP && bld.top > minDeckCap) {
       const [bl, br, bn, bf] = bld.box;
       const ring = bld.rings[0];
       if (ring && ring.length >= 3 && br >= railL && bl <= railR && bf >= railN && bn <= railF) {
@@ -257,9 +207,10 @@ function buildRailElevation(map: CityMap): RailElevationModel {
         let minCap = Infinity, checkedLandmark = false, isLm = false;
         for (let cx = minCx; cx <= maxCx && !isLm; cx++) {
           for (let cz = minCz; cz <= maxCz && !isLm; cz++) {
-            const list = segCells.get(cellKey(cx, cz));
+            const list = elevSegCells.get(cellKey(cx, cz));
             if (!list) continue;
-            for (const [ax, az, bx, bz, isBridge] of list) {
+            for (const [ax, az, bx, bz, ya, yb, isBridge] of list) {
+              if (Math.max(ya, yb) <= TRACK_Y + 0.5) continue;
               if (!isBridge && !allowNonBridge) continue;
               if (Math.max(ax, bx) < bl || Math.min(ax, bx) > br || Math.max(az, bz) < bn || Math.min(az, bz) > bf) continue;
               if (!checkedLandmark) { checkedLandmark = true; isLm = !!mapLandmark(map, bld); }
@@ -268,10 +219,12 @@ function buildRailElevation(map: CityMap): RailElevationModel {
               const steps = Math.max(1, Math.ceil(len / 2));
               for (let s = 0; s <= steps; s++) {
                 const t = s / steps;
+                const segY = ya + (yb - ya) * t;
+                if (segY <= TRACK_Y + 0.5) continue;
                 const x = ax + dx * t, z = az + dz * t;
                 if (x < bl || x > br || z < bn || z > bf) continue;
                 if (!pointInRing([x, z], ring)) continue;
-                const deckCap = elevatedYAt(x, z) - GROUND_Y - VIADUCT_DECK_THICK - 0.02;
+                const deckCap = withLandmark(x, z, segY) - GROUND_Y - VIADUCT_DECK_THICK - 0.02;
                 if (bld.top > deckCap) {
                   const cap = Math.max(bld.base + 0.4, deckCap);
                   if (cap < minCap) minCap = cap;
@@ -291,25 +244,45 @@ function buildRailElevation(map: CityMap): RailElevationModel {
     hasElevated,
     maxTrackY,
     isElevatedRail: (railIndex) => elevatedRails.has(railIndex),
+    isRampRail: (railIndex) => rampRails.has(railIndex),
     isElevatedPoint,
     hasOtherElevatedRail,
     elevatedYAt,
+    nearestRailY,
     trackYAt(x, z, baseY = TRACK_Y) {
       if (!hasElevated) return baseY;
-      if (isElevatedPoint(x, z, 10)) return elevatedYAt(x, z);
-      const lm = landmarkElev ? landmarkElev(x, z, baseY) : undefined;
-      return lm !== undefined && lm > baseY ? lm : baseY;
+      const railY = nearestRailY(x, z, 10);
+      if (railY !== undefined && railY > TRACK_Y + 0.02) return withLandmark(x, z, railY);
+      return withLandmark(x, z, baseY);
     },
     railYAt(railIndex, x, z) {
-      return elevatedRails.has(railIndex) ? elevatedYAt(x, z) : TRACK_Y;
+      if (flatElevated.has(railIndex)) return elevatedYAt(x, z);
+      const ramp = rampRails.get(railIndex);
+      if (!ramp) return TRACK_Y;
+      const arc = projectRailArc(map.rails[railIndex]!.points, ramp.cumLen, x, z);
+      return withLandmark(x, z, rampTrackY(ramp, arc));
+    },
+    railYAtArc(railIndex, arc, x, z) {
+      if (flatElevated.has(railIndex)) return elevatedYAt(x, z);
+      const ramp = rampRails.get(railIndex);
+      if (!ramp) return TRACK_Y;
+      return withLandmark(x, z, rampTrackY(ramp, arc));
     },
     platformYAt(cover) {
       if (!hasElevated) return undefined;
       const [l, r, n, f] = cover.box;
       const cx = (l + r) / 2, cz = (n + f) / 2;
       const probes: readonly Point2[] = [[cx, cz], [l, n], [r, f], [l, f], [r, n]];
-      if (!probes.some(([x, z]) => isElevatedPoint(x, z, 5))) return undefined;
-      return elevatedYAt(cx, cz) + PLATFORM_OVER_TRACK;
+      let elevY: number | undefined;
+      for (const [x, z] of probes) {
+        const y = nearestRailY(x, z, 5);
+        if (y !== undefined && y > TRACK_Y + 0.5) {
+          elevY = y;
+          break;
+        }
+      }
+      if (elevY === undefined) return undefined;
+      return withLandmark(cx, cz, elevY) + PLATFORM_OVER_TRACK;
     },
     inLandmarkDeck: (x, z) => (landmarkDeck ? landmarkDeck(x, z) : false),
     buildingCap,
@@ -337,7 +310,7 @@ export function railElevationProfile(
   const model = cityRailElevation(map);
   if (!model.hasElevated) return undefined;
 
-  let total = 0, hits = 0;
+  let total = 0, elevHits = 0, groundHits = 0;
   for (let i = 0; i + 1 < points.length; i++) {
     const a = points[i]!, b = points[i + 1]!;
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -345,13 +318,23 @@ export function railElevationProfile(
     for (let s = 0; s < steps; s++) {
       const t = (s + 0.5) / steps;
       total++;
-      if (model.isElevatedPoint(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 10)) hits++;
+      const y = model.nearestRailY(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 10);
+      if (y !== undefined && y > TRACK_Y + 0.02) elevHits++;
+      else if (y !== undefined) groundHits++;
     }
   }
-  if (total === 0 || hits / total < MIN_CORRIDOR_ELEVATED_SHARE) return undefined;
+  if (total === 0 || elevHits / total < MIN_CORRIDOR_ELEVATED_SHARE) return undefined;
 
   const useLandmarks = options?.includeLandmarks !== false;
-  const heightAt = (p: Point2): number => (useLandmarks ? model.elevatedYAt(p[0], p[1]) : VIADUCT_TRACK_Y);
+  const fullyElevated = groundHits === 0;
+  const heightAt = (p: Point2): number => {
+    if (fullyElevated) return useLandmarks ? model.elevatedYAt(p[0], p[1]) : VIADUCT_TRACK_Y;
+    const railY = model.nearestRailY(p[0], p[1], 10);
+    if (railY === undefined || railY <= TRACK_Y + 0.02) return baseY;
+    if (!useLandmarks) return railY;
+    const lm = model.elevatedYAt(p[0], p[1]);
+    return lm > VIADUCT_TRACK_Y ? Math.max(railY, lm) : railY;
+  };
 
   return {
     heightAt,

@@ -2,7 +2,7 @@
 // with the shadow of their quay walls and the stone coping along them, land cover, the ways and their junctions,
 // tram track and railway ballast, and a pit of bare earth round each street tree standing in the paving.
 import { CITY_UNIT, WAY_BRIDGE, WAY_TUNNEL } from "../layout/city-map-format.ts";
-import { BRIDGE_Y, GROUND_Y, WATER_Y, WAY_Y, coverY } from "../layout/city-map-levels.ts";
+import { BRIDGE_Y, GROUND_Y, TRACK_Y, WATER_Y, WAY_Y, coverY } from "../layout/city-map-levels.ts";
 import type { CityMap, MapRail, MapRings } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
@@ -73,7 +73,34 @@ function rails(sink: GroundSink, map: CityMap, railIndices: readonly number[], p
     const rail: MapRail = map.rails[idx]!;
     if (rail.kind === "metro" || rail.flags & WAY_TUNNEL || rail.points.length < 2) continue;
     if (rail.kind !== "tram") {
-      if (elev.isElevatedRail(idx)) continue;
+      if (elev.isElevatedRail(idx)) {
+        if (!elev.isRampRail(idx)) continue;
+        // On a ramping rail, draw ground ballast only along sub-segments already down at ground height.
+        const pts = rail.points;
+        let run: Point2[] = [];
+        const flush = (): void => {
+          if (run.length >= 2) band(sink, Layer.track, run, metres(2.8), 0, GROUND_Y + 0.006, palette.ballast);
+          run = [];
+        };
+        for (let k = 0; k + 1 < pts.length; k++) {
+          const a = pts[k]!, b = pts[k + 1]!;
+          const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const cuts = Math.max(1, Math.ceil(segLen / 12));
+          for (let c = 0; c < cuts; c++) {
+            const p0: Point2 = c === 0 ? a : [a[0] + (b[0] - a[0]) * (c / cuts), a[1] + (b[1] - a[1]) * (c / cuts)];
+            const p1: Point2 = c + 1 === cuts ? b : [a[0] + (b[0] - a[0]) * ((c + 1) / cuts), a[1] + (b[1] - a[1]) * ((c + 1) / cuts)];
+            const mx = (p0[0] + p1[0]) / 2, mz = (p0[1] + p1[1]) / 2;
+            if (elev.railYAt(idx, mx, mz) <= TRACK_Y + 0.02) {
+              if (!run.length) run.push(p0);
+              run.push(p1);
+            } else {
+              flush();
+            }
+          }
+        }
+        flush();
+        continue;
+      }
       band(sink, Layer.track, rail.points, metres(2.8), 0, GROUND_Y + 0.006, palette.ballast);
       continue;
     }
