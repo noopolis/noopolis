@@ -235,6 +235,14 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         if (!options.pane && session.graph?.follow(id)) break;
         select(id, true);
         break;
+      case "follow-agent":
+        if (session.graph?.followAgent(id, options.label)) break;
+        select(id, true);
+        break;
+      case "visit-place":
+        if (session.graph?.visitPlace(id)) break;
+        select(id, true);
+        break;
       case "focus": {
         const project = current();
         if (session.page !== "map") ui.view = "map";

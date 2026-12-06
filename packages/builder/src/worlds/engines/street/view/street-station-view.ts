@@ -1,5 +1,6 @@
 import { sceneCamera as cityCamera, type CameraPose, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { framingPose, type CameraFlight } from "../../../shared/view/camera-flight.ts";
+import type { StreetBuilding } from "../layout/street-scene.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { streetOccludes } from "../three/street-vehicle-picking.ts";
 import type { FollowEntry, FrameTarget, Landmark, ActorPose, StreetUi } from "./street-view-types.ts";
@@ -69,4 +70,37 @@ export function visitFoundPlace(entry: FoundPlace, city: DrawnStreetScene, { ope
   if (siteId) go(siteId, entry.id, undefined, false);
   else if (pose?.at && !pose.offstage) showLandmark({ id: entry.id, name: entry.name, at: pose.at });
   inspect(entry.id, true, true, true);
+}
+
+// Splits a scene anchor ("place/room") into its place id and optional room key when not itself a known place.
+export function splitPlaceAnchor(
+  id: string,
+  known: (key: string) => boolean,
+): { placeId: string; roomKey?: string | undefined } {
+  const slash = id.indexOf("/");
+  if (slash > 0 && !known(id)) return { placeId: id.slice(0, slash), roomKey: id };
+  return { placeId: id };
+}
+
+export interface StreetOpenTarget {
+  city: DrawnStreetScene;
+  projectId: string;
+  ui: StreetUi;
+  visitBuilding(id: string): StreetBuilding | undefined;
+  floorIndex(building: StreetBuilding): number;
+  go(id: string, personId?: string | null, building?: StreetBuilding | null, notify?: boolean): boolean;
+}
+
+// Opens a building, unit, visitable map building, district or station via the street view's go() action.
+export function openStreetPlace(id: string, roomKey: string | undefined, target: StreetOpenTarget): boolean {
+  const visit = target.visitBuilding(id);
+  if (visit) return target.go(target.projectId, null, visit, false);
+  if (roomKey) target.ui.buildingRoom = roomKey;
+  const key = id.startsWith("@region/") ? id.slice(8) : id;
+  const building = target.city.buildings.get(key);
+  if (building && !target.city.places.has(key)) {
+    const unit = building.unitSites[target.floorIndex(building)] || building.unitSites[0];
+    return unit ? target.go(unit.id) : target.go(target.projectId, null, building);
+  }
+  return target.go(key);
 }

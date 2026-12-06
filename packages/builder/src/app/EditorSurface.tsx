@@ -18,6 +18,8 @@ export interface EditorHandle {
   draw(): void;
   clear(): void;
   follow(id: string): boolean;
+  followAgent(id: string, name?: string): boolean;
+  visitPlace(id: string): boolean;
   zoom(step: number, pane?: Pane): void;
   fit(pane?: Pane): void;
 }
@@ -69,6 +71,8 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
       },
       clear: () => panes.current.canvas?.clear(),
       follow: (id) => panes.current.world?.graph.follow(id) ?? false,
+      followAgent: (id, name) => panes.current.world?.graph.followAgent(id, name) ?? false,
+      visitPlace: (id) => panes.current.world?.graph.visitPlace(id) ?? false,
       zoom: (step, pane) => {
         if (target(pane) === "canvas") panes.current.canvas?.zoom(step);
         else panes.current.world?.graph.zoom(step);

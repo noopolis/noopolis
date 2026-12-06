@@ -54,6 +54,8 @@ export interface ActionOptions {
   // A tool access checkbox: the tool and whether it is on.
   key?: string;
   enabled?: boolean;
+  // Display label for a mention target that is not in project.people (e.g. a crowd member).
+  label?: string | undefined;
 }
 
 export type Dispatch = (name: string, id?: string, options?: ActionOptions) => Promise<void>;

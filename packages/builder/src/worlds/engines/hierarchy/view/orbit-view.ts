@@ -213,6 +213,20 @@ export function orbitView(canvas: HTMLCanvasElement, s: Society, u: OrbitUi, ins
       live.set(frame);
       draw();
     },
+    followAgent(id) {
+      const person = s.people.find((p) => p.id === id);
+      if (!person) return false;
+      const teamId = person.teamIds[0];
+      if (teamId) go(teamId, true);
+      inspect(person.id, true, true, true);
+      return true;
+    },
+    visitPlace(id) {
+      if (id !== s.id && !s.teams.some((t) => t.id === id)) return false;
+      go(id);
+      inspect(id, false, true, true);
+      return true;
+    },
     memory: renderer.memory,
     dispose() {
       abort.abort();

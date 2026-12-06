@@ -60,6 +60,10 @@ export interface WorldView {
   select?(): void;
   focus?(id: string): void;
   follow?(id: string): boolean;
+  // Follows an agent or crowd member on camera using the view's own follow mode.
+  followAgent?(id: string, name?: string): boolean;
+  // Flies the camera to a place or group and opens it, as the place finder does.
+  visitPlace?(id: string): boolean;
   // GPU geometries and textures a WebGL view still holds; both are zero once it is disposed.
   memory?(): { geometries: number; textures: number } | null;
 }
