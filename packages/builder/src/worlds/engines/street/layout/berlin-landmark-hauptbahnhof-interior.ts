@@ -5,15 +5,13 @@
 // Floor 2: 1. OG (Einkaufspassage & DB Betrieb) with DB Betriebszentrale (Kemal Yilmaz, Stefan Becker) and galleries.
 // Floor 3: Stadtbahnhalle (+10 m, Gleise 11-16) aligned with the real mapped curved Stadtbahn platforms and tracks.
 import { citySolids, illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { earClip, inFootprint, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
 import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
-import { toPlan, type FloorFixtures, type PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
 import { hauptbahnhofFrame, hbfMetres } from "./berlin-landmark-hauptbahnhof-frame.ts";
 import type { LandmarkPlan } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
-import { WAY_TUNNEL } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
-import type { Point2, Point3 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
 const FLOOR = .136;
@@ -113,165 +111,144 @@ function platformSign(m: CitySolids, frame: PlaceFrame, x: number, y: number, z:
   m.box(x, y + 1.38, z, 1.6, .12, .28, illuminated(WARM, true), yaw);
 }
 
-// Floor 0: Tiefbahnhof (-15 m, Gleise 1-8) running lengthwise along the N-S hall (plan X).
+// Floor 0: Tiefbahnhof (-15 m, Gleise 1-8) running North-South (plan X), perpendicular to the elevated Stadtbahn.
+// Spans the central crossing plus the south and north entrance bridges inside the station footprint.
 function deepPlatformsFixtures(frame: PlaceFrame): FloorFixtures {
   const m = citySolids(), labels: FloorFixtures["labels"] = [];
-  const { midX, midZ, spanX, spanZ } = hallBounds(frame);
-  const runX = Math.min(spanX - 5, 48), bedZ = Math.min(spanZ - .6, 14.4), platY = FLOOR + .36;
-  safeBox(m, frame, midX, FLOOR, midZ, runX, .03, bedZ, BALLAST);
-  const zSlots = [-5.4, -1.8, 1.8, 5.4];
-  const labelOffsets = [-runX * .3, -runX * .08, runX * .12, runX * .32];
-  const names = ["Gleis 1/2 · Tief", "Gleis 3/4 · Fernbahn", "Gleis 5/6 · Fernbahn", "Gleis 7/8 · Regio"];
-  zSlots.forEach((dz, idx) => {
-    const pz = midZ + dz;
-    if (safeBox(m, frame, midX, FLOOR + .03, pz, runX - .6, .34, 1.45, GRANITE)) {
-      for (const side of [-1, 1]) safeBox(m, frame, midX, platY, pz + side * .64, runX - 1.0, .02, .08, SAFETY);
-      const sx = midX + labelOffsets[idx]!;
-      platformSign(m, frame, sx, platY, pz, 0);
-      labels.push({ name: names[idx]!, at: [sx, platY + 1.8, pz] });
+  const { midX, midZ } = hallBounds(frame);
+  const platY = FLOOR + .36;
+  const bridges: readonly { cx: number; len: number; train?: { dz: number; style: "ice" | "regio" } }[] = [
+    { cx: midX - .4, len: 7.4, train: { dz: -3.6, style: "ice" } },
+    { cx: midX - .4, len: 7.4, train: { dz: 0, style: "regio" } },
+    { cx: -28.6, len: 5.2, train: { dz: 0, style: "ice" } },
+    { cx: 29.0, len: 5.2, train: { dz: -3.6, style: "regio" } },
+  ];
+  // Draw continuous N-S ballast, granite platforms and rails on each footprint bridge.
+  for (const br of [
+    { cx: midX - .4, len: 7.4 },
+    { cx: -28.6, len: 5.2 },
+    { cx: 29.0, len: 5.2 },
+  ]) {
+    safeBox(m, frame, br.cx, FLOOR, midZ, br.len, .03, 14.0, BALLAST);
+    for (const dz of [-5.4, -1.8, 1.8, 5.4]) {
+      const pz = midZ + dz;
+      if (safeBox(m, frame, br.cx, FLOOR + .03, pz, br.len - .3, .34, 1.45, GRANITE)) {
+        for (const side of [-1, 1]) safeBox(m, frame, br.cx, platY, pz + side * .64, br.len - .5, .02, .08, SAFETY);
+      }
     }
-    if (idx + 1 < zSlots.length) {
-      const tz = (pz + midZ + zSlots[idx + 1]!) / 2;
-      for (const railOff of [-.28, .28]) safeBox(m, frame, midX, FLOOR + .04, tz + railOff, runX - .4, .06, .06, RAIL);
-      if (idx === 0) standingTrain(m, frame, midX - 5.5, tz, Math.min(runX * .42, 19.0), 0, "ice");
-      if (idx === 1) standingTrain(m, frame, midX + 6.5, tz, Math.min(runX * .36, 16.0), 0, "regio");
-      if (idx === 2) standingTrain(m, frame, midX - 7.0, tz, Math.min(runX * .34, 15.0), 0, "ice");
+    for (const tz of [-3.6, 0, 3.6]) {
+      for (const railOff of [-.28, .28]) safeBox(m, frame, br.cx, FLOOR + .04, midZ + tz + railOff, br.len - .2, .06, .06, RAIL);
     }
-  });
-  escalatorBank(m, frame, midX - runX * .38, midZ, true);
-  escalatorBank(m, frame, midX + runX * .38, midZ, true);
+  }
+  for (const br of bridges) {
+    if (br.train) standingTrain(m, frame, br.cx, midZ + br.train.dz, br.len - .8, 0, br.train.style);
+  }
+  const labelSpecs: readonly [string, number, number][] = [
+    ["Gleis 1/2 · Tief", midX - .5, midZ - 5.4],
+    ["Gleis 3/4 · Fernbahn", -28.6, midZ - 1.8],
+    ["Gleis 5/6 · Fernbahn", midX - .5, midZ + 1.8],
+    ["Gleis 7/8 · Regio", 29.0, midZ + 5.4],
+  ];
+  for (const [name, lx, lz] of labelSpecs) {
+    if (inFootprint([lx, lz], frame.rings)) {
+      platformSign(m, frame, lx, platY, lz, 0);
+      labels.push({ name, at: [lx, platY + 1.8, lz] });
+    }
+  }
+  escalatorBank(m, frame, midX - 2.6, midZ + 5.4, false);
   return { faces: m.faces, labels };
 }
 
-// Floor 1: Erdgeschoss (Washingtonplatz / Europaplatz) crossing concourse with central light wells and DB Info.
+// Floor 1: Erdgeschoss (Washingtonplatz / Europaplatz) crossing concourse with central light well, DB Info and lift.
 function concourseFixtures(frame: PlaceFrame): FloorFixtures {
   const m = citySolids(), labels: FloorFixtures["labels"] = [];
-  const { midX, midZ, spanX, spanZ } = hallBounds(frame);
-  const wellW = Math.min(spanX * .22, 12.0), wellD = Math.min(spanZ * .46, 6.8);
-  if (safeBox(m, frame, midX, FLOOR + .01, midZ, wellW, .04, wellD, LIGHT_WELL)) {
-    for (const dz of [-wellD * .26, wellD * .26]) safeBox(m, frame, midX, FLOOR + .05, midZ + dz, wellW - .6, .04, 1.0, GRANITE_DARK);
+  const { midX, midZ } = hallBounds(frame);
+  const cx = midX - .4;
+  if (safeBox(m, frame, cx, FLOOR + .01, midZ, 5.2, .04, 6.2, LIGHT_WELL)) {
+    for (const dz of [-1.6, 1.6]) safeBox(m, frame, cx, FLOOR + .05, midZ + dz, 4.4, .04, .9, GRANITE_DARK);
     for (const side of [-1, 1]) {
-      safeBox(m, frame, midX, FLOOR + .05, midZ + side * (wellD / 2 + .08), wellW + .2, .62, .08, GLASS_RAIL);
-      safeBox(m, frame, midX + side * (wellW / 2 + .08), FLOOR + .05, midZ, .08, .62, wellD + .2, GLASS_RAIL);
+      safeBox(m, frame, cx, FLOOR + .05, midZ + side * 3.18, 5.3, .62, .08, GLASS_RAIL);
+      safeBox(m, frame, cx + side * 2.68, FLOOR + .05, midZ, .08, .62, 6.3, GLASS_RAIL);
     }
-    labels.push({ name: "Lichthof · Tiefbahnhof", at: [midX, 1.0, midZ] });
+    labels.push({ name: "Lichthof · Tiefbahnhof", at: [cx, 1.0, midZ] });
   }
-  const infoX = midX - wellW / 2 - 5.2;
-  if (safeBox(m, frame, infoX, FLOOR, midZ, 2.2, .75, 3.2, DB_BLUE)) {
-    safeBox(m, frame, infoX, FLOOR + .75, midZ, 2.3, .08, 3.3, GRANITE);
-    safeBox(m, frame, infoX, FLOOR + 1.45, midZ, .14, .35, 2.0, illuminated(WARM, true));
-    labels.push({ name: "DB Information", at: [infoX, 1.95, midZ] });
+  if (safeBox(m, frame, cx, FLOOR, midZ - 5.2, 2.2, .75, 2.6, DB_BLUE)) {
+    safeBox(m, frame, cx, FLOOR + .75, midZ - 5.2, 2.3, .08, 2.7, GRANITE);
+    safeBox(m, frame, cx, FLOOR + 1.45, midZ - 5.2, .14, .35, 1.8, illuminated(WARM, true));
+    labels.push({ name: "DB Information", at: [cx, 1.95, midZ - 5.2] });
   }
-  const escX = midX + wellW / 2 + 5.2;
-  escalatorBank(m, frame, escX, midZ - 1.9, true);
-  escalatorBank(m, frame, escX, midZ + 1.9, true);
-  if (safeBox(m, frame, midX, FLOOR, midZ + wellD / 2 + 1.7, 1.5, 2.2, 1.5, GLASS_RAIL)) {
-    safeBox(m, frame, midX, FLOOR, midZ + wellD / 2 + 1.7, 1.62, .12, 1.62, STEEL_DARK);
-    labels.push({ name: "Panorama-Aufzug", at: [midX, 2.4, midZ + wellD / 2 + 1.7] });
+  if (safeBox(m, frame, cx, FLOOR, midZ + 5.0, 1.5, 2.2, 1.5, GLASS_RAIL)) {
+    safeBox(m, frame, cx, FLOOR, midZ + 5.0, 1.62, .12, 1.62, STEEL_DARK);
+    labels.push({ name: "Panorama-Aufzug", at: [cx, 2.4, midZ + 5.0] });
   }
+  escalatorBank(m, frame, cx - 2.6, midZ + 5.0, false);
   return { faces: m.faces, labels };
 }
 
-// Floor 2: 1. OG shopping gallery bridges, central atrium opening, departure board and escalators to Stadtbahn.
+// Floor 2: 1. OG shopping gallery bridge, central atrium opening, departure board and panoramic lift.
 function galleryFixtures(frame: PlaceFrame): FloorFixtures {
   const m = citySolids(), labels: FloorFixtures["labels"] = [];
-  const { midX, midZ, spanX, spanZ } = hallBounds(frame);
-  const wellW = Math.min(spanX * .24, 12.6), wellD = Math.min(spanZ * .46, 6.8);
-  if (safeBox(m, frame, midX, FLOOR + .01, midZ, wellW, .04, wellD, LIGHT_WELL)) {
+  const { midX, midZ } = hallBounds(frame);
+  const cx = midX - .4;
+  if (safeBox(m, frame, cx, FLOOR + .01, midZ, 5.2, .04, 6.2, LIGHT_WELL)) {
     for (const side of [-1, 1]) {
-      safeBox(m, frame, midX, FLOOR + .05, midZ + side * (wellD / 2 + .08), wellW + .2, .68, .08, GLASS_RAIL);
-      safeBox(m, frame, midX + side * (wellW / 2 + .08), FLOOR + .05, midZ, .08, .68, wellD + .2, GLASS_RAIL);
+      safeBox(m, frame, cx, FLOOR + .05, midZ + side * 3.18, 5.3, .68, .08, GLASS_RAIL);
+      safeBox(m, frame, cx + side * 2.68, FLOOR + .05, midZ, .08, .68, 6.3, GLASS_RAIL);
     }
-    safeBox(m, frame, midX, FLOOR + .08, midZ, 2.4, .14, wellD + .3, GRANITE);
-    labels.push({ name: "Einkaufspassage · 1. OG", at: [midX, 1.0, midZ] });
+    safeBox(m, frame, cx, FLOOR + .08, midZ, 2.0, .14, 6.4, GRANITE);
+    labels.push({ name: "Einkaufspassage · 1. OG", at: [cx, 1.0, midZ] });
   }
-  const boardX = midX - wellW / 2 - 4.8;
-  if (safeBox(m, frame, boardX, FLOOR, midZ, .28, 2.1, 3.6, DB_BLUE)) {
-    safeBox(m, frame, boardX + .16, FLOOR + .85, midZ, .06, 1.0, 3.1, illuminated(WARM, true));
-    labels.push({ name: "Abfahrt / Ankunft", at: [boardX, 2.3, midZ] });
+  if (safeBox(m, frame, cx, FLOOR, midZ - 5.2, .28, 2.1, 3.0, DB_BLUE)) {
+    safeBox(m, frame, cx + .16, FLOOR + .85, midZ - 5.2, .06, 1.0, 2.6, illuminated(WARM, true));
+    labels.push({ name: "Abfahrt / Ankunft", at: [cx, 2.3, midZ - 5.2] });
   }
-  const escX = midX + wellW / 2 + 5.2;
-  escalatorBank(m, frame, escX, midZ - 1.9, true);
-  escalatorBank(m, frame, escX, midZ + 1.9, true);
-  safeBox(m, frame, midX, FLOOR, midZ + wellD / 2 + 1.7, 1.5, 2.2, 1.5, GLASS_RAIL);
+  safeBox(m, frame, cx, FLOOR, midZ + 5.0, 1.5, 2.2, 1.5, GLASS_RAIL);
+  escalatorBank(m, frame, cx - 2.6, midZ + 5.0, false);
   return { faces: m.faces, labels };
 }
 
-// Floor 3: Stadtbahnhalle (+10 m, Gleise 11-16) aligned with the real mapped curved Stadtbahn platforms and rails.
-function stadtbahnFixtures(map: CityMap, b: MapBuilding, frame: PlaceFrame): FloorFixtures {
+// Floor 3: Stadtbahnhalle (+10 m, Gleise 11-16) running East-West (plan Z), aligned with the elevated Stadtbahn viaduct.
+function stadtbahnFixtures(frame: PlaceFrame): FloorFixtures {
   const m = citySolids(), labels: FloorFixtures["labels"] = [];
-  const { midX, midZ, spanX, spanZ } = hallBounds(frame);
-  const local = ([x, z]: Point2): Point2 => {
-    const [px, , pz] = toPlan(frame, [x, 0, z]);
-    return [px - frame.x, pz - frame.z];
-  };
+  const { midX, midZ } = hallBounds(frame);
   const platY = FLOOR + .36;
-  const [bl, br, bn, bf] = b.box;
+  const cx = midX - .4;
+  const runZ = 27.0;
 
-  // Dark ballast bed across the central elevated Stadtbahn crossing zone.
-  safeBox(m, frame, midX, FLOOR, midZ, Math.min(spanX - 6, 28), .03, Math.min(spanZ - .4, 14.4), BALLAST);
+  // Dark ballast bed running East-West across the full 65 m width of the central crossing.
+  safeBox(m, frame, cx, FLOOR, midZ, 7.6, .03, runZ, BALLAST);
 
-  // Real mapped elevated Stadtbahn platforms projected into plan coordinates and strictly guarded inside footprint.
-  const platNames = ["Gleis 15/16 · Fernbahn", "Gleis 13/14 · Fernbahn", "Gleis 11/12 · S-Bahn"];
-  let pCount = 0;
-  for (const cover of map.cover) {
-    if (cover.kind !== "platform" || ringArea(cover.rings[0] ?? []) < 120) continue;
-    if (cover.box[1] < bl - 4 || cover.box[0] > br + 4 || cover.box[3] < bn - 4 || cover.box[2] > bf + 4) continue;
-    const pts = (cover.rings[0] ?? []).map(local);
-    const tris = earClip(pts).filter((tri) => tri.every(([tx, tz]) => inFootprint([tx!, tz!], frame.rings)));
-    if (!tris.length) continue;
-    let cx = 0, cz = 0;
-    for (const tri of tris) {
-      m.face(tri.map(([x, z]): Point3 => [x, platY, z]), GRANITE);
-      cx += (tri[0]![0] + tri[1]![0] + tri[2]![0]) / 3 / tris.length;
-      cz += (tri[0]![1] + tri[1]![1] + tri[2]![1]) / 3 / tris.length;
-    }
-    const labelName = platNames[pCount % platNames.length]!;
-    if (inFootprint([cx, cz], frame.rings)) {
-      platformSign(m, frame, cx, platY, cz, Math.PI / 2);
-      labels.push({ name: labelName, at: [cx, platY + 1.8, cz] });
-    }
-    pCount++;
-  }
-
-  // Real mapped elevated Stadtbahn steel rails projected into plan coordinates.
-  const trackSamples: { cx: number; cz: number; yaw: number; len: number }[] = [];
-  for (const rail of map.rails) {
-    if (rail.kind !== "rail" || (rail.flags & WAY_TUNNEL)) continue;
-    for (let i = 0; i + 1 < rail.points.length; i++) {
-      const rp = rail.points[i]!, rq = rail.points[i + 1]!;
-      if (Math.max(rp[0], rq[0]) < bl - 3 || Math.min(rp[0], rq[0]) > br + 3) continue;
-      if (Math.max(rp[1], rq[1]) < bn - 3 || Math.min(rp[1], rq[1]) > bf + 3) continue;
-      const p = local(rp), q = local(rq);
-      const cx = (p[0] + q[0]) / 2, cz = (p[1] + q[1]) / 2;
-      const dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz);
-      if (len < .3 || !inFootprint(p, frame.rings) || !inFootprint(q, frame.rings)) continue;
-      const yaw = Math.atan2(dz, dx), nx = -dz / len, nz = dx / len;
-      for (const side of [-1, 1]) {
-        safeBox(m, frame, cx + nx * .24 * side, FLOOR + .05, cz + nz * .24 * side, len, .06, .06, RAIL, yaw);
-      }
-      if (len > 4 && Math.abs(cx - midX) < 12 && Math.abs(cz - midZ) < 6) trackSamples.push({ cx, cz, yaw, len });
+  // Three elevated E-W Stadtbahn granite island platforms (yaw = PI/2 so length runs along plan Z = East-West).
+  const plats: readonly { dx: number; lz: number; name: string }[] = [
+    { dx: -2.9, lz: midZ - 8.8, name: "Gleis 11/12 · S-Bahn" },
+    { dx: 0.0, lz: midZ + 0.4, name: "Gleis 13/14 · Fernbahn" },
+    { dx: 2.9, lz: midZ + 8.8, name: "Gleis 15/16 · Regio" },
+  ];
+  for (const p of plats) {
+    const px = cx + p.dx;
+    if (safeBox(m, frame, px, FLOOR + .03, midZ, 1.4, .34, runZ - .6, GRANITE)) {
+      for (const side of [-1, 1]) safeBox(m, frame, px + side * .62, platY, midZ, .08, .02, runZ - 1.0, SAFETY);
+      platformSign(m, frame, px, platY, p.lz, Math.PI / 2);
+      labels.push({ name: p.name, at: [px, platY + 1.8, p.lz] });
     }
   }
-  // Place one high-contrast standing ICE train on an outer Stadtbahn track so trains are always visible even when paused.
-  const bestTrack = trackSamples.sort((a, b) => b.len - a.len)[0];
-  if (bestTrack) standingTrain(m, frame, bestTrack.cx, bestTrack.cz, Math.min(bestTrack.len * .8, 12.0), bestTrack.yaw, "ice");
 
-  if (!labels.length && inFootprint([midX, midZ], frame.rings)) {
-    labels.push({ name: "Stadtbahnhalle +10 m", at: [midX, platY + 1.8, midZ] });
+  // Steel rails and two high-contrast trains (Berlin ochre/red S-Bahn + white/red ICE) running East-West.
+  for (const tx of [cx - 1.45, cx + 1.45]) {
+    for (const railOff of [-.28, .28]) safeBox(m, frame, tx + railOff, FLOOR + .04, midZ, .06, .06, runZ - .4, RAIL);
   }
-  escalatorBank(m, frame, midX - 15.5, midZ, true);
-  escalatorBank(m, frame, midX + 15.5, midZ, true);
+  standingTrain(m, frame, cx - 1.45, midZ - 5.2, 11.6, Math.PI / 2, "sbahn");
+  standingTrain(m, frame, cx + 1.45, midZ + 5.2, 12.6, Math.PI / 2, "ice");
   return { faces: m.faces, labels };
 }
 
 /** Floor fixtures for all four walkable levels of Berlin Hauptbahnhof. */
-export function hauptbahnhofInteriorFixtures(map: CityMap, b: MapBuilding, frame: PlaceFrame): FloorFixtures[] {
+export function hauptbahnhofInteriorFixtures(frame: PlaceFrame): FloorFixtures[] {
   return [
     deepPlatformsFixtures(frame),
     concourseFixtures(frame),
     galleryFixtures(frame),
-    stadtbahnFixtures(map, b, frame),
+    stadtbahnFixtures(frame),
   ];
 }
 
@@ -293,7 +270,7 @@ function partitionStaff(own: readonly (readonly StreetRoom[])[]) {
 }
 
 /** Four-level landmark interior plan for Berlin Hauptbahnhof. */
-export function hauptbahnhofPlan(map: CityMap, b: MapBuilding, own: readonly (readonly StreetRoom[])[]): LandmarkPlan {
+export function hauptbahnhofPlan(_map: CityMap, b: MapBuilding, own: readonly (readonly StreetRoom[])[]): LandmarkPlan {
   const frame = hauptbahnhofFrame(b);
   const { railStaff, tramStaff, opsExtra } = partitionStaff(own);
   const deepFloor: StreetRoom[] = [
@@ -311,10 +288,11 @@ export function hauptbahnhofPlan(map: CityMap, b: MapBuilding, own: readonly (re
     room("waiting", "Empfangshalle", 1.6),
   ];
   const galleryFloor: StreetRoom[] = [
-    { type: "office", name: "DB Betriebszentrale", people: railStaff, share: 1.4 },
+    { type: "office", name: "DB Betriebszentrale", people: railStaff, share: 0.9 },
     ...opsExtra,
     room("shop-floor", "Ladengalerie", 1.5),
     room("shop-floor", "Buchhandlung", 1.3),
+    room("shop-floor", "Reisebüro", 1.1),
     room("cafe", "Café am Lichthof", 1.4),
     room("waiting", "DB Lounge", 1.4),
   ];
@@ -334,6 +312,6 @@ export function hauptbahnhofPlan(map: CityMap, b: MapBuilding, own: readonly (re
     hall: { width: 15, through: b.centre },
     finish: HAUPTBAHNHOF_FINISH,
     what: "Berlin's five-level glass crossing station by gmp: elevated Stadtbahn vault, deep N-S platforms and twin Buegelbauten",
-    fixtures: (planFrame) => hauptbahnhofInteriorFixtures(map, b, planFrame),
+    fixtures: (planFrame) => hauptbahnhofInteriorFixtures(planFrame),
   };
 }
