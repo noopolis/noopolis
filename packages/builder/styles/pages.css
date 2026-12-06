@@ -103,7 +103,7 @@ a.button,
 .diagram-slot { display: contents; }
 .shared-card .asset-mark > span:last-child { text-transform: capitalize; }
 .shared-card .mini-face { width: 3.5rem; height: 3.5rem; display: inline-flex; }
-.rail:has(nav + nav) { justify-content: flex-start; gap: 16px; }
+.rail:has(.rail-top) { justify-content: space-between; gap: 16px; }
 .rail nav + nav { border-top: 1px solid var(--line); padding-top: 14px; }
 @media (max-width: 600px) {
   .rail nav + nav { border-top: 0; padding-top: 0; border-left: 1px solid var(--line); }
