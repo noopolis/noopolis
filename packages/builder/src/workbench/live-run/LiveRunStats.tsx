@@ -113,7 +113,7 @@ export function LiveRunStats({
               <span className="lr-mono-strong">{targetName}</span>
               <span className="lr-moltnet-status">Not connected (later slice)</span>
             </div>
-            <div className="lr-sec-hint">Remote host metrics are not available until connected.</div>
+            <div className="lr-sec-hint">Host metrics appear once connected.</div>
           </div>
         )}
       </section>
