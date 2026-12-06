@@ -18,10 +18,14 @@
       [48.8595, 2.345, 48.8685, 2.362],
       [48.837, 2.362, 48.85, 2.3835],
       [48.85, 2.362, 48.8595, 2.3775],
-      [48.8595, 2.362, 48.8685, 2.3775]
+      [48.8595, 2.362, 48.8685, 2.3775],
+      [48.851, 2.285, 48.865, 2.307],
+      [48.865, 2.285, 48.878, 2.307],
+      [48.857, 2.307, 48.866, 2.328],
+      [48.866, 2.307, 48.874, 2.328]
     ],
     "clip": "extent",
-    "maxBytes": 3000000
+    "maxBytes": 4000000
   },
   "arrival": [48.8448, 2.3735],
   "numbering": [48.85341, 2.3488],
@@ -30,7 +34,8 @@
     [48.8615, 2.3395],
     [48.8578, 2.3605],
     [48.8495, 2.3465],
-    [48.8465, 2.3715]
+    [48.8465, 2.3715],
+    [48.866, 2.301]
   ],
   "labels": {
     "aliases": {
@@ -58,7 +63,11 @@
     "ratp-dispatch": { "street": "Rue de Lyon", "number": 24 },
     "brasserie-bastille": { "street": "Rue Saint-Antoine", "number": 40 },
     "atelier-faubourg": { "street": "Rue de Charenton", "number": 36 },
-    "banque-de-france": { "street": "Rue Saint-Antoine", "number": 60 }
+    "banque-de-france": { "street": "Rue Saint-Antoine", "number": 60 },
+    "tour-eiffel": { "building": "Tour Eiffel" },
+    "arc-de-triomphe": { "building": "Arc de Triomphe" },
+    "cafe-champs-elysees": { "street": "Avenue des Champs-Élysées", "number": 78 },
+    "champ-de-mars": { "cover": "Champ-de-Mars" }
   },
   "typologies": [
     {
@@ -111,7 +120,9 @@
     "centre-pompidou": "paris/centre-pompidou",
     "conciergerie": "paris/conciergerie",
     "saint-eustache": "paris/saint-eustache",
-    "gare-de-lyon": "paris/gare-de-lyon"
+    "gare-de-lyon": "paris/gare-de-lyon",
+    "tour-eiffel": "paris/tour-eiffel",
+    "arc-de-triomphe": "paris/arc-de-triomphe"
   },
   "transport": {
     "tram": false,
@@ -141,7 +152,8 @@
           "Rue Saint-Antoine",
           "Rue Montorgueil",
           "Rue de Buci",
-          "Rue de la Huchette"
+          "Rue de la Huchette",
+          "Avenue des Champs-Élysées"
         ],
         "uses": ["house", "shop"]
       }
