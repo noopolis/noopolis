@@ -347,9 +347,9 @@ test("service transit trips keep their transit mode instead of being overwritten
   };
   const session = openLiveSession(input, {
     createBrowserWorld: () => ({
-      tick: 0, done: false, warnings: [], scheduleNavigation: () => {},
+      tick: 0, done: false, warnings: [], scheduleNavigation: () => [], finish: () => [],
       step: () => ({
-        tick: 1, sim_time: 5, events: [],
+        tick: 1, sim_time: 5, events: [], actResults: [],
         sample: {
           tick: 1, sim_time: 5, variables: {}, occupancy: {},
           transit: [
