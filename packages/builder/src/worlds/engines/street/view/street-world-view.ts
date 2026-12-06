@@ -4,16 +4,13 @@ import { word } from "../../../contract/dressing.ts";
 import { cameraKey, sceneCamera as cityCamera, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { Bounds4 } from "../../../shared/layout/indoor-walk.ts";
 import { cameraFlight, framingPose } from "../../../shared/view/camera-flight.ts";
-import { bindOrbitInput } from "../../../shared/view/orbit-input.ts";
-import { zoomAt } from "../../../shared/three/city-cutaway.ts";
 import { placeBounds } from "../../../shared/layout/city-floors.ts";
-import { levelHeightAt } from "../../../shared/layout/vertical-links.ts";
 import { metropolisFloor } from "../../../shared/layout/metropolis-layout.ts";
 import { streetNavigation, type NavigatedDistrict, type NavRoom } from "../../../shared/layout/street-site-navigation.ts";
 import { placeAt } from "../../../shared/view/scene-picking.ts";
 import { scenePainterInSteps } from "../../../shared/view/scene-painter.ts";
 import { roomLocator } from "../../../shared/view/street-rooms.ts";
-import { bindStreetDrop, streetToolbar, streetWorldLabels } from "../../../shared/view/street-world-navigation.ts";
+import { streetToolbar, streetWorldLabels } from "../../../shared/view/street-world-navigation.ts";
 import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/street-scene.ts";
 import { drawnStreetModel } from "../three/street-drawing.ts";
 import { cityFloorView, cutawayTarget, type StreetOverlay } from "./city-floor-view.ts";
@@ -21,13 +18,13 @@ import { streetMapVisits } from "./street-map-visits.ts";
 import { cityTour, type CityTour } from "./city-tour.ts";
 import { createStreetPlaceFinder } from "./street-place-finder.ts";
 import { streetFollow } from "./street-follow.ts";
-import { pivotStreet, pivotStreetCenter } from "./street-pivot.ts";
 import { streetPlaybackView } from "./street-playback-view.ts";
 import { describeScope, showScope } from "./street-scope-view.ts";
 import { frameStreetLandmark, visitFoundPlace } from "./street-station-view.ts";
 import { placeTip, streetTooltip } from "./street-tooltip.ts";
 import { actorId, actorPose, floorCamera, labelInside, required, roomFocus, trackedVehicles } from "./street-view-adapters.ts";
 import type { ActorPose, FollowEntry, Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
+import { bindStreetWorldInput } from "./street-world-input.ts";
 import { renderRatio } from "../../../shared/three/quality.ts";
 import { mountMapCredit } from "./map-credit.ts";
 
@@ -96,10 +93,6 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   // The home view frames the neighborhoods; a transit hub widens the ground beyond them.
   const homeBounds: Bounds4 = city.frame || city.bounds;
   let scopeBounds: Bounds4 = homeBounds, scopeHeight = city.height, destinations: StreetSite[] = [], landmark: Landmark | undefined;
-  const localPoint = (event: MouseEvent): WorldPoint => {
-    const rect = space.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-  };
 
   let lastSelection: string | null | undefined;
   function updateSelection(): void {
@@ -306,75 +299,13 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       draw();
     }
   }
-  function zoom(delta: number, pivot?: WorldPoint, id?: string): void {
-    tour?.stop();
-    if (!camera) return;
-    flight.cancel();
-    const at = !follow.active && pivot || { x: camera.w / 2, y: camera.h / 2 };
-    const hit = !follow.active && delta > 0 && (id || live.districtAt(at.x, at.y) || placeAt(mesh, camera, at.x, at.y, overlay)
-      || (!target?.visit && visits.pick(camera, at.x, at.y)));
-    const building = hit ? buildings.get(hit) || places.get(hit)?.building || visits.get(hit) : undefined;
-    if (delta > 0 && building && (ui.cityTarget !== building.id || !ui.cityAnchor)) {
-      if (landmark) setScope(project.id);
-      ui.cityTarget = building.id;
-      const pivotY = building.frame?.customLevels
-        ? levelHeightAt(building.frame.levels, floorIndex(building), building.frame.ceilings)
-        : building.shell.base + .4;
-      pivotStreet(camera, ui, [building.x, pivotY, building.z]);
-    }
-    const next = ui.zoom + delta * (pivot ? 1 : ui.zoom);
-    zoomAt(ui, Math.min(Math.max(3.2, 280 / camera.fit), Math.max(worldFit * .5 / camera.fit, next)), camera, at);
-    if (pivot) live.moveCamera();
-    else draw();
-  }
-  function orbitStart(): void {
-    if (!camera || follow.active) return;
-    const planeY = overlay && overlay.amount > .5
-      ? overlay.inside.base
-      : target
-        ? target.frame?.customLevels
-          ? levelHeightAt(target.frame.levels, floors.cameraFloor(target, floorIndex(target)), target.frame.ceilings)
-          : target.shell.base + target.shell.height / target.plan.floors.length * floors.cameraFloor(target, floorIndex(target))
-        : 0;
-    pivotStreetCenter(camera, ui, planeY);
-  }
-  const syncTools = bindOrbitInput(space, ui, tools, {
-    draw: live.moveCamera, open, up, zoom, fit, interrupt: flight.cancel, pan: follow.stop, orbitStart, minTilt: .14, panOnly: () => !!ui.cityPlan,
-  }, signal);
-  tools.hidden = !!ui.cityPlan;
-
-  // The plan toggle sits with the camera controls in the view dock.
-  planToggle.addEventListener("click", () => {
-    follow.stop();
-    if (landmark) setScope(project.id);
-    flight.cancel();
-    ui.cityPlan = !ui.cityPlan;
-    tools.hidden = ui.cityPlan;
-    planToggle.setAttribute("aria-pressed", String(ui.cityPlan));
-    syncTools();
-    Object.assign(ui, { cityAnchor: null, zoom: 1, orbitPan: { ...still } });
-    draw();
-  }, { signal });
-  pane.addEventListener("click", event => {
-    const hit = event.target;
-    if (!(hit instanceof Element)) return;
-    const nav = hit.closest<HTMLElement>("[data-city-go]");
-    if (nav) { go(nav.dataset["cityGo"] ?? "", nav.dataset["cityPerson"]); return; }
-    if (event.defaultPrevented || !camera || hit.closest("button") || !space.contains(hit)) return;
-    const { x, y } = localPoint(event);
-    if (live.roadTap(x, y)) return;
-    const neighborhood = live.districtAt(x, y);
-    if (neighborhood) return open(neighborhood);
-    if (follow.pick(live.actorAt(x, y), inspectDriver, () => tip.showAt(x, y))) return;
-    const id = placeAt(mesh, camera, x, y, overlay) ?? visits.pick(camera, x, y);
-    if (id && id !== target?.id) open(id);
-  }, { signal });
-  bindStreetDrop(space, project, city, actions, classic, event => {
-    const { x, y } = localPoint(event);
-    const hit = (event.target instanceof Element ? event.target.closest<HTMLElement>("[data-orbit-id]")?.dataset["orbitId"] : undefined) ||
-      live.districtAt(x, y) || (camera && placeAt(mesh, camera, x, y, overlay));
-    return { hit, target, site, district };
-  }, signal);
+  const { zoom, syncTools } = bindStreetWorldInput({
+    space, pane, tools, planToggle, signal, project, city, ui, actions, classic, mesh, buildings, places, visits,
+    follow, flight, tip, live, floors,
+    getCamera: () => camera, getWorldFit: () => worldFit, getOverlay: () => overlay, getTarget: () => target,
+    getSite: () => site, getDistrict: () => district, getLandmark: () => landmark, getTour: () => tour,
+    floorIndex, setScope, go, open, up, fit, draw, inspectDriver,
+  });
 
   const initial = resolve(ui.focus).site || (ui.focus === project.id && project.rootGroupId ? places.get(project.rootGroupId) : undefined);
   const previous = actions.previousOwner ? places.get(actions.previousOwner) : undefined;
