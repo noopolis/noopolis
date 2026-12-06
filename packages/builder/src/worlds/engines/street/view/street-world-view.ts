@@ -317,7 +317,10 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (delta > 0 && building && (ui.cityTarget !== building.id || !ui.cityAnchor)) {
       if (landmark) setScope(project.id);
       ui.cityTarget = building.id;
-      pivotStreet(camera, ui, [building.x, building.shell.base + .4, building.z]);
+      const pivotY = building.frame?.customLevels
+        ? levelHeightAt(building.frame.levels, floorIndex(building), building.frame.ceilings)
+        : building.shell.base + .4;
+      pivotStreet(camera, ui, [building.x, pivotY, building.z]);
     }
     const next = ui.zoom + delta * (pivot ? 1 : ui.zoom);
     zoomAt(ui, Math.min(Math.max(3.2, 280 / camera.fit), Math.max(worldFit * .5 / camera.fit, next)), camera, at);
