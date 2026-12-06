@@ -3,8 +3,9 @@
 // over cross streets, and recessed izakaya shopfronts with warm glowing windows, noren curtains, neon/wooden
 // signboards and strings of glowing amber and red chochin paper lanterns along the outer corridor flanks.
 import { WAY_BRIDGE } from "../layout/city-map-format.ts";
-import { GROUND_Y, TRACK_Y, WALK_Y } from "../layout/city-map-levels.ts";
+import { GROUND_Y, TRACK_Y, VIADUCT_DECK_THICK, WALK_Y } from "../layout/city-map-levels.ts";
 import { viaductShopCorridorAt } from "../layout/city-streetscape.ts";
+import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { drawChochinQuad, signQuad } from "./city-backdrop-neon.ts";
@@ -149,20 +150,24 @@ export function drawTokyoViaducts(
   index: DetailIndex,
   rails: readonly Owned[],
 ): void {
-  const wallTop = TRACK_Y + 0.74;
-  const copingTop = wallTop + 0.10;
+  const elev = cityRailElevation(index.map);
 
   for (const { line: n, segments } of rails) {
     const rail = index.rails[n]!;
     if (rail.kind !== "rail") continue;
     const line = index.railLines[n]!;
     const bridge = !!(rail.flags & WAY_BRIDGE);
+    const mapRailIdx = index.railMapIndices[n]!;
 
     for (const i of segments) {
       const a = line.points[i]!, b = line.points[i + 1]!;
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       const corridor = viaductShopCorridorAt(index.map.city, mx, mz);
       if (!corridor) continue;
+      const trackY = elev.railYAt(mapRailIdx, mx, mz);
+      const wallTop = trackY > TRACK_Y + 0.5 ? trackY + 0.35 : TRACK_Y + 0.74;
+      const copingTop = wallTop + 0.10;
+      const girderBot = trackY > TRACK_Y + 0.5 ? trackY - VIADUCT_DECK_THICK - 0.06 : GROUND_Y + 0.02;
 
       const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
       if (len < 0.2) continue;
@@ -179,8 +184,8 @@ export function drawTokyoViaducts(
         const light = wallLight(nx, nz);
 
         if (bridge && crossesRoad) {
-          // Riveted steel plate-girder viaduct parapet spanning a cross street.
-          sink.quad([ax, GROUND_Y + 0.02, az], [bx, GROUND_Y + 0.02, bz], [bx, wallTop + 0.14, bz], [ax, wallTop + 0.14, az], GIRDER, light);
+          // Riveted steel plate-girder viaduct parapet spanning cleanly overhead across a cross street.
+          sink.quad([ax, girderBot, az], [bx, girderBot, bz], [bx, wallTop + 0.14, bz], [ax, wallTop + 0.14, az], GIRDER, light);
           sink.quad([ax, wallTop + 0.14, az], [bx, wallTop + 0.14, bz], [bx - nx * 0.14, wallTop + 0.14, bz - nz * 0.14],
             [ax - nx * 0.14, wallTop + 0.14, az - nz * 0.14], GIRDER_RIB, 1);
         } else {

@@ -18,12 +18,12 @@ export const DETAIL_FROM = 6;
 const CEILING = GROUND_Y + 3.6;
 
 /** The detail level over an index of the map, which `index` hands over once built. */
-export function cityDetail(index: () => DetailIndex): TileLevel {
+export function cityDetail(index: () => DetailIndex, ceiling = CEILING): TileLevel {
   return {
     size: TILE,
     from: DETAIL_FROM,
     floor: Math.min(GROUND_Y, WATER_Y),
-    ceiling: CEILING,
+    ceiling,
     box(column, row) {
       const { ways, rails, barriers, quays, furniture, platforms, box } = index().items(column, row);
       return ways.length + rails.length + barriers.length + quays.length + furniture.length + platforms.length ? box : null;

@@ -6,6 +6,7 @@
 // (gables, spires) and, where two overlap along one wall, only the taller draws it.
 import { GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
+import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { drawLandmark, drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { PartyWalls } from "./city-backdrop-party.ts";
@@ -156,12 +157,16 @@ function spireOf(outer: readonly Point2[], top: number, floor: number, size: num
 }
 
 // A building's shell; a part (`outline` given) wears its outline's colours and windows and its own mapped roof.
-export function shellOf(building: MapBuilding, outline: MapBuilding = building, city = "amsterdam"): Shell {
+export function shellOf(building: MapBuilding, outline: MapBuilding = building, city = "amsterdam", maxTop?: number): Shell {
   const seed = hashOf(outline.index), boat = building.use === "houseboat", part = outline !== building;
   const floor = (boat ? WATER_Y : GROUND_Y) + (boat ? 0 : building.base);
-  const top = boat ? WATER_Y + Math.min(1.3, Math.max(0.7, building.top - building.base)) : GROUND_Y + Math.max(building.top, building.base + 0.4);
+  const capped = maxTop !== undefined && !boat && building.top > maxTop;
+  const top = boat ? WATER_Y + Math.min(1.3, Math.max(0.7, building.top - building.base))
+    : GROUND_Y + Math.max(capped ? maxTop : building.top, building.base + 0.4);
   const outer = building.rings[0] ?? [], size = Math.abs(area(outer));
   const lower = !boat && building.base === 0 && ["house", "shop", "works"].includes(outline.use);
+  if (capped) return { building, floor, top, wall: wallColor(outline, seed, city, size), style: facadeStyle(outline),
+    seed, area: size, group: part ? outline.index : -1, roof: pick(FLATS, seed >>> 5), band: lower ? floor + STOREY : -Infinity };
   const driven = resolveDataDrivenRoof(city, building, outline, floor, top, size, seed);
   if (driven) {
     const spire = driven.kind === "spire" ? spireOf(outer, top, floor, size) : undefined;
@@ -222,7 +227,8 @@ export interface WallSinks { facades: FacadeSink; red: ReadonlyMap<number, Reado
 export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: readonly MapBuilding[], around: readonly MapBuilding[],
   outlineOf: OutlineOf, options: BuildingOptions = {}, map?: CityMap): void {
   const city = map?.city ?? "amsterdam";
-  const shell = (b: MapBuilding): Shell => shellOf(b, outlineOf(b), city);
+  const elev = map ? cityRailElevation(map) : undefined;
+  const shell = (b: MapBuilding): Shell => shellOf(b, outlineOf(b), city, elev?.buildingCap(b.index));
   const plain = owned.filter((b) => {
     const whole = map && landmarkOwner(map, b, outlineOf(b));
     if (!whole || !map) return true;

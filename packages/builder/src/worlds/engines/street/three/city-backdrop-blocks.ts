@@ -3,7 +3,8 @@
 // their neighbours are cut off), so no simplified block ever reaches outside its settled footprint into a neighbour.
 // Walls still go through the facade shader, which draws a far wall as its windows' average colour, so the whole city
 // keeps its look and its lights after dusk when the nearer levels take over.
-import type { MapBuilding } from "../layout/city-map-data.ts";
+import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
+import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import type { TileSpan } from "../../../shared/three/map-tiles.ts";
 import { facadeWall } from "./city-backdrop-facades.ts";
@@ -111,11 +112,12 @@ export const blockRing = (building: MapBuilding): Point2[] => blockRings(buildin
 
 /** Draws each building as its block (`ringsOf`); `spans` records each one's vertices by its index. */
 export function drawBlocks(sink: BackdropSink, facades: FacadeSink, buildings: readonly MapBuilding[], spans: Map<number, TileSpan>,
-  ringsOf: (building: MapBuilding) => readonly (readonly Point2[])[] = blockRings, city = "amsterdam", outlineOf?: OutlineOf): void {
+  ringsOf: (building: MapBuilding) => readonly (readonly Point2[])[] = blockRings, city = "amsterdam", outlineOf?: OutlineOf, map?: CityMap): void {
+  const elev = map ? cityRailElevation(map) : undefined;
   for (const building of buildings) {
     const rings = ringsOf(building), outer = rings[0] ?? [];
     if (outer.length < 3) continue;
-    const shell = shellOf(building, outlineOf?.(building) ?? building, city), { floor, top, seed } = shell, size = Math.abs(area(outer));
+    const shell = shellOf(building, outlineOf?.(building) ?? building, city, elev?.buildingCap(building.index)), { floor, top, seed } = shell, size = Math.abs(area(outer));
     const flats = sink.floats / 6, walls = facades.floats / 10, light = 0.96 + (hashOf(building.index + 1) % 9) / 100;
     for (const ring of rings) {
       for (let i = 0; i < ring.length; i++) {

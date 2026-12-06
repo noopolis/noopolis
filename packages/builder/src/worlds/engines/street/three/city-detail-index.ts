@@ -77,6 +77,7 @@ export class DetailIndex {
   readonly ways: MapWay[];
   readonly wayLines: Line[];
   readonly rails: MapRail[];
+  readonly railMapIndices: number[];
   readonly railLines: Line[];
   readonly barriers: MapBarrier[];
   readonly barrierLines: Line[];
@@ -98,7 +99,15 @@ export class DetailIndex {
     ({ left: this.left, near: this.near, columns: this.columns, rows: this.rows } = tileGrid(map.bounds));
     this.ways = map.ways.filter((way) => !(way.flags & WAY_TUNNEL) && way.points.length > 1);
     this.wayLines = [];
-    this.rails = map.rails.filter((rail) => rail.kind !== "metro" && !(rail.flags & WAY_TUNNEL) && rail.points.length > 1);
+    this.rails = [];
+    this.railMapIndices = [];
+    for (let i = 0; i < map.rails.length; i++) {
+      const rail = map.rails[i]!;
+      if (rail.kind !== "metro" && !(rail.flags & WAY_TUNNEL) && rail.points.length > 1) {
+        this.rails.push(rail);
+        this.railMapIndices.push(i);
+      }
+    }
     this.railLines = [];
     this.barriers = map.barriers.filter((barrier) => barrier.points.length > 1);
     this.barrierLines = [];
