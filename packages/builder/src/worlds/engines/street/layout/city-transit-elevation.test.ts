@@ -6,20 +6,22 @@ import { amsterdamSociety, berlinSociety } from "../../../../simulation/catalog/
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { findHauptbahnhof, HBF_STADTBAHN_Y } from "./berlin-landmark-hauptbahnhof-frame.ts";
 import { cityMap } from "./city-map-data.ts";
-import { GROUND_Y, RAIL_Y, TRACK_Y } from "./city-map-levels.ts";
+import { GROUND_Y, RAIL_Y, TRACK_Y, VIADUCT_TRACK_Y } from "./city-map-levels.ts";
 import { pointInRing } from "./city-map-plane.ts";
 import { grandStation } from "./city-map-station.ts";
 import { passingTrains } from "./city-map-trains.ts";
+import { cityRailElevation } from "./city-transit-elevation.ts";
 
 interface ServiceDef {
   mode: string;
   stops: { id: string; path: number[][] }[];
 }
 
-test("Berlin Stadtbahn S3/S5/S7/S9 clear viaduct roofs and match Hauptbahnhof +10 m deck with passingTrains", () => {
+test("Berlin Stadtbahn S3/S5/S7/S9 run smoothly on the +7.2 m viaduct and match Hauptbahnhof +10 m deck with passingTrains", () => {
   const files = compileProject(validateSociety(berlinSociety()), liveSessionFiles);
   const world = parse(String(files["preview/Simfile"])) as { services?: Record<string, ServiceDef> };
   const map = cityMap("berlin");
+  const elev = cityRailElevation(map);
   const hbf = findHauptbahnhof(map)!;
   const hbfDeckY = GROUND_Y + HBF_STADTBAHN_Y;
   const solidViaduct = map.buildings.filter((b) => !b.hidden && !b.outline && !grandStation(b) && (b.base ?? 0) <= 1.5);
@@ -27,7 +29,7 @@ test("Berlin Stadtbahn S3/S5/S7/S9 clear viaduct roofs and match Hauptbahnhof +1
   for (const serviceId of ["line-s3", "line-s5", "line-s7", "line-s9"]) {
     const svc = world.services?.[serviceId];
     assert.ok(svc, `missing ${serviceId}`);
-    let maxY = 0;
+    let minY = Infinity, maxY = 0;
     let clips = 0;
     let hbfStopY = 0;
     for (const stop of svc.stops) {
@@ -42,20 +44,23 @@ test("Berlin Stadtbahn S3/S5/S7/S9 clear viaduct roofs and match Hauptbahnhof +1
           const x = (a[1] ?? 0) * (1 - t) + (b[1] ?? 0) * t;
           const y = (a[2] ?? 0) * (1 - t) + (b[2] ?? 0) * t;
           const z = (a[3] ?? 0) * (1 - t) + (b[3] ?? 0) * t;
+          if (y < minY) minY = y;
           if (y > maxY) maxY = y;
           for (const bld of solidViaduct) {
             const [l, r, n, f] = bld.box;
             if (x < l || x > r || z < n || z > f) continue;
-            if (bld.top > TRACK_Y && pointInRing([x, z], bld.rings[0] ?? []) && y < bld.top) {
+            const drawnTop = GROUND_Y + Math.min(bld.top, elev.buildingCap(bld.index) ?? bld.top);
+            if (drawnTop > TRACK_Y && pointInRing([x, z], bld.rings[0] ?? []) && y < drawnTop) {
               clips++;
             }
           }
         }
       }
     }
-    assert.ok(maxY >= 5, `${serviceId} rises onto viaduct arches (maxY=${maxY.toFixed(2)})`);
+    assert.ok(minY >= VIADUCT_TRACK_Y - 0.05, `${serviceId} stays on elevated viaduct (minY=${minY.toFixed(2)})`);
+    assert.ok(maxY <= hbfDeckY + 0.05, `${serviceId} never spikes above Hauptbahnhof +10 m deck (maxY=${maxY.toFixed(2)})`);
     assert.ok(Math.abs(hbfStopY - hbfDeckY) < 0.1, `${serviceId} stops on Hauptbahnhof +10 m deck (${hbfStopY.toFixed(2)} vs ${hbfDeckY.toFixed(2)})`);
-    assert.equal(clips, 0, `${serviceId} has ${clips} samples clipping through viaduct buildings`);
+    assert.equal(clips, 0, `${serviceId} has ${clips} samples clipping through drawn viaduct buildings`);
   }
 
   // Scenery passingTrains use the same unified elevation mechanism through Hauptbahnhof and the viaduct.
