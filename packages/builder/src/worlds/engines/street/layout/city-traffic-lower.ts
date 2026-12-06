@@ -256,10 +256,16 @@ export function installCityRoadTraffic(
     addLink(nav.links, linked, roadOffset + link.from, roadOffset + link.to, link.section, opts);
   }
 
-  // 3. Bridge OSM pedestrian crossings through shared road nodes (cars yield to pedestrians via yield_priority).
+  // 3. Bridge unsignalised OSM pedestrian crossings through shared road nodes (cars yield to pedestrians via yield_priority).
+  const placeNodeSet = new Set<number>();
+  for (const place of Object.values(world.places)) if (typeof place.at === "number") placeNodeSet.add(place.at);
+  const sidewalkNodes = existingWalkNodes.filter((n) => !placeNodeSet.has(n));
+  const walkAttachNodes = sidewalkNodes.length ? sidewalkNodes : existingWalkNodes;
+  const signalNodeSet = new Set(plan.signals.map((sig) => sig.node));
   for (const [idx, crossing] of plan.crossings.entries()) {
+    if (signalNodeSet.has(crossing.node)) continue;
     const rNode = roadOffset + crossing.node;
-    const w1 = nearestNode(nav.nodes, existingWalkNodes, crossing.at[0], crossing.at[2], 7.0);
+    const w1 = nearestNode(nav.nodes, walkAttachNodes, crossing.at[0], crossing.at[2], 7.0);
     if (w1 === undefined) continue;
     const sec = `c/${idx}`;
     addLink(nav.links, linked, w1, rNode, sec, { classes: ["walk", "xing"], lanes: 3 });
@@ -267,7 +273,7 @@ export function installCityRoadTraffic(
     const p1 = nav.nodes[w1]!;
     const dx1 = p1[0]! - crossing.at[0], dz1 = p1[2]! - crossing.at[2];
     let w2: number | undefined, bestD2 = 64;
-    for (const cand of existingWalkNodes) {
+    for (const cand of walkAttachNodes) {
       if (cand === w1) continue;
       const p2 = nav.nodes[cand]!;
       const dx2 = p2[0]! - crossing.at[0], dz2 = p2[2]! - crossing.at[2];
@@ -318,7 +324,7 @@ export function installCityRoadTraffic(
   const registerTrafficPlace = (tp: TrafficPlace): number | undefined => {
     const rNode = roadByCoord.get(coordKey(tp.at[0], tp.at[1])) ?? nearestNode(nav.nodes!, roadNodeIds, tp.at[0], tp.at[1], 8.0);
     if (rNode === undefined) return undefined;
-    const wNode = nearestNode(nav.nodes!, existingWalkNodes, tp.at[0], tp.at[1], 20.0);
+    const wNode = nearestNode(nav.nodes!, walkAttachNodes, tp.at[0], tp.at[1], 20.0);
     if (wNode !== undefined) {
       const sec = `a/${tp.id}`;
       addLink(nav.links!, linked, rNode, wNode, sec, { classes: ["walk", "xing"], lanes: 2 });
@@ -342,7 +348,7 @@ export function installCityRoadTraffic(
 
   // 7. Declare Simfile 0.2 movement_profiles, access sets, policies and demand.
   const speedScale = worldUnitsPerMeter(residentScale);
-  const walkSpeed = Math.min(3, Math.max(0.3, round3(1.34 * speedScale)));
+  const walkSpeed = Math.min(3, Math.max(0.3, round3(plan.profile.walkSpeedMs * speedScale)));
   const carSpeed = Math.max(0.8, round3((plan.profile.speedKmh / 3.6) * speedScale));
   const s = residentScale;
 
