@@ -22,6 +22,9 @@ import {
   amsterdamElmColor, isAmsterdamArt,
 } from "./skin-amsterdam.ts";
 import {
+  FLORENCE_CURB, FLORENCE_ROAD, FLORENCE_WATER, FLORENCE_WATER_DEEP, FLORENCE_WATER_LIGHT, isFlorenceArt,
+} from "./skin-florence.ts";
+import {
   BERLIN_LINDEN_FOLIAGE, BERLIN_ROAD, BERLIN_SIDE_LANE, BERLIN_SPREE_WATER,
   berlinBlockSurface, berlinCanalBridge, berlinCanalQuay, berlinCivicPlot,
   berlinParkPavilion, berlinResidentialPlot, berlinTreePit,
@@ -108,12 +111,13 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
   const m = citySolids(),
     roman = isRomanArt(dressing, city.architecture === "roman"),
     amsterdam = isAmsterdamArt(dressing),
+    florence = isFlorenceArt(dressing),
     berlin = isBerlinArt(dressing),
     tokyo = isTokyoArt(dressing),
     [l, r, b, t] = city.bounds,
     cx = (l + r) / 2,
     cz = (b + t) / 2;
-  const road = roman ? "#b8a382" : amsterdam ? AMSTERDAM_ROAD : tokyo ? TOKYO_ROAD : berlin ? BERLIN_ROAD : "#818a88",
+  const road = roman ? "#b8a382" : amsterdam ? AMSTERDAM_ROAD : florence ? FLORENCE_ROAD : tokyo ? TOKYO_ROAD : berlin ? BERLIN_ROAD : "#818a88",
     half = city.channelWidth / 2,
     ch = city.channelX;
   m.box(cx, -1.42, cz, r - l, 1.23, t - b, "#b4a58a");
@@ -121,7 +125,7 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
   // The recessed canal has its own bed, quays and crossings.
   const crossZ = [b + 1.65, ...city.zs.map((z) => z + city.depth / 2 + city.gap / 2)];
   const dockZs = city.zs.map((z, row) => z + (row % 2 ? 1 : -1) * city.depth * 0.12);
-  m.ground(ch, cz, 2 * half, t - b, 0.044, city.canal ? (amsterdam ? AMSTERDAM_WATER : berlin ? BERLIN_SPREE_WATER : "#6ba9a8") : "#789b6b");
+  m.ground(ch, cz, 2 * half, t - b, 0.044, city.canal ? (amsterdam ? AMSTERDAM_WATER : florence ? FLORENCE_WATER : berlin ? BERLIN_SPREE_WATER : "#6ba9a8") : "#789b6b");
   if (city.canal && !roman) {
     if (berlin) berlinCanalQuay(m, ch, half, b, t, crossZ, dockZs);
     else if (tokyo) tokyoCanalQuay(m, ch, half, b, t, crossZ, dockZs);
@@ -139,7 +143,9 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
         x = ch - 2.83 + (((i * 137) % 110) / 110) * 5.66;
       const ripple = amsterdam
         ? (i % 3 === 0 ? AMSTERDAM_WATER_LIGHT : AMSTERDAM_WATER_DEEP)
-        : (i % 3 === 0 ? "#a4cfbf" : "#82bab1");
+        : florence
+          ? (i % 3 === 0 ? FLORENCE_WATER_LIGHT : FLORENCE_WATER_DEEP)
+          : (i % 3 === 0 ? "#a4cfbf" : "#82bab1");
       m.ground(x, z, 0.15 + (i % 4) * 0.18, 0.045, 0.065, ripple);
     }
     if (amsterdam) {
@@ -174,7 +180,7 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
       if (tokyo) {
         tokyoBlockBase(m, x, z, w, d, road);
       } else {
-        pavingBox(m, x, 0.04, z, w, 0.22, d, roman ? "#e5d5b5" : amsterdam ? AMSTERDAM_CURB : berlin ? "#d8d2c5" : "#d6cdbc");
+        pavingBox(m, x, 0.04, z, w, 0.22, d, roman ? "#e5d5b5" : amsterdam ? AMSTERDAM_CURB : florence ? FLORENCE_CURB : berlin ? "#d8d2c5" : "#d6cdbc");
         if (roman) m.ground(x, z, w - 0.55, d - 0.56, 0.274, "#d8c7a6");
         else if (berlin) berlinBlockSurface(m, x, z, w, d);
         else pavingGround(m, x, z, w - 0.55, d - 0.56, 0.274, "#b68d76");

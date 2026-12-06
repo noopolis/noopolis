@@ -60,3 +60,67 @@ export const PIT = look("#4b3a2b", Surface.pit);
 export const PAINT = look("#e6e2d6", Surface.paint);
 export const STEEL = look("#b2b4b3", Surface.steel);
 export const GROOVE = look("#2a2725", Surface.paint);
+
+/** Per-city ground surface palette; Amsterdam keeps its exact constants. */
+export interface GroundPalette {
+  land: Look; water: Look; quayShadow: Look; coping: Look; cover: Readonly<Record<CoverKind, Look>>;
+  sidewalk: Look; kerb: Look; footway: Look; parkPath: Look; steps: Look; cycle: Look;
+  clinker: Look; service: Look; pedestrian: Look; asphalt: Look; busway: Look; deck: Look;
+  tramBed: Look; ballast: Look; pit: Look; paint: Look; steel: Look; groove: Look;
+}
+
+export const AMSTERDAM_GROUND: GroundPalette = {
+  land: LAND, water: WATER, quayShadow: QUAY_SHADOW, coping: COPING, cover: COVER,
+  sidewalk: SIDEWALK, kerb: KERB, footway: FOOTWAY, parkPath: PARK_PATH, steps: STEPS, cycle: CYCLE,
+  clinker: CLINKER, service: SERVICE, pedestrian: PEDESTRIAN, asphalt: ASPHALT, busway: BUSWAY, deck: DECK,
+  tramBed: TRAM_BED, ballast: BALLAST, pit: PIT, paint: PAINT, steel: STEEL, groove: GROOVE,
+};
+
+// Florence ground palette measured from references/colours.md: lastrico stone streets, olive-green Arno,
+// warm pietra forte bridges and coping, Tuscan cypress/garden greens, high-contrast travertine SMN platforms.
+export const FLORENCE_GROUND: GroundPalette = {
+  land: look("#8c8173", Surface.plain),
+  water: look("#5d6552", Surface.water),
+  quayShadow: look("#2c3227", Surface.water),
+  coping: look("#a49784", Surface.coping),
+  cover: {
+    square: look("#86827c", Surface.setts),
+    parking: look("#5c5956", Surface.asphalt),
+    grass: look("#567241", Surface.grass),
+    garden: look("#4d693c", Surface.grass),
+    trees: look("#3d5734", Surface.woods),
+    flowerbed: look("#5c4a39", Surface.bed),
+    playground: look("#b8a484", Surface.gravel),
+    pitch: look("#4f7f42", Surface.grass),
+    platform: look("#b8afa0", Surface.slabs),
+    pier: look("#8a7862", Surface.planks),
+    bridge: look("#8d7e6b", Surface.setts),
+    construction: look("#9a8a6f", Surface.gravel),
+  },
+  sidewalk: look("#948d80", Surface.slabs),
+  kerb: look("#a8a296", Surface.kerb),
+  footway: look("#8b857a", Surface.slabs),
+  parkPath: look("#b3a389", Surface.gravel),
+  steps: look("#8d877e", Surface.slabs),
+  cycle: look("#877a6c", Surface.asphalt),
+  clinker: look("#706d72", Surface.setts),
+  service: look("#6c696d", Surface.setts),
+  pedestrian: look("#7e7b7b", Surface.setts),
+  asphalt: look("#525050", Surface.asphalt),
+  busway: look("#5b5856", Surface.asphalt),
+  deck: look("#8b7c68", Surface.setts),
+  tramBed: look("#7e7a74", Surface.slabs),
+  ballast: look("#766e64", Surface.gravel),
+  pit: look("#524436", Surface.pit),
+  paint: PAINT,
+  steel: STEEL,
+  groove: GROOVE,
+};
+
+const PALETTES: Readonly<Record<string, GroundPalette>> = {
+  amsterdam: AMSTERDAM_GROUND,
+  florence: FLORENCE_GROUND,
+};
+
+/** The ground palette for a real city, defaulting to Amsterdam's. */
+export const groundPalette = (city?: string): GroundPalette => (city && PALETTES[city]) || AMSTERDAM_GROUND;

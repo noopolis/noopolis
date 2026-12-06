@@ -6,6 +6,7 @@ import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import { furnitureStyle, networkSurface, type StreetDressing } from "./street-dressing.ts";
 import { pavingGround } from "./street-paving.ts";
 import { AMSTERDAM_CROSSING, AMSTERDAM_WALK } from "./skin-amsterdam.ts";
+import { FLORENCE_CROSSING, FLORENCE_ROAD, FLORENCE_WALK } from "./skin-florence.ts";
 import { footPaint } from "./street-surfaces.ts";
 import { BERLIN_FLAGSTONE } from "./skin-berlin.ts";
 import { TOKYO_BAY, TOKYO_CROSSING, TOKYO_SIDEWALK, tokyoCrossingMarkings } from "./skin-tokyo.ts";
@@ -117,7 +118,9 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
   const baseFoot = footPaint[networkSurface(dressing, "foot", roman)];
   const foot = dressing?.architecture === "amsterdam"
     ? { walk: AMSTERDAM_WALK, crossing: AMSTERDAM_CROSSING, bay: "#c7beb0" }
-    : dressing?.architecture === "berlin"
+    : dressing?.architecture === "florence"
+      ? { walk: FLORENCE_WALK, crossing: FLORENCE_CROSSING, bay: "#8d867a" }
+      : dressing?.architecture === "berlin"
       ? { walk: BERLIN_FLAGSTONE, crossing: "#e4e0d5", bay: "#c9c3b6" }
       : dressing?.architecture === "tokyo"
         ? { walk: TOKYO_SIDEWALK, crossing: TOKYO_CROSSING, bay: TOKYO_BAY }
@@ -215,7 +218,8 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
       const start = trimFrom > 0 ? between(from, to, trimFrom / len) : from;
       const end = trimTo > 0 ? between(from, to, 1 - trimTo / len) : to;
       const stripColor = surface === "courtyard" ? "#d9cdb5"
-      : surface === "alley" && dressing?.architecture === "amsterdam" ? "#a97e67" : foot.walk;
+      : surface === "alley" && dressing?.architecture === "amsterdam" ? "#a97e67"
+      : surface === "alley" && dressing?.architecture === "florence" ? FLORENCE_ROAD : foot.walk;
       strip(mesh, start, end, walkwayHalfWidth(surface) * 2, 0.008, stripColor);
       continue;
     }

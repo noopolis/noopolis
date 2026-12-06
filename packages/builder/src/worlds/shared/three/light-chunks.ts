@@ -17,21 +17,21 @@ uniform highp vec4 lightFrame;
 uniform highp float lightOn;
 uniform highp float lightFloor;
 uniform highp vec2 lightSources;
+uniform vec3 lightAccent;
 const vec3 LIGHT_LAMP=vec3(${lamplight.map(glsl).join(",")});
-const vec3 LIGHT_RED=vec3(1.,.07,.16);
-// The lamp and red light at a point: x, z place it on the map, y over the ground fades it.
+// The lamp and signature accent light at a point: x, z place it on the map, y over the ground fades it.
 vec2 lightAt(highp vec3 p){
   if(lightOn<=0.)return vec2(0.);
   highp vec2 uv=(p.xz-lightFrame.xy)*lightFrame.zw;
   if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return vec2(0.);
   return ${glsl3 ? "texture" : "texture2D"}(lightMap,uv).rg*exp(-max(p.y-lightFloor,0.)*${glsl(FADE)});
 }
-// The lamp heads and red windows standing at a point of the map, each at its own height (lightSources).
+// The lamp heads and accent lights standing at a point of the map, each at its own height (lightSources).
 vec2 sourcesAt(highp vec2 p){
   highp vec2 uv=(p-lightFrame.xy)*lightFrame.zw;
   if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return vec2(0.);
   return ${glsl3 ? "texture" : "texture2D"}(lightMap,uv).ba;
 }
 // The light a surface of albedo 1 takes from a sample.
-vec3 lampLight(vec2 l){return LIGHT_LAMP*l.x*1.3+LIGHT_RED*l.y*.85;}`;
+vec3 lampLight(vec2 l){return LIGHT_LAMP*l.x*1.3+lightAccent*l.y*.85;}`;
 }

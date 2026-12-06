@@ -76,7 +76,7 @@ function nameOf(map: CityMap, b: MapBuilding): string {
   if (b.name) return b.name;
   const area = ringArea(b.rings[0] ?? []);
   switch (b.use) {
-    case "house": return area < 40 ? "Canal house" : "Apartment block";
+    case "house": return map.city === "florence" ? (area < 40 ? "Casa a schiera" : "Palazzo") : area < 40 ? "Canal house" : "Apartment block";
     case "shop": return "Shop";
     case "church": return "Church";
     case "civic": return "Office building";
@@ -171,7 +171,7 @@ function visit(map: CityMap, b: MapBuilding, paint: ShellPaint): MapVisit | unde
   const floor = b.use === "houseboat" ? prismOf(b)[0] + .04 : BASE + Math.min(...pieces.map((piece) => piece.base));
   // Storeys fill the parts on the ground up to their eaves; a lantern or spire on the roof adds none.
   const grounded = pieces.filter((piece) => !standsOn(piece, pieces));
-  const eave = b.use === "houseboat" ? top : b.parts?.length ? Math.max(...grounded.map(partEave)) : Math.max(...pieces.map(eaveOf));
+  const eave = b.use === "houseboat" ? top : b.parts?.length ? Math.max(...grounded.map(partEave)) : Math.max(...pieces.map((piece) => eaveOf(piece, map.city)));
   const city = cityById(map.city);
   const door = grandStation(b) ? nearestOnRing(city.arrival, outer).at : streetDoor(map, b, pieces), kind = b.use === "house" || b.use === "houseboat" ? "house" : "office";
   const landmark = mapLandmark(map, b);
@@ -192,7 +192,7 @@ function visit(map: CityMap, b: MapBuilding, paint: ShellPaint): MapVisit | unde
   const roofline = frame.levels.at(-1) ?? top, raised = (piece: MapBuilding): number => Math.max(piece.top, roofline + .1);
   // A train shed is glass the view draws over the tracks (three/city-train-sheds.ts), not a part of the shell.
   if (b.parts?.length) drawParts(shell, b, pieces.filter((piece) => !piece.shed), roofline + .1, paint);
-  else drawMapBuilding(shell, { ...b, top: b.use === "houseboat" ? top : raised(b) }, ...paint(b));
+  else drawMapBuilding(shell, { ...b, top: b.use === "houseboat" ? top : raised(b) }, ...paint(b), map.city);
   const [l, r, n, f] = frameBox(frame), x = (l + r) / 2, z = (n + f) / 2;
   const name = nameOf(map, b);
   const building: StreetBuilding = {

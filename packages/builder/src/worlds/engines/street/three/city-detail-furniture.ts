@@ -6,6 +6,7 @@ import { citySolids } from "../../../shared/layout/city-solids.ts";
 import type { MapFurniture } from "../layout/city-map-data.ts";
 import { WALK_Y, WATER_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import { amsterdamLantern } from "../layout/skin-amsterdam.ts";
+import { florenceLantern } from "../layout/skin-florence.ts";
 import { parkedFiets } from "../layout/amsterdam-fiets.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
@@ -17,10 +18,11 @@ import { SIDEWALK_Y, wayFrame, wayProfile } from "./city-detail-streets.ts";
 import type { DetailIndex, Line, NearestSegment, TileItems } from "./city-detail-index.ts";
 
 const BOLLARD = rgb("#5e211b"), BOLLARD_CAP = rgb("#6f2a22"), WOOD = rgb("#8c6a48"), IRON = rgb("#2b2f2d");
+const FLORENCE_BOLLARD = rgb("#737069"), FLORENCE_BOLLARD_CAP = rgb("#8c8880");
 const BIN = rgb("#34493c"), BIN_LID = rgb("#25302a"), HOOP = rgb("#a3a7a6");
 const SIGNAL_POLE = rgb("#2d302f"), SIGNAL_HEAD = rgb("#1b1d1c"), RED = rgb("#e0392c"), AMBER = rgb("#6a5120"), GREEN = rgb("#2a5a3a");
-const FENCE = rgb("#2b302d"), RAILING = rgb("#3e4542"), WALL = rgb("#7c4c3b"), WALL_CAP = rgb("#9e988e"), KERB = rgb("#a7a39a");
-const COPING = rgb("#8f8a81"), QUAY_WALL = rgb("#4b3930");
+const FENCE = rgb("#2b302d"), RAILING = rgb("#3e4542"), WALL = rgb("#7c4c3b"), FLORENCE_WALL = rgb("#a87e55"), WALL_CAP = rgb("#9e988e"), KERB = rgb("#a7a39a");
+const COPING = rgb("#8f8a81"), FLORENCE_COPING = rgb("#a49784"), QUAY_WALL = rgb("#4b3930"), FLORENCE_QUAY_WALL = rgb("#8a755c");
 const COPING_Y = WALK_Y + 0.004;
 const LANTERN_SCALE = 0.56;
 
@@ -30,15 +32,17 @@ function nearestWay(index: DetailIndex, at: Point2, reach: number, drivable: boo
   return found && { ...found, yaw: Math.atan2(found.along[1], found.along[0]) };
 }
 
-function lantern(sink: BackdropSink, [x, z]: Point2): void {
+function lantern(sink: BackdropSink, [x, z]: Point2, city: string): void {
   const solids = citySolids(), base: [number, number, number] = [x, WALK_Y, z];
-  amsterdamLantern(solids, { id: "", base, center: base, emission: base, radius: 0 }, LANTERN_SCALE, 1, 0);
+  if (city === "florence") florenceLantern(solids, { id: "", base, center: base, emission: base, radius: 0 }, LANTERN_SCALE, 1, 0);
+  else amsterdamLantern(solids, { id: "", base, center: base, emission: base, radius: 0 }, LANTERN_SCALE, 1, 0);
   appendFaces(sink, solids.faces);
 }
 
-function amsterdammertje(sink: BackdropSink, x: number, z: number, y = WALK_Y): void {
-  post(sink, x, y, z, 0.075, 0.33, BOLLARD);
-  post(sink, x, y + 0.33, z, 0.06, 0.035, BOLLARD_CAP);
+function bollard(sink: BackdropSink, x: number, z: number, city: string, y = WALK_Y): void {
+  const florence = city === "florence";
+  post(sink, x, y, z, florence ? 0.09 : 0.075, florence ? 0.31 : 0.33, florence ? FLORENCE_BOLLARD : BOLLARD);
+  post(sink, x, y + (florence ? 0.31 : 0.33), z, florence ? 0.075 : 0.06, 0.035, florence ? FLORENCE_BOLLARD_CAP : BOLLARD_CAP);
 }
 
 function bench(sink: BackdropSink, [x, z]: Point2, yaw: number): void {
@@ -100,13 +104,13 @@ function signals(sink: BackdropSink, ground: GroundSink, index: DetailIndex, at:
 }
 
 function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, item: MapFurniture): void {
-  const seed = seedAt(item.at[0], item.at[1], 17);
+  const seed = seedAt(item.at[0], item.at[1], 17), city = index.map.city;
   switch (item.kind) {
     case "lamp":
-      lantern(sink, item.at);
+      lantern(sink, item.at, city);
       return;
     case "bollard":
-      amsterdammertje(sink, item.at[0], item.at[1]);
+      bollard(sink, item.at[0], item.at[1], city);
       return;
     case "crossing":
       zebra(ground, index, item.at);
@@ -130,7 +134,8 @@ function barrier(sink: BackdropSink, index: DetailIndex, n: number, segments: re
     const [left, right] = ribbonEdges(line.points, half);
     for (const i of segments) {
       stripPiece(sink, left, right, i, 0, 1, top, kind === "wall" ? WALL_CAP : KERB);
-      for (const edge of [left, right]) edgeFace(sink, edge, i, WAY_Y, top, kind === "wall" ? jitter(WALL, n, 0.05) : KERB);
+      const wallTone = index.map.city === "florence" ? FLORENCE_WALL : WALL;
+      for (const edge of [left, right]) edgeFace(sink, edge, i, WAY_Y, top, kind === "wall" ? jitter(wallTone, n, 0.05) : KERB);
     }
     return;
   }
@@ -148,14 +153,14 @@ function barrier(sink: BackdropSink, index: DetailIndex, n: number, segments: re
 // The stone coping on the bank side of a canal's edge, its brick face down to the water, and bollards along it
 // where a street runs beside it.
 function quay(sink: BackdropSink, index: DetailIndex, n: number, segments: readonly number[]): void {
-  const line: Line = index.quayLines[n]!, water = index.quayWater[n]!;
+  const line: Line = index.quayLines[n]!, water = index.quayWater[n]!, city = index.map.city, florence = city === "florence";
   const [left, right] = ribbonEdges(line.points, 0.09, -water * 0.09), edge = water > 0 ? left : right;
   for (const i of segments) {
-    stripPiece(sink, left, right, i, 0, 1, COPING_Y, COPING);
-    edgeFace(sink, edge, i, WATER_Y, COPING_Y, QUAY_WALL);
+    stripPiece(sink, left, right, i, 0, 1, COPING_Y, florence ? FLORENCE_COPING : COPING);
+    edgeFace(sink, edge, i, WATER_Y, COPING_Y, florence ? FLORENCE_QUAY_WALL : QUAY_WALL);
     for (const [t] of spots(line.at, i, 1.7)) {
       const [at, along] = wayFrame(line, i, t), x = at[0] + along[1] * water * 0.4, z = at[1] - along[0] * water * 0.4;
-      if (nearestWay(index, [x, z], 2.6, true)) amsterdammertje(sink, x, z, COPING_Y - 0.004);
+      if (nearestWay(index, [x, z], 2.6, true)) bollard(sink, x, z, city, COPING_Y - 0.004);
     }
   }
 }

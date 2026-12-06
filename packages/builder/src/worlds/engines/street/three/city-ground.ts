@@ -10,7 +10,7 @@ import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { GroundSink } from "./city-backdrop-sink.ts";
 import type { DetailIndex } from "./city-detail-index.ts";
 import {
-  BALLAST, COPING, COVER, GROOVE, LAND, LAYERS, Layer, PIT, QUAY_SHADOW, STEEL, TRAM_BED, WATER, type Look,
+  groundPalette, LAYERS, Layer, type GroundPalette, type Look,
 } from "./city-ground-layers.ts";
 import { drawGroundWays, drawJunctions, type CoverAt, type Junction } from "./city-ground-ways.ts";
 
@@ -52,38 +52,39 @@ function band(sink: GroundSink, layer: number, line: readonly Point2[], half: nu
 }
 
 // The water, the shadow of the quay wall on its side of every bank and the coping stones on the bank side.
-function canals(sink: GroundSink, water: readonly MapRings[]): void {
+function canals(sink: GroundSink, water: readonly MapRings[], palette: GroundPalette): void {
   for (const rings of water) {
-    sink.polygon(Layer.water, rings, WATER_Y, WATER.color, surfaceOf(WATER.surface));
+    sink.polygon(Layer.water, rings, WATER_Y, palette.water.color, surfaceOf(palette.water.surface));
     rings.forEach((ring, i) => {
       if (ring.length < 3) return;
       // The left of a ring with positive area is its inside; water is inside the outline and outside its islands.
       const inward = (signedArea(ring) > 0) === (i === 0) ? 1 : -1;
-      band(sink, Layer.water, ring, QUAY_SHADOW_WIDTH / 2, inward * QUAY_SHADOW_WIDTH / 2, WATER_Y, QUAY_SHADOW, true);
-      band(sink, Layer.quay, ring, COPING_WIDTH / 2, -inward * COPING_WIDTH / 2, GROUND_Y + 0.006, COPING, true);
+      band(sink, Layer.water, ring, QUAY_SHADOW_WIDTH / 2, inward * QUAY_SHADOW_WIDTH / 2, WATER_Y, palette.quayShadow, true);
+      band(sink, Layer.quay, ring, COPING_WIDTH / 2, -inward * COPING_WIDTH / 2, GROUND_Y + 0.006, palette.coping, true);
     });
   }
 }
 
 // Tram track: a concrete strip with two grooved rails; the railway: its ballast footprint.
-function rails(sink: GroundSink, list: readonly MapRail[]): void {
+function rails(sink: GroundSink, list: readonly MapRail[], palette: GroundPalette): void {
   for (const rail of list) {
     if (rail.kind === "metro" || rail.flags & WAY_TUNNEL || rail.points.length < 2) continue;
     if (rail.kind !== "tram") {
-      band(sink, Layer.track, rail.points, metres(2.8), 0, GROUND_Y + 0.006, BALLAST);
+      band(sink, Layer.track, rail.points, metres(2.8), 0, GROUND_Y + 0.006, palette.ballast);
       continue;
     }
     const y = TRAM_Y + (rail.flags & WAY_BRIDGE ? BRIDGE_Y - WAY_Y : 0);
-    band(sink, Layer.track, rail.points, metres(1.4), 0, y, TRAM_BED);
+    band(sink, Layer.track, rail.points, metres(1.4), 0, y, palette.tramBed);
     for (const side of [1, -1]) {
-      band(sink, Layer.paint, rail.points, metres(0.035), side * HALF_GAUGE, y, STEEL);
-      band(sink, Layer.paint, rail.points, metres(0.022), side * (HALF_GAUGE - metres(0.055)), y, GROOVE);
+      band(sink, Layer.paint, rail.points, metres(0.035), side * HALF_GAUGE, y, palette.steel);
+      band(sink, Layer.paint, rail.points, metres(0.022), side * (HALF_GAUGE - metres(0.055)), y, palette.groove);
     }
   }
 }
 
 // A square of bare earth round each street tree, unless it stands in a park or garden or in a building's court.
-function pits(sink: GroundSink, trees: readonly Point2[], which: readonly number[], coverAt: CoverAt, detail: DetailIndex): void {
+function pits(sink: GroundSink, trees: readonly Point2[], which: readonly number[], coverAt: CoverAt, detail: DetailIndex,
+  palette: GroundPalette): void {
   for (const index of which) {
     const [x, z] = trees[index]!, cover = coverAt(x, z);
     if (cover && PARK.has(cover.kind)) continue;
@@ -92,22 +93,22 @@ function pits(sink: GroundSink, trees: readonly Point2[], which: readonly number
     const angle = road ? Math.atan2(road.along[1], road.along[0]) : 0, c = Math.cos(angle) * PIT_HALF, s = Math.sin(angle) * PIT_HALF;
     const y = GROUND_Y + 0.03;
     sink.quad(Layer.pit, [x - c + s, y, z - s - c], [x + c + s, y, z + s - c], [x + c - s, y, z + s + c], [x - c - s, y, z - s + c],
-      PIT.color, surfaceOf(PIT.surface, angle));
+      palette.pit.color, surfaceOf(palette.pit.surface, angle));
   }
 }
 
 /** The ground of one tile. */
 export function drawGround(map: CityMap, detail: DetailIndex, parts: GroundParts, coverAt: CoverAt): { ground: Float32Array; layers: number[] } {
-  const sink = new GroundSink(LAYERS);
-  if (parts.outline) sink.polygon(Layer.land, [map.outline], GROUND_Y, LAND.color, surfaceOf(LAND.surface));
-  canals(sink, parts.water.map((i) => map.water[i]!));
+  const sink = new GroundSink(LAYERS), palette = groundPalette(map.city);
+  if (parts.outline) sink.polygon(Layer.land, [map.outline], GROUND_Y, palette.land.color, surfaceOf(palette.land.surface));
+  canals(sink, parts.water.map((i) => map.water[i]!), palette);
   for (const i of parts.cover) {
-    const cover = map.cover[i]!, look = COVER[cover.kind];
+    const cover = map.cover[i]!, look = palette.cover[cover.kind];
     sink.polygon(Layer.cover, cover.rings, coverY(cover.kind), look.color, surfaceOf(look.surface, Math.PI / 4));
   }
-  drawGroundWays(sink, detail, parts.ways.map((i) => map.ways[i]!), coverAt);
-  drawJunctions(sink, detail, parts.junctions);
-  rails(sink, parts.rails.map((i) => map.rails[i]!));
-  pits(sink, map.trees, parts.trees, coverAt, detail);
+  drawGroundWays(sink, detail, parts.ways.map((i) => map.ways[i]!), coverAt, palette);
+  drawJunctions(sink, detail, parts.junctions, palette);
+  rails(sink, parts.rails.map((i) => map.rails[i]!), palette);
+  pits(sink, map.trees, parts.trees, coverAt, detail, palette);
   return sink.result();
 }

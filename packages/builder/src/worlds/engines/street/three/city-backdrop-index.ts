@@ -12,9 +12,10 @@ import { DetailIndex } from "./city-detail-index.ts";
 import { skippedBuilding } from "./city-backdrop-buildings.ts";
 import { blockRing } from "./city-backdrop-blocks.ts";
 import { drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
-import { LANDMARK_TOP } from "../layout/city-map-landmarks.ts";
+import { cityLandmarkTop } from "../layout/city-map-landmarks.ts";
 import { bakeLight } from "./city-backdrop-light.ts";
 import type { GroundParts } from "./city-ground.ts";
+import { groundPalette } from "./city-ground-layers.ts";
 import { coverLookup, junctionsInSteps, type CoverAt } from "./city-ground-ways.ts";
 
 export const GROUND_TILE = 192, HOUSE_TILE = 96;
@@ -75,7 +76,7 @@ export class BackdropIndex {
     const [l, r, n, f] = map.bounds;
     [this.left, this.near, this.width, this.depth] = [l, n, r - l, f - n];
     // A landmark's model may rise over its mapped parts (a spire's vane).
-    this.top = Math.max(LANDMARK_TOP, map.buildings.reduce((high, b) => Math.max(high, b.top), 0));
+    this.top = Math.max(cityLandmarkTop(map.city), map.buildings.reduce((high, b) => Math.max(high, b.top), 0));
     this.steps = this.work();
   }
 
@@ -170,7 +171,7 @@ export class BackdropIndex {
     map.rails.forEach((rail, i) => { if (rail.points.length >= 2) ground(boxOf(rail.points, 1.5)).rails.push(i); });
     yield;
     // A junction's corners reach a carriageway and its sidewalk past the point.
-    for (const junction of yield* junctionsInSteps(map.ways)) ground(boxOf([junction.at], 6)).junctions.push(junction);
+    for (const junction of yield* junctionsInSteps(map.ways, groundPalette(map.city))) ground(boxOf([junction.at], 6)).junctions.push(junction);
     yield;
     // A crown reaches 1.7 units round its trunk.
     map.trees.forEach((tree, i) => {

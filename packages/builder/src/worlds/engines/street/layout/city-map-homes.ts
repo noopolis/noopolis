@@ -11,7 +11,7 @@
 // Variants come from the building (its storeys and cells) and its map index, never from chance. A home that holds
 // fewer than two rooms a floor, or that no typology takes, keeps the plain flats (city-map-rooms.ts).
 import { CITY_UNIT, insideRing, type CityTypology } from "@noopolis/model";
-import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import { orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import type { FootprintGrid } from "../../../shared/layout/footprint-plan.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";
@@ -38,10 +38,20 @@ function holds(city: City, { when }: CityTypology, b: MapBuilding): boolean {
   if (when.builtBefore !== undefined && !(year && year < when.builtBefore)) return false;
   if (when.uses && !when.uses.includes(b.use)) return false;
   if (when.districts && !city.areas.some((area) => when.districts!.includes(area.id) && insideRing(b.centre, area.ring))) return false;
-  if (when.maxWidth !== undefined || when.minDepthRatio !== undefined) {
+  if (when.hasCourtyard !== undefined && when.hasCourtyard !== (b.rings.length > 1)) return false;
+  if (when.minHeight !== undefined && !((b.top - b.base) * CITY_UNIT >= when.minHeight)) return false;
+  if (when.maxHeight !== undefined && !((b.top - b.base) * CITY_UNIT <= when.maxHeight)) return false;
+  if (when.minArea !== undefined || when.maxArea !== undefined) {
+    const areaSqm = ringArea(b.rings[0] ?? []) * CITY_UNIT * CITY_UNIT;
+    if (when.minArea !== undefined && !(areaSqm >= when.minArea)) return false;
+    if (when.maxArea !== undefined && !(areaSqm <= when.maxArea)) return false;
+  }
+  if (when.minWidth !== undefined || when.maxWidth !== undefined || when.minDepthRatio !== undefined || when.maxDepthRatio !== undefined) {
     const { lo, hi } = orientedBox(b.rings[0] ?? []), long = Math.max(hi[0] - lo[0], hi[1] - lo[1]), short = Math.min(hi[0] - lo[0], hi[1] - lo[1]);
+    if (when.minWidth !== undefined && !(short >= when.minWidth / CITY_UNIT)) return false;
     if (when.maxWidth !== undefined && !(short <= when.maxWidth / CITY_UNIT)) return false;
     if (when.minDepthRatio !== undefined && !(long >= short * when.minDepthRatio)) return false;
+    if (when.maxDepthRatio !== undefined && !(long <= short * when.maxDepthRatio)) return false;
   }
   return true;
 }
@@ -66,7 +76,12 @@ export function homePlan(city: City, b: MapBuilding, grid: FootprintGrid, househ
   const typology = homeTypology(city, b, grid);
   if (!typology) return undefined;
   const bedrooms = household.filter(isBedroom);
-  return typology.program === "narrow-house" ? narrowHouse(typology, grid, b.index, bedrooms) : flats(typology, grid, b.index, bedrooms);
+  if (typology.program === "narrow-house") return narrowHouse(typology, grid, b.index, bedrooms);
+  if (typology.program === "palazzo") return palazzoHome(typology, grid, b.index, bedrooms);
+  if (typology.program === "tower-house") return towerHouse(typology, grid, b.index, bedrooms);
+  if (typology.program === "row-house") return rowHouse(typology, grid, b.index, bedrooms);
+  if (typology.program === "palazzina") return palazzinaFlats(typology, grid, b.index, bedrooms);
+  return flats(typology, grid, b.index, bedrooms);
 }
 
 function narrowHouse(typology: CityTypology, { storeys, cells }: FootprintGrid, seed: number, bedrooms: readonly StreetRoom[]): HomePlan {
@@ -114,5 +129,91 @@ function flats(typology: CityTypology, { storeys, cells }: FootprintGrid, seed: 
   return {
     type: typology.id, floors, what: typology.what ?? "Flats, one a floor off the common stair",
     spare: (_floor, slot) => slot % 2 ? dressed(room("living", "Box room"), { set: "study" }) : room("bedroom", "Small bedroom"),
+  };
+}
+
+// Florentine Renaissance palazzo: ground androne, botteghe and store; piano nobile salone, anticamera, studiolo and
+// bedchamber; upper family bedrooms, high kitchen and soffitta attic.
+function palazzoHome(typology: CityTypology, { storeys, cells }: FootprintGrid, seed: number, bedrooms: readonly StreetRoom[]): HomePlan {
+  const rest = [...bedrooms], floors: StreetRoom[][] = [];
+  floors.push([dressed(room("living", "Androne"), { set: "front" }), room("storage", "Bottega"), room("storage", "Vaulted store")]);
+  const nobileOwn = rest.splice(0, Math.max(1, cells - 3));
+  floors.push([dressed(room("living", "Salone"), { set: seed % 3 === 0 ? "front-piano" : "front" }),
+    dressed(room("living", "Studiolo"), { set: "study" }), wc(), ...nobileOwn,
+    ...(nobileOwn.length ? [] : [room("bedroom", "Camera principale")])]);
+  for (let f = 2; f < storeys; f++) {
+    const own = rest.splice(0, Math.max(1, cells - 2));
+    const list = own.length ? own : [room("bedroom", "Camera da letto")];
+    if (f === 2) list.push(dressed(room("kitchen", "Cucina"), { set: "diner" }), showerRoom());
+    else if (f === storeys - 1 && storeys >= 4) list.unshift(dressed(room("attic", "Soffitta"), { set: "attic" }));
+    else list.push(wc());
+    floors.push(list);
+  }
+  floors.at(-1)!.push(...rest);
+  return {
+    type: typology.id, floors, what: typology.what ?? "A Renaissance palazzo: vaulted androne, piano nobile salone and upper chambers",
+    spare(floor, slot) {
+      if (floor === 0) return slot % 2 ? room("storage", "Fondaco") : dressed(room("living", "Porter's lodge"), { set: "study" });
+      if (floor === 1) return slot % 2 ? dressed(room("living", "Anticamera"), { set: "dining" }) : room("bedroom", "Camera");
+      return slot % 2 ? room("bedroom", "Camera da letto") : dressed(room("living", "Salottino"), { set: "study" });
+    },
+  };
+}
+
+// Florentine medieval casa-torre: vaulted ground bottega, compact living/kitchen on floor 1, stacked bedrooms with
+// compact shower room above, top loggetta or attic studio.
+function towerHouse(typology: CityTypology, { storeys, cells }: FootprintGrid, seed: number, bedrooms: readonly StreetRoom[]): HomePlan {
+  const rest = [...bedrooms], floors: StreetRoom[][] = [];
+  floors.push([room("storage", "Bottega"), room("storage", "Fondaco")]);
+  floors.push([dressed(room("living", "Sala"), { set: "front" }), dressed(room("kitchen", "Cucina"), { set: "galley" }), wc()]);
+  for (let f = 2; f < storeys; f++) {
+    if (f === storeys - 1 && storeys >= 4) {
+      floors.push([dressed(room("attic", "Loggetta"), { set: seed % 2 ? "attic-studio" : "attic" }), ...rest.splice(0, Math.max(0, cells - 1))]);
+      continue;
+    }
+    const own = rest.splice(0, Math.max(1, cells - 1));
+    floors.push([...(own.length ? own : [room("bedroom", "Camera")]), ...(f === 2 ? [showerRoom()] : [wc()])]);
+  }
+  floors.at(-1)!.push(...rest);
+  return {
+    type: typology.id, floors, what: typology.what ?? "A medieval casa-torre: vaulted bottega below, stacked hearth and chambers above",
+    spare: (floor, slot) => floor === 0 ? room("storage", "Vault") : slot % 2 ? dressed(room("living", "Study"), { set: "study" }) : room("bedroom", "Camera"),
+  };
+}
+
+// Florentine vernacular casa a schiera: ground bottega and narrow androne, upper floor soggiorno on the street with
+// central bath and rear kitchen/bedrooms facing the quiet inner garden, top mansarda under terracotta eaves.
+function rowHouse(typology: CityTypology, { storeys, cells }: FootprintGrid, seed: number, bedrooms: readonly StreetRoom[]): HomePlan {
+  const rest = [...bedrooms], attic = storeys >= 4, floors: StreetRoom[][] = [];
+  floors.push([room("storage", "Bottega"), dressed(room("living", "Androne"), { set: "study" }), room("storage", "Retrobottega")]);
+  const livingFloors = Math.max(1, storeys - 1 - (attic ? 1 : 0));
+  for (let f = 0; f < livingFloors; f++) {
+    const own = rest.splice(0, Math.max(1, cells - 2));
+    floors.push([dressed(room("living", "Soggiorno"), { set: f === 0 && seed % 4 === 0 ? "front-piano" : "front" }),
+      f === 0 ? showerRoom() : wc(), dressed(room("kitchen", "Cucina"), { set: "diner", suite: seed % 2 === 0 }),
+      ...(own.length ? own : [room("bedroom", "Camera")])]);
+  }
+  if (attic) floors.push([dressed(room("attic", "Mansarda"), { set: seed % 3 === 1 ? "attic-studio" : "attic" }), ...rest.splice(0, Math.max(0, cells - 1))]);
+  floors.at(-1)!.push(...rest);
+  return {
+    type: typology.id, floors, what: typology.what ?? "A Florentine casa a schiera: ground bottega, street soggiorno and courtyard kitchen",
+    spare: (floor, slot) => floor === 0 ? room("storage", "Cantina") : slot % 2 ? room("bedroom", "Camera") : dressed(room("living", "Studio"), { set: "study" }),
+  };
+}
+
+// 19th-century Umbertine / Poggi palazzina along the Viali and Piazza della Repubblica: regular flats off a central stair.
+function palazzinaFlats(typology: CityTypology, { storeys, cells }: FootprintGrid, seed: number, bedrooms: readonly StreetRoom[]): HomePlan {
+  const suite = seed % 2 === 0, rest = [...bedrooms];
+  const flat = (own: readonly StreetRoom[]): StreetRoom[] => {
+    const back = (own.length ? own : cells >= 3 ? [room("bedroom", "Camera")] : []).map((r, i) => i ? r : dressed(r, { suite }));
+    return [room("living", "Salotto"), wc(), ...back, ...(cells >= 3 ? [showerRoom()] : []), dressed(room("kitchen", "Cucina"), { set: "galley" })];
+  };
+  const floors: StreetRoom[][] = [flat(rest.splice(0, Math.max(1, cells - 2)))];
+  while (rest.length && floors.length < storeys) floors.push([...rest.splice(0, cells), showerRoom()]);
+  while (floors.length < storeys) floors.push(flat([]));
+  floors.at(-1)!.push(...rest);
+  return {
+    type: typology.id, floors, what: typology.what ?? "A 19th-century Umbertine palazzina: regular apartments off a pietra serena stair",
+    spare: (_floor, slot) => slot % 2 ? dressed(room("living", "Studio"), { set: "study" }) : room("bedroom", "Camera"),
   };
 }

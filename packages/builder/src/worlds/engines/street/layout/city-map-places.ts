@@ -8,26 +8,28 @@ import { GROUND_Y } from "./city-map-levels.ts";
 import { drawRidgeRoof, ridgeOver } from "./city-map-roofs.ts";
 import { drawWindows } from "./city-map-windows.ts";
 import { amsterdamBrick } from "./skin-amsterdam.ts";
+import { florenceIntonaco, florenceTerracotta, FLORENCE_PIETRA_FORTE, FLORENCE_PIETRA_SERENA } from "./skin-florence.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 const stone = "#d6cbb6", slate = "#3b3f45", door = "#2a3a30";
 
 // Small houses with no flat roof mapped get a gable along their long side, rising this far from the eave.
-function gable(b: MapBuilding): number | null {
+function gable(b: MapBuilding, city = "amsterdam"): number | null {
   const outer = b.rings[0] ?? [];
-  if (!((b.use === "house" || b.use === "shop") && b.roof !== "flat" && ringArea(outer) < 140 && b.top > 2)) return null;
+  const limit = city === "florence" ? 400 : 140;
+  if (!((b.use === "house" || b.use === "shop") && b.roof !== "flat" && ringArea(outer) < limit && b.top > 2)) return null;
   const { lo, hi } = orientedBox(outer);
-  return Math.min(2.2, (hi[1] - lo[1]) * .55);
+  return city === "florence" ? Math.min(1.35, (hi[1] - lo[1]) * .22) : Math.min(2.2, (hi[1] - lo[1]) * .55);
 }
 
 /** The height of a map building's walls: its top, less the gable a small house wears. */
-export const eaveOf = (b: MapBuilding): number => b.top - (gable(b) ?? 0);
+export const eaveOf = (b: MapBuilding, city = "amsterdam"): number => b.top - (gable(b, city) ?? 0);
 
 /** One map building's walls and roof. */
-export function drawMapBuilding(m: CitySolids, b: MapBuilding, wall: Material, roof: Material = slate): void {
+export function drawMapBuilding(m: CitySolids, b: MapBuilding, wall: Material, roof: Material = slate, city = "amsterdam"): void {
   const outer = b.rings[0] ?? [];
   if (outer.length < 3) return;
-  const rise = gable(b), eave = b.top - (rise ?? 0);
+  const rise = gable(b, city), eave = b.top - (rise ?? 0);
   for (const ring of b.rings) for (let i = 0; i < ring.length; i++) {
     const [ax, az] = ring[i]!, [bx, bz] = ring[(i + 1) % ring.length]!;
     m.face([[ax, b.base, az], [bx, b.base, bz], [bx, eave, bz], [ax, eave, az]], wall);
@@ -38,22 +40,25 @@ export function drawMapBuilding(m: CitySolids, b: MapBuilding, wall: Material, r
   }
   // The eave plate closes the footprint under the roof, which stands on the footprint alone.
   for (const [a, c, d] of earClip(outer)) m.face([[a[0], eave, a[1]], [c[0], eave, c[1]], [d[0], eave, d[1]]], wall);
-  drawRidgeRoof(m, b.rings, ridgeOver(outer, eave, rise), wall, roof, stone);
+  drawRidgeRoof(m, b.rings, ridgeOver(outer, eave, rise), wall, roof, city === "florence" ? FLORENCE_PIETRA_SERENA : stone);
 }
 
 /** A place's building, or its parts, tagged with the place id, with windows on the storeys at `levels` (its floors)
  * but by its street `door`. Returns the top of its roof. */
 export function drawPlaceBuilding(m: CitySolids, map: CityMap, b: MapBuilding, id: string, levels?: readonly number[], door?: Point2): number {
-  const seed = parcelSeed(id);
-  const wall = b.use === "church" ? "#5b3a32" : b.use === "civic" ? "#c9bca3" : amsterdamBrick(seed);
+  const seed = parcelSeed(id), florence = map.city === "florence";
+  const wall = florence
+    ? (b.use === "church" ? "#cfc9b8" : b.use === "civic" ? FLORENCE_PIETRA_FORTE[seed % FLORENCE_PIETRA_FORTE.length]! : florenceIntonaco(seed))
+    : (b.use === "church" ? "#5b3a32" : b.use === "civic" ? "#c9bca3" : amsterdamBrick(seed));
+  const roof = florence ? florenceTerracotta(seed) : (b.use === "church" ? "#3f4a4c" : slate);
   let top = b.top;
   m.tag(id);
   const pieces = b.parts?.length ? b.parts.map((index) => map.buildings[index]!) : [b];
   for (const piece of pieces) {
-    drawMapBuilding(m, piece, wall, b.use === "church" ? "#3f4a4c" : slate);
+    drawMapBuilding(m, piece, wall, roof, map.city);
     top = Math.max(top, piece.top);
   }
-  drawWindows(m, map, b, pieces.map((piece) => ({ piece, eave: eaveOf(piece) })), levels, seed, door);
+  drawWindows(m, map, b, pieces.map((piece) => ({ piece, eave: eaveOf(piece, map.city) })), levels, seed, door);
   return top;
 }
 

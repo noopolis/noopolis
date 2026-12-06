@@ -6,6 +6,7 @@ import type { Point3, StreetLamp, StreetNetwork } from "./street-path-types.ts";
 import { upperGround } from "./street-light-surfaces.ts";
 import { lampSurfaces } from "./street-paving.ts";
 import { amsterdamLantern } from "./skin-amsterdam.ts";
+import { florenceLantern } from "./skin-florence.ts";
 import { drawBerlinLamp } from "./skin-berlin.ts";
 import { tokyoLampPost } from "./skin-tokyo.ts";
 import type { FurnitureStyle } from "@noopolis/model";
@@ -46,6 +47,10 @@ function clearance(mesh: CitySolids, paths: StreetNetwork, scale: number): Parki
 function drawStreetLamp(mesh: CitySolids, lamp: StreetLamp, scale: number, nx: number, nz: number, style: FurnitureStyle<"lamp">, architecture?: string): void {
   if (architecture === "amsterdam" && style !== "torch") {
     amsterdamLantern(mesh, lamp, scale, nx, nz);
+    return;
+  }
+  if (architecture === "florence" && style !== "torch") {
+    florenceLantern(mesh, lamp, scale, nx, nz);
     return;
   }
   if (architecture === "berlin" && style !== "torch") {

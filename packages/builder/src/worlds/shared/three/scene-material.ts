@@ -47,6 +47,7 @@ export type SkyUniforms = Readonly<Record<string, Uniform<unknown>>>;
 // how high over it the lights the water mirrors shine (map-tiles.ts LightMap).
 export interface LightTexture {
   texture: Texture; frame: readonly [number, number, number, number]; floor: number; sources: readonly [number, number];
+  accent?: readonly [number, number, number];
 }
 
 export class SceneMaterials {
@@ -58,7 +59,7 @@ export class SceneMaterials {
   private readonly sky: SkyUniforms;
   private readonly light = {
     lightMap: { value: null as Texture | null }, lightFrame: { value: [0, 0, 0, 0] }, lightOn: { value: 0 }, lightFloor: { value: 0 },
-    lightSources: { value: [0, 0] }, viewAway: { value: [0, -1] }, viewTilt: { value: Math.PI / 4 },
+    lightSources: { value: [0, 0] }, lightAccent: { value: [1, 0.07, 0.16] }, viewAway: { value: [0, -1] }, viewTilt: { value: Math.PI / 4 },
   };
 
   constructor(sky: SkyUniforms = {}) {
@@ -77,7 +78,7 @@ export class SceneMaterials {
 
   // The night light every lit surface reads after dusk, or none (by day no surface samples it).
   lightWith(light: LightTexture | null): void {
-    const { lightMap, lightFrame, lightOn, lightFloor, lightSources } = this.light;
+    const { lightMap, lightFrame, lightOn, lightFloor, lightSources, lightAccent } = this.light;
     lightMap.value = light?.texture ?? null;
     lightOn.value = light && this.glow.value > 0 ? 1 : 0;
     if (!light) return;
@@ -85,6 +86,7 @@ export class SceneMaterials {
     lightFrame.value = [left, near, 1 / width, 1 / depth];
     lightFloor.value = light.floor;
     lightSources.value = [...light.sources];
+    lightAccent.value = [...(light.accent ?? [1, 0.07, 0.16])];
   }
 
   // A map's ground: drawn first, the top layer first, each pixel taken by the first surface that reaches it

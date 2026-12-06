@@ -2,8 +2,9 @@
 // A city's skin adds its own finishes here; a typology without one keeps the plain rooms' finish.
 import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
 import { amsterdamInteriorFinishes } from "./skin-amsterdam-interiors.ts";
+import { florenceInteriorFinishes } from "./skin-florence-interiors.ts";
 
-const finishes: Readonly<Record<string, InteriorFinish>> = { ...amsterdamInteriorFinishes };
+const finishes: Readonly<Record<string, InteriorFinish>> = { ...amsterdamInteriorFinishes, ...florenceInteriorFinishes };
 
 /** The finish of a typology's homes, if a skin dresses them. */
 export const homeFinish = (typology: string): InteriorFinish | undefined => finishes[typology];

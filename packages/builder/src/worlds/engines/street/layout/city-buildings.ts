@@ -8,6 +8,7 @@ import { parcelWalls } from "./parcel-walls.ts";
 import { romanHouse, romanWorkplace } from "./roman-street-masonry.ts";
 import { amsterdamLandmark } from "./amsterdam-landmarks.ts";
 import { amsterdamHouse, amsterdamWorkplace, isAmsterdamArt } from "./skin-amsterdam.ts";
+import { florenceHouse, florenceWorkplace, isFlorenceArt } from "./skin-florence.ts";
 import { berlinHouse, berlinWorkplace } from "./skin-berlin.ts";
 import { tokyoHouse, tokyoWorkplace } from "./skin-tokyo.ts";
 import type { StreetDressing } from "./street-dressing.ts";
@@ -24,6 +25,10 @@ const isTokyoArt = (dressing?: StreetDressing): boolean => dressing?.architectur
 export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing): void {
   if (isAmsterdamArt(dressing)) {
     amsterdamHouse(m, p, dressing);
+    return;
+  }
+  if (isFlorenceArt(dressing)) {
+    florenceHouse(m, p, dressing);
     return;
   }
   if (isTokyoArt(dressing)) {
@@ -182,6 +187,10 @@ export function workplace(m: CitySolids, p: StreetBuilding, dressing?: StreetDre
       amsterdamWorkplace(m,p,dressing);
       return;
     }
+  }
+  if (isFlorenceArt(dressing) && (!model || model === "reading-library" || model === "gallery-museum")) {
+    florenceWorkplace(m, p, dressing);
+    return;
   }
   if (model) {
     civicBuilding(m, p, model, { x, z, front, width: w, depth: d, y, floors, seed: k }, dressing);
