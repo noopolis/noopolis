@@ -141,8 +141,8 @@ test("a bicycle commuter parks at home before riding, parks at destination, and 
     variables: { minute: { scope: "global", initial: 0, range: "0..10" } },
     generators: { minute: { kind: "deterministic", variable: "minute", delta: 1 } },
     rules: {
-      go_car: { fire: "once", when: { variable: "minute", above: 0.5 }, do: [{ action: "move", agent: "mara", to: "work", route: "east" }] },
-      go_bike: { fire: "once", when: { variable: "minute", above: 0.5 }, do: [{ action: "move", agent: "kit", to: "station", route: "south" }] },
+      go_car: { fire: "once", when: { variable: "minute", above: 1.5 }, do: [{ action: "move", agent: "mara", to: "work", route: "east" }] },
+      go_bike: { fire: "once", when: { variable: "minute", above: 1.5 }, do: [{ action: "move", agent: "kit", to: "station", route: "south" }] },
     },
   });
   project.liveDecisions = [];
