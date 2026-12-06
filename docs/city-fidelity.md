@@ -39,8 +39,11 @@ machine can check and lists the screenshots the rest need (`--browser` also runs
 
 ## 5. Transport
 
-- [ ] Real lines and services: tram, bus, metro, suburban and main-line trains, ferries where they exist.
-- [ ] Vehicles in their real liveries and dimensions (cars per train, length, height), checked against photos.
+- [ ] Real lines baked once from OpenStreetMap route relations into `transit.json` (tram, bus, metro, suburban rail,
+      ferries where they exist), with operator timetables documented in `docs/cities/<id>/transit.md`.
+- [ ] Lines lowered to ridable Simfile 0.2 services with real stops, headways, capacities and transfers; residents and
+      population cohorts choose travel modes through goals and the route planner with per-person preference traits.
+- [ ] Vehicles in their real liveries and dimensions (cars per train, length, height), with visible seated riders.
 - [ ] Main station built with platforms, sheds and correct contrast so trains read clearly.
 - [ ] Vehicles sit on the tracks and turn smoothly.
 

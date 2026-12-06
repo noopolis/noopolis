@@ -16,6 +16,7 @@ packages/registry/cities/<id>/
   areas.geo.json    GeoJSON areas, hand-edited: the extent, districts, neighbourhoods and landmarks
   map.json          the baked OpenStreetMap extract, written by the bake; never edited by hand
   settled.json      what settling the map's overlapping buildings changes, written by the bake
+  transit.json      optional baked real public transport lines and ordered stops, written by the transit bake
 ```
 
 Cities sit beside the registry's entry kinds but are not Library entries: a city is reached through its layout.
@@ -87,10 +88,13 @@ Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
   matches none keeps the plain flats. The finishes are the skin's, by typology id (`layout/city-home-finishes.ts`).
 - `landmarks`: landmark area ids to bespoke builders (`<city>/<name>`, registered in code). The landmark's name in
   `areas.geo.json` is the mapped name the builder is found by.
-- `transport`: `tram` joins the mapped tram stops nearest each district along the real tracks; `bus` takes the
-  mapped bus or tram stop nearest each district on a drivable street; `trains` run through the main station on the
-  real tracks, from the track ends west of `from`'s longitude to those east of `to`'s, `count` at a time, each `headway` seconds
-  apart, their services in `rotations`. Vehicle looks and liveries are the skin's (`transport`).
+- `transport`: `lines` lists the city's real baked public transport lines (mode, name, colour, headway by time of day,
+  vehicle model and capacity) synced from `transit.json` and lowered to ridable Simfile 0.2 services with real stops,
+  timetables and transfers (timetables and sources live in `docs/cities/<id>/transit.md`). Cities not yet converted
+  fall back to `tram` (joining mapped tram stops nearest each district) and `bus` (nearest mapped stop on a drivable
+  street). `trains` run ambient scenery trains through the main station on the real tracks, from the track ends west of
+  `from`'s longitude to those east of `to`'s, `count` at a time, each `headway` seconds apart, their services in
+  `rotations`. Vehicle looks and liveries are the skin's (`transport`).
 - `night.windows`: the city's signature light: ground floors of buildings of `uses` fronting the `streets` (the
   whole street) or `stretches` (`{ "street", "northOf": [cross streets] }` or
   `{ "street", "between": [two cross streets], "side": units }`) glow after dusk. The colour is the skin's.
@@ -115,6 +119,8 @@ settles in the area of its id, and a transplanted society is laid out inside one
 node packages/builder/scripts/city-map-fetch.ts <id>     # Overpass into .local/osm/<id>/ (once)
 node --conditions=noopolis-source packages/builder/scripts/city-map-bake.ts <id>     # writes map.json, settled.json
 node --conditions=noopolis-source packages/builder/scripts/city-map-settle.ts <id>   # settled.json alone
+node packages/builder/scripts/city-transit-fetch.ts <id> # Overpass OSM route relations into .local/osm/<id>/transit.json
+node --conditions=noopolis-source packages/builder/scripts/city-transit-bake.ts <id> # writes transit.json and syncs transport.lines
 pnpm city:verify <id> [--browser]                        # the fidelity checklist, pass or fail per line
 ```
 
