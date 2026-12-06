@@ -21,26 +21,27 @@ import { trainShedBodies } from "./city-train-sheds.ts";
 const MAP_FILE = new URL("../../../../../../registry/cities/amsterdam/map.json", import.meta.url);
 const SETTLED_FILE = new URL("../../../../../../registry/cities/amsterdam/settled.json", import.meta.url);
 
-// Measured on main at b6dff5f.
+// Measured on main at b6dff5f; updated for overlap-free block simplification (preserving courtyard holes and drawing
+// settled parts instead of unsettled outlines) and hiding same-building parts wholly buried inside a sibling.
 const GOLDEN: Record<string, string | number> = {
   mapFile: "8a60d0478373efb3",
-  settledFile: "0d69bf51cc5a964f",
+  settledFile: "cf454d9d2e92254f",
   buildings: 17292,
-  hidden: 12,
-  decoded: "0e22d3d368eb652d",
-  layoutParts: "95bbe5b076c2e723",
+  hidden: 47,
+  decoded: "6983dd8213171415",
+  layoutParts: "c5b1f571fc561ef8",
   finishes: "e9cc0c6ae6a375e1",
   floors: "5bb919c707a714a6",
-  sceneFaces: 21523,
-  scene: "422046bbcdc6f786",
+  sceneFaces: 21142,
+  scene: "f4425c4f07d4f572",
   trains: "57c84a2de0f0ab15",
   // Updated for population/amsterdam-centre: adds 2,000 crowd members (8 Simfile 0.2 cohorts),
   // route planner instrument, access sets, goal_seeker policies, place `at` nodes and adaptive foot_detail.
   sessionBytes: 1067171,
   session: "6a01d906b8571661",
   tiles: 920,
-  tileVertices: 4511196,
-  tileHash: "73bb372dcf766205",
+  tileVertices: 4564023,
+  tileHash: "71971c4b6360c4bd",
   sheds: "8cb1c379efa199e8",
   // Every map building's typology (homeType on main, the city's first matching typology now).
   typologies: "9dfb441f85e6afc0",
