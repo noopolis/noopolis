@@ -173,7 +173,7 @@ export function buildPlaceResolver(society: Society, session: RoutineSessionSnap
   const anchors = { ...society.liveSession?.anchors, ...session?.anchors };
 
   const makeInfo = (placeId: string, placeName: string, placeTargetId: string | undefined, extra?: {
-    isHome?: boolean; use?: string; mapSymbol?: string; isOutdoor?: boolean;
+    isHome?: boolean | undefined; use?: string | undefined; mapSymbol?: string | undefined; isOutdoor?: boolean | undefined;
   }): ResolvedPlaceInfo => {
     const affordances = resolvePlaceAffordances(society, placeId);
     const needs = new Set(affordances.flatMap((a) => [a.kind, ...a.satisfies]));

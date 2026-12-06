@@ -1,39 +1,199 @@
-// An agent's daily trips: the Routine tab and the trip form.
+// An agent's Routine tab (Day timeline + Month calendar + Special events + Crowd goals) and the trip form.
 import * as React from "react";
-import { TRAVEL_MODES, uid, validTrip, type Person, type Trip } from "@noopolis/model";
-import { Action, CanvasIcon, Field } from "../../ui/components.ts";
+import { TRAVEL_MODES, uid, validTrip, type Person, type Society, type Trip } from "@noopolis/model";
+import { Action, Field, Icon, SegmentedTabs, type TabOption } from "../../ui/components.ts";
 import { Kicker, confirmChange, modal, textValue } from "../shared/index.ts";
+import { subscribeAgentPov } from "./agent-pov.ts";
+import { buildRoutineCalendar, parseIsoDate } from "./routine-calendar.ts";
+import { getRoutineSessionSnapshot } from "./routine-session.ts";
+import { RoutineDayView } from "./RoutineDayView.tsx";
+import { RoutineMonthView } from "./RoutineMonthView.tsx";
+import type { RoutineWeekday } from "./routine-calendar-types.ts";
 
-function clock(minutes: number): string {
-  const day = minutes % 1440;
-  return String(Math.floor(day / 60)).padStart(2, "0") + ":" + String(day % 60).padStart(2, "0");
-}
-function timing(trip: Trip): { end: string; duration: string } {
-  const [h = 0, m = 0] = trip.departure.split(":").map(Number);
-  const end = h * 60 + m + trip.minutes;
-  const duration = [
-    Math.floor(trip.minutes / 60) ? Math.floor(trip.minutes / 60) + "h" : "",
-    trip.minutes % 60 ? (trip.minutes % 60) + "m" : "",
-  ].filter(Boolean).join(" ");
-  return { end: clock(end) + (end >= 1440 ? " +1d" : ""), duration };
+type CalendarView = "day" | "month";
+
+const VIEW_TABS: readonly TabOption[] = [
+  { value: "day", label: "Day" },
+  { value: "month", label: "Month" },
+];
+
+const WEEKDAY_SHORT: Readonly<Record<RoutineWeekday, string>> = {
+  mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun",
+};
+
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+function formatShortDate(iso: string, weekday: RoutineWeekday): string {
+  const { month, day } = parseIsoDate(iso);
+  return `${WEEKDAY_SHORT[weekday]}, ${MONTH_SHORT[month - 1] ?? ""} ${day}`;
 }
 
-export function Routine({ person }: { person: Person }): React.JSX.Element {
-  const trips = [...(person.trips || [])].sort((a, b) => a.departure.localeCompare(b.departure));
+export function Routine({ society, person }: { society: Society; person: Person }): React.JSX.Element {
+  const [, setVersion] = React.useState(0);
+  React.useEffect(() => subscribeAgentPov(() => setVersion((n) => n + 1)), []);
+
+  const session = getRoutineSessionSnapshot(society, person);
+  const model = buildRoutineCalendar(society, person, session);
+
+  const [view, setView] = React.useState<CalendarView>("day");
+  const [dayOffset, setDayOffset] = React.useState<number | null>(null);
+  const [monthCursor, setMonthCursor] = React.useState<{ year: number; month: number } | null>(null);
+
+  React.useEffect(() => {
+    setDayOffset(null);
+    setMonthCursor(null);
+  }, [person.id, society.id]);
+
+  const activeDayIndex = dayOffset ?? model.currentDayIndex;
+  const activeDay = model.dayFor(activeDayIndex);
+  const defaultMonth = parseIsoDate(activeDay.dateIso);
+  const shownYear = monthCursor?.year ?? defaultMonth.year;
+  const shownMonth = monthCursor?.month ?? defaultMonth.month;
+  const monthData = view === "month" ? model.monthFor(shownYear, shownMonth) : null;
+
+  function shiftMonth(delta: number): void {
+    const next = new Date(Date.UTC(shownYear, shownMonth - 1 + delta, 1));
+    setMonthCursor({ year: next.getUTCFullYear(), month: next.getUTCMonth() + 1 });
+  }
+
+  function handleSelectMonthDay(dayIndex: number): void {
+    setDayOffset(dayIndex);
+    const parsed = parseIsoDate(model.dayFor(dayIndex).dateIso);
+    setMonthCursor({ year: parsed.year, month: parsed.month });
+  }
+
+  function handleOpenDay(dayIndex: number): void {
+    setDayOffset(dayIndex);
+    setView("day");
+  }
+
+  if (model.mode === "goals-only") {
+    return (
+      <section className="routine-panel routine-goals-only" aria-label="Agent goals">
+        <div className="routine-header">
+          <Kicker>{model.personKind === "crowd" ? "Crowd member goals" : "Goals"}</Kicker>
+          {model.originLabel && <span className="routine-origin-chip">{model.originLabel}</span>}
+        </div>
+        <p className="routine-empty-note">
+          {model.personKind === "crowd"
+            ? "This crowd member has no routine schedule yet. Active goals are shown below."
+            : "No daily trips or routine activities yet. Active goals are shown below."}
+        </p>
+        {model.goals.length > 0 ? (
+          <ul className="routine-goals-list" role="list">
+            {model.goals.map((goal) => (
+              <li key={goal.id} className="routine-goal-card">
+                <div className="routine-goal-top">
+                  <Icon name="target" />
+                  <strong>{goal.title}</strong>
+                </div>
+                {(goal.timeLabel || goal.daysLabel) && (
+                  <p className="routine-goal-meta routine-mono">
+                    {[goal.timeLabel, goal.daysLabel].filter(Boolean).join(" · ")}
+                  </p>
+                )}
+                {goal.placeName && goal.placeTargetId ? (
+                  <button
+                    type="button"
+                    className="routine-place-btn"
+                    data-action="focus"
+                    data-id={goal.placeTargetId}
+                    aria-label={`Navigate to ${goal.placeName}`}
+                  >
+                    <Icon name="compass" />
+                    <span className="t-clip">{goal.placeName}</span>
+                    <Icon name="right" />
+                  </button>
+                ) : goal.detail ? (
+                  <p className="routine-goal-detail">{goal.detail}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="routine-empty-note">No goals recorded.</p>
+        )}
+        {model.editableTrips && (
+          <Action action="new-trip" label="Add daily trip" icon="plus" className="button outline routine-add-btn" id={person.id} canvas />
+        )}
+      </section>
+    );
+  }
+
   return (
-    <section>
-      <Kicker>Daily trips</Kicker>
-      {trips.length ? trips.map((t) => {
-        const time = timing(t);
-        return (
-          <button key={t.id} className="trip-row" data-action="edit-trip" data-id={t.id}>
-            <span className="trip-times">{t.departure}<i />{time.end}</span>
-            <b>{t.from} <i>→</i> {t.to}</b><small>{t.mode} · {time.duration}</small>
-            {t.channels.length > 0 && <span className="trip-media"><CanvasIcon name="globe" />{t.channels.join(" · ")}</span>}
-          </button>
-        );
-      }) : <p>Add a regular journey and the media this person encounters along the way.</p>}
-      <Action action="new-trip" label="Add daily trip" icon="plus" className="button outline" id={person.id} canvas />
+    <section className="routine-panel" data-view={view} aria-label="Routine calendar">
+      <div className="routine-top">
+        <SegmentedTabs
+          value={view}
+          onChange={(next) => setView(next === "month" ? "month" : "day")}
+          options={VIEW_TABS}
+          label="Routine view"
+          className="routine-view-tabs"
+        />
+        {model.originLabel && <span className="routine-origin-chip">{model.originLabel}</span>}
+      </div>
+
+      {view === "day" && (
+        <>
+          <div className="routine-day-nav">
+            <button
+              type="button"
+              className="icon-btn routine-nav-btn"
+              aria-label="Previous day"
+              onClick={() => setDayOffset(activeDayIndex - 1)}
+            >
+              <Icon name="left" />
+            </button>
+            <div className="routine-day-heading">
+              <strong>{formatShortDate(activeDay.dateIso, activeDay.weekday)}</strong>
+              <small>
+                {activeDay.isToday ? "Today" : activeDay.dayIndex >= 0 ? `Day ${activeDay.dayIndex + 1}` : activeDay.dateIso}
+                {" · "}
+                {activeDay.patternLabel}
+              </small>
+            </div>
+            {!activeDay.isToday && (
+              <button
+                type="button"
+                className="button quiet routine-today-btn"
+                onClick={() => setDayOffset(null)}
+              >
+                Today
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-btn routine-nav-btn"
+              aria-label="Next day"
+              onClick={() => setDayOffset(activeDayIndex + 1)}
+            >
+              <Icon name="right" />
+            </button>
+          </div>
+          <RoutineDayView
+            day={activeDay}
+            comparison={model.comparison}
+            currentMinute={model.currentMinute}
+            editableTrips={model.editableTrips}
+          />
+        </>
+      )}
+
+      {view === "month" && monthData && (
+        <RoutineMonthView
+          month={monthData}
+          selectedDayIndex={activeDayIndex}
+          onSelectDay={handleSelectMonthDay}
+          onOpenDay={handleOpenDay}
+          onShiftMonth={shiftMonth}
+        />
+      )}
+
+      {model.editableTrips && (
+        <div className="routine-footer">
+          <Action action="new-trip" label="Add daily trip" icon="plus" className="button outline routine-add-btn" id={person.id} canvas />
+        </div>
+      )}
     </section>
   );
 }
@@ -78,7 +238,7 @@ export function tripForm(p: Person, trip: Trip | null | undefined, persist: () =
       persist();
     },
     trip
-      ? () => confirmChange("Remove daily trip?", "This journey will be removed from the character’s routine.", "Remove trip", () => {
+      ? () => confirmChange("Remove daily trip?", "This journey will be removed from the character's routine.", "Remove trip", () => {
         p.trips = (p.trips || []).filter((t) => t.id !== trip.id);
         persist();
       })
