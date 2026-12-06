@@ -25,6 +25,7 @@ export interface StreetFollow {
   stop(): void;
   follow(entry?: FollowEntry): void;
   pick(actor: StreetActor | null, inspect: (id: string) => void, show: () => void): boolean;
+  position(): readonly number[] | undefined;
   readonly active: boolean;
 }
 
@@ -61,6 +62,7 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
   drawIcons(root);
   let selected: FollowEntry | undefined, followed: FollowEntry | undefined;
   let active = false, waiting = false, framed = false;
+  let lastAt: readonly number[] | undefined;
 
   function describe(): void {
     const entry = active ? followed : selected;
@@ -93,6 +95,7 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     if (!active) return;
     active = waiting = framed = false;
     followed = undefined;
+    lastAt = undefined;
     cancel();
     delete pane.dataset["following"];
     describe();
@@ -108,9 +111,10 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     const pose = live.trackingPose(followed);
     const absent = !pose?.at || !!pose.offstage;
     if (waiting !== absent) { waiting = absent; describe(); }
-    if (absent) return false;
+    if (absent) { lastAt = undefined; return false; }
     const scale = pose.scale ?? pose.interiorScale ?? 1;
     const [x = 0, y = 0, z = 0] = pose.at ?? [], anchor = [x, y + .55 * scale, z];
+    lastAt = pose.at ?? anchor;
     const inside = pose.inside;
     const changed = ui.cityTarget !== (inside?.id ?? null) ||
       (!!inside && (ui.cityFloorPlace !== inside.id || ui.cityFloor !== inside.floor)) ||
@@ -180,5 +184,5 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     }
     return true;
   }
-  return { select, sync, stop, follow, pick, get active() { return active; } };
+  return { select, sync, stop, follow, pick, position: () => (active && !waiting ? lastAt : undefined), get active() { return active; } };
 }
