@@ -1,0 +1,327 @@
+// Berlin Hauptbahnhof (Meinhard von Gerkan / gmp, 2006) at real dimensions:
+// 321 m curved east-west glass-and-steel barrel vault over +10 m elevated Stadtbahn platforms and viaduct,
+// 160 m x 40 m north-south crossing hall with cantilevered canopies over Washingtonplatz and Europaplatz,
+// two 46 m tall exoskeleton steel-and-glass Buegelbauten office bridges with diagonal trusses spanning the E-W hall,
+// slender 46 m DB logo tower on Washingtonplatz, sunken atrium light well and Invalidenstrasse tram canopy.
+import { illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
+import { clipRing, earClip, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { edgesOf } from "./amsterdam-landmark-kit.ts";
+import {
+  HBF_BUEGEL_BRIDGE_BASE, HBF_BUEGEL_LEG, HBF_BUEGEL_OFFSET, HBF_BUEGEL_SPAN, HBF_BUEGEL_THICK, HBF_CANOPY_OUT,
+  HBF_EW_CROWN, HBF_EW_EAVE, HBF_EW_HALF_W, HBF_EW_LEN, HBF_NS_CROWN, HBF_NS_EAVE, HBF_NS_HALF_W, HBF_NS_LEN,
+  HBF_PLAT_TOP_Y, HBF_STADTBAHN_Y, HBF_TOP, hauptbahnhofFrame, hauptbahnhofSkip, hbfMetres, type HbfFrame,
+} from "./berlin-landmark-hauptbahnhof-frame.ts";
+import { hauptbahnhofPlan } from "./berlin-landmark-hauptbahnhof-interior.ts";
+import type { MapLandmark } from "./city-landmark-types.ts";
+import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { CITY_UNIT, WAY_TUNNEL } from "./city-map-format.ts";
+import { ringCentre } from "./city-map-plane.ts";
+import type { Point2, Point3 } from "./street-path-types.ts";
+
+const m = hbfMetres;
+const STEEL = "#aeb8c0", STEEL_DARK = "#48545c", GLASS = "#28414e", GLASS_LIGHT = "#658496";
+const CONCRETE = "#b4b0a8", GRANITE = "#dad5cb", GRANITE_SIDE = "#968f83", BALLAST = "#3a3836", RAIL = "#c5cacf";
+const DB_BLUE = "#172957", DB_RED = "#e2001a", WHITE = "#f2f3f0", NIGHT_FRAME = "#d6e6f5", WARM = "#f4cf88";
+const BVG_YELLOW = "#efc319", BVG_GREEN = "#1c6b42";
+
+function localBox(
+  s: CitySolids, f: HbfFrame, u: number, y: number, v: number, w: number, h: number, d: number, color: Material,
+): void {
+  const [x, z] = f.toWorld(u, v);
+  s.box(x, y, z, w, h, d, color, f.yaw);
+}
+
+function soffit(s: CitySolids, f: HbfFrame, u: number, y: number, v: number, w: number, d: number, color: Material): void {
+  const hw = w / 2, hd = d / 2;
+  const p = (du: number, dv: number): Point3 => {
+    const [x, z] = f.toWorld(u + du, v + dv);
+    return [x, y, z];
+  };
+  s.face([p(-hw, -hd), p(-hw, hd), p(hw, hd), p(hw, -hd)], color, .62);
+}
+
+// Curved 321 m east-west tubular steel barrel-vault ribs & purlins following the real Stadtbahn curve.
+function drawCurvedEwVaultSteel(s: CitySolids, f: HbfFrame): void {
+  const ribCount = 24, archSteps = 12, halfDx = HBF_EW_LEN / 2, ribHalf = m(.26);
+  const pt = (dx: number, q: number): Point3 => {
+    const c = f.trackAt(dx), b = q * HBF_EW_HALF_W;
+    const y = HBF_EW_EAVE + (HBF_EW_CROWN - HBF_EW_EAVE) * Math.sqrt(Math.max(0, 1 - q * q));
+    return [c.at[0] + c.across[0] * b, y, c.at[1] + c.across[1] * b];
+  };
+  for (let k = 0; k <= ribCount; k++) {
+    const dx = -halfDx + HBF_EW_LEN * k / ribCount;
+    for (let i = 0; i < archSteps; i++) {
+      const q0 = -1 + 2 * i / archSteps, q1 = -1 + 2 * (i + 1) / archSteps;
+      s.face([pt(dx - ribHalf, q0), pt(dx + ribHalf, q0), pt(dx + ribHalf, q1), pt(dx - ribHalf, q1)], STEEL, .94);
+    }
+  }
+  const purlinSegs = 12;
+  for (const q of [-.94, -.72, -.5, -.26, 0, .26, .5, .72, .94]) {
+    const dq = .012;
+    for (let j = 0; j < purlinSegs; j++) {
+      const dx0 = -halfDx + HBF_EW_LEN * j / purlinSegs, dx1 = -halfDx + HBF_EW_LEN * (j + 1) / purlinSegs;
+      s.face([pt(dx0, q - dq), pt(dx1, q - dq), pt(dx1, q + dq), pt(dx0, q + dq)], STEEL_DARK, .86);
+    }
+  }
+  for (const [q0, q1] of [[-1, -.86], [.86, 1]] as const) {
+    for (let j = 0; j < purlinSegs; j++) {
+      const dx0 = -halfDx + HBF_EW_LEN * j / purlinSegs, dx1 = -halfDx + HBF_EW_LEN * (j + 1) / purlinSegs;
+      s.face([pt(dx0, q0), pt(dx1, q0), pt(dx1, q1), pt(dx0, q1)], GLASS_LIGHT, .82);
+    }
+  }
+  // Eave steel columns from viaduct deck up to barrel vault springing.
+  for (let k = 0; k <= ribCount; k += 2) {
+    const dx = -halfDx + HBF_EW_LEN * k / ribCount, c = f.trackAt(dx);
+    for (const side of [-1, 1]) {
+      const ex = c.at[0] + c.across[0] * side * HBF_EW_HALF_W, ez = c.at[1] + c.across[1] * side * HBF_EW_HALF_W;
+      s.box(ex, HBF_STADTBAHN_Y, ez, m(.45), HBF_EW_EAVE - HBF_STADTBAHN_Y, m(.45), STEEL, c.yaw);
+    }
+  }
+}
+
+// Straight tubular steel barrel-vault ribs for the 160 m N-S hall + Washingtonplatz / Europaplatz cantilevered canopies.
+function drawNsVaultSteel(s: CitySolids, f: HbfFrame): void {
+  const fromA = -HBF_NS_LEN / 2 - HBF_CANOPY_OUT, toA = HBF_NS_LEN / 2 + HBF_CANOPY_OUT;
+  const ribCount = 14, steps = 10, lenA = toA - fromA, ribHalf = m(.26);
+  const yawNs = Math.atan2(f.ns[1], f.ns[0]);
+  const pt = (a: number, q: number): Point3 => {
+    const [x, z] = f.toWorld(q * HBF_NS_HALF_W, a);
+    const y = HBF_NS_EAVE + (HBF_NS_CROWN - HBF_NS_EAVE) * Math.sqrt(Math.max(0, 1 - q * q));
+    return [x, y, z];
+  };
+  for (let k = 0; k <= ribCount; k++) {
+    const a = fromA + lenA * k / ribCount;
+    for (let i = 0; i < steps; i++) {
+      const q0 = -1 + 2 * i / steps, q1 = -1 + 2 * (i + 1) / steps;
+      s.face([pt(a - ribHalf, q0), pt(a + ribHalf, q0), pt(a + ribHalf, q1), pt(a - ribHalf, q1)], STEEL, .94);
+    }
+  }
+  for (const q of [-.85, -.5, 0, .5, .85]) {
+    const dq = .014;
+    s.face([pt(fromA, q - dq), pt(toA, q - dq), pt(toA, q + dq), pt(fromA, q + dq)], STEEL_DARK, .86);
+  }
+  for (const q of [-1, 1]) {
+    const [bx, by, bz] = pt((fromA + toA) / 2, q);
+    s.box(bx, by - m(.35), bz, lenA, m(.55), m(.55), STEEL, yawNs);
+  }
+}
+
+// Elevated +10 m curved Stadtbahn viaduct deck, piers, mapped curved granite island platforms, rails and DB signage.
+function drawElevatedStadtbahn(s: CitySolids, map: CityMap, f: HbfFrame): void {
+  const deckHalf = HBF_EW_LEN / 2 + m(34), deckW = HBF_EW_HALF_W * 2;
+  const deckThick = m(1.35), deckBottom = HBF_STADTBAHN_Y - deckThick;
+  const segs = 12;
+  for (let j = 0; j < segs; j++) {
+    const dx0 = -deckHalf + (deckHalf * 2) * j / segs, dx1 = -deckHalf + (deckHalf * 2) * (j + 1) / segs;
+    const c0 = f.trackAt(dx0), c1 = f.trackAt(dx1), hw = HBF_EW_HALF_W;
+    const p = (c: typeof c0, off: number, y: number): Point3 => [c.at[0] + c.across[0] * off, y, c.at[1] + c.across[1] * off];
+    // Viaduct deck top (dark ballast for high contrast under white/red ICE and ochre/red S-Bahn trains) + soffit + sides.
+    s.face([p(c0, -hw, HBF_STADTBAHN_Y), p(c1, -hw, HBF_STADTBAHN_Y), p(c1, hw, HBF_STADTBAHN_Y), p(c0, hw, HBF_STADTBAHN_Y)], BALLAST, .95);
+    s.face([p(c0, -hw, deckBottom), p(c0, hw, deckBottom), p(c1, hw, deckBottom), p(c1, -hw, deckBottom)], STEEL_DARK, .62);
+    for (const side of [-1, 1]) {
+      const a0 = p(c0, side * hw, deckBottom), a1 = p(c1, side * hw, deckBottom);
+      const b0 = p(c0, side * hw, HBF_STADTBAHN_Y + m(.9)), b1 = p(c1, side * hw, HBF_STADTBAHN_Y + m(.9));
+      s.face(side > 0 ? [a0, a1, b1, b0] : [a1, a0, b0, b1], CONCRETE, side > 0 ? .88 : .74);
+    }
+    // Concrete-and-steel viaduct piers outside the central N-S atrium.
+    const midDx = (dx0 + dx1) / 2;
+    if (Math.abs(midDx) > HBF_NS_HALF_W + m(6)) {
+      const cm = f.trackAt(midDx);
+      for (const off of [-m(21), -m(7), m(7), m(21)]) {
+        s.box(cm.at[0] + cm.across[0] * off, 0, cm.at[1] + cm.across[1] * off, m(1.6), deckBottom, m(1.6), CONCRETE, cm.yaw);
+      }
+      s.box(cm.at[0], deckBottom - m(1.1), cm.at[1], m(1.2), m(1.1), deckW - m(2), STEEL_DARK, cm.yaw);
+    }
+  }
+
+  // Real mapped curved granite island platforms extruded at +10 m inside the viaduct clip box.
+  const clipBox: [number, number, number, number] = [
+    f.centre[0] - deckHalf + m(2), f.centre[0] + deckHalf - m(2),
+    f.centre[1] - m(95), f.centre[1] + m(95),
+  ];
+  for (const cover of map.cover) {
+    if (cover.kind !== "platform" || ringArea(cover.rings[0] ?? []) < 120) continue;
+    if (cover.box[1] < clipBox[0] || cover.box[0] > clipBox[1] || cover.box[3] < clipBox[2] || cover.box[2] > clipBox[3]) continue;
+    const clipped = clipRing(cover.rings[0] ?? [], clipBox);
+    if (clipped.length < 3 || ringArea(clipped) < 30) continue;
+    const [pcx, pcz] = ringCentre(clipped);
+    const curveAt = f.trackAt(pcx - f.centre[0]);
+    if (Math.abs(pcz - curveAt.at[1]) > HBF_EW_HALF_W + m(4)) continue;
+    for (const tri of earClip(clipped)) s.face(tri.map(([x, z]): Point3 => [x, HBF_PLAT_TOP_Y, z]), GRANITE, .98);
+    for (const e of edgesOf(clipped, .5)) {
+      s.face([[e.a[0], HBF_STADTBAHN_Y, e.a[1]], [e.b[0], HBF_STADTBAHN_Y, e.b[1]],
+        [e.b[0], HBF_PLAT_TOP_Y, e.b[1]], [e.a[0], HBF_PLAT_TOP_Y, e.a[1]]], GRANITE_SIDE, .82);
+    }
+    // DB blue platform signage & warm platform light bars along each mapped island platform.
+    const pob = orientedBox(clipped), pyaw = Math.atan2(pob.u[1], pob.u[0]);
+    const pLen = pob.hi[0] - pob.lo[0], pMidU = (pob.lo[0] + pob.hi[0]) / 2, pMidV = (pob.lo[1] + pob.hi[1]) / 2;
+    const pAt = (su: number): Point2 => [pob.u[0] * su + pob.v[0] * pMidV, pob.u[1] * su + pob.v[1] * pMidV];
+    for (const frac of [-.32, 0, .32]) {
+      const [sx, sz] = pAt(pMidU + pLen * frac);
+      s.box(sx, HBF_PLAT_TOP_Y, sz, m(.22), m(3.3), m(.22), STEEL_DARK, pyaw);
+      s.box(sx, HBF_PLAT_TOP_Y + m(2.9), sz, m(6.4), m(.9), m(.36), DB_BLUE, pyaw);
+      s.box(sx, HBF_PLAT_TOP_Y + m(3.15), sz, m(4.6), m(.24), m(.42), illuminated(WHITE, true), pyaw);
+      s.box(sx, HBF_PLAT_TOP_Y + m(4.2), sz, m(12), m(.25), m(.6), illuminated(WARM, true), pyaw);
+    }
+  }
+
+  // Real mapped Stadtbahn steel rails rendered on the elevated +10 m ballast deck.
+  for (const rail of map.rails) {
+    if (rail.kind !== "rail" || (rail.flags & WAY_TUNNEL)) continue;
+    for (let i = 0; i + 1 < rail.points.length; i++) {
+      const a = rail.points[i]!, c = rail.points[i + 1]!;
+      const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, dx = mx - f.centre[0];
+      if (Math.abs(dx) > deckHalf) continue;
+      if (Math.abs(mz - f.trackAt(dx).at[1]) > HBF_EW_HALF_W - m(1)) continue;
+      const rdx = c[0] - a[0], rdz = c[1] - a[1], len = Math.hypot(rdx, rdz);
+      if (len < .15) continue;
+      const ryaw = Math.atan2(rdz, rdx), nx = -rdz / len, nz = rdx / len;
+      for (const side of [-1, 1]) {
+        s.box(mx + nx * m(.72) * side, HBF_STADTBAHN_Y + m(.08), mz + nz * m(.72) * side, len, m(.14), m(.14), RAIL, ryaw);
+      }
+    }
+  }
+}
+
+// Two 46 m tall exoskeleton steel-and-glass Buegelbauten portal-frame office bridges straddling the E-W hall.
+function drawBuegelbauten(s: CitySolids, f: HbfFrame): void {
+  const legHalfT = HBF_BUEGEL_SPAN / 2;
+  const legCentreT = legHalfT - HBF_BUEGEL_LEG / 2;
+  const bridgeSpanT = HBF_BUEGEL_SPAN - HBF_BUEGEL_LEG * 2;
+  const bridgeH = HBF_TOP - HBF_BUEGEL_BRIDGE_BASE;
+
+  for (const side of [-1, 1]) {
+    const u = side * HBF_BUEGEL_OFFSET;
+    for (const end of [-1, 1]) {
+      const v = end * legCentreT;
+      localBox(s, f, u, 0, v, HBF_BUEGEL_THICK, HBF_TOP, HBF_BUEGEL_LEG, GLASS);
+      localBox(s, f, u, m(.5), v, HBF_BUEGEL_THICK + m(.25), m(4.2), HBF_BUEGEL_LEG - m(2.4), illuminated(WARM, true));
+      for (const fl of [10, 16, 22, 31, 37, 41]) {
+        if ((fl + (side > 0 ? 1 : 0) + (end > 0 ? 2 : 0)) % 2 === 0) {
+          localBox(s, f, u, m(fl), v, HBF_BUEGEL_THICK + m(.2), m(1.5), HBF_BUEGEL_LEG - m(5), illuminated(WARM, true));
+        }
+      }
+    }
+    // 4-storey elevated bridge girder leaping clear over the 26 m E-W glass barrel vault.
+    localBox(s, f, u, HBF_BUEGEL_BRIDGE_BASE, 0, HBF_BUEGEL_THICK, bridgeH, bridgeSpanT + m(2), GLASS);
+    soffit(s, f, u, HBF_BUEGEL_BRIDGE_BASE, 0, HBF_BUEGEL_THICK, bridgeSpanT, STEEL_DARK);
+    for (const fl of [31, 37, 42]) {
+      localBox(s, f, u, m(fl), 0, HBF_BUEGEL_THICK + m(.18), m(1.5), bridgeSpanT - m(6), illuminated(WARM, true));
+    }
+    // Diagonal steel V-trusses inside the bridge span (signature structural detail on both Buegelbauten).
+    const trussStep = bridgeSpanT / 4;
+    for (let i = 0; i < 4; i++) {
+      const t0 = -bridgeSpanT / 2 + i * trussStep, t1 = t0 + trussStep, tm = (t0 + t1) / 2;
+      for (const faceSide of [-1, 1]) {
+        const fu = u + faceSide * (HBF_BUEGEL_THICK / 2 + m(.35));
+        const p = (t: number, y: number): Point3 => {
+          const [x, z] = f.toWorld(fu, t);
+          return [x, y, z];
+        };
+        const yLo = HBF_BUEGEL_BRIDGE_BASE + m(.8), yHi = HBF_TOP - m(1.2), dw = m(.45);
+        s.face([p(t0, yLo), p(t0 + dw, yLo), p(tm + dw, yHi), p(tm, yHi)], STEEL, .92);
+        s.face([p(tm, yHi), p(tm + dw, yHi), p(t1 + dw, yLo), p(t1, yLo)], STEEL, .88);
+      }
+    }
+    // Exoskeleton horizontal steel floor slabs across the full 176 m Buegelbau profile.
+    for (const h of [6.5, 13.0, 19.5, 28.0, 34.0, 40.0, 45.6]) {
+      if (h < 27.5) {
+        for (const end of [-1, 1]) {
+          localBox(s, f, u, m(h), end * legCentreT, HBF_BUEGEL_THICK + m(.65), m(.65), HBF_BUEGEL_LEG + m(.65), STEEL);
+        }
+      } else {
+        localBox(s, f, u, m(h), 0, HBF_BUEGEL_THICK + m(.7), m(.7), HBF_BUEGEL_SPAN + m(.7), STEEL);
+      }
+    }
+    // Exoskeleton vertical steel frame columns.
+    for (let t = -legHalfT; t <= legHalfT + .01; t += HBF_BUEGEL_SPAN / 12) {
+      const y0 = Math.abs(t) < legHalfT - HBF_BUEGEL_LEG - m(1) ? HBF_BUEGEL_BRIDGE_BASE : 0;
+      for (const faceSide of [-1, 1]) {
+        localBox(s, f, u + faceSide * (HBF_BUEGEL_THICK / 2 + m(.2)), y0, t, m(.5), HBF_TOP - y0, m(.5), STEEL);
+      }
+    }
+    // Cool-white night architectural edge lines on the north and south tower corners + rooftop penthouse.
+    for (const end of [-1, 1]) {
+      const endT = end * (legHalfT + m(.25));
+      for (const faceSide of [-1, 1]) {
+        localBox(s, f, u + faceSide * (HBF_BUEGEL_THICK / 2 + m(.22)), m(1.2), endT, m(.3), HBF_TOP - m(1.6), m(.3), illuminated(NIGHT_FRAME, true));
+      }
+      localBox(s, f, u, HBF_TOP, end * legCentreT, HBF_BUEGEL_THICK * .58, m(1.4), HBF_BUEGEL_LEG * .42, STEEL_DARK);
+    }
+  }
+}
+
+// North-South crossing hall portals, cantilevered entrance canopies, sunken atrium light well, DB tower and forecourts.
+function drawCrossingHallAndForecourts(s: CitySolids, map: CityMap, f: HbfFrame): void {
+  const halfNs = HBF_NS_LEN / 2;
+  localBox(s, f, 0, 0, 0, HBF_BUEGEL_OFFSET * 2 - HBF_BUEGEL_THICK, m(.35), HBF_NS_LEN, GRANITE);
+  // Central recessed light well hinting at the -15 m deep N-S platforms directly below.
+  localBox(s, f, 0, m(.36), 0, m(26), m(.08), m(52), "#21262c");
+  for (const du of [-m(9), -m(3), m(3), m(9)]) {
+    localBox(s, f, du, m(.44), 0, m(2.2), m(.12), m(46), illuminated("#8c96a0", true));
+  }
+  // North (Europaplatz) & South (Washingtonplatz) glazed entrance curtain walls, DB emblem and granite forecourts.
+  for (const end of [-1, 1]) {
+    const wallT = end * halfNs;
+    localBox(s, f, 0, m(.4), wallT, HBF_NS_HALF_W * 2, HBF_NS_EAVE - m(.4), m(.55), GLASS);
+    localBox(s, f, 0, m(.5), wallT - end * m(.5), HBF_NS_HALF_W * 1.85, m(6.2), m(.6), illuminated(WARM, true));
+    for (const h of [5.5, 11.0, 16.5, 20.8]) {
+      localBox(s, f, 0, m(h), wallT, HBF_NS_HALF_W * 2 + m(.3), m(.4), m(.85), STEEL);
+    }
+    for (let u = -HBF_NS_HALF_W + m(5); u <= HBF_NS_HALF_W - m(5); u += m(5)) {
+      localBox(s, f, u, m(.4), wallT, m(.32), HBF_NS_EAVE - m(.4), m(.75), STEEL_DARK);
+    }
+    localBox(s, f, 0, m(7.8), wallT + end * m(.55), m(4.6), m(2.8), m(.25), illuminated(WHITE, true));
+    localBox(s, f, 0, m(8.1), wallT + end * m(.62), m(4.0), m(2.2), m(.2), DB_RED);
+    localBox(s, f, 0, m(8.4), wallT + end * m(.68), m(3.2), m(1.5), m(.18), illuminated(WHITE, true));
+    const tipT = end * (halfNs + HBF_CANOPY_OUT);
+    localBox(s, f, 0, HBF_NS_EAVE - m(.2), tipT, HBF_NS_HALF_W * 2, m(.5), m(.5), STEEL);
+    const plazaT = end * (halfNs + HBF_CANOPY_OUT + m(12));
+    localBox(s, f, 0, 0, plazaT, HBF_NS_HALF_W * 2.5, m(.22), m(24), GRANITE);
+    for (const bu of [-m(16), m(16)]) {
+      localBox(s, f, bu, m(.22), plazaT + end * m(5), m(12), m(.55), m(1.4), GRANITE_SIDE);
+    }
+  }
+  // Slender 46 m DB ventilation & logo tower on SW Washingtonplatz corner.
+  const twU = -HBF_BUEGEL_OFFSET - HBF_BUEGEL_THICK / 2 - m(9.5), twV = HBF_BUEGEL_SPAN / 2 - m(12);
+  localBox(s, f, twU, 0, twV, m(7.6), HBF_TOP, m(7.6), "#9ca6ac");
+  for (let h = 4; h <= 44; h += 4) localBox(s, f, twU, m(h), twV, m(8.0), m(.28), m(8.0), STEEL_DARK);
+  localBox(s, f, twU, m(38.5), twV, m(8.3), m(5.0), m(8.3), illuminated(WHITE, true));
+  localBox(s, f, twU, m(39.0), twV, m(8.5), m(4.0), m(8.5), DB_RED);
+  localBox(s, f, twU, m(39.6), twV, m(8.65), m(2.8), m(8.65), illuminated(WHITE, true));
+
+  // Invalidenstrasse tram stop canopy (S+U Hauptbahnhof) at the mapped tram stop north of Europaplatz.
+  const tramStop = map.stops.find((st) => st.kind === "tram" && /hauptbahnhof/i.test(st.name));
+  if (tramStop) {
+    const [sx, sz] = tramStop.at, tramYaw = f.yaw;
+    s.box(sx, 0, sz, m(44), m(.24), m(9.5), GRANITE, tramYaw);
+    for (const off of [-m(16), -m(5), m(5), m(16)]) {
+      s.box(sx + Math.cos(tramYaw) * off, m(.24), sz + Math.sin(tramYaw) * off, m(.36), m(4.4), m(.36), STEEL_DARK, tramYaw);
+    }
+    s.box(sx, m(4.6), sz, m(42), m(.38), m(10.5), STEEL, tramYaw);
+    s.box(sx, m(4.45), sz, m(38), m(.18), m(4.2), illuminated(WARM, true), tramYaw);
+    const tx = sx + Math.cos(tramYaw) * m(22.5), tz = sz + Math.sin(tramYaw) * m(22.5);
+    s.box(tx, m(.24), tz, m(.35), m(3.4), m(.35), BVG_YELLOW, tramYaw);
+    s.box(tx, m(3.2), tz, m(.95), m(.95), m(.42), BVG_GREEN, tramYaw);
+  }
+}
+
+/** Draws Berlin Hauptbahnhof at real dimensions with curved elevated Stadtbahn, Buegelbauten and forecourts. */
+export function drawHauptbahnhof(s: CitySolids, map: CityMap, b: MapBuilding): number {
+  const f = hauptbahnhofFrame(b);
+  drawElevatedStadtbahn(s, map, f);
+  drawCurvedEwVaultSteel(s, f);
+  drawNsVaultSteel(s, f);
+  drawBuegelbauten(s, f);
+  drawCrossingHallAndForecourts(s, map, f);
+  return HBF_TOP + m(1.4);
+}
+
+/** Berlin Hauptbahnhof landmark definition wired into berlinLandmarks. */
+export const HAUPTBAHNHOF: MapLandmark = {
+  top: 48 / CITY_UNIT,
+  noRoofName: true,
+  draw: drawHauptbahnhof,
+  skip: hauptbahnhofSkip,
+  plan: hauptbahnhofPlan,
+};

@@ -9,6 +9,7 @@ import type { Point } from "../../../shared/layout/scene-camera.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
+import { hauptbahnhofVaultFrames } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
 import { ribStations, shedColumns, shedFrames, shedLamps, vaultPoint, type ShedFrame } from "../layout/city-map-sheds.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
@@ -104,12 +105,14 @@ function tokyoCanopy(m: MeshSink, map: CityMap, frame: ShedFrame, origin: Corner
 /** The map's train sheds built one shed per step so large multi-platform stations never create a long task. */
 export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> {
   const frames = shedFrames(map);
-  if (!frames.length) return [];
+  const berlinGlass = map.city === "berlin" ? hauptbahnhofVaultFrames(map) : [];
+  const all = [...frames, ...berlinGlass];
+  if (!all.length) return [];
   let x = 0, z = 0;
-  for (const frame of frames) {
+  for (const frame of all) {
     const [cx, , cz] = vaultPoint(frame, (frame.from + frame.to) / 2, 0);
-    x += cx / frames.length;
-    z += cz / frames.length;
+    x += cx / all.length;
+    z += cz / all.length;
   }
   const origin: Corner = [x, 0, z], frame = cityMesh(), pane = cityMesh();
   const isTokyo = map.city === "tokyo";
@@ -122,11 +125,16 @@ export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> 
     }
     yield;
   }
+  for (const shed of berlinGlass) {
+    glass(pane, shed, origin);
+    yield;
+  }
   const body = (mesh: CityMesh, alpha: number): TrafficItem => {
     mesh.radius = radiusOf(mesh);
     return { mesh, at: [x, 0, z], scale: 1, turn: [1, 0], step: 0, ink: [1, 1, 1], ...(alpha < 1 && { alpha }) };
   };
-  return isTokyo ? [body(frame, 1)] : [body(frame, 1), body(pane, GLASS_ALPHA)];
+  if (isTokyo) return [body(frame, 1)];
+  return frame.faces.length ? [body(frame, 1), body(pane, GLASS_ALPHA)] : [body(pane, GLASS_ALPHA)];
 }
 
 /** The map's train sheds as two bodies, steel and glass, about the middle of all of them; none when it has no sheds. */

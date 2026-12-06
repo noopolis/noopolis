@@ -44,7 +44,11 @@ export const berlinPlaces: readonly BerlinPlace[] = [
   // Regierungsviertel & Hauptbahnhof
   { id: "hauptbahnhof", name: "Berlin Hauptbahnhof", district: "regierungsviertel", use: "depot",
     description: "The glass crossing station linking elevated Stadtbahn platforms, regional rail and BVG street lines.",
-    affordances: [work(["00:00", "24:00"], "economic"), offer("errands", ["errands", "shopping"], ["06:00", "23:00"], "economic")] },
+    affordances: [
+      work(["00:00", "24:00"], "economic"),
+      offer("errands", ["errands", "shopping"], ["06:00", "23:00"], "economic"),
+      offer("eating", ["eating", "hunger", "social"], ["06:00", "23:00"], "economic"),
+    ] },
   { id: "reichstag", name: "Reichstagsgebäude", district: "regierungsviertel", use: "city-hall",
     description: "The parliamentary building with the plenary chamber, public viewing galleries and glass dome.",
     affordances: [work(day, "governance"), offer("adjudicate", ["adjudicate", "errands"], ["09:00", "18:00"], "governance"),

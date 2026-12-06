@@ -162,7 +162,7 @@ export const PARIS_GROUND: GroundPalette = {
 // Berlin ground palette measured from docs/cities/berlin/colours.md: Berliner Gehwegplatten, grey asphalt,
 // granite cobble plazas, deeper Spree green-teal water, Tiergarten linden/chestnut greens and pale granite platforms.
 export const BERLIN_GROUND: GroundPalette = {
-  land: look("#a6a197", Surface.plain),
+  land: look("#8d8c88", Surface.plain),
   water: look("#34565a", Surface.water),
   quayShadow: look("#1e3033", Surface.water),
   coping: look("#9e998e", Surface.coping),
@@ -178,7 +178,7 @@ export const BERLIN_GROUND: GroundPalette = {
     platform: look("#c8c4bc", Surface.slabs),
     pier: look("#7d6854", Surface.planks),
     bridge: look("#9c9589", Surface.slabs),
-    construction: look("#9f9076", Surface.gravel),
+    construction: look("#8a8883", Surface.gravel),
   },
   sidewalk: look("#cfc9bc", Surface.slabs),
   kerb: look("#b8b4aa", Surface.kerb),
