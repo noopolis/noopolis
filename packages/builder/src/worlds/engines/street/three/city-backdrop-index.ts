@@ -49,7 +49,7 @@ const push = <K, T>(lists: Map<K, T[]>, key: K, item: T): void => {
 
 export class BackdropIndex {
   readonly map: CityMap;
-  readonly skip: ReadonlySet<number>;
+  skip: ReadonlySet<number>;
   readonly left: number;
   readonly near: number;
   readonly width: number;
@@ -74,13 +74,7 @@ export class BackdropIndex {
 
   constructor(map: CityMap, skip: ReadonlySet<number>) {
     this.map = map;
-    const expanded = new Set(skip);
-    for (const b of map.buildings) {
-      if (expanded.has(b.index)) continue;
-      const extra = mapLandmark(map, b)?.skip?.(map, b);
-      if (extra) for (const idx of extra) expanded.add(idx);
-    }
-    this.skip = expanded;
+    this.skip = skip;
     const [l, r, n, f] = map.bounds;
     [this.left, this.near, this.width, this.depth] = [l, n, r - l, f - n];
     const streetscape = cityStreetscape(map.city);
@@ -137,6 +131,14 @@ export class BackdropIndex {
 
   private *work(): Generator<void, void> {
     const { map } = this, overhangPad = cityStreetscape(map.city)?.overhangPad ?? 0;
+    const expanded = new Set(this.skip);
+    for (const b of map.buildings) {
+      if (!b.name || b.hidden || b.partOf !== undefined || expanded.has(b.index)) continue;
+      const extra = mapLandmark(map, b)?.skip?.(map, b);
+      if (extra) for (const idx of extra) expanded.add(idx);
+    }
+    if (expanded.size > this.skip.size) this.skip = expanded;
+    yield;
     for (let at = 0; at < map.buildings.length; at += CHUNK) {
       for (const building of map.buildings.slice(at, at + CHUNK)) {
         const house = this.drawsHouse(building), block = this.drawsBlock(building);
