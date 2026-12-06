@@ -6,7 +6,8 @@ import type { MapWay } from "../layout/city-map-data.ts";
 import { amsterdamElmColor } from "../layout/skin-amsterdam.ts";
 import { parisPlaneTreeColor } from "../layout/skin-paris.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import { hashOf, rgb, wallLight, type BackdropSink } from "./city-backdrop-sink.ts";
+import { hashOf, rgb, wallLight, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
+import { cityPalette } from "./city-palettes.ts";
 
 // How wide a bridge deck of each kind of way is, between its parapets, in units.
 const DECK_WIDTHS: Record<WayKind, number> = {
@@ -58,7 +59,9 @@ export function ribbonEdges(line: readonly Point2[], half: number, offset = 0, c
 
 // The parapets of every bridge among the ways.
 export function drawParapets(sink: BackdropSink, ways: readonly MapWay[], city = "amsterdam"): void {
-  const color = city === "florence" ? FLORENCE_PARAPET : city === "paris" ? PARIS_PARAPET : PARAPET;
+  const color = city === "florence" ? FLORENCE_PARAPET
+    : city === "paris" ? PARIS_PARAPET
+      : city === "tokyo" ? cityPalette("tokyo").parapet : PARAPET;
   for (const way of ways) {
     if (!(way.flags & WAY_BRIDGE) || way.flags & WAY_TUNNEL || way.points.length < 2) continue;
     const half = backdropWayWidth(way.kind) / 2;
@@ -83,22 +86,24 @@ function parapet(sink: BackdropSink, line: readonly Point2[], offset: number, co
 
 const CROWN_SIDES = 6;
 
-// A tree: Amsterdam elms, or Florence plane trees and tall slender Italian cypresses; `which` picks the ones drawn.
+// A tree: Amsterdam elms, Florence plane trees and cypresses, Paris planes, or Tokyo zelkova/ginkgo; `which` picks the ones drawn.
 export function drawTrees(sink: BackdropSink, trees: readonly Point2[], which: readonly number[], city = "amsterdam"): void {
-  const florence = city === "florence";
+  const florence = city === "florence", tokyo = city === "tokyo" ? cityPalette("tokyo") : undefined;
+  const trunkColor = tokyo ? tokyo.trunk : TRUNK;
   for (const index of which) {
     const [x, z] = trees[index]!;
     const seed = hashOf(index + 7919), size = 0.85 + (seed % 31) / 100, turn = (seed >>> 8) % 360 * Math.PI / 180;
     const cypress = florence && (seed >>> 2) % 3 === 0;
     const crown = florence
       ? (cypress ? FLORENCE_CYPRESS[(seed >>> 4) % FLORENCE_CYPRESS.length]! : FLORENCE_BROAD[(seed >>> 4) % FLORENCE_BROAD.length]!)
-      : city === "paris" ? rgb(parisPlaneTreeColor(seed >>> 4)) : rgb(amsterdamElmColor(seed >>> 4));
+      : tokyo ? tokyo.treeColor(seed >>> 4)
+        : city === "paris" ? rgb(parisPlaneTreeColor(seed >>> 4)) : rgb(amsterdamElmColor(seed >>> 4));
     const r = (cypress ? 0.65 : 1.7) * size, t = cypress ? 0.1 : 0.14;
     const trunkTop = GROUND_Y + (cypress ? 1.0 : 2.2) * size;
     for (let i = 0; i < 3; i++) {
       const s0 = turn + i * 2 * Math.PI / 3, s1 = s0 + 2 * Math.PI / 3, mid = (s0 + s1) / 2;
       const a: Point2 = [x + Math.cos(s0) * t, z + Math.sin(s0) * t], b: Point2 = [x + Math.cos(s1) * t, z + Math.sin(s1) * t];
-      sink.quad([a[0], GROUND_Y, a[1]], [b[0], GROUND_Y, b[1]], [b[0], trunkTop, b[1]], [a[0], trunkTop, a[1]], TRUNK,
+      sink.quad([a[0], GROUND_Y, a[1]], [b[0], GROUND_Y, b[1]], [b[0], trunkTop, b[1]], [a[0], trunkTop, a[1]], trunkColor,
         wallLight(Math.cos(mid), Math.sin(mid)));
     }
     const bottom = trunkTop - (cypress ? 0.2 : 0.5) * size;

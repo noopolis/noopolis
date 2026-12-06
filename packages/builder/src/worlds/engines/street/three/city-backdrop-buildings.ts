@@ -11,6 +11,7 @@ import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { PartyWalls } from "./city-backdrop-party.ts";
 import { blankWall, facadeStyle, facadeWall, type FacadeWall } from "./city-backdrop-facades.ts";
 import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
+import { cityPalette } from "./city-palettes.ts";
 import type { FacadeStyleId } from "../../../shared/three/facade-shader.ts";
 import type { TileSpan } from "../../../shared/three/map-tiles.ts";
 
@@ -65,14 +66,13 @@ const STOREY = 1.25, FOOT_SHADE = 0.72, GABLE_AREA = 140;
 // Mapped roof shapes a part draws as a ridge, and as a pyramid.
 const RIDGED = new Set(["gabled", "hipped", "gambrel", "mansard"]), POINTED = new Set(["pyramidal", "dome", "round"]);
 
-const pick = (colors: readonly Rgb[], seed: number): Rgb => colors[seed % colors.length]!;
-
 /** Whether the scene draws this building itself, or nothing does (an outline its parts draw, a hidden one). */
 export function skippedBuilding(building: MapBuilding, skip: ReadonlySet<number>): boolean {
   return !!building.outline || !!building.hidden || !!building.shed || skip.has(building.index) || (building.partOf !== undefined && skip.has(building.partOf));
 }
 
 function wallColor(building: MapBuilding, seed: number, city = "amsterdam", size = 0): Rgb {
+  if (city === "tokyo") return cityPalette("tokyo").wallColor(building, seed);
   const { use, year } = building;
   if (city === "florence") {
     if (use === "church") return pick(FLORENCE_CHURCH, seed);
@@ -113,7 +113,6 @@ function wallColor(building: MapBuilding, seed: number, city = "amsterdam", size
   if (use === "civic") return year >= 1800 && year < 1930 ? pick(PLASTER, seed) : pick(seed % 2 ? STONE : PLASTER, seed >>> 1);
   return year >= 1820 && year < 1920 && seed % 7 === 0 ? pick(PLASTER, seed >>> 3) : pick(BRICKS, seed >>> 3);
 }
-
 const area = (ring: readonly Point2[]): number => {
   let sum = 0;
   for (let i = 0; i < ring.length; i++) {
@@ -177,26 +176,27 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   const top = boat ? WATER_Y + Math.min(1.3, Math.max(0.7, building.top - building.base)) : GROUND_Y + Math.max(building.top, building.base + 0.4);
   const outer = building.rings[0] ?? [], size = Math.abs(area(outer));
   const spire = part && POINTED.has(building.roof) ? spireOf(outer, top, floor, size) : undefined;
-  const florence = city === "florence", paris = city === "paris", berlin = city === "berlin";
+  const florence = city === "florence", paris = city === "paris", berlin = city === "berlin", tokyo = city === "tokyo";
   const ridged = part ? RIDGED.has(building.roof)
     : florence
       ? (building.use === "house" || building.use === "shop" || building.use === "civic") && building.roof !== "flat" && size < 400
       : paris
         ? building.use === "house" && building.roof === "gabled" && size < GABLE_AREA
-        : berlin
+        : berlin || tokyo
           ? building.use === "house" && RIDGED.has(building.roof) && size < GABLE_AREA
-        : building.use === "house" && (building.roof === "unknown" || building.roof === "gabled") && size < GABLE_AREA;
+          : building.use === "house" && (building.roof === "unknown" || building.roof === "gabled") && size < GABLE_AREA;
   const gable = ridged && building.rings.length === 1 ? gableOf(outer, top, floor, part, florence && !part) : undefined;
   const lower = !boat && building.base === 0 && ["house", "shop", "works"].includes(outline.use);
   return {
     building, floor, top, ...(gable && { gable }), ...(spire && { spire }), wall: wallColor(outline, seed, city, size), style: facadeStyle(outline),
     seed, area: size, group: part ? outline.index : -1,
     roof: boat ? pick(BOAT_ROOF, seed)
-      : florence ? (gable || spire ? pick(FLORENCE_TERRACOTTA, seed >>> 5) : pick(FLORENCE_ROOF_FLAT, seed >>> 5))
-        : paris ? (spire || building.use === "church" || building.use === "civic" || (gable && building.roof === "gabled")
-          ? pick(PARIS_SLATES, seed >>> 5) : pick(PARIS_ZINC, seed >>> 5))
-        : berlin ? (gable || spire ? pick(BERLIN_ROOF_PITCH, seed >>> 5) : pick(BERLIN_ROOF_FLAT, seed >>> 5))
-          : gable || spire ? pick(SLATES, seed >>> 5) : pick(FLATS, seed >>> 5),
+      : tokyo ? cityPalette("tokyo").roofColor(building, seed, !!(gable || spire))
+        : florence ? (gable || spire ? pick(FLORENCE_TERRACOTTA, seed >>> 5) : pick(FLORENCE_ROOF_FLAT, seed >>> 5))
+          : paris ? (spire || building.use === "church" || building.use === "civic" || (gable && building.roof === "gabled")
+            ? pick(PARIS_SLATES, seed >>> 5) : pick(PARIS_ZINC, seed >>> 5))
+          : berlin ? (gable || spire ? pick(BERLIN_ROOF_PITCH, seed >>> 5) : pick(BERLIN_ROOF_FLAT, seed >>> 5))
+            : gable || spire ? pick(SLATES, seed >>> 5) : pick(FLATS, seed >>> 5),
     band: lower ? floor + STOREY : -Infinity,
   };
 }

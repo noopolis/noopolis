@@ -200,11 +200,53 @@ export const BERLIN_GROUND: GroundPalette = {
   groove: GROOVE,
 };
 
+// Tokyo ground palette measured from docs/cities/tokyo/colours.md: dark charcoal asphalt, granite moat coping,
+// deep moat green water, pale Marunouchi stone paving, concrete grey sidewalks and high-contrast white paint.
+export const TOKYO_GROUND: GroundPalette = {
+  land: look("#7c7e80", Surface.plain),
+  water: look("#3a4f42", Surface.water),
+  quayShadow: look("#1e2b24", Surface.water),
+  coping: look("#696560", Surface.coping),
+  cover: {
+    square: look("#c8c6c0", Surface.slabs),
+    parking: look("#4c4f53", Surface.asphalt),
+    grass: look("#4e6a3d", Surface.grass),
+    garden: look("#476238", Surface.grass),
+    trees: look("#364b36", Surface.woods),
+    flowerbed: look("#52463a", Surface.bed),
+    playground: look("#b2aa9c", Surface.gravel),
+    pitch: look("#48753f", Surface.grass),
+    platform: look("#8f9296", Surface.slabs),
+    pier: look("#7b7268", Surface.planks),
+    bridge: look("#8c8782", Surface.slabs),
+    construction: look("#8c8578", Surface.gravel),
+  },
+  sidewalk: look("#91908e", Surface.tiles),
+  kerb: look("#a8a7a4", Surface.kerb),
+  footway: look("#8f8e8b", Surface.tiles),
+  parkPath: look("#b8b0a1", Surface.gravel),
+  steps: look("#8a8986", Surface.slabs),
+  cycle: look("#4c5d6c", Surface.asphalt),
+  clinker: look("#46494e", Surface.asphalt),
+  service: look("#52555a", Surface.asphalt),
+  pedestrian: look("#605e5d", Surface.setts),
+  asphalt: look("#404347", Surface.asphalt),
+  busway: look("#474a4f", Surface.asphalt),
+  deck: look("#787571", Surface.slabs),
+  tramBed: look("#6d7074", Surface.slabs),
+  ballast: look("#68635d", Surface.gravel),
+  pit: look("#49443e", Surface.pit),
+  paint: look("#eceee8", Surface.paint),
+  steel: look("#b2b5b8", Surface.steel),
+  groove: look("#282a2c", Surface.paint),
+};
+
 const PALETTES: Readonly<Record<string, GroundPalette>> = {
   amsterdam: AMSTERDAM_GROUND,
   florence: FLORENCE_GROUND,
   paris: PARIS_GROUND,
   berlin: BERLIN_GROUND,
+  tokyo: TOKYO_GROUND,
 };
 
 /** The ground palette for a real city, defaulting to Amsterdam's. */
