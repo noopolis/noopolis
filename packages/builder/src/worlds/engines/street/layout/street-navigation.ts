@@ -39,6 +39,7 @@ export function installStreetNavigation(world: NavigationWorld, session: Navigat
   const network = streets?.city.streetPaths;
   if (!streets || (!network?.walkways?.length && !network?.roads?.length)) return false;
   const { router, locate } = streets;
+  const streetScale = streets.city.residentScale ?? 1;
   const bindings: NavigationBinding[] = [], cycles: NavigationBinding[] = [], buses: NavigationBinding[] = [];
   // A clearance or a bus stop: any record that keeps a course under pathField and its marks under viaField.
   function attach(record: object, pathField: string, viaField: string, regenerate: () => CourseRows | null | undefined, target = bindings) {
@@ -65,7 +66,7 @@ export function installStreetNavigation(world: NavigationWorld, session: Navigat
           vehicleId: clearance.body!, fromParking: first, toParking: last,
         });
         const { lead, tail, hasLift } = trip
-          ? tripIndoorFractions(trip.length, route.mode, streets.city.residentScale ?? 1, leave, arrive)
+          ? tripIndoorFractions(trip.length, route.mode, streetScale, leave, arrive)
           : { lead: 0, tail: 0, hasLift: false };
         return streetClearancePath(trip, hasLift ? lead : !!leave.door, hasLift ? tail : !!arrive.door, route.mode?.toLowerCase() === "bicycle");
       }

@@ -37,7 +37,7 @@ export interface StreetNetwork {
 }
 
 export interface StreetsHandle extends WalkStreets {
-  city: { streetPaths: StreetNetwork & WalkStreets["city"]["streetPaths"] };
+  city: { residentScale?: number | undefined; streetPaths: StreetNetwork & WalkStreets["city"]["streetPaths"] };
 }
 
 function walkingNodes(graph: { links: NavigationLink[] }) {

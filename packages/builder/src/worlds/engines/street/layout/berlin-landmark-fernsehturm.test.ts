@@ -72,17 +72,18 @@ test("Fernsehturm lays out 3 walkable levels at real elevations with a 40 s lift
   const { resolve } = streetNavigation(scene, project);
   const locate = streetLocator(scene, project, resolve);
   const host = locate("fernsehturm", "marek-kowalski");
+  assert.ok(!host.offstage);
   assert.equal(host.inside?.id, "fernsehturm");
   assert.equal(host.inside?.floor, 2);
-  assert.ok(!host.offstage);
   const tech = locate("fernsehturm", "thomas-weber");
+  assert.ok(!tech.offstage);
   assert.equal(tech.inside?.id, "fernsehturm");
   assert.equal(tech.inside?.floor, 1);
   // A resident visiting for coffee gets an indoor spot on Floor 2 (207 m), not outside on the street.
   const guest = locate("fernsehturm", "lukas-hoffmann");
+  assert.ok(!guest.offstage && !guest.outside);
   assert.equal(guest.inside?.id, "fernsehturm");
   assert.equal(guest.inside?.floor, 2);
-  assert.ok(!guest.offstage && !guest.outside);
   assert.ok(Math.abs((guest.at?.[1] ?? 0) * CITY_UNIT - 207) < 1.5, "guest stands at 207 m Sphere cafe");
 });
 
