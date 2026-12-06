@@ -18,8 +18,8 @@ const RED_REACH = 1.5, RED_PEAK = 90, RED_OUT = 0.45, RED_STEP = 0.6;
 export const LAMP_HEAD = 1.5, RED_WINDOW = 0.85;
 const RED_SOURCE_STEP = 1.3, LAMP_SOURCE = 255, RED_SOURCE = 170, SOURCE_REACH = 0.8;
 
-/** The baked light of the map's lamps and of the red-light fronts (building index to outline edge indices). */
-export function bakeLight(map: CityMap, red: ReadonlyMap<number, ReadonlySet<number>>): LightMap {
+/** The baked light of the map's lamps and of the red-light fronts, yielded in small chunks so large maps never stall a frame. */
+export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, ReadonlySet<number>>): Generator<void, LightMap> {
   const [l, r, n, f] = map.bounds;
   const width = Math.max(1, Math.ceil((r - l) / LIGHT_TEXEL) + 1), height = Math.max(1, Math.ceil((f - n) / LIGHT_TEXEL) + 1);
   const data = new Uint8Array(width * height * 4);
@@ -34,13 +34,17 @@ export function bakeLight(map: CityMap, red: ReadonlyMap<number, ReadonlySet<num
         data[at] = Math.min(255, data[at]! + Math.round(peak * (1 - d) * (1 - d)));
       }
   };
+  let ops = 0;
   for (const item of map.furniture) {
     if (item.kind !== "lamp") continue;
     splat(item.at[0], item.at[1], LAMP_REACH, LAMP_PEAK, 0);
     splat(item.at[0], item.at[1], SOURCE_REACH, LAMP_SOURCE, 2);
+    if (++ops % 1200 === 0) yield;
   }
   // The lamps hung under the train sheds light their platforms and the trains alongside, wider than a street lamp.
   for (const frame of shedFrames(map)) for (const { at: [x, z] } of shedLamps(map, frame)) splat(x, z, SHED_REACH, LAMP_PEAK, 0);
+  if (red.size) yield;
+  let redCount = 0;
   for (const [index, edges] of red) {
     const ring = map.buildings[index]?.rings[0];
     if (!ring) continue;
@@ -60,6 +64,7 @@ export function bakeLight(map: CityMap, red: ReadonlyMap<number, ReadonlySet<num
         splat(a[0] + dx * t, a[1] + dz * t, SOURCE_REACH, RED_SOURCE, 3);
       }
     }
+    if (++redCount % 100 === 0) yield;
   }
   // Florence's signature night light: warm golden-amber monumental grazing and Arno embankment reflections.
   const florence = map.city === "florence";
@@ -96,10 +101,23 @@ export function bakeLight(map: CityMap, red: ReadonlyMap<number, ReadonlySet<num
     }
   }
   // Texel i holds the light at l + i texels, so the texture's edge lies half a texel further out.
-  const half = LIGHT_TEXEL / 2, paris = map.city === "paris";
+  const half = LIGHT_TEXEL / 2;
+  const accent: readonly [number, number, number] | undefined = florence
+    ? [0.95, 0.68, 0.22]
+    : map.city === "paris" ? [0.95, 0.68, 0.30]
+    : map.city === "berlin" ? [1.0, 0.80, 0.44] : undefined;
   return {
     width, height, data, frame: [l - half, n - half, width * LIGHT_TEXEL, height * LIGHT_TEXEL], floor: GROUND_Y,
     sources: [LAMP_HEAD, RED_WINDOW],
-    ...(florence ? { accent: [0.95, 0.68, 0.22] as const } : paris ? { accent: [0.95, 0.68, 0.30] as const } : {}),
+    ...(accent && { accent }),
   };
+}
+
+/** The baked light of the map's lamps and of the red-light fronts (building index to outline edge indices). */
+export function bakeLight(map: CityMap, red: ReadonlyMap<number, ReadonlySet<number>>): LightMap {
+  const steps = bakeLightInSteps(map, red);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
 }

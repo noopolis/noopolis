@@ -29,6 +29,9 @@ const REAL: Record<TrainModel, { cab: number; middle: number; cars: number; heig
   "sncf-tgv-duplex": { cab: 22.15, middle: 19.49, cars: 10, height: 4.3, width: 2.9 },
   "sncf-regio2n": { cab: 15.8, middle: 13.07, cars: 8, height: 4.32, width: 2.99 },
   "ratp-mi09": { cab: 22.4, middle: 22.4, cars: 5, height: 4.32, width: 2.9 },
+  "sbahn-br481": { cab: 18.4, middle: 18.4, cars: 4, height: 3.59, width: 3.0 },
+  "odeg-desiro-hc": { cab: 26.23, middle: 26.4, cars: 4, height: 4.64, width: 2.82 },
+  "db-twindexx": { cab: 26.8, middle: 26.4, cars: 4, height: 4.63, width: 2.82 },
 };
 
 describe("train sets", () => {
@@ -56,7 +59,7 @@ describe("train sets", () => {
     expect(CITY_UNIT).toBe(2.4);
     expect((RAILWAY_PLATFORM_Y - TRACK_Y) * CITY_UNIT).toBeCloseTo(.76, 1);
     // The sprinter's floor is level with the platform; double-deck fleets have two window rows.
-    const doubleDeck = new Set<TrainModel>(["ns-virm", "fs-rock", "sncf-tgv-duplex", "sncf-regio2n", "ratp-mi09"]);
+    const doubleDeck = new Set<TrainModel>(["ns-virm", "fs-rock", "sncf-tgv-duplex", "sncf-regio2n", "ratp-mi09", "odeg-desiro-hc", "db-twindexx"]);
     expect(Math.abs(TRAIN_SETS["ns-sng"].floor - (RAILWAY_PLATFORM_Y - TRACK_Y) * CITY_UNIT)).toBeLessThan(.05);
     for (const model of trainModels) expect(TRAIN_SETS[model].rows, model).toHaveLength(doubleDeck.has(model) ? 2 : 1);
     expect(TRAIN_SETS["ns-sng"].articulated).toBe(true);
@@ -87,7 +90,8 @@ describe("train sets", () => {
 
   it("raise one pantograph to the contact wire", () => {
     for (const model of trainModels) {
-      const set = TRAIN_SETS[model], index = set.pantographs[0]!;
+      const set = TRAIN_SETS[model], index = set.pantographs[0];
+      if (index === undefined) continue;
       const [, y] = extent(trainCarMesh(model, carKind(set, index).role, "up"));
       expect(Math.abs(y[1] - CONTACT_WIRE), model).toBeLessThan(.05);
     }

@@ -12,6 +12,7 @@ import type { TransportKindId, VehicleModel } from "@noopolis/model";
 import { chrome, cream, glass, horse, plank, profile, strip, timber, tyres, wheel, type Pair } from "./vehicle-parts.ts";
 import { carriage, oxWagon } from "./period-vehicles.ts";
 import { atBus, sirioTram } from "./florence-vehicles.ts";
+import { doubleDeckerBus, yellowTram } from "./berlin-vehicles.ts";
 import {
   openAtBus, openBus, openCar, openRailcar, openSirioTram, vehicleCanopyMesh, vehicleSeats, vehicleSeatWorld,
   type EnclosedVehicleModel,
@@ -252,6 +253,8 @@ const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> =
   robot, cart, boat: (m) => { boat(m, false); }, sailboat: (m) => { boat(m, true); }, carriage,
   "at-bus": (m) => { atBus(m); }, "sirio-tram": (m) => { sirioTram(m); },
   "ox-wagon": (m, { mode }) => { oxWagon(m, mode === "train" || mode === "rail"); },
+  "double-decker-bus": (m) => { doubleDeckerBus(m); },
+  "yellow-tram": (m) => { yellowTram(m); },
   horse(m: MeshSink, style: Style): void { horse(m, 0); if (!style.bare) robot(m, style, -.10, .93, true); } };
 
 const openBuild: Readonly<Record<EnclosedVehicleModel, (m: MeshSink, style: Style) => void>> = {

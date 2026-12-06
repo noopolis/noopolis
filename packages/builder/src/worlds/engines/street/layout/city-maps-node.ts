@@ -3,9 +3,10 @@
 import { files as amsterdam } from "./city-map-files-amsterdam.ts";
 import { files as florence } from "./city-map-files-florence.ts";
 import { files as paris } from "./city-map-files-paris.ts";
+import { files as berlin } from "./city-map-files-berlin.ts";
 import type { CityMapFiles } from "./city-map-settled.ts";
 
-const files: Readonly<Record<string, CityMapFiles>> = { amsterdam, florence, paris };
+const files: Readonly<Record<string, CityMapFiles>> = { amsterdam, florence, paris, berlin };
 
 export const cityMapFiles = (id: string): CityMapFiles | undefined => files[id];
 export function loadCityMapFiles(id: string): Promise<CityMapFiles> {

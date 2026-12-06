@@ -25,14 +25,19 @@ const area = (ring: readonly Point2[]): number => {
 // The smallest rectangle around a ring with a side along one of its edges, counter-clockwise like the ring.
 function rectangle(ring: readonly Point2[]): { corners: Point2[]; size: number } | null {
   let best: { corners: Point2[]; size: number } | null = null;
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i]!, b = ring[(i + 1) % ring.length]!, length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const n = ring.length;
+  for (let i = 0; i < n; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % n]!, dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
     if (length < 1e-6) continue;
-    const ux = (b[0] - a[0]) / length, uz = (b[1] - a[1]) / length;
+    const ux = dx / length, uz = dz / length;
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-    for (const [x, z] of ring) {
+    for (let j = 0; j < n; j++) {
+      const p = ring[j]!, x = p[0], z = p[1];
       const u = x * ux + z * uz, v = -x * uz + z * ux;
-      [u0, u1, v0, v1] = [Math.min(u0, u), Math.max(u1, u), Math.min(v0, v), Math.max(v1, v)];
+      if (u < u0) u0 = u;
+      if (u > u1) u1 = u;
+      if (v < v0) v0 = v;
+      if (v > v1) v1 = v;
     }
     const size = (u1 - u0) * (v1 - v0);
     if (best && size >= best.size) continue;

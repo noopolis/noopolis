@@ -16,7 +16,7 @@ export const DETAIL_FROM = 6;
 const CEILING = GROUND_Y + 3.6;
 
 /** The detail level over an index of the map, which `index` hands over once built. */
-export function cityDetail(index: () => DetailIndex): TileLevel {
+export function cityDetail(index: () => DetailIndex, city?: string): TileLevel {
   return {
     size: TILE,
     from: DETAIL_FROM,
@@ -30,7 +30,7 @@ export function cityDetail(index: () => DetailIndex): TileLevel {
       const detail = index(), items = detail.items(column, row), sink = new BackdropSink(1 << 16), ground = new GroundSink(LAYERS);
       drawDetailRails(sink, detail, items);
       drawDetailWays(sink, ground, detail, items);
-      drawDetailFurniture(sink, ground, detail, items);
+      drawDetailFurniture(sink, ground, detail, items, city);
       return { flats: sink.result(), ...ground.result() };
     },
   };

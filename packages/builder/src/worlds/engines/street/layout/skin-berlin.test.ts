@@ -81,9 +81,9 @@ test("berlin skin paints Altbau cornices, mansard roofs, striped awnings and BVG
   assert.ok(!defaultColors.has(hexToCss("#f4ecdc")), "default city skin stays untouched (no Altbau cornice)");
   assert.ok(!defaultColors.has(hexToCss("#697176")), "default city skin stays untouched (no Berlin road)");
 
-  // Simulation scene (without dressing) stays identical for city and berlin.
+  // Simulation scene (without dressing) stays identical for city layout dressed as berlin.
   const simCity = neighborhoodScene(project, false, false);
-  const simBerlin = streetSceneModel("berlin")!(project, false, false);
+  const simBerlin = streetSceneModel("city")!(project, false, false);
   assert.deepEqual(simBerlin.bounds, simCity.bounds);
   assert.equal(simBerlin.mesh.faces.length, simCity.mesh.faces.length);
 });

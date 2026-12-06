@@ -13,7 +13,7 @@ import { skippedBuilding } from "./city-backdrop-buildings.ts";
 import { blockRing } from "./city-backdrop-blocks.ts";
 import { drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
 import { cityLandmarkTop } from "../layout/city-map-landmarks.ts";
-import { bakeLight } from "./city-backdrop-light.ts";
+import { bakeLightInSteps } from "./city-backdrop-light.ts";
 import type { GroundParts } from "./city-ground.ts";
 import { groundPalette } from "./city-ground-layers.ts";
 import { coverLookup, junctionsInSteps, type CoverAt } from "./city-ground-ways.ts";
@@ -191,7 +191,7 @@ export class BackdropIndex {
     yield;
     yield* detail.quaySteps();
     yield;
-    this.light = bakeLight(map, this.red);
+    this.light = yield* bakeLightInSteps(map, this.red);
   }
 }
 

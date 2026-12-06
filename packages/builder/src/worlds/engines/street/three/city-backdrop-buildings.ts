@@ -52,12 +52,14 @@ const FLORENCE_ROOF_FLAT = palette("#8c5e42", "#966545", "#82563e");
 const PARIS_STONE = palette("#cfc3a5", "#dac8b4", "#c8beaa", "#d4c5ab", "#a69684");
 const PARIS_PLASTER = palette("#c8beaa", "#cfc3a5", "#d4c5ab", "#bdb39f");
 const PARIS_BRICKS = palette("#b56b4e", "#a45d42", "#c18e5f", "#9c563b");
-const PARIS_CHURCH = palette("#cfc3a5", "#dac8b4", "#a69684");
-const PARIS_STATION = palette("#cfc3a5", "#d4c5ab");
-const PARIS_WORKS = palette("#a69684", "#8f877b", "#7d8794");
-const PARIS_BOATS = palette("#203a32", "#4a2528", "#262b30", "#24384c", "#1f332c");
-const PARIS_SLATES = palette("#4c5259", "#4b5159", "#5d6878", "#4f7d73");
-const PARIS_ZINC = palette("#7d8794", "#5d6878", "#6e747c", "#4c5259");
+const PARIS_CHURCH = palette("#cfc3a5", "#dac8b4", "#a69684"), PARIS_STATION = palette("#cfc3a5", "#d4c5ab");
+const PARIS_WORKS = palette("#a69684", "#8f877b", "#7d8794"), PARIS_BOATS = palette("#203a32", "#4a2528", "#262b30", "#24384c", "#1f332c");
+const PARIS_SLATES = palette("#4c5259", "#4b5159", "#5d6878", "#4f7d73"), PARIS_ZINC = palette("#7d8794", "#5d6878", "#6e747c", "#4c5259");
+// Berlin facade and roof palettes measured from docs/cities/berlin/colours.md.
+const BERLIN_ALTBAU = palette("#e3d8c3", "#d4bf96", "#c69e74", "#d9c6b0", "#b87a68", "#c2c7b8", "#e8e3d8");
+const BERLIN_PLATTEN = palette("#d2d0c8", "#c2c2bc", "#b6b8b5", "#cac6bc"), BERLIN_STONE = palette("#cfc7b4", "#beb5a0", "#d8d1c0", "#b3aa96");
+const BERLIN_CHURCH = palette("#8e4c3b", "#9e5c46", "#c7beaa"), BERLIN_WORKS = palette("#8a857e", "#76726c", "#9c968c"), BERLIN_STATION = palette("#8a959c");
+const BERLIN_ROOF_PITCH = palette("#9e523c", "#b05e42", "#785042", "#5d6268", "#597c6e"), BERLIN_ROOF_FLAT = palette("#6e7072", "#5d6064", "#7e7c78");
 // The ground storey's height in units and how dark a wall's foot is; gables only on houses under GABLE_AREA square units.
 const STOREY = 1.25, FOOT_SHADE = 0.72, GABLE_AREA = 140;
 // Mapped roof shapes a part draws as a ridge, and as a pyramid.
@@ -91,6 +93,17 @@ function wallColor(building: MapBuilding, seed: number, city = "amsterdam", size
     if (year >= 1600 && year < 1800 && seed % 5 === 0) return pick(PARIS_BRICKS, seed >>> 3);
     if ((year > 0 && year < 1850) || seed % 4 === 0) return pick(PARIS_PLASTER, seed >>> 3);
     return pick(PARIS_STONE, seed >>> 3);
+  }
+  if (city === "berlin") {
+    if (use === "houseboat") return pick(BOATS, seed);
+    if (use === "church") return pick(BERLIN_CHURCH, seed);
+    if (use === "station") return pick(BERLIN_STATION, seed);
+    if (use === "ruin") return pick(RUIN, seed);
+    if (use === "works") return pick(BERLIN_WORKS, seed);
+    if (use === "civic") return pick(BERLIN_STONE, seed >>> 1);
+    if (year >= 1960 && year <= 1990) return pick(BERLIN_PLATTEN, seed >>> 2);
+    if (year >= 1850 && year <= 1930) return pick(BERLIN_ALTBAU, seed >>> 3);
+    return seed % 3 === 0 ? pick(BERLIN_PLATTEN, seed >>> 2) : pick(BERLIN_ALTBAU, seed >>> 3);
   }
   if (use === "houseboat") return pick(BOATS, seed);
   if (use === "church") return pick(CHURCH, seed);
@@ -164,12 +177,14 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   const top = boat ? WATER_Y + Math.min(1.3, Math.max(0.7, building.top - building.base)) : GROUND_Y + Math.max(building.top, building.base + 0.4);
   const outer = building.rings[0] ?? [], size = Math.abs(area(outer));
   const spire = part && POINTED.has(building.roof) ? spireOf(outer, top, floor, size) : undefined;
-  const florence = city === "florence", paris = city === "paris";
+  const florence = city === "florence", paris = city === "paris", berlin = city === "berlin";
   const ridged = part ? RIDGED.has(building.roof)
     : florence
       ? (building.use === "house" || building.use === "shop" || building.use === "civic") && building.roof !== "flat" && size < 400
       : paris
         ? building.use === "house" && building.roof === "gabled" && size < GABLE_AREA
+        : berlin
+          ? building.use === "house" && RIDGED.has(building.roof) && size < GABLE_AREA
         : building.use === "house" && (building.roof === "unknown" || building.roof === "gabled") && size < GABLE_AREA;
   const gable = ridged && building.rings.length === 1 ? gableOf(outer, top, floor, part, florence && !part) : undefined;
   const lower = !boat && building.base === 0 && ["house", "shop", "works"].includes(outline.use);
@@ -180,6 +195,7 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
       : florence ? (gable || spire ? pick(FLORENCE_TERRACOTTA, seed >>> 5) : pick(FLORENCE_ROOF_FLAT, seed >>> 5))
         : paris ? (spire || building.use === "church" || building.use === "civic" || (gable && building.roof === "gabled")
           ? pick(PARIS_SLATES, seed >>> 5) : pick(PARIS_ZINC, seed >>> 5))
+        : berlin ? (gable || spire ? pick(BERLIN_ROOF_PITCH, seed >>> 5) : pick(BERLIN_ROOF_FLAT, seed >>> 5))
           : gable || spire ? pick(SLATES, seed >>> 5) : pick(FLATS, seed >>> 5),
     band: lower ? floor + STOREY : -Infinity,
   };
