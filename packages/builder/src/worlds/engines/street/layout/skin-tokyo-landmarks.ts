@@ -18,8 +18,8 @@ export interface TokyoCivicLook {
 }
 
 export const TOKYO_STATION_LOOK: TokyoStationLook = {
-  brick: "#a44633", granite: "#dcdbd6", slate: "#3d4047", copper: "#527971", glass: "#394854", lit: "#ffd399",
-  bronze: "#3b352d", gold: "#c9a24b", marble: "#e5e0d4",
+  brick: "#c44a32", granite: "#f2eee5", slate: "#424c59", copper: "#5ab3a0", glass: "#394854", lit: "#ffd99e",
+  bronze: "#3b352d", gold: "#d4ae52", marble: "#ece7dc",
   finish: {
     floors: { office: "#d4cec2", meeting: "#dfd9cc", reception: "#e6e1d6", breakroom: "#c8b393", hall: "#dcd6c8" },
     planks: "#9b8a76", hall: ["#e8e3d8", "#9f4b38"], tiles: "#e4dfd4", beams: "#544940",

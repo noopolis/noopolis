@@ -104,13 +104,15 @@
     "trains": {
       "from": [35.694, 139.768],
       "to": [35.671, 139.765],
-      "count": 4,
-      "headway": 110,
+      "count": 6,
+      "headway": 75,
       "rotations": [
         ["high-speed", "intercity", "high-speed", "sprinter"],
         ["sprinter", "intercity", "sprinter", "intercity"],
         ["intercity", "sprinter", "high-speed", "sprinter"],
-        ["high-speed", "sprinter", "intercity", "high-speed"]
+        ["high-speed", "sprinter", "intercity", "high-speed"],
+        ["sprinter", "high-speed", "sprinter", "intercity"],
+        ["intercity", "high-speed", "intercity", "sprinter"]
       ]
     }
   },

@@ -13,9 +13,9 @@ import { TOKYO_STATION_LOOK } from "./skin-tokyo-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 const m2u = (metres: number): number => metres / CITY_UNIT;
-const EAVE = GROUND_Y + m2u(17.5);
-const RIDGE = m2u(5.2);
-const DOME_TOP = GROUND_Y + m2u(45.5);
+const EAVE = GROUND_Y + m2u(20.5);
+const RIDGE = m2u(6.0);
+const DOME_TOP = GROUND_Y + m2u(49.5);
 
 function octagonalDome(m: CitySolids, cx: number, cz: number, r: number): void {
   const L = TOKYO_STATION_LOOK;
@@ -87,11 +87,14 @@ export function drawTokyoStation(m: CitySolids, _map: CityMap, b: MapBuilding): 
   hipRoof(m, rect(northS, southS, spineT0, spineT1), EAVE, RIDGE, L.slate);
 
   // Twin octagonal North and South Domes rising directly over the mapped octagonal rotunda bulges.
-  const domeR = Math.min(shortLen * 0.34, m2u(11.8));
+  const domeR = Math.min(shortLen * 0.36, m2u(13.2));
   for (const ds of [northS, southS]) {
     const [dx, dz] = at(ds, domeT);
     octagonalDome(m, dx, dz, domeR);
   }
+  // Bright white granite ridge crest along the Marunouchi slate mansard so the 335 m roofline reads from overview.
+  const [sx, sz] = at(midS, spineT);
+  m.box(sx, EAVE + RIDGE - 0.15, sz, southS - northS - domeR * 1.4, 0.34, 0.42, L.granite, Math.atan2(u[1], u[0]));
 
   // Central Imperial Entrance Pavilion with raised hipped roof, granite turrets and West-facing porte-cochere.
   const yaw = Math.atan2(u[1], u[0]), pavW = Math.min(longLen * 0.15, m2u(34)), pavD = (spineT1 - spineT0) * 1.15;

@@ -208,11 +208,15 @@ export function drawKabukiza(m: CitySolids, _map: CityMap, b: MapBuilding): numb
       hipRoof(m, rect(gs, gt, span * 0.22, depth * 0.24), eave + 0.15, m2u(4.0), L.roof);
     }
   }
-  // Central curved karahafu entrance porch with vermilion trim and indigo noren facing Harumi-dori.
+  // Central curved karahafu entrance porch with vermilion trim, indigo noren and lit gold-and-vermilion facade sign.
   const porchW = Math.min(span * 0.32, m2u(15)), porchD = m2u(4.4);
   const [ex, ez] = at(mainS, lo[1] - 0.35);
   m.box(ex, GROUND_Y, ez, Math.min(span * 0.3, m2u(14)), m2u(5.2), m2u(4.0), L.dial, yaw);
   m.box(ex, GROUND_Y + m2u(5.2), ez, porchW, 0.35, porchD, L.accent, yaw);
+  // Crisp illuminated theatre signboard mounted on the front facade above the porch (replaces painted rooftop text).
+  const [fx, fz] = at(mainS, lo[1] - 0.35 - porchD * 0.52);
+  m.box(fx, GROUND_Y + m2u(5.8), fz, Math.min(porchW * 0.72, m2u(9.6)), m2u(2.1), 0.22, L.accent, yaw);
+  m.box(fx, GROUND_Y + m2u(6.15), fz, Math.min(porchW * 0.64, m2u(8.6)), m2u(1.4), 0.28, illuminated(L.lit), yaw);
   hipRoof(m, rect(mainS, lo[1] - 0.35, porchW, porchD), GROUND_Y + m2u(5.55), m2u(2.8), L.roof);
   for (const e of edgesOf(ring)) {
     band(m, e, GROUND_Y + m2u(4.2), 0.24, 0.28, L.roof);
