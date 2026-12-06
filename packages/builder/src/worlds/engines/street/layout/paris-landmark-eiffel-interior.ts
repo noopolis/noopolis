@@ -86,7 +86,7 @@ export function eiffelFixtures(frame: PlaceFrame): FloorFixtures[] {
 }
 
 export const EIFFEL_LIFTS: readonly VerticalLink[] = [
-  { id: "tower-lift", kind: "lift", floors: [0, 1, 2, 3], at: [0, 0], rideSeconds: EIFFEL_LIFT_SECONDS, capacity: EIFFEL_LIFT_CAPACITY },
+  { id: "tower-lift", kind: "lift", floors: [0, 1, 2, 3], at: [0, 0], rideSeconds: EIFFEL_LIFT_SECONDS, capacity: EIFFEL_LIFT_CAPACITY, allStops: true },
 ];
 
 const SPARES: readonly (readonly (readonly [string, string])[])[] = [

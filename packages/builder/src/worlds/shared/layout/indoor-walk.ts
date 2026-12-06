@@ -216,7 +216,13 @@ function framed(inner: (entrance: Point3) => IndoorRouter, entrance: Point3, fra
       const pose = route(progress, streetScale);
       return { ...pose, at: toWorld(frame, pose.at), heading: headingToWorld(frame, pose.heading) };
     };
-    along.legs = route.legs.map((leg) => ({ ...leg, a: node(leg.a), b: node(leg.b), heading: headingToWorld(frame, leg.heading) }));
+    along.legs = route.legs.map((leg) => ({
+      ...leg,
+      a: node(leg.a),
+      b: node(leg.b),
+      heading: headingToWorld(frame, leg.heading),
+      ...(leg.liftStops && { liftStops: leg.liftStops.map((s) => ({ ...s, at: world(s.at) })) }),
+    }));
     along.observed = (at: Pose4, streetScale?: number, insideTrip?: boolean): WalkPose | undefined => {
       const [x, y, z] = toPlan(frame, at), pose = route.observed([x, y, z, at[3]], streetScale, insideTrip);
       return pose && { ...pose, at: [at[0], at[1], at[2]], heading: at[3] };
@@ -277,7 +283,7 @@ function planWalk(building: { id: string; entrance: Point3 }, readFloor: (index:
           const enter: WalkNode = { at: [riding.lift.at[0], fromFloor.base, riding.lift.at[2]], floor: f, scale: fromFloor.sy, surface: "lift" };
           const leave: WalkNode = { at: [targetLift.at[0], toFloor.base, targetLift.at[2]], floor: riding.toFloor, scale: toFloor.sy, surface: "lift" };
           connect(enter);
-          const stops = riding.lift.floors.length > 2
+          const stops = riding.lift.allStops && riding.lift.floors.length > 2
             ? riding.lift.floors.map((sf) => {
               const fl = readFloor(sf);
               const lf = fl.lifts?.find((l) => l.id === riding.lift.id) ?? riding.lift;
