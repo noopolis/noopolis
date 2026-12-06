@@ -1,30 +1,9 @@
 // Researched operator timetable metadata per city for scripts/city-transit-bake.ts.
 // Sources and service details are documented in docs/cities/<id>/transit.md.
-import type { BakedTransitHeadway, BakedTransitMode } from "../src/worlds/engines/street/layout/city-transit-format.ts";
+import type { CityLineTimetable } from "./city-transit-timetable-types.ts";
 import { PARIS_TIMETABLES } from "./city-transit-timetables-paris.ts";
 
-export interface CityLineTimetable {
-  /** OSM route tag(s) to match (e.g. ["light_rail", "train"] or ["tram"]). */
-  osmRoutes: readonly string[];
-  /** OSM route `ref` tag (e.g. "S5", "U6", "M1", "100", "2"). */
-  ref: string;
-  /** Stable slug id for the baked line (e.g. "s5", "u6", "m1", "bus-100", "tram-2"). */
-  id: string;
-  /** Display name (e.g. "S5 Stadtbahn", "Tram 2"). */
-  name: string;
-  mode: BakedTransitMode;
-  colour: string;
-  operator: string;
-  underground?: boolean;
-  headway: BakedTransitHeadway;
-  dwellSeconds: number;
-  hours: { from: string; to: string };
-  speedKmh: number;
-  capacity: number;
-  vehicleModel: string;
-  /** Optional stop substring selecting a specific in-extent run when a route crosses the map twice. */
-  preferStop?: string;
-}
+export type { CityLineTimetable };
 
 export const CITY_TIMETABLES: Readonly<Record<string, readonly CityLineTimetable[]>> = {
   berlin: [
