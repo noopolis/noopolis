@@ -207,7 +207,7 @@ export function RoutineDayView({ day, comparison, currentMinute, editableTrips }
             const isNow = index === nowIndex;
             const span = Math.max(1, block.endMinute - block.startMinute);
             const rawPct = isNow ? ((currentMinute - block.startMinute) / span) * 100 : 0;
-            const nowTopPct = Math.max(16, Math.min(86, Math.round(rawPct)));
+            const nowTopPct = Math.max(38, Math.min(68, Math.round(rawPct)));
             const inlineEvents = specialList.filter(
               (ev) => ev.startMinute !== undefined && ev.startMinute >= block.startMinute && ev.startMinute < block.endMinute,
             );
