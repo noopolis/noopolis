@@ -12,6 +12,7 @@ describe("baked city transit networks", () => {
     ["amsterdam", ["2", "4", "5", "12", "14", "17", "19", "52", "53", "54", "18", "22", "42"]],
     ["florence", ["T1", "T2", "C1", "C2", "C3", "C4", "6", "11", "14", "23"]],
     ["paris", ["1", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "A", "B", "C", "38", "42", "63", "69", "72", "96"]],
+    ["tokyo", ["JY", "JK", "JC", "JB", "JO", "G", "M", "H", "T", "C", "Y", "Z", "A", "I", "S"]],
   ] as const) {
     it(`${id} decodes its baked OSM transit lines cleanly`, () => {
       const raw = cityMapFiles(id)?.transit;
@@ -42,6 +43,11 @@ describe("baked city transit networks", () => {
             return !idx.near([(a[0] + p[0]) / 2, (a[1] + p[1]) / 2], 3);
           }).length;
           expect(off, `${id}/${line.id} off mapped tracks`).toBe(0);
+        }
+        if (id === "tokyo" && line.mode === "subway") {
+          for (const stop of line.stops) {
+            expect(stop.entrance, `tokyo/${line.id}/${stop.id} has street entrance`).toBeDefined();
+          }
         }
       }
     });
@@ -85,7 +91,7 @@ describe("baked city transit networks", () => {
     expect(transit.entrances?.some((e) => /châtelet - les halles/i.test(e.name) && e.mode === "train")).toBe(true);
   });
 
-  it("unconverted cities have no transit.json yet", () => {
-    expect(cityTransit("tokyo")).toBeUndefined();
+  it("unknown cities have no transit.json", () => {
+    expect(cityTransit("unknown")).toBeUndefined();
   });
 });

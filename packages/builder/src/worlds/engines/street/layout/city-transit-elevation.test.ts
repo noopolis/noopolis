@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { compileProject, validateSociety } from "@noopolis/model";
-import { amsterdamSociety, berlinSociety, parisSociety } from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety, berlinSociety, parisSociety, tokyoSociety } from "../../../../simulation/catalog/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { findHauptbahnhof, HBF_STADTBAHN_Y } from "./berlin-landmark-hauptbahnhof-frame.ts";
 import { cityMap } from "./city-map-data.ts";
@@ -172,6 +172,64 @@ test("Paris Metro 6 and Metro 5 ride unified metro viaducts with ramps while oth
   for (const stop of bus69.stops) {
     for (const wp of stop.path) {
       assert.equal(wp[2], ROAD_Y, `RATP Bus 69 stays at ROAD_Y (${ROAD_Y})`);
+    }
+  }
+});
+
+test("Tokyo elevated JR lines ride the +7.2 m viaduct, ramp at Ochanomizu and keep underground lines hidden", () => {
+  const files = compileProject(validateSociety(tokyoSociety()), liveSessionFiles);
+  const world = parse(String(files["preview/Simfile"])) as { services?: Record<string, ServiceDef> };
+  const map = cityMap("tokyo");
+  const elev = cityRailElevation(map);
+  const solidViaduct = map.buildings.filter((b) => !b.hidden && !b.outline && !grandStation(b) && (b.base ?? 0) <= 1.5);
+
+  for (const serviceId of ["line-jr-jy", "line-jr-jk", "line-jr-jc", "line-jr-jb"]) {
+    const svc = world.services?.[serviceId];
+    assert.ok(svc, `missing ${serviceId}`);
+    let minY = Infinity, maxY = 0;
+    let clips = 0;
+    for (const stop of svc.stops) {
+      for (let i = 0; i + 1 < stop.path.length; i++) {
+        const a = stop.path[i]!, b = stop.path[i + 1]!;
+        const dist = Math.hypot((b[1] ?? 0) - (a[1] ?? 0), (b[3] ?? 0) - (a[3] ?? 0));
+        const steps = Math.max(1, Math.ceil(dist / 2));
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          const x = (a[1] ?? 0) * (1 - t) + (b[1] ?? 0) * t;
+          const y = (a[2] ?? 0) * (1 - t) + (b[2] ?? 0) * t;
+          const z = (a[3] ?? 0) * (1 - t) + (b[3] ?? 0) * t;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          for (const bld of solidViaduct) {
+            const [l, r, n, f] = bld.box;
+            if (x < l || x > r || z < n || z > f) continue;
+            const drawnTop = GROUND_Y + Math.min(bld.top, elev.buildingCap(bld.index) ?? bld.top);
+            if (drawnTop > TRACK_Y && pointInRing([x, z], bld.rings[0] ?? []) && y < drawnTop) {
+              clips++;
+            }
+          }
+        }
+      }
+    }
+    assert.ok(Math.abs(maxY - VIADUCT_TRACK_Y) < 0.05, `${serviceId} rides at VIADUCT_TRACK_Y (maxY=${maxY.toFixed(2)})`);
+    assert.ok(minY >= TRACK_Y - 0.05, `${serviceId} never dips below TRACK_Y (minY=${minY.toFixed(2)})`);
+    assert.equal(clips, 0, `${serviceId} has ${clips} samples clipping through drawn viaduct buildings`);
+  }
+
+  for (const serviceId of ["line-jr-jc", "line-jr-jb"]) {
+    const svc = world.services?.[serviceId]!;
+    const ochanomizu = svc.stops.find((s) => s.id === "ochanomizu");
+    assert.ok(ochanomizu, `${serviceId} stops at ochanomizu`);
+    assert.equal(ochanomizu.path[0]?.[2], TRACK_Y, `${serviceId} reaches Ochanomizu at ground TRACK_Y`);
+  }
+
+  for (const serviceId of ["line-jr-jo", "line-metro-g", "line-metro-m", "line-metro-h", "line-metro-t", "line-metro-c", "line-metro-y", "line-metro-z", "line-toei-a", "line-toei-i", "line-toei-s"]) {
+    const svc = world.services?.[serviceId];
+    assert.ok(svc, `missing ${serviceId}`);
+    for (const stop of svc.stops) {
+      for (const wp of stop.path) {
+        assert.ok((wp[2] ?? 0) < 0, `${serviceId} stays underground (y=${wp[2]})`);
+      }
     }
   }
 });
