@@ -40,6 +40,38 @@ export function rainSecondsPerTick(minutesPerTick: number | undefined, speed: nu
   return (stepIntervalMs(minutesPerTick, speed) / 1000) * rainTimeRate(speed);
 }
 
+// Cloud animation rate in cloud-seconds per real second:
+// 1.0x at real time (true physical wind and cumulus lifetime), proportional below 1x,
+// and logarithmically compressed and capped at 6x above 1x so fast-forward never turns frantic.
+export function cloudTimeRate(speed: number): number {
+  const rate = validSpeed(speed) ?? REAL_TIME_SPEED;
+  return rate <= 1 ? rate : Math.min(6, 1 + Math.log2(rate) * 0.6);
+}
+
+// Cloud-seconds elapsed across one simulation tick at the given playback speed.
+export function cloudSecondsPerTick(minutesPerTick: number | undefined, speed: number): number {
+  return (stepIntervalMs(minutesPerTick, speed) / 1000) * cloudTimeRate(speed);
+}
+
+export interface WeatherTiming {
+  tickSeconds: number;
+  rainSecPerTick: number;
+  cloudSecPerTick: number;
+}
+
+// Sim seconds and speed-decoupled rain/cloud seconds per tick for live playback.
+export function weatherTiming(minutesPerTick: number | undefined, speed: number): WeatherTiming {
+  const tickSeconds = typeof minutesPerTick === "number" && Number.isFinite(minutesPerTick) && minutesPerTick > 0
+    ? minutesPerTick * 60
+    : 1;
+  const stepSec = stepIntervalMs(minutesPerTick, speed) / 1000;
+  return {
+    tickSeconds,
+    rainSecPerTick: stepSec * rainTimeRate(speed),
+    cloudSecPerTick: stepSec * cloudTimeRate(speed),
+  };
+}
+
 // Returns sorted speed choices, including any custom simulation override.
 export function speedOptions(currentSpeed: number): number[] {
   const set = new Set<number>(SPEED_PRESETS);

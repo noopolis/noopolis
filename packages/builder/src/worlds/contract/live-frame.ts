@@ -70,7 +70,7 @@ export interface NormalizedLiveFrame {
   physicalWalk?: true;
   localMinute?: number;
   renderTick: number;
-  rainTime?: number;
+  rainTime?: number; cloudSecPerTick?: number; tickSeconds?: number; skyEpoch?: number;
   loop: number;
   trafficDistance: number | undefined;
   agents: LiveAgent[];
@@ -203,7 +203,7 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
     ...(frame.physicalWalk ? { physicalWalk: true } : {}),
     ...(num(frame.localMinute) ? { localMinute: wrap(frame.localMinute, 1440) } : {}),
     renderTick: num(frame.renderTick) ? frame.renderTick : num(frame.tick) && frame.tick ? frame.tick : 0,
-    ...(num(frame.rainTime) ? { rainTime: frame.rainTime } : {}),
+    ...(num(frame.rainTime) ? { rainTime: frame.rainTime } : {}), ...(num(frame.cloudSecPerTick) ? { cloudSecPerTick: frame.cloudSecPerTick } : {}), ...(num(frame.tickSeconds) ? { tickSeconds: frame.tickSeconds } : {}), ...(num(frame.skyEpoch) ? { skyEpoch: frame.skyEpoch } : {}),
     loop: num(frame.loop) ? frame.loop : 0,
     trafficDistance: num(frame.trafficDistance) ? frame.trafficDistance : undefined,
     agents, ...(crowd ? { crowd } : {}), ...(Array.isArray(frame.vehicles) ? { vehicles: frame.vehicles } : {}),

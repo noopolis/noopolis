@@ -10,7 +10,7 @@ import { skins } from "../../worlds/contract/index.ts";
 import { LawPanel, lawLogLine, type LawEntry } from "./LawPanel.tsx";
 import { LiveSettings } from "./LiveSettings.tsx";
 import { SessionActivitySidebar, type SessionActivitySavedState } from "./SessionActivitySidebar.tsx";
-import { defaultPlaybackSpeed, rainSecondsPerTick, stepIntervalMs, targetTickForTime } from "./live-speed.ts";
+import { defaultPlaybackSpeed, stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
 import { afterLayers, LoadProgress, trackLayer, worldsSettled } from "../shared/index.ts";
 import { enrichLiveFrame, recordLiveFrame } from "../inspector/agent-pov.ts";
 import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
@@ -83,7 +83,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   };
   const recorder = React.useRef<Worker | null>(null);
   const [recording, setRecording] = React.useState(false);
-  const frameRef = React.useRef<Frame | null>(null), previousFrame = React.useRef<Frame | null>(null), stepSentAt = React.useRef(0);
+  const frameRef = React.useRef<Frame | null>(null), previousFrame = React.useRef<Frame | null>(null), stepSentAt = React.useRef(0), skyEpoch = React.useRef(0);
   const playback = React.useRef<Playback>({});
   const roads = React.useRef<{ edits: FrameRoadEdits; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], preview: null });
   const panelRef = React.useRef<HTMLElement | null>(null);
@@ -124,7 +124,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const setActivity = (open: boolean): void => { if (open) setPanel(""); if (onActivityChange) onActivityChange(open); else setLocalActivity(open); };
   const togglePanel = (next: "settings" | "laws"): void => { if (showActivity) setActivity(false); setPanel(panel === next ? "" : next); };
   const stepMs = stepIntervalMs(prepared?.input?.minutesPerTick, speed);
-  const rainSecPerTick = rainSecondsPerTick(prepared?.input?.minutesPerTick, speed);
+  const timing = weatherTiming(prepared?.input?.minutesPerTick, speed);
   const [entries, setEntries] = React.useState<LogLine[]>([]);
   const [laws, setLaws] = React.useState<LawEntry[]>([]);
   const trigger = React.useRef<HTMLButtonElement>(null), settingsTrigger = React.useRef<HTMLButtonElement>(null), heading = React.useRef<HTMLHeadingElement>(null);
@@ -145,8 +145,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   }, [target]);
   function show(frame: LiveFrame | null | undefined, animate?: boolean): void {
     if (!frame) { handle.current?.setLiveFrame(null, animate); return; }
-    const preview = roads.current.preview, rainTime = (frame.renderTick ?? frame.tick) * rainSecPerTick;
-    handle.current?.setLiveFrame(preview ? { ...frame, ...preview, rainTime } : { ...frame, rainTime }, animate);
+    const preview = roads.current.preview, rt = frame.renderTick ?? frame.tick;
+    handle.current?.setLiveFrame({ ...frame, ...preview, rainTime: rt * timing.rainSecPerTick, cloudSecPerTick: timing.cloudSecPerTick, tickSeconds: timing.tickSeconds, skyEpoch: skyEpoch.current }, animate);
   }
   React.useEffect(() => {
     setOutput(null); setError(""); setEntries([]); setLaws([]); previousFrame.current = null; frameRef.current = null; playback.current = {};
@@ -192,10 +192,9 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         if (!data.frame.daylight && Number.isFinite(data.localMinute)) data.frame = { ...data.frame, localMinute: data.localMinute ?? 0 };
         const design = projectRef.current, tick = data.frame.tick;
         data.frame = enrichLiveFrame(design, data.frame, input.settings.anchors);
-        const prevTick = frameRef.current?.tick ?? -1;
-        previousFrame.current = data.sought ? null : frameRef.current;
-        frameRef.current = data.frame;
-        const resetLog = tick === 0 || (!!data.sought && tick < prevTick);
+        const prevTick = frameRef.current?.tick ?? -1, resetLog = tick === 0 || (!!data.sought && tick < prevTick);
+        previousFrame.current = data.sought ? null : frameRef.current; frameRef.current = data.frame;
+        if (data.sought || tick === 0 || tick < prevTick) skyEpoch.current++;
         // Law changes are world.act events in the ledger; the history keeps every one, the log its line.
         const passed = data.events.flatMap((e): LawEntry[] => { const law = civicEventOf(design, e); return law ? [{ tick, event: law }] : []; });
         const time = frameTime(data, input);

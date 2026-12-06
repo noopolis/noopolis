@@ -11,6 +11,8 @@ import { streetServices } from "../../worlds/engines/street/three/street-movemen
 import {
   REAL_TIME_SPEED,
   TIME_JUMP_PRESETS,
+  cloudSecondsPerTick,
+  cloudTimeRate,
   defaultPlaybackSpeed,
   formatSpeedOption,
   parseTimeInput,
@@ -19,6 +21,7 @@ import {
   speedOptions,
   stepIntervalMs,
   targetTickForTime,
+  weatherTiming,
 } from "./live-speed.ts";
 
 test("live playback defaults to real time (1s/s) when simulation specifies no speed override", () => {
@@ -124,6 +127,23 @@ test("rain time scales to 1.0s/s at 1x real time and stays bounded at high playb
   assert.equal(rainSecondsPerTick(5 / 60, 1), 5);
   assert.ok(rainTimeRate(60) > 2 && rainTimeRate(60) < 4);
   assert.ok(rainTimeRate(300) > 3 && rainTimeRate(300) < 4.5);
+});
+
+test("cloud time matches real time at 1x, scales smoothly below 1x, and caps at 6x for fast-forward", () => {
+  assert.equal(cloudTimeRate(1), 1);
+  assert.equal(cloudTimeRate(0.5), 0.5);
+  assert.equal(cloudSecondsPerTick(5 / 60, 1), 5);
+  assert.equal(cloudSecondsPerTick(5 / 60, 0.5), 5);
+  assert.ok(cloudTimeRate(10) > 2 && cloudTimeRate(10) < 4);
+  assert.ok(cloudTimeRate(60) > 4 && cloudTimeRate(60) < 5.5);
+  assert.ok(cloudTimeRate(300) > 5 && cloudTimeRate(300) <= 6);
+  assert.equal(cloudTimeRate(1000), 6);
+  const timing300 = weatherTiming(5 / 60, 300);
+  assert.equal(timing300.tickSeconds, 5);
+  assert.equal(timing300.rainSecPerTick, rainSecondsPerTick(5 / 60, 300));
+  assert.equal(timing300.cloudSecPerTick, cloudSecondsPerTick(5 / 60, 300));
+  // At 300x (60 ticks per real second), total cloud-seconds per real second stays capped <= 6.
+  assert.ok(timing300.cloudSecPerTick * 60 <= 6 && timing300.cloudSecPerTick * 60 > 5);
 });
 
 test("active Canal Ward buses depart promptly and interpolate smoothly frame-by-frame at 1x real time", async () => {

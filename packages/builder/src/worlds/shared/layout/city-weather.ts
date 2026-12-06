@@ -27,6 +27,9 @@ export interface WeatherFrame {
   weather?: WeatherState | null | undefined;
   renderTick?: number | undefined;
   rainTime?: number | undefined;
+  cloudSecPerTick?: number | undefined;
+  tickSeconds?: number | undefined;
+  skyEpoch?: number | undefined;
   tick?: number | undefined;
   daylight?: { light?: number | undefined } | null | undefined;
   sun?: SunLight | undefined;
@@ -126,7 +129,7 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
     const k = ease(t, w, light);
     eased.solar = frame.sun;
     sky ??= createSky(scene, unit);
-    result.sky = sky.update(t, eased, w, k);
+    result.sky = sky.update(t, eased, w, k, frame.tickSeconds, frame.cloudSecPerTick, frame.skyEpoch);
     const map = sky.map, wind = gusting(w, rainT), angle = w.direction * Math.PI / 180, wx = Math.sin(angle), wz = -Math.cos(angle);
     const raining = map.maxRain >= .015, wet = map.maxWet;
     if (raining) rain ??= rainField(scene, seeded(seed + "/rain"), unit);

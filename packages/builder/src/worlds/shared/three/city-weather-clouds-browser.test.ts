@@ -42,7 +42,7 @@ function alphaAt(sky, x, z) {
   const p = view.project([x, sky.cloudBase + sky.cloudDepth * .3, z]), i = Math.round(p.x), j = Math.round(p.y);
   return i < 0 || j < 0 || i >= w || j >= h ? NaN : pixels[((h - 1 - j) * w + i) * 4 + 3] / 255;
 }
-window.look = (weather, t = 20, fresh = true) => {
+window.look = (weather, t = 200, fresh = true) => {
   if (fresh) forecast = createCityWeather(city);
   const s = draw(weather, t), gl = renderer.getContext();
   gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
@@ -79,7 +79,7 @@ async function open(t: TestContext) {
   t.onTestFinished(() => assert.deepEqual(errors, []));
   await page.setContent(`<!doctype html><html><body style="margin:0"><canvas style="width:${size.width}px;height:${size.height}px"></canvas></body></html>`);
   await page.addScriptTag({ content: bundle.outputFiles[0]?.text ?? "" });
-  return (weather: object, t = 20, fresh = true): Promise<Look> =>
+  return (weather: object, t = 200, fresh = true): Promise<Look> =>
     page.evaluate(([w, at, f]) => (window as unknown as { look(w: object, t: number, f: boolean): Look }).look(w, at, f), [weather, t, fresh] as const);
 }
 
