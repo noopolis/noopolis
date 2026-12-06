@@ -1,17 +1,13 @@
-// Interior fixture builders for the 8 bespoke Berlin landmarks, all placed in the PlaceFrame's plan coordinates
+// Interior fixture builders for bespoke Berlin landmarks, all placed in the PlaceFrame's plan coordinates
 // and guarded against courtyards and outer walls so every floor remains walkable.
 import { citySolids, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { clipRing, earClip, inFootprint, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import { toPlan, type FloorFixtures, type PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
 import { lathe } from "./amsterdam-landmark-kit.ts";
-import type { CityMap, MapBuilding } from "./city-map-data.ts";
-import { stationFixtures } from "./city-map-station.ts";
 import { BERLIN_PALETTE as P } from "./skin-berlin-landmarks.ts";
-import type { Point2, Point3 } from "./street-path-types.ts";
-import type { StreetRoom } from "./street-scene.ts";
+import type { Point3 } from "./street-path-types.ts";
 
 const FLOOR = .136, TAU = Math.PI * 2;
-const DB_BLUE = "#172957", GRANITE = "#d5d0c6";
 
 const inside = (frame: PlaceFrame, x: number, z: number, pad = .25): boolean =>
   [[0, 0], [pad, 0], [-pad, 0], [0, pad], [0, -pad]].every(([dx, dz]) => inFootprint([x + dx!, z + dz!], frame.rings));
@@ -215,62 +211,5 @@ export function konzerthausFixtures(frame: PlaceFrame): FloorFixtures[] {
   return [
     { faces: ground.faces, labels: [{ name: "Vestibül", at: [midX, .9, midZ] }] },
     { faces: hall.faces, labels: [{ name: "Großer Saal", at: [midX, 1.1, midZ] }, { name: "Konzertorgel", at: [stageX + 1.2, 2.9, midZ] }] },
-  ];
-}
-
-/** Berlin Hauptbahnhof: concourse galleries plus elevated Stadtbahn platforms, tracks and DB signage. */
-export function hauptbahnhofFixtures(map: CityMap, b: MapBuilding, frame: PlaceFrame, concourse: readonly StreetRoom[]): FloorFixtures[] {
-  const base = stationFixtures(map, b, frame, concourse);
-  const local = ([x, z]: Point2): Point2 => {
-    const [px, , pz] = toPlan(frame, [x, 0, z]);
-    return [px - frame.x, pz - frame.z];
-  };
-  const { midX, midZ, x0, x1 } = hallBox(frame);
-  const below = citySolids();
-  for (const f of base[0]?.faces ?? []) if (f.points.every(([px, , pz]) => inside(frame, px!, pz!, .05))) below.faces.push(f);
-  if (inside(frame, x0 + 2.5, midZ, .5)) below.box(x0 + 2.5, FLOOR, midZ, 1.2, .95, 3.2, DB_BLUE);
-
-  const above = citySolids();
-  for (const f of base[1]?.faces ?? []) if (f.points.every(([px, , pz]) => inside(frame, px!, pz!, .05))) above.faces.push(f);
-  const platTop = FLOOR + .36, bounds: [number, number, number, number] = [x0 - 2, x1 + 2, -Infinity, Infinity];
-  const labels = [...(base[1]?.labels ?? [])];
-  let idx = labels.length;
-  const [bl, br, bn, bf] = b.box;
-  const nearBox = (x: number, z: number): boolean => x >= bl - 2 && x <= br + 2 && z >= bn - 2 && z <= bf + 2;
-  for (const cover of map.cover) {
-    if (cover.kind !== "platform") continue;
-    const [cl, cr, cn, cf] = cover.box;
-    if (cr < bl - 2 || cl > br + 2 || cf < bn - 2 || cn > bf + 2 || ringArea(cover.rings[0] ?? []) < 50) continue;
-    const clipped = clipRing((cover.rings[0] ?? []).map(local), bounds);
-    if (clipped.length < 3) continue;
-    const tris = earClip(clipped).filter((tri) => tri.every(([tx, tz]) => inside(frame, tx!, tz!, .05)));
-    if (!tris.length) continue;
-    for (const tri of tris) above.face(tri.map(([x, z]): Point3 => [x, platTop, z]), GRANITE);
-    const [sx, sz] = tris[0]![0]!;
-    if (inside(frame, sx, sz, .2)) {
-      above.box(sx, platTop, sz, .12, 1.8, .12, P.steelDark);
-      above.box(sx, platTop + 1.65, sz, 2.4, .45, .2, DB_BLUE);
-      labels.push({ name: "Gleis " + (++idx + 10), at: [sx, platTop + 2.1, sz] });
-    }
-  }
-  if (!labels.length && inside(frame, midX, midZ, 1)) {
-    above.box(midX, platTop, midZ, Math.min(8, x1 - x0 - 2), .36, 1.8, GRANITE);
-    above.box(midX, platTop + 1.65, midZ, 2.4, .45, .2, DB_BLUE);
-    labels.push({ name: "Stadtbahnsteig", at: [midX, platTop + 2.1, midZ] });
-  }
-  for (const rail of map.rails) {
-    if (rail.kind !== "rail") continue;
-    for (let i = 0; i + 1 < rail.points.length; i++) {
-      const rp = rail.points[i]!, rq = rail.points[i + 1]!;
-      if (!nearBox(rp[0], rp[1]) && !nearBox(rq[0], rq[1])) continue;
-      const p = local(rp), q = local(rq);
-      if (!inside(frame, p[0], p[1], .05) || !inside(frame, q[0], q[1], .05)) continue;
-      const dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz);
-      if (len > .1) above.box((p[0] + q[0]) / 2, FLOOR + .02, (p[1] + q[1]) / 2, len, .05, .36, P.steelDark, Math.atan2(dz, dx));
-    }
-  }
-  return [
-    { faces: below.faces, labels: [{ name: "Reisezentrum", at: [x0 + 2.5, 1.2, midZ] }, { name: "Passage", at: [midX, .9, midZ] }] },
-    { faces: above.faces, labels },
   ];
 }

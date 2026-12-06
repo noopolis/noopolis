@@ -9,7 +9,8 @@ import { edgesOf } from "./amsterdam-landmark-kit.ts";
 import {
   HBF_BUEGEL_BRIDGE_BASE, HBF_BUEGEL_LEG, HBF_BUEGEL_OFFSET, HBF_BUEGEL_SPAN, HBF_BUEGEL_THICK, HBF_CANOPY_OUT,
   HBF_EW_CROWN, HBF_EW_EAVE, HBF_EW_HALF_W, HBF_EW_LEN, HBF_NS_CROWN, HBF_NS_EAVE, HBF_NS_HALF_W, HBF_NS_LEN,
-  HBF_PLAT_TOP_Y, HBF_STADTBAHN_Y, HBF_TOP, hauptbahnhofFrame, hauptbahnhofSkip, hbfMetres, type HbfFrame,
+  HBF_PLAT_TOP_Y, HBF_STADTBAHN_Y, HBF_TOP, hauptbahnhofFrame, hauptbahnhofSkip, hauptbahnhofTrackElevation,
+  hauptbahnhofVaultFrames, hbfMetres, type HbfFrame,
 } from "./berlin-landmark-hauptbahnhof-frame.ts";
 import { hauptbahnhofPlan } from "./berlin-landmark-hauptbahnhof-interior.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
@@ -343,5 +344,7 @@ export const HAUPTBAHNHOF: MapLandmark = {
   noRoofName: true,
   draw: drawHauptbahnhof,
   skip: hauptbahnhofSkip,
+  sheds: hauptbahnhofVaultFrames,
+  trackElevation: (map, b, x, z) => hauptbahnhofTrackElevation(map, x, z, b),
   plan: hauptbahnhofPlan,
 };
