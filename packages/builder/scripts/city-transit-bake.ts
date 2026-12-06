@@ -321,8 +321,8 @@ const output: CityTransitFile = {
 const json = JSON.stringify(output, null, 2) + "\n";
 await writeFile(new URL("transit.json", folder), json);
 
-// Sync the lightweight line metadata (without coordinates or polylines) into city.json's `transport.lines`
-// so societies and browsers know the city's lines synchronously before loading the heavy map chunk.
+// Sync the lightweight line metadata (without stops or polylines; those live in transit.json) into
+// city.json's `transport.lines` so societies know the city's lines synchronously without bloating the bundle.
 const cityJsonUrl = new URL("city.json", folder);
 const cityRaw = JSON.parse(await readFile(cityJsonUrl, "utf8")) as Record<string, unknown>;
 const transportRaw = (cityRaw["transport"] ?? {}) as Record<string, unknown>;
@@ -333,7 +333,6 @@ transportRaw["lines"] = bakedLines.map((line) => ({
   mode: line.mode,
   colour: line.colour,
   ...(line.operator ? { operator: line.operator } : {}),
-  stops: line.stops.map(({ id: stopId, name: stopName }) => ({ id: stopId, name: stopName })),
   headway: line.headway,
   dwellSeconds: line.dwellSeconds,
   hours: line.hours,

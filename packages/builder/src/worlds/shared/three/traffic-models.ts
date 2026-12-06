@@ -336,8 +336,8 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     let body: TrafficBody | undefined;
     let riders: SeatedRider[] | undefined;
     const saddle = saddles[model];
-    const seats = isEnclosedVehicle(model) ? vehicleSeats(model) : undefined;
-    const occupants = isEnclosedVehicle(model) ? vehicleOccupants(model, pose, seats?.length || 16) : [];
+    const seats = !pose.underground && isEnclosedVehicle(model) ? vehicleSeats(model) : undefined;
+    const occupants = seats ? vehicleOccupants(model, pose, seats.length || 16) : [];
     if (mode === "walk") {
       const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
         ? pose.posture : "standing";
@@ -349,8 +349,9 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       const seat: Point = [ax + x * scale * turn[0], ay + (surface - robotSeatHeight) * scale, az + x * scale * turn[1]];
       body = { id: pose.driver || poseId, hardware, posture: "riding", at: seat, carrierMesh: template(model, mode, hardware, false, true) };
     } else if (seats?.length && occupants.length) {
-      riders = occupants.map((riderId, index): SeatedRider => {
-        const seat = seats[index % seats.length]!;
+      const visibleCount = Math.min(occupants.length, seats.length);
+      riders = occupants.slice(0, visibleCount).map((riderId, index): SeatedRider => {
+        const seat = seats[index]!;
         const riderHardware = robotHardware(riderId);
         return {
           id: riderId, hardware: riderHardware, posture: seat.posture, idle: true, heading,
@@ -359,7 +360,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
         };
       });
     }
-    const open = !!riders?.length || isTransitModel(model);
+    const open = !pose.underground && (!!riders?.length || isTransitModel(model));
     const stride = pose.stride;
     const gaitStep = typeof pose.step === "number" && Number.isFinite(pose.step)
       ? pose.step

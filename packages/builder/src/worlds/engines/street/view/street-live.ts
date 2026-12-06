@@ -276,7 +276,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       trains = scenery.cars;
       vehicleTraffic = [...visibleRides, ...fleet.poses(cars, residents), ...serviceBodies, ...ambient, ...scenery.poses];
       vehiclePoses.clear();
-      for (const item of vehicleTraffic) if (typeof item.vehicleId === "string" && (item.driver || item.service)) vehiclePoses.set(item.vehicleId, item);
+      for (const item of vehicleTraffic) if (typeof item.vehicleId === "string" && (item.driver || item.service) && !item.underground) vehiclePoses.set(item.vehicleId, item);
       const gap = poses.find(p => p["unrouted"]);
       missing = gap ? "No mapped " + gap.mode + " route from " + gap["from"] + " to " + gap["to"] : "";
     },

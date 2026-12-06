@@ -277,40 +277,6 @@
         "mode": "tram",
         "colour": "#FFBF00",
         "operator": "GVB",
-        "stops": [
-          {
-            "id": "centraal-station",
-            "name": "Centraal Station"
-          },
-          {
-            "id": "nieuwezijds-kolk",
-            "name": "Nieuwezijds Kolk"
-          },
-          {
-            "id": "dam",
-            "name": "Dam"
-          },
-          {
-            "id": "paleisstraat",
-            "name": "Paleisstraat"
-          },
-          {
-            "id": "koningsplein",
-            "name": "Koningsplein"
-          },
-          {
-            "id": "keizersgracht",
-            "name": "Keizersgracht"
-          },
-          {
-            "id": "prinsengracht",
-            "name": "Prinsengracht"
-          },
-          {
-            "id": "leidseplein",
-            "name": "Leidseplein"
-          }
-        ],
         "headway": {
           "peak": 8,
           "offPeak": 10
@@ -331,36 +297,6 @@
         "mode": "tram",
         "colour": "#FF0000",
         "operator": "GVB",
-        "stops": [
-          {
-            "id": "centraal-station",
-            "name": "Centraal Station"
-          },
-          {
-            "id": "dam",
-            "name": "Dam"
-          },
-          {
-            "id": "rokin",
-            "name": "Rokin"
-          },
-          {
-            "id": "rembrandtplein",
-            "name": "Rembrandtplein"
-          },
-          {
-            "id": "keizersgracht",
-            "name": "Keizersgracht"
-          },
-          {
-            "id": "prinsengracht",
-            "name": "Prinsengracht"
-          },
-          {
-            "id": "frederiksplein",
-            "name": "Frederiksplein"
-          }
-        ],
         "headway": {
           "peak": 8,
           "offPeak": 10
@@ -381,32 +317,6 @@
         "mode": "tram",
         "colour": "#FF7F00",
         "operator": "GVB",
-        "stops": [
-          {
-            "id": "leidseplein",
-            "name": "Leidseplein"
-          },
-          {
-            "id": "elandsgracht",
-            "name": "Elandsgracht"
-          },
-          {
-            "id": "rozengracht",
-            "name": "Rozengracht"
-          },
-          {
-            "id": "bloemgracht",
-            "name": "Bloemgracht"
-          },
-          {
-            "id": "marnixplein",
-            "name": "Marnixplein"
-          },
-          {
-            "id": "nassaukade",
-            "name": "Nassaukade"
-          }
-        ],
         "headway": {
           "peak": 8,
           "offPeak": 10
@@ -427,20 +337,6 @@
         "mode": "tram",
         "colour": "#FF7F00",
         "operator": "GVB",
-        "stops": [
-          {
-            "id": "marnixplein",
-            "name": "Marnixplein"
-          },
-          {
-            "id": "nieuwe-willemsstraat",
-            "name": "Nieuwe Willemsstraat"
-          },
-          {
-            "id": "haarlemmerplein",
-            "name": "Haarlemmerplein"
-          }
-        ],
         "headway": {
           "peak": 8,
           "offPeak": 10
@@ -461,44 +357,6 @@
         "mode": "tram",
         "colour": "#FF7F00",
         "operator": "GVB",
-        "stops": [
-          {
-            "id": "mauritskade",
-            "name": "Mauritskade"
-          },
-          {
-            "id": "plantage-lepellaan",
-            "name": "Plantage Lepellaan"
-          },
-          {
-            "id": "artis",
-            "name": "Artis"
-          },
-          {
-            "id": "meester-visserplein",
-            "name": "Meester Visserplein"
-          },
-          {
-            "id": "waterlooplein",
-            "name": "Waterlooplein"
-          },
-          {
-            "id": "rembrandtplein",
-            "name": "Rembrandtplein"
-          },
-          {
-            "id": "rokin",
-            "name": "Rokin"
-          },
-          {
-            "id": "dam",
-            "name": "Dam"
-          },
-          {
-            "id": "centraal-station",
-            "name": "Centraal Station"
-          }
-        ],
         "headway": {
           "peak": 8,
           "offPeak": 10
@@ -519,40 +377,6 @@
         "mode": "tram",
         "colour": "#007FFF",
         "operator": "GVB",
-        "stops": [
-          {
-            "id": "centraal-station",
-            "name": "Centraal Station"
-          },
-          {
-            "id": "nieuwezijds-kolk",
-            "name": "Nieuwezijds Kolk"
-          },
-          {
-            "id": "dam",
-            "name": "Dam"
-          },
-          {
-            "id": "paleisstraat",
-            "name": "Paleisstraat"
-          },
-          {
-            "id": "koningsplein",
-            "name": "Koningsplein"
-          },
-          {
-            "id": "keizersgracht",
-            "name": "Keizersgracht"
-          },
-          {
-            "id": "prinsengracht",
-            "name": "Prinsengracht"
-          },
-          {
-            "id": "leidseplein",
-            "name": "Leidseplein"
-          }
-        ],
         "headway": {
           "peak": 7.5,
           "offPeak": 10
@@ -573,40 +397,6 @@
         "mode": "tram",
         "colour": "#FF7F00",
         "operator": "GVB",
-        "stops": [
-          {
-            "id": "mauritskade",
-            "name": "Mauritskade"
-          },
-          {
-            "id": "korte-s-gravesandestraat",
-            "name": "Korte 's-Gravesandestraat"
-          },
-          {
-            "id": "weesperplein",
-            "name": "Weesperplein"
-          },
-          {
-            "id": "frederiksplein",
-            "name": "Frederiksplein"
-          },
-          {
-            "id": "vijzelgracht",
-            "name": "Vijzelgracht"
-          },
-          {
-            "id": "rijksmuseum",
-            "name": "Rijksmuseum"
-          },
-          {
-            "id": "leidseplein",
-            "name": "Leidseplein"
-          },
-          {
-            "id": "elandsgracht",
-            "name": "Elandsgracht"
-          }
-        ],
         "headway": {
           "peak": 10,
           "offPeak": 10
@@ -627,20 +417,6 @@
         "mode": "subway",
         "colour": "#00ADEF",
         "operator": "GVB",
-        "stops": [
-          {
-            "id": "centraal-station",
-            "name": "Centraal Station"
-          },
-          {
-            "id": "rokin",
-            "name": "Rokin"
-          },
-          {
-            "id": "vijzelgracht",
-            "name": "Vijzelgracht"
-          }
-        ],
         "headway": {
           "peak": 6,
           "offPeak": 6
@@ -662,24 +438,6 @@
         "mode": "subway",
         "colour": "#FF0000",
         "operator": "GVB",
-        "stops": [
-          {
-            "id": "centraal-station",
-            "name": "Centraal Station"
-          },
-          {
-            "id": "nieuwmarkt",
-            "name": "Nieuwmarkt"
-          },
-          {
-            "id": "waterlooplein",
-            "name": "Waterlooplein"
-          },
-          {
-            "id": "weesperplein",
-            "name": "Weesperplein"
-          }
-        ],
         "headway": {
           "peak": 7.5,
           "offPeak": 10
@@ -701,24 +459,6 @@
         "mode": "subway",
         "colour": "#FCFB05",
         "operator": "GVB",
-        "stops": [
-          {
-            "id": "centraal-station",
-            "name": "Centraal Station"
-          },
-          {
-            "id": "nieuwmarkt",
-            "name": "Nieuwmarkt"
-          },
-          {
-            "id": "waterlooplein",
-            "name": "Waterlooplein"
-          },
-          {
-            "id": "weesperplein",
-            "name": "Weesperplein"
-          }
-        ],
         "headway": {
           "peak": 7.5,
           "offPeak": 10
@@ -740,32 +480,6 @@
         "mode": "bus",
         "colour": "#005CA9",
         "operator": "GVB",
-        "stops": [
-          {
-            "id": "centraal-station",
-            "name": "Centraal Station"
-          },
-          {
-            "id": "buiten-brouwersstraat",
-            "name": "Buiten Brouwersstraat"
-          },
-          {
-            "id": "buiten-oranjestraat",
-            "name": "Buiten Oranjestraat"
-          },
-          {
-            "id": "haarlemmerplein",
-            "name": "Haarlemmerplein"
-          },
-          {
-            "id": "nieuwe-willemsstraat",
-            "name": "Nieuwe Willemsstraat"
-          },
-          {
-            "id": "marnixplein",
-            "name": "Marnixplein"
-          }
-        ],
         "headway": {
           "peak": 8,
           "offPeak": 10
@@ -786,24 +500,6 @@
         "mode": "bus",
         "colour": "#005CA9",
         "operator": "GVB",
-        "stops": [
-          {
-            "id": "centraal-station",
-            "name": "Centraal Station"
-          },
-          {
-            "id": "buiten-brouwersstraat",
-            "name": "Buiten Brouwersstraat"
-          },
-          {
-            "id": "buiten-oranjestraat",
-            "name": "Buiten Oranjestraat"
-          },
-          {
-            "id": "haarlemmerplein",
-            "name": "Haarlemmerplein"
-          }
-        ],
         "headway": {
           "peak": 10,
           "offPeak": 10
@@ -824,32 +520,6 @@
         "mode": "bus",
         "colour": "#005CA9",
         "operator": "GVB",
-        "stops": [
-          {
-            "id": "centraal-station",
-            "name": "Centraal Station"
-          },
-          {
-            "id": "prins-hendrikkade",
-            "name": "Prins Hendrikkade"
-          },
-          {
-            "id": "kadijksplein",
-            "name": "Kadijksplein"
-          },
-          {
-            "id": "kattenburgerplein",
-            "name": "Kattenburgerplein"
-          },
-          {
-            "id": "wittenburgergracht",
-            "name": "Wittenburgergracht"
-          },
-          {
-            "id": "oostenburgergracht",
-            "name": "Oostenburgergracht"
-          }
-        ],
         "headway": {
           "peak": 10,
           "offPeak": 10

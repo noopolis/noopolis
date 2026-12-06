@@ -40,35 +40,46 @@ export interface City {
   skipLabel: RegExp;
 }
 
-let parsed: Map<string, City> | undefined;
-function all(): Map<string, City> {
-  if (parsed) return parsed;
-  parsed = new Map();
-  for (const [id, [config, areas]] of Object.entries(sources)) {
-    const definition = parseCityDefinition(config, id), projection = cityProjection(definition.map.origin);
-    parsed.set(id, {
-      id, definition, projection, areas: projectAreas(parseCityAreas(areas), projection),
-      arrival: projection.point(definition.arrival), numbering: projection.point(definition.numbering),
-      quarters: definition.quarters.map((point) => projection.point(point)),
-      skipLabel: new RegExp(definition.labels.skip, "i"),
-    });
-  }
-  return parsed;
+const parsed = new Map<string, City>();
+const layoutToId = new Map<string, string>();
+for (const [id, [config]] of Object.entries(sources)) {
+  const layout = config && typeof config === "object" && "layout" in config ? (config as { layout?: unknown }).layout : undefined;
+  if (typeof layout === "string") layoutToId.set(layout, id);
+}
+
+function load(id: string): City | undefined {
+  const cached = parsed.get(id);
+  if (cached) return cached;
+  const source = sources[id];
+  if (!source) return undefined;
+  const [config, areas] = source;
+  const definition = parseCityDefinition(config, id), projection = cityProjection(definition.map.origin);
+  const city: City = {
+    id, definition, projection, areas: projectAreas(parseCityAreas(areas), projection),
+    arrival: projection.point(definition.arrival), numbering: projection.point(definition.numbering),
+    quarters: definition.quarters.map((point) => projection.point(point)),
+    skipLabel: new RegExp(definition.labels.skip, "i"),
+  };
+  parsed.set(id, city);
+  return city;
 }
 
 /** Every city's id. */
-export const cityIds = (): string[] => [...all().keys()];
+export const cityIds = (): string[] => Object.keys(sources);
 
 /** A city by id; throws for one not registered. */
 export function cityById(id: string): City {
-  const city = all().get(id);
+  const city = load(id);
   if (!city) throw Error("No real city " + id + ": register it in city-registry.ts.");
   return city;
 }
 
 /** The city whose map a layout runs on, if any. */
-export const cityOfLayout = (layout: string | null | undefined): City | undefined =>
-  [...all().values()].find((city) => city.definition.layout === layout);
+export const cityOfLayout = (layout: string | null | undefined): City | undefined => {
+  if (!layout) return undefined;
+  const id = layoutToId.get(layout);
+  return id ? load(id) : undefined;
+};
 
 /** The city a design's world is laid out on, if it runs on a real map. */
 export const cityOfProject = (project: Society): City | undefined => cityOfLayout(sceneLayout(project));

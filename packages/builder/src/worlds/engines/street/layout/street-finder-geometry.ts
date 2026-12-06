@@ -117,6 +117,7 @@ function mapDetails(city: FinderCity): Pick<FinderGeometry, "garden" | "roofs"> 
       !city.regions?.size)) continue;
     if (face.owner?.startsWith("@station/") || face.owner?.startsWith("@stop/")) continue;
     const roof = building && building.kind !== "park";
+    if (roof && !building.shell) continue;
     let twiceArea = 0, minY = Infinity, maxY = -Infinity;
     for (let j = 0; j < points.length; j++) {
       const [ax = 0, ay = 0, az = 0] = points[j] ?? [], [bx = 0, , bz = 0] = points[(j+1)%points.length] ?? [];
@@ -127,8 +128,6 @@ function mapDetails(city: FinderCity): Pick<FinderGeometry, "garden" | "roofs"> 
     if (size < .44) continue;
     if (roof && building?.shell) {
       if (minY < building.shell.base + building.shell.height - .01 || size > building.shell.width*building.shell.depth*.71) continue;
-    } else if (roof) {
-      continue;
     } else if (maxY-minY > .02 || size > 125 || minY < .1) continue;
     const layer = building ? roofs : garden, tone = face.paint.css;
     layer.set(tone, (layer.get(tone) || "") + mapPath(points.map(([x = 0, , z = 0]): Point2 => [x, z]),true));
