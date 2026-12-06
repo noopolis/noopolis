@@ -6,6 +6,7 @@
   "skin": "florence",
   "behavior": "florence-ztl",
   "climate": "florence",
+  "timeZone": "Europe/Rome",
   "map": {
     "origin": [43.7696, 11.2558],
     "fetch": [

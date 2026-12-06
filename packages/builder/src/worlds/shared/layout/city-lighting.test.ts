@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { cityLighting } from "./city-lighting.ts";
-import { cityUtcOffsetMinutes, dayOfYear, type SunContext } from "./sun-position.ts";
+import { dayOfYear, type SunContext } from "./sun-position.ts";
 
 const APRIL_15 = dayOfYear(2026, 4, 15);
-const TOKYO: SunContext = { lat: 35.68124, lon: 139.76712, dayOfYear: APRIL_15, utcOffsetMinutes: cityUtcOffsetMinutes("tokyo", 139.76712) };
-const AMSTERDAM: SunContext = { lat: 52.3731, lon: 4.8929, dayOfYear: APRIL_15, utcOffsetMinutes: cityUtcOffsetMinutes("amsterdam", 4.8929) };
+const TOKYO: SunContext = { lat: 35.68124, lon: 139.76712, dayOfYear: APRIL_15, timeZone: "Asia/Tokyo" };
+const AMSTERDAM: SunContext = { lat: 52.3731, lon: 4.8929, dayOfYear: APRIL_15, timeZone: "Europe/Amsterdam" };
 const CLEAR = { cloud: 0.05, sun: 0.95, rain: 0 };
 const OVERCAST = { cloud: 0.95, sun: 0.05, rain: 0.65 };
 
 describe("cityLighting solar model", () => {
   test("produces warm golden-hour sunlight with cool shadow tint at dawn and before sunset", () => {
-    // Amsterdam sunrise ~05:48 CET -> 06:20 is ~6 deg elevation (golden hour).
-    const dawn = cityLighting({ minute: 380, light: 0.7 }, CLEAR, AMSTERDAM);
+    // Amsterdam sunrise on April 15 is ~06:46 CEST -> 07:20 CEST (440 min) is ~5.5 deg elevation (golden hour).
+    const dawn = cityLighting({ minute: 440, light: 0.7 }, CLEAR, AMSTERDAM);
     assert.ok(dawn.sun, "dawn carries solar light");
     assert.ok(dawn.sun.elevation > 2 && dawn.sun.elevation < 12, "low dawn elevation");
     assert.ok(dawn.sun.golden > 0.6, "high golden factor at dawn");
@@ -27,8 +27,8 @@ describe("cityLighting solar model", () => {
   });
 
   test("softens or removes shadows and warms less under overcast or rainy weather", () => {
-    const clearDawn = cityLighting({ minute: 380, light: 0.7 }, CLEAR, AMSTERDAM);
-    const rainyDawn = cityLighting({ minute: 380, light: 0.7 }, OVERCAST, AMSTERDAM);
+    const clearDawn = cityLighting({ minute: 440, light: 0.7 }, CLEAR, AMSTERDAM);
+    const rainyDawn = cityLighting({ minute: 440, light: 0.7 }, OVERCAST, AMSTERDAM);
     assert.ok(clearDawn.sun && rainyDawn.sun);
     assert.ok(rainyDawn.sun.shadowStrength < 0.05, "heavy overcast rain removes cast shadows");
     assert.ok(rainyDawn.sun.golden < clearDawn.sun.golden * 0.4, "overcast warms far less");

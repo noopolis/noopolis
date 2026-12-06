@@ -10,6 +10,14 @@ export const CITY_UNIT = 2.4;
 export const MAP_QUANTUM = 10;
 
 const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use a lowercase, hyphenated slug.");
+const ianaTimeZone = z.string().min(1).refine((tz) => {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}, "Use a valid IANA time zone.");
 const latLon = z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]);
 const box = z.tuple([z.number(), z.number(), z.number(), z.number()]);
 export type LatLon = z.infer<typeof latLon>;
@@ -82,6 +90,7 @@ export const cityDefinitionSchema = z.strictObject({
   skin: slug,
   behavior: slug,
   climate: slug,
+  timeZone: ianaTimeZone.optional(),
   map: z.strictObject({
     origin: latLon,
     fetch: z.array(box).min(1),

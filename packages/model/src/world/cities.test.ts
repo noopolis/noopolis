@@ -14,6 +14,8 @@ const city = {
 
 test("a city's configuration parses and names its own folder", () => {
   assert.equal(parseCityDefinition(city, "testville").name, "Testville");
+  assert.equal(parseCityDefinition({ ...city, timeZone: "Europe/Berlin" }, "testville").timeZone, "Europe/Berlin");
+  assert.throws(() => parseCityDefinition({ ...city, timeZone: "Mars/Olympus" }, "testville"), /IANA time zone/);
   assert.throws(() => parseCityDefinition(city, "elsewhere"), /declares id testville/);
   assert.throws(() => parseCityDefinition({ ...city, typologies: [{ id: "row", program: "igloo", when: {} }] }));
 });

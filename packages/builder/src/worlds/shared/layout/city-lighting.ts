@@ -88,6 +88,7 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
     dayOfYear: sunContext.dayOfYear,
     minute: daylight.minute,
     ...(sunContext.utcOffsetMinutes !== undefined ? { utcOffsetMinutes: sunContext.utcOffsetMinutes } : {}),
+    ...(sunContext.timeZone ? { timeZone: sunContext.timeZone } : {}),
   });
   const el = pos.elevation;
   const cloud = clamp(weather?.cloud ?? 0);

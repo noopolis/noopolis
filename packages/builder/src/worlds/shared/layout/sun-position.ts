@@ -10,8 +10,10 @@ export interface SolarInput {
   dayOfYear: number;
   /** Local clock minutes since midnight (0..1440). */
   minute: number;
-  /** Offset of the local clock from UTC in minutes (e.g. +540 for JST, +60 for CET). Defaults to 15-degree zone. */
+  /** Offset of the local clock from UTC in minutes (e.g. +540 for JST, +60 for CET). Takes precedence over timeZone. */
   utcOffsetMinutes?: number;
+  /** IANA time zone (e.g. "Europe/Amsterdam", "Asia/Tokyo") resolved for the given date with DST. */
+  timeZone?: string;
   /** Calendar year for Julian century precision (defaults to 2026). */
   year?: number;
 }
@@ -31,8 +33,10 @@ export interface SunContext {
   lon: number;
   /** 1-based day of year (1 = 1 January). */
   dayOfYear: number;
-  /** Local clock offset from UTC in minutes (e.g. +60 for CET, +540 for JST). */
+  /** Local clock offset from UTC in minutes (e.g. +60 for CET, +540 for JST). Takes precedence over timeZone. */
   utcOffsetMinutes?: number;
+  /** IANA time zone (e.g. "Europe/Amsterdam", "Asia/Tokyo") resolved for the session date with DST. */
+  timeZone?: string;
 }
 
 const DEG = Math.PI / 180;
@@ -55,11 +59,46 @@ export function standardUtcOffsetMinutes(lon: number): number {
   return Math.round(lon / 15) * 60;
 }
 
-/** Standard civil UTC offset (non-DST) for registered cities, falling back to the 15-degree meridian zone. */
-export function cityUtcOffsetMinutes(cityId: string | undefined, lon: number): number {
-  if (cityId === "amsterdam" || cityId === "paris" || cityId === "berlin" || cityId === "florence") return 60;
-  if (cityId === "tokyo") return 540;
-  return standardUtcOffsetMinutes(lon);
+const zoneFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function zoneFormatter(timeZone: string): Intl.DateTimeFormat {
+  let formatter = zoneFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    });
+    zoneFormatters.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
+function offsetAtUtcMs(timeZone: string, utcMs: number): number {
+  const parts = zoneFormatter(timeZone).formatToParts(new Date(utcMs));
+  let year = 0, month = 1, day = 1, hour = 0, minute = 0, second = 0;
+  for (const part of parts) {
+    if (part.type === "year") year = Number(part.value);
+    else if (part.type === "month") month = Number(part.value);
+    else if (part.type === "day") day = Number(part.value);
+    else if (part.type === "hour") hour = Number(part.value) % 24;
+    else if (part.type === "minute") minute = Number(part.value);
+    else if (part.type === "second") second = Number(part.value);
+  }
+  const localAsUtcMs = Date.UTC(year, month - 1, day, hour, minute, second);
+  return Math.round((localAsUtcMs - utcMs) / 60_000);
+}
+
+/** Local clock UTC offset in minutes for an IANA time zone on a given date and local minute, handling DST. */
+export function timeZoneUtcOffsetMinutes(timeZone: string, year: number, doy: number, minute: number): number {
+  const nominalUtcMs = Date.UTC(year, 0, 1, 0, 0, 0) + ((doy - 1) * 1440 + minute) * 60_000;
+  const guess = offsetAtUtcMs(timeZone, nominalUtcMs);
+  return offsetAtUtcMs(timeZone, nominalUtcMs - guess * 60_000);
 }
 
 // NOAA atmospheric refraction correction in degrees for geometric elevation `el` (degrees).
@@ -138,9 +177,9 @@ export function solarPositionAtDate(lat: number, lon: number, date: Date): Solar
   return solarAtJulianDay(lat, lon, jd);
 }
 
-/** Solar position from latitude, longitude, 1-based day of year, local minute and optional UTC offset. */
-export function solarPosition({ lat, lon, dayOfYear: doy, minute, utcOffsetMinutes, year = DEFAULT_YEAR }: SolarInput): SolarPosition {
-  const offset = utcOffsetMinutes ?? standardUtcOffsetMinutes(lon);
+/** Solar position from latitude, longitude, 1-based day of year, local minute and optional time zone or UTC offset. */
+export function solarPosition({ lat, lon, dayOfYear: doy, minute, utcOffsetMinutes, timeZone, year = DEFAULT_YEAR }: SolarInput): SolarPosition {
+  const offset = utcOffsetMinutes ?? (timeZone ? timeZoneUtcOffsetMinutes(timeZone, year, doy, minute) : standardUtcOffsetMinutes(lon));
   const jan1UtcMs = Date.UTC(year, 0, 1, 0, 0, 0);
   const instantMs = jan1UtcMs + ((doy - 1) * 1440 + minute - offset) * 60_000;
   const jd = instantMs / 86_400_000 + 2440587.5;

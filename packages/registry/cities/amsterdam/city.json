@@ -6,6 +6,7 @@
   "skin": "amsterdam",
   "behavior": "amsterdam-cycle",
   "climate": "amsterdam",
+  "timeZone": "Europe/Amsterdam",
   "map": {
     "origin": [52.3731, 4.8929],
     "fetch": [
