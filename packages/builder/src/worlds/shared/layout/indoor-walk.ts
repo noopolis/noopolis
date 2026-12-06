@@ -312,9 +312,11 @@ function planWalk(building: { id: string; entrance: Point3 }, readFloor: (index:
         scale: Math.min(streetScale, depart.nodes[0]!.scale), stride, heading: 0, mode: "walk" };
       const { a, b, span, heading } = leg;
       const t = clamp((stride - leg.start) / span, 0, 1), near = t < .5 ? a : b;
+      const inLift = a.surface === "lift" && b.surface === "lift";
       const fromScale = Math.min(streetScale, a.scale), toScale = Math.min(streetScale, b.scale);
       return { at: lerp(a.at, b.at, t), mode: "walk", heading, stride,
-        scale: fromScale + (toScale - fromScale) * t, surface: near.surface, inside: { id: building.id, floor: near.floor } };
+        scale: fromScale + (toScale - fromScale) * t, surface: near.surface,
+        inside: { id: building.id, floor: inLift ? Math.max(a.floor, b.floor) : near.floor } };
     };
     // The compiler and the visualizer share the physical stair and aisle coordinates.
     along.legs = legs;

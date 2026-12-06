@@ -128,10 +128,10 @@ export function drawFernsehturm(m: CitySolids, _map: CityMap, b: MapBuilding): n
     [metres(5.2), metres(191.5)],
   ];
   lathe(m, x, z, shaftProfile, 24, P.concrete);
-  // Subtle slip-form concrete horizontal seam collars for scale along the 190 m shaft.
+  // Subtle flush slip-form concrete horizontal seam rings for scale along the 190 m shaft.
   for (const h of [35, 70, 105, 140, 175]) {
-    const t = h / 186, rCollar = metres(8.0 - t * 3.4) + .05;
-    lathe(m, x, z, [[rCollar, metres(h)], [rCollar, metres(h + 1.1)]], 24, P.plinth);
+    const t = h / 186, rCollar = metres(8.0 - t * 3.4) + .015;
+    lathe(m, x, z, [[rCollar, metres(h)], [rCollar, metres(h + .55)]], 24, "#a8a69f");
   }
   // Warm subtle night uplight band under the sphere neck collar.
   lathe(m, x, z, [[metres(4.9), metres(189.2)], [metres(5.35), metres(191.2)]], 24, selfLit("#c8c2b4", true));
@@ -233,8 +233,8 @@ export function fernsehturmFixtures(frame: PlaceFrame): FloorFixtures[] {
   const ground = citySolids();
   safeRing(ground, frame, midX, midZ, .9, outerR * .96, FLOOR, "#cbc7be", 24);
   safeRing(ground, frame, midX, midZ, 1.5, 2.2, FLOOR + .004, "#b2aea4", 24);
-  // Central concrete shaft pier behind the lift doors (offset toward -z so hallZ = 0 stays completely clear).
-  if (inside(frame, 0, midZ - 1.25, .6)) lathe(ground, 0, midZ - 1.25, [[.82, FLOOR], [.82, 2.1]], 16, P.concrete);
+  // Central concrete shaft pier flush behind the lift doors (offset toward -z so hallZ = 0 stays completely clear).
+  if (inside(frame, 0, midZ - 1.12, .6)) lathe(ground, 0, midZ - 1.12, [[.78, FLOOR], [.78, 2.0]], 16, P.concrete);
   // Ticket desk & illuminated wait-time board near the street entrance side of the hall (-x).
   if (inside(frame, x0 + 1.5, midZ - 1.35, .45)) {
     ground.box(x0 + 1.5, FLOOR, midZ - 1.35, 1.8, .72, .52, P.oak);
@@ -310,30 +310,27 @@ export function fernsehturmFixtures(frame: PlaceFrame): FloorFixtures[] {
     {
       faces: ground.faces,
       labels: [
-        { name: "Eingangshalle", at: [x0 + 1.5, 1.1, midZ] },
+        { name: "Warteschlange", at: [x0 + 2.2, 1.0, midZ + 1.1] },
         { name: "Aufzüge (40 s)", at: [0, 1.4, midZ - .6] },
       ],
     },
     {
       faces: deck.faces,
       labels: [
-        { name: "Aussichtsetage (203 m)", at: [0, 1.2, midZ + outerR * .72] },
-        { name: "Bar 203", at: [-2.6, 1.2, midZ + 1.25] },
         { name: "Aufzüge", at: [0, 1.4, midZ - .6] },
       ],
     },
     {
       faces: cafe.faces,
       labels: [
-        { name: "Sphere Café (207 m)", at: [0, 1.2, midZ + outerR * .7] },
         { name: "Drehring", at: [-outerR * .72, 1.1, midZ] },
       ],
     },
   ];
 }
 
-const PAVILION_SPARES = [["waiting", "Wartebereich"], ["lobby", "Aufzugslobby"]] as const;
-const DECK_SPARES = [["gallery", "Panoramadeck"], ["waiting", "Aussichtsgalerie"]] as const;
+const PAVILION_SPARES = [["waiting", "Wartebereich"], ["waiting", "Foyer"]] as const;
+const DECK_SPARES = [["waiting", "Panoramadeck"], ["waiting", "Aussichtsgalerie"]] as const;
 const CAFE_SPARES = [["cafe", "Fenstertische"], ["breakroom", "Kaffee-Lounge"]] as const;
 
 const FERNSEHTURM_LIFTS: readonly VerticalLink[] = [
@@ -353,8 +350,8 @@ export const FERNSEHTURM: MapLandmark = {
     return {
       floors: [
         [room("reception", "Eingangshalle", 2), room("ticket-hall", "Kasse", 2)],
-        [{ type: "cafe", name: "Bar 203", people: deckStaff, share: 2 }, room("gallery", "Aussichtsetage", 2)],
-        [{ type: "cafe", name: "Sphere Café", people: cafeStaff, share: 2 }, room("cafe", "Telecafé", 2)],
+        [{ type: "cafe", name: "Bar 203", people: deckStaff, share: 2 }, room("waiting", "Aussichtsetage (203 m)", 2)],
+        [{ type: "cafe", name: "Sphere Café (207 m)", people: cafeStaff, share: 2 }, room("cafe", "Telecafé", 2)],
       ],
       spare(floor, slot) {
         const list = floor === 0 ? PAVILION_SPARES : floor === 1 ? DECK_SPARES : CAFE_SPARES;

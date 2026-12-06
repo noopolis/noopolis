@@ -21,6 +21,13 @@ export function cutawayTarget(view: SceneCamera, buildings: Iterable<StreetBuild
   following: boolean): StreetBuilding | null | undefined {
   if (following) return pointed;
   const distance = (b: StreetBuilding): number => {
+    if (b.frame?.customLevels && b.frame.levels.length >= 2) {
+      const a = view.project([b.x, b.frame.levels[0]!, b.z]);
+      const c = view.project([b.x, b.frame.levels.at(-1)!, b.z]);
+      const dx = c.x - a.x, dy = c.y - a.y, len2 = dx * dx + dy * dy;
+      const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((view.w / 2 - a.x) * dx + (view.h / 2 - a.y) * dy) / len2)) : 0;
+      return Math.hypot(a.x + t * dx - view.w / 2, a.y + t * dy - view.h / 2);
+    }
     const p = view.project([b.x, b.shell.base, b.z]);
     return Math.hypot(p.x - view.w / 2, p.y - view.h / 2);
   };
