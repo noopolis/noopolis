@@ -28,6 +28,34 @@ test("a return walk that mirrors its outbound walk shares one bidirectional rout
   assert.equal(shareMirroredWalks(world), world, "a return walk along another line keeps its own route");
 });
 
+test("shareMirroredWalks pairs multiple parties on the same endpoints and tolerates 1e-3 gate rounding", () => {
+  const walk = (from: string, to: string, gates: SimGate[], by_agent?: Record<string, { via: SimGate[] }>): SimRoute =>
+    ({ from, to, direction: "one_way", travel_ticks: 40, mode: "walk", walk: { via: gates, ...(by_agent && { by_agent }) } });
+  const world: SimWorld = {
+    clock: {},
+    routes: {
+      aOut: walk("home", "cafe", [[0, 1], [0.429, 2], [0.4293, 3], [1, 4]], {
+        ada: { via: [[0, 10], [0.429, 2], [0.4293, 3], [1, 40]] },
+      }),
+      bOut: walk("home", "cafe", [[0, 5], [0.429, 2], [0.4293, 3], [1, 6]]),
+      aBack: walk("cafe", "home", [[0, 4], [0.571, 3], [0.5714, 2], [1, 1]], {
+        ada: { via: [[0, 40], [0.571, 3], [0.5714, 2], [1, 10]] },
+      }),
+      bBack: walk("cafe", "home", [[0, 6], [0.571, 3], [0.5714, 2], [1, 5]]),
+    },
+    rules: {
+      r1: { fire: "once", do: [{ action: "move", agent: "ada", to: "home", route: "aBack" }] },
+      r2: { fire: "once", do: [{ action: "move", agent: "ben", to: "home", route: "bBack" }] },
+    },
+  };
+  const shared = shareMirroredWalks(world);
+  assert.deepEqual(Object.keys(shared.routes ?? {}), ["aOut", "bOut"]);
+  assert.equal(shared.routes?.aOut?.direction, "bidirectional");
+  assert.equal(shared.routes?.bOut?.direction, "bidirectional");
+  assert.equal(shared.rules?.r1?.do?.[0]?.route, "aOut");
+  assert.equal(shared.rules?.r2?.do?.[0]?.route, "bOut");
+});
+
 test("streetWorldSource enforces the 1,048,576-byte UTF-8 cap with multi-byte scripts", () => {
   // Multi-byte Dutch, German, Japanese, and emoji characters (2, 3, and 4 UTF-8 bytes each).
   // Including ": " ensures YAML quoting cannot beat compact JSON at the exact byte boundary.
