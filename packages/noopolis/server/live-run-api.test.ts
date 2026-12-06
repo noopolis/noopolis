@@ -270,7 +270,7 @@ test("writing an agent model change back to the project emits Spawnfile executio
 
 test("start and stop return asynchronously with 202, report progress via polling, and refuse concurrent operations", async (t) => {
   const root = await tempFolder(t);
-  let resolveControl: ((value: { ok: boolean; running: boolean; message: string }) => void) | null = null;
+  const pending: { resolve: ((value: { ok: boolean; running: boolean; message: string }) => void) | null } = { resolve: null };
   let running = false;
   let calls = 0;
   const probes = stubProbes({
@@ -288,7 +288,7 @@ test("start and stop return asynchronously with 202, report progress via polling
     controlRun(_root, action) {
       calls += 1;
       return new Promise((resolve) => {
-        resolveControl = (res) => {
+        pending.resolve = (res) => {
           if (res.ok) running = action === "start";
           resolve(res);
         };
@@ -335,8 +335,8 @@ test("start and stop return asynchronously with 202, report progress via polling
   assert.equal(midStats.run.operation?.state, "in_progress");
 
   // Finish the background start operation and verify polling observes running + succeeded.
-  assert.ok(resolveControl);
-  resolveControl({ ok: true, running: true, message: "Started via Spawnfile CLI." });
+  assert.ok(pending.resolve);
+  pending.resolve({ ok: true, running: true, message: "Started via Spawnfile CLI." });
   await new Promise((r) => setTimeout(r, 10));
 
   const afterStatsRes = await fetch(new URL("api/live-run/stats", url), {
@@ -352,8 +352,8 @@ test("start and stop return asynchronously with 202, report progress via polling
   // Lock is released, so stop is accepted now.
   const stopRes = await post("api/live-run/stop");
   assert.equal(stopRes.status, 202);
-  assert.ok(resolveControl);
-  resolveControl({ ok: true, running: false, message: "Stopped via Spawnfile CLI." });
+  assert.ok(pending.resolve);
+  pending.resolve({ ok: true, running: false, message: "Stopped via Spawnfile CLI." });
 });
 
 test("moltnet reports reachable only when its /healthz endpoint actually responds ok", async (t) => {
