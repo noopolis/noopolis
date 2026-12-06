@@ -6,6 +6,7 @@ import { behaviorRefSchema, behaviorSettingsSchema } from "../behavior/behavior.
 import { civicsSchema } from "../civics/civics-schema.ts";
 import { populationRefSchema, populationSettingsSchema } from "../population/schema.ts";
 import { placeAffordanceSchema } from "./place-kinds.ts";
+import { transitLineSpecSchema } from "./transit-lines.ts";
 
 const record = z.record(z.string(), z.unknown());
 
@@ -146,6 +147,7 @@ export const personSchema = z.looseObject({
   mnemeId: z.string().nullable().optional(),
   portrait: z.number().optional(),
   traits: z.array(z.string()).optional(),
+  travelPreferences: z.record(z.string(), z.number().nonnegative()).optional(),
   trips: z.array(tripSchema).optional(),
   toolContext: z.string().optional(),
   disabledTools: z.record(z.string(), z.array(z.string())).optional(),
@@ -181,6 +183,7 @@ export const forecastSchema = z.looseObject({
 });
 
 export const publicTransportSchema = z.looseObject({
+  lines: z.array(transitLineSpecSchema).optional(),
   buses: z.looseObject({ count: z.number().optional() }).optional(),
   rail: z.looseObject({ mode: z.string() }).optional(),
 });

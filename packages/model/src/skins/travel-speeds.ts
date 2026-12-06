@@ -21,6 +21,8 @@ export const MODE_SPEED_LIMITS_MPS: Readonly<Record<TransportKindId, number>> = 
   bus: 9.0,      // ~32.4 km/h urban bus limit (factoring stops and corners)
   tram: 10.0,    // ~36.0 km/h urban tram limit
   train: 11.0,   // ~39.6 km/h urban rail limit
+  subway: 9.5,   // ~34.2 km/h urban metro limit
+  ferry: 4.5,    // ~16.2 km/h harbour ferry
   car: 12.0,     // ~43.2 km/h urban car speed limit
   horse: 5.5,    // ~19.8 km/h trot/canter
   cart: 3.5,     // ~12.6 km/h horse-drawn cart
@@ -42,6 +44,9 @@ const MODE_ALIASES: Readonly<Record<string, TransportKindId>> = Object.freeze({
   tram: "tram",
   train: "train",
   rail: "train",
+  subway: "subway",
+  metro: "subway",
+  ferry: "ferry",
   horse: "horse",
   mount: "horse",
   cart: "cart",

@@ -32,7 +32,7 @@ const kind = (network: TransportKind["network"], service: TransportKind["service
   Object.freeze({ network, service });
 
 // Today's transit, mapped onto kinds. Simulation behavior is unchanged; this only names what exists.
-export const transportKindIds = ["walk", "bicycle", "car", "horse", "cart", "boat", "bus", "train", "tram"] as const;
+export const transportKindIds = ["walk", "bicycle", "car", "horse", "cart", "boat", "bus", "train", "tram", "subway", "ferry"] as const;
 export type TransportKindId = (typeof transportKindIds)[number];
 export const transportKinds: Readonly<Record<TransportKindId, TransportKind>> = Object.freeze({
   walk: kind("foot", "private"),
@@ -44,6 +44,8 @@ export const transportKinds: Readonly<Record<TransportKindId, TransportKind>> = 
   bus: kind("road", "line"),
   train: kind("rail", "line"),
   tram: kind("rail", "line"),
+  subway: kind("rail", "line"),
+  ferry: kind("water", "line"),
 });
 
 /** The transport kind a trip mode ("Bus", "Walk", "rail") rides, or undefined for an unknown mode. */
@@ -52,20 +54,28 @@ export function transportKindOf(mode: unknown): TransportKindId | undefined {
   return transportKindIds.find((kind) => kind === id);
 }
 
-/** The transport kinds a city's public transport setting runs: buses ride road lines, rail a train or tram line. */
-export function serviceKinds(service: { buses?: unknown; rail?: { mode?: string } } | undefined): TransportKindId[] {
+/** The transport kinds a city's public transport setting runs: explicit lines, or legacy buses and rail. */
+export function serviceKinds(service: { lines?: readonly { mode?: string }[]; buses?: unknown; rail?: { mode?: string } } | undefined): TransportKindId[] {
   const kinds: TransportKindId[] = [];
-  if (service?.buses) kinds.push("bus");
+  const add = (kind: TransportKindId | undefined): void => {
+    if (kind && !kinds.includes(kind)) kinds.push(kind);
+  };
+  if (Array.isArray(service?.lines)) {
+    for (const line of service.lines) add(transportKindOf(line.mode));
+  }
+  if (service?.buses) add("bus");
   const rail = transportKindOf(service?.rail?.mode);
-  if (rail === "train" || rail === "tram") kinds.push(rail);
+  if (rail === "train" || rail === "tram" || rail === "subway") add(rail);
   return kinds;
 }
 
 // The kinds that run as lines on a timetable, and how they run when no behavior preset says otherwise.
-export const lineKindIds = ["bus", "train", "tram"] as const;
+export const lineKindIds = ["bus", "train", "tram", "subway", "ferry"] as const;
 export type LineKindId = (typeof lineKindIds)[number];
 export const lineDefaults: Readonly<Record<LineKindId, Readonly<{ speed: number; dwell: number }>>> = Object.freeze({
   bus: Object.freeze({ speed: Math.round(modeSpeedUnitsPerMinute("bus", 1)), dwell: 0.25 }),
   train: Object.freeze({ speed: Math.round(modeSpeedUnitsPerMinute("train", 1)), dwell: 0.25 }),
   tram: Object.freeze({ speed: Math.round(modeSpeedUnitsPerMinute("tram", 1)), dwell: 0.25 }),
+  subway: Object.freeze({ speed: Math.round(modeSpeedUnitsPerMinute("subway", 1)), dwell: 0.25 }),
+  ferry: Object.freeze({ speed: Math.round(modeSpeedUnitsPerMinute("ferry", 1)), dwell: 0.5 }),
 });
