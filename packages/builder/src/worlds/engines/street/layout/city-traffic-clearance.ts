@@ -301,6 +301,19 @@ export function sweptLaneClear(
   return sweptLaneClearDirs(map, stops, ax, az, bx, bz, false, driveSide, scale, stepUnits, allowWater)[0];
 }
 
+/** True when every 0.5-unit sample along `(ax, az) -> (bx, bz)` lies inside a drivable carriageway (`dist <= half`). */
+export function chordOnCarriageway(map: CityMap, ax: number, az: number, bx: number, bz: number): boolean {
+  const clearance = stopClearanceIndex(map);
+  const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
+  const steps = Math.max(2, Math.ceil(len / 0.5));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const hit = clearance.nearestRoad(ax + dx * t, az + dz * t);
+    if (!hit || hit.dist > hit.half) return false;
+  }
+  return true;
+}
+
 /**
  * Checks a parked vehicle box centered at `(x, z)` with `heading` against ground buildings,
  * placed transit stops, waiting riders, water polygons, and both tram and heavy rail tracks.

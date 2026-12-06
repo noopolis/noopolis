@@ -13,7 +13,7 @@ import { simplifiedWays, strongNetwork } from "./city-map-simplify.ts";
 import type { City } from "./city-registry.ts";
 import { resolveCityTrafficProfile, type CityTrafficProfile, type DriveSide } from "./city-traffic-config.ts";
 import {
-  EMPTY_STOP_OBSTACLES, mainRoadComponent, polePointClear, sweptLaneClearDirs, type CityStopObstacles,
+  chordOnCarriageway, EMPTY_STOP_OBSTACLES, mainRoadComponent, polePointClear, sweptLaneClearDirs, type CityStopObstacles,
 } from "./city-traffic-clearance.ts";
 import { extractTrafficPlaces, type TrafficPlace, type TrafficPlaceKind } from "./city-traffic-places.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
@@ -94,6 +94,7 @@ function simplifyRoadGraph(
     if (perp > 2.0) continue;
     const ck = `${ptKey(pa)}|${ptKey(pb)}|${twoWay ? 1 : 0}`;
     if (failedChords.has(ck)) continue;
+    if (!chordOnCarriageway(map, pa[0], pa[2], pb[0], pb[2])) { failedChords.add(ck); continue; }
     const [fwdOk, revOk] = sweptLaneClearDirs(map, stops, pa[0], pa[2], pb[0], pb[2], twoWay, driveSide, scale, 0.5);
     if (!fwdOk || (twoWay && !revOk)) { failedChords.add(ck); continue; }
     drop[i] = 1;
