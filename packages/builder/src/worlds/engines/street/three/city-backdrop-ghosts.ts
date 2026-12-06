@@ -13,8 +13,8 @@ import { heightAt, shellOf, splitAtRidge } from "./city-backdrop-buildings.ts";
 
 // A storey over the open floor is what must show; how far round it to look for buildings, past their height.
 const STOREY = 1.3, REACH = 12;
-// The contour's colour, a pale stone.
-const EDGE = [0.93, 0.91, 0.86] as const;
+// The contour's colour, a calm translucent stone.
+const EDGE = [0.78, 0.80, 0.84] as const;
 
 const heights = (building: MapBuilding): [number, number] => [GROUND_Y + building.base, GROUND_Y + Math.max(building.top, building.base + 0.4)];
 
@@ -59,8 +59,8 @@ export function ghostLines(index: BackdropIndex, buildings: readonly number[]): 
       if (tops.length > 2) ridge.push([tops[1]!, top(tops[1]!)]);
       const ax = p[0] - before[0], az = p[1] - before[1], bx = after[0] - p[0], bz = after[1] - p[1];
       const turn = Math.abs(ax * bz - az * bx) / ((Math.hypot(ax, az) * Math.hypot(bx, bz)) || 1);
-      if (turn > 0.25) segment(p, floor, p, top(p));
-      if (shell.spire && turn > 0.25) segment(p, top(p), [shell.spire.x, shell.spire.z], shell.spire.eave + shell.spire.rise);
+      if (turn > 0.6) segment(p, floor, p, top(p));
+      if (shell.spire && turn > 0.6) segment(p, top(p), [shell.spire.x, shell.spire.z], shell.spire.eave + shell.spire.rise);
     }
     // The ridge runs between where the gable ends cross it.
     if (ridge.length === 2) segment(ridge[0]![0], ridge[0]![1], ridge[1]![0], ridge[1]![1]);
