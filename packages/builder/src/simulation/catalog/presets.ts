@@ -7,6 +7,7 @@ import type {
 import { captureTemplate } from "./templates.ts";
 import { canalWard, canalMetropolis } from "./canal-ward.ts";
 import { amsterdamSociety } from "./amsterdam-society.ts";
+import { florenceSociety } from "./florence-society.ts";
 import type { PlacementFocus, RegistrySource, Template } from "./catalog-types.ts";
 import { applyDailyRoutines } from "../world/index.ts";
 import { summitWorld, evianReplay } from "../summit/index.ts";
@@ -30,6 +31,7 @@ const generators: Record<string, (params: GeneratorParams) => Society> = {
   "canal-ward": (params) => canalWard(households(params), params?.civic === true, params?.government === true),
   "canal-metropolis": (params) => canalMetropolis(households(params), params?.civic === true),
   amsterdam: () => amsterdamSociety(),
+  florence: () => florenceSociety(),
   "summit-world": (params) => summitWorld(forum(params)),
   "evian-replay": () => evianReplay(),
   "common-ground": () => demo(),

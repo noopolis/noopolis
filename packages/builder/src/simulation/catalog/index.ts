@@ -3,6 +3,9 @@
 export * from "./amsterdam-places.ts";
 export * from "./amsterdam-residents.ts";
 export * from "./amsterdam-society.ts";
+export * from "./florence-places.ts";
+export { florenceHouseholds } from "./florence-residents.ts";
+export * from "./florence-society.ts";
 export * from "./bulletin-example.ts";
 export * from "./canal-routines.ts";
 export * from "./canal-ward.ts";
