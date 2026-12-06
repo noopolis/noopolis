@@ -25,15 +25,21 @@ const REAL_HEIGHTS_M: Readonly<Record<string, number>> = {
   "berlin/fernsehturm": 368,
   "berlin/berliner-dom": 98,
   "berlin/rotes-rathaus": 77,
-  "berlin/altes-museum": 23.5,
+  "berlin/altes-museum": 23.6,
   "berlin/konzerthaus": 32.4,
   "berlin/hauptbahnhof": 46,
+  "berlin/neues-museum": 30.5,
+  "berlin/alte-nationalgalerie": 27.2,
+  "berlin/pergamonmuseum": 30.2,
+  "berlin/bode-museum": 39.5,
+  "berlin/james-simon-galerie": 16.2,
+  "berlin/neue-synagoge": 50.2,
 };
 
-test("all 8 Berlin landmarks resolve from city.json and areas.geo.json onto baked buildings", () => {
+test("all 14 Berlin landmarks resolve from city.json and areas.geo.json onto baked buildings", () => {
   const entries = Object.entries(city.definition.landmarks);
-  assert.equal(entries.length, 8);
-  assert.equal(Object.keys(berlinLandmarks).length, 8);
+  assert.equal(entries.length, 14);
+  assert.equal(Object.keys(berlinLandmarks).length, 14);
   for (const [areaId, key] of entries) {
     const area = city.areas.find((a) => a.id === areaId && a.role === "landmark");
     assert.ok(area, "missing area " + areaId);

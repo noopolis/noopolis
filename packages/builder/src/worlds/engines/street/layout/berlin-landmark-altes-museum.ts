@@ -187,6 +187,7 @@ export function altesMuseumFixturesFull(frame: PlaceFrame): FloorFixtures[] {
 
 export const ALTES_MUSEUM_LANDMARK: MapLandmark = {
   top: 24.5 / CITY_UNIT,
+  noRoofName: true,
   draw: drawAltesMuseumFull,
   plan(_map, b) {
     const { axis, through, gap } = courtyardSpan(b.rings, b.centre);

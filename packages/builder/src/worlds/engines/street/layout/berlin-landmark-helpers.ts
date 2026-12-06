@@ -128,7 +128,7 @@ export function equestrianStatue(
 /** Interior coffered Pantheon-style dome ring floating over a rotunda gallery floor (Altes Museum, Bode-Museum). */
 export function cofferedDomeCap(
   m: CitySolids, frame: PlaceFrame, cx: number, cz: number, radius: number, springY: number, apexY: number,
-  shellColor: Material, cofferColor: Material, oculusColor: Material, tiers = 4, segments = 16,
+  shellColor: Material, cofferColor: Material, oculusColor: string, tiers = 4, segments = 16,
 ): void {
   const pt = (t: number, a: number): Point3 => {
     const phi = t * Math.PI * 0.42;

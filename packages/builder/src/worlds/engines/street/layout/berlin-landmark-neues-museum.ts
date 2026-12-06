@@ -6,7 +6,7 @@ import { earClip, keyhole, orientedBox, ringArea } from "../../../shared/layout/
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
 import { band, centreOf, edgesOf, lathe, opening, pilaster, polygon, prism, ridgeRoof, walls } from "./amsterdam-landmark-kit.ts";
 import { metres, piecesOf } from "./berlin-landmark-civic.ts";
-import { FLOOR_Y, hallBoxOf, hallSlabs, insidePlan, pedimentSpan, roomCycle, safeRing, TAU } from "./berlin-landmark-helpers.ts";
+import { FLOOR_Y, hallBoxOf, hallSlabs, insidePlan, pedimentSpan, roomCycle, safeRing } from "./berlin-landmark-helpers.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
@@ -20,7 +20,6 @@ export const NEUES_MUSEUM_HEIGHT = metres(30.5);
 export function drawNeuesMuseum(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const parts = piecesOf(map, b), outer = b.rings[0] ?? [];
   const plinth = metres(3.8), cornice = metres(20.2), hallEave = metres(25.2);
-  const { u, v } = orientedBox(outer);
 
   // Main museum body with rusticated plinth, pilasters and two-tier classical museum windows.
   walls(m, outer, 0, plinth, P.plinth);
@@ -71,16 +70,16 @@ export function drawNeuesMuseum(m: CitySolids, map: CityMap, b: MapBuilding): nu
       }
     }
     ridgeRoof(m, hallRing, hallEave, NEUES_MUSEUM_HEIGHT - hallEave, P.zinc, P.sandstoneWarm, P.sandstonePale);
-    // Classical pediments facing east (Kolonnadenhof) and west (James-Simon-Galerie) with corner acroteria.
-    const { lo, hi } = orientedBox(hallRing);
-    const hallSpanV = hi[1] - lo[1];
+    // Classical pediments on the two gable ends of the Treppenhalle (east & west) with corner acroteria.
+    const { u: hu, v: hv, lo, hi } = orientedBox(hallRing);
+    const hallLen = hi[0] - lo[0], hallWidth = hi[1] - lo[1];
     for (const side of [-1, 1]) {
-      const out: Point2 = [v[0] * side, v[1] * side];
-      const along: Point2 = [u[0], u[1]];
-      const px = hx + out[0] * (hallSpanV * 0.49), pz = hz + out[1] * (hallSpanV * 0.49);
-      pedimentSpan(m, px, pz, along, out, metres(18.5), hallEave, NEUES_MUSEUM_HEIGHT - hallEave, P.sandstoneWarm, P.sandstonePale, P.ochreBrick, 0.22);
+      const out: Point2 = [hu[0] * side, hu[1] * side];
+      const along: Point2 = [hv[0], hv[1]];
+      const px = hx + out[0] * (hallLen * 0.5 + 0.08), pz = hz + out[1] * (hallLen * 0.5 + 0.08);
+      pedimentSpan(m, px, pz, along, out, hallWidth + 0.16, hallEave, NEUES_MUSEUM_HEIGHT - hallEave, P.sandstoneWarm, P.sandstonePale, P.ochreBrick, 0.22);
       for (const s of [-1, 1]) {
-        const ax = px + along[0] * s * metres(9.1), az = pz + along[1] * s * metres(9.1);
+        const ax = px + along[0] * s * (hallWidth * 0.48), az = pz + along[1] * s * (hallWidth * 0.48);
         lathe(m, ax, az, [[0.18, hallEave], [0.22, hallEave + 0.45], [0, hallEave + 0.72]], 6, P.sandstonePale);
       }
     }
