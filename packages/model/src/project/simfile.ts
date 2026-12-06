@@ -105,11 +105,17 @@ export interface SimNavigation {
   trip_detail?: "crowd" | "everyone";
   [key: string]: unknown;
 }
+export const SIM_DATA_SECTIONS = ["places", "navigation", "routes", "services", "bodies"] as const;
+export type SimDataSection = (typeof SIM_DATA_SECTIONS)[number];
+export interface SimDataRef { path: string; sha256: string }
+export type SimData = Partial<Record<SimDataSection, SimDataRef>>;
+
 export interface SimWorld {
   simfile_version?: string;
   name?: string;
   spawnfile?: string;
   clock: SimClock;
+  data?: SimData;
   movement?: { walk_speed?: number; [key: string]: unknown };
   instruments?: Record<string, SimInstrument>;
   access?: Record<string, SimAccessSet>;
