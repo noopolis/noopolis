@@ -81,6 +81,11 @@ export interface StreetLive {
 // The street engine keeps its own camera and scene. This adapter says where its places are,
 // which seated figures a live agent replaces, and where the weather has to stay outside.
 
+/** Counts moving recorded cohort pedestrians, excluding road vehicles already deducted via `crowd.byProfile`. */
+export const countRecordedCohortWalkers = (
+  agents: readonly { readonly id: string; readonly moving?: boolean; readonly mode?: string }[],
+): number => agents.reduce((n, a) => n + (a.id.includes(".") && a.moving && a.mode !== "car" && a.mode !== "drive" && a.mode !== "van" && a.mode !== "taxi" ? 1 : 0), 0);
+
 export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite): StreetLive {
   const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity)), lookup = streetLocator(city, project, resolve);
   let surface: ReturnType<typeof streetWeatherSurface> | undefined;
@@ -94,13 +99,15 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     lastSessionTraffic = traffic;
     roadView = buildSessionRoadTraffic(traffic as SessionTrafficInput);
   };
+  const z = [0, 0, 0];
   const preparer = createIdlePreparer((function* () {
     yield* lookup.prepare();
     if (!surface) surface = yield* streetWeatherSurfaceInSteps(city);
-    yield;
     if (canHaveRoadTraffic) {
-      const z = [0, 0, 0];
-      trafficInstances([{ id: "w/c0", mode: "drive", at: z }, { id: "w/c1", mode: "drive", waiting: true, at: z }, { id: "w/v0", mode: "van", at: z }, { id: "w/v1", mode: "van", waiting: true, at: z }, { id: "w/t0", mode: "taxi", at: z }, { id: "w/t1", mode: "taxi", waiting: true, at: z }, { id: "w/sg", mode: "signal", vehicleModel: "signal-green", at: z }, { id: "w/sa", mode: "signal", vehicleModel: "signal-amber", at: z }, { id: "w/sr", mode: "signal", vehicleModel: "signal-red", at: z }], architecture, city.vehicleModels);
+      yield; trafficInstances([{ id: "w/c", mode: "drive", at: z }, { id: "w/cb", mode: "drive", waiting: true, at: z }], architecture, city.vehicleModels);
+      yield; trafficInstances([{ id: "w/v", mode: "van", at: z }, { id: "w/vb", mode: "van", waiting: true, at: z }], architecture, city.vehicleModels);
+      yield; trafficInstances([{ id: "w/t", mode: "taxi", at: z }, { id: "w/tb", mode: "taxi", waiting: true, at: z }], architecture, city.vehicleModels);
+      yield; trafficInstances([{ id: "w/sg", mode: "signal", vehicleModel: "signal-green", at: z }, { id: "w/sa", mode: "signal", vehicleModel: "signal-amber", at: z }, { id: "w/sr", mode: "signal", vehicleModel: "signal-red", at: z }], architecture, city.vehicleModels);
     }
   })());
   const router = city.streetRouter || createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
@@ -158,12 +165,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       for (const body of bodies) {
         const { service, at } = body;
         if (!service || body.offstage || at?.length !== 4) continue;
-        if (body.mode === "lift" || parseLiftService(service)) {
-          liftBodies.set(body.id, { ...body, service, at });
-          continue;
-        }
-        if (!publicMode(body.mode)) continue;
-        if (city.transit?.explicit && !city.transit.modes.has(body.mode)) continue;
+        if (body.mode === "lift" || parseLiftService(service)) { liftBodies.set(body.id, { ...body, service, at }); continue; }
+        if (!publicMode(body.mode) || (city.transit?.explicit && !city.transit.modes.has(body.mode))) continue;
         vehicles.set(body.id, { ...body, service, at });
       }
       const agents = layer.frame?.agents || [], queue = layer.frame?.physicalWalk ? new Map<string, number>() : waitingRiders(agents.map(waitingAgent), city.transit);
@@ -172,10 +175,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const tick = layer.motion?.tick;
       currentPhase = housePhase(minute);
       bedtime = currentPhase === "sleep";
-      recordedCohortMoving = 0;
+      recordedCohortMoving = countRecordedCohortWalkers(agents);
       poses = agents.map(agent => {
         const cohort = agent.id.includes(".");
-        if (cohort && agent.moving) recordedCohortMoving++;
         const previous = cohort ? undefined : stationary.get(agent.id);
         if (!agent.moving && !agent.offstage && previous?.place === agent.place && previous?.phase === currentPhase && previous) {
           walkGait.sample(agent.id, previous.pose, tick);

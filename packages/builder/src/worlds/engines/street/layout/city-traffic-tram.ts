@@ -61,6 +61,7 @@ export function bindTramRoadCrossings(
   linked: Set<string>,
   roadOffset: number,
   roadEnd: number,
+  canSplit?: (ax: number, az: number, bx: number, bz: number) => boolean,
 ): number {
   for (const body of Object.values(world.bodies ?? {})) {
     const svc = body.service as { line?: string } | undefined;
@@ -121,7 +122,7 @@ export function bindTramRoadCrossings(
         if (kp.length < 5 || p <= 0.02 || p >= 0.98) continue;
         if (crossings.length && p - crossings.at(-1)!.p < 0.08) continue;
 
-        let bestEdge: { from: number; to: number } | undefined;
+        let bestEdge: { from: number; to: number; t: number } | undefined;
         let bestD2 = 2.2 * 2.2;
         for (const edge of roadLinks) {
           const ek = edge.from < edge.to ? `${edge.from}|${edge.to}` : `${edge.to}|${edge.from}`;
@@ -129,18 +130,30 @@ export function bindTramRoadCrossings(
           const a = nodes[edge.from]!, b = nodes[edge.to]!;
           const { d2, t } = pointSegDist2(x, z, a[0]!, a[2]!, b[0]!, b[2]!);
           if (t < 0.12 || t > 0.88) continue;
-          if (d2 < bestD2) { bestD2 = d2; bestEdge = edge; }
+          if (d2 < bestD2) { bestD2 = d2; bestEdge = { from: edge.from, to: edge.to, t }; }
         }
         if (!bestEdge) continue;
+        const aNode = nodes[bestEdge.from]!, bNode = nodes[bestEdge.to]!;
+        const hasRev = linked.has(`${bestEdge.to}>${bestEdge.from}`);
+        const splitClears = (px: number, pz: number): boolean => !canSplit || (
+          canSplit(aNode[0]!, aNode[2]!, px, pz) && canSplit(px, pz, bNode[0]!, bNode[2]!)
+          && (!hasRev || (canSplit(bNode[0]!, bNode[2]!, px, pz) && canSplit(px, pz, aNode[0]!, aNode[2]!)))
+        );
+        let cx = x, cz = z;
+        if (!splitClears(cx, cz)) {
+          cx = aNode[0]! + (bNode[0]! - aNode[0]!) * bestEdge.t;
+          cz = aNode[2]! + (bNode[2]! - aNode[2]!) * bestEdge.t;
+          if (Math.hypot(cx - x, cz - z) > 0.45 || !splitClears(cx, cz)) continue;
+        }
 
         const crossNode = nodes.length;
-        nodes.push([x, y, z, h]);
+        nodes.push([cx, y, cz, h]);
         if (!splitRoadLink(bestEdge.from, bestEdge.to, crossNode)) {
           nodes.pop();
           continue;
         }
         // Split reverse direction too if two-way.
-        if (linked.has(`${bestEdge.to}>${bestEdge.from}`)) {
+        if (hasRev) {
           splitRoadLink(bestEdge.to, bestEdge.from, crossNode);
         }
         const ek = bestEdge.from < bestEdge.to ? `${bestEdge.from}|${bestEdge.to}` : `${bestEdge.to}|${bestEdge.from}`;
