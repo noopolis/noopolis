@@ -85,7 +85,7 @@ function tokyoCanopy(m: MeshSink, map: CityMap, frame: ShedFrame, origin: Corner
   const [mx, , mz] = vaultPoint(frame, mid, 0);
   const trackY = cityRailElevation(map).trackYAt(mx, mz, TRACK_Y);
   const deckBase = trackY > TRACK_Y + 0.5 ? trackY + PLATFORM_OVER_TRACK : GROUND_Y;
-  const half = Math.min(frame.half * 0.46, metres(5.4)), eave = deckBase + metres(5.6), tiltH = metres(0.45);
+  const half = Math.min(frame.half * 0.42, metres(4.2)), eave = deckBase + metres(5.6), tiltH = metres(0.45);
   const cx = mx - origin[0], cz = mz - origin[2];
   // Twin gently upturned butterfly roof wings and pale silver fascia trim strictly over the island platform.
   for (const side of [-1, 1] as const) {
