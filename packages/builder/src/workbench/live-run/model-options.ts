@@ -86,7 +86,19 @@ export function buildModelOptions(current: ExecutionModelTarget | null, auth: re
   return [...byKey.values()];
 }
 
-export function resolveAuthBadge(target: ExecutionModelTarget | null, auth: readonly LiveRunAuthProbe[]): AuthBadge {
+const NO_LLM_AUTH_RUNTIMES = new Set(["scripted-voice"]);
+const CLAUDE_CODE_ADAPTER_RUNTIMES = new Set(["openclaw", "picoclaw"]);
+const CODEX_ADAPTER_RUNTIMES = new Set(["openclaw", "picoclaw", "daimon", "hermes-agent", "opencode"]);
+
+export function resolveAuthBadge(
+  target: ExecutionModelTarget | null,
+  auth: readonly LiveRunAuthProbe[],
+  runtime = "openclaw",
+): AuthBadge | null {
+  const runtimeId = runtime.trim() || "openclaw";
+  if (NO_LLM_AUTH_RUNTIMES.has(runtimeId)) {
+    return null;
+  }
   if (!target) {
     return { tone: "muted", label: "Unset", title: "Choose a model to declare Spawnfile execution intent" };
   }
@@ -104,20 +116,50 @@ export function resolveAuthBadge(target: ExecutionModelTarget | null, auth: read
     };
   }
   if (method === "claude-code" || (target.provider === "anthropic" && method !== "api_key")) {
+    if (!CLAUDE_CODE_ADAPTER_RUNTIMES.has(runtimeId)) {
+      return {
+        tone: "muted",
+        label: "Not supported",
+        title: `Runtime ${runtimeId} has no Spawnfile claude-code auth adapter`,
+      };
+    }
     const claude = auth.find((a) => a.id === "claude-code");
     if (!claude) return { tone: "muted", label: "Checking", title: "Probing local Claude Code CLI" };
-    if (!claude.installed) return { tone: "muted", label: "Claude CLI missing", title: "Install claude CLI to use Claude Code login" };
+    if (!claude.installed) return { tone: "muted", label: "Claude CLI missing", title: "Install claude CLI on this host to use Claude Code login" };
     return claude.loggedIn
-      ? { tone: "signed-in", label: "Signed in", title: "Detected active Claude Code login" }
-      : { tone: "sign-in", label: "Not signed in", title: "Run claude login in a terminal to sign in" };
+      ? {
+          tone: "signed-in",
+          label: "Host CLI signed in",
+          title: "Host claude CLI is signed in; Spawnfile auth sync is not probed here",
+        }
+      : {
+          tone: "sign-in",
+          label: "Host CLI signed out",
+          title: "Run claude login on this host to sign in",
+        };
   }
   if (method === "codex" || (target.provider === "openai" && method !== "api_key")) {
+    if (!CODEX_ADAPTER_RUNTIMES.has(runtimeId)) {
+      return {
+        tone: "muted",
+        label: "Not supported",
+        title: `Runtime ${runtimeId} has no Spawnfile codex auth adapter`,
+      };
+    }
     const codex = auth.find((a) => a.id === "codex");
     if (!codex) return { tone: "muted", label: "Checking", title: "Probing local Codex CLI" };
-    if (!codex.installed) return { tone: "muted", label: "Codex CLI missing", title: "Install codex CLI to use Codex login" };
+    if (!codex.installed) return { tone: "muted", label: "Codex CLI missing", title: "Install codex CLI on this host to use Codex login" };
     return codex.loggedIn
-      ? { tone: "signed-in", label: "Signed in", title: "Detected active Codex login" }
-      : { tone: "sign-in", label: "Not signed in", title: "Run codex login in a terminal to sign in" };
+      ? {
+          tone: "signed-in",
+          label: "Host CLI signed in",
+          title: "Host codex CLI is signed in; Spawnfile auth sync is not probed here",
+        }
+      : {
+          tone: "sign-in",
+          label: "Host CLI signed out",
+          title: "Run codex login on this host to sign in",
+        };
   }
   return { tone: "muted", label: "API key", title: "Uses environment API key at run time" };
 }

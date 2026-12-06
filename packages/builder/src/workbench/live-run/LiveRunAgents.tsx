@@ -59,7 +59,7 @@ export function LiveRunAgents({ people, auth, savingAgentId, onChangeAgent }: Li
             const options = currentModel && !baseOptions.some((o) => o.key === currentKey)
               ? buildModelOptions(currentModel, auth)
               : baseOptions;
-            const badge = resolveAuthBadge(currentModel, auth);
+            const badge = resolveAuthBadge(currentModel, auth, currentRuntime);
             const busy = savingAgentId === person.id;
             const runtimeChoices = runtimes.some(([id]) => id === currentRuntime)
               ? runtimes
@@ -72,9 +72,11 @@ export function LiveRunAgents({ people, auth, savingAgentId, onChangeAgent }: Li
                     <span className="lr-agent-name">{person.name}</span>
                     {person.role && <span className="lr-agent-role">{person.role}</span>}
                   </div>
-                  <span className={`lr-auth-pill ${badge.tone}`} title={badge.title}>
-                    {busy ? "Saving..." : badge.label}
-                  </span>
+                  {(busy || badge) && (
+                    <span className={`lr-auth-pill ${badge?.tone ?? "muted"}`} title={badge?.title ?? "Saving change"}>
+                      {busy ? "Saving..." : badge?.label}
+                    </span>
+                  )}
                 </div>
                 <div className="lr-agent-controls">
                   <select
