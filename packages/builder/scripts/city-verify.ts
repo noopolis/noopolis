@@ -11,7 +11,7 @@ const browser = process.argv.includes("--browser");
 const checks: Check[] = verifyCity(id);
 if (browser) {
   const repo = fileURLToPath(new URL("../../../", import.meta.url));
-  const run = spawnSync("node_modules/.bin/vitest", ["run", "--config", "vitest.browser.config.ts", ...budgetTests(id)], { cwd: repo, stdio: "inherit" });
+  const run = spawnSync("node_modules/.bin/vitest", ["run", "--no-file-parallelism", "--config", "vitest.browser.config.ts", ...budgetTests(id)], { cwd: repo, stdio: "inherit" });
   for (const check of checks) if (check.status === "browser") check.status = run.status === 0 ? "pass" : "fail";
 }
 const marks: Record<Check["status"], string> = { pass: "[pass] ", fail: "[FAIL] ", human: "[look] ", browser: "[run]  " };
