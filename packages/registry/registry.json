@@ -2969,7 +2969,21 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "colleagues",
+                "kind": "friends",
+                "share": 0.16,
+                "size": {
+                  "from": 2,
+                  "to": 3
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "market-and-craft",
@@ -3130,7 +3144,21 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.42,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "neighbourhood-regulars",
@@ -3199,7 +3227,42 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "couples",
+                "kind": "couple",
+                "share": 0.26,
+                "size": 2,
+                "cohesion": 3.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "families",
+                "kind": "family",
+                "share": 0.24,
+                "size": {
+                  "from": 3,
+                  "to": 5
+                },
+                "cohesion": 4.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.14,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "commuters",
@@ -3290,7 +3353,21 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "colleagues",
+                "kind": "friends",
+                "share": 0.16,
+                "size": {
+                  "from": 2,
+                  "to": 3
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "evening-commuters",
@@ -3441,14 +3518,55 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "couples",
+                "kind": "couple",
+                "share": 0.34,
+                "size": 2,
+                "cohesion": 3.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "families",
+                "kind": "family",
+                "share": 0.22,
+                "size": {
+                  "from": 3,
+                  "to": 5
+                },
+                "cohesion": 4.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.16,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "canal-tour-group",
-            "label": "Guided walking groups",
+            "label": "Guided walking tours",
             "parent": "tourists",
             "size": {
               "share": 0.12
+            },
+            "traits": {
+              "planning": {
+                "route-planner": 1,
+                "local-habit": 0
+              }
             },
             "work": {
               "affordance": "social",
@@ -3464,12 +3582,15 @@
                   "need": "leisure",
                   "at": "work",
                   "start": {
-                    "mean": "09:30",
-                    "sd": 1
+                    "from": "08:45",
+                    "to": "10:45"
                   },
-                  "stay": 150,
-                  "earlyMinutes": 5,
-                  "lateMinutes": 10
+                  "stay": {
+                    "from": 120,
+                    "to": 150
+                  },
+                  "earlyMinutes": 10,
+                  "lateMinutes": 15
                 },
                 {
                   "id": "afternoon-square",
@@ -3482,24 +3603,44 @@
                     "candidates": 3
                   },
                   "start": {
-                    "mean": "13:30",
-                    "sd": 1
+                    "from": "13:15",
+                    "to": "15:00"
                   },
-                  "stay": 120,
-                  "earlyMinutes": 5,
-                  "lateMinutes": 10
+                  "stay": {
+                    "from": 90,
+                    "to": 120
+                  },
+                  "earlyMinutes": 10,
+                  "lateMinutes": 15
                 },
                 {
                   "id": "depart",
                   "need": "home",
                   "at": "home",
-                  "start": "17:15",
+                  "start": "17:45",
                   "stay": 0,
-                  "notBefore": "17:00"
+                  "notBefore": {
+                    "from": "16:30",
+                    "to": "17:45"
+                  }
                 }
               ]
             },
-            "marginMinutes": 1
+            "travelGroups": [
+              {
+                "id": "tour",
+                "kind": "tour",
+                "share": 1,
+                "size": {
+                  "from": 10,
+                  "to": 30
+                },
+                "cohesion": 8,
+                "split": "on_capacity",
+                "rejoin": "at_destination",
+                "guide": true
+              }
+            ]
           }
         ]
       }
@@ -3819,7 +3960,21 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "colleagues",
+                "kind": "friends",
+                "share": 0.16,
+                "size": {
+                  "from": 2,
+                  "to": 3
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "shop-and-market",
@@ -3950,7 +4105,21 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.42,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "quartiere-regulars",
@@ -4014,7 +4183,42 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "couples",
+                "kind": "couple",
+                "share": 0.28,
+                "size": 2,
+                "cohesion": 3.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "families",
+                "kind": "family",
+                "share": 0.26,
+                "size": {
+                  "from": 3,
+                  "to": 5
+                },
+                "cohesion": 4.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.16,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "commuters",
@@ -4101,7 +4305,21 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "colleagues",
+                "kind": "friends",
+                "share": 0.16,
+                "size": {
+                  "from": 2,
+                  "to": 3
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "smn-evening-commuters",
@@ -4248,14 +4466,55 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "couples",
+                "kind": "couple",
+                "share": 0.36,
+                "size": 2,
+                "cohesion": 3.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "families",
+                "kind": "family",
+                "share": 0.24,
+                "size": {
+                  "from": 3,
+                  "to": 5
+                },
+                "cohesion": 4.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.16,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "guided-art-group",
-            "label": "Guided art-tour groups",
+            "label": "Guided art tours",
             "parent": "tourists",
             "size": {
               "share": 0.15
+            },
+            "traits": {
+              "planning": {
+                "route-planner": 1,
+                "local-habit": 0
+              }
             },
             "work": {
               "affordance": "leisure",
@@ -4271,12 +4530,15 @@
                   "need": "leisure",
                   "at": "work",
                   "start": {
-                    "mean": "09:15",
-                    "sd": 1
+                    "from": "08:45",
+                    "to": "10:45"
                   },
-                  "stay": 150,
-                  "earlyMinutes": 5,
-                  "lateMinutes": 10
+                  "stay": {
+                    "from": 120,
+                    "to": 150
+                  },
+                  "earlyMinutes": 10,
+                  "lateMinutes": 15
                 },
                 {
                   "id": "afternoon-piazza",
@@ -4289,24 +4551,44 @@
                     "candidates": 3
                   },
                   "start": {
-                    "mean": "13:45",
-                    "sd": 1
+                    "from": "13:30",
+                    "to": "15:15"
                   },
-                  "stay": 120,
-                  "earlyMinutes": 5,
-                  "lateMinutes": 10
+                  "stay": {
+                    "from": 90,
+                    "to": 120
+                  },
+                  "earlyMinutes": 10,
+                  "lateMinutes": 15
                 },
                 {
                   "id": "depart",
                   "need": "home",
                   "at": "home",
-                  "start": "17:45",
+                  "start": "18:00",
                   "stay": 0,
-                  "notBefore": "17:30"
+                  "notBefore": {
+                    "from": "16:45",
+                    "to": "18:00"
+                  }
                 }
               ]
             },
-            "marginMinutes": 1
+            "travelGroups": [
+              {
+                "id": "tour",
+                "kind": "tour",
+                "share": 1,
+                "size": {
+                  "from": 10,
+                  "to": 30
+                },
+                "cohesion": 8,
+                "split": "on_capacity",
+                "rejoin": "at_destination",
+                "guide": true
+              }
+            ]
           }
         ]
       }
@@ -4575,7 +4857,21 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "colleagues",
+                "kind": "friends",
+                "share": 0.16,
+                "size": {
+                  "from": 2,
+                  "to": 3
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "shop-and-atelier",
@@ -4735,7 +5031,21 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.42,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "quartier-regulars",
@@ -4800,7 +5110,42 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "couples",
+                "kind": "couple",
+                "share": 0.26,
+                "size": 2,
+                "cohesion": 3.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "families",
+                "kind": "family",
+                "share": 0.24,
+                "size": {
+                  "from": 3,
+                  "to": 5
+                },
+                "cohesion": 4.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.14,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "commuters",
@@ -4889,7 +5234,21 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "colleagues",
+                "kind": "friends",
+                "share": 0.16,
+                "size": {
+                  "from": 2,
+                  "to": 3
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "evening-commuters",
@@ -5037,14 +5396,55 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "couples",
+                "kind": "couple",
+                "share": 0.36,
+                "size": 2,
+                "cohesion": 3.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "families",
+                "kind": "family",
+                "share": 0.22,
+                "size": {
+                  "from": 3,
+                  "to": 5
+                },
+                "cohesion": 4.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.16,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "louvre-tour-group",
-            "label": "Guided Louvre and Cite groups",
+            "label": "Guided Louvre and Cite tours",
             "parent": "tourists",
             "size": {
               "share": 0.15
+            },
+            "traits": {
+              "planning": {
+                "route-planner": 1,
+                "local-habit": 0
+              }
             },
             "work": {
               "affordance": "social",
@@ -5060,12 +5460,15 @@
                   "need": "leisure",
                   "at": "work",
                   "start": {
-                    "mean": "09:30",
-                    "sd": 1
+                    "from": "08:45",
+                    "to": "10:45"
                   },
-                  "stay": 150,
-                  "earlyMinutes": 5,
-                  "lateMinutes": 10
+                  "stay": {
+                    "from": 120,
+                    "to": 150
+                  },
+                  "earlyMinutes": 10,
+                  "lateMinutes": 15
                 },
                 {
                   "id": "afternoon-terrace",
@@ -5078,24 +5481,44 @@
                     "candidates": 3
                   },
                   "start": {
-                    "mean": "14:00",
-                    "sd": 1
+                    "from": "13:45",
+                    "to": "15:30"
                   },
-                  "stay": 120,
-                  "earlyMinutes": 5,
-                  "lateMinutes": 10
+                  "stay": {
+                    "from": 90,
+                    "to": 120
+                  },
+                  "earlyMinutes": 10,
+                  "lateMinutes": 15
                 },
                 {
                   "id": "depart",
                   "need": "home",
                   "at": "home",
-                  "start": "18:15",
+                  "start": "18:30",
                   "stay": 0,
-                  "notBefore": "18:00"
+                  "notBefore": {
+                    "from": "17:15",
+                    "to": "18:30"
+                  }
                 }
               ]
             },
-            "marginMinutes": 1
+            "travelGroups": [
+              {
+                "id": "tour",
+                "kind": "tour",
+                "share": 1,
+                "size": {
+                  "from": 10,
+                  "to": 30
+                },
+                "cohesion": 8,
+                "split": "on_capacity",
+                "rejoin": "at_destination",
+                "guide": true
+              }
+            ]
           }
         ]
       }
@@ -5322,7 +5745,21 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "colleagues",
+                "kind": "friends",
+                "share": 0.16,
+                "size": {
+                  "from": 2,
+                  "to": 3
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "culture-and-shops",
@@ -5483,7 +5920,21 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.42,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "kiez-regulars",
@@ -5548,7 +5999,42 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "couples",
+                "kind": "couple",
+                "share": 0.26,
+                "size": 2,
+                "cohesion": 3.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "families",
+                "kind": "family",
+                "share": 0.24,
+                "size": {
+                  "from": 3,
+                  "to": 5
+                },
+                "cohesion": 4.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.14,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "commuters",
@@ -5637,7 +6123,21 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "colleagues",
+                "kind": "friends",
+                "share": 0.16,
+                "size": {
+                  "from": 2,
+                  "to": 3
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "evening-commuters",
@@ -5786,14 +6286,55 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "couples",
+                "kind": "couple",
+                "share": 0.34,
+                "size": 2,
+                "cohesion": 3.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "families",
+                "kind": "family",
+                "share": 0.22,
+                "size": {
+                  "from": 3,
+                  "to": 5
+                },
+                "cohesion": 4.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.16,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "museumsinsel-tour-group",
-            "label": "Guided Museumsinsel groups",
+            "label": "Guided Museumsinsel tours",
             "parent": "tourists",
             "size": {
               "share": 0.15
+            },
+            "traits": {
+              "planning": {
+                "route-planner": 1,
+                "local-habit": 0
+              }
             },
             "work": {
               "affordance": "leisure",
@@ -5809,12 +6350,15 @@
                   "need": "leisure",
                   "at": "work",
                   "start": {
-                    "mean": "09:30",
-                    "sd": 1
+                    "from": "08:45",
+                    "to": "10:45"
                   },
-                  "stay": 150,
-                  "earlyMinutes": 5,
-                  "lateMinutes": 10
+                  "stay": {
+                    "from": 120,
+                    "to": 150
+                  },
+                  "earlyMinutes": 10,
+                  "lateMinutes": 15
                 },
                 {
                   "id": "afternoon-linden",
@@ -5827,24 +6371,44 @@
                     "candidates": 3
                   },
                   "start": {
-                    "mean": "13:45",
-                    "sd": 1
+                    "from": "13:30",
+                    "to": "15:15"
                   },
-                  "stay": 120,
-                  "earlyMinutes": 5,
-                  "lateMinutes": 10
+                  "stay": {
+                    "from": 90,
+                    "to": 120
+                  },
+                  "earlyMinutes": 10,
+                  "lateMinutes": 15
                 },
                 {
                   "id": "depart",
                   "need": "home",
                   "at": "home",
-                  "start": "17:45",
+                  "start": "18:00",
                   "stay": 0,
-                  "notBefore": "17:30"
+                  "notBefore": {
+                    "from": "16:45",
+                    "to": "18:00"
+                  }
                 }
               ]
             },
-            "marginMinutes": 1
+            "travelGroups": [
+              {
+                "id": "tour",
+                "kind": "tour",
+                "share": 1,
+                "size": {
+                  "from": 10,
+                  "to": 30
+                },
+                "cohesion": 8,
+                "split": "on_capacity",
+                "rejoin": "at_destination",
+                "guide": true
+              }
+            ]
           }
         ]
       }
@@ -6104,7 +6668,21 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "colleagues",
+                "kind": "friends",
+                "share": 0.18,
+                "size": {
+                  "from": 2,
+                  "to": 3
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "shinise-and-shops",
@@ -6258,7 +6836,21 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.42,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "shitamachi-regulars",
@@ -6330,7 +6922,42 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "couples",
+                "kind": "couple",
+                "share": 0.26,
+                "size": 2,
+                "cohesion": 3.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "families",
+                "kind": "family",
+                "share": 0.24,
+                "size": {
+                  "from": 3,
+                  "to": 5
+                },
+                "cohesion": 4.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.14,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "commuters",
@@ -6465,7 +7092,21 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "colleagues",
+                "kind": "friends",
+                "share": 0.18,
+                "size": {
+                  "from": 2,
+                  "to": 3
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "evening-commuters",
@@ -6614,14 +7255,55 @@
                   }
                 }
               ]
-            }
+            },
+            "travelGroups": [
+              {
+                "id": "couples",
+                "kind": "couple",
+                "share": 0.34,
+                "size": 2,
+                "cohesion": 3.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "families",
+                "kind": "family",
+                "share": 0.22,
+                "size": {
+                  "from": 3,
+                  "to": 5
+                },
+                "cohesion": 4.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.16,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
           },
           {
             "id": "ginza-tour-group",
-            "label": "Guided palace and Ginza groups",
+            "label": "Guided palace and Ginza tours",
             "parent": "tourists",
             "size": {
               "share": 0.15
+            },
+            "traits": {
+              "planning": {
+                "route-planner": 1,
+                "local-habit": 0
+              }
             },
             "work": {
               "affordance": "social",
@@ -6637,12 +7319,15 @@
                   "need": "leisure",
                   "at": "work",
                   "start": {
-                    "mean": "09:30",
-                    "sd": 1
+                    "from": "08:45",
+                    "to": "10:45"
                   },
-                  "stay": 150,
-                  "earlyMinutes": 5,
-                  "lateMinutes": 10
+                  "stay": {
+                    "from": 120,
+                    "to": 150
+                  },
+                  "earlyMinutes": 10,
+                  "lateMinutes": 15
                 },
                 {
                   "id": "afternoon-ginza",
@@ -6655,24 +7340,44 @@
                     "candidates": 3
                   },
                   "start": {
-                    "mean": "13:30",
-                    "sd": 1
+                    "from": "13:30",
+                    "to": "15:15"
                   },
-                  "stay": 120,
-                  "earlyMinutes": 5,
-                  "lateMinutes": 10
+                  "stay": {
+                    "from": 90,
+                    "to": 120
+                  },
+                  "earlyMinutes": 10,
+                  "lateMinutes": 15
                 },
                 {
                   "id": "depart",
                   "need": "home",
                   "at": "home",
-                  "start": "17:45",
+                  "start": "18:00",
                   "stay": 0,
-                  "notBefore": "17:30"
+                  "notBefore": {
+                    "from": "16:45",
+                    "to": "18:00"
+                  }
                 }
               ]
             },
-            "marginMinutes": 1
+            "travelGroups": [
+              {
+                "id": "tour",
+                "kind": "tour",
+                "share": 1,
+                "size": {
+                  "from": 10,
+                  "to": 30
+                },
+                "cohesion": 8,
+                "split": "on_capacity",
+                "rejoin": "at_destination",
+                "guide": true
+              }
+            ]
           }
         ]
       }
