@@ -1,4 +1,5 @@
 // The local folder API is shared by the packaged app and the Vite dev server.
+import { randomBytes } from "node:crypto";
 import http, { type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { promises as fs } from "node:fs";
 import { createRequire } from "node:module";
@@ -8,6 +9,8 @@ import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 import { isLibraryFile, legacyPages, pagePaths } from "@noopolis/model";
 import { BoundaryError } from "@noopolis/model/folder";
+import { createLiveRunApi } from "./live-run-api.ts";
+import type { LiveRunProbes } from "./live-run-probes.ts";
 import { loadWorkspace, saveWorkspace, type SaveRequest, type WorkspaceView } from "./workspace.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -81,14 +84,33 @@ function publicView(view: WorkspaceView) {
 }
 
 const loopback = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
-function validHost(req: IncomingMessage): boolean {
+export function validHost(req: IncomingMessage): boolean {
   return loopback.has(req.socket.remoteAddress ?? "")
     && allowedHosts(req.socket.localPort).has(String(req.headers.host || "").toLowerCase());
 }
 
-export function folderApi(root: string): Middleware {
+export interface FolderApiOptions {
+  token?: string | undefined;
+  liveRunProbes?: Partial<LiveRunProbes> | undefined;
+}
+
+export function folderApi(root: string, options: FolderApiOptions = {}): Middleware {
+  const token = options.token ?? randomBytes(32).toString("hex");
+  const liveRun = createLiveRunApi(root, {
+    token,
+    validHost,
+    isAllowedOrigin,
+    readBody,
+    send: (res, status, body) => send(res, status, body),
+    probes: options.liveRunProbes,
+  });
   return async (req, res, next) => {
-    if ((req.url ?? "").split("?")[0] !== "/api/workspace") return next();
+    const pathname = (req.url ?? "").split("?")[0] ?? "";
+    if (pathname.startsWith("/api/live-run/")) {
+      await liveRun(req, res);
+      return;
+    }
+    if (pathname !== "/api/workspace") return next();
     if (!validHost(req)) return send(res, 421, { error: "Host not allowed" });
     try {
       if (req.method === "GET") return send(res, 200, publicView((await loadWorkspace(root)).view));
@@ -115,8 +137,15 @@ export function folderApi(root: string): Middleware {
   };
 }
 
-export function createNoopolisServer({ root, indexPath = INDEX_HTML }: { root: string; indexPath?: string | undefined }): Server {
-  const api = folderApi(root);
+export interface ServerOptions {
+  root: string;
+  indexPath?: string | undefined;
+  token?: string | undefined;
+  liveRunProbes?: Partial<LiveRunProbes> | undefined;
+}
+
+export function createNoopolisServer({ root, indexPath = INDEX_HTML, token = randomBytes(32).toString("hex"), liveRunProbes }: ServerOptions): Server {
+  const api = folderApi(root, { token, liveRunProbes });
   const server = http.createServer((req, res) => api(req, res, async () => {
     if (!validHost(req)) return send(res, 421, { error: "Host not allowed" });
     const url = req.url ?? "/";
@@ -136,9 +165,11 @@ export function createNoopolisServer({ root, indexPath = INDEX_HTML }: { root: s
     const body = await fs.readFile(file).catch(() => null);
     if (!body) return send(res, 404, { error: "Missing packaged asset" });
     const headers = isLibraryFile(name) ? { "Access-Control-Allow-Origin": "*", "Cross-Origin-Resource-Policy": "cross-origin" } : {};
-    if (route)
-      return send(res, 200, body.toString().replace("<head>", '<head><meta name="noopolis-folder" content="connected">'),
+    if (route) {
+      const meta = `<meta name="noopolis-folder" content="connected"><meta name="noopolis-token" content="${token}">`;
+      return send(res, 200, body.toString().replace("<head>", "<head>" + meta),
         "text/html; charset=utf-8", headers);
+    }
     return send(res, 200, body, type, headers);
   }));
   server.requestTimeout = 30_000;
@@ -158,12 +189,18 @@ export async function resolveFolder(folder?: string): Promise<string> {
   return real;
 }
 
-export interface StartOptions { folder?: string | undefined; port?: number; indexPath?: string }
+export interface StartOptions {
+  folder?: string | undefined;
+  port?: number;
+  indexPath?: string;
+  liveRunProbes?: Partial<LiveRunProbes> | undefined;
+}
 
-/** Start listening on 127.0.0.1. Resolves { server, url, root }. */
-export async function startNoopolis({ folder, port = 0, indexPath }: StartOptions = {}): Promise<{ server: Server; root: string; url: string }> {
+/** Start listening on 127.0.0.1. Resolves { server, url, root, token }. */
+export async function startNoopolis({ folder, port = 0, indexPath, liveRunProbes }: StartOptions = {}): Promise<{ server: Server; root: string; url: string; token: string }> {
   const root = await resolveFolder(folder);
-  const server = createNoopolisServer({ root, indexPath });
+  const token = randomBytes(32).toString("hex");
+  const server = createNoopolisServer({ root, indexPath, token, liveRunProbes });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, "127.0.0.1", () => {
@@ -171,19 +208,23 @@ export async function startNoopolis({ folder, port = 0, indexPath }: StartOption
       resolve();
     });
   });
-  return { server, root, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/` };
+  return { server, root, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, token };
 }
 
 /** A Vite plugin that mounts the folder API on the builder's dev server. */
 export function developmentFolder(folder: string): Plugin {
+  const token = randomBytes(32).toString("hex");
   return {
     name: "noopolis-development-folder",
     apply: "serve",
     async configureServer(server) {
-      server.middlewares.use(folderApi(await resolveFolder(folder)));
+      server.middlewares.use(folderApi(await resolveFolder(folder), { token }));
     },
     transformIndexHtml() {
-      return [{ tag: "meta", attrs: { name: "noopolis-folder", content: "connected" }, injectTo: "head" }];
+      return [
+        { tag: "meta", attrs: { name: "noopolis-folder", content: "connected" }, injectTo: "head" },
+        { tag: "meta", attrs: { name: "noopolis-token", content: token }, injectTo: "head" },
+      ];
     },
   };
 }
