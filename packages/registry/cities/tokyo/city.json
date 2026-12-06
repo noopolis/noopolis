@@ -88,6 +88,29 @@
       "what": "A family 2LDK or 3LDK Tokyo manshon with genkan, soaking bath, open LDK and wide balcony"
     }
   ],
+  "streetscape": {
+    "corporateDistricts": ["marunouchi"],
+    "commercialDistricts": ["ginza", "kanda", "nihonbashi"],
+    "backstreetDistricts": ["kanda", "ningyocho", "nihonbashi", "ginza"],
+    "quietDistricts": ["kokyo"],
+    "buriedCableDistricts": ["kokyo", "marunouchi"],
+    "buriedCableBoxes": [
+      [35.66913, 139.76407, 35.67605, 139.76765]
+    ],
+    "buildingDressing": "zakkyo",
+    "rooftopHeadroom": 3,
+    "overhangPad": 1.2,
+    "modernFacades": true,
+    "utilityPoles": true,
+    "vendingMachines": true,
+    "lanternAlleys": true,
+    "guardrails": true,
+    "bicycleClusters": true,
+    "viaductShops": [
+      { "id": "yurakucho", "bounds": [35.66902, 139.75824, 35.67843, 139.76619] },
+      { "id": "kanda", "bounds": [35.68329, 139.7646, 35.69973, 139.77017] }
+    ]
+  },
   "landmarks": {
     "tokyo-station": "tokyo/tokyo-station",
     "fushimi-yagura": "tokyo/fushimi-yagura",
@@ -129,8 +152,18 @@
           "神田警察通り", "神田金物通り", "神田平成通り", "お茶の水仲通り", "明大通り",
           "人形町通り", "水天宮通り", "永代通り", "八重洲通り", "鍛冶橋通り", "江戸通り", "日銀通り"
         ],
-        "uses": ["house", "shop"]
+        "uses": ["house", "shop"],
+        "frontReach": 6.8
       }
-    ]
+    ],
+    "accent": [1.0, 0.76, 0.42],
+    "streetLight": {
+      "excludeDistricts": ["kokyo"],
+      "neonDistricts": ["ginza", "kanda", "nihonbashi"],
+      "avenueSpacing": 18,
+      "alleySpacing": 16,
+      "lampReach": 4.4,
+      "neonReach": 3.8
+    }
   }
 }
