@@ -10,6 +10,8 @@ import type { CityMapFiles } from "./city-map-settled.ts";
 const files: Readonly<Record<string, CityMapFiles>> = { amsterdam, florence, paris, berlin, tokyo };
 
 export const cityMapFiles = (id: string): CityMapFiles | undefined => files[id];
+export const offlineCityMapText: (id: string) => string | null = () => null;
+export const provideCityMapFiles: (id: string, text: string) => void = () => {};
 export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
   const found = files[id];
   return found ? Promise.resolve(found) : Promise.reject(Error("No baked map for " + id + "."));

@@ -24,7 +24,7 @@ const TOKYO_STATION: MapLandmark = {
     return {
       floors: [own.flat(), [room("meeting", "Tokyo Station Hotel Lobby"), room("office", "Tokyo Station Gallery")]],
       spare: cycle([["office", "JR Ticket Office"], ["meeting", "Marunouchi Lounge"], ["storage", "Luggage Cloak"], ["office", "Station Master"]]),
-      storeys: 2, eave: m2u(17.5), axis: u, hall: { width: Math.min(hi[1] - lo[1] - 1, 6.5), through: b.centre },
+      storeys: 2, eave: m2u(17.5), axis: u, hall: { width: Math.min((hi[1] - lo[1]) * 0.72, 22), through: b.centre },
       finish: TOKYO_STATION_LOOK.finish, what: "Tatsuno Kingo's 1914 red-brick Marunouchi station hall",
       fixtures: tokyoStationFixtures,
     };

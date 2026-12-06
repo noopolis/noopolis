@@ -38,7 +38,7 @@ describe("cityPalette", () => {
   });
 
   test("produces valid RGB colours for every building use, roof pitch, tree seed and cover kind", () => {
-    const uses: readonly BuildingUse[] = ["house", "shop", "civic", "church", "works", "station", "boat", "ruin"];
+    const uses: readonly BuildingUse[] = ["house", "shop", "civic", "church", "works", "station", "houseboat", "ruin"];
     for (const id of ["amsterdam", "tokyo"]) {
       const pal = cityPalette(id);
       for (const kind of COVER_KINDS) assert.ok(validRgb(pal.ground.cover[kind].color), id + " cover " + kind);

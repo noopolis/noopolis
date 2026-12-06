@@ -1,27 +1,82 @@
-// The baked city maps in the browser: each a lazy chunk, fetched the first time a world on that city is laid out,
-// so the shell and every other world never wait on it.
-import type { CityMapFiles } from "./city-map-settled.ts";
+// The baked city maps in the browser: fetched as lazy JSON assets on the static site and dev server, and read from
+// inert <script type="application/json" id="noopolis-city-map-<id>"> tags in the single-file offline build so script
+// parse cost stays flat as more cities are added.
+import amsterdamMap from "@noopolis/registry/cities/amsterdam/map.json?url";
+import amsterdamSettled from "@noopolis/registry/cities/amsterdam/settled.json?url";
+import florenceMap from "@noopolis/registry/cities/florence/map.json?url";
+import florenceSettled from "@noopolis/registry/cities/florence/settled.json?url";
+import parisMap from "@noopolis/registry/cities/paris/map.json?url";
+import parisSettled from "@noopolis/registry/cities/paris/settled.json?url";
+import berlinMap from "@noopolis/registry/cities/berlin/map.json?url";
+import berlinSettled from "@noopolis/registry/cities/berlin/settled.json?url";
+import tokyoMap from "@noopolis/registry/cities/tokyo/map.json?url";
+import tokyoSettled from "@noopolis/registry/cities/tokyo/settled.json?url";
+import type { CityMapFile } from "./city-map-format.ts";
+import type { CityMapFiles, SettledMap } from "./city-map-settled.ts";
 
-const loaders: Readonly<Record<string, () => Promise<CityMapFiles>>> = {
-  amsterdam: () => import("./city-map-files-amsterdam.ts").then((module) => module.files),
-  florence: () => import("./city-map-files-florence.ts").then((module) => module.files),
-  paris: () => import("./city-map-files-paris.ts").then((module) => module.files),
-  berlin: () => import("./city-map-files-berlin.ts").then((module) => module.files),
-  tokyo: () => import("./city-map-files-tokyo.ts").then((module) => module.files),
+interface OfflineCityHost { __noopolisCityMap?: (id: string) => string | null }
+const assetUrls: Readonly<Record<string, { map: string; settled: string }>> = {
+  amsterdam: { map: amsterdamMap, settled: amsterdamSettled },
+  florence: { map: florenceMap, settled: florenceSettled },
+  paris: { map: parisMap, settled: parisSettled },
+  berlin: { map: berlinMap, settled: berlinSettled },
+  tokyo: { map: tokyoMap, settled: tokyoSettled },
 };
 
 const loaded = new Map<string, CityMapFiles>(), pending = new Map<string, Promise<CityMapFiles>>();
 
 export const cityMapFiles = (id: string): CityMapFiles | undefined => loaded.get(id);
+
+/** Raw JSON text of an embedded offline city map element registered by offline.html, or null outside it. */
+export const offlineCityMapText = (id: string): string | null =>
+  (globalThis as OfflineCityHost).__noopolisCityMap?.(id) ?? null;
+
+/** Decodes raw offline city map JSON handed to a worker so the worker never needs DOM access or inlined JS maps. */
+export function provideCityMapFiles(id: string, text: string): void {
+  if (loaded.has(id)) return;
+  const files = JSON.parse(text) as CityMapFiles;
+  loaded.set(id, files);
+  pending.set(id, Promise.resolve(files));
+}
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const response = await fetch(url);
+  if (!response.ok) throw Error("Could not fetch city map asset (" + response.status + "): " + url);
+  return await response.json() as T;
+}
+
 export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
   const known = pending.get(id);
   if (known) return known;
-  const loader = loaders[id];
-  if (!loader) return Promise.reject(Error("No baked map for " + id + "."));
-  const loading = loader().then((files) => { loaded.set(id, files); return files; }, (error: unknown) => {
-    pending.delete(id);
-    throw error;
-  });
+  const embedded = offlineCityMapText(id);
+  const loading = embedded !== null
+    ? new Promise<CityMapFiles>((resolve, reject) => {
+      setTimeout(() => {
+        try {
+          const files = JSON.parse(embedded) as CityMapFiles;
+          loaded.set(id, files);
+          resolve(files);
+        } catch (error) {
+          pending.delete(id);
+          reject(error instanceof Error ? error : Error(String(error)));
+        }
+      }, 0);
+    })
+    : (() => {
+      const urls = assetUrls[id];
+      if (!urls) return Promise.reject(Error("No baked map for " + id + "."));
+      return Promise.all([fetchJson<CityMapFile>(urls.map), fetchJson<SettledMap>(urls.settled)]).then(
+        ([map, settled]) => {
+          const files: CityMapFiles = { map, settled };
+          loaded.set(id, files);
+          return files;
+        },
+        (error: unknown) => {
+          pending.delete(id);
+          throw error;
+        },
+      );
+    })();
   pending.set(id, loading);
   return loading;
 }

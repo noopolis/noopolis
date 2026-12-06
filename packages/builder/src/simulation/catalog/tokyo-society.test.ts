@@ -37,7 +37,6 @@ function keys(value: unknown, found = new Set<string>()): Set<string> {
 
 test("Tokyo declares six real districts, 18 places, 18 households and 54 residents with no raw coordinates", () => {
   const s = validateSociety(tokyoSociety());
-  const groups = new Map(s.teams.map((team) => [team.id, team]));
   assert.deepEqual(Object.fromEntries((s.districts ?? []).map((d) => [d.id, d.name])), districtNames);
   const homes = s.teams.filter(isHousehold), sites = s.teams.filter((t) => t.groupType === "Organization");
   assert.equal(homes.length, 18);
