@@ -323,7 +323,7 @@ test("SIGTERM kills in-flight spawnfile child processes and closes keep-alive so
   // Hold an idle HTTP/1.1 keep-alive TCP socket open against the server.
   const port = Number(new URL(url).port);
   const keepAliveSocket = net.createConnection({ host: "127.0.0.1", port });
-  t.onTestFinished(() => keepAliveSocket.destroy());
+  t.onTestFinished(() => { keepAliveSocket.destroy(); });
   await new Promise<void>((resolve, reject) => {
     keepAliveSocket.once("connect", () => {
       keepAliveSocket.write(`GET /api/workspace HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nX-Noopolis-Token: ${token}\r\nConnection: keep-alive\r\n\r\n`);

@@ -122,6 +122,13 @@ test("Live run floating panel opens over a live world in local mode, saves model
     auth: { method: "claude-code" },
   });
 
+  // Reloading the page keeps the saved model edit in the UI (never reverts).
+  await localPage.reload();
+  await localPage.locator(".orbit-pane[data-live-tick]").waitFor();
+  await localPage.getByRole("button", { name: "Live run", exact: true }).click();
+  await drawer.waitFor();
+  assert.equal(await drawer.getByLabel(`Model for ${firstAgent.name}`).inputValue(), "anthropic::claude-sonnet-4-5::claude-code");
+
   // Mobile 390x844 layout stays free of horizontal overflow while drawer floats over the world.
   await localPage.setViewportSize({ width: 390, height: 844 });
   await localPage.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
