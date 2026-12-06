@@ -94,6 +94,8 @@ function trim(b: MapBuilding, keep: MapBuilding): boolean {
     // Outside the wall is to its right: the left of the wall run backwards.
     const rings = b.rings.map((ring) => crossings(ring, q, p) <= 2 ? keepLeft(ring, q, p) : []);
     if ((rings[0]?.length ?? 0) < 3) continue;
+    // Never drop a courtyard hole that still lies inside the trimmed outer ring: filling a hole expands the building.
+    if (b.rings.slice(1).some((hole, j) => (rings[j + 1]?.length ?? 0) < 3 && footprintOverlap([hole], [rings[0]!]) > SLIVER / 2)) continue;
     const kept = rings.filter((ring, j) => j === 0 || ring.length >= 3);
     const standing = ringArea(kept[0]!) - kept.slice(1).reduce((sum, ring) => sum + ringArea(ring), 0);
     if (footprintOverlap(kept, keep.rings) <= SLIVER / 2 && standing > (best?.kept ?? 0)) best = { rings: kept, kept: standing };

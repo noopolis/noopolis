@@ -81,9 +81,9 @@ export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, 
       }
     return undefined;
   }
-  // "Singel 140" or "Oudezijds Voorburgwal 57" anywhere in a description.
+  // "Singel 140", "Oudezijds Voorburgwal 57" or "Unter den Linden 40" anywhere in a description.
   function addressIn(text: string): MapBuilding | undefined {
-    for (const match of text.matchAll(/((?:[A-Z][\w'’.-]*\s)+?)(\d+)/g)) {
+    for (const match of text.matchAll(/((?:\p{Lu}[\p{L}\p{N}'’.-]*\s(?:(?:den|der|des|de|van|von|am|an|auf|im|in|zu|zum|zur)\s)*)+?)(\d+)/gu)) {
       const words = match[1]!.trim().split(/\s+/);
       for (let i = 0; i < words.length; i++) {
         const street = words.slice(i).join(" ");
