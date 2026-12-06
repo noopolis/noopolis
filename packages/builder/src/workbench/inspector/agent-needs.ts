@@ -52,6 +52,8 @@ export interface SocietyEconomySummary {
 const SHELTERED_MODES = new Set(["car", "bus", "train", "subway", "tram", "van", "taxi", "carriage", "drive", "rail"]);
 const ACTIVE_MODES = new Set(["walk", "bicycle", "cycle", "foot"]);
 const WAITING_STAGES = new Set(["waiting", "wait", "boarding", "board", "stop"]);
+const SLEEP_START = 22 * 60 + 30;
+const SLEEP_END = 6 * 60 + 30;
 
 const clamp = (value: number, min = 0, max = 100): number => Math.max(min, Math.min(max, value));
 const round1 = (value: number): number => Math.round(value * 10) / 10;
@@ -64,6 +66,8 @@ function seedHash(id: string): number {
   return h >>> 0;
 }
 const hashOffset = (hash: number, shift: number, span: number): number => ((hash >>> shift) % span) - Math.floor(span / 2);
+export const isSleepingAtHome = (bodyId: string, minuteOfDay: number, commuting: boolean, isHome: boolean): boolean =>
+  !commuting && isHome && (minuteOfDay >= SLEEP_START || minuteOfDay < SLEEP_END + (seedHash(bodyId) % 24));
 
 // Collapses nested groupType: "Mind" archetypes onto one shared physical body id.
 export function bodyIdFor(society: Society, person: Person | string): string {
@@ -219,15 +223,15 @@ export function computeBodyNeeds(ctx: BodyNeedsInput): AgentNeedsSnapshot {
   const hash = seedHash(ctx.bodyId);
   const minuteOfDay = ((ctx.minute % 1440) + 1440) % 1440;
   const dayIndex = Math.max(0, Math.floor(ctx.minute / 1440));
-  const isNight = minuteOfDay < 420 || minuteOfDay >= 1320;
   const commuting = ctx.inTransit || ctx.waitingTransit;
   const modeKey = normMode(ctx.mode);
   const exposed = isExposedToRain(ctx);
   const { rain, sun, temperature } = resolveWeatherSignals(ctx.weather);
   const place = classifyPlace(ctx.society, ctx.placeId, ctx.anchors, ctx.placeKind);
+  const sleeping = isSleepingAtHome(ctx.bodyId, minuteOfDay, commuting, place.isHome);
 
   let energy = circadianEnergy(minuteOfDay) + hashOffset(hash, 0, 10);
-  if (!commuting && place.isHome) energy += isNight ? 14 : 7;
+  if (!commuting && place.isHome) energy += sleeping ? 14 : 7;
   else if (!commuting && place.isCafe) energy += 5;
   else if (!commuting && place.isCare) energy += 6;
   else if (commuting) energy -= ACTIVE_MODES.has(modeKey) ? 10 : exposed ? 11 : 5;
@@ -245,7 +249,7 @@ export function computeBodyNeeds(ctx: BodyNeedsInput): AgentNeedsSnapshot {
   let social = 58 + Math.sin(((minuteOfDay - 360) / 1440) * Math.PI * 2) * 5 + hashOffset(hash, 10, 14);
   if (ctx.nearbyCount > 0) social += Math.min(ctx.nearbyCount, 5) * 6;
   if (!commuting && place.isSocialVenue) social += 14;
-  if (ctx.nearbyCount === 0 && (commuting || !place.isSocialVenue)) social -= commuting ? 8 : place.isHome && isNight ? 1 : 4;
+  if (ctx.nearbyCount === 0 && (commuting || !place.isSocialVenue)) social -= commuting ? 8 : sleeping ? 1 : 4;
   social = clamp(round1(social));
 
   let mood = 68 + hashOffset(hash, 15, 10) + (energy - 55) * 0.25 - Math.max(0, hunger - 45) * 0.3 + (social - 50) * 0.22;

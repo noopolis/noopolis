@@ -317,3 +317,21 @@ test("transit fares are not live purchases, pupils do not earn, and arriving at 
     "arriving at a workplace must not add a synthetic +4 earning bump",
   );
 });
+
+test("night sleep home energy bonus stops once an agent wakes before 07:00", () => {
+  const home = { ...teamFields("home-1", "Home"), groupType: "Household", mapSymbol: "house" };
+  const society: Society = {
+    id: "wake-city", name: "Wake City", description: "",
+    teams: [home], people: [makePerson("sleeper", "Sleeper", ["home-1"])], relations: [],
+  };
+
+  // At 05:30 (minute 330, asleep at home): receives full +14 sleep bonus over an unclassed place.
+  const asleepHome = computeBodyNeeds(baseInput({ society, bodyId: "sleeper", minute: 330, placeId: "home-1" }));
+  const asleepAway = computeBodyNeeds(baseInput({ society, bodyId: "sleeper", minute: 330, placeId: "missing" }));
+  assert.ok(asleepHome.energy - asleepAway.energy >= 13.5, `expected +14 sleep bonus at 05:30, got ${asleepHome.energy - asleepAway.energy}`);
+
+  // At 06:55 (minute 415, past the 06:30..06:53 wake window, still < 420): receives only awake +7 home bonus.
+  const awakeHome = computeBodyNeeds(baseInput({ society, bodyId: "sleeper", minute: 415, placeId: "home-1" }));
+  const awakeAway = computeBodyNeeds(baseInput({ society, bodyId: "sleeper", minute: 415, placeId: "missing" }));
+  assert.ok(awakeHome.energy - awakeAway.energy <= 7.1, `expected awake +7 bonus at 06:55, got ${awakeHome.energy - awakeAway.energy}`);
+});

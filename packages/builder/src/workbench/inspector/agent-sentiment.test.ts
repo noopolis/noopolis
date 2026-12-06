@@ -268,6 +268,39 @@ test("fares are not purchases, pupils never earn at school, and earnings require
   assert.notEqual(worked.frame.sentiments?.["yara"]?.reason, "Earned credits", "pupils do not earn credits");
 });
 
+test("waking at home between 06:30 and 07:00 does not trigger a wave of High energy and mood", () => {
+  const society = tokyoSociety();
+  resetAgentSentiments();
+  const homeOf = new Map<string, string>();
+  for (const p of society.people) homeOf.set(p.id, p.teamIds[0] ?? society.teams[0]!.id);
+
+  let excitedHighEnergy = 0;
+  let totalVisible = 0;
+  for (let m = 360; m <= 420; m += 2) {
+    const tick = m * 12;
+    const agents = society.people.map((p) => ({ id: p.id, place: homeOf.get(p.id)! }));
+    const weather = { rain: 0, sun: 0.7, cloud: 0.1, wind: 0.1, wet: 0, fog: 0, direction: 0 };
+    const vitals = getAllAgentVitals(society, { tick, localMinute: m, daylight: { minute: m }, weather, agents });
+    const sentiments = recordAgentSentiments(
+      society,
+      { tick, minute: m, minutesPerTick: 1 / 12, weather, agents, events: [], messages: [] },
+      vitals,
+      new Map(),
+    );
+    for (const p of society.people) {
+      const s = sentiments[p.id];
+      if (!s || !s.visible) continue;
+      totalVisible++;
+      if (s.sentiment === "excited" && s.reason === "High energy and mood") excitedHighEnergy++;
+    }
+  }
+  const share = totalVisible > 0 ? excitedHighEnergy / totalVisible : 0;
+  assert.ok(
+    excitedHighEnergy <= Math.ceil(society.people.length * 0.2),
+    `expected waking Tokyo residents not to flood High energy and mood (got ${excitedHighEnergy}/${totalVisible}, ${(share * 100).toFixed(1)}%)`,
+  );
+});
+
 test("24-hour day mix across Amsterdam, Paris and Tokyo reaches all 9 sentiments without any single one dominating", () => {
   const cities: readonly [string, () => Society][] = [
     ["amsterdam", amsterdamSociety],
