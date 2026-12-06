@@ -7,6 +7,7 @@ import { normalizeForecast } from "./weather-package.ts";
 import { validRoadChange } from "./street-road-changes.ts";
 import { societySchema, type Society } from "./schema.ts";
 import { checkCivics } from "../civics/civics-rules.ts";
+import { validatePopulation } from "../population/validate.ts";
 
 type Loose = Record<string, unknown>;
 
@@ -207,6 +208,7 @@ export function validateSociety(input: unknown): Society {
     ties.add(r.id);
   }
   checkCivics(s);
+  if (s.populationSettings !== undefined) validatePopulation(s.populationSettings);
   if (!societySchema.safeParse(s).success) fail();
   return s;
 }
