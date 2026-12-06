@@ -18,10 +18,11 @@ const lunchSpots: Record<string, string> = {
   marais: "marche-enfants-rouges",
   "quartier-latin": "cafe-de-flore",
   "bastille-lyon": "brasserie-bastille",
+  "champs-elysees-eiffel": "cafe-champs-elysees",
 };
 // Evening outings for working adults, and afternoon outings for elders, taken in turn.
-const evenings = ["brasserie-bastille", "cafe-de-flore", "centre-pompidou", "notre-dame"];
-const afternoons = ["place-des-vosges", "jardin-palais-royal", "square-vert-galant", "bibliotheque-historique"];
+const evenings = ["brasserie-bastille", "cafe-de-flore", "centre-pompidou", "tour-eiffel", "cafe-champs-elysees", "tour-eiffel"];
+const afternoons = ["place-des-vosges", "jardin-palais-royal", "champ-de-mars", "arc-de-triomphe"];
 
 const clock = (minute: number): string => {
   const m = ((minute % 1440) + 1440) % 1440;
@@ -95,7 +96,7 @@ function routine({ stage, home, place, mode, shift: [start, end] }: Day, index: 
   if (outing) {
     // Everyone in the party shares the mode, so a couple leaves and returns as one journey.
     const there = same(outing.venue) ? "Walk" : "Bicycle", minutes = travelMinutes(there, same(outing.venue));
-    const homeward = outing.venue === "brasserie-bastille" || outing.venue === "cafe-de-flore" ? 1365 : 1335;
+    const homeward = outing.venue === "brasserie-bastille" || outing.venue === "cafe-de-flore" || outing.venue === "cafe-champs-elysees" ? 1365 : 1335;
     trips.push(trip("evening-out", home.id, outing.venue, outing.minute, there, minutes, outing.party),
       trip("evening-home", outing.venue, home.id, homeward, there, minutes, outing.party));
   }
@@ -148,8 +149,8 @@ export function parisSociety(): Society {
     teams: [], people: [], relations: [], outdoorPlaces: [],
     polities: [{ id: polityId, name: "Ville de Paris" }],
     districts: parisDistricts.map(({ id, name }) => ({ id, name, polityId })),
-    prompt: "# Paris\n\nFive districts of central Paris: Ile de la Cite, Louvre & Les Halles, Le Marais, " +
-      "Quartier Latin & Saint-Germain and Bastille & Gare de Lyon. Residents belong to a household and a daytime place. " +
+    prompt: "# Paris\n\nSix districts of Paris: Ile de la Cite, Louvre & Les Halles, Le Marais, " +
+      "Quartier Latin & Saint-Germain, Bastille & Gare de Lyon and Champs-Elysees & Tour Eiffel. Residents belong to a household and a daytime place. " +
       "Use the private local rooms for those memberships. When sharing a story, distinguish firsthand observations from what someone told you.\n",
   };
   for (const d of parisDistricts)
@@ -193,7 +194,7 @@ export function parisSociety(): Society {
   for (const district of s.teams.filter((t) => !t.parentId))
     districtRooms(district, s.teams.filter((t) => t.parentId === district.id));
   s.description = s.people.length + " residents in " + parisHouseholds.length + " households across Ile de la Cite, " +
-    "Louvre & Les Halles, Le Marais, the Quartier Latin and Bastille & Gare de Lyon. Follow commutes, school runs and evenings out across the Seine.";
+    "Louvre & Les Halles, Le Marais, the Quartier Latin, Bastille & Gare de Lyon and Champs-Elysees & Tour Eiffel. Follow commutes, school runs and evenings out across the Seine.";
   applyBlueprint(s, s, "paris");
   return s;
 }

@@ -26,6 +26,8 @@ export const parisDistricts: readonly ParisDistrict[] = [
     description: "The Left Bank quarter of lycees, bookshops, the historic library and storied boulevard cafes." },
   { id: "bastille-lyon", name: "Bastille & Gare de Lyon", streets: "Rue Saint-Antoine, Rue de Lyon and Rue de Charenton",
     description: "Eastern Paris from the Bastille brasseries and Faubourg craft workshops to the RATP dispatch at Gare de Lyon." },
+  { id: "champs-elysees-eiffel", name: "Champs-Elysees & Tour Eiffel", streets: "Avenue des Champs-Elysees, Avenue Marceau and Rue Saint-Dominique",
+    description: "Monumental western Paris along the Seine quays, Champ de Mars, Trocadero, the Eiffel Tower and the Etoile." },
 ];
 
 const hours = (open: string, close: string): [number, number] => [minuteOf(open), minuteOf(close)];
@@ -110,6 +112,21 @@ export const parisPlaces: readonly ParisPlace[] = [
   { id: "banque-de-france", name: "Banque de France Bastille", district: "bastille-lyon", use: "bank",
     description: "A stone neighborhood branch keeping household accounts, guild deposits and municipal ledgers.",
     affordances: [offer("bank", ["bank", "errands"], ["09:00", "17:00"], "economic"), work(day, "economic")] },
+  // Champs-Elysees & Tour Eiffel
+  { id: "tour-eiffel", name: "Tour Eiffel", district: "champs-elysees-eiffel", use: "cafe",
+    description: "The 330 m iron lattice tower on the Champ de Mars with lifts to its three observation platforms and summit champagne bar.",
+    affordances: [offer("social", ["social", "leisure"], ["09:00", "23:30"], "ideological"),
+      offer("eating", ["eating", "hunger", "social"], ["09:30", "23:00"], "economic"), work(["08:30", "23:30"], "ideological")] },
+  { id: "arc-de-triomphe", name: "Arc de Triomphe", district: "champs-elysees-eiffel", use: "museum",
+    description: "The 50 m triumphal arch at the centre of the Etoile roundabout, with its attic memorial hall and rooftop terrace reached by stairs.",
+    affordances: [offer("social", ["social", "leisure"], ["09:00", "22:30"], "ideological"), work(["08:30", "22:30"], "ideological")] },
+  { id: "cafe-champs-elysees", name: "Cafe des Champs-Elysees", district: "champs-elysees-eiffel", use: "cafe",
+    description: "A tree-lined boulevard cafe on Avenue des Champs-Elysees serving espresso, pastries and evening suppers near the Etoile.",
+    affordances: [offer("eating", ["eating", "hunger", "social"], ["07:30", "23:30"], "economic"),
+      offer("social", ["social", "leisure"], ["07:30", "23:30"], "economic"), work(["07:00", "23:30"], "economic")] },
+  { id: "champ-de-mars", name: "Champ de Mars", district: "champs-elysees-eiffel", use: "park", outdoor: true,
+    description: "The broad formal lawn stretching south-east from the Eiffel Tower toward the Ecole Militaire.",
+    affordances: [offer("social", ["social", "leisure"], ["00:00", "24:00"]), offer("rest", ["energy", "leisure"], ["00:00", "24:00"])] },
 ];
 
 /** The place with this id; the tables are written so every lookup lands. */

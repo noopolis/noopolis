@@ -117,6 +117,17 @@ export const parisHouseholds: readonly Household[] = [
     ["Aoi", "A", "Restorer", "palais-du-louvre", "Bus", "Observant", ["09:00", "18:00"]],
     pupil("Ren", "lycee-henri-iv", "Bus", "Playful"),
   ] },
+  // Champs-Elysees & Tour Eiffel: Rue Saint-Dominique and Avenue Marceau
+  { id: "home-duval", surname: "Duval", district: "champs-elysees-eiffel", address: "Rue Saint-Dominique 48", members: [
+    ["Valentin", "A", "Tower guide", "tour-eiffel", "Walk", "Observant", ["09:00", "18:00"]],
+    ["Amelie", "A", "Summit host", "tour-eiffel", "Walk", "Sociable", ["09:30", "18:30"]],
+    pupil("Mathis", "ecole-francs-bourgeois", "Bus", "Curious"),
+  ] },
+  { id: "home-fabre", surname: "Fabre", district: "champs-elysees-eiffel", address: "Avenue Marceau 32", members: [
+    ["Romain", "A", "Terrace guide", "arc-de-triomphe", "Walk", "Methodical", ["09:00", "18:00"]],
+    ["Salome", "A", "Cafe server", "cafe-champs-elysees", "Walk", "Sociable", ["08:00", "17:00"]],
+    ["Odette", "E", "Monument volunteer", "arc-de-triomphe", "Walk", "Patient"],
+  ] },
 ];
 
 // Who is family across households: grandparents, siblings and cousins in other districts.
@@ -127,6 +138,7 @@ export const extendedFamilies: readonly [string, string, string][] = [
   ["home-delacroix", "home-chevalier", "Bernard and Suzanne Delacroix are Celine Chevalier's parents."],
   ["home-kim", "home-oliveira", "Marc Kim and Tiago Oliveira are brothers-in-law."],
   ["home-nguyen", "home-takahashi", "Sophie Nguyen and Aoi Takahashi are colleagues and cousins by marriage."],
+  ["home-laurent", "home-duval", "Antoine Laurent and Valentin Duval compare museum and tower tour notes on weekends."],
 ];
 
 // What a resident likes to do and wants to do this week, by trait.
