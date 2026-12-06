@@ -21,6 +21,8 @@ export interface BakedTransitStop {
   name: string;
   /** Scene coordinates [x, z] in CITY_UNIT, quantised to 1/MAP_QUANTUM. */
   at: readonly number[];
+  /** Optional street-level entrance [x, z] (e.g. OSM railway=subway_entrance) for underground stops. */
+  entrance?: readonly number[] | undefined;
   /** Optional platform/stop dwell override in seconds. */
   dwellSeconds?: number | undefined;
 }
@@ -74,6 +76,7 @@ export interface DecodedTransitStop {
   id: string;
   name: string;
   at: [number, number];
+  entrance?: [number, number] | undefined;
   dwellSeconds?: number | undefined;
 }
 
@@ -131,6 +134,7 @@ export function decodeCityTransit(file: CityTransitFile): CityTransit {
         id: s.id,
         name: s.name,
         at: [s.at[0] ?? 0, s.at[1] ?? 0],
+        ...(s.entrance ? { entrance: [s.entrance[0] ?? 0, s.entrance[1] ?? 0] as [number, number] } : {}),
         ...(s.dwellSeconds !== undefined ? { dwellSeconds: s.dwellSeconds } : {}),
       }));
       const mode: BakedTransitMode = (BAKED_TRANSIT_MODES as readonly string[]).includes(line.mode)

@@ -22,7 +22,7 @@ export interface Occupancy {
 // A stop or station sign, the points that anchor it and what lies behind them.
 export interface StopAnchors { at: Point3; walk: Point3; ride: Point3 }
 
-const colors: Record<string, string> = { bus: "#3c8885", tram: "#ad603e", train: "#427390" };
+const colors: Record<string, string> = { bus: "#3c8885", tram: "#ad603e", train: "#427390", subway: "#0079c2" };
 const models = new Map<string, CitySolids>(), boards = new WeakMap<StreetDressing, Map<string, CitySolids>>();
 
 // Local +Z faces the stopped vehicle. The pavement at Z=0 in the city
@@ -43,14 +43,15 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
   const florence = dressing?.architecture === "florence";
   const berlin = dressing?.architecture === "berlin";
   const paris = dressing?.architecture === "paris";
-  const m = citySolids(), accent = (berlin ? BERLIN_BVG_YELLOW : amsterdam ? AMSTERDAM_GVB_BLUE
+  const m = citySolids(), accent = (mode === "subway" ? (tokyo ? "#009bbf" : colors["subway"])
+    : berlin ? BERLIN_BVG_YELLOW : amsterdam ? AMSTERDAM_GVB_BLUE
     : florence ? (mode === "bus" ? FLORENCE_BUS_BLUE : FLORENCE_TRAM_RED)
     : paris ? PARIS_IDFM_BLUE
     : tokyo && mode !== "bus" ? TOKYO_YAMANOTE_GREEN : colors[mode]) ?? "",
     steel = berlin ? BERLIN_IRON : amsterdam ? "#2c3640" : florence ? "#353436" : paris ? PARIS_VERT_WAGON : tokyo ? "#47525c" : "#4c6267",
     ivory = amsterdam ? AMSTERDAM_GVB_WHITE : florence ? FLORENCE_BUS_WHITE : paris ? "#eef0f2" : tokyo ? TOKYO_YAMANOTE_SILVER : "#f1deb3";
-  const rail = mode !== "bus", width = rail ? (mode === "train" ? 5.4 : 4.05) : 2.6;
-  const name = (dressing?.lineName?.(mode) ?? mode).toUpperCase() + " STATION";
+  const rail = mode !== "bus" && mode !== "subway", width = rail ? (mode === "train" ? 5.4 : 4.05) : 2.6;
+  const name = mode === "subway" ? (tokyo ? "METRO" : "SUBWAY") : (dressing?.lineName?.(mode) ?? mode).toUpperCase() + " STATION";
   if (entrance) {
     if (paris) {
       drawParisMetroEntrance(m, mode, dressing);
@@ -62,6 +63,53 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
       for (const sx of [-0.78, 0.78]) m.box(sx, 0.06, -0.34, 0.06, 1.76, 0.06, steel);
       m.box(0, 1.68, -0.34, 1.62, 0.30, 0.08, accent);
     }
+  } else if (mode === "subway") {
+    if (!station) {
+      m.box(0, -.01, 0, .34, .03, .22, "#e8c640");
+      m.box(0, 0, 0, .07, 1.86, .07, steel);
+      m.box(0, 1.48, 0, .34, .34, .08, accent);
+      for (const side of [-1, 1]) {
+        m.box(0, 1.56, side * .044, .26, .14, .012, illuminated("#f2f7fa"));
+        m.box(0, 1.38, side * .044, .22, .05, .012, "#00a650");
+      }
+      m.box(0, .86, 0, .24, .28, .05, steel);
+      for (const side of [-1, 1]) m.box(0, .88, side * .028, .18, .22, .008, ivory);
+    } else {
+      const w = 2.64, d = .90;
+      m.box(0, -.16, 0, w, .16, d, "#8e969e");
+      m.box(0, -.005, 0, w, .035, d, "#cfd4da");
+      // Yellow tenji tactile guide strip at the street threshold (+v faces the street approach).
+      m.ground(0, d * .42, w - .16, .10, .034, "#e8c640");
+      // Dark stairwell opening with descending steps visible from isometric views.
+      m.box(0, .01, -.08, w - .36, .028, .54, "#1a2026");
+      for (let step = 0; step < 4; step++) {
+        m.box(-.68 + step * .44, .04 + step * .018, -.08, .36, .03, .48, step % 2 ? "#424a52" : "#555f68");
+      }
+      // Side and rear glass balustrades with dark steel rail framing the stairwell.
+      m.box(0, .03, -.42, w - .12, .56, .06, steel);
+      m.box(0, .59, -.42, w - .12, .52, .025, "#9ec4d0");
+      for (const side of [-1, 1]) {
+        m.box(side * (w * .48), .03, -.06, .06, .56, d - .18, steel);
+        m.box(side * (w * .48), .59, -.06, .025, .52, d - .22, "#9ec4d0");
+        m.box(side * (w * .44), .03, -.38, .06, 1.54, .06, steel);
+        m.box(side * (w * .44), .03, .30, .06, 1.54, .06, steel);
+      }
+      // Cantilevered metro canopy with glowing sign fascia.
+      m.box(0, 1.54, -.02, w + .08, .06, d + .02, ivory);
+      m.box(0, 1.50, .46, w + .10, .16, .04, accent);
+      m.box(0, 1.50, -.46, w + .10, .16, .04, accent);
+      const lamp = illuminated("#eef6ff");
+      m.box(0, 1.52, -.02, w * .72, .02, .12, lamp);
+      if (dressing) {
+        for (const sign of [-1, 1]) {
+          dressing.boardName(m, name, {
+            y: 1.58, z: sign * .485, width: w * .74, height: .13, depth: 0, reverse: sign < 0, face: lamp,
+          });
+        }
+      }
+    }
+    cache.set(key, m);
+    return m;
   } else if (style === "milestone") milestone(m, rail);
   else if (style === "portico") portico(m, width, rail, name, dressing);
   else if (!station) {

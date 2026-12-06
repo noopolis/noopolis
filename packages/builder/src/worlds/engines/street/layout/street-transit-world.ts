@@ -91,6 +91,7 @@ export function* furnishTransitInSteps<C extends TransitCity>(
       const poses = new Map<string, Point3>();
       const placedLinePoses = placedReal?.stopPoses.get(serviceId);
       const needsViaduct = !line.underground && (line.mode === "train" || line.mode === "subway") && line.stops.some((s) => !placedLinePoses?.has(s.id));
+      if (needsViaduct) yield;
       const viaduct = needsViaduct ? viaductProfile(realNetwork.cityId, line, TRACK_Y, -2.2) : undefined;
       if (viaduct) yield;
       for (let i = 0; i < line.stops.length; i++) {
@@ -121,7 +122,7 @@ export function* furnishTransitInSteps<C extends TransitCity>(
     yield;
     const clusters = placedReal?.stops ?? [];
     for (let i = 0; i < clusters.length; i++) {
-      if (i > 0 && i % 4 === 0) yield;
+      if (i > 0 && i % 3 === 0) yield;
       const cluster = clusters[i]!;
       const { placement } = cluster;
       const walk: Point3 = [placement.walkAt[0], WALK_Y, placement.walkAt[1]];

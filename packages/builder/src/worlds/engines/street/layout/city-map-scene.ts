@@ -10,7 +10,7 @@ import { mapLandmark } from "./city-map-landmarks.ts";
 import { RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { drawDoor, drawOpenGround, drawPlaceBuilding } from "./city-map-places.ts";
 import { hull, innerBox, ringCentre } from "./city-map-plane.ts";
-import { passingTrains } from "./city-map-trains.ts";
+import { passingTrainsInSteps } from "./city-map-trains.ts";
 import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
@@ -77,7 +77,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
   }
 
   yield;
-  const scenery = passingTrains(map);
+  const scenery = yield* passingTrainsInSteps(map);
   yield;
   const city: StreetScene = {
     id: project.id, mesh, bounds: map.bounds, height: 12, attribution: map.attribution, scenery, landmarks, residentScale: RESIDENT_SCALE, buildings, places: siteOf, memberships,

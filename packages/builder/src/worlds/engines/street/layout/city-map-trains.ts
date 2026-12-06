@@ -2,6 +2,7 @@
 // city's own rail runs trams), so the view moves them by the clock alone and no one rides them. Which service each departure runs is
 // behavior and lives here; how a service looks is the skin's (`transport.train.trains`).
 import type { RailService } from "@noopolis/model";
+import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import { sampledPath, StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { CITY_UNIT, WAY_SIDING, WAY_TUNNEL } from "./city-map-format.ts";
@@ -34,6 +35,11 @@ function elevatedTrainPath(map: CityMap, legs: readonly { from: Point3; to: Poin
  *  east of `to`, each on its own pair of end tracks, its services in the city's rotations: every service stops at the
  *  main station. A city with no trains has none. */
 export function passingTrains(map: CityMap): SceneryTrain[] {
+  return finishSteps(passingTrainsInSteps(map));
+}
+
+/** Stepped version of `passingTrains` that yields between graph setup and elevated train profiles. */
+export function* passingTrainsInSteps(map: CityMap): WorkSteps<SceneryTrain[]> {
   const config = cityById(map.city).definition.transport.trains, projection = cityById(map.city).projection;
   if (!config) return [];
   const fromPt = projection.point(config.from), toPt = projection.point(config.to), { count, rotations } = config;
@@ -49,6 +55,7 @@ export function passingTrains(map: CityMap): SceneryTrain[] {
     const a = run[i - 1]!, b = run[i]!;
     track.link([a[0], TRACK_Y, a[1]], [b[0], TRACK_Y, b[1]], "rail");
   }
+  yield;
   const ends = [...track.nodes.values()].filter((node) => node.out.size === 1).map((node) => node.at);
   const station = map.buildings.find(grandStation)?.centre;
   if (config.terminus) return terminusTrains(map, track, ends, fromPt, toPt, count, config.headway, rotations);
@@ -67,6 +74,7 @@ export function passingTrains(map: CityMap): SceneryTrain[] {
       stop: station ? nearestDistance(path.atDistance, path.length, station) : path.length / 2, unit: CITY_UNIT,
       // Tracks start their timetables apart so the trains do not all meet at the station.
       headway: config.headway + n * 7 });
+    yield;
   }
   return trains;
 }

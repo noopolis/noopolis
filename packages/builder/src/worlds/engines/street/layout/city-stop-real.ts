@@ -105,7 +105,7 @@ export function* resolveRealTransitStopsInSteps(
     key: string;
     hubId: string;
     name: string;
-    mode: "bus" | "tram";
+    mode: "bus" | "tram" | "subway";
     ride: Point2;
     tangent?: Point2 | undefined;
     terminal: boolean;
@@ -117,24 +117,29 @@ export function* resolveRealTransitStopsInSteps(
 
   const clusters: RawCluster[] = [];
   for (const line of network.lines) {
-    if (line.underground || (line.mode !== "bus" && line.mode !== "tram")) continue;
+    const isSurfaceStop = !line.underground && (line.mode === "bus" || line.mode === "tram");
+    const isSubwayEntrance = line.mode === "subway" && line.stops.some((s) => s.entrance !== undefined);
+    if (!isSurfaceStop && !isSubwayEntrance) continue;
     const serviceId = `line-${line.id}`;
-    const mode = line.mode;
+    const mode: "bus" | "tram" | "subway" = isSubwayEntrance ? "subway" : (line.mode as "bus" | "tram");
     for (let i = 0; i < line.stops.length; i++) {
       const stop = line.stops[i]!;
+      const ridePoint = mode === "subway" ? stop.entrance : stop.at;
+      if (!ridePoint) continue;
       const hubId = line.hubIds[i]!;
       const terminal = i === 0 || i === line.stops.length - 1;
       const reverseId = i > 0 && i < line.stops.length - 1 ? `${stop.id}-r` : undefined;
       let match = clusters.find((c) => {
         if (c.mode !== mode) return false;
-        const dist = Math.hypot(c.ride[0] - stop.at[0], c.ride[1] - stop.at[1]);
+        if (mode === "subway" && c.hubId === hubId) return true;
+        const dist = Math.hypot(c.ride[0] - ridePoint[0], c.ride[1] - ridePoint[1]);
         return dist <= 10 || (c.hubId === hubId && dist <= 16);
       });
       if (!match) {
         const key = `${mode}/${hubId}/${clusters.length}`;
         match = {
-          key, hubId, name: stop.name, mode, ride: stop.at,
-          tangent: lineTangentAt(line, stop.at), terminal,
+          key, hubId, name: stop.name, mode, ride: ridePoint,
+          tangent: mode === "subway" ? undefined : lineTangentAt(line, ridePoint), terminal,
           lineIds: new Set([serviceId]), firstLineId: serviceId, firstStopId: stop.id,
           members: [],
         };
