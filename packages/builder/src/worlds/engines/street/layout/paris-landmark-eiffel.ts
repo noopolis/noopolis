@@ -341,6 +341,7 @@ export const EIFFEL_TOWER: MapLandmark = {
   },
   plan(_map, b, own) {
     const { u } = orientedBox(b.rings[0] ?? []);
+    const v: Point2 = [-u[1], u[0]];
     const allPeople = own.flat().flatMap((r) => r.people);
     const summitStaff = allPeople.filter((p) => /summit|sommet|host|bar/i.test(p.role ?? ""));
     const deckStaff = allPeople.filter((p) => !summitStaff.includes(p));
@@ -358,7 +359,7 @@ export const EIFFEL_TOWER: MapLandmark = {
       ceilings: [metres(14), metres(64), metres(122), metres(281)],
       lifts: EIFFEL_LIFTS,
       guestFloor: 3,
-      axis: u,
+      axis: v,
       hall: { width: 4.0, through: b.centre },
       finish: LOOK.finish,
       what: "Tour Eiffel (330 m): four lattice legs, arches, three visitable platforms (57 m, 115 m, 276 m), lifts and hourly sparkle",
