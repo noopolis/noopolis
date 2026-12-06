@@ -109,8 +109,8 @@ const fmtWhole = (value: number): string => (wholeNumber ??= new Intl.NumberForm
 export function crowdCaption(crowd: CrowdCounts | null): string {
   if (!crowd || crowd.total <= 0) return "";
   let text = `Crowd ${fmtWhole(crowd.total)} · ${fmtWhole(crowd.moving)} on the move · ${fmtWhole(crowd.riding)} riding`;
-  if (crowd.driving !== undefined) text += ` · ${fmtWhole(crowd.driving)} driving`;
   if (crowd.groups !== undefined) text += ` · ${fmtWhole(crowd.groups)} ${crowd.groups === 1 ? "group" : "groups"}`;
+  if (crowd.driving !== undefined) text += ` · ${fmtWhole(crowd.driving)} driving`;
   return text;
 }
 
