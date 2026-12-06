@@ -1,7 +1,7 @@
 // The street network of the real-map Amsterdam: walkers, cyclists, cars and trams on the mapped ways, pinned at
 // every door and stop. Walkers keep only the ways that join two of those (the network the simulation carries);
 // the full map is drawn by the view either way.
-import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
+import { StreetGraph, type StreetNode } from "../../../shared/layout/street-paths-graph.ts";
 import type { MapWay } from "./city-map-data.ts";
 import { WAY_BRIDGE, WAY_ONEWAY, WAY_PASSAGE, WAY_TUNNEL } from "./city-map-format.ts";
 import { RAIL_Y, ROAD_Y, WALK_Y } from "./city-map-levels.ts";
@@ -52,8 +52,10 @@ export class Pins {
 }
 
 // The nearest way segment of the given kinds to a point, found through a coarse grid of segments.
+const wayCellKey = (i: number, j: number): number => (i + 32768) * 65536 + j + 32768;
+
 export class WayIndex {
-  private readonly cells = new Map<string, [number, number][]>();
+  private readonly cells = new Map<number, [number, number][]>();
   private readonly ways: readonly MapWay[];
   private readonly cell: number;
   constructor(ways: readonly MapWay[], accept: (way: MapWay, index: number) => boolean, cell = 16) {
@@ -65,9 +67,9 @@ export class WayIndex {
         const [a, b] = [way.points[s]!, way.points[s + 1]!];
         for (let i = Math.floor(Math.min(a[0], b[0]) / cell); i <= Math.floor(Math.max(a[0], b[0]) / cell); i++)
           for (let j = Math.floor(Math.min(a[1], b[1]) / cell); j <= Math.floor(Math.max(a[1], b[1]) / cell); j++) {
-            const list = this.cells.get(i + "/" + j);
+            const k = wayCellKey(i, j), list = this.cells.get(k);
             if (list) list.push([w, s]);
-            else this.cells.set(i + "/" + j, [[w, s]]);
+            else this.cells.set(k, [[w, s]]);
           }
       }
     });
@@ -77,7 +79,7 @@ export class WayIndex {
     for (let reach = 1; reach <= 24 && !best; reach *= 2) {
       const i0 = Math.floor(p[0] / this.cell), j0 = Math.floor(p[1] / this.cell);
       for (let i = i0 - reach; i <= i0 + reach; i++) for (let j = j0 - reach; j <= j0 + reach; j++)
-        for (const [w, s] of this.cells.get(i + "/" + j) ?? []) {
+        for (const [w, s] of this.cells.get(wayCellKey(i, j)) ?? []) {
           const points = this.ways[w]!.points;
           for (const q of from) {
             const hit = projectOnSegment(q, points[s]!, points[s + 1]!);
@@ -109,15 +111,13 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
   for (const [w, s, t, p] of walkPins) walkAt.add(w, s, t, p);
   for (const [w, s, t, p] of roadPins) roadAt.add(w, s, t, p);
 
-  // The whole walkable map first; each edge remembers the way it came from.
-  const full = new StreetGraph(false, ["walk"]), wayOf = new Map<string, number>();
+  // The whole walkable map first.
+  const full = new StreetGraph(false, ["walk"]);
   ways.forEach((way, w) => {
     if (!walkKinds.has(way.kind) || way.flags & WAY_TUNNEL) return;
     const points = walkAt.points(w, way.points);
     for (let i = 1; i < points.length; i++) {
       full.link(at(points[i - 1]!, WALK_Y), at(points[i]!, WALK_Y), walkSurface(way));
-      wayOf.set(key(points[i - 1]!) + "|" + key(points[i]!), w);
-      wayOf.set(key(points[i]!) + "|" + key(points[i - 1]!), w);
     }
   });
   const terminals: Point3[] = [...doors.map((door) => at(door.curb, WALK_Y)), ...stops.map((stop) => at(stop.walk, WALK_Y)), at(gate.curb, WALK_Y)];
@@ -187,8 +187,24 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
   // A bus stops in a bay beside the street, entered from behind and left ahead, so it drives through the stop
   // with one heading instead of turning on the spot.
   const bays = new Map<string, Point3>();
+  const busTargets = new Set<StreetNode>();
   for (const stop of stops) if (stop.mode === "bus" && stop.heading) {
-    const bay = busBay(road, at(stop.ride, ROAD_Y), stop.heading);
+    const node = road.nodeAt(at(stop.ride, ROAD_Y));
+    if (node) busTargets.add(node);
+  }
+  const incoming = new Map<StreetNode, StreetNode[]>();
+  if (busTargets.size) {
+    for (const node of road.nodes.values()) {
+      for (const target of node.out.keys()) {
+        if (!busTargets.has(target)) continue;
+        const list = incoming.get(target);
+        if (list) list.push(node);
+        else incoming.set(target, [node]);
+      }
+    }
+  }
+  for (const stop of stops) if (stop.mode === "bus" && stop.heading) {
+    const bay = busBay(road, at(stop.ride, ROAD_Y), stop.heading, incoming);
     if (bay) bays.set(stop.id, bay);
   }
   const rideOf = (stop: MapStopPin): Point3 => bays.get(stop.id) ?? at(stop.ride, stop.mode === "bus" ? ROAD_Y : RAIL_Y);
@@ -218,13 +234,13 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
 
 // The bay of a bus stop at `stop` on a road heading `heading`: a short lane right of the street, joined to the nodes
 // before and after the stop. Its middle is where the bus stands.
-function busBay(road: StreetGraph, stop: Point3, heading: Point2): Point3 | undefined {
+function busBay(road: StreetGraph, stop: Point3, heading: Point2, incoming: ReadonlyMap<StreetNode, readonly StreetNode[]>): Point3 | undefined {
   const node = road.nodeAt(stop);
   if (!node) return undefined;
   const length = Math.hypot(...heading) || 1, [dx, dz] = [heading[0] / length, heading[1] / length];
   const along = (p: Point3): number => (p[0] - stop[0]) * dx + (p[2] - stop[2]) * dz;
   const next = [...node.out.keys()].filter((n) => along(n.at) > 0).sort((a, b) => along(a.at) - along(b.at))[0];
-  const previous = [...road.nodes.values()].filter((n) => n.out.has(node) && along(n.at) < 0).sort((a, b) => along(b.at) - along(a.at))[0];
+  const previous = (incoming.get(node) ?? []).filter((n) => along(n.at) < 0).sort((a, b) => along(b.at) - along(a.at))[0];
   if (!next || !previous) return undefined;
   const reach = Math.min(2, -along(previous.at) * .8, along(next.at) * .8), side = .5;
   const point = (t: number): Point3 => [stop[0] + dx * t - dz * side, stop[1], stop[2] + dz * t + dx * side];

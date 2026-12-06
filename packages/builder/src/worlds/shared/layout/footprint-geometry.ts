@@ -113,27 +113,49 @@ export const ringArea = (ring: readonly Point2[]): number =>
   Math.abs(ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]!; return sum + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
 
 /** Inside the outer ring and outside every courtyard. */
-export const inFootprint = (p: Point2, rings: readonly (readonly Point2[])[]): boolean =>
-  rings.every((ring, i) => pointInRing(p, ring) === (i === 0));
+export function inFootprint(p: Point2, rings: readonly (readonly Point2[])[]): boolean {
+  for (let i = 0; i < rings.length; i++) {
+    if (pointInRing(p, rings[i]!) !== (i === 0)) return false;
+  }
+  return true;
+}
 
 /** The part of a ring inside a rectangle (Sutherland-Hodgman): one polygon, empty when they miss. */
 export function clipRing(ring: readonly Point2[], [l, r, n, f]: Rect): Point2[] {
-  const edges: [axis: 0 | 1, at: number, keepAbove: boolean][] = [[0, l, true], [0, r, false], [1, n, true], [1, f, false]];
-  let out: Point2[] = [...ring];
-  for (const [axis, at, above] of edges) {
-    const input = out;
-    out = [];
-    const inside = (p: Point2): boolean => above ? p[axis] >= at : p[axis] <= at;
-    for (let i = 0; i < input.length; i++) {
-      const a = input[(i + input.length - 1) % input.length]!, b = input[i]!;
-      if (inside(b) !== inside(a)) {
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i]!;
+    if (p[0] < minX) minX = p[0];
+    if (p[0] > maxX) maxX = p[0];
+    if (p[1] < minZ) minZ = p[1];
+    if (p[1] > maxZ) maxZ = p[1];
+  }
+  if (maxX < l || minX > r || maxZ < n || minZ > f) return [];
+  if (minX >= l && maxX <= r && minZ >= n && maxZ <= f) return ring.length >= 3 ? [...ring] : [];
+  let input: readonly Point2[] = ring;
+  for (let side = 0; side < 4; side++) {
+    const len = input.length;
+    if (len === 0) return [];
+    const axis = side < 2 ? 0 : 1;
+    const at = side === 0 ? l : side === 1 ? r : side === 2 ? n : f;
+    const above = (side & 1) === 0;
+    const out: Point2[] = [];
+    let a = input[len - 1]!;
+    let aIn = above ? a[axis] >= at : a[axis] <= at;
+    for (let i = 0; i < len; i++) {
+      const b = input[i]!;
+      const bIn = above ? b[axis] >= at : b[axis] <= at;
+      if (bIn !== aIn) {
         const t = (at - a[axis]) / (b[axis] - a[axis]);
         out.push(axis ? [a[0] + (b[0] - a[0]) * t, at] : [at, a[1] + (b[1] - a[1]) * t]);
       }
-      if (inside(b)) out.push(b);
+      if (bIn) out.push(b);
+      a = b;
+      aIn = bIn;
     }
+    input = out;
   }
-  return out.length >= 3 ? out : [];
+  return input.length >= 3 ? (input as Point2[]) : [];
 }
 
 /** Where a line of constant coordinate (x when axis is 0, else z) runs inside a ring: sorted intervals along the other axis. */

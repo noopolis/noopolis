@@ -43,6 +43,7 @@ interface Cell { i: number; j: number; at: Point3; previous: Cell | null }
 
 const standing = new Set(["sidewalk", "pavement", "footpath", "courtyard", "park-path", "regional-road"]);
 const ground = new WeakMap<WaitingCity, SurfaceIndex>();
+const groundBuildings = new WeakMap<WaitingCity, readonly WaitingBuilding[]>();
 const publicPaths = new WeakMap<StreetGraph, StreetGraph>();
 const clearAisles = new WeakMap<WaitingCity, ParkingObstacles>();
 const gap = (a: Point3, b: Point3): number => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -109,11 +110,15 @@ function footways(walk: StreetGraph): StreetGraph {
 function waitingGround(city: WaitingCity, scale: number): (x: number, y: number, z: number) => Point3 | undefined {
   let index = ground.get(city);
   if (!index) ground.set(city, index = citySurfaceIndex(city.bounds, city.mesh.faces));
-  const surface = index, buildings = [...(city.buildings?.values() || [])].filter(b => !b.stay && b.shell);
+  let buildings = groundBuildings.get(city);
+  if (!buildings) groundBuildings.set(city, buildings = [...(city.buildings?.values() || [])].filter(b => !b.stay && b.shell));
+  const surface = index;
   return (x, y, z) => {
     const margin = .19 * scale;
-    if (buildings.some(b => b.shell && Math.abs(b.x - x) < b.shell.width / 2 + margin &&
-      Math.abs(b.z - z) < b.shell.depth / 2 + margin && Math.abs(b.shell.base - y) < 1.1 * scale)) return;
+    for (const b of buildings) {
+      if (b.shell && Math.abs(b.x - x) < b.shell.width / 2 + margin &&
+        Math.abs(b.z - z) < b.shell.depth / 2 + margin && Math.abs(b.shell.base - y) < 1.1 * scale) return;
+    }
     let floor: number | undefined;
     const probes: [number, number][] = [[0, 0], [-margin, 0], [margin, 0], [0, -margin], [0, margin]];
     for (const [dx, dz] of probes) {
@@ -126,35 +131,62 @@ function waitingGround(city: WaitingCity, scale: number): (x: number, y: number,
 }
 
 // Available standing bays beside connected public paths, ordered by walk distance.
+// Expands in progressive distance shells so nearby bus stops never allocate and sort city-wide candidates.
+const BAY_SHELLS = [24, 80, 240, Infinity] as const;
+
 export function* publicWaitingBays(city: WaitingCity, near: Point3): Generator<Point3[], void, undefined> {
   const scale = city.residentScale ?? 1, pitch = .88 * scale, floor = waitingGround(city, scale);
-  const network = footways(city.streetPaths.walk), paths = network.paths(near), candidates: Candidate[] = [];
-  for (const edge of network.edges) {
-    if (!standing.has(edge.surface)) continue;
-    const a = paths.distance(edge.from), b = paths.distance(edge.to);
-    if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
-    const from = a <= b ? edge.from : edge.to, to = a <= b ? edge.to : edge.from;
-    const length = gap(from, to);
-    if (length < pitch) continue;
-    const dx = (to[0] - from[0]) / length, dz = (to[2] - from[2]) / length;
-    const count = Math.floor(length / pitch);
-    for (let n = 0; n < count; n++) {
-      const m = (n + .5) * length / count;
-      const along = (k: 0 | 1 | 2): number => from[k] + (to[k] - from[k]) * m / length;
-      const at: Point3 = [along(0), along(1), along(2)];
-      for (const side of [-1, 1]) {
-        const x = at[0] - dz * pitch * side, z = at[2] + dx * pitch * side;
-        candidates.push({ from, at, x, z, cost: Math.min(a, b) + m + pitch });
+  const surface = ground.get(city)!, pad = pitch + .2 * scale;
+  const network = footways(city.streetPaths.walk), paths = network.paths(near);
+  const edges = network.edges, visited = new Uint8Array(edges.length);
+  let deferred: Candidate[] = [];
+  for (const limit of BAY_SHELLS) {
+    const batch: Candidate[] = [];
+    const nextDeferred: Candidate[] = [];
+    for (const c of deferred) {
+      if (c.cost < limit) batch.push(c);
+      else nextDeferred.push(c);
+    }
+    for (let idx = 0; idx < edges.length; idx++) {
+      if (visited[idx]) continue;
+      const edge = edges[idx]!;
+      if (!standing.has(edge.surface)) { visited[idx] = 1; continue; }
+      const minX = Math.min(edge.from[0], edge.to[0]) - pad, maxX = Math.max(edge.from[0], edge.to[0]) + pad;
+      const minZ = Math.min(edge.from[2], edge.to[2]) - pad, maxZ = Math.max(edge.from[2], edge.to[2]) + pad;
+      const minY = Math.min(edge.from[1], edge.to[1]) - .2 * scale, maxY = Math.max(edge.from[1], edge.to[1]) + .2 * scale;
+      if (!surface.hasSurface(minX, maxX, minZ, maxZ, minY, maxY)) { visited[idx] = 1; continue; }
+      const a = paths.distance(edge.from), b = paths.distance(edge.to);
+      if (!Number.isFinite(a) || !Number.isFinite(b)) { visited[idx] = 1; continue; }
+      const lo = Math.min(a, b);
+      if (lo >= limit) continue;
+      visited[idx] = 1;
+      const from = a <= b ? edge.from : edge.to, to = a <= b ? edge.to : edge.from;
+      const length = gap(from, to);
+      if (length < pitch) continue;
+      const dx = (to[0] - from[0]) / length, dz = (to[2] - from[2]) / length;
+      const count = Math.floor(length / pitch);
+      for (let n = 0; n < count; n++) {
+        const m = (n + .5) * length / count;
+        const t = m / length;
+        const at: Point3 = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t];
+        const cost = lo + m + pitch;
+        const target = cost < limit ? batch : nextDeferred;
+        for (const side of [-1, 1]) {
+          const x = at[0] - dz * pitch * side, z = at[2] + dx * pitch * side;
+          if (!surface.hasSurface(x - .2 * scale, x + .2 * scale, z - .2 * scale, z + .2 * scale, at[1] - .2 * scale, at[1] + .2 * scale)) continue;
+          target.push({ from, at, x, z, cost });
+        }
       }
     }
-  }
-  candidates.sort((a, b) => a.cost - b.cost);
-  for (const c of candidates) {
-    const at = floor(c.x, c.at[1], c.z);
-    if (!at || !offThroughPath(city, at)) continue;
-    const path = paths.to(c.from);
-    if (!path) continue;
-    yield [near, ...path.map(edge => edge.to), c.at, at];
+    deferred = nextDeferred;
+    batch.sort((a, b) => a.cost - b.cost);
+    for (const c of batch) {
+      const at = floor(c.x, c.at[1], c.z);
+      if (!at || !offThroughPath(city, at)) continue;
+      const path = paths.to(c.from);
+      if (!path) continue;
+      yield [near, ...path.map(edge => edge.to), c.at, at];
+    }
   }
 }
 
