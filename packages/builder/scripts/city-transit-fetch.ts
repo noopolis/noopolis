@@ -40,6 +40,7 @@ relation["type"="route"]["route"~"^(tram|bus|subway|light_rail|train|ferry)$"]($
   node(r.rels:"platform")(${bbox});
   node(r.rels:"platform_entry_only")(${bbox});
   node(r.rels:"platform_exit_only")(${bbox});
+  node["railway"="subway_entrance"](${bbox});
 );
 out body qt;
 (
