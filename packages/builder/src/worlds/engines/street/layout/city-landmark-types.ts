@@ -4,9 +4,11 @@ import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
 import type { VerticalLink } from "../../../shared/layout/vertical-links.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
-import type { ShedFrame } from "./city-map-sheds.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
+
+/** A shed's frame: along `u` from `from` to `to`, across `v` about `mid` by `half`, its eaves and crown heights. */
+export interface ShedFrame { building: MapBuilding; u: Point2; v: Point2; from: number; to: number; mid: number; half: number; eave: number; crown: number }
 
 /** Dynamic night-time light animation declared by a landmark (pure geometry, drawn by the view after dusk). */
 export interface LandmarkNightEffect {

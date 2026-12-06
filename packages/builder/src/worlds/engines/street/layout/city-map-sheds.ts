@@ -3,21 +3,20 @@
 // columns at the rib feet where no track runs and warm lamps hung over the platforms under it.
 import { inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
 import type { CityMap } from "./city-map-data.ts";
-import type { MapBuilding } from "./city-map-buildings.ts";
+import type { ShedFrame } from "./city-landmark-types.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { GROUND_Y, RAILWAY_PLATFORM_Y } from "./city-map-levels.ts";
 import { ringCentre } from "./city-map-plane.ts";
 import { cityRailElevation } from "./city-transit-elevation.ts";
 import type { Point2 } from "./street-path-types.ts";
 
+export type { ShedFrame } from "./city-landmark-types.ts";
+
 const metres = (m: number): number => m / CITY_UNIT;
 // The steel bay between two ribs, the lamps' spacing along a platform and their height over it.
 export const RIB_BAY = metres(8), LAMP_BAY = metres(12), LAMP_HEIGHT = metres(4.6);
 // How near a track may come to a column's foot: a track's half-width of train and some room.
 const TRACK_CLEAR = metres(2.6);
-
-/** A shed's frame: along `u` from `from` to `to`, across `v` about `mid` by `half`, its eaves and crown heights. */
-export interface ShedFrame { building: MapBuilding; u: Point2; v: Point2; from: number; to: number; mid: number; half: number; eave: number; crown: number }
 
 /** The sheds of the map, framed along their long side. */
 export function shedFrames(map: CityMap): ShedFrame[] {
