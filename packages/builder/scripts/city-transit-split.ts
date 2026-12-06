@@ -10,8 +10,6 @@
 //    midpoint and snapped stop inside map.outline must sit on mapped infrastructure for that
 //    mode: rail tracks for trains (<= 3 units), tram tracks for trams (<= 3 units), and
 //    drivable ways for buses (<= 5 units, excluding cycleways, footways and steps).
-import type { WayKind } from "../src/worlds/engines/street/layout/city-map-format.ts";
-import type { lineIndex } from "../src/worlds/engines/street/layout/city-map-plane.ts";
 import { pointInPolygon, type P } from "./city-map-geometry.ts";
 import type { CityLineTimetable } from "./city-transit-timetables.ts";
 
@@ -21,9 +19,11 @@ export const MAX_OFF_MAP_LENGTH = 80;
 export const MAX_OFF_MAP_DEPTH = 25;
 
 /** Road kinds a bus may drive on: excludes cycleways, footways and steps; keeps historic ZTL pedestrian streets. */
-export const DRIVABLE_WAY_KINDS: ReadonlySet<WayKind> = new Set(["main", "street", "service", "pedestrian", "busway"]);
+export const DRIVABLE_WAY_KINDS: ReadonlySet<string> = new Set(["main", "street", "service", "pedestrian", "busway"]);
 
-export type SpatialLineIndex = ReturnType<typeof lineIndex>;
+export interface SpatialLineIndex {
+  near(point: P, reach: number): { distance: number } | null | undefined;
+}
 
 export interface TransitBakeContext {
   outline: readonly P[];
