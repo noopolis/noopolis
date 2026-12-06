@@ -84,10 +84,10 @@ vec3 waterSunReflection(vec3 baseLit,float waveDx,float waveDz,vec2 away,float t
   if(sunDir.y>0.005&&sunGrade.x>0.005){
     vec3 H=normalize(V+sunDir);
     float ndh=max(dot(Nw,H),0.0);
-    float lowBoost=1.0+1.6*sunGrade.y;
-    float sheen=pow(ndh,16.0)*0.32+pow(ndh,84.0)*0.95;
-    float litWater=mix(0.15,shadowVis,sunGrade.x);
-    outCol+=sunColor*sheen*lowBoost*litWater*(0.45+0.55*fresnel);
+    float lowBoost=1.0+1.8*sunGrade.y;
+    float sheen=pow(ndh,10.0)*0.42+pow(ndh,42.0)*0.65;
+    float litWater=mix(0.14,shadowVis,sunGrade.x);
+    outCol+=sunColor*sheen*lowBoost*litWater*(0.52+0.48*fresnel);
   }
   return sunToneGrade(outCol);
 }`;

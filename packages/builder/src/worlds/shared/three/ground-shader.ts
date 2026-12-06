@@ -130,10 +130,25 @@ void main(){
   }else if(code<1.5){
     float wave=noise(vec2(p.x*1.3+p.y*.4,p.y*3.2))*.6+noise(p*7.)*.4;
     if(sunShadowParams.x>=-0.5){
-      float wx=noise(vec2((p.x+.08)*1.3+p.y*.4,p.y*3.2))*.6+noise((p+vec2(.08,0.))*7.)*.4;
-      float wz=noise(vec2(p.x*1.3+(p.y+.08)*.4,(p.y+.08)*3.2))*.6+noise((p+vec2(0.,.08))*7.)*.4;
-      waveDx=(wx-wave)*12.;
-      waveDz=(wz-wave)*12.;
+      float mid=sharp(.45,px),detail=sharp(.18,px);
+      float swell=noise(vec2(p.x*.14+p.y*.06,p.y*.28));
+      float sx=noise(vec2((p.x+.6)*.14+p.y*.06,p.y*.28));
+      float sz=noise(vec2(p.x*.14+(p.y+.6)*.06,(p.y+.6)*.28));
+      waveDx=(sx-swell)*1.6;
+      waveDz=(sz-swell)*1.6;
+      if(mid>.01){
+        float mw=noise(vec2(p.x*.55+p.y*.2,p.y*1.2));
+        float mx=noise(vec2((p.x+.25)*.55+p.y*.2,p.y*1.2));
+        float mz=noise(vec2(p.x*.55+(p.y+.25)*.2,(p.y+.25)*1.2));
+        waveDx+=(mx-mw)*2.4*mid;
+        waveDz+=(mz-mw)*2.4*mid;
+      }
+      if(detail>.01){
+        float wx=noise(vec2((p.x+.08)*1.3+p.y*.4,p.y*3.2))*.6+noise((p+vec2(.08,0.))*7.)*.4;
+        float wz=noise(vec2(p.x*1.3+(p.y+.08)*.4,(p.y+.08)*3.2))*.6+noise((p+vec2(0.,.08))*7.)*.4;
+        waveDx+=(wx-wave)*6.*detail;
+        waveDz+=(wz-wave)*6.*detail;
+      }
     }
     c*=.9+.16*wave;
   }else if(code<2.5){
