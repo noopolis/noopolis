@@ -79,6 +79,25 @@
     },
     {
       "kind": "society",
+      "slug": "tokyo",
+      "name": "Tokyo",
+      "description": "54 residents in 18 households across Marunouchi, Nihonbashi, Ginza, Kanda, Ningyocho and Kokyo. Follow commutes, school runs, konbini stops and yokocho evenings.",
+      "version": "0.1.0",
+      "order": 6,
+      "tags": [
+        "city",
+        "asian",
+        "modern"
+      ],
+      "skin": "skin/tokyo",
+      "behavior": "behavior/tokyo-transit",
+      "layout": "layout/tokyo",
+      "world": {
+        "generator": "tokyo"
+      }
+    },
+    {
+      "kind": "society",
       "slug": "canal-ward",
       "name": "Canal Ward",
       "description": "200 residents in 50 families. Follow family ties, commutes, schools and workplaces in a canal town.",
@@ -710,6 +729,20 @@
       "tags": [
         "street",
         "european",
+        "map"
+      ],
+      "engine": "street"
+    },
+    {
+      "kind": "layout",
+      "slug": "tokyo",
+      "name": "Tokyo",
+      "description": "The real map of central Tokyo from OpenStreetMap: Imperial Palace moats, Tokyo Station, Marunouchi, Nihonbashi, Ginza and Kanda.",
+      "version": "0.1.0",
+      "order": 21,
+      "tags": [
+        "street",
+        "asian",
         "map"
       ],
       "engine": "street"
@@ -1725,7 +1758,7 @@
       "kind": "skin",
       "slug": "tokyo",
       "name": "Tokyo",
-      "description": "Crisp ceramic mid-rises, steel balconies, glowing vertical kanban signs, paper lanterns and charcoal urban streets.",
+      "description": "Ceramic mosaic mid-rises, glass towers, Tatsuno brick and Edo ishigaki walls, dark charcoal asphalt with crisp white markings, yellow tenji paving and glowing yokocho lanterns.",
       "version": "0.1.0",
       "order": 36,
       "tags": [
@@ -1741,7 +1774,7 @@
         "tab": "Tokyo",
         "icon": "home"
       },
-      "preview": "society/canal-ward",
+      "preview": "society/tokyo",
       "vocabulary": {
         "district": "ward",
         "neighborhood": "chome",
@@ -1758,7 +1791,7 @@
           "name": "Mamachari"
         },
         "car": {
-          "name": "Kei car"
+          "name": "JPN Taxi"
         },
         "boat": {
           "name": "Water bus"
@@ -1767,13 +1800,59 @@
           "name": "Toei bus"
         },
         "train": {
-          "name": "Yamanote train"
+          "name": "JR & Shinkansen",
+          "trains": {
+            "high-speed": [
+              "jr-n700s",
+              "jr-e5"
+            ],
+            "intercity": [
+              "jr-e233",
+              "jr-e233-kt"
+            ],
+            "sprinter": [
+              "jr-e235"
+            ]
+          }
         },
         "tram": {
           "name": "Toden tram"
         }
       },
       "networks": {},
+      "corridorArt": {
+        "alley": {
+          "color": "#5f5d5c",
+          "surface": "stone-paving"
+        },
+        "quay": {
+          "color": "#888687",
+          "surface": "stone-paving"
+        },
+        "shared-street": {
+          "color": "#4f5256",
+          "surface": "asphalt"
+        },
+        "bike-path": {
+          "color": "#4a5a68"
+        },
+        "bike-bridge": {
+          "color": "#605e5d",
+          "surface": "stone-paving"
+        },
+        "tram-street": {
+          "color": "#404347",
+          "surface": "asphalt"
+        },
+        "ring-road": {
+          "color": "#404347",
+          "surface": "asphalt"
+        },
+        "waterway": {
+          "color": "#3a4f42",
+          "surface": "canal"
+        }
+      },
       "places": {
         "city-hall": {
           "name": "Ward office",
@@ -1804,7 +1883,7 @@
           "model": "spire-temple"
         },
         "theater": {
-          "name": "Kabuki theater",
+          "name": "Kabuki-za",
           "model": "playhouse"
         },
         "stadium": {
@@ -1832,7 +1911,7 @@
           "model": "records-hall"
         },
         "plaza": {
-          "name": "Station plaza",
+          "name": "Ekimae plaza",
           "model": "town-square"
         }
       },
@@ -2521,6 +2600,98 @@
     },
     {
       "kind": "behavior",
+      "slug": "tokyo-transit",
+      "name": "Tokyo transit",
+      "description": "A rail-led metropolis: frequent JR commuter trains and Shinkansen through Tokyo Station, Toei buses on wide avenues, walking and mamachari cycling through chome side streets.",
+      "version": "0.1.0",
+      "order": 16,
+      "tags": [
+        "modern",
+        "asian"
+      ],
+      "settings": {
+        "travelModes": [
+          "walk",
+          "bicycle",
+          "car",
+          "boat"
+        ],
+        "transport": {
+          "bus": {
+            "fleet": 4
+          }
+        },
+        "modeShare": {
+          "walk": 0.42,
+          "bus": 0.28,
+          "bicycle": 0.16,
+          "car": 0.12,
+          "boat": 0.02
+        },
+        "speedKmh": {
+          "bicycle": 14,
+          "car": 24,
+          "boat": 7
+        },
+        "corridors": {
+          "alley": {
+            "walk": "priority",
+            "bicycle": "allow"
+          },
+          "shared-street": {
+            "walk": "priority",
+            "bicycle": "allow",
+            "car": "oneway"
+          },
+          "quay": {
+            "walk": "priority",
+            "bicycle": "allow",
+            "car": "oneway"
+          },
+          "bike-path": {
+            "walk": "allow",
+            "bicycle": "priority"
+          },
+          "bike-bridge": {
+            "walk": "priority",
+            "bicycle": "priority"
+          },
+          "tram-street": {
+            "walk": "allow",
+            "bicycle": "allow",
+            "car": "allow",
+            "bus": "priority"
+          },
+          "ring-road": {
+            "walk": "allow",
+            "bicycle": "allow",
+            "car": "allow",
+            "bus": "priority"
+          },
+          "waterway": {
+            "boat": "allow"
+          },
+          "rail": {
+            "train": "priority"
+          }
+        },
+        "lines": {
+          "bus": {
+            "runsOn": [
+              "ring-road",
+              "tram-street"
+            ]
+          },
+          "boat": {
+            "runsOn": [
+              "waterway"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "behavior",
       "slug": "historical-rome",
       "name": "Historical Rome",
       "description": "Roman transport as it was: on foot, on horseback, by cart or by boat, and any line is slow, rare and long at rest.",
@@ -2634,15 +2805,16 @@
       "kind": "blueprint",
       "slug": "tokyo",
       "name": "Tokyo",
-      "description": "Tokyo looks on the City street grid.",
+      "description": "Central Tokyo on its real map: Imperial Palace moats, Tokyo Station, Marunouchi, Nihonbashi, Ginza and Kanda with Tokyo transit.",
       "version": "0.1.0",
       "order": 40,
       "tags": [
         "street",
         "asian"
       ],
-      "layout": "layout/city",
-      "skin": "skin/tokyo"
+      "layout": "layout/tokyo",
+      "skin": "skin/tokyo",
+      "behavior": "behavior/tokyo-transit"
     },
     {
       "kind": "blueprint",

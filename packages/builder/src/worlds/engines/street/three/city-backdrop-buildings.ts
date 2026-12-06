@@ -67,6 +67,8 @@ const STOREY = 1.25, FOOT_SHADE = 0.72, GABLE_AREA = 140;
 // Mapped roof shapes a part draws as a ridge, and as a pyramid.
 const RIDGED = new Set(["gabled", "hipped", "gambrel", "mansard"]), POINTED = new Set(["pyramidal", "dome", "round"]);
 
+const pick = (colors: readonly Rgb[], seed: number): Rgb => colors[seed % colors.length]!;
+
 /** Whether the scene draws this building itself, or nothing does (an outline its parts draw, a hidden one). */
 export function skippedBuilding(building: MapBuilding, skip: ReadonlySet<number>): boolean {
   return !!building.outline || !!building.hidden || !!building.shed || skip.has(building.index) || (building.partOf !== undefined && skip.has(building.partOf));

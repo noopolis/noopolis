@@ -77,7 +77,7 @@ test("layout and blueprint catalogs join the model's rules with entries that agr
   const blueprints = blueprintRules.map((rule) => blueprintEntrySchema.parse({ kind: "blueprint", slug: rule.id, ...common,
     layout: "layout/" + rule.layout, skin: "skin/" + rule.skin, ...(rule.behavior && { behavior: rule.behavior }) }));
   assert.equal(createBlueprintCatalog(blueprints).get("berlin")?.layout, "berlin");
-  assert.equal(createBlueprintCatalog(blueprints).get("tokyo")?.layout, "city");
+  assert.equal(createBlueprintCatalog(blueprints).get("tokyo")?.layout, "tokyo");
   assert.throws(() => createBlueprintCatalog([...blueprints.slice(1), { ...blueprints[0]!, layout: "layout/amsterdam" }]), /must bundle/);
   assert.equal(blueprintEntrySchema.safeParse({ ...blueprints[0], layout: "skin/city" }).success, false);
 });

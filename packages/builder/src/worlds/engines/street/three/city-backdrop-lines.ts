@@ -6,7 +6,7 @@ import type { MapWay } from "../layout/city-map-data.ts";
 import { amsterdamElmColor } from "../layout/skin-amsterdam.ts";
 import { parisPlaneTreeColor } from "../layout/skin-paris.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import { hashOf, rgb, wallLight, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
+import { hashOf, rgb, wallLight, type BackdropSink } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
 
 // How wide a bridge deck of each kind of way is, between its parapets, in units.

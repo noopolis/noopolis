@@ -281,19 +281,23 @@ step stretched by load and opening the place finder, all under 30 ms when the ma
 
 ### Inert city maps in the offline file (eighth pass)
 
-Adding Tokyo pushed `dist/offline.html` from 10.0 MB to 13.02 MB because Rollup inlined every city's `map.json` and
-`settled.json` into the main `noopolis-app` script and again as escaped JSON inside the session compile worker blob.
-Every city added ~3 MB of script text to parse at boot.
+Adding real-city maps pushed `dist/offline.html` to about 22 MB with four cities on `main` (and 13.02 MB with two
+cities) because Rollup inlined every city's `map.json` and `settled.json` into the main `noopolis-app` script and
+again as escaped JSON inside the session compile worker blob. Every city added ~2 to 5 MB of script text to parse at
+boot.
 
-- `city-maps-browser.ts` now imports city `map.json` and `settled.json` as lazy URL assets on the static site and dev
-  server, and reads them in `offline.html` from inert `<script type="application/json" id="noopolis-city-map-<id>">`
+- `city-maps-browser.ts` now imports every city's `map.json` and `settled.json` as lazy URL assets on the static site
+  and dev server, and reads them in `offline.html` from inert `<script type="application/json" id="noopolis-city-map-<id>">`
   elements written once per city by `scripts/vite-static.ts`.
 - `session-compiler.ts` hands the raw inert JSON string to the worker once per city before its first layout or compile
   request (`city-map` message), so the worker parses it off the main thread without duplicating map bytes in the worker
   blob. `cityMapLoaded` stays false while `decodeSliced` is slicing the map into 8 ms tasks so no caller triggers
   synchronous decoding early.
-- Result with both Amsterdam and Tokyo registered: `dist/offline.html` drops from 13.02 MB (4.81 MB gzip) to 9.39 MB
-  (3.67 MB gzip), while the parsed `noopolis-app` script stays flat (~5.1 MB) regardless of how many cities are added.
-  Module evaluation in `offline.html` measures ~30 ms; both `amsterdam-long-tasks-browser.test.ts` (4.55 s, 0 long
-  tasks) and `tokyo-long-tasks-browser.test.ts` (5.16 s, 0 long tasks), plus both `*-load-budget-browser.test.ts`
-  suites (4.55 s and 4.72 s), pass when run alone.
+- `drawIcons` and `paintIcon` in `ui/icons.ts` read `getComputedStyle` ahead of sizing each icon canvas so first
+  render avoids interleaving style queries with DOM attribute writes.
+- Result with all five cities registered (Amsterdam, Florence, Paris, Berlin, Tokyo): `dist/offline.html` drops from
+  ~22 MB (four cities on `main`) to 15.65 MB (5.72 MB gzip) for five cities, while the parsed `noopolis-app` script
+  stays flat at 5.64 MB regardless of how many cities are added (the five inert JSON city-map tags total 8.88 MiB and
+  are decoded only when opened). Module evaluation in `offline.html` measures ~31 to 32 ms; `tokyo-long-tasks-browser.test.ts`
+  (4.25 s, 0 long tasks), `amsterdam-long-tasks-browser.test.ts` (4.39 s, 0 long tasks), `tokyo-load-budget-browser.test.ts`
+  (3.58 s), and `amsterdam-load-budget-browser.test.ts` (4.63 s) all pass when run alone.
