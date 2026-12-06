@@ -69,7 +69,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   // Empty meshes, one per program, from warm() until use().
   const programs = new Scene(), useBatch = new Scene(), empty = new BufferGeometry();
   const pendingUse: Mesh[] = [];
-  let usedMeshes = 0, usedLines = 0, castTraffic = false, uploadedTiles = false;
+  let usedMeshes = 0, usedLines = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false;
 
   const identity = new Matrix4(), lifted = new Matrix4();
   function emit(geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
@@ -290,11 +290,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     },
     prepare(width, height, ratio) {
       surface.resize(width, height, ratio);
-      sun.prepare();
     },
     warm() {
       programs.clear();
       pendingUse.length = 0;
+      shadowPrepared = false;
       for (const material of [materials.model(false, "solid"), materials.ground(), materials.facade(), ...sky.materials(), ...sun.materials()]) {
         const probe = fresh(new Mesh(empty, material));
         programs.add(probe);
@@ -306,16 +306,22 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       return renderer.compileAsync(programs, camera).then(() => { programs.clear(); });
     },
     use() {
-      // A few warmed programs per step through an empty scissor box: each reads its uniforms on first use, a GPU
-      // round trip that stays well below 50 ms when batched across mount steps.
-      const batch = pendingUse.splice(0, 3);
-      if (batch.length) {
+      // One warmed program per step through an empty scissor box: each reads its uniforms on first use,
+      // keeping every GPU round trip well below 50 ms even under heavy CPU contention; the shadow FBO
+      // allocates in one final step of its own.
+      const next = pendingUse.shift();
+      if (next) {
         useBatch.clear();
-        useBatch.add(...batch);
+        useBatch.add(next);
         scissored(useBatch);
         useBatch.clear();
+        return false;
       }
-      return pendingUse.length === 0;
+      if (!shadowPrepared) {
+        shadowPrepared = true;
+        sun.prepare();
+      }
+      return true;
     },
     upload(vertices) {
       // Drawn once through an empty scissor box, which colours no pixel: three uploads a buffer the first time it draws it.
