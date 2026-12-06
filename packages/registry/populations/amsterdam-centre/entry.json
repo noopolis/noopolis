@@ -80,6 +80,9 @@
         "parent": "residents",
         "size": { "share": 0.34 },
         "work": { "affordance": "work", "kinds": ["city-hall", "bank", "press", "clinic", "depot", "library", "museum", "school"] },
+        "travelGroups": [
+          { "id": "colleagues", "kind": "friends", "share": 0.16, "size": { "from": 2, "to": 3 }, "cohesion": 4, "split": "on_capacity", "rejoin": "at_destination" }
+        ],
         "routine": {
           "activities": [
             { "id": "work", "need": "work", "at": "work", "start": { "from": "07:15", "to": "09:15" }, "stay": { "from": 450, "to": 510 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 20, "error": 5 } },
@@ -121,6 +124,9 @@
         "parent": "residents",
         "size": { "share": 0.18 },
         "work": { "affordance": "school" },
+        "travelGroups": [
+          { "id": "friends", "kind": "friends", "share": 0.42, "size": { "from": 2, "to": 4 }, "cohesion": 4, "split": "on_capacity", "rejoin": "at_destination" }
+        ],
         "routine": {
           "activities": [
             { "id": "classes", "need": "school", "at": "work", "start": { "from": "07:45", "to": "09:00" }, "stay": { "from": 330, "to": 420 }, "earlyMinutes": 10, "lateMinutes": 10, "takes": { "about": 15, "error": 4 } },
@@ -133,6 +139,11 @@
         "label": "Neighbourhood regulars",
         "parent": "residents",
         "size": { "share": 0.16 },
+        "travelGroups": [
+          { "id": "couples", "kind": "couple", "share": 0.26, "size": 2, "cohesion": 3.5, "split": "on_capacity", "rejoin": "at_destination" },
+          { "id": "families", "kind": "family", "share": 0.24, "size": { "from": 3, "to": 5 }, "cohesion": 4.5, "split": "on_capacity", "rejoin": "at_destination" },
+          { "id": "friends", "kind": "friends", "share": 0.14, "size": { "from": 2, "to": 4 }, "cohesion": 4, "split": "on_capacity", "rejoin": "at_destination" }
+        ],
         "routine": {
           "activities": [
             { "id": "morning-errand", "need": "shopping", "at": { "affordance": ["shopping", "eating", "social", "leisure"] }, "start": { "from": "07:30", "to": "10:30" }, "stay": { "from": 60, "to": 150 }, "lateMinutes": 15, "takes": { "about": 15, "error": 5 } },
@@ -159,6 +170,9 @@
         "parent": "commuters",
         "size": { "share": 0.72 },
         "work": { "affordance": "work", "kinds": ["city-hall", "bank", "press", "clinic", "museum", "market", "library"] },
+        "travelGroups": [
+          { "id": "colleagues", "kind": "friends", "share": 0.16, "size": { "from": 2, "to": 3 }, "cohesion": 4, "split": "on_capacity", "rejoin": "at_destination" }
+        ],
         "routine": {
           "activities": [
             { "id": "work", "need": "work", "at": "work", "start": { "from": "07:30", "to": "09:15" }, "stay": { "from": 450, "to": 510 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 22, "error": 5 } },
@@ -196,6 +210,11 @@
         "label": "Independent visitors",
         "parent": "tourists",
         "size": { "share": 0.88 },
+        "travelGroups": [
+          { "id": "couples", "kind": "couple", "share": 0.34, "size": 2, "cohesion": 3.5, "split": "on_capacity", "rejoin": "at_destination" },
+          { "id": "families", "kind": "family", "share": 0.22, "size": { "from": 3, "to": 5 }, "cohesion": 4.5, "split": "on_capacity", "rejoin": "at_destination" },
+          { "id": "friends", "kind": "friends", "share": 0.16, "size": { "from": 2, "to": 4 }, "cohesion": 4, "split": "on_capacity", "rejoin": "at_destination" }
+        ],
         "routine": {
           "activities": [
             { "id": "morning-sight", "need": "leisure", "at": { "affordance": ["leisure", "worship", "shopping"] }, "start": { "from": "09:00", "to": "11:30" }, "stay": { "from": 90, "to": 150 }, "lateMinutes": 20 },
@@ -206,16 +225,19 @@
       },
       {
         "id": "canal-tour-group",
-        "label": "Guided walking groups",
+        "label": "Guided walking tours",
         "parent": "tourists",
         "size": { "share": 0.12 },
-        "marginMinutes": 1,
         "work": { "affordance": "social", "kinds": ["museum", "temple"] },
+        "traits": { "planning": { "route-planner": 1, "local-habit": 0 } },
+        "travelGroups": [
+          { "id": "tour", "kind": "tour", "share": 1, "size": { "from": 10, "to": 30 }, "cohesion": 8, "split": "on_capacity", "rejoin": "at_destination", "guide": true }
+        ],
         "routine": {
           "activities": [
-            { "id": "morning-tour", "need": "leisure", "at": "work", "start": { "mean": "09:30", "sd": 1 }, "stay": 150, "earlyMinutes": 5, "lateMinutes": 10 },
-            { "id": "afternoon-square", "need": "social", "at": { "affordance": ["social", "eating"], "candidates": 3 }, "start": { "mean": "13:30", "sd": 1 }, "stay": 120, "earlyMinutes": 5, "lateMinutes": 10 },
-            { "id": "depart", "need": "home", "at": "home", "start": "17:15", "notBefore": "17:00", "stay": 0 }
+            { "id": "morning-tour", "need": "leisure", "at": "work", "start": { "from": "08:45", "to": "10:45" }, "stay": { "from": 120, "to": 150 }, "earlyMinutes": 10, "lateMinutes": 15 },
+            { "id": "afternoon-square", "need": "social", "at": { "affordance": ["social", "eating"], "candidates": 3 }, "start": { "from": "13:15", "to": "15:00" }, "stay": { "from": 90, "to": 120 }, "earlyMinutes": 10, "lateMinutes": 15 },
+            { "id": "depart", "need": "home", "at": "home", "start": "17:45", "notBefore": { "from": "16:30", "to": "17:45" }, "stay": 0 }
           ]
         }
       }
