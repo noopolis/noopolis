@@ -14,7 +14,7 @@ const svgNs = "http://www.w3.org/2000/svg";
 
 // What the indicators read of a live frame.
 export type KpiFrame = Pick<NormalizedLiveFrame, "tick" | "loop" | "agents"> &
-  Partial<Pick<NormalizedLiveFrame, "crowd" | "vehicles" | "localMinute" | "daylight" | "economy">>;
+  Partial<Pick<NormalizedLiveFrame, "crowd" | "flows" | "vehicles" | "localMinute" | "daylight" | "economy">>;
 export interface KpiSample { tick: number; loop: number; minute: number; elapsed: number; values: KpiValues }
 export interface TimelinePoint { elapsed: number; minute: number; values: KpiValues }
 export interface KpiTrend { change: number; minutes: number }
@@ -108,9 +108,10 @@ const fmtWhole = (value: number): string => (wholeNumber ??= new Intl.NumberForm
 
 export function crowdCaption(crowd: CrowdCounts | null): string {
   if (!crowd || crowd.total <= 0) return "";
-  const base = `Crowd ${fmtWhole(crowd.total)} · ${fmtWhole(crowd.moving)} on the move · ${fmtWhole(crowd.riding)} riding`;
-  if (crowd.groups === undefined) return base;
-  return `${base} · ${fmtWhole(crowd.groups)} ${crowd.groups === 1 ? "group" : "groups"}`;
+  let text = `Crowd ${fmtWhole(crowd.total)} · ${fmtWhole(crowd.moving)} on the move · ${fmtWhole(crowd.riding)} riding`;
+  if (crowd.driving !== undefined) text += ` · ${fmtWhole(crowd.driving)} driving`;
+  if (crowd.groups !== undefined) text += ` · ${fmtWhole(crowd.groups)} ${crowd.groups === 1 ? "group" : "groups"}`;
+  return text;
 }
 
 function economyCaption(economy: LiveEconomySummary | undefined): { text: string; title: string } | null {

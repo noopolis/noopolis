@@ -9,8 +9,12 @@ import { createWalkGaitTracker } from "../../../shared/layout/walk-gait.ts";
 import { atSeat } from "../../../shared/layout/live-pose.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { CityLight } from "../../../shared/layout/city-lighting.ts";
+import { cityById } from "../layout/city-registry.ts";
 import { cityMap, cityMapLoaded } from "../layout/city-map-data.ts";
-import { GROUND_Y, WALK_Y } from "../layout/city-map-levels.ts";
+import { GROUND_Y, ROAD_Y, WALK_Y } from "../layout/city-map-levels.ts";
+import { buildCityRoadTrafficPlan, type CityRoadTrafficPlan } from "../layout/city-map-traffic.ts";
+import { appendRoadTrafficPoses } from "../layout/street-traffic-placement.ts";
+import { visibleGroundBounds } from "../../../shared/layout/walker-markers.ts";
 import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
 import type { DotDraw } from "../../../shared/three/scene-frame.ts";
@@ -31,6 +35,7 @@ import { crowdPlaces } from "./street-crowd-places.ts";
 import { sceneryTraffic } from "./street-scenery-trains.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 import { appendLiftCabs, insideOf, isCar, isVehicle, streetSunContext, syncAbsentSeats, waitingAgent, type ServiceBody } from "./street-live-helpers.ts";
+import { createIdlePreparer } from "./street-idle-prepare.ts";
 
 // What follows an agent or a vehicle: its pose, or an anchor when the live frame has not placed it.
 export type TrackedPose = StreetPose | TrafficPose | Anchor;
@@ -77,49 +82,12 @@ export interface StreetLive {
 
 export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite): StreetLive {
   const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity)), lookup = streetLocator(city, project, resolve);
-  // The floors people stay on and the ground the weather falls on are worked out while the page is idle, so the first
-  // frame finds them ready.
   let surface: ReturnType<typeof streetWeatherSurface> | undefined;
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
-  const preparing = (function* () {
+  const preparer = createIdlePreparer((function* () {
     yield* lookup.prepare();
     if (!surface) surface = yield* streetWeatherSurfaceInSteps(city);
-  })();
-  // A page busy drawing still gets a step every 100 ms; each runs a few milliseconds (a room of a floor). A step that
-  // waits (for floors a worker plans) resumes once they are in. Hurried (a first frame waits), a step runs in every
-  // task the page leaves free.
-  const waitIdle = { timeout: 100 }, SLICE = 10, idling = "requestIdleCallback" in globalThis;
-  let idle: number | undefined, timer: ReturnType<typeof setTimeout> | undefined, stopped = false, prepared = false, hurry = false;
-  const onPrepared: (() => void)[] = [];
-  const schedule = (): void => {
-    if (stopped) return;
-    if (hurry) timer = setTimeout(() => { timer = undefined; prepare(); });
-    else idle = requestIdleCallback(prepare, waitIdle);
-  };
-  // Each callback runs steps while the next, taken to last as long as the one before, still fits in the idle time
-  // left and in SLICE ms.
-  const prepare = (deadline?: IdleDeadline): void => {
-    idle = undefined;
-    const started = performance.now();
-    let last = 0, now = started;
-    do {
-      const next = preparing.next(), before = now;
-      if (stopped) return;
-      if (next.done) {
-        prepared = true;
-        for (const done of onPrepared.splice(0)) done();
-        return;
-      }
-      if (next.value) {
-        void next.value.then(schedule);
-        return;
-      }
-      now = performance.now();
-      last = now - before;
-    } while (now - started + last < Math.min(SLICE, deadline ? deadline.timeRemaining() : SLICE));
-    schedule();
-  };
-  if (idling) schedule();
+  })());
   const router = city.streetRouter || createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
   const locations = new Map<string, Map<string | undefined, Anchor>>(), stationary = new Map<string, { place: string | undefined; phase: HousePhase; pose: StreetPose }>();
   const byId = new Map<string, StreetPose>(), vehiclePoses = new Map<string, TrafficPose>(), seats = new WeakMap<CityMesh, Set<string>>();
@@ -129,6 +97,10 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   let cachedSentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
   const scale = city.residentScale ?? 1;
   const architecture = city.dressedAs ?? sceneArchitecture(project);
+  const roadPlan: CityRoadTrafficPlan | null = city.mapCity && architecture !== "roman" && project.behavior !== "behavior/historical-rome"
+    ? buildCityRoadTrafficPlan(cityMap(city.mapCity), cityById(city.mapCity), undefined)
+    : null;
+  const driveSide = roadPlan?.profile.driveSide ?? "right";
   const streetLamps = streetLampPools(city);
   const walkers = createStreetWalkers(city, project);
   const cohortDoor: CohortDoor = (placeId) => {
@@ -162,15 +134,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   }
   return {
     whenPrepared() {
-      if (prepared || !idling || !city.mapSkip) return null;
-      if (!hurry) {
-        hurry = true;
-        if (idle !== undefined) {
-          cancelIdleCallback(idle);
-          schedule();
-        }
-      }
-      return new Promise<void>((done) => onPrepared.push(done));
+      return preparer.whenPrepared(Boolean(city.mapSkip));
     },
     set(frame) {
       layer.set(frame);
@@ -211,7 +175,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           : legacy?.origin ? { ...agent, fromParking: legacy.fromParking, toParking: legacy.toParking } : agent;
         const physical = agent.service ? city.transit?.physicalStops.get(agent.service) : undefined;
         const stopPoses = agent.service ? city.transit?.stopPoses?.get(agent.service) : undefined;
-        let pose = streetPose(rider, locate, router, cohort ? undefined : people.get(agent.id), scale, physical, recordedPlaces, cohortDoor, stopPoses);
+        let pose = streetPose(rider, locate, router, cohort ? undefined : people.get(agent.id), scale, physical, recordedPlaces, cohortDoor, stopPoses, driveSide);
         if (pose.mode === "walk" && !pose.offstage) pose.footFlow = footFlowState(agent);
         if (!cohort && !agent.moving && !agent.offstage) {
           const household = pose["household"];
@@ -328,19 +292,26 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const floor = overlay?.inside?.index;
       const interior = overlay && (overlay.amount ?? 0) > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
         insideOf(p).id === overlay.id && (insideOf(p).floor === floor || p["surface"] === "lift")) : [];
+      const renderTick = layer.frame?.renderTick ?? 0;
+      const frameVehicles = roadPlan && layer.frame
+        ? appendRoadTrafficPoses(roadPlan, vehicleTraffic, {
+          flowsByProfile: layer.frame.flows?.byProfile, crowdByProfile: layer.frame.crowd?.byProfile,
+          crowdAt: layer.frame.crowd?.at, parkedAt: layer.frame.parkedAt,
+        }, visibleGroundBounds(camera, ROAD_Y, 16), renderTick, scale, architecture)
+        : vehicleTraffic;
       const prepared = walkers.prepare({
         camera,
         walkers: visibleWalkers,
-        vehicles: vehicleTraffic,
+        vehicles: frameVehicles,
         crowd: layer.frame?.crowd,
         recordedCohortMoving,
-        renderTick: layer.frame?.renderTick ?? 0,
+        renderTick,
         overlay,
         selectedId,
       });
       const combined = prepared.robots.length || interior.length
-        ? [...prepared.robots, ...vehicleTraffic, ...interior]
-        : vehicleTraffic;
+        ? [...prepared.robots, ...prepared.vehicles, ...interior]
+        : prepared.vehicles;
       return {
         items: trafficInstances(combined, architecture, city.vehicleModels).concat(trains),
         dots: prepared.dots,
@@ -358,9 +329,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           (open && overlay ? poses.filter(p => !atSeat(p) && insideOf(p).id === overlay.id && insideOf(p).floor === overlay.inside?.index).length : 0) }, []);
     },
     dispose() {
-      stopped = true;
-      if (idle !== undefined) cancelIdleCallback(idle);
-      clearTimeout(timer);
+      preparer.dispose();
       walkGait.reset();
       sentimentTracker.reset();
       cachedSentimentFrame = null;

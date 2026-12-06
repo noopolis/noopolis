@@ -22,6 +22,7 @@ import type { StreetCut } from "./street-playback-types.ts";
 export interface PreparedWalkers {
   readonly dots: DotDraw | null;
   readonly robots: readonly TrafficPose[];
+  readonly vehicles: readonly TrafficPose[];
   readonly drawnWalkers: number;
   readonly drawnDots: number;
   readonly drawnRobots: number;
@@ -114,8 +115,26 @@ function cutawayArea(city: StreetScene, overlay: StreetCut | undefined): CrowdPl
 function vehicleCabinHalfLength(mode: string | undefined): number {
   if (mode === "train" || mode === "rail") return 2.4;
   if (mode === "tram" || mode === "bus") return 1.65;
-  if (mode === "drive" || mode === "car") return 0.55;
+  if (mode === "drive" || mode === "car" || mode === "van" || mode === "taxi") return 0.55;
   return 0.4;
+}
+
+const ROAD_DOT_MODES: ReadonlySet<string> = new Set(["car", "drive", "van", "taxi"]);
+const VEHICLE_FAR_FULL_PX = 4.5;
+const VEHICLE_NEAR_FULL_PX = 9.0;
+
+function roadVehicleLod(vehiclePx: number): { dotAlpha: number; meshAlpha: number } {
+  if (!Number.isFinite(vehiclePx) || vehiclePx <= VEHICLE_FAR_FULL_PX) return { dotAlpha: 1, meshAlpha: 0 };
+  if (vehiclePx >= VEHICLE_NEAR_FULL_PX) return { dotAlpha: 0, meshAlpha: 1 };
+  const t = (vehiclePx - VEHICLE_FAR_FULL_PX) / (VEHICLE_NEAR_FULL_PX - VEHICLE_FAR_FULL_PX);
+  const s = t * t * (3 - 2 * t);
+  return { dotAlpha: 1 - s, meshAlpha: s };
+}
+
+function roadDotGroup(mode: string | undefined, id: string): GroupColorKey {
+  if (mode === "van") return "gold";
+  if (mode === "taxi") return "green";
+  return id.charCodeAt(id.length - 1) % 2 === 0 ? "coral" : "blue";
 }
 
 const MAX_VEHICLE_DOTS = 24;
@@ -156,9 +175,11 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
     prepare({ camera, walkers, vehicles, crowd, recordedCohortMoving, renderTick, overlay, selectedId }) {
       const robotPx = 1.2 * scale * camera.scale;
       const { dotAlpha, robotAlpha } = walkerLod(robotPx);
+      const { dotAlpha: vDotAlpha, meshAlpha: vMeshAlpha } = roadVehicleLod(2.3 * scale * camera.scale);
       const margin = Math.max(8, robotPx * 1.4);
       const dotLift = 0.55 * scale;
       const robots: TrafficPose[] = [];
+      const keptVehicles: TrafficPose[] = [];
       let dotCount = 0;
       let drawnWalkers = 0;
 
@@ -218,11 +239,28 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           pose.groupSize ?? 1, Boolean(pose.guide), Boolean(pose.child));
       }
 
-      // Draw far dots for riders inside vehicles (trains, trams, buses, moving cars) when zoomed out.
-      if (dotAlpha > 0 && vehicles?.length) {
+      // Crossfade road vehicles (cars, vans, taxis) to far dots when zoomed out, and draw far dots for transit riders.
+      if (vehicles?.length) {
         for (const vehicle of vehicles) {
-          if (vehicle.offstage || vehicle.parked) continue;
+          const isRoad = vehicle.mode !== undefined && ROAD_DOT_MODES.has(vehicle.mode);
           const at = vehicle.at;
+          if (!isRoad) {
+            keptVehicles.push(vehicle);
+          } else if (!vehicle.offstage && at && at.length >= 3 && Number.isFinite(at[0]) && Number.isFinite(at[1]) && Number.isFinite(at[2])) {
+            const p = camera.project([at[0]!, at[1]!, at[2]!]);
+            const inView = p.x >= -margin - 16 && p.x <= camera.w + margin + 16 && p.y >= -margin - 16 && p.y <= camera.h + margin + 16;
+            if (inView && vDotAlpha > 0) {
+              ensureDotCapacity(dotCount + 1);
+              const group = roadDotGroup(vehicle.mode, String(vehicle.id ?? ""));
+              writeDotInstance(dotBuffer, dotCount * DOT_INSTANCE_FLOATS, at[0]!, at[1]! + 0.6 * scale, at[2]!, group, vDotAlpha, !vehicle.parked, vehicle.id === selectedId);
+              dotCount++;
+            }
+            if (vMeshAlpha > 0) {
+              const baseAlpha = typeof vehicle.alpha === "number" ? vehicle.alpha : 1;
+              keptVehicles.push(vMeshAlpha < 1 ? { ...vehicle, alpha: baseAlpha * vMeshAlpha } : vehicle);
+            }
+          }
+          if (dotAlpha <= 0 || isRoad || vehicle.offstage || vehicle.parked) continue;
           if (!at || at.length < 3) continue;
           const vx = at[0]!, vy = at[1]!, vz = at[2]!;
           if (!Number.isFinite(vx) || !Number.isFinite(vy) || !Number.isFinite(vz)) continue;
@@ -261,15 +299,21 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       }
 
       const openArea = cutawayArea(city, overlay);
-      const needStreets = Boolean(crowd && crowd.travelling > recordedCohortMoving);
-      if (crowd && (needStreets || hasOutdoorCrowd(crowd, openArea))) {
+      const drivingCrowd = crowd && "byProfile" in crowd
+        ? (((crowd as { byProfile?: Readonly<Record<string, number>> }).byProfile?.["car"] ?? 0)
+          + ((crowd as { byProfile?: Readonly<Record<string, number>> }).byProfile?.["van"] ?? 0)
+          + ((crowd as { byProfile?: Readonly<Record<string, number>> }).byProfile?.["taxi"] ?? 0))
+        : 0;
+      const walkCrowd = crowd ? { ...crowd, travelling: Math.max(0, crowd.travelling - drivingCrowd) } : undefined;
+      const needStreets = Boolean(walkCrowd && walkCrowd.travelling > recordedCohortMoving);
+      if (walkCrowd && (needStreets || hasOutdoorCrowd(walkCrowd, openArea))) {
         const idx = getCrowdIndex(needStreets);
         const groundY = idx.polylines[0]?.points[1] ?? openArea?.y ?? 0.33;
         const bounds = visibleGroundBounds(camera, groundY, 12);
         placeVisibleCrowd({
           index: idx,
           bounds,
-          crowd,
+          crowd: walkCrowd,
           recordedMoving: recordedCohortMoving,
           seed,
           renderTick,
@@ -285,6 +329,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       return {
         dots: dotCount > 0 ? { data: dotBuffer, count: dotCount } : null,
         robots,
+        vehicles: keptVehicles,
         drawnWalkers,
         drawnDots: dotCount,
         drawnRobots: robots.length,
