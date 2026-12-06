@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { isMap, isScalar, isSeq, parseDocument, Scalar, YAMLMap, type Document } from "yaml";
+import { isMap, isNode, isScalar, isSeq, parseDocument, Scalar, YAMLMap, type Document } from "yaml";
 import type { ExecutionModelAuth, ExecutionModelEndpoint, ExecutionModelTarget } from "../project/agent-execution.ts";
 import type { Runtime } from "../project/schema.ts";
 import { BoundaryError, ensureDirContained, inspectContained, readContained, withFolderLock } from "./fsafe.ts";
@@ -65,7 +65,13 @@ function setScalarPreservingComment(map: YAMLMap, key: string, value: string): v
   const existing = map.items.find((pair) => isScalar(pair.key) && pair.key.value === key);
   if (existing) {
     const next = new Scalar(value);
-    if (isScalar(existing.value) && existing.value.comment) next.comment = existing.value.comment;
+    if (isNode(existing.value)) {
+      if (existing.value.comment) next.comment = existing.value.comment;
+      if (existing.value.commentBefore) next.commentBefore = existing.value.commentBefore;
+      if ("anchor" in existing.value && typeof existing.value.anchor === "string" && existing.value.anchor) {
+        next.anchor = existing.value.anchor;
+      }
+    }
     existing.value = next;
     return;
   }
@@ -156,12 +162,14 @@ export async function patchAgentSpawnfile(
     const rawBuf = await readContained(root, match.file);
     if (!rawBuf) throw new BoundaryError(`Agent Spawnfile is missing: ${match.file}`, 409);
     const raw = rawBuf.toString("utf8");
+    const useCrlf = raw.includes("\r\n");
     const doc = parseDocument(raw);
     if (doc.errors.length) throw new BoundaryError(`Could not parse ${match.file} as YAML.`, 422);
 
     const targetMap = locateTargetMap(doc, match.inlineMemberId, match.file);
     patchTargetMap(doc, targetMap, runtime, model);
-    const nextText = doc.toString({ lineWidth: 0 });
+    const serialized = doc.toString({ lineWidth: 0 });
+    const nextText = useCrlf ? serialized.replace(/\r?\n/g, "\r\n") : serialized;
 
     const info = await inspectContained(root, match.file);
     if (!info.exists || !info.isFile) throw new BoundaryError(`Cannot write to non-file: ${match.file}`, 409);

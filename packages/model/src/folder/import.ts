@@ -22,9 +22,10 @@ export interface AgentManifestRef {
   slot: string;
   docName: string;
   file: string;
+  hash: string;
   inlineMemberId?: string | undefined;
 }
-interface Manifest { doc: SpawnfileDoc; file: string; dir: string }
+interface Manifest { doc: SpawnfileDoc; file: string; dir: string; inlineMemberId?: string | undefined }
 
 const manifestNames = ["Spawnfile", "Spawnfile.yaml", "Spawnfile.yml", "spawnfile.yaml", "spawnfile.yml"];
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -163,15 +164,16 @@ async function readSpawnfile(root: string, design?: Society, agentRefs?: AgentMa
     return (await read(rel)) || "";
   }
   async function visit(source: Manifest, parent: string | null, slot: string, trail: Set<string>, shared: NonNullable<NonNullable<SpawnfileDoc["environment"]>["mcp_servers"]> = []): Promise<string> {
-    const { doc, file, dir } = source;
+    const { doc, file, dir, inlineMemberId } = source;
+    const visitKey = inlineMemberId !== undefined ? `${file}\0${inlineMemberId}` : file;
     if (
       [...(doc.workspace?.resources || []), ...(doc.shared?.workspace?.resources || [])].some(
         (r) => r.id !== "noopolis-tool-access" || r.source !== "../../infrastructure/tool-access.tar",
       )
     )
       unmapped.add("External workspace resources and build inputs stay in the source folder.");
-    if (trail.has(file)) throw new BoundaryError("The Spawnfile team hierarchy contains a cycle.", 422);
-    const seen = bySource.get(file);
+    if (trail.has(visitKey)) throw new BoundaryError("The Spawnfile team hierarchy contains a cycle.", 422);
+    const seen = bySource.get(visitKey);
     if (seen) {
       if (isPerson(seen)) {
         if (parent && !seen.teamIds.includes(parent)) seen.teamIds.push(parent);
@@ -202,15 +204,15 @@ async function readSpawnfile(root: string, design?: Society, agentRefs?: AgentMa
         mnemeId: text(doc.name),
         teamIds: parent ? [parent] : [],
       };
-      bySource.set(file, p);
+      bySource.set(visitKey, p);
       if (agentRefs) {
-        const hash = file.indexOf("#");
         agentRefs.push({
           id: key,
           slot,
           docName: text(doc.name),
-          file: hash >= 0 ? file.slice(0, hash) : file,
-          ...(hash >= 0 ? { inlineMemberId: file.slice(hash + 1) } : {}),
+          file,
+          hash: files.get(file) ?? "",
+          ...(inlineMemberId !== undefined ? { inlineMemberId } : {}),
         });
       }
       s.people.push(p);
@@ -226,9 +228,9 @@ async function readSpawnfile(root: string, design?: Society, agentRefs?: AgentMa
     };
     s.teams.push(t);
     for (const room of roomSummaries(doc.networks, key)) outlets.push(room);
-    bySource.set(file, t);
+    bySource.set(visitKey, t);
     if (!Array.isArray(doc.members)) throw new BoundaryError("Expected members in " + file + ".", 422);
-    const next = new Set(trail).add(file);
+    const next = new Set(trail).add(visitKey);
     for (const m of doc.members) {
       if (!m || typeof m.id !== "string") throw new BoundaryError("Invalid member in " + file + ".", 422);
       let sub: Manifest | null;
@@ -238,7 +240,7 @@ async function readSpawnfile(root: string, design?: Society, agentRefs?: AgentMa
           ? await manifest(path.posix.dirname(rel), rel)
           : await manifest(rel);
         if (!sub) throw new BoundaryError("Member " + m.id + " has no readable Spawnfile.", 422);
-      } else sub = { file: file + "#" + m.id, dir, doc: { ...m, name: m.id, kind: "agent" } as SpawnfileDoc };
+      } else sub = { file, inlineMemberId: m.id, dir, doc: { ...m, name: m.id, kind: "agent" } as SpawnfileDoc };
       const child = await visit(sub, key, m.id, next, doc.shared?.environment?.mcp_servers || []);
       if (doc.mode === "hierarchical" && doc.lead === m.id) {
         t.mode = "hierarchical";
