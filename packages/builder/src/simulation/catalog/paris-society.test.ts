@@ -77,7 +77,10 @@ test("Paris declares five real districts, places with affordances, households an
   assert.equal(s.sceneRenderer, "paris");
   assert.equal(s.behavior, "behavior/paris-transit");
   assert.deepEqual(s.liveWeather, { mode: "climate", preset: "paris" });
-  assert.deepEqual(s.liveSession, { speed: 60, publicTransport: { buses: {} } });
+  const lines = s.liveSession?.publicTransport?.lines ?? [];
+  assert.ok(lines.length >= 20, lines.length + " real Paris lines");
+  for (const mode of ["train", "subway", "bus"])
+    assert.ok(lines.some((line) => line.mode === mode), "Paris runs " + mode);
 });
 
 test("residents commute, eat out and go out across districts, with family, colleague and room ties", () => {

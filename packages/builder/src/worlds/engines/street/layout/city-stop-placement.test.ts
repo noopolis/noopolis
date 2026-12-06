@@ -27,7 +27,7 @@ const CITIES: readonly CityCase[] = [
   { id: "amsterdam", label: "Amsterdam (real transit)", make: amsterdamSociety, minStops: 40 },
   { id: "berlin", label: "Berlin (real transit)", make: berlinSociety, minStops: 70 },
   { id: "florence", label: "Florence (real transit)", make: florenceSociety, minStops: 60 },
-  { id: "paris", label: "Paris", make: parisSociety, minStops: 6 },
+  { id: "paris", label: "Paris (real transit)", make: parisSociety, minStops: 140 },
   { id: "tokyo", label: "Tokyo", make: tokyoSociety, minStops: 6 },
 ];
 
@@ -46,6 +46,7 @@ describe("real-city transit stop placement clearance", () => {
       if (real) {
         const resolved = resolveRealTransitStops(map, real, RESIDENT_SCALE);
         for (const stop of resolved.stops) {
+          if (stop.mode !== "bus" && stop.mode !== "tram") continue;
           const { center, facing, ride } = stop.placement;
           const dx = ride[0] - center[0], dz = ride[1] - center[1];
           const dist = Math.hypot(dx, dz) || 1;

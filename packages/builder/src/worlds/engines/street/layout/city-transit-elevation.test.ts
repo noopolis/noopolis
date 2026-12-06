@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { compileProject, validateSociety } from "@noopolis/model";
-import { amsterdamSociety, berlinSociety } from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety, berlinSociety, parisSociety } from "../../../../simulation/catalog/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { findHauptbahnhof, HBF_STADTBAHN_Y } from "./berlin-landmark-hauptbahnhof-frame.ts";
 import { cityMap } from "./city-map-data.ts";
-import { GROUND_Y, RAIL_Y, TRACK_Y, VIADUCT_TRACK_Y } from "./city-map-levels.ts";
+import { GROUND_Y, METRO_VIADUCT_Y, RAIL_Y, ROAD_Y, TRACK_Y, VIADUCT_TRACK_Y } from "./city-map-levels.ts";
 import { pointInRing } from "./city-map-plane.ts";
 import { grandStation } from "./city-map-station.ts";
 import { passingTrains } from "./city-map-trains.ts";
@@ -134,4 +134,44 @@ test("Tokyo Ochanomizu tunnel approaches stay at ground while viaduct bridges, B
 
   // Amsterdam remains unlifted.
   assert.equal(cityRailElevation(cityMap("amsterdam")).hasElevated, false, "Amsterdam stays ground-level");
+});
+
+test("Paris Metro 6 and Metro 5 ride unified metro viaducts with ramps while other Metro/RER lines stay underground", () => {
+  const paris = parse(String(compileProject(validateSociety(parisSociety()), liveSessionFiles)["preview/Simfile"])) as {
+    services?: Record<string, ServiceDef>;
+  };
+  const m6 = paris.services?.["line-m6"];
+  assert.ok(m6, "missing line-m6");
+  const m6Ys = m6.stops.flatMap((stop) => stop.path.map((wp) => wp[2] ?? 0));
+  assert.ok(m6Ys.some((y) => y < -1), "Metro 6 has underground tunnel segments");
+  assert.ok(m6Ys.some((y) => y > TRACK_Y + 0.2 && y < METRO_VIADUCT_Y - 0.2), "Metro 6 ramps smoothly from Passy portal onto Bir-Hakeim viaduct");
+  assert.ok(m6Ys.some((y) => Math.abs(y - METRO_VIADUCT_Y) < 0.05), `Metro 6 rides Bir-Hakeim viaduct (${METRO_VIADUCT_Y})`);
+  const birHakeim = m6.stops.find((stop) => stop.id === "bir-hakeim");
+  assert.ok(birHakeim, "Metro 6 includes Bir-Hakeim stop");
+  assert.ok(Math.abs((birHakeim.path[0]?.[2] ?? 0) - METRO_VIADUCT_Y) < 0.05, "Bir-Hakeim sits on metro viaduct deck");
+
+  const m5 = paris.services?.["line-m5"];
+  assert.ok(m5, "missing line-m5");
+  const m5Ys = m5.stops.flatMap((stop) => stop.path.map((wp) => wp[2] ?? 0));
+  assert.ok(m5Ys.some((y) => y < -1), "Metro 5 has underground tunnel segments");
+  assert.ok(m5Ys.some((y) => y > TRACK_Y + 0.2 && y < METRO_VIADUCT_Y - 0.2), "Metro 5 ramps onto Viaduc d'Austerlitz");
+  assert.ok(m5Ys.some((y) => Math.abs(y - METRO_VIADUCT_Y) < 0.05), `Metro 5 rides Austerlitz viaduct (${METRO_VIADUCT_Y})`);
+
+  for (const id of ["line-m1", "line-m4", "line-m7", "line-rer-a", "line-rer-b", "line-rer-c"]) {
+    const svc = paris.services?.[id];
+    assert.ok(svc, `missing ${id}`);
+    for (const stop of svc.stops) {
+      for (const wp of stop.path) {
+        assert.ok((wp[2] ?? 0) < -1, `${id} stays underground`);
+      }
+    }
+  }
+
+  const bus69 = paris.services?.["line-bus-69"];
+  assert.ok(bus69, "missing line-bus-69");
+  for (const stop of bus69.stops) {
+    for (const wp of stop.path) {
+      assert.equal(wp[2], ROAD_Y, `RATP Bus 69 stays at ROAD_Y (${ROAD_Y})`);
+    }
+  }
 });
