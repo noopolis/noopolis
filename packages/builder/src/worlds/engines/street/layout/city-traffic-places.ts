@@ -7,6 +7,10 @@ import { ringArea, ringCentre } from "./city-map-plane.ts";
 import type { Pins, WayIndex } from "./city-map-network.ts";
 import type { City } from "./city-registry.ts";
 import type { CityTrafficProfile, DriveSide } from "./city-traffic-config.ts";
+import {
+  EMPTY_STOP_OBSTACLES, pointHitsStop, spotFootprintClear, type CityStopObstacles,
+} from "./city-traffic-clearance.ts";
+import { stopClearanceIndex } from "./city-stop-clearance.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export type TrafficPlaceKind = "garage" | "surface" | "street" | "depot" | "taxi_rank";
@@ -43,89 +47,19 @@ function segHeading(ways: readonly MapWay[], way: number, segment: number): numb
   return Math.atan2(b[1] - a[1], b[0] - a[0]);
 }
 
-/** Returns true when `(x, z)` lies inside any drawn building polygon of `map` (excluding courtyards/holes). */
-export function pointInBuilding(map: CityMap, x: number, z: number): boolean {
-  for (const b of map.buildingsNear(x, z, 0.25)) {
-    if (b.hidden || b.outline) continue;
-    const outer = b.rings[0];
-    if (!outer?.length || !insideRing([x, z], outer)) continue;
-    let inHole = false;
-    for (let h = 1; h < b.rings.length; h++) {
-      if (insideRing([x, z], b.rings[h]!)) { inHole = true; break; }
-    }
-    if (!inHole) return true;
-  }
-  return false;
-}
+/** Returns true when `(x, z)` lies inside any ground-level building polygon of `map`. */
+export const pointInBuilding = (map: CityMap, x: number, z: number): boolean =>
+  stopClearanceIndex(map).inGroundBuilding(x, z);
 
-/** Returns true when the segment from `(ax, az)` to `(bx, bz)` clears every drawn building polygon in `map`. */
-export function segmentClearOfBuildings(
-  map: CityMap,
-  ax: number,
-  az: number,
-  bx: number,
-  bz: number,
-  stepUnits = 1.2,
-): boolean {
-  const len = Math.hypot(bx - ax, bz - az);
-  const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
-  const candidates = map.buildingsNear(mx, mz, len * 0.5 + 1.0);
-  if (!candidates.length) return true;
-  const segMinX = ax < bx ? ax : bx, segMaxX = ax > bx ? ax : bx;
-  const segMinZ = az < bz ? az : bz, segMaxZ = az > bz ? az : bz;
-  const solids = [];
-  for (const b of candidates) {
-    if (b.hidden || b.outline) continue;
-    const outer = b.rings[0];
-    if (!outer || outer.length < 3) continue;
-    let bMinX = Infinity, bMaxX = -Infinity, bMinZ = Infinity, bMaxZ = -Infinity;
-    for (let k = 0; k < outer.length; k++) {
-      const p = outer[k]!;
-      if (p[0] < bMinX) bMinX = p[0];
-      if (p[0] > bMaxX) bMaxX = p[0];
-      if (p[1] < bMinZ) bMinZ = p[1];
-      if (p[1] > bMaxZ) bMaxZ = p[1];
-    }
-    if (bMaxX < segMinX || bMinX > segMaxX || bMaxZ < segMinZ || bMinZ > segMaxZ) continue;
-    solids.push({ b, bMinX, bMaxX, bMinZ, bMaxZ });
-  }
-  if (!solids.length) return true;
-  const steps = Math.max(2, Math.ceil(len / stepUnits));
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const x = ax + (bx - ax) * t;
-    const z = az + (bz - az) * t;
-    for (const s of solids) {
-      if (x < s.bMinX || x > s.bMaxX || z < s.bMinZ || z > s.bMaxZ) continue;
-      if (!insideRing([x, z], s.b.rings[0]!)) continue;
-      let inHole = false;
-      for (let h = 1; h < s.b.rings.length; h++) {
-        if (insideRing([x, z], s.b.rings[h]!)) { inHole = true; break; }
-      }
-      if (!inHole) return false;
-    }
-  }
-  return true;
-}
+/** Returns true when the segment from `(ax, az)` to `(bx, bz)` clears every ground-level building polygon in `map`. */
+export const segmentClearOfBuildings = (
+  map: CityMap, ax: number, az: number, bx: number, bz: number,
+): boolean => !pointInBuilding(map, ax, az) && !pointInBuilding(map, bx, bz) && !stopClearanceIndex(map).segmentHitsBuilding([ax, az], [bx, bz]);
 
-/** Returns true when a vehicle footprint centered at `(x, z)` with `heading` does not intersect any building. */
-export function spotClearOfBuildings(
-  map: CityMap,
-  x: number,
-  z: number,
-  heading: number,
-  halfLen = 1.0,
-  halfWidth = 0.48,
-): boolean {
-  if (pointInBuilding(map, x, z)) return false;
-  const c = Math.cos(heading), s = Math.sin(heading);
-  for (const dl of [-halfLen, halfLen]) {
-    for (const dw of [-halfWidth, halfWidth]) {
-      if (pointInBuilding(map, x + c * dl - s * dw, z + s * dl + c * dw)) return false;
-    }
-  }
-  return true;
-}
+/** Returns true when a vehicle footprint centered at `(x, z)` with `heading` does not intersect any ground building. */
+export const spotClearOfBuildings = (
+  map: CityMap, x: number, z: number, heading: number, halfLen = 1.0, halfWidth = 0.48,
+): boolean => spotFootprintClear(map, EMPTY_STOP_OBSTACLES, x, z, heading, halfLen, halfWidth);
 
 const spotFarEnough = (x: number, z: number, existing: readonly [number, number][], minGap: number): boolean => {
   const min2 = minGap * minGap;
@@ -143,6 +77,8 @@ function makeCurbSpots(
   count: number,
   driveSide: DriveSide,
   usedSpots: readonly [number, number][],
+  stops: CityStopObstacles,
+  scale: number,
   spread = 2.2,
   lateral = 0.72,
 ): [number, number, number, number][] {
@@ -152,12 +88,14 @@ function makeCurbSpots(
   const out: [number, number, number, number][] = [];
   const visible = Math.min(count, 8);
   const half = (visible - 1) / 2;
-  const laterals = [lateral, lateral * 0.55, -lateral, 0];
+  const laterals = [lateral, lateral * 0.55, lateral * 0.3, -lateral, 0];
+  const halfLen = round3(1.25 * scale), halfWidth = round3(0.55 * scale);
   for (let i = 0; i < visible; i++) {
     const along = (i - half) * spread;
     for (const lat of laterals) {
       const sx = round3(center[0] + dx * along + nx * lat);
       const sz = round3(center[1] + dz * along + nz * lat);
+      if (!spotFootprintClear(map, stops, sx, sz, heading, halfLen, halfWidth, scale)) continue;
       if (!spotClearOfBuildings(map, sx, sz, heading)) continue;
       if (!spotFarEnough(sx, sz, usedSpots, 2.6)) continue;
       if (out.some((p) => Math.hypot(p[0] - sx, p[2] - sz) < 2.0)) continue;
@@ -175,6 +113,8 @@ function makeLotSpots(
   count: number,
   driveSide: DriveSide,
   usedSpots: readonly [number, number][],
+  stops: CityStopObstacles,
+  scale: number,
   lotRing?: readonly Point2[],
 ): [number, number, number, number][] {
   const dx = Math.cos(heading), dz = Math.sin(heading);
@@ -183,6 +123,7 @@ function makeLotSpots(
   const visible = Math.min(count, 8);
   const cols = Math.min(4, visible);
   const out: [number, number, number, number][] = [];
+  const halfLen = round3(1.25 * scale), halfWidth = round3(0.55 * scale);
   const tryGrid = (orig: Point2, flip: number): void => {
     for (let i = 0; i < visible && out.length < visible; i++) {
       const col = i % cols, row = Math.floor(i / cols);
@@ -191,6 +132,7 @@ function makeLotSpots(
       const sx = round3(orig[0] + dx * along + nx * across);
       const sz = round3(orig[1] + dz * along + nz * across);
       if (lotRing && !insideRing([sx, sz], lotRing)) continue;
+      if (!spotFootprintClear(map, stops, sx, sz, heading, halfLen, halfWidth, scale)) continue;
       if (!spotClearOfBuildings(map, sx, sz, heading)) continue;
       if (!spotFarEnough(sx, sz, usedSpots, 2.6)) continue;
       if (out.some((p) => Math.hypot(p[0] - sx, p[2] - sz) < 2.0)) continue;
@@ -206,7 +148,7 @@ function makeLotSpots(
     tryGrid(center, 1);
     if (out.length < Math.min(2, visible)) tryGrid(center, -1);
   }
-  if (!out.length) return makeCurbSpots(map, center, heading, visible, driveSide, usedSpots, 2.2, 0.72);
+  if (!out.length) return makeCurbSpots(map, center, heading, visible, driveSide, usedSpots, stops, scale, 2.2, 0.72);
   return out;
 }
 
@@ -228,26 +170,40 @@ export function extractTrafficPlaces(
   mainIndex: WayIndex,
   pins: Pins,
   societyAnchorPoints: readonly Point2[],
+  stops: CityStopObstacles = EMPTY_STOP_OBSTACLES,
+  scale = 0.72,
+  segmentAllowed?: (way: number, segment: number) => boolean,
 ): ExtractedTrafficPlaces {
+  const clearance = stopClearanceIndex(map);
   const usedCoords = new Set<string>();
   const allPlaces: TrafficPlace[] = [];
   const allSpots: [number, number][] = [];
   const CROSS_CATEGORY_GAP = 15;
+  const centerBlocked = (x: number, z: number): boolean =>
+    pointInBuilding(map, x, z) || clearance.inWater(x, z, 0.1) || pointHitsStop(stops, x, z, 0.15, 0.45 * scale);
+
+  const SNAP_OFFSETS: readonly Point2[] = [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8], [14, 14], [-14, 14], [14, -14], [-14, -14]];
 
   const snapOn = (index: WayIndex, target: Point2, maxDist: number): SnappedCandidate | null => {
-    const hit = index.nearest(target);
-    if (!hit || hit.distance > maxDist) return null;
-    const pts = ways[hit.way]!.points;
-    const a = pts[hit.segment]!, b = pts[hit.segment + 1]!;
-    const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    const step = 0.8 / segLen;
-    let t = hit.t, at: Point2 = [round3(hit.at[0]), round3(hit.at[1])];
-    for (let i = 1; (usedCoords.has(ptKey(at)) || pointInBuilding(map, at[0], at[1])) && i < 12; i++) {
-      t = Math.min(0.96, Math.max(0.04, hit.t + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step));
-      at = [round3(a[0] + (b[0] - a[0]) * t), round3(a[1] + (b[1] - a[1]) * t)];
+    for (const [ox, oz] of SNAP_OFFSETS) {
+      const probe: Point2 = [target[0] + ox, target[1] + oz];
+      const hit = index.nearest(probe);
+      if (!hit || dist2(hit.at, target) > maxDist + 14) continue;
+      if (segmentAllowed && !segmentAllowed(hit.way, hit.segment)) continue;
+      const pts = ways[hit.way]!.points;
+      const a = pts[hit.segment]!, b = pts[hit.segment + 1]!;
+      const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const step = 0.8 / segLen;
+      let t = hit.t, at: Point2 = [round3(hit.at[0]), round3(hit.at[1])];
+      for (let i = 1; (usedCoords.has(ptKey(at)) || centerBlocked(at[0], at[1])) && i < 12; i++) {
+        t = Math.min(0.96, Math.max(0.04, hit.t + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step));
+        at = [round3(a[0] + (b[0] - a[0]) * t), round3(a[1] + (b[1] - a[1]) * t)];
+      }
+      if (!usedCoords.has(ptKey(at)) && !centerBlocked(at[0], at[1])) {
+        return { way: hit.way, segment: hit.segment, t, at, heading: segHeading(ways, hit.way, hit.segment) };
+      }
     }
-    if (pointInBuilding(map, at[0], at[1])) return null;
-    return { way: hit.way, segment: hit.segment, t, at, heading: segHeading(ways, hit.way, hit.segment) };
+    return null;
   };
 
   const acceptPlace = (
@@ -265,7 +221,7 @@ export function extractTrafficPlaces(
     return accepted;
   };
 
-  // 1. Garages, surface parking lots, and district street parking bays.
+  // 1. Garages, surface parking lots, and district street parking bays (snapped strictly onto clear SCC segments).
   const parking: TrafficPlace[] = [];
   const garageCandidates = map.buildings
     .filter((b) => !b.hidden && b.name && GARAGE_NAME.test(b.name))
@@ -277,7 +233,7 @@ export function extractTrafficPlaces(
     const snapped = snapOn(roadIndex, b.centre, 18);
     if (!snapped || !farEnough(snapped.at, allPlaces, 18)) continue;
     const cap = Math.max(8, Math.min(18, Math.round(area / 12) || 10));
-    const spots = makeLotSpots(map, snapped.at, snapped.heading, cap, profile.driveSide, allSpots);
+    const spots = makeLotSpots(map, snapped.at, snapped.heading, cap, profile.driveSide, allSpots, stops, scale);
     const added = acceptPlace(snapped, {
       id: `park-garage-${parking.length}`,
       label: b.name!,
@@ -300,7 +256,7 @@ export function extractTrafficPlaces(
     if (!snapped || !farEnough(snapped.at, allPlaces, 18)) continue;
     const cap = Math.max(4, Math.min(12, Math.round(area / 6) || 6));
     const streetName = ways[snapped.way]?.name;
-    const spots = makeLotSpots(map, snapped.at, snapped.heading, cap, profile.driveSide, allSpots, c.rings[0]);
+    const spots = makeLotSpots(map, snapped.at, snapped.heading, cap, profile.driveSide, allSpots, stops, scale, c.rings[0]);
     const added = acceptPlace(snapped, {
       id: `park-lot-${parking.length}`,
       label: c.name ?? (streetName ? `${streetName} Parking` : `Parking Lot ${parking.length + 1}`),
@@ -312,18 +268,38 @@ export function extractTrafficPlaces(
     if (added) parking.push(added);
   }
 
+  const [minX, maxX, minZ, maxZ] = map.bounds;
+  const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+  const gridSeeds: Point2[] = [];
+  for (const fx of [0.25, 0.5, 0.75]) {
+    for (const fz of [0.25, 0.5, 0.75]) {
+      gridSeeds.push([minX + (maxX - minX) * fx, minZ + (maxZ - minZ) * fz]);
+    }
+  }
+  const clearFallbackSeeds: Point2[] = [];
+  const stride = Math.max(1, Math.floor(ways.length / 40));
+  for (let w = 0; w < ways.length; w += stride) {
+    const way = ways[w]!;
+    if ((way.kind !== "main" && way.kind !== "street") || way.points.length < 2) continue;
+    const mid = Math.floor((way.points.length - 1) / 2);
+    const a = way.points[mid]!, b = way.points[mid + 1]!;
+    clearFallbackSeeds.push([(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5]);
+  }
   const districtSeeds: Point2[] = [
-    ...city.areas.filter((a) => a.role === "district" || a.role === "neighbourhood").map((a) => a.at),
+    ...city.areas.filter((a) => a.role === "district" || a.role === "neighbourhood" || a.role === "landmark").map((a) => a.at),
+    ...city.quarters,
     ...societyAnchorPoints,
+    ...gridSeeds,
+    ...clearFallbackSeeds,
   ];
   for (const seed of districtSeeds) {
     if (parking.length >= profile.maxParkingPlaces) break;
     if (!farEnough(seed, allPlaces, 18)) continue;
-    const snapped = snapOn(roadIndex, seed, 16);
+    const snapped = snapOn(roadIndex, seed, 32);
     if (!snapped || !farEnough(snapped.at, allPlaces, 18)) continue;
     const streetName = ways[snapped.way]?.name;
     const cap = 5;
-    const spots = makeCurbSpots(map, snapped.at, snapped.heading, cap, profile.driveSide, allSpots);
+    const spots = makeCurbSpots(map, snapped.at, snapped.heading, cap, profile.driveSide, allSpots, stops, scale);
     const added = acceptPlace(snapped, {
       id: `park-street-${parking.length}`,
       label: streetName ? `${streetName} Street Parking` : `Street Parking ${parking.length + 1}`,
@@ -337,8 +313,6 @@ export function extractTrafficPlaces(
 
   // 2. Peripheral delivery depots on main arterial roads.
   const depots: TrafficPlace[] = [];
-  const [minX, maxX, minZ, maxZ] = map.bounds;
-  const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
   const depotSeeds: Point2[] = [
     [minX + (maxX - minX) * 0.14, cz],
     [maxX - (maxX - minX) * 0.14, cz],
@@ -346,13 +320,16 @@ export function extractTrafficPlaces(
     [cx, maxZ - (maxZ - minZ) * 0.14],
     [minX + (maxX - minX) * 0.25, minZ + (maxZ - minZ) * 0.25],
     [maxX - (maxX - minX) * 0.25, maxZ - (maxZ - minZ) * 0.25],
+    ...city.quarters,
+    ...gridSeeds,
+    ...clearFallbackSeeds,
   ];
   for (const seed of depotSeeds) {
     if (depots.length >= profile.maxDepots) break;
-    const snapped = snapOn(mainIndex, seed, 45) ?? snapOn(roadIndex, seed, 80);
+    const snapped = snapOn(mainIndex, seed, 60) ?? snapOn(roadIndex, seed, 120);
     if (!snapped || !farEnough(snapped.at, allPlaces, 22)) continue;
     const streetName = ways[snapped.way]?.name;
-    const spots = makeLotSpots(map, snapped.at, snapped.heading, 6, profile.driveSide, allSpots);
+    const spots = makeLotSpots(map, snapped.at, snapped.heading, 6, profile.driveSide, allSpots, stops, scale);
     const added = acceptPlace(snapped, {
       id: `depot-${depots.length}`,
       label: streetName ? `${streetName} Delivery Depot` : `Delivery Depot ${depots.length + 1}`,
@@ -373,16 +350,19 @@ export function extractTrafficPlaces(
   const rankSeeds: { label?: string; at: Point2 }[] = [
     { label: `${city.definition.name} Station Taxi Rank`, at: city.arrival },
     ...osmTaxiSeeds,
-    ...city.areas.filter((a) => a.role === "landmark" || a.role === "district").map((a) => ({ label: `${a.name} Taxi Rank`, at: a.at })),
+    ...city.areas.filter((a) => a.role === "landmark" || a.role === "district" || a.role === "neighbourhood").map((a) => ({ label: `${a.name} Taxi Rank`, at: a.at })),
     ...city.quarters.map((at, i) => ({ label: `${city.definition.name} Quarter ${i + 1} Taxi Rank`, at })),
+    ...societyAnchorPoints.map((at, i) => ({ label: `${city.definition.name} Taxi Stand ${i + 1}`, at })),
+    ...gridSeeds.map((at, i) => ({ label: `${city.definition.name} Central Taxi Rank ${i + 1}`, at })),
+    ...clearFallbackSeeds.map((at, i) => ({ label: `${city.definition.name} Avenue Taxi Rank ${i + 1}`, at })),
   ];
   for (const seed of rankSeeds) {
     if (taxiRanks.length >= profile.maxTaxiRanks) break;
     if (!farEnough(seed.at, allPlaces, CROSS_CATEGORY_GAP)) continue;
-    const snapped = snapOn(roadIndex, seed.at, 22);
+    const snapped = snapOn(roadIndex, seed.at, 40);
     if (!snapped || !farEnough(snapped.at, allPlaces, CROSS_CATEGORY_GAP)) continue;
     const cap = Math.max(6, Math.ceil((profile.taxiCount / profile.maxTaxiRanks) * 1.6));
-    const spots = makeCurbSpots(map, snapped.at, snapped.heading, Math.min(cap, 6), profile.driveSide, allSpots, 2.1, 0.72);
+    const spots = makeCurbSpots(map, snapped.at, snapped.heading, Math.min(cap, 6), profile.driveSide, allSpots, stops, scale, 2.1, 0.72);
     const added = acceptPlace(snapped, {
       id: `taxi-rank-${taxiRanks.length}`,
       label: seed.label ?? `Taxi Rank ${taxiRanks.length + 1}`,

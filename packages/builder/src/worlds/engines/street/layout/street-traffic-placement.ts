@@ -288,26 +288,53 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
     const key = p.mode === "drive" ? "car" : p.mode;
     if (key in recordedByMode) recordedByMode[key]!++;
   }
+  const parked = visibleParkedPoses(view, snapshot, bounds, scale, architecture);
+  // Keep recorded moving vehicles at their exact simulated poses (never pushed backwards into buildings),
+  // and place each unrecorded flow vehicle at the first non-overlapping slot along its road route.
+  const recordedMoving = base.filter(
+    (p) => !p.parked && !p.offstage && p.mode && ROAD_MODES.has(p.mode) && p.at && p.at.length >= 3,
+  );
+  const conflictsWith = (
+    ax: number, az: number, ha: number, lenA: number,
+    bx: number, bz: number, hb: number, lenB: number,
+  ): boolean => {
+    const dx = bx - ax, dz = bz - az;
+    const maxLen = Math.max(lenA, lenB);
+    const cosH = Math.cos(ha - hb);
+    if (cosH >= 0.7) {
+      const ca = Math.cos(ha), sa = Math.sin(ha);
+      const along = Math.abs(dx * ca + dz * sa);
+      const across = Math.abs(-dx * sa + dz * ca);
+      return across <= 0.9 * scale && along < maxLen * 1.15;
+    }
+    if (cosH > -0.7) return dx * dx + dz * dz < (maxLen * 0.98) ** 2;
+    return false;
+  };
+  const placedFlows: { x: number; z: number; heading: number; len: number }[] = [];
+  const acceptFlow = (x: number, z: number, heading: number, mode: "car" | "van" | "taxi"): boolean => {
+    const lenF = roadVehicleLength(mode, scale);
+    for (const pk of parked) {
+      if (!pk.at) continue;
+      const minGap = Math.max(lenF, roadVehicleLength(pk.mode, scale)) * 0.95;
+      const dx = x - pk.at[0]!, dz = z - pk.at[2]!;
+      if (dx * dx + dz * dz < minGap * minGap) return false;
+    }
+    for (const rec of recordedMoving) {
+      if (conflictsWith(x, z, heading, lenF, rec.at![0]!, rec.at![2]!, rec.heading ?? 0, roadVehicleLength(rec.mode, rec.scale ?? scale))) {
+        return false;
+      }
+    }
+    for (const prev of placedFlows) {
+      if (conflictsWith(x, z, heading, lenF, prev.x, prev.z, prev.heading, prev.len)) return false;
+    }
+    placedFlows.push({ x, z, heading, len: lenF });
+    return true;
+  };
   const flows = visibleFlowVehicles(
     view.routes, view.totalRouteLength, view.signals, view.driveSide,
     snapshot.flowsByProfile, recordedByMode, bounds, renderTick, scale, architecture, snapshot.seed ?? "noopolis",
+    acceptFlow,
   );
-  const parked = visibleParkedPoses(view, snapshot, bounds, scale, architecture);
-  // Drop any unrecorded flow vehicle whose pose would overlap a parked vehicle.
-  const clearFlows = parked.length && flows.length
-    ? flows.filter((fv) => {
-      const lenF = roadVehicleLength(fv.mode, scale);
-      for (const pk of parked) {
-        if (!pk.at) continue;
-        const minGap = Math.max(lenF, roadVehicleLength(pk.mode, scale)) * 0.95;
-        const dx = fv.at[0] - pk.at[0]!, dz = fv.at[2] - pk.at[2]!;
-        if (dx * dx + dz * dz < minGap * minGap) return false;
-      }
-      return true;
-    })
-    : flows;
-  const combined: (T | RoadTrafficPose)[] = clearFlows.length ? [...base, ...clearFlows] : base as (T | RoadTrafficPose)[];
-  const spaced = enforceRoadSpacing(combined, scale);
   const signals = visibleSignalPoses(view, bounds, renderTick, scale);
-  return signals.length || parked.length ? [...spaced, ...parked, ...signals] : spaced;
+  return signals.length || parked.length || flows.length ? [...base, ...flows, ...parked, ...signals] : base as (T | RoadTrafficPose)[];
 }

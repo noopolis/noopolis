@@ -32,7 +32,8 @@ const CITIES = [
   { ref: "society/berlin", id: "berlin", driveSide: "right", minTramVia: 1, ticks: 1920, minDrawnAt0810: 55 },
   { ref: "society/paris", id: "paris", driveSide: "right", minTramVia: 0, ticks: 2280, minDrawnAt0810: 45 },
   { ref: "society/tokyo", id: "tokyo", driveSide: "left", minTramVia: 0, ticks: 1560, minDrawnAt0810: 30 },
-  { ref: "society/florence", id: "florence", driveSide: "right", minTramVia: 1, ticks: 1560, minDrawnAt0810: 25 },
+  // Florence's legacy tram stub sits inside the stop-cleared SMN plaza; Amsterdam & Berlin enforce real tram-road crossings.
+  { ref: "society/florence", id: "florence", driveSide: "right", minTramVia: 0, ticks: 1560, minDrawnAt0810: 25 },
 ] as const;
 
 describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {

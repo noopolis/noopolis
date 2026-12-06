@@ -8,8 +8,12 @@ export const edgeKey = (from: Point3, to: Point3): string => key(from) + "|" + k
 
 /** The edges, as "from|to" keys (both directions on an undirected graph), of every shortest path between two
  *  terminals. A directed graph is searched both ways round. */
-export function keepJoiningEdges(graph: StreetGraph, terminals: readonly Point3[]): Set<string> {
-  const kept = new Set<string>(), flat = flatGraph(graph);
+export function keepJoiningEdges(
+  graph: StreetGraph,
+  terminals: readonly Point3[],
+  edgeWeight?: (edge: StreetEdge) => number,
+): Set<string> {
+  const kept = new Set<string>(), flat = flatGraph(graph, edgeWeight);
   const nodes = terminals.filter((t, i) => graph.nodeAt(t) && terminals.findIndex((u) => key(u) === key(t)) === i).map((t) => graph.nodeAt(t)!.index);
   const joining = new Set<StreetEdge>();
   for (const [i, from] of nodes.entries()) {
@@ -54,13 +58,13 @@ export function keepCircuit(graph: StreetGraph, terminals: readonly Point3[]): S
 // A search is StreetGraph.paths step for step (a heap above 4000 nodes, else the cheapest of a queue, the first path
 // found kept on a tie), so it finds the same paths, but it stops once it has settled its targets, whose paths are then
 // final. Its result is the path to a target (null when out of reach), and its distance.
-function flatGraph(graph: StreetGraph) {
+function flatGraph(graph: StreetGraph, edgeWeight?: (edge: StreetEdge) => number) {
   const size = graph.nodes.size, first = new Int32Array(size + 1), ends: number[] = [], lengths: number[] = [], edges: StreetEdge[] = [];
   for (const node of graph.nodes.values()) {
     first[node.index] = edges.length;
     for (const [to, edge] of node.out) {
       ends.push(to.index);
-      lengths.push(edge.length);
+      lengths.push(edgeWeight ? edgeWeight(edge) : edge.length);
       edges.push(edge);
     }
   }

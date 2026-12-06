@@ -74,7 +74,7 @@ export interface TrafficDemandInput {
   readonly parkingIds: readonly string[];
   readonly depotIds: readonly string[];
   readonly rankIds: readonly string[];
-  readonly ensureHomeCurb: (placeId: string) => boolean;
+  readonly ensureHomeCurb: (placeId: string, commit?: boolean) => boolean;
 }
 
 /** Installs driving residents, driving crowd cohorts, delivery vans, and taxis onto `world`. */
@@ -157,7 +157,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       delete actor.walk_speed;
       delete actor.speed;
       delete actor.profile;
-      if (nav.foot_places?.[cand.id]) delete nav.foot_places[cand.id]![cand.home];
+      if (nav.foot_places) delete nav.foot_places[cand.id];
       if (nav.foot_starts && cand.id in nav.foot_starts) delete nav.foot_starts[cand.id];
     }
   }
@@ -175,16 +175,29 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
   const isGroupedCohort = (c: SimCohort): boolean => c.group_size !== undefined || c.group !== undefined;
   const carveFromCrowd = (wanted: number): void => {
     if (!existingCohorts.length || wanted <= 0) return;
-    let remaining = wanted;
     const donors = [...existingCohorts]
       .filter(([, c]) => !isGroupedCohort(c))
-      .sort(([aId, a], [bId, b]) => (aId.endsWith("-planner") ? 0 : 1) - (bId.endsWith("-planner") ? 0 : 1) || (b.count ?? 0) - (a.count ?? 0));
-    for (const [, cohort] of donors) {
-      if (remaining <= 0) break;
-      const available = Math.max(0, (cohort.count ?? 0) - 24);
-      const take = Math.min(available, remaining);
+      .sort(([aId, a], [bId, b]) => (aId.endsWith("-planner") ? 1 : 0) - (bId.endsWith("-planner") ? 1 : 0) || (b.count ?? 0) - (a.count ?? 0));
+    // Carve proportionally across all ungrouped cohorts (preserving planner bus riders on compact cities
+    // like Florence while keeping Berlin's planner budget and recordedAgents balanced).
+    const avail = donors.map(([, c]) => Math.max(0, (c.count ?? 0) - 24));
+    const totalAvail = avail.reduce((sum, n) => sum + n, 0);
+    if (totalAvail <= 0) return;
+    let remaining = Math.min(wanted, totalAvail);
+    for (let i = 0; i < donors.length && remaining > 0; i++) {
+      const cap = avail[i]!;
+      if (cap <= 0) continue;
+      const share = Math.min(cap, remaining, Math.floor((wanted * cap) / totalAvail));
+      if (share > 0) {
+        donors[i]![1].count = (donors[i]![1].count ?? 0) - share;
+        avail[i] = cap - share;
+        remaining -= share;
+      }
+    }
+    for (let i = 0; i < donors.length && remaining > 0; i++) {
+      const take = Math.min(avail[i]!, remaining);
       if (take > 0) {
-        cohort.count = (cohort.count ?? 0) - take;
+        donors[i]![1].count = (donors[i]![1].count ?? 0) - take;
         remaining -= take;
       }
     }
@@ -201,7 +214,8 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       const startRaw = cohort.anchors[startKey]!;
       const startPlaces = Array.isArray(startRaw) ? startRaw : Object.keys(startRaw);
       const curbHomes = startPlaces.filter((pid) => ensureHomeCurb(pid));
-      if (!curbHomes.length) continue;
+      const driverStarts = curbHomes.length ? curbHomes : parkingIds;
+      if (!driverStarts.length) continue;
       cohort.count = count - driverCount;
       const driverCohort: SimCohort = {
         ...structuredClone(cohort),
@@ -209,7 +223,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
         seed: `${cohort.seed ?? cohortId}-car`,
         access: "driver-planner",
         policy: "driver-policy",
-        anchors: { ...structuredClone(cohort.anchors), [startKey]: curbHomes },
+        anchors: { ...structuredClone(cohort.anchors), [startKey]: [...driverStarts] },
       };
       if (driverCohort.params && typeof driverCohort.params === "object") {
         delete driverCohort.params.walk_speed;
@@ -227,10 +241,11 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       .filter((id) => (id.startsWith("map-home-") || id.startsWith("map-gate-")) && typeof world.places![id]?.at === "number")
       .sort()
       .slice(0, 16)
-      .filter(ensureHomeCurb);
-    const rushDests = (bakedWork.length >= 4 ? bakedWork : commercial).filter((id) => !rushHomes.includes(id));
+      .filter((id) => ensureHomeCurb(id));
+    const rushOrigins = rushHomes.length >= 2 ? rushHomes : parkingIds;
+    const rushDests = (bakedWork.length >= 4 ? bakedWork : commercial).filter((id) => !rushOrigins.includes(id));
     const rushCount = Math.max(110, Math.min(420, Math.round(1150 * profile.carShare)));
-    if (rushHomes.length >= 2 && rushDests.length >= 2) {
+    if (rushOrigins.length >= 2 && rushDests.length >= 2) {
       carveFromCrowd(rushCount);
       world.cohorts["rush-drivers"] = {
         count: rushCount,
@@ -238,7 +253,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
         policy: "driver-policy",
         access: "driver-planner",
         start: "origin",
-        anchors: { origin: rushHomes, stop1: rushDests.slice(0, 12), stop2: rushDests.slice(0, 12) },
+        anchors: { origin: [...rushOrigins], stop1: rushDests.slice(0, 12), stop2: rushDests.slice(0, 12) },
         goals: [
           { at: "origin", not_before: { uniform: ["00:01", "00:15"] } },
           { at: "stop1", not_before: shiftRange(462, 486, startMinute), by: shiftRange(484, 512, startMinute), early: "20m", stay: { uniform: ["12m", "28m"] }, late: "25m", give_up: "2h" },
@@ -247,16 +262,42 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
         ],
       };
     }
-    // Small morning resident-curb errand pool starting & returning to named residents' homes so
-    // park, reclaim, and red-signal waits are naturally recorded in world without any probe.
-    const presenceHomes = [...new Set(Object.values(world.presence ?? {}))]
-      .filter((id) => typeof world.places?.[id]?.at === "number")
-      .sort()
-      .filter(ensureHomeCurb)
-      .slice(0, 6);
-    const errandDests = commercial.filter((id) => !presenceHomes.includes(id)).slice(0, 8);
-    if (presenceHomes.length >= 1 && errandDests.length >= 2) {
-      const errandCount = 10;
+    // Small morning errand pool starting & returning to a named actor place with a swept-lane-clear
+    // curb link, paired with a distant named society building near a parking lot so park, reclaim,
+    // and red-signal waits are naturally recorded without any probe or off-road building overlap.
+    const isNamedPlace = (id: string): boolean => !/^(map|hub|park|depot|taxi-rank)-/u.test(id) && typeof world.places?.[id]?.at === "number";
+    const placePos = (id: string): number[] | undefined => { const n = world.places?.[id]?.at, p = typeof n === "number" ? nav.nodes?.[n] : undefined; return Array.isArray(p) && p.length >= 3 ? p : undefined; };
+    const presenceHomes = new Set<string>(Object.values(world.presence ?? {})), actorPlaceSet = new Set<string>(presenceHomes);
+    for (const a of Object.values(world.actors)) for (const g of (a.goals as { at?: string }[] | undefined) ?? []) if (g.at) actorPlaceSet.add(g.at);
+    const nonStationNamed = (id: string): boolean => isNamedPlace(id) && !/bahnhof|centraal|station|gare/u.test(id);
+    const clearPresenceOrigins = [...presenceHomes].filter(nonStationNamed).sort().filter((id) => ensureHomeCurb(id, false));
+    const clearActorOrigins = clearPresenceOrigins.length ? clearPresenceOrigins : [...actorPlaceSet].filter(nonStationNamed).sort().filter((id) => ensureHomeCurb(id, false));
+    const presenceTargets = [...presenceHomes].filter(nonStationNamed).sort();
+    const namedPlaces = presenceTargets.length >= 2 ? presenceTargets : Object.keys(world.places).filter(nonStationNamed).sort();
+    const nearestParkDistOf = (pid: string): number => {
+      const p = placePos(pid); if (!p) return Infinity;
+      let best = Infinity;
+      for (const pk of parkingIds) { const pp = placePos(pk); if (pp) best = Math.min(best, Math.hypot((p[0] ?? 0) - (pp[0] ?? 0), (p[2] ?? 0) - (pp[2] ?? 0))); }
+      return best;
+    };
+    let bestErrand: { origin: string; shop: string; score: number } | undefined;
+    const originPool = clearActorOrigins.length ? clearActorOrigins : parkingIds.slice(0, 2);
+    for (const orig of originPool) {
+      const op = placePos(orig);
+      if (!op) continue;
+      for (const dest of namedPlaces) {
+        if (dest === orig) continue;
+        const dp = placePos(dest);
+        if (!dp) continue;
+        const sep = Math.hypot((op[0] ?? 0) - (dp[0] ?? 0), (op[2] ?? 0) - (dp[2] ?? 0));
+        const parkGap = nearestParkDistOf(dest);
+        const score = sep - parkGap * 4.0;
+        if (sep >= 110 && (!bestErrand || score > bestErrand.score)) bestErrand = { origin: orig, shop: dest, score };
+      }
+    }
+    if (bestErrand) {
+      if (clearActorOrigins.includes(bestErrand.origin)) ensureHomeCurb(bestErrand.origin, true);
+      const errandCount = 6;
       carveFromCrowd(errandCount);
       world.cohorts["curb-errands"] = {
         count: errandCount,
@@ -264,11 +305,11 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
         policy: "driver-policy",
         access: "driver-planner",
         start: "home",
-        anchors: { home: presenceHomes, shop: errandDests },
+        anchors: { home: [bestErrand.origin], shop: [bestErrand.shop] },
         goals: [
           { at: "home", not_before: { uniform: ["00:01", "00:08"] } },
-          { at: "shop", by: shiftRange(405, 435, startMinute), early: "25m", stay: { uniform: ["4m", "8m"] }, late: "20m", give_up: "2h" },
-          { at: "home", not_before: shiftRange(420, 450, startMinute), by: shiftRange(455, 488, startMinute), early: "15m", stay: { uniform: ["20m", "40m"] }, late: "25m", give_up: "2h" },
+          { at: "shop", by: shiftRange(405, 430, startMinute), early: "25m", stay: { uniform: ["4m", "8m"] }, late: "20m", give_up: "2h" },
+          { at: "home", not_before: shiftRange(462, 472, startMinute), by: shiftRange(476, 488, startMinute), early: "15m", stay: { uniform: ["20m", "40m"] }, late: "25m", give_up: "2h" },
         ],
       };
     }
@@ -277,7 +318,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       .filter(([id, p]) => !id.startsWith("park-") && !id.startsWith("depot-") && !id.startsWith("taxi-rank-") && typeof p.at === "number");
     const presenceHomes = [...new Set(Object.values(world.presence ?? {}))].filter((id) => typeof world.places?.[id]?.at === "number");
     const homePool = presenceHomes.length >= 4 ? presenceHomes : allPlaces.filter(([, p]) => String(p.kind ?? "") !== "square").map(([id]) => id);
-    const homeIds = homePool.slice(0, 12).filter(ensureHomeCurb);
+    const homeIds = homePool.slice(0, 12).filter((id) => ensureHomeCurb(id));
     const destIds = commercial.filter((id) => !homeIds.includes(id));
     const fallbackDest = destIds.length ? destIds : allPlaces.slice(-6).map(([id]) => id);
     const count = Math.max(6, Math.min(24, Math.round(140 * profile.carShare)));

@@ -275,6 +275,7 @@ export function visibleFlowVehicles(
   scale: number,
   architecture: string,
   seed: string,
+  accept?: (x: number, z: number, heading: number, mode: "car" | "van" | "taxi") => boolean,
 ): FlowVehiclePose[] {
   if (!flowsByProfile || !routes.length || totalLength <= 0) return [];
   const [minX, maxX, minZ, maxZ] = bounds;
@@ -317,22 +318,28 @@ export function visibleFlowVehicles(
       const slotGap = route.length / count;
       for (let k = 0; k < count; k++) {
         const jitter = (rand() - 0.5) * Math.min(slotGap * 0.25, 2.0 * scale);
-        const rawDist = basePhase * route.length + k * slotGap + jitter + renderTick * speed;
-        const { dist, waiting } = signalControlledDistance(rawDist, route, signals, renderTick, speed, scale);
-        const [x, y, z, heading] = sampleRoadRoute(route, dist, driveSide, scale);
-        if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
-        const id = `flow/${mode}/${route.index}/${k}`;
-        out.push({
-          id,
-          vehicleId: id,
-          mode,
-          at: [x, y, z],
-          heading,
-          scale,
-          moving: !waiting,
-          waiting,
-          architecture,
-        });
+        const baseRaw = basePhase * route.length + k * slotGap + jitter + renderTick * speed;
+        const { dist: baseDist, waiting } = signalControlledDistance(baseRaw, route, signals, renderTick, speed, scale);
+        const maxAttempts = accept ? 16 : 1;
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+          const dist = attempt === 0 ? baseDist : wrap(baseDist - attempt * 3.6 * scale, route.length);
+          const [x, y, z, heading] = sampleRoadRoute(route, dist, driveSide, scale);
+          if (x < minX || x > maxX || z < minZ || z > maxZ) { if (attempt === 0) break; continue; }
+          if (accept && !accept(x, z, heading, mode)) continue;
+          const id = `flow/${mode}/${route.index}/${k}`;
+          out.push({
+            id,
+            vehicleId: id,
+            mode,
+            at: [x, y, z],
+            heading,
+            scale,
+            moving: !waiting,
+            waiting,
+            architecture,
+          });
+          break;
+        }
       }
     }
   }

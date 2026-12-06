@@ -32,7 +32,7 @@ export interface RoadSegment {
 export interface RailSegment {
   a: Point2; b: Point2; minX: number; maxX: number; minZ: number; maxZ: number; kind: "tram" | "rail";
 }
-export interface WaterEntry { box: MapBox; rings: MapRings }
+export interface WaterEntry { box: MapBox; rings: MapRings; zRows?: Map<number, number[]> }
 export interface ClippedWater {
   box: MapBox;
   rings: MapRings;
@@ -111,6 +111,10 @@ export class StopClearanceIndex {
   private readonly crossings = new Map<number, Point2[]>();
   private readonly trees = new Map<number, Point2[]>();
   private readonly waters: WaterEntry[] = [];
+  private readonly waterCells = new Map<number, number>();
+  private readonly heavyRailCells = new Set<number>();
+  private waterCellsReady = false;
+  private heavyRailReady = false;
   private readonly platforms: WaterEntry[] = [];
 
   constructor(map: CityMap, defer = false) {
@@ -166,7 +170,10 @@ export class StopClearanceIndex {
       const tree = map.trees[ti]!;
       pushCell(this.trees, Math.floor(tree[0] / CELL), Math.floor(tree[1] / CELL), tree);
     }
-    for (const rings of map.water) if ((rings[0]?.length ?? 0) >= 3) this.waters.push({ box: ringBox(rings[0]!), rings });
+    for (const rings of map.water) {
+      if ((rings[0]?.length ?? 0) < 3) continue;
+      this.waters.push({ box: ringBox(rings[0]!), rings });
+    }
     for (const cover of map.cover) {
       if (cover.kind === "platform" && (cover.rings[0]?.length ?? 0) >= 3) this.platforms.push({ box: cover.box, rings: cover.rings });
     }
@@ -295,40 +302,99 @@ export class StopClearanceIndex {
     return found;
   }
 
-  /** True if `(x, z)` lies strictly inside a ground-level building footprint. */
-  inGroundBuilding(x: number, z: number): boolean {
-    for (const b of this.map.buildingsNear(x, z, 1)) {
-      if (b.outline || b.hidden || b.base >= ELEVATED_CANOPY_BASE) continue;
-      if ((b.rings[0]?.length ?? 0) >= 3 && inRings(b.rings, x, z)) return true;
+  private waterCellState(cx: number, cz: number): number {
+    if (!this.waterCellsReady) {
+      this.waterCellsReady = true;
+      for (const w of this.waters) {
+        const zRows = new Map<number, number[]>();
+        for (const ring of w.rings) for (let i = 0; i < ring.length; i++) {
+          const a = ring[i]!, b = ring[(i + 1) % ring.length]!, minZ = Math.min(a[1], b[1]), maxZ = Math.max(a[1], b[1]);
+          for (let x = Math.floor(Math.min(a[0], b[0]) / CELL), x1 = Math.floor(Math.max(a[0], b[0]) / CELL); x <= x1; x++)
+            for (let z = Math.floor(minZ / CELL), z1 = Math.floor(maxZ / CELL); z <= z1; z++) this.waterCells.set(cellKey(x, z), 2);
+          if (a[1] === b[1]) continue;
+          for (let rz = Math.floor(minZ / CELL), rz1 = Math.floor(maxZ / CELL); rz <= rz1; rz++) {
+            let arr = zRows.get(rz); if (!arr) zRows.set(rz, (arr = []));
+            arr.push(a[0], a[1], b[0], b[1]);
+          }
+        }
+        w.zRows = zRows;
+      }
+    }
+    const k = cellKey(cx, cz);
+    let s = this.waterCells.get(k);
+    if (s === undefined) this.waterCells.set(k, (s = this.rawInWater((cx + 0.5) * CELL, (cz + 0.5) * CELL, 0) ? 1 : 0));
+    return s;
+  }
+
+  private ensureHeavyRailCells(): void {
+    if (this.heavyRailReady) return;
+    this.heavyRailReady = true;
+    const pad = RAIL_BALLAST_HALF + STOP_RAIL_CLEARANCE + 0.5;
+    for (const r of this.map.rails) {
+      if ((r.flags & WAY_TUNNEL) || r.kind !== "rail" || r.points.length < 2) continue;
+      for (let i = 0; i + 1 < r.points.length; i++) {
+        const a = r.points[i]!, b = r.points[i + 1]!;
+        for (let cx = Math.floor((Math.min(a[0], b[0]) - pad) / CELL), x1 = Math.floor((Math.max(a[0], b[0]) + pad) / CELL); cx <= x1; cx++)
+          for (let cz = Math.floor((Math.min(a[1], b[1]) - pad) / CELL), z1 = Math.floor((Math.max(a[1], b[1]) + pad) / CELL); cz <= z1; cz++) this.heavyRailCells.add(cellKey(cx, cz));
+      }
+    }
+  }
+
+  inWater(x: number, z: number, margin = 0): boolean {
+    if (!this.waters.length) return false;
+    if (margin === 0) { const s = this.waterCellState(Math.floor(x / CELL), Math.floor(z / CELL)); if (s !== 2) return s === 1; }
+    return this.rawInWater(x, z, margin);
+  }
+
+  private rawInWater(x: number, z: number, margin: number): boolean {
+    const rz = Math.floor(z / CELL);
+    for (const w of this.waters) {
+      const [l, r, n, f] = w.box;
+      if (x < l - margin || x > r + margin || z < n - margin || z > f + margin) continue;
+      if (w.zRows) {
+        const edges = w.zRows.get(rz);
+        let inside = false;
+        if (edges) for (let i = 0; i < edges.length; i += 4) {
+          const ax = edges[i]!, az = edges[i + 1]!, bx = edges[i + 2]!, bz = edges[i + 3]!;
+          if ((az > z) !== (bz > z) && x < ax + ((z - az) * (bx - ax)) / (bz - az)) inside = !inside;
+        }
+        if (inside) return true;
+      } else if (inRings(w.rings, x, z)) return true;
+      if (margin > 0 && distToRing(x, z, w.rings[0]!) < margin) return true;
     }
     return false;
   }
 
-  /** True if the open segment `(a -> b)` passes through any ground-level building footprint. */
+  nearHeavyRailCell(x: number, z: number): boolean { this.ensureHeavyRailCells(); return this.heavyRailCells.has(cellKey(Math.floor(x / CELL), Math.floor(z / CELL))); }
+  boxMayHaveWater(minX: number, maxX: number, minZ: number, maxZ: number): boolean {
+    if (!this.waters.length) return false;
+    for (let cx = Math.floor(minX / CELL), x1 = Math.floor(maxX / CELL); cx <= x1; cx++)
+      for (let cz = Math.floor(minZ / CELL), z1 = Math.floor(maxZ / CELL); cz <= z1; cz++) if (this.waterCellState(cx, cz) !== 0) return true;
+    return false;
+  }
+  boxHasHeavyRail(minX: number, maxX: number, minZ: number, maxZ: number): boolean {
+    this.ensureHeavyRailCells();
+    if (!this.heavyRailCells.size) return false;
+    for (let cx = Math.floor(minX / CELL), x1 = Math.floor(maxX / CELL); cx <= x1; cx++)
+      for (let cz = Math.floor(minZ / CELL), z1 = Math.floor(maxZ / CELL); cz <= z1; cz++) if (this.heavyRailCells.has(cellKey(cx, cz))) return true;
+    return false;
+  }
+  inGroundBuilding(x: number, z: number): boolean {
+    for (const b of this.map.buildingsNear(x, z, 1)) if (!b.outline && !b.hidden && b.base < ELEVATED_CANOPY_BASE && (b.rings[0]?.length ?? 0) >= 3 && inRings(b.rings, x, z)) return true;
+    return false;
+  }
   segmentHitsBuilding(a: Point2, b: Point2): boolean {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len < 0.05) return false;
-    const steps = Math.max(2, Math.ceil(len / 0.25));
-    for (let i = 1; i < steps; i++) {
-      const t = i / steps;
-      if (this.inGroundBuilding(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) return true;
-    }
+    for (let i = 1, steps = Math.max(2, Math.ceil(len / 0.25)); i < steps; i++) if (this.inGroundBuilding(a[0] + (b[0] - a[0]) * (i / steps), a[1] + (b[1] - a[1]) * (i / steps))) return true;
     return false;
   }
 }
 
 const clearanceCache = new WeakMap<CityMap, StopClearanceIndex>();
-export function stopClearanceIndex(map: CityMap): StopClearanceIndex {
-  let index = clearanceCache.get(map);
-  if (!index) clearanceCache.set(map, (index = new StopClearanceIndex(map)));
-  return index;
-}
-
+export function stopClearanceIndex(map: CityMap): StopClearanceIndex { let index = clearanceCache.get(map); if (!index) clearanceCache.set(map, (index = new StopClearanceIndex(map))); return index; }
 export function* stopClearanceIndexInSteps(map: CityMap): WorkSteps<StopClearanceIndex> {
   let index = clearanceCache.get(map);
   if (index) return index;
-  index = new StopClearanceIndex(map, true);
-  yield* index.buildInSteps();
-  clearanceCache.set(map, index);
-  return index;
+  index = new StopClearanceIndex(map, true); yield* index.buildInSteps(); clearanceCache.set(map, index); return index;
 }

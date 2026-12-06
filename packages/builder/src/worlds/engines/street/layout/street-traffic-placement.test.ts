@@ -7,6 +7,10 @@ import { prepareSession } from "../../../../simulation/live/index.ts";
 import { trafficInstances } from "../../../shared/three/traffic-models.ts";
 import { streetPose } from "../three/street-movement.ts";
 import { cityMap } from "./city-map-data.ts";
+import { cityMapScene } from "./city-map-scene.ts";
+import {
+  collectCityStopObstacles, polePointClear, spotFootprintClear, sweptLaneClear,
+} from "./city-traffic-clearance.ts";
 import { pointInBuilding, segmentClearOfBuildings, spotClearOfBuildings } from "./city-traffic-places.ts";
 import type { StreetRoute } from "./street-router-types.ts";
 import {
@@ -28,10 +32,15 @@ const CITIES = ["amsterdam", "berlin", "paris", "tokyo", "florence"] as const;
 describe("session-driven street traffic placement", () => {
   for (const id of CITIES) {
     it(`${id}: matches session signals/places/roads 1:1, spaces all places, clears all buildings, and drives flow strictly from session`, () => {
-      const prepared = prepareSession(validateSociety(registryDocument(`society/${id}`)));
+      const project = validateSociety(registryDocument(`society/${id}`));
+      const prepared = prepareSession(project);
       assert.ok(prepared.input, `${id} prepared session`);
       const settings = prepared.input.settings;
       const map = cityMap(id);
+      const scene = cityMapScene(project);
+      const stops = collectCityStopObstacles(scene);
+      const scale = scene.residentScale ?? 0.72;
+      const driveSide = settings.trafficDriveSide ?? "right";
 
       const t0 = performance.now();
       const view = buildSessionRoadTraffic({
@@ -56,6 +65,7 @@ describe("session-driven street traffic placement", () => {
         assert.deepEqual(pose.at, sessSig.poleAt, `${id} signal ${sigId} matches session poleAt`);
         assert.equal(pose.vehicleModel, `signal-${signalPhaseAt(sessSig, 100)}`, `${id} signal ${sigId} phase matches session`);
         assert.equal(pointInBuilding(map, sessSig.poleAt[0], sessSig.poleAt[2]), false, `${id} signal pole ${sigId} outside buildings`);
+        assert.equal(polePointClear(map, stops, sessSig.poleAt[0], sessSig.poleAt[2], scale), true, `${id} signal pole ${sigId} clears stops, waiting poses, water, and rails`);
         const lateral = Math.hypot(sessSig.poleAt[0] - sessSig.at[0], sessSig.poleAt[2] - sessSig.at[2]);
         assert.ok(lateral >= 1.8, `${id} signal pole ${sigId} stands at curb (lateral ${lateral.toFixed(2)})`);
       }
@@ -70,6 +80,11 @@ describe("session-driven street traffic placement", () => {
         assert.equal(pointInBuilding(map, p.at[0], p.at[2]), false, `${id} place ${p.id} center outside buildings`);
         for (const spot of p.spots) {
           assert.equal(spotClearOfBuildings(map, spot[0], spot[2], spot[3]), true, `${id} spot at ${p.id} clears buildings`);
+          assert.equal(
+            spotFootprintClear(map, stops, spot[0], spot[2], spot[3], 1.25 * scale, 0.55 * scale, scale),
+            true,
+            `${id} spot at ${p.id} clears buildings, stops, waiting poses, water, and rails`,
+          );
         }
         for (let j = i + 1; j < placeList.length; j++) {
           const q = placeList[j]!;
@@ -78,7 +93,7 @@ describe("session-driven street traffic placement", () => {
         }
       }
 
-      // Every road link in the compiled world AND session trafficRoad clears all building footprints.
+      // Every road link in the compiled world clears swept vehicle lanes against buildings, stops, waiting poses, and rails.
       const doc = parse(prepared.input.world) as { navigation?: { nodes?: number[][]; links?: unknown[][] } };
       for (const link of doc.navigation?.links ?? []) {
         const opts = typeof link[2] === "object" ? (link[2] as { classes?: string[] }) : (link[3] as { classes?: string[] } | undefined);
@@ -88,6 +103,11 @@ describe("session-driven street traffic placement", () => {
           segmentClearOfBuildings(map, a[0]!, a[2]!, b[0]!, b[2]!),
           true,
           `${id} road link [${link[0]}->${link[1]}] clears all building footprints`,
+        );
+        assert.equal(
+          sweptLaneClear(map, stops, a[0]!, a[2]!, b[0]!, b[2]!, driveSide, scale, 0.5, true),
+          true,
+          `${id} swept lane [${link[0]}->${link[1]}] clears buildings, stops, waiting poses, and heavy rail`,
         );
       }
 
