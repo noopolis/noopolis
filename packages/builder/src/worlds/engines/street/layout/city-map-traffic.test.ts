@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "vitest";
+import { insideRing } from "@noopolis/model";
 import { cityMap } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
 import { buildCityRoadTrafficPlan } from "./city-map-traffic.ts";
+import { stopClearanceIndex } from "./city-stop-clearance.ts";
 import { cityDriveSide } from "./city-traffic-config.ts";
 
 describe("city-map-traffic", () => {
@@ -21,6 +23,35 @@ describe("city-map-traffic", () => {
       assert.ok(plan.links.some((l) => l.oneway), `${cityId} preserves one-way roads`);
       if (cityId === "tokyo") assert.equal(plan.profile.driveSide, "left");
       else assert.equal(plan.profile.driveSide, "right");
+
+      const map = cityMap(cityId);
+      const clearance = stopClearanceIndex(map);
+      for (const link of plan.links) {
+        const a = plan.nodes[link.from]!.at, b = plan.nodes[link.to]!.at;
+        const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
+        const steps = Math.max(2, Math.ceil(len / 0.5));
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t;
+          const hit = clearance.nearestRoad(x, z);
+          assert.ok(
+            hit && hit.dist <= hit.half,
+            `${cityId} edge ${link.from}->${link.to} sample (${x.toFixed(2)}, ${z.toFixed(2)}) leaves carriageway (dist=${hit?.dist.toFixed(2) ?? "inf"} vs half=${hit?.half.toFixed(2) ?? 0})`,
+          );
+        }
+      }
+      const parkingLots = map.cover.filter((c) => c.kind === "parking" && (c.rings[0]?.length ?? 0) >= 3).map((c) => c.rings[0]!);
+      for (const place of [...plan.parking, ...plan.depots, ...plan.taxiRanks]) {
+        for (const spot of place.spots) {
+          const hit = clearance.nearestRoad(spot[0], spot[2]);
+          const onRoad = Boolean(hit && hit.dist <= hit.half);
+          const inLot = place.kind === "surface" && parkingLots.some((ring) => insideRing([spot[0], spot[2]], ring));
+          assert.ok(
+            onRoad || inLot,
+            `${cityId} ${place.id} (${place.kind}) spot (${spot[0].toFixed(2)}, ${spot[2].toFixed(2)}) off carriageway (dist=${hit?.dist.toFixed(2) ?? "inf"} vs half=${hit?.half.toFixed(2) ?? 0})`,
+          );
+        }
+      }
     });
   }
 
