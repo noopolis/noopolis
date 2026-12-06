@@ -53,6 +53,7 @@ test("district and house clicks ease on the same split-view canvas and hand back
     await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: s.id, societies: [s] },
       { ["noopolis.view.v2." + s.id]: JSON.stringify({ cityVersion: 2, cityTourSeen: true }) });
     const world = page.locator('[data-pane="world"]');
+    await world.locator('.orbit-pane[data-world-layer="meshes"]').waitFor();
     const zoom = async () => parseInt(await world.locator("[data-zoom]").innerText());
     const clock = new Date("2026-03-01T12:00:00Z");
     await page.clock.install({ time: clock });
