@@ -1,5 +1,5 @@
-import { civicDecisions, installCivicVariables, projectBehavior, readPublicTransport, tripSites, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock,
-  installRoadChanges, navigationCorridorClasses, resolvedCorridorTable, roadSections, streetWorldSource } from "@noopolis/model";
+import { civicDecisions, installCivicVariables, projectBehavior, readPublicTransport, tripSites, simfileAgentIds, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock,
+  installRoadChanges, navigationCorridorClasses, resolvedCorridorTable, roadSections, streetWorldSource, upgradeSimfileSource } from "@noopolis/model";
 import type { ProjectFiles, PublicTransport, Society } from "@noopolis/model";
 import { parse } from "yaml";
 import { behaviors, installStreetService, installTransitServices, installStreetNavigation, installPedestrianNavigation } from "../../worlds/contract/index.ts";
@@ -34,7 +34,7 @@ function weighDecisions(decisions: LiveDecision[], chance: number): void {
 
 // The preview session files (the world, browser-agents.json and live-session.json) for a project.
 export function liveSessionFiles(project: Society, projectFiles: Readonly<ProjectFiles>): Record<string, string> {
-  const authoredSimfile = typeof projectFiles.Simfile === "string" ? projectFiles.Simfile : undefined;
+  const authoredSimfile = typeof projectFiles.Simfile === "string" ? upgradeSimfileSource(projectFiles.Simfile) : undefined;
   const source = authoredSimfile || simulationSource(project);
   const world = parse(source) as LiveWorld;
   const worldOnly = !project.people.length;
@@ -46,7 +46,7 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
   const getStreets = liveStreets(project);
   let timing = { startMinute: world.variables?.local_minute?.initial ?? 0, ticks: 30 };
   if (worldOnly) {
-    if (Object.keys(world.presence || {}).length || Object.keys(world.world?.grants || {}).length || decisions.length)
+    if (Object.keys(world.presence || {}).length || simfileAgentIds(world).length || decisions.length)
       throw Error("Add the agents named in this simulation to start their session.");
     if (world.spawnfile && !["./Spawnfile", "Spawnfile", "."].includes(world.spawnfile)) throw Error("Open the linked Spawnfile to include its agents.");
     delete world.spawnfile;
