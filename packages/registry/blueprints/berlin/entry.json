@@ -2,13 +2,14 @@
   "kind": "blueprint",
   "slug": "berlin",
   "name": "Berlin",
-  "description": "Berlin looks on the City street grid.",
+  "description": "Berlin looks on the real map of historic Berlin-Mitte with modern city transport.",
   "version": "0.1.0",
   "order": 30,
   "tags": [
     "street",
     "european"
   ],
-  "layout": "layout/city",
-  "skin": "skin/berlin"
+  "layout": "layout/berlin",
+  "skin": "skin/berlin",
+  "behavior": "behavior/modern-city"
 }

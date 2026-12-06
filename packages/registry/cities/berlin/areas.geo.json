@@ -1,0 +1,242 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "mitte",
+      "properties": {
+        "role": "extent",
+        "name": "Historic Berlin-Mitte from Hauptbahnhof to Alexanderplatz"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [13.3660, 52.5065],
+            [13.4210, 52.5065],
+            [13.4210, 52.5320],
+            [13.3660, 52.5320],
+            [13.3660, 52.5065]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "regierungsviertel",
+      "properties": {
+        "role": "district",
+        "name": "Regierungsviertel & Hauptbahnhof"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [13.3665, 52.5150],
+            [13.3790, 52.5150],
+            [13.3810, 52.5235],
+            [13.3820, 52.5290],
+            [13.3665, 52.5290],
+            [13.3665, 52.5150]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "dorotheenstadt",
+      "properties": {
+        "role": "district",
+        "name": "Dorotheenstadt & Unter den Linden"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [13.3770, 52.5150],
+            [13.3955, 52.5150],
+            [13.3955, 52.5225],
+            [13.3790, 52.5225],
+            [13.3770, 52.5150]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "friedrichstadt",
+      "properties": {
+        "role": "district",
+        "name": "Friedrichstadt & Gendarmenmarkt"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [13.3765, 52.5072],
+            [13.3980, 52.5072],
+            [13.3970, 52.5150],
+            [13.3770, 52.5150],
+            [13.3765, 52.5072]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "museumsinsel",
+      "properties": {
+        "role": "district",
+        "name": "Alt-Cölln & Museumsinsel"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [13.3950, 52.5110],
+            [13.4050, 52.5110],
+            [13.4040, 52.5225],
+            [13.3945, 52.5225],
+            [13.3950, 52.5110]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "alt-berlin",
+      "properties": {
+        "role": "district",
+        "name": "Alt-Berlin & Alexanderplatz"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [13.4035, 52.5130],
+            [13.4200, 52.5130],
+            [13.4200, 52.5245],
+            [13.4035, 52.5245],
+            [13.4035, 52.5130]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "spandauer-vorstadt",
+      "properties": {
+        "role": "district",
+        "name": "Spandauer Vorstadt & Scheunenviertel"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [13.3830, 52.5220],
+            [13.4170, 52.5220],
+            [13.4170, 52.5312],
+            [13.3830, 52.5312],
+            [13.3830, 52.5220]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "brandenburger-tor",
+      "properties": {
+        "role": "landmark",
+        "name": "Brandenburger Tor"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.37770, 52.51627]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "reichstag",
+      "properties": {
+        "role": "landmark",
+        "name": "Reichstagsgebäude"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.37619, 52.51862]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "fernsehturm",
+      "properties": {
+        "role": "landmark",
+        "name": "Berliner Fernsehturm"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.40942, 52.52082]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "berliner-dom",
+      "properties": {
+        "role": "landmark",
+        "name": "Berliner Dom"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.40105, 52.51906]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "rotes-rathaus",
+      "properties": {
+        "role": "landmark",
+        "name": "Rotes Rathaus"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.40836, 52.51866]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "altes-museum",
+      "properties": {
+        "role": "landmark",
+        "name": "Altes Museum"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.39878, 52.51946]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "konzerthaus",
+      "properties": {
+        "role": "landmark",
+        "name": "Konzerthaus Berlin"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.39180, 52.51358]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "hauptbahnhof",
+      "properties": {
+        "role": "landmark",
+        "name": "Berlin Hauptbahnhof"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.36939, 52.52527]
+      }
+    }
+  ]
+}

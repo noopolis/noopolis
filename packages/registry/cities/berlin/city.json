@@ -1,0 +1,150 @@
+{
+  "format": "noopolis.city.v1",
+  "id": "berlin",
+  "name": "Berlin",
+  "layout": "berlin",
+  "skin": "berlin",
+  "behavior": "modern-city",
+  "climate": "berlin",
+  "map": {
+    "origin": [52.5186, 13.3982],
+    "fetch": [
+      [52.5065, 13.3660, 52.51925, 13.3843],
+      [52.5065, 13.3843, 52.51925, 13.4027],
+      [52.5065, 13.4027, 52.51925, 13.4210],
+      [52.51925, 13.3660, 52.5320, 13.3843],
+      [52.51925, 13.3843, 52.5320, 13.4027],
+      [52.51925, 13.4027, 52.5320, 13.4210]
+    ],
+    "clip": "extent",
+    "maxBytes": 3000000
+  },
+  "arrival": [52.5245, 13.3695],
+  "numbering": [52.5186, 13.3982],
+  "quarters": [
+    [52.5205, 13.3745],
+    [52.5178, 13.3885],
+    [52.5130, 13.3905],
+    [52.5188, 13.3992],
+    [52.5198, 13.4105],
+    [52.5268, 13.3985]
+  ],
+  "labels": {
+    "aliases": {
+      "Reichstagsgebäude": "Reichstag",
+      "Berliner Fernsehturm": "Fernsehturm",
+      "Berlin Hauptbahnhof": "Hauptbahnhof"
+    },
+    "skip": "^(haus|gebäude|parking|parkhaus|tiefgarage)\\b|\\d{3}|hotel|motel"
+  },
+  "anchors": {
+    "rotes-rathaus": { "building": "Rotes Rathaus" },
+    "berliner-dom": { "building": "Berliner Dom" },
+    "altes-museum": { "building": "Altes Museum" },
+    "konzerthaus": { "building": "Konzerthaus Berlin" },
+    "reichstag": { "building": "Reichstagsgebäude" },
+    "brandenburger-tor": { "building": "Brandenburger Tor" },
+    "fernsehturm": { "building": "Berliner Fernsehturm" },
+    "hauptbahnhof": { "building": "Berlin Hauptbahnhof" },
+    "marienkirche": { "building": "St. Marienkirche" },
+    "staatsbibliothek": { "building": "Institut für Bibliotheks- und Informationswissenschaft" },
+    "charite-mitte": { "building": "Charité Campus-Klinik" },
+    "akademie-der-kuenste": { "building": "Altes Palais" },
+    "nikolaikirche": { "building": "Nikolaikirche" },
+    "lustgarten": { "cover": "Lustgarten" },
+    "gendarmenmarkt": { "cover": "Gendarmenmarkt" },
+    "pariser-platz": { "cover": "Pariser Platz" },
+    "monbijoupark": { "cover": "Monbijoupark" },
+    "marx-engels-forum": { "cover": "Marx-Engels-Forum" },
+    "oranienburger-spaeti": { "street": "Oranienburger Straße", "number": 30 },
+    "auguststrasse-galerie": { "street": "Auguststraße", "number": 58 },
+    "linienstrasse-baeckerei": { "street": "Linienstraße", "number": 110 },
+    "torstrasse-schule": { "street": "Torstraße", "number": 17 },
+    "friedrichstrasse-buchhandlung": { "street": "Friedrichstraße", "number": 15 }
+  },
+  "typologies": [
+    {
+      "id": "gruenderzeit-altbau",
+      "program": "flats",
+      "shower": true,
+      "when": { "builtFrom": 1850, "builtBefore": 1931 },
+      "what": "A Gründerzeit Altbau: high stucco ceilings, double doors, Berliner Zimmer and a Hinterhof courtyard"
+    },
+    {
+      "id": "plattenbau-wbs70",
+      "program": "flats",
+      "shower": true,
+      "when": { "builtFrom": 1960, "builtBefore": 1991 },
+      "what": "A WBS 70 Plattenbau slab flat: compact hallway, living room onto the loggia and prefabricated bath"
+    },
+    {
+      "id": "postwar-infill",
+      "program": "flats",
+      "shower": true,
+      "when": { "builtFrom": 1945 },
+      "what": "A Mitte Kritische Rekonstruktion block flat: open living-dining room behind a limestone street wall"
+    },
+    {
+      "id": "gruenderzeit-altbau",
+      "program": "flats",
+      "shower": true,
+      "when": { "yearUnknown": true, "districts": ["spandauer-vorstadt"] },
+      "what": "A Gründerzeit Altbau: high stucco ceilings, double doors, Berliner Zimmer and a Hinterhof courtyard"
+    },
+    {
+      "id": "plattenbau-wbs70",
+      "program": "flats",
+      "shower": true,
+      "when": { "yearUnknown": true, "districts": ["alt-berlin"] },
+      "what": "A WBS 70 Plattenbau slab flat: compact hallway, living room onto the loggia and prefabricated bath"
+    },
+    {
+      "id": "postwar-infill",
+      "program": "flats",
+      "shower": true,
+      "when": { "yearUnknown": true },
+      "what": "A Mitte Kritische Rekonstruktion block flat: open living-dining room behind a limestone street wall"
+    }
+  ],
+  "landmarks": {
+    "brandenburger-tor": "berlin/brandenburger-tor",
+    "reichstag": "berlin/reichstag",
+    "fernsehturm": "berlin/fernsehturm",
+    "berliner-dom": "berlin/berliner-dom",
+    "rotes-rathaus": "berlin/rotes-rathaus",
+    "altes-museum": "berlin/altes-museum",
+    "konzerthaus": "berlin/konzerthaus",
+    "hauptbahnhof": "berlin/hauptbahnhof"
+  },
+  "transport": {
+    "tram": true,
+    "bus": true,
+    "trains": {
+      "from": [52.5250, 13.3760],
+      "to": [52.5210, 13.4120],
+      "count": 3,
+      "headway": 120,
+      "rotations": [
+        ["sprinter", "intercity", "sprinter", "high-speed"],
+        ["intercity", "sprinter", "high-speed", "sprinter"],
+        ["sprinter", "high-speed", "sprinter", "intercity"]
+      ]
+    }
+  },
+  "night": {
+    "windows": [
+      {
+        "streets": [
+          "Oranienburger Straße",
+          "Auguststraße",
+          "Linienstraße",
+          "Torstraße",
+          "Rosenthaler Straße",
+          "Friedrichstraße",
+          "Unter den Linden"
+        ],
+        "uses": ["house", "shop"]
+      }
+    ]
+  }
+}

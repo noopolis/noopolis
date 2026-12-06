@@ -34,8 +34,7 @@ test("setLayout changes only the layout, from the layout registry, never the ski
   setLayout(s, s, "amsterdam");
   assert.equal(s.sceneRenderer, "tokyo", "Tokyo looks on the Amsterdam layout");
   assert.equal(sceneLayout(s), "amsterdam");
-  assert.throws(() => setLayout(s, s, "berlin"), /layout/, "berlin is a skin, not a layout");
-  assert.throws(() => setLayout(s, s, "tokyo"), /layout/);
+  assert.throws(() => setLayout(s, s, "tokyo"), /layout/, "tokyo is a skin, not a layout");
   assert.equal(s.worldLayout, "amsterdam");
   setLayout(s, s, "graph");
   assert.equal(s.sceneRenderer, "hierarchy", "only a layout its engine cannot draw changes the skin");
@@ -90,7 +89,7 @@ test("district records override the axes of the group they name, and clearing on
   setDistrictOverride(s, "north", "skin", undefined);
   assert.deepEqual(s.districts, [{ id: "north" }]);
   assert.equal(resolvedLayout(s, district), "city");
-  assert.throws(() => setDistrictOverride(s, "north", "layout", "berlin"), /layout/);
+  assert.throws(() => setDistrictOverride(s, "north", "layout", "tokyo"), /layout/);
 });
 
 test("a settlement laid out as a Metropolis inside the empire keeps the empire's looks", () => {

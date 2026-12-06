@@ -1,0 +1,14 @@
+{
+  "kind": "layout",
+  "slug": "berlin",
+  "name": "Berlin",
+  "description": "The real map of historic Berlin-Mitte from OpenStreetMap: places take real buildings, and people walk, cycle, drive and ride BVG trams and buses across the Spree and Stadtbahn.",
+  "version": "0.1.0",
+  "order": 21,
+  "tags": [
+    "street",
+    "european",
+    "map"
+  ],
+  "engine": "street"
+}

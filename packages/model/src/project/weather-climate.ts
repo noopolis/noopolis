@@ -101,7 +101,26 @@ export const parisClimate: ClimatePreset = {
   anomaly: 2.9,
 };
 
-export const climatePresets: readonly ClimatePreset[] = [temperateClimate, amsterdamClimate, florenceClimate, parisClimate];
+// Berlin: DWD Berlin-Tempelhof (station 00433, WMO 10384) daily series 1991-2020 (hourly precip 1996-2020, fog 1991-2008).
+export const berlinClimate: ClimatePreset = {
+  id: "berlin", name: "Berlin",
+  temperature: [1.2, 2.1, 5.2, 10.3, 14.7, 18.0, 20.2, 19.7, 15.2, 10.2, 5.4, 2.3],
+  range: [1.55, 2.45, 4.35, 7.65, 7.90, 7.75, 7.95, 8.20, 6.35, 4.80, 1.75, 1.05],
+  humidity: [84.4, 79.6, 73.7, 64.8, 64.8, 64.3, 64.8, 66.2, 73.6, 80.8, 86.1, 85.9],
+  wind: [4.32, 4.27, 4.22, 3.84, 3.65, 3.60, 3.49, 3.29, 3.37, 3.55, 3.70, 4.10],
+  fronts: [0.24, 0.18, 0.15, 0.09, 0.10, 0.10, 0.11, 0.10, 0.12, 0.16, 0.21, 0.25],
+  frontHours: [9.6, 8.8, 8.5, 7.2, 7.0, 6.5, 6.8, 6.4, 7.4, 8.6, 9.2, 9.6],
+  frontRate: [0.98, 0.92, 1.09, 1.21, 2.65, 3.50, 3.95, 3.40, 2.36, 1.44, 1.06, 0.94],
+  cells: [0.68, 0.56, 0.58, 0.52, 0.82, 0.98, 1.08, 1.02, 0.82, 0.74, 0.68, 0.70],
+  cellRate: [2.8, 3.0, 4.1, 5.5, 12.4, 17.8, 20.9, 17.0, 10.4, 5.8, 3.5, 2.7],
+  convection: [0.0, 0.0, 0.002, 0.005, 0.015, 0.024, 0.030, 0.025, 0.014, 0.006, 0.002, 0.0],
+  drizzle: [0.21, 0.17, 0.14, 0.09, 0.10, 0.10, 0.11, 0.09, 0.12, 0.15, 0.19, 0.21],
+  fog: [0.017, 0.012, 0.016, 0.006, 0.004, 0.002, 0.001, 0.003, 0.012, 0.023, 0.032, 0.020],
+  prevailing: 260, veer: [0, -10, -25, 45],
+  anomaly: 3.1,
+};
+
+export const climatePresets: readonly ClimatePreset[] = [temperateClimate, amsterdamClimate, florenceClimate, parisClimate, berlinClimate];
 export const climatePreset = (id: string | undefined): ClimatePreset | undefined => climatePresets.find(p => p.id === id);
 
 // Mid-month day of year (0 = 1 January) for each month.

@@ -71,12 +71,13 @@ test("the skin catalog joins every rule with one entry drawn by the same engine"
 
 test("layout and blueprint catalogs join the model's rules with entries that agree with them", () => {
   const layouts = layoutRules.map((rule) => layoutEntrySchema.parse({ kind: "layout", slug: rule.id, ...common, engine: rule.engine }));
-  assert.deepEqual(createLayoutCatalog(layouts).forEngine("street").map((layout) => layout.id), ["city", "amsterdam", "florence", "paris", "metropolis", "roman-empire"]);
+  assert.deepEqual(createLayoutCatalog(layouts).forEngine("street").map((layout) => layout.id), ["city", "amsterdam", "florence", "paris", "berlin", "metropolis", "roman-empire"]);
   assert.throws(() => createLayoutCatalog(layouts.slice(1)), /No registry layout entry for city/);
   assert.throws(() => createLayoutCatalog([...layouts.slice(1), { ...layouts[0]!, engine: "building" }]), /street engine/);
   const blueprints = blueprintRules.map((rule) => blueprintEntrySchema.parse({ kind: "blueprint", slug: rule.id, ...common,
     layout: "layout/" + rule.layout, skin: "skin/" + rule.skin, ...(rule.behavior && { behavior: rule.behavior }) }));
-  assert.equal(createBlueprintCatalog(blueprints).get("berlin")?.layout, "city");
+  assert.equal(createBlueprintCatalog(blueprints).get("berlin")?.layout, "berlin");
+  assert.equal(createBlueprintCatalog(blueprints).get("tokyo")?.layout, "city");
   assert.throws(() => createBlueprintCatalog([...blueprints.slice(1), { ...blueprints[0]!, layout: "layout/amsterdam" }]), /must bundle/);
   assert.equal(blueprintEntrySchema.safeParse({ ...blueprints[0], layout: "skin/city" }).success, false);
 });

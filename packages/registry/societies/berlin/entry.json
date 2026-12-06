@@ -1,0 +1,19 @@
+{
+  "kind": "society",
+  "slug": "berlin",
+  "name": "Berlin",
+  "description": "60 residents in 20 households across Regierungsviertel, Dorotheenstadt, Friedrichstadt, Museumsinsel, Alt-Berlin and Spandauer Vorstadt. Follow BVG commutes, school runs and evenings out along the Spree.",
+  "version": "0.1.0",
+  "order": 6,
+  "tags": [
+    "city",
+    "european",
+    "berlin"
+  ],
+  "skin": "skin/berlin",
+  "layout": "layout/berlin",
+  "behavior": "behavior/modern-city",
+  "world": {
+    "generator": "berlin"
+  }
+}
