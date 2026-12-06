@@ -12,6 +12,10 @@ export type { LandmarkPlan, MapLandmark } from "./city-landmark-types.ts";
 /** The highest any landmark reaches over its mapped height: the backdrop's ceiling allows for it. */
 export const LANDMARK_TOP = Math.max(0, ...Object.values(landmarkBuilders).map((landmark) => landmark.top ?? 0));
 
+/** The highest any landmark of one city reaches over its mapped height. */
+export const cityLandmarkTop = (id: string): number =>
+  Math.max(0, ...[...cityLandmarks(id).values()].map((landmark) => landmark.top ?? 0));
+
 // Each city's landmarks by the mapped name they are found by.
 const byCity = new Map<string, ReadonlyMap<string, MapLandmark>>();
 function cityLandmarks(id: string): ReadonlyMap<string, MapLandmark> {
