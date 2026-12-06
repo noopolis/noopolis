@@ -38,13 +38,13 @@ interface PersonClockMemory {
   dayIndex: number;
   minuteOfDay: number;
   spentToday: number;
-  earnedToday: number;
   rainExposure: number;
 }
 
 const SLEEP_START = 22 * 60 + 30;
 const SLEEP_END = 6 * 60 + 30;
 const WAITING_STAGES = new Set(["waiting", "wait", "boarding", "board", "stop"]);
+const WORK_EARN_EVENT_KINDS = new Set(["work.completed", "work.earned", "economy.earned"]);
 const isWaitingTransit = (fa: FrameAgent | undefined): boolean =>
   Boolean(fa?.awaitingEntry || (fa?.stage && WAITING_STAGES.has(fa.stage.toLowerCase())));
 
@@ -54,9 +54,7 @@ function wakeOffsetMinutes(id: string): number {
   return (h >>> 0) % 24;
 }
 
-const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
-// Shared clock-step helpers mirroring agent-needs.ts so synchronized clock flips never fire city-wide bubbles.
-const workBucket = (m: number): number => Math.floor(clamp01((m - 480) / 570) * 9) * 4;
+// Shared clock-step helper mirroring agent-needs.ts so synchronized routine spend flips never fire city-wide bubbles.
 const routineSpendCrossed = (prevM: number, curM: number): number =>
   (prevM < 750 && curM >= 750 ? 8 : 0) + (prevM < 1110 && curM >= 1110 ? 6 : 0);
 
@@ -102,6 +100,7 @@ export function recordAgentSentiments(
   let anyRoadClosed = false;
   const arrivedPlaces = new Map<string, string>();
   const dmActors = new Set<string>();
+  const earnedActors = new Set<string>();
   for (const ev of ctx.events) {
     if (ev.kind === "navigation.closed") {
       anyRoadClosed = true;
@@ -111,6 +110,8 @@ export function recordAgentSentiments(
     } else if (ev.kind === "world.dm" || ev.kind === "world.message") {
       if (ev.actor && ev.actor !== "@world") dmActors.add(ev.actor);
       if (ev.target) dmActors.add(ev.target);
+    } else if (WORK_EARN_EVENT_KINDS.has(ev.kind) && ev.actor && ev.actor !== "@world") {
+      earnedActors.add(ev.actor);
     }
   }
 
@@ -153,7 +154,6 @@ export function recordAgentSentiments(
     const rainExposure = bodyRecord.exposedToRain && rain >= 0.25 ? (prevClock?.rainExposure ?? 0) + 1 : 0;
 
     const spentToday = bodyRecord.needs.spentToday ?? 0;
-    const earnedToday = bodyRecord.needs.earnedToday ?? 0;
     const sameDay = Boolean(
       prevClock &&
       !ctx.sought &&
@@ -162,17 +162,13 @@ export function recordAgentSentiments(
     );
 
     let bought = false;
-    let earned = false;
     if (sameDay && prevClock) {
       const liveSpend = spentToday - prevClock.spentToday - routineSpendCrossed(prevClock.minuteOfDay, minuteOfDay);
-      bought = !sleeping && liveSpend > 0.5 && (currentPlace.isCafe || currentPlace.isFood || currentPlace.isShop || inTransit);
-
-      const syncEarned = Math.max(0, workBucket(minuteOfDay) - workBucket(prevClock.minuteOfDay));
-      const individualEarned = earnedToday - prevClock.earnedToday - syncEarned;
-      earned = !sleeping && individualEarned > 0.5;
+      bought = !sleeping && !inTransit && !waitingTransit && liveSpend > 0.5 && (currentPlace.isCafe || currentPlace.isFood || currentPlace.isShop);
     }
+    const earned = !sleeping && person.householdRole !== "child" && earnedActors.has(person.id);
 
-    personClock.set(person.id, { dayIndex, minuteOfDay, spentToday, earnedToday, rainExposure });
+    personClock.set(person.id, { dayIndex, minuteOfDay, spentToday, rainExposure });
 
     const conversation =
       !sleeping &&

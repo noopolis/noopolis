@@ -172,6 +172,102 @@ test("no synthetic mass triggers: midnight 00:00 rollover, 05:00-06:30 sleep, pl
   }
 });
 
+test("fares are not purchases, pupils never earn at school, and earnings require real work events", () => {
+  const society = makeSociety();
+  society.teams.push({
+    parentId: null, color: "green", description: "", mode: "flat", dynamics: "",
+    id: "school-1", name: "Primary School", groupType: "Organization", mapSymbol: "school",
+  });
+  society.people.push({
+    story: "", goal: "", instructions: "", tools: [],
+    id: "yara", name: "Yara", role: "Pupil", householdRole: "child", teamIds: ["home-1", "school-1"],
+  });
+  const input: PovInput = {
+    places: { ...povInput.places, "school-1": { label: "Primary School" } },
+    settings: { startMinute: 480, anchors: { ...povInput.settings.anchors, "school-1": "school-1" } },
+  };
+  const makeSchoolReply = (
+    tick: number,
+    minute: number,
+    agents: FrameReply["frame"]["agents"],
+    events: FrameReply["events"] = [],
+  ): FrameReply => {
+    const baseFrame: FrameReply["frame"] = {
+      tick, loop: 0, localMinute: minute,
+      daylight: { minute, light: 0.9, phase: "day" },
+      weather: { rain: 0, sun: 0.7, cloud: 0.1, wind: 0.1, wet: 0, fog: 0, direction: 0 },
+      agents,
+    };
+    return {
+      type: "frame",
+      frame: enrichLiveFrame(society, baseFrame, input.settings.anchors),
+      simTime: tick * 5,
+      localMinute: minute,
+      events,
+      messages: [],
+      actResults: [],
+      done: false,
+      warnings: [],
+    };
+  };
+
+  // Start at home, then board a bus: neither commuter nor pupil should fire "Bought something".
+  recordLiveFrame(
+    makeSchoolReply(1, 520, [
+      { id: "bob", place: "home-1" },
+      { id: "cara", place: "work-1" },
+      { id: "yara", place: "home-1" },
+    ]),
+    society,
+    input,
+  );
+  const onBus = makeSchoolReply(2, 525, [
+    { id: "bob", from: "home-1", to: "work-1", progress: 0.3, mode: "Bus" },
+    { id: "cara", place: "work-1" },
+    { id: "yara", from: "home-1", to: "school-1", progress: 0.3, mode: "Bus" },
+  ]);
+  recordLiveFrame(onBus, society, input);
+  assert.notEqual(onBus.frame.sentiments?.["bob"]?.reason, "Bought something", "commuter bus fare must not fire Bought something");
+  assert.notEqual(onBus.frame.sentiments?.["yara"]?.reason, "Bought something", "pupil bus fare must not fire Bought something");
+
+  // Arrive at office and school during daytime: neither should fire "Earned credits" from arrival alone.
+  const arrived = makeSchoolReply(
+    3, 535,
+    [
+      { id: "bob", place: "work-1" },
+      { id: "cara", place: "work-1" },
+      { id: "yara", place: "school-1" },
+      { id: "alice", place: "school-1" },
+    ],
+    [
+      { kind: "presence.arrived", actor: "bob", target: "work-1", payload: { place: "work-1" } },
+      { kind: "presence.arrived", actor: "yara", target: "school-1", payload: { place: "school-1" } },
+    ],
+  );
+  recordLiveFrame(arrived, society, input);
+  assert.notEqual(arrived.frame.sentiments?.["bob"]?.reason, "Earned credits", "arriving at work alone must not fire Earned credits");
+  assert.notEqual(arrived.frame.sentiments?.["yara"]?.reason, "Earned credits", "pupil arriving at school must not fire Earned credits");
+
+  // Only a real work event fires "Earned credits" for a working adult, and never for a pupil.
+  const worked = makeSchoolReply(
+    4, 540,
+    [
+      { id: "bob", place: "work-1" },
+      { id: "cara", place: "work-1" },
+      { id: "yara", place: "school-1" },
+      { id: "alice", place: "school-1" },
+    ],
+    [
+      { kind: "work.completed", actor: "bob", target: "work-1", payload: { place: "work-1" } },
+      { kind: "work.completed", actor: "yara", target: "school-1", payload: { place: "school-1" } },
+    ],
+  );
+  recordLiveFrame(worked, society, input);
+  assert.equal(worked.frame.sentiments?.["bob"]?.sentiment, "excited");
+  assert.equal(worked.frame.sentiments?.["bob"]?.reason, "Earned credits");
+  assert.notEqual(worked.frame.sentiments?.["yara"]?.reason, "Earned credits", "pupils do not earn credits");
+});
+
 test("24-hour day mix across Amsterdam, Paris and Tokyo reaches all 9 sentiments without any single one dominating", () => {
   const cities: readonly [string, () => Society][] = [
     ["amsterdam", amsterdamSociety],
