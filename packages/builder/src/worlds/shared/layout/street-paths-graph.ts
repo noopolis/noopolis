@@ -86,10 +86,15 @@ export class StreetGraph {
       costs[start.index] = 0;
       queue.push(start);
     }
-    // Small city graphs scan their queue in insertion order; larger graphs keep a binary heap. Both settle every
-    // node at its least cost, so only ties between equal routes may break differently.
-    const heap = size > 500 ? new NodeHeap() : null;
-    if (heap && start) heap.push(start, 0);
+    // Small city graphs scan their queue in insertion order; mid-size graphs use an order-preserving heap that
+    // breaks equal-cost ties identically to the queue scan; >4000-node real-city graphs use a cost-only heap.
+    const heap = size > 500 ? new NodeHeap(size <= 4000) : null;
+    const order = heap && size <= 4000 ? new Int32Array(size) : null;
+    let nextOrder = 0;
+    if (heap && start) {
+      if (order) order[start.index] = nextOrder++;
+      heap.push(start, 0, 0);
+    }
     const next = (): StreetNode | undefined => {
       if (heap) {
         for (let item = heap.pop(); item; item = heap.pop()) if (item.cost === costs[item.node.index]) return item.node;
@@ -109,8 +114,11 @@ export class StreetGraph {
         }
         const reached = costs[node.index]! + edge.length, known = costs[to.index]!;
         if (reached >= known) continue;
-        if (heap) heap.push(to, reached);
-        else if (known === Infinity) queue.push(to);
+        if (known === Infinity) {
+          if (order) order[to.index] = nextOrder++;
+          else if (!heap) queue.push(to);
+        }
+        if (heap) heap.push(to, reached, order ? order[to.index]! : 0);
         costs[to.index] = reached;
         via[to.index] = { node, edge };
       }
@@ -132,15 +140,21 @@ export class StreetGraph {
   }
 }
 
-// A binary min-heap of nodes by cost; stale entries are skipped by the caller.
+// A binary min-heap of nodes by cost (and optional first-insertion order for exact queue-scan equivalence);
+// stale entries are skipped by the caller.
 class NodeHeap {
-  private readonly items: { node: StreetNode; cost: number }[] = [];
-  push(node: StreetNode, cost: number): void {
+  private readonly items: { node: StreetNode; cost: number; order: number }[] = [];
+  private readonly ordered: boolean;
+  constructor(ordered = false) { this.ordered = ordered; }
+  private less(a: { cost: number; order: number }, b: { cost: number; order: number }): boolean {
+    return a.cost < b.cost || (this.ordered && a.cost === b.cost && a.order < b.order);
+  }
+  push(node: StreetNode, cost: number, order = 0): void {
     const items = this.items;
-    items.push({ node, cost });
+    items.push({ node, cost, order });
     for (let i = items.length - 1; i > 0;) {
       const parent = (i - 1) >> 1;
-      if (items[parent]!.cost <= items[i]!.cost) break;
+      if (!this.less(items[i]!, items[parent]!)) break;
       [items[parent], items[i]] = [items[i]!, items[parent]!];
       i = parent;
     }
@@ -152,8 +166,8 @@ class NodeHeap {
     for (let i = 0; ;) {
       const l = 2 * i + 1, r = l + 1;
       let least = i;
-      if (l < items.length && items[l]!.cost < items[least]!.cost) least = l;
-      if (r < items.length && items[r]!.cost < items[least]!.cost) least = r;
+      if (l < items.length && this.less(items[l]!, items[least]!)) least = l;
+      if (r < items.length && this.less(items[r]!, items[least]!)) least = r;
       if (least === i) break;
       [items[least], items[i]] = [items[i]!, items[least]!];
       i = least;
