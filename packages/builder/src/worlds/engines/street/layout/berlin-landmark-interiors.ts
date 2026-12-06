@@ -95,31 +95,6 @@ export function reichstagFixtures(frame: PlaceFrame): FloorFixtures[] {
   ];
 }
 
-/** Berliner Fernsehturm: Eingangshalle lift core and ticket desk; upper Aussichtsetage and Sphere Restaurant. */
-export function fernsehturmFixtures(frame: PlaceFrame): FloorFixtures[] {
-  const { midX, midZ, spanX, spanZ } = hallBox(frame);
-  const r = Math.min(spanX, spanZ) * .36;
-  const ground = citySolids();
-  if (inside(frame, midX, midZ, 1)) lathe(ground, midX, midZ, [[1.1, FLOOR], [1.1, 2.6]], 12, P.concrete);
-  if (inside(frame, midX - r * .7, midZ, .5)) ground.box(midX - r * .7, FLOOR, midZ, .6, .95, 2.2, P.oak);
-
-  const upper = citySolids();
-  safeRing(upper, frame, midX, midZ, .9, Math.max(1.8, r * 1.15), FLOOR + .01, "#c6cbd0", 24);
-  safeRing(upper, frame, midX, midZ, Math.max(1.7, r * 1.12), Math.max(1.85, r * 1.18), FLOOR + .8, P.sphereGlow, 24);
-  if (inside(frame, midX, midZ, .9)) lathe(upper, midX, midZ, [[.95, FLOOR], [.95, 2.5]], 12, P.steelDark);
-  const tableR = Math.max(1.3, r * .82);
-  for (let i = 0; i < 8; i++) {
-    const a = i * TAU / 8, tx = midX + tableR * Math.cos(a), tz = midZ + tableR * Math.sin(a);
-    if (!inside(frame, tx, tz, .35)) continue;
-    lathe(upper, tx, tz, [[.1, FLOOR], [.1, FLOOR + .58], [.34, FLOOR + .62]], 8, P.marble);
-    for (const s of [-1, 1]) upper.box(tx + s * .42, FLOOR, tz, .22, .42, .22, P.crimson);
-  }
-  return [
-    { faces: ground.faces, labels: [{ name: "Eingangshalle", at: [midX - r * .7, 1.3, midZ] }] },
-    { faces: upper.faces, labels: [{ name: "Aussichtsetage", at: [midX, 1.2, midZ + r * .9] }, { name: "Sphere Restaurant", at: [midX, 1.2, midZ - r * .6] }] },
-  ];
-}
-
 /** Berliner Dom: Predigtkirche octagonal sanctuary, altar, marble pulpit, Sauer organ loft and Empore gallery. */
 export function berlinerDomFixtures(frame: PlaceFrame): FloorFixtures[] {
   const { x0, x1, z0, z1, midX, midZ, spanX, spanZ } = hallBox(frame);

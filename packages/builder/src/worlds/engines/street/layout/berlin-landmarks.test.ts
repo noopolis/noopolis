@@ -77,6 +77,8 @@ test("each Berlin landmark builds a valid interior plan with non-empty floors an
       rings: b.rings, door, base: .34, eave: own.eave, kind: b.use === "house" ? "house" : "office",
       scale: RESIDENT_SCALE, floors: own.floors, spare: own.spare, storeys: own.storeys, rows: 2,
       axis: own.axis, hall: own.hall, fixtures: own.fixtures,
+      ...(own.levels && { levels: own.levels }), ...(own.ceilings && { ceilings: own.ceilings }),
+      ...(own.lifts && { lifts: own.lifts }), ...(own.guestFloor !== undefined && { guestFloor: own.guestFloor }),
     });
     assert.equal(floors.length, own.storeys, key + " storey count");
     for (let i = 0; i < floors.length; i++) {

@@ -10,15 +10,16 @@ import {
 } from "./berlin-landmark-civic.ts";
 import { drawAltesMuseum, drawBerlinerDom, drawKonzerthaus } from "./berlin-landmark-culture.ts";
 import {
-  altesMuseumFixtures, berlinerDomFixtures, brandenburgerTorFixtures, fernsehturmFixtures, hauptbahnhofFixtures,
+  altesMuseumFixtures, berlinerDomFixtures, brandenburgerTorFixtures, hauptbahnhofFixtures,
   konzerthausFixtures, reichstagFixtures, rotesRathausFixtures,
 } from "./berlin-landmark-interiors.ts";
-import { drawFernsehturm, drawHauptbahnhof } from "./berlin-landmark-modern.ts";
+import { FERNSEHTURM } from "./berlin-landmark-fernsehturm.ts";
+import { drawHauptbahnhof } from "./berlin-landmark-modern.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
 import {
-  ALTES_MUSEUM_FINISH, BERLINER_DOM_FINISH, BRANDENBURGER_TOR_FINISH, FERNSEHTURM_FINISH, KONZERTHAUS_FINISH,
+  ALTES_MUSEUM_FINISH, BERLINER_DOM_FINISH, BRANDENBURGER_TOR_FINISH, KONZERTHAUS_FINISH,
   REICHSTAG_FINISH, ROTES_RATHAUS_FINISH,
 } from "./skin-berlin-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -77,24 +78,6 @@ const REICHSTAG: MapLandmark = {
       storeys: 2, eave: REICHSTAG_CORNICE, axis, hall: { width: Math.min(14, gap), through },
       finish: REICHSTAG_FINISH, what: "Seat of the German Bundestag under Norman Foster's glass dome",
       fixtures: reichstagFixtures,
-    };
-  },
-};
-
-const FERNSEHTURM: MapLandmark = {
-  top: 368 / CITY_UNIT + 2,
-  draw: drawFernsehturm,
-  plan(_map, b) {
-    const { u } = orientedBox(b.rings[0] ?? []);
-    return {
-      floors: [
-        [room("reception", "Eingangshalle", 2), room("spare-office", "Kasse", 2)],
-        [room("cafe", "Sphere Restaurant", 2)],
-      ],
-      spare: cycle([["gallery", "Aussichtsetage"], ["lobby", "Foyer"], ["dining", "Telecafe"]]),
-      storeys: 2, eave: metres(10), axis: u, hall: { width: 4.4, through: b.centre },
-      finish: FERNSEHTURM_FINISH, what: "Berlin's 368m television tower at Alexanderplatz",
-      fixtures: fernsehturmFixtures,
     };
   },
 };

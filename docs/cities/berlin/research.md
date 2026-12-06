@@ -91,11 +91,13 @@ All OSM `name` strings and bounding-box dimensions below were verified directly 
 
 ### 3. Berliner Fernsehturm (TV Tower)
 - **OSM match:** `way/556435241`, `name="Berliner Fernsehturm"`, `height=368`, `start_date=1969`.
-- **Dimensions:** Total height `368.03 m`; reinforced concrete shaft rises to `250 m` (tapers from `16 m` base diameter to `9 m` under sphere); stainless-steel sphere `32 m` diameter centred at `207 m` (`203 m` observation deck, `207 m` revolving restaurant); steel antenna mast `118 m` with red-and-white obstacle bands; octagonal concrete base pavilion `~30 m x 30 m`, height `~10 m`.
-- **Materials:** Fair-faced concrete shaft (`#b8b6af`), faceted pyramidal stainless-steel sphere (`#b9c2ca`), dark tinted panoramic window ring, red/white painted mast (`#cc2622` / `#ecebe6`).
-- **Interior program (2 walkable levels):**
-  - Ground pavilion: `Eingangshalle`, ticket desk, exhibition foyer, and high-speed lift core.
-  - Sphere deck (`203 m` / `207 m` accessible floor): `Aussichtsetage` (360-degree observation ring with bar) and `Sphere Restaurant` (circular dining ring).
+- **Dimensions:** Total height `368.03 m`; reinforced concrete shaft rises to `250 m` (tapers from `16 m` base diameter to `9 m` under sphere); stainless-steel sphere `32 m` diameter centred at `207 m` (`203.78 m` observation deck, `207.53 m` revolving Sphere restaurant/cafe with 60 faceted panoramic windows); steel antenna mast `118 m` with red-and-white obstacle bands and red aviation beacons; base pavilion `~30 m` across, height `~10.8 m`, topped by its radial pleated folded-concrete roof (`Faltwerk`).
+- **Lifts:** Two high-speed passenger lifts (`6 m/s`, ~40 s ride from ground lobby to the `203 m` observation deck, 12 passengers per car), plus a 21-step stair connecting `203 m` to the `207 m` rotating cafe/restaurant level.
+- **Materials:** Fair-faced concrete shaft (`#b8b6af`), faceted pyramidal stainless-steel sphere (`#b9c2ca`), cool-white lit observation window ring (`#dce8f5`), warm cafe window ring (`#f7dc9c`), red/white painted mast (`#cc2622` / `#ecebe6`), red aviation beacons (`#ff2929`).
+- **Interior program (3 walkable levels at real elevations):**
+  - Ground pavilion (`0.34 m`): `Eingangshalle`, ticket counter (`Kasse`), roped queue (`Warteschlange`), and central high-speed lift lobby (`Aufzuege`).
+  - Observation deck (`203 m`): `Aussichtsetage` (360-degree panoramic deck with railing, outward-sloping faceted windows, and `Bar 203`), lift core, and 21-step stair to the cafe.
+  - Rotating restaurant/cafe (`207 m`): `Sphere Cafe` / `Telecafe` (circular revolving wooden floor ring `Drehring`, espresso/service counter, and panoramic tables).
 
 ### 4. Berliner Dom (Berlin Cathedral)
 - **OSM match:** `way/313670734`, `name="Berliner Dom"`, `height=98`, `start_date=1905`.
