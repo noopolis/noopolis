@@ -130,9 +130,11 @@ function minBlockYamlBytes(value: unknown, depth: number): number {
   return 0;
 }
 
-const isShortTuple = (value: unknown): value is readonly (number | string)[] =>
+const isShortTuple = (value: unknown): value is readonly unknown[] =>
   Array.isArray(value) && value.length >= 2 && value.length <= 5 &&
-  value.every((item, i) => typeof item === "number" || (i === 2 && value.length === 3 && typeof item === "string"));
+  value.every((item, i) => typeof item === "number"
+    || (i === 2 && (value.length === 3 || value.length === 4) && typeof item === "string")
+    || (item !== null && typeof item === "object" && !Array.isArray(item) && i === value.length - 1 && (i === 2 || i === 3)));
 
 function formatYamlScalar(value: unknown): string {
   if (typeof value === "number") return Number.isFinite(value) ? (Object.is(value, -0) ? "0" : String(value)) : JSON.stringify(value);
@@ -161,7 +163,7 @@ const isCompactObject = (value: unknown): value is Record<string, unknown> => {
 
 function emitCompactEntry(key: string, value: unknown, prefix: string, childIndent: string, lines: string[]): void {
   const label = formatYamlScalar(key);
-  if ((key === "via" || key === "reverse_via") && Array.isArray(value)) {
+  if ((key === "via" || key === "reverse_via" || key === "classes") && Array.isArray(value)) {
     lines.push(prefix + label + ": " + formatFlowArray(value));
   } else if (isShortTuple(value) || isShortScalarArray(value)) {
     lines.push(prefix + label + ": " + formatFlowArray(value));
@@ -244,10 +246,10 @@ function blockSource(world: SimWorld): string | undefined {
   if (!world.navigation) return undefined;
   const compact = emitCompactWorld(world);
   if (fitsBrowser(compact)) return compact;
-  const { nodes, links, foot_clearance, foot_starts, foot_places, ...attributes } = world.navigation;
+  const { nodes, links, foot_clearance, foot_starts, foot_places, openings, ...attributes } = world.navigation;
   const details = Object.keys(attributes).length
     ? stringify(attributes, options).trimEnd().split("\n").map(line => "  " + line).join("\n") + "\n" : "";
-  const tables = Object.entries({ nodes, links, foot_clearance, foot_starts, foot_places })
+  const tables = Object.entries({ nodes, links, foot_clearance, foot_starts, foot_places, openings })
     .filter(([, values]) => values).map(([key, values]) => compactRows(key, values as unknown[] | Record<string, unknown>)).join("\n");
   const navigation = "navigation:\n" + tables + "\n" + details;
   const compactTables = emitCompactWorld(world, new Set(["navigation"])) + navigation;
