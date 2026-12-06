@@ -131,7 +131,13 @@
     "rotes-rathaus": "berlin/rotes-rathaus",
     "altes-museum": "berlin/altes-museum",
     "konzerthaus": "berlin/konzerthaus",
-    "hauptbahnhof": "berlin/hauptbahnhof"
+    "hauptbahnhof": "berlin/hauptbahnhof",
+    "neues-museum": "berlin/neues-museum",
+    "alte-nationalgalerie": "berlin/alte-nationalgalerie",
+    "pergamonmuseum": "berlin/pergamonmuseum",
+    "bode-museum": "berlin/bode-museum",
+    "james-simon-galerie": "berlin/james-simon-galerie",
+    "neue-synagoge": "berlin/neue-synagoge"
   },
   "transport": {
     "tram": true,

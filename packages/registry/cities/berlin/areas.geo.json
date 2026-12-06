@@ -237,6 +237,78 @@
         "type": "Point",
         "coordinates": [13.36939, 52.52527]
       }
+    },
+    {
+      "type": "Feature",
+      "id": "neues-museum",
+      "properties": {
+        "role": "landmark",
+        "name": "Neues Museum"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.39783, 52.52017]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "alte-nationalgalerie",
+      "properties": {
+        "role": "landmark",
+        "name": "Alte Nationalgalerie"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.39830, 52.52083]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "pergamonmuseum",
+      "properties": {
+        "role": "landmark",
+        "name": "Pergamonmuseum"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.39671, 52.52100]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "bode-museum",
+      "properties": {
+        "role": "landmark",
+        "name": "Bode-Museum"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.39474, 52.52181]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "james-simon-galerie",
+      "properties": {
+        "role": "landmark",
+        "name": "James-Simon-Galerie"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.39703, 52.51992]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "neue-synagoge",
+      "properties": {
+        "role": "landmark",
+        "name": "Neue Synagoge"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.39426, 52.52494]
+      }
     }
   ]
 }
