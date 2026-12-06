@@ -66,8 +66,8 @@ test("a school run can detour around a blocked sidewalk and waits for its only c
     const firstArrival = (route: FrameAgent[]): number => route.findIndex(a => a.place === "lockside-school" || a.from === "lockside-school");
     assert.ok(firstArrival(direct) >= 0);
     assert.equal(at(alternate, 3).navigation, "detour");
-    assert.ok(alternate.some((frame, tick) => frame.at && direct[tick]?.at &&
-      Math.abs(pose(frame)[0]! - pose(direct[tick]!)[0]!) > 10));
+    // Under 5s ticks (0ac2cf6), tick 3 is still inside home-alder; by tick 7 both walkers are on opposite block sides.
+    assert.ok(Math.abs(at(pose(at(alternate, 7)), 0) - at(pose(at(direct, 7)), 0)) > 10);
     assert.ok(firstArrival(alternate) >= firstArrival(direct));
     for (const frame of waiting.slice(3, 6)) {
       assert.equal(frame.navigation, "blocked");

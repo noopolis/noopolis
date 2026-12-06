@@ -16,20 +16,24 @@ test("every civic place kind has a name and a model in every street skin", () =>
     }
 });
 
-test("each street skin gives every civic kind a distinct model, and the three architectural families share no model", () => {
-  for (const skin of streetSkins) {
-    const models = civicPlaceKindIds.map((kind) => skin.places[kind]?.model);
-    assert.equal(new Set(models).size, civicPlaceKindIds.length, skin.id + " gives every kind its own model");
-  }
+test("each street skin gives every civic kind a distinct model, real-city skins inherit city's set, and architectural families share no model", () => {
+  const byId = new Map(streetSkins.map((skin) => [skin.id, skin]));
+  const modelsOf = (skin: (typeof streetSkins)[number]) => civicPlaceKindIds.map((kind) => skin.places[kind]?.model);
+  for (const skin of streetSkins)
+    assert.equal(new Set(modelsOf(skin)).size, civicPlaceKindIds.length, skin.id + " gives every kind its own model");
   const families = ["city", "metropolis", "roman-empire"].map((id) => {
-    const skin = streetSkins.find((entry) => entry.id === id);
+    const skin = byId.get(id);
     assert.ok(skin, id + " skin exists");
     return skin;
   });
+  const cityModels = modelsOf(families[0]!);
+  // Real-city skins (amsterdam, berlin, florence, paris, tokyo) inherit city's generic civic models for grid worlds.
+  for (const skin of streetSkins)
+    if (!families.includes(skin)) assert.deepEqual(modelsOf(skin), cityModels, skin.id + " inherits city civic models");
   for (const skin of families) {
-    const models = civicPlaceKindIds.map((kind) => skin.places[kind]?.model);
+    const models = modelsOf(skin);
     for (const other of families)
-      if (other !== skin) assert.ok(models.every((model) => !civicPlaceKindIds.some((kind) => other.places[kind]?.model === model)),
+      if (other !== skin) assert.ok(models.every((model) => !modelsOf(other).includes(model)),
         skin.id + " and " + other.id + " share no model");
   }
 });
