@@ -4,26 +4,11 @@
 // Crowd members without vitals never receive invented feelings.
 
 export type AgentSentiment =
-  | "happy"
-  | "love"
-  | "tired"
-  | "hungry"
-  | "lonely"
-  | "annoyed"
-  | "doubtful"
-  | "sad"
-  | "excited";
+  | "happy" | "love" | "tired" | "hungry" | "lonely"
+  | "annoyed" | "doubtful" | "sad" | "excited";
 
 export const ALL_SENTIMENTS: readonly AgentSentiment[] = [
-  "happy",
-  "love",
-  "tired",
-  "hungry",
-  "lonely",
-  "annoyed",
-  "doubtful",
-  "sad",
-  "excited",
+  "happy", "love", "tired", "hungry", "lonely", "annoyed", "doubtful", "sad", "excited",
 ];
 
 export interface SentimentMeta {
@@ -141,100 +126,41 @@ export function evaluateSentiment(
   const exposedToRain = Boolean(signals.exposedToRain);
   const nearby = signals.nearbyCount ?? 0;
 
-  // 1. Annoyed: acute friction events or sustained transit wait / rain exposure.
-  if (waitTicks >= 3) {
-    return { sentiment: "annoyed", intensity: "strong", reason: "Waiting long for transit", eventDriven: true };
-  }
-  if (signals.roadClosed) {
-    return { sentiment: "annoyed", intensity: "strong", reason: "Road closed detour", eventDriven: true };
-  }
-  if (signals.actionBlocked) {
-    return { sentiment: "annoyed", intensity: "strong", reason: "Action blocked", eventDriven: true };
-  }
-  if (exposedToRain && (signals.rain ?? 0.35) >= 0.25) {
-    return { sentiment: "annoyed", intensity: "strong", reason: "Caught in the rain", eventDriven: true };
-  }
-  if (waitingTransit && mood <= (previous === "annoyed" ? 62 : 54)) {
-    return { sentiment: "annoyed", intensity: "strong", reason: "Delayed in transit", eventDriven: false };
-  }
-  if (previous === "annoyed" && waitTicks >= 2) {
-    return { sentiment: "annoyed", intensity: "strong", reason: "Still waiting for transit", eventDriven: false };
-  }
+  if (waitTicks >= 3) return { sentiment: "annoyed", intensity: "strong", reason: "Waiting long for transit", eventDriven: true };
+  if (signals.roadClosed) return { sentiment: "annoyed", intensity: "strong", reason: "Road closed detour", eventDriven: true };
+  if (signals.actionBlocked) return { sentiment: "annoyed", intensity: "strong", reason: "Action blocked", eventDriven: true };
+  if (exposedToRain && (signals.rain ?? 0.35) >= 0.25) return { sentiment: "annoyed", intensity: "strong", reason: "Caught in the rain", eventDriven: true };
+  if (waitingTransit && mood <= (previous === "annoyed" ? 62 : 54)) return { sentiment: "annoyed", intensity: "strong", reason: "Delayed in transit", eventDriven: false };
+  if (previous === "annoyed" && waitTicks >= 2) return { sentiment: "annoyed", intensity: "strong", reason: "Still waiting for transit", eventDriven: false };
 
-  // 2. Sad: sustained low mood.
-  if (mood <= (previous === "sad" ? 50 : 44)) {
-    return { sentiment: "sad", intensity: mood <= 36 ? "strong" : "moderate", reason: "Low mood", eventDriven: false };
-  }
+  if (mood <= (previous === "sad" ? 50 : 44)) return { sentiment: "sad", intensity: mood <= 36 ? "strong" : "moderate", reason: "Low mood", eventDriven: false };
+  if (hunger >= (previous === "hungry" ? 58 : 66)) return { sentiment: "hungry", intensity: hunger >= 75 ? "strong" : "moderate", reason: "Hungry", eventDriven: false };
+  if (energy <= (previous === "tired" ? 48 : 40)) return { sentiment: "tired", intensity: energy <= 30 ? "strong" : "moderate", reason: "Low energy", eventDriven: false };
+  if (nearby === 0 && social <= (previous === "lonely" ? 52 : 44)) return { sentiment: "lonely", intensity: social <= 34 ? "strong" : "moderate", reason: "Low social battery", eventDriven: false };
 
-  // 3. Hungry: elevated hunger need.
-  if (hunger >= (previous === "hungry" ? 58 : 66)) {
-    return { sentiment: "hungry", intensity: hunger >= 75 ? "strong" : "moderate", reason: "Hungry", eventDriven: false };
-  }
-
-  // 4. Tired: depleted energy.
-  if (energy <= (previous === "tired" ? 48 : 40)) {
-    return { sentiment: "tired", intensity: energy <= 30 ? "strong" : "moderate", reason: "Low energy", eventDriven: false };
-  }
-
-  // 5. Lonely: low social battery while alone.
-  if (nearby === 0 && social <= (previous === "lonely" ? 52 : 44)) {
-    return { sentiment: "lonely", intensity: social <= 34 ? "strong" : "moderate", reason: "Low social battery", eventDriven: false };
-  }
-
-  // 6. Doubtful: arriving late, budget strain, early transit wait or tense mixed vitals.
-  if (signals.arrivedLate) {
-    return { sentiment: "doubtful", intensity: "strong", reason: "Arrived late", eventDriven: true };
-  }
-  if (signals.bought && budget !== undefined && budget <= 24) {
-    return { sentiment: "doubtful", intensity: "strong", reason: "Tight budget spend", eventDriven: true };
-  }
-  if (waitingTransit && waitTicks >= 1 && mood <= 68) {
-    return { sentiment: "doubtful", intensity: "moderate", reason: "Waiting for transit", eventDriven: true };
-  }
-  if (budget !== undefined && budget <= (previous === "doubtful" ? 28 : 22)) {
-    return { sentiment: "doubtful", intensity: budget <= 14 ? "strong" : "moderate", reason: "Low budget", eventDriven: false };
-  }
-  if (
-    mood <= (previous === "doubtful" ? 58 : 54) &&
-    (energy <= (previous === "doubtful" ? 56 : 52) || hunger >= (previous === "doubtful" ? 50 : 56))
-  ) {
+  if (signals.arrivedLate) return { sentiment: "doubtful", intensity: "strong", reason: "Arrived late", eventDriven: true };
+  if (signals.bought && budget !== undefined && budget <= 24) return { sentiment: "doubtful", intensity: "strong", reason: "Tight budget spend", eventDriven: true };
+  if (waitingTransit && waitTicks >= 1 && mood <= 68) return { sentiment: "doubtful", intensity: "moderate", reason: "Waiting for transit", eventDriven: true };
+  if (budget !== undefined && budget <= (previous === "doubtful" ? 28 : 22)) return { sentiment: "doubtful", intensity: budget <= 14 ? "strong" : "moderate", reason: "Low budget", eventDriven: false };
+  if (mood <= (previous === "doubtful" ? 58 : 54) && (energy <= (previous === "doubtful" ? 56 : 52) || hunger >= (previous === "doubtful" ? 50 : 56))) {
     return { sentiment: "doubtful", intensity: "moderate", reason: "Uneasy vitals", eventDriven: false };
   }
 
-  // 7. Love: warm company, party trips, or high social + mood together.
-  if (signals.partyTrip && mood >= 55) {
-    return { sentiment: "love", intensity: "strong", reason: "Party trip", eventDriven: true };
-  }
-  if (signals.conversation && social >= 68 && mood >= 64) {
-    return { sentiment: "love", intensity: "strong", reason: "Warm conversation", eventDriven: true };
-  }
+  if (signals.partyTrip && mood >= 55) return { sentiment: "love", intensity: "strong", reason: "Party trip", eventDriven: true };
+  if (signals.conversation && social >= 68 && mood >= 64) return { sentiment: "love", intensity: "strong", reason: "Warm conversation", eventDriven: true };
   if (nearby > 0 && social >= (previous === "love" ? 74 : 82) && mood >= (previous === "love" ? 68 : 74)) {
     return { sentiment: "love", intensity: social >= 88 ? "strong" : "moderate", reason: "Enjoying company", eventDriven: false };
   }
 
-  // 8. Excited: buying a treat, earning credits, or high energy + high mood.
-  if (signals.bought && mood >= 55 && (budget === undefined || budget > 24)) {
-    return { sentiment: "excited", intensity: "strong", reason: "Bought something", eventDriven: true };
-  }
-  if (signals.earned && mood >= 58) {
-    return { sentiment: "excited", intensity: "strong", reason: "Earned credits", eventDriven: true };
-  }
+  if (signals.bought && mood >= 55 && (budget === undefined || budget > 24)) return { sentiment: "excited", intensity: "strong", reason: "Bought something", eventDriven: true };
+  if (signals.earned && mood >= 58) return { sentiment: "excited", intensity: "strong", reason: "Earned credits", eventDriven: true };
   if (energy >= (previous === "excited" ? 75 : 82) && mood >= (previous === "excited" ? 74 : 80)) {
     return { sentiment: "excited", intensity: energy >= 86 && mood >= 84 ? "strong" : "moderate", reason: "High energy and mood", eventDriven: false };
   }
 
-  // 9. Happy: conversation, arriving at a social venue, or high steady mood.
-  if (signals.conversation && mood >= 50) {
-    return { sentiment: "happy", intensity: "moderate", reason: "Conversation", eventDriven: true };
-  }
-  if (signals.arrivedSocial && mood >= 58) {
-    return { sentiment: "happy", intensity: "moderate", reason: "Arrived at venue", eventDriven: true };
-  }
-  if (
-    mood >= (previous === "happy" ? 72 : 78) &&
-    energy >= (previous === "happy" ? 44 : 48) &&
-    hunger <= (previous === "happy" ? 58 : 52)
-  ) {
+  if (signals.conversation && mood >= 50) return { sentiment: "happy", intensity: "moderate", reason: "Conversation", eventDriven: true };
+  if (signals.arrivedSocial && mood >= 58) return { sentiment: "happy", intensity: "moderate", reason: "Arrived at venue", eventDriven: true };
+  if (mood >= (previous === "happy" ? 72 : 78) && energy >= (previous === "happy" ? 44 : 48) && hunger <= (previous === "happy" ? 58 : 52)) {
     return { sentiment: "happy", intensity: mood >= 84 ? "strong" : "moderate", reason: "Good mood", eventDriven: false };
   }
 
