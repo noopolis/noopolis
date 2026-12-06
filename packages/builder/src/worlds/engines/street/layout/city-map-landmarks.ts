@@ -5,6 +5,7 @@
 import { landmarkBuilders } from "./city-landmark-builders.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import type { ShedFrame } from "./city-map-sheds.ts";
 import { cityById } from "./city-registry.ts";
 
 export type { LandmarkPlan, MapLandmark } from "./city-landmark-types.ts";
@@ -34,3 +35,38 @@ function cityLandmarks(id: string): ReadonlyMap<string, MapLandmark> {
 /** The landmark a map building is, by its mapped name: an outline drawn by its parts, or a building of its own. */
 export const mapLandmark = (map: CityMap, b: MapBuilding | undefined): MapLandmark | undefined =>
   b?.name && !b.hidden && b.partOf === undefined ? cityLandmarks(map.city).get(b.name) : undefined;
+
+/** Extra glass train-shed vaults declared by landmarks on this map (e.g. curved elevated station halls). */
+export function landmarkSheds(map: CityMap): ShedFrame[] {
+  const named = cityLandmarks(map.city);
+  let hasAny = false;
+  for (const lm of named.values()) if (lm.sheds) { hasAny = true; break; }
+  if (!hasAny) return [];
+  const frames: ShedFrame[] = [];
+  for (const b of map.buildings) {
+    const lm = mapLandmark(map, b);
+    if (lm?.sheds) frames.push(...lm.sheds(map, b));
+  }
+  return frames;
+}
+
+/** Combined rail-head elevation lookup from landmarks on this map, or null when none declare elevated tracks. */
+export function landmarkTrackElevation(map: CityMap): ((x: number, z: number) => number | undefined) | null {
+  const named = cityLandmarks(map.city);
+  let hasAny = false;
+  for (const lm of named.values()) if (lm.trackElevation) { hasAny = true; break; }
+  if (!hasAny) return null;
+  const entries: { b: MapBuilding; fn: NonNullable<MapLandmark["trackElevation"]> }[] = [];
+  for (const b of map.buildings) {
+    const lm = mapLandmark(map, b);
+    if (lm?.trackElevation) entries.push({ b, fn: lm.trackElevation });
+  }
+  if (!entries.length) return null;
+  return (x: number, z: number): number | undefined => {
+    for (const { b, fn } of entries) {
+      const y = fn(map, b, x, z);
+      if (y !== undefined) return y;
+    }
+    return undefined;
+  };
+}

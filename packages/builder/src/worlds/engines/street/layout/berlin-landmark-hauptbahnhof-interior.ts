@@ -8,9 +8,13 @@ import { citySolids, illuminated, type CitySolids, type Material } from "../../.
 import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
 import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
-import { hauptbahnhofFrame, hbfMetres } from "./berlin-landmark-hauptbahnhof-frame.ts";
+import type { VerticalLink } from "../../../shared/layout/vertical-links.ts";
+import {
+  HBF_EW_EAVE, HBF_STADTBAHN_Y, hauptbahnhofFrame, hbfMetres,
+} from "./berlin-landmark-hauptbahnhof-frame.ts";
 import type { LandmarkPlan } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { GROUND_Y } from "./city-map-levels.ts";
 import { room } from "./city-map-rooms.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
@@ -159,7 +163,7 @@ function deepPlatformsFixtures(frame: PlaceFrame): FloorFixtures {
   return { faces: m.faces, labels };
 }
 
-// Floor 1: Erdgeschoss (Washingtonplatz / Europaplatz) crossing concourse with central light well, DB Info and lift.
+// Floor 1: Erdgeschoss (Washingtonplatz / Europaplatz) crossing concourse with central light well, DB Info and lifts.
 function concourseFixtures(frame: PlaceFrame): FloorFixtures {
   const m = citySolids(), labels: FloorFixtures["labels"] = [];
   const { midX, midZ } = hallBounds(frame);
@@ -172,20 +176,17 @@ function concourseFixtures(frame: PlaceFrame): FloorFixtures {
     }
     labels.push({ name: "Lichthof · Tiefbahnhof", at: [cx, 1.0, midZ] });
   }
-  if (safeBox(m, frame, cx, FLOOR, midZ - 5.2, 2.2, .75, 2.6, DB_BLUE)) {
-    safeBox(m, frame, cx, FLOOR + .75, midZ - 5.2, 2.3, .08, 2.7, GRANITE);
-    safeBox(m, frame, cx, FLOOR + 1.45, midZ - 5.2, .14, .35, 1.8, illuminated(WARM, true));
-    labels.push({ name: "DB Information", at: [cx, 1.95, midZ - 5.2] });
+  if (safeBox(m, frame, cx + 2.2, FLOOR, midZ - 5.2, 1.9, .75, 2.2, DB_BLUE)) {
+    safeBox(m, frame, cx + 2.2, FLOOR + .75, midZ - 5.2, 2.0, .08, 2.3, GRANITE);
+    safeBox(m, frame, cx + 2.2, FLOOR + 1.45, midZ - 5.2, .14, .35, 1.5, illuminated(WARM, true));
+    labels.push({ name: "DB Information", at: [cx + 2.2, 1.95, midZ - 5.2] });
   }
-  if (safeBox(m, frame, cx, FLOOR, midZ + 5.0, 1.5, 2.2, 1.5, GLASS_RAIL)) {
-    safeBox(m, frame, cx, FLOOR, midZ + 5.0, 1.62, .12, 1.62, STEEL_DARK);
-    labels.push({ name: "Panorama-Aufzug", at: [cx, 2.4, midZ + 5.0] });
-  }
+  labels.push({ name: "Panorama-Aufzug", at: [-1.1, 1.9, 4.9] });
   escalatorBank(m, frame, cx - 2.6, midZ + 5.0, false);
   return { faces: m.faces, labels };
 }
 
-// Floor 2: 1. OG shopping gallery bridge, central atrium opening, departure board and panoramic lift.
+// Floor 2: 1. OG shopping gallery bridge, central atrium opening, departure board and panoramic lifts.
 function galleryFixtures(frame: PlaceFrame): FloorFixtures {
   const m = citySolids(), labels: FloorFixtures["labels"] = [];
   const { midX, midZ } = hallBounds(frame);
@@ -198,11 +199,10 @@ function galleryFixtures(frame: PlaceFrame): FloorFixtures {
     safeBox(m, frame, cx, FLOOR + .08, midZ, 2.0, .14, 6.4, GRANITE);
     labels.push({ name: "Einkaufspassage · 1. OG", at: [cx, 1.0, midZ] });
   }
-  if (safeBox(m, frame, cx, FLOOR, midZ - 5.2, .28, 2.1, 3.0, DB_BLUE)) {
-    safeBox(m, frame, cx + .16, FLOOR + .85, midZ - 5.2, .06, 1.0, 2.6, illuminated(WARM, true));
-    labels.push({ name: "Abfahrt / Ankunft", at: [cx, 2.3, midZ - 5.2] });
+  if (safeBox(m, frame, cx + 2.2, FLOOR, midZ - 5.2, .28, 2.1, 2.6, DB_BLUE)) {
+    safeBox(m, frame, cx + 2.36, FLOOR + .85, midZ - 5.2, .06, 1.0, 2.2, illuminated(WARM, true));
+    labels.push({ name: "Abfahrt / Ankunft", at: [cx + 2.2, 2.3, midZ - 5.2] });
   }
-  safeBox(m, frame, cx, FLOOR, midZ + 5.0, 1.5, 2.2, 1.5, GLASS_RAIL);
   escalatorBank(m, frame, cx - 2.6, midZ + 5.0, false);
   return { faces: m.faces, labels };
 }
@@ -269,6 +269,30 @@ function partitionStaff(own: readonly (readonly StreetRoom[])[]) {
   return { railStaff, tramStaff, opsExtra: opsExtra.map(renamed) };
 }
 
+// Explicit floor elevations so 1. OG stays cleanly below the +10 m Stadtbahn viaduct and trains,
+// while Floor 3 (Stadtbahnhalle) sits flush with the +10 m viaduct deck (GROUND_Y + HBF_STADTBAHN_Y).
+const LEVEL_DEEP = GROUND_Y;
+const LEVEL_CONCOURSE = GROUND_Y + hbfMetres(2.9);
+const LEVEL_GALLERY = GROUND_Y + hbfMetres(5.8);
+const LEVEL_STADTBAHN = GROUND_Y + HBF_STADTBAHN_Y - FLOOR - .014;
+const LEVEL_VAULT_EAVE = GROUND_Y + HBF_EW_EAVE;
+
+export const HAUPTBAHNHOF_LEVELS: readonly number[] = [
+  LEVEL_DEEP, LEVEL_CONCOURSE, LEVEL_GALLERY, LEVEL_STADTBAHN, LEVEL_VAULT_EAVE,
+];
+
+export const HAUPTBAHNHOF_CEILINGS: readonly number[] = [
+  GROUND_Y + hbfMetres(2.7),
+  GROUND_Y + hbfMetres(5.6),
+  GROUND_Y + hbfMetres(8.5),
+  LEVEL_VAULT_EAVE,
+];
+
+export const HAUPTBAHNHOF_LIFTS: readonly VerticalLink[] = [
+  { id: "panorama-lift-south", kind: "lift", floors: [0, 1, 2, 3], at: [-1.1, 4.9], rideSeconds: 8, capacity: 16 },
+  { id: "panorama-lift-north", kind: "lift", floors: [0, 1, 2, 3], at: [-1.1, -4.9], rideSeconds: 8, capacity: 16 },
+];
+
 /** Four-level landmark interior plan for Berlin Hauptbahnhof. */
 export function hauptbahnhofPlan(_map: CityMap, b: MapBuilding, own: readonly (readonly StreetRoom[])[]): LandmarkPlan {
   const frame = hauptbahnhofFrame(b);
@@ -307,7 +331,11 @@ export function hauptbahnhofPlan(_map: CityMap, b: MapBuilding, own: readonly (r
     spare: cycle([["shop-floor", "Ladengalerie"], ["cafe", "Bistro"], ["waiting", "Wartebereich"]]),
     storeys: 4,
     fill: false,
-    eave: hbfMetres(16),
+    eave: hbfMetres(12.2),
+    levels: HAUPTBAHNHOF_LEVELS,
+    ceilings: HAUPTBAHNHOF_CEILINGS,
+    lifts: HAUPTBAHNHOF_LIFTS,
+    guestFloor: 1,
     axis: frame.ns,
     hall: { width: 15, through: b.centre },
     finish: HAUPTBAHNHOF_FINISH,

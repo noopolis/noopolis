@@ -4,6 +4,7 @@ import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
 import type { VerticalLink } from "../../../shared/layout/vertical-links.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import type { ShedFrame } from "./city-map-sheds.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
@@ -35,5 +36,9 @@ export interface MapLandmark {
   draw(m: CitySolids, map: CityMap, b: MapBuilding): number;
   // Additional backdrop building indices this landmark replaces (e.g. separate OSM platform roof polygons).
   skip?(map: CityMap, b: MapBuilding): number[];
+  // Extra translucent glass train-shed vaults drawn by city-train-sheds.ts alongside mapped station sheds.
+  sheds?(map: CityMap, b: MapBuilding): ShedFrame[];
+  // Optional rail-head elevation override near an elevated station; undefined leaves the track at default TRACK_Y.
+  trackElevation?(map: CityMap, b: MapBuilding, x: number, z: number): number | undefined;
   plan(map: CityMap, b: MapBuilding, own: readonly (readonly StreetRoom[])[]): LandmarkPlan;
 }

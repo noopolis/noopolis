@@ -12,6 +12,7 @@ import {
 import { HAUPTBAHNHOF, drawHauptbahnhof } from "./berlin-landmark-hauptbahnhof.ts";
 import { cityMap } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
+import { landmarkSheds, landmarkTrackElevation } from "./city-map-landmarks.ts";
 import { GROUND_Y, RESIDENT_SCALE, TRACK_Y } from "./city-map-levels.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
 import { passingTrains } from "./city-map-trains.ts";
@@ -63,10 +64,14 @@ describe("Berlin Hauptbahnhof landmark", () => {
     assert.ok(returnedTop <= (HAUPTBAHNHOF.top ?? Infinity));
   });
 
-  it("exposes translucent glass vault frames and elevates Stadtbahn trains to +10 m through the station", () => {
-    const vaults = hauptbahnhofVaultFrames(map);
+  it("exposes translucent glass vault frames and elevates Stadtbahn trains via generic landmark hooks", () => {
+    const vaults = landmarkSheds(map);
     assert.equal(vaults.length, 4, "3 curved E-W barrel vault segments plus 1 N-S hall vault");
-    const yCenter = hauptbahnhofTrackElevation(map, hbf.centre[0], hbf.centre[1]);
+    assert.deepEqual(vaults.length, hauptbahnhofVaultFrames(map, hbf).length);
+    const elev = landmarkTrackElevation(map);
+    assert.ok(elev, "Berlin declares an elevated station track profile");
+    assert.equal(landmarkTrackElevation(cityMap("amsterdam")), null, "cities without elevated stations return null");
+    const yCenter = elev(hbf.centre[0], hbf.centre[1]) ?? TRACK_Y;
     assert.ok(Math.abs(yCenter - (GROUND_Y + HBF_STADTBAHN_Y)) < 0.05, "elevated +10 m at station centre");
     const yFar = hauptbahnhofTrackElevation(map, 0, 0);
     assert.equal(yFar, TRACK_Y, "returns to TRACK_Y far from station");
@@ -99,8 +104,18 @@ describe("Berlin Hauptbahnhof landmark", () => {
     const { frame } = planFootprint({
       rings: hbf.rings, door: hbf.rings[0]?.[0] ?? hbf.centre, base: .34, eave: own.eave, kind: "office",
       scale: RESIDENT_SCALE, floors: own.floors, spare: own.spare, storeys: own.storeys, rows: 2,
-      ...(own.fill !== undefined && { fill: own.fill }), axis: own.axis, hall: own.hall, fixtures: own.fixtures,
+      ...(own.fill !== undefined && { fill: own.fill }), ...(own.levels && { levels: own.levels }),
+      ...(own.ceilings && { ceilings: own.ceilings }), ...(own.lifts && { lifts: own.lifts }),
+      axis: own.axis, hall: own.hall, fixtures: own.fixtures,
     });
+    const viaductY = GROUND_Y + HBF_STADTBAHN_Y;
+    assert.ok((frame.ceilings?.[2] ?? Infinity) < viaductY - .4, "1. OG ceiling stays well below +10 m viaduct");
+    assert.ok(Math.abs((frame.levels[3] ?? 0) + .014 + .136 - viaductY) < .02, "Stadtbahnhalle deck aligns with +10 m viaduct");
+    assert.ok((frame.lifts?.length ?? 0) >= 2, "declares generic panoramic lifts connecting all 4 levels");
+    for (const lift of frame.lifts ?? []) {
+      assert.deepEqual([...lift.floors], [0, 1, 2, 3]);
+      assert.ok(inFootprint(lift.at, frame.rings), "lift " + lift.id + " sits inside footprint");
+    }
     assert.equal(frame.fixtures?.length, 4);
     for (const [idx, fx] of (frame.fixtures ?? []).entries()) {
       assert.ok(fx.faces.length > 0, "floor " + idx + " has fixture faces");

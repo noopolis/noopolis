@@ -129,8 +129,8 @@ export function hauptbahnhofSkip(map: CityMap, b: MapBuilding): number[] {
 }
 
 /** Translucent glass barrel vaults and cantilevered entrance canopies rendered by city-train-sheds.ts. */
-export function hauptbahnhofVaultFrames(map: CityMap): ShedFrame[] {
-  const b = findHauptbahnhof(map);
+export function hauptbahnhofVaultFrames(map: CityMap, building?: MapBuilding): ShedFrame[] {
+  const b = building ?? findHauptbahnhof(map);
   if (!b) return [];
   const f = hauptbahnhofFrame(b);
   const proj = (axis: Point2, p: Point2): number => axis[0] * p[0] + axis[1] * p[1];
@@ -183,10 +183,10 @@ const cachedFrame = new WeakMap<CityMap, HbfFrame | null>();
  * Elevated Stadtbahn rail-head height through Berlin Hauptbahnhof: flat at +10 m across the 321 m hall and
  * viaduct approaches, ramping smoothly down to TRACK_Y outside the station approaches.
  */
-export function hauptbahnhofTrackElevation(map: CityMap, x: number, z: number): number {
+export function hauptbahnhofTrackElevation(map: CityMap, x: number, z: number, building?: MapBuilding): number {
   let frame = cachedFrame.get(map);
   if (frame === undefined) {
-    const b = findHauptbahnhof(map);
+    const b = building ?? findHauptbahnhof(map);
     frame = b ? hauptbahnhofFrame(b) : null;
     cachedFrame.set(map, frame);
   }

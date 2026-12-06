@@ -9,7 +9,7 @@ import type { Point } from "../../../shared/layout/scene-camera.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
-import { hauptbahnhofVaultFrames } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
+import { landmarkSheds } from "../layout/city-map-landmarks.ts";
 import { ribStations, shedColumns, shedFrames, shedLamps, vaultPoint, type ShedFrame } from "../layout/city-map-sheds.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
@@ -105,8 +105,8 @@ function tokyoCanopy(m: MeshSink, map: CityMap, frame: ShedFrame, origin: Corner
 /** The map's train sheds built one shed per step so large multi-platform stations never create a long task. */
 export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> {
   const frames = shedFrames(map);
-  const berlinGlass = map.city === "berlin" ? hauptbahnhofVaultFrames(map) : [];
-  const all = [...frames, ...berlinGlass];
+  const landmarkGlass = landmarkSheds(map);
+  const all = [...frames, ...landmarkGlass];
   if (!all.length) return [];
   let x = 0, z = 0;
   for (const frame of all) {
@@ -125,7 +125,7 @@ export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> 
     }
     yield;
   }
-  for (const shed of berlinGlass) {
+  for (const shed of landmarkGlass) {
     glass(pane, shed, origin);
     yield;
   }
