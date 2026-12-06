@@ -7,7 +7,7 @@ import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/mod
 import type { CharacterDressing, FurnitureDressing, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
 import { skins } from "../../../contract/skins.ts";
 import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
-import { trainShedBodies } from "./city-train-sheds.ts";
+import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
 import type { TrafficItem } from "../../../shared/three/scene-input.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { mapVisits, type MapVisits } from "../layout/city-map-visit.ts";
@@ -43,7 +43,7 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     drawn.mesh.backdrop = cityBackdrop(map, drawn.mapSkip);
     drawn.visits = mapVisits(map, drawn.mapSkip, (b) => shellPaint(b, map.city));
     yield;
-    drawn.sheds = trainShedBodies(map);
+    drawn.sheds = yield* trainShedBodiesInSteps(map);
   }
   return drawn;
 }

@@ -181,29 +181,39 @@ export function wakoFixtures(frame: PlaceFrame): FloorFixtures[] {
 export function drawKabukiza(m: CitySolids, _map: CityMap, b: MapBuilding): number {
   const L = KABUKIZA_LOOK, ring = b.rings[0] ?? [];
   if (ring.length < 3) return GROUND_Y + m2u(24);
-  const eave = GROUND_Y + m2u(15.5), ridge = m2u(6.2);
+  const eave = GROUND_Y + m2u(15.5), ridge = m2u(6.8);
   walls(m, ring, GROUND_Y, eave, L.wall);
   cap(m, ring, eave, L.roof, 0.88);
-  hipRoof(m, ring, eave, ridge, L.roof);
-  // Twin flanking gabled Momoyama pavilions and vermilion balcony rails / entrance banners.
+  // Keep Momoyama pitched tiled roofs strictly inside the solid theatre body (never clipping the adjacent tower).
   const { u, v, lo, hi } = orientedBox(ring);
-  const yaw = Math.atan2(u[1], u[0]), midS = (lo[0] + hi[0]) / 2, midT = (lo[1] + hi[1]) / 2;
+  const yaw = Math.atan2(u[1], u[0]);
   const span = hi[0] - lo[0], depth = hi[1] - lo[1];
+  const at = (s: number, t: number): Point2 => [u[0] * s + v[0] * t, u[1] * s + v[1] * t];
   const rect = (s: number, t: number, w: number, d: number): Point2[] => [
-    [u[0] * (s - w / 2) + v[0] * (t - d / 2), u[1] * (s - w / 2) + v[1] * (t - d / 2)],
-    [u[0] * (s + w / 2) + v[0] * (t - d / 2), u[1] * (s + w / 2) + v[1] * (t - d / 2)],
-    [u[0] * (s + w / 2) + v[0] * (t + d / 2), u[1] * (s + w / 2) + v[1] * (t + d / 2)],
-    [u[0] * (s - w / 2) + v[0] * (t + d / 2), u[1] * (s - w / 2) + v[1] * (t + d / 2)],
+    at(s - w / 2, t - d / 2), at(s + w / 2, t - d / 2),
+    at(s + w / 2, t + d / 2), at(s - w / 2, t + d / 2),
   ];
+  const mainS = lo[0] + span * 0.52, mainT = lo[1] + depth * 0.42;
+  const mainW = span * 0.58, mainD = depth * 0.54;
+  // Stepped upper white plaster attic drum + dark kawara irimoya hipped roof with white shikkui ridge beam.
+  const [mx, mz] = at(mainS, mainT);
+  m.box(mx, eave, mz, mainW * 0.9, m2u(3.2), mainD * 0.88, L.wall, yaw);
+  hipRoof(m, rect(mainS, mainT, mainW, mainD), eave + m2u(3.0), ridge, L.roof);
+  m.box(mx, eave + m2u(3.0) + ridge - 0.1, mz, mainW * 0.52, 0.34, 0.36, L.wall, yaw);
   for (const side of [-1, 1] as const) {
-    hipRoof(m, rect(midS + side * span * 0.34, midT - depth * 0.25, span * 0.28, depth * 0.42), eave + 0.2, m2u(4.8), L.roof);
+    const [fx, fz] = at(mainS + side * mainW * 0.26, mainT);
+    m.box(fx, eave + m2u(3.0) + ridge + 0.1, fz, 0.42, 0.55, 0.42, L.metal, yaw);
+    const gs = mainS + side * mainW * 0.42, gt = lo[1] + depth * 0.16;
+    if (inFootprint(at(gs, gt), [ring])) {
+      hipRoof(m, rect(gs, gt, span * 0.22, depth * 0.24), eave + 0.15, m2u(4.0), L.roof);
+    }
   }
-  // Central curved karahafu entrance porch with vermilion trim and indigo noren.
+  // Central curved karahafu entrance porch with vermilion trim and indigo noren facing Harumi-dori.
   const porchW = Math.min(span * 0.32, m2u(15)), porchD = m2u(4.4);
-  const ex = u[0] * midS + v[0] * (lo[1] - 0.4), ez = u[1] * midS + v[1] * (lo[1] - 0.4);
+  const [ex, ez] = at(mainS, lo[1] - 0.35);
   m.box(ex, GROUND_Y, ez, Math.min(span * 0.3, m2u(14)), m2u(5.2), m2u(4.0), L.dial, yaw);
   m.box(ex, GROUND_Y + m2u(5.2), ez, porchW, 0.35, porchD, L.accent, yaw);
-  hipRoof(m, rect(midS, lo[1] - 0.4, porchW, porchD), GROUND_Y + m2u(5.55), m2u(2.6), L.roof);
+  hipRoof(m, rect(mainS, lo[1] - 0.35, porchW, porchD), GROUND_Y + m2u(5.55), m2u(2.8), L.roof);
   for (const e of edgesOf(ring)) {
     band(m, e, GROUND_Y + m2u(4.2), 0.24, 0.28, L.roof);
     band(m, e, GROUND_Y + m2u(8.6), 0.22, 0.2, L.accent);
@@ -215,7 +225,7 @@ export function drawKabukiza(m: CitySolids, _map: CityMap, b: MapBuilding): numb
       opening(m, e, { at: pos, y: GROUND_Y + 3.8, width: 0.95, height: 1.2, head: "square", glass: L.glass, frame: L.trim });
     }
   }
-  return eave + ridge;
+  return eave + m2u(3.0) + ridge;
 }
 
 /** Inside Kabuki-za: grand kabuki auditorium with 18.2 m revolving mawari-butai stage and hanamichi runway. */
