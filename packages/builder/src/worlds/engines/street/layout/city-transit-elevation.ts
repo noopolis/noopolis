@@ -4,7 +4,7 @@
 import { cityMap, type CityMap, type MapCover } from "./city-map-data.ts";
 import { WAY_BRIDGE } from "./city-map-format.ts";
 import { landmarkTrackDeck, landmarkTrackElevation, mapLandmark } from "./city-map-landmarks.ts";
-import { GROUND_Y, PLATFORM_OVER_TRACK, TRACK_Y, VIADUCT_DECK_THICK, VIADUCT_TRACK_Y } from "./city-map-levels.ts";
+import { GROUND_Y, METRO_VIADUCT_Y, PLATFORM_OVER_TRACK, TRACK_Y, VIADUCT_DECK_THICK, VIADUCT_TRACK_Y } from "./city-map-levels.ts";
 import { pointInRing, projectOnSegment } from "./city-map-plane.ts";
 import { buildRailGraph, projectRailArc, rampTrackY } from "./city-rail-graph.ts";
 import type { ResolvedTransitLine } from "./city-transit-hubs.ts";
@@ -123,7 +123,7 @@ function buildRailElevation(map: CityMap): RailElevationModel {
           }
         }
       } else {
-        const y = flatElevated.has(ri) ? VIADUCT_TRACK_Y : TRACK_Y;
+        const y = flatElevated.get(ri) ?? TRACK_Y;
         for (let k = 0; k + 1 < pts.length; k++) {
           const a = pts[k]!, b = pts[k + 1]!;
           addSegment([a[0], a[1], b[0], b[1], y, y, isBridge, ri]);
@@ -179,7 +179,8 @@ function buildRailElevation(map: CityMap): RailElevationModel {
 
   let maxTrackY = TRACK_Y;
   if (hasElevated) {
-    maxTrackY = VIADUCT_TRACK_Y;
+    for (const y of flatElevated.values()) if (y > maxTrackY) maxTrackY = y;
+    for (const r of rampRails.values()) if (r.viaductY > maxTrackY) maxTrackY = r.viaductY;
     if (landmarkElev) {
       for (const ri of elevatedRails) {
         for (const p of map.rails[ri]!.points) {
@@ -190,7 +191,7 @@ function buildRailElevation(map: CityMap): RailElevationModel {
     }
   }
 
-  const minDeckCap = VIADUCT_TRACK_Y - GROUND_Y - VIADUCT_DECK_THICK - 0.02;
+  const minDeckCap = Math.min(VIADUCT_TRACK_Y, METRO_VIADUCT_Y) - GROUND_Y - VIADUCT_DECK_THICK - 0.02;
   const buildingCaps = new Map<number, number | undefined>();
   const buildingCap = (buildingIndex: number): number | undefined => {
     if (!hasElevated) return undefined;
@@ -256,14 +257,16 @@ function buildRailElevation(map: CityMap): RailElevationModel {
       return withLandmark(x, z, baseY);
     },
     railYAt(railIndex, x, z) {
-      if (flatElevated.has(railIndex)) return elevatedYAt(x, z);
+      const flatY = flatElevated.get(railIndex);
+      if (flatY !== undefined) return withLandmark(x, z, flatY);
       const ramp = rampRails.get(railIndex);
       if (!ramp) return TRACK_Y;
       const arc = projectRailArc(map.rails[railIndex]!.points, ramp.cumLen, x, z);
       return withLandmark(x, z, rampTrackY(ramp, arc));
     },
     railYAtArc(railIndex, arc, x, z) {
-      if (flatElevated.has(railIndex)) return elevatedYAt(x, z);
+      const flatY = flatElevated.get(railIndex);
+      if (flatY !== undefined) return withLandmark(x, z, flatY);
       const ramp = rampRails.get(railIndex);
       if (!ramp) return TRACK_Y;
       return withLandmark(x, z, rampTrackY(ramp, arc));
@@ -296,6 +299,26 @@ export function cityRailElevation(map: CityMap): RailElevationModel {
   return model;
 }
 
+function densifyByHeight(segment: readonly Point2[], heightAt: (p: Point2) => number): Point2[] {
+  if (segment.length < 2) return [...segment];
+  const out: Point2[] = [segment[0]!];
+  for (let i = 0; i + 1 < segment.length; i++) {
+    const a = segment[i]!, b = segment[i + 1]!;
+    const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / RAMP_SAMPLE_STEP));
+    let prevStep = 0, prevY = heightAt(a);
+    const endY = heightAt(b);
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps, mid: Point2 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      const midY = heightAt(mid), remT = (s - prevStep) / (steps - prevStep);
+      if (Math.abs(midY - (prevY * (1 - remT) + endY * remT)) > 0.03) {
+        out.push(mid); prevStep = s; prevY = midY;
+      }
+    }
+    out.push(b);
+  }
+  return out;
+}
+
 /**
  * Computes a smooth elevation profile over a 2D rail corridor from the city's unified rail elevation model.
  * Returns undefined when the corridor runs at `baseY` everywhere.
@@ -313,8 +336,7 @@ export function railElevationProfile(
   let total = 0, elevHits = 0, groundHits = 0;
   for (let i = 0; i + 1 < points.length; i++) {
     const a = points[i]!, b = points[i + 1]!;
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const steps = Math.max(1, Math.ceil(len / CORRIDOR_SAMPLE_STEP));
+    const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / CORRIDOR_SAMPLE_STEP));
     for (let s = 0; s < steps; s++) {
       const t = (s + 0.5) / steps;
       total++;
@@ -328,53 +350,42 @@ export function railElevationProfile(
   const useLandmarks = options?.includeLandmarks !== false;
   const fullyElevated = groundHits === 0;
   const heightAt = (p: Point2): number => {
-    if (fullyElevated) return useLandmarks ? model.elevatedYAt(p[0], p[1]) : VIADUCT_TRACK_Y;
     const railY = model.nearestRailY(p[0], p[1], 10);
+    if (fullyElevated) {
+      const y = railY !== undefined && railY > TRACK_Y + 0.02 ? railY : VIADUCT_TRACK_Y;
+      const lm = useLandmarks ? model.elevatedYAt(p[0], p[1]) : y;
+      return lm > VIADUCT_TRACK_Y ? Math.max(y, lm) : y;
+    }
     if (railY === undefined || railY <= TRACK_Y + 0.02) return baseY;
     if (!useLandmarks) return railY;
     const lm = model.elevatedYAt(p[0], p[1]);
     return lm > VIADUCT_TRACK_Y ? Math.max(railY, lm) : railY;
   };
-
-  return {
-    heightAt,
-    densify(segment: readonly Point2[]): Point2[] {
-      if (segment.length < 2) return [...segment];
-      const out: Point2[] = [segment[0]!];
-      for (let i = 0; i + 1 < segment.length; i++) {
-        const a = segment[i]!, b = segment[i + 1]!;
-        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        const steps = Math.max(1, Math.ceil(len / RAMP_SAMPLE_STEP));
-        let prevStep = 0, prevY = heightAt(a);
-        const endY = heightAt(b);
-        for (let s = 1; s < steps; s++) {
-          const t = s / steps;
-          const mid: Point2 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-          const midY = heightAt(mid);
-          const remT = (s - prevStep) / (steps - prevStep);
-          const chordY = prevY * (1 - remT) + endY * remT;
-          if (Math.abs(midY - chordY) > 0.03) {
-            out.push(mid);
-            prevStep = s;
-            prevY = midY;
-          }
-        }
-        out.push(b);
-      }
-      return out;
-    },
-  };
+  return { heightAt, densify: (segment) => densifyByHeight(segment, heightAt) };
 }
 
-/**
- * Computes the unified elevation profile for a baked surface heavy-rail transit line.
- * Underground lines, buses, ferries and street trams remain at their own levels.
- */
-export function viaductProfile(cityId: string, line: ResolvedTransitLine, baseY: number): ViaductProfile | undefined {
-  if (line.underground || line.mode !== "train" || line.points.length < 2) {
-    return undefined;
+/** Unified elevation profile for baked surface or mixed-layer rail/metro lines; buses, ferries and trams stay flat. */
+export function viaductProfile(cityId: string, line: ResolvedTransitLine, baseY: number, undergroundY?: number): ViaductProfile | undefined {
+  if (line.underground || (line.mode !== "train" && line.mode !== "subway") || line.points.length < 2) return undefined;
+  const map = cityMap(cityId), layers = line.layers;
+  if (layers?.length && undergroundY !== undefined && layers.some((l) => l < 0)) {
+    const model = cityRailElevation(map), pts = line.points;
+    const heightAt = (p: Point2): number => {
+      let bestD = Infinity, bestLayer = 0;
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const hit = projectOnSegment(p, pts[i]!, pts[i + 1]!);
+        const layer = layers[Math.min(i + 1, layers.length - 1)] ?? 0;
+        if (hit.distance < bestD - 0.05 || (Math.abs(hit.distance - bestD) <= 0.05 && layer >= 0 && bestLayer < 0)) {
+          bestD = hit.distance; bestLayer = layer;
+        }
+      }
+      if (bestLayer < 0) return undergroundY;
+      const railY = model.nearestRailY(p[0], p[1], 10);
+      return railY !== undefined && railY > TRACK_Y + 0.02 ? railY : baseY;
+    };
+    return { heightAt, densify: (segment) => densifyByHeight(segment, heightAt) };
   }
-  return railElevationProfile(cityMap(cityId), line.points, baseY, { includeLandmarks: true });
+  return railElevationProfile(map, line.points, baseY, { includeLandmarks: true });
 }
 
 // Kept exported for spatial queries in callers/tests that project onto rail segments.

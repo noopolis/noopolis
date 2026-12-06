@@ -71,7 +71,7 @@ function rails(sink: GroundSink, map: CityMap, railIndices: readonly number[], p
   const elev = cityRailElevation(map);
   for (const idx of railIndices) {
     const rail: MapRail = map.rails[idx]!;
-    if (rail.kind === "metro" || rail.flags & WAY_TUNNEL || rail.points.length < 2) continue;
+    if ((rail.flags & WAY_TUNNEL) || rail.points.length < 2) continue;
     if (rail.kind !== "tram") {
       if (elev.isElevatedRail(idx)) {
         if (!elev.isRampRail(idx)) continue;
