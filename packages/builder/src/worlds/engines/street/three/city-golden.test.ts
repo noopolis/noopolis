@@ -36,9 +36,9 @@ const GOLDEN: Record<string, string | number> = {
   scene: "2f1f5db4f3795046",
   trains: "57c84a2de0f0ab15",
   // Updated for population/amsterdam-centre at 5,000 crowd members on real GVB lines:
-  // places cohorts on baked-map blocks/hubs, adds subway/ferry mode weights, sets detail_radius = 3 * foot_spacing.
-  sessionBytes: 1074022,
-  session: "1adfb0c19dd15123",
+  // baked-map blocks/hubs, subway/ferry mode weights, contact detail_radius, and staggered morning wake gates.
+  sessionBytes: 1075840,
+  session: "f40abf6e18091b44",
   tiles: 920,
   tileVertices: 4564023,
   tileHash: "71971c4b6360c4bd",
