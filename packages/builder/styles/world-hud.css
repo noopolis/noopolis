@@ -91,7 +91,7 @@
 [data-kpi="moving"] { --series: var(--series-3); }
 [data-kpi="staying"] { --series: var(--series-2); }
 [data-kpi="vehicles"] { --series: var(--series-1); }
-.world-kpis-crowd {
+.world-hud .world-card .world-kpis-crowd {
   margin: var(--space-2) 0 0; padding: 4px 8px;
   min-height: calc(2.7em + 10px);
   border: 1px solid var(--glass-line); border-radius: var(--radius-sm); background: var(--well);
@@ -99,7 +99,7 @@
   font-variant-numeric: tabular-nums;
   white-space: normal; overflow: visible; text-overflow: clip;
 }
-.world-kpis-crowd[hidden] { display: none !important; }
+.world-hud .world-card .world-kpis-crowd[hidden] { display: none !important; }
 .world-kpis-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-2); }
 .world-kpis-foot > span:first-child { flex: 1 1 0; min-width: 0; color: var(--ink-dim); font-size: var(--text-xs); line-height: var(--leading-tight); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .world-kpis-economy {
