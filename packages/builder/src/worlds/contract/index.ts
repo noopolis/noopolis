@@ -3,6 +3,7 @@ export type * from "./world-engine.ts";
 export { dressingOf, plainDressing, transportKindOf, transportName, word } from "./dressing.ts";
 export { runWorldContractTests, type WorldContractFixture, type WorldContractReport } from "./world-contract.ts";
 export { buildingLayout } from "../shared/layout/building-layout.ts";
+export { buildingLocator, indoorWalkLength } from "../shared/layout/live-anchors.ts";
 export { cityLayout, householdRole } from "../shared/layout/city-layout.ts";
 export { indoorTripFraction, streetClearancePath } from "../shared/layout/street-clearance-path.ts";
 export { anchorLiftTiming, tripIndoorFractions } from "../shared/layout/vertical-links.ts";

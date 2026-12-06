@@ -23,6 +23,7 @@ export type GuestFloor<F extends WalkFloor> = F & { guestArea(passage: WalkPassa
 // A walk along the stairs and halls of a building; a deck shift presents it shifted.
 export interface IndoorFoot {
   (progress: number, streetScale?: number): WalkPose;
+  legs?: readonly { span: number }[] | undefined;
   observed(at: Pose4, streetScale?: number, insideTrip?: boolean): WalkPose | undefined;
 }
 
@@ -43,7 +44,7 @@ export interface Placed {
   seated?: boolean;
   outside?: boolean;
 }
-export interface Offstage { offstage: true; at?: Point3; siteId?: string }
+export interface Offstage { offstage: true; at?: Point3; siteId?: string; door?: undefined }
 // Where a key puts an agent: a spot with its door and walk, or nowhere on stage.
 export type Anchor = Placed | Offstage;
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { emptySociety, teamFields, tickMinutes, type Person, type Society } from "@noopolis/model";
+import { emptySociety, physicalTravelTicks, teamFields, tickMinutes, type Person, type Society } from "@noopolis/model";
 import { addRoutines, type LiveWorld, type RoutineStreets } from "./live-routines.ts";
 
 const commuter = (trips: Person["trips"]): Society => {
@@ -36,4 +36,27 @@ test("a reachable trip runs on its street length; a trip off the streets keeps i
   const offstage: LiveWorld = { clock: { tick: "1s", sim_per_tick: "5m" } };
   addRoutines(commuter([{ ...trip, minutes: 30 }]), offstage, [], warnings);
   assert.equal(Object.values(offstage.routes ?? {})[0]?.travel_ticks, Math.ceil(30 / tickMinutes(offstage.clock)));
+});
+
+test("a same-building walk uses its indoor path length instead of failing as unreachable", () => {
+  const sharedBuilding: RoutineStreets = {
+    city: { residentScale: 1 },
+    locate: (place) => ({
+      at: [0, 0, 0],
+      siteId: "block-1",
+      inside: { id: "block-1", floor: place === "home" ? 0 : 1 },
+      indoor: () => Object.assign(
+        () => ({ at: [0, 0, 0] as [number, number, number], mode: "walk" as const, heading: 0, stride: 0, scale: 1, inside: { id: "block-1", floor: 0 } }),
+        { legs: [{ span: 20 }], observed: () => undefined },
+      ),
+    }),
+    router: () => null,
+  };
+  const world: LiveWorld = { clock: { tick: "1s", sim_per_tick: "5s" } };
+  const warnings: string[] = [];
+  addRoutines(commuter([{ ...trip, mode: "walk", minutes: 15 }]), world, [], warnings, {}, () => sharedBuilding);
+  assert.deepEqual(warnings, []);
+  const routes = Object.values(world.routes ?? {});
+  assert.equal(routes.length, 1);
+  assert.equal(routes[0]?.travel_ticks, physicalTravelTicks(20, "walk", 5, 1));
 });
