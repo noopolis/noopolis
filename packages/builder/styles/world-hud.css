@@ -33,7 +33,8 @@
   width: min(340px, calc(100% - 180px)); padding: var(--space-4); border-radius: var(--radius-lg);
 }
 .world-hud > .world-card { order: 0; }
-.world-hud > .street-follow { order: 1; }
+.world-hud > .street-follow,
+.world-hud > .street-follow-hint { order: 1; }
 .world-hud > .world-hud-actions { order: 2; }
 .world-hud > .city-toolbar { order: 3; }
 .editor-deck .world-hud .map-title.world-card,
@@ -216,6 +217,27 @@
 }
 .world-hud .street-follow-stop:hover { opacity: 1; background: var(--soft-hover); color: var(--ink-strong); }
 .world-hud .street-follow-stop .icon { width: 11px; height: 11px; opacity: 1; }
+.world-hud .street-follow-hint {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ink-soft);
+  font: var(--weight-medium) var(--text-xs) / 1 var(--sans, sans-serif);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  backdrop-filter: blur(12px) saturate(1.15);
+  transition: background .15s, color .15s;
+}
+.world-hud .street-follow-hint:hover { background: var(--soft-hover); color: var(--ink-strong); }
+.world-hud .street-follow-hint[hidden] { display: none !important; }
 .world-hud .city-locator { padding-inline: 10px 4px; }
 .world-hud .city-locator select { color: var(--ink-soft); }
 .world-hud .building-toolbar { position: static; display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -451,7 +473,7 @@
   padding-top: var(--space-3);
   border-top: 1px solid var(--glass-line);
 }
-.world-hud-footer:not(:has(.view-layers > button:not([hidden]), .floor-stepper:not([hidden]))) {
+.world-hud-footer:not(:has(.view-layers > button:not([hidden]), .floor-stepper:not([hidden]), .street-interior-close:not([hidden]))) {
   display: none;
 }
 .world-hud-view-row {
@@ -587,6 +609,32 @@
 .world-hud .floor-stepper select:hover {
   background: var(--soft-hover);
 }
+.world-hud .street-interior-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-sm);
+  background: var(--soft);
+  color: var(--ink-soft);
+  font: var(--weight-medium) var(--text-xs) / 1 var(--sans, sans-serif);
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.world-hud .street-interior-close:hover {
+  background: var(--soft-hover);
+  color: var(--ink-strong);
+}
+.world-hud .street-interior-close .icon {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.world-hud .street-interior-close[hidden] { display: none !important; }
 
 /* Camera bar at the bottom left: Fit, Zoom, Pan | Orbit, and gesture hint on one 38px baseline. */
 .map-stage:has(.orbit-pane) { --dock-gap: 20px; --camera-bar-height: 38px; }

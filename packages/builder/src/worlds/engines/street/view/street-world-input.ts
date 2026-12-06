@@ -10,7 +10,8 @@ import { bindStreetDrop } from "../../../shared/view/street-world-navigation.ts"
 import type { NavigatedDistrict } from "../../../shared/layout/street-site-navigation.ts";
 import type { StreetBuilding, StreetDistrict, StreetScene, StreetSite } from "../layout/street-scene.ts";
 import type { StreetOverlay } from "./city-floor-view.ts";
-import { pivotStreet, pivotStreetCenter } from "./street-pivot.ts";
+import { insideCutaway } from "./city-floor-view.ts";
+import { pivotStreetCenter } from "./street-pivot.ts";
 import type { Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
 
 const still = { x: 0, y: 0 };
@@ -38,6 +39,7 @@ export interface StreetWorldInputDeps {
   flight: { cancel(): void };
   tip: { showAt(x: number, y: number): void };
   live: {
+    readonly editingStreet: boolean;
     moveCamera(): void;
     roadTap(x: number, y: number): boolean;
     districtAt(x: number, y: number): string | null | undefined;
@@ -56,6 +58,7 @@ export interface StreetWorldInputDeps {
   setScope(id: string): void;
   go(id: string, personId?: string | null): boolean;
   open(id: string): void;
+  closeInterior(): boolean;
   up(): boolean;
   fit(): void;
   draw(): void;
@@ -70,24 +73,12 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): { zoom(delta: num
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   };
 
-  function zoom(delta: number, pivot?: WorldPoint, id?: string): void {
+  function zoom(delta: number, pivot?: WorldPoint): void {
     d.getTour()?.stop();
     const camera = d.getCamera();
     if (!camera) return;
     flight.cancel();
     const at = (!follow.active && pivot) || { x: camera.w / 2, y: camera.h / 2 };
-    const overlay = d.getOverlay(), target = d.getTarget();
-    const hit = !follow.active && delta > 0 && (id || live.districtAt(at.x, at.y) || placeAt(mesh, camera, at.x, at.y, overlay)
-      || (!target?.visit && visits.pick(camera, at.x, at.y)));
-    const building = hit ? buildings.get(hit) || places.get(hit)?.building || visits.get(hit) : undefined;
-    if (delta > 0 && building && (ui.cityTarget !== building.id || !ui.cityAnchor)) {
-      if (d.getLandmark()) d.setScope(project.id);
-      ui.cityTarget = building.id;
-      const pivotY = building.frame?.customLevels
-        ? levelHeightAt(building.frame.levels, d.floorIndex(building), building.frame.ceilings)
-        : building.shell.base + .4;
-      pivotStreet(camera, ui, [building.x, pivotY, building.z]);
-    }
     const next = ui.zoom + delta * (pivot ? 1 : ui.zoom);
     zoomAt(ui, Math.min(Math.max(3.2, 280 / camera.fit), Math.max(d.getWorldFit() * .5 / camera.fit, next)), camera, at);
     if (pivot) live.moveCamera();
@@ -138,8 +129,47 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): { zoom(delta: num
     if (neighborhood) return d.open(neighborhood);
     if (follow.pick(live.actorAt(x, y), d.inspectDriver, () => tip.showAt(x, y))) return;
     const overlay = d.getOverlay(), target = d.getTarget();
-    const id = placeAt(mesh, camera, x, y, overlay) ?? visits.pick(camera, x, y);
-    if (id && id !== target?.id) d.open(id);
+    const picked = placeAt(mesh, camera, x, y, overlay);
+    if (picked) {
+      if (picked !== overlay?.id && (picked !== target?.id || !overlay)) d.open(picked);
+    } else if (overlay && insideCutaway(buildings.get(overlay.id) ?? visits.get(overlay.id), overlay.inside.base, camera, x, y)) {
+      return;
+    } else if (overlay) {
+      d.closeInterior();
+    } else {
+      const visitId = visits.pick(camera, x, y);
+      if (visitId) d.open(visitId);
+    }
+  }, { signal });
+
+  function handleEscape(event: KeyboardEvent, fromWindow: boolean): void {
+    if (event.key !== "Escape" || event.defaultPrevented || live.editingStreet || ui.shelf) return;
+    if (fromWindow && event.target instanceof Node && pane.contains(event.target)) return;
+    if (fromWindow && !pane.isConnected) return;
+    const targetEl = event.target instanceof Element ? event.target : null;
+    if (targetEl?.closest("input,textarea")) return;
+    const dialog = targetEl?.closest("dialog");
+    if (dialog && !dialog.contains(pane)) return;
+    if (fromWindow) {
+      const openDialog = document.querySelector("dialog[open]");
+      if (openDialog && !openDialog.contains(pane)) return;
+    }
+    if (!d.closeInterior()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    space.focus({ preventScroll: true });
+  }
+  pane.addEventListener("keydown", (event) => handleEscape(event, false), { signal });
+  window.addEventListener("keydown", (event) => handleEscape(event, true), { signal });
+
+  space.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.target !== space) return;
+    const selectedId = ui.selected;
+    if (!selectedId || d.getOverlay()?.id === selectedId) return;
+    const building = buildings.get(selectedId) ?? places.get(selectedId)?.building;
+    if (!building || building.kind === "park") return;
+    event.preventDefault();
+    d.open(selectedId);
   }, { signal });
 
   bindStreetDrop(space, project, city, actions, classic, event => {

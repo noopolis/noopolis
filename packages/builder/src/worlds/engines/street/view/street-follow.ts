@@ -15,6 +15,7 @@ export interface FollowSteps {
   begin(): void;
   start(mark: FrameTarget): void;
   cancel(): void;
+  draw?: () => void;
   inspect?: (id: string) => void;
   signal: AbortSignal;
   dressing: WorldDressing;
@@ -34,7 +35,7 @@ const isVehicle = (actor: StreetActor): actor is StreetActor & TrackedVehicle =>
 
 // The camera consumes the same interpolated pose as the model, including on a vehicle or stairs.
 export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, project: Society, ui: StreetUi, live: TrackingSource,
-  { begin, start, cancel, inspect, signal, dressing }: FollowSteps): StreetFollow {
+  { begin, start, cancel, draw, inspect, signal, dressing }: FollowSteps): StreetFollow {
   const names = streetVehicleNames(project, dressing);
   const root = document.createElement("div");
   root.className = "street-follow";
@@ -59,17 +60,34 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
   const card = typeof pane.querySelector === "function" ? pane.querySelector(".world-hud > .world-card") : null;
   if (card) card.after(root);
   else finderButton.after(root);
+  const hintButton = document.createElement("button");
+  hintButton.type = "button";
+  hintButton.className = "street-follow-hint";
+  hintButton.dataset["followInterior"] = "";
+  hintButton.hidden = true;
+  root.after(hintButton);
   drawIcons(root);
   let selected: FollowEntry | undefined, followed: FollowEntry | undefined;
   let active = false, waiting = false, framed = false;
   let lastAt: readonly number[] | undefined;
+  let insidePlace: { id: string; floor: number } | undefined;
+
+  function syncHint(): void {
+    const show = active && !!followed && !!insidePlace && ui.cityTarget !== insidePlace.id;
+    hintButton.hidden = !show;
+    if (!show || !followed) return;
+    const text = followed.name + " is inside: show interior";
+    hintButton.textContent = text;
+    hintButton.setAttribute("aria-label", text);
+    hintButton.title = text;
+  }
 
   function describe(): void {
     const entry = active ? followed : selected;
     root.hidden = !entry;
     root.dataset["active"] = active ? "true" : "false";
     window.dispatchEvent(new CustomEvent("noopolis:follow-state", { detail: { id: active ? followed?.id ?? null : null } }));
-    if (!entry) return;
+    if (!entry) { syncHint(); return; }
     dot.hidden = !active;
     targetIcon.hidden = active;
     stopButton.hidden = !active;
@@ -90,12 +108,14 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
       mainButton.setAttribute("aria-pressed", "false");
       mainButton.title = text;
     }
+    syncHint();
   }
   function stop(): void {
     if (!active) return;
     active = waiting = framed = false;
     followed = undefined;
     lastAt = undefined;
+    insidePlace = undefined;
     cancel();
     delete pane.dataset["following"];
     describe();
@@ -107,23 +127,31 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     describe();
   }
   function sync(): boolean {
-    if (!active || !followed) return false;
+    if (!active || !followed) { syncHint(); return false; }
     const pose = live.trackingPose(followed);
     const absent = !pose?.at || !!pose.offstage;
     if (waiting !== absent) { waiting = absent; describe(); }
-    if (absent) { lastAt = undefined; return false; }
+    if (absent) {
+      lastAt = undefined;
+      insidePlace = undefined;
+      syncHint();
+      return false;
+    }
     const scale = pose.scale ?? pose.interiorScale ?? 1;
     const [x = 0, y = 0, z = 0] = pose.at ?? [], anchor = [x, y + .55 * scale, z];
     lastAt = pose.at ?? anchor;
     const inside = pose.inside;
-    const changed = ui.cityTarget !== (inside?.id ?? null) ||
+    insidePlace = inside;
+    const clearTarget = !!ui.cityTarget && ui.cityTarget !== inside?.id;
+    const changed = clearTarget ||
       (!!inside && (ui.cityFloorPlace !== inside.id || ui.cityFloor !== inside.floor)) ||
       !ui.cityAnchor?.every((v, i) => v === anchor[i]);
     if (changed) {
       ui.cityAnchor = anchor;
-      ui.cityTarget = inside?.id ?? null;
+      if (clearTarget) ui.cityTarget = null;
       if (inside) { ui.cityFloorPlace = inside.id; ui.cityFloor = inside.floor; }
     }
+    syncHint();
     if (!framed) {
       framed = true;
       start({ at: pose.at ?? anchor, anchor, span: 5.6 * scale });
@@ -153,6 +181,14 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     }
   }, { signal });
   stopButton.addEventListener("click", () => stop(), { signal });
+  hintButton.addEventListener("click", () => {
+    if (!active || !insidePlace) return;
+    ui.cityTarget = insidePlace.id;
+    ui.cityFloorPlace = insidePlace.id;
+    ui.cityFloor = insidePlace.floor;
+    syncHint();
+    draw?.();
+  }, { signal });
   window.addEventListener("noopolis:follow-agent", (event) => {
     const detail = (event as CustomEvent<{ id?: string | null; name?: string }>).detail;
     if (!detail?.id) {
@@ -163,11 +199,11 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     else follow({ id: detail.id, name: detail.name || detail.id, type: "agent" });
   }, { signal });
   pane.addEventListener("keydown", e => {
-    if (active && e.key === "Escape" && !(e.target instanceof Element && e.target.closest("dialog"))) {
+    if (active && !ui.cityTarget && e.key === "Escape" && !(e.target instanceof Element && e.target.closest("dialog"))) {
       e.preventDefault(); e.stopPropagation(); stop(); mainButton.focus({ preventScroll: true });
     }
   }, { signal });
-  signal.addEventListener("abort", () => { root.remove(); delete pane.dataset["following"]; }, { once: true });
+  signal.addEventListener("abort", () => { root.remove(); hintButton.remove(); delete pane.dataset["following"]; }, { once: true });
   function pick(actor: StreetActor | null, inspect: (id: string) => void, show: () => void): boolean {
     if (!actor) return false;
     if (isVehicle(actor)) {
