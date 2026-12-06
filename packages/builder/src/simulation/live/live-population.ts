@@ -38,39 +38,38 @@ function societyPlaces(project: Society): PopulationPlace[] {
   return out;
 }
 
-function largestWalkComponent(links: readonly unknown[][]): number[] {
-  const adjacency = new Map<number, number[]>();
-  const addEdge = (a: number, b: number): void => {
-    const list = adjacency.get(a);
-    if (list) list.push(b);
-    else adjacency.set(a, [b]);
-  };
+function largestWalkComponent(links: readonly unknown[][], nodeCount: number): number[] {
+  const adjacency: number[][] = Array.from({ length: nodeCount }, () => []);
+  const touched: number[] = [];
+  const hasEdge = new Uint8Array(nodeCount);
   for (const link of links) {
     const [from, to, section] = link;
     if (typeof from !== "number" || typeof to !== "number") continue;
+    if (from < 0 || from >= nodeCount || to < 0 || to >= nodeCount) continue;
     if (typeof section !== "string" || !section.startsWith("walk/")) continue;
-    addEdge(from, to);
-    addEdge(to, from);
+    adjacency[from]!.push(to);
+    adjacency[to]!.push(from);
+    if (!hasEdge[from]) { hasEdge[from] = 1; touched.push(from); }
+    if (!hasEdge[to]) { hasEdge[to] = 1; touched.push(to); }
   }
-  const visited = new Set<number>();
+  const visited = new Uint8Array(nodeCount);
+  const queue = new Int32Array(touched.length);
   let best: number[] = [];
-  for (const start of adjacency.keys()) {
-    if (visited.has(start)) continue;
-    const component: number[] = [];
-    const queue = [start];
-    visited.add(start);
-    for (let i = 0; i < queue.length; i++) {
-      const node = queue[i];
-      if (node === undefined) continue;
-      component.push(node);
-      for (const next of adjacency.get(node) ?? []) {
-        if (!visited.has(next)) {
-          visited.add(next);
-          queue.push(next);
+  for (const start of touched) {
+    if (visited[start]) continue;
+    let head = 0, tail = 0;
+    queue[tail++] = start;
+    visited[start] = 1;
+    while (head < tail) {
+      const node = queue[head++]!;
+      for (const next of adjacency[node]!) {
+        if (!visited[next]) {
+          visited[next] = 1;
+          queue[tail++] = next;
         }
       }
     }
-    if (component.length > best.length) best = component;
+    if (tail > best.length) best = Array.from(queue.subarray(0, tail));
   }
   return best;
 }
@@ -99,7 +98,7 @@ function bindPlaceWalkNodes(
   const nodes = nav && Array.isArray(nav.nodes) ? (nav.nodes as number[][]) : undefined;
   const links = nav?.links;
   if (!nodes?.length || !links?.length || !streets) return;
-  const component = largestWalkComponent(links);
+  const component = largestWalkComponent(links, nodes.length);
   if (!component.length) return;
   const used = new Set<number>();
   for (const place of Object.values(world.places ?? {})) {
@@ -144,7 +143,11 @@ function transitEndpointPlaces(world: LiveWorld): string[] {
   const out = new Set<string>();
   for (const route of Object.values(world.routes ?? {})) {
     const mode = typeof route.mode === "string" ? route.mode.toLowerCase() : "";
-    if (!mode || mode === "walk" || mode === "lift") continue;
+    if (mode === "lift") continue;
+    const ride = (route as { ride?: { line?: unknown } }).ride;
+    if (!ride || typeof ride !== "object" || "blocked" in ride) continue;
+    const line = typeof ride.line === "string" ? ride.line : "";
+    if (!line || line.startsWith("lift/") || world.services?.[line]?.mode === "lift") continue;
     if (route.from && world.places?.[route.from]) out.add(route.from);
     if (route.to && world.places?.[route.to]) out.add(route.to);
   }
@@ -233,9 +236,8 @@ export function installPopulationCohorts(
     world.navigation.foot_detail = compiled.footDetail;
     const spacing = typeof world.navigation["foot_spacing"] === "number" ? world.navigation["foot_spacing"] : 0;
     if (compiled.footDetail === "adaptive" && spacing > 0 && world.navigation.detail_radius === undefined) {
-      world.navigation.detail_radius = round3(Math.max(1.5, spacing * 4));
+      world.navigation.detail_radius = round3(spacing * 3);
     }
-    world.navigation.trip_detail ??= "everyone";
   }
   return true;
 }
