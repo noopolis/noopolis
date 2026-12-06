@@ -12,7 +12,7 @@ export const WALKER_FAR_FULL_PX = 2.5;
 export const WALKER_NEAR_FULL_PX = 5.0;
 
 // Constant screen diameters in CSS pixels (within the 2 to 4 px budget).
-export const CROWD_DOT_PX = 3.0;
+export const CROWD_DOT_PX = 3.4;
 export const NAMED_DOT_PX = 4.0;
 
 // Floats packed per far-walker dot instance: x, y, z, sizePx, r, g, b, alpha, shape, ring.
