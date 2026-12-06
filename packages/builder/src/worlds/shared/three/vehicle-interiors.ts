@@ -6,8 +6,9 @@ import type { Point } from "../layout/scene-camera.ts";
 import { robotSeatHeight } from "../layout/robot-measures.ts";
 import { finishTintedMesh } from "./robot-body-geometry.ts";
 import { chrome, cream, glass, profile, tyres, wheel, type Pair } from "./vehicle-parts.ts";
+import { atBusCanopy, openAtBus, openSirioTram, sirioTramCanopy } from "./florence-vehicles.ts";
 
-export type EnclosedVehicleModel = "car" | "bus" | "tram" | "train";
+export type EnclosedVehicleModel = "car" | "bus" | "tram" | "train" | "at-bus" | "sirio-tram";
 
 export interface VehicleSeat {
   readonly x: number;
@@ -45,10 +46,13 @@ const seatsByModel: Readonly<Record<EnclosedVehicleModel, readonly VehicleSeat[]
   bus: busSeats,
   tram: tramSeats,
   train: trainSeats,
+  "at-bus": busSeats,
+  "sirio-tram": tramSeats,
 };
 
 export function vehicleSeats(model: string): readonly VehicleSeat[] | undefined {
-  return model === "car" || model === "bus" || model === "tram" || model === "train" ? seatsByModel[model] : undefined;
+  return model === "car" || model === "bus" || model === "tram" || model === "train"
+    || model === "at-bus" || model === "sirio-tram" ? seatsByModel[model] : undefined;
 }
 
 // World position of a seated rider, matching trafficPoint's rotation convention.
@@ -181,6 +185,8 @@ function railcarCanopy(m: MeshSink, train: boolean): void {
   }
 }
 
+export { openAtBus, openSirioTram };
+
 export function vehicleCanopyMesh(model: EnclosedVehicleModel, mode: string): CityMesh {
   const train = mode === "train" || mode === "rail";
   const key = model === "tram" || model === "train" ? (train ? "train" : "tram") : model;
@@ -189,6 +195,8 @@ export function vehicleCanopyMesh(model: EnclosedVehicleModel, mode: string): Ci
     const sink = cityMesh();
     if (model === "car") carCanopy(sink);
     else if (model === "bus") busCanopy(sink);
+    else if (model === "at-bus") atBusCanopy(sink);
+    else if (model === "sirio-tram") sirioTramCanopy(sink);
     else railcarCanopy(sink, train);
     const radius = .22 + sink.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0);
     mesh = finishTintedMesh(sink, radius);

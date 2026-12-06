@@ -1,6 +1,7 @@
 // The mapped ways with the points a walker or driver would never notice dropped: curves keep their shape within a
 // small tolerance, and every point two ways share (a junction) stays, so the network keeps its connections.
 import type { CityMap, MapWay } from "./city-map-data.ts";
+import { WAY_ONEWAY } from "./city-map-format.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -76,4 +77,50 @@ export function mainNetwork(ways: readonly MapWay[], accept: (way: MapWay) => bo
   }
   const largest = [...sizes].sort((a, b) => b[1] - a[1])[0]?.[0];
   return new Set(admitted.filter((i) => find(key(ways[i]!.points[0]!)) === largest));
+}
+
+/** The ways (by index) of the largest strongly connected directed network among those `accept` admits,
+ *  respecting one-way restrictions so every point on them can both reach and return from every other. */
+export function strongNetwork(ways: readonly MapWay[], accept: (way: MapWay) => boolean): Set<number> {
+  const admitted = ways.flatMap((way, i) => accept(way) ? [i] : []);
+  const out = new Map<string, string[]>(), rev = new Map<string, string[]>();
+  const link = (graph: Map<string, string[]>, a: string, b: string): void => {
+    const list = graph.get(a);
+    if (list) list.push(b);
+    else graph.set(a, [b]);
+  };
+  for (const i of admitted) {
+    const way = ways[i]!, oneway = !!(way.flags & WAY_ONEWAY);
+    for (let j = 1; j < way.points.length; j++) {
+      const a = key(way.points[j - 1]!), b = key(way.points[j]!);
+      link(out, a, b); link(rev, b, a);
+      if (!oneway) { link(out, b, a); link(rev, a, b); }
+    }
+  }
+  const seen = new Set<string>(), order: string[] = [];
+  for (const start of out.keys()) {
+    if (seen.has(start)) continue;
+    seen.add(start);
+    const stack: [string, number][] = [[start, 0]];
+    while (stack.length) {
+      const top = stack.at(-1)!, nexts = out.get(top[0]);
+      if (nexts && top[1] < nexts.length) {
+        const next = nexts[top[1]++]!;
+        if (!seen.has(next)) { seen.add(next); stack.push([next, 0]); }
+      } else { order.push(top[0]); stack.pop(); }
+    }
+  }
+  const visited = new Set<string>();
+  let largest = new Set<string>();
+  for (let k = order.length - 1; k >= 0; k--) {
+    const root = order[k]!;
+    if (visited.has(root)) continue;
+    const component = new Set<string>([root]);
+    visited.add(root);
+    const stack = [root];
+    while (stack.length) for (const prev of rev.get(stack.pop()!) ?? [])
+      if (!visited.has(prev)) { visited.add(prev); component.add(prev); stack.push(prev); }
+    if (component.size > largest.size) largest = component;
+  }
+  return new Set(admitted.filter((i) => ways[i]!.points.every((p) => largest.has(key(p)))));
 }

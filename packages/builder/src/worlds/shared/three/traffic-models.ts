@@ -11,7 +11,11 @@ import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
 import type { TransportKindId, VehicleModel } from "@noopolis/model";
 import { chrome, cream, glass, horse, plank, profile, strip, timber, tyres, wheel, type Pair } from "./vehicle-parts.ts";
 import { carriage, oxWagon } from "./period-vehicles.ts";
-import { openBus, openCar, openRailcar, vehicleCanopyMesh, vehicleSeats, vehicleSeatWorld, type EnclosedVehicleModel } from "./vehicle-interiors.ts";
+import { atBus, sirioTram } from "./florence-vehicles.ts";
+import {
+  openAtBus, openBus, openCar, openRailcar, openSirioTram, vehicleCanopyMesh, vehicleSeats, vehicleSeatWorld,
+  type EnclosedVehicleModel,
+} from "./vehicle-interiors.ts";
 
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
 const carColors = ["#e5805e", "#79a899", "#d2a45b", "#80a6b4", "#bc7c80", "#72988b", "#d6b884", "#8694ad", "#9db8ad"];
@@ -246,6 +250,7 @@ function boat(m: MeshSink, roman: boolean): void {
 
 const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> = { car, bus, tram: railcar, train: railcar, bicycle: cycle,
   robot, cart, boat: (m) => { boat(m, false); }, sailboat: (m) => { boat(m, true); }, carriage,
+  "at-bus": (m) => { atBus(m); }, "sirio-tram": (m) => { sirioTram(m); },
   "ox-wagon": (m, { mode }) => { oxWagon(m, mode === "train" || mode === "rail"); },
   horse(m: MeshSink, style: Style): void { horse(m, 0); if (!style.bare) robot(m, style, -.10, .93, true); } };
 
@@ -254,12 +259,14 @@ const openBuild: Readonly<Record<EnclosedVehicleModel, (m: MeshSink, style: Styl
   bus: (m) => openBus(m),
   tram: (m) => openRailcar(m, false),
   train: (m, { mode }) => openRailcar(m, mode === "train" || mode === "rail"),
+  "at-bus": (m) => openAtBus(m),
+  "sirio-tram": (m) => openSirioTram(m),
 };
 
 const isEnclosed = (model: DrawnModel): model is EnclosedVehicleModel =>
-  model === "car" || model === "bus" || model === "tram" || model === "train";
-const isTransit = (model: DrawnModel): model is "bus" | "tram" | "train" =>
-  model === "bus" || model === "tram" || model === "train";
+  model === "car" || model === "bus" || model === "tram" || model === "train" || model === "at-bus" || model === "sirio-tram";
+const isTransit = (model: DrawnModel): model is "bus" | "tram" | "train" | "at-bus" | "sirio-tram" =>
+  model === "bus" || model === "tram" || model === "train" || model === "at-bus" || model === "sirio-tram";
 
 function seatedRobotMesh(hardware: RobotHardware): CityMesh {
   const key = ["robot/seated", hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0].join("/");

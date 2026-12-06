@@ -18,14 +18,16 @@ import type { SceneryTrain } from "./street-router-types.ts";
 export function passingTrains(map: CityMap): SceneryTrain[] {
   const config = cityById(map.city).definition.transport.trains, projection = cityById(map.city).projection;
   if (!config) return [];
-  const [westOf] = projection.point(config.from), [eastOf] = projection.point(config.to), { count, rotations } = config;
+  const { count, rotations } = config;
   const runs = simplifyRuns(map.rails.filter((rail) => rail.kind === "rail" && !(rail.flags & (WAY_TUNNEL | WAY_SIDING))).map((rail) => rail.points), .2);
   const track = new StreetGraph(false, ["train"]);
   for (const run of runs) for (let i = 1; i < run.length; i++)
     track.link([run[i - 1]![0], TRACK_Y, run[i - 1]![1]], [run[i]![0], TRACK_Y, run[i]![1]], "rail");
   const ends = [...track.nodes.values()].filter((node) => node.out.size === 1).map((node) => node.at);
-  const west = ends.filter((p) => p[0] < westOf).sort((a, b) => a[0] - b[0]), east = ends.filter((p) => p[0] > eastOf).sort((a, b) => b[0] - a[0]);
   const station = map.buildings.find(grandStation)?.centre;
+  if (config.terminus) return terminusTrains(track, ends, projection.point(config.from), projection.point(config.to), count, config.headway, rotations);
+  const [westOf] = projection.point(config.from), [eastOf] = projection.point(config.to);
+  const west = ends.filter((p) => p[0] < westOf).sort((a, b) => a[0] - b[0]), east = ends.filter((p) => p[0] > eastOf).sort((a, b) => b[0] - a[0]);
   const trains: SceneryTrain[] = [], used = new Set<Point3>();
   for (const from of west) for (const to of east) {
     if (trains.length >= count || used.has(from) || used.has(to)) continue;
@@ -39,6 +41,35 @@ export function passingTrains(map: CityMap): SceneryTrain[] {
       stop: station ? nearestDistance(path.atDistance, path.length, station) : path.length / 2, unit: CITY_UNIT,
       // Tracks start their timetables apart so the trains do not all meet at the station.
       headway: config.headway + n * 7 });
+  }
+  return trains;
+}
+
+// Dead-end terminus routes (Firenze SMN): each route enters from an outer throat end near `from` and runs into a
+// distinct platform buffer stop near `to`, then reverses back out along the same track after dwelling.
+function terminusTrains(track: StreetGraph, ends: readonly Point3[], fromRef: readonly [number, number], toRef: readonly [number, number],
+  count: number, headway: number, rotations: readonly (readonly RailService[])[]): SceneryTrain[] {
+  const dist = (p: Point3, ref: readonly [number, number]): number => Math.hypot(p[0] - ref[0], p[2] - ref[1]);
+  const buffers = ends.filter((p) => dist(p, toRef) < 95).sort((a, b) => dist(a, toRef) - dist(b, toRef));
+  const throats = ends.filter((p) => dist(p, toRef) >= 95).sort((a, b) => dist(a, fromRef) - dist(b, fromRef));
+  const trains: SceneryTrain[] = [], usedBuffers: Point3[] = [];
+  for (const buffer of buffers) {
+    if (trains.length >= count) break;
+    // Spread trains across distinct platforms rather than crowding adjacent rails.
+    if (usedBuffers.some((b) => Math.hypot(b[0] - buffer[0], b[2] - buffer[2]) < 3.5)) continue;
+    let chosen: ReturnType<typeof sampledPath> | null = null;
+    for (const throat of throats) {
+      const legs = track.paths(throat).to(buffer);
+      const path = legs && legs.length > 1 ? sampledPath(legs.map((edge) => ({ ...edge, mode: "train" }))) : null;
+      if (path && path.length >= 130 && (!chosen || path.length > chosen.length)) chosen = path;
+    }
+    if (!chosen) continue;
+    usedBuffers.push(buffer);
+    const n = trains.length;
+    trains.push({
+      id: "scenery/train/" + n, mode: "train", path: chosen, services: rotations[n % rotations.length]!, reverse: false,
+      stop: Math.max(BRAKE, chosen.length - 2), unit: CITY_UNIT, headway: headway + n * 11, terminus: true,
+    });
   }
   return trains;
 }
@@ -59,6 +90,18 @@ export function departureAt(train: SceneryTrain, tick: number): { number: number
  */
 export function runFront(train: SceneryTrain, length: number, time: number): number | null {
   if (time < 0) return null;
+  if (train.terminus) {
+    const stopAt = Math.min(train.path.length - 1.5, train.stop);
+    const brakeDist = Math.min(BRAKE, Math.max(10, stopAt)), brake = CRUISE * CRUISE / (2 * brakeDist);
+    const slow = 2 * brakeDist / CRUISE, arrive = (stopAt - brakeDist) / CRUISE;
+    let front: number;
+    if (time < arrive) front = time * CRUISE;
+    else if (time < arrive + slow) { const t = time - arrive; front = stopAt - brakeDist + CRUISE * t - brake * t * t / 2; }
+    else if (time < arrive + slow + DWELL) front = stopAt;
+    else if (time < arrive + 2 * slow + DWELL) { const t = time - arrive - slow - DWELL; front = stopAt - brake * t * t / 2; }
+    else front = stopAt - brakeDist - CRUISE * (time - arrive - 2 * slow - DWELL);
+    return front <= 0 ? null : front;
+  }
   const stopAt = Math.max(BRAKE, (train.reverse ? train.path.length - train.stop : train.stop) + length / 2);
   const brake = CRUISE * CRUISE / (2 * BRAKE), slow = 2 * BRAKE / CRUISE, arrive = (stopAt - BRAKE) / CRUISE;
   let front: number;
