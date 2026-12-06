@@ -2,7 +2,7 @@
 // the session input the builder prepares, and the frames the scene draws.
 import type { CompiledCrowdGroup, WeatherReading, ResolvedCorridorTable, RoadChange, TransitLineSpec } from "@noopolis/model";
 import type {
-  LiveAgentVitals, LiveEconomySummary, SessionTransitHubMeta, SessionTransitLineMeta,
+  LiveAgentSentiment, LiveAgentVitals, LiveEconomySummary, SessionTransitHubMeta, SessionTransitLineMeta,
 } from "../../worlds/contract/index.ts";
 
 // x, y, z and heading.
@@ -99,6 +99,7 @@ export interface LiveFrame {
   renderTick?: number;
   rainTime?: number;
   vitals?: Readonly<Record<string, LiveAgentVitals>> | undefined;
+  sentiments?: Readonly<Record<string, LiveAgentSentiment>> | undefined;
   economy?: LiveEconomySummary | undefined;
 }
 

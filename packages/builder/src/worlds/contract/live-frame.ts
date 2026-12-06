@@ -1,6 +1,7 @@
 // A live frame is the whole input of a preview picture. Nothing here keeps time or draws chance.
 import type { WeatherReading } from "@noopolis/model";
 import { liveWeather } from "./live-weather.ts";
+import { isAgentSentiment, type LiveAgentSentiment } from "./live-sentiment.ts";
 import type { Pose4, WalkPose } from "../shared/layout/indoor-walk.ts";
 import type { Point3 } from "../shared/layout/street-turns.ts";
 import type { Located, Placed, Anchor } from "../shared/layout/live-anchor-types.ts";
@@ -79,6 +80,7 @@ export interface NormalizedLiveFrame {
   weather: LiveWeather | null;
   vitals?: Readonly<Record<string, LiveAgentVitals>> | undefined;
   economy?: LiveEconomySummary | undefined;
+  sentiments?: Readonly<Record<string, LiveAgentSentiment>> | undefined;
 }
 
 function liveAgent(a: Fields, id: string, physicalWalk: boolean): LiveAgent {
@@ -134,6 +136,30 @@ function normalizeVitals(raw: unknown): Readonly<Record<string, LiveAgentVitals>
   return any ? out : undefined;
 }
 
+const normalizedSentiments = new WeakMap<object, Readonly<Record<string, LiveAgentSentiment>> | undefined>();
+function normalizeSentiments(raw: unknown): Readonly<Record<string, LiveAgentSentiment>> | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  if (normalizedSentiments.has(raw)) return normalizedSentiments.get(raw);
+  const out: Record<string, LiveAgentSentiment> = {};
+  let any = false;
+  for (const [key, value] of Object.entries(raw)) {
+    const s = fields(value);
+    if (!isAgentSentiment(s.sentiment) || typeof s.visible !== "boolean") continue;
+    const intensity = s.intensity === "strong" ? "strong" : "moderate";
+    out[key] = {
+      sentiment: s.sentiment,
+      visible: s.visible,
+      changedAtTick: num(s.changedAtTick) ? s.changedAtTick : 0,
+      untilTick: num(s.untilTick) ? s.untilTick : 0,
+      intensity,
+      reason: text(s.reason) ?? "",
+    };
+    any = true;
+  }
+  normalizedSentiments.set(raw, any ? out : undefined);
+  return any ? out : undefined;
+}
+
 function normalizeEconomy(raw: unknown): LiveEconomySummary | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const e = fields(raw);
@@ -162,6 +188,7 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
   const w = frame.weather && typeof frame.weather === "object" ? fields(frame.weather) : null;
   const daylight = fields(frame.daylight);
   const vitals = normalizeVitals(frame.vitals);
+  const sentiments = normalizeSentiments(frame.sentiments);
   const economy = normalizeEconomy(frame.economy);
   const rawCrowd = frame.crowd && typeof frame.crowd === "object" ? fields(frame.crowd) : undefined;
   const crowd = rawCrowd && num(rawCrowd.travelling) && rawCrowd.at && typeof rawCrowd.at === "object"
@@ -184,6 +211,7 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
       ? { daylight: { minute: wrap(daylight.minute, 1440), light: unit(daylight.light), phase: daylight.phase } } : {}),
     weather: w && liveWeather(w),
     ...(vitals ? { vitals } : {}),
+    ...(sentiments ? { sentiments } : {}),
     ...(economy ? { economy } : {}),
   };
 }

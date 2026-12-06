@@ -36,4 +36,5 @@ export { behaviors } from "./behaviors.ts";
 export { populations } from "./populations.ts";
 export { blueprints, layouts } from "./layouts.ts";
 export * from "./live-frame.ts";
+export * from "./live-sentiment.ts";
 export { finishSteps, inOneStep, type Steps, type WorkSteps } from "./steps.ts";
