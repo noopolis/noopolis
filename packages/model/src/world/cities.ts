@@ -48,7 +48,7 @@ const typologyWhen = z.strictObject({
   uses: z.array(z.string().min(1)).optional(),
   districts: z.array(slug).optional(),
 });
-export const homePrograms = ["narrow-house", "flats", "palazzo", "tower-house", "row-house", "palazzina"] as const;
+export const homePrograms = ["narrow-house", "flats", "palazzo", "tower-house", "row-house", "palazzina", "domus", "insula"] as const;
 export const roofStyles = ["flat", "gabled", "hipped", "berliner-dach", "mansard"] as const;
 export type RoofStyle = typeof roofStyles[number];
 export const typologySchema = z.strictObject({
@@ -135,6 +135,7 @@ export const cityDefinitionSchema = z.strictObject({
   skin: slug,
   behavior: slug,
   climate: slug,
+  historical: z.boolean().optional(),
   timeZone: ianaTimeZone.optional(),
   map: z.strictObject({
     origin: latLon,
