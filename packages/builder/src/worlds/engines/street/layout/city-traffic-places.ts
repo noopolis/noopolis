@@ -1,5 +1,6 @@
 // Extracts destination parking places (OSM garages, surface parking lots, street bays), peripheral
 // delivery depots, and taxi ranks from a baked CityMap, snapped onto the strongly connected road network.
+import { insideRing } from "@noopolis/model";
 import type { CityMap, MapWay } from "./city-map-data.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
 import { ringArea, ringCentre } from "./city-map-plane.ts";
@@ -42,7 +43,42 @@ function segHeading(ways: readonly MapWay[], way: number, segment: number): numb
   return Math.atan2(b[1] - a[1], b[0] - a[0]);
 }
 
+/** Returns true when `(x, z)` lies inside any drawn building polygon of `map` (excluding courtyards/holes). */
+export function pointInBuilding(map: CityMap, x: number, z: number): boolean {
+  for (const b of map.buildingsNear(x, z, 0.25)) {
+    if (b.hidden || b.outline) continue;
+    const outer = b.rings[0];
+    if (!outer?.length || !insideRing([x, z], outer)) continue;
+    let inHole = false;
+    for (let h = 1; h < b.rings.length; h++) {
+      if (insideRing([x, z], b.rings[h]!)) { inHole = true; break; }
+    }
+    if (!inHole) return true;
+  }
+  return false;
+}
+
+/** Returns true when a vehicle footprint centered at `(x, z)` with `heading` does not intersect any building. */
+export function spotClearOfBuildings(
+  map: CityMap,
+  x: number,
+  z: number,
+  heading: number,
+  halfLen = 1.0,
+  halfWidth = 0.48,
+): boolean {
+  if (pointInBuilding(map, x, z)) return false;
+  const c = Math.cos(heading), s = Math.sin(heading);
+  for (const dl of [-halfLen, halfLen]) {
+    for (const dw of [-halfWidth, halfWidth]) {
+      if (pointInBuilding(map, x + c * dl - s * dw, z + s * dl + c * dw)) return false;
+    }
+  }
+  return true;
+}
+
 function makeCurbSpots(
+  map: CityMap,
   center: Point2,
   heading: number,
   count: number,
@@ -56,23 +92,28 @@ function makeCurbSpots(
   const out: [number, number, number, number][] = [];
   const visible = Math.min(count, 8);
   const half = (visible - 1) / 2;
+  const laterals = [lateral, lateral * 0.55, -lateral, 0];
   for (let i = 0; i < visible; i++) {
     const along = (i - half) * spread;
-    out.push([
-      round3(center[0] + dx * along + nx * lateral),
-      ROAD_Y,
-      round3(center[1] + dz * along + nz * lateral),
-      round3(heading),
-    ]);
+    for (const lat of laterals) {
+      const sx = round3(center[0] + dx * along + nx * lat);
+      const sz = round3(center[1] + dz * along + nz * lat);
+      if (spotClearOfBuildings(map, sx, sz, heading)) {
+        out.push([sx, ROAD_Y, sz, round3(heading)]);
+        break;
+      }
+    }
   }
   return out;
 }
 
 function makeLotSpots(
+  map: CityMap,
   center: Point2,
   heading: number,
   count: number,
   driveSide: DriveSide,
+  lotRing?: readonly Point2[],
 ): [number, number, number, number][] {
   const dx = Math.cos(heading), dz = Math.sin(heading);
   const side = driveSide === "left" ? -1 : 1;
@@ -80,17 +121,29 @@ function makeLotSpots(
   const visible = Math.min(count, 8);
   const cols = Math.min(4, visible);
   const out: [number, number, number, number][] = [];
-  for (let i = 0; i < visible; i++) {
-    const col = i % cols, row = Math.floor(i / cols);
-    const along = (col - (cols - 1) / 2) * 1.9;
-    const across = (row + 0.75) * 1.15;
-    out.push([
-      round3(center[0] + dx * along + nx * across),
-      ROAD_Y,
-      round3(center[1] + dz * along + nz * across),
-      round3(heading),
-    ]);
+  const tryGrid = (orig: Point2, flip: number): void => {
+    for (let i = 0; i < visible && out.length < visible; i++) {
+      const col = i % cols, row = Math.floor(i / cols);
+      const along = (col - (cols - 1) / 2) * 2.1;
+      const across = (row + 0.75) * 1.25 * flip;
+      const sx = round3(orig[0] + dx * along + nx * across);
+      const sz = round3(orig[1] + dz * along + nz * across);
+      if (lotRing && !insideRing([sx, sz], lotRing)) continue;
+      if (!spotClearOfBuildings(map, sx, sz, heading)) continue;
+      if (out.some((p) => Math.hypot(p[0] - sx, p[2] - sz) < 1.6)) continue;
+      out.push([sx, ROAD_Y, sz, round3(heading)]);
+    }
+  };
+  if (lotRing) {
+    const lotCenter = ringCentre(lotRing);
+    tryGrid(lotCenter, 1);
+    if (out.length < visible) tryGrid(lotCenter, -1);
   }
+  if (!out.length) {
+    tryGrid(center, 1);
+    if (out.length < Math.min(2, visible)) tryGrid(center, -1);
+  }
+  if (!out.length) return makeCurbSpots(map, center, heading, visible, driveSide, 2.1, 0.72);
   return out;
 }
 
@@ -143,7 +196,7 @@ export function extractTrafficPlaces(
       heading: snapped.heading,
       capacity: cap,
       classes: ["parking", "loading"],
-      spots: makeLotSpots(snapped.at, snapped.heading, cap, profile.driveSide),
+      spots: makeLotSpots(map, snapped.at, snapped.heading, cap, profile.driveSide),
     });
   }
 
@@ -166,7 +219,7 @@ export function extractTrafficPlaces(
       heading: snapped.heading,
       capacity: cap,
       classes: ["parking", "loading"],
-      spots: makeLotSpots(snapped.at, snapped.heading, cap, profile.driveSide),
+      spots: makeLotSpots(map, snapped.at, snapped.heading, cap, profile.driveSide, c.rings[0]),
     });
   }
 
@@ -189,7 +242,7 @@ export function extractTrafficPlaces(
       heading: snapped.heading,
       capacity: cap,
       classes: ["parking", "loading"],
-      spots: makeCurbSpots(snapped.at, snapped.heading, cap, profile.driveSide),
+      spots: makeCurbSpots(map, snapped.at, snapped.heading, cap, profile.driveSide),
     });
   }
 
@@ -217,8 +270,8 @@ export function extractTrafficPlaces(
       at: snapped.at,
       heading: snapped.heading,
       capacity: Math.max(8, profile.vanCount),
-      classes: ["depot", "parking"],
-      spots: makeLotSpots(snapped.at, snapped.heading, 6, profile.driveSide),
+      classes: ["depot", "loading"],
+      spots: makeLotSpots(map, snapped.at, snapped.heading, 6, profile.driveSide),
     });
   }
 
@@ -247,8 +300,8 @@ export function extractTrafficPlaces(
       at: snapped.at,
       heading: snapped.heading,
       capacity: cap,
-      classes: ["taxi_rank", "parking"],
-      spots: makeCurbSpots(snapped.at, snapped.heading, Math.min(cap, 6), profile.driveSide, 2.0, 0.72),
+      classes: ["taxi_rank"],
+      spots: makeCurbSpots(map, snapped.at, snapped.heading, Math.min(cap, 6), profile.driveSide, 2.0, 0.72),
     });
   }
 

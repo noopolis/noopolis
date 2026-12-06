@@ -12,7 +12,7 @@ import { keepJoiningEdges, prunedGraph } from "./city-map-prune.ts";
 import { simplifiedWays, strongNetwork } from "./city-map-simplify.ts";
 import type { City } from "./city-registry.ts";
 import { resolveCityTrafficProfile, type CityTrafficProfile } from "./city-traffic-config.ts";
-import { extractTrafficPlaces, type TrafficPlace, type TrafficPlaceKind } from "./city-traffic-places.ts";
+import { extractTrafficPlaces, pointInBuilding, type TrafficPlace, type TrafficPlaceKind } from "./city-traffic-places.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 export type { TrafficPlace, TrafficPlaceKind };
@@ -36,6 +36,7 @@ export interface TrafficSignalSpec {
   readonly id: string;
   readonly node: number;
   readonly at: Point3;
+  readonly poleAt: Point3;
   readonly heading: number;
   readonly cycleTicks: number;
   readonly openTicks: number;
@@ -69,7 +70,6 @@ const ptKey = (p: Point2 | Point3): string => {
 };
 const round3 = (n: number): number => Math.round(n * 1000) / 1000;
 const atRoad = ([x, z]: Point2): Point3 => [round3(x), ROAD_Y, round3(z)];
-const dist2 = (a: Point2, b: Point2): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const sameClasses = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((c, i) => c === b[i]);
 
@@ -251,32 +251,65 @@ export function buildCityRoadTrafficPlan(
     if (link.section.startsWith("rm/")) { onMain[link.from] = 1; onMain[link.to] = 1; }
   }
 
+  // Spatial grid over non-terminal road nodes so OSM signal/crossing matching is O(furniture) instead of O(furniture * nodes).
+  const CELL = 10;
+  const cellKey = (cx: number, cz: number): number => (cx + 4096) * 8192 + (cz + 4096);
+  const nodeGrid = new Map<number, TrafficRoadNode[]>();
+  for (const node of nodes) {
+    if (terminalKeys.has(ptKey(node.at))) continue;
+    const k = cellKey(Math.floor(node.at[0] / CELL), Math.floor(node.at[2] / CELL));
+    let list = nodeGrid.get(k); if (!list) nodeGrid.set(k, (list = []));
+    list.push(node);
+  }
+  const nearestRoadNode = (fx: number, fz: number, maxDist: number, skip: ReadonlySet<number>): number => {
+    const cx = Math.floor(fx / CELL), cz = Math.floor(fz / CELL);
+    let bestNode = -1, bestD2 = maxDist * maxDist;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const bucket = nodeGrid.get(cellKey(cx + dx, cz + dz));
+        if (!bucket) continue;
+        for (const node of bucket) {
+          if (skip.has(node.index)) continue;
+          const d2 = (fx - node.at[0]) ** 2 + (fz - node.at[2]) ** 2;
+          if (d2 < bestD2 || (d2 === bestD2 && (bestNode < 0 || node.index < bestNode))) { bestD2 = d2; bestNode = node.index; }
+        }
+      }
+    }
+    return bestNode;
+  };
+
   // Real OSM traffic signals matched to pruned road nodes (deduplicated per junction).
   const signals: TrafficSignalSpec[] = [];
   const signalledNodes = new Set<number>();
   for (const furn of map.furniture) {
     if (furn.kind !== "signals") continue;
-    let bestNode = -1, bestDist = 5.5;
-    for (const node of nodes) {
-      if (signalledNodes.has(node.index) || terminalKeys.has(ptKey(node.at))) continue;
-      const d = dist2(furn.at, [node.at[0], node.at[2]]);
-      if (d < bestDist) { bestDist = d; bestNode = node.index; }
-    }
+    const bestNode = nearestRoadNode(furn.at[0], furn.at[1], 5.5, signalledNodes);
     if (bestNode < 0) continue;
     const chosen = nodes[bestNode]!;
-    if (signals.some((s) => Math.hypot(s.at[0] - chosen.at[0], s.at[2] - chosen.at[2]) < 9.0)) continue;
+    if (signals.some((s) => (s.at[0] - chosen.at[0]) ** 2 + (s.at[2] - chosen.at[2]) ** 2 < 81)) continue;
     signalledNodes.add(bestNode);
     const cycleTicks = onMain[bestNode] ? profile.signalCycleTicks : Math.max(10, profile.signalCycleTicks - 2);
     const openTicks = Math.max(4, Math.min(cycleTicks - 3, Math.round(cycleTicks * (profile.signalOpenTicks / profile.signalCycleTicks))));
     const wave = Math.abs(Math.round((chosen.at[0] + chosen.at[2]) * 0.25)) % cycleTicks;
+    const side = profile.driveSide === "left" ? -1 : 1;
+    const roadHit = roadIndex.nearest([chosen.at[0], chosen.at[2]]);
+    const halfW = roadHit ? Math.max(2.1, (ways[roadHit.way]?.width ?? 5) * 0.5) : 2.3;
+    const ux = Math.cos(chosen.heading), uz = Math.sin(chosen.heading);
+    const nx = -uz * side, nz = ux * side;
+    let poleAt: Point3 = chosen.at;
+    const poleCandidates: [number, number][] = [
+      [0, halfW + 0.45], [0, halfW + 0.9], [0, -(halfW + 0.45)], [0, -(halfW + 0.9)],
+      [-1.4, halfW + 0.3], [1.4, halfW + 0.3], [-1.4, -(halfW + 0.3)], [1.4, -(halfW + 0.3)],
+      [0, 1.85], [0, -1.85], [-1.6, 1.5], [1.6, 1.5], [-1.6, -1.5], [1.6, -1.5],
+    ];
+    for (const [along, lat] of poleCandidates) {
+      const px = round3(chosen.at[0] + ux * along + nx * lat);
+      const pz = round3(chosen.at[2] + uz * along + nz * lat);
+      if (!pointInBuilding(map, px, pz)) { poleAt = [px, ROAD_Y, pz]; break; }
+    }
     signals.push({
-      id: `signal-${signals.length}`,
-      node: bestNode,
-      at: chosen.at,
-      heading: chosen.heading,
-      cycleTicks,
-      openTicks,
-      offsetTicks: wave,
+      id: `signal-${signals.length}`, node: bestNode, at: chosen.at, poleAt,
+      heading: chosen.heading, cycleTicks, openTicks, offsetTicks: wave,
     });
     if (signals.length >= 40) break;
   }
@@ -286,15 +319,10 @@ export function buildCityRoadTrafficPlan(
   const crossedNodes = new Set<number>();
   for (const furn of map.furniture) {
     if (furn.kind !== "crossing") continue;
-    let bestNode = -1, bestDist = 5.0;
-    for (const node of nodes) {
-      if (crossedNodes.has(node.index) || terminalKeys.has(ptKey(node.at))) continue;
-      const d = dist2(furn.at, [node.at[0], node.at[2]]);
-      if (d < bestDist) { bestDist = d; bestNode = node.index; }
-    }
+    const bestNode = nearestRoadNode(furn.at[0], furn.at[1], 5.0, crossedNodes);
     if (bestNode < 0) continue;
     const chosen = nodes[bestNode]!;
-    if (crossings.some((c) => Math.hypot(c.at[0] - chosen.at[0], c.at[2] - chosen.at[2]) < 8.0)) continue;
+    if (crossings.some((c) => (c.at[0] - chosen.at[0]) ** 2 + (c.at[2] - chosen.at[2]) ** 2 < 64)) continue;
     crossedNodes.add(bestNode);
     crossings.push({ node: bestNode, at: chosen.at });
     if (crossings.length >= 56) break;
@@ -336,4 +364,28 @@ export function buildCityRoadTrafficPlan(
   };
   byKey.set(cacheKey, plan);
   return plan;
+}
+
+/** Returns indices of the largest mutually-reachable (strongly connected) road component. */
+export function mainRoadComponent(links: readonly TrafficRoadLink[], nodeCount: number): Set<number> {
+  const out = new Map<number, number[]>(), inc = new Map<number, number[]>();
+  for (const { from, to } of links) {
+    let o = out.get(from); if (!o) out.set(from, (o = [])); o.push(to);
+    let i = inc.get(to); if (!i) inc.set(to, (i = [])); i.push(from);
+  }
+  const reach = (adj: Map<number, number[]>, start: number): Set<number> => {
+    const seen = new Set<number>([start]), q = [start];
+    for (let k = 0; k < q.length; k++) for (const n of adj.get(q[k]!) ?? []) if (!seen.has(n)) { seen.add(n); q.push(n); }
+    return seen;
+  };
+  let best = new Set<number>();
+  const step = Math.max(1, Math.floor(nodeCount / 8));
+  for (let i = 0; i < nodeCount; i += step) {
+    if (best.has(i)) continue;
+    const fwd = reach(out, i), bwd = reach(inc, i);
+    const scc = new Set<number>();
+    for (const x of fwd) if (bwd.has(x)) scc.add(x);
+    if (scc.size > best.size) best = scc;
+  }
+  return best;
 }
