@@ -18,6 +18,9 @@ import {
 const m = tsMetres;
 const VIADUCT_Y = GROUND_Y + TS_VIADUCT_Y;
 const SOFFIT_Y = VIADUCT_Y - TS_VIADUCT_THICK;
+// Ballast top sits strictly below detail sleepers (3.229) and rail heads (3.30) while clearing overview deck (3.205).
+const SLAB_TOP_Y = VIADUCT_Y - 0.115;
+const BALLAST_TOP_Y = VIADUCT_Y - 0.09;
 const PLAT_TOP_Y = GROUND_Y + TS_PLAT_TOP_Y;
 const CANOPY_Y = GROUND_Y + TS_CANOPY_EAVE;
 
@@ -83,10 +86,10 @@ export function drawElevatedViaduct(s: CitySolids, map: CityMap, f: TokyoStation
   const L = TOKYO_STATION_LOOK;
   const deckMidS = (TS_VIADUCT_S0 + TS_VIADUCT_S1) / 2, deckLenS = TS_VIADUCT_S1 - TS_VIADUCT_S0;
   const deckMidT = (TS_VIADUCT_T0 + TS_VIADUCT_T1) / 2, deckLenT = TS_VIADUCT_T1 - TS_VIADUCT_T0;
-  stBox(s, f, deckMidS, SOFFIT_Y, deckMidT, deckLenS, TS_VIADUCT_THICK, deckLenT, L.viaduct);
-  stBox(s, f, deckMidS, VIADUCT_Y - 0.02, deckMidT, deckLenS - 0.4, 0.03, deckLenT - 0.8, L.ballast);
+  stBox(s, f, deckMidS, SOFFIT_Y, deckMidT, deckLenS, SLAB_TOP_Y - SOFFIT_Y, deckLenT, L.viaduct);
+  stBox(s, f, deckMidS, SLAB_TOP_Y, deckMidT, deckLenS - 0.4, BALLAST_TOP_Y - SLAB_TOP_Y, deckLenT - 0.8, L.ballast);
   for (const edgeT of [TS_VIADUCT_T0 + 0.3, TS_VIADUCT_T1 - 0.3]) {
-    stBox(s, f, deckMidS, VIADUCT_Y, edgeT, deckLenS, m(1.1), m(0.55), L.viaduct);
+    stBox(s, f, deckMidS, SLAB_TOP_Y, edgeT, deckLenS, VIADUCT_Y - SLAB_TOP_Y + m(1.1), m(0.55), L.viaduct);
   }
   for (let ps = TS_VIADUCT_S0 + 10; ps <= TS_VIADUCT_S1 - 10; ps += 24) {
     stBox(s, f, ps, SOFFIT_Y - m(0.95), deckMidT, m(1.2), m(0.95), deckLenT - 1.5, L.steelDark);
@@ -109,7 +112,7 @@ export function drawElevatedViaduct(s: CitySolids, map: CityMap, f: TokyoStation
     }
     for (const e of edgesOf(ring, 1.8)) {
       s.face([
-        [e.a[0], VIADUCT_Y, e.a[1]], [e.b[0], VIADUCT_Y, e.b[1]],
+        [e.a[0], BALLAST_TOP_Y, e.a[1]], [e.b[0], BALLAST_TOP_Y, e.b[1]],
         [e.b[0], PLAT_TOP_Y, e.b[1]], [e.a[0], PLAT_TOP_Y, e.a[1]],
       ], L.platformSide, 0.82);
     }
@@ -130,7 +133,7 @@ export function drawElevatedViaduct(s: CitySolids, map: CityMap, f: TokyoStation
   // Missing butterfly canopies for the two un-shedded elevated bays (Chuo Tracks 1-2 and Shinkansen Tracks 14-15).
   platformCanopy(s, f, -1.0, 28.6, 100, 2.5);
   platformCanopy(s, f, -4.0, -21.0, 162, 3.6);
-  const railY = VIADUCT_Y + 0.05, halfGauge = m(0.62), railW = m(0.11);
+  const railY = VIADUCT_Y, halfGauge = m(0.62), railW = m(0.11);
   for (const rail of map.rails) {
     if (rail.kind !== "rail" || (rail.flags & WAY_TUNNEL)) continue;
     for (let i = 0; i + 1 < rail.points.length; i++) {

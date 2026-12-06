@@ -158,6 +158,7 @@ function emptyGraph(railIndices: readonly number[]): RailGraphElevation {
 export function buildRailGraph(
   map: CityMap,
   landmarkElev: ((x: number, z: number, baseY?: number) => number | undefined) | null | undefined,
+  landmarkDeck?: ((x: number, z: number) => boolean) | null,
 ): RailGraphElevation {
   const railIndices: number[] = [];
   const tunGrid = new Map<number, Point2[]>();
@@ -231,9 +232,12 @@ export function buildRailGraph(
       st.nsLen += edge.len;
       if (edge.isBridge) st.nsBrLen += edge.len;
     }
-    if (landmarkElev && !st.hasLandmark) {
+    if ((landmarkElev || landmarkDeck) && !st.hasLandmark) {
       for (const p of map.rails[edge.railIndex]!.points) {
-        if ((landmarkElev(p[0], p[1], TRACK_Y) ?? TRACK_Y) > TRACK_Y + 0.5) { st.hasLandmark = true; break; }
+        if ((landmarkElev && (landmarkElev(p[0], p[1], TRACK_Y) ?? TRACK_Y) > TRACK_Y + 0.5) || landmarkDeck?.(p[0], p[1])) {
+          st.hasLandmark = true;
+          break;
+        }
       }
     }
   }
@@ -258,9 +262,14 @@ export function buildRailGraph(
     }
   }
   for (const edge of edges) {
-    if (!edge.isBridge) continue;
-    if (viaductRoots.has(wholeUF.find(edge.localIdx)) || (bridgeCompLen.get(bridgeUF.find(edge.localIdx)) ?? 0) >= MIN_VIADUCT_LEN) {
-      flatLocal.add(edge.localIdx);
+    if (edge.isBridge) {
+      if (viaductRoots.has(wholeUF.find(edge.localIdx)) || (bridgeCompLen.get(bridgeUF.find(edge.localIdx)) ?? 0) >= MIN_VIADUCT_LEN) {
+        flatLocal.add(edge.localIdx);
+      }
+    } else if (landmarkDeck && !nodes[edge.u]!.isTunnel && !nodes[edge.v]!.isTunnel) {
+      if (map.rails[edge.railIndex]!.points.some(([x, z]) => landmarkDeck(x, z))) {
+        flatLocal.add(edge.localIdx);
+      }
     }
   }
   const bridgePtGrid = new Map<number, Point2[]>();

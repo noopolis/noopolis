@@ -9,16 +9,22 @@ import { planFootprint } from "../../../shared/layout/footprint-plan.ts";
 import { BackdropIndex } from "../three/city-backdrop-index.ts";
 import { drawBuildings } from "../three/city-backdrop-buildings.ts";
 import { BackdropSink, FacadeSink } from "../three/city-backdrop-sink.ts";
+import { DetailIndex } from "../three/city-detail-index.ts";
+import { drawRailViaducts } from "../three/city-rail-viaduct.ts";
 import { trainShedBodies } from "../three/city-train-sheds.ts";
 import { cityMap } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { landmarkTrackElevation, mapLandmark } from "./city-map-landmarks.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
-import { GROUND_Y, RESIDENT_SCALE, TRACK_Y } from "./city-map-levels.ts";
+import { GROUND_Y, RESIDENT_SCALE, TRACK_Y, VIADUCT_TRACK_Y } from "./city-map-levels.ts";
+import { ringCentre } from "./city-map-plane.ts";
 import { passingTrains } from "./city-map-trains.ts";
+import { cityRailElevation } from "./city-transit-elevation.ts";
 import { mapBuildingId, mapVisits } from "./city-map-visit.ts";
+import { TOKYO_STATION_LOOK } from "./skin-tokyo-landmarks.ts";
 import {
-  findTokyoStation, GRANROOF_NAME, GRANTOKYO_NORTH_NAME, TS_DOME_TOP, TS_EAVE, TS_TOWER_TOP, TS_VIADUCT_Y,
+  findTokyoStation, GRANROOF_NAME, GRANTOKYO_NORTH_NAME, TS_DOME_TOP, TS_EAVE, TS_TOWER_TOP, TS_VIADUCT_S0,
+  TS_VIADUCT_S1, TS_VIADUCT_T0, TS_VIADUCT_T1, TS_VIADUCT_Y,
   tokyoStationBounds, tokyoStationFrame, tokyoStationSkip, tokyoStationTrackElevation,
 } from "./tokyo-landmark-station-frame.ts";
 import { TOKYO_STATION, drawTokyoStation } from "./tokyo-landmark-station.ts";
@@ -188,5 +194,85 @@ describe("Tokyo Station landmark", () => {
     const sink = new BackdropSink(1 << 16), facades = new FacadeSink(1 << 12), spans = new Map();
     drawBuildings(sink, { facades, red: index.red, spans }, [station], [], index.outlineOf, {}, map);
     assert.ok(sink.floats > 6000, "backdrop house tile draws bespoke Tokyo Station model (" + sink.floats + " floats)");
+  });
+
+  it("integrates with the shared viaduct trackDeck without duplicate decks/platforms, seats ballast below sleepers and rails at VIADUCT_TRACK_Y", () => {
+    const f = tokyoStationFrame(station);
+    const elev = cityRailElevation(map);
+    const [cx, cz] = f.toWorld(0, 0);
+    assert.equal(elev.inLandmarkDeck(cx, cz), true, "elev.inLandmarkDeck covers Tokyo Station viaduct deck");
+
+    // All 10 station platform centres lie inside inLandmarkDeck, so drawRailViaducts emits zero duplicate platform tops.
+    const stationPlatformIndices: number[] = [];
+    for (let ci = 0; ci < map.cover.length; ci++) {
+      const cover = map.cover[ci]!;
+      if (cover.kind !== "platform") continue;
+      const [pcx, pcz] = ringCentre(cover.rings[0] ?? []);
+      const [ps, pt] = f.fromWorld(pcx, pcz);
+      if (ps >= TS_VIADUCT_S0 && ps <= TS_VIADUCT_S1 && pt >= TS_VIADUCT_T0 && pt <= TS_VIADUCT_T1) {
+        stationPlatformIndices.push(ci);
+        const bcx = (cover.box[0] + cover.box[1]) / 2, bcz = (cover.box[2] + cover.box[3]) / 2;
+        assert.equal(elev.inLandmarkDeck(bcx, bcz), true, "platform cover " + ci + " is covered by inLandmarkDeck");
+      }
+    }
+    assert.ok(stationPlatformIndices.length >= 10, "found at least 10 elevated station platforms");
+
+    const detail = new DetailIndex(map);
+    const platSink = new BackdropSink(1 << 12);
+    drawRailViaducts(platSink, map, [], stationPlatformIndices, detail);
+    assert.equal(platSink.floats, 0, "drawRailViaducts emits zero duplicate platforms inside Tokyo Station trackDeck");
+
+    // Check interior rail segments (well inside deck bounds) emit zero duplicate viaduct deck from drawRailViaducts.
+    const interiorRails: number[] = [];
+    for (let ri = 0; ri < map.rails.length; ri++) {
+      const r = map.rails[ri]!;
+      if (r.kind !== "rail" || r.points.length < 2) continue;
+      const insideAll = r.points.every(([x, z]) => {
+        const [s, t] = f.fromWorld(x, z);
+        return s >= TS_VIADUCT_S0 + 2 && s <= TS_VIADUCT_S1 - 2 && t >= TS_VIADUCT_T0 + 1 && t <= TS_VIADUCT_T1 - 1;
+      });
+      if (insideAll) interiorRails.push(ri);
+    }
+    assert.ok(interiorRails.length > 0, "found interior station rails");
+    const deckSink = new BackdropSink(1 << 12);
+    drawRailViaducts(deckSink, map, interiorRails, [], detail);
+    assert.equal(deckSink.floats, 0, "drawRailViaducts emits zero duplicate viaduct deck inside Tokyo Station");
+
+    // Check ballast sits strictly below detail sleepers (3.229) and rails sit at VIADUCT_TRACK_Y (3.30).
+    const probe = citySolids();
+    probe.box(0, 0, 0, 1, 1, 1, TOKYO_STATION_LOOK.ballast);
+    const ballastTopCss = probe.faces[0]!.paint.css;
+    probe.face([[0, 0, 0], [1, 0, 0], [1, 0, 1]], TOKYO_STATION_LOOK.rail, 0.95);
+    const railCss = probe.faces.at(-1)!.paint.css;
+    const s = citySolids();
+    drawTokyoStation(s, map, station);
+    let maxBallastY = -Infinity, maxRailY = -Infinity, minRailY = Infinity, ballastFaces = 0, railFaces = 0;
+    for (const face of s.faces) {
+      if (face.paint.css === ballastTopCss) {
+        ballastFaces++;
+        for (const p of face.points) maxBallastY = Math.max(maxBallastY, p[1] ?? 0);
+      }
+      if (face.paint.css === railCss) {
+        railFaces++;
+        for (const p of face.points) {
+          maxRailY = Math.max(maxRailY, p[1] ?? 0);
+          minRailY = Math.min(minRailY, p[1] ?? 0);
+        }
+      }
+    }
+    assert.ok(ballastFaces > 0, "emits viaduct ballast faces");
+    assert.ok(railFaces > 0, "emits viaduct rail faces");
+    assert.ok(maxBallastY < VIADUCT_TRACK_Y - 0.17 / CITY_UNIT - 0.005,
+      "station ballast top (" + maxBallastY.toFixed(3) + ") sits strictly below sleepers (3.229)");
+    assert.ok(Math.abs(maxRailY - VIADUCT_TRACK_Y) < 0.005 && Math.abs(minRailY - VIADUCT_TRACK_Y) < 0.005,
+      "station rail heads sit at VIADUCT_TRACK_Y=" + VIADUCT_TRACK_Y.toFixed(2) + " (got " + minRailY.toFixed(3) + ".." + maxRailY.toFixed(3) + ")");
+
+    // Confirm no scenery train rides above VIADUCT_TRACK_Y (e.g. y 5.08 over the Chuo bay).
+    for (const tr of passingTrains(map)) {
+      for (let d = 0; d <= tr.path.length; d += 4) {
+        const y = tr.path.atDistance(d).at[1]!;
+        assert.ok(y <= VIADUCT_TRACK_Y + 0.05, tr.id + " never spikes above VIADUCT_TRACK_Y (got " + y.toFixed(2) + ")");
+      }
+    }
   });
 });
