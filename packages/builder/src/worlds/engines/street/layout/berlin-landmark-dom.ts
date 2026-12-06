@@ -208,10 +208,8 @@ export function berlinerDomFixturesFull(frame: PlaceFrame): FloorFixtures[] {
     for (let k = -2; k <= 2; k++) nave.box(organX + east * 0.5, FLOOR_Y + 1.2, midZ + k * 0.55, 0.08, 1.85, 0.18, P.gold);
   }
 
-  // Floor 2: Empore & Dommuseum upper octagonal gallery overlooking the Predigtkirche.
-  const empore = citySolids();
-  safeRing(empore, frame, midX, midZ, r * 0.7, r * 0.98, FLOOR_Y + 0.01, P.sandstonePale, 8);
-  safeRing(empore, frame, midX, midZ, r * 0.69, r * 0.74, FLOOR_Y + 0.78, P.gold, 8);
+  // Upper Empore balustrade ring overlooking the octagonal Predigtkirche nave.
+  safeRing(nave, frame, midX, midZ, r * 0.72, r * 0.76, FLOOR_Y + 2.45, P.gold, 8);
 
   return [
     {
@@ -229,10 +227,6 @@ export function berlinerDomFixturesFull(frame: PlaceFrame): FloorFixtures[] {
         { name: "Sauer-Orgel", at: [organX, 2.9, midZ] },
       ],
     },
-    {
-      faces: empore.faces,
-      labels: [{ name: "Empore & Dommuseum", at: [midX, 1.1, midZ + r * 0.82] }],
-    },
   ];
 }
 
@@ -246,11 +240,10 @@ export const BERLINER_DOM_LANDMARK: MapLandmark = {
     return {
       floors: [
         [room("chapel", "Hohenzollerngruft", 3), room("storage", "Kryptagang", 2)],
-        [room("chapel", "Tauf- und Traukirche", 2), room("storage", "Kaisertreppenhaus", 2)],
-        [room("gallery", "Dommuseum", 2)],
+        [room("chapel", "Tauf- und Traukirche", 2), room("gallery", "Dommuseum", 2)],
       ],
       spare: roomCycle([["chapel", "Seitenkapelle"], ["storage", "Sakristei"], ["gallery", "Emporengalerie"]]),
-      storeys: 3,
+      storeys: 2,
       eave: metres(28),
       axis,
       hall: { width: 11, through: b.centre },

@@ -251,8 +251,8 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
   const signatureRed = cityPalette(map?.city).signatureRedWindows;
   for (const s of drawn) {
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
-    walls(walled, s, party, signatureRed);
-    roof(sink, s, party);
+    const covered = walls(walled, s, party, signatureRed);
+    roof(sink, s, covered);
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);
   }
 }
@@ -265,10 +265,12 @@ export function shellPaint(building: MapBuilding, city = "amsterdam"): [wall: st
   return [hex(wall), hex(roof)];
 }
 
-function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, signatureRed: boolean): void {
+function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, signatureRed: boolean): Uint8Array | undefined {
   const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100;
   const fronts = red.get(shell.building.index), reds = signatureRed ? fronts : undefined;
   const tallest = (neighbour: Shell, at: Point2): number => heightAt(neighbour, at[0], at[1]);
+  const platformEave = shell.platform ? shell.platform.eave - 0.15 : undefined;
+  const coveredOuter = platformEave !== undefined ? new Uint8Array(shell.building.rings[0]?.length ?? 0) : undefined;
   shell.building.rings.forEach((ring, ri) => {
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
@@ -278,8 +280,10 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
       const open = facadeWall(shell.style, shell.seed, length, shell.area, shade, ri === 0 && !!reds?.has(i));
       const blank = blankWall(shell.seed, shade);
       const at = (wall: FacadeWall): Face => ({ a, wall, shade });
-      let exposed = false;
+      let exposed = false, covered = 0;
       for (const { from, to, neighbour, twin } of party.stretches(shell, a, b, tallest, shell.group)) {
+        const peer = coveredOuter && ri === 0 ? twin ?? neighbour : undefined;
+        if (peer && tallest(peer, [a[0] + dx * (from + to) / 2, a[1] + dz * (from + to) / 2]) >= platformEave!) covered += to - from;
         const points = splitAtRidge(shell, [a[0] + dx * from, a[1] + dz * from], [a[0] + dx * to, a[1] + dz * to]);
         for (let j = 0; j + 1 < points.length; j++) {
           const p = points[j]!, r = points[j + 1]!;
@@ -304,10 +308,12 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
           if (hp > np + 1e-3 || hr > nr + 1e-3) piece(sink, shell, at(blank), p, r, np, nr, Math.max(hp, np), Math.max(hr, nr));
         }
       }
+      if (coveredOuter && ri === 0 && covered >= 0.5) coveredOuter[i] = 1;
       if (!signatureRed && exposed && ri === 0 && fronts?.has(i))
         drawNeonSigns(sink, a, b, shell.floor, shell.top, shell.building.index * 31 + i);
     }
   });
+  return coveredOuter;
 }
 
 // Whether a twin part's wall stands over this one's between p and r: it is taller there, or as tall and drawn first.
@@ -348,8 +354,8 @@ function piece(sink: FacadeSink, shell: Shell, { a, wall, shade }: Face, p: Poin
   vertex(p, hiP, shade, roofP);
 }
 
-function roof(sink: BackdropSink, shell: Shell, party: PartyWalls<Shell>): void {
-  if (shell.platform) return drawPlatformRoof(sink, shell, party, (n, at) => heightAt(n, at[0], at[1]));
+function roof(sink: BackdropSink, shell: Shell, coveredOuter?: Uint8Array): void {
+  if (shell.platform) return drawPlatformRoof(sink, shell, coveredOuter);
   const spire = shell.spire;
   if (spire) {
     const apex = [spire.x, spire.eave + spire.rise, spire.z] as const, outer = shell.building.rings[0] ?? [];

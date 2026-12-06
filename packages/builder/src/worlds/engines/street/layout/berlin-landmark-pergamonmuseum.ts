@@ -21,12 +21,7 @@ function dressLimestoneEdge(m: CitySolids, e: Edge, plinth: number, eave: number
   band(m, e, plinth, 0.26, 0.16, P.plinth);
   band(m, e, eave - metres(2.8), 0.22, 0.18, P.limestoneLight);
   band(m, e, eave - 0.38, 0.42, 0.32, P.limestoneLight);
-  // Dentil frieze blocks directly beneath the heavy classical cornice.
-  const dentils = Math.max(2, Math.round(e.length / metres(1.8)));
-  for (let d = 0; d < dentils; d++) {
-    pilaster(m, e, (d + 0.5) * e.length / dentils, eave - metres(1.2), metres(0.75), 0.22, 0.18, P.limestoneLight);
-  }
-  const bays = Math.max(2, Math.round(e.length / metres(5.4))), step = e.length / bays;
+  const bays = Math.max(2, Math.round(e.length / metres(6.2))), step = e.length / bays;
   for (let i = 0; i <= bays; i++) {
     pilaster(m, e, i * step, plinth, eave - plinth - metres(2.8), 0.34, 0.1, P.limestoneLight);
   }
@@ -36,8 +31,8 @@ function dressLimestoneEdge(m: CitySolids, e: Edge, plinth: number, eave: number
       for (const [sill, h] of [[metres(5.2), metres(4.4)], [metres(11.2), metres(4.6)]] as const) {
         if (sill + h > eave - metres(3.2)) continue;
         opening(m, e, {
-          at: (i + 0.5) * step, y: sill, width: Math.min(step * 0.46, metres(2.1)), height: h, head: "square",
-          glass: illuminated(P.glass, (i + seed) % 4 === 0), frame: P.limestoneLight, mullions: 1, transoms: 1,
+          at: (i + 0.5) * step, y: sill, width: Math.min(step * 0.44, metres(2.1)), height: h, head: "square",
+          glass: illuminated(P.glass, (i + seed) % 4 === 0), frame: P.limestoneLight,
         });
       }
     }

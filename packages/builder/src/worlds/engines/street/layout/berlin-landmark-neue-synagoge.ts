@@ -89,23 +89,22 @@ export function drawNeueSynagoge(m: CitySolids, map: CityMap, b: MapBuilding): n
   }
 
   // Polychrome Moorish-revival yellow brick, horizontal terracotta & glazed-brick stripes and horseshoe arches.
-  for (const e of edgesOf(outer, 0.9)) {
-    band(m, e, plinth, 0.22, 0.14, P.terracotta);
-    // Signature horizontal terracotta and glazed brick decorative bands running across the yellow brick facade.
-    for (const h of [metres(5.6), metres(8.2), metres(12.4), metres(16.6), metres(18.8)]) {
-      band(m, e, h, metres(0.42), 0.1, P.terracotta);
-    }
-    band(m, e, metres(19.3), metres(0.32), 0.12, P.glazeBlue);
-    band(m, e, cornice - 0.35, 0.42, 0.28, P.terracotta);
-    // Delicate crenellated Moorish parapet atop the main cornice.
-    band(m, e, cornice + 0.04, metres(0.85), 0.18, P.ochreBrick);
-    const merlons = Math.max(2, Math.round(e.length / metres(1.3)));
-    for (let k = 0; k < merlons; k++) {
-      pilaster(m, e, (k + 0.5) * e.length / merlons, cornice + metres(0.85), metres(0.45), 0.24, 0.18, P.terracotta);
-    }
-
+  for (const e of edgesOf(outer, 1.4)) {
     const isFront = e.n[0] * frontOut[0] + e.n[1] * frontOut[1] > 0.55;
+    band(m, e, plinth, 0.22, 0.14, P.terracotta);
+    if (isFront || e.length > metres(4)) {
+      for (const h of isFront ? [metres(5.6), metres(8.2), metres(12.4), metres(16.6), metres(18.8)] : [metres(8.2), metres(16.6)]) {
+        band(m, e, h, metres(0.42), 0.1, P.terracotta);
+      }
+      band(m, e, metres(19.3), metres(0.32), 0.12, P.glazeBlue);
+    }
+    band(m, e, cornice - 0.35, 0.42, 0.28, P.terracotta);
+    band(m, e, cornice + 0.04, metres(0.85), 0.18, P.ochreBrick);
     if (isFront && e.length > metres(7)) {
+      const merlons = Math.max(2, Math.round(e.length / metres(2.6)));
+      for (let k = 0; k < merlons; k++) {
+        pilaster(m, e, (k + 0.5) * e.length / merlons, cornice + metres(0.85), metres(0.45), 0.26, 0.18, P.terracotta);
+      }
       // Triple horseshoe-arched entrance portal + three tall Moorish arched upper facade windows.
       band(m, e, plinth + 0.12, 0.14, 0.22, illuminated(P.lampWarm, true));
       for (let i = 0; i < 3; i++) {
@@ -116,16 +115,16 @@ export function drawNeueSynagoge(m: CitySolids, map: CityMap, b: MapBuilding): n
         });
         opening(m, e, {
           at, y: metres(8.8), width: Math.min(e.length * 0.24, metres(3.2)), height: metres(7.4), head: "round",
-          glass: illuminated(P.glass, true), frame: P.terracotta, mullions: 1, transoms: 2,
+          glass: illuminated(P.glass, true), frame: P.terracotta, mullions: 1,
         });
       }
-    } else if (e.length > metres(3.5)) {
-      const bays = Math.max(1, Math.round(e.length / metres(4.4))), step = e.length / bays;
+    } else if (e.length > metres(5)) {
+      const bays = Math.max(1, Math.round(e.length / metres(5.6))), step = e.length / bays;
       for (let i = 0; i < bays; i++) {
         for (const [sill, h] of [[metres(4.0), metres(3.6)], [metres(10.0), metres(5.6)]] as const) {
           opening(m, e, {
             at: (i + 0.5) * step, y: sill, width: Math.min(step * 0.44, metres(1.8)), height: h, head: "round",
-            glass: illuminated(P.glass, (i + Math.round(sill)) % 3 === 0), frame: P.terracotta, mullions: 1,
+            glass: illuminated(P.glass, (i + Math.round(sill)) % 3 === 0), frame: P.terracotta,
           });
         }
       }
@@ -138,20 +137,17 @@ export function drawNeueSynagoge(m: CitySolids, map: CityMap, b: MapBuilding): n
   prism(m, oct, drumBase, drumTop, P.ochreBrick, P.terracotta);
   for (const e of edgesOf(oct)) {
     band(m, e, drumBase, metres(0.8), 0.18, P.terracotta);
-    band(m, e, drumBase + metres(7.4), metres(0.5), 0.18, P.terracotta);
-    band(m, e, drumBase + metres(8.0), metres(0.32), 0.16, P.glazeBlue);
+    band(m, e, drumBase + metres(7.6), metres(0.45), 0.16, P.glazeBlue);
     band(m, e, drumTop - 0.3, 0.34, 0.24, P.gold);
-    // Twin Moorish arched clerestory windows on each octagonal drum face.
     for (const frac of [0.32, 0.68]) {
       opening(m, e, {
         at: e.length * frac, y: drumBase + metres(1.6), width: e.length * 0.28, height: metres(5.2), head: "round",
-        glass: illuminated(P.glass, true), frame: P.terracotta, mullions: 1,
+        glass: illuminated(P.glass, true), frame: P.terracotta,
       });
     }
   }
-  // Delicate Moorish colonnette arcade around the upper drum gallery.
-  colonnade(m, dx, dz, dr * 1.03, 16, drumTop - metres(2.1), metres(1.8), 0.14, P.ochreBrick, Math.PI / 16);
-  drawGildedMoorishDome(m, dx, dz, dr * 0.98, drumTop, domeTop, NEUE_SYNAGOGE_HEIGHT, 16, true);
+  colonnade(m, dx, dz, dr * 1.03, 12, drumTop - metres(2.1), metres(1.8), 0.14, P.ochreBrick, Math.PI / 12);
+  drawGildedMoorishDome(m, dx, dz, dr * 0.98, drumTop, domeTop, NEUE_SYNAGOGE_HEIGHT, 12, true);
 
   // Two smaller flanking domed octagonal towers on Oranienburger Strasse (rising to 36.8m).
   for (const tower of sideTowers) {
