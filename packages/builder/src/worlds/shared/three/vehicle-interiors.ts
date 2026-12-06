@@ -11,10 +11,11 @@ import {
   doubleDeckerBusCanopy, openDoubleDeckerBus, openSBahnCar, openYellowTram, sBahnCanopy, yellowTramCanopy,
 } from "./berlin-vehicles.ts";
 import { openRatpBus, openRatpMetro, ratpBusCanopy, ratpMetroCanopy } from "./paris-vehicles.ts";
+import { jrCommuterCanopy, openJrCommuterCar, type TokyoTrainModel } from "./tokyo-vehicles.ts";
 
 export type EnclosedVehicleModel =
   | "car" | "bus" | "tram" | "train" | "at-bus" | "at-minibus" | "sirio-tram"
-  | "double-decker-bus" | "yellow-tram" | "sbahn-br481" | "ratp-bus" | "ratp-metro";
+  | "double-decker-bus" | "yellow-tram" | "sbahn-br481" | "ratp-bus" | "ratp-metro" | TokyoTrainModel;
 
 export interface VehicleSeat {
   readonly x: number;
@@ -63,6 +64,10 @@ const seatsByModel: Readonly<Record<EnclosedVehicleModel, readonly VehicleSeat[]
   "sbahn-br481": sbahnSeats,
   "ratp-bus": busSeats,
   "ratp-metro": sbahnSeats,
+  "jr-e235": sbahnSeats,
+  "jr-e233": sbahnSeats,
+  "jr-e233-kt": sbahnSeats,
+  "jr-e231-sobu": sbahnSeats,
 };
 
 export function isEnclosedVehicle(model: string): model is EnclosedVehicleModel {
@@ -220,6 +225,7 @@ export function buildOpenVehicle(model: EnclosedVehicleModel, m: MeshSink, mode:
   else if (model === "sbahn-br481") openSBahnCar(m);
   else if (model === "ratp-bus") openRatpBus(m);
   else if (model === "ratp-metro") openRatpMetro(m);
+  else if (model === "jr-e235" || model === "jr-e233" || model === "jr-e233-kt" || model === "jr-e231-sobu") openJrCommuterCar(m, model);
   else openRailcar(m, model === "train" && (mode === "train" || mode === "rail" || mode === "subway"));
 }
 
@@ -239,6 +245,7 @@ export function vehicleCanopyMesh(model: EnclosedVehicleModel, mode: string): Ci
     else if (model === "sbahn-br481") sBahnCanopy(sink);
     else if (model === "ratp-bus") ratpBusCanopy(sink);
     else if (model === "ratp-metro") ratpMetroCanopy(sink);
+    else if (model === "jr-e235" || model === "jr-e233" || model === "jr-e233-kt" || model === "jr-e231-sobu") jrCommuterCanopy(sink);
     else railcarCanopy(sink, train);
     const radius = .22 + sink.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0);
     mesh = finishTintedMesh(sink, radius);
