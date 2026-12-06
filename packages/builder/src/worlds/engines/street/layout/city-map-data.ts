@@ -59,8 +59,8 @@ async function decodeSliced(id: string): Promise<void> {
   await loadCityMapFiles(id);
   const files = cityMapFiles(id);
   if (!files) return;
-  // In a worker or Node (no browser render loop), decode directly without 4 ms setTimeout timer clamps between slices.
-  if (!("requestAnimationFrame" in globalThis)) {
+  // In a worker or Node (no browser main thread), decode directly without 4 ms setTimeout timer clamps between slices.
+  if ("importScripts" in globalThis || !("addEventListener" in globalThis)) {
     decoded.set(id, { file: files.map, map: decodeCityMap(id, files, "kept") });
     return;
   }
