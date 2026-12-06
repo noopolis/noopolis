@@ -3,6 +3,7 @@
 // cross avenues, rivers and viaducts.
 import { applyBlueprint, minuteOf, teamFields } from "@noopolis/model";
 import type { Person, PlaceAffordance, Society, Team, Trip } from "@noopolis/model";
+import { cityTransitLineSpecs } from "../../worlds/contract/index.ts";
 
 interface TokyoDistrict { id: string; name: string; streets: string; description: string }
 interface TokyoPlace {
@@ -10,7 +11,10 @@ interface TokyoPlace {
   description: string; affordances: PlaceAffordance[];
 }
 type Stage = "A" | "C" | "S" | "E";
-type Resident = [given: string, stage: Stage, role: string, place: string, mode: string, trait: string, shift?: [string, string]];
+type Resident = [
+  given: string, stage: Stage, role: string, place: string, mode: string, trait: string,
+  shift?: [string, string] | undefined, travelTrait?: string | undefined,
+];
 interface Household { id: string; surname: string; district: string; address: string; members: Resident[] }
 
 const hours = (open: string, close: string): [number, number] => [minuteOf(open), minuteOf(close)];
@@ -101,104 +105,105 @@ export const tokyoPlaces: readonly TokyoPlace[] = [
 
 const placeMap = new Map(tokyoPlaces.map((p) => [p.id, p]));
 const tokyoPlace = (id: string): TokyoPlace => placeMap.get(id)!;
-const pupil = (given: string, school: string, mode: string, trait: string): Resident => [given, "C", "Pupil", school, mode, trait];
+const pupil = (given: string, school: string, mode: string, trait: string, travelTrait?: string): Resident =>
+  [given, "C", "Pupil", school, mode, trait, undefined, travelTrait];
 
 const households: readonly Household[] = [
   // Marunouchi & Otemachi
   { id: "home-takahashi", surname: "Takahashi", district: "marunouchi", address: "Marunouchi 2-chome", members: [
-    ["Kenji", "A", "Station dispatcher", "tokyo-station", "Walk", "Methodical", ["06:30", "15:30"]],
-    ["Yuko", "A", "Curator", "tokyo-international-forum", "Walk", "Observant"],
-    pupil("Haruto", "ochanomizu-school", "Bus", "Curious"),
+    ["Kenji", "A", "Station dispatcher", "tokyo-station", "Walk", "Methodical", ["06:30", "15:30"], "Transit commuter"],
+    ["Yuko", "A", "Curator", "tokyo-international-forum", "Walk", "Observant", undefined, "Transit commuter"],
+    pupil("Haruto", "ochanomizu-school", "Bus", "Curious", "Transit commuter"),
   ] },
   { id: "home-sato", surname: "Sato", district: "marunouchi", address: "Otemachi 1-chome", members: [
-    ["Hiroshi", "A", "Banker", "meiji-seimei-kan", "Walk", "Methodical"],
-    ["Naomi", "A", "Doctor", "nihonbashi-clinic", "Walk", "Patient"],
-    pupil("Aoi", "ochanomizu-school", "Bus", "Inventive"),
+    ["Hiroshi", "A", "Banker", "meiji-seimei-kan", "Walk", "Methodical", undefined, "Prefers walking"],
+    ["Naomi", "A", "Doctor", "nihonbashi-clinic", "Walk", "Patient", undefined, "Transit commuter"],
+    pupil("Aoi", "ochanomizu-school", "Bus", "Inventive", "Transit commuter"),
   ] },
   { id: "home-kobayashi", surname: "Kobayashi", district: "marunouchi", address: "Yurakucho 1-chome", members: [
-    ["Daichi", "A", "Izakaya chef", "yurakucho-yokocho", "Walk", "Sociable", ["11:00", "21:00"]],
-    ["Mika", "A", "Watchmaker", "ginza-wako", "Walk", "Methodical", ["09:30", "19:00"]],
-    ["Toshio", "E", "Garden volunteer", "otemon-gate", "Walk", "Patient"],
+    ["Daichi", "A", "Izakaya chef", "yurakucho-yokocho", "Walk", "Sociable", ["11:00", "21:00"], "Never drives"],
+    ["Mika", "A", "Watchmaker", "ginza-wako", "Walk", "Methodical", ["09:30", "19:00"], "Never drives"],
+    ["Toshio", "E", "Garden volunteer", "otemon-gate", "Walk", "Patient", undefined, "Transit commuter"],
   ] },
   // Kokyo & Uchibori
   { id: "home-nakamura", surname: "Nakamura", district: "kokyo", address: "Uchibori-dori", members: [
-    ["Shigeru", "A", "Gate warden", "otemon-gate", "Walk", "Observant", ["08:30", "17:00"]],
-    ["Keiko", "A", "Archivist", "jinbocho-books", "Bicycle", "Curious"],
-    pupil("Ren", "ochanomizu-school", "Walk", "Playful"),
+    ["Shigeru", "A", "Gate warden", "otemon-gate", "Walk", "Observant", ["08:30", "17:00"], "Prefers walking"],
+    ["Keiko", "A", "Archivist", "jinbocho-books", "Bicycle", "Curious", undefined, "Transit commuter"],
+    pupil("Ren", "ochanomizu-school", "Walk", "Playful", "Transit commuter"),
   ] },
   { id: "home-ito", surname: "Ito", district: "kokyo", address: "Sakuradamon", members: [
-    ["Masaru", "A", "Civic officer", "sakuradamon", "Walk", "Practical"],
-    ["Fumiko", "A", "Accountant", "meiji-seimei-kan", "Walk", "Methodical"],
-    ["Kazuo", "E", "Docent", "tokyo-international-forum", "Walk", "Sociable"],
+    ["Masaru", "A", "Civic officer", "sakuradamon", "Walk", "Practical", undefined, "Prefers walking"],
+    ["Fumiko", "A", "Accountant", "meiji-seimei-kan", "Walk", "Methodical", undefined, "Transit commuter"],
+    ["Kazuo", "E", "Docent", "tokyo-international-forum", "Walk", "Sociable", undefined, "Transit commuter"],
   ] },
   { id: "home-watanabe", surname: "Watanabe", district: "kokyo", address: "Chiyoda 1-chome", members: [
-    ["Takashi", "A", "Train conductor", "tokyo-station", "Bicycle", "Methodical", ["06:00", "14:30"]],
-    ["Eri", "A", "Stagehand", "kabukiza", "Bus", "Inventive", ["10:00", "19:30"]],
-    pupil("Mei", "ochanomizu-school", "Walk", "Curious"),
+    ["Takashi", "A", "Train conductor", "tokyo-station", "Bicycle", "Methodical", ["06:00", "14:30"], "Transit commuter"],
+    ["Eri", "A", "Stagehand", "kabukiza", "Bus", "Inventive", ["10:00", "19:30"], "Transit commuter"],
+    pupil("Mei", "ochanomizu-school", "Walk", "Curious", "Transit commuter"),
   ] },
   // Kanda & Ochanomizu
   { id: "home-tanaka", surname: "Tanaka", district: "kanda", address: "Kanda-Sudacho 1-chome", members: [
-    ["Akira", "A", "Bookseller", "jinbocho-books", "Walk", "Curious"],
-    ["Haruka", "A", "Teacher", "ochanomizu-school", "Walk", "Patient", ["07:45", "16:30"]],
-    pupil("Sota", "ochanomizu-school", "Walk", "Playful"),
+    ["Akira", "A", "Bookseller", "jinbocho-books", "Walk", "Curious", undefined, "Never drives"],
+    ["Haruka", "A", "Teacher", "ochanomizu-school", "Walk", "Patient", ["07:45", "16:30"], "Transit commuter"],
+    pupil("Sota", "ochanomizu-school", "Walk", "Playful", "Never drives"),
   ] },
   { id: "home-suzuki", surname: "Suzuki", district: "kanda", address: "Uchi-Kanda 2-chome", members: [
-    ["Koji", "A", "Yakitori master", "kanda-izakaya", "Walk", "Sociable", ["16:00", "23:00"]],
-    ["Ayako", "A", "Nurse", "nihonbashi-clinic", "Bicycle", "Patient"],
-    ["Riku", "S", "Student", "ochanomizu-school", "Walk", "Inventive"],
+    ["Koji", "A", "Yakitori master", "kanda-izakaya", "Walk", "Sociable", ["16:00", "23:00"], "Never drives"],
+    ["Ayako", "A", "Nurse", "nihonbashi-clinic", "Bicycle", "Patient", undefined, "Transit commuter"],
+    ["Riku", "S", "Student", "ochanomizu-school", "Walk", "Inventive", undefined, "Bike lover"],
   ] },
   { id: "home-yamamoto", surname: "Yamamoto", district: "kanda", address: "Kanda-Jinbocho 2-chome", members: [
-    ["Noboru", "E", "Retired printer", "jinbocho-books", "Walk", "Methodical"],
-    ["Sachiko", "E", "Tea instructor", "ningyocho-sento", "Bus", "Sociable"],
-    ["Yuta", "A", "Event producer", "tokyo-international-forum", "Bicycle", "Inventive"],
+    ["Noboru", "E", "Retired printer", "jinbocho-books", "Walk", "Methodical", undefined, "Never drives"],
+    ["Sachiko", "E", "Tea instructor", "ningyocho-sento", "Bus", "Sociable", undefined, "Transit commuter"],
+    ["Yuta", "A", "Event producer", "tokyo-international-forum", "Bicycle", "Inventive", ["07:45", "17:00"], "Transit commuter"],
   ] },
   // Nihonbashi & Yaesu
   { id: "home-kato", surname: "Kato", district: "nihonbashi", address: "Nihonbashi-Muromachi 2-chome", members: [
-    ["Shinji", "A", "Bank clerk", "mitsui-honkan", "Walk", "Methodical"],
-    ["Megumi", "A", "Grocer", "yaesu-market", "Walk", "Sociable", ["07:30", "17:30"]],
-    pupil("Hina", "ningyocho-school", "Walk", "Curious"),
+    ["Shinji", "A", "Bank clerk", "mitsui-honkan", "Walk", "Methodical", undefined, "Never drives"],
+    ["Megumi", "A", "Grocer", "yaesu-market", "Walk", "Sociable", ["07:30", "17:30"], "Prefers walking"],
+    pupil("Hina", "ningyocho-school", "Walk", "Curious", "Never drives"),
   ] },
   { id: "home-yoshida", surname: "Yoshida", district: "nihonbashi", address: "Yaesu 1-chome", members: [
-    ["Ryo", "A", "Shinkansen engineer", "tokyo-station", "Walk", "Practical", ["07:00", "16:00"]],
-    ["Chika", "A", "Pharmacist", "nihonbashi-clinic", "Walk", "Observant"],
-    pupil("Kaito", "ningyocho-school", "Walk", "Playful"),
+    ["Ryo", "A", "Shinkansen engineer", "tokyo-station", "Walk", "Practical", ["07:00", "16:00"], "Transit commuter"],
+    ["Chika", "A", "Pharmacist", "nihonbashi-clinic", "Walk", "Observant", undefined, "Never drives"],
+    pupil("Kaito", "ningyocho-school", "Walk", "Playful", "Transit commuter"),
   ] },
   { id: "home-yamada", surname: "Yamada", district: "nihonbashi", address: "Kyobashi 2-chome", members: [
-    ["Taro", "A", "Wholesale merchant", "yaesu-market", "Bicycle", "Practical"],
-    ["Satomi", "A", "Sales advisor", "ginza-wako", "Walk", "Observant", ["10:00", "19:00"]],
-    ["Hideo", "E", "Bridge historian", "mitsui-honkan", "Walk", "Curious"],
+    ["Taro", "A", "Wholesale merchant", "yaesu-market", "Bicycle", "Practical", undefined, "Bike lover"],
+    ["Satomi", "A", "Sales advisor", "ginza-wako", "Walk", "Observant", ["10:00", "19:00"], "Transit commuter"],
+    ["Hideo", "E", "Bridge historian", "mitsui-honkan", "Walk", "Curious", undefined, "Transit commuter"],
   ] },
   // Ginza & Higashi-Ginza
   { id: "home-sasaki", surname: "Sasaki", district: "ginza", address: "Ginza 4-chome", members: [
-    ["Jun", "A", "Clock technician", "ginza-wako", "Walk", "Methodical", ["09:30", "18:30"]],
-    ["Reina", "A", "Costume designer", "kabukiza", "Walk", "Inventive", ["10:30", "20:00"]],
-    pupil("Yuna", "ningyocho-school", "Bus", "Playful"),
+    ["Jun", "A", "Clock technician", "ginza-wako", "Walk", "Methodical", ["09:30", "18:30"], "Never drives"],
+    ["Reina", "A", "Costume designer", "kabukiza", "Walk", "Inventive", ["10:30", "20:00"], "Never drives"],
+    pupil("Yuna", "ningyocho-school", "Bus", "Playful", "Transit commuter"),
   ] },
   { id: "home-matsumoto", surname: "Matsumoto", district: "ginza", address: "Higashi-Ginza 4-chome", members: [
-    ["Kazuki", "A", "Theatre manager", "kabukiza", "Walk", "Sociable", ["10:00", "21:00"]],
-    ["Aya", "A", "Analyst", "mitsui-honkan", "Bus", "Methodical"],
-    ["Mina", "S", "Arts student", "tokyo-international-forum", "Walk", "Curious"],
+    ["Kazuki", "A", "Theatre manager", "kabukiza", "Walk", "Sociable", ["10:00", "21:00"], "Never drives"],
+    ["Aya", "A", "Analyst", "mitsui-honkan", "Bus", "Methodical", ["07:45", "17:00"], "Transit commuter"],
+    ["Mina", "S", "Arts student", "tokyo-international-forum", "Walk", "Curious", undefined, "Transit commuter"],
   ] },
   { id: "home-inoue", surname: "Inoue", district: "ginza", address: "Ginza 2-chome", members: [
-    ["Goro", "A", "Ramen cook", "yurakucho-yokocho", "Walk", "Practical", ["11:00", "21:30"]],
-    ["Tomoko", "A", "Civic clerk", "sakuradamon", "Bus", "Observant"],
-    ["Yoshiko", "E", "Theatre patron", "kabukiza", "Walk", "Sociable"],
+    ["Goro", "A", "Ramen cook", "yurakucho-yokocho", "Walk", "Practical", ["11:00", "21:30"], "Never drives"],
+    ["Tomoko", "A", "Civic clerk", "sakuradamon", "Bus", "Observant", ["07:45", "17:00"], "Transit commuter"],
+    ["Yoshiko", "E", "Theatre patron", "kabukiza", "Walk", "Sociable", undefined, "Prefers walking"],
   ] },
   // Ningyocho & Kabutocho
   { id: "home-kimura", surname: "Kimura", district: "ningyocho", address: "Nihonbashi-Ningyocho 2-chome", members: [
-    ["Futoshi", "A", "Sento keeper", "ningyocho-sento", "Walk", "Sociable", ["13:00", "22:30"]],
-    ["Mayumi", "A", "Teacher", "ningyocho-school", "Walk", "Patient", ["07:45", "16:30"]],
-    pupil("Kenshin", "ningyocho-school", "Walk", "Curious"),
+    ["Futoshi", "A", "Sento keeper", "ningyocho-sento", "Walk", "Sociable", ["13:00", "22:30"], "Never drives"],
+    ["Mayumi", "A", "Teacher", "ningyocho-school", "Walk", "Patient", ["07:45", "16:30"], "Prefers walking"],
+    pupil("Kenshin", "ningyocho-school", "Walk", "Curious", "Never drives"),
   ] },
   { id: "home-hayashi", surname: "Hayashi", district: "ningyocho", address: "Nihonbashi-Kabutocho", members: [
-    ["Makoto", "A", "Bond trader", "mitsui-honkan", "Walk", "Methodical"],
-    ["Risa", "A", "Baker", "yaesu-market", "Bicycle", "Practical", ["07:00", "16:00"]],
-    pupil("Sakura", "ningyocho-school", "Walk", "Inventive"),
+    ["Makoto", "A", "Bond trader", "mitsui-honkan", "Walk", "Methodical", ["07:45", "17:00"], "Transit commuter"],
+    ["Risa", "A", "Baker", "yaesu-market", "Bicycle", "Practical", ["07:00", "16:00"], "Bike lover"],
+    pupil("Sakura", "ningyocho-school", "Walk", "Inventive", "Never drives"),
   ] },
   { id: "home-shimizu", surname: "Shimizu", district: "ningyocho", address: "Nihonbashi-Kayabacho 1-chome", members: [
-    ["Osamu", "A", "Bus driver", "tokyo-station", "Bus", "Sociable", ["07:30", "17:00"]],
-    ["Noriko", "A", "Clinic receptionist", "nihonbashi-clinic", "Walk", "Patient"],
-    ["Tetsuo", "E", "Bathhouse regular", "ningyocho-sento", "Walk", "Observant"],
+    ["Osamu", "A", "Station clerk", "tokyo-station", "Bus", "Sociable", ["07:30", "17:00"], "Transit commuter"],
+    ["Noriko", "A", "Clinic receptionist", "nihonbashi-clinic", "Walk", "Patient", undefined, "Transit commuter"],
+    ["Tetsuo", "E", "Bathhouse regular", "ningyocho-sento", "Walk", "Observant", undefined, "Never drives"],
   ] },
 ];
 
@@ -253,7 +258,7 @@ function districtRooms(district: Team, groups: Team[]): void {
 export function tokyoSociety(): Society {
   const s: Society = {
     id: "tokyo", name: "Tokyo", projectType: "society", description: "",
-    liveSession: { speed: 60, publicTransport: { buses: {} } },
+    liveSession: { speed: 60, publicTransport: { lines: cityTransitLineSpecs("tokyo") } },
     liveWeather: { mode: "climate", preset: "tokyo" },
     teams: [], people: [], relations: [], outdoorPlaces: [],
     polities: [{ id: "tokyo-metropolis", name: "Tokyo Metropolis" }],
@@ -277,10 +282,11 @@ export function tokyoSociety(): Society {
   for (const home of households) {
     s.teams.push(group(home.id, home.surname + " household", home.district, "gold", "Household",
       "A family of " + home.members.length + " in " + home.address + ".", "Family members share daily plans and neighborhood news."));
-    const members: Day[] = home.members.map(([given, stage, role, place, mode, trait, shift], m) => {
+    const members: Day[] = home.members.map(([given, stage, role, place, mode, trait, shift, travelTrait], m) => {
       const name = given + " " + home.surname, site = tokyoPlace(place), child = stage === "C";
       const person: Person = {
-        id: slug(name), name, role, householdRole: child ? "child" : "adult", teamIds: [home.id, place], tools: [], traits: [trait],
+        id: slug(name), name, role, householdRole: child ? "child" : "adult", teamIds: [home.id, place], tools: [],
+        traits: travelTrait ? [trait, travelTrait] : [trait],
         story: name + " lives in " + home.address + " and " + (child ? "attends " + site.name : "works as " + role.toLowerCase() + " at " + site.name) + ".",
         goal: "Keep daily routines on time across central Tokyo.",
         instructions: "Use your household room for family matters and your " + site.name + " room for daytime matters.",
