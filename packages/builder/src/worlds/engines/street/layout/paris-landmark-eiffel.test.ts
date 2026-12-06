@@ -30,18 +30,18 @@ test("Tour Eiffel exterior builds 330 m brown-bronze lattice tower with golden n
   const top = EIFFEL_TOWER.draw(m, map, towerBuilding);
   assert.ok(Math.abs(top * CITY_UNIT - 330) < 1, "top matches 330 m");
   assert.ok(Math.abs(EIFFEL_TOP * CITY_UNIT - 330) < 1);
-  let maxY = 0, goldSelfLit = 0, redBeacons = 0;
+  let maxY = 0, nightLitBronze = 0, redBeacons = 0;
   for (const face of m.faces) {
     let fMaxY = 0;
     for (const p of face.points) {
       maxY = Math.max(maxY, p[1] ?? 0);
       fMaxY = Math.max(fMaxY, p[1] ?? 0);
     }
-    if (face.paint.selfLit && face.paint.rgb[0] > 0.7 && face.paint.rgb[1] > 0.5) goldSelfLit++;
+    if (face.paint.emissive && !face.paint.selfLit) nightLitBronze++;
     if (face.paint.selfLit && fMaxY > 310 / CITY_UNIT && face.paint.rgb[0] > 0.5 && face.paint.rgb[1] < 0.3) redBeacons++;
   }
   assert.ok(Math.abs(maxY * CITY_UNIT - 330) < 2, "drawn height near 330 m (" + (maxY * CITY_UNIT).toFixed(1) + " m)");
-  assert.ok(goldSelfLit >= 100, "golden night illumination on tower (" + goldSelfLit + ")");
+  assert.ok(nightLitBronze >= 200, "golden night illumination on brown-bronze ironwork (" + nightLitBronze + ")");
   assert.ok(redBeacons >= 10, "aviation beacons on antenna mast (" + redBeacons + ")");
 
   const fx = eiffelNightEffect(map, towerBuilding);

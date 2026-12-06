@@ -26,7 +26,6 @@ const BASE_BRONZE = LOOK.brick;
 const MID_BRONZE = LOOK.lead;
 const TOP_BRONZE = LOOK.trim;
 const DARK_BRONZE = LOOK.slate;
-const GOLD_GLOW = LOOK.gold;
 const SPARKLE_WHITE = "#fff9e8";
 const BEACON_BEAM = "#eef6ff";
 const BEACON_RED = "#e2352c";
@@ -123,11 +122,11 @@ function profileAt(h: number): { out: number; inner: number } {
 }
 
 // Draws one tier of the four curved lattice legs (4 chords + horizontal ties + X-bracing + golden night ribs).
-function drawLegTier(m: CitySolids, f: TowerFrame, h0: number, h1: number, color: Material, thick: number): void {
+function drawLegTier(m: CitySolids, f: TowerFrame, h0: number, h1: number, color: string, thick: number): void {
   const p0 = profileAt(h0), p1 = profileAt(h1);
   const y0 = metres(h0), y1 = metres(h1);
   const o0 = metres(p0.out), i0 = metres(p0.inner), o1 = metres(p1.out), i1 = metres(p1.inner);
-  const glow = selfLit(GOLD_GLOW, true);
+  const glow = illuminated(color, true);
   for (const sx of [-1, 1] as const) {
     for (const sz of [-1, 1] as const) {
       const bot: Point3[] = [f.at(sx * o0, y0, sz * o0), f.at(sx * i0, y0, sz * o0), f.at(sx * i0, y0, sz * i0), f.at(sx * o0, y0, sz * i0)];
@@ -135,7 +134,7 @@ function drawLegTier(m: CitySolids, f: TowerFrame, h0: number, h1: number, color
       for (let c = 0; c < 4; c++) {
         strut(m, bot[c]!, top[c]!, thick, c === 2 ? glow : color);
         const nxt = (c + 1) % 4;
-        strut(m, top[c]!, top[nxt]!, thick * 0.72, color);
+        strut(m, top[c]!, top[nxt]!, thick * 0.72, glow);
         strut(m, bot[c]!, top[nxt]!, thick * 0.52, color);
         strut(m, bot[nxt]!, top[c]!, thick * 0.52, color);
       }
@@ -147,7 +146,7 @@ function drawLegTier(m: CitySolids, f: TowerFrame, h0: number, h1: number, color
 function drawArches(m: CitySolids, f: TowerFrame): void {
   const segs = 10, crownM = 39.0, springM = 14.5, girderY = metres(55.0);
   const halfSpan = metres(34.5), faceOff = metres(44.0);
-  const glow = selfLit(GOLD_GLOW, true);
+  const glow = illuminated(BASE_BRONZE, true);
   for (let side = 0; side < 4; side++) {
     const alongU = side % 2 === 0, sign = side < 2 ? 1 : -1;
     const archPt = (s: number, y: number, depth = 0): Point3 =>
@@ -175,23 +174,23 @@ function drawArches(m: CitySolids, f: TowerFrame): void {
 // Draws the upper tapered square lattice shaft from Floor 2 (121.5 m) up to the Summit (276.1 m).
 function drawUpperShaft(m: CitySolids, f: TowerFrame): void {
   const tiers = [121.5, 138, 156, 176, 196, 216, 236, 256, 276.1];
-  const glow = selfLit(GOLD_GLOW, true);
   for (let t = 0; t + 1 < tiers.length; t++) {
     const h0 = tiers[t]!, h1 = tiers[t + 1]!;
     const r0 = metres(profileAt(h0).out), r1 = metres(profileAt(h1).out);
     const y0 = metres(h0), y1 = metres(h1);
     const col = h0 < 176 ? MID_BRONZE : TOP_BRONZE;
+    const glow = illuminated(col, true);
     const thick = h0 < 176 ? 0.26 : 0.2;
     const bot: Point3[] = [f.at(-r0, y0, -r0), f.at(r0, y0, -r0), f.at(r0, y0, r0), f.at(-r0, y0, r0)];
     const top: Point3[] = [f.at(-r1, y1, -r1), f.at(r1, y1, -r1), f.at(r1, y1, r1), f.at(-r1, y1, r1)];
     for (let c = 0; c < 4; c++) {
       const nxt = (c + 1) % 4;
       strut(m, bot[c]!, top[c]!, thick, col);
-      strut(m, top[c]!, top[nxt]!, thick * 0.72, col);
+      strut(m, top[c]!, top[nxt]!, thick * 0.72, glow);
       strut(m, bot[c]!, top[nxt]!, thick * 0.56, col);
       strut(m, bot[nxt]!, top[c]!, thick * 0.56, col);
     }
-    // Warm vertical golden floodlight spine inside the tapering lattice shaft.
+    // Warm vertical golden floodlight spine inside the tapering lattice shaft (bronze by day, warm gold after dusk).
     const g0 = r0 * 0.62, g1 = r1 * 0.62;
     for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
       strut(m, f.at(sx * g0, y0, sz * g0), f.at(sx * g1, y1, sz * g1), 0.14, glow);
@@ -204,7 +203,6 @@ function drawUpperShaft(m: CitySolids, f: TowerFrame): void {
 /** Exterior of the Tour Eiffel at real proportions (330 m total height). */
 export function drawEiffelTower(m: CitySolids, _map: CityMap, b: MapBuilding): number {
   const f = towerFrame(b);
-  const glow = selfLit(GOLD_GLOW, true);
 
   // 1. Four dressed limestone foundation pedestals (25 m x 25 m each) at the base of the legs.
   const pedMid = metres(50.0), pedW = metres(25.5);
@@ -223,7 +221,7 @@ export function drawEiffelTower(m: CitySolids, _map: CityMap, b: MapBuilding): n
 
   // 3. First Platform (57.6 m): 70.6 m square deck with open central court, frieze band, glazed pavilions.
   platformRing(m, f, metres(54.8), metres(3.0), metres(35.3), metres(17.2), BASE_BRONZE);
-  platformRing(m, f, metres(57.8), metres(1.2), metres(35.8), metres(34.6), glow);
+  platformRing(m, f, metres(57.8), metres(1.2), metres(35.8), metres(34.6), illuminated(BASE_BRONZE, true));
   platformRing(m, f, metres(59.0), metres(3.6), metres(33.2), metres(22.0), illuminated(LOOK.lamp, true));
   platformRing(m, f, metres(62.6), metres(0.8), metres(34.0), metres(21.2), DARK_BRONZE);
 
@@ -233,7 +231,7 @@ export function drawEiffelTower(m: CitySolids, _map: CityMap, b: MapBuilding): n
 
   // 5. Second Platform (115.7 m): 41 m square two-tier observation deck & Jules Verne gallery.
   platformRing(m, f, metres(113.4), metres(2.5), metres(20.5), metres(8.2), MID_BRONZE);
-  platformRing(m, f, metres(115.9), metres(1.1), metres(21.0), metres(19.9), glow);
+  platformRing(m, f, metres(115.9), metres(1.1), metres(21.0), metres(19.9), illuminated(MID_BRONZE, true));
   platformRing(m, f, metres(117.0), metres(3.8), metres(18.8), metres(10.0), illuminated(LOOK.lamp, true));
   platformRing(m, f, metres(120.8), metres(0.9), metres(19.6), metres(9.4), DARK_BRONZE);
 
@@ -242,8 +240,8 @@ export function drawEiffelTower(m: CitySolids, _map: CityMap, b: MapBuilding): n
 
   // 7. Third Platform / Summit (276.1 m): 18.5 m cantilevered gallery, glazed deck, open observation deck.
   platformRing(m, f, metres(273.5), metres(2.6), metres(9.25), 0, TOP_BRONZE);
-  platformRing(m, f, metres(276.1), metres(1.0), metres(9.6), metres(8.8), glow);
-  m.box(f.cx, metres(277.1), f.cz, metres(16.2), metres(4.4), metres(16.2), selfLit(LOOK.lamp, true), f.yaw);
+  platformRing(m, f, metres(276.1), metres(1.0), metres(9.6), metres(8.8), illuminated(TOP_BRONZE, true));
+  m.box(f.cx, metres(277.1), f.cz, metres(16.2), metres(4.4), metres(16.2), illuminated(LOOK.lamp, true), f.yaw);
   platformRing(m, f, metres(281.5), metres(1.1), metres(9.5), 0, DARK_BRONZE);
   m.box(f.cx, metres(282.6), f.cz, metres(12.0), metres(3.6), metres(12.0), TOP_BRONZE, f.yaw);
 
