@@ -36,6 +36,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     if (site.building) {
       const landmark = mapLandmark(map, site.building);
       if (landmark) {
+        yield;
         mesh.tag(place.id);
         top = landmark.draw(mesh, map, site.building);
       } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at);

@@ -2,10 +2,10 @@
 // Gothic-Renaissance height: 33.5 m nave walls with classical pilasters, flying buttresses, tall round-arched
 // Renaissance windows, steep dark copper-slate pitched roof rising to 42 m, classical pedimented west front, and
 // single 44 m west bell tower. Interior: soaring 33.4 m nave, Van den Heuvel pipe organ, choir, and Lady Chapel.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
+import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
 import { inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
-import { churchFixtures } from "./amsterdam-landmark-church-interior.ts";
+import { parisCathedralFixtures } from "./paris-landmark-notre-dame.ts";
 import {
   band, centreOf, edgesOf, lathe, onEdge, opening, pilaster, polygon, prism, ridgeRoof, walls, type Edge,
 } from "./amsterdam-landmark-kit.ts";
@@ -111,23 +111,9 @@ const renamed = (rooms: readonly (readonly StreetRoom[])[], names: Readonly<Reco
   rooms.flat().map((r) => names[r.type ?? ""] && !r.name.startsWith(names[r.type ?? ""]!) ? { ...r, name: names[r.type ?? ""]! } : r);
 
 function saintEustacheFixtures(frame: PlaceFrame, organWorld: Point2): FloorFixtures[] {
-  const inside = (x: number, z: number): boolean => inFootprint([x, z], frame.rings);
-  const base = churchFixtures(frame, {
-    look: LOOK, organ: organWorld, pillars: (frame.layout.hall[1] - frame.layout.hall[0]) * .25,
-    bay: 2.8, round: false, choir: 7.5, shutters: false, benches: false,
+  return parisCathedralFixtures(frame, {
+    look: LOOK, organ: organWorld, organLabel: "Van den Heuvel Organ", eastLabel: "Lady Chapel", bay: 3.6, round: false, choir: 7.5,
   });
-  const east = Math.cos(frame.yaw) >= 0 ? 1 : -1;
-  const [r0, r1] = frame.layout.hallRun, mid = (frame.layout.hall[0] + frame.layout.hall[1]) / 2;
-  const ladyX = east > 0 ? r1 - 1.5 : r0 + 1.5;
-  const faces = (base[0]?.faces ?? []).filter((f) => f.points.every(([x = 0, , z = 0]) => inside(x, z)));
-  const labels = (base[0]?.labels ?? []).map((l) => l.name === "Organ" ? { ...l, name: "Van den Heuvel Organ" } : l)
-    .filter((l) => inside(l.at[0] ?? 0, l.at[2] ?? 0));
-  const m = citySolids();
-  if (inside(ladyX, mid)) {
-    m.box(ladyX, .14, mid, .65, .5, 1.3, LOOK.gold);
-    labels.push({ name: "Lady Chapel", at: [ladyX, 1.4, mid] });
-  }
-  return [{ faces: [...faces, ...m.faces], labels }];
 }
 
 export const SAINT_EUSTACHE: MapLandmark = {
