@@ -180,15 +180,15 @@ export class SunShadowPass {
       u.sunShadowMap.value = this.empty;
       return;
     }
-    this.ensureTarget(size);
-    if (defer && this.hasRendered) {
-      // A new backdrop tile already spent frame budget on CPU/VBO upload: keep last shadow map for this frame
-      // and refresh on the next animation frame so no frame crosses 50 ms.
-      u.sunShadowParams.value[0] = 1;
-      u.sunShadowMap.value = this.depthTexture!;
+    if (defer) {
+      // Skip shadow rendering during the first mount frame (empty backdrop) or heavy tile-upload frames;
+      // keep the previous shadow map if one exists, and request one more animation frame via pending().
+      u.sunShadowParams.value[0] = this.hasRendered ? 1 : 0;
+      u.sunShadowMap.value = this.hasRendered ? this.depthTexture! : this.empty;
       this.deferred = true;
       return;
     }
+    this.ensureTarget(size);
     const { bias, key: viewKey } = this.fitLightMatrix(view, reach, sun.shadowDirection, size);
     u.sunShadowParams.value[0] = 1;
     u.sunShadowParams.value[1] = 1 / size;
