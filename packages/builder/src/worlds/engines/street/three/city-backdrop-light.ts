@@ -25,6 +25,7 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
   const [l, r, n, f] = map.bounds;
   const width = Math.max(1, Math.ceil((r - l) / LIGHT_TEXEL) + 1), height = Math.max(1, Math.ceil((f - n) / LIGHT_TEXEL) + 1);
   const data = new Uint8Array(width * height * 4);
+  yield;
   // A smooth round splat, added and held at full.
   const splat = (x: number, z: number, reach: number, peak: number, channel: number): void => {
     const cx = (x - l) / LIGHT_TEXEL, cz = (z - n) / LIGHT_TEXEL, radius = reach / LIGHT_TEXEL;
@@ -69,7 +70,7 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
         splat(a[0] + dx * t, a[1] + dz * t, SOURCE_REACH, RED_SOURCE, sourceChannel);
       }
     }
-    if (++redCount % 100 === 0) yield;
+    if (++redCount % 40 === 0) yield;
   }
   // Florence's signature night light: warm golden-amber monumental grazing and Arno embankment reflections.
   const florence = map.city === "florence";
