@@ -244,7 +244,10 @@ async function readLoopbackMoltnetAddr(dir: string): Promise<string | null> {
   try {
     const doc = parse(buf.toString("utf8")) as { server?: { listen_addr?: unknown } } | null;
     const addr = typeof doc?.server?.listen_addr === "string" ? doc.server.listen_addr.trim() : "";
-    if (!LOOPBACK_LISTEN.test(addr)) return null;
+    const match = LOOPBACK_LISTEN.exec(addr);
+    if (!match) return null;
+    const port = Number(match[1]);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
     return addr;
   } catch {
     return null;
@@ -255,8 +258,13 @@ async function probeLocalMoltnet(root: string, projectDir?: string | null): Prom
   const addr = (projectDir ? await readLoopbackMoltnetAddr(projectDir) : null) ?? (await readLoopbackMoltnetAddr(root));
   if (!addr) return { reachable: false, probed: false, detail: "Offline" };
   try {
-    const res = await fetch(`http://${addr}/healthz`, { signal: AbortSignal.timeout(800) });
-    return { reachable: res.ok, probed: true, address: addr, detail: res.ok ? "Running" : "Offline" };
+    const res = await fetch(`http://${addr}/healthz`, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(800),
+    });
+    await res.body?.cancel().catch(() => {});
+    const healthy = res.status >= 200 && res.status < 300;
+    return { reachable: healthy, probed: true, address: addr, detail: healthy ? "Running" : "Offline" };
   } catch {
     return { reachable: false, probed: true, address: addr, detail: "Offline" };
   }
