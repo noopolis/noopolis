@@ -13,6 +13,7 @@
   "skin": "skin/tokyo",
   "layout": "layout/tokyo",
   "behavior": "behavior/tokyo-transit",
+  "population": "population/tokyo-chiyoda-chuo",
   "world": {
     "generator": "tokyo"
   }

@@ -196,5 +196,6 @@ export function parisSociety(): Society {
   s.description = s.people.length + " residents in " + parisHouseholds.length + " households across Ile de la Cite, " +
     "Louvre & Les Halles, Le Marais, the Quartier Latin, Bastille & Gare de Lyon and Champs-Elysees & Tour Eiffel. Follow commutes, school runs and evenings out across the Seine.";
   applyBlueprint(s, s, "paris");
+  s.population = "population/paris-centre";
   return s;
 }
