@@ -215,8 +215,11 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
   for (const site of sites.values()) {
     const { place, ring } = site;
     if (ring.length < 3) continue;
-    // The door: where the footprint comes nearest a walkable way.
-    const centre = ringCentre(ring), curb = pinWalk(centre, ring.length > 40 ? ring.filter((_, i) => i % 4 === 0) : ring);
+    // The door: where the footprint comes nearest a walkable way (or a landmark's declared street-side entry).
+    const centre = ringCentre(ring);
+    const landmark = site.building ? mapLandmark(map, site.building) : undefined;
+    const entry = landmark?.entry?.(map, site.building!);
+    const curb = entry ? pinWalk(entry) : pinWalk(centre, ring.length > 40 ? ring.filter((_, i) => i % 4 === 0) : ring);
     if (!curb) continue;
     const face = nearestOnRing(curb.at, ring);
     const outward = site.cover ? -1 : 1;
@@ -227,7 +230,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     const ride = pinRoad(curb.at);
     if (site.building) {
       skip.push(site.building.index, ...site.building.parts ?? []);
-      const extra = mapLandmark(map, site.building)?.skip?.(map, site.building);
+      const extra = landmark?.skip?.(map, site.building);
       if (extra) skip.push(...extra);
     }
     // A home's grid is worked out with the heavy part, so a page adopting the layout does not.
