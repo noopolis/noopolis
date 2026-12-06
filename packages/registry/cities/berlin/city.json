@@ -67,6 +67,7 @@
       "id": "gruenderzeit-altbau",
       "program": "flats",
       "shower": true,
+      "roof": "berliner-dach",
       "when": { "builtFrom": 1850, "builtBefore": 1931 },
       "what": "A Gründerzeit Altbau: high stucco ceilings, double doors, Berliner Zimmer and a Hinterhof courtyard"
     },
@@ -74,6 +75,7 @@
       "id": "plattenbau-wbs70",
       "program": "flats",
       "shower": true,
+      "roof": "flat",
       "when": { "builtFrom": 1960, "builtBefore": 1991 },
       "what": "A WBS 70 Plattenbau slab flat: compact hallway, living room onto the loggia and prefabricated bath"
     },
@@ -81,6 +83,7 @@
       "id": "postwar-infill",
       "program": "flats",
       "shower": true,
+      "roof": "flat",
       "when": { "builtFrom": 1945 },
       "what": "A Mitte Kritische Rekonstruktion block flat: open living-dining room behind a limestone street wall"
     },
@@ -88,6 +91,7 @@
       "id": "gruenderzeit-altbau",
       "program": "flats",
       "shower": true,
+      "roof": "berliner-dach",
       "when": { "yearUnknown": true, "districts": ["spandauer-vorstadt"] },
       "what": "A Gründerzeit Altbau: high stucco ceilings, double doors, Berliner Zimmer and a Hinterhof courtyard"
     },
@@ -95,6 +99,7 @@
       "id": "plattenbau-wbs70",
       "program": "flats",
       "shower": true,
+      "roof": "flat",
       "when": { "yearUnknown": true, "districts": ["alt-berlin"] },
       "what": "A WBS 70 Plattenbau slab flat: compact hallway, living room onto the loggia and prefabricated bath"
     },
@@ -102,10 +107,22 @@
       "id": "postwar-infill",
       "program": "flats",
       "shower": true,
+      "roof": "flat",
       "when": { "yearUnknown": true },
       "what": "A Mitte Kritische Rekonstruktion block flat: open living-dining room behind a limestone street wall"
     }
   ],
+  "roofs": {
+    "typologyUses": ["house", "shop", "civic"],
+    "byUse": {
+      "church": "gabled",
+      "civic": "flat",
+      "works": "flat",
+      "station": "flat"
+    },
+    "historicBefore": 1850,
+    "historicRoof": "hipped"
+  },
   "landmarks": {
     "brandenburger-tor": "berlin/brandenburger-tor",
     "reichstag": "berlin/reichstag",

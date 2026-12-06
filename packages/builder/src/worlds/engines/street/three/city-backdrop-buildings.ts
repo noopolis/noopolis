@@ -13,6 +13,7 @@ import { blankWall, facadeStyle, facadeWall, type FacadeWall } from "./city-back
 import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { drawNeonSigns } from "./city-backdrop-neon.ts";
+import { drawPlatformRoof, resolveDataDrivenRoof, type PlatformRoof } from "./city-backdrop-roofs.ts";
 import type { FacadeStyleId } from "../../../shared/three/facade-shader.ts";
 import type { TileSpan } from "../../../shared/three/map-tiles.ts";
 
@@ -21,7 +22,7 @@ interface Gable { ux: number; uz: number; vc: number; half: number; eave: number
 // A pyramid roof (a spire or a turret): its apex over (x, z), its eave and rise.
 interface Spire { x: number; z: number; eave: number; rise: number }
 export interface Shell {
-  building: MapBuilding; floor: number; top: number; gable?: Gable; spire?: Spire; wall: Rgb; roof: Rgb; band: number;
+  building: MapBuilding; floor: number; top: number; gable?: Gable; spire?: Spire; platform?: PlatformRoof; wall: Rgb; roof: Rgb; band: number;
   style: FacadeStyleId; seed: number; area: number;
   // The mapped building whose parts overlap this one, or -1.
   group: number;
@@ -61,7 +62,6 @@ const PARIS_SLATES = palette("#4c5259", "#4b5159", "#5d6878", "#4f7d73"), PARIS_
 const BERLIN_ALTBAU = palette("#e3d8c3", "#d4bf96", "#c69e74", "#d9c6b0", "#b87a68", "#c2c7b8", "#e8e3d8");
 const BERLIN_PLATTEN = palette("#d2d0c8", "#c2c2bc", "#b6b8b5", "#cac6bc"), BERLIN_STONE = palette("#cfc7b4", "#beb5a0", "#d8d1c0", "#b3aa96");
 const BERLIN_CHURCH = palette("#8e4c3b", "#9e5c46", "#c7beaa"), BERLIN_WORKS = palette("#8a857e", "#76726c", "#9c968c"), BERLIN_STATION = palette("#8a959c");
-const BERLIN_ROOF_PITCH = palette("#9e523c", "#b05e42", "#785042", "#5d6268", "#597c6e"), BERLIN_ROOF_FLAT = palette("#6e7072", "#5d6064", "#7e7c78");
 // The ground storey's height in units and how dark a wall's foot is; gables only on houses under GABLE_AREA square units.
 const STOREY = 1.25, FOOT_SHADE = 0.72, GABLE_AREA = 140;
 // Mapped roof shapes a part draws as a ridge, and as a pyramid.
@@ -135,10 +135,7 @@ function gableOf(outer: readonly Point2[], top: number, floor: number, steep = f
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
     for (const [x, z] of outer) {
       const u = x * ux + z * uz, v = -x * uz + z * ux;
-      u0 = Math.min(u0, u);
-      u1 = Math.max(u1, u);
-      v0 = Math.min(v0, v);
-      v1 = Math.max(v1, v);
+      [u0, u1, v0, v1] = [Math.min(u0, u), Math.max(u1, u), Math.min(v0, v), Math.max(v1, v)];
     }
     const size = (u1 - u0) * (v1 - v0);
     if (!best || size < best.size) best = { ux, uz, u: u1 - u0, v: v1 - v0, vc: (v0 + v1) / 2, size };
@@ -151,11 +148,7 @@ function gableOf(outer: readonly Point2[], top: number, floor: number, steep = f
   let vc = best.vc;
   if (!along) {
     let low = Infinity, high = -Infinity;
-    for (const [x, z] of outer) {
-      const v = -x * uz + z * ux;
-      low = Math.min(low, v);
-      high = Math.max(high, v);
-    }
+    for (const [x, z] of outer) { const v = -x * uz + z * ux; [low, high] = [Math.min(low, v), Math.max(high, v)]; }
     vc = (low + high) / 2;
   }
   const rise = lowPitch
@@ -178,18 +171,28 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   const floor = (boat ? WATER_Y : GROUND_Y) + (boat ? 0 : building.base);
   const top = boat ? WATER_Y + Math.min(1.3, Math.max(0.7, building.top - building.base)) : GROUND_Y + Math.max(building.top, building.base + 0.4);
   const outer = building.rings[0] ?? [], size = Math.abs(area(outer));
+  const lower = !boat && building.base === 0 && ["house", "shop", "works"].includes(outline.use);
+  const driven = resolveDataDrivenRoof(city, building, outline, floor, top, size, seed);
+  if (driven) {
+    const spire = driven.kind === "spire" ? spireOf(outer, top, floor, size) : undefined;
+    const gable = driven.kind === "gable" && building.rings.length === 1 ? gableOf(outer, top, floor, !!driven.steep) : undefined;
+    return {
+      building, floor, top, ...(gable && { gable }), ...(spire && { spire }), ...(driven.platform && { platform: driven.platform }),
+      wall: wallColor(outline, seed, city, size), style: facadeStyle(outline), seed, area: size,
+      group: part ? outline.index : -1, roof: driven.roof, band: lower ? floor + STOREY : -Infinity,
+    };
+  }
   const spire = part && POINTED.has(building.roof) ? spireOf(outer, top, floor, size) : undefined;
-  const florence = city === "florence", paris = city === "paris", berlin = city === "berlin", tokyo = city === "tokyo";
+  const florence = city === "florence", paris = city === "paris", tokyo = city === "tokyo";
   const ridged = part ? RIDGED.has(building.roof)
     : florence
       ? (building.use === "house" || building.use === "shop" || building.use === "civic") && building.roof !== "flat" && size < 400
       : paris
         ? building.use === "house" && building.roof === "gabled" && size < GABLE_AREA
-        : berlin || tokyo
+        : tokyo
           ? building.use === "house" && RIDGED.has(building.roof) && size < GABLE_AREA
           : building.use === "house" && (building.roof === "unknown" || building.roof === "gabled") && size < GABLE_AREA;
   const gable = ridged && building.rings.length === 1 ? gableOf(outer, top, floor, part, florence && !part) : undefined;
-  const lower = !boat && building.base === 0 && ["house", "shop", "works"].includes(outline.use);
   return {
     building, floor, top, ...(gable && { gable }), ...(spire && { spire }), wall: wallColor(outline, seed, city, size), style: facadeStyle(outline),
     seed, area: size, group: part ? outline.index : -1,
@@ -198,7 +201,6 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
         : florence ? (gable || spire ? pick(FLORENCE_TERRACOTTA, seed >>> 5) : pick(FLORENCE_ROOF_FLAT, seed >>> 5))
           : paris ? (spire || building.use === "church" || building.use === "civic" || (gable && building.roof === "gabled")
             ? pick(PARIS_SLATES, seed >>> 5) : pick(PARIS_ZINC, seed >>> 5))
-          : berlin ? (gable || spire ? pick(BERLIN_ROOF_PITCH, seed >>> 5) : pick(BERLIN_ROOF_FLAT, seed >>> 5))
             : gable || spire ? pick(SLATES, seed >>> 5) : pick(FLATS, seed >>> 5),
     band: lower ? floor + STOREY : -Infinity,
   };
@@ -206,6 +208,7 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
 
 // Height of a shell's wall top (its roof line) over a point of its footprint.
 export function heightAt(shell: Shell, x: number, z: number): number {
+  if (shell.platform) return shell.platform.eave;
   if (shell.spire) return shell.spire.eave;
   const g = shell.gable;
   if (!g) return shell.top;
@@ -249,7 +252,7 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
   for (const s of drawn) {
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
     walls(walled, s, party, signatureRed);
-    roof(sink, s);
+    roof(sink, s, party);
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);
   }
 }
@@ -345,10 +348,10 @@ function piece(sink: FacadeSink, shell: Shell, { a, wall, shade }: Face, p: Poin
   vertex(p, hiP, shade, roofP);
 }
 
-function roof(sink: BackdropSink, shell: Shell): void {
+function roof(sink: BackdropSink, shell: Shell, party: PartyWalls<Shell>): void {
+  if (shell.platform) return drawPlatformRoof(sink, shell, party, (n, at) => heightAt(n, at[0], at[1]));
   const spire = shell.spire;
   if (spire) {
-    // A face from each eave edge of every ring's outer side up to the apex.
     const apex = [spire.x, spire.eave + spire.rise, spire.z] as const, outer = shell.building.rings[0] ?? [];
     for (let i = 0; i < outer.length; i++) {
       const a = outer[i]!, b = outer[(i + 1) % outer.length]!, dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1;
@@ -357,10 +360,7 @@ function roof(sink: BackdropSink, shell: Shell): void {
     return;
   }
   const g = shell.gable;
-  if (!g) {
-    sink.polygon(shell.building.rings, shell.top, shell.roof);
-    return;
-  }
+  if (!g) return void sink.polygon(shell.building.rings, shell.top, shell.roof);
   // Each footprint triangle cut along the ridge, its corners lifted onto the two slopes.
   for (const triangle of triangulate(shell.building.rings))
     for (const side of [1, -1]) {

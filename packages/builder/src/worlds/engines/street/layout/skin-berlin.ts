@@ -21,6 +21,29 @@ const PLINTH_DARK = "#9e9686";
 const ZINC_CAP = "#666d73";
 const FLAGSTONE = "#d8d2c5";
 const MOSAIC = "#a8a194";
+
+/** Data-driven roof palette for Berlin's real-map backdrop, measured from docs/cities/berlin/colours.md. */
+export interface CityRoofSkin {
+  berlinerSlope: readonly string[];
+  berlinerDeck: readonly string[];
+  flat: readonly string[];
+  church: readonly string[];
+  civicPitched: readonly string[];
+  dormerWall: string;
+  dormerCap: string;
+  dormerGlass: string;
+}
+
+export const BERLIN_ROOF_SKIN: CityRoofSkin = {
+  berlinerSlope: ["#9e4c38", "#b05a40", "#8e4434", "#a8533b", "#4e545b", "#5c6268", "#454b52"],
+  berlinerDeck: ["#666c72", "#5c6268", "#70757a"],
+  flat: ["#6e7072", "#5e6165", "#7a7874"],
+  church: ["#4b535a", "#5a7768", "#424a51"],
+  civicPitched: ["#5c6268", "#697076", "#5a7768", "#50565c"],
+  dormerWall: "#e2dac9",
+  dormerCap: "#545a60",
+  dormerGlass: "#26333d",
+};
 import { BERLIN_IRON as IRON } from "./skin-berlin-streetscape.ts";
 
 function seed(id: string): number {
