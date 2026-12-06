@@ -7,8 +7,9 @@ import type { Point3 } from "./street-path-types.ts";
 import { frontageObstacles, furnishPlacedStop, furnishStop, furnishTrack } from "./street-transit-furniture.ts";
 import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import { cityMap } from "./city-map-data.ts";
-import { stopClearanceIndexInSteps, type PlacedStopBox } from "./city-stop-clearance.ts";
-import { placeStopOnMap, resolveRealTransitStopsInSteps } from "./city-stop-placement.ts";
+import { stopClearanceIndexInSteps, type PlacedStopBox, type StopForm } from "./city-stop-clearance.ts";
+import { placeStopOnMap, type PlacedStop } from "./city-stop-placement.ts";
+import { resolveRealTransitStopsInSteps, type RealTransitPlacement } from "./city-stop-real.ts";
 import { behaviors } from "../../../contract/behaviors.ts";
 import { busDispatches, busFleet, railDispatches } from "./street-transit-fleet.ts";
 import type { TransitLine, TransitMode } from "./street-transit-fleet.ts";
@@ -47,7 +48,13 @@ export function furnishTransit<C extends TransitCity>(city: C, project: Society,
 }
 
 /** Stepped version of `furnishTransit` that yields between stop batches so real cities stay under the 50 ms task budget. */
-export function* furnishTransitInSteps<C extends TransitCity>(city: C, project: Society, dressing?: StreetDressing): WorkSteps<C> {
+export function* furnishTransitInSteps<C extends TransitCity>(
+  city: C,
+  project: Society,
+  dressing?: StreetDressing,
+  preResolvedReal?: RealTransitPlacement,
+  prePlacedLegacy?: Readonly<Record<string, PlacedStop>>,
+): WorkSteps<C> {
   const source = authoredPublicServices(project), selected = readPublicTransport(project);
   const scheme = effectivePublicTransport(project), network = city.streetPaths;
   const stops = new Map<string, { physical: Physical; id: string; mode: string; name: string; main: boolean; code: string }>();
@@ -58,10 +65,10 @@ export function* furnishTransitInSteps<C extends TransitCity>(city: C, project: 
   // Real baked city transit lines replace synthetic district bus/rail circuits.
   const realNetwork = source ? undefined : resolveCityTransit(project);
   if (realNetwork?.lines.length) {
-    if (network) city.streetRouter = createStreetRouter(city);
+    if (network) { city.streetRouter = createStreetRouter(city); yield; }
     const scale = city.residentScale ?? 1;
     const map = city.mapCity ? cityMap(city.mapCity) : undefined;
-    const placedReal = map ? yield* resolveRealTransitStopsInSteps(map, realNetwork, scale) : undefined;
+    const placedReal = preResolvedReal ?? (map ? yield* resolveRealTransitStopsInSteps(map, realNetwork, scale) : undefined);
     const lines = new Map<string, SessionTransitLineMeta>();
     const hubs = new Map<string, SessionTransitHubMeta>();
     const stopPoses = new Map<string, Map<string, Point3>>();
@@ -83,7 +90,9 @@ export function* furnishTransitInSteps<C extends TransitCity>(city: C, project: 
       const labels = new Map<string, string>();
       const poses = new Map<string, Point3>();
       const placedLinePoses = placedReal?.stopPoses.get(serviceId);
-      const viaduct = viaductProfile(realNetwork.cityId, line, line.mode === "tram" ? RAIL_Y : TRACK_Y);
+      const needsViaduct = !line.underground && line.mode !== "bus" && line.stops.some((s) => !placedLinePoses?.has(s.id));
+      const viaduct = needsViaduct ? viaductProfile(realNetwork.cityId, line, line.mode === "tram" ? RAIL_Y : TRACK_Y) : undefined;
+      if (viaduct) yield;
       for (let i = 0; i < line.stops.length; i++) {
         const stop = line.stops[i]!;
         const pose: Point3 = placedLinePoses?.get(stop.id) ?? [stop.at[0], viaduct ? viaduct.heightAt(stop.at) : WALK_Y, stop.at[1]];
@@ -108,7 +117,7 @@ export function* furnishTransitInSteps<C extends TransitCity>(city: C, project: 
     yield;
     const clusters = placedReal?.stops ?? [];
     for (let i = 0; i < clusters.length; i++) {
-      if (i > 0 && i % 16 === 0) yield;
+      if (i > 0 && i % 8 === 0) yield;
       const cluster = clusters[i]!;
       const { placement } = cluster;
       const walk: Point3 = [placement.walkAt[0], WALK_Y, placement.walkAt[1]];
@@ -187,14 +196,25 @@ export function* furnishTransitInSteps<C extends TransitCity>(city: C, project: 
     }
   }
   const map = city.mapCity ? cityMap(city.mapCity) : undefined;
-  if (map) { yield; yield* stopClearanceIndexInSteps(map); yield; }
+  const sortedStops = [...stops.values()].sort((a, b) => Number(b.main) - Number(a.main));
+  const needsSolve = !!map && sortedStops.some((s) => !prePlacedLegacy?.[s.physical.id]);
+  if (map && needsSolve) { yield; yield* stopClearanceIndexInSteps(map); yield; }
   const occupied = map ? undefined : frontageObstacles(city);
   const placedBoxes: PlacedStopBox[] = [];
-  for (const {physical,id,mode,name,main,code} of [...stops.values()].sort((a,b) => Number(b.main)-Number(a.main))) {
+  for (const { physical, id, mode, name, main, code } of sortedStops) {
     const key = (main ? "@station/" : "@stop/") + code;
     if (map) {
-      yield;
       const stopMode = mode === "bus" ? "bus" : mode === "tram" ? "tram" : "train";
+      const pre = prePlacedLegacy?.[physical.id];
+      if (pre) {
+        placedBoxes.push(pre.box);
+        const form: StopForm = main ? pre.form : pre.form === "shelter" ? (stopMode === "bus" ? "pole" : "platform") : pre.form;
+        const walk: Point3 = [pre.walkAt[0], physical.walk[1], pre.walkAt[1]];
+        const anchors = furnishPlacedStop(city.mesh, pre.center, pre.facing, walk, physical.ride, mode, form, scale, key, dressing);
+        stations.set(key, { ...anchors, name, mode, terminal: main, id: key, stop: physical.id, line: id });
+        continue;
+      }
+      yield;
       const placed = placeStopOnMap(map, {
         id: key,
         mode: stopMode,

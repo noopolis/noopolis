@@ -24,7 +24,7 @@ export function cityMapScene(project: Society, furniture = true, includeDistrict
 // The same scene in steps of a few places each, then the districts, then the transit furniture.
 export function* cityMapSceneInSteps(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing):
   WorkSteps<StreetScene> {
-  const { map, districts, sites, placed, streetPaths, skip, landmarks } = cityMapLayout(project);
+  const { map, districts, sites, placed, streetPaths, skip, landmarks, realStops, legacyStops } = cityMapLayout(project);
   const mesh = citySolids(), buildings = new Map<string, StreetBuilding>(), siteOf = new Map<string, StreetSite>();
   const memberships = new Map<string, StreetSite[]>();
   for (const [index, { site, centre, face, entrance, stay, plan, footprint, finish }] of placed.entries()) {
@@ -76,15 +76,18 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
       roofY: Math.max(...own.map((site) => buildings.get(site.place.id)?.anchor[1] ?? 1)) });
   }
 
+  yield;
+  const scenery = passingTrains(map);
+  yield;
   const city: StreetScene = {
-    id: project.id, mesh, bounds: map.bounds, height: 12, attribution: map.attribution, scenery: passingTrains(map), landmarks, residentScale: RESIDENT_SCALE, buildings, places: siteOf, memberships,
+    id: project.id, mesh, bounds: map.bounds, height: 12, attribution: map.attribution, scenery, landmarks, residentScale: RESIDENT_SCALE, buildings, places: siteOf, memberships,
     districts: streetDistricts, streetPaths, mapCity: map.city, mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),
     publicTransport: project.liveSession?.publicTransport, authoredServices: authoredPublicServices(project),
   };
   if (includeDistricts) city.districtFootprints = footprints;
   if (!furniture) return city;
   yield;
-  return yield* furnishTransitInSteps(city, project, dressing);
+  return yield* furnishTransitInSteps(city, project, dressing, realStops, legacyStops);
 }
 
 // Places drawn between pauses (each a building with its windows and roof sign).
