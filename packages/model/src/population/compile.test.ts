@@ -161,3 +161,60 @@ test("staggerWakeMinutes prepends a deterministic zero-stay home wake gate befor
   assert.deepEqual(officePlanner.goals?.[0], { at: "home", not_before: { uniform: ["00:01", "00:20"] } });
   assert.deepEqual(officePlanner.goals?.[1]?.by, { uniform: ["03:00", "04:00"] });
 });
+
+test("lowers travelGroups into Simfile cohort group_size, cohesion, split, rejoin and crowdGroups metadata deterministically", () => {
+  const grouped: PopulationSettings = {
+    seed: "groups-seed",
+    groups: [
+      {
+        id: "visitors",
+        label: "Visitors",
+        size: { count: 200 },
+        home: { affordance: "home" },
+        routine: {
+          activities: [
+            { id: "visit", need: "leisure", at: { affordance: ["eating", "worship"] }, start: { from: "09:00", to: "11:00" }, stay: 90 },
+            { id: "home", need: "home", at: "home", start: "17:00", notBefore: "16:30", stay: 0 },
+          ],
+        },
+      },
+      {
+        id: "independent",
+        label: "Independent",
+        parent: "visitors",
+        size: { share: 0.6 },
+        travelGroups: [
+          { id: "couples", kind: "couple", share: 0.35, size: 2, cohesion: 4 },
+          { id: "families", kind: "family", share: 0.25, size: { from: 3, to: 5 }, cohesion: 5, split: "on_capacity", rejoin: "at_destination" },
+          { id: "friends", kind: "friends", share: 0.15, size: { from: 2, to: 4 } },
+        ],
+      },
+      {
+        id: "tours",
+        label: "Guided tours",
+        parent: "visitors",
+        size: { share: 0.4 },
+        travelGroups: [
+          { id: "tour", kind: "tour", share: 1, size: { from: 10, to: 30 }, cohesion: 8, split: "on_capacity", rejoin: "at_destination", guide: true },
+        ],
+      },
+    ],
+  };
+  const first = compilePopulation({ settings: grouped, places, walkSpeedScale: 0.7 });
+  const second = compilePopulation({ settings: grouped, places, walkSpeedScale: 0.7 });
+  assert.equal(stringify(first, { lineWidth: 0 }), stringify(second, { lineWidth: 0 }));
+  assert.equal(first.memberCount, 200);
+  const total = Object.values(first.cohorts).reduce((acc, c) => acc + (c.count ?? 0), 0);
+  assert.equal(total, 200);
+  assert.equal(first.cohorts["independent"]?.count, 30);
+  assert.equal(first.cohorts["independent"]?.group_size, undefined);
+  assert.equal(first.cohorts["independent-couples"]?.group_size, 2);
+  assert.deepEqual(first.cohorts["independent-families"]?.group_size, { uniform: [3, 5] });
+  assert.equal(first.cohorts["independent-families"]?.split, "on_capacity");
+  assert.equal(first.cohorts["independent-families"]?.rejoin, "at_destination");
+  assert.deepEqual(first.cohorts["tours"]?.group_size, { uniform: [10, 30] });
+  assert.equal(first.cohorts["tours"]?.count, 80);
+  assert.equal(first.cohorts["tours"]?.cohesion, 5.6);
+  assert.ok(first.crowdGroups?.some((g) => g.cohort === "tours" && g.kind === "tour" && g.guide === true));
+  assert.ok(first.crowdGroups?.some((g) => g.cohort === "independent-families" && g.kind === "family"));
+});

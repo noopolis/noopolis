@@ -39,6 +39,17 @@ export interface SimPolicy {
   replan?: boolean;
   [key: string]: unknown;
 }
+export type SimGroupSplit = "never" | "on_capacity" | "on_wait";
+export type SimGroupRejoin = "at_destination" | "next_node" | "manual";
+export type SimCohortGroupSize = number | { uniform: [number, number] };
+export interface SimGroup {
+  members: string[];
+  leader?: string;
+  cohesion?: number;
+  split?: SimGroupSplit;
+  rejoin?: SimGroupRejoin;
+  [key: string]: unknown;
+}
 export interface SimCohort {
   count?: number;
   seed?: string;
@@ -47,6 +58,10 @@ export interface SimCohort {
   access?: string;
   senses?: string[];
   affordances?: string[];
+  group_size?: SimCohortGroupSize;
+  cohesion?: number;
+  split?: SimGroupSplit;
+  rejoin?: SimGroupRejoin;
   params?: Record<string, unknown>;
   anchors?: Record<string, string[] | Record<string, number>>;
   goals?: Record<string, unknown>[];
@@ -100,6 +115,7 @@ export interface SimWorld {
   access?: Record<string, SimAccessSet>;
   policies?: Record<string, SimPolicy>;
   actors?: Record<string, SimActor>;
+  groups?: Record<string, SimGroup>;
   cohorts?: Record<string, SimCohort>;
   variables?: Record<string, SimVariable>;
   generators?: Record<string, SimGenerator>;

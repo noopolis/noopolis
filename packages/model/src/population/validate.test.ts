@@ -189,3 +189,58 @@ test("merges a preset with project overrides field by field and entry by id", ()
   assert.equal(resolvePopulationGroups(resolved!).reduce((sum, l) => sum + l.count, 0), 500);
   assert.throws(() => projectPopulation({ population: "population/missing" }, () => undefined), /No population preset/);
 });
+
+test("validates travelGroups shares, size bounds, duplicates, and group inheritance", () => {
+  const valid: PopulationSettings = {
+    groups: [
+      {
+        id: "visitors",
+        label: "Visitors",
+        size: { count: 200 },
+        travelGroups: [
+          { id: "couples", kind: "couple", share: 0.4, size: 2 },
+          { id: "families", kind: "family", share: 0.3, size: { from: 3, to: 5 }, split: "on_capacity", rejoin: "at_destination" },
+        ],
+      },
+      { id: "day-visitors", label: "Day visitors", parent: "visitors", size: { share: 0.5 } },
+      {
+        id: "guided-tours",
+        label: "Guided tours",
+        parent: "visitors",
+        size: { share: 0.5 },
+        travelGroups: [{ id: "tour", kind: "tour", share: 1, size: { from: 10, to: 30 }, cohesion: 8, guide: true }],
+      },
+    ],
+  };
+  assert.doesNotThrow(() => validatePopulation(valid));
+  const leaves = resolvePopulationGroups(valid);
+  assert.equal(leaves.find((l) => l.id === "day-visitors")?.travelGroups?.length, 2);
+  assert.equal(leaves.find((l) => l.id === "guided-tours")?.travelGroups?.[0]?.kind, "tour");
+
+  assert.throws(() => validatePopulation({
+    groups: [{
+      id: "bad-sum", label: "Bad", size: { count: 50 },
+      travelGroups: [
+        { id: "a", kind: "couple", share: 0.7, size: 2 },
+        { id: "b", kind: "friends", share: 0.4, size: { from: 2, to: 4 } },
+      ],
+    }],
+  }), /travelGroup shares exceed 1/);
+
+  assert.throws(() => validatePopulation({
+    groups: [{
+      id: "bad-range", label: "Bad", size: { count: 50 },
+      travelGroups: [{ id: "a", kind: "family", share: 0.5, size: { from: 5, to: 3 } }],
+    }],
+  }), /size range runs backwards/);
+
+  assert.throws(() => validatePopulation({
+    groups: [{
+      id: "dup", label: "Dup", size: { count: 50 },
+      travelGroups: [
+        { id: "a", kind: "couple", share: 0.3, size: 2 },
+        { id: "a", kind: "friends", share: 0.3, size: 3 },
+      ],
+    }],
+  }), /repeats travelGroup a/);
+});

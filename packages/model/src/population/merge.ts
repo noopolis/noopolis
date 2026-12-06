@@ -11,6 +11,7 @@ import {
   type PopulationSettings,
   type SpeedSpread,
   type TraitCategory,
+  type TravelGroupShare,
   type VisitorStream,
 } from "./schema.ts";
 import { validatePopulation } from "./validate.ts";
@@ -35,6 +36,7 @@ export interface ResolvedLeafGroup {
   learn?: number;
   modes?: Record<string, number>;
   replan?: boolean;
+  travelGroups?: TravelGroupShare[];
   addons?: Record<string, unknown>;
 }
 
@@ -67,6 +69,9 @@ function mergeGroupEntry(preset: PopulationGroup, own: PopulationGroup): Populat
     ? { ...(routinePreset !== undefined ? { preset: routinePreset } : {}), ...(activities !== undefined ? { activities } : {}) }
     : undefined;
   const modes = preset.modes || own.modes ? { ...preset.modes, ...own.modes } : undefined;
+  const travelGroups = own.travelGroups !== undefined
+    ? structuredClone(own.travelGroups)
+    : preset.travelGroups !== undefined ? structuredClone(preset.travelGroups) : undefined;
   const addons = preset.addons || own.addons ? { ...preset.addons, ...own.addons } : undefined;
   return {
     ...preset,
@@ -74,6 +79,7 @@ function mergeGroupEntry(preset: PopulationGroup, own: PopulationGroup): Populat
     ...(Object.keys(traits).length ? { traits } : {}),
     ...(routine ? { routine } : {}),
     ...(modes ? { modes } : {}),
+    ...(travelGroups !== undefined ? { travelGroups } : {}),
     ...(addons ? { addons } : {}),
   };
 }
@@ -240,6 +246,9 @@ export function resolvePopulationGroups(input: PopulationSettings): ResolvedLeaf
       ...(group.learn ?? inherited.learn !== undefined ? { learn: group.learn ?? inherited.learn } : {}),
       ...(modes ? { modes } : {}),
       ...(group.replan ?? inherited.replan !== undefined ? { replan: group.replan ?? inherited.replan } : {}),
+      ...((group.travelGroups ?? inherited.travelGroups) !== undefined
+        ? { travelGroups: structuredClone(group.travelGroups ?? inherited.travelGroups!) }
+        : {}),
       ...(addons ? { addons } : {}),
     };
     const subs = children.get(group.id);

@@ -1,7 +1,7 @@
 // Lowering of resolved Noopolis population rules, groups and categories to Simfile 0.2 cohorts.
 // Traits stay in Noopolis (decision 7): Simfile receives only genre-neutral instruments, access sets,
 // policies, cohorts, numeric parameters, anchors and goals (decisions 6 & 8).
-import type { SimAccessSet, SimCohort, SimInstrument, SimPolicy } from "../project/simfile.ts";
+import type { SimAccessSet, SimCohort, SimCohortGroupSize, SimInstrument, SimPolicy } from "../project/simfile.ts";
 import { drawMemberTraitsPrepared, prepareTraitCategories, type DrawnMemberTraits } from "./draws.ts";
 import {
   formatDurationMinutes,
@@ -10,15 +10,25 @@ import {
   lowerWalkSpeed,
   normalizeModes,
   resolveAnchorPlaces,
+  roundTo,
   safeAnchorName,
   staggerWakeGoal,
   type PopulationPlace,
 } from "./lower.ts";
 import { resolvePopulationGroups, type ResolvedLeafGroup } from "./merge.ts";
-import type { PopulationActivity, PopulationSettings } from "./schema.ts";
+import type { PopulationActivity, PopulationSettings, TravelGroupKind, TravelGroupShare } from "./schema.ts";
 import { validatePopulation } from "./validate.ts";
 
 export type { PopulationPlace } from "./lower.ts";
+
+export interface CompiledCrowdGroup {
+  cohort: string;
+  kind: TravelGroupKind;
+  count: number;
+  minSize: number;
+  maxSize: number;
+  guide?: boolean;
+}
 
 export interface CompilePopulationOptions {
   settings: PopulationSettings;
@@ -39,6 +49,7 @@ export interface CompiledPopulation {
   access: Record<string, SimAccessSet>;
   policies: Record<string, SimPolicy>;
   cohorts: Record<string, SimCohort>;
+  crowdGroups?: CompiledCrowdGroup[];
   footDetail: "adaptive" | "full";
   memberCount: number;
   usedPlaces: string[];
@@ -78,6 +89,60 @@ function sortRecord<T>(record: Record<string, T>): Record<string, T> {
   return Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
+interface TravelSlice {
+  suffix?: string;
+  count: number;
+  spec?: TravelGroupShare;
+  minSize?: number;
+  maxSize?: number;
+  groupSize?: SimCohortGroupSize;
+}
+
+function splitBucketByTravelGroups(count: number, specs: readonly TravelGroupShare[] | undefined): TravelSlice[] {
+  if (!specs?.length) return [{ count }];
+  const shareSum = specs.reduce((acc, s) => acc + s.share, 0);
+  const soloShare = Math.max(0, 1 - shareSum);
+  const items = [
+    ...specs.map((spec, index) => ({ id: spec.id, share: spec.share, spec, index })),
+    ...(soloShare > 1e-6 ? [{ id: "__solo__", share: soloShare, spec: undefined as TravelGroupShare | undefined, index: specs.length }] : []),
+  ];
+  const exact = items.map((item) => {
+    const raw = count * item.share;
+    const whole = Math.floor(raw);
+    return { ...item, whole, rem: raw - whole };
+  });
+  let left = count - exact.reduce((acc, item) => acc + item.whole, 0);
+  for (const item of [...exact].sort((a, b) => b.rem - a.rem || a.index - b.index)) {
+    if (left <= 0) break;
+    item.whole += 1;
+    left -= 1;
+  }
+  const slices: TravelSlice[] = [];
+  let soloCount = 0;
+  for (const item of exact) {
+    if (!item.spec) {
+      soloCount += item.whole;
+      continue;
+    }
+    if (item.whole < 2) {
+      soloCount += item.whole;
+      continue;
+    }
+    const rawMin = typeof item.spec.size === "number" ? item.spec.size : item.spec.size.from;
+    const rawMax = typeof item.spec.size === "number" ? item.spec.size : item.spec.size.to;
+    if (item.whole < rawMin && item.spec.kind !== "tour") {
+      soloCount += item.whole;
+      continue;
+    }
+    const minSize = Math.min(rawMin, item.whole);
+    const maxSize = Math.max(minSize, Math.min(rawMax, item.whole));
+    const groupSize: SimCohortGroupSize = minSize === maxSize ? minSize : { uniform: [minSize, maxSize] };
+    slices.push({ suffix: item.spec.id, count: item.whole, spec: item.spec, minSize, maxSize, groupSize });
+  }
+  if (soloCount > 0) slices.unshift({ count: soloCount });
+  return slices;
+}
+
 /**
  * Compiles validated Noopolis population rules into Simfile 0.2 `instruments`, `access`,
  * `policies` and `cohorts`. Pure and deterministic: the same seed produces byte-identical output.
@@ -113,6 +178,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
   const policies: Record<string, SimPolicy> = {};
   const policyIdByKey = new Map<string, string>();
   const cohorts: Record<string, SimCohort> = {};
+  const crowdGroups: CompiledCrowdGroup[] = [];
   const usedPlaces = new Set<string>();
   let memberCount = 0;
 
@@ -253,20 +319,45 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
       else if (avgMarginDelta > 0) params.margin = formatDurationMinutes(avgMarginDelta);
 
       const baseId = single ? leaf.id : `${leaf.id}-${bucket.slug}`;
-      let cohortId = baseId;
-      for (let n = 2; Object.hasOwn(cohorts, cohortId); n++) cohortId = `${baseId}-${n}`;
+      const slices = splitBucketByTravelGroups(bucket.count, leaf.travelGroups);
+      const soleGrouped = slices.length === 1 && slices[0]?.spec !== undefined;
+      for (const slice of slices) {
+        const preferred = slice.suffix && !soleGrouped ? `${baseId}-${slice.suffix}` : baseId;
+        let cohortId = preferred;
+        for (let n = 2; Object.hasOwn(cohorts, cohortId); n++) cohortId = `${preferred}-${n}`;
 
-      cohorts[cohortId] = {
-        count: bucket.count,
-        seed: cohortId,
-        policy: policyId,
-        start: homeAnchor,
-        access: accessId,
-        params,
-        anchors,
-        goals,
-      };
-      memberCount += bucket.count;
+        const spec = slice.spec;
+        const cohesion = spec
+          ? roundTo(Math.max(0.5, (spec.cohesion ?? (spec.kind === "tour" ? 8 : 5)) * walkSpeedScale), 2)
+          : undefined;
+        cohorts[cohortId] = {
+          count: slice.count,
+          seed: cohortId,
+          policy: policyId,
+          start: homeAnchor,
+          access: accessId,
+          ...(slice.groupSize !== undefined ? {
+            group_size: slice.groupSize,
+            cohesion,
+            split: spec?.split ?? "on_capacity",
+            rejoin: spec?.rejoin ?? "at_destination",
+          } : {}),
+          params,
+          anchors,
+          goals,
+        };
+        if (spec && slice.minSize !== undefined && slice.maxSize !== undefined) {
+          crowdGroups.push({
+            cohort: cohortId,
+            kind: spec.kind,
+            count: slice.count,
+            minSize: slice.minSize,
+            maxSize: slice.maxSize,
+            ...(spec.guide || spec.kind === "tour" ? { guide: true } : {}),
+          });
+        }
+        memberCount += slice.count;
+      }
     }
   };
 
@@ -277,6 +368,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
     access: sortRecord(access),
     policies: sortRecord(policies),
     cohorts: sortRecord(cohorts),
+    ...(crowdGroups.length ? { crowdGroups: crowdGroups.sort((a, b) => (a.cohort < b.cohort ? -1 : a.cohort > b.cohort ? 1 : 0)) } : {}),
     footDetail: settings.footDetail ?? "adaptive",
     memberCount,
     usedPlaces: [...usedPlaces].sort(),

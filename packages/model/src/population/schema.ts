@@ -170,6 +170,37 @@ export const groupRoutineSchema = z.strictObject({
   activities: z.array(activityChangeSchema).optional(),
 });
 
+export const travelGroupKinds = ["couple", "family", "friends", "tour"] as const;
+export const travelGroupKindSchema = z.enum(travelGroupKinds);
+export type TravelGroupKind = z.infer<typeof travelGroupKindSchema>;
+
+export const travelGroupSizeSchema = z.union([
+  z.number().int().min(2).max(50),
+  z.strictObject({
+    from: z.number().int().min(2).max(50),
+    to: z.number().int().min(2).max(50),
+  }),
+]);
+export type TravelGroupSize = z.infer<typeof travelGroupSizeSchema>;
+
+export const travelGroupSplitSchema = z.enum(["never", "on_capacity", "on_wait"]);
+export type TravelGroupSplit = z.infer<typeof travelGroupSplitSchema>;
+
+export const travelGroupRejoinSchema = z.enum(["at_destination", "next_node", "manual"]);
+export type TravelGroupRejoin = z.infer<typeof travelGroupRejoinSchema>;
+
+export const travelGroupShareSchema = z.strictObject({
+  id: populationIdSchema,
+  kind: travelGroupKindSchema,
+  share: z.number().finite().positive().max(1),
+  size: travelGroupSizeSchema,
+  cohesion: z.number().finite().positive().optional(),
+  split: travelGroupSplitSchema.optional(),
+  rejoin: travelGroupRejoinSchema.optional(),
+  guide: z.boolean().optional(),
+});
+export type TravelGroupShare = z.infer<typeof travelGroupShareSchema>;
+
 export const populationGroupSchema = z.strictObject({
   id: populationIdSchema,
   label: z.string().min(1),
@@ -185,6 +216,7 @@ export const populationGroupSchema = z.strictObject({
   learn: z.number().finite().min(0).max(1).optional(),
   modes: z.record(z.string().min(1), z.number().finite().nonnegative()).optional(),
   replan: z.boolean().optional(),
+  travelGroups: z.array(travelGroupShareSchema).optional(),
   addons: z.record(z.string(), z.unknown()).optional(),
 });
 export type PopulationGroup = z.infer<typeof populationGroupSchema>;
