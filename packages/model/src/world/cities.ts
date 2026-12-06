@@ -40,16 +40,31 @@ const typologyWhen = z.strictObject({
   districts: z.array(slug).optional(),
 });
 export const homePrograms = ["narrow-house", "flats", "palazzo", "tower-house", "row-house", "palazzina"] as const;
+export const roofStyles = ["flat", "gabled", "hipped", "berliner-dach", "mansard"] as const;
+export type RoofStyle = typeof roofStyles[number];
 export const typologySchema = z.strictObject({
   id: slug,
   program: z.enum(homePrograms),
   // A shower room in each flat as well as the WC.
   shower: z.boolean().optional(),
+  // Default roof style for buildings matching this typology when OSM roof shape is unknown.
+  roof: z.enum(roofStyles).optional(),
   // What the home is, as a visitor is told.
   what: z.string().min(1).optional(),
   when: typologyWhen,
 });
 export type CityTypology = z.infer<typeof typologySchema>;
+
+const roofsSchema = z.strictObject({
+  // Default roof styles by mapped building use when OSM roof shape is unknown.
+  byUse: z.record(z.string(), z.enum(roofStyles)).optional(),
+  // Mapped building uses that inherit their roof style from the first matching typology when OSM roof shape is unknown.
+  typologyUses: z.array(z.string().min(1)).optional(),
+  // Optional pre-era threshold: historic buildings built before this year default to historicRoof when roof is unknown.
+  historicBefore: z.number().int().optional(),
+  historicRoof: z.enum(roofStyles).optional(),
+});
+export type CityRoofs = z.infer<typeof roofsSchema>;
 
 // A stretch of a street: north of where cross streets meet it, or between two cross streets on their side.
 const stretchSchema = z.union([
@@ -83,6 +98,7 @@ export const cityDefinitionSchema = z.strictObject({
   labels: z.strictObject({ aliases: z.record(z.string(), z.string()), skip: z.string() }),
   anchors: z.record(z.string(), anchorSchema),
   typologies: z.array(typologySchema),
+  roofs: roofsSchema.optional(),
   landmarks: z.record(slug, z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, "Name a builder as city/name.")),
   transport: z.strictObject({
     tram: z.boolean(),
