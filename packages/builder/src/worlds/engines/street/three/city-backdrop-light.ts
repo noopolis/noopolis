@@ -8,6 +8,7 @@ import type { CityMap } from "../layout/city-map-data.ts";
 import { shedFrames, shedLamps } from "../layout/city-map-sheds.ts";
 import type { LightMap } from "../../../shared/three/map-tiles.ts";
 import { cityPalette } from "./city-palettes.ts";
+import { splatTokyoNightLight } from "./tokyo-light.ts";
 
 // Units per texel, and each light's reach and strength (255 is full).
 export const LIGHT_TEXEL = 0.7;
@@ -104,12 +105,14 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
       }
     }
   }
+  if (map.city === "tokyo") yield* splatTokyoNightLight(map, splat);
   // Texel i holds the light at l + i texels, so the texture's edge lies half a texel further out.
   const half = LIGHT_TEXEL / 2;
   const accent: readonly [number, number, number] | undefined = florence
     ? [0.95, 0.68, 0.22]
     : map.city === "paris" ? [0.95, 0.68, 0.30]
-    : map.city === "berlin" ? [1.0, 0.80, 0.44] : undefined;
+    : map.city === "berlin" ? [1.0, 0.80, 0.44]
+    : map.city === "tokyo" ? [1.0, 0.76, 0.42] : undefined;
   return {
     width, height, data, frame: [l - half, n - half, width * LIGHT_TEXEL, height * LIGHT_TEXEL], floor: GROUND_Y,
     sources: [LAMP_HEAD, RED_WINDOW],

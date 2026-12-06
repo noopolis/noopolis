@@ -3,12 +3,13 @@
 // furniture, barriers and quays as solids, and the paint on the roads in the ground's top layer.
 import { GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
 import type { TileLevel } from "../../../shared/three/map-tiles.ts";
-import { BackdropSink, GroundSink } from "./city-backdrop-sink.ts";
+import { BackdropSink, FacadeSink, GroundSink } from "./city-backdrop-sink.ts";
 import { LAYERS } from "./city-ground-layers.ts";
 import { TILE, type DetailIndex } from "./city-detail-index.ts";
 import { drawDetailRails } from "./city-detail-rails.ts";
 import { drawDetailWays } from "./city-detail-streets.ts";
 import { drawDetailFurniture } from "./city-detail-furniture.ts";
+import { drawTokyoDetail } from "./tokyo-detail.ts";
 
 // Canvas pixels per unit (2.4 m) from which the detail draws.
 export const DETAIL_FROM = 6;
@@ -31,6 +32,11 @@ export function cityDetail(index: () => DetailIndex): TileLevel {
       drawDetailRails(sink, detail, items);
       drawDetailWays(sink, ground, detail, items);
       drawDetailFurniture(sink, ground, detail, items);
+      if (detail.map.city === "tokyo") {
+        const facades = new FacadeSink(1 << 14);
+        drawTokyoDetail(sink, facades, detail, items);
+        return { flats: sink.result(), facades: facades.result(), ...ground.result() };
+      }
       return { flats: sink.result(), ...ground.result() };
     },
   };

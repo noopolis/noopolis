@@ -109,16 +109,20 @@ function zebra(ground: GroundSink, index: DetailIndex, at: Point2, d: DetailPale
   if (!road) return;
   const profile = wayProfile(index.ways[road.line]!), [dx, dz] = road.along, [cx, cz] = road.foot;
   const paintLook = groundPalette(index.map.city).paint, paint = surfaceOf(paintLook.surface);
+  const halfLen = d.style === "tokyo" ? 0.85 : 0.55;
   for (let v = -profile.half + 0.16; v <= profile.half - 0.12; v += 0.4) {
     const corner = (u: number, w: number): [number, number, number] => [cx + dx * u - dz * w, profile.paint, cz + dz * u + dx * w];
-    ground.quad(Layer.paint, corner(-0.55, v), corner(0.55, v), corner(0.55, v + 0.2), corner(-0.55, v + 0.2), paintLook.color, paint);
+    ground.quad(Layer.paint, corner(-halfLen, v), corner(halfLen, v), corner(halfLen, v + 0.2), corner(-halfLen, v + 0.2), paintLook.color, paint);
   }
   if (d.style === "tokyo") {
-    // Yellow tenji tactile strips at both sidewalk approaches.
+    // Crisp white stop bars ahead of the zebra crossing and yellow tenji tactile strips at both sidewalk approaches.
     for (const side of [-1, 1] as const) {
+      const stopU = side * (halfLen + 0.34);
+      const stop = (du: number, w: number): [number, number, number] => [cx + dx * (stopU + du) - dz * w, profile.paint, cz + dz * (stopU + du) + dx * w];
+      ground.quad(Layer.paint, stop(-0.06, -profile.half + 0.08), stop(0.06, -profile.half + 0.08), stop(0.06, profile.half - 0.08), stop(-0.06, profile.half - 0.08), paintLook.color, paint);
       const w = side * (profile.half + 0.24);
       const corner = (u: number, dw: number): [number, number, number] => [cx + dx * u - dz * (w + dw), SIDEWALK_Y + 0.002, cz + dz * u + dx * (w + dw)];
-      ground.quad(Layer.paint, corner(-0.55, -0.1), corner(0.55, -0.1), corner(0.55, 0.1), corner(-0.55, 0.1), TENJI, paint);
+      ground.quad(Layer.paint, corner(-halfLen, -0.11), corner(halfLen, -0.11), corner(halfLen, 0.11), corner(-halfLen, 0.11), TENJI, paint);
     }
   }
 }
