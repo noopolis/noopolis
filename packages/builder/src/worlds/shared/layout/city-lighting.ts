@@ -111,7 +111,7 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
   const sunHue = el < 10
     ? mix3(lowSunHue, midSunHue, smoothstep(1.0, 10.0, el))
     : mix3(midSunHue, highSunHue, smoothstep(10.0, 28.0, el));
-  const directPower = mix(0.92, 0.72, smoothstep(5.0, 35.0, el)) * sunAbove * clearness;
+  const directPower = mix(1.06, 0.72, smoothstep(5.0, 35.0, el)) * sunAbove * clearness;
   const sunColor: Vec3 = [sunHue[0] * directPower, sunHue[1] * directPower, sunHue[2] * directPower];
 
   // Ambient / shadow fill: deep night matches legacy [0.36, 0.45, 0.66]; blue hour lifts cool cobalt;
@@ -119,7 +119,7 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
   // overcast/rain replaces direct sunlight with cool diffuse daytime sky fill.
   const nightAmbient: Vec3 = [0.36, 0.45, 0.66];
   const blueAmbient: Vec3 = [0.35, 0.48, 0.79];
-  const goldenShadow: Vec3 = [0.33, 0.41, 0.59];
+  const goldenShadow: Vec3 = [0.37, 0.43, 0.60];
   const dayShadow: Vec3 = [0.49, 0.55, 0.65];
   const overcastFill: Vec3 = [0.76 - 0.14 * rain, 0.80 - 0.13 * rain, 0.85 - 0.10 * rain];
 
@@ -132,7 +132,7 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
   const shadowStrength = smoothstep(0.0, 4.0, el) * clearness;
 
   // Elevation-based exposure: mild lift during golden hour, neutral at noon and night.
-  const exposure = 1.0 + 0.08 * golden - 0.03 * smoothstep(25.0, 65.0, el);
+  const exposure = 1.0 + 0.14 * golden - 0.03 * smoothstep(25.0, 65.0, el);
 
   // Shadow projection direction shares azimuth but clamps minimum elevation to 6.5 deg for crisp long shadows.
   const shadowEl = Math.max(el, MIN_SHADOW_ELEVATION) * DEG;
@@ -143,7 +143,7 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
   // Sky gradient (CSS center/edge) and atmospheric fog/water reflection tint matched to solar elevation.
   const nightCenter: Vec3 = [20, 28, 50], nightEdge: Vec3 = [10, 14, 28];
   const blueCenter: Vec3 = [34, 58, 108], blueEdge: Vec3 = [14, 24, 58];
-  const goldCenter: Vec3 = [152, 90, 50], goldEdge: Vec3 = [44, 48, 82];
+  const goldCenter: Vec3 = [176, 104, 58], goldEdge: Vec3 = [46, 52, 90];
   const dayCenter: Vec3 = [70, 96, 128], dayEdge: Vec3 = [30, 44, 68];
   const cloudCenter: Vec3 = [60 - 12 * rain, 65 - 12 * rain, 74 - 10 * rain];
   const cloudEdge: Vec3 = [34 - 8 * rain, 38 - 8 * rain, 45 - 6 * rain];
