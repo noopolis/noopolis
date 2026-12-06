@@ -14,6 +14,7 @@ export const hbfMetres = (m: number): number => m / CITY_UNIT;
 // two 46 m tall steel-and-glass Buegelbauten straddling the E-W vault, and a 46 m DB logo tower on Washingtonplatz.
 export const HBF_EW_LEN = hbfMetres(321);
 export const HBF_EW_HALF_W = hbfMetres(28.5);
+export const HBF_DECK_HALF = HBF_EW_LEN / 2 + hbfMetres(44);
 export const HBF_STADTBAHN_Y = hbfMetres(10.0);
 export const HBF_PLAT_TOP_Y = hbfMetres(10.76);
 export const HBF_EW_EAVE = hbfMetres(12.2);
@@ -179,27 +180,43 @@ const smoothstep = (edge0: number, edge1: number, x: number): number => {
 
 const cachedFrame = new WeakMap<CityMap, HbfFrame | null>();
 
-/**
- * Elevated Stadtbahn rail-head height through Berlin Hauptbahnhof: flat at +10 m across the 321 m hall and
- * viaduct approaches, ramping smoothly down to TRACK_Y outside the station approaches.
- */
-export function hauptbahnhofTrackElevation(map: CityMap, x: number, z: number, building?: MapBuilding): number {
+function cachedHbfFrame(map: CityMap, building?: MapBuilding): HbfFrame | null {
   let frame = cachedFrame.get(map);
   if (frame === undefined) {
     const b = building ?? findHauptbahnhof(map);
     frame = b ? hauptbahnhofFrame(b) : null;
     cachedFrame.set(map, frame);
   }
-  if (!frame) return TRACK_Y;
+  return frame;
+}
+
+/** True when (x, z) lies comfortably inside Hauptbahnhof's own drawn elevated viaduct deck. */
+export function hauptbahnhofInTrackDeck(map: CityMap, x: number, z: number, building?: MapBuilding): boolean {
+  const frame = cachedHbfFrame(map, building);
+  if (!frame) return false;
+  const dx = x - frame.centre[0];
+  if (Math.abs(dx) > HBF_DECK_HALF - 1) return false;
+  const curve = frame.trackAt(dx);
+  return Math.abs(z - curve.at[1]) <= HBF_EW_HALF_W - hbfMetres(3);
+}
+
+/**
+ * Elevated Stadtbahn rail-head height through Berlin Hauptbahnhof: flat at +10 m across the 321 m hall and
+ * drawn viaduct approaches, ramping smoothly down to `baseY` (default TRACK_Y) outside the station approaches.
+ */
+export function hauptbahnhofTrackElevation(map: CityMap, x: number, z: number, building?: MapBuilding, baseY = TRACK_Y): number {
+  const frame = cachedHbfFrame(map, building);
+  if (!frame) return baseY;
   const dx = x - frame.centre[0];
   const absDx = Math.abs(dx);
-  const flatHalf = HBF_EW_LEN / 2 + hbfMetres(36);
+  const flatHalf = HBF_DECK_HALF;
   const rampEnd = flatHalf + hbfMetres(150);
-  if (absDx >= rampEnd) return TRACK_Y;
+  if (absDx >= rampEnd) return baseY;
   const curve = frame.trackAt(Math.max(-flatHalf, Math.min(flatHalf, dx)));
   const off = Math.abs(z - curve.at[1]);
-  if (off > HBF_EW_HALF_W + hbfMetres(40)) return TRACK_Y;
+  if (off > HBF_EW_HALF_W + hbfMetres(40)) return baseY;
   const kAlong = 1 - smoothstep(flatHalf, rampEnd, absDx);
   const kAcross = 1 - smoothstep(HBF_EW_HALF_W + hbfMetres(12), HBF_EW_HALF_W + hbfMetres(40), off);
-  return TRACK_Y + (GROUND_Y + HBF_STADTBAHN_Y - TRACK_Y) * kAlong * kAcross;
+  const deckY = GROUND_Y + HBF_STADTBAHN_Y;
+  return baseY + Math.max(0, deckY - baseY) * kAlong * kAcross;
 }

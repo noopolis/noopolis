@@ -4,6 +4,7 @@
 import type { RailService, TrainModel } from "@noopolis/model";
 import { materialRgb } from "../../../shared/three/city-mesh.ts";
 import type { TrafficInstance, TrafficPose } from "../../../shared/three/traffic-models.ts";
+import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { departureAt, runFront } from "../layout/city-map-trains.ts";
 import type { SceneryTrain } from "../layout/street-router-types.ts";
 import { placeConsist } from "../three/train-consist.ts";
@@ -39,10 +40,12 @@ export function sceneryTraffic(scenery: readonly SceneryTrain[], tick: number, d
       const middle = front - length / 2, distance = train.reverse ? train.path.length - middle : middle;
       if (distance < 0 || distance > train.path.length) return;
       const pose = train.path.atDistance(distance);
+      if ((pose.at[1] ?? GROUND_Y) < GROUND_Y - 0.5) return;
       poses.push({ id: train.id, mode: train.mode, at: [...pose.at], heading: pose.heading + (train.reverse ? Math.PI : 0), scale });
       return;
     }
     for (const car of placeConsist(model, train.path, front, train.reverse, train.unit, train.id + "/" + number)) {
+      if ((car.at[1] ?? GROUND_Y) < GROUND_Y - 0.5) continue;
       const turn: [number, number] = [Math.cos(car.heading), Math.sin(car.heading)];
       cars.push({ id: car.id, mode: "train", model: "train", at: car.at, heading: car.heading, turn, scale: 1 / train.unit, step: 0, ink: INK, mesh: car.mesh });
     }

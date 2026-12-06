@@ -1,6 +1,6 @@
 // Heights of the flat layers of the real Amsterdam map, in units. The view's backdrop draws each layer at its
 // height and the walk paths follow the same ones, so a walker stands on what is drawn.
-import { COVER_KINDS, type CoverKind } from "./city-map-format.ts";
+import { CITY_UNIT, COVER_KINDS, type CoverKind } from "./city-map-format.ts";
 
 export const GROUND_Y = 0.30;
 // Water draws just over the ground it cuts through.
@@ -16,8 +16,13 @@ export const WALK_Y = 0.33;
 export const ROAD_Y = WAY_Y + 0.006;
 // The rail heads of the railway, on a raised ballast bed: where trains ride.
 export const TRACK_Y = GROUND_Y + 0.2;
-// A railway platform's top, 0.76 m over the rail heads as on Dutch lines.
-export const RAILWAY_PLATFORM_Y = TRACK_Y + 0.32;
+// A railway platform's top, 0.76 m over the rail heads.
+export const PLATFORM_OVER_TRACK = 0.32;
+export const RAILWAY_PLATFORM_Y = TRACK_Y + PLATFORM_OVER_TRACK;
+// Continuous elevated urban railway viaducts (e.g. Berlin Stadtbahn, Tokyo JR viaducts): 7.2 m rail head above
+// ground with a 1.2 m deck slab (6.0 m soffit clearance, clear of 5.6 m street tram overhead wires).
+export const VIADUCT_TRACK_Y = GROUND_Y + 7.2 / CITY_UNIT;
+export const VIADUCT_DECK_THICK = 1.2 / CITY_UNIT;
 
 // A cover polygon's height: later kinds lie over earlier ones.
 export const coverY = (kind: CoverKind): number => COVER_Y + COVER_STEP * COVER_KINDS.indexOf(kind);

@@ -2,7 +2,7 @@
 // and directed ride routes so residents and population cohorts ride real lines through the route planner.
 import { CITY_UNIT, type Society } from "@noopolis/model";
 import { cityMap } from "./city-map-data.ts";
-import { RAIL_Y, ROAD_Y, TRACK_Y, WALK_Y, WATER_Y } from "./city-map-levels.ts";
+import { PLATFORM_OVER_TRACK, RAIL_Y, ROAD_Y, TRACK_Y, WALK_Y, WATER_Y } from "./city-map-levels.ts";
 import { resolveRealTransitStops } from "./city-stop-real.ts";
 import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-format.ts";
 import {
@@ -192,7 +192,7 @@ export function installCityTransitLines(
     const y = elevationOf(line, line.underground ? undergroundIndex++ : 0);
     const viaduct = viaductProfile(network.cityId, line, y);
     const heightAt = viaduct ? viaduct.heightAt : y;
-    const segments = sliceLineSegments(line.points, line.stops);
+    const segments = sliceLineSegments(line.points, line.stops, line.mode === "train" && !line.underground ? 0.3 : 0.9);
     const speedMps = (line.speedKmh * 1000) / 3600;
     const baseDwell = Math.max(1, Math.round(line.dwellSeconds / tickSeconds));
 
@@ -205,9 +205,10 @@ export function installCityTransitLines(
       travelTicks: number;
       path: number[][];
     }
+    const lineOffset = line.mode === "train" && !line.underground ? 0.55 * residentScale : laneOffset;
     const circuit: CircuitEntry[] = [];
     for (let i = 0; i < k - 1; i++) {
-      const stop = line.stops[i]!, shifted = offsetPolyline(segments[i]!, laneOffset);
+      const stop = line.stops[i]!, shifted = offsetPolyline(segments[i]!, lineOffset);
       const seg = viaduct ? viaduct.densify(shifted) : shifted;
       const travelTicks = Math.max(2, Math.round((segmentLength(seg) * CITY_UNIT) / speedMps / tickSeconds));
       const dwellTicks = stop.dwellSeconds ? Math.max(1, Math.round(stop.dwellSeconds / tickSeconds)) : baseDwell;
@@ -217,7 +218,7 @@ export function installCityTransitLines(
       });
     }
     for (let i = k - 1; i >= 1; i--) {
-      const stop = line.stops[i]!, shifted = offsetPolyline([...segments[i - 1]!].reverse(), laneOffset);
+      const stop = line.stops[i]!, shifted = offsetPolyline([...segments[i - 1]!].reverse(), lineOffset);
       const seg = viaduct ? viaduct.densify(shifted) : shifted;
       const travelTicks = Math.max(2, Math.round((segmentLength(seg) * CITY_UNIT) / speedMps / tickSeconds));
       const dwellTicks = stop.dwellSeconds ? Math.max(1, Math.round(stop.dwellSeconds / tickSeconds)) : baseDwell;
@@ -265,7 +266,7 @@ export function installCityTransitLines(
       if (placedPose) {
         poses[entry.stopId] = [round4(placedPose[0]), round4(placedPose[1]), round4(placedPose[2])];
       } else {
-        const stopY = viaduct ? viaduct.heightAt(entry.at) : WALK_Y;
+        const stopY = viaduct ? viaduct.heightAt(entry.at) + PLATFORM_OVER_TRACK : WALK_Y;
         poses[entry.stopId] = [round4(entry.at[0]), round4(stopY), round4(entry.at[1])];
       }
     }

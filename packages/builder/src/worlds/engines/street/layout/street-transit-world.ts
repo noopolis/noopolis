@@ -19,7 +19,7 @@ import { networkSurface, type StreetDressing } from "./street-dressing.ts";
 import type { StreetScene, StreetTransit, TransitStation } from "./street-scene.ts";
 import { resolveCityTransit } from "./city-transit-hubs.ts";
 import { viaductProfile } from "./city-transit-elevation.ts";
-import { RAIL_Y, TRACK_Y, WALK_Y } from "./city-map-levels.ts";
+import { PLATFORM_OVER_TRACK, RAIL_Y, TRACK_Y, WALK_Y } from "./city-map-levels.ts";
 import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-format.ts";
 
 // A physical stop a line serves, with the sign or platform the furniture stands at.
@@ -90,12 +90,12 @@ export function* furnishTransitInSteps<C extends TransitCity>(
       const labels = new Map<string, string>();
       const poses = new Map<string, Point3>();
       const placedLinePoses = placedReal?.stopPoses.get(serviceId);
-      const needsViaduct = !line.underground && line.mode !== "bus" && line.stops.some((s) => !placedLinePoses?.has(s.id));
-      const viaduct = needsViaduct ? viaductProfile(realNetwork.cityId, line, line.mode === "tram" ? RAIL_Y : TRACK_Y) : undefined;
+      const needsViaduct = !line.underground && line.mode === "train" && line.stops.some((s) => !placedLinePoses?.has(s.id));
+      const viaduct = needsViaduct ? viaductProfile(realNetwork.cityId, line, TRACK_Y) : undefined;
       if (viaduct) yield;
       for (let i = 0; i < line.stops.length; i++) {
         const stop = line.stops[i]!;
-        const pose: Point3 = placedLinePoses?.get(stop.id) ?? [stop.at[0], viaduct ? viaduct.heightAt(stop.at) : WALK_Y, stop.at[1]];
+        const pose: Point3 = placedLinePoses?.get(stop.id) ?? [stop.at[0], viaduct ? viaduct.heightAt(stop.at) + PLATFORM_OVER_TRACK : WALK_Y, stop.at[1]];
         labels.set(stop.id, stop.name);
         poses.set(stop.id, pose);
         if (i > 0 && i < line.stops.length - 1) {
@@ -109,7 +109,7 @@ export function* furnishTransitInSteps<C extends TransitCity>(
       // Heavy rail and ferry terminals have mapped platforms/quays rather than street shelters; keep their finder entry.
       const terminal = line.stops[0];
       if (terminal && !line.underground && (!placedReal || (line.mode !== "bus" && line.mode !== "tram"))) {
-        const at: Point3 = [terminal.at[0], WALK_Y, terminal.at[1]];
+        const at: Point3 = [terminal.at[0], viaduct ? viaduct.heightAt(terminal.at) + PLATFORM_OVER_TRACK : WALK_Y, terminal.at[1]];
         const key = `@station/${line.mode}/${serviceId}`;
         stations.set(key, { at, walk: at, ride: at, name: terminal.name, mode: line.mode, terminal: true, id: key, stop: terminal.id, line: serviceId });
       }

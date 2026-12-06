@@ -7,6 +7,7 @@ import type { MapBuilding } from "./city-map-buildings.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { GROUND_Y, RAILWAY_PLATFORM_Y } from "./city-map-levels.ts";
 import { ringCentre } from "./city-map-plane.ts";
+import { cityRailElevation } from "./city-transit-elevation.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
@@ -83,15 +84,16 @@ export function shedColumns(map: CityMap, frame: ShedFrame): Point2[] {
 
 /** The lamps hung under a shed: along the middle of each platform it covers, a lamp bay apart, and their height. */
 export function shedLamps(map: CityMap, frame: ShedFrame): { at: Point2; y: number }[] {
-  const lamps: { at: Point2; y: number }[] = [];
+  const lamps: { at: Point2; y: number }[] = [], elev = cityRailElevation(map);
   for (const cover of map.cover) {
     const ring = cover.rings[0];
     if (cover.kind !== "platform" || !ring || ring.length < 3 || !inFootprint(ringCentre(ring), frame.building.rings)) continue;
+    const platY = elev.platformYAt(cover) ?? RAILWAY_PLATFORM_Y;
     const { u, v, lo, hi } = orientedBox(ring), mid = (lo[1] + hi[1]) / 2, count = Math.floor((hi[0] - lo[0]) / LAMP_BAY);
     for (let k = 0; k < count; k++) {
       const a = lo[0] + (k + .5) * (hi[0] - lo[0]) / count;
       const at: Point2 = [u[0] * a + v[0] * mid, u[1] * a + v[1] * mid];
-      if (inFootprint(at, frame.building.rings)) lamps.push({ at, y: RAILWAY_PLATFORM_Y + LAMP_HEIGHT });
+      if (inFootprint(at, frame.building.rings)) lamps.push({ at, y: platY + LAMP_HEIGHT });
     }
   }
   return lamps;

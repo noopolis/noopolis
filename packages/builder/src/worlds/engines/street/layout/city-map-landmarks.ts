@@ -57,7 +57,7 @@ export function landmarkSheds(map: CityMap): ShedFrame[] {
 }
 
 /** Combined rail-head elevation lookup from landmarks on this map, or null when none declare elevated tracks. */
-export function landmarkTrackElevation(map: CityMap): ((x: number, z: number) => number | undefined) | null {
+export function landmarkTrackElevation(map: CityMap): ((x: number, z: number, baseY?: number) => number | undefined) | null {
   const named = cityLandmarks(map.city);
   let hasAny = false;
   for (const lm of named.values()) if (lm.trackElevation) { hasAny = true; break; }
@@ -68,11 +68,26 @@ export function landmarkTrackElevation(map: CityMap): ((x: number, z: number) =>
     if (lm?.trackElevation) entries.push({ b, fn: lm.trackElevation });
   }
   if (!entries.length) return null;
-  return (x: number, z: number): number | undefined => {
+  return (x: number, z: number, baseY?: number): number | undefined => {
     for (const { b, fn } of entries) {
-      const y = fn(map, b, x, z);
+      const y = fn(map, b, x, z, baseY);
       if (y !== undefined) return y;
     }
     return undefined;
   };
+}
+
+/** Combined lookup for points covered by a landmark's own drawn track deck, or null when none declare one. */
+export function landmarkTrackDeck(map: CityMap): ((x: number, z: number) => boolean) | null {
+  const named = cityLandmarks(map.city);
+  let hasAny = false;
+  for (const lm of named.values()) if (lm.trackDeck) { hasAny = true; break; }
+  if (!hasAny) return null;
+  const entries: { b: MapBuilding; fn: NonNullable<MapLandmark["trackDeck"]> }[] = [];
+  for (const b of map.buildings) {
+    const lm = mapLandmark(map, b);
+    if (lm?.trackDeck) entries.push({ b, fn: lm.trackDeck });
+  }
+  if (!entries.length) return null;
+  return (x: number, z: number): boolean => entries.some(({ b, fn }) => fn(map, b, x, z));
 }
