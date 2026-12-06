@@ -16,6 +16,7 @@ export interface FleetAction { action?: unknown; agent?: string; to?: string; ro
 export interface FleetWorld {
   routes?: Record<string, FleetRoute>;
   rules?: Record<string, { do?: unknown; [key: string]: unknown }>;
+  groups?: Record<string, { members?: string[]; leader?: string }>;
   bodies?: Record<string, { place?: string | undefined; [key: string]: unknown }>;
   presence?: Record<string, string>;
   [key: string]: unknown;
@@ -54,13 +55,19 @@ export function vehicleDeclarations(world: FleetWorld): VehiclePlan | null {
     edge(id, spec.from, spec.to, mode, spec.clearance);
     if (spec.direction !== "one_way") edge(id, spec.to, spec.from, mode, spec.clearance);
   }
+  const groupMembers = new Map<string, readonly string[]>();
+  for (const group of Object.values(world.groups || {})) {
+    if (Array.isArray(group?.members)) {
+      for (const member of group.members) groupMembers.set(member, group.members);
+    }
+  }
   const moves: VehicleMove[] = [], access = new Map<string, Access[]>(), owners = new Map<string, VehicleOwner>(), sharedBodies = new Set<string>();
   for (const [rule, spec] of Object.entries(world.rules || {})) {
     const actions: FleetAction[] = Array.isArray(spec?.do) ? spec.do : [];
     for (const action of actions) {
       if (action.action !== "move") continue;
-      const companions = action.with || [];
       const driver = String(action.agent);
+      const companions = action.with ?? (groupMembers.get(driver)?.filter((id) => id !== driver) || []);
       for (const path of incoming.get(String(action.to)) || []) {
         if (action.route ? action.route !== path.route : !path.first) continue;
         const clearance = path.clearance?.[driver];

@@ -6,6 +6,7 @@ import {
   tickMinutes, tripPlace, tripSites, worldUnitsPerMeter,
   type Person, type SimActor, type SimPolicy, type Society, type Trip,
 } from "@noopolis/model";
+import { resolveNamedTravelGroups } from "./live-groups.ts";
 import type { LiveWorld } from "./live-routines.ts";
 import type { LiveStreets, LiveStreetsReader } from "./live-streets.ts";
 import type { SessionSettings } from "./live-types.ts";
@@ -243,9 +244,18 @@ export function installResidentGoals(
   };
 
   const startMinute = session.startMinute;
+  const plannedByPerson = new Map(people.map((person) => [person.id, orderedTrips(person, sites, startMinute)]));
+  const namedGroups = resolveNamedTravelGroups(project, plannedByPerson, startMinute, speedScale);
   for (const person of people) {
-    const trips = orderedTrips(person, sites, startMinute);
-    if (!trips.length) continue;
+    const rawTrips = plannedByPerson.get(person.id) ?? [];
+    if (!rawTrips.length) continue;
+    const aligned = namedGroups.alignedTrips.get(person.id);
+    const trips = aligned
+      ? rawTrips.map((trip, i) => {
+        const override = aligned.get(i);
+        return override ? { ...trip, departure: override.departure, mode: override.mode, party: override.party } : trip;
+      })
+      : rawTrips;
     const modes = personModePreferences(person, available);
     const policyId = registerPolicy({
       kind: "goal_seeker",
@@ -287,6 +297,9 @@ export function installResidentGoals(
       goals,
     };
     world.actors[person.id] = actor;
+  }
+  if (Object.keys(namedGroups.groups).length) {
+    world.groups = { ...world.groups, ...namedGroups.groups };
   }
 
   return true;

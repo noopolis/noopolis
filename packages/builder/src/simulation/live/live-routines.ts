@@ -1,9 +1,10 @@
-import { DEFAULT_STREET_LEAD_MINUTES, DEFAULT_STREET_TICK, isBuildingSkin, physicalTravelTicks, sceneLayout, tripSites, permittedTripMode, readLocalTravelModes, tickMinutes, tripPlace, type BehaviorSettings } from "@noopolis/model";
+import { DEFAULT_STREET_LEAD_MINUTES, DEFAULT_STREET_TICK, isBuildingSkin, physicalTravelTicks, sceneLayout, tripSites, permittedTripMode, readLocalTravelModes, tickMinutes, tripPlace, worldUnitsPerMeter, type BehaviorSettings } from "@noopolis/model";
 import { buildingLayout, buildingLocator, indoorWalkLength, tripIndoorFractions } from "../../worlds/contract/index.ts";
 import type { installStreetNavigation, installStreetService, installTransitServices } from "../../worlds/contract/index.ts";
 import type { Person, SimWorld, Society, Trip } from "@noopolis/model";
 import type { ClearanceWorld } from "./street-clearance.ts";
 import type { PopulationWorld } from "./world-population-presence.ts";
+import { resolveNamedTravelGroups } from "./live-groups.ts";
 import type { LiveStreets, LiveStreetsReader, StreetSite } from "./live-streets.ts";
 import type { SessionSettings } from "./live-types.ts";
 
@@ -136,6 +137,12 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
     ? buildingLocator(buildingLayout(project), project)
     : undefined;
   const streetScale = streets?.city.residentScale ?? 1;
+  const namedGroups = resolveNamedTravelGroups(
+    project,
+    new Map([...journeys.entries()].map(([person, trips]) => [person.id, trips])),
+    startMinute,
+    worldUnitsPerMeter(streetScale),
+  );
   const isWalk = (mode: string) => mode === "walk" || mode === "walking";
   const anchorOf = (id: string) => project.liveSession?.anchors?.[id] || byPlace.get(id)?.anchor || id;
   // The physical length of a trip (street route or same-building indoor walk); undefined when offstage or in a world
@@ -160,7 +167,13 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
   const measured: { person: Person; trip: PlannedTrip; mode: string; length?: number | "unreachable"; indoorKey?: string }[] = [];
   const indoorMax = new Map<string, number>();
   for (const [person, trips] of journeys) {
-    for (const trip of trips) {
+    const aligned = namedGroups.alignedTrips.get(person.id);
+    for (let i = 0; i < trips.length; i++) {
+      const baseTrip = trips[i]!;
+      const override = aligned?.get(i);
+      const trip = override
+        ? { ...baseTrip, departure: override.departure, mode: override.mode, party: override.party }
+        : baseTrip;
       const mode = permittedTripMode(trip.mode, travelModes).trim().toLowerCase();
       const { length, indoor } = measureTrip(trip.from, trip.to, mode, person.id);
       let indoorKey: string | undefined;
@@ -211,16 +224,25 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
     end = Math.max(end, tick + duration);
   }
   for (const { key, route, to, tick, riders } of departures.values()) {
-    const leader = riders.find(p => p.householdRole === "adult") || riders[0];
+    const leaderGroup = riders[0] ? namedGroups.groupByActor.get(riders[0].id) : undefined;
+    const isLinkedGroup = leaderGroup !== undefined && riders.length > 1 &&
+      riders.every((p) => namedGroups.groupByActor.get(p.id) === leaderGroup);
+    const groupLeaderId = isLinkedGroup ? namedGroups.groups[leaderGroup]?.leader : undefined;
+    const leader = (groupLeaderId ? riders.find((p) => p.id === groupLeaderId) : undefined) ||
+      riders.find(p => p.householdRole === "adult") || riders[0];
     if (!leader) continue;
     world.variables ??= {};
     world.rules ??= {};
     if (Object.hasOwn(world.variables, key) || Object.hasOwn(world.rules, key)) throw Error("The commute name " + key + " is already in use.");
     world.variables[key] = { scope: "global", range: "0..1", initial: 0, fed_by: leader.id };
     const companions = [...new Set(riders.filter(p => p !== leader).map(p => p.id))];
-    const move = { action: "move", agent: leader.id, to, route, ...(companions.length ? { with: companions } : {}) };
+    // Linked Simfile groups move all co-located companions natively without duplicating `with`.
+    const move = { action: "move", agent: leader.id, to, route, ...(!isLinkedGroup && companions.length ? { with: companions } : {}) };
     world.rules[key] = { fire: "once", when: { variable: key, above: 0.5 }, do: [move] };
     decisions.push({ id: key, agent: leader.id, tick, choices: decisionChoices({ type: "set", variable: key, value: 1 }, 100) });
+  }
+  if (Object.keys(namedGroups.groups).length) {
+    world.groups = { ...world.groups, ...namedGroups.groups };
   }
   Object.assign(world, { places, presence, routes });
   return { startMinute, ticks: Math.max(30, end + 4) };

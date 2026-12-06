@@ -240,6 +240,7 @@ export function installPopulationCohorts(
   if (Object.keys(compiled.access).length) world.access = { ...world.access, ...compiled.access };
   if (Object.keys(compiled.policies).length) world.policies = { ...world.policies, ...compiled.policies };
   world.cohorts = { ...world.cohorts, ...compiled.cohorts };
+  if (compiled.crowdGroups?.length) session.crowdGroups = compiled.crowdGroups;
   if (world.navigation) {
     world.navigation.foot_detail = compiled.footDetail;
     const spacing = typeof world.navigation["foot_spacing"] === "number" ? world.navigation["foot_spacing"] : 0;

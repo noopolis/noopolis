@@ -43,6 +43,9 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
   const organization = settings.worldOnly ? null : engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
   const actors = new Set(organization?.agentIds);
   const cohortIds = new Set(input.cohortIds ?? []);
+  const tourCohorts = new Set(input.groupMeta?.tourCohorts ?? []);
+  const crowdGroupRate = input.groupMeta?.crowdGroupRate ?? 0;
+  const hasDeclaredGroups = Boolean(input.groupMeta);
   const isCohortMember = (id: string): boolean => {
     const dot = id.indexOf(".");
     return dot > 0 && cohortIds.has(id.slice(0, dot));
@@ -79,16 +82,35 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
         agents.push({ id, place: anchor(place), ...endOfLeg(id),
           ...(missing.has(place) ? { offstage: true } : {}) });
       }
+    const activeGroups = new Set<string>();
+    const tourLeaders = new Map<string, { id: string; index: number }>();
+    let recordedCohortMoving = 0;
+    for (const trip of sample.transit) {
+      if (trip.group) {
+        activeGroups.add(trip.group);
+        const hash = trip.group.indexOf("#");
+        if (hash > 0 && tourCohorts.has(trip.group.slice(0, hash))) {
+          const dot = trip.agent.indexOf(".");
+          const idx = dot > 0 ? Number(trip.agent.slice(dot + 1)) : Number.MAX_SAFE_INTEGER;
+          const prev = tourLeaders.get(trip.group);
+          if (!prev || idx < prev.index) tourLeaders.set(trip.group, { id: trip.agent, index: idx });
+        }
+      }
+      if (isCohortMember(trip.agent)) recordedCohortMoving++;
+    }
     for (const trip of sample.transit) {
       const { agent: id, from, to, route, mode, ticksRemaining, progress, departedAt, motion, body, driver,
-        service, board, alight, stage, stageProgress, exitBody } = trip;
+        service, board, alight, stage, stageProgress, exitBody, group } = trip;
       if (!actors.has(id) && !isCohortMember(id)) throw Error("Simfile moves unknown Spawnfile agent " + id + ".");
       const duration = departing.has(id) ? ticksRemaining : transitTimes.get(id) ?? ticksRemaining;
       transitTimes.set(id, duration);
+      const isGuide = group !== undefined && tourLeaders.get(group)?.id === id;
       agents.push({ id, from: anchor(from), to: anchor(to), progress: progress ?? 1 - ticksRemaining / duration,
         ...(route ? { route, departedAt: departedAt ?? sample.tick - (duration - ticksRemaining) } : {}),
         ...(motion ? { motion } : {}), ...footObservation(trip), ...endOfLeg(id),
         ...(mode ? { mode: mode.toLowerCase() } : {}),
+        ...(group ? { group } : {}),
+        ...(isGuide ? { guide: true } : {}),
         ...(service && { service, board, alight, stage, stageProgress }),
         ...(exitBody ? { exitBody } : {}),
         ...(body && (service ? { vehicleId: body } : driver !== undefined && actors.has(driver) && { vehicleId: body, driver })),
@@ -98,7 +120,15 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
     for (const body of sample.bodies ?? []) if (body.service) vehicles.push(body);
     const trafficDistance = sample.variables.street_traffic_distance;
     const daylight = sampleDaylight(sample.variables);
-    const frame: LiveFrame = { tick: sample.tick, loop, agents, ...(sample.crowd && { crowd: sample.crowd }), weather: frameWeather(sample.variables),
+    const crowd = sample.crowd
+      ? (hasDeclaredGroups || activeGroups.size > 0
+        ? {
+          ...sample.crowd,
+          groups: activeGroups.size + Math.round(Math.max(0, sample.crowd.travelling - recordedCohortMoving) * crowdGroupRate),
+        }
+        : sample.crowd)
+      : undefined;
+    const frame: LiveFrame = { tick: sample.tick, loop, agents, ...(crowd && { crowd }), weather: frameWeather(sample.variables),
       ...(input.physicalWalk && { physicalWalk: true }),
       ...(input.roadSections?.length && { roadSections: input.roadSections, closedRoads: sample.closedSections ?? [] }),
       ...(daylight && { daylight, simTime: sample.sim_time }),
