@@ -274,14 +274,14 @@ export function eiffelNightEffect(_map: CityMap, b: MapBuilding): LandmarkNightE
     f.u[1] * su + f.v[1] * sv,
   ];
   const phases = [citySolids(), citySolids(), citySolids()] as const;
-  const sparkMat = selfLit(SPARKLE_WHITE, true);
+  const sparkMat = selfLit("#ffffff", true);
   let idx = 0;
-  // Distribute crisp white-gold strobe points across all four faces from 18 m up to 278 m.
-  for (let h = 18; h <= 278; h += 13) {
+  // Distribute crisp white strobe sparkles across all four faces from 16 m up to 282 m.
+  for (let h = 16; h <= 282; h += 10) {
     const p = profileAt(h);
-    const out = metres(p.out) + 0.24, inner = metres(p.inner);
+    const out = metres(p.out) + 0.36, inner = metres(p.inner);
     const y = metres(h);
-    const ptsPerSide = h < 115 ? 4 : 3;
+    const ptsPerSide = h < 115 ? 5 : 3;
     for (let side = 0; side < 4; side++) {
       const alongU = side % 2 === 0, sign = side < 2 ? 1 : -1;
       for (let k = 0; k < ptsPerSide; k++) {
@@ -291,7 +291,7 @@ export function eiffelNightEffect(_map: CityMap, b: MapBuilding): LandmarkNightE
         if (h < 112 && h > 42 && Math.abs(s) < inner * 0.85) continue;
         const [x, py, z] = alongU ? localAt(s, y, sign * out) : localAt(sign * out, y, s);
         const phase = phases[(idx * 7 + side * 3 + k) % phases.length]!;
-        phase.box(x, py, z, 0.58, 0.58, 0.58, sparkMat);
+        phase.box(x, py, z, 0.96, 0.96, 0.96, sparkMat);
         idx++;
       }
     }
