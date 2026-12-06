@@ -1,0 +1,16 @@
+{
+  "kind": "blueprint",
+  "slug": "florence",
+  "name": "Florence",
+  "description": "Florence looks on Renaissance palazzi, ochre intonaco rows and terracotta roofs, run by the historic ZTL.",
+  "version": "0.1.0",
+  "order": 22,
+  "tags": [
+    "street",
+    "historic",
+    "european"
+  ],
+  "layout": "layout/florence",
+  "skin": "skin/florence",
+  "behavior": "behavior/florence-ztl"
+}

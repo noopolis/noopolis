@@ -1,0 +1,14 @@
+{
+  "kind": "layout",
+  "slug": "florence",
+  "name": "Florence",
+  "description": "The real map of Florence's historic centre from OpenStreetMap: Renaissance palazzi, medieval lanes, the Arno bridges, Oltrarno and the SMN terminus.",
+  "version": "0.1.0",
+  "order": 22,
+  "tags": [
+    "street",
+    "historic",
+    "map"
+  ],
+  "engine": "street"
+}
