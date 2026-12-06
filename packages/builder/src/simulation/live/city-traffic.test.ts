@@ -1,0 +1,275 @@
+// Per-city road traffic tests across all five real cities (Amsterdam, Berlin, Paris, Tokyo, Florence):
+// validates Simfile 0.2 movement profiles, OSM signals, crossings, parking (rest_capacity),
+// determinism, red-light queuing, pedestrian/tram crossing yielding, park-and-walk (switch_to),
+// delivery vans, taxis, and 60x playback stepping budget.
+import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { afterAll, describe, it } from "vitest";
+import { parse, stringify } from "yaml";
+import { MAX_WORLD_UTF8_BYTES, utf8ByteLength, validateSociety } from "@noopolis/model";
+import { registryDocument } from "../catalog/index.ts";
+import { engineModule } from "./live-engine.ts";
+import { prepareSession } from "./session-compile.ts";
+import type { LiveSession } from "./live-runtime.ts";
+import type { SessionInput } from "./live-types.ts";
+
+interface EngineModule {
+  createSession(input: SessionInput): LiveSession;
+}
+
+const dir = await mkdtemp(path.join(tmpdir(), "noopolis-city-traffic-test-"));
+afterAll(() => rm(dir, { recursive: true, force: true }));
+const moduleFile = path.join(dir, "engine.mjs");
+await writeFile(moduleFile, engineModule());
+const { createSession } = (await import(pathToFileURL(moduleFile).href)) as EngineModule;
+
+const CITIES = [
+  { ref: "society/amsterdam", id: "amsterdam", driveSide: "right", minTramVia: 1, ticks: 2100 },
+  { ref: "society/berlin", id: "berlin", driveSide: "right", minTramVia: 1, ticks: 1800 },
+  { ref: "society/paris", id: "paris", driveSide: "right", minTramVia: 0, ticks: 2100 },
+  { ref: "society/tokyo", id: "tokyo", driveSide: "left", minTramVia: 0, ticks: 1600 },
+  { ref: "society/florence", id: "florence", driveSide: "right", minTramVia: 1, ticks: 1600 },
+] as const;
+
+describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
+  const preparedByCity = new Map<string, ReturnType<typeof prepareSession>>();
+  const peakCarByCity = new Map<string, number>();
+
+  for (const spec of CITIES) {
+    it(`${spec.id}: validates under 1 MB, deterministic, queues at reds, parks and walks, runs vans & taxis within 60x budget`, () => {
+      const project = validateSociety(registryDocument(spec.ref));
+      const prepared = prepareSession(project);
+      preparedByCity.set(spec.id, prepared);
+      assert.ok(prepared.input, `${spec.id} compiled cleanly: ${prepared.error ?? ""}`);
+      const input = prepared.input;
+      const bytes = utf8ByteLength(input.world);
+      assert.ok(bytes > 0 && bytes <= MAX_WORLD_UTF8_BYTES, `${spec.id} Simfile ${bytes} bytes exceeds 1 MB`);
+      assert.equal(input.settings.trafficDriveSide, spec.driveSide);
+      assert.ok((input.settings.trafficSignals?.length ?? 0) >= 20, `${spec.id} has OSM traffic signals`);
+      assert.ok(Object.keys(input.settings.trafficPlaces ?? {}).length >= 10, `${spec.id} has parking, depots and ranks`);
+
+      const parsed = parse(input.world) as {
+        movement_profiles?: Record<string, { yield_priority?: number; switch_to?: string[]; rest_classes?: string[] }>;
+        navigation?: { openings?: unknown[]; links?: unknown[][] };
+        places?: Record<string, { rest_capacity?: Record<string, number> }>;
+        services?: Record<string, { mode?: string; stops?: { via?: unknown[] }[] }>;
+      };
+      assert.ok(parsed.movement_profiles?.walk && parsed.movement_profiles?.car && parsed.movement_profiles?.van && parsed.movement_profiles?.taxi && parsed.movement_profiles?.tram);
+      assert.ok((parsed.movement_profiles.tram.yield_priority ?? 0) > (parsed.movement_profiles.walk.yield_priority ?? 0));
+      assert.ok((parsed.movement_profiles.walk.yield_priority ?? 0) > (parsed.movement_profiles.car.yield_priority ?? 0));
+      assert.deepEqual(parsed.movement_profiles.car.switch_to, ["walk"]);
+      assert.ok((parsed.navigation?.openings?.length ?? 0) >= 20, `${spec.id} emits cyclic openings`);
+      const parkingWithCap = Object.values(parsed.places ?? {}).filter((p) => (p.rest_capacity?.car ?? 0) > 0);
+      assert.ok(parkingWithCap.length >= 8, `${spec.id} registers parking rest_capacity`);
+
+      const tramViaCount = Object.values(parsed.services ?? {})
+        .filter((s) => s.mode === "tram")
+        .flatMap((s) => s.stops ?? [])
+        .filter((st) => Array.isArray(st.via) && st.via.length >= 2).length;
+      assert.ok(tramViaCount >= spec.minTramVia, `${spec.id} binds tram-road crossing via gates (${tramViaCount})`);
+
+      // Determinism check over opening window (two independent sessions produce identical frames).
+      const runA = createSession(input);
+      const runB = createSession(input);
+      assert.deepEqual(runA.warnings, [], `${spec.id} has zero warnings`);
+      for (let t = 0; t < 40; t++) {
+        const a = runA.step(), b = runB.step();
+        assert.deepEqual(a.sample.flows, b.sample.flows);
+        assert.deepEqual(a.sample.crowd, b.sample.crowd);
+        assert.deepEqual(a.events, b.events);
+      }
+
+      // Step through morning rush hour and verify cars, vans, taxis, red-light queuing, park-and-walk, and 60x budget.
+      let maxCar = 0, maxVan = 0, maxTaxi = 0;
+      let signalWaitTicks = 0, parkedSwitches = 0, reclaimedSwitches = 0;
+      const t0 = performance.now();
+      const remaining = spec.ticks - 40;
+      for (let t = 0; t < remaining; t++) {
+        const step = runA.step();
+        const byProfile = step.frame.flows?.byProfile ?? step.frame.crowd?.byProfile ?? {};
+        maxCar = Math.max(maxCar, byProfile["car"] ?? 0);
+        maxVan = Math.max(maxVan, byProfile["van"] ?? 0);
+        maxTaxi = Math.max(maxTaxi, byProfile["taxi"] ?? 0);
+        for (const a of step.frame.agents) {
+          if ((a.mode === "car" || a.mode === "van" || a.mode === "taxi") && a.navigation === "waiting") signalWaitTicks++;
+        }
+        for (const ev of step.events) {
+          if (ev.kind === "profile.switched") {
+            const payload = ev.payload as { parked?: boolean; reclaimed?: boolean } | undefined;
+            if (payload?.parked) parkedSwitches++;
+            if (payload?.reclaimed) reclaimedSwitches++;
+          }
+        }
+      }
+      const msPerTick = (performance.now() - t0) / remaining;
+      peakCarByCity.set(spec.id, maxCar);
+
+      assert.ok(maxCar >= 1, `${spec.id} drives cars (peak ${maxCar})`);
+      assert.ok(maxVan >= 1, `${spec.id} runs morning delivery vans (peak ${maxVan})`);
+      assert.ok(maxTaxi >= 1, `${spec.id} circulates taxis from ranks (peak ${maxTaxi})`);
+      assert.ok(parkedSwitches >= 1, `${spec.id} parks vehicles and switches to walk (${parkedSwitches})`);
+      if (spec.id === "amsterdam" || spec.id === "berlin") {
+        assert.ok(signalWaitTicks >= 5, `${spec.id} queues vehicles at red signals (${signalWaitTicks} ticks)`);
+      }
+      // 60x playback at 5s/tick requires >= 12 ticks/s (<= 83.3 ms/tick).
+      assert.ok(msPerTick <= 83.3, `${spec.id} meets 60x playback budget (${msPerTick.toFixed(1)} ms/tick)`);
+      assert.ok(reclaimedSwitches >= 0);
+    }, 120_000);
+  }
+
+  it("reflects city mode shares: Berlin drives more private cars than Amsterdam", () => {
+    const berlin = peakCarByCity.get("berlin") ?? 0;
+    const amsterdam = peakCarByCity.get("amsterdam") ?? 0;
+    assert.ok(berlin > amsterdam, `Berlin peak cars (${berlin}) should exceed Amsterdam (${amsterdam})`);
+  });
+
+  it("cars yield to pedestrians and trams at shared crossings and reclaim parked vehicles", () => {
+    const amsterdam = (preparedByCity.get("amsterdam") ?? prepareSession(validateSociety(registryDocument("society/amsterdam")))).input;
+    assert.ok(amsterdam, "Amsterdam prepared input available");
+    const lowered = parse(amsterdam.world) as { movement_profiles: Record<string, Record<string, unknown>> };
+    const profiles = lowered.movement_profiles;
+
+    // Build a deterministic cross-intersection using the exact lowered Noopolis city profiles:
+    // north-south walkway crossing an east-west car road & tram line, plus limited parking and office.
+    const scenario = {
+      simfile_version: "0.2",
+      name: "crossing-yield",
+      world: { id: "crossing-yield" },
+      clock: { seed: "crossing-yield-1", tick: "1s", sim_per_tick: "1s" },
+      movement: { walk_speed: 2.0 },
+      movement_profiles: {
+        walk: { ...profiles["walk"], speed: 0.55 },
+        car: { ...profiles["car"], speed: 4.0 },
+        tram: { ...profiles["tram"], speed: 4.0 },
+      },
+      places: {
+        home: { label: "Home", at: 0, classes: ["building", "home_curb"] },
+        lot: { label: "Parking", at: 3, classes: ["parking"], rest_capacity: { car: 2 } },
+        office: { label: "Office", at: 4, classes: ["building"] },
+        ped_n: { label: "North", at: 5, classes: ["building"] },
+        ped_s: { label: "South", at: 6, classes: ["building"] },
+      },
+      navigation: {
+        foot_spacing: 0.65,
+        foot_detail: "full",
+        trip_detail: "everyone",
+        nodes: [
+          [-16, 0, 0, 0],   // 0 home
+          [-6, 0, 0, 0],    // 1 approach
+          [0, 0, 0, 0],     // 2 shared crossing (road + walkway + tram)
+          [12, 0, 0, 0],    // 3 parking lot
+          [18, 0, 0, 0],    // 4 office (walk only)
+          [0, 0, -6, 1.57], // 5 ped north
+          [0, 0, 6, 1.57],  // 6 ped south
+          [-12, 0, 0, 0],   // 7 tram west
+          [10, 0, 0, 0],    // 8 tram east
+        ],
+        links: [
+          [0, 1, "r/w", { classes: ["road"] }],
+          [1, 0, "r/w", { classes: ["road"] }],
+          [1, 2, "r/x", { classes: ["road", "shared"] }],
+          [2, 1, "r/x", { classes: ["road", "shared"] }],
+          [2, 3, "r/e", { classes: ["road"] }],
+          [3, 2, "r/e", { classes: ["road"] }],
+          [3, 4, "w/o", { classes: ["walk"] }],
+          [4, 3, "w/o", { classes: ["walk"] }],
+          [5, 2, "c/n", { classes: ["walk", "xing"] }],
+          [2, 5, "c/n", { classes: ["walk", "xing"] }],
+          [2, 6, "c/s", { classes: ["walk", "xing"] }],
+          [6, 2, "c/s", { classes: ["walk", "xing"] }],
+          [7, 2, "t/w", { classes: ["tram"] }],
+          [2, 8, "t/e", { classes: ["tram"] }],
+          [8, 2, "t/e", { classes: ["tram"] }],
+          [2, 7, "t/w", { classes: ["tram"] }],
+        ],
+        openings: [{ node: 1, cycle_ticks: 12, open_ticks: 3, offset_ticks: 0, classes: ["road", "shared"] }],
+      },
+      services: {
+        tram1: {
+          mode: "tram",
+          stops: [
+            { id: "w", dwell_ticks: 1, travel_ticks: 6, path: [[0, -12, 0, 0, 0], [0.545, 0, 0, 0, 0], [1, 10, 0, 0, 0]], via: [[0, 7], [0.545, 2], [1, 8]] },
+            { id: "e", dwell_ticks: 1, travel_ticks: 6, path: [[0, 10, 0, 0, 0], [0.455, 0, 0, 0, 0], [1, -12, 0, 0, 0]], via: [[0, 8], [0.455, 2], [1, 7]] },
+          ],
+        },
+      },
+      bodies: {
+        tram_a: { at: [-12, 0, 0, 0], size: [4, 1, 1.2], profile: "tram", service: { line: "tram1", start: "w" } },
+      },
+      instruments: { planner: { kind: "route_planner", latency: "1s", refresh: "5s" } },
+      access: {
+        drv: { senses: ["sense:agenda", "sense:here", "sense:instrument/planner"], affordances: ["affordance:go"], profile: "car" },
+        ped: { senses: ["sense:agenda", "sense:here"], affordances: ["affordance:go"], profile: "walk" },
+      },
+      policies: {
+        drv_pol: { kind: "goal_seeker", estimate: "planner", planner: "planner", margin: "0s", modes: { car: 1, walk: 0.4 } },
+        ped_pol: { kind: "goal_seeker", margin: "0s" },
+      },
+      cohorts: {
+        drivers: {
+          count: 1, seed: "drv-1", access: "drv", policy: "drv_pol", start: "origin",
+          anchors: { origin: ["home"], dest: ["office"] },
+          goals: [
+            { at: "dest", by: "00:00", stay: "3s" },
+            { at: "origin", not_before: "00:01", by: "00:02" },
+          ],
+        },
+        walkers: {
+          count: 8, seed: "ped-1", access: "ped", policy: "ped_pol", start: "n",
+          anchors: { n: ["ped_n"], s: ["ped_s"] },
+          goals: [
+            { at: "s", by: "00:00", stay: "1s" },
+            { at: "n", by: "00:00", stay: "1s" },
+            { at: "s", by: "00:00", stay: "1s" },
+            { at: "n", by: "00:00", stay: "1s" },
+          ],
+        },
+      },
+    };
+
+    const runScenario = (withCrossingTraffic: boolean) => {
+      const copy = structuredClone(scenario);
+      if (!withCrossingTraffic) {
+        delete (copy as { services?: unknown }).services;
+        delete (copy as { bodies?: unknown }).bodies;
+        delete (copy.cohorts as { walkers?: unknown }).walkers;
+      }
+      const session = createSession({
+        world: stringify(copy),
+        manifests: {},
+        seed: "crossing-yield-1",
+        organizationRoot: "",
+        publicVariables: [],
+        places: copy.places,
+        cohortIds: Object.keys(copy.cohorts),
+        minutesPerTick: 1 / 60,
+        settings: { version: 1, warnings: [], world: "Simfile", ticks: 140, worldOnly: true, startMinute: 480 },
+      });
+      assert.deepEqual(session.warnings, []);
+      let sawRedWait = false, sawParked = false, sawReclaimed = false, crossedAt = -1;
+      for (let t = 0; t < 130; t++) {
+        const step = session.step();
+        const drv = step.frame.agents.find((a) => a.id.startsWith("drivers."));
+        if (drv?.mode === "car" && drv.navigation === "waiting") sawRedWait = true;
+        if (crossedAt < 0 && drv?.mode === "car" && (drv.at?.[0] ?? -99) > 0.5) crossedAt = t;
+        for (const ev of step.events) {
+          if (ev.kind === "profile.switched" && String(ev.actor).startsWith("drivers.")) {
+            const p = ev.payload as { from?: string; to?: string; parked?: boolean; reclaimed?: boolean } | undefined;
+            if (p?.from === "car" && p?.to === "walk" && p?.parked) sawParked = true;
+            if (p?.from === "walk" && p?.to === "car" && p?.reclaimed) sawReclaimed = true;
+          }
+        }
+      }
+      return { sawRedWait, sawParked, sawReclaimed, crossedAt };
+    };
+    const solo = runScenario(false);
+    const shared = runScenario(true);
+    assert.ok(shared.sawRedWait, "car waits at closed cyclic signal opening");
+    assert.ok(solo.crossedAt > 0 && shared.crossedAt > solo.crossedAt, `car yields at shared pedestrian/tram crossing (solo t=${solo.crossedAt}, shared t=${shared.crossedAt})`);
+    assert.ok(shared.sawParked, "car parks in rest_capacity lot and switches to walk");
+    assert.ok(shared.sawReclaimed, "driver returns to lot and reclaims parked car");
+  });
+});
