@@ -183,15 +183,15 @@ async function probeClaudeAuth(): Promise<AuthProbe> {
     try {
       const parsed = JSON.parse(res.stdout) as { loggedIn?: unknown };
       if (parsed.loggedIn === true) {
-        return { id: "claude-code", label: "Claude Code", installed: true, loggedIn: true, detail: "Signed in" };
+        return { id: "claude-code", label: "Claude Code", installed: true, loggedIn: true, detail: "Host CLI signed in" };
       }
     } catch {
       if (/logged\s*in/i.test(res.stdout)) {
-        return { id: "claude-code", label: "Claude Code", installed: true, loggedIn: true, detail: "Signed in" };
+        return { id: "claude-code", label: "Claude Code", installed: true, loggedIn: true, detail: "Host CLI signed in" };
       }
     }
   }
-  return { id: "claude-code", label: "Claude Code", installed: true, loggedIn: false, detail: "Not signed in" };
+  return { id: "claude-code", label: "Claude Code", installed: true, loggedIn: false, detail: "Host CLI signed out" };
 }
 
 async function probeCodexAuth(): Promise<AuthProbe> {
@@ -201,9 +201,9 @@ async function probeCodexAuth(): Promise<AuthProbe> {
   }
   const combined = res.stdout + "\n" + res.stderr;
   if (res.ok && /logged in/i.test(combined) && !/not logged in/i.test(combined)) {
-    return { id: "codex", label: "Codex", installed: true, loggedIn: true, detail: "Signed in" };
+    return { id: "codex", label: "Codex", installed: true, loggedIn: true, detail: "Host CLI signed in" };
   }
-  return { id: "codex", label: "Codex", installed: true, loggedIn: false, detail: "Not signed in" };
+  return { id: "codex", label: "Codex", installed: true, loggedIn: false, detail: "Host CLI signed out" };
 }
 
 async function probeOllama(): Promise<AuthProbe> {
