@@ -82,7 +82,26 @@ export const florenceClimate: ClimatePreset = {
   anomaly: 2.8,
 };
 
-export const climatePresets: readonly ClimatePreset[] = [temperateClimate, amsterdamClimate, florenceClimate];
+// Paris: Meteo-France Paris-Montsouris (station 07156) daily normals 1991-2020.
+export const parisClimate: ClimatePreset = {
+  id: "paris", name: "Paris",
+  temperature: [5.2, 5.9, 9.1, 12.1, 15.8, 19.0, 20.9, 20.8, 17.2, 12.8, 8.3, 5.7],
+  range: [2.0, 3.4, 5.7, 6.8, 6.4, 7.2, 7.8, 8.1, 6.7, 4.3, 3.0, 1.9],
+  humidity: [83, 78, 73, 69, 70, 69, 68, 71, 76, 82, 84, 84],
+  wind: [3.3, 3.3, 3.1, 2.8, 2.8, 2.6, 2.5, 2.3, 2.5, 2.8, 3.1, 3.3],
+  fronts: [0.12, 0.10, 0.09, 0.08, 0.085, 0.075, 0.065, 0.07, 0.07, 0.10, 0.13, 0.145],
+  frontHours: [5.6, 5.4, 5.4, 5.6, 6.0, 5.4, 5.2, 5.1, 5.2, 5.6, 5.8, 5.8],
+  frontRate: [2.4, 2.4, 2.5, 2.8, 4.4, 4.5, 5.2, 5.0, 3.5, 3.0, 2.6, 2.5],
+  cells: [0.65, 0.6, 0.62, 0.7, 1.05, 0.95, 1.0, 0.98, 0.78, 0.82, 0.72, 0.7],
+  cellRate: [6.0, 6.5, 8.0, 11.0, 21.0, 21.5, 26.0, 24.5, 15.5, 11.0, 7.5, 6.5],
+  convection: [0.0, 0.0, 0.004, 0.008, 0.022, 0.024, 0.028, 0.027, 0.015, 0.008, 0.003, 0.0],
+  drizzle: [0.09, 0.08, 0.065, 0.06, 0.065, 0.055, 0.05, 0.05, 0.06, 0.07, 0.09, 0.095],
+  fog: [0.016, 0.014, 0.007, 0.004, 0.0015, 0.0015, 0.001, 0.002, 0.007, 0.013, 0.016, 0.02],
+  prevailing: 240, veer: [0, -10, -25, 45],
+  anomaly: 2.9,
+};
+
+export const climatePresets: readonly ClimatePreset[] = [temperateClimate, amsterdamClimate, florenceClimate, parisClimate];
 export const climatePreset = (id: string | undefined): ClimatePreset | undefined => climatePresets.find(p => p.id === id);
 
 // Mid-month day of year (0 = 1 January) for each month.
