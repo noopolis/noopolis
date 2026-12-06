@@ -26,13 +26,14 @@ interface CityCrowdCase {
   namedResidents: number;
   expectedCrowd: number;
   tickAt0800: number;
+  realLines?: boolean;
 }
 
 const CITIES: readonly CityCrowdCase[] = [
-  { name: "Amsterdam", preset: "population/amsterdam-centre", make: amsterdamSociety, namedResidents: 63, expectedCrowd: 5000, tickAt0800: 2163 },
+  { name: "Amsterdam", preset: "population/amsterdam-centre", make: amsterdamSociety, namedResidents: 63, expectedCrowd: 5000, tickAt0800: 2163, realLines: true },
   { name: "Florence", preset: "population/florence-centro", make: florenceSociety, namedResidents: 48, expectedCrowd: 5000, tickAt0800: 1443 },
   { name: "Paris", preset: "population/paris-centre", make: parisSociety, namedResidents: 62, expectedCrowd: 5000, tickAt0800: 2163 },
-  { name: "Berlin", preset: "population/berlin-mitte", make: berlinSociety, namedResidents: 60, expectedCrowd: 5000, tickAt0800: 1803 },
+  { name: "Berlin", preset: "population/berlin-mitte", make: berlinSociety, namedResidents: 60, expectedCrowd: 5000, tickAt0800: 1803, realLines: true },
   { name: "Tokyo", preset: "population/tokyo-chiyoda-chuo", make: tokyoSociety, namedResidents: 54, expectedCrowd: 5000, tickAt0800: 1443 },
 ];
 
@@ -118,6 +119,9 @@ for (const city of CITIES) {
     assert.ok(travelling > 300, `${city.name} crowd travelling at 08:00 (got ${travelling})`);
     assert.ok(recordedAgents < 250, `${city.name} keeps recorded frame agents lean under trip_detail=crowd (got ${recordedAgents})`);
     assert.ok(ridingEntries.length > 0, `${city.name} crowd riding city transit at 08:00 (got ${ridingEntries.length})`);
+    if (city.realLines) {
+      assert.ok(servicesUsed.some((s) => s?.startsWith("line-")), `${city.name} crowd rides real transit lines (${servicesUsed.join(", ")})`);
+    }
     assert.ok(servicesUsed.every((s) => !s?.startsWith("lift/")), `${city.name} excludes indoor lifts (${servicesUsed.join(", ")})`);
   }, 180_000);
 }
