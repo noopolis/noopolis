@@ -30,6 +30,7 @@ const withBehavior = (project: Society, settings: BehaviorSettings): Society => 
 
 // The loops below compile every registry project several times. Each project yields to the event loop once, so the
 // worker answers the runner's progress calls instead of starving them past vitest's 60 second RPC timeout.
+// With all real-city and grid skins, the full matrix runs ~135 s on a single worker, past the 120 s default.
 test("every registry project compiles byte-identical in every other skin on the same engine", async () => {
   for (const ref of projects) {
     await yieldToWorker();
@@ -44,7 +45,7 @@ test("every registry project compiles byte-identical in every other skin on the 
       assert.deepEqual(text(compile(dressed)), before, ref + " dressed as " + other.id);
     }
   }
-});
+}, 300_000);
 
 test("modern-city is today's default behavior: every registry project compiles byte-identical under it", async () => {
   for (const ref of projects) {
