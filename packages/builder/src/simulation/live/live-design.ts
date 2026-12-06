@@ -112,7 +112,7 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
   const hasClearance = !worldOnly && installStreetClearance(project, world, session, getStreets);
   const hasService = installTransitServices(world, session, getStreets, () => tickMinutes(world.clock), authored, behavior);
   const hasNavigation = installStreetNavigation(world, session, getStreets, authored, !!session.publicTransport && hasService);
-  if (!authored && !worldOnly) installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
+  const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
   const hasPopulation = !authored && installPopulationCohorts(project, world, session, getStreets);
   if (world.navigation) {
     const paths = getStreets()?.city.streetPaths;
@@ -125,7 +125,7 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
     if (classes.length) session.corridors = resolvedCorridorTable(classes, behavior);
   }
   const roadsChanged = installRoadChanges(world, session, settings.roadChanges);
-  const rebuildSource = path !== "Simfile" || worldOnly || civicChanged || installedStreetService || hasClearance || hasService || hasNavigation || hasPopulation || roadsChanged;
+  const rebuildSource = path !== "Simfile" || worldOnly || civicChanged || installedStreetService || hasClearance || hasService || hasNavigation || hasPedestrian || hasPopulation || roadsChanged;
   const outputSource = rebuildSource ? streetWorldSource(world) : addedPopulation && sourceWithPopulation(source, addedPopulation);
   return {
     ...(outputSource && { [path]: outputSource }),
