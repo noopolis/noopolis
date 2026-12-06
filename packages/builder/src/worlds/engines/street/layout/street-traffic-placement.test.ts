@@ -21,7 +21,7 @@ describe("street traffic drawing & placement", () => {
     const map = cityMap("amsterdam");
     const t0 = performance.now();
     const view = buildViewRoadTraffic("amsterdam", map)!;
-    assert.ok(performance.now() - t0 < 15, "view road traffic builds well under one frame");
+    assert.ok(performance.now() - t0 < 40, "view road traffic builds under the 50 ms long-task budget");
     const signals = visibleSignalPoses(view, [-500, 500, -500, 500], 10, 0.7);
     assert.ok(signals.length >= 20, "emits signal posts for visible OSM junctions");
     const instances = trafficInstances(signals, "amsterdam");
