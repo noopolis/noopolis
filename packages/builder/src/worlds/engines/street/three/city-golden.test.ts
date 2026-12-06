@@ -29,16 +29,17 @@ const GOLDEN: Record<string, string | number> = {
   buildings: 17292,
   hidden: 47,
   decoded: "6983dd8213171415",
-  layoutParts: "9cf0a73731480ac4",
+  // Updated to include worker-solved transit stop placements handed to the page.
+  layoutParts: "ae62fbdfc94a6159",
   finishes: "e9cc0c6ae6a375e1",
   floors: "48263163b13e6bc0",
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
-  // and sidewalk-offset waiting poses.
+  // clear of lanes, rails, buildings and trees, and sidewalk-offset waiting poses.
   sceneFaces: 23256,
-  scene: "87f7396f1c98c115",
+  scene: "5527157baa8db076",
   trains: "57c84a2de0f0ab15",
   sessionBytes: 1086124,
-  session: "23f6613f2ae05245",
+  session: "0b1ddb122989a6e8",
   tiles: 920,
   tileVertices: 4564023,
   tileHash: "71971c4b6360c4bd",
