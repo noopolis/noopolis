@@ -34,8 +34,10 @@ const GOLDEN: Record<string, string | number> = {
   sceneFaces: 21523,
   scene: "422046bbcdc6f786",
   trains: "57c84a2de0f0ab15",
-  sessionBytes: 1055424,
-  session: "95366ff0d550c899",
+  // Updated for population/amsterdam-centre: adds 2,000 crowd members (8 Simfile 0.2 cohorts),
+  // route planner instrument, access sets, goal_seeker policies, place `at` nodes and adaptive foot_detail.
+  sessionBytes: 1067171,
+  session: "6a01d906b8571661",
   tiles: 920,
   tileVertices: 4511196,
   tileHash: "73bb372dcf766205",

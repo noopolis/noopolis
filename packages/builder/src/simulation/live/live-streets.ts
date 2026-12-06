@@ -8,7 +8,7 @@ export type RoutedPath = Parameters<typeof streetClearancePath>[0];
 
 export interface ParkingSlot { id: string; at: number[]; heading: number; length: number; width: number; kind?: "car" | "bicycle" | undefined }
 export interface StreetSection { id: string; label: string }
-export interface StreetSite { siteId?: string | undefined; offstage?: boolean | undefined; door?: unknown }
+export interface StreetSite { siteId?: string | undefined; offstage?: boolean | undefined; door?: unknown; at?: unknown }
 
 // What the live session reads from the street context besides what the street installers name.
 interface LiveStreetParts {
