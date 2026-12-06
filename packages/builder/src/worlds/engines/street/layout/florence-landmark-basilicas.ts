@@ -106,11 +106,13 @@ export function drawSantaCroce(m: CitySolids, map: CityMap, b: MapBuilding): num
       if (s > maxS) maxS = s;
     }
     const wLen = Math.max(metres(32), maxS - minS);
-    const end: Point2 = [start[0] + uAvg[0] * wLen, start[1] + uAvg[1] * wLen];
-    const facadeEdge: Edge = { a: start, b: end, length: wLen, u: uAvg, n: nAvg };
+    const shift = .08;
+    const fStart: Point2 = [start[0] + nAvg[0] * shift, start[1] + nAvg[1] * shift];
+    const end: Point2 = [fStart[0] + uAvg[0] * wLen, fStart[1] + uAvg[1] * wLen];
+    const facadeEdge: Edge = { a: fStart, b: end, length: wLen, u: uAvg, n: nAvg };
     const aisleH = metres(16.5), naveH = metres(31), mid = wLen / 2;
     const fWall = (f0: number, f1: number, y0: number, y1: number): void => {
-      const p0 = onEdge(facadeEdge, f0, .06), p1 = onEdge(facadeEdge, f1, .06);
+      const p0 = onEdge(facadeEdge, f0, 0), p1 = onEdge(facadeEdge, f1, 0);
       m.face([[p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], y1, p1[1]], [p0[0], y1, p0[1]]], L.marble, facing(nAvg));
     };
     fWall(0, wLen, 0, aisleH);
@@ -201,32 +203,39 @@ export function drawSantaMariaNovella(m: CitySolids, _map: CityMap, b: MapBuildi
   // 3. Leon Battista Alberti's 1470 bichrome Carrara & Verde di Prato SOUTH facade (n[1] > 0.6).
   const fLen = Math.hypot(fLeft[0] - fRight[0], fLeft[1] - fRight[1]) || metres(28.3);
   const fu: Point2 = [(fLeft[0] - fRight[0]) / fLen, (fLeft[1] - fRight[1]) / fLen];
-  const fn: Point2 = [-fu[1], fu[0]];
-  const facade: Edge = { a: fRight, b: fLeft, length: fLen, u: fu, n: fn[1] >= 0 ? fn : [-fn[0], -fn[1]] };
+  const fnRaw: Point2 = [-fu[1], fu[0]];
+  const fn: Point2 = fnRaw[1] >= 0 ? fnRaw : [-fnRaw[0], -fnRaw[1]];
+  const fShift = .08;
+  const fA: Point2 = [fRight[0] + fn[0] * fShift, fRight[1] + fn[1] * fShift];
+  const fB: Point2 = [fLeft[0] + fn[0] * fShift, fLeft[1] + fn[1] * fShift];
+  const facade: Edge = { a: fA, b: fB, length: fLen, u: fu, n: fn };
   const mid = fLen / 2, atticTop = metres(16.8), upperTop = metres(25.5), pedTop = metres(30.5);
   const sWall = (f0: number, f1: number, y0: number, y1: number): void => {
-    const p0 = onEdge(facade, f0, .06), p1 = onEdge(facade, f1, .06);
+    const p0 = onEdge(facade, f0, 0), p1 = onEdge(facade, f1, 0);
     m.face([[p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], y1, p1[1]], [p0[0], y1, p0[1]]], L.stone, facing(facade.n));
   };
   sWall(0, fLen, 0, atticTop);
   sWall(fLen * .25, fLen * .75, atticTop, upperTop);
-  band(m, facade, aisleH, metres(.6), .14, L.serpentine);
-  band(m, facade, atticTop - metres(.5), metres(.5), .16, L.stone);
-  band(m, facade, upperTop - metres(.6), metres(.6), .16, L.serpentine, fLen * .25, fLen * .75);
-  // Lower arcade of pointed burial arches (avelli) & central classical portal + attic inlaid panels.
+  band(m, facade, aisleH, metres(.55), .12, L.serpentine);
+  band(m, facade, atticTop - metres(.5), metres(.5), .14, L.stone);
+  band(m, facade, upperTop - metres(.6), metres(.6), .14, L.serpentine, fLen * .25, fLen * .75);
+  // Lower order: 4 dark Prato green pilasters, central classical portal, 6 Gothic avelli arches, and attic inlaid squares.
+  for (const at of [metres(.6), fLen * .34, fLen * .66, fLen - metres(.6)]) {
+    pilaster(m, facade, at, 0, aisleH, metres(.9), .12, L.serpentine);
+  }
   opening(m, facade, { at: mid, y: 0, width: metres(4.5), height: metres(9.8), head: "round", glass: L.door, frame: L.serpentine, mullions: 1 });
-  for (const at of [fLen * .12, fLen * .24, fLen * .38, fLen * .62, fLen * .76, fLen * .88]) {
+  for (const at of [fLen * .12, fLen * .23, fLen * .77, fLen * .88]) {
     opening(m, facade, { at, y: metres(.4), width: metres(2.8), height: metres(6.8), head: "pointed", glass: L.serpentine, frame: L.stone });
   }
-  for (let i = 0; i < 6; i++) {
-    opening(m, facade, { at: (i + .5) * fLen / 6, y: aisleH + metres(.5), width: fLen / 6 * .68, height: metres(1.8), head: "square",
+  for (let i = 0; i < 8; i++) {
+    opening(m, facade, { at: (i + .5) * fLen / 8, y: aisleH + metres(.55), width: fLen / 8 * .62, height: metres(1.6), head: "square",
       glass: L.serpentine, frame: L.stone });
   }
   // Upper temple front: 4 green-inlaid pilasters, central rose window, crowning pediment & two curved S-volutes.
   for (const at of [fLen * .27, fLen * .4, fLen * .6, fLen * .73]) {
-    pilaster(m, facade, at, atticTop, upperTop - atticTop, metres(.85), .14, L.serpentine);
+    pilaster(m, facade, at, atticTop, upperTop - atticTop, metres(.85), .12, L.serpentine);
   }
-  const [rx, rz] = onEdge(facade, mid, .08);
+  const [rx, rz] = onEdge(facade, mid, .05);
   roseWindow(m, rx, metres(21.2), rz, facade.n, metres(2.4), L.stone, L.lamp);
   gableFront(m, facade, mid, fLen * .52, upperTop, pedTop, L.stone, L.serpentine);
   for (const side of [-1, 1]) {
@@ -236,9 +245,9 @@ export function drawSantaMariaNovella(m: CitySolids, _map: CityMap, b: MapBuildi
       const s0 = mid + side * (fLen * .25 + t0 * fLen * .23), s1 = mid + side * (fLen * .25 + t1 * fLen * .23);
       const y0 = atticTop + (upperTop - atticTop) * (1 - t0 + .16 * Math.sin(t0 * Math.PI));
       const y1 = atticTop + (upperTop - atticTop) * (1 - t1 + .16 * Math.sin(t1 * Math.PI));
-      const p0 = onEdge(facade, s0, .06), p1 = onEdge(facade, s1, .06);
+      const p0 = onEdge(facade, s0, 0), p1 = onEdge(facade, s1, 0);
       m.face([[p0[0], atticTop, p0[1]], [p1[0], atticTop, p1[1]], [p1[0], y1, p1[1]], [p0[0], y0, p0[1]]], L.stone, facing(facade.n));
-      const i0 = onEdge(facade, s0, .08), i1 = onEdge(facade, s1, .08);
+      const i0 = onEdge(facade, s0, .03), i1 = onEdge(facade, s1, .03);
       m.face([[i0[0], atticTop + .15, i0[1]], [i1[0], atticTop + .15, i1[1]], [i1[0], y1 - .18, i1[1]], [i0[0], y0 - .18, i0[1]]],
         L.serpentine, facing(facade.n));
     }
