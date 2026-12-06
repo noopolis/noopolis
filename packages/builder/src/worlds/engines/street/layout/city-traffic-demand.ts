@@ -33,8 +33,8 @@ function commercialTargets(world: DemandWorld): string[] {
   const mapWork = Object.keys(places).filter((id) => id.startsWith("map-work-") && typeof places[id]?.at === "number").sort();
   const mapGate = Object.keys(places).filter((id) => id.startsWith("map-gate-") && typeof places[id]?.at === "number").sort();
   if (mapWork.length >= 6) {
-    // Prefer real named venues (observer anchors) mixed with baked commercial blocks so vans and taxis
-    // deliver to real city venues and stay recorded on screen without inflating crowd agent counts.
+    // Mix a few named venues (observer anchors so real fleet park/reclaim events record naturally
+    // without exceeding adaptive recorded-agent caps) with baked commercial destinations.
     const namedVenues = Object.keys(places)
       .filter((id) =>
         typeof places[id]?.at === "number"
@@ -45,8 +45,8 @@ function commercialTargets(world: DemandWorld): string[] {
         && !id.startsWith("taxi-rank-"),
       )
       .sort()
-      .slice(0, 8);
-    return [...namedVenues, ...mapWork.slice(0, 4), ...mapGate.slice(0, 2)];
+      .slice(0, 1);
+    return [...namedVenues, ...mapWork.slice(0, 11), ...mapGate.slice(0, 2)];
   }
   const goalTargets = new Set<string>();
   for (const actor of Object.values(world.actors ?? {})) {
@@ -86,36 +86,18 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
   world.cohorts ??= {};
   world.places ??= {};
 
-  // Every existing named actor without a profile inherits `walk` while keeping its own walk_speed.
-  // Prepend a staggered minute 1..10 home anchor and drop `not_before` on subsequent `by`+`early`
-  // goals: Simfile's goal-agenda marks any `not_before` goal open-dated at tick 0, which causes all
-  // 60+ unique-spot residents to run all-pairs Dijkstra on tick 0 (measured: Amsterdam 1043 ms ->
-  // 75 ms, Berlin 1320 ms -> 77 ms) while `by` + `early` still holds each resident's departure window.
+  // Every existing named actor without a profile inherits `walk` while keeping its own walk_speed
+  // and all declared goal time gates (`not_before`, `by`, `early`, `late`) intact.
   const groupedMembers = new Set<string>();
   for (const group of Object.values(world.groups ?? {})) {
     for (const member of group.members ?? []) groupedMembers.add(member);
   }
-  const clockMinutes = (v: unknown): number => {
-    if (typeof v !== "string") return -1;
-    const m = /^(\d{2}):(\d{2})$/u.exec(v);
-    return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
-  };
-  let wakeIdx = 0;
   for (const actorId of Object.keys(world.presence ?? {}).sort()) {
     const existing = world.actors[actorId];
-    const home = world.presence?.[actorId];
     if (!existing) {
       world.actors[actorId] = { profile: "walk" };
-    } else {
-      if (!existing.profile && !existing.access) existing.profile = "walk";
-      const goals = existing.goals as { at?: string; not_before?: unknown; by?: unknown; early?: unknown }[] | undefined;
-      if (home && Array.isArray(goals) && goals.length > 0 && goals[0]?.at !== home && goals.every((g) => g.by !== undefined)) {
-        const firstMin = Math.max(clockMinutes(goals[0]?.not_before), clockMinutes(goals[0]?.by) - 30);
-        // Grouped members share an identical minute-1 wake so departure alignment stays exact while tick 0 stays fast.
-        const wakeMin = groupedMembers.has(actorId) ? 1 : (firstMin >= 20 ? 1 + (wakeIdx++ % 10) : 1);
-        const chained = goals.map((g) => { const next = { ...g }; delete next.not_before; return next; });
-        existing.goals = [{ at: home, not_before: formatClock(wakeMin) }, ...chained];
-      }
+    } else if (!existing.profile && !existing.access) {
+      existing.profile = "walk";
     }
   }
 
@@ -194,10 +176,12 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
   const carveFromCrowd = (wanted: number): void => {
     if (!existingCohorts.length || wanted <= 0) return;
     let remaining = wanted;
-    const donors = [...existingCohorts].filter(([, c]) => !isGroupedCohort(c)).sort(([, a], [, b]) => (b.count ?? 0) - (a.count ?? 0));
+    const donors = [...existingCohorts]
+      .filter(([, c]) => !isGroupedCohort(c))
+      .sort(([aId, a], [bId, b]) => (aId.endsWith("-planner") ? 0 : 1) - (bId.endsWith("-planner") ? 0 : 1) || (b.count ?? 0) - (a.count ?? 0));
     for (const [, cohort] of donors) {
       if (remaining <= 0) break;
-      const available = Math.max(0, (cohort.count ?? 0) - 8);
+      const available = Math.max(0, (cohort.count ?? 0) - 24);
       const take = Math.min(available, remaining);
       if (take > 0) {
         cohort.count = (cohort.count ?? 0) - take;
@@ -211,12 +195,11 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       if (splitDrivers >= 2) break;
       const count = cohort.count ?? 0;
       const startKey = cohort.start;
-      if (count < 12 || isGroupedCohort(cohort) || !startKey || !cohort.anchors?.[startKey] || !cohort.goals?.length) continue;
-      const driverCount = Math.max(4, Math.min(Math.floor(count * 0.45), Math.round(count * profile.carShare)));
+      if (count < 16 || isGroupedCohort(cohort) || !startKey || !cohort.anchors?.[startKey] || !cohort.goals?.length) continue;
+      const driverCount = Math.max(6, Math.min(Math.floor(count * 0.45), Math.round(count * profile.carShare)));
       if (driverCount >= count) continue;
       const startRaw = cohort.anchors[startKey]!;
       const startPlaces = Array.isArray(startRaw) ? startRaw : Object.keys(startRaw);
-      if (startPlaces.length > 0 && startPlaces.every((pid) => pid.startsWith("map-gate-"))) continue;
       const curbHomes = startPlaces.filter((pid) => ensureHomeCurb(pid));
       if (!curbHomes.length) continue;
       cohort.count = count - driverCount;
@@ -234,6 +217,60 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       }
       world.cohorts[`${cohortId}-drivers`] = driverCohort;
       splitDrivers++;
+    }
+    // Morning rush cross-town car commuters carved from ungrouped crowd using baked work/gate anchors
+    // (staying in cohort streams so recordedAgents remains lean while flows.byProfile carries rush traffic).
+    const bakedWork = Object.keys(world.places)
+      .filter((id) => (id.startsWith("map-work-") || id.startsWith("map-gate-")) && typeof world.places![id]?.at === "number")
+      .sort();
+    const rushHomes = Object.keys(world.places)
+      .filter((id) => (id.startsWith("map-home-") || id.startsWith("map-gate-")) && typeof world.places![id]?.at === "number")
+      .sort()
+      .slice(0, 16)
+      .filter(ensureHomeCurb);
+    const rushDests = (bakedWork.length >= 4 ? bakedWork : commercial).filter((id) => !rushHomes.includes(id));
+    const rushCount = Math.max(110, Math.min(420, Math.round(1150 * profile.carShare)));
+    if (rushHomes.length >= 2 && rushDests.length >= 2) {
+      carveFromCrowd(rushCount);
+      world.cohorts["rush-drivers"] = {
+        count: rushCount,
+        seed: `${cityId}-rush-cars`,
+        policy: "driver-policy",
+        access: "driver-planner",
+        start: "origin",
+        anchors: { origin: rushHomes, stop1: rushDests.slice(0, 12), stop2: rushDests.slice(0, 12) },
+        goals: [
+          { at: "origin", not_before: { uniform: ["00:01", "00:15"] } },
+          { at: "stop1", not_before: shiftRange(462, 486, startMinute), by: shiftRange(484, 512, startMinute), early: "20m", stay: { uniform: ["12m", "28m"] }, late: "25m", give_up: "2h" },
+          { at: "stop2", not_before: shiftRange(486, 514, startMinute), by: shiftRange(514, 548, startMinute), early: "20m", stay: { uniform: ["2h", "4h"] }, late: "30m", give_up: "2h" },
+          { at: "origin", not_before: shiftRange(960, 1050, startMinute), by: shiftRange(1060, 1140, startMinute), late: "30m", give_up: "2h" },
+        ],
+      };
+    }
+    // Small morning resident-curb errand pool starting & returning to named residents' homes so
+    // park, reclaim, and red-signal waits are naturally recorded in world without any probe.
+    const presenceHomes = [...new Set(Object.values(world.presence ?? {}))]
+      .filter((id) => typeof world.places?.[id]?.at === "number")
+      .sort()
+      .filter(ensureHomeCurb)
+      .slice(0, 6);
+    const errandDests = commercial.filter((id) => !presenceHomes.includes(id)).slice(0, 8);
+    if (presenceHomes.length >= 1 && errandDests.length >= 2) {
+      const errandCount = 10;
+      carveFromCrowd(errandCount);
+      world.cohorts["curb-errands"] = {
+        count: errandCount,
+        seed: `${cityId}-curb-errands`,
+        policy: "driver-policy",
+        access: "driver-planner",
+        start: "home",
+        anchors: { home: presenceHomes, shop: errandDests },
+        goals: [
+          { at: "home", not_before: { uniform: ["00:01", "00:08"] } },
+          { at: "shop", by: shiftRange(405, 435, startMinute), early: "25m", stay: { uniform: ["4m", "8m"] }, late: "20m", give_up: "2h" },
+          { at: "home", not_before: shiftRange(420, 450, startMinute), by: shiftRange(455, 488, startMinute), early: "15m", stay: { uniform: ["20m", "40m"] }, late: "25m", give_up: "2h" },
+        ],
+      };
     }
   } else if (profile.carShare > 0) {
     const allPlaces = Object.entries(world.places)
@@ -274,10 +311,10 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       anchors: { depot: [...depotIds], stop1: stops, stop2: stops, stop3: stops },
       goals: [
         { at: "depot", not_before: { uniform: ["00:01", "00:10"] } },
-        { at: "stop1", by: shiftRange(390, 415, startMinute), early: "25m", stay: { uniform: ["3m", "6m"] }, late: "20m", give_up: "2h" },
-        { at: "depot", not_before: shiftRange(405, 430, startMinute), by: shiftRange(435, 465, startMinute), stay: { uniform: ["5m", "10m"] }, late: "25m", give_up: "2h" },
-        { at: "stop2", not_before: shiftRange(450, 480, startMinute), by: shiftRange(485, 520, startMinute), stay: { uniform: ["4m", "8m"] }, late: "25m", give_up: "2h" },
-        { at: "stop3", not_before: shiftRange(535, 575, startMinute), by: shiftRange(585, 630, startMinute), stay: { uniform: ["4m", "8m"] }, late: "25m", give_up: "2h" },
+        { at: "stop1", by: shiftRange(405, 455, startMinute), early: "25m", stay: { uniform: ["3m", "6m"] }, late: "20m", give_up: "2h" },
+        { at: "stop2", not_before: shiftRange(445, 488, startMinute), by: shiftRange(484, 515, startMinute), early: "20m", stay: { uniform: ["3m", "6m"] }, late: "25m", give_up: "2h" },
+        { at: "stop3", not_before: shiftRange(482, 508, startMinute), by: shiftRange(508, 540, startMinute), early: "20m", stay: { uniform: ["4m", "8m"] }, late: "25m", give_up: "2h" },
+        { at: "depot", not_before: shiftRange(535, 575, startMinute), by: shiftRange(585, 630, startMinute), stay: { uniform: ["5m", "10m"] }, late: "25m", give_up: "2h" },
       ],
     };
   }
@@ -285,12 +322,9 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
   // 4. Taxis starting at ranks and circulating to venues/drop-off zones and back to ranks.
   if (rankIds.length && profile.taxiCount > 0) {
     carveFromCrowd(profile.taxiCount);
-    const pickupHomes = goalActors.length === 0
-      ? [...new Set(Object.values(world.presence ?? {}))].filter((id) => typeof world.places?.[id]?.at === "number").sort().slice(0, 2)
-      : [];
     const fareTargets = commercial.length
-      ? [...new Set([...pickupHomes, ...commercial.slice(0, 10), ...rankIds])]
-      : [...new Set([...pickupHomes, ...rankIds, ...parkingIds])];
+      ? [...new Set([...commercial.slice(0, 10), ...rankIds])]
+      : [...new Set([...rankIds, ...parkingIds])];
     world.cohorts["city-taxis"] = {
       count: profile.taxiCount,
       seed: `${cityId}-taxis`,
@@ -300,9 +334,9 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       anchors: { rank: [...rankIds], fare1: fareTargets, fare2: fareTargets, fare3: fareTargets },
       goals: [
         { at: "rank", not_before: { uniform: ["00:01", "00:10"] } },
-        { at: "fare1", by: shiftRange(395, 425, startMinute), early: "25m", stay: { uniform: ["3m", "6m"] }, late: "20m", give_up: "2h" },
-        { at: "rank", not_before: shiftRange(415, 445, startMinute), by: shiftRange(445, 475, startMinute), stay: { uniform: ["4m", "8m"] }, late: "25m", give_up: "2h" },
-        { at: "fare2", not_before: shiftRange(470, 505, startMinute), by: shiftRange(510, 550, startMinute), stay: { uniform: ["4m", "8m"] }, late: "25m", give_up: "2h" },
+        { at: "fare1", by: shiftRange(415, 465, startMinute), early: "25m", stay: { uniform: ["3m", "6m"] }, late: "20m", give_up: "2h" },
+        { at: "fare2", not_before: shiftRange(460, 492, startMinute), by: shiftRange(488, 520, startMinute), early: "20m", stay: { uniform: ["3m", "6m"] }, late: "25m", give_up: "2h" },
+        { at: "rank", not_before: shiftRange(490, 520, startMinute), by: shiftRange(520, 555, startMinute), early: "15m", stay: { uniform: ["4m", "8m"] }, late: "25m", give_up: "2h" },
         { at: "fare3", not_before: shiftRange(960, 1050, startMinute), by: shiftRange(1055, 1140, startMinute), stay: { uniform: ["5m", "12m"] }, late: "25m", give_up: "2h" },
       ],
     };

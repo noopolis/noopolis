@@ -1,0 +1,340 @@
+// Pure, deterministic directed road-route chaining and session-driven unrecorded vehicle placement.
+// Mirrors `street-crowd-placement.ts` for road vehicles: builds directed road routes from the live
+// session's road links, places only the unrecorded count (`flows.byProfile[mode] - recorded[mode]`),
+// offsets into the city's driving lane, and queues smoothly at live red signals with zero jump.
+import { ROAD_Y } from "./city-map-levels.ts";
+import type { SessionTrafficRoadMeta } from "./city-traffic-lower.ts";
+
+export type RoadDriveSide = "left" | "right";
+export type RoadSignalPhase = "green" | "amber" | "red";
+
+export interface RoadSignalTiming {
+  readonly cycleTicks: number;
+  readonly openTicks: number;
+  readonly offsetTicks: number;
+}
+
+export interface RouteSignalStop {
+  readonly dist: number;
+  readonly signalIdx: number;
+}
+
+export interface ViewRoadRoute {
+  readonly index: number;
+  readonly points: Float32Array;
+  readonly cumLen: Float32Array;
+  readonly length: number;
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+  readonly signals: readonly RouteSignalStop[];
+}
+
+export interface FlowVehiclePose {
+  readonly id: string;
+  readonly vehicleId: string;
+  readonly mode: "car" | "van" | "taxi";
+  readonly at: [number, number, number];
+  readonly heading: number;
+  readonly scale: number;
+  readonly moving: boolean;
+  readonly waiting: boolean;
+  readonly architecture: string;
+}
+
+const AMBER_TICKS = 1;
+const ROAD_FLOW_MODES = ["car", "van", "taxi"] as const;
+
+const wrap = (value: number, mod: number): number => ((value % mod) + mod) % mod;
+
+function hashString(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+function mixSeed(a: number, b: number, c: number): number {
+  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b);
+  h = Math.imul((h ^ b) ^ (h >>> 13), 0xc2b2ae35);
+  h = Math.imul((h ^ c) ^ (h >>> 16), 0x27d4eb2d);
+  return (h ^ (h >>> 15)) >>> 0;
+}
+
+function seededRng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Computes a cyclic signal's live green / amber / red phase from the current tick. */
+export function signalPhaseAt(signal: RoadSignalTiming, tick: number): RoadSignalPhase {
+  const cycle = Math.max(2, signal.cycleTicks);
+  const phase = wrap(Math.floor(tick) + signal.offsetTicks, cycle);
+  if (phase < Math.max(1, signal.openTicks - AMBER_TICKS)) return "green";
+  if (phase < signal.openTicks) return "amber";
+  return "red";
+}
+
+/** Right-hand (or Tokyo left-hand) lateral lane offset vector in world XZ for a heading. */
+export function laneOffsetXZ(heading: number, driveSide: RoadDriveSide, scale: number): readonly [number, number] {
+  const side = driveSide === "left" ? -1 : 1;
+  const offset = 0.56 * scale * side;
+  return [-Math.sin(heading) * offset, Math.cos(heading) * offset];
+}
+
+/** Chains the session's directed road links into continuous directed road routes with signal stops. */
+export function buildRoadRoutes(road: SessionTrafficRoadMeta | undefined): { routes: ViewRoadRoute[]; totalLength: number } {
+  if (!road || !road.nodes || !road.links) return { routes: [], totalLength: 0 };
+  const rawNodes = road.nodes.split(",").map(Number);
+  const rawLinks = road.links.split(",").map(Number);
+  if (rawNodes.length < 4 || rawLinks.length < 2) return { routes: [], totalLength: 0 };
+  const nodeCount = Math.floor(rawNodes.length / 2);
+  const edgeCount = Math.floor(rawLinks.length / 2);
+  const outEdges: number[][] = Array.from({ length: nodeCount }, () => []);
+  const inDeg = new Int32Array(nodeCount);
+  const edgeFrom = new Int32Array(edgeCount);
+  const edgeTo = new Int32Array(edgeCount);
+  for (let e = 0; e < edgeCount; e++) {
+    const f = rawLinks[e * 2]!, t = rawLinks[e * 2 + 1]!;
+    if (f < 0 || f >= nodeCount || t < 0 || t >= nodeCount || f === t) continue;
+    edgeFrom[e] = f;
+    edgeTo[e] = t;
+    outEdges[f]!.push(e);
+    inDeg[t]!++;
+  }
+
+  const used = new Uint8Array(edgeCount);
+  const routes: ViewRoadRoute[] = [];
+  let totalLength = 0;
+
+  const pushRoute = (nodeSeq: readonly number[]): void => {
+    if (nodeSeq.length < 2) return;
+    const points = new Float32Array(nodeSeq.length * 2);
+    const cumLen = new Float32Array(nodeSeq.length);
+    const stops: RouteSignalStop[] = [];
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, dist = 0;
+    for (let i = 0; i < nodeSeq.length; i++) {
+      const n = nodeSeq[i]!;
+      const x = rawNodes[n * 2]!, z = rawNodes[n * 2 + 1]!;
+      points[i * 2] = x;
+      points[i * 2 + 1] = z;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+      if (i > 0) {
+        const px = points[(i - 1) * 2]!, pz = points[(i - 1) * 2 + 1]!;
+        dist += Math.hypot(x - px, z - pz);
+      }
+      cumLen[i] = dist;
+      const sigIdx = road.signalNodes?.[n];
+      if (sigIdx !== undefined && dist > 2.5) stops.push({ dist, signalIdx: sigIdx });
+    }
+    if (dist < 4) return;
+    routes.push({ index: routes.length, points, cumLen, length: dist, minX, maxX, minZ, maxZ, signals: stops });
+    totalLength += dist;
+  };
+
+  const traceEdge = (startEdge: number): void => {
+    used[startEdge] = 1;
+    const seq = [edgeFrom[startEdge]!, edgeTo[startEdge]!];
+    const visitedNodes = new Set<number>(seq);
+    let prevNode = seq[0]!, curNode = seq[1]!;
+    for (let hop = 0; hop < 80; hop++) {
+      const outs = outEdges[curNode]!;
+      const px = rawNodes[prevNode * 2]!, pz = rawNodes[prevNode * 2 + 1]!;
+      const cx = rawNodes[curNode * 2]!, cz = rawNodes[curNode * 2 + 1]!;
+      const h1 = Math.atan2(cz - pz, cx - px);
+      let bestEdge = -1, bestDot = -0.35;
+      for (const e of outs) {
+        if (used[e]) continue;
+        const nxt = edgeTo[e]!;
+        if (nxt === prevNode) continue;
+        const nx = rawNodes[nxt * 2]!, nz = rawNodes[nxt * 2 + 1]!;
+        const dot = Math.cos(Math.atan2(nz - cz, nx - cx) - h1);
+        if (dot > bestDot) { bestDot = dot; bestEdge = e; }
+      }
+      if (bestEdge < 0) break;
+      const nxt = edgeTo[bestEdge]!;
+      used[bestEdge] = 1;
+      seq.push(nxt);
+      if (visitedNodes.has(nxt)) break;
+      visitedNodes.add(nxt);
+      prevNode = curNode;
+      curNode = nxt;
+    }
+    pushRoute(seq);
+  };
+
+  // Trace from junctions/terminals first so long arterial chains form cleanly, then remaining loops.
+  for (let e = 0; e < edgeCount; e++) {
+    if (used[e]) continue;
+    const f = edgeFrom[e]!;
+    if (inDeg[f]! !== 1 || outEdges[f]!.length !== 1) traceEdge(e);
+  }
+  for (let e = 0; e < edgeCount; e++) {
+    if (!used[e]) traceEdge(e);
+  }
+  return { routes, totalLength };
+}
+
+/**
+ * Computes a stateless, continuous, zero-jump position along `route` that stops at live red signals
+ * (`waiting: true`) and accelerates smoothly on green with no teleport.
+ */
+export function signalControlledDistance(
+  rawDist: number,
+  route: ViewRoadRoute,
+  signals: readonly RoadSignalTiming[],
+  renderTick: number,
+  speed: number,
+  scale: number,
+): { dist: number; waiting: boolean } {
+  const len = route.length;
+  const rawPos = wrap(rawDist, len);
+  if (!route.signals.length || speed <= 1e-4) return { dist: rawPos, waiting: false };
+  const stopMargin = 1.45 * scale;
+  for (const stop of route.signals) {
+    const sig = signals[stop.signalIdx];
+    if (!sig) continue;
+    const stopLine = stop.dist - stopMargin;
+    if (stopLine <= 0.5) continue;
+    const cycle = Math.max(2, sig.cycleTicks);
+    const open = Math.max(1, Math.min(cycle - 1, sig.openTicks));
+    const redDur = cycle - open;
+    const phase = wrap(renderTick + sig.offsetTicks, cycle);
+    if (phase >= open) {
+      const elapsedRed = phase - open;
+      const pastStop = wrap(rawPos - stopLine, len);
+      if (pastStop <= speed * elapsedRed + 0.05) {
+        return { dist: stopLine, waiting: true };
+      }
+    } else {
+      const catchTicks = Math.min(open, 5);
+      if (phase < catchTicks) {
+        const rawAtGreen = wrap(rawPos - speed * phase, len);
+        const lagAtGreen = wrap(rawAtGreen - stopLine, len);
+        if (lagAtGreen <= speed * redDur + 0.05) {
+          const u = phase / catchTicks;
+          return { dist: wrap(rawPos - lagAtGreen * (1 - u), len), waiting: false };
+        }
+      }
+    }
+  }
+  return { dist: rawPos, waiting: false };
+}
+
+/** Samples world XZ position and forward heading along a directed road route with lane offset. */
+export function sampleRoadRoute(
+  route: ViewRoadRoute,
+  distance: number,
+  driveSide: RoadDriveSide,
+  scale: number,
+): [x: number, y: number, z: number, heading: number] {
+  const { points, cumLen } = route;
+  let lo = 0, hi = cumLen.length - 2;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >>> 1;
+    if (cumLen[mid]! <= distance) lo = mid;
+    else hi = mid - 1;
+  }
+  const d0 = cumLen[lo]!, d1 = cumLen[lo + 1]!;
+  const t = Math.max(0, Math.min(1, (distance - d0) / Math.max(1e-6, d1 - d0)));
+  const ax = points[lo * 2]!, az = points[lo * 2 + 1]!;
+  const bx = points[(lo + 1) * 2]!, bz = points[(lo + 1) * 2 + 1]!;
+  const dx = bx - ax, dz = bz - az;
+  const heading = Math.atan2(dz, dx);
+  const [lx, lz] = laneOffsetXZ(heading, driveSide, scale);
+  return [ax + dx * t + lx, ROAD_Y, az + dz * t + lz, heading];
+}
+
+const MODE_SPEED_FACTOR: Readonly<Record<"car" | "van" | "taxi", number>> = {
+  car: 5.2,
+  van: 4.5,
+  taxi: 5.5,
+};
+
+/**
+ * Places unrecorded moving cohort road vehicles strictly from the session's `flows.byProfile` counts
+ * minus already-recorded moving vehicles, along the session's directed road routes with live signal queuing.
+ */
+export function visibleFlowVehicles(
+  routes: readonly ViewRoadRoute[],
+  totalLength: number,
+  signals: readonly RoadSignalTiming[],
+  driveSide: RoadDriveSide,
+  flowsByProfile: Readonly<Record<string, number>> | undefined,
+  recordedByMode: Readonly<Record<string, number>>,
+  bounds: readonly [number, number, number, number],
+  renderTick: number,
+  scale: number,
+  architecture: string,
+  seed: string,
+): FlowVehiclePose[] {
+  if (!flowsByProfile || !routes.length || totalLength <= 0) return [];
+  const [minX, maxX, minZ, maxZ] = bounds;
+  const seedHash = hashString(seed || "noopolis");
+  const out: FlowVehiclePose[] = [];
+
+  for (let mIdx = 0; mIdx < ROAD_FLOW_MODES.length; mIdx++) {
+    const mode = ROAD_FLOW_MODES[mIdx]!;
+    const total = Math.max(0, Math.round(flowsByProfile[mode] ?? 0));
+    const recorded = recordedByMode[mode] ?? 0;
+    const unrecorded = Math.max(0, total - recorded);
+    if (unrecorded <= 0) continue;
+
+    // Distribute exact `unrecorded` count across routes proportionally to length using largest remainder.
+    const counts = new Int32Array(routes.length);
+    const remainders: { idx: number; frac: number }[] = [];
+    let assigned = 0;
+    for (let r = 0; r < routes.length; r++) {
+      const expected = (unrecorded * routes[r]!.length) / totalLength;
+      const whole = Math.floor(expected);
+      counts[r] = whole;
+      assigned += whole;
+      remainders.push({ idx: r, frac: expected - whole });
+    }
+    const left = unrecorded - assigned;
+    if (left > 0) {
+      remainders.sort((a, b) => b.frac - a.frac || a.idx - b.idx);
+      for (let i = 0; i < left && i < remainders.length; i++) counts[remainders[i]!.idx]!++;
+    }
+
+    const baseSpeed = MODE_SPEED_FACTOR[mode] * scale;
+    for (let r = 0; r < routes.length; r++) {
+      const count = counts[r]!;
+      if (count <= 0) continue;
+      const route = routes[r]!;
+      if (route.maxX < minX - 6 || route.minX > maxX + 6 || route.maxZ < minZ - 6 || route.minZ > maxZ + 6) continue;
+      const rand = seededRng(mixSeed(seedHash, route.index, mIdx + 11));
+      const basePhase = rand();
+      const speed = baseSpeed * (0.9 + rand() * 0.2);
+      const slotGap = route.length / count;
+      for (let k = 0; k < count; k++) {
+        const jitter = (rand() - 0.5) * Math.min(slotGap * 0.25, 2.0 * scale);
+        const rawDist = basePhase * route.length + k * slotGap + jitter + renderTick * speed;
+        const { dist, waiting } = signalControlledDistance(rawDist, route, signals, renderTick, speed, scale);
+        const [x, y, z, heading] = sampleRoadRoute(route, dist, driveSide, scale);
+        if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
+        const id = `flow/${mode}/${route.index}/${k}`;
+        out.push({
+          id,
+          vehicleId: id,
+          mode,
+          at: [x, y, z],
+          heading,
+          scale,
+          moving: !waiting,
+          waiting,
+          architecture,
+        });
+      }
+    }
+  }
+  return out;
+}

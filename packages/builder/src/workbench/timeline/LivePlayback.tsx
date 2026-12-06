@@ -157,8 +157,11 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     else delete panelRef.current.dataset["timelineExpanded"];
   }, [timelineOpen]);
   const s = prepared?.input?.settings;
-  const sessionTraffic = React.useMemo(() => (s?.trafficSignals?.length || (s?.trafficPlaces && Object.keys(s.trafficPlaces).length))
-    ? { driveSide: s.trafficDriveSide ?? ("right" as const), signals: s.trafficSignals ?? [], places: s.trafficPlaces ?? {} } : undefined, [s]);
+  const sessionTraffic = React.useMemo(() => (s?.trafficSignals?.length || s?.trafficRoad || (s?.trafficPlaces && Object.keys(s.trafficPlaces).length))
+    ? {
+      driveSide: s.trafficDriveSide ?? ("right" as const), signals: s.trafficSignals ?? [],
+      places: s.trafficPlaces ?? {}, ...(s.trafficRoad ? { road: s.trafficRoad } : {}),
+    } : undefined, [s]);
   function show(frame: LiveFrame | null | undefined, animate?: boolean): void {
     if (!frame) { handle.current?.setLiveFrame(null, animate); return; }
     const preview = roads.current.preview, rt = frame.renderTick ?? frame.tick;

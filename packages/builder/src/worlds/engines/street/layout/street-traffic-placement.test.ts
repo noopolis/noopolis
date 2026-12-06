@@ -1,15 +1,21 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
+import { parse } from "yaml";
 import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { prepareSession } from "../../../../simulation/live/index.ts";
+import { trafficInstances } from "../../../shared/three/traffic-models.ts";
+import { streetPose } from "../three/street-movement.ts";
 import { cityMap } from "./city-map-data.ts";
-import { pointInBuilding, spotClearOfBuildings } from "./city-traffic-places.ts";
+import { pointInBuilding, segmentClearOfBuildings, spotClearOfBuildings } from "./city-traffic-places.ts";
+import type { StreetRoute } from "./street-router-types.ts";
 import {
   appendRoadTrafficPoses,
   buildSessionRoadTraffic,
   enforceRoadSpacing,
+  laneOffsetXZ,
   roadVehicleLength,
+  signalControlledDistance,
   signalPhaseAt,
   visibleParkedPoses,
   visibleSignalPoses,
@@ -21,7 +27,7 @@ const CITIES = ["amsterdam", "berlin", "paris", "tokyo", "florence"] as const;
 
 describe("session-driven street traffic placement", () => {
   for (const id of CITIES) {
-    it(`${id}: matches session signals/places 1:1 in < 15 ms, draws zero fake parked baseline, and puts zero spots/poles inside buildings`, () => {
+    it(`${id}: matches session signals/places/roads 1:1, spaces all places, clears all buildings, and drives flow strictly from session`, () => {
       const prepared = prepareSession(validateSociety(registryDocument(`society/${id}`)));
       assert.ok(prepared.input, `${id} prepared session`);
       const settings = prepared.input.settings;
@@ -32,10 +38,12 @@ describe("session-driven street traffic placement", () => {
         driveSide: settings.trafficDriveSide,
         signals: settings.trafficSignals,
         places: settings.trafficPlaces,
+        road: settings.trafficRoad,
       });
       const elapsedMs = performance.now() - t0;
       assert.ok(view, `${id} built session road traffic view`);
       assert.ok(elapsedMs < 15, `${id} buildSessionRoadTraffic took ${elapsedMs.toFixed(2)} ms (budget < 15 ms)`);
+      assert.ok(view.routes.length >= 20, `${id} chained session road routes (${view.routes.length})`);
 
       // 1:1 match with session trafficSignals (same IDs, positions, and live phase).
       const sessionSignals = new Map((settings.trafficSignals ?? []).map((s) => [s.id, s]));
@@ -47,53 +55,134 @@ describe("session-driven street traffic placement", () => {
         assert.ok(sessSig, `${id} drawn signal ${sigId} exists in session`);
         assert.deepEqual(pose.at, sessSig.poleAt, `${id} signal ${sigId} matches session poleAt`);
         assert.equal(pose.vehicleModel, `signal-${signalPhaseAt(sessSig, 100)}`, `${id} signal ${sigId} phase matches session`);
-        assert.equal(
-          pointInBuilding(map, sessSig.poleAt[0], sessSig.poleAt[2]),
-          false,
-          `${id} signal pole ${sigId} stands outside buildings`,
-        );
-        // Signal pole is offset off the driving lane toward the curb (>= 1.8 units from road centerline).
+        assert.equal(pointInBuilding(map, sessSig.poleAt[0], sessSig.poleAt[2]), false, `${id} signal pole ${sigId} outside buildings`);
         const lateral = Math.hypot(sessSig.poleAt[0] - sessSig.at[0], sessSig.poleAt[2] - sessSig.at[2]);
-        assert.ok(lateral >= 1.8, `${id} signal pole ${sigId} stands at the curb (lateral ${lateral.toFixed(2)})`);
+        assert.ok(lateral >= 1.8, `${id} signal pole ${sigId} stands at curb (lateral ${lateral.toFixed(2)})`);
       }
 
-      // 1:1 match with session trafficPlaces and ZERO spots inside building polygons.
+      // 1:1 match with session trafficPlaces: every place has spots, sits outside buildings, and is spaced across ALL kinds.
       const sessionPlaces = settings.trafficPlaces ?? {};
-      assert.equal(view.places.length, Object.keys(sessionPlaces).length, `${id} includes every session place (garages, lots, street, depots, ranks)`);
-      for (const place of view.places) {
-        assert.ok(Object.hasOwn(sessionPlaces, place.id), `${id} place ${place.id} exists in session`);
-        for (const spot of place.spots) {
-          assert.equal(
-            spotClearOfBuildings(map, spot[0], spot[2], spot[3]),
-            true,
-            `${id} spot at ${place.id} (${spot[0]}, ${spot[2]}) lies outside all building polygons`,
-          );
+      const placeList = Object.values(sessionPlaces);
+      assert.equal(view.places.length, placeList.length, `${id} includes every session place`);
+      for (let i = 0; i < placeList.length; i++) {
+        const p = placeList[i]!;
+        assert.ok(p.spots.length >= 1, `${id} place ${p.id} has >= 1 valid spot`);
+        assert.equal(pointInBuilding(map, p.at[0], p.at[2]), false, `${id} place ${p.id} center outside buildings`);
+        for (const spot of p.spots) {
+          assert.equal(spotClearOfBuildings(map, spot[0], spot[2], spot[3]), true, `${id} spot at ${p.id} clears buildings`);
+        }
+        for (let j = i + 1; j < placeList.length; j++) {
+          const q = placeList[j]!;
+          const gap = Math.hypot(p.at[0] - q.at[0], p.at[2] - q.at[2]);
+          assert.ok(gap >= 12, `${id} places ${p.id} (${p.kind}) and ${q.id} (${q.kind}) spaced >= 12u (got ${gap.toFixed(2)})`);
         }
       }
 
-      // Zero fake parked baseline when session reports 0 parked and 0 resting at depots/ranks.
-      const emptyParked = visibleParkedPoses(view, {}, ALL_BOUNDS, 0.5, "modern");
-      assert.equal(emptyParked.length, 0, `${id} draws zero parked vehicles when session reports none`);
+      // Every road link in the compiled world AND session trafficRoad clears all building footprints.
+      const doc = parse(prepared.input.world) as { navigation?: { nodes?: number[][]; links?: unknown[][] } };
+      for (const link of doc.navigation?.links ?? []) {
+        const opts = typeof link[2] === "object" ? (link[2] as { classes?: string[] }) : (link[3] as { classes?: string[] } | undefined);
+        if (!opts?.classes?.includes("r")) continue;
+        const a = doc.navigation!.nodes![link[0] as number]!, b = doc.navigation!.nodes![link[1] as number]!;
+        assert.equal(
+          segmentClearOfBuildings(map, a[0]!, a[2]!, b[0]!, b[2]!),
+          true,
+          `${id} road link [${link[0]}->${link[1]}] clears all building footprints`,
+        );
+      }
 
-      // When session reports parked vehicles at a place, draws exact count at that session place ID.
-      const firstPlace = view.places.find((p) => p.spots.length >= 2 && p.kind !== "depot" && p.kind !== "taxi_rank");
-      assert.ok(firstPlace, `${id} has a parking place with >= 2 spots`);
-      const liveParked = visibleParkedPoses(view, { parkedAt: { [firstPlace.id]: { car: 2 } } }, ALL_BOUNDS, 0.5, "modern");
-      assert.equal(liveParked.length, 2, `${id} draws exact session parkedAt count`);
-      assert.ok(liveParked.every((p) => p.parkingPlace === firstPlace.id && p.mode === "car"));
+      // Zero fake parked baseline & zero fake moving vehicles when session reports none.
+      const emptyAll = appendRoadTrafficPoses(view, [], {}, ALL_BOUNDS, 100, 0.5, id);
+      assert.equal(emptyAll.filter((p) => p.mode !== "signal").length, 0, `${id} draws zero vehicles when session reports 0`);
+
+      // When every place reports parked vehicles, drawn parked poses never overlap one another.
+      const fullParkedAt = Object.fromEntries(placeList.map((p) => [p.id, { car: 4, van: 2, taxi: 2 }]));
+      const allParked = visibleParkedPoses(view, { parkedAt: fullParkedAt }, ALL_BOUNDS, 0.5, id);
+      assert.ok(allParked.length >= placeList.length, `${id} draws parked vehicles when session reports parkedAt`);
+      for (let i = 0; i < allParked.length; i++) {
+        for (let j = i + 1; j < allParked.length; j++) {
+          const a = allParked[i]!, b = allParked[j]!;
+          const dist = Math.hypot(a.at![0]! - b.at![0]!, a.at![2]! - b.at![2]!);
+          const req = Math.max(roadVehicleLength(a.mode, 0.5), roadVehicleLength(b.mode, 0.5));
+          assert.ok(dist >= req, `${id} parked ${a.id} and ${b.id} do not overlap (${dist.toFixed(2)} < ${req.toFixed(2)})`);
+        }
+      }
+
+      // Session-backed flow vehicles match flowsByProfile without exceeding session counts.
+      const withFlow = appendRoadTrafficPoses(
+        view, [], { flowsByProfile: { car: 45, van: 10, taxi: 15 }, seed: id }, ALL_BOUNDS, 1200, 0.5, id,
+      );
+      const moving = withFlow.filter((p) => !p.parked && (p.mode === "car" || p.mode === "van" || p.mode === "taxi"));
+      assert.equal(moving.length, 70, `${id} draws exact session flowsByProfile count (45+10+15)`);
     });
   }
 
-  it("cycles traffic signal phases cleanly through green, amber, and red", () => {
-    const phases = new Set<string>();
-    const sig = { cycleTicks: 16, openTicks: 9, offsetTicks: 0 };
-    for (let t = 0; t < 16; t++) phases.add(signalPhaseAt(sig, t));
-    assert.deepEqual([...phases].sort(), ["amber", "green", "red"]);
+  it("offsets road vehicles to the right lane in Europe and left lane in Tokyo", () => {
+    const [rx, rz] = laneOffsetXZ(0, "right", 1);
+    const [lx, lz] = laneOffsetXZ(0, "left", 1);
+    assert.ok(rz > 0 && lz < 0 && Math.abs(rx) < 1e-6 && Math.abs(lx) < 1e-6);
+
+    const noopLocate = () => ({ at: [0, 0, 0] as [number, number, number], heading: 0 });
+    const noopRouter = (() => null) as unknown as StreetRoute;
+    const rightPose = streetPose(
+      { id: "c.1", moving: true, mode: "car", at: [10, 0.25, 20, 0], navigation: "waiting" },
+      noopLocate, noopRouter, undefined, 1, undefined, undefined, undefined, undefined, "right",
+    );
+    const leftPose = streetPose(
+      { id: "c.2", moving: true, mode: "taxi", at: [10, 0.25, 20, 0], navigation: "clear" },
+      noopLocate, noopRouter, undefined, 1, undefined, undefined, undefined, undefined, "left",
+    );
+    assert.equal(rightPose.mode, "car");
+    assert.equal(rightPose.waiting, true);
+    assert.ok((rightPose.at?.[2] ?? 0) > 20, "right-hand traffic shifts to +Z when heading +X");
+    assert.equal(leftPose.mode, "taxi");
+    assert.equal(leftPose.waiting, false);
+    assert.ok((leftPose.at?.[2] ?? 0) < 20, "Tokyo left-hand traffic shifts to -Z when heading +X");
   });
 
-  it("enforces same-lane vehicle spacing so no two drawn vehicles are closer than their length and adds no synthetic cars", () => {
+  it("renders city-styled cars, delivery vans, taxis and braking variants across all 5 cities", () => {
+    for (const arch of CITIES) {
+      const items = trafficInstances([
+        { id: "car-go", mode: "car", at: [0, 0, 0], heading: 0, scale: 0.7, moving: true, architecture: arch },
+        { id: "car-brake", mode: "car", at: [5, 0, 0], heading: 0, scale: 0.7, waiting: true, navigation: "waiting", architecture: arch },
+        { id: "van-1", mode: "van", at: [10, 0, 0], heading: 0, scale: 0.7, moving: true, architecture: arch },
+        { id: "taxi-1", mode: "taxi", at: [15, 0, 0], heading: 0, scale: 0.7, moving: true, architecture: arch },
+      ], arch);
+      assert.equal(items.length, 4, `${arch} builds all 4 traffic models`);
+      assert.equal(items[0]!.model, "car");
+      assert.equal(items[2]!.model, "van");
+      assert.equal(items[3]!.model, "taxi");
+      assert.notEqual(items[0]!.mesh, items[1]!.mesh, `${arch} braking car uses distinct glowing tail-light mesh`);
+    }
+  });
+
+  it("cycles traffic signal phases cleanly and queues flow vehicles at reds without jumping on green", () => {
+    const sig = { cycleTicks: 16, openTicks: 9, offsetTicks: 0 };
+    const phases = new Set<string>();
+    for (let t = 0; t < 16; t++) phases.add(signalPhaseAt(sig, t));
+    assert.deepEqual([...phases].sort(), ["amber", "green", "red"]);
+
+    const route = {
+      index: 0, points: new Float32Array([0, 0, 100, 0]), cumLen: new Float32Array([0, 100]),
+      length: 100, minX: 0, maxX: 100, minZ: 0, maxZ: 0, signals: [{ dist: 40, signalIdx: 0 }],
+    };
+    const speed = 2.5, scale = 0.5;
+    let sawWait = false, prevDist = -1, maxGreenStep = 0;
+    for (let t = 0; t <= 24; t += 0.25) {
+      const res = signalControlledDistance(15 + t * speed, route, [sig], t, speed, scale);
+      if (res.waiting) sawWait = true;
+      if (prevDist >= 0) {
+        const delta = Math.abs(res.dist - prevDist);
+        if (delta < 50) maxGreenStep = Math.max(maxGreenStep, delta);
+      }
+      prevDist = res.dist;
+    }
+    assert.ok(sawWait, "vehicle waits at red signal stop line");
+    assert.ok(maxGreenStep <= speed * 1.5, `smooth green resumption without jump (max 0.25-tick step ${maxGreenStep.toFixed(2)})`);
+  });
+
+  it("enforces same-lane vehicle spacing and prevents stacked parked poses", () => {
     const scale = 0.5;
-    const minLen = roadVehicleLength("car", scale);
     const overlapping: RoadTrafficPose[] = [
       { id: "v1", mode: "car", at: [10, 0, 0], heading: 0, scale, moving: true },
       { id: "v2", mode: "car", at: [9.4, 0, 0.05], heading: 0, scale, moving: true },
@@ -104,21 +193,21 @@ describe("session-driven street traffic placement", () => {
     for (let i = 0; i < spaced.length; i++) {
       for (let j = i + 1; j < spaced.length; j++) {
         const a = spaced[i]!, b = spaced[j]!;
-        const dist = Math.hypot((a.at![0]! - b.at![0]!), (a.at![2]! - b.at![2]!));
+        const dist = Math.hypot(a.at![0]! - b.at![0]!, a.at![2]! - b.at![2]!);
         const required = Math.max(roadVehicleLength(a.mode, scale), roadVehicleLength(b.mode, scale));
         assert.ok(dist >= required, `vehicles ${a.id} and ${b.id} separated by ${dist.toFixed(2)} >= ${required.toFixed(2)}`);
       }
     }
-    assert.ok(minLen > 0);
 
-    // appendRoadTrafficPoses emits only real base vehicles + session signals/parked (no synthetic moving cars).
-    const view = buildSessionRoadTraffic({
+    // Even if two places share identical spot coordinates, visibleParkedPoses never stacks two parked vehicles.
+    const stackedView = buildSessionRoadTraffic({
       driveSide: "right",
-      signals: [{ id: "signal-0", node: 1, at: [20, 0, 0], poleAt: [20, 0, 2.4], heading: 0, cycleTicks: 16, openTicks: 8, offsetTicks: 0 }],
-      places: {},
+      places: {
+        a: { id: "a", label: "A", kind: "street", at: [0, 0, 0], capacity: 4, spots: [[1, 0, 1, 0], [4, 0, 1, 0]] },
+        b: { id: "b", label: "B", kind: "taxi_rank", at: [0, 0, 0], capacity: 4, spots: [[1, 0, 1, 0], [1.2, 0, 1.1, 0]] },
+      },
     })!;
-    const out = appendRoadTrafficPoses(view, overlapping, {}, ALL_BOUNDS, 10, scale, "modern");
-    const movingCars = out.filter((p) => !p.parked && (p.mode === "car" || p.mode === "van" || p.mode === "taxi"));
-    assert.equal(movingCars.length, 3, "no synthetic fill vehicles are invented");
+    const parked = visibleParkedPoses(stackedView, { parkedAt: { a: { car: 2 }, b: { taxi: 2 } } }, ALL_BOUNDS, scale, "modern");
+    assert.equal(parked.length, 2, "overlapping parked spots from another place are suppressed");
   });
 });

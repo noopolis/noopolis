@@ -3,7 +3,7 @@
 import type { CompiledCrowdGroup, WeatherReading, ResolvedCorridorTable, RoadChange, TransitLineSpec } from "@noopolis/model";
 import type {
   FlowSample, LinkLoadSample, LiveAgentSentiment, LiveAgentVitals, LiveCrowdSample, LiveEconomySummary,
-  LiveFidelity, LiveSeekState, SessionTrafficPlaceMeta, SessionTrafficSignalMeta,
+  LiveFidelity, LiveSeekState, SessionTrafficPlaceMeta, SessionTrafficRoadMeta, SessionTrafficSignalMeta,
   SessionTransitHubMeta, SessionTransitLineMeta,
 } from "../../worlds/contract/index.ts";
 export type { FlowSample, LinkLoadSample, LiveFidelity, LiveSeekState };
@@ -86,6 +86,7 @@ export interface SessionTrafficMeta {
   readonly driveSide: "left" | "right";
   readonly signals: readonly SessionTrafficSignalMeta[];
   readonly places: Readonly<Record<string, SessionTrafficPlaceMeta>>;
+  readonly road?: SessionTrafficRoadMeta | undefined;
 }
 
 export interface LiveFrame {
@@ -251,6 +252,7 @@ export interface SessionSettings {
   crowdGroups?: CompiledCrowdGroup[];
   trafficPlaces?: Record<string, SessionTrafficPlaceMeta>;
   trafficSignals?: SessionTrafficSignalMeta[];
+  trafficRoad?: SessionTrafficRoadMeta;
   trafficDriveSide?: "left" | "right";
   [key: string]: unknown;
 }

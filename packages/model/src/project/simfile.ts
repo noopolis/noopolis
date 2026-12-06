@@ -15,7 +15,7 @@ export interface SimAccessSet {
   [key: string]: unknown;
 }
 export interface SimMovementProfile {
-  speed: number;
+  speed?: number;
   size?: [number, number, number];
   classes?: string[];
   rest_classes?: string[];
