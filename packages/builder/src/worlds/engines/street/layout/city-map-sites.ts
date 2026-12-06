@@ -134,14 +134,14 @@ export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, 
       }
     }
     const fits = place.kind === "house" ? homely : civic;
-    // Inside an area a place takes a building that holds its rooms, one of its own kind first; a whole map keeps the
-    // nearest free building of its kind.
-    const ok = area ? (b: MapBuilding): boolean => fits(b) && within(b.centre) && holdsRooms(place, b) : fits;
-    const rank = (b: MapBuilding): number => area && !suits(place, b) ? 1 : 0;
-    for (const pass of area ? [ok, (b: MapBuilding): boolean => fits(b) && within(b.centre)] : [ok])
+    // Inside an area a place takes the nearest free building of its own kind that holds its rooms, else any that holds
+    // them, else any; a whole map keeps the nearest free building of its kind.
+    const holds = (b: MapBuilding): boolean => fits(b) && within(b.centre) && holdsRooms(place, b);
+    const passes = area ? [(b: MapBuilding): boolean => holds(b) && suits(place, b), holds, (b: MapBuilding): boolean => fits(b) && within(b.centre)] : [fits];
+    for (const pass of passes)
       if (!sites.has(place.id)) for (let reach = 30; reach < 2000; reach *= 1.6) {
         const near = map.buildingsNear(x, z, reach).filter((b) => pass(b) && !taken.has(b.index))
-          .sort((a, b) => rank(a) - rank(b) || Math.hypot(a.centre[0] - x, a.centre[1] - z) - Math.hypot(b.centre[0] - x, b.centre[1] - z) || a.index - b.index);
+          .sort((a, b) => Math.hypot(a.centre[0] - x, a.centre[1] - z) - Math.hypot(b.centre[0] - x, b.centre[1] - z) || a.index - b.index);
         if (near[0]) {
           claim(place, near[0]);
           break;
