@@ -55,10 +55,15 @@ export function vehicleDeclarations(world: FleetWorld): VehiclePlan | null {
     edge(id, spec.from, spec.to, mode, spec.clearance);
     if (spec.direction !== "one_way") edge(id, spec.to, spec.from, mode, spec.clearance);
   }
+const PARTY_ROUTES_SYMBOL = Symbol.for("noopolis.partyRoutes");
+
+  const partyRoutes = (world as Record<symbol, unknown>)[PARTY_ROUTES_SYMBOL] as ReadonlyMap<string, readonly string[]> | undefined;
   const groupMembers = new Map<string, readonly string[]>();
-  for (const group of Object.values(world.groups || {})) {
-    if (Array.isArray(group?.members)) {
-      for (const member of group.members) groupMembers.set(member, group.members);
+  if (!partyRoutes) {
+    for (const group of Object.values(world.groups || {})) {
+      if (Array.isArray(group?.members)) {
+        for (const member of group.members) groupMembers.set(member, group.members);
+      }
     }
   }
   const moves: VehicleMove[] = [], access = new Map<string, Access[]>(), owners = new Map<string, VehicleOwner>(), sharedBodies = new Set<string>();
@@ -67,7 +72,8 @@ export function vehicleDeclarations(world: FleetWorld): VehiclePlan | null {
     for (const action of actions) {
       if (action.action !== "move") continue;
       const driver = String(action.agent);
-      const companions = action.with ?? (groupMembers.get(driver)?.filter((id) => id !== driver) || []);
+      const members = partyRoutes ? (action.route ? partyRoutes.get(action.route) : undefined) : groupMembers.get(driver);
+      const companions = action.with ?? (members?.filter((id) => id !== driver) || []);
       for (const path of incoming.get(String(action.to)) || []) {
         if (action.route ? action.route !== path.route : !path.first) continue;
         const clearance = path.clearance?.[driver];

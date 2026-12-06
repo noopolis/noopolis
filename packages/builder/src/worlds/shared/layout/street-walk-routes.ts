@@ -51,16 +51,21 @@ type SameCourse = (rows: ClearanceRows, other: ClearanceRows | null) => boolean;
 type MovingAction = MoveAction & { route: string; agent: string };
 type Stop = Location | false | null | undefined;
 
+const PARTY_ROUTES_SYMBOL = Symbol.for("noopolis.partyRoutes");
+
 export function* moveParties(world: WalkWorld): Generator<MovingAction> {
+  const partyRoutes = (world as Record<symbol, unknown>)[PARTY_ROUTES_SYMBOL] as ReadonlyMap<string, readonly string[]> | undefined;
   const byMember = new Map<string, readonly string[]>();
-  for (const group of Object.values(world.groups || {})) {
-    for (const member of group.members || []) byMember.set(member, group.members);
+  if (!partyRoutes) {
+    for (const group of Object.values(world.groups || {})) {
+      for (const member of group.members || []) byMember.set(member, group.members);
+    }
   }
   for (const rule of Object.values(world.rules || {})) {
     for (const action of rule.do || []) {
       if (action.action !== "move" || !action.route || !action.agent) continue;
       if (!action.with) {
-        const members = byMember.get(action.agent);
+        const members = partyRoutes ? partyRoutes.get(action.route) : byMember.get(action.agent);
         if (members && members.length > 1) {
           yield { ...action, with: members.filter((id) => id !== action.agent) } as MovingAction;
           continue;

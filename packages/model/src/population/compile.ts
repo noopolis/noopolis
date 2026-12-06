@@ -340,7 +340,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
             group_size: slice.groupSize,
             ...(cohesion !== undefined ? { cohesion } : {}),
             split: spec?.split ?? "on_capacity",
-            rejoin: spec?.rejoin ?? "at_destination",
+            ...(spec?.rejoin && spec.rejoin !== "at_destination" ? { rejoin: spec.rejoin } : {}),
           } : {}),
           params,
           anchors,

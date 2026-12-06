@@ -6,6 +6,7 @@ import {
   tickMinutes, tripPlace, tripSites, worldUnitsPerMeter,
   type Person, type SimActor, type SimPolicy, type Society, type Trip,
 } from "@noopolis/model";
+import { installGroupRestGuards } from "./live-group-guards.ts";
 import { resolveNamedTravelGroups } from "./live-groups.ts";
 import type { LiveWorld } from "./live-routines.ts";
 import type { LiveStreets, LiveStreetsReader } from "./live-streets.ts";
@@ -293,13 +294,16 @@ export function installResidentGoals(
     const actor: SimActor = {
       policy: policyId,
       access: "resident-planner",
-      walk_speed: Math.min(3, Math.max(0.3, round3(1.34 * speedScale))),
       goals,
     };
     world.actors[person.id] = actor;
   }
   if (Object.keys(namedGroups.groups).length) {
     world.groups = { ...world.groups, ...namedGroups.groups };
+  }
+  if (namedGroups.mixedSoloGroups.size) {
+    const walkSpeed = Math.min(3, Math.max(0.3, round3(1.34 * speedScale)));
+    installGroupRestGuards(world, plannedByPerson, namedGroups, startMinute, walkSpeed, false);
   }
 
   return true;

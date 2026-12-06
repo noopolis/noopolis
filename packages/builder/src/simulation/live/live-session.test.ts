@@ -23,7 +23,8 @@ interface TestWorld {
   clock: { seed?: string };
   routes: Record<string, { travel_ticks?: number; mode?: string }>;
   variables: Record<string, { scope?: string; fed_by?: string }>;
-  rules: Record<string, { do: { with?: string[] }[] }>;
+  rules: Record<string, { do: { route?: string; with?: string[] }[] }>;
+  groups?: Record<string, { members: string[]; leader?: string }>;
   places: Record<string, unknown>;
   spawnfile?: string;
 }
@@ -183,7 +184,10 @@ test("a school carpool, a connecting bus and a park visit follow the selected na
   assert.equal(car.route, rider(first, child).route);
   assert.equal(car.vehicleId, rider(first, child).vehicleId);
   assert.notEqual(rider(first, neighbour).vehicleId, car.vehicleId);
-  const shared = found(Object.entries(native.rules).find(([, rule]) => rule.do[0]?.with?.includes(child.id)));
+  const partyGroup = found(Object.values(native.groups ?? {}).find((group) => group.members.includes(parent.id) && group.members.includes(child.id)));
+  assert.equal(partyGroup.leader ?? partyGroup.members[0], parent.id, "the adult leads the shared departure");
+  const shared = found(Object.entries(native.rules).find(([, rule]) => rule.do[0]?.route === car.route));
+  assert.equal(shared[1].do[0]?.with, undefined, "shared departure uses Simfile groups instead of legacy with");
   assert.equal(native.variables[shared[0]]?.fed_by, parent.id, "the adult owns the shared departure");
   const arrival = (person: Person, place: string) => ticks.findIndex((row, i) => i > 0 && row.events.some(e =>
     e.kind === "presence.arrived" && e.actor === person.id && e.target === place));

@@ -35,6 +35,7 @@ interface World {
     ride?: { line: string; board: string; alight: string; access_ticks: number; exit_ticks: number };
   }>;
   rules: Record<string, { do: { route?: string; agent?: string; with?: string[] }[] }>;
+  groups?: Record<string, { members: string[]; leader?: string }>;
   services: Record<string, { stops: { id: string; travel_ticks: number; dwell_ticks: number }[] }>;
   places: Record<string, { kind: string }>;
   navigation: { foot_spacing: number };
@@ -114,7 +115,10 @@ test("three households follow their exported school, work and park routines in C
   const toSchool = journey(child, "home-alder", school, "walk", "07:30", 10);
   assert.equal(toSchool.route, escort.route);
   const shared = need(Object.values(world.rules).flatMap(rule => rule.do).find(action => action.route === escort.route));
-  assert.deepEqual([shared.agent, shared.with], [parent, [child]]);
+  assert.equal(shared.agent, parent);
+  assert.equal(shared.with, undefined);
+  const escortGroup = need(Object.values(world.groups ?? {}).find(group => group.members.includes(parent) && group.members.includes(child)));
+  assert.deepEqual(escortGroup.members, [parent, child]);
   stay(child, school, toSchool.end, "12:55");
   stay(parent, school, escort.end, "08:00");
   journey(parent, school, office, "walk", "08:00", 10);

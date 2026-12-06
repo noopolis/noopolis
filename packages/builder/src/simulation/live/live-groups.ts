@@ -2,16 +2,20 @@
 // together) into Simfile 0.2 `groups` definitions, shared by both `live-routines.ts` and `live-goals.ts`.
 import { isHousehold, type Person, type SimGroup, type Society, type Trip } from "@noopolis/model";
 
+export const PARTY_ROUTES_SYMBOL = Symbol.for("noopolis.partyRoutes");
+
 export interface PlannedGroupTrip extends Trip {
   from: string;
   to: string;
 }
 
 export interface ResolvedNamedGroups {
-  /** Simfile top-level `groups` entries (only parties safe under persistent co-located linkage). */
+  /** Simfile top-level `groups` entries (every explicit `trip.party` plus safe household/colleague groups). */
   readonly groups: Record<string, SimGroup>;
   /** Actor id -> Simfile group id, for actors belonging to an emitted `groups` entry. */
   readonly groupByActor: ReadonlyMap<string, string>;
+  /** Group ids whose members also take solo trips to different places and need `rest_classes` guards. */
+  readonly mixedSoloGroups: ReadonlySet<string>;
   /** For followers in an emitted group, aligned departure time & mode per trip index. */
   readonly alignedTrips: ReadonlyMap<string, ReadonlyMap<number, { departure: string; mode: string; party: string }>>;
 }
@@ -50,7 +54,7 @@ interface Interval {
   departParty?: string;
 }
 
-function presenceIntervals(
+export function presenceIntervals(
   startPlace: string,
   trips: readonly PlannedGroupTrip[],
   startMinute: number,
@@ -72,7 +76,8 @@ function presenceIntervals(
       ...(departParty ? { departParty } : {}),
     });
     place = trip.to;
-    arrivedMin = depMin + Math.max(1, trip.minutes);
+    // Physical street routing can arrive faster than authored `trip.minutes`, so bound arrival at `depMin`.
+    arrivedMin = depMin;
   }
   out.push({ place, fromMin: arrivedMin, toMin: 1440 });
   return out;
@@ -117,7 +122,21 @@ function isSafeSimfileGroup(
   return true;
 }
 
-function chooseLeader(members: readonly Person[]): Person {
+function chooseLeader(
+  members: readonly Person[],
+  plannedByPerson?: ReadonlyMap<string, readonly PlannedGroupTrip[]>,
+  startMinute = 0,
+  preferEarliestDeparture = false,
+): Person {
+  if (preferEarliestDeparture && plannedByPerson) {
+    return [...members].sort((a, b) => {
+      const aMin = plannedByPerson.get(a.id)?.[0] ? afterStart(plannedByPerson.get(a.id)![0]!.departure, startMinute) : 1440;
+      const bMin = plannedByPerson.get(b.id)?.[0] ? afterStart(plannedByPerson.get(b.id)![0]!.departure, startMinute) : 1440;
+      if (aMin !== bMin) return aMin - bMin;
+      const adultDiff = Number(b.householdRole === "adult") - Number(a.householdRole === "adult");
+      return adultDiff || a.id.localeCompare(b.id);
+    })[0]!;
+  }
   return members.find((person) => person.householdRole === "adult") ?? members[0]!;
 }
 
@@ -141,6 +160,7 @@ export function resolveNamedTravelGroups(
 
   const groups: Record<string, SimGroup> = {};
   const groupByActor = new Map<string, string>();
+  const mixedSoloGroups = new Set<string>();
   const alignedTrips = new Map<string, Map<number, { departure: string; mode: string; party: string }>>();
   const usedIds = new Set<string>();
   // Large enough to clear indoor multi-room and stair corridors at departure/arrival without
@@ -151,21 +171,23 @@ export function resolveNamedTravelGroups(
     preferredId: string,
     candidates: readonly Person[],
     candidateAlign?: Map<string, Map<number, { departure: string; mode: string; party: string }>>,
+    requireSoloSafe = true,
   ): boolean => {
     const free = candidates.filter((person) => !groupByActor.has(person.id));
     if (free.length < 2) return false;
     const alignMap = candidateAlign ?? new Map<string, Map<number, { departure: string; mode: string; party: string }>>();
-    if (!isSafeSimfileGroup(free, plannedByPerson, startPlaceOf, startMinute, alignMap)) return false;
-    const leader = chooseLeader(free);
+    const soloSafe = isSafeSimfileGroup(free, plannedByPerson, startPlaceOf, startMinute, alignMap);
+    if (requireSoloSafe && !soloSafe) return false;
+    const leader = chooseLeader(free, plannedByPerson, startMinute, !soloSafe);
     const ordered = [leader, ...free.filter((person) => person.id !== leader.id)];
     const groupId = uniqueGroupId(preferredId, usedIds);
+    // Leader defaults to members[0] and rejoin defaults to "at_destination" in Simfile 0.2.
     groups[groupId] = {
       members: ordered.map((person) => person.id),
-      leader: leader.id,
       cohesion,
       split: "on_capacity",
-      rejoin: "at_destination",
     };
+    if (!soloSafe) mixedSoloGroups.add(groupId);
     for (const member of ordered) {
       groupByActor.set(member.id, groupId);
       const override = alignMap.get(member.id);
@@ -188,7 +210,7 @@ export function resolveNamedTravelGroups(
   }
   for (const partyId of [...byParty.keys()].sort()) {
     const members = byParty.get(partyId) ?? [];
-    if (members.length >= 2) tryRegister(partyId, members);
+    if (members.length >= 2) tryRegister(partyId, members, undefined, false);
   }
 
   // 2. Households whose members share the exact same daily places and travel mode.
@@ -278,5 +300,5 @@ export function resolveNamedTravelGroups(
     }
   }
 
-  return { groups, groupByActor, alignedTrips };
+  return { groups, groupByActor, mixedSoloGroups, alignedTrips };
 }
