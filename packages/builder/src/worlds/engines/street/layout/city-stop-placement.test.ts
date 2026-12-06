@@ -25,7 +25,7 @@ interface CityCase {
 const CITIES: readonly CityCase[] = [
   { id: "amsterdam", label: "Amsterdam (real transit)", make: amsterdamSociety, minStops: 40 },
   { id: "berlin", label: "Berlin (real transit)", make: berlinSociety, minStops: 70 },
-  { id: "florence", label: "Florence", make: florenceSociety, minStops: 6 },
+  { id: "florence", label: "Florence (real transit)", make: florenceSociety, minStops: 60 },
   { id: "paris", label: "Paris", make: parisSociety, minStops: 6 },
   { id: "tokyo", label: "Tokyo", make: tokyoSociety, minStops: 6 },
 ];

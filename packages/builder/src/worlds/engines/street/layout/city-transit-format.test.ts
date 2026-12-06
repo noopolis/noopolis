@@ -10,6 +10,7 @@ describe("baked city transit networks", () => {
   for (const [id, expectedRefs] of [
     ["berlin", ["S3", "S5", "S7", "S1", "S2", "U2", "U5", "U6", "U8", "M1", "M4", "M5", "M10", "100", "200", "147", "245"]],
     ["amsterdam", ["2", "4", "5", "12", "14", "17", "19", "52", "53", "54", "18", "22", "42"]],
+    ["florence", ["T1", "T2", "C1", "C2", "C3", "C4", "6", "11", "14", "23"]],
   ] as const) {
     it(`${id} decodes its baked OSM transit lines cleanly`, () => {
       const raw = cityMapFiles(id)?.transit;
@@ -46,7 +47,6 @@ describe("baked city transit networks", () => {
   }
 
   it("unconverted cities have no transit.json yet", () => {
-    expect(cityTransit("florence")).toBeUndefined();
     expect(cityTransit("paris")).toBeUndefined();
     expect(cityTransit("tokyo")).toBeUndefined();
   });
