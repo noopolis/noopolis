@@ -1,4 +1,4 @@
-import { liveCounts, type LiveEconomySummary, type NormalizedLiveFrame } from "../../contract/live-frame.ts";
+import { crowdCounts, liveCounts, type CrowdCounts, type LiveEconomySummary, type NormalizedLiveFrame } from "../../contract/live-frame.ts";
 
 // Live indicators for the world toolbox: what the run looks like now, how much each
 // figure changed over the last simulated hour, and, expanded, each figure over the run.
@@ -14,7 +14,7 @@ const svgNs = "http://www.w3.org/2000/svg";
 
 // What the indicators read of a live frame.
 export type KpiFrame = Pick<NormalizedLiveFrame, "tick" | "loop" | "agents"> &
-  Partial<Pick<NormalizedLiveFrame, "vehicles" | "localMinute" | "daylight" | "economy">>;
+  Partial<Pick<NormalizedLiveFrame, "crowd" | "vehicles" | "localMinute" | "daylight" | "economy">>;
 export interface KpiSample { tick: number; loop: number; minute: number; elapsed: number; values: KpiValues }
 export interface TimelinePoint { elapsed: number; minute: number; values: KpiValues }
 export interface KpiTrend { change: number; minutes: number }
@@ -103,10 +103,17 @@ function path(className: string): SVGPathElement {
 }
 
 // toLocaleString() makes a number format on every call; the caption formats every drawn frame.
-let credits: Intl.NumberFormat | undefined;
+let wholeNumber: Intl.NumberFormat | undefined;
+const fmtWhole = (value: number): string => (wholeNumber ??= new Intl.NumberFormat()).format(Math.round(value));
+
+export function crowdCaption(crowd: CrowdCounts | null): string {
+  if (!crowd || crowd.total <= 0) return "";
+  return `Crowd ${fmtWhole(crowd.total)} · ${fmtWhole(crowd.moving)} on the move · ${fmtWhole(crowd.riding)} riding`;
+}
+
 function economyCaption(economy: LiveEconomySummary | undefined): { text: string; title: string } | null {
   if (!economy?.monetary || economy.totalCredits === undefined || economy.bodyCount === 0) return null;
-  const total = (credits ??= new Intl.NumberFormat()).format(Math.round(economy.totalCredits));
+  const total = fmtWhole(economy.totalCredits);
   const mood = Math.round(economy.averageMood), energy = Math.round(economy.averageEnergy);
   return {
     text: `${total} cr`,
@@ -119,6 +126,9 @@ let trendsOpen = false;
 export function worldKpiPanel(): { element: HTMLElement; update(frame: KpiFrame): void } {
   const element = node("div", "world-kpis-block");
   const list = node("dl", "world-kpis"), caption = node("span");
+  const crowdLine = node("p", "world-kpis-crowd");
+  crowdLine.dataset["crowdCounter"] = "";
+  crowdLine.hidden = true;
   const economyBadge = node("span", "world-kpis-economy");
   economyBadge.hidden = true;
   const toggle = node("button", "world-kpis-expand hud-chip", "Trends");
@@ -126,7 +136,7 @@ export function worldKpiPanel(): { element: HTMLElement; update(frame: KpiFrame)
   toggle.setAttribute("aria-expanded", "false");
   const foot = node("div", "world-kpis-foot");
   foot.append(caption, economyBadge, toggle);
-  element.append(list, foot);
+  element.append(list, crowdLine, foot);
   const cells = new Map(WORLD_KPIS.map(([key, label]) => {
     const cell = node("div", "stat-tile");
     cell.dataset["kpi"] = key;
@@ -182,6 +192,13 @@ export function worldKpiPanel(): { element: HTMLElement; update(frame: KpiFrame)
       }
       const text = windowText(overall);
       if (caption.textContent !== text) caption.textContent = text;
+      const crowdText = crowdCaption(crowdCounts(frame));
+      if (crowdText) {
+        if (crowdLine.hidden) crowdLine.hidden = false;
+        if (crowdLine.textContent !== crowdText) crowdLine.textContent = crowdText;
+      } else if (!crowdLine.hidden) {
+        crowdLine.hidden = true;
+      }
       const econ = economyCaption(frame.economy);
       if (econ) {
         if (economyBadge.hidden) economyBadge.hidden = false;

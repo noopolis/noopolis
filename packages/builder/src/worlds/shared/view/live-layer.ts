@@ -1,5 +1,5 @@
 import { openingDaylight, type Society } from "@noopolis/model";
-import { agentPose, liveSummary, normalizeLiveFrame } from "../../contract/live-frame.ts";
+import { agentPose, crowdCounts, liveSummary, normalizeLiveFrame } from "../../contract/live-frame.ts";
 import type { AgentPose, Located, LiveDaylight, LiveWeather, NormalizedLiveFrame } from "../../contract/live-frame.ts";
 import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
 import { cityLighting, neutralLight, type CityLight } from "../layout/city-lighting.ts";
@@ -139,6 +139,9 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society): LiveLaye
     delete pane.dataset["live"];
     delete pane.dataset["liveTick"];
     delete pane.dataset["liveAgents"];
+    delete pane.dataset["crowdTotal"];
+    delete pane.dataset["crowdMoving"];
+    delete pane.dataset["crowdRiding"];
   }
   function set(next: unknown): void {
     frame = normalizeLiveFrame(next);
@@ -154,6 +157,16 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society): LiveLaye
     const kind = frame.weather ? "weather" : "agents";
     if (pane.dataset["live"] !== kind) pane.dataset["live"] = kind;
     if (pane.dataset["liveTick"] !== String(frame.tick)) pane.dataset["liveTick"] = String(frame.tick);
+    const crowd = crowdCounts(frame);
+    if (crowd) {
+      if (pane.dataset["crowdTotal"] !== String(crowd.total)) pane.dataset["crowdTotal"] = String(crowd.total);
+      if (pane.dataset["crowdMoving"] !== String(crowd.moving)) pane.dataset["crowdMoving"] = String(crowd.moving);
+      if (pane.dataset["crowdRiding"] !== String(crowd.riding)) pane.dataset["crowdRiding"] = String(crowd.riding);
+    } else {
+      delete pane.dataset["crowdTotal"];
+      delete pane.dataset["crowdMoving"];
+      delete pane.dataset["crowdRiding"];
+    }
     const summary = liveSummary(frame);
     if (status.textContent !== summary) status.textContent = summary;
     // The world toolbox shows the same run at a glance, with each figure's hourly trend.
