@@ -12,9 +12,10 @@ import type { CityLight } from "../../../shared/layout/city-lighting.ts";
 import { cityMesh, type CityMesh } from "../../../shared/three/city-mesh.ts";
 import { liftCabSolids } from "../../../shared/layout/vertical-links.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
+import type { DotDraw } from "../../../shared/three/scene-frame.ts";
 import type { LiveAgent, LiveAgentVitals } from "../../../contract/live-frame.ts";
 import { createStreetRouter } from "../layout/street-paths.ts";
-import { streetPose, streetServices, walkwayMesh, type PoseFields, type RecordedPlaces, type StreetPose } from "../three/street-movement.ts";
+import { streetPose, streetServices, walkwayMesh, type CohortDoor, type PoseFields, type RecordedPlaces, type StreetPose } from "../three/street-movement.ts";
 import { streetFleet, type FleetCar } from "../layout/street-vehicles.ts";
 import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
 import { waitingRiders, type WaitingAgent } from "../layout/street-platform-crowd.ts";
@@ -26,6 +27,7 @@ import type { StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { crowdPlaces } from "./street-crowd-places.ts";
 import { sceneryTraffic } from "./street-scenery-trains.ts";
+import { createStreetWalkers } from "./street-walkers.ts";
 
 // A vehicle body of the live frame: a car with its driver, or a bus, tram or train on its service.
 interface LiveVehicle { id: string; mode: string; service?: string; offstage?: boolean; at?: number[]; stop?: string; nextStop?: string; [field: string]: unknown }
@@ -51,6 +53,14 @@ export type TrackedPose = StreetPose | TrafficPose | Anchor;
 export interface TrackEntry { type?: string | undefined; vehicleId?: string | undefined; id: string }
 export type Atmosphere = (Partial<WeatherStreams> & { lamps?: LampStream | undefined }) | null;
 
+export interface DrawnTraffic {
+  readonly items: TrafficInstance[];
+  readonly dots: DotDraw | null;
+  readonly drawnWalkers: number;
+  readonly drawnDots: number;
+  readonly drawnRobots: number;
+}
+
 export interface StreetLive {
   set(frame: unknown): void;
   // Null once the floors people stay on are worked out, or where a first frame may work them out itself; until then on
@@ -68,7 +78,7 @@ export interface StreetLive {
   readonly vitals: Readonly<Record<string, LiveAgentVitals>> | undefined;
   atmosphere(camera: SceneCamera): Atmosphere;
   network(overlay: StreetCut | undefined, show: boolean | undefined): StreetCut | undefined;
-  traffic(overlay: StreetCut | undefined): TrafficInstance[];
+  traffic(overlay: StreetCut | undefined, camera: SceneCamera, selectedId?: string | null): DrawnTraffic;
   prepare(overlay: StreetCut | undefined): void;
   paint(overlay: StreetCut | undefined): void;
   dispose(): void;
@@ -129,6 +139,12 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const scale = city.residentScale ?? 1;
   const architecture = city.dressedAs ?? sceneArchitecture(project);
   const streetLamps = streetLampPools(city);
+  const walkers = createStreetWalkers(city, project);
+  const cohortDoor: CohortDoor = (placeId) => {
+    if (!placeId) return undefined;
+    const building = city.places.get(placeId)?.building ?? city.buildings.get(placeId);
+    return building ? { siteId: building.id, at: building.entrance } : undefined;
+  };
   let weather: ReturnType<typeof createCityWeather> | undefined;
   // The streams handed to the painter, rewritten in place each frame.
   const air: Partial<WeatherStreams> & { lamps?: LampStream | undefined } = {};
@@ -140,7 +156,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   }, scale);
   const residents: Parameters<typeof fleet.poses>[1] = new Map();
   let trains: TrafficInstance[] = [];
-  let poses: StreetPose[] = [], outside: StreetPose[] = [], traffic: TrafficPose[] = [], missing = "", paths: CityMesh | null = null, bedtime = false, currentPhase: HousePhase = "day";
+  let poses: StreetPose[] = [], outside: StreetPose[] = [], visibleWalkers: StreetPose[] = [], vehicleTraffic: TrafficPose[] = [];
+  let recordedCohortMoving = 0, missing = "", paths: CityMesh | null = null, bedtime = false, currentPhase: HousePhase = "day";
   let liftBodies = new Map<string, ServiceBody>();
   let recordedPlaces: RecordedPlaces | undefined;
   function locate(key: string | undefined, id: string): Anchor {
@@ -185,8 +202,11 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const tick = layer.motion?.tick;
       currentPhase = housePhase(minute);
       bedtime = currentPhase === "sleep";
+      recordedCohortMoving = 0;
       poses = agents.map(agent => {
-        const previous = stationary.get(agent.id);
+        const cohort = agent.id.includes(".");
+        if (cohort && agent.moving) recordedCohortMoving++;
+        const previous = cohort ? undefined : stationary.get(agent.id);
         if (!agent.moving && !agent.offstage && previous?.place === agent.place && previous?.phase === currentPhase && previous) {
           walkGait.sample(agent.id, previous.pose, tick);
           return previous.pose;
@@ -197,9 +217,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         const rider = aboard ? { ...agent, vehicleAt: aboard.at, vehicleMode: aboard.mode } : queued !== undefined ? { ...agent, queueIndex: queued }
           : legacy?.origin ? { ...agent, fromParking: legacy.fromParking, toParking: legacy.toParking } : agent;
         const physical = agent.service ? city.transit?.physicalStops.get(agent.service) : undefined;
-        let pose = streetPose(rider, locate, router, people.get(agent.id), scale, physical, recordedPlaces);
+        let pose = streetPose(rider, locate, router, cohort ? undefined : people.get(agent.id), scale, physical, recordedPlaces, cohortDoor);
         if (pose.mode === "walk" && !pose.offstage) pose.footFlow = footFlowState(agent);
-        if (!agent.moving && !agent.offstage) {
+        if (!cohort && !agent.moving && !agent.offstage) {
           const household = pose["household"];
           const spot = typeof household === "string" ? lookup.houseSpot(household, agent.id, minute) : undefined;
           if (spot) pose = { ...pose, at: spot.at, heading: spot.heading, scale: spot.scale, inside: spot.inside, seated: false, posture: spot.posture };
@@ -213,7 +233,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       residents.clear();
       for (const pose of poses) {
         byId.set(pose.id, pose);
-        if (pose.at && pose.heading !== undefined)
+        if (!pose.id.includes(".") && pose.at && pose.heading !== undefined)
           residents.set(pose.id, { at: pose.at, heading: pose.heading, ...(typeof pose.parkingPlace === "string" && { parkingPlace: pose.parkingPlace }),
             ...(pose.mode !== undefined && { mode: pose.mode }) });
       }
@@ -222,6 +242,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const nativeRail = [...vehicles.values()].some(body => body.mode !== "bus");
       const visible = outside.filter(p => !p["onboard"] && !(typeof p.vehicleId === "string" && cars.has(p.vehicleId) && (p.mode === "drive" || p.mode === "cart" || p.mode === "cycle")) &&
         !(publicMode(p.mode) && (city.transit?.explicit || managed.has(p.mode) || (p.mode === "rail" && nativeRail))));
+      visibleWalkers = visible.filter(p => !p.mode || p.mode === "walk");
+      const visibleRides = visible.filter(p => p.mode && p.mode !== "walk");
       const serviceBodies = Array.from(vehicles.values(), (body): TrafficPose => {
         const stops = city.transit?.names.get(body.service);
         return { ...body, vehicleId: body.id, stopName: body.stop === undefined ? undefined : stops?.get(body.stop),
@@ -230,9 +252,10 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const ambient = !nativeRail && city.transit?.odometer !== false ? streetServices(router, layer.frame?.trafficDistance, scale) : [];
       // Scenery trains keep their tracks' timetables by the clock alone.
       const scenery = sceneryTraffic(city.scenery ?? [], layer.frame?.renderTick ?? 0, city.trainSets, scale);
-      trains = scenery.cars;      traffic = [...visible, ...fleet.poses(cars, residents), ...serviceBodies, ...ambient, ...scenery.poses];
+      trains = scenery.cars;
+      vehicleTraffic = [...visibleRides, ...fleet.poses(cars, residents), ...serviceBodies, ...ambient, ...scenery.poses];
       vehiclePoses.clear();
-      for (const item of traffic) if (typeof item.vehicleId === "string" && (item.driver || item.service)) vehiclePoses.set(item.vehicleId, item);
+      for (const item of vehicleTraffic) if (typeof item.vehicleId === "string" && (item.driver || item.service)) vehiclePoses.set(item.vehicleId, item);
       const gap = poses.find(p => p["unrouted"]);
       missing = gap ? "No mapped " + gap.mode + " route from " + gap["from"] + " to " + gap["to"] : "";
     },
@@ -303,11 +326,30 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const section: StreetCut = next || { id: "@walkways", first: 0, end: 0, layers: [] };
       return { ...section, layers: [...section.layers, { mesh: paths, alpha: 1 }] };
     },
-    traffic(overlay) {
+    traffic(overlay, camera, selectedId) {
       const floor = overlay?.inside?.index;
       const interior = overlay && (overlay.amount ?? 0) > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
         insideOf(p).id === overlay.id && (insideOf(p).floor === floor || p["surface"] === "lift")) : [];
-      return trafficInstances(interior.length ? traffic.concat(interior) : traffic, architecture, city.vehicleModels).concat(trains);
+      const prepared = walkers.prepare({
+        camera,
+        walkers: visibleWalkers,
+        vehicles: vehicleTraffic,
+        crowd: layer.frame?.crowd,
+        recordedCohortMoving,
+        renderTick: layer.frame?.renderTick ?? 0,
+        overlay,
+        selectedId,
+      });
+      const combined = prepared.robots.length || interior.length
+        ? [...prepared.robots, ...vehicleTraffic, ...interior]
+        : vehicleTraffic;
+      return {
+        items: trafficInstances(combined, architecture, city.vehicleModels).concat(trains),
+        dots: prepared.dots,
+        drawnWalkers: prepared.drawnWalkers + interior.length,
+        drawnDots: prepared.drawnDots,
+        drawnRobots: prepared.drawnRobots + interior.length,
+      };
     },
     // An agent who left this floor must also disappear from its furnished seats.
     prepare(overlay) {
