@@ -9,7 +9,7 @@ import {
 import type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
 import { settleBuildings } from "./city-map-settle.ts";
 import { applySettled, type CityMapFiles, type SettledMap } from "./city-map-settled.ts";
-import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import { orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
@@ -110,11 +110,17 @@ export const SHED_EAVE = 7.5 / CITY_UNIT;
 const SHED_RISE = .34, SHED_RISE_MAX = 15 / CITY_UNIT;
 
 function liftTrainSheds(buildings: MapBuilding[]): void {
-  for (const b of buildings)
-    if (b.partOf !== undefined && b.roof === "round" && b.base === 0 && b.use === "works" && buildings[b.partOf]?.use === "station") {
+  for (const b of buildings) {
+    if (b.partOf === undefined || b.use !== "works" || buildings[b.partOf]?.use !== "station") continue;
+    if (b.roof === "round" && b.base === 0) {
       const { lo, hi } = orientedBox(b.rings[0] ?? []), span = hi[1] - lo[1];
       Object.assign(b, { base: SHED_EAVE, top: SHED_EAVE + Math.min(SHED_RISE * span, SHED_RISE_MAX), shed: true });
+    } else if (b.base >= 3 && ringArea(b.rings[0] ?? []) > 500) {
+      const { lo, hi } = orientedBox(b.rings[0] ?? []), span = hi[1] - lo[1];
+      const eave = Math.max(SHED_EAVE, b.base), crown = Math.max(b.top, eave + Math.min(SHED_RISE * span, SHED_RISE_MAX));
+      Object.assign(b, { base: eave, top: crown, shed: true });
     }
+  }
 }
 
 // Shapes decoded between pauses.

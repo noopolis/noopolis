@@ -1,0 +1,253 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "centre",
+   "properties": {
+    "role": "extent",
+    "name": "Historic Paris core and Gare de Lyon"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [2.329, 48.8645],
+      [2.3385, 48.8678],
+      [2.353, 48.8682],
+      [2.3655, 48.8665],
+      [2.3735, 48.8615],
+      [2.3815, 48.8485],
+      [2.3832, 48.8405],
+      [2.3822, 48.8374],
+      [2.368, 48.838],
+      [2.345, 48.8445],
+      [2.3315, 48.8485],
+      [2.329, 48.8575],
+      [2.329, 48.8645]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "ile-de-la-cite",
+   "properties": {
+    "role": "district",
+    "name": "Ile de la Cite"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [2.3395, 48.8572],
+      [2.346, 48.8568],
+      [2.3535, 48.854],
+      [2.3595, 48.8525],
+      [2.3595, 48.8505],
+      [2.351, 48.8512],
+      [2.342, 48.8542],
+      [2.3395, 48.8572]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "louvre-halles",
+   "properties": {
+    "role": "district",
+    "name": "Louvre & Les Halles"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [2.33, 48.8648],
+      [2.3385, 48.8672],
+      [2.3515, 48.8675],
+      [2.3525, 48.857],
+      [2.342, 48.8578],
+      [2.33, 48.8595],
+      [2.33, 48.8648]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "marais",
+   "properties": {
+    "role": "district",
+    "name": "Le Marais"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [2.3515, 48.8675],
+      [2.365, 48.8662],
+      [2.3718, 48.8615],
+      [2.372, 48.8535],
+      [2.361, 48.852],
+      [2.352, 48.8565],
+      [2.3515, 48.8675]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "quartier-latin",
+   "properties": {
+    "role": "district",
+    "name": "Quartier Latin & Saint-Germain"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [2.3315, 48.858],
+      [2.342, 48.8542],
+      [2.3525, 48.8512],
+      [2.362, 48.8485],
+      [2.3545, 48.8448],
+      [2.342, 48.8458],
+      [2.3318, 48.8488],
+      [2.3315, 48.858]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "bastille-lyon",
+   "properties": {
+    "role": "district",
+    "name": "Bastille & Gare de Lyon"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [2.3615, 48.8535],
+      [2.3725, 48.8535],
+      [2.3785, 48.8485],
+      [2.3825, 48.8405],
+      [2.3735, 48.8385],
+      [2.3645, 48.8428],
+      [2.3615, 48.8535]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "notre-dame",
+   "properties": {
+    "role": "landmark",
+    "name": "Cathédrale Notre-Dame de Paris"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [2.34993, 48.85288]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "sainte-chapelle",
+   "properties": {
+    "role": "landmark",
+    "name": "Sainte-Chapelle"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [2.345, 48.8554]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "louvre",
+   "properties": {
+    "role": "landmark",
+    "name": "Palais du Louvre"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [2.33522, 48.86118]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "pyramide",
+   "properties": {
+    "role": "landmark",
+    "name": "Pyramide du Louvre"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [2.33577, 48.86103]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "hotel-de-ville",
+   "properties": {
+    "role": "landmark",
+    "name": "Hôtel de ville"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [2.35244, 48.85631]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "centre-pompidou",
+   "properties": {
+    "role": "landmark",
+    "name": "Centre Georges Pompidou"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [2.35222, 48.86076]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "conciergerie",
+   "properties": {
+    "role": "landmark",
+    "name": "Palais de Justice de Paris"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [2.34447, 48.85569]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "saint-eustache",
+   "properties": {
+    "role": "landmark",
+    "name": "Église Saint-Eustache"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [2.34516, 48.86348]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "gare-de-lyon",
+   "properties": {
+    "role": "landmark",
+    "name": "Gare de Lyon"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [2.37466, 48.8449]
+   }
+  }
+ ]
+}

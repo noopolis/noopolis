@@ -1,0 +1,149 @@
+{
+  "format": "noopolis.city.v1",
+  "id": "paris",
+  "name": "Paris",
+  "layout": "paris",
+  "skin": "paris",
+  "behavior": "paris-transit",
+  "climate": "paris",
+  "map": {
+    "origin": [48.85341, 2.3488],
+    "fetch": [
+      [48.8405, 2.328, 48.85, 2.345],
+      [48.85, 2.328, 48.8595, 2.345],
+      [48.8595, 2.328, 48.8685, 2.345],
+      [48.8405, 2.345, 48.85, 2.362],
+      [48.85, 2.345, 48.8595, 2.362],
+      [48.8595, 2.345, 48.8685, 2.362],
+      [48.837, 2.362, 48.85, 2.3835],
+      [48.85, 2.362, 48.8595, 2.3775],
+      [48.8595, 2.362, 48.8685, 2.3775]
+    ],
+    "clip": "extent",
+    "maxBytes": 3000000
+  },
+  "arrival": [48.8448, 2.3735],
+  "numbering": [48.85341, 2.3488],
+  "quarters": [
+    [48.8548, 2.3472],
+    [48.8615, 2.3395],
+    [48.8578, 2.3605],
+    [48.8495, 2.3465],
+    [48.8465, 2.3715]
+  ],
+  "labels": {
+    "aliases": {
+      "Hôtel de ville": "Hôtel de Ville de Paris"
+    },
+    "skip": "^(bâtiment|batiment|parking|garage|immeuble|annexe|entrée|entree|sortie|poste)\\b|\\d{3}|hotel|ibis|novotel|mercure|nestay"
+  },
+  "anchors": {
+    "notre-dame": { "building": "Cathédrale Notre-Dame de Paris" },
+    "hotel-dieu": { "street": "Rue d'Arcole", "number": 4 },
+    "square-vert-galant": { "cover": "Square du Vert Galant" },
+    "hotel-de-ville": { "building": "Hôtel de ville" },
+    "palais-du-louvre": { "building": "Palais du Louvre" },
+    "saint-eustache": { "building": "Église Saint-Eustache" },
+    "jardin-palais-royal": { "cover": "Jardin du Palais Royal" },
+    "boulangerie-montorgueil": { "street": "Rue Montorgueil", "number": 32 },
+    "place-des-vosges": { "cover": "Square Louis-XIII" },
+    "ecole-francs-bourgeois": { "street": "Rue des Francs-Bourgeois", "number": 21 },
+    "centre-pompidou": { "building": "Centre Georges Pompidou" },
+    "marche-enfants-rouges": { "street": "Rue de Bretagne", "number": 39 },
+    "lycee-henri-iv": { "street": "Rue Saint-Jacques", "number": 120 },
+    "cafe-de-flore": { "street": "Boulevard Saint-Germain", "number": 172 },
+    "shakespeare-and-company": { "street": "Rue de la Bûcherie", "number": 37 },
+    "bibliotheque-historique": { "street": "Rue Saint-Jacques", "number": 80 },
+    "ratp-dispatch": { "street": "Rue de Lyon", "number": 24 },
+    "brasserie-bastille": { "street": "Rue Saint-Antoine", "number": 40 },
+    "atelier-faubourg": { "street": "Rue de Charenton", "number": 36 },
+    "banque-de-france": { "street": "Rue Saint-Antoine", "number": 60 }
+  },
+  "typologies": [
+    {
+      "id": "hotel-particulier",
+      "program": "flats",
+      "shower": true,
+      "when": { "builtFrom": 1550, "builtBefore": 1796 },
+      "what": "An aristocratic hotel particulier between court and garden, with grand salons on the bel etage"
+    },
+    {
+      "id": "faubourg",
+      "program": "narrow-house",
+      "when": { "builtBefore": 1850 },
+      "what": "A pre-Haussmann faubourg townhouse: narrow stone facade, timber stair and compact flats"
+    },
+    {
+      "id": "haussmann",
+      "program": "flats",
+      "shower": true,
+      "when": { "builtFrom": 1850, "builtBefore": 1915 },
+      "what": "A Haussmann immeuble de rapport: rusticated shopfront, grand salons en enfilade on the etage noble and chambres de bonne under the zinc mansard"
+    },
+    {
+      "id": "post-haussmann",
+      "program": "flats",
+      "shower": true,
+      "when": { "builtFrom": 1915, "builtBefore": 1946 },
+      "what": "An early twentieth-century Parisian apartment block with bow-windows and stepped attic"
+    },
+    {
+      "id": "faubourg",
+      "program": "narrow-house",
+      "when": { "yearUnknown": true, "maxWidth": 12.0, "minDepthRatio": 1.35 },
+      "what": "A pre-Haussmann faubourg townhouse: narrow stone facade, timber stair and compact flats"
+    },
+    {
+      "id": "haussmann",
+      "program": "flats",
+      "shower": true,
+      "when": { "yearUnknown": true },
+      "what": "A Haussmann immeuble de rapport: rusticated shopfront, grand salons en enfilade and zinc mansard"
+    }
+  ],
+  "landmarks": {
+    "notre-dame": "paris/notre-dame",
+    "sainte-chapelle": "paris/sainte-chapelle",
+    "louvre": "paris/louvre",
+    "pyramide": "paris/pyramide",
+    "hotel-de-ville": "paris/hotel-de-ville",
+    "centre-pompidou": "paris/centre-pompidou",
+    "conciergerie": "paris/conciergerie",
+    "saint-eustache": "paris/saint-eustache",
+    "gare-de-lyon": "paris/gare-de-lyon"
+  },
+  "transport": {
+    "tram": false,
+    "bus": true,
+    "trains": {
+      "from": [48.844, 2.3765],
+      "to": [48.8405, 2.381],
+      "count": 3,
+      "headway": 120,
+      "rotations": [
+        ["high-speed", "intercity", "sprinter", "high-speed"],
+        ["intercity", "high-speed", "sprinter", "intercity"],
+        ["sprinter", "high-speed", "intercity", "high-speed"]
+      ]
+    }
+  },
+  "night": {
+    "windows": [
+      {
+        "streets": [
+          "Rue de Rivoli",
+          "Boulevard Saint-Michel",
+          "Boulevard Saint-Germain",
+          "Rue de Bretagne",
+          "Rue des Francs-Bourgeois",
+          "Rue Rambuteau",
+          "Rue Saint-Antoine",
+          "Rue Montorgueil",
+          "Rue de Buci",
+          "Rue de la Huchette"
+        ],
+        "uses": ["house", "shop"]
+      }
+    ]
+  }
+}

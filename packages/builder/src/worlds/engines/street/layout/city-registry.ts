@@ -9,11 +9,14 @@ import amsterdamCity from "@noopolis/registry/cities/amsterdam/city.json" with {
 import amsterdamAreas from "@noopolis/registry/cities/amsterdam/areas.geo.json" with { type: "json" };
 import florenceCity from "@noopolis/registry/cities/florence/city.json" with { type: "json" };
 import florenceAreas from "@noopolis/registry/cities/florence/areas.geo.json" with { type: "json" };
+import parisCity from "@noopolis/registry/cities/paris/city.json" with { type: "json" };
+import parisAreas from "@noopolis/registry/cities/paris/areas.geo.json" with { type: "json" };
 import type { Point2 } from "./street-path-types.ts";
 
 const sources: Readonly<Record<string, readonly [config: unknown, areas: unknown]>> = {
   amsterdam: [amsterdamCity, amsterdamAreas],
   florence: [florenceCity, florenceAreas],
+  paris: [parisCity, parisAreas],
 };
 
 /** A city ready for laying out: its configuration, projection, areas and configured points in scene units. */

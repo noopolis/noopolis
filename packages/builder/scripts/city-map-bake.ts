@@ -89,7 +89,7 @@ encodeRun(outline, file.outline);
 // Buildings. An outline with parts (Simple 3D Buildings) is kept as an undrawn outline that carries the name, and
 // its parts draw it, so a church shows its tower and the station its halls.
 const parts = all.filter((e) => e.tags?.["building:part"] && e.tags["building:part"] !== "no" && closed(e) && !underground(e.tags));
-const shells = all.filter((e) => e.tags?.["building"] && e.tags["building"] !== "no" && !e.tags["building:part"] && !underground(e.tags));
+const shells = all.filter((e) => e.tags?.["building"] && e.tags["building"] !== "no" && (!e.tags["building:part"] || e.tags["building:part"] === "no") && !underground(e.tags));
 // Named bridges that carry unnamed buildings (like Ponte Vecchio's shops) become the outline owning those buildings.
 const bridgeShells: Element[] = [];
 const bridgeOwned = new Map<Element, Element>();
@@ -219,10 +219,16 @@ for (const e of all) {
 }
 
 // Ways and rails, cut to the outline.
+// Dense municipal OSM imports (like Paris) map every road's sidewalk and crossing as a separate footway micro-way
+// even though carriageways already draw sidewalks and carry pedestrian routing. Prune those when a city exceeds the
+// footway budget so the baked map and compiled world stay fast.
+const rawFootways = all.filter((e) => e.type === "way" && e.tags?.["highway"] === "footway").length;
+const pruneSidewalks = rawFootways > 6000;
 for (const e of all) {
   const kind = e.type === "way" && e.tags && !e.tags["indoor"] && e.tags["area"] !== "yes" ? wayKind(e.tags) : null;
   if (!kind) continue;
   const t = e.tags!;
+  if (pruneSidewalks && kind === "footway" && (t["footway"] === "sidewalk" || t["footway"] === "crossing")) continue;
   const oneway = t["oneway"] === "yes" || t["oneway"] === "-1" || t["junction"] === "roundabout";
   const sidewalk = t["sidewalk"] ?? t["sidewalk:both"] ?? "";
   const sides = (["both", "left"].includes(sidewalk) || t["sidewalk:left"] === "yes" ? WAY_SIDEWALK_LEFT : 0) |
@@ -269,7 +275,26 @@ for (const e of all) {
     }
   }
 }
-encodeRun(trees.filter(within).sort((a, b) => a[1] - b[1] || a[0] - b[0]), file.trees);
+const clippedTrees = trees.filter(within).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+// Thin densely imported park/street tree clusters when a city exceeds 8,000 trees so backdrop tiles stay on budget.
+function thinPoints(points: readonly P[], gap: number): P[] {
+  const kept: P[] = [], cells = new Map<string, P[]>(), g2 = gap * gap;
+  for (const p of points) {
+    const cx = Math.floor(p[0] / gap), cz = Math.floor(p[1] / gap);
+    let close = false;
+    for (let dx = -1; dx <= 1 && !close; dx++)
+      for (let dz = -1; dz <= 1 && !close; dz++)
+        for (const q of cells.get((cx + dx) + "," + (cz + dz)) ?? [])
+          if ((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 < g2) { close = true; break; }
+    if (close) continue;
+    kept.push(p);
+    const key = cx + "," + cz, list = cells.get(key);
+    if (list) list.push(p); else cells.set(key, [p]);
+  }
+  return kept;
+}
+const keptTrees = clippedTrees.length > 8000 ? thinPoints(clippedTrees, 2.4) : clippedTrees;
+encodeRun(keptTrees, file.trees);
 
 // Stops: one per name and kind, at the mean of its mapped positions.
 const stops = new Map<string, { kind: StopKind; name: string; points: P[] }>();
@@ -325,8 +350,14 @@ if (mappedLamps < file.ways.kind.length / 4) {
   }
 }
 furniture.sort((a, b) => a.kind - b.kind || a.at[1] - b.at[1] || a.at[0] - b.at[0]);
-file.furniture.kind = furniture.map((item) => item.kind);
-encodeRun(furniture.map((item) => item.at), file.furniture.points);
+const keptFurniture = furniture.length > 10000
+  ? FURNITURE_KINDS.flatMap((_, kind) => {
+    const gap = kind === FURNITURE_KINDS.indexOf("lamp") ? 5.5 : kind === FURNITURE_KINDS.indexOf("crossing") ? 4 : 2.5;
+    return thinPoints(furniture.filter((item) => item.kind === kind).map((item) => item.at), gap).map((at) => ({ kind, at }));
+  })
+  : furniture;
+file.furniture.kind = keptFurniture.map((item) => item.kind);
+encodeRun(keptFurniture.map((item) => item.at), file.furniture.points);
 for (const e of all) {
   const b = e.type === "way" ? e.tags?.["barrier"] ?? "" : "";
   const kind = (BARRIER_KINDS as readonly string[]).indexOf(b === "retaining_wall" ? "wall" : b === "guard_rail" ? "railing" : b);
@@ -340,5 +371,5 @@ for (const e of all) {
 const json = JSON.stringify(file);
 await writeFile(target, json + "\n");
 console.log(`buildings ${buildingCount}, water ${file.water.rings.length}, cover ${file.cover.kind.length}, ways ${file.ways.kind.length}, ` +
-  `rails ${file.rails.kind.length}, trees ${trees.length}, stops ${stops.size}, furniture ${furniture.length}, barriers ${file.barriers.kind.length}, ${(json.length / 1e6).toFixed(2)} MB, quantum 1/${MAP_QUANTUM}`);
+  `rails ${file.rails.kind.length}, trees ${keptTrees.length}, stops ${stops.size}, furniture ${keptFurniture.length}, barriers ${file.barriers.kind.length}, ${(json.length / 1e6).toFixed(2)} MB, quantum 1/${MAP_QUANTUM}`);
 await (await import("./city-map-settle.ts")).settle(id);

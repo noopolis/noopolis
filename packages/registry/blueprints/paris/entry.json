@@ -1,0 +1,16 @@
+{
+  "kind": "blueprint",
+  "slug": "paris",
+  "name": "Paris",
+  "description": "Paris looks on Haussmann limestone blocks and zinc mansards along the Seine, run by Paris walking and transit.",
+  "version": "0.1.0",
+  "order": 22,
+  "tags": [
+    "street",
+    "river",
+    "european"
+  ],
+  "layout": "layout/paris",
+  "skin": "skin/paris",
+  "behavior": "behavior/paris-transit"
+}

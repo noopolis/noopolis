@@ -40,10 +40,12 @@ export function heights(t: Tags, use: BuildingUse, areaUnits = 0, hasCourtyard =
     else if (sqm <= 85 && aspect <= 1.6 && seed % 4 === 0) fallback = 16 + (seed % 5) * 1.4;
     else fallback = 11 + step;
   }
-  const top = metres(t["height"]) ?? (levels !== undefined ? (levels + roofLevels) * 3.1 + 1 : fallback);
+  const rawTop = metres(t["height"]) ?? (levels !== undefined ? (levels + roofLevels) * 3.1 + 1 : fallback);
+  const top = Math.max(1, rawTop > 0 ? rawTop : fallback);
   const minLevel = metres(t["building:min_level"]);
-  const base = metres(t["min_height"]) ?? (minLevel !== undefined ? minLevel * 3.1 : t["building"] === "roof" ? Math.max(0, top - 1) : 0);
-  return [Math.round(top * 10), Math.round(Math.min(base, top - .5) * 10)];
+  const rawBase = metres(t["min_height"]) ?? (minLevel !== undefined ? minLevel * 3.1 : t["building"] === "roof" ? Math.max(0, top - 1) : 0);
+  const base = Math.max(0, Math.min(rawBase, top - .5));
+  return [Math.round(top * 10), Math.round(base * 10)];
 }
 // A building under the street (a metro station's hall) is left out: drawn, it would stand over the houses above it.
 // Above-ground buildings that also declare underground levels (like Firenze SMN) are kept.
