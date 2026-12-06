@@ -53,7 +53,8 @@ const TEXTILES = ["#cc846f", "#80a4ad", "#b5aa72", "#82ad93", "#bf91a0", "#c6976
 // a rug where they fit; its people stand at its foot, or where the room lets each of them walk out past the others.
 function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: RoomWalk): PlanFurnished {
   const s = walk && walk.door[0] < 0 ? -1 : 1, z = back + 1.27, quilt = TEXTILES[n % TEXTILES.length]!;
-  let bw = room.people.length > 1 ? 2.08 : 1.35, frame = bw + .13;
+  // Keep even the headboard (frame + 0.04m) inside very narrow bedrooms (e.g. w = 2.20m).
+  let bw = room.people.length > 1 ? Math.min(2.08, Math.max(1.2, w - .18)) : 1.35, frame = bw + .13;
   let x = w >= frame + 1.5 ? s * (-w / 2 + frame / 2 + .15) : 0;
   const bedBlocks = (bx: number, bf: number): Block[] => {
     const blocks: Block[] = [[bx - bf / 2, bx + bf / 2, z - 1.145, z + 1.145]];
