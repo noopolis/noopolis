@@ -26,7 +26,7 @@ export async function syncLiveRunAgentFolder(project: Society, deps: LiveRunSync
   }
   const fresh = await readFolder().catch(() => null);
   if (fresh?.society && session.folderId === project.id) {
-    const geometryChanged = sceneHash(project) !== sceneHash(fresh.society);
+    const geometryChanged = sceneHash(project, ui.focus) !== sceneHash(fresh.society, ui.focus);
     session.folderState = fresh;
     ui.folder = fresh;
     const restored = restoreFolder(fresh, session.data, toast);
