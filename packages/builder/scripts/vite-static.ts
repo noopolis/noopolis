@@ -95,8 +95,14 @@ async function offlineCityMaps(): Promise<string> {
   for (const id of ids) {
     const mapPath = path.join(citiesDir, id, "map.json"), settledPath = path.join(citiesDir, id, "settled.json");
     if (!existsSync(mapPath) || !existsSync(settledPath)) continue;
-    const [mapRaw, settledRaw] = await Promise.all([readFile(mapPath, "utf8"), readFile(settledPath, "utf8")]);
-    const payload = asciiScript('{"map":' + mapRaw.trim() + ',"settled":' + settledRaw.trim() + "}")
+    const transitPath = path.join(citiesDir, id, "transit.json");
+    const [mapRaw, settledRaw, transitRaw] = await Promise.all([
+      readFile(mapPath, "utf8"),
+      readFile(settledPath, "utf8"),
+      existsSync(transitPath) ? readFile(transitPath, "utf8") : Promise.resolve(null),
+    ]);
+    const payload = asciiScript('{"map":' + mapRaw.trim() + ',"settled":' + settledRaw.trim()
+      + (transitRaw ? ',"transit":' + transitRaw.trim() : "") + "}")
       .replace(/<\/script/gi, "<\\/script");
     tags.push('<script type="application/json" id="' + CITY_MAP_PREFIX + id + '">' + payload + "</script>");
   }
