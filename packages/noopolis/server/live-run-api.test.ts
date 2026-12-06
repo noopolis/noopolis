@@ -228,3 +228,53 @@ test("start and stop return asynchronously with 202, report progress via polling
   assert.ok(pending.resolve);
   pending.resolve({ ok: true, running: false, message: "Stopped via Spawnfile CLI." });
 });
+
+test("concurrent start and stop POSTs take the operation lock synchronously before awaiting probes", async (t) => {
+  const root = await tempFolder(t);
+  const cliGateResolvers: (() => void)[] = [];
+  let cliProbeStarted: (() => void) | null = null;
+  const probeEntered = new Promise<void>((resolve) => {
+    cliProbeStarted = resolve;
+  });
+  let controlCalls = 0;
+  const finishControl: (() => void)[] = [];
+  const probes = stubProbes({
+    async detectClis() {
+      cliProbeStarted?.();
+      await new Promise<void>((resolve) => {
+        cliGateResolvers.push(resolve);
+      });
+      return {
+        spawnfile: { installed: true, version: "0.2.0", installCommand: "npm install -g spawnfile" },
+        simfile: { installed: false },
+      };
+    },
+    controlRun() {
+      controlCalls += 1;
+      return new Promise((resolve) => {
+        finishControl.push(() => resolve({ ok: true, running: true, message: "Started." }));
+      });
+    },
+  });
+  const { server, url, token } = await startNoopolis({ folder: root, port: 0, liveRunProbes: probes });
+  t.onTestFinished(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const origin = url.replace(/\/$/, "");
+  const post = (endpoint: string) =>
+    fetch(new URL(endpoint, url), {
+      method: "POST",
+      headers: { "X-Noopolis-Token": token, Origin: origin, "Content-Type": "application/json" },
+      body: "{}",
+    });
+
+  // Fire two concurrent POSTs while the first request is still awaiting readEnvironment().
+  const firstPromise = post("api/live-run/start");
+  await probeEntered;
+  const secondPromise = post("api/live-run/stop");
+  await new Promise((r) => setTimeout(r, 15));
+  for (const release of cliGateResolvers) release();
+
+  const [first, second] = await Promise.all([firstPromise, secondPromise]);
+  assert.deepEqual([first.status, second.status].sort(), [202, 409]);
+  assert.equal(controlCalls, 1, "only one overlapping spawnfile operation may spawn");
+  for (const done of finishControl) done();
+});
