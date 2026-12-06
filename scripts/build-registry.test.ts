@@ -34,7 +34,7 @@ test("the registry is one package and each folder holds only its manifest and da
 
 test("every entry creates a valid project drawn in the skin and laid out on the layout it names, run by the behavior it names", () => {
   for (const entry of entries) {
-    if (entry.kind === "behavior" || entry.kind === "layout" || entry.kind === "blueprint") continue;
+    if (entry.kind === "behavior" || entry.kind === "layout" || entry.kind === "blueprint" || entry.kind === "population") continue;
     const ref = entryRef(entry);
     const project = validateSociety(registryDocument(ref));
     assert.equal(project.id, entry.kind + "-" + entry.slug, ref);
