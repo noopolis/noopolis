@@ -268,7 +268,10 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (ghosts) {
         towardViewer(frame.view, GHOST_LIFT, lifted);
         backdropTiles(ghosts.tiles, true);
-        if (ghosts.lines?.length) emit(whole(ghosts.lines), materials.ghost(true), true, lifted);
+        // Drop occluder outline contours near the camera so close-follow streets stay clear.
+        const closeFade = Math.max(0, Math.min(1, (26 - frame.view.scale) / 16));
+        const lineAlpha = 0.22 * closeFade;
+        if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);

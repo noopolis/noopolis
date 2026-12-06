@@ -38,7 +38,7 @@ void main(){
 }`;
 
 // How strongly a ghost's faces and its contour show, and how they blend: over what is drawn, writing no depth.
-const GHOST_FILL = 0.07, GHOST_LINES = 0.8;
+const GHOST_FILL = 0.09, GHOST_LINES = 0.22;
 const GHOST_BLEND = {
   blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor,
   blendDstAlpha: OneMinusSrcAlphaFactor, depthWrite: false,
@@ -116,14 +116,16 @@ export class SceneMaterials {
     });
   }
 
-  // The buildings in front of an opened one: faint volumes over everything drawn, writing no depth so each face
-  // shows, and (`lines`) their contours a little stronger.
-  ghost(lines = false): RawShaderMaterial {
-    return this.cached("ghost/" + lines, () => {
-      const material = this.create({ ...GHOST_BLEND });
-      this.set(material, { opacity: lines ? GHOST_LINES : GHOST_FILL, sunReceive: 0 });
-      return material;
+  // The buildings in front of an opened one: soft see-through volumes over everything drawn, writing no depth,
+  // and (`lines`) subtle contours that fade away near the camera.
+  ghost(lines = false, opacity?: number): RawShaderMaterial {
+    const material = this.cached("ghost/" + lines, () => {
+      const created = this.create({ ...GHOST_BLEND });
+      this.set(created, { opacity: lines ? GHOST_LINES : GHOST_FILL, sunReceive: 0 });
+      return created;
     });
+    if (opacity !== undefined) this.set(material, { opacity });
+    return material;
   }
 
   // A district wash: blended at alpha over what is drawn, writing depth like the line drawn after it.
