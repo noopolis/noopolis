@@ -175,8 +175,15 @@ export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>, arri
       const room = (floor: number, slot: number): R => floor >= 0 ? input.floors[floor]![slot]! : input.spare(-1 - floor, slot);
       if (planned) return;
       const floors = rooms.map((pairs) => Array.from({ length: pairs.length / 2 }, (_, i) => room(pairs[2 * i]!, pairs[2 * i + 1]!)));
+      let builtFixtures: FloorFixtures[] | undefined;
       const made: PlaceFrame = { x: frame.x, z: frame.z, yaw: frame.yaw, rings: frame.rings, levels, layout };
-      if (input.fixtures) made.fixtures = input.fixtures(made, floors);
+      if (input.fixtures) {
+        const makeFixtures = input.fixtures;
+        Object.defineProperty(made, "fixtures", {
+          configurable: true, enumerable: true,
+          get: () => (builtFixtures ??= makeFixtures(made, floors)),
+        });
+      }
       planned = { frame: made, floors };
     },
   };

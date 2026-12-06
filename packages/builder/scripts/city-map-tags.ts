@@ -51,12 +51,13 @@ export function heights(t: Tags, use: BuildingUse, areaUnits = 0, hasCourtyard =
 // Above-ground buildings that also declare underground levels (like Firenze SMN) are kept.
 export const underground = (t: Tags): boolean =>
   (t["location"] === "underground" && !((metres(t["building:levels"]) ?? 0) > 0)) || (Number.parseInt(t["layer"] ?? "0", 10) || 0) < 0;
+export const skipBuilding = (t: Tags): boolean => underground(t) || t["man_made"] === "stele" || t["memorial"] === "stele";
 export const isWater = (t: Tags): boolean => t["natural"] === "water" || t["waterway"] === "riverbank" || t["landuse"] === "basin";
 export function coverKind(t: Tags): CoverKind | null {
   if (t["building"] || isWater(t)) return null;
   if (t["man_made"] === "bridge") return "bridge";
   if (t["man_made"] === "pier") return "pier";
-  if (t["railway"] === "platform" || t["public_transport"] === "platform") return "platform";
+  if ((t["railway"] === "platform" || t["public_transport"] === "platform") && !underground(t)) return "platform";
   if (t["place"] === "square" || t["area:highway"] || (t["highway"] === "pedestrian" && t["area"] === "yes")) return "square";
   if (t["amenity"] === "parking" && (t["parking"] ?? "surface") === "surface") return "parking";
   if (t["leisure"] === "playground") return "playground";
@@ -73,9 +74,10 @@ export function wayKind(t: Tags): WayKind | null {
   const h = t["highway"] ?? "";
   if (/^(trunk|primary|secondary|tertiary)(_link)?$/.test(h)) return "main";
   if (["residential", "unclassified", "living_street"].includes(h)) return "street";
-  if (h === "service") return "service";
+  if (h === "service") return ["driveway", "parking_aisle", "emergency_access"].includes(t["service"] ?? "") ? null : "service";
   if (h === "pedestrian") return "pedestrian";
-  if (["footway", "path", "track", "bridleway"].includes(h)) return "footway";
+  if (["footway", "path", "track", "bridleway"].includes(h))
+    return ["sidewalk", "crossing", "traffic_island"].includes(t["footway"] ?? "") ? null : "footway";
   if (h === "steps") return "steps";
   if (h === "cycleway") return "cycleway";
   if (h === "busway") return "busway";

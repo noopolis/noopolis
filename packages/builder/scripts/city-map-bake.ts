@@ -11,7 +11,7 @@ import {
   BARRIER_KINDS, FURNITURE_KINDS, WAY_CYCLE_LANE, WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT,
   encodeRun, type CityMapFile, type RailKind, type StopKind,
 } from "../src/worlds/engines/street/layout/city-map-format.ts";
-import { buildingUse, coverKind, furnitureKind, heights, isWater, layered, metres, roofShape, stopKind, underground, wayKind, type Tags } from "./city-map-tags.ts";
+import { buildingUse, coverKind, furnitureKind, heights, isWater, layered, metres, roofShape, skipBuilding, stopKind, wayKind, type Tags } from "./city-map-tags.ts";
 import { centroid, clipLine, clipPolygon, convexHull, grow, pointInPolygon, signedArea, stitchRings, type P } from "./city-map-geometry.ts";
 
 interface LatLon { lat: number; lon: number }
@@ -55,7 +55,8 @@ function clipOutline(): P[] {
   if (clip === "extent") {
     const extent = areas.features.find((f) => f.properties.role === "extent");
     if (extent?.geometry.type !== "Polygon") throw Error("cities/" + id + " clips to its extent but areas.geo.json has none.");
-    return (extent.geometry.coordinates[0] ?? []).slice(0, -1).map(([lon, lat]) => projectLatLon(lat, lon));
+    const pts = (extent.geometry.coordinates[0] ?? []).slice(0, -1).map(([lon, lat]) => projectLatLon(lat, lon));
+    return signedArea(pts) > 0 ? pts : [...pts].reverse();
   }
   const ringWater = all.filter((e) => e.type === "way" && e.tags?.["waterway"] && clip.hull.waterways.includes(e.tags["name"] ?? ""));
   const extra: P[] = clip.hull.points.map(([lat, lon]) => projectLatLon(lat, lon));
@@ -88,8 +89,8 @@ encodeRun(outline, file.outline);
 
 // Buildings. An outline with parts (Simple 3D Buildings) is kept as an undrawn outline that carries the name, and
 // its parts draw it, so a church shows its tower and the station its halls.
-const parts = all.filter((e) => e.tags?.["building:part"] && e.tags["building:part"] !== "no" && closed(e) && !underground(e.tags));
-const shells = all.filter((e) => e.tags?.["building"] && e.tags["building"] !== "no" && (!e.tags["building:part"] || e.tags["building:part"] === "no") && !underground(e.tags));
+const parts = all.filter((e) => e.tags?.["building:part"] && e.tags["building:part"] !== "no" && closed(e) && !skipBuilding(e.tags));
+const shells = all.filter((e) => e.tags?.["building"] && e.tags["building"] !== "no" && (!e.tags["building:part"] || e.tags["building:part"] === "no" || e.type === "relation") && !skipBuilding(e.tags));
 // Named bridges that carry unnamed buildings (like Ponte Vecchio's shops) become the outline owning those buildings.
 const bridgeShells: Element[] = [];
 const bridgeOwned = new Map<Element, Element>();
@@ -231,8 +232,8 @@ for (const e of all) {
   if (pruneSidewalks && kind === "footway" && (t["footway"] === "sidewalk" || t["footway"] === "crossing")) continue;
   const oneway = t["oneway"] === "yes" || t["oneway"] === "-1" || t["junction"] === "roundabout";
   const sidewalk = t["sidewalk"] ?? t["sidewalk:both"] ?? "";
-  const sides = (["both", "left"].includes(sidewalk) || t["sidewalk:left"] === "yes" ? WAY_SIDEWALK_LEFT : 0) |
-    (["both", "right"].includes(sidewalk) || t["sidewalk:right"] === "yes" ? WAY_SIDEWALK_RIGHT : 0);
+  const sides = (["both", "left", "separate"].includes(sidewalk) || ["yes", "separate"].includes(t["sidewalk:left"] ?? "") ? WAY_SIDEWALK_LEFT : 0) |
+    (["both", "right", "separate"].includes(sidewalk) || ["yes", "separate"].includes(t["sidewalk:right"] ?? "") ? WAY_SIDEWALK_RIGHT : 0);
   const cycleLane = /lane|track/.test(t["cycleway"] ?? t["cycleway:both"] ?? t["cycleway:right"] ?? t["cycleway:left"] ?? "") ? WAY_CYCLE_LANE : 0;
   const flags = (t["bridge"] && t["bridge"] !== "no" ? WAY_BRIDGE : 0) | (t["tunnel"] === "building_passage" || t["covered"] === "yes" ? WAY_PASSAGE :
     t["tunnel"] && t["tunnel"] !== "no" ? WAY_TUNNEL : 0) | (oneway ? WAY_ONEWAY : 0) | sides | cycleLane;
