@@ -147,7 +147,9 @@ void main(){
   if(style>3.5&&style<4.5)day=vec3(.1,.09,.12);
   vec3 glow=lit?warm:vec3(0.);
   if(style>3.5&&style<4.5)glow*=.55;
-  if(redLit){day=mix(day,lightAccent*.55,.5);glow=lightAccent;}
+  // Accent windows keep Amsterdam's exact reds and tint them by the city's accent.
+  vec3 tint=lightAccent/vec3(1.,.07,.16);
+  if(redLit){day=mix(day,vec3(.55,.05,.1)*tint,.5);glow=vec3(1.,.08,.2)*tint;}
   vec3 glass=mix(day*daylightGain,glow,lit||redLit?nightGlow:0.);
   vec3 trim=(house?vec3(.86,.84,.78):vec3(.32,.31,.3))*shade*daylightGain;
   if(door)glass=vec3(.16,.2,.15)*shade*daylightGain;
@@ -172,7 +174,7 @@ void main(){
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
   // The street lamps and red windows below light the wall's foot.
   vec3 base=wall+albedo*lampLight(lightAt(point))*nightGlow;
-  if(redLit)base+=lightAccent*.7*nightGlow*.45*(1.-smoothstep(0.,ground,y));
+  if(redLit)base+=vec3(.7,.04,.12)*tint*nightGlow*.45*(1.-smoothstep(0.,ground,y));
   vec3 detail=base;
   if(house)detail=mix(detail,trim,span(up,roof-.14,roof+1.,wy)*fine);
   detail=mix(detail,trim,max(sill,outer)*fine);
