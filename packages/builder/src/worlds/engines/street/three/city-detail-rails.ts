@@ -106,20 +106,59 @@ function tram(sink: BackdropSink, index: DetailIndex, n: number, segments: reado
     }
 }
 
+function subdivideRampSegments(
+  line: Line,
+  segments: readonly number[],
+  yAt: (arc: number, p: Point2) => number,
+): { line: Line; segments: number[]; ys: number[] } {
+  const segSet = new Set(segments);
+  const points: Point2[] = [line.points[0]!], at: number[] = [line.at[0]!];
+  const ys: number[] = [yAt(line.at[0]!, line.points[0]!)], outSegments: number[] = [];
+  for (let i = 0; i + 1 < line.points.length; i++) {
+    const a = line.points[i]!, b = line.points[i + 1]!, arcA = line.at[i]!, arcB = line.at[i + 1]!;
+    if (!segSet.has(i)) { points.push(b); at.push(arcB); ys.push(yAt(arcB, b)); continue; }
+    const ya = ys[ys.length - 1]!, yb = yAt(arcB, b);
+    const ym = yAt((arcA + arcB) / 2, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+    const curved = Math.abs(ya - yb) > 0.02 || Math.abs(ym - (ya + yb) / 2) > 0.02;
+    const cuts = curved ? Math.max(1, Math.ceil((arcB - arcA) / 8)) : 1;
+    for (let c = 1; c <= cuts; c++) {
+      const t = c / cuts;
+      const p: Point2 = c === cuts ? b : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      const arc = arcA + (arcB - arcA) * t;
+      outSegments.push(points.length - 1);
+      points.push(p);
+      at.push(arc);
+      ys.push(c === cuts ? yb : yAt(arc, p));
+    }
+  }
+  return { line: { points, at }, segments: outSegments, ys };
+}
+
 function elevatedRailway(sink: BackdropSink, index: DetailIndex, n: number, segments: readonly number[]): void {
-  const elev = cityRailElevation(index.map);
-  const rail = index.rails[n]!, line = index.railLines[n]!;
-  const kept = segments.filter((i) => {
+  const elev = cityRailElevation(index.map), mapRi = index.railMapIndices[n]!;
+  const rail = index.rails[n]!, rawLine = index.railLines[n]!, isRamp = elev.isRampRail(mapRi);
+  const yAt = (arc: number, p: Point2): number => elev.railYAtArc(mapRi, arc, p[0], p[1]);
+  const sub = isRamp
+    ? subdivideRampSegments(rawLine, segments, yAt)
+    : { line: rawLine, segments, ys: rawLine.points.map((p, i) => yAt(rawLine.at[i]!, p)) };
+  const { line, ys } = sub;
+  const kept = sub.segments.filter((i) => {
     const a = line.points[i]!, b = line.points[i + 1]!;
     return !elev.inLandmarkDeck((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
   });
   if (!kept.length) return;
-  const ys = line.points.map(([x, z]) => elev.elevatedYAt(x, z));
-  const top = ribbonEdges(line.points, metres(1.7));
+  const top = ribbonEdges(line.points, metres(1.7)), foot = isRamp ? ribbonEdges(line.points, metres(2.8)) : undefined;
   for (const i of kept) {
     const ya = ys[i]!, yb = ys[i + 1]!;
     for (const [t0, t1, k] of pieces(line.at, i, 2)) {
       slopedStrip(sink, top[0], top[1], i, t0, t1, ya - BALLAST_DROP, yb - BALLAST_DROP, jitter(BALLAST, hashOf(n * 31 + k), 0.05));
+    }
+    if (foot && ya <= TRACK_Y + 0.02 && yb <= TRACK_Y + 0.02) {
+      for (const side of [0, 1] as const) {
+        const a = top[side][i]!, b = top[side][i + 1]!, c = foot[side][i + 1]!, d = foot[side][i]!;
+        sink.quad([a[0], BALLAST_TOP, a[1]], [b[0], BALLAST_TOP, b[1]], [c[0], GROUND_Y + 0.004, c[1]], [d[0], GROUND_Y + 0.004, d[1]],
+          BALLAST, side ? 0.8 : 0.9);
+      }
     }
   }
   const sleeper = rail.flags & WAY_SIDING ? TIMBER : SLEEPER, across = metres(1.3), thick = metres(0.13);
@@ -154,10 +193,15 @@ function elevatedRailway(sink: BackdropSink, index: DetailIndex, n: number, segm
 }
 
 function railway(sink: BackdropSink, index: DetailIndex, n: number, segments: readonly number[]): void {
-  const elev = cityRailElevation(index.map);
-  if (elev.isElevatedRail(index.railMapIndices[n]!)) {
-    elevatedRailway(sink, index, n, segments);
-    return;
+  const elev = cityRailElevation(index.map), mapRi = index.railMapIndices[n]!;
+  if (elev.isElevatedRail(mapRi)) {
+    const line = index.railLines[n]!;
+    const allGround = elev.isRampRail(mapRi) && segments.every((i) => {
+      const a = line.points[i]!, b = line.points[i + 1]!, arcA = line.at[i]!, arcB = line.at[i + 1]!;
+      return elev.railYAtArc(mapRi, arcA, a[0], a[1]) <= TRACK_Y + 0.01 && elev.railYAtArc(mapRi, arcB, b[0], b[1]) <= TRACK_Y + 0.01
+        && elev.railYAtArc(mapRi, (arcA + arcB) / 2, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2) <= TRACK_Y + 0.01;
+    });
+    if (!allGround) { elevatedRailway(sink, index, n, segments); return; }
   }
   const rail = index.rails[n]!, line = index.railLines[n]!, bridge = !!(rail.flags & WAY_BRIDGE);
   const top = ribbonEdges(line.points, metres(1.7)), foot = ribbonEdges(line.points, metres(2.8));
@@ -286,7 +330,7 @@ function platform(sink: BackdropSink, index: DetailIndex, cover: MapCover): void
   }
 }
 
-interface TunnelPortal {
+export interface TunnelPortal {
   at: Point2;
   yaw: number;
   y: number;
@@ -294,30 +338,31 @@ interface TunnelPortal {
 
 const portalCache = new WeakMap<CityMap, readonly TunnelPortal[]>();
 
-function tunnelPortals(map: CityMap): readonly TunnelPortal[] {
+export function tunnelPortals(map: CityMap): readonly TunnelPortal[] {
   const cached = portalCache.get(map);
   if (cached) return cached;
   const tunEnds: { kind: string; at: Point2 }[] = [];
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (const r of map.rails) {
     if (!(r.flags & WAY_TUNNEL) || r.points.length < 2) continue;
-    tunEnds.push({ kind: r.kind, at: r.points[0]! }, { kind: r.kind, at: r.points[r.points.length - 1]! });
+    for (const at of [r.points[0]!, r.points[r.points.length - 1]!]) {
+      tunEnds.push({ kind: r.kind, at });
+      if (at[0] < minX) minX = at[0]; if (at[0] > maxX) maxX = at[0];
+      if (at[1] < minZ) minZ = at[1]; if (at[1] > maxZ) maxZ = at[1];
+    }
   }
-  if (!tunEnds.length) {
-    portalCache.set(map, []);
-    return [];
-  }
-  const elev = cityRailElevation(map);
-  const portals: TunnelPortal[] = [];
+  if (!tunEnds.length) { portalCache.set(map, []); return []; }
+  const elev = cityRailElevation(map), portals: TunnelPortal[] = [];
   for (let ri = 0; ri < map.rails.length; ri++) {
     const r = map.rails[ri]!;
     if ((r.flags & WAY_TUNNEL) || r.kind === "metro" || r.points.length < 2) continue;
     const ends: [Point2, Point2][] = [[r.points[0]!, r.points[1]!], [r.points[r.points.length - 1]!, r.points[r.points.length - 2]!]];
     for (const [end, prev] of ends) {
-      if (!tunEnds.some((t) => t.kind === r.kind && Math.hypot(t.at[0] - end[0], t.at[1] - end[1]) < 1.5)) continue;
+      if (end[0] < minX - 1.5 || end[0] > maxX + 1.5 || end[1] < minZ - 1.5 || end[1] > maxZ + 1.5) continue;
+      if (!tunEnds.some((t) => t.kind === r.kind && Math.abs(t.at[0] - end[0]) < 1.5 && Math.abs(t.at[1] - end[1]) < 1.5
+        && Math.hypot(t.at[0] - end[0], t.at[1] - end[1]) < 1.5)) continue;
       if (portals.some((p) => Math.hypot(p.at[0] - end[0], p.at[1] - end[1]) < 2.2)) continue;
-      const yaw = Math.atan2(end[1] - prev[1], end[0] - prev[0]);
-      const y = r.kind === "rail" ? elev.railYAt(ri, end[0], end[1]) : WAY_Y;
-      portals.push({ at: end, yaw, y });
+      portals.push({ at: end, yaw: Math.atan2(end[1] - prev[1], end[0] - prev[0]), y: r.kind === "rail" ? elev.railYAt(ri, end[0], end[1]) : WAY_Y });
     }
   }
   portalCache.set(map, portals);
