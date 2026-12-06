@@ -165,8 +165,8 @@ test("Tour Eiffel lift capacity holds at 12 riders per ride so a 13th rider wait
   const visitorIds = new Set(visitors.map((p) => p.id));
   const maxAccess = Math.max(...visitors.map((p) => accessByFrom.get(p.teamIds[0]!)!));
   const cycleTicks = 44;
-  // Align arrivals into the same 44-tick away phase so all 13 reach the lobby before the next cab.
-  const targetTick = Math.ceil((maxAccess + 10) / cycleTicks) * cycleTicks + 16;
+  // Align arrivals into [+13, +24] of the 44-tick away phase (cab leaves at +2, next boards at +44).
+  const targetTick = Math.ceil((maxAccess + 20) / cycleTicks) * cycleTicks + 24;
   const fmt = (m: number) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
   project.liveSession = { ...project.liveSession, startMinute: 540 };
   for (const person of project.people) {
@@ -174,7 +174,7 @@ test("Tour Eiffel lift capacity holds at 12 riders per ride so a 13th rider wait
       person.trips = [];
       continue;
     }
-    const depMin = 540 + Math.round((targetTick - accessByFrom.get(person.teamIds[0]!)!) / 12);
+    const depMin = 540 + Math.floor((targetTick - accessByFrom.get(person.teamIds[0]!)!) / 12);
     person.trips = [{ id: "visit-" + person.id, from: person.teamIds[0]!, to: "tour-eiffel", departure: fmt(depMin), mode: "Walk", minutes: 25, channels: ["Neighborhood noticeboard"] }];
   }
   const session = createSession(sessionInput(compileProject(project, liveSessionFiles)));
