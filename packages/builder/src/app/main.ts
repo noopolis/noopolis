@@ -3,7 +3,7 @@ import { entity, isPerson, prepareExample, type Society } from "@noopolis/model"
 import { applyTheme, readTheme } from "../ui/index.ts";
 import { setPreferenceStorage } from "../worlds/contract/index.ts";
 import { blankProject } from "../simulation/catalog/index.ts";
-import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
+import { draftKey, folderDismissed, folderRead, folderWrite, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
 import {
   bindNavigation, loadWorlds, openUrl, pageUrl, projectForUrl, syncPlace, visitScene, yieldToPage, type BuilderPage, type ViewState,
@@ -102,6 +102,7 @@ function select(id: string, reveal = false, showInspector = true, keepScene = fa
   const hadActivity = !!ui.sessionActivityOpen || (!!ui.inspectorOpen && !!ui.returnSessionActivity);
   ui.shelf = false;
   ui.sessionActivityOpen = false;
+  ui.liveRunOpen = false;
   if (showInspector) ui.returnSessionActivity = hadActivity;
   if (ui.worldBuilderOpen) {
     ui.worldBuilderOpen = false;
@@ -135,6 +136,7 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
       ui.inspectorOpen = false;
       ui.mobileInspector = false;
       ui.shelf = false;
+      ui.liveRunOpen = false;
       if (ui.worldBuilderOpen) {
         ui.worldBuilderOpen = false;
         syncBuilderUrl(false);
@@ -156,12 +158,45 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
       ui.shelf = false;
       ui.sessionActivityOpen = false;
       ui.returnSessionActivity = false;
+      ui.liveRunOpen = false;
       ui.selected = null;
       ui.worldBuilderOpen = true;
     } else {
       ui.worldBuilderOpen = false;
     }
     if (changed) notifyWorldMode(open);
+    render(true);
+  },
+  setLiveRun: (open: boolean) => {
+    if (open) {
+      ui.inspectorOpen = false;
+      ui.mobileInspector = false;
+      ui.shelf = false;
+      ui.sessionActivityOpen = false;
+      ui.returnSessionActivity = false;
+      if (ui.worldBuilderOpen) {
+        ui.worldBuilderOpen = false;
+        syncBuilderUrl(false);
+        notifyWorldMode(false);
+      }
+      ui.liveRunOpen = true;
+    } else {
+      ui.liveRunOpen = false;
+    }
+    render(true);
+  },
+  saveLiveRunProject: async (project: Society) => {
+    projects.writeChanges(project, true, false, true);
+    const folder = session.folderState;
+    if (!folder) {
+      render(true);
+      return;
+    }
+    const result = await folderWrite(folder, project);
+    session.folderState = result;
+    ui.folder = result;
+    ui.dirty = false;
+    localStorage.removeItem(draftKey(result));
     render(true);
   },
   toast,

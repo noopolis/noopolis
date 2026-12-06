@@ -4,7 +4,7 @@ import { entity, isPerson, kind, sceneHash, setBehavior, setToolContext, type So
 import { toggleTheme } from "../ui/index.ts";
 import { behaviors } from "../worlds/contract/index.ts";
 import { availableProjectName, portableItems, projectFromTemplate, projectTemplates } from "../simulation/catalog/index.ts";
-import { restoreFolder } from "../simulation/export/index.ts";
+import { hasLocalLauncher, restoreFolder } from "../simulation/export/index.ts";
 import { installWorldPackage, removeTransportPackage } from "../simulation/world/index.ts";
 import { togglePalette } from "../workbench/editor/index.ts";
 import { chooseWardPreset, showStarter } from "../workbench/home/index.ts";
@@ -139,12 +139,36 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         toast((behaviors.choices.find(([ref]) => ref === id)?.[1] ?? "Default behavior") + " now runs " + project.name + ".");
         break;
       }
+      case "live-run": {
+        if (!ui.folder || !hasLocalLauncher()) break;
+        const open = !ui.liveRunOpen;
+        if (open) {
+          const wasEditing = !!ui.worldBuilderOpen;
+          Object.assign(ui, {
+            shelf: false,
+            sessionActivityOpen: false,
+            returnSessionActivity: false,
+            inspectorOpen: false,
+            mobileInspector: false,
+            worldBuilderOpen: false,
+            liveRunOpen: true,
+          });
+          if (wasEditing) {
+            window.dispatchEvent(new CustomEvent("noopolis:world-mode", { detail: { mode: "live" } }));
+            window.dispatchEvent(new CustomEvent("noopolis:live-playback", { detail: { action: "resume-from-edit" } }));
+          }
+        } else {
+          ui.liveRunOpen = false;
+        }
+        render(true);
+        break;
+      }
       case "world-mode":
       case "world-builder": {
         const open = name === "world-mode" ? id === "edit" : !ui.worldBuilderOpen;
         if (open === !!ui.worldBuilderOpen) break;
         if (open) {
-          Object.assign(ui, { shelf: false, sessionActivityOpen: false, returnSessionActivity: false, inspectorOpen: false, mobileInspector: false, worldBuilderOpen: true });
+          Object.assign(ui, { shelf: false, sessionActivityOpen: false, returnSessionActivity: false, inspectorOpen: false, mobileInspector: false, liveRunOpen: false, worldBuilderOpen: true });
         } else {
           ui.worldBuilderOpen = false;
         }
@@ -162,6 +186,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
           sessionActivityOpen: restoreActivity,
           returnSessionActivity: false,
           worldBuilderOpen: false,
+          liveRunOpen: false,
         });
         if (wasEditing) {
           window.dispatchEvent(new CustomEvent("noopolis:world-mode", { detail: { mode: "live" } }));
@@ -222,6 +247,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         ui.sessionActivityOpen = false;
         ui.returnSessionActivity = false;
         ui.worldBuilderOpen = false;
+        ui.liveRunOpen = false;
         return togglePalette(name, id, options.assetTarget === undefined ? {} : { assetTarget: options.assetTarget }, ui, app, render);
       case "access": {
         const project = current(), agent = entity(project, ui.selected);

@@ -35,3 +35,10 @@ export {
   type MentionResolver,
 } from "./feed-mentions.ts";
 export { FeedText, type FeedTextProps } from "./FeedText.tsx";
+export {
+  formatSimClock,
+  getSessionStats,
+  recordSessionFrame,
+  subscribeSessionStats,
+  type BrowserSessionStats,
+} from "./live-session-stats.ts";

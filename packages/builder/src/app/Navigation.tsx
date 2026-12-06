@@ -1,6 +1,7 @@
 // The shell chrome every page shares: the page header with its project actions, and the workspace links.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
+import { hasLocalLauncher } from "../simulation/export/index.ts";
 import { isSummitReplay } from "../simulation/summit/index.ts";
 import { type IconName } from "../ui/index.ts";
 import { Action, Icon } from "../ui/components.ts";
@@ -118,6 +119,19 @@ export function TopBar({ project, ui, children }: TopBarProps): React.JSX.Elemen
         <div className="header-actions">
           {isSummitReplay(editing) && (
             <TopAction action="summit-replay" label="Open replay" icon="globe" className="replay-open" />
+          )}
+          {ui.folder && ui.page === "map" && hasLocalLauncher() && (
+            <button
+              type="button"
+              className={"button project-action live-run-toggle" + (ui.liveRunOpen ? " active" : "")}
+              data-action="live-run"
+              aria-pressed={!!ui.liveRunOpen}
+              aria-label="Live run"
+              title="Live run"
+            >
+              <span className="live-run-btn-dot" aria-hidden="true" />
+              <span>Live run</span>
+            </button>
           )}
           {ui.folder && (
             <TopAction
