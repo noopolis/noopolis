@@ -36,8 +36,8 @@ test("each city's skin and layout survive ZIP export and reuse; its looks come f
   const id = placeTemplate(outer, captureTemplate(world, rome));
   assert.deepEqual(axes(outer, id), ["roman-empire", "metropolis", "roman"]);
   assert.equal(sceneBranch(outer, id).people.length, sceneBranch(world, rome.id).people.length);
-  ostia.worldLayout = "berlin";
-  assert.throws(() => validateSociety(world), /invalid society design/, "a skin is no layout");
+  ostia.worldLayout = "atlantis";
+  assert.throws(() => validateSociety(world), /invalid society design/, "an unknown layout is refused");
 });
 
 test("project defaults and explicit skins survive reuse inside a larger world", () => {
