@@ -13,6 +13,7 @@ import { AxisCamera, towardViewer } from "./axis-camera.ts";
 import { createSurface, type GpuMemory } from "./surface.ts";
 import { AtmosphereDraws } from "./atmosphere-draws.ts";
 import { SkyDraws } from "./sky-draws.ts";
+import { SunShadowPass, type ShadowCaster } from "./sun-shadow-pass.ts";
 import { BodyDraws } from "./body-draws.ts";
 import { DotDraws } from "./dot-draws.ts";
 import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Span, TileDraw, Vertices } from "./scene-frame.ts";
@@ -55,16 +56,19 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const { renderer } = surface;
   // The frame's order is the draw order.
   renderer.sortObjects = false;
-  const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), materials = new SceneMaterials(sky.uniforms);
+  const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer);
+  const materials = new SceneMaterials({ ...sky.uniforms, ...sun.uniforms });
   const bodies = new BodyDraws(), dots = new DotDraws(), weather = new AtmosphereDraws();
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
   type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null];
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
+  const tileIds = new WeakMap<MapTile, number>();
+  let nextTileId = 1;
   let light: { map: LightMap; texture: DataTexture; rows: number } | null = null;
-  const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [];
+  const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [], casters: ShadowCaster[] = [];
   // Empty meshes, one per program, from warm() until use().
   const programs = new Scene(), empty = new BufferGeometry();
-  let usedMeshes = 0, usedLines = 0;
+  let usedMeshes = 0, usedLines = 0, castTraffic = false;
 
   const identity = new Matrix4(), lifted = new Matrix4();
   function emit(geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
@@ -154,8 +158,14 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const [plain, walls] = held, pick = (ranges: VertexRanges, count: number, spans: readonly Span[]): BufferGeometry[] =>
         ghost ? spans.map(([from, to]) => ranges.range(from, to - from)) : around(ranges, count, spans);
       const place = ghost ? lifted : identity;
-      for (const part of pick(plain, tile.flats, flats)) emit(part, flat, false, place);
-      if (walls) for (const part of pick(walls, tile.facades, facades)) emit(part, wall, false, place);
+      for (const part of pick(plain, tile.flats, flats)) {
+        emit(part, flat, false, place);
+        if (!ghost) casters.push({ geometry: part, instanced: false });
+      }
+      if (walls) for (const part of pick(walls, tile.facades, facades)) {
+        emit(part, wall, false, place);
+        if (!ghost) casters.push({ geometry: part, instanced: false });
+      }
     }
   }
   // The hovered district's wash blends over the ground, its line and every title draw solid; each title
@@ -207,6 +217,10 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         for (const part of instanced) emit(part, material);
       }
     }
+    if (alpha >= 1) {
+      for (const part of parts) casters.push({ geometry: part, instanced: false });
+      if (castTraffic) for (const part of instanced) casters.push({ geometry: part, instanced: true });
+    }
   }
 
   return {
@@ -221,11 +235,19 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       drawn.clear();
       tilesDrawn.clear();
       list.length = usedMeshes = usedLines = 0;
+      casters.length = 0;
+      castTraffic = sun.wantsTrafficCasters(frame.view, frame.lighting.sun);
+      let tileSig = 0;
       nightLight(frame.backdrop?.light);
       if (frame.backdrop) {
         for (const tile of frame.backdrop.released) dropTile(tile);
         backdropGround(frame.backdrop.tiles);
         backdropTiles(frame.backdrop.tiles);
+        for (const draw of frame.backdrop.tiles) {
+          let id = tileIds.get(draw.tile);
+          if (!id) tileIds.set(draw.tile, (id = nextTileId++));
+          tileSig = ((tileSig * 31 + id) + draw.flats.length * 7 + draw.facades.length * 13) | 0;
+        }
       }
       if (frame.base) layer(frame.base);
       if (frame.districts) districts(frame.districts);
@@ -235,6 +257,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (dotMesh) list.push(dotMesh);
       }
       for (const section of frame.layers) layer(section);
+      const casterSig = `${tileSig}:${casters.length}:${frame.base?.spans.length ?? 0}:${frame.layers.length}`;
+      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig);
       const ghosts = frame.backdrop?.ghosts;
       if (ghosts) {
         towardViewer(frame.view, GHOST_LIFT, lifted);
@@ -264,7 +288,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       surface.resize(width, height, ratio);
     },
     warm() {
-      for (const material of [materials.model(false, "solid"), materials.ground(), materials.facade(), ...sky.materials()])
+      for (const material of [materials.model(false, "solid"), materials.ground(), materials.facade(), ...sky.materials(), ...sun.materials()])
         programs.add(fresh(new Mesh(empty, material)));
       programs.add(dots.warmMesh());
       return renderer.compileAsync(programs, camera).then(() => {});
@@ -296,6 +320,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       dots.dispose();
       weather.dispose();
       sky.dispose();
+      sun.dispose();
       materials.dispose();
       programs.clear();
       empty.dispose();

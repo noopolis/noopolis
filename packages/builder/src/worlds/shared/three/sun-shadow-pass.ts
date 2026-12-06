@@ -1,0 +1,299 @@
+// View-fitted orthographic directional shadow map for Noopolis cities: renders buildings (flats, roofs, landmarks,
+// facades) and close-up moving bodies (robots, vehicles) into a WebGL 2 DepthTexture once per view/sun change,
+// sized by display quality tier (high: 2048 4-tap PCF + close bodies; medium: 1024 buildings; low: disabled).
+import {
+  Camera, ClampToEdgeWrapping, DataTexture, DepthTexture, DoubleSide, GLSL3, LessEqualDepth, Matrix4, Mesh, NearestFilter,
+  NoBlending, RawShaderMaterial, RGBAFormat, Scene, UnsignedByteType, UnsignedIntType, WebGLRenderTarget,
+  type BufferGeometry, type Material, type Texture, type WebGLRenderer,
+} from "three";
+import type { ShadowQuality } from "../../contract/quality.ts";
+import { screenToPlane, type AxisView, type Vec3 } from "../layout/scene-camera.ts";
+import type { SunLight } from "../layout/city-lighting.ts";
+import { qualityProfile } from "./quality.ts";
+import { robotMotionShader } from "./shader-chunks.ts";
+import { walkArmSwing, walkFootLift, walkLegSwing, walkStepBob } from "../layout/walk-gait.ts";
+
+export interface ShadowCaster {
+  geometry: BufferGeometry;
+  instanced: boolean;
+}
+
+const staticShadowVertex = `precision highp float;
+in vec3 position;
+uniform mat4 sunLightMatrix;
+uniform mat4 modelMatrix;
+void main(){
+  gl_Position=sunLightMatrix*modelMatrix*vec4(position,1.0);
+}`;
+
+const instancedShadowVertex = `precision highp float;
+in vec3 position;
+in vec4 itemAtScale;
+in vec3 itemTurnStep;
+in vec3 itemDeformation;
+uniform mat4 sunLightMatrix;
+${robotMotionShader}
+vec3 worldPoint(vec3 p){
+  p=robotMotionPoint(p,itemDeformation);
+  float s=itemTurnStep.z;
+  float armMask=step(.228,abs(p.z))*step(.36,p.y);
+  float legs=clamp((.44-p.y)/.36,0.,1.)*(1.-armMask);
+  float arms=armMask*clamp((.78-p.y)/.34,0.,1.);
+  float legSwing=legs*sign(p.z)*s;
+  float armSwing=-arms*sign(p.z)*s;
+  float bob=clamp((p.y-.32)/.14,0.,1.)*${walkStepBob}*abs(s);
+  p.xy+=vec2(${walkLegSwing}*legSwing+${walkArmSwing}*armSwing,${walkFootLift}*max(0.,legSwing)+bob);
+  vec2 t=itemTurnStep.xy;
+  return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
+}
+void main(){
+  gl_Position=sunLightMatrix*vec4(worldPoint(position),1.0);
+}`;
+
+const shadowFragment = `precision lowp float;
+out vec4 fragColor;
+void main(){
+  fragColor=vec4(0.0);
+}`;
+
+const TRAFFIC_SHADOW_MAX_ACROSS = 320;
+const SHADOW_MARGIN = 1.06;
+
+function shadowSize(tier: ShadowQuality): number {
+  return tier === "full" ? 2048 : tier === "medium" ? 1024 : 0;
+}
+
+function makeDepthMaterial(vertexShader: string, lightMatrix: { value: Matrix4 }): RawShaderMaterial {
+  return new RawShaderMaterial({
+    vertexShader,
+    fragmentShader: shadowFragment,
+    glslVersion: GLSL3,
+    uniforms: { sunLightMatrix: lightMatrix },
+    side: DoubleSide,
+    colorWrite: false,
+    depthWrite: true,
+    depthTest: true,
+    depthFunc: LessEqualDepth,
+    blending: NoBlending,
+    transparent: false,
+    polygonOffset: true,
+    polygonOffsetFactor: 1.5,
+    polygonOffsetUnits: 2.0,
+  });
+}
+
+function freshMesh(): Mesh {
+  const mesh = new Mesh();
+  mesh.frustumCulled = false;
+  mesh.matrixAutoUpdate = false;
+  return mesh;
+}
+
+export class SunShadowPass {
+  private readonly empty = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, RGBAFormat, UnsignedByteType);
+  private readonly lightMatrix = new Matrix4();
+  // Shared with all lit scene materials by reference.
+  readonly uniforms = {
+    sunShadowMap: { value: this.empty as Texture },
+    sunLightMatrix: { value: this.lightMatrix },
+    // x: mode (-1 legacy, 0 sun no shadow map, 1 sun + shadow map), y: 1/size, z: pcf (0/1), w: depthBias
+    sunShadowParams: { value: [-1, 0, 0, 0] },
+    sunDir: { value: [0, 1, 0] },
+    sunColor: { value: [0, 0, 0] },
+    sunAmbient: { value: [1, 1, 1] },
+    // x: shadowStrength, y: golden, z: blueHour, w: exposure
+    sunGrade: { value: [0, 0, 0, 1] },
+    sunSkyTint: { value: [0.25, 0.32, 0.45] },
+  };
+  private readonly renderer: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly camera = new Camera();
+  private readonly staticMaterial: RawShaderMaterial;
+  private readonly instancedMaterial: RawShaderMaterial;
+  private readonly pool: Mesh[] = [];
+  private target: WebGLRenderTarget | null = null;
+  private depthTexture: DepthTexture | null = null;
+  private mapSize = 0;
+  private lastKey = "";
+
+  constructor(renderer: WebGLRenderer) {
+    this.renderer = renderer;
+    this.empty.minFilter = NearestFilter;
+    this.empty.magFilter = NearestFilter;
+    this.staticMaterial = makeDepthMaterial(staticShadowVertex, this.uniforms.sunLightMatrix);
+    this.instancedMaterial = makeDepthMaterial(instancedShadowVertex, this.uniforms.sunLightMatrix);
+  }
+
+  /** Depth caster materials so `warm()` can compile them asynchronously during mount. */
+  materials(): readonly Material[] {
+    return [this.staticMaterial, this.instancedMaterial];
+  }
+
+  /** Whether close-up moving bodies (robots, vehicles) should be collected as shadow casters for this view. */
+  wantsTrafficCasters(view: AxisView, sun: SunLight | undefined): boolean {
+    if (!sun || sun.shadowStrength <= 0.01) return false;
+    const tier = qualityProfile().shadows;
+    return tier === "full" && view.w / Math.max(view.scale, 0.01) <= TRAFFIC_SHADOW_MAX_ACROSS;
+  }
+
+  /** Updates sun uniforms and renders the view-fitted depth shadow map when shadows are active. */
+  render(sun: SunLight | undefined, view: AxisView, reach: number, casters: readonly ShadowCaster[], casterSig: string): void {
+    const u = this.uniforms;
+    if (!sun) {
+      u.sunShadowParams.value[0] = -1;
+      u.sunShadowMap.value = this.empty;
+      return;
+    }
+    copy3(u.sunDir.value, sun.direction);
+    copy3(u.sunColor.value, sun.color);
+    copy3(u.sunAmbient.value, sun.ambient);
+    u.sunGrade.value[0] = sun.shadowStrength;
+    u.sunGrade.value[1] = sun.golden;
+    u.sunGrade.value[2] = sun.blueHour;
+    u.sunGrade.value[3] = sun.exposure;
+    copy3(u.sunSkyTint.value, sun.skyTint);
+
+    const tier = qualityProfile().shadows;
+    const size = shadowSize(tier);
+    if (!size || sun.shadowStrength <= 0.01 || !casters.length) {
+      u.sunShadowParams.value[0] = 0;
+      u.sunShadowMap.value = this.empty;
+      return;
+    }
+    this.ensureTarget(size);
+    const { bias, key: viewKey } = this.fitLightMatrix(view, reach, sun.shadowDirection, size);
+    u.sunShadowParams.value[0] = 1;
+    u.sunShadowParams.value[1] = 1 / size;
+    u.sunShadowParams.value[2] = tier === "full" ? 1 : 0;
+    u.sunShadowParams.value[3] = bias;
+    u.sunShadowMap.value = this.depthTexture!;
+
+    const hasInstanced = casters.some((c) => c.instanced);
+    const fullKey = `${size}|${viewKey}|${casterSig}`;
+    if (!hasInstanced && fullKey === this.lastKey) return;
+    this.lastKey = hasInstanced ? "" : fullKey;
+
+    this.scene.clear();
+    const list: Mesh[] = [];
+    for (let i = 0; i < casters.length; i++) {
+      const c = casters[i]!;
+      const mesh = (this.pool[i] ??= freshMesh());
+      mesh.geometry = c.geometry;
+      mesh.material = c.instanced ? this.instancedMaterial : this.staticMaterial;
+      list.push(mesh);
+    }
+    if (list.length) this.scene.add(...list);
+
+    const prevTarget = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(this.target);
+    this.renderer.clearDepth();
+    this.renderer.render(this.scene, this.camera);
+    this.renderer.setRenderTarget(prevTarget);
+  }
+
+  dispose(): void {
+    this.scene.clear();
+    this.pool.length = 0;
+    this.releaseTarget();
+    this.empty.dispose();
+    this.staticMaterial.dispose();
+    this.instancedMaterial.dispose();
+    this.uniforms.sunShadowMap.value = this.empty;
+  }
+
+  private ensureTarget(size: number): void {
+    if (this.target && this.mapSize === size) return;
+    this.releaseTarget();
+    const depthTexture = new DepthTexture(size, size, UnsignedIntType);
+    depthTexture.minFilter = NearestFilter;
+    depthTexture.magFilter = NearestFilter;
+    depthTexture.wrapS = ClampToEdgeWrapping;
+    depthTexture.wrapT = ClampToEdgeWrapping;
+    this.depthTexture = depthTexture;
+    this.target = new WebGLRenderTarget(size, size, {
+      depthBuffer: true,
+      stencilBuffer: false,
+      depthTexture,
+      minFilter: NearestFilter,
+      magFilter: NearestFilter,
+    });
+    this.mapSize = size;
+    this.lastKey = "";
+  }
+
+  private releaseTarget(): void {
+    this.depthTexture?.dispose();
+    this.target?.dispose();
+    this.depthTexture = null;
+    this.target = null;
+    this.mapSize = 0;
+    this.lastKey = "";
+  }
+
+  // Fits a square, texel-snapped orthographic frustum tightly around what is in view, extended up-sun for tall casters.
+  private fitLightMatrix(view: AxisView, reach: number, shadowDir: Vec3, mapSize: number): { bias: number; key: string } {
+    const lx = shadowDir[0], ly = Math.max(0.11, shadowDir[1]), lz = shadowDir[2];
+    const invLen = 1 / Math.hypot(lx, ly, lz);
+    const Lx = lx * invLen, Ly = ly * invLen, Lz = lz * invLen;
+    // Light right R = normalize(up x L), light up U = L x R.
+    const upX = 0, upY = Ly > 0.99 ? 0 : 1, upZ = Ly > 0.99 ? 1 : 0;
+    let rx = upY * Lz - upZ * Ly, ry = upZ * Lx - upX * Lz, rz = upX * Ly - upY * Lx;
+    const rLen = Math.hypot(rx, ry, rz) || 1;
+    rx /= rLen; ry /= rLen; rz /= rLen;
+    const ux = Ly * rz - Lz * ry, uy = Lz * rx - Lx * rz, uz = Lx * ry - Ly * rx;
+
+    const ceiling = Math.min(48, Math.max(14, reach * 0.05));
+    const [cx0, , cz0] = screenToPlane(view, view.w * 0.5, view.h * 0.5, 0);
+    const maxRadius = Math.min(reach * 1.4, (Math.max(view.w, view.h) / Math.max(view.scale, 0.01)) * 1.6);
+
+    let minR = Infinity, maxR = -Infinity, minU = Infinity, maxU = -Infinity, minL = Infinity, maxL = -Infinity;
+    const corners: readonly [number, number][] = [[0, 0], [view.w, 0], [view.w, view.h], [0, view.h]];
+    for (const [sx, sy] of corners) {
+      for (const py of [0, ceiling]) {
+        const [rawX, y, rawZ] = screenToPlane(view, sx, sy, py);
+        const dx = rawX - cx0, dz = rawZ - cz0, dist = Math.hypot(dx, dz);
+        const k = dist > maxRadius ? maxRadius / dist : 1;
+        const x = cx0 + dx * k, z = cz0 + dz * k;
+        const pr = x * rx + y * ry + z * rz;
+        const pu = x * ux + y * uy + z * uz;
+        const pl = x * Lx + y * Ly + z * Lz;
+        if (pr < minR) minR = pr;
+        if (pr > maxR) maxR = pr;
+        if (pu < minU) minU = pu;
+        if (pu > maxU) maxU = pu;
+        if (pl < minL) minL = pl;
+        if (pl > maxL) maxL = pl;
+      }
+    }
+
+    const span = Math.max(12, Math.max(maxR - minR, maxU - minU) * SHADOW_MARGIN);
+    const texel = span / mapSize;
+    const cx = Math.round(((minR + maxR) * 0.5) / texel) * texel;
+    const cy = Math.round(((minU + maxU) * 0.5) / texel) * texel;
+
+    // Extend near plane toward sun so tall buildings up-sun still cast shadows into the viewport.
+    const upSunExtend = Math.min(reach, ceiling / Ly + 36);
+    const nearL = maxL + upSunExtend;
+    const farL = minL - 12;
+    const depth = Math.max(24, nearL - farL);
+    const cz = (nearL + farL) * 0.5;
+
+    const sx = 2 / span, sy = 2 / span, sz = -2 / depth;
+    this.lightMatrix.set(
+      rx * sx, ry * sx, rz * sx, -cx * sx,
+      ux * sy, uy * sy, uz * sy, -cy * sy,
+      Lx * sz, Ly * sz, Lz * sz, -cz * sz,
+      0, 0, 0, 1,
+    );
+
+    const worldBias = Math.max(0.06, Math.min(0.6, texel * 0.9));
+    const key = `${Math.round(cx * 10)},${Math.round(cy * 10)},${Math.round(span * 10)},${Math.round(depth * 10)},${Lx.toFixed(4)},${Ly.toFixed(4)},${Lz.toFixed(4)}`;
+    return { bias: worldBias / depth, key };
+  }
+}
+
+function copy3(target: number[], src: Vec3): void {
+  target[0] = src[0];
+  target[1] = src[1];
+  target[2] = src[2];
+}

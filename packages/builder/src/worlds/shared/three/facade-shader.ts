@@ -6,6 +6,7 @@
 import { lamplight } from "../layout/scene-light.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
+import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 
 export const facadeFloats = 10;
 export const facadeLayout = [["position", 3], ["color", 3], ["facade", 4]] as const;
@@ -62,6 +63,7 @@ out vec3 face;
 flat out vec4 kind;
 flat out float shade;
 ${skyVertexChunk(true)}
+${sunVertexChunk()}
 void main(){
   float code=facade.w;
   float bay=${glsl(BAY_MIN)}+${glsl(BAY_STEP)}*mod(code,64.);code=floor(code/64.);
@@ -74,6 +76,7 @@ void main(){
   point=position;
   face=facade.xyz;
   skyVertex(position);
+  sunVertex(position);
   gl_Position=projectionMatrix*modelMatrix*vec4(position,1.);
 }`;
 
@@ -92,6 +95,7 @@ uniform float opacity;
 out vec4 fragColor;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
+${sunFragmentChunk()}
 const vec3 LAMP=vec3(${lamplight.map(glsl).join(",")});
 float rand(float a,float b,float c){
   uvec3 q=uvec3(max(vec3(a,b+64.,c+16.),0.));
@@ -105,7 +109,11 @@ void main(){
   float seed=kind.x,style=kind.y,bay=kind.w;
   bool red=kind.z>.5;
   float along=max(face.x,0.),up=face.y,roof=face.z;
-  vec3 color=wall;
+  vec3 rawN=cross(dFdx(point),dFdy(point));
+  float lenN=length(rawN);
+  vec3 N=lenN>1e-6?rawN/lenN:vec3(0.,1.,0.);
+  float shadowVis=1.;
+  vec3 color=sunShade(albedo,N,false,shadowVis);
   if(style<.5){
     vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),albedo*1.45,nightGlow):color+albedo*lampLight(lightAt(point))*nightGlow;
     fragColor=vec4(skyTint(outColor),opacity);return;
@@ -153,9 +161,14 @@ void main(){
   // Accent windows keep Amsterdam's exact reds and tint them by the city's accent.
   vec3 tint=lightAccent/vec3(1.,.07,.16);
   if(redLit){day=mix(day,vec3(.55,.05,.1)*tint,.5);glow=vec3(1.,.08,.2)*tint;}
-  vec3 glass=mix(day*daylightGain,glow,lit||redLit?nightGlow:0.);
-  vec3 trim=(house?vec3(.86,.84,.78):vec3(.32,.31,.3))*shade*daylightGain;
-  if(door)glass=vec3(.16,.2,.15)*shade*daylightGain;
+  float sunFace=max(dot(N,sunDir),0.);
+  vec3 dayGlass=sunShadeWith(day,sunFace,shadowVis);
+  if(sunShadowParams.x>=-0.5&&!door&&shadowVis>.05){
+    dayGlass+=sunColor*(.08+.18*sunGrade.y)*sunFace*shadowVis*(1.-nightGlow);
+  }
+  vec3 glass=mix(dayGlass,glow,lit||redLit?nightGlow:0.);
+  vec3 trim=sunShadeWith((house?vec3(.86,.84,.78):vec3(.32,.31,.3))*shade,sunFace,shadowVis);
+  if(door)glass=sunShadeWith(vec3(.16,.2,.15)*shade,sunFace,shadowVis);
   float f=.055;
   float outer=0.,pane=0.,sill=0.;
   if(shows){
@@ -176,14 +189,14 @@ void main(){
   float fine=(1.-smoothstep(.25,.6,wx))*(1.-smoothstep(.4,.9,wy)),cell=(1.-smoothstep(.4,.8,wx))*(1.-smoothstep(.9,1.4,wy));
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
   // The street lamps and red windows below light the wall's foot.
-  vec3 base=wall+albedo*lampLight(lightAt(point))*nightGlow;
+  vec3 base=color+albedo*lampLight(lightAt(point))*nightGlow;
   if(redLit)base+=vec3(.7,.04,.12)*tint*nightGlow*.45*(1.-smoothstep(0.,ground,y));
   vec3 detail=base;
   if(house)detail=mix(detail,trim,span(up,roof-.14,roof+1.,wy)*fine);
   detail=mix(detail,trim,max(sill,outer)*fine);
   detail=mix(detail,glass,mix(window,pane,fine));
   float cover=shows?2.*hw*(hi-lo)/(bay*h):0.;
-  vec3 mean=mix(day*daylightGain,redLit?glow:vec3(1.,.8,.5)*share*1.3,nightGlow);
+  vec3 mean=mix(dayGlass,redLit?glow:vec3(1.,.8,.5)*share*1.3,nightGlow);
   vec3 far=mix(base,mean,clamp(cover,0.,.6));
   fragColor=vec4(skyTint(mix(far,detail,cell)),opacity);
 }`;

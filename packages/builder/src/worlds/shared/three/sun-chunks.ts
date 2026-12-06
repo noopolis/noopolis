@@ -1,0 +1,94 @@
+// GLSL3 chunks for directional sunlight, view-fitted shadow maps, elevation-driven colour grading and water sun
+// reflections, shared by the scene, facade and ground shaders. Plain strings: no three.js import.
+
+export function sunVertexChunk(): string {
+  return `uniform highp mat4 sunLightMatrix;
+out highp vec4 sunShadowCoord;
+void sunVertex(vec3 worldPos){
+  sunShadowCoord=sunLightMatrix*vec4(worldPos,1.0);
+}`;
+}
+
+// sunShadowParams: x = mode (-1 legacy daylightGain, 0 sun active without shadow map, 1 sun + shadow map),
+//                  y = 1 / shadowMapSize, z = pcfMode (0 single tap, 1 4-tap rotated PCF), w = depth bias.
+// sunGrade: x = shadowStrength (0..1), y = golden (0..1), z = blueHour (0..1), w = exposure.
+export function sunFragmentChunk(): string {
+  return `uniform highp sampler2D sunShadowMap;
+uniform highp vec4 sunShadowParams;
+uniform highp vec3 sunDir;
+uniform vec3 sunColor;
+uniform vec3 sunAmbient;
+uniform vec4 sunGrade;
+uniform vec3 sunSkyTint;
+in highp vec4 sunShadowCoord;
+
+float sunShadowAt(float ndl){
+  if(sunShadowParams.x<0.5)return 1.0;
+  highp vec3 sc=sunShadowCoord.xyz*0.5+0.5;
+  if(sc.x<=0.002||sc.x>=0.998||sc.y<=0.002||sc.y>=0.998||sc.z<=0.0||sc.z>=1.0)return 1.0;
+  highp float bias=sunShadowParams.w*(0.45+1.4*(1.0-clamp(ndl,0.0,1.0)));
+  highp float ref=sc.z-bias;
+  if(sunShadowParams.z<0.5){
+    return ref>texture(sunShadowMap,sc.xy).r?0.0:1.0;
+  }
+  highp float t=sunShadowParams.y*1.25;
+  float vis=0.0;
+  vis+=ref>texture(sunShadowMap,sc.xy+vec2(-0.707*t,-0.707*t)).r?0.0:0.25;
+  vis+=ref>texture(sunShadowMap,sc.xy+vec2( 0.707*t,-0.354*t)).r?0.0:0.25;
+  vis+=ref>texture(sunShadowMap,sc.xy+vec2(-0.354*t, 0.707*t)).r?0.0:0.25;
+  vis+=ref>texture(sunShadowMap,sc.xy+vec2( 0.707*t, 0.707*t)).r?0.0:0.25;
+  return vis;
+}
+
+vec3 sunToneGrade(vec3 c){
+  // Subtle elevation-driven colour grading: warm golden highlights, cool blue-hour shadows, gentle shoulder rolloff.
+  float lum=dot(c,vec3(0.299,0.587,0.114));
+  vec3 warm=vec3(1.045,0.995,0.935);
+  vec3 cool=vec3(0.93,0.97,1.07);
+  c*=mix(vec3(1.0),warm,sunGrade.y*smoothstep(0.18,0.85,lum));
+  c*=mix(vec3(1.0),cool,sunGrade.z*(1.0-smoothstep(0.15,0.75,lum)));
+  // Soft highlight compression above 0.92 keeps sunlit brick and stone rich instead of clipping flat.
+  vec3 over=max(c-vec3(0.92),vec3(0.0));
+  return min(c,vec3(0.92))+over/(vec3(1.0)+over*1.4);
+}
+
+vec3 sunShadeWith(vec3 base,float ndl,float shadowVis){
+  if(sunShadowParams.x<-0.5)return base*daylightGain;
+  float litMask=mix(1.0,shadowVis,sunGrade.x);
+  vec3 light=sunAmbient+sunColor*(ndl*litMask);
+  return sunToneGrade(base*light*sunGrade.w);
+}
+
+vec3 sunShade(vec3 base,vec3 normal,bool isGround,out float shadowVis){
+  shadowVis=1.0;
+  if(sunShadowParams.x<-0.5)return base*daylightGain;
+  float ndl=isGround?clamp(sunDir.y*2.1+0.30,0.0,1.0):max(dot(normal,sunDir),0.0);
+  if(ndl>0.001&&sunGrade.x>0.001){
+    shadowVis=sunShadowAt(ndl);
+  }else if(ndl<=0.001){
+    shadowVis=0.0;
+  }
+  return sunShadeWith(base,ndl,shadowVis);
+}
+
+vec3 waterSunReflection(vec3 baseLit,float waveDx,float waveDz,vec2 away,float tilt,float shadowVis){
+  if(sunShadowParams.x<-0.5)return baseLit;
+  vec3 V=normalize(vec3(-away.x*cos(tilt),sin(tilt),-away.y*cos(tilt)));
+  vec3 Nw=normalize(vec3(waveDx*0.24,1.0,waveDz*0.24));
+  float ndv=max(dot(Nw,V),0.0);
+  float fresnel=pow(1.0-ndv,3.0);
+  // Subtle sky reflection on water, tinted warm at golden hour and cobalt at blue hour.
+  vec3 reflectedSky=mix(sunSkyTint,sunAmbient,0.35);
+  vec3 outCol=mix(baseLit,reflectedSky,fresnel*(0.24+0.18*sunGrade.y+0.14*sunGrade.z));
+  // Low-sun specular glitter path across rippled water, masked by building shadows on the water.
+  if(sunDir.y>0.005&&sunGrade.x>0.005){
+    vec3 H=normalize(V+sunDir);
+    float ndh=max(dot(Nw,H),0.0);
+    float lowBoost=1.0+1.6*sunGrade.y;
+    float sheen=pow(ndh,16.0)*0.32+pow(ndh,84.0)*0.95;
+    float litWater=mix(0.15,shadowVis,sunGrade.x);
+    outCol+=sunColor*sheen*lowBoost*litWater*(0.45+0.55*fresnel);
+  }
+  return sunToneGrade(outCol);
+}`;
+}

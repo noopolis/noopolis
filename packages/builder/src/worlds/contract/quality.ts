@@ -5,6 +5,8 @@
 export type QualityTier = "low" | "medium" | "high";
 export type QualityChoice = QualityTier | "auto";
 
+export type ShadowQuality = "none" | "medium" | "full";
+
 export interface QualityProfile {
   tier: QualityTier;
   // The device pixel ratio the world draws at, at most.
@@ -12,6 +14,8 @@ export interface QualityProfile {
   antialias: boolean;
   // Rain, snow, clouds and wind streaks.
   weather: boolean;
+  // Directional sun shadow map tier: full (2048 PCF + close bodies), medium (1024 buildings), none.
+  shadows: ShadowQuality;
   // Robots drawn as full bodies; the rest draw as their simpler figures.
   detailedRobots: number;
   // How far dynamic resolution may lower the pixel ratio when frames run long (auto only).
@@ -19,9 +23,9 @@ export interface QualityProfile {
 }
 
 export const qualityProfiles: Readonly<Record<QualityTier, QualityProfile>> = Object.freeze({
-  high: { tier: "high", maxPixelRatio: 2, antialias: true, weather: true, detailedRobots: Infinity, minScale: 0.6 },
-  medium: { tier: "medium", maxPixelRatio: 1.5, antialias: true, weather: true, detailedRobots: 64, minScale: 0.6 },
-  low: { tier: "low", maxPixelRatio: 1, antialias: false, weather: false, detailedRobots: 16, minScale: 0.5 },
+  high: { tier: "high", maxPixelRatio: 2, antialias: true, weather: true, shadows: "full", detailedRobots: Infinity, minScale: 0.6 },
+  medium: { tier: "medium", maxPixelRatio: 1.5, antialias: true, weather: true, shadows: "medium", detailedRobots: 64, minScale: 0.6 },
+  low: { tier: "low", maxPixelRatio: 1, antialias: false, weather: false, shadows: "none", detailedRobots: 16, minScale: 0.5 },
 });
 
 export const qualityChoices: readonly { id: QualityChoice; label: string }[] = [

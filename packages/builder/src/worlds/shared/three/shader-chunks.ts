@@ -1,8 +1,9 @@
-// GLSL and constants of the scene shader, shared with the software painter's lamps and weather so robots
-// move, lamps glow and weather blends the same way in both. Plain strings: no three.js import.
+// GLSL3 chunks and constants of the scene shader, shared with the software painter's lamps and weather so robots
+// move, lamps glow, sun lights and shadows fall, and weather blends consistently. Plain strings: no three.js import.
 
 import { lamplight, solidAlpha } from "../layout/scene-light.ts";
 import { lightChunk } from "./light-chunks.ts";
+import { sunFragmentChunk } from "./sun-chunks.ts";
 import { walkArmSwing, walkFootLift, walkLegSwing, walkStepBob } from "../layout/walk-gait.ts";
 
 // Model-space breathing, wrist and sleep motion of a robot body (robotMotionPoint in canvas2d, on the GPU).
@@ -27,10 +28,10 @@ vec3 robotMotionPoint(vec3 p, vec3 motion) {
 // The identity transforms are also used for the street and building assets.
 export const trafficInstanceFloats = 13;
 export const trafficAttributes = `
-attribute vec4 itemAtScale;
-attribute vec3 itemTurnStep;
-attribute vec3 itemInk;
-attribute vec3 itemDeformation;
+in vec4 itemAtScale;
+in vec3 itemTurnStep;
+in vec3 itemInk;
+in vec3 itemDeformation;
 uniform bool trafficPass;
 ${robotMotionShader}
 vec3 worldPoint(vec3 p) {
@@ -47,40 +48,52 @@ vec3 worldPoint(vec3 p) {
   return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
 }`;
 
-// A vertex colour: a negative red asks for the body's paint, a negative blue marks a lamp. A surface's own colour
-// (none for a lamp) goes on for the baked night light.
+// A vertex colour: a negative red asks for the body's paint, a negative blue marks a lamp (below -2.5 glows in its own colour).
+// Passes the unlit base albedo and lamp flag to the fragment shader for directional sun and night lighting.
 export const sceneInkShader = `
-uniform vec3 daylightGain;
-uniform float nightGlow;
-varying vec3 ink;
-varying vec3 inkBase;
+out vec3 inkBase;
+flat out float lampFlag;
 void sceneInk(vec3 color) {
   bool ownGlow=color.b<-2.5;
   float blue=ownGlow?-3.-color.b:(color.b<0.?-1.-color.b:color.b);
   vec3 base=trafficPass && color.r<0.?itemInk*(-color.r):vec3(color.rg,blue);
-  vec3 lamp=ownGlow?min(vec3(1.),base*1.15):vec3(${lamplight.map((x) => x.toFixed(3)).join(",")});
-  ink=mix(base*daylightGain,lamp,color.b<0.?nightGlow:0.);
-  inkBase=color.b<0.?vec3(0.):base;
+  inkBase=base;
+  lampFlag=ownGlow?2.:(color.b<0.?1.:0.);
 }`;
 
-// Pass 0 draws models at an opacity, lit at night by the baked lamps around them, pass 1 the solid weather and
-// pass 2 its blended particles.
-export const sceneFragmentShader = `precision mediump float;
-varying vec3 ink;
-varying vec3 inkBase;
-varying highp vec3 lightPoint;
-uniform highp float nightGlow;
-${skyFragmentChunk(false)}
-${lightChunk(false)}
+// Pass 0 draws models at an opacity, lit by directional sun with cast shadows and after dusk by baked lamps;
+// pass 1 draws solid weather and pass 2 its blended particles.
+export const sceneFragmentShader = `precision highp float;
+in vec3 inkBase;
+flat in float lampFlag;
+in vec3 lightPoint;
+uniform vec3 daylightGain;
+uniform float nightGlow;
+uniform float sunReceive;
+${skyFragmentChunk(true)}
+${lightChunk(true)}
+${sunFragmentChunk()}
 uniform float opacity;
 uniform int atmospherePass;
-varying float coverage;
+in float coverage;
+out vec4 fragColor;
+const vec3 LAMP_EMIT=vec3(${lamplight.map((x) => x.toFixed(3)).join(",")});
 void main(){
   if(atmospherePass==1 && coverage<${solidAlpha}) discard;
   if(atmospherePass==2 && (coverage<=0. || coverage>=${solidAlpha})) discard;
-  vec3 c=ink;
-  if(atmospherePass==0 && lightOn>0.) c+=inkBase*lampLight(lightAt(lightPoint))*nightGlow;
-  gl_FragColor=vec4(skyTint(c),atmospherePass==2 ? coverage : opacity);
+  if(atmospherePass!=0){
+    fragColor=vec4(skyTint(inkBase),atmospherePass==2 ? coverage : opacity);
+    return;
+  }
+  vec3 rawN=cross(dFdx(lightPoint),dFdy(lightPoint));
+  float lenN=length(rawN);
+  vec3 N=lenN>1e-6 ? rawN/lenN : vec3(0.,1.,0.);
+  float shadowVis=1.;
+  vec3 shaded=sunReceive>0.5 ? sunShade(inkBase,N,false,shadowVis) : inkBase*daylightGain;
+  vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
+  vec3 c=mix(shaded,emit,step(0.5,lampFlag)*nightGlow);
+  if(lampFlag<0.5 && lightOn>0.) c+=inkBase*lampLight(lightAt(lightPoint))*nightGlow;
+  fragColor=vec4(skyTint(c),opacity);
 }`;
 
 // The sky over a lit surface: moving cloud shadows (red of a texture on the ground, cast along the sun), wet darkening

@@ -5,6 +5,7 @@
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import type { SkyFrame } from "../layout/city-weather-sky.ts";
+import type { SunLight } from "../layout/city-lighting.ts";
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
 // for the body's paint (sceneInkShader). The same array object means the same model on the GPU.
@@ -75,6 +76,7 @@ export interface Atmosphere {
 export interface SceneLighting {
   gain: Vec3;
   glow: number;
+  sun?: SunLight | undefined;
 }
 
 // A street district's title: letters cast in their own local frame, placed by a column-major 4x4 matrix
