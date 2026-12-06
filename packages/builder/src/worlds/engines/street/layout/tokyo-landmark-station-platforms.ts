@@ -88,7 +88,7 @@ export function drawElevatedViaduct(s: CitySolids, map: CityMap, f: TokyoStation
   for (const edgeT of [TS_VIADUCT_T0 + 0.3, TS_VIADUCT_T1 - 0.3]) {
     stBox(s, f, deckMidS, VIADUCT_Y, edgeT, deckLenS, m(1.1), m(0.55), L.viaduct);
   }
-  for (let ps = TS_VIADUCT_S0 + 8; ps <= TS_VIADUCT_S1 - 8; ps += 18) {
+  for (let ps = TS_VIADUCT_S0 + 10; ps <= TS_VIADUCT_S1 - 10; ps += 24) {
     stBox(s, f, ps, SOFFIT_Y - m(0.95), deckMidT, m(1.2), m(0.95), deckLenT - 1.5, L.steelDark);
     for (const pt of [-42, -26, -10, 6, 22, 32]) {
       stBox(s, f, ps, GROUND_Y, pt, m(1.7), SOFFIT_Y - GROUND_Y, m(1.7), pt > 10 ? L.viaductArch : L.viaduct);
@@ -107,7 +107,7 @@ export function drawElevatedViaduct(s: CitySolids, map: CityMap, f: TokyoStation
     for (const tri of earClip(ring)) {
       s.face(tri.map(([x, z]): Point3 => [x, PLAT_TOP_Y, z]), L.platform, 0.98);
     }
-    for (const e of edgesOf(ring, 0.8)) {
+    for (const e of edgesOf(ring, 1.8)) {
       s.face([
         [e.a[0], VIADUCT_Y, e.a[1]], [e.b[0], VIADUCT_Y, e.b[1]],
         [e.b[0], PLAT_TOP_Y, e.b[1]], [e.a[0], PLAT_TOP_Y, e.a[1]],
@@ -138,7 +138,7 @@ export function drawElevatedViaduct(s: CitySolids, map: CityMap, f: TokyoStation
       const [ms, mt] = f.fromWorld((a[0] + c[0]) / 2, (a[1] + c[1]) / 2);
       if (ms < TS_VIADUCT_S0 || ms > TS_VIADUCT_S1 || mt < TS_VIADUCT_T0 || mt > TS_VIADUCT_T1) continue;
       const dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz);
-      if (len < 0.6) continue;
+      if (len < 1.8) continue;
       const nx = -dz / len, nz = dx / len;
       for (const side of [-1, 1]) {
         const ox = nx * halfGauge * side, oz = nz * halfGauge * side;

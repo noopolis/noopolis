@@ -81,18 +81,18 @@ function drawMarunouchiBuildingAndPlaza(s: CitySolids, f: TokyoStationFrame, rin
   walls(s, ring, GROUND_Y, EAVE_Y, L.brick);
   cap(s, ring, EAVE_Y, L.slate, 0.85);
   for (const e of edgesOf(ring)) {
-    if (e.length < 1.2) continue;
+    if (e.length < 2.2) continue;
     band(s, e, GROUND_Y, 0.62, 0.15, L.graniteDark);
     band(s, e, GROUND_Y + m(5.4), 0.26, 0.13, L.granite);
     band(s, e, GROUND_Y + m(11.4), 0.26, 0.13, L.granite);
     band(s, e, EAVE_Y - 0.34, 0.42, 0.24, L.granite);
-    if (e.length < 2.8) continue;
-    const count = Math.floor(e.length / 4.0);
+    if (e.length < 3.4) continue;
+    const count = Math.floor(e.length / 4.8);
     for (let k = 0; k < count; k++) {
       const pos = (k + 0.5) * e.length / count;
-      if (k % 2 === 0) pilaster(s, e, pos - 1.7, GROUND_Y + 0.62, EAVE_Y - GROUND_Y - 0.96, 0.26, 0.13, L.granite);
+      if (k % 2 === 0) pilaster(s, e, pos - 1.9, GROUND_Y + 0.62, EAVE_Y - GROUND_Y - 0.96, 0.26, 0.13, L.granite);
       opening(s, e, { at: pos, y: GROUND_Y + 0.88, width: 1.05, height: 1.48, head: "round", glass: illuminated(L.lit), frame: L.granite });
-      opening(s, e, { at: pos, y: GROUND_Y + m(6.2), width: 1.0, height: 1.38, head: "square", glass: L.glass, frame: L.granite });
+      opening(s, e, { at: pos, y: GROUND_Y + m(6.2), width: 1.0, height: 1.38, head: "square", glass: L.glass });
       opening(s, e, { at: pos, y: GROUND_Y + m(12.2), width: 0.94, height: 1.28, head: "square", glass: k % 2 ? illuminated(L.lit) : L.glass });
     }
   }
