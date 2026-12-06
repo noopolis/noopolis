@@ -25,6 +25,18 @@ export interface BakedTransitStop {
   dwellSeconds?: number | undefined;
 }
 
+export interface BakedTransitEntrance {
+  id: string;
+  /** Transfer hub / station name this entrance serves. */
+  name: string;
+  /** Primary rapid-transit mode served at this portal ("subway" or "train"). */
+  mode: "subway" | "train";
+  /** Scene coordinates [x, z] in CITY_UNIT, quantised to 1/MAP_QUANTUM. */
+  at: readonly number[];
+  /** Optional OSM entrance label / exit number. */
+  label?: string | undefined;
+}
+
 export interface BakedTransitLine {
   id: string;
   ref: string;
@@ -37,6 +49,8 @@ export interface BakedTransitLine {
   stops: BakedTransitStop[];
   /** Delta-coded [x, z] polyline along the real OSM tracks or streets (encodeRun format). */
   path: number[];
+  /** Optional per-vertex OSM layer (-1 tunnel, 0 surface, >= 1 bridge/viaduct) for mixed alignments. */
+  layers?: number[] | undefined;
   headway: BakedTransitHeadway;
   dwellSeconds: number;
   hours: { from: string; to: string };
@@ -52,6 +66,8 @@ export interface CityTransitFile {
   unit: number;
   origin: readonly number[];
   lines: BakedTransitLine[];
+  /** Optional real OSM underground station entrances (e.g. Metro / RER portals). */
+  entrances?: BakedTransitEntrance[] | undefined;
 }
 
 export interface DecodedTransitStop {
@@ -59,6 +75,14 @@ export interface DecodedTransitStop {
   name: string;
   at: [number, number];
   dwellSeconds?: number | undefined;
+}
+
+export interface DecodedTransitEntrance {
+  id: string;
+  name: string;
+  mode: "subway" | "train";
+  at: [number, number];
+  label?: string | undefined;
 }
 
 export interface DecodedTransitLine extends Omit<BakedTransitLine, "path" | "stops" | "mode"> {
@@ -71,6 +95,7 @@ export interface CityTransit {
   city: string;
   attribution: string;
   lines: DecodedTransitLine[];
+  entrances?: DecodedTransitEntrance[] | undefined;
 }
 
 export interface SessionTransitLineMeta {
@@ -91,6 +116,13 @@ export interface SessionTransitHubMeta {
 
 /** Decodes a baked CityTransitFile into scene-unit polylines. */
 export function decodeCityTransit(file: CityTransitFile): CityTransit {
+  const entrances: DecodedTransitEntrance[] | undefined = file.entrances?.map((e) => ({
+    id: e.id,
+    name: e.name,
+    mode: e.mode,
+    at: [e.at[0] ?? 0, e.at[1] ?? 0],
+    ...(e.label ? { label: e.label } : {}),
+  }));
   return {
     city: file.city,
     attribution: file.attribution,
@@ -111,5 +143,6 @@ export function decodeCityTransit(file: CityTransitFile): CityTransit {
         points: decodeRuns(line.path)[0] ?? stops.map((s) => s.at),
       };
     }),
+    ...(entrances?.length ? { entrances } : {}),
   };
 }

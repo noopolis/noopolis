@@ -21,6 +21,8 @@ export interface CityLineTimetable {
   speedKmh: number;
   capacity: number;
   vehicleModel: string;
+  /** Optional stop substring selecting a specific in-extent run when a route crosses the map twice. */
+  preferStop?: string;
 }
 
 export const CITY_TIMETABLES: Readonly<Record<string, readonly CityLineTimetable[]>> = {

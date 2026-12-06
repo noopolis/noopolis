@@ -91,19 +91,24 @@ export function segmentAllowed(
 }
 
 /** Stitches consecutive inter-stop segments back into a single polyline without duplicating junction points. */
-export const stitchSegments = (segments: readonly (readonly P[])[]): P[] =>
-  segments.reduce<P[]>((out, seg) => (out.push(...(out.length ? seg.slice(1) : seg)), out), []);
+export const stitchSegments = <T>(segments: readonly (readonly T[])[]): T[] =>
+  segments.reduce<T[]>((out, seg) => (out.push(...(out.length ? seg.slice(1) : seg)), out), []);
 
 export interface SplitRun<S> {
   stops: S[];
   snappedStops: P[];
   path: P[];
+  layers?: number[] | undefined;
 }
 
 /** Splits a traced stop run at every disallowed inter-stop segment and returns all contiguous runs with >= 2 stops. */
 export function splitTracedRun<S>(
   stops: readonly S[],
-  traced: { snappedStops: readonly P[]; segments: readonly (readonly P[])[] },
+  traced: {
+    snappedStops: readonly P[];
+    segments: readonly (readonly P[])[];
+    segmentLayers?: readonly (readonly number[])[] | undefined;
+  },
   spec: Pick<CityLineTimetable, "mode" | "underground">,
   ctx: TransitBakeContext,
 ): SplitRun<S>[] {
@@ -115,10 +120,12 @@ export function splitTracedRun<S>(
     if (count >= 2) {
       const subSnapped = traced.snappedStops.slice(start, i + 1);
       const subPath = stitchSegments(traced.segments.slice(start, i));
+      const subLayers = traced.segmentLayers ? stitchSegments(traced.segmentLayers.slice(start, i)) : undefined;
       out.push({
         stops: stops.slice(start, i + 1),
         snappedStops: subSnapped,
         path: subPath.length >= 2 ? subPath : subSnapped,
+        ...(subLayers && subLayers.length === subPath.length ? { layers: subLayers } : {}),
       });
     }
     start = i + 1;
