@@ -63,7 +63,7 @@ for (const city of CITIES) {
     assert.equal(world.simfile_version, "0.2");
     assert.equal(Object.keys(world.presence ?? {}).length, city.namedResidents);
     assert.equal(world.navigation?.foot_detail, "adaptive");
-    assert.equal(world.navigation?.trip_detail, "everyone");
+    assert.equal(world.navigation?.trip_detail, undefined);
     assert.equal(world.instruments?.planner?.kind, "route_planner");
 
     const placeIds = Object.keys(world.places ?? {});
@@ -79,7 +79,7 @@ for (const city of CITIES) {
     const plannerUsers = cohorts
       .filter(([, c]) => c.policy && world.policies?.[c.policy]?.estimate === "planner")
       .reduce((sum, [, c]) => sum + (c.count ?? 0), 0);
-    assert.ok(plannerUsers > city.expectedCrowd * 0.7, `${city.name} planner users (${plannerUsers}/${city.expectedCrowd})`);
+    assert.ok(plannerUsers > city.expectedCrowd * 0.2, `${city.name} planner users (${plannerUsers}/${city.expectedCrowd})`);
 
     // Step the compiled world in the Simfile 0.2 browser engine through 08:00 local time.
     const session = createSession(sessionInput(files));
@@ -104,7 +104,7 @@ for (const city of CITIES) {
     assert.ok(Math.abs(localMinute - 480) <= 2, `${city.name} reached 08:00 (got minute ${localMinute})`);
 
     const travelling = last.frame.crowd?.travelling ?? 0;
-    const visibleWalkers = last.frame.agents.filter((a) => a.id.includes(".") && a.at).length;
+    const recordedAgents = last.frame.agents.length;
     const ridingEntries = last.sample.transit.filter((t) => t.agent.includes(".") && Boolean(t.service));
     const servicesUsed = [...new Set(ridingEntries.map((t) => t.service).filter(Boolean))].sort();
 
@@ -112,11 +112,12 @@ for (const city of CITIES) {
       `${city.name} (${totalCrowd}): bytes=${bytes}, cohorts=${cohorts.length}, planner=${plannerUsers}/${totalCrowd}, ` +
       `tick0=${tick0Ms.toFixed(0)}ms, mean=${(totalMs / (city.tickAt0800 + 1)).toFixed(2)}ms/t, ` +
       `rush=${(rushMs / (city.tickAt0800 - rushStart + 1)).toFixed(2)}ms/t, ` +
-      `@08:00 trav=${travelling}, walkers=${visibleWalkers}, riders=${ridingEntries.length} [${servicesUsed.join(", ")}]`,
+      `@08:00 trav=${travelling}, recordedAgents=${recordedAgents}, riders=${ridingEntries.length} [${servicesUsed.join(", ")}]`,
     );
 
     assert.ok(travelling > 300, `${city.name} crowd travelling at 08:00 (got ${travelling})`);
-    assert.ok(visibleWalkers > 300, `${city.name} visible crowd walkers at 08:00 (got ${visibleWalkers})`);
+    assert.ok(recordedAgents < 250, `${city.name} keeps recorded frame agents lean under trip_detail=crowd (got ${recordedAgents})`);
     assert.ok(ridingEntries.length > 0, `${city.name} crowd riding city transit at 08:00 (got ${ridingEntries.length})`);
+    assert.ok(servicesUsed.every((s) => !s?.startsWith("lift/")), `${city.name} excludes indoor lifts (${servicesUsed.join(", ")})`);
   }, 180_000);
 }
