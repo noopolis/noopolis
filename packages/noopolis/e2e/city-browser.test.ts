@@ -110,12 +110,13 @@ test(
       "wheel keeps the same city canvas",
     );
     assert.equal(page.url(), originalUrl);
-    assert.equal(await page.locator(".city-pane").getAttribute("data-cutaway"), home.id);
-    assert.ok(Number(await page.locator(".city-pane").getAttribute("data-cut-depth")) > 0.95);
+    assert.ok(parseInt((await page.locator("[data-zoom]").textContent()) ?? "0") > 100);
+    assert.equal(await page.locator(".city-pane").getAttribute("data-cutaway"), "");
+    assert.equal(await page.locator(".city-pane").getAttribute("data-cut-depth"), "0");
     assert.equal(await text(), "3 homes · 1 school · 1 workplace · 9 residents");
-    assert.equal(await page.locator(".city-resident").count(), 4);
+    assert.equal(await page.locator(".city-resident").count(), 0);
     await wheelAtHome(125, 30);
-    assert.ok(Number(await page.locator(".city-pane").getAttribute("data-cut-depth")) < 0.1);
+    assert.equal(await page.locator(".city-pane").getAttribute("data-cut-depth"), "0");
     await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
     let picked = false;
     for (const dx of [0, -6, 6, -12, 12])
@@ -130,6 +131,9 @@ test(
       }
     assert.ok(picked, "picked real roof geometry independently of a label");
     await page.locator('[data-city-scope="home-anvil"]').waitFor();
+    assert.equal(await page.locator(".city-pane").getAttribute("data-cutaway"), home.id);
+    assert.ok(Number(await page.locator(".city-pane").getAttribute("data-cut-depth")) > 0.95);
+    assert.equal(await page.locator(".city-resident").count(), 4);
     assert.equal(await text(), "4 residents · 3 bedrooms · 1 floor");
     await page.locator(".city-room").first().waitFor({ state: "attached" });
     assert.equal(
@@ -143,13 +147,13 @@ test(
     const person = page.locator('.city-resident[data-orbit-id="' + child.id + '"]');
     await person.click();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), child.id);
-    await page.locator('.city-connections [data-city-go="lockside-school"]').click();
+    await page.locator('#inspector [data-action="select"][data-id="lockside-school"]').click();
     assert.equal(await page.locator(".city-pane").getAttribute("data-city-scope"), "lockside-school");
     await page.locator('[data-cutaway="lockside-school"] .city-resident.chosen').waitFor({ state: "attached" });
     assert.equal(await page.locator(".city-resident.chosen").getAttribute("data-orbit-id"), child.id);
     await page.getByRole("button", { name: "Floor plan", exact: true }).click();
     assert.equal(await space.getAttribute("data-mode"), "pan");
-    await page.locator('.city-connections [data-city-go="home-anvil"]').click();
+    await page.locator('#inspector [data-action="select"][data-id="home-anvil"]').click();
     await page.locator('[data-cutaway="home-anvil"] .city-resident.chosen').waitFor({ state: "attached" });
     assert.equal(await page.locator(".city-resident.chosen").getAttribute("data-orbit-id"), child.id);
     assert.equal(await space.getAttribute("data-mode"), "orbit");
@@ -183,7 +187,7 @@ test(
     await page.locator(".city-resident").first().click();
     await page.getByRole("button", { name: "Edit profile", exact: true }).click();
     await page.getByLabel("Household role").selectOption("child");
-    await page.getByRole("button", { name: "Save profile", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     assert.equal(await text(), "4 residents · 4 bedrooms · 2 floors");
     await page.reload();
     await page.locator(".city-pane").waitFor();
