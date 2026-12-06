@@ -76,12 +76,75 @@ export function homePlan(city: City, b: MapBuilding, grid: FootprintGrid, househ
   const typology = homeTypology(city, b, grid);
   if (!typology) return undefined;
   const bedrooms = household.filter(isBedroom);
+  if (typology.id === "gruenderzeit-altbau") return altbauFlats(typology, grid, b.index, bedrooms);
+  if (typology.id === "plattenbau-wbs70") return plattenbauFlats(typology, grid, b.index, bedrooms);
+  if (typology.id === "postwar-infill") return infillFlats(typology, grid, bedrooms);
   if (typology.program === "narrow-house") return narrowHouse(typology, grid, b.index, bedrooms);
   if (typology.program === "palazzo") return palazzoHome(typology, grid, b.index, bedrooms);
   if (typology.program === "tower-house") return towerHouse(typology, grid, b.index, bedrooms);
   if (typology.program === "row-house") return rowHouse(typology, grid, b.index, bedrooms);
   if (typology.program === "palazzina") return palazzinaFlats(typology, grid, b.index, bedrooms);
   return flats(typology, grid, b.index, bedrooms);
+}
+
+// Berlin Gruenderzeit Altbau (1850-1930): Vorderhaus Salon en suite with the signature Berliner Zimmer hinge room,
+// bedrooms facing street or Hinterhof, side-wing kitchen and bath, and a pitched Dachboden attic on tall blocks.
+function altbauFlats(typology: CityTypology, { storeys, cells }: FootprintGrid, seed: number, bedrooms: readonly StreetRoom[]): HomePlan {
+  const hinge = cells >= 5 && storeys >= 2;
+  const flat = (own: readonly StreetRoom[]): StreetRoom[] => {
+    const salon = dressed(room("living", "Salon"), { set: seed % 4 === 0 ? "front-piano" : "front" });
+    const berliner = hinge ? [dressed(room("living", "Berliner Zimmer"), { set: "dining", suite: true })] : [];
+    const beds = own.length ? own : cells >= 3 ? [room("bedroom", "Schlafzimmer")] : [];
+    return [salon, ...berliner, dressed(room("wc", "WC"), { closet: true }), ...beds,
+      ...cells >= 4 ? [dressed(room("bath", "Bad"), { closet: true })] : [],
+      dressed(room("kitchen", "Küche"), { set: "diner" })];
+  };
+  const rest = [...bedrooms], floors: StreetRoom[][] = [flat(rest.splice(0, Math.max(1, cells - (hinge ? 3 : 2))))];
+  while (rest.length && floors.length < storeys) floors.push([...rest.splice(0, cells), dressed(room("bath", "Bad"), { closet: true })]);
+  while (floors.length < storeys) {
+    const top = storeys >= 4 && floors.length === storeys - 1;
+    floors.push(top ? [dressed(room("attic", "Dachboden"), { set: seed % 3 === 0 ? "attic-studio" : "attic" })] : flat([]));
+  }
+  floors.at(-1)!.push(...rest);
+  return {
+    type: typology.id, floors, what: typology.what ?? "A Gründerzeit Altbau with Salon, Berliner Zimmer and Hinterhof",
+    spare: (_floor, slot) => slot % 2 ? dressed(room("living", "Arbeitszimmer"), { set: "study" }) : room("bedroom", "Schlafzimmer"),
+  };
+}
+
+// Berlin GDR Plattenbau WBS 70 (1960-1990): compact Diele, Wohnzimmer onto the loggia, prefabricated internal
+// Sanitaerzelle bath/WC, compact galley kitchen and Eltern-/Kinderzimmer on the 6 m structural grid.
+function plattenbauFlats(typology: CityTypology, { storeys, cells }: FootprintGrid, seed: number, bedrooms: readonly StreetRoom[]): HomePlan {
+  const flat = (own: readonly StreetRoom[]): StreetRoom[] => {
+    const beds = own.length ? own : cells >= 3 ? [room("bedroom", seed % 2 ? "Kinderzimmer" : "Schlafzimmer")] : [];
+    return [dressed(room("living", "Wohnzimmer"), { set: "front" }), dressed(room("bath", "Sanitärzelle"), { closet: true }),
+      ...beds, dressed(room("kitchen", "Küche"), { set: "galley" })];
+  };
+  const rest = [...bedrooms], floors: StreetRoom[][] = [flat(rest.splice(0, Math.max(1, cells - 2)))];
+  while (rest.length && floors.length < storeys) floors.push([...rest.splice(0, cells), dressed(room("bath", "Sanitärzelle"), { closet: true })]);
+  while (floors.length < storeys) floors.push(flat([]));
+  floors.at(-1)!.push(...rest);
+  return {
+    type: typology.id, floors, what: typology.what ?? "A WBS 70 Plattenbau flat with compact hall, loggia living room and wet cell",
+    spare: (_floor, slot) => slot % 2 ? room("bedroom", "Kinderzimmer") : room("storage", "Abstellkammer"),
+  };
+}
+
+// Berlin postwar / Kritische Rekonstruktion infill: bright open living room, integrated Wohnkueche, bath and bedrooms.
+function infillFlats(typology: CityTypology, { storeys, cells }: FootprintGrid, bedrooms: readonly StreetRoom[]): HomePlan {
+  const flat = (own: readonly StreetRoom[]): StreetRoom[] => {
+    const beds = own.length ? own : cells >= 3 ? [room("bedroom", "Schlafzimmer")] : [];
+    return [dressed(room("living", "Wohnzimmer"), { set: "front" }), dressed(room("wc", "WC"), { closet: true }), ...beds,
+      ...cells >= 3 ? [dressed(room("bath", "Bad"), { closet: true })] : [], dressed(room("kitchen", "Wohnküche"), { set: "diner" })];
+  };
+  const rest = [...bedrooms], floors: StreetRoom[][] = [flat(rest.splice(0, Math.max(1, cells - 2)))];
+  while (rest.length && floors.length < storeys) floors.push([...rest.splice(0, cells), dressed(room("bath", "Bad"), { closet: true })]);
+  while (floors.length < storeys) floors.push(flat([]));
+  floors.at(-1)!.push(...rest);
+  return {
+    type: typology.id, floors, what: typology.what ?? "A Mitte infill flat with open living-dining room and tiled bath",
+    spare: (_floor, slot) => slot % 2 ? dressed(room("living", "Arbeitszimmer"), { set: "study" }) : room("bedroom", "Gästezimmer"),
+  };
 }
 
 function narrowHouse(typology: CityTypology, { storeys, cells }: FootprintGrid, seed: number, bedrooms: readonly StreetRoom[]): HomePlan {
