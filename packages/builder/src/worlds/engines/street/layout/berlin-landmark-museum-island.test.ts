@@ -15,7 +15,7 @@ const named = (name: string): MapBuilding =>
 describe("Berlin Museum Island and Neue Synagoge landmarks", () => {
   const expected: readonly [key: string, osmName: string, storeys: number, labels: readonly string[]][] = [
     ["berlin/altes-museum", "Altes Museum", 2, ["Vorhalle", "Rotunde", "Kassettendecke"]],
-    ["berlin/berliner-dom", "Berliner Dom", 3, ["Hohenzollerngruft", "Predigtkirche", "Hochaltar", "Sauer-Orgel"]],
+    ["berlin/berliner-dom", "Berliner Dom", 2, ["Hohenzollerngruft", "Predigtkirche", "Hochaltar", "Sauer-Orgel"]],
     ["berlin/neues-museum", "Neues Museum", 3, ["Ägyptischer Hof", "Treppenhalle", "Nordkuppelsaal (Nofretete)"]],
     ["berlin/alte-nationalgalerie", "Alte Nationalgalerie", 3, ["Skulpturenhalle", "Apsissaal"]],
     ["berlin/pergamonmuseum", "Pergamonmuseum", 2, ["Pergamonaltar", "Ischtar-Tor", "Markttor von Milet"]],

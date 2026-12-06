@@ -21,7 +21,7 @@ export const BODE_MUSEUM_HEIGHT = metres(39.5);
 function drawBodeDome(m: CitySolids, cx: number, cz: number, r: number, baseY: number, topY: number, main: boolean): void {
   const drumTop = baseY + (topY - baseY) * 0.38;
   const domeTop = topY - (main ? metres(3.2) : metres(2.2));
-  const sides = main ? 16 : 12;
+  const sides = main ? 12 : 10;
   const drum = polygon(cx, cz, r, sides, Math.PI / sides);
   prism(m, drum, baseY, drumTop, P.sandstoneWarm, P.copperDark);
   for (const e of edgesOf(drum)) {
@@ -73,26 +73,26 @@ export function drawBodeMuseum(m: CitySolids, map: CityMap, b: MapBuilding): num
   for (const tri of earClip(keyhole(b.rings))) m.face(tri.map(([x, z]): Point3 => [x, cornice, z]), P.zinc, 0.9);
 
   // Neo-Baroque facade dressing: rusticated river plinth, paired giant pilasters, arched portals and cornice balustrade.
-  for (const e of edgesOf(outer, 0.9)) {
+  for (const e of edgesOf(outer, 2.2)) {
     band(m, e, plinth, 0.24, 0.16, P.sandstonePale);
     band(m, e, cornice - 0.32, 0.34, 0.26, P.sandstonePale);
     band(m, e, cornice + 0.04, metres(1.0), 0.16, P.sandstonePale);
-    if (e.length > metres(6)) {
+    if (e.length > metres(8)) {
       band(m, e, plinth + 0.15, 0.14, 0.14, illuminated(P.lampWarm, true));
     }
-    const bays = Math.max(1, Math.round(e.length / metres(4.4))), step = e.length / bays;
+    const bays = Math.max(1, Math.round(e.length / metres(5.6))), step = e.length / bays;
     for (let i = 0; i <= bays; i++) {
       pilaster(m, e, i * step, plinth, cornice - plinth - 0.32, 0.28, 0.12, P.sandstonePale);
     }
     for (let i = 0; i < bays; i++) {
       // Ground arched riverfront windows and tall rectangular piano-nobile museum windows.
       opening(m, e, {
-        at: (i + 0.5) * step, y: metres(0.9), width: Math.min(step * 0.48, metres(1.9)), height: metres(2.5), head: "round",
+        at: (i + 0.5) * step, y: metres(0.9), width: Math.min(step * 0.44, metres(1.9)), height: metres(2.5), head: "round",
         glass: illuminated(P.glass, i % 3 === 0), frame: P.sandstonePale,
       });
       opening(m, e, {
-        at: (i + 0.5) * step, y: metres(6.2), width: Math.min(step * 0.46, metres(2.0)), height: metres(5.6), head: "square",
-        glass: illuminated(P.glass, (i + 1) % 3 === 0), frame: P.sandstonePale, mullions: 1, transoms: 1,
+        at: (i + 0.5) * step, y: metres(6.2), width: Math.min(step * 0.44, metres(2.0)), height: metres(5.6), head: "square",
+        glass: illuminated(P.glass, (i + 1) % 3 === 0), frame: P.sandstonePale,
       });
     }
   }

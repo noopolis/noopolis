@@ -8,7 +8,6 @@ import type { MapBuilding } from "../layout/city-map-data.ts";
 import { typologyOf } from "../layout/city-map-homes.ts";
 import { cityById, type City } from "../layout/city-registry.ts";
 import { BERLIN_ROOF_SKIN, type CityRoofSkin } from "../layout/skin-berlin.ts";
-import type { PartyWalls } from "./city-backdrop-party.ts";
 import { rgb, wallLight, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
 
 /** A steep perimeter slope rising from `eave` to a flat top deck (`top`) behind it: Berliner Dach or hipped roof. */
@@ -184,43 +183,38 @@ interface RingEdge {
   inset: number;
 }
 
-function buildRingEdges<S extends { building: MapBuilding; top: number; group: number }>(
+function buildRingEdges(
   ring: readonly Point2[],
-  rings: readonly (readonly Point2[])[],
+  area: number,
   ri: number,
-  shell: S,
-  party: PartyWalls<S>,
-  tallest: (neighbour: S, at: Point2) => number,
+  coveredOuter: Uint8Array | undefined,
   platform: PlatformRoof,
 ): RingEdge[] {
   const edges: RingEdge[] = [];
   const baseInset = ri === 0 ? platform.inset : platform.inset * 0.52;
+  const sign = (area >= 0 ? 1 : -1) * (ri === 0 ? 1 : -1);
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
     const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
     const ux = length > 1e-6 ? dx / length : 1, uz = length > 1e-6 ? dz / length : 0;
-    const mid: Point2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    let nx = uz, nz = -ux;
-    if (inFootprint([mid[0] + nx * 0.05, mid[1] + nz * 0.05], rings)) [nx, nz] = [-nx, -nz];
-    // On outer edges, check whether a neighbour covers at least half the wall up to the eave.
-    let covered = 0;
-    if (ri === 0 && length > 1e-4) {
-      for (const s of party.stretches(shell, a, b, tallest, shell.group)) {
-        const peer = s.twin ?? s.neighbour;
-        if (!peer) continue;
-        const tMid = (s.from + s.to) / 2;
-        const pMid: Point2 = [a[0] + dx * tMid, a[1] + dz * tMid];
-        if (tallest(peer, pMid) >= platform.eave - 0.15) covered += s.to - s.from;
-      }
-    }
-    edges.push({ a, b, length, ux, uz, nx, nz, inset: covered >= 0.5 ? 0 : baseInset });
+    const nx = uz * sign, nz = -ux * sign;
+    const isCovered = ri === 0 && coveredOuter ? coveredOuter[i] === 1 : false;
+    edges.push({ a, b, length, ux, uz, nx, nz, inset: isCovered ? 0 : baseInset });
   }
   return edges;
 }
 
-function insetRing(edges: readonly RingEdge[], rings: readonly (readonly Point2[])[], ri: number, scale: number): Point2[] | null {
+function insetRing(
+  ring: readonly Point2[],
+  edges: readonly RingEdge[],
+  origArea: number,
+  rings: readonly (readonly Point2[])[],
+  ri: number,
+  scale: number,
+): Point2[] | null {
   const n = edges.length;
   if (n < 3) return null;
+  const checkInside = rings.length > 1 || n > 4;
   const out: Point2[] = [];
   for (let i = 0; i < n; i++) {
     const prev = edges[(i - 1 + n) % n]!, curr = edges[i]!;
@@ -245,10 +239,10 @@ function insetRing(edges: readonly RingEdge[], rings: readonly (readonly Point2[
       dz = (in0z * d0 + in1z * d1) * 0.5;
     }
     const q: Point2 = [curr.a[0] + dx, curr.a[1] + dz];
-    if (!inFootprint(q, rings)) return null;
+    if (checkInside && !inFootprint(q, rings)) return null;
     out.push(q);
   }
-  const origArea = Math.abs(ringArea(edges.map((e) => e.a)));
+  void ring;
   const nextArea = Math.abs(ringArea(out));
   if (ri === 0 && (nextArea < origArea * 0.08 || nextArea >= origArea * 1.001)) return null;
   if (ri > 0 && nextArea <= origArea * 0.999) return null;
@@ -263,41 +257,29 @@ function insetRing(edges: readonly RingEdge[], rings: readonly (readonly Point2[
 
 function drawDormers(sink: BackdropSink, e: RingEdge, platform: PlatformRoof, inset: number): void {
   const rise = platform.top - platform.eave;
-  const count = Math.min(5, Math.max(1, Math.floor(e.length / 3.0)));
+  const count = Math.min(3, Math.max(1, Math.floor(e.length / 5.2)));
   const step = e.length / count;
-  const dw = Math.min(0.64, step * 0.34), halfW = dw / 2;
-  const dh = Math.min(0.72, rise * 0.58);
+  const dw = Math.min(0.62, step * 0.26), halfW = dw / 2;
+  const dh = Math.min(0.68, rise * 0.56);
   const y0 = platform.eave + rise * 0.16, y1 = y0 + dh;
-  const frontIn = inset * 0.24, backIn = Math.min(inset * 0.92, frontIn + dh * (inset / Math.max(0.2, rise)) + 0.14);
+  const frontIn = inset * 0.24, backIn = Math.min(inset * 0.92, frontIn + dh * (inset / Math.max(0.2, rise)) + 0.12);
   const faceLight = wallLight(e.nx, e.nz);
-  const sideL = wallLight(-e.ux, -e.uz) * 0.92, sideR = wallLight(e.ux, e.uz) * 0.92;
   const pt = (along: number, depthIn: number, y: number): readonly [number, number, number] => [
     e.a[0] + e.ux * along - e.nx * depthIn,
     y,
     e.a[1] + e.uz * along - e.nz * depthIn,
   ];
-  const quad = (a: readonly [number, number, number], b: readonly [number, number, number], c: readonly [number, number, number],
-    d: readonly [number, number, number], color: Rgb, light: number): void => {
-    sink.triangle(a, b, c, color, light);
-    sink.triangle(a, c, d, color, light);
-  };
   for (let k = 0; k < count; k++) {
     const mid = (k + 0.5) * step;
-    if (mid - halfW < 0.35 || mid + halfW > e.length - 0.35) continue;
+    if (mid - halfW < 0.45 || mid + halfW > e.length - 0.45) continue;
     const fl0 = pt(mid - halfW, frontIn, y0), fr0 = pt(mid + halfW, frontIn, y0);
     const fl1 = pt(mid - halfW, frontIn, y1), fr1 = pt(mid + halfW, frontIn, y1);
     const bl1 = pt(mid - halfW, backIn, y1 + 0.04), br1 = pt(mid + halfW, backIn, y1 + 0.04);
-    const bl0 = pt(mid - halfW, backIn, y0), br0 = pt(mid + halfW, backIn, y0);
-    // Front stucco face and recessed window glass.
-    quad(fl0, fr0, fr1, fl1, platform.dormerWall, faceLight);
-    const gw = halfW * 0.66, gy0 = y0 + dh * 0.14, gy1 = y1 - dh * 0.14;
-    quad(pt(mid - gw, frontIn - 0.02, gy0), pt(mid + gw, frontIn - 0.02, gy0),
-      pt(mid + gw, frontIn - 0.02, gy1), pt(mid - gw, frontIn - 0.02, gy1), platform.dormerGlass, faceLight);
-    // Side cheeks and slightly overhanging zinc cap.
-    quad(bl0, fl0, fl1, bl1, platform.dormerWall, sideL);
-    quad(fr0, br0, br1, fr1, platform.dormerWall, sideR);
-    quad(pt(mid - halfW - 0.04, frontIn - 0.04, y1), pt(mid + halfW + 0.04, frontIn - 0.04, y1),
-      pt(mid + halfW + 0.04, backIn + 0.02, y1 + 0.06), pt(mid - halfW - 0.04, backIn + 0.02, y1 + 0.06), platform.dormerCap, 0.96);
+    // Lean 4-triangle Berliner Schleppgaube: front window quad and overhanging zinc cap.
+    sink.triangle(fl0, fr0, fr1, platform.dormerGlass, faceLight);
+    sink.triangle(fl0, fr1, fl1, platform.dormerGlass, faceLight);
+    sink.triangle(fl1, fr1, br1, platform.dormerCap, 0.96);
+    sink.triangle(fl1, br1, bl1, platform.dormerCap, 0.96);
   }
 }
 
@@ -305,20 +287,20 @@ function drawDormers(sink: BackdropSink, e: RingEdge, platform: PlatformRoof, in
 export function drawPlatformRoof<S extends { building: MapBuilding; top: number; group: number; wall: Rgb; roof: Rgb; platform?: PlatformRoof }>(
   sink: BackdropSink,
   shell: S,
-  party: PartyWalls<S>,
-  tallest: (neighbour: S, at: Point2) => number,
+  coveredOuter?: Uint8Array,
 ): void {
   const platform = shell.platform;
   if (!platform) return;
   const rings = shell.building.rings;
-  const allEdges = rings.map((ring, ri) => buildRingEdges(ring, rings, ri, shell, party, tallest, platform));
+  const ringAreas = rings.map(ringArea);
+  const allEdges = rings.map((ring, ri) => buildRingEdges(ring, ringAreas[ri]!, ri, coveredOuter, platform));
   let chosenScale = 0;
   let insetRings: Point2[][] | null = null;
   for (const scale of [1, 0.6, 0.35]) {
     const candidate: Point2[][] = [];
     let ok = true;
     for (let ri = 0; ri < rings.length; ri++) {
-      const next = insetRing(allEdges[ri]!, rings, ri, scale);
+      const next = insetRing(rings[ri]!, allEdges[ri]!, Math.abs(ringAreas[ri]!), rings, ri, scale);
       if (!next) {
         ok = false;
         break;
@@ -345,6 +327,7 @@ export function drawPlatformRoof<S extends { building: MapBuilding; top: number;
     sink.polygon(rings, platform.top, platform.deck);
     return;
   }
+  const allowDormers = platform.dormers && Math.abs(ringAreas[0] ?? 0) >= 16;
   for (let ri = 0; ri < allEdges.length; ri++) {
     const edges = allEdges[ri]!, inner = insetRings[ri]!;
     for (let i = 0; i < edges.length; i++) {
@@ -355,7 +338,7 @@ export function drawPlatformRoof<S extends { building: MapBuilding; top: number;
         const light = 0.92 * wallLight(e.nx, e.nz);
         sink.triangle(a0, b0, b1, shell.roof, light);
         sink.triangle(a0, b1, a1, shell.roof, light);
-        if (platform.dormers && ri === 0 && e.length >= 2.2) {
+        if (allowDormers && ri === 0 && e.length >= 3.6) {
           drawDormers(sink, e, platform, e.inset * chosenScale);
         }
       } else {
@@ -365,5 +348,13 @@ export function drawPlatformRoof<S extends { building: MapBuilding; top: number;
       }
     }
   }
-  sink.polygon(insetRings, platform.top, platform.deck);
+  if (insetRings.length === 1 && insetRings[0]!.length === 4) {
+    const [p0, p1, p2, p3] = insetRings[0]!;
+    const a = [p0![0], platform.top, p0![1]] as const, b = [p1![0], platform.top, p1![1]] as const;
+    const c = [p2![0], platform.top, p2![1]] as const, d = [p3![0], platform.top, p3![1]] as const;
+    sink.triangle(a, b, c, platform.deck, 1);
+    sink.triangle(a, c, d, platform.deck, 1);
+  } else {
+    sink.polygon(insetRings, platform.top, platform.deck);
+  }
 }
