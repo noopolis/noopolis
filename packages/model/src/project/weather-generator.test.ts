@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { stringify } from "yaml";
-import { amsterdamClimate, climatePresets, seasonalCurve, seasonalValue, temperateClimate } from "./weather-climate.ts";
+import { amsterdamClimate, climatePresets, florenceClimate, seasonalCurve, seasonalValue, temperateClimate } from "./weather-climate.ts";
 import { climateDeclarations, SHOWER_CELLS } from "./weather-generator.ts";
 import { cityForecast, normalizeForecast, sampleWeather, weatherDeclarations } from "./weather-package.ts";
 
@@ -26,7 +26,7 @@ test("rates scale with the tick, so every tick length draws the same climate", (
 });
 
 test("the seasonal curves pass near every monthly table", () => {
-  for (const table of [amsterdamClimate.temperature, temperateClimate.humidity]) {
+  for (const table of [amsterdamClimate.temperature, florenceClimate.temperature, temperateClimate.humidity]) {
     const curve = seasonalCurve(table);
     table.forEach((value, m) => assert.ok(Math.abs(seasonalValue(curve, [15, 45, 74, 105, 135, 166, 196, 227, 258, 288, 319, 349][m] ?? 0) - value) < 2.2));
   }

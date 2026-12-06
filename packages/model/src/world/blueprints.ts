@@ -15,6 +15,7 @@ export interface BlueprintRule {
 export const blueprintRules: readonly BlueprintRule[] = Object.freeze([
   { id: "city", layout: "city", skin: "city" },
   { id: "amsterdam", layout: "amsterdam", skin: "amsterdam", behavior: "behavior/amsterdam-cycle" },
+  { id: "florence", layout: "florence", skin: "florence", behavior: "behavior/florence-ztl" },
   { id: "berlin", layout: "city", skin: "berlin" },
   { id: "tokyo", layout: "city", skin: "tokyo" },
   { id: "metropolis", layout: "metropolis", skin: "metropolis" },
