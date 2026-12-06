@@ -3,23 +3,26 @@
 // parse cost stays flat as more cities are added.
 import amsterdamMap from "@noopolis/registry/cities/amsterdam/map.json?url";
 import amsterdamSettled from "@noopolis/registry/cities/amsterdam/settled.json?url";
+import amsterdamTransit from "@noopolis/registry/cities/amsterdam/transit.json?url";
 import florenceMap from "@noopolis/registry/cities/florence/map.json?url";
 import florenceSettled from "@noopolis/registry/cities/florence/settled.json?url";
 import parisMap from "@noopolis/registry/cities/paris/map.json?url";
 import parisSettled from "@noopolis/registry/cities/paris/settled.json?url";
 import berlinMap from "@noopolis/registry/cities/berlin/map.json?url";
 import berlinSettled from "@noopolis/registry/cities/berlin/settled.json?url";
+import berlinTransit from "@noopolis/registry/cities/berlin/transit.json?url";
 import tokyoMap from "@noopolis/registry/cities/tokyo/map.json?url";
 import tokyoSettled from "@noopolis/registry/cities/tokyo/settled.json?url";
 import type { CityMapFile } from "./city-map-format.ts";
 import type { CityMapFiles, SettledMap } from "./city-map-settled.ts";
+import type { CityTransitFile } from "./city-transit-format.ts";
 
 interface OfflineCityHost { __noopolisCityMap?: (id: string) => string | null }
-const assetUrls: Readonly<Record<string, { map: string; settled: string }>> = {
-  amsterdam: { map: amsterdamMap, settled: amsterdamSettled },
+const assetUrls: Readonly<Record<string, { map: string; settled: string; transit?: string }>> = {
+  amsterdam: { map: amsterdamMap, settled: amsterdamSettled, transit: amsterdamTransit },
   florence: { map: florenceMap, settled: florenceSettled },
   paris: { map: parisMap, settled: parisSettled },
-  berlin: { map: berlinMap, settled: berlinSettled },
+  berlin: { map: berlinMap, settled: berlinSettled, transit: berlinTransit },
   tokyo: { map: tokyoMap, settled: tokyoSettled },
 };
 
@@ -65,9 +68,13 @@ export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
     : (() => {
       const urls = assetUrls[id];
       if (!urls) return Promise.reject(Error("No baked map for " + id + "."));
-      return Promise.all([fetchJson<CityMapFile>(urls.map), fetchJson<SettledMap>(urls.settled)]).then(
-        ([map, settled]) => {
-          const files: CityMapFiles = { map, settled };
+      return Promise.all([
+        fetchJson<CityMapFile>(urls.map),
+        fetchJson<SettledMap>(urls.settled),
+        urls.transit ? fetchJson<CityTransitFile>(urls.transit) : Promise.resolve(undefined),
+      ]).then(
+        ([map, settled, transit]) => {
+          const files: CityMapFiles = transit ? { map, settled, transit } : { map, settled };
           loaded.set(id, files);
           return files;
         },

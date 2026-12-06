@@ -4,9 +4,10 @@
 // every page and worker that opens the city; a map it was not worked out from is settled as it decodes.
 import type { MapBuilding } from "./city-map-buildings.ts";
 import type { CityMapFile } from "./city-map-format.ts";
+import type { CityTransitFile } from "./city-transit-format.ts";
 
-/** A city's baked files: the map and what settling its buildings changes. */
-export interface CityMapFiles { map: CityMapFile; settled: SettledMap }
+/** A city's baked files: the map, what settling its buildings changes, and optional baked transit lines. */
+export interface CityMapFiles { map: CityMapFile; settled: SettledMap; transit?: CityTransitFile }
 
 // The fields settling changes, each as it ends up (null: removed).
 const FIELDS = ["rings", "box", "centre", "base", "hidden", "outline", "parts", "partOf"] as const;
