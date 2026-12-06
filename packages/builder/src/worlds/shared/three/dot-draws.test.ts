@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { InstancedBufferGeometry } from "three";
 import { describe, it } from "vitest";
 import { DOT_INSTANCE_FLOATS, writeDotInstance } from "../layout/walker-markers.ts";
 import { DotDraws } from "./dot-draws.ts";
@@ -28,6 +29,7 @@ describe("DotDraws", () => {
     }
     const mesh = draws.prepare({ data, count }, view, 500, { gain: [0.9, 0.95, 1], glow: 0.1 });
     assert.ok(mesh);
+    assert.ok(mesh.geometry instanceof InstancedBufferGeometry);
     assert.equal(mesh.geometry.instanceCount, count);
     draws.dispose();
   });

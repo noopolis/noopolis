@@ -1,8 +1,7 @@
 // View-only walker LOD and on-demand crowd assembly for the street engine:
 // combines outdoor named walkers, recorded cohort walkers and unrecorded/park crowd into a
 // single zero-allocation instanced DotDraw when far and culled 3D robot poses when close.
-import { projectPopulation, resolvePopulationGroups, type Society } from "@noopolis/model";
-import { populations } from "../../../contract/populations.ts";
+import { type Society } from "@noopolis/model";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import {
   DOT_INSTANCE_FLOATS, cohortGroupColor, projectWalkerGroups, visibleGroundBounds,
@@ -45,22 +44,18 @@ const MAX_CROWD_DRAW = 5000;
 const INITIAL_DOT_CAPACITY = 128;
 
 function populationVisuals(project: Society): { seed: string; groupCycle: GroupColorKey[] } {
-  const settings = projectPopulation(project, populations.preset);
-  if (!settings) return { seed: project.id, groupCycle: ["coral", "coral", "gold", "green", "blue"] };
-  const leaves = resolvePopulationGroups(settings);
-  const total = leaves.reduce((sum, leaf) => sum + leaf.count, 0);
-  const cycle: GroupColorKey[] = [];
-  if (total > 0) {
-    for (const leaf of leaves) {
-      const slots = Math.max(1, Math.round((leaf.count / total) * 20));
-      const color = cohortGroupColor(leaf.id);
-      for (let i = 0; i < slots; i++) cycle.push(color);
+  const pop = project.population;
+  if (pop && typeof pop === "object" && Array.isArray(pop.groups) && pop.groups.length > 0) {
+    const cycle: GroupColorKey[] = [];
+    for (const group of pop.groups) {
+      if (typeof group.id === "string") cycle.push(cohortGroupColor(group.id));
     }
+    return {
+      seed: typeof pop.seed === "string" && pop.seed ? pop.seed : project.id,
+      groupCycle: cycle.length ? cycle : ["coral", "coral", "gold", "green", "blue"],
+    };
   }
-  return {
-    seed: settings.seed ?? project.id,
-    groupCycle: cycle.length ? cycle : ["coral", "gold", "green", "blue"],
-  };
+  return { seed: project.id, groupCycle: ["coral", "coral", "gold", "green", "blue"] };
 }
 
 function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
@@ -107,6 +102,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const namedGroups = projectWalkerGroups(project);
   const { seed, groupCycle } = populationVisuals(project);
   const scale = city.residentScale ?? 1;
+  const outdoor = outdoorAreas(city);
   let crowdIndex: CrowdWalkIndex | null = null;
   let dotCapacity = INITIAL_DOT_CAPACITY;
   let dotBuffer = new Float32Array(dotCapacity * DOT_INSTANCE_FLOATS);
@@ -119,20 +115,18 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
     dotBuffer = grown;
   };
 
-  const getCrowdIndex = (): CrowdWalkIndex => {
-    if (!crowdIndex) {
-      crowdIndex = buildCrowdWalkIndex(city.streetPaths?.walk.edges ?? [], outdoorAreas(city), groupCycle);
+  const getCrowdIndex = (needStreets: boolean): CrowdWalkIndex => {
+    if (crowdIndex) return crowdIndex;
+    if (!needStreets) {
+      return { polylines: [], totalLength: 0, outdoorPlaces: outdoor, groupCycle };
     }
+    crowdIndex = buildCrowdWalkIndex(city.streetPaths?.walk.edges ?? [], outdoor, groupCycle);
     return crowdIndex;
   };
 
-  const hasVisibleCrowdWork = (crowd: CrowdSnapshot | undefined, recordedCohortMoving: number, openArea: CrowdPlaceArea | undefined): boolean => {
-    if (!crowd) return false;
-    if (crowd.travelling > recordedCohortMoving) return true;
+  const hasOutdoorCrowd = (crowd: CrowdSnapshot, openArea: CrowdPlaceArea | undefined): boolean => {
     if (openArea && (crowd.at[openArea.id] ?? 0) > 0) return true;
-    for (const building of city.buildings.values()) {
-      if (building.kind === "park" && (crowd.at[building.id] ?? 0) > 0) return true;
-    }
+    for (const area of outdoor) if ((crowd.at[area.id] ?? 0) > 0) return true;
     return false;
   };
 
@@ -238,8 +232,9 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       }
 
       const openArea = cutawayArea(city, overlay);
-      if (crowd && hasVisibleCrowdWork(crowd, recordedCohortMoving, openArea)) {
-        const idx = getCrowdIndex();
+      const needStreets = Boolean(crowd && crowd.travelling > recordedCohortMoving);
+      if (crowd && (needStreets || hasOutdoorCrowd(crowd, openArea))) {
+        const idx = getCrowdIndex(needStreets);
         const groundY = idx.polylines[0]?.points[1] ?? openArea?.y ?? 0.33;
         const bounds = visibleGroundBounds(camera, groundY, 12);
         placeVisibleCrowd({

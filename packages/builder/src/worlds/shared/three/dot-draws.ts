@@ -59,20 +59,20 @@ float markerDistance(vec2 p, float r, float shape){
 }
 void main(){
   float d = markerDistance(vLocalPx, vRadiusPx, vShapeRing.x);
-  float outer = 1.0 - smoothstep(0.25, 0.95, d);
+  float outer = 1.0 - smoothstep(0.35, 0.95, d);
   float alpha = outer * vAlpha;
   if (alpha < 0.02) discard;
-  vec3 tint = mix(vec3(1.0), clamp(daylightGain, vec3(0.62), vec3(1.05)), 0.35);
+  vec3 tint = mix(vec3(1.0), clamp(daylightGain, vec3(0.75), vec3(1.05)), 0.25);
   vec3 fill = vColor * tint;
-  vec3 darkRim = vec3(0.08, 0.10, 0.14);
+  vec3 darkRim = vec3(0.06, 0.08, 0.12);
   vec3 rgb;
   if (vShapeRing.y > 0.5) {
-    vec3 ring = vec3(0.96, 0.95, 0.92);
-    float coreMix = 1.0 - smoothstep(-0.75, -0.35, d);
-    float ringMix = 1.0 - smoothstep(0.05, 0.45, d);
+    vec3 ring = vec3(0.97, 0.96, 0.93);
+    float coreMix = 1.0 - smoothstep(-0.65, -0.25, d);
+    float ringMix = 1.0 - smoothstep(0.10, 0.45, d);
     rgb = mix(darkRim, mix(ring, fill, coreMix), ringMix);
   } else {
-    float fillMix = 1.0 - smoothstep(-0.20, 0.25, d);
+    float fillMix = 1.0 - smoothstep(-0.05, 0.35, d);
     rgb = mix(darkRim, fill, fillMix);
   }
   gl_FragColor = vec4(rgb, alpha);
