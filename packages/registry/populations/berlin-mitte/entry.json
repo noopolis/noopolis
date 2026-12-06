@@ -70,7 +70,7 @@
         "marginMinutes": { "from": 3, "to": 8 },
         "learn": 0.5,
         "replan": true,
-        "modes": { "walk": 1, "tram": 1.5, "bus": 1.2, "train": 2.0, "metro": 2.0 }
+        "modes": { "walk": 1, "tram": 1.8, "bus": 1.5, "train": 2.3, "subway": 2.2 }
       },
       {
         "id": "ministries-and-offices",
@@ -149,7 +149,7 @@
         "learn": 0.6,
         "replan": true,
         "traits": { "planning": { "route-planner": 0.5, "local-habit": 0.5 } },
-        "modes": { "walk": 1, "tram": 1.7, "bus": 1.35, "train": 2.2, "metro": 2.2 }
+        "modes": { "walk": 1, "tram": 2.0, "bus": 1.6, "train": 2.4, "subway": 2.3 }
       },
       {
         "id": "stadtbahn-commuters",
@@ -187,7 +187,7 @@
         "learn": 0.3,
         "replan": true,
         "traits": { "planning": { "route-planner": 0.25, "local-habit": 0.75 } },
-        "modes": { "walk": 1, "tram": 1.6, "bus": 1.25, "train": 2.0, "metro": 2.0 }
+        "modes": { "walk": 1, "tram": 1.8, "bus": 1.5, "train": 2.2, "subway": 2.1 }
       },
       {
         "id": "mitte-visitors",

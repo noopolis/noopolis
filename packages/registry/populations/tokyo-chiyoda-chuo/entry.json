@@ -62,7 +62,7 @@
         "marginMinutes": { "from": 4, "to": 8 },
         "learn": 0.6,
         "replan": true,
-        "modes": { "walk": 1, "bus": 1.0, "train": 2.1, "metro": 2.1, "tram": 1.6 }
+        "modes": { "walk": 1, "bus": 1.0, "train": 2.1, "subway": 2.1, "tram": 1.6 }
       },
       {
         "id": "office-workers",
@@ -143,7 +143,7 @@
         "learn": 0.65,
         "replan": true,
         "traits": { "planning": { "route-planner": 0.24, "local-habit": 0.76 } },
-        "modes": { "walk": 1, "bus": 0.65, "train": 2.3, "metro": 2.3, "tram": 1.7 }
+        "modes": { "walk": 1, "bus": 0.65, "train": 2.3, "subway": 2.3, "tram": 1.7 }
       },
       {
         "id": "marunouchi-salarymen",
@@ -183,7 +183,7 @@
         "learn": 0.3,
         "replan": true,
         "traits": { "planning": { "route-planner": 0.22, "local-habit": 0.78 } },
-        "modes": { "walk": 1, "bus": 1.2, "train": 2.0, "metro": 2.0 }
+        "modes": { "walk": 1, "bus": 1.2, "train": 2.0, "subway": 2.0 }
       },
       {
         "id": "imperial-visitors",
