@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 import { isLibraryFile, legacyPages, pagePaths } from "@noopolis/model";
 import { BoundaryError } from "@noopolis/model/folder";
-import { createLiveRunApi } from "./live-run-api.ts";
+import { createLiveRunApi, hasValidToken } from "./live-run-api.ts";
 import type { LiveRunProbes } from "./live-run-probes.ts";
 import { loadWorkspace, saveWorkspace, type SaveRequest, type WorkspaceView } from "./workspace.ts";
 
@@ -112,6 +112,7 @@ export function folderApi(root: string, options: FolderApiOptions = {}): Middlew
     }
     if (pathname !== "/api/workspace") return next();
     if (!validHost(req)) return send(res, 421, { error: "Host not allowed" });
+    if (!hasValidToken(req, token)) return send(res, 401, { error: "Missing or invalid session token" });
     try {
       if (req.method === "GET") return send(res, 200, publicView((await loadWorkspace(root)).view));
       if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });

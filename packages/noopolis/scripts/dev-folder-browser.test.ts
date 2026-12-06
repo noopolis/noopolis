@@ -55,7 +55,7 @@ test("Vite runs the React source before a build, keeps browser history and refre
   const page = await browser.newPage({ reducedMotion: "reduce" });
   const origin = "http://127.0.0.1:" + (dev.httpServer?.address() as AddressInfo).port;
   const rejected = await fetch(origin + "/api/workspace", { method: "POST", body: "{}" });
-  assert.equal(rejected.status, 403);
+  assert.equal(rejected.status, 401);
   await page.goto(origin);
   await page.getByRole("button", { name: /^New organization/ }).click();
   await page.locator('#blank-project [name="name"]').fill("Night shift");
