@@ -16,6 +16,8 @@ export interface FinderMapOptions {
   onPreview?(id: string | null): void;
   getAgentPosition?: (id: string) => ActorPose | null | undefined;
   getVehiclePosition?: (id: string) => ActorPose | null | undefined;
+  /** Skip the initial update() when the caller immediately passes the first view via update(). */
+  deferUpdate?: boolean;
 }
 export interface FinderMap {
   update(view?: FinderUpdate): void;
@@ -70,8 +72,9 @@ function shapeFilter(shape: SVGElement, id: string | false | null | undefined, a
   shape.classList.toggle("is-active",active);
 }
 
-function zoomControls(parent: Element, zoom: (factor: number) => void, fit: () => void, signal: AbortSignal): void {
+function zoomControls(parent: Element, zoom: (factor: number) => void, fit: () => void, signal: AbortSignal): Map<string, HTMLButtonElement> {
   const bar=document.createElement("div"); bar.className="atlas-controls";
+  const buttons = new Map<string, HTMLButtonElement>();
   const controls: [string, string, () => void][] = [["Zoom map in","M4 9h10M9 4v10",() => zoom(1.5)],
     ["Zoom map out","M4 9h10",() => zoom(1/1.5)],
     ["Fit entire map","M3 7V3h4M11 3h4v4M15 11v4h-4M7 15H3v-4",fit]];
@@ -81,12 +84,14 @@ function zoomControls(parent: Element, zoom: (factor: number) => void, fit: () =
     const drawing=svg("svg",{viewBox:"0 0 18 18",width:17,height:17,"aria-hidden":true},button);
     svg("path",{d:mark},drawing);
     button.addEventListener("click",click,{signal});bar.append(button);
+    buttons.set(name, button);
   }
   parent.append(bar);
+  return buttons;
 }
 
 export function createFinderMap(host: Element, city: FinderCity, entries: readonly PlaceEntry[],
-  {onPick, onPreview, getAgentPosition, getVehiclePosition}: FinderMapOptions = {}): FinderMap {
+  {onPick, onPreview, getAgentPosition, getVehiclePosition, deferUpdate}: FinderMapOptions = {}): FinderMap {
   const frame=document.createElement("div"); frame.className="finder-atlas"; host.append(frame);
   const root=svg("svg",{class:"atlas-drawing",role:"img","aria-label":"Overhead map",tabindex:0},frame);
   const ground=svg("g",{},root);
@@ -115,8 +120,9 @@ export function createFinderMap(host: Element, city: FinderCity, entries: readon
     disable("Zoom map out",zoom<=1);
     disable("Fit entire map",zoom<=1);
   }
+  const zoomButtons = new Map<string, HTMLButtonElement>();
   function disable(label: string, value: boolean): void {
-    const button=frame.querySelector<HTMLButtonElement>('[aria-label="' + label + '"]');
+    const button=zoomButtons.get(label);
     if (button) button.disabled=value;
   }
   function update(view: FinderUpdate = {}): void {
@@ -158,7 +164,7 @@ export function createFinderMap(host: Element, city: FinderCity, entries: readon
     zoom=next; clampCenter(); draw();
   }
   function fit(): void { zoom=1;center=[...middle];draw(); }
-  zoomControls(frame,changeZoom,fit,signal);
+  for (const [label, button] of zoomControls(frame,changeZoom,fit,signal)) zoomButtons.set(label, button);
   root.addEventListener("wheel",e=>{
     e.preventDefault(); e.stopPropagation();
     const delta=e.deltaY*(e.deltaMode===1 ? 16 : 1);
@@ -216,12 +222,18 @@ export function createFinderMap(host: Element, city: FinderCity, entries: readon
     } else return;
     e.preventDefault(); e.stopPropagation();
   },{signal});
-  function resize(w: number,h: number): void {
+  function setSize(w: number, h: number): void {
     width=w; height=h;
     if (w>0 && h>0) root.setAttribute("viewBox",`0 0 ${w} ${h}`);
+  }
+  function resize(w: number,h: number): void {
+    if (w === width && h === height) return;
+    setSize(w, h);
     draw();
   }
   const observer=new ResizeObserver(([entry])=>{ if (entry) resize(entry.contentRect.width,entry.contentRect.height); });
-  observer.observe(frame);resize(frame.clientWidth,frame.clientHeight);update();
+  observer.observe(frame);
+  setSize(frame.clientWidth, frame.clientHeight);
+  if (!deferUpdate) update();
   return {update,refresh:symbols.refresh,dispose() { observer.disconnect();abort.abort();frame.remove(); }};
 }

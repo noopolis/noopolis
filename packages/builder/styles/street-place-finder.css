@@ -82,6 +82,7 @@
   --result-color: var(--street-place-finder-place-finder-result-result-color);
   display: flex; align-items: center; justify-content: flex-start; gap: 10px;
   width: 100%; min-height: 53px; padding: 8px 14px; text-align: left;
+  content-visibility: auto; contain-intrinsic-size: auto 53px;
   border-bottom: 1px solid var(--street-place-finder-place-finder-result-line); border-radius: 0; background: transparent;
 }
 .place-finder-result[data-type=neighborhood], .place-finder-result[data-type=park] { --result-color: var(--street-place-finder-place-finder-result-result-color-2); }

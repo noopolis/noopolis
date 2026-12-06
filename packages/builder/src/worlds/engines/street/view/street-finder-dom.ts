@@ -9,14 +9,26 @@ export const finderFilters: readonly (readonly [string, string])[] = [
   ["building", "Buildings"], ["agent", "Agents"], ["vehicle", "Vehicles"], ["park", "Parks"], ["region", "Regions"],
 ];
 
+const glyphTemplates = new Map<IconName, SVGSVGElement>();
+
 function glyph(name: IconName): SVGSVGElement {
-  const drawing = document.createElementNS(svgNamespace, "svg");
-  for (const [key, value] of Object.entries({ "aria-hidden": "true", focusable: "false", viewBox: "0 0 24 24", fill: "none",
-    stroke: "currentColor", "stroke-width": "1.65", "stroke-linecap": "round", "stroke-linejoin": "round" })) drawing.setAttribute(key, value);
-  const path = document.createElementNS(svgNamespace, "path");
-  path.setAttribute("d", iconPaths[name]);
-  drawing.append(path);
-  return drawing;
+  let template = glyphTemplates.get(name);
+  if (!template) {
+    template = document.createElementNS(svgNamespace, "svg");
+    template.setAttribute("aria-hidden", "true");
+    template.setAttribute("focusable", "false");
+    template.setAttribute("viewBox", "0 0 24 24");
+    template.setAttribute("fill", "none");
+    template.setAttribute("stroke", "currentColor");
+    template.setAttribute("stroke-width", "1.65");
+    template.setAttribute("stroke-linecap", "round");
+    template.setAttribute("stroke-linejoin", "round");
+    const path = document.createElementNS(svgNamespace, "path");
+    path.setAttribute("d", iconPaths[name]);
+    template.append(path);
+    glyphTemplates.set(name, template);
+  }
+  return template.cloneNode(true) as SVGSVGElement;
 }
 
 // A new element with a class, text or children.
