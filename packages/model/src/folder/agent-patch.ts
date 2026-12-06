@@ -188,6 +188,12 @@ export async function patchAgentSpawnfile(
     try {
       await fs.writeFile(tmp, nextText, { flag: "wx", mode: mode || 0o644 });
       await inspectContained(root, match.file);
+      // Re-check right before the swap: an editor outside Noopolis may have saved meanwhile.
+      // (A plain filesystem has no compare-and-swap; this narrows the window to the rename itself.)
+      const latest = await readContained(root, match.file);
+      if (!latest || sha256(latest) !== expectedHash) {
+        throw new BoundaryError("The agent Spawnfile changed on disk. Reload before saving.", 409);
+      }
       await fs.rename(tmp, info.abs);
     } finally {
       await fs.rm(tmp, { force: true });

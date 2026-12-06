@@ -97,8 +97,10 @@ export async function main(argv = process.argv.slice(2)): Promise<number | null>
 }
 
 export function shutdownServer(server: Server, onClosed: () => void): void {
-  killActiveProbeProcesses();
-  server.close(() => onClosed());
+  let pending = 2;
+  const done = () => { if (--pending === 0) onClosed(); };
+  void killActiveProbeProcesses().then(done);
+  server.close(done);
   server.closeIdleConnections();
   server.closeAllConnections();
 }

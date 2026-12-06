@@ -1,6 +1,7 @@
 // The repo dev entry (`pnpm start`) accepts the same folder and port arguments as the installed launcher.
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { killActiveProbeProcesses } from "../server/live-run-exec.ts";
 import { BUILDER_ROOT, developmentFolder } from "../server/server.ts";
 import { main, parseArgs, type CliArgs } from "./noopolis.ts";
 
@@ -22,6 +23,10 @@ try {
     await dev.listen();
     dev.printUrls();
     dev.bindCLIShortcuts({ print: true });
+    // The folder API can start spawnfile; stop it and its children before leaving.
+    const stop = () => void killActiveProbeProcesses().then(() => dev.close()).finally(() => process.exit(0));
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
   }
 } catch (error) {
   console.error("noopolis: " + (error instanceof Error ? error.message : String(error)));
