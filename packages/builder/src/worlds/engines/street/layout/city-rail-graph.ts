@@ -3,7 +3,7 @@
 // so track height follows the real structure and every tunnel portal sits on the ground. Pure layout geometry.
 import type { CityMap } from "./city-map-data.ts";
 import { WAY_BRIDGE, WAY_SIDING, WAY_TUNNEL } from "./city-map-format.ts";
-import { TRACK_Y, VIADUCT_TRACK_Y } from "./city-map-levels.ts";
+import { METRO_VIADUCT_Y, TRACK_Y, VIADUCT_TRACK_Y } from "./city-map-levels.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 // Endpoint merge distance when grouping surface rail ways into connected corridors.
@@ -24,6 +24,7 @@ const TUNNEL_CLEAR = 6;
 
 export interface RampRail {
   readonly railIndex: number;
+  readonly viaductY: number;
   readonly length: number;
   readonly cumLen: readonly number[];
   readonly dElevU: number;
@@ -35,7 +36,7 @@ export interface RampRail {
 export interface RailGraphElevation {
   readonly hasElevated: boolean;
   readonly railIndices: readonly number[];
-  readonly flatElevated: ReadonlySet<number>;
+  readonly flatElevated: ReadonlyMap<number, number>;
   readonly rampRails: ReadonlyMap<number, RampRail>;
   readonly elevatedRails: ReadonlySet<number>;
 }
@@ -101,10 +102,11 @@ export function rampTrackY(ramp: RampRail, arc: number): number {
   const s = Math.max(0, Math.min(ramp.length, arc));
   const de = Math.min(ramp.dElevU + s, ramp.dElevV + (ramp.length - s));
   const dt = Math.min(ramp.dTunU + s, ramp.dTunV + (ramp.length - s));
-  if (de >= RAMP_LEN || dt <= 0) return TRACK_Y;
-  const elevT = 1 - smoothstep(0, RAMP_LEN, de);
-  const tunT = dt < TUNNEL_CLEAR ? smoothstep(0, TUNNEL_CLEAR, dt) : 1;
-  return TRACK_Y + (VIADUCT_TRACK_Y - TRACK_Y) * elevT * tunT;
+  const span = dt < Infinity && de + dt < RAMP_LEN ? de + dt : RAMP_LEN;
+  if (de >= span || dt <= 0 || span <= 0) return TRACK_Y;
+  const elevT = 1 - smoothstep(0, span, de);
+  const tunT = span === RAMP_LEN && dt < TUNNEL_CLEAR ? smoothstep(0, TUNNEL_CLEAR, dt) : 1;
+  return TRACK_Y + (ramp.viaductY - TRACK_Y) * elevT * tunT;
 }
 
 /** Projects `(x, z)` onto a polyline and returns its arc-length along `cumLen`. */
@@ -150,16 +152,17 @@ function boundedDijkstra(
   return dist;
 }
 
-function emptyGraph(railIndices: readonly number[]): RailGraphElevation {
-  return { hasElevated: false, railIndices, flatElevated: new Set(), rampRails: new Map(), elevatedRails: new Set() };
-}
-
-/** Classifies surface heavy-rail ways into flat elevated viaducts, smooth approach ramps and ground tracks. */
-export function buildRailGraph(
+function solveRailKind(
   map: CityMap,
+  kind: "rail" | "metro",
+  viaductY: number,
   landmarkElev: ((x: number, z: number, baseY?: number) => number | undefined) | null | undefined,
-  landmarkDeck?: ((x: number, z: number) => boolean) | null,
-): RailGraphElevation {
+  landmarkDeck: ((x: number, z: number) => boolean) | null | undefined,
+  outRailIndices: number[],
+  flatElevated: Map<number, number>,
+  rampRails: Map<number, RampRail>,
+  elevatedRails: Set<number>,
+): void {
   const railIndices: number[] = [];
   const tunGrid = new Map<number, Point2[]>();
   const addPoint = (grid: Map<number, Point2[]>, p: Point2, reach: number): void => {
@@ -167,16 +170,17 @@ export function buildRailGraph(
   };
   for (let i = 0; i < map.rails.length; i++) {
     const r = map.rails[i]!;
-    if (r.kind !== "rail" || r.points.length < 2) continue;
+    if (r.kind !== kind || r.points.length < 2) continue;
     if (r.flags & WAY_TUNNEL) {
       addPoint(tunGrid, r.points[0]!, CONNECT_DIST);
       addPoint(tunGrid, r.points[r.points.length - 1]!, CONNECT_DIST);
     } else {
       railIndices.push(i);
+      outRailIndices.push(i);
     }
   }
   const count = railIndices.length;
-  if (!count) return emptyGraph(railIndices);
+  if (!count) return;
 
   // Merge surface rail endpoints within CONNECT_DIST into graph nodes.
   const nodes: GraphNode[] = [];
@@ -245,7 +249,7 @@ export function buildRailGraph(
   for (const [root, st] of stats) {
     if (st.hasLandmark || (st.nsLen >= MIN_VIADUCT_LEN && st.nsBrLen / st.nsLen >= MIN_BRIDGE_SHARE)) viaductRoots.add(root);
   }
-  if (!viaductRoots.size) return emptyGraph(railIndices);
+  if (!viaductRoots.size) return;
 
   // Step 2: Mark elevated WAY_BRIDGE ways (viaduct components, major standalone bridges and adjacent bridge spurs).
   const flatLocal = new Set<number>();
@@ -351,20 +355,31 @@ export function buildRailGraph(
   const dElev = boundedDijkstra(nodes, (i) => !!isFlatNode[i], (e) => !flatLocal.has(e.localIdx), (i) => nodes[i]!.isTunnel, RAMP_LEN);
   const dTun = boundedDijkstra(nodes, (i) => nodes[i]!.isTunnel, (e) => !flatLocal.has(e.localIdx), () => false, TUNNEL_CLEAR + RAMP_LEN);
 
-  const flatElevated = new Set<number>();
-  const rampRails = new Map<number, RampRail>();
-  const elevatedRails = new Set<number>();
   for (const edge of edges) {
     if (flatLocal.has(edge.localIdx)) {
-      flatElevated.add(edge.railIndex);
+      flatElevated.set(edge.railIndex, viaductY);
       elevatedRails.add(edge.railIndex);
     } else if (dElev[edge.u]! < RAMP_LEN || dElev[edge.v]! < RAMP_LEN) {
       rampRails.set(edge.railIndex, {
-        railIndex: edge.railIndex, length: edge.len, cumLen: edge.cumLen,
+        railIndex: edge.railIndex, viaductY, length: edge.len, cumLen: edge.cumLen,
         dElevU: dElev[edge.u]!, dElevV: dElev[edge.v]!, dTunU: dTun[edge.u]!, dTunV: dTun[edge.v]!,
       });
       elevatedRails.add(edge.railIndex);
     }
   }
+}
+
+/** Classifies surface heavy-rail and metro ways into flat elevated viaducts, approach ramps and ground tracks. */
+export function buildRailGraph(
+  map: CityMap,
+  landmarkElev: ((x: number, z: number, baseY?: number) => number | undefined) | null | undefined,
+  landmarkDeck?: ((x: number, z: number) => boolean) | null,
+): RailGraphElevation {
+  const railIndices: number[] = [];
+  const flatElevated = new Map<number, number>();
+  const rampRails = new Map<number, RampRail>();
+  const elevatedRails = new Set<number>();
+  solveRailKind(map, "rail", VIADUCT_TRACK_Y, landmarkElev, landmarkDeck, railIndices, flatElevated, rampRails, elevatedRails);
+  solveRailKind(map, "metro", METRO_VIADUCT_Y, null, null, railIndices, flatElevated, rampRails, elevatedRails);
   return { hasElevated: elevatedRails.size > 0, railIndices, flatElevated, rampRails, elevatedRails };
 }

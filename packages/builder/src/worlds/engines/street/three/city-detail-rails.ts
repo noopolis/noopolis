@@ -179,15 +179,17 @@ function elevatedRailway(sink: BackdropSink, index: DetailIndex, n: number, segm
       for (const edge of head) slopedEdge(sink, edge, i, ya - SLEEPER_DROP, ya, yb - SLEEPER_DROP, yb, RAIL_SIDE);
     }
   }
-  for (const i of kept) {
-    const a = line.points[i]!, b = line.points[i + 1]!, ya = ys[i]!, yb = ys[i + 1]!;
-    beam(sink, [a[0], ya + CONTACT_RISE, a[1]], [b[0], yb + CONTACT_RISE, b[1]], 0.03, WIRE);
-    beam(sink, [a[0], ya + MESSENGER_RISE, a[1]], [b[0], yb + MESSENGER_RISE, b[1]], 0.022, WIRE);
-  }
-  for (const i of kept) {
-    const ya = ys[i]!, yb = ys[i + 1]!;
-    for (const [t] of spots(line.at, i, 25, 12.5)) {
-      catenaryAt(sink, index, n, line, i, t, ya + (yb - ya) * t, true);
+  if (rail.kind === "rail") {
+    for (const i of kept) {
+      const a = line.points[i]!, b = line.points[i + 1]!, ya = ys[i]!, yb = ys[i + 1]!;
+      beam(sink, [a[0], ya + CONTACT_RISE, a[1]], [b[0], yb + CONTACT_RISE, b[1]], 0.03, WIRE);
+      beam(sink, [a[0], ya + MESSENGER_RISE, a[1]], [b[0], yb + MESSENGER_RISE, b[1]], 0.022, WIRE);
+    }
+    for (const i of kept) {
+      const ya = ys[i]!, yb = ys[i + 1]!;
+      for (const [t] of spots(line.at, i, 25, 12.5)) {
+        catenaryAt(sink, index, n, line, i, t, ya + (yb - ya) * t, true);
+      }
     }
   }
 }
@@ -230,10 +232,12 @@ function railway(sink: BackdropSink, index: DetailIndex, n: number, segments: re
       for (const edge of head) edgeFace(sink, edge, i, SLEEPER_TOP, TRACK_Y, RAIL_SIDE);
     }
   }
-  wire(sink, line, segments, 0, CONTACT, 0.03);
-  wire(sink, line, segments, 0, MESSENGER, 0.022);
-  for (const i of segments)
-    for (const [t] of spots(line.at, i, 25, 12.5)) catenaryAt(sink, index, n, line, i, t, TRACK_Y, false);
+  if (rail.kind === "rail") {
+    wire(sink, line, segments, 0, CONTACT, 0.03);
+    wire(sink, line, segments, 0, MESSENGER, 0.022);
+    for (const i of segments)
+      for (const [t] of spots(line.at, i, 25, 12.5)) catenaryAt(sink, index, n, line, i, t, TRACK_Y, false);
+  }
 }
 
 // A mast on concrete footing, its H-section turned along the track.
@@ -355,14 +359,14 @@ export function tunnelPortals(map: CityMap): readonly TunnelPortal[] {
   const elev = cityRailElevation(map), portals: TunnelPortal[] = [];
   for (let ri = 0; ri < map.rails.length; ri++) {
     const r = map.rails[ri]!;
-    if ((r.flags & WAY_TUNNEL) || r.kind === "metro" || r.points.length < 2) continue;
+    if ((r.flags & (WAY_TUNNEL | WAY_BRIDGE)) || r.points.length < 2) continue;
     const ends: [Point2, Point2][] = [[r.points[0]!, r.points[1]!], [r.points[r.points.length - 1]!, r.points[r.points.length - 2]!]];
     for (const [end, prev] of ends) {
       if (end[0] < minX - 1.5 || end[0] > maxX + 1.5 || end[1] < minZ - 1.5 || end[1] > maxZ + 1.5) continue;
       if (!tunEnds.some((t) => t.kind === r.kind && Math.abs(t.at[0] - end[0]) < 1.5 && Math.abs(t.at[1] - end[1]) < 1.5
         && Math.hypot(t.at[0] - end[0], t.at[1] - end[1]) < 1.5)) continue;
       if (portals.some((p) => Math.hypot(p.at[0] - end[0], p.at[1] - end[1]) < 2.2)) continue;
-      portals.push({ at: end, yaw: Math.atan2(end[1] - prev[1], end[0] - prev[0]), y: r.kind === "rail" ? elev.railYAt(ri, end[0], end[1]) : WAY_Y });
+      portals.push({ at: end, yaw: Math.atan2(end[1] - prev[1], end[0] - prev[0]), y: r.kind === "tram" ? WAY_Y : elev.railYAt(ri, end[0], end[1]) });
     }
   }
   portalCache.set(map, portals);

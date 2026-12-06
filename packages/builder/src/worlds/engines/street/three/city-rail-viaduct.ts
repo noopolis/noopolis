@@ -212,7 +212,8 @@ function drawBridgeGirderSide(
   topB: number,
   botA: number,
   botB: number,
-  overWater: boolean,
+  withPier: boolean,
+  pierBaseY: number,
   segIndex: number,
 ): void {
   const light = wallLight(nx, nz);
@@ -223,11 +224,11 @@ function drawBridgeGirderSide(
   quad(sink, [a[0], botA - 0.08, a[1]], [b[0], botB - 0.08, b[1]], [b[0], parB, b[1]], [a[0], parA, a[1]], STEEL_GIRDER, light);
   const inX = -nx * 0.18, inZ = -nz * 0.18;
   quad(sink, [a[0], parA, a[1]], [b[0], parB, b[1]], [b[0] + inX, parB, b[1] + inZ], [a[0] + inX, parA, a[1] + inZ], STEEL_FLANGE, 1);
-  // Support pier in water on every second bridge segment so river bridges stand on real piers.
-  if (overWater && segIndex % 2 === 0) {
+  // Support pier on every second bridge segment so river bridges and steel metro viaducts stand on real piers.
+  if (withPier && segIndex % 2 === 0) {
     const ux = dx / len, uz = dz / len;
     const mx = (a[0] + b[0]) / 2 + inX * 2, mz = (a[1] + b[1]) / 2 + inZ * 2;
-    drawPier(sink, mx, mz, ux, uz, nx, nz, WATER_Y, (botA + botB) / 2);
+    drawPier(sink, mx, mz, ux, uz, nx, nz, pierBaseY, (botA + botB) / 2);
   }
 }
 
@@ -296,6 +297,7 @@ export function drawRailViaducts(
       let checkedBridge = false, overWater = false, crossesRoad = false;
       const hasBridgeClearance = Math.min(botA, botB) > GROUND_Y + 0.4;
 
+      const steelViaduct = rail.kind === "metro";
       for (const side of [1, -1] as const) {
         const probeX = mx + nx * side * 2.5, probeZ = mz + nz * side * 2.5;
         if (elev.hasOtherElevatedRail(probeX, probeZ, 1.5, ri)) continue;
@@ -307,8 +309,8 @@ export function drawRailViaducts(
         const edgeA = side > 0 ? l0 : r0;
         const edgeB = side > 0 ? l1 : r1;
         const outNx = nx * side, outNz = nz * side;
-        if (hasBridgeClearance && (overWater || crossesRoad)) {
-          drawBridgeGirderSide(sink, edgeA, edgeB, outNx, outNz, topA, topB, botA, botB, overWater, i);
+        if (hasBridgeClearance && (steelViaduct || overWater || crossesRoad)) {
+          drawBridgeGirderSide(sink, edgeA, edgeB, outNx, outNz, topA, topB, botA, botB, overWater || steelViaduct, overWater ? WATER_Y : GROUND_Y, i);
         } else {
           drawMasonrySide(sink, edgeA, edgeB, outNx, outNz, topA, topB, botA, botB);
         }

@@ -22,6 +22,8 @@ export const RAILWAY_PLATFORM_Y = TRACK_Y + PLATFORM_OVER_TRACK;
 // Continuous elevated urban railway viaducts (e.g. Berlin Stadtbahn, Tokyo JR viaducts): 7.2 m rail head above
 // ground with a 1.2 m deck slab (6.0 m soffit clearance, clear of 5.6 m street tram overhead wires).
 export const VIADUCT_TRACK_Y = GROUND_Y + 7.2 / CITY_UNIT;
+// Lower elevated urban metro steel viaducts (e.g. Paris Metro 6 Pont de Bir-Hakeim, Metro 5 Viaduc d'Austerlitz).
+export const METRO_VIADUCT_Y = GROUND_Y + 2.4;
 export const VIADUCT_DECK_THICK = 1.2 / CITY_UNIT;
 
 // A cover polygon's height: later kinds lie over earlier ones.

@@ -103,7 +103,7 @@ export class DetailIndex {
     this.railMapIndices = [];
     for (let i = 0; i < map.rails.length; i++) {
       const rail = map.rails[i]!;
-      if (rail.kind !== "metro" && !(rail.flags & WAY_TUNNEL) && rail.points.length > 1) {
+      if (!(rail.flags & WAY_TUNNEL) && rail.points.length > 1) {
         this.rails.push(rail);
         this.railMapIndices.push(i);
       }
