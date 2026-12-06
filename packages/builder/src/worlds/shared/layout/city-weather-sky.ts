@@ -1,10 +1,12 @@
 import { clamp, smooth, type WeatherScene, type WeatherState } from "./city-weather-geometry.ts";
 import { weatherMap, type WeatherMap, type WeatherTexels } from "./city-weather-field.ts";
 import { landMask } from "./city-weather-shadow.ts";
+import type { SunLight } from "./city-lighting.ts";
 
 // The weather as the sky reads it, eased so a tick's step in the simulation never pops a cloud.
 export interface SkyWeather {
   cover: number; rain: number; wind: number; windX: number; windZ: number; light: number; wet: number; sun: number; fog: number;
+  solar?: SunLight | undefined;
 }
 
 // One frame of the sky. The clouds are a layer the GPU draws from a field of evolving noise (three/city-weather-*):
@@ -90,8 +92,15 @@ export function createSky(scene: WeatherScene, unit: number): Sky {
     const rain = map.meanRain;
     const metres = Math.max(250, 40000 * (1 - .5 * w.cover) * (1 - .88 * rain) * (1 - .8 * mist) * (1 - .9 * w.fog));
     frame.hazeDensity = 3 * unit / metres;
-    const day = w.light, h = frame.haze;
+    const day = w.light, h = frame.haze, solar = w.solar;
     h[0] = .06 + day * (.62 - .16 * storm); h[1] = .08 + day * (.64 - .15 * storm); h[2] = .13 + day * (.66 - .13 * storm);
+    if (solar) {
+      // Match atmospheric haze and fog colour to golden hour, blue hour and clear sky elevation.
+      const g = solar.golden * (1 - .65 * storm), b = solar.blueHour;
+      h[0] = clamp(h[0] + .28 * g - .06 * b);
+      h[1] = clamp(h[1] + .06 * g + .01 * b);
+      h[2] = clamp(h[2] - .16 * g + .14 * b);
+    }
     // At night the haze is dark and veils less, so lit windows still carry through it.
     h[3] = Math.min(.8, .12 + .3 * rain + .3 * mist + .3 * w.fog) * (.6 + .4 * w.light);
     frame.wet = map.maxWet > .002 ? .22 : 0;
@@ -108,15 +117,30 @@ export function createSky(scene: WeatherScene, unit: number): Sky {
     // Cumulus live a quarter of an hour or so; stronger wind stirs them faster.
     frame.evolve = t * (.12 + .1 * w.wind);
     const storm = clamp(w.rain * .72 + w.cover * .28), night = 1 - w.light, dusk = 4 * w.light * night;
-    frame.lit[0] = clamp(1 - .16 * storm - .7 * night + .05 * dusk); frame.lit[1] = clamp(.99 - .16 * storm - .64 * night - .02 * dusk);
-    frame.lit[2] = clamp(.98 - .12 * storm - .55 * night - .06 * dusk);
-    frame.shade[0] = clamp(.58 - .3 * storm - .44 * night + .04 * dusk); frame.shade[1] = clamp(.63 - .3 * storm - .47 * night);
-    frame.shade[2] = clamp(.72 - .28 * storm - .5 * night);
+    const solar = w.solar;
+    const gold = solar ? solar.golden * (1 - .65 * storm) : 0;
+    const blue = solar ? solar.blueHour : 0;
+    frame.lit[0] = clamp(1 - .16 * storm - .7 * night + .05 * dusk + .22 * gold - .12 * blue);
+    frame.lit[1] = clamp(.99 - .16 * storm - .64 * night - .02 * dusk - .04 * gold - .04 * blue);
+    frame.lit[2] = clamp(.98 - .12 * storm - .55 * night - .06 * dusk - .26 * gold + .12 * blue);
+    frame.shade[0] = clamp(.58 - .3 * storm - .44 * night + .04 * dusk + .06 * gold - .06 * blue);
+    frame.shade[1] = clamp(.63 - .3 * storm - .47 * night - .02 * gold);
+    frame.shade[2] = clamp(.72 - .28 * storm - .5 * night - .04 * gold + .12 * blue);
     // At night the city's lights catch the cloud bases.
     frame.shade[0] += .07 * night * w.cover; frame.shade[1] += .035 * night * w.cover;
+    if (solar) {
+      const [dx, dy, dz] = solar.shadowDirection;
+      const climb = Math.max(0.24, dy);
+      frame.shadowSlope[0] = dx / climb;
+      frame.shadowSlope[1] = dz / climb;
+    } else {
+      frame.shadowSlope[0] = sunDirection[0] / sunDirection[1];
+      frame.shadowSlope[1] = sunDirection[2] / sunDirection[1];
+    }
     air(w, storm);
     // Sharp cloud shadows need a sun between the clouds; an overcast or rainy sky lights the ground evenly.
-    frame.shadowStrength = .42 * w.light * (1 - smooth(.78, .98, map.meanCover)) * (1 - .7 * smooth(.05, .5, map.meanRain));
+    const sunUp = solar ? smooth(0, 6, solar.elevation) : w.light;
+    frame.shadowStrength = .42 * sunUp * (1 - smooth(.78, .98, map.meanCover)) * (1 - .7 * smooth(.05, .5, map.meanRain));
     frame.revision++;
     return frame;
   }

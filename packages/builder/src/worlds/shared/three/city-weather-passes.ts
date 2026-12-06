@@ -7,7 +7,7 @@ import {
   OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, RGFormat, RepeatWrapping, RGBAFormat, Scene, UnsignedByteType, Vector2,
   WebGLRenderTarget, type IUniform, type WebGLRenderer, type Wrapping,
 } from "three";
-import { sunDirection, type SkyFrame } from "../layout/city-weather-sky.ts";
+import type { SkyFrame } from "../layout/city-weather-sky.ts";
 import type { WeatherTexels } from "../layout/city-weather-field.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { CloudLevel } from "./city-weather-quality.ts";
@@ -65,8 +65,8 @@ export class CloudPasses {
   private frames = 0;
   private cells = 0;
   private octaves = 0;
-  // What the shadows were last cast from: the tile, layer and map revision.
-  private readonly castFrom = new Float64Array(9).fill(NaN);
+  // What the shadows were last cast from: the tile, layer, map revision and sun slope.
+  private readonly castFrom = new Float64Array(11).fill(NaN);
 
   constructor() {
     // Three counts vertices by the position attribute: the triangle's are clip-space corners.
@@ -102,10 +102,10 @@ export class CloudPasses {
     const d = sky.domain;
     domain[0] = d[0] ?? 0; domain[1] = d[1] ?? 0; domain[2] = 1 / (d[2] || 1); domain[3] = 1 / (d[3] || 1);
     layer[0] = sky.cloudBase; layer[1] = sky.cloudDepth; layer[2] = level.detail ? 1 : 0;
-    // The shadows are cast again when the clouds moved, morphed or the map changed.
+    // The shadows are cast again when the clouds moved, morphed, the sun moved or the map changed.
     let moved = refreshed;
-    for (let i = 0; i < 9; i++) {
-      const value = i < 4 ? tile[i] ?? 0 : i < 8 ? layer[i - 4] ?? 0 : this.mapRevision;
+    for (let i = 0; i < 11; i++) {
+      const value = i < 4 ? tile[i] ?? 0 : i < 8 ? layer[i - 4] ?? 0 : i === 8 ? this.mapRevision : sky.shadowSlope[i - 9] ?? 0;
       if (this.castFrom[i] !== value) { moved = true; this.castFrom[i] = value; }
     }
     if (moved) {
@@ -194,7 +194,7 @@ export class CloudPasses {
     place[0] = view.ox; place[1] = view.oy; place[2] = 1 / view.scale; place[3] = sky.ground;
     v.viewSize.value[0] = view.w; v.viewSize.value[1] = view.h;
     copy(v.skyLit.value, sky.lit, 3); copy(v.skyShade.value, sky.shade, 3);
-    v.sunSlope.value[0] = sunDirection[0] / sunDirection[1]; v.sunSlope.value[1] = sunDirection[2] / sunDirection[1];
+    v.sunSlope.value[0] = sky.shadowSlope[0] ?? 0; v.sunSlope.value[1] = sky.shadowSlope[1] ?? 0;
     const look = v.cloudLook.value;
     look[0] = fade; look[1] = level.steps; look[2] = 1.6; look[3] = level.sunlight ? 1 : 0;
   }

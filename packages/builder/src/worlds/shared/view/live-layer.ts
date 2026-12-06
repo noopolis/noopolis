@@ -2,7 +2,7 @@ import { openingDaylight, type Society } from "@noopolis/model";
 import { agentPose, crowdCounts, liveSummary, normalizeLiveFrame } from "../../contract/live-frame.ts";
 import type { AgentPose, Located, LiveDaylight, LiveWeather, NormalizedLiveFrame } from "../../contract/live-frame.ts";
 import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
-import { cityLighting, neutralLight, type CityLight } from "../layout/city-lighting.ts";
+import { cityLighting, neutralLight, type CityLight, type SunContext } from "../layout/city-lighting.ts";
 import type { Point3 } from "../layout/street-turns.ts";
 import { walkStepFromDistance } from "../layout/walk-gait.ts";
 import { neutralFace } from "./robot-avatars.ts";
@@ -101,7 +101,7 @@ function paintAvatar(ctx: CanvasRenderingContext2D, sprite: Avatar): void {
   ctx.restore();
 }
 
-export function liveLayer(canvas: HTMLCanvasElement, project: Society): LiveLayer {
+export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: SunContext | null): LiveLayer {
   const space = canvas.parentElement ?? (() => { throw Error("The live layer needs a canvas inside its world pane"); })();
   const pane = space.closest<HTMLElement>(".orbit-pane") || space.parentElement || space;
   const names = new Map(project.people.map((p) => [p.id, p.name]));
@@ -111,7 +111,7 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society): LiveLaye
   // Before the first live frame the world is lit as the session will open: its frame then changes nothing.
   const opening = openingDaylight(project);
   function updateLighting(daylight: LiveDaylight | null | undefined, weather?: LiveWeather | null): void {
-    const next = cityLighting(daylight, weather);
+    const next = cityLighting(daylight, weather, sun);
     if (lighting !== next && stage) {
       for (const tone of ["center", "edge"] as const) {
         const key = "--world-sky-" + tone;
