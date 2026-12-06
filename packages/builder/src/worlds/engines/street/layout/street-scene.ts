@@ -11,7 +11,7 @@ import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { Point2, Point3, StreetNetwork } from "./street-path-types.ts";
 import type { SceneryTrain, StreetRoute } from "./street-router-types.ts";
 import type { TransitHub } from "./street-transit-hub.ts";
-import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-lower.ts";
+import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-format.ts";
 import type { MetropolisLayout as LaidOutMetropolis } from "../../../shared/layout/metropolis-types.ts";
 
 // [left, right, near, far] in the ground plane.

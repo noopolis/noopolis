@@ -15,7 +15,7 @@ import type { StreetScene, StreetTransit, TransitStation } from "./street-scene.
 import { resolveCityTransit } from "./city-transit-hubs.ts";
 import { viaductProfile } from "./city-transit-elevation.ts";
 import { RAIL_Y, TRACK_Y, WALK_Y } from "./city-map-levels.ts";
-import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-lower.ts";
+import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-format.ts";
 
 // A physical stop a line serves, with the sign or platform the furniture stands at.
 type Physical = { id: string; walk: Point3; ride: Point3 };

@@ -49,7 +49,7 @@ export const berlinHouseholds: readonly Household[] = [
   // Friedrichstadt & Gendarmenmarkt: Charlottenstraße, Markgrafenstraße and Französische Straße
   { id: "home-wagner", surname: "Wagner", district: "friedrichstadt", address: "Charlottenstraße 23", members: [
     ["Philipp", "A", "Stage technician", "konzerthaus", "Walk", "Inventive", ["13:00", "22:00"], "Never drives"],
-    ["Laura", "A", "Rail analyst", "hauptbahnhof", "Tram", "Methodical", ["07:35", "16:30"], "Transit commuter"],
+    ["Laura", "A", "Bank clerk", "charlottenstrasse-bank", "Walk", "Methodical", undefined, "Transit commuter"],
     pupil("Lena", "torstrasse-schule", "Tram", "Observant", "Transit commuter"),
   ] },
   { id: "home-schulz", surname: "Schulz", district: "friedrichstadt", address: "Taubenstraße 3", members: [
@@ -102,7 +102,7 @@ export const berlinHouseholds: readonly Household[] = [
   // Spandauer Vorstadt & Scheunenviertel: Oranienburger Straße, Auguststraße, Linienstraße and Sophienstraße
   { id: "home-mueller", surname: "Müller", district: "spandauer-vorstadt", address: "Oranienburger Straße 13", members: [
     ["Sebastian", "A", "Späti owner", "oranienburger-spaeti", "Walk", "Sociable", ["15:00", "23:30"]],
-    ["Katharina", "A", "Station planner", "hauptbahnhof", "Tram", "Inventive", ["07:35", "16:30"], "Transit commuter"],
+    ["Katharina", "A", "Gallerist", "auguststrasse-galerie", "Walk", "Inventive", undefined, "Transit commuter"],
     pupil("Moritz", "torstrasse-schule", "Walk", "Playful"),
     ["Sophie", "E", "Bakery regular", "linienstrasse-baeckerei", "Walk", "Observant"],
   ] },

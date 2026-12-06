@@ -2,6 +2,7 @@
 // and directed ride routes so residents and population cohorts ride real lines through the route planner.
 import { CITY_UNIT, type Society } from "@noopolis/model";
 import { RAIL_Y, ROAD_Y, TRACK_Y, WALK_Y, WATER_Y } from "./city-map-levels.ts";
+import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-format.ts";
 import {
   buildCourse, offsetPolyline, resolveCityTransit, sliceLineSegments, stitchCircuitPaths, type ResolvedTransitLine,
 } from "./city-transit-hubs.ts";
@@ -9,24 +10,10 @@ import { viaductProfile } from "./city-transit-elevation.ts";
 import type { Point2 } from "./street-path-types.ts";
 import { transitSize, type TransitMode } from "./street-transit-fleet.ts";
 
+export type { SessionTransitHubMeta, SessionTransitLineMeta };
+
 // Elevation for underground metro / S-Bahn tunnel alignments so they never clip surface buildings.
 export const SUBWAY_Y = -2.2;
-
-export interface SessionTransitLineMeta {
-  id: string;
-  ref: string;
-  name: string;
-  mode: string;
-  colour: string;
-  vehicleModel: string;
-  capacity: number;
-  underground?: boolean | undefined;
-}
-
-export interface SessionTransitHubMeta {
-  name: string;
-  at: [number, number, number];
-}
 
 interface LowerServiceStop {
   id: string;

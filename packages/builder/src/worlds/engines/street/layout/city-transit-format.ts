@@ -73,6 +73,22 @@ export interface CityTransit {
   lines: DecodedTransitLine[];
 }
 
+export interface SessionTransitLineMeta {
+  id: string;
+  ref: string;
+  name: string;
+  mode: string;
+  colour: string;
+  vehicleModel: string;
+  capacity: number;
+  underground?: boolean | undefined;
+}
+
+export interface SessionTransitHubMeta {
+  name: string;
+  at: [number, number, number];
+}
+
 /** Decodes a baked CityTransitFile into scene-unit polylines. */
 export function decodeCityTransit(file: CityTransitFile): CityTransit {
   return {
