@@ -5,7 +5,7 @@
 import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
 import { inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
 import { cap, edgesOf, facing, hipRoof, pyramid, ridgeRoof, type Edge } from "./amsterdam-landmark-kit.ts";
-import type { MapBuilding } from "./amsterdam-map-data.ts";
+import type { MapBuilding } from "./city-map-data.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export type RoofKind = "ridge" | "hip" | "pyramid" | "flat";

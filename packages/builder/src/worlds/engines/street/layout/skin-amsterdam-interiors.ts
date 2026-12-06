@@ -5,9 +5,9 @@
 // - A portiek flat: pine boards, a cream and terracotta tiled hall, cream kitchen tiles, linoleum in the kitchen.
 // - An Amsterdam School flat: dark oak parquet, a hall in the style's orange brick tile and green glaze, green tiles.
 import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
-import type { HomeType } from "./amsterdam-homes.ts";
 
-const FINISHES: Readonly<Record<HomeType, InteriorFinish>> = {
+/** The finishes the Amsterdam skin gives each of Amsterdam's typologies (cities/amsterdam/city.json), by its id. */
+export const amsterdamInteriorFinishes: Readonly<Record<string, InteriorFinish>> = {
   canal: {
     floors: { living: "#b3875c", bedroom: "#b99064", attic: "#a5825c", kitchen: "#c5beb0", wc: "#d9dcd6", bath: "#cfd6d2", hall: "#a77d55" },
     planks: "#7d5a3c", hall: ["#eeeae1", "#2e2c2b"], tiles: "#e9eef2", beams: "#5a4030",
@@ -21,6 +21,3 @@ const FINISHES: Readonly<Record<HomeType, InteriorFinish>> = {
     planks: "#6e4429", hall: ["#c98f5b", "#3e5a4c"], tiles: "#cfe0d6", beams: "#4a3426",
   },
 };
-
-/** The finish the Amsterdam skin gives a home of this kind. */
-export const amsterdamInteriorFinish = (type: HomeType): InteriorFinish => FINISHES[type];

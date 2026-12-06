@@ -1,0 +1,70 @@
+// The night light of the Amsterdam map, baked once into a four-channel texture over its ground (map-tiles.ts LightMap):
+// each street lamp lays a warm pool round its foot in the first channel, and each red-light window spills red onto
+// the street in front of it in the second. The ground, the walls and everything standing in the street sample it by
+// their position after dusk. The third and fourth channels mark where the lamp heads and the red windows themselves
+// stand, a point each, which the water mirrors (ground-shader.ts).
+import { GROUND_Y } from "../layout/city-map-levels.ts";
+import type { CityMap } from "../layout/city-map-data.ts";
+import { shedFrames, shedLamps } from "../layout/city-map-sheds.ts";
+import type { LightMap } from "../../../shared/three/map-tiles.ts";
+
+// Units per texel, and each light's reach and strength (255 is full).
+export const LIGHT_TEXEL = 0.7;
+const LAMP_REACH = 3.4, LAMP_PEAK = 150, SHED_REACH = 4.2;
+const RED_REACH = 1.5, RED_PEAK = 90, RED_OUT = 0.45, RED_STEP = 0.6;
+// The lamp heads (the lantern's globe, city-detail-furniture.ts) and the ground-floor red windows
+// (facade-shader.ts) over the ground, a red source every so often along a red front, and each source's strength and
+// reach: some two and a half texels across, so the texture's filtering keeps its peak wherever it falls on the grid.
+export const LAMP_HEAD = 1.5, RED_WINDOW = 0.85;
+const RED_SOURCE_STEP = 1.3, LAMP_SOURCE = 255, RED_SOURCE = 170, SOURCE_REACH = 0.8;
+
+/** The baked light of the map's lamps and of the red-light fronts (building index to outline edge indices). */
+export function bakeLight(map: CityMap, red: ReadonlyMap<number, ReadonlySet<number>>): LightMap {
+  const [l, r, n, f] = map.bounds;
+  const width = Math.max(1, Math.ceil((r - l) / LIGHT_TEXEL) + 1), height = Math.max(1, Math.ceil((f - n) / LIGHT_TEXEL) + 1);
+  const data = new Uint8Array(width * height * 4);
+  // A smooth round splat, added and held at full.
+  const splat = (x: number, z: number, reach: number, peak: number, channel: number): void => {
+    const cx = (x - l) / LIGHT_TEXEL, cz = (z - n) / LIGHT_TEXEL, radius = reach / LIGHT_TEXEL;
+    for (let j = Math.max(0, Math.ceil(cz - radius)); j <= Math.min(height - 1, Math.floor(cz + radius)); j++)
+      for (let i = Math.max(0, Math.ceil(cx - radius)); i <= Math.min(width - 1, Math.floor(cx + radius)); i++) {
+        const d = ((i - cx) ** 2 + (j - cz) ** 2) / (radius * radius);
+        if (d >= 1) continue;
+        const at = (j * width + i) * 4 + channel;
+        data[at] = Math.min(255, data[at]! + Math.round(peak * (1 - d) * (1 - d)));
+      }
+  };
+  for (const item of map.furniture) {
+    if (item.kind !== "lamp") continue;
+    splat(item.at[0], item.at[1], LAMP_REACH, LAMP_PEAK, 0);
+    splat(item.at[0], item.at[1], SOURCE_REACH, LAMP_SOURCE, 2);
+  }
+  // The lamps hung under the train sheds light their platforms and the trains alongside, wider than a street lamp.
+  for (const frame of shedFrames(map)) for (const { at: [x, z] } of shedLamps(map, frame)) splat(x, z, SHED_REACH, LAMP_PEAK, 0);
+  for (const [index, edges] of red) {
+    const ring = map.buildings[index]?.rings[0];
+    if (!ring) continue;
+    for (const edge of edges) {
+      const a = ring[edge], b = ring[(edge + 1) % ring.length];
+      if (!a || !b) continue;
+      // The outline runs counter-clockwise, so the street lies to the right of each edge.
+      const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1, nx = dz / length, nz = -dx / length;
+      const steps = Math.max(1, Math.round(length / RED_STEP));
+      for (let k = 0; k < steps; k++) {
+        const t = (k + 0.5) / steps;
+        splat(a[0] + dx * t + nx * RED_OUT, a[1] + dz * t + nz * RED_OUT, RED_REACH, RED_PEAK, 1);
+      }
+      const windows = Math.max(1, Math.round(length / RED_SOURCE_STEP));
+      for (let k = 0; k < windows; k++) {
+        const t = (k + 0.5) / windows;
+        splat(a[0] + dx * t, a[1] + dz * t, SOURCE_REACH, RED_SOURCE, 3);
+      }
+    }
+  }
+  // Texel i holds the light at l + i texels, so the texture's edge lies half a texel further out.
+  const half = LIGHT_TEXEL / 2;
+  return {
+    width, height, data, frame: [l - half, n - half, width * LIGHT_TEXEL, height * LIGHT_TEXEL], floor: GROUND_Y,
+    sources: [LAMP_HEAD, RED_WINDOW],
+  };
+}

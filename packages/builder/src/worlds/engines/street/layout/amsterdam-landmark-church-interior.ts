@@ -1,4 +1,4 @@
-// Inside a great church whose nave is its plan's hall (amsterdam-map-landmarks.ts): the floor of grave slabs, the
+// Inside a great church whose nave is its plan's hall (city-map-landmarks.ts): the floor of grave slabs, the
 // rows of pillars between nave and aisles, the timber barrel vault on its ribs and tie beams, chairs or benches
 // facing the pulpit, the organ on its gallery against the west wall, and at the Oude Kerk the screened choir at the
 // east end, at the Westerkerk Rembrandt's memorial. Fixtures in the plan frame about its origin, heights above the

@@ -1,0 +1,29 @@
+// What a bespoke landmark builder is (city-map-landmarks.ts finds them, city-landmark-builders.ts lists them).
+import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import type { Point2 } from "./street-path-types.ts";
+import type { StreetRoom } from "./street-scene.ts";
+
+/** A landmark's interior: its floors (the place's own rooms placed in its program), the rooms it leaves free, how
+ *  many storeys under which eave, the plan's axis and great hall, and what its floors hold besides rooms. */
+export interface LandmarkPlan {
+  floors: StreetRoom[][];
+  spare(floor: number, slot: number): StreetRoom;
+  storeys: number;
+  eave: number;
+  axis: Point2;
+  hall: { width: number; through: Point2 };
+  finish: InteriorFinish;
+  fixtures(frame: PlaceFrame): FloorFixtures[];
+  what: string;
+}
+
+export interface MapLandmark {
+  // How high it reaches over the ground when that is above its mapped height (a spire's vane), in units.
+  top?: number;
+  // Draws the exterior (tagged by the caller); returns the top of its highest point.
+  draw(m: CitySolids, map: CityMap, b: MapBuilding): number;
+  plan(map: CityMap, b: MapBuilding, own: readonly (readonly StreetRoom[])[]): LandmarkPlan;
+}

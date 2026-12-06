@@ -1,10 +1,10 @@
 // The scenery trains of a real-map world at a moment: each track's current departure, run by its timetable
-// (amsterdam-map-trains.ts) and drawn as the train set the skin dresses its service as. Without a dressed set a
+// (city-map-trains.ts) and drawn as the train set the skin dresses its service as. Without a dressed set a
 // departure is one plain train pose, drawn as the skin's train model like any other vehicle.
 import type { RailService, TrainModel } from "@noopolis/model";
 import { materialRgb } from "../../../shared/three/city-mesh.ts";
 import type { TrafficInstance, TrafficPose } from "../../../shared/three/traffic-models.ts";
-import { departureAt, runFront } from "../layout/amsterdam-map-trains.ts";
+import { departureAt, runFront } from "../layout/city-map-trains.ts";
 import type { SceneryTrain } from "../layout/street-router-types.ts";
 import { placeConsist } from "../three/train-consist.ts";
 import { setLength, TRAIN_SETS } from "../three/train-sets.ts";

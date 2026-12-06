@@ -1,7 +1,7 @@
 {
   "name": "@noopolis/registry",
   "version": "0.1.0",
-  "description": "The Noopolis registry: societies, organizations, teams and skins as data, indexed by registry.json.",
+  "description": "The Noopolis registry: societies, organizations, teams and skins as data, indexed by registry.json, and real cities as data folders.",
   "license": "MIT",
   "type": "module",
   "keywords": [
@@ -11,6 +11,7 @@
   ],
   "exports": {
     "./registry.json": "./registry.json",
+    "./cities/*": "./cities/*",
     "./package.json": "./package.json"
   },
   "files": [
@@ -19,6 +20,7 @@
     "organizations/",
     "teams/",
     "skins/",
+    "cities/",
     "!**/AGENTS.md",
     "!**/CLAUDE.md"
   ],

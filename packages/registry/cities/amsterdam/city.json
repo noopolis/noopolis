@@ -1,0 +1,97 @@
+{
+  "format": "noopolis.city.v1",
+  "id": "amsterdam",
+  "name": "Amsterdam",
+  "layout": "amsterdam",
+  "skin": "amsterdam",
+  "behavior": "amsterdam-cycle",
+  "climate": "amsterdam",
+  "map": {
+    "origin": [52.3731, 4.8929],
+    "fetch": [
+      [52.355, 4.872, 52.3625, 4.9], [52.3625, 4.872, 52.37, 4.9], [52.37, 4.872, 52.385, 4.9],
+      [52.355, 4.9, 52.37, 4.928], [52.37, 4.9, 52.385, 4.928]
+    ],
+    "clip": { "hull": { "waterways": ["Singelgracht", "Lijnbaansgracht"], "points": [[52.3812, 4.88], [52.3812, 4.915]], "grow": 18 } },
+    "maxBytes": 3000000
+  },
+  "arrival": [52.377888, 4.900451],
+  "numbering": [52.381727, 4.8929],
+  "quarters": [
+    [52.375688, 4.879492], [52.370512, 4.885843], [52.373531, 4.897487], [52.375688, 4.892194],
+    [52.36663, 4.911248], [52.369218, 4.90278], [52.364041, 4.888666], [52.363179, 4.898193]
+  ],
+  "labels": {
+    "aliases": { "Nationale Opera en Ballet": "Stopera · Stadhuis en Opera" },
+    "skip": "^(gebouw|parking|uva)\\b|\\d{3}|hilton|hotel"
+  },
+  "anchors": {
+    "oude-kerk": { "building": "Oude Kerk" },
+    "cafe-t-mandje": { "street": "Zeedijk", "number": 63 },
+    "zeedijk-press": { "street": "Zeedijk", "number": 40 },
+    "warmoesstraat-care": { "street": "Warmoesstraat", "number": 100 },
+    "stadhuis": { "building": "Koninklijk Paleis" },
+    "gvb-dispatch": { "street": "Prins Hendrikkade", "number": 20 },
+    "kalverstraat-market": { "street": "Kalverstraat", "number": 20 },
+    "dam-square": { "cover": "Dam" },
+    "herengracht-bank": { "street": "Herengracht", "number": 300 },
+    "keizersgracht-filmhuis": { "street": "Keizersgracht", "number": 320 },
+    "reestraat-bakery": { "street": "Reestraat", "number": 10 },
+    "prinsengracht-school": { "street": "Prinsengracht", "number": 300 },
+    "noordermarkt": { "street": "Noordermarkt", "number": 20 },
+    "brouwersgracht-fietsen": { "street": "Brouwersgracht", "number": 100 },
+    "jordaan-school": { "street": "Elandsstraat", "number": 40 },
+    "karthuizer-hofje": { "building": "Karthuizerhof" },
+    "hortus-botanicus": { "cover": "Hortus Botanicus" },
+    "plantage-library": { "street": "Plantage Middenlaan", "number": 30 },
+    "artis-hall": { "building": "oude hoofdgebouw Artis" },
+    "plantage-clinic": { "street": "Plantage Middenlaan", "number": 60 }
+  },
+  "typologies": [
+    { "id": "canal", "program": "narrow-house", "when": { "builtBefore": 1860 },
+      "what": "A canal house: front and back rooms en suite, bedrooms above and the attic under the roof" },
+    { "id": "portiek", "program": "flats", "when": { "builtFrom": 1860, "builtBefore": 1915 },
+      "what": "Portiek flats, one a floor off the common stair" },
+    { "id": "amsterdam-school", "program": "flats", "shower": true, "when": { "builtFrom": 1915, "builtBefore": 1940 },
+      "what": "Amsterdam School flats, one a floor" },
+    { "id": "canal", "program": "narrow-house", "when": { "yearUnknown": true, "maxWidth": 10.08, "minDepthRatio": 1.4 },
+      "what": "A canal house: front and back rooms en suite, bedrooms above and the attic under the roof" }
+  ],
+  "landmarks": {
+    "oude-kerk": "amsterdam/oude-kerk",
+    "paleis": "amsterdam/paleis",
+    "westerkerk": "amsterdam/westerkerk",
+    "westertoren": "amsterdam/westertoren"
+  },
+  "transport": {
+    "tram": true,
+    "bus": true,
+    "trains": {
+      "from": [52.3731, 4.890783],
+      "to": [52.3731, 4.907719],
+      "count": 3,
+      "headway": 120,
+      "rotations": [
+        ["intercity", "high-speed", "intercity", "sprinter"],
+        ["sprinter", "intercity", "high-speed", "intercity"],
+        ["intercity", "sprinter", "intercity", "high-speed"]
+      ]
+    }
+  },
+  "night": {
+    "windows": [
+      {
+        "streets": [
+          "Oudezijds Achterburgwal", "Molensteeg", "Trompettersteeg", "Stoofsteeg", "Bloedstraat", "Barndesteeg",
+          "Sint Annenstraat", "Sint Annendwarsstraat", "Oudekennissteeg", "Dollebegijnensteeg", "Goldbergersteeg", "Korte Niezel",
+          "Boomsloot"
+        ],
+        "stretches": [
+          { "street": "Oudezijds Voorburgwal", "northOf": ["Damstraat", "Oude Doelenstraat"] },
+          { "street": "Singel", "between": ["Oude Nieuwstraat", "Korte Korsjespoortsteeg"], "side": 6 }
+        ],
+        "uses": ["house", "shop"]
+      }
+    ]
+  }
+}

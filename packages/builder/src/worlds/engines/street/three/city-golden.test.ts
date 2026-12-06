@@ -9,15 +9,15 @@ import { validateSociety } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
 import { prepareSession } from "../../../../simulation/live/index.ts";
 import type { Backdrop } from "../../../shared/three/city-mesh.ts";
-import { amsterdamMap } from "../layout/amsterdam-map-data.ts";
-import { amsterdamMapLayout, amsterdamMapLayoutParts } from "../layout/amsterdam-map-layout.ts";
-import { amsterdamMapScene } from "../layout/amsterdam-map-scene.ts";
-import { passingTrains } from "../layout/amsterdam-map-trains.ts";
-import { amsterdamBackdrop } from "./amsterdam-backdrop.ts";
-import { trainShedBodies } from "./amsterdam-train-sheds.ts";
+import { cityMap } from "../layout/city-map-data.ts";
+import { cityMapLayout, cityMapLayoutParts } from "../layout/city-map-layout.ts";
+import { cityMapScene } from "../layout/city-map-scene.ts";
+import { passingTrains } from "../layout/city-map-trains.ts";
+import { cityBackdrop } from "./city-backdrop.ts";
+import { trainShedBodies } from "./city-train-sheds.ts";
 
-const MAP_FILE = new URL("../layout/amsterdam-map.json", import.meta.url);
-const SETTLED_FILE = new URL("../layout/amsterdam-map-settled.json", import.meta.url);
+const MAP_FILE = new URL("../../../../../../registry/cities/amsterdam/map.json", import.meta.url);
+const SETTLED_FILE = new URL("../../../../../../registry/cities/amsterdam/settled.json", import.meta.url);
 
 // Measured on main at b6dff5f.
 const GOLDEN: Record<string, string | number> = {
@@ -77,7 +77,7 @@ function tileDigest(backdrop: Backdrop): { tiles: number; vertices: number; hash
 
 describe("Amsterdam golden", () => {
   const project = validateSociety(amsterdamSociety());
-  const map = amsterdamMap();
+  const map = cityMap("amsterdam");
   const measured: Record<string, string | number> = {};
   const check = (key: string, value: string | number): void => {
     measured[key] = value;
@@ -93,18 +93,19 @@ describe("Amsterdam golden", () => {
   it("decodes the same map", () => {
     check("buildings", map.buildings.length);
     check("hidden", map.buildings.filter((b) => b.hidden).length);
-    check("decoded", hash({ ...map, buildingsNear: undefined }));
+    // The decoded map now names its city; everything it held before is unchanged.
+    check("decoded", hash({ ...map, city: undefined, buildingsNear: undefined }));
   });
 
   it("lays the reference society out on the same sites, doors, networks and floors", () => {
-    check("layoutParts", hash(structuredClone([...amsterdamMapLayoutParts(project)])));
-    const { placed } = amsterdamMapLayout(project);
+    check("layoutParts", hash(structuredClone([...cityMapLayoutParts(project)])));
+    const { placed } = cityMapLayout(project);
     check("finishes", hash(placed.map(({ site, finish }) => [site.place.id, finish ?? null])));
     check("floors", hash(placed.map(({ site, footprint }) => [site.place.id, footprint?.floors() ?? null])));
   });
 
   it("draws the same scene", () => {
-    const scene = amsterdamMapScene(project, true, true);
+    const scene = cityMapScene(project, true, true);
     check("sceneFaces", scene.mesh.faces.length);
     check("scene", hash({ faces: scene.mesh.faces, buildings: [...scene.buildings.values()].map((b) => [b.id, b.x, b.z, b.entrance, b.anchor, b.shell]),
       districts: [...scene.districts.values()].map((d) => [d.id, d.name, d.bounds]), landmarks: scene.landmarks, scenery: scene.scenery }));
@@ -118,8 +119,8 @@ describe("Amsterdam golden", () => {
   });
 
   it("builds the same backdrop tiles and train sheds", () => {
-    const { mapSkip } = amsterdamMapScene(project, false, false);
-    const digest = tileDigest(amsterdamBackdrop(map, mapSkip ?? new Set()));
+    const { mapSkip } = cityMapScene(project, false, false);
+    const digest = tileDigest(cityBackdrop(map, mapSkip ?? new Set()));
     check("tiles", digest.tiles);
     check("tileVertices", digest.vertices);
     check("tileHash", digest.hash);

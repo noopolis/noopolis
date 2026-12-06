@@ -74,9 +74,9 @@
   },
   "imports": {
     "#registry": "./scripts/marketplace.js",
-    "#amsterdam-map": {
-      "browser": "./src/worlds/engines/street/layout/amsterdam-map-browser.ts",
-      "default": "./src/worlds/engines/street/layout/amsterdam-map-node.ts"
+    "#city-maps": {
+      "browser": "./src/worlds/engines/street/layout/city-maps-browser.ts",
+      "default": "./src/worlds/engines/street/layout/city-maps-node.ts"
     },
     "#engine-payload": {
       "browser": "./src/simulation/live/engine-payload-browser.ts",

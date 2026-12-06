@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { trainModels } from "@noopolis/model";
-import { amsterdamMap } from "../layout/amsterdam-map-data.ts";
-import { departureAt, passingTrains } from "../layout/amsterdam-map-trains.ts";
+import { cityMap } from "../layout/city-map-data.ts";
+import { departureAt, passingTrains } from "../layout/city-map-trains.ts";
 import { TRAIN_SETS } from "../three/train-sets.ts";
 import { departureModel, sceneryTraffic, type TrainDressing } from "./street-scenery-trains.ts";
 import { skins } from "../../../contract/skins.ts";
 
-const trains = passingTrains(amsterdamMap());
+const trains = passingTrains(cityMap("amsterdam"));
 const dressing: TrainDressing | undefined = skins.get("amsterdam")?.transport.train?.trains;
 
 describe("sceneryTraffic", () => {

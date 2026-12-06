@@ -19,7 +19,7 @@ const ENTRY_POINTS = [
   `${SRC}simulation/live/live-(runtime|input)\\.ts$`, // bundled into the live engine worker by scripts/build-browser-engines.ts
   `${SRC}simulation/live/session-compile-worker\\.ts$`, // started by session-compiler.ts with new Worker(new URL(...))
   `${SRC}simulation/(live/engine|export/check)-payload-browser\\.ts$`, // #engine-payload and #check-payload under the browser condition
-  `${SRC}worlds/engines/street/layout/amsterdam-map-browser\\.ts$`, // #amsterdam-map under the browser condition
+  `${SRC}worlds/engines/street/layout/city-maps-browser\\.ts$`, // #city-maps under the browser condition
   `${SRC}simulation/(world|catalog)/[a-z]+-test-support\\.ts$`, // typed helpers the world and catalog tests share
   `${SRC}worlds/.+/[a-z-]+-test-support\\.ts$`, // the painter, fixtures and guards the world tests share
   `${SRC}ui/[a-z-]+-test-support\\.ts$`, // colour arithmetic the token tests share
@@ -42,8 +42,8 @@ const PRODUCTION = ["^packages/model/src/", "^packages/builder/src/", "^packages
 // worlds/ is one folder with two public entries. Inside it, layout/ is pure geometry, three/ builds meshes
 // and draws them, view/ is the DOM side, engines never reach each other and shared/ serves every engine.
 const WORLDS = `${SRC}worlds/`;
-// The one-time OpenStreetMap bake reads and writes the Amsterdam map format (scripts/amsterdam-map-bake.ts).
-const MAP_BAKE = "^packages/builder/scripts/amsterdam-map-(bake|settle)\\.ts$";
+// The one-time OpenStreetMap bake reads and writes the city map format (scripts/city-map-bake.ts, docs/cities.md).
+const MAP_BAKE = "^packages/builder/scripts/city-map-(bake|settle)\\.ts$";
 const WORLD_ENTRIES = `${WORLDS}(contract/index\\.ts|manifest\\.ts)$`;
 const LAYOUT = `${WORLDS}(engines/[^/]+|shared)/layout/`;
 // Meshes and three.js renderers: an engine's three/ folder and the pieces two engines share in shared/three/.
@@ -55,7 +55,7 @@ const ABOVE_WORLDS = [`${SRC}(simulation|workbench|app)/`, "(^|/)node_modules/(r
 const worldRules = [
   {
     name: "worlds-through-entries",
-    comment: "Outside worlds/, code reaches it only through worlds/contract/index.ts and worlds/manifest.ts. The map bake writes the file format the Amsterdam layout reads.",
+    comment: "Outside worlds/, code reaches it only through worlds/contract/index.ts and worlds/manifest.ts. The map bake writes the file format the real-city layout reads.",
     severity: "error",
     from: { pathNot: [WORLDS, MAP_BAKE] },
     to: { path: WORLDS, pathNot: WORLD_ENTRIES },
