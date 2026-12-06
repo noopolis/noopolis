@@ -276,16 +276,16 @@ function buildRailElevation(map: CityMap): RailElevationModel {
       const [l, r, n, f] = cover.box;
       const cx = (l + r) / 2, cz = (n + f) / 2;
       const probes: readonly Point2[] = [[cx, cz], [l, n], [r, f], [l, f], [r, n]];
-      let elevY: number | undefined;
+      let minY = Infinity, maxY = -Infinity;
       for (const [x, z] of probes) {
         const y = nearestRailY(x, z, 5);
-        if (y !== undefined && y > TRACK_Y + 0.5) {
-          elevY = y;
-          break;
+        if (y !== undefined) {
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
         }
       }
-      if (elevY === undefined) return undefined;
-      return withLandmark(cx, cz, elevY) + PLATFORM_OVER_TRACK;
+      if (maxY <= TRACK_Y + 0.5 || minY <= TRACK_Y + 0.5 || maxY - minY > 0.4) return undefined;
+      return withLandmark(cx, cz, maxY) + PLATFORM_OVER_TRACK;
     },
     inLandmarkDeck: (x, z) => (landmarkDeck ? landmarkDeck(x, z) : false),
     buildingCap,
