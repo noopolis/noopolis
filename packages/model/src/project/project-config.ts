@@ -55,7 +55,9 @@ export function worldFiles(s: Society): Record<string, string> {
     files["SOURCE-NOTES.md"] =
       "# Source folder dependencies\n\n" + s.sourceNotes.map((line) => "- " + line).join("\n") + "\n";
   for (const [path, body] of Object.entries(native)) {
-    if (!["Simfile", "board/Simfile", "reader/follows.yaml"].includes(path) || typeof body !== "string")
+    const allowed = ["Simfile", "board/Simfile", "reader/follows.yaml"].includes(path)
+      || /^world-data\/[a-z0-9._-]+\.(?:json|yaml|yml)$/iu.test(path);
+    if (!allowed || typeof body !== "string")
       throw Error("Unsupported world project file.");
     files[path] = path === "Simfile" || path === "board/Simfile" ? upgradeSimfileSource(body) : body;
   }

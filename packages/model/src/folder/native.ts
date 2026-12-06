@@ -9,6 +9,7 @@ import { isSimfileVersion, upgradeSimfileWorld, type SimWorld } from "../project
 import { normalizeForecast } from "../project/weather-package.ts";
 import type { LiveSessionFiles } from "../export/spawnfile.ts";
 import { streetWorldSource } from "../export/street-world-source.ts";
+import { parseProjectWorld, referencedWorldFiles, worldDirectoryPrefix } from "../export/world-sidecars.ts";
 
 // The parts of a Spawnfile manifest the folder reader maps into a design.
 export interface SpawnfileDoc {
@@ -29,7 +30,13 @@ export interface SpawnfileDoc {
 }
 type McpDeclaration = ConnectionInput & { opt_in?: boolean; env?: Record<string, unknown> };
 export type ReadText = (rel: string) => Promise<string | undefined>;
-interface ImportedWorld { source: string | undefined; preview?: string | undefined; editedCast?: boolean }
+interface ImportedWorld {
+  source: string | undefined;
+  sourceFiles?: Record<string, string> | undefined;
+  preview?: string | undefined;
+  previewFiles?: Record<string, string> | undefined;
+  editedCast?: boolean;
+}
 
 const importedWorlds = new WeakMap<Society, ImportedWorld>();
 
@@ -123,6 +130,14 @@ export async function nativeWorldFiles(s: Society, read: ReadText, unmapped: Set
         s.follows = doc.follows;
       } else if (!isSimfileVersion(doc?.simfile_version) || doc.dynamics || doc.world_sidecar) throw Error();
       worldFiles[name] = body;
+      if (name === "Simfile") {
+        for (const ref of referencedWorldFiles(body)) {
+          const rel = ref.slice(2);
+          const sidecar = await read(rel);
+          if (sidecar === undefined) throw Error();
+          worldFiles[rel] = sidecar;
+        }
+      }
     } catch {
       unmapped.add(name + " references additional source in the original folder.");
     }
@@ -146,11 +161,28 @@ export async function nativeWorldFiles(s: Society, read: ReadText, unmapped: Set
     };
     const transport = readPublicTransport({ liveSession: config });
     if (transport) live.publicTransport = transport;
-    const imported: ImportedWorld = { source: worldFiles.Simfile };
+    const imported: ImportedWorld = { source: worldFiles.Simfile, sourceFiles: { ...worldFiles } };
     importedWorlds.set(s, imported);
     if (config.world === "preview/Simfile") {
       imported.preview = await read(config.world);
-      s.worldFiles = { ...s.worldFiles, Simfile: promotePreview(imported.preview ?? "") };
+      const previewFiles: Record<string, string> = {};
+      if (imported.preview) {
+        previewFiles["preview/Simfile"] = imported.preview;
+        const prefix = worldDirectoryPrefix("preview/Simfile");
+        for (const ref of referencedWorldFiles(imported.preview)) {
+          const rel = ref.slice(2);
+          const sidecar = await read(prefix + rel);
+          if (sidecar !== undefined) previewFiles[prefix + rel] = sidecar;
+        }
+      }
+      imported.previewFiles = previewFiles;
+      const promotedSidecars: Record<string, string> = {};
+      for (const [key, value] of Object.entries(previewFiles)) {
+        if (key.startsWith("preview/") && key !== "preview/Simfile") {
+          promotedSidecars[key.slice("preview/".length)] = value;
+        }
+      }
+      s.worldFiles = { ...s.worldFiles, ...promotedSidecars, Simfile: promotePreview(imported.preview ?? "") };
     }
     if (config.environment && s.worldFiles?.Simfile) {
       const world = parse(s.worldFiles.Simfile) as SimWorld, { weather, daylight } = config.environment, session = live;
@@ -177,11 +209,33 @@ function managedWorld(design: Society, native: Society, liveSession: LiveSession
   let expected: Record<string, string>;
   try { expected = liveSession(design, original.source ? { Simfile: source } : {}); }
   catch { return native.worldFiles; }
-  const same = (left: string | undefined, right: string | undefined) =>
-    left === right || (!!left && !!right && isDeepStrictEqual(upgradeSimfileWorld(parse(left) as SimWorld), upgradeSimfileWorld(parse(right) as SimWorld)));
+  const same = (
+    leftFiles: Readonly<Record<string, string>> | undefined,
+    leftPath: string,
+    rightFiles: Readonly<Record<string, string>> | undefined,
+    rightPath: string,
+  ): boolean => {
+    const left = leftFiles?.[leftPath], right = rightFiles?.[rightPath];
+    if (left === right && left !== undefined) {
+      return referencedWorldFiles(left).every((ref) => {
+        const lKey = worldDirectoryPrefix(leftPath) + ref.slice(2);
+        const rKey = worldDirectoryPrefix(rightPath) + ref.slice(2);
+        return leftFiles?.[lKey] === rightFiles?.[rKey];
+      });
+    }
+    if (!left || !right) return left === right;
+    try {
+      const a = upgradeSimfileWorld(parseProjectWorld(leftFiles ?? {}, leftPath).world);
+      const b = upgradeSimfileWorld(parseProjectWorld(rightFiles ?? {}, rightPath).world);
+      return isDeepStrictEqual(a, b);
+    } catch {
+      return false;
+    }
+  };
   original.editedCast = !!native.liveDecisions && !isDeepStrictEqual(native.liveDecisions, JSON.parse(expected["browser-agents.json"] ?? "{}").decisions);
-  if (original.preview && !same(original.preview, expected["preview/Simfile"])) return native.worldFiles;
-  if (original.source && !same(original.source, expected.Simfile || source))
+  if (original.preview && !same(original.previewFiles, "preview/Simfile", expected, "preview/Simfile")) return native.worldFiles;
+  const expectedRoot = expected.Simfile ? expected : { Simfile: source };
+  if (original.source && !same(original.sourceFiles, "Simfile", expectedRoot, "Simfile"))
     return { ...native.worldFiles, Simfile: original.source };
   if (original.editedCast) return native.worldFiles;
   return null;
