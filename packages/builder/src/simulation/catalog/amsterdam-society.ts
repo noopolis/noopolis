@@ -192,5 +192,6 @@ export function amsterdamSociety(): Society {
   s.description = s.people.length + " residents in " + amsterdamHouseholds.length + " households across De Wallen, Centrum, " +
     "De Negen Straatjes, the Jordaan and the Plantage. Follow commutes, school runs and evenings out across the canals.";
   applyBlueprint(s, s, "amsterdam");
+  s.population = "population/amsterdam-centre";
   return s;
 }

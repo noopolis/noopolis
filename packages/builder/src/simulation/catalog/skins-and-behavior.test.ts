@@ -14,7 +14,7 @@ import { registryDocument } from "./projects.ts";
 
 const { entries } = parseRegistryIndex(registry);
 const skins = registrySkinCatalog(registry), behaviors = registryBehaviorCatalog(registry);
-const projects = entries.filter((entry) => entry.kind !== "behavior" && entry.kind !== "layout" && entry.kind !== "blueprint").map((entry) => entryRef(entry));
+const projects = entries.filter((entry) => entry.kind !== "behavior" && entry.kind !== "layout" && entry.kind !== "blueprint" && entry.kind !== "population").map((entry) => entryRef(entry));
 const compile = (project: Society): ProjectFiles => compileProject(project, liveSessionFiles);
 const text = (files: ProjectFiles): Record<string, string> => Object.fromEntries(Object.entries(files).map(([k, v]) => [k, String(v)]));
 

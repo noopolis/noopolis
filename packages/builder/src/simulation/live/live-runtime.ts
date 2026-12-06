@@ -42,6 +42,11 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
   const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks });
   const organization = settings.worldOnly ? null : engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
   const actors = new Set(organization?.agentIds);
+  const cohortIds = new Set(input.cohortIds ?? []);
+  const isCohortMember = (id: string): boolean => {
+    const dot = id.indexOf(".");
+    return dot > 0 && cohortIds.has(id.slice(0, dot));
+  };
   const transitTimes = new Map<string, number>();
   const anchor = (id: string | undefined): string | undefined => (id === undefined ? id : settings.anchors?.[id] || id);
   const missing = new Set(settings.unmapped || []);
@@ -69,7 +74,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
     }
     for (const [place, ids] of Object.entries(sample.occupancy))
       for (const id of ids) {
-        if (!actors.has(id)) throw Error("Simfile places unknown Spawnfile agent " + id + ".");
+        if (!actors.has(id) && !isCohortMember(id)) throw Error("Simfile places unknown Spawnfile agent " + id + ".");
         transitTimes.delete(id);
         agents.push({ id, place: anchor(place), ...endOfLeg(id),
           ...(missing.has(place) ? { offstage: true } : {}) });
@@ -77,7 +82,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
     for (const trip of sample.transit) {
       const { agent: id, from, to, route, mode, ticksRemaining, progress, departedAt, motion, body, driver,
         service, board, alight, stage, stageProgress, exitBody } = trip;
-      if (!actors.has(id)) throw Error("Simfile moves unknown Spawnfile agent " + id + ".");
+      if (!actors.has(id) && !isCohortMember(id)) throw Error("Simfile moves unknown Spawnfile agent " + id + ".");
       const duration = departing.has(id) ? ticksRemaining : transitTimes.get(id) ?? ticksRemaining;
       transitTimes.set(id, duration);
       agents.push({ id, from: anchor(from), to: anchor(to), progress: progress ?? 1 - ticksRemaining / duration,
@@ -93,7 +98,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
     for (const body of sample.bodies ?? []) if (body.service) vehicles.push(body);
     const trafficDistance = sample.variables.street_traffic_distance;
     const daylight = sampleDaylight(sample.variables);
-    const frame: LiveFrame = { tick: sample.tick, loop, agents, weather: frameWeather(sample.variables),
+    const frame: LiveFrame = { tick: sample.tick, loop, agents, ...(sample.crowd && { crowd: sample.crowd }), weather: frameWeather(sample.variables),
       ...(input.physicalWalk && { physicalWalk: true }),
       ...(input.roadSections?.length && { roadSections: input.roadSections, closedRoads: sample.closedSections ?? [] }),
       ...(daylight && { daylight, simTime: sample.sim_time }),

@@ -112,6 +112,10 @@ export function streetPose(agent: StreetAgent, locate: StreetLocate, router: Str
     return { ...a, id: agent.id, child, mode: "walk", scale: Math.min(scale, a.interiorScale ?? scale), moving: false };
   }
   if (agent.service && agent.stage) return transitPassenger(agent, a, b, router, child, scale, stops, recordedPlaces);
+  // Cohort members walk outdoors along Simfile's observed street pose without indoor desk routing.
+  if (agent.physicalWalk && agent.at && !agent.vehicleId && agent.id.includes(".")) {
+    return observe({ id: agent.id, moving: true, scale, child: false, stride: 0 }, agent.at);
+  }
   if (a.inside && a.inside.id === b.inside?.id) {
     const course = a.indoor?.(a, b);
     const observed = agent.physicalWalk && agent.at && course?.observed?.(agent.at, scale, true);

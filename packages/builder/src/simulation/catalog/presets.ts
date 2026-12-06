@@ -165,6 +165,7 @@ export const societyPresets = (): Template[] => builtSocietyPresets ??= registry
   const layout = layoutId(entry);
   if (layout) setLayout(s, s, layout);
   if (entry.behavior) s.behavior = entry.behavior;
+  if (entry.population) s.population = entry.population;
   s.projectType ??= "society";
   applyDailyRoutines(s);
   const template = captureTemplate(s, s, "society-" + entry.slug);

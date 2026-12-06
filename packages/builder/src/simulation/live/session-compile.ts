@@ -13,7 +13,7 @@ export interface PreparedInput { key?: string; input?: SessionInput; error?: str
 
 // Whether a design has a session to play at all: a cheap check the dock makes before compiling it.
 export const hasSession = (project: Society): boolean =>
-  !!project.people.length || !!project.worldFiles?.["Simfile"] || !!cityEnvironment(project);
+  !!project.people.length || !!project.worldFiles?.["Simfile"] || !!cityEnvironment(project) || !!project.population || !!project.populationSettings;
 
 export function prepareSession(project: Society): PreparedInput {
   try {

@@ -10,6 +10,7 @@ interface InputWorld extends FleetWorld {
   spawnfile?: string;
   clock: SimClock;
   actors?: Record<string, SimActor>;
+  cohorts?: Record<string, unknown>;
   presence?: Record<string, string>;
   world?: { id?: string; [key: string]: unknown };
   variables?: Record<string, { scope?: string }>;
@@ -71,6 +72,7 @@ export function sessionInput(files: Readonly<ProjectFiles>): SessionInput {
   const effectiveSettings = settings.speed === undefined && clockSpeed !== undefined
     ? { ...settings, speed: clockSpeed }
     : settings;
+  const cohortIds = Object.keys(parsed.cohorts ?? {}).sort();
   return { settings: effectiveSettings, world, manifests, seed: parsed.clock.seed, organizationRoot, publicVariables, places: parsed.places || {},
     minutesPerTick,
     ...(pedestrianClearance && { physicalWalk: true, pedestrianClearance }),
@@ -78,5 +80,6 @@ export function sessionInput(files: Readonly<ProjectFiles>): SessionInput {
     ...(bodySizes && { bodySizes }),
     ...(Object.keys(transitStops).length > 0 && { transitStops }),
     ...(Object.keys(terminals).length > 0 && { terminals }),
+    ...(cohortIds.length > 0 && { cohortIds }),
     privateVehicles: vehicleDeclarations(parsed) };
 }

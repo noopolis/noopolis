@@ -1,0 +1,167 @@
+// Compiles a project's population rules into Simfile 0.2 cohorts, policies, access sets and route planner
+// instruments, and binds each used place's `at` node on the pedestrian navigation graph.
+import {
+  compilePopulation, isHousehold, projectPopulation, resolvePlaceAffordances, worldUnitsPerMeter,
+  type PopulationPlace, type Society,
+} from "@noopolis/model";
+import { populations } from "../../worlds/contract/index.ts";
+import type { LiveWorld } from "./live-routines.ts";
+import type { LiveStreets, LiveStreetsReader } from "./live-streets.ts";
+import type { SessionSettings } from "./live-types.ts";
+
+const round3 = (value: number): number => Math.round(value * 1000) / 1000;
+
+function societyPlaces(project: Society): PopulationPlace[] {
+  const out: PopulationPlace[] = [];
+  for (const team of project.teams) {
+    if (team.groupType === "Circle" && team.parentId === null) continue;
+    const home = isHousehold(team);
+    out.push({
+      id: team.id,
+      district: team.cityDistrict ?? team.parentId ?? undefined,
+      use: team.buildingUse ?? (home ? "house" : team.mapSymbol),
+      kind: home ? "house" : team.mapSymbol,
+      isHome: home,
+      affordances: resolvePlaceAffordances(project, team.id),
+    });
+  }
+  for (const spot of project.outdoorPlaces ?? []) {
+    out.push({
+      id: spot.id,
+      district: spot.district,
+      use: "park",
+      kind: spot.kind,
+      isHome: false,
+      affordances: resolvePlaceAffordances(project, spot.id),
+    });
+  }
+  return out;
+}
+
+function largestWalkComponent(links: readonly unknown[][]): number[] {
+  const adjacency = new Map<number, number[]>();
+  const addEdge = (a: number, b: number): void => {
+    const list = adjacency.get(a);
+    if (list) list.push(b);
+    else adjacency.set(a, [b]);
+  };
+  for (const link of links) {
+    const [from, to, section] = link;
+    if (typeof from !== "number" || typeof to !== "number") continue;
+    if (typeof section !== "string" || !section.startsWith("walk/")) continue;
+    addEdge(from, to);
+    addEdge(to, from);
+  }
+  const visited = new Set<number>();
+  let best: number[] = [];
+  for (const start of adjacency.keys()) {
+    if (visited.has(start)) continue;
+    const component: number[] = [];
+    const queue = [start];
+    visited.add(start);
+    for (let i = 0; i < queue.length; i++) {
+      const node = queue[i];
+      if (node === undefined) continue;
+      component.push(node);
+      for (const next of adjacency.get(node) ?? []) {
+        if (!visited.has(next)) {
+          visited.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    if (component.length > best.length) best = component;
+  }
+  return best;
+}
+
+function bindPlaceWalkNodes(
+  world: LiveWorld,
+  session: SessionSettings,
+  streets: LiveStreets | undefined,
+  usedPlaces: readonly string[],
+): void {
+  const nav = world.navigation;
+  const nodes = nav && Array.isArray(nav.nodes) ? (nav.nodes as number[][]) : undefined;
+  const links = nav?.links;
+  if (!nodes?.length || !links?.length || !streets) return;
+  const component = largestWalkComponent(links);
+  if (!component.length) return;
+  for (const placeId of usedPlaces) {
+    const place = world.places?.[placeId];
+    if (!place || place.at !== undefined) continue;
+    const anchor = session.anchors?.[placeId] || placeId;
+    const located = streets.locate(anchor, "");
+    const target = located.door ?? located.at;
+    if (!Array.isArray(target) || target.length < 3) continue;
+    const [tx = 0, ty = 0, tz = 0] = target;
+    let bestNode = component[0];
+    let bestDist = Infinity;
+    for (const nodeIdx of component) {
+      const pose = nodes[nodeIdx];
+      if (!pose) continue;
+      const dx = (pose[0] ?? 0) - tx, dy = (pose[1] ?? 0) - ty, dz = (pose[2] ?? 0) - tz;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < bestDist) {
+        bestDist = d2;
+        bestNode = nodeIdx;
+      }
+    }
+    if (bestNode !== undefined) place.at = bestNode;
+  }
+}
+
+function availableWorldModes(world: LiveWorld): string[] {
+  const modes = new Set<string>(["walk"]);
+  for (const route of Object.values(world.routes ?? {})) {
+    if (typeof route.mode === "string" && route.mode) modes.add(route.mode.toLowerCase());
+  }
+  for (const service of Object.values(world.services ?? {})) {
+    if (typeof service.mode === "string" && service.mode) modes.add(service.mode.toLowerCase());
+  }
+  return [...modes].sort();
+}
+
+/** Installs compiled population cohorts, policies, access sets and route planner onto `world`. */
+export function installPopulationCohorts(
+  project: Society,
+  world: LiveWorld,
+  session: SessionSettings,
+  getStreets: LiveStreetsReader,
+): boolean {
+  const settings = projectPopulation(project, populations.preset);
+  if (!settings) return false;
+  const places = societyPlaces(project);
+  if (!places.length) return false;
+  const streets = getStreets();
+  const streetScale = streets?.city.residentScale ?? 1;
+  const speedScale = worldUnitsPerMeter(streetScale);
+  const compiled = compilePopulation({
+    settings,
+    places,
+    seed: settings.seed ?? world.clock.seed ?? project.id,
+    availableModes: availableWorldModes(world),
+    startMinute: session.startMinute,
+    walkSpeedScale: speedScale,
+  });
+  if (!compiled.memberCount) return false;
+
+  const teamNames = new Map(project.teams.map((t) => [t.id, t.name]));
+  const outdoorNames = new Map((project.outdoorPlaces ?? []).map((p) => [p.id, p.name]));
+  world.places ??= {};
+  for (const placeId of compiled.usedPlaces) {
+    if (!world.places[placeId]) {
+      const outdoor = outdoorNames.get(placeId);
+      world.places[placeId] = { label: outdoor ?? teamNames.get(placeId) ?? placeId, ...(outdoor ? { kind: "square" } : {}) };
+    }
+  }
+  bindPlaceWalkNodes(world, session, streets, compiled.usedPlaces);
+
+  world.movement = { ...world.movement, walk_speed: Math.min(3, Math.max(0.3, round3(1.34 * speedScale))) };
+  if (Object.keys(compiled.instruments).length) world.instruments = { ...world.instruments, ...compiled.instruments };
+  if (Object.keys(compiled.access).length) world.access = { ...world.access, ...compiled.access };
+  if (Object.keys(compiled.policies).length) world.policies = { ...world.policies, ...compiled.policies };
+  world.cohorts = { ...world.cohorts, ...compiled.cohorts };
+  if (world.navigation) world.navigation.foot_detail = compiled.footDetail;
+  return true;
+}

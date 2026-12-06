@@ -108,7 +108,7 @@ export function projectTemplates(data: ProjectLibrary, exclude?: string): Templa
  */
 export function registryDocument(ref: string): Society {
   const entry = registryEntry(ref);
-  if (entry.kind === "layout" || entry.kind === "behavior") throw Error(ref + " makes no project; apply it to one.");
+  if (entry.kind === "layout" || entry.kind === "behavior" || entry.kind === "population") throw Error(ref + " makes no project; apply it to one.");
   const preview = entry.kind === "blueprint" ? registryEntry(entry.skin) : entry;
   const project = projectFromTemplate(registryTemplate(preview.kind === "skin" ? preview.preview : ref));
   if (entry.kind === "blueprint") applyBlueprint(project, project, entry.slug);
