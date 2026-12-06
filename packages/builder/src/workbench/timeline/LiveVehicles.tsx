@@ -88,10 +88,12 @@ function withoutUndefined<T extends object>(value: T): { [K in keyof T]: Exclude
   return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined)) as { [K in keyof T]: Exclude<T[K], undefined> };
 }
 
-const services: Record<string, [string, string, "bus" | "train"]> = {
+const services: Record<string, [string, string, "bus" | "train" | "compass"]> = {
   bus: ["Bus", "buses", "bus"],
   train: ["Train", "trains", "train"],
+  subway: ["Metro", "metros", "train"],
   tram: ["Tram", "trams", "train"],
+  ferry: ["Ferry", "ferries", "compass"],
 };
 
 function layoverText(body: FrameBody, tick: number, minutesPerTick: number): string {
@@ -101,9 +103,14 @@ function layoverText(body: FrameBody, tick: number, minutesPerTick: number): str
   return " · Layover, departs in " + (minutes < 1 ? Math.ceil(minutes * 60) + " sec" : Math.ceil(minutes) + " min");
 }
 
-export interface LiveTransitProps { frame: LiveFrame; stops: SessionInput["transitStops"]; minutesPerTick: number | undefined }
+export interface LiveTransitProps {
+  frame: LiveFrame;
+  stops: SessionInput["transitStops"];
+  lines?: SessionInput["settings"]["transitLines"];
+  minutesPerTick: number | undefined;
+}
 
-export function LiveTransit({ frame, stops, minutesPerTick }: LiveTransitProps): React.JSX.Element {
+export function LiveTransit({ frame, stops, lines, minutesPerTick }: LiveTransitProps): React.JSX.Element {
   const bodies: FrameBody[] = frame.vehicles ?? [];
   return (
     <>
@@ -114,19 +121,22 @@ export function LiveTransit({ frame, stops, minutesPerTick }: LiveTransitProps):
           <section key={mode} className={"activity-section live-" + plural} aria-label={name + " service"}>
             <div className="activity-section-head">
               <h3 className="t-caption activity-section-title">{name} service</h3>
-              <span className="activity-count">{vehicles.length} {vehicles.length === 1 ? mode : plural}</span>
+              <span className="activity-count">{vehicles.length} {vehicles.length === 1 ? name.toLowerCase() : plural}</span>
             </div>
             <ul className="activity-flat-list">
               {vehicles.map((body, i) => {
                 const stop = body.stop || body.nextStop;
                 const label = stops?.[body.service ?? ""]?.[stop ?? ""] || stop;
                 const riders = body.passengers?.length ?? 0;
+                const line = body.service ? lines?.[body.service] : undefined;
+                const suffix = body.id.includes("/") ? " #" + body.id.split("/").pop() : "";
+                const title = line ? line.name + suffix : name + " " + (i + 1);
                 return (
                   <li key={body.id} className="activity-row-card" data-service-vehicle={body.id} data-bus={mode === "bus" ? body.id : undefined}>
                     <span className="activity-row-icon" aria-hidden="true"><Icon name={icon} /></span>
                     <div className="activity-row-body">
                       <div className="activity-row-head">
-                        <strong>{name} {i + 1} · Lap {1 + (body.lap || 0)}</strong>
+                        <strong>{title} · Lap {1 + (body.lap || 0)}</strong>
                         <span className="activity-badge">{riders} aboard</span>
                       </div>
                       <p className="activity-row-sub">

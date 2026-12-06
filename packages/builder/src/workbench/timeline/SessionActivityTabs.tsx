@@ -191,7 +191,7 @@ export function SessionTransitTab({ project, input, output, target, close }: Ses
         </div>
       </dl>
 
-      <LiveTransit frame={output.frame} stops={input.transitStops} minutesPerTick={input.minutesPerTick} />
+      <LiveTransit frame={output.frame} stops={input.transitStops} lines={input.settings.transitLines} minutesPerTick={input.minutesPerTick} />
       <LiveVehicles project={project} input={input} target={target} frame={output.frame} close={close} />
 
       {serviceCount === 0 && privateCount === 0 && (

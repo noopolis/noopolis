@@ -13,7 +13,8 @@ import type { RouterCity } from "./street-scene.ts";
 import { networkSurface, type StreetDressing } from "./street-dressing.ts";
 import type { StreetScene, StreetTransit, TransitStation } from "./street-scene.ts";
 import { resolveCityTransit } from "./city-transit-hubs.ts";
-import { WALK_Y } from "./city-map-levels.ts";
+import { viaductProfile } from "./city-transit-elevation.ts";
+import { RAIL_Y, TRACK_Y, WALK_Y } from "./city-map-levels.ts";
 import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-lower.ts";
 
 // A physical stop a line serves, with the sign or platform the furniture stands at.
@@ -69,9 +70,10 @@ export function furnishTransit<C extends TransitCity>(city: C, project: Society,
       });
       const labels = new Map<string, string>();
       const poses = new Map<string, Point3>();
+      const viaduct = viaductProfile(realNetwork.cityId, line, line.mode === "tram" ? RAIL_Y : TRACK_Y);
       for (let i = 0; i < line.stops.length; i++) {
         const stop = line.stops[i]!;
-        const pose: Point3 = [stop.at[0], WALK_Y, stop.at[1]];
+        const pose: Point3 = [stop.at[0], viaduct ? viaduct.heightAt(stop.at) : WALK_Y, stop.at[1]];
         labels.set(stop.id, stop.name);
         poses.set(stop.id, pose);
         if (i > 0 && i < line.stops.length - 1) {
