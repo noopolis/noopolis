@@ -26,13 +26,20 @@ const typologyWhen = z.strictObject({
   builtFrom: z.number().int().optional(),
   builtBefore: z.number().int().optional(),
   yearUnknown: z.boolean().optional(),
-  // The footprint's short side, in metres, and its long side over its short side.
+  // The footprint's short side, in metres, its long side over its short side, area in m^2, courtyard and height in m.
+  minWidth: z.number().positive().optional(),
   maxWidth: z.number().positive().optional(),
   minDepthRatio: z.number().positive().optional(),
+  maxDepthRatio: z.number().positive().optional(),
+  minArea: z.number().positive().optional(),
+  maxArea: z.number().positive().optional(),
+  hasCourtyard: z.boolean().optional(),
+  minHeight: z.number().positive().optional(),
+  maxHeight: z.number().positive().optional(),
   uses: z.array(z.string().min(1)).optional(),
   districts: z.array(slug).optional(),
 });
-export const homePrograms = ["narrow-house", "flats"] as const;
+export const homePrograms = ["narrow-house", "flats", "palazzo", "tower-house", "row-house", "palazzina"] as const;
 export const typologySchema = z.strictObject({
   id: slug,
   program: z.enum(homePrograms),
@@ -82,6 +89,7 @@ export const cityDefinitionSchema = z.strictObject({
     bus: z.boolean(),
     trains: z.strictObject({
       from: latLon, to: latLon, count: z.number().int().positive(), headway: z.number().positive(),
+      terminus: z.boolean().optional(),
       rotations: z.array(z.array(z.enum(["intercity", "sprinter", "high-speed"])).min(1)).min(1),
     }).optional(),
   }),

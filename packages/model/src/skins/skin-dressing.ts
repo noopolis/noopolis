@@ -15,6 +15,10 @@ export const vehicleModels = [
   "ox-wagon",
   // A wooden boat with a mast and a square sail.
   "sailboat",
+  // A Florence Autolinee Toscane urban bus (white lower body, cobalt-blue roofline, dark glass band).
+  "at-bus",
+  // A Florence GEST AnsaldoBreda Sirio articulated tram (metallic silver body, Florentine crimson nose and roof stripe).
+  "sirio-tram",
 ] as const;
 export type VehicleModel = (typeof vehicleModels)[number];
 
@@ -109,6 +113,14 @@ export const trainModels = [
   "db-ice-3neo",
   // A sixteen-car dark blue high-speed set with yellow accents (Eurostar e320).
   "eurostar-e320",
+  // An eight-car coral-red and silver Italian high-speed train (Trenitalia Frecciarossa 1000 / ETR 400).
+  "fs-frecciarossa-1000",
+  // A seven-car metallic bordeaux high-speed train with gold stripe (Italo EVO / ETR 675).
+  "italo-evo",
+  // A five-car double-deck regional train in slate, cobalt blue and yellow-gold (Trenitalia Rock / ETR 521).
+  "fs-rock",
+  // A four-car single-deck regional train in slate, cobalt blue and yellow-gold (Trenitalia Pop / ETR 104).
+  "fs-pop",
 ] as const;
 export type TrainModel = (typeof trainModels)[number];
 

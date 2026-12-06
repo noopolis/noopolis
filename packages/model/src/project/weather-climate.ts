@@ -63,7 +63,26 @@ export const temperateClimate: ClimatePreset = {
   anomaly: 3.0,
 };
 
-export const climatePresets: readonly ClimatePreset[] = [temperateClimate, amsterdamClimate];
+// Florence: WMO / Servizio Meteorologico AM / LaMMA Firenze Peretola (LIRQ) normals 1991-2020.
+export const florenceClimate: ClimatePreset = {
+  id: "florence", name: "Florence",
+  temperature: [6.6, 7.6, 10.7, 14.0, 18.3, 22.6, 25.4, 25.4, 20.9, 16.1, 11.1, 7.0],
+  range: [6.3, 7.2, 7.9, 8.6, 9.1, 9.8, 10.6, 10.6, 9.1, 7.6, 6.4, 6.0],
+  humidity: [71.5, 67.3, 64.6, 64.7, 64.9, 62.9, 60.6, 60.5, 64.4, 70.5, 74.6, 74.1],
+  wind: [2.1, 2.2, 2.5, 2.5, 2.5, 2.4, 2.2, 2.1, 2.1, 1.9, 1.9, 2.0],
+  fronts: [0.145, 0.14, 0.125, 0.13, 0.105, 0.065, 0.032, 0.045, 0.095, 0.165, 0.195, 0.175],
+  frontHours: [5.4, 5.4, 5.2, 5.0, 4.8, 4.4, 3.8, 4.0, 4.8, 5.6, 5.8, 5.6],
+  frontRate: [2.0, 2.2, 2.3, 2.5, 2.9, 3.4, 4.2, 4.4, 3.8, 3.4, 3.0, 2.3],
+  cells: [0.55, 0.55, 0.65, 0.85, 0.95, 0.85, 0.6, 0.75, 1.05, 1.15, 0.95, 0.65],
+  cellRate: [4.5, 5.0, 6.2, 8.0, 11.5, 16.5, 20.5, 21.0, 15.5, 11.0, 7.2, 5.0],
+  convection: [0.0, 0.0, 0.004, 0.01, 0.018, 0.024, 0.02, 0.024, 0.018, 0.01, 0.004, 0.0],
+  drizzle: [0.12, 0.11, 0.09, 0.09, 0.07, 0.05, 0.03, 0.04, 0.07, 0.11, 0.14, 0.13],
+  fog: [0.14, 0.11, 0.04, 0.015, 0.008, 0.003, 0.002, 0.004, 0.025, 0.065, 0.13, 0.14],
+  prevailing: 260, veer: [0, -15, -35, 50],
+  anomaly: 2.8,
+};
+
+export const climatePresets: readonly ClimatePreset[] = [temperateClimate, amsterdamClimate, florenceClimate];
 export const climatePreset = (id: string | undefined): ClimatePreset | undefined => climatePresets.find(p => p.id === id);
 
 // Mid-month day of year (0 = 1 January) for each month.

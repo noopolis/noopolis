@@ -28,6 +28,7 @@ export const skinRules: readonly SkinRule[] = [
   { id: "summit", engine: "building", artSet: "summit-hall", camera: () => isometric, keepsRoot: () => true },
   { id: "city", ...street, artSet: "modern", matchesGroup: isHousehold },
   { id: "amsterdam", ...street, artSet: "amsterdam" },
+  { id: "florence", ...street, artSet: "florence" },
   { id: "berlin", ...street, artSet: "berlin" },
   { id: "tokyo", ...street, artSet: "tokyo" },
   { id: "metropolis", ...street, artSet: "modern" },

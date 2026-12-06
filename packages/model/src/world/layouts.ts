@@ -8,6 +8,7 @@ export interface LayoutRule { id: string; engine: EngineId }
 export const layoutRules: readonly LayoutRule[] = Object.freeze([
   { id: "city", engine: "street" },
   { id: "amsterdam", engine: "street" },
+  { id: "florence", engine: "street" },
   { id: "metropolis", engine: "street" },
   { id: "roman-empire", engine: "street" },
   { id: "building", engine: "building" },
