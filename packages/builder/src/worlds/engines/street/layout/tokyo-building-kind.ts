@@ -3,7 +3,7 @@
 // Yurakucho, Kanda, Nihonbashi and Ningyocho into wooden backstreet houses, narrow pencil/zakkyo buildings,
 // manshon apartment blocks and commercial mid-rises. Pure layout module: no three.js or DOM.
 import type { MapBuilding } from "./city-map-data.ts";
-import { orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { ringArea } from "../../../shared/layout/footprint-geometry.ts";
 
 export type TokyoZone = "kokyo" | "marunouchi" | "ginza" | "kanda" | "nihonbashi" | "ningyocho";
 
@@ -62,21 +62,26 @@ export function isViaductCorridor(x: number, z: number): "yurakucho" | "kanda" |
   return null;
 }
 
-/** Deterministic building profile from mapped footprint, height, use and location. */
+const profileCache = new WeakMap<MapBuilding, TokyoBuildingProfile>();
+
+/** Deterministic building profile from mapped footprint, height, use and location (cached per building). */
 export function classifyTokyoBuilding(building: MapBuilding): TokyoBuildingProfile {
+  const cached = profileCache.get(building);
+  if (cached) return cached;
+  const profile = computeTokyoProfile(building);
+  profileCache.set(building, profile);
+  return profile;
+}
+
+function computeTokyoProfile(building: MapBuilding): TokyoBuildingProfile {
   const [cx, cz] = building.centre;
   const zone = tokyoZoneAt(cx, cz);
   const outer = building.rings[0] ?? [];
   const area = outer.length >= 3 ? Math.abs(ringArea(outer)) : 0;
-  let shortSide = 4;
-  let longSide = 4;
-  if (outer.length >= 3) {
-    const { lo, hi } = orientedBox(outer);
-    const dx = hi[0] - lo[0];
-    const dz = hi[1] - lo[1];
-    shortSide = Math.min(dx, dz);
-    longSide = Math.max(dx, dz);
-  }
+  const dx = building.box[1] - building.box[0];
+  const dz = building.box[3] - building.box[2];
+  const shortSide = Math.min(dx, dz);
+  const longSide = Math.max(dx, dz);
   const narrow = shortSide < 4.4 || (area > 0 && area < 28);
   const h = hashIndex(building.index);
   const { use, top } = building;

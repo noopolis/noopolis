@@ -89,6 +89,10 @@ export function* nightWindowFrontsInSteps(map: CityMap): WorkSteps<Map<number, S
   return fronts;
 }
 
+// Spatial grid cell edge for segment lookup (units).
+const SEG_CELL = 16;
+const segKey = (cx: number, cz: number): number => (cx + 4096) * 8192 + cz + 4096;
+
 // The edges of buildings of `uses` that front `segments`, added to `fronts`.
 function* frontsOf(map: CityMap, segments: readonly Segment[], uses: ReadonlySet<string>, fronts: Map<number, Set<number>>): WorkSteps<void> {
   if (!segments.length) return;
@@ -96,8 +100,20 @@ function* frontsOf(map: CityMap, segments: readonly Segment[], uses: ReadonlySet
   const frontReach = map.city === "tokyo" ? 6.8 : FRONT_REACH;
   const reach = frontReach + 1;
   let l = Infinity, r = -Infinity, n = Infinity, f = -Infinity;
-  for (const s of segments)
-    for (const [x, z] of s) [l, r, n, f] = [Math.min(l, x), Math.max(r, x), Math.min(n, z), Math.max(f, z)];
+  const grid = new Map<number, Segment[]>();
+  for (let si = 0; si < segments.length; si++) {
+    const s = segments[si]!;
+    const [p, q] = s;
+    const sl = Math.min(p[0], q[0]), sr = Math.max(p[0], q[0]), sn = Math.min(p[1], q[1]), sf = Math.max(p[1], q[1]);
+    [l, r, n, f] = [Math.min(l, sl), Math.max(r, sr), Math.min(n, sn), Math.max(f, sf)];
+    for (let cx = Math.floor(sl / SEG_CELL); cx <= Math.floor(sr / SEG_CELL); cx++)
+      for (let cz = Math.floor(sn / SEG_CELL); cz <= Math.floor(sf / SEG_CELL); cz++) {
+        const key = segKey(cx, cz), list = grid.get(key);
+        if (list) list.push(s);
+        else grid.set(key, [s]);
+      }
+    if (si % 400 === 399) yield;
+  }
   const near = (b: MapBuilding): boolean => b.box[0] <= r + reach && b.box[1] >= l - reach && b.box[2] <= f + reach && b.box[3] >= n - reach;
   yield;
   for (const [index, building] of map.buildings.entries()) {
@@ -105,8 +121,17 @@ function* frontsOf(map: CityMap, segments: readonly Segment[], uses: ReadonlySet
     if (!uses.has(building.use) || building.outline || building.hidden || !near(building)) continue;
     const ring = building.rings[0] ?? [];
     const [bl, br, bn, bf] = building.box;
-    const close = segments.filter(([p, q]) => Math.min(p[0], q[0]) <= br + reach && Math.max(p[0], q[0]) >= bl - reach
-      && Math.min(p[1], q[1]) <= bf + reach && Math.max(p[1], q[1]) >= bn - reach);
+    const close: Segment[] = [];
+    for (let cx = Math.floor((bl - reach) / SEG_CELL); cx <= Math.floor((br + reach) / SEG_CELL); cx++)
+      for (let cz = Math.floor((bn - reach) / SEG_CELL); cz <= Math.floor((bf + reach) / SEG_CELL); cz++) {
+        const list = grid.get(segKey(cx, cz));
+        if (!list) continue;
+        for (const s of list) {
+          const [p, q] = s;
+          if (Math.min(p[0], q[0]) <= br + reach && Math.max(p[0], q[0]) >= bl - reach
+            && Math.min(p[1], q[1]) <= bf + reach && Math.max(p[1], q[1]) >= bn - reach) close.push(s);
+        }
+      }
     if (!close.length) continue;
     for (let i = 0; i < ring.length; i++)
       if (frontsSegment(ring[i]!, ring[(i + 1) % ring.length]!, close, frontReach)) {

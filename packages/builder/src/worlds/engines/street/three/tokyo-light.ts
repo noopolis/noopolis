@@ -44,7 +44,7 @@ export function* splatTokyoNightLight(map: CityMap, splat: LightSplat): Generato
           splat(x, z, NEON_REACH, zone === "ginza" ? NEON_PEAK : 85, 1);
           splat(x, z, SOURCE_REACH, 165, 3);
         }
-        if (++ops % 150 === 0) yield;
+        if (++ops % 100 === 0) yield;
       }
     }
   }
@@ -65,7 +65,7 @@ export function* splatTokyoNightLight(map: CityMap, splat: LightSplat): Generato
         const z = a[1] + (b[1] - a[1]) * t;
         splat(x, z, 4.0, 130, 1);
         splat(x, z, 3.6, 105, 0);
-        if (++ops % 150 === 0) yield;
+        if (++ops % 100 === 0) yield;
       }
     }
   }
