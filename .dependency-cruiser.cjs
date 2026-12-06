@@ -28,6 +28,7 @@ const ENTRY_POINTS = [
   "^packages/model/src/[a-z]+/[a-z]+-test-support\\.ts$", // fixtures the model tests share
   "^packages/model/scripts/[^/]+\\.ts$", // payload generator and the tool filter it bundles
   "^packages/noopolis/bin/",
+  "^packages/noopolis/server/[a-z-]+-test-support\\.ts$", // helpers shared by the live-run server tests
   "^packages/noopolis/e2e/[^/]+\\.ts$", // helpers shared by the launcher browser tests
   "^packages/builder/scripts/[^/]+\\.(mjs|ts)$", // command-line tools, test drivers and harness files copied into exports
   "^scripts/(build-registry|verify)\\.ts$",
