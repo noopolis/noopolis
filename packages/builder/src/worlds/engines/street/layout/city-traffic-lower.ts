@@ -1,0 +1,390 @@
+// Lowers a real city's road network, OSM signals, pedestrian crossings, parking places (rest_capacity),
+// delivery depots, taxi ranks, and Simfile 0.2 movement_profiles (walk, car, van, taxi, tram) onto the world.
+import {
+  worldUnitsPerMeter, type BehaviorSettings, type SimCohort, type SimMovementProfile, type SimOpening, type Society,
+} from "@noopolis/model";
+import { cityMap } from "./city-map-data.ts";
+import { ROAD_Y } from "./city-map-levels.ts";
+import { buildCityRoadTrafficPlan, type TrafficPlace } from "./city-map-traffic.ts";
+import { cityOfProject } from "./city-registry.ts";
+import { installTrafficDemand } from "./city-traffic-demand.ts";
+import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
+import type { Point2 } from "./street-path-types.ts";
+
+export interface SessionTrafficPlaceMeta {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: TrafficPlace["kind"];
+  readonly at: [number, number, number];
+  readonly capacity: number;
+  readonly spots: readonly [number, number, number, number][];
+}
+
+export interface SessionTrafficSignalMeta {
+  readonly id: string;
+  readonly node: number;
+  readonly at: [number, number, number];
+  readonly heading: number;
+  readonly cycleTicks: number;
+  readonly openTicks: number;
+  readonly offsetTicks: number;
+}
+
+interface LowerTrafficWorld {
+  clock?: { seed?: string; sim_per_tick?: string };
+  movement?: { walk_speed?: number; [key: string]: unknown };
+  movement_profiles?: Record<string, SimMovementProfile>;
+  instruments?: Record<string, Record<string, unknown>>;
+  access?: Record<string, Record<string, unknown>>;
+  policies?: Record<string, Record<string, unknown>>;
+  actors?: Record<string, Record<string, unknown>>;
+  cohorts?: Record<string, SimCohort>;
+  places?: Record<string, Record<string, unknown>>;
+  presence?: Record<string, string>;
+  services?: Record<string, { mode?: string | undefined; stops?: { id: string; path?: number[][] | undefined; via?: [number, number][] | undefined }[] | undefined; [key: string]: unknown }>;
+  bodies?: Record<string, Record<string, unknown>>;
+  navigation?: {
+    nodes?: number[][];
+    links?: unknown[][];
+    openings?: SimOpening[];
+    foot_spacing?: number;
+    foot_starts?: Record<string, number>;
+    foot_places?: Record<string, Record<string, number>>;
+    foot_detail?: "adaptive" | "full";
+    [key: string]: unknown;
+  };
+}
+
+interface LowerTrafficSession {
+  startMinute: number;
+  anchors?: Record<string, string>;
+  trafficPlaces?: Record<string, SessionTrafficPlaceMeta>;
+  trafficSignals?: SessionTrafficSignalMeta[];
+  trafficDriveSide?: "left" | "right";
+  [key: string]: unknown;
+}
+
+interface TrafficLocate {
+  city: { buildings?: ReadonlyMap<string, { entrance?: number[] | undefined; stay?: number[] | undefined; anchor?: number[] | undefined }> };
+  locate(place: string, actor: string): { door?: unknown; at?: unknown };
+}
+
+const round3 = (n: number): number => Math.round(n * 1000) / 1000;
+
+function largestWalkNodes(links: readonly unknown[][]): number[] {
+  const adj = new Map<number, number[]>();
+  const push = (a: number, b: number): void => {
+    const list = adj.get(a);
+    if (list) list.push(b); else adj.set(a, [b]);
+  };
+  for (const [from, to, section] of links) {
+    if (typeof from !== "number" || typeof to !== "number") continue;
+    if (typeof section !== "string" || !section.startsWith("walk/") || section.startsWith("walk/entry/")) continue;
+    push(from, to);
+    push(to, from);
+  }
+  const visited = new Set<number>();
+  let best: number[] = [];
+  for (const start of adj.keys()) {
+    if (visited.has(start)) continue;
+    const comp: number[] = [], queue = [start];
+    visited.add(start);
+    for (let i = 0; i < queue.length; i++) {
+      const node = queue[i]!;
+      comp.push(node);
+      for (const next of adj.get(node) ?? []) {
+        if (!visited.has(next)) { visited.add(next); queue.push(next); }
+      }
+    }
+    if (comp.length > best.length) best = comp;
+  }
+  return best;
+}
+
+function nearestNode(nodes: readonly number[][], candidates: readonly number[], x: number, z: number, maxDist = Infinity): number | undefined {
+  let best: number | undefined, bestD2 = maxDist * maxDist;
+  for (const idx of candidates) {
+    const p = nodes[idx];
+    if (!p) continue;
+    const d2 = ((p[0] ?? 0) - x) ** 2 + ((p[2] ?? 0) - z) ** 2;
+    if (d2 < bestD2) { bestD2 = d2; best = idx; }
+  }
+  return best;
+}
+
+function addLink(
+  links: unknown[][],
+  linked: Set<string>,
+  from: number,
+  to: number,
+  section: string,
+  options: { classes: string[]; lanes?: number },
+): void {
+  if (from === to) return;
+  const k = `${from}>${to}`;
+  if (linked.has(k)) return;
+  linked.add(k);
+  links.push([from, to, section, options]);
+}
+
+function tagExistingWalkLinks(nav: NonNullable<LowerTrafficWorld["navigation"]>, world: LowerTrafficWorld): void {
+  const links = nav.links ?? [];
+  const walkNodes = new Set<number>();
+  for (const [from, to, third] of links) {
+    if (typeof from === "number" && typeof to === "number" && typeof third === "string" && third.startsWith("walk/")) {
+      walkNodes.add(from);
+      walkNodes.add(to);
+    }
+  }
+  for (const place of Object.values(world.places ?? {})) if (typeof place.at === "number") walkNodes.add(place.at);
+  for (const node of Object.values(nav.foot_starts ?? {})) walkNodes.add(node);
+  for (const byPlace of Object.values(nav.foot_places ?? {})) for (const node of Object.values(byPlace)) walkNodes.add(node);
+
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const [from, to, third] of links) {
+      if (typeof from !== "number" || typeof to !== "number") continue;
+      if (typeof third === "string" && !third.startsWith("walk/")) continue;
+      if (walkNodes.has(from) && !walkNodes.has(to)) { walkNodes.add(to); grew = true; }
+      if (walkNodes.has(to) && !walkNodes.has(from)) { walkNodes.add(from); grew = true; }
+    }
+  }
+  for (const link of links) {
+    const [from, to, third, fourth] = link;
+    if (typeof from !== "number" || typeof to !== "number") continue;
+    if (!walkNodes.has(from) && !walkNodes.has(to)) continue;
+    if (typeof third === "string" && !third.startsWith("walk/")) continue;
+    const classes = typeof third === "string" && third.includes("crossing") ? ["walk", "xing"] : ["walk"];
+    if (typeof third === "string") {
+      if (fourth && typeof fourth === "object") (fourth as Record<string, unknown>).classes = classes;
+      else link[3] = { classes };
+    } else if (third && typeof third === "object") {
+      (third as Record<string, unknown>).classes = classes;
+    } else {
+      link[2] = { classes };
+    }
+  }
+}
+
+function bindMissingPlaces(
+  world: LowerTrafficWorld,
+  session: LowerTrafficSession,
+  streets: TrafficLocate | undefined,
+  nodes: readonly number[][],
+  walkComponent: readonly number[],
+): void {
+  if (!streets) return;
+  const used = new Set<number>();
+  for (const place of Object.values(world.places ?? {})) if (typeof place.at === "number") used.add(place.at);
+  for (const [placeId, place] of Object.entries(world.places ?? {})) {
+    if (place.at !== undefined) continue;
+    const anchor = session.anchors?.[placeId] || placeId;
+    const located = streets.locate(anchor, "");
+    const building = streets.city.buildings?.get(anchor);
+    const target = located.door ?? located.at ?? building?.entrance ?? building?.stay ?? building?.anchor;
+    if (!Array.isArray(target) || target.length < 3) continue;
+    const [tx = 0, , tz = 0] = target as number[];
+    let best: number | undefined, bestD2 = Infinity;
+    for (const idx of walkComponent) {
+      if (used.has(idx)) continue;
+      const pose = nodes[idx];
+      if (!pose) continue;
+      const d2 = ((pose[0] ?? 0) - tx) ** 2 + ((pose[2] ?? 0) - tz) ** 2;
+      if (d2 < bestD2) { bestD2 = d2; best = idx; }
+    }
+    if (best !== undefined) { place.at = best; used.add(best); }
+  }
+}
+
+/**
+ * Installs Simfile 0.2 movement profiles (`walk`, `car`, `van`, `taxi`, `tram`), class-tagged roads,
+ * OSM traffic signals (`navigation.openings`), pedestrian crossings, parking places (`rest_capacity`),
+ * planner-driven resident/crowd drivers (`switch_to: ["walk"]`), delivery vans and taxis on a real city.
+ */
+export function installCityRoadTraffic(
+  project: Society,
+  world: LowerTrafficWorld,
+  session: LowerTrafficSession,
+  behavior: BehaviorSettings | undefined,
+  residentScale: number,
+  streets?: TrafficLocate,
+): boolean {
+  const city = cityOfProject(project);
+  if (!city) return false;
+  const nav = world.navigation;
+  if (!nav?.nodes?.length || !nav.links?.length) return false;
+
+  const map = cityMap(city.id);
+  const existingWalkNodes = largestWalkNodes(nav.links);
+  if (!existingWalkNodes.length) return false;
+
+  bindMissingPlaces(world, session, streets, nav.nodes, existingWalkNodes);
+
+  const placeCoords: Point2[] = [];
+  for (const place of Object.values(world.places ?? {})) {
+    const p = typeof place.at === "number" ? nav.nodes[place.at] : undefined;
+    if (p && p.length >= 3) placeCoords.push([p[0]!, p[2]!]);
+  }
+  const plan = buildCityRoadTrafficPlan(map, city, behavior, placeCoords);
+  if (!plan || !plan.parking.length) return false;
+
+  // 1. Tag existing walkway links and places so walk and road graphs stay strictly separated by class.
+  tagExistingWalkLinks(nav, world);
+  world.places ??= {};
+  for (const place of Object.values(world.places)) if (!Array.isArray(place.classes)) place.classes = ["building"];
+
+  const linked = new Set<string>();
+  for (const [from, to] of nav.links) {
+    if (typeof from === "number" && typeof to === "number") linked.add(`${from}>${to}`);
+  }
+
+  // 2. Append pruned directed road network nodes and class-tagged road links.
+  const roadOffset = nav.nodes.length;
+  const roadNodeIds: number[] = [];
+  const roadByCoord = new Map<string, number>();
+  const coordKey = (x: number, z: number): string => Math.round(x * 100).toString(36) + "." + Math.round(z * 100).toString(36);
+  for (const node of plan.nodes) {
+    const id = nav.nodes.length;
+    nav.nodes.push([node.at[0], node.at[1], node.at[2], node.heading]);
+    roadNodeIds.push(id);
+    roadByCoord.set(coordKey(node.at[0], node.at[2]), id);
+  }
+  const roadEnd = nav.nodes.length;
+  for (const link of plan.links) {
+    const opts = { classes: [...link.classes], ...(link.lanes > 1 ? { lanes: link.lanes } : {}) };
+    addLink(nav.links, linked, roadOffset + link.from, roadOffset + link.to, link.section, opts);
+  }
+
+  // 3. Bridge OSM pedestrian crossings through shared road nodes (cars yield to pedestrians via yield_priority).
+  for (const [idx, crossing] of plan.crossings.entries()) {
+    const rNode = roadOffset + crossing.node;
+    const w1 = nearestNode(nav.nodes, existingWalkNodes, crossing.at[0], crossing.at[2], 7.0);
+    if (w1 === undefined) continue;
+    const sec = `c/${idx}`;
+    addLink(nav.links, linked, w1, rNode, sec, { classes: ["walk", "xing"], lanes: 3 });
+    addLink(nav.links, linked, rNode, w1, sec, { classes: ["walk", "xing"], lanes: 3 });
+    const p1 = nav.nodes[w1]!;
+    const dx1 = p1[0]! - crossing.at[0], dz1 = p1[2]! - crossing.at[2];
+    let w2: number | undefined, bestD2 = 64;
+    for (const cand of existingWalkNodes) {
+      if (cand === w1) continue;
+      const p2 = nav.nodes[cand]!;
+      const dx2 = p2[0]! - crossing.at[0], dz2 = p2[2]! - crossing.at[2];
+      if (dx1 * dx2 + dz1 * dz2 >= 0) continue;
+      const d2 = dx2 * dx2 + dz2 * dz2;
+      if (d2 < bestD2) { bestD2 = d2; w2 = cand; }
+    }
+    if (w2 !== undefined) {
+      addLink(nav.links, linked, rNode, w2, sec, { classes: ["walk", "xing"], lanes: 3 });
+      addLink(nav.links, linked, w2, rNode, sec, { classes: ["walk", "xing"], lanes: 3 });
+    }
+  }
+
+  // 4. Add bike-only lanes and separate tram-only tracks so their classes stay distinct from car roads.
+  for (const [i, [a, b]] of plan.bikeLinks.entries()) {
+    const na = nav.nodes.length, nb = na + 1;
+    nav.nodes.push([a[0], a[1], a[2], 0], [b[0], b[1], b[2], 0]);
+    addLink(nav.links, linked, na, nb, `b/${i}`, { classes: ["bike"] });
+    addLink(nav.links, linked, nb, na, `b/${i}`, { classes: ["bike"] });
+  }
+  for (const [i, [a, b]] of plan.tramOnlyLinks.entries()) {
+    const na = nav.nodes.length, nb = na + 1;
+    nav.nodes.push([a[0], a[1], a[2], 0], [b[0], b[1], b[2], 0]);
+    addLink(nav.links, linked, na, nb, `t/${i}`, { classes: ["tram"] });
+    addLink(nav.links, linked, nb, na, `t/${i}`, { classes: ["tram"] });
+  }
+
+  // 5. Add cyclic timed openings at real OSM signalised junctions and bind tram-road crossings.
+  nav.openings = [
+    ...(nav.openings ?? []),
+    ...plan.signals.map((sig): SimOpening => ({
+      node: roadOffset + sig.node,
+      cycle_ticks: sig.cycleTicks,
+      open_ticks: sig.openTicks,
+      offset_ticks: sig.offsetTicks,
+      classes: ["road", "shared", "bus"],
+    })),
+  ];
+  session.trafficSignals = plan.signals.map((sig) => ({
+    id: sig.id, node: roadOffset + sig.node, at: [sig.at[0], sig.at[1], sig.at[2]],
+    heading: sig.heading, cycleTicks: sig.cycleTicks, openTicks: sig.openTicks, offsetTicks: sig.offsetTicks,
+  }));
+  session.trafficDriveSide = plan.profile.driveSide;
+  bindTramRoadCrossings(world, linked, roadOffset, roadEnd);
+
+  // 6. Register parking places, depots and taxi ranks in world.places and bridge each to the walk graph.
+  session.trafficPlaces = {};
+  const registerTrafficPlace = (tp: TrafficPlace): number | undefined => {
+    const rNode = roadByCoord.get(coordKey(tp.at[0], tp.at[1])) ?? nearestNode(nav.nodes!, roadNodeIds, tp.at[0], tp.at[1], 8.0);
+    if (rNode === undefined) return undefined;
+    const wNode = nearestNode(nav.nodes!, existingWalkNodes, tp.at[0], tp.at[1], 20.0);
+    if (wNode !== undefined) {
+      const sec = `a/${tp.id}`;
+      addLink(nav.links!, linked, rNode, wNode, sec, { classes: ["walk", "xing"], lanes: 2 });
+      addLink(nav.links!, linked, wNode, rNode, sec, { classes: ["walk", "xing"], lanes: 2 });
+    }
+    const restCapacity: Record<string, number> = tp.kind === "taxi_rank"
+      ? { taxi: Math.max(8, tp.capacity), car: 2 }
+      : tp.kind === "depot"
+        ? { van: Math.max(8, tp.capacity), car: 4 }
+        : { car: tp.capacity, van: Math.max(4, Math.ceil(tp.capacity / 4)), taxi: Math.max(4, Math.ceil(tp.capacity / 4)) };
+    world.places![tp.id] = { label: tp.label, kind: "square", at: rNode, classes: [...tp.classes], rest_capacity: restCapacity };
+    session.trafficPlaces![tp.id] = { id: tp.id, label: tp.label, kind: tp.kind, at: [tp.at[0], ROAD_Y, tp.at[1]], capacity: tp.capacity, spots: tp.spots };
+    return rNode;
+  };
+
+  const parkingIds: string[] = [], depotIds: string[] = [], rankIds: string[] = [];
+  for (const tp of plan.parking) if (registerTrafficPlace(tp) !== undefined) parkingIds.push(tp.id);
+  for (const tp of plan.depots) if (registerTrafficPlace(tp) !== undefined) depotIds.push(tp.id);
+  for (const tp of plan.taxiRanks) if (registerTrafficPlace(tp) !== undefined) rankIds.push(tp.id);
+  if (!parkingIds.length) return false;
+
+  // 7. Declare Simfile 0.2 movement_profiles, access sets, policies and demand.
+  const speedScale = worldUnitsPerMeter(residentScale);
+  const walkSpeed = Math.min(3, Math.max(0.3, round3(1.34 * speedScale)));
+  const carSpeed = Math.max(0.8, round3((plan.profile.speedKmh / 3.6) * speedScale));
+  const s = residentScale;
+
+  world.movement = { ...world.movement, walk_speed: walkSpeed };
+  world.movement_profiles = {
+    walk: { speed: walkSpeed, size: [round3(0.65 * s), round3(0.65 * s), round3(1.7 * s)], classes: ["walk", "xing"], yield_priority: 20 },
+    car: { speed: carSpeed, size: [round3(2.34 * s), round3(1.04 * s), round3(1.0 * s)], classes: ["road", "shared"], rest_classes: ["parking", "home_curb"], switch_to: ["walk"], yield_priority: 5 },
+    van: { speed: Math.max(0.6, round3(carSpeed * 0.85)), size: [round3(2.86 * s), round3(1.10 * s), round3(1.32 * s)], classes: ["road", "shared"], rest_classes: ["depot", "loading", "parking"], switch_to: ["walk"], yield_priority: 4 },
+    taxi: { speed: Math.max(0.9, round3(carSpeed * 1.05)), size: [round3(2.38 * s), round3(1.04 * s), round3(1.05 * s)], classes: ["road", "shared", "bus"], rest_classes: ["taxi_rank", "parking"], switch_to: ["walk"], yield_priority: 6 },
+    tram: { speed: Math.max(1.2, round3((26 / 3.6) * speedScale)), size: [round3(4.0 * s), round3(0.95 * s), round3(1.2 * s)], classes: ["tram", "shared"], yield_priority: 30 },
+  };
+
+  world.instruments = { planner: { kind: "route_planner", latency: "5m", refresh: "30m" }, ...world.instruments };
+  world.access ??= {};
+  for (const accessSet of Object.values(world.access)) if (accessSet.profile === undefined) accessSet.profile = "walk";
+  const baseSenses = ["sense:agenda", "sense:here", "sense:instrument/planner"];
+  world.access["driver-planner"] = { senses: baseSenses, affordances: ["affordance:go"], profile: "car" };
+  world.access["van-planner"] = { senses: baseSenses, affordances: ["affordance:go"], profile: "van" };
+  world.access["taxi-planner"] = { senses: baseSenses, affordances: ["affordance:go"], profile: "taxi" };
+
+  world.policies ??= {};
+  world.policies["driver-policy"] = { kind: "goal_seeker", estimate: "planner", planner: "planner", margin: "4m", learn: 0.5, replan: true, modes: { car: 1.0, walk: 0.72 } };
+  world.policies["van-policy"] = { kind: "goal_seeker", estimate: "planner", planner: "planner", margin: "3m", replan: true, modes: { van: 1.0, walk: 0.25 } };
+  world.policies["taxi-policy"] = { kind: "goal_seeker", estimate: "planner", planner: "planner", margin: "3m", replan: true, modes: { taxi: 1.0, walk: 0.25 } };
+
+  const ensureHomeCurb = (placeId: string): boolean => {
+    const place = world.places?.[placeId];
+    if (!place || typeof place.at !== "number") return false;
+    const pose = nav.nodes![place.at];
+    if (!pose) return false;
+    const rNode = nearestNode(nav.nodes!, roadNodeIds, pose[0]!, pose[2]!, 26.0);
+    if (rNode === undefined) return false;
+    const classes = Array.isArray(place.classes) ? (place.classes as string[]) : ["building"];
+    if (!classes.includes("home_curb")) place.classes = [...classes, "home_curb"];
+    const sec = `d/${placeId}`;
+    addLink(nav.links!, linked, place.at, rNode, sec, { classes: ["road"] });
+    addLink(nav.links!, linked, rNode, place.at, sec, { classes: ["road"] });
+    return true;
+  };
+
+  installTrafficDemand({ cityId: city.id, profile: plan.profile, world, startMinute: session.startMinute, parkingIds, depotIds, rankIds, ensureHomeCurb });
+  nav.foot_spacing ??= round3(0.65 * s);
+  nav.foot_detail ??= "adaptive";
+  return true;
+}

@@ -184,12 +184,12 @@ export function buildCityRoadTrafficPlan(
     const pts = pins.points(w, way.points);
     const oneway = Boolean(way.flags & WAY_ONEWAY);
     const lanes = Math.max(1, way.lanes || (oneway ? 1 : way.kind === "main" ? 2 : 1));
-    const secId = `road/${way.kind}/${w}`;
+    const secId = `${way.kind === "main" ? "rm" : "r"}/${w}`;
     for (let i = 1; i < pts.length; i++) {
       const a = atRoad(pts[i - 1]!), b = atRoad(pts[i]!);
       if (a[0] === b[0] && a[2] === b[2]) continue;
       const mid: Point2 = [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2];
-      const classes = tramIndex.near(mid, 1.6) ? ["road", "shared_road", "tramway"] : ["road"];
+      const classes = tramIndex.near(mid, 1.6) ? ["road", "shared", "tram"] : ["road"];
       fullRoad.link(a, b, way.kind, secId);
       edgeMeta.set(ptKey(a) + "|" + ptKey(b), { classes, lanes, oneway });
       if (!oneway) {
@@ -233,7 +233,7 @@ export function buildCityRoadTrafficPlan(
     rawLinks.push({
       from,
       to,
-      section: edge.section ?? `road/seg/${from}-${to}`,
+      section: edge.section ?? `r/${from}-${to}`,
       classes: meta?.classes ?? ["road"],
       lanes: meta?.lanes ?? 1,
       oneway: meta?.oneway ?? false,
@@ -241,13 +241,14 @@ export function buildCityRoadTrafficPlan(
   }
 
   const terminalKeys = new Set(terminals.map(ptKey));
-  // Two passes of degree-2 simplification remove consecutive collinear vertices along avenues.
+  // Three passes of degree-2 simplification remove consecutive collinear vertices along avenues.
   const pass1 = simplifyRoadGraph(rawNodes, rawLinks, terminalKeys);
-  const { nodes, links } = simplifyRoadGraph(pass1.nodes, pass1.links, terminalKeys);
+  const pass2 = simplifyRoadGraph(pass1.nodes, pass1.links, terminalKeys);
+  const { nodes, links } = simplifyRoadGraph(pass2.nodes, pass2.links, terminalKeys);
 
   const onMain = new Uint8Array(nodes.length);
   for (const link of links) {
-    if (link.section.startsWith("road/main/")) { onMain[link.from] = 1; onMain[link.to] = 1; }
+    if (link.section.startsWith("rm/")) { onMain[link.from] = 1; onMain[link.to] = 1; }
   }
 
   // Real OSM traffic signals matched to pruned road nodes (deduplicated per junction).
