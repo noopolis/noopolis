@@ -124,11 +124,12 @@ export function drawElevatedViaduct(s: CitySolids, map: CityMap, f: TokyoStation
       stBox(s, f, ss, PLAT_TOP_Y, pt, m(0.24), m(3.0), m(0.24), L.steelDark);
       stBox(s, f, ss, PLAT_TOP_Y + m(2.6), pt, m(5.8), m(0.82), m(0.36), signColor);
       stBox(s, f, ss, PLAT_TOP_Y + m(2.85), pt, m(4.2), m(0.22), m(0.42), illuminated(L.lit));
+      stBox(s, f, ss, PLAT_TOP_Y + m(4.2), pt, m(16), m(0.22), m(0.62), illuminated(L.lit, true));
     }
   }
   // Missing butterfly canopies for the two un-shedded elevated bays (Chuo Tracks 1-2 and Shinkansen Tracks 14-15).
-  platformCanopy(s, f, -1.0, 28.6, 100, 3.0);
-  platformCanopy(s, f, -4.0, -21.0, 162, 4.4);
+  platformCanopy(s, f, -1.0, 28.6, 100, 2.5);
+  platformCanopy(s, f, -4.0, -21.0, 162, 3.6);
   const railY = VIADUCT_Y + 0.05, halfGauge = m(0.62), railW = m(0.11);
   for (const rail of map.rails) {
     if (rail.kind !== "rail" || (rail.flags & WAY_TUNNEL)) continue;
@@ -150,8 +151,8 @@ export function drawElevatedViaduct(s: CitySolids, map: CityMap, f: TokyoStation
       }
     }
   }
-  dockedShinkansen(s, f, 2.0, -31.8, m(155), "n700s");
-  dockedShinkansen(s, f, -6.0, -15.6, m(145), "e5");
+  dockedShinkansen(s, f, 26.0, -32.2, m(165), "n700s");
+  dockedShinkansen(s, f, -24.0, -15.6, m(155), "e5");
 }
 
 /** Draws Helmut Jahn's 234 m white PTFE membrane GranRoof canopy and the 205 m GranTokyo North Tower twin. */
@@ -191,19 +192,20 @@ export function drawYaesuGranRoofAndTower(s: CitySolids, map: CityMap, f: TokyoS
     const s0 = grS0 + grLen * i / bays, s1 = grS0 + grLen * (i + 1) / bays;
     for (let j = 0; j < curveSteps; j++) {
       const q0 = j / curveSteps, q1 = (j + 1) / curveSteps;
-      s.face([sailPt(s0, q0), sailPt(s1, q0), sailPt(s1, q1), sailPt(s0, q1)], L.granRoof, 1.0);
+      // Translucent backlit PTFE white membrane glows cleanly day and night between the structural steel ribs.
+      s.face([sailPt(s0, q0), sailPt(s1, q0), sailPt(s1, q1), sailPt(s0, q1)], illuminated(L.granRoof, true), 0.98);
       s.face([sailPt(s0, q1, -0.14), sailPt(s1, q1, -0.14), sailPt(s1, q0, -0.14), sailPt(s0, q0, -0.14)],
         illuminated(L.granRoofGlow, true), 0.92);
     }
     stBox(s, f, s0, deckY, grT1 - 1.5, m(0.42), sailLo - deckY, m(0.42), L.steel);
     stBox(s, f, s0, deckY, deckMidT - 0.8, m(0.36), (sailLo + sailHi) * 0.48 - deckY, m(0.36), L.steel);
-    const ribHalf = m(0.24);
+    const ribHalf = m(0.28);
     for (let j = 0; j < curveSteps; j++) {
       const q0 = j / curveSteps, q1 = (j + 1) / curveSteps;
       s.face([
-        sailPt(s0 - ribHalf, q0, 0.1), sailPt(s0 + ribHalf, q0, 0.1),
-        sailPt(s0 + ribHalf, q1, 0.1), sailPt(s0 - ribHalf, q1, 0.1),
-      ], L.steel, 0.95);
+        sailPt(s0 - ribHalf, q0, 0.12), sailPt(s0 + ribHalf, q0, 0.12),
+        sailPt(s0 + ribHalf, q1, 0.12), sailPt(s0 - ribHalf, q1, 0.12),
+      ], L.steelDark, 0.9);
     }
   }
   const [px, pz] = f.toWorld(grMidS, sailOuterT);
@@ -223,19 +225,36 @@ export function drawYaesuGranRoofAndTower(s: CitySolids, map: CityMap, f: TokyoS
     const nt0 = Math.min(...tPts.map(([, t]) => t)), nt1 = Math.max(...tPts.map(([, t]) => t));
     const nMidS = (ns0 + ns1) / 2, nMidT = (nt0 + nt1) / 2;
     const nLenS = (ns1 - ns0) * 0.86, nLenT = (nt1 - nt0) * 0.84;
-    const podiumH = m(22.0), towerTopY = GROUND_Y + TS_TOWER_TOP;
-    stBox(s, f, nMidS, GROUND_Y, nMidT, nLenS * 1.06, podiumH, nLenT * 1.06, L.granite);
-    stBox(s, f, nMidS, GROUND_Y + m(1.2), nMidT, nLenS * 1.07, m(5.4), nLenT * 1.07, illuminated(L.lit));
+    const podiumH = m(18.0), towerTopY = GROUND_Y + TS_TOWER_TOP;
+    // Sleek Daimaru Tokyo glass-and-stone retail podium connecting to GranRoof.
+    stBox(s, f, nMidS, GROUND_Y, nMidT, nLenS * 1.04, podiumH, nLenT * 1.04, L.steelDark);
+    stBox(s, f, nMidS, GROUND_Y + podiumH - m(1.6), nMidT, nLenS * 1.06, m(1.6), nLenT * 1.06, L.granite);
+    stBox(s, f, nMidS, GROUND_Y + m(1.2), nMidT, nLenS * 1.05, m(4.2), nLenT * 1.05, illuminated(L.lit));
+    // Sleek 43-storey curtain-wall glass shaft with slender vertical silver fins and realistic office window lights.
     const shaftW = nLenS * 0.72, shaftD = nLenT * 0.72;
     stBox(s, f, nMidS, GROUND_Y + podiumH, nMidT, shaftW, TS_TOWER_TOP - podiumH, shaftD, L.towerGlass);
-    stBox(s, f, nMidS, GROUND_Y + podiumH + m(4), nMidT, shaftW * 0.64, TS_TOWER_TOP - podiumH - m(8), shaftD + 0.3, L.glassLight);
-    for (const h of [48, 86, 124, 162, 198]) {
-      stBox(s, f, nMidS, GROUND_Y + m(h), nMidT, shaftW + 0.45, m(2.2), shaftD + 0.45, L.towerMullion);
+    // Vertical silver curtain-wall mullion fins along both major facades.
+    for (let k = -3; k <= 3; k++) {
+      stBox(s, f, nMidS + k * (shaftW / 7), GROUND_Y + podiumH, nMidT, m(0.45), TS_TOWER_TOP - podiumH, shaftD + 0.32, L.towerMullion);
     }
-    for (const h of [34, 62, 102, 138, 174]) {
-      stBox(s, f, nMidS, GROUND_Y + m(h), nMidT, shaftW + 0.25, m(3.2), shaftD + 0.25, illuminated(L.lit, true));
+    for (let k = -2; k <= 2; k++) {
+      stBox(s, f, nMidS, GROUND_Y + podiumH, nMidT + k * (shaftD / 5), shaftW + 0.32, TS_TOWER_TOP - podiumH, m(0.45), L.towerMullion);
     }
-    stBox(s, f, nMidS, towerTopY - m(4.2), nMidT, shaftW + 0.6, m(4.2), shaftD + 0.6, L.steel);
-    stBox(s, f, nMidS, towerTopY - m(1.8), nMidT, shaftW + 0.7, m(0.8), shaftD + 0.7, illuminated(L.granRoofGlow, true));
+    // Fine horizontal floor spandrels and staggered warm office window ribbons matching neighbouring Tokyo towers.
+    for (let fl = 0; fl < 16; fl++) {
+      const h = 24 + fl * 11;
+      if (fl % 3 === 0) {
+        stBox(s, f, nMidS, GROUND_Y + m(h), nMidT, shaftW + 0.34, m(0.9), shaftD + 0.34, L.steel);
+      }
+      const litW = shaftW * (0.28 + ((fl * 7) % 5) * 0.11);
+      const offS = ((fl * 13) % 7 - 3) * (shaftW * 0.08);
+      stBox(s, f, nMidS + offS, GROUND_Y + m(h + 3.2), nMidT, litW, m(1.6), shaftD + 0.24, illuminated(L.lit, true));
+      const litD = shaftD * (0.3 + ((fl * 5) % 4) * 0.14);
+      const offT = ((fl * 11) % 5 - 2) * (shaftD * 0.09);
+      stBox(s, f, nMidS, GROUND_Y + m(h + 6.4), nMidT + offT, shaftW + 0.24, m(1.5), litD, illuminated(L.lit, true));
+    }
+    // Stepped glass-and-steel crown frame at 205 m matching GranTokyo South Tower.
+    stBox(s, f, nMidS, towerTopY - m(5.2), nMidT, shaftW + 0.45, m(5.2), shaftD + 0.45, L.steelDark);
+    stBox(s, f, nMidS, towerTopY - m(2.6), nMidT, shaftW + 0.55, m(1.2), shaftD + 0.55, illuminated(L.granRoofGlow, true));
   }
 }

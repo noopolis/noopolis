@@ -133,21 +133,20 @@ function drawMarunouchiBuildingAndPlaza(s: CitySolids, f: TokyoStationFrame, rin
   }
 
   // Marunouchi Ekimae Hiroba (Station Square) ceremonial granite plaza in front of the red-brick facade.
-  const plazaY = GROUND_Y + 0.008;
-  const plazaT0 = f.spineWest + 0.8, plazaT1 = f.spineWest + 40.5;
+  // Kept cleanly below WAY_Y (0.310) so mapped OSM taxi loops and twin grass islands sit flush on top.
+  const plazaY = GROUND_Y + 0.006;
+  const plazaT0 = f.spineWest + 0.6, plazaT1 = f.spineWest + 39.5;
   const plazaMidT = (plazaT0 + plazaT1) / 2, plazaD = plazaT1 - plazaT0;
   const plazaLen = (f.southS - f.northS) + 22;
-  stBox(s, f, f.midS, plazaY, plazaMidT, plazaLen, 0.006, plazaD, L.plaza);
-  stBox(s, f, f.midS, plazaY + 0.008, plazaMidT, m(22), 0.008, plazaD - 1.2, L.granite);
-  stBox(s, f, f.midS, plazaY + 0.016, f.spineWest + 18.5, m(15), 0.018, m(18), L.plazaCurb);
-  stBox(s, f, f.midS, plazaY + 0.022, f.spineWest + 18.5, m(13.6), 0.014, m(16.6), L.water);
+  stBox(s, f, f.midS, plazaY, plazaMidT, plazaLen, 0.004, plazaD, L.plaza);
+  // Central Gyoko-dori axial granite esplanade and shallow water-mirror basin in the open pedestrian forecourt.
+  stBox(s, f, f.midS, plazaY + 0.005, f.spineWest + 12.0, m(20), 0.006, m(44), L.granite);
+  stBox(s, f, f.midS, plazaY + 0.012, f.spineWest + 11.2, m(13.5), 0.016, m(14.5), L.plazaCurb);
+  stBox(s, f, f.midS, plazaY + 0.018, f.spineWest + 11.2, m(12.2), 0.012, m(13.2), L.water);
   for (const side of [-1, 1] as const) {
-    const ls = f.midS + side * m(26), lt = f.spineWest + 30.5;
-    stBox(s, f, ls, plazaY + 0.01, lt, m(18), 0.16, m(34), L.plazaCurb);
-    stBox(s, f, ls, plazaY + 0.17, lt, m(16.8), 0.05, m(32.8), L.lawn);
-    for (const dt of [10, 20, 30, 38]) {
-      stBox(s, f, f.midS + side * m(12.2), plazaY + 0.01, f.spineWest + dt, 0.24, m(4.6), 0.24, L.bronze);
-      stBox(s, f, f.midS + side * m(12.2), plazaY + m(4.5), f.spineWest + dt, 0.34, 0.38, 0.34, illuminated(L.lit));
+    for (const dt of [6.5, 14.5, 22.5, 31.0]) {
+      stBox(s, f, f.midS + side * m(11.4), plazaY + 0.01, f.spineWest + dt, 0.22, m(4.6), 0.22, L.bronze);
+      stBox(s, f, f.midS + side * m(11.4), plazaY + m(4.5), f.spineWest + dt, 0.34, 0.38, 0.34, illuminated(L.lit));
     }
   }
 }
