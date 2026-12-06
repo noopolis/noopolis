@@ -6,6 +6,7 @@ import { availableConnections, scopes, type GitResource, type Person, type Socie
 import type { FrameAgent, LiveFrame } from "../../simulation/live/index.ts";
 import { createMentionResolver, feedText, type FeedPart, type MentionResolver } from "../shared/index.ts";
 import { timeText, weatherText, type FrameReply } from "../timeline/live-log.ts";
+import { recordRoutineFrame, resetRoutineSession } from "./routine-session.ts";
 import {
   bodyIdFor,
   computeBodyNeeds,
@@ -67,7 +68,9 @@ interface AgentMemoryState {
 export interface PovInput {
   places: Record<string, unknown>;
   cohortIds?: readonly string[] | undefined;
+  minutesPerTick?: number | undefined;
   settings: {
+    startMinute?: number | undefined;
     roadLabels?: Record<string, string> | undefined;
     anchors?: Record<string, string> | undefined;
     unmapped?: readonly string[] | undefined;
@@ -103,6 +106,7 @@ export function resetAgentPov(): void {
   store.agents.clear();
   enrichCache = null;
   setLiveNeedsFrame("", null);
+  resetRoutineSession();
   for (const fn of listeners) fn();
 }
 
@@ -189,6 +193,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
 
   const needsFrame = toNeedsFrame(data);
   setLiveNeedsFrame(project.id, needsFrame, input.settings.anchors);
+  recordRoutineFrame(data, project, input);
   const vitalsByBody = enrichCache?.key === vitalsKey(project, data.frame) ? enrichCache.records : getAllAgentVitals(project, needsFrame, input.settings.anchors);
 
   const minute = data.frame.daylight?.minute ?? data.localMinute ?? 540;
