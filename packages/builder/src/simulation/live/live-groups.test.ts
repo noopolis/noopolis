@@ -9,7 +9,13 @@ import { pathToFileURL } from "node:url";
 import { afterAll, test } from "vitest";
 import { parse } from "yaml";
 import { compileProject, emptySociety, teamFields, validateSociety, type SimWorld, type Society } from "@noopolis/model";
+import { amsterdamSociety } from "../catalog/amsterdam-society.ts";
+import { berlinSociety } from "../catalog/berlin-society.ts";
+import { florenceSociety } from "../catalog/florence-society.ts";
+import { parisSociety } from "../catalog/paris-society.ts";
+import { tokyoSociety } from "../catalog/tokyo-society.ts";
 import { liveSessionFiles } from "./live-design.ts";
+import { prepareSession } from "./index.ts";
 import { engineModule } from "./live-engine.ts";
 import { sessionInput } from "./live-input.ts";
 import type { LiveSession } from "./live-runtime.ts";
@@ -92,7 +98,7 @@ test("family party and colleagues leaving work together map onto Simfile groups 
   assert.equal(world.simfile_version, "0.2");
   assert.ok(world.groups?.["vermeer-school"], "trip.party maps onto Simfile group");
   assert.deepEqual(world.groups?.["vermeer-school"]?.members, ["anne-vermeer", "bram-vermeer", "claire-vermeer"]);
-  assert.equal(world.groups?.["vermeer-school"]?.leader, "anne-vermeer");
+  assert.equal(world.groups?.["vermeer-school"]?.leader ?? world.groups?.["vermeer-school"]?.members[0], "anne-vermeer");
   assert.ok(world.groups?.["office-east-colleagues"], "colleagues leaving work together map onto Simfile group");
   assert.deepEqual(world.groups?.["office-east-colleagues"]?.members, ["daan-bakker", "eva-koster"]);
 
@@ -295,4 +301,96 @@ cohorts:
   assert.equal(departureTicks.get("canal-tour#0")?.size, 1, "entire tour departs on the guide's exact tick");
   assert.deepEqual([...guidesSeen], ["canal-tour.0"], "live runtime flags member 0 as the tour guide");
   assert.ok(maxGroupsCount >= 1, "crowd counter tracks active tour groups");
+});
+
+test("mixed-solo evening couple splits on morning commutes, rejoins at home, and shares the evening outing", () => {
+  const s = emptySociety("Evening Couple");
+  s.id = "evening-couple";
+  s.projectType = "society";
+  s.liveSession = { ticks: 960, startMinute: 460 };
+  s.teams.push(
+    { ...teamFields("home-couple", "Couple House"), groupType: "Household" },
+    { ...teamFields("work-a", "Atelier A"), groupType: "Organization" },
+    { ...teamFields("work-b", "Atelier B"), groupType: "Organization" },
+    { ...teamFields("cinema", "Canal Cinema"), groupType: "Organization" },
+  );
+  const adult = (id: string, name: string, work: string, trips: Society["people"][number]["trips"]) => ({
+    id, name, role: "Adult", householdRole: "adult" as const,
+    story: "", goal: "", instructions: "", teamIds: ["home-couple", work], tools: [], trips,
+  });
+  s.people.push(
+    adult("alex", "Alex", "work-a", [
+      { id: "work", from: "home-couple", to: "work-a", departure: "08:00", minutes: 5, mode: "Walk", channels: [] },
+      { id: "home", from: "work-a", to: "home-couple", departure: "08:25", minutes: 5, mode: "Walk", channels: [] },
+      { id: "out", from: "home-couple", to: "cinema", departure: "08:50", minutes: 5, mode: "Walk", channels: [], party: "home-couple-evening" },
+    ]),
+    adult("blair", "Blair", "work-b", [
+      { id: "work", from: "home-couple", to: "work-b", departure: "08:10", minutes: 5, mode: "Walk", channels: [] },
+      { id: "home", from: "work-b", to: "home-couple", departure: "08:30", minutes: 5, mode: "Walk", channels: [] },
+      { id: "out", from: "home-couple", to: "cinema", departure: "08:50", minutes: 5, mode: "Walk", channels: [], party: "home-couple-evening" },
+    ]),
+    adult("cora", "Cora", "cinema", []),
+  );
+  const files = compileProject(validateSociety(s), liveSessionFiles);
+  const world = parse(String(files["preview/Simfile"])) as SimWorld;
+  assert.deepEqual(world.groups?.["home-couple-evening"]?.members, ["alex", "blair"]);
+  for (const rule of Object.values(world.rules ?? {})) {
+    for (const action of rule.do ?? []) assert.equal(action["with"], undefined);
+  }
+  const session = createSession(sessionInput(files));
+  let splits = 0, rejoins = 0;
+  const reached = new Map<string, Set<string>>();
+  const eveningTicks = new Map<string, number>();
+  while (!session.done) {
+    const step = session.step();
+    for (const ev of step.events) {
+      if (ev.kind === "group.split") splits++;
+      if (ev.kind === "group.rejoined") rejoins++;
+      if (ev.kind === "presence.arrived" && ev.actor && ev.target) {
+        const set = reached.get(ev.actor) ?? new Set<string>();
+        set.add(ev.target);
+        reached.set(ev.actor, set);
+      }
+      if (ev.kind === "presence.left" && ev.actor && (ev.payload as { group?: string }).group === "home-couple-evening" && step.sample.tick > 700) {
+        eveningTicks.set(ev.actor, step.sample.tick);
+      }
+    }
+  }
+  assert.equal(splits, 1, "morning solo departure splits the partner cleanly");
+  assert.equal(rejoins, 1, "couple rejoins automatically when back together at home");
+  assert.ok(reached.get("alex")?.has("work-a") && !reached.get("blair")?.has("work-a"), "blair is not dragged to alex's workplace");
+  assert.ok(reached.get("blair")?.has("work-b"), "blair still completes her solo commute");
+  assert.ok(reached.get("alex")?.has("cinema") && reached.get("blair")?.has("cinema"), "both arrive at the evening venue");
+  assert.equal(eveningTicks.get("alex"), eveningTicks.get("blair"), "couple departs together on the evening outing");
+});
+
+test("all five cities lower every trip.party to a Simfile group with zero legacy with: moves", () => {
+  const cities = [
+    ["amsterdam", amsterdamSociety], ["florence", florenceSociety], ["paris", parisSociety],
+    ["berlin", berlinSociety], ["tokyo", tokyoSociety],
+  ] as const;
+  for (const [city, build] of cities) {
+    const society = build();
+    const partyMembers = new Map<string, Set<string>>();
+    let partyTripCount = 0;
+    for (const person of society.people) {
+      for (const trip of person.trips ?? []) {
+        if (!trip.party) continue;
+        partyTripCount++;
+        partyMembers.set(trip.party, (partyMembers.get(trip.party) ?? new Set<string>()).add(person.id));
+      }
+    }
+    assert.ok(partyMembers.size > 0 && partyTripCount > 0, `${city} declares party trips`);
+    const prep = prepareSession(society);
+    assert.ok(prep.input, `${city} compiles a live session`);
+    const world = parse(prep.input.world) as SimWorld;
+    for (const [partyId, members] of partyMembers) {
+      const group = world.groups?.[partyId];
+      assert.ok(group, `${city} lowers party ${partyId} into world.groups`);
+      assert.deepEqual([...group.members].sort(), [...members].sort(), `${city} group ${partyId} keeps all party members`);
+    }
+    for (const [ruleId, rule] of Object.entries(world.rules ?? {})) {
+      for (const action of rule.do ?? []) assert.equal(action["with"], undefined, `${city} rule ${ruleId} must not emit legacy with:`);
+    }
+  }
 });

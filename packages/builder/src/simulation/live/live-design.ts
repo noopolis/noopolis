@@ -8,6 +8,7 @@ import {
 } from "../../worlds/contract/index.ts";
 import { installStreetClearance } from "./street-clearance.ts";
 import { addPopulationPresence, sourceWithPopulation } from "./world-population-presence.ts";
+import { finalizeGroupProfiles } from "./live-group-guards.ts";
 import { installResidentGoals, prepareGoalWorld } from "./live-goals.ts";
 import { installPopulationCohorts } from "./live-population.ts";
 import { addRoutines, decisionChoices, restoreParking } from "./live-routines.ts";
@@ -139,6 +140,7 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
   const hasResidentGoals = realTransit && !worldOnly && installResidentGoals(project, world, session, getStreets);
   const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
   const hasPopulation = !authored && installPopulationCohorts(project, world, session, getStreets);
+  finalizeGroupProfiles(world);
   if (world.navigation) {
     const paths = getStreets()?.city.streetPaths;
     const admitted = new Set(roadSections(world.navigation));

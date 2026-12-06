@@ -35,10 +35,10 @@ const GOLDEN: Record<string, string | number> = {
   sceneFaces: 17297,
   scene: "2f1f5db4f3795046",
   trains: "57c84a2de0f0ab15",
-  // Updated for Simfile 0.2 linked travel groups: named household groups (van-dijk, visser,
-  // hoekstra, van-leeuwen, bakker) and cohort group_size/cohesion/split/rejoin replacing tour stand-ins.
-  sessionBytes: 1085970,
-  session: "fcb4304a76041699",
+  // Updated for Simfile 0.2 linked travel groups: all five evening couple parties plus household
+  // groups lowered to world.groups with rest_classes guards, zero legacy with:, and compact YAML.
+  sessionBytes: 1085469,
+  session: "57971e8602006684",
   tiles: 920,
   tileVertices: 4564023,
   tileHash: "71971c4b6360c4bd",

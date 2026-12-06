@@ -147,12 +147,32 @@ function formatFlowArray(value: unknown): string {
   return formatYamlScalar(value);
 }
 
+const isShortScalarArray = (value: unknown): boolean =>
+  Array.isArray(value) && value.length > 0 && value.length <= 8 &&
+  value.every((item) => typeof item === "string" || typeof item === "number");
+
+const isCompactObject = (value: unknown): value is Record<string, unknown> => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const entries = Object.entries(value).filter(([, entry]) => entry !== undefined);
+  if (!entries.length || entries.length > 6) return false;
+  return entries.every(([, entry]) =>
+    typeof entry === "string" || typeof entry === "number" || typeof entry === "boolean" || isShortScalarArray(entry));
+};
+
 function emitCompactEntry(key: string, value: unknown, prefix: string, childIndent: string, lines: string[]): void {
   const label = formatYamlScalar(key);
   if ((key === "via" || key === "reverse_via") && Array.isArray(value)) {
     lines.push(prefix + label + ": " + formatFlowArray(value));
-  } else if (isShortTuple(value)) {
+  } else if (isShortTuple(value) || isShortScalarArray(value)) {
     lines.push(prefix + label + ": " + formatFlowArray(value));
+  } else if (isCompactObject(value)) {
+    const flow = compactYamlFlow(value);
+    if (prefix.length + label.length + 2 + flow.length <= 120) {
+      lines.push(prefix + label + ": " + flow);
+      return;
+    }
+    lines.push(prefix + label + ":");
+    emitCompactBlock(value, childIndent, lines);
   } else if (value && typeof value === "object") {
     if (Array.isArray(value)) {
       if (!value.length) lines.push(prefix + label + ": []");
@@ -191,7 +211,7 @@ function emitCompactBlock(value: unknown, indent: string, lines: string[]): void
   }
 }
 
-const COMPACT_SECTIONS = new Set(["routes", "services", "navigation"]);
+const COMPACT_SECTIONS = new Set(["routes", "services", "navigation", "groups", "movement_profiles", "actors", "places", "variables", "access", "policies"]);
 
 function emitCompactWorld(world: SimWorld, skip?: ReadonlySet<string>): string {
   const parts: string[] = [];

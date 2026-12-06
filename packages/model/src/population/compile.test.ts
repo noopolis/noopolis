@@ -185,7 +185,7 @@ test("lowers travelGroups into Simfile cohort group_size, cohesion, split, rejoi
         size: { share: 0.6 },
         travelGroups: [
           { id: "couples", kind: "couple", share: 0.35, size: 2, cohesion: 4 },
-          { id: "families", kind: "family", share: 0.25, size: { from: 3, to: 5 }, cohesion: 5, split: "on_capacity", rejoin: "at_destination" },
+          { id: "families", kind: "family", share: 0.25, size: { from: 3, to: 5 }, cohesion: 5, split: "on_capacity", rejoin: "next_node" },
           { id: "friends", kind: "friends", share: 0.15, size: { from: 2, to: 4 } },
         ],
       },
@@ -211,7 +211,8 @@ test("lowers travelGroups into Simfile cohort group_size, cohesion, split, rejoi
   assert.equal(first.cohorts["independent-couples"]?.group_size, 2);
   assert.deepEqual(first.cohorts["independent-families"]?.group_size, { uniform: [3, 5] });
   assert.equal(first.cohorts["independent-families"]?.split, "on_capacity");
-  assert.equal(first.cohorts["independent-families"]?.rejoin, "at_destination");
+  assert.equal(first.cohorts["independent-families"]?.rejoin, "next_node");
+  assert.equal(first.cohorts["guided-tour"]?.rejoin, undefined, "default rejoin at_destination is omitted to save Simfile bytes");
   assert.deepEqual(first.cohorts["tours"]?.group_size, { uniform: [10, 30] });
   assert.equal(first.cohorts["tours"]?.count, 80);
   assert.equal(first.cohorts["tours"]?.cohesion, 5.6);

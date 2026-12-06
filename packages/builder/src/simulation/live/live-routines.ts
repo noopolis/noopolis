@@ -4,13 +4,15 @@ import type { installStreetNavigation, installStreetService, installTransitServi
 import type { Person, SimWorld, Society, Trip } from "@noopolis/model";
 import type { ClearanceWorld } from "./street-clearance.ts";
 import type { PopulationWorld } from "./world-population-presence.ts";
-import { resolveNamedTravelGroups } from "./live-groups.ts";
+import { installGroupRestGuards } from "./live-group-guards.ts";
+import { PARTY_ROUTES_SYMBOL, resolveNamedTravelGroups } from "./live-groups.ts";
 import type { LiveStreets, LiveStreetsReader, StreetSite } from "./live-streets.ts";
 import type { SessionSettings } from "./live-types.ts";
 
 // The session's Simfile as every installer that edits it reads it.
 export type LiveWorld = SimWorld & ClearanceWorld & PopulationWorld & Parameters<typeof installStreetNavigation>[0] &
-  Parameters<typeof installTransitServices>[0] & Parameters<typeof installStreetService>[1];
+  Parameters<typeof installTransitServices>[0] & Parameters<typeof installStreetService>[1] &
+  { [PARTY_ROUTES_SYMBOL]?: ReadonlyMap<string, readonly string[]> };
 
 // A scripted agent choice in browser-agents.json.
 export interface DecisionChoice { weight: number; action: Record<string, unknown> }
@@ -137,9 +139,10 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
     ? buildingLocator(buildingLayout(project), project)
     : undefined;
   const streetScale = streets?.city.residentScale ?? 1;
+  const plannedByPerson = new Map([...journeys.entries()].map(([person, trips]) => [person.id, trips]));
   const namedGroups = resolveNamedTravelGroups(
     project,
-    new Map([...journeys.entries()].map(([person, trips]) => [person.id, trips])),
+    plannedByPerson,
     startMinute,
     worldUnitsPerMeter(streetScale),
   );
@@ -223,27 +226,34 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
     departure.riders.push(person);
     end = Math.max(end, tick + duration);
   }
+  const partyRoutes = new Map<string, readonly string[]>();
   for (const { key, route, to, tick, riders } of departures.values()) {
     const leaderGroup = riders[0] ? namedGroups.groupByActor.get(riders[0].id) : undefined;
     const isLinkedGroup = leaderGroup !== undefined && riders.length > 1 &&
       riders.every((p) => namedGroups.groupByActor.get(p.id) === leaderGroup);
-    const groupLeaderId = isLinkedGroup ? namedGroups.groups[leaderGroup]?.leader : undefined;
+    const groupSpec = isLinkedGroup ? namedGroups.groups[leaderGroup] : undefined;
+    const groupLeaderId = groupSpec?.leader ?? groupSpec?.members[0];
     const leader = (groupLeaderId ? riders.find((p) => p.id === groupLeaderId) : undefined) ||
       riders.find(p => p.householdRole === "adult") || riders[0];
     if (!leader) continue;
+    if (riders.length > 1) partyRoutes.set(route, riders.map((p) => p.id));
     world.variables ??= {};
     world.rules ??= {};
     if (Object.hasOwn(world.variables, key) || Object.hasOwn(world.rules, key)) throw Error("The commute name " + key + " is already in use.");
     world.variables[key] = { scope: "global", range: "0..1", initial: 0, fed_by: leader.id };
-    const companions = [...new Set(riders.filter(p => p !== leader).map(p => p.id))];
-    // Linked Simfile groups move all co-located companions natively without duplicating `with`.
-    const move = { action: "move", agent: leader.id, to, route, ...(!isLinkedGroup && companions.length ? { with: companions } : {}) };
+    // Every multi-rider party lowers to a Simfile linked group; never emit legacy `with:`.
+    const move = { action: "move", agent: leader.id, to, route };
     world.rules[key] = { fire: "once", when: { variable: key, above: 0.5 }, do: [move] };
     decisions.push({ id: key, agent: leader.id, tick, choices: decisionChoices({ type: "set", variable: key, value: 1 }, 100) });
   }
+  Object.assign(world, { places, presence, routes });
+  world[PARTY_ROUTES_SYMBOL] = partyRoutes;
   if (Object.keys(namedGroups.groups).length) {
     world.groups = { ...world.groups, ...namedGroups.groups };
   }
-  Object.assign(world, { places, presence, routes });
+  if (namedGroups.mixedSoloGroups.size) {
+    const walkSpeed = Math.min(3, Math.max(0.3, Math.round(1.34 * worldUnitsPerMeter(streetScale) * 1000) / 1000));
+    installGroupRestGuards(world, plannedByPerson, namedGroups, startMinute, walkSpeed, true);
+  }
   return { startMinute, ticks: Math.max(30, end + 4) };
 }
