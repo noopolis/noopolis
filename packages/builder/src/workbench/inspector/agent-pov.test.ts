@@ -60,3 +60,57 @@ test("recordLiveFrame captures bus wait frustration, rain perceptions, and speec
   assert.ok(pov.feed.some((e) => e.kind === "thought" && /morning edition/i.test(e.text)));
   assert.ok(pov.feed.some((e) => e.kind === "speech" && /Bus is late/i.test(e.text)));
 });
+
+test("recordLiveFrame attaches structured agent and place mentions without matching names in spoken text", () => {
+  const mara: Person = { ...kit, id: "mara", name: "Pica-4", role: "Editor" };
+  const richSociety: Society = {
+    ...society,
+    teams: [
+      { id: "desk", name: "Newsroom", groupType: "Organization", parentId: null, description: "", mode: "", dynamics: "", color: "blue" },
+      { id: "press", name: "Print works", groupType: "Organization", parentId: null, description: "", mode: "", dynamics: "", color: "coral" },
+    ],
+    people: [kit, mara],
+  };
+  const richInput: PovInput = {
+    places: { desk: { label: "Newsroom" }, press: { label: "Print works" } },
+    settings: { roadLabels: {} },
+  };
+  resetAgentPov();
+  recordLiveFrame(
+    {
+      type: "frame",
+      simTime: 60,
+      localMinute: 541,
+      frame: {
+        tick: 1,
+        loop: 0,
+        agents: [
+          { id: "kit", place: "press" },
+          { id: "mara", place: "press" },
+        ],
+      },
+      events: [{ kind: "presence.arrived", actor: "kit", target: "press", payload: { place: "press" } }],
+      messages: [{ from: "mara", text: "See you back at Newsroom.", status: "delivered" }],
+      actResults: [],
+      done: false,
+      warnings: [],
+    },
+    richSociety,
+    richInput,
+  );
+  const pov = getAgentPov(richSociety, kit);
+  const arrived = pov.feed.find((e) => e.text === "Arrived at Print works.");
+  assert.deepEqual(arrived?.parts, [
+    "Arrived at ",
+    { kind: "place", id: "press", label: "Print works", action: "visit-place" },
+    ".",
+  ]);
+  const heard = pov.feed.find((e) => e.label === "Heard");
+  assert.deepEqual(heard?.parts, [
+    { kind: "agent", id: "mara", label: "Pica-4", action: "follow-agent" },
+    ": “See you back at Newsroom.”",
+  ]);
+  assert.deepEqual(pov.nearbyParts, [
+    { kind: "agent", id: "mara", label: "Pica-4", action: "follow-agent" },
+  ]);
+});

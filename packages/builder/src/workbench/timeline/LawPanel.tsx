@@ -3,6 +3,8 @@
 // live session, or replays a recorded session file with a tick slider.
 import * as React from "react";
 import { civicRecording, civicRoles, ruleSentence, rulesInForce, type LawEvent, type Society } from "@noopolis/model";
+import { createMentionResolver, feedText, FeedText, isMentionPart, type FeedPart } from "../shared/index.ts";
+import type { LogLine } from "./live-log.ts";
 
 export interface LawEntry { tick: number; event: LawEvent }
 
@@ -10,11 +12,36 @@ const verbs: Readonly<Record<LawEvent["change"]["kind"], string>> = {
   enact: "enacted", amend: "amended", repeal: "repealed", report: "reported a violation of",
 };
 
-/** The line the activity log and the history show for one law change. */
-export function lawLine(project: Society, { event: { change, version, rule } }: LawEntry): string {
-  const by = project.people.find((p) => p.id === change.by)?.name ?? change.by;
+/** Structured parts for one law change so the actor (and reported subject) link to their targets. */
+export function lawParts(project: Society, { event: { change, version, rule } }: LawEntry): FeedPart[] {
+  const resolver = createMentionResolver(project);
+  const by = resolver.resolveActor(change.by) ?? change.by;
   const title = rule?.title ?? (change.kind === "enact" || change.kind === "amend" ? change.rule.title : change.ruleId);
-  return by + " " + verbs[change.kind] + " " + title + (change.kind === "report" || !version ? "" : " (v" + version + ")");
+  const suffix = change.kind === "report" || !version ? "" : " (v" + version + ")";
+  const parts: FeedPart[] = [by, " " + verbs[change.kind] + " " + title + suffix];
+  if (change.kind === "report" && change.subject) {
+    const subject = resolver.resolveActor(change.subject) ?? change.subject;
+    parts.push(" against ", subject);
+  }
+  return parts;
+}
+
+/** The line the activity log and the history show for one law change. */
+export function lawLine(project: Society, entry: LawEntry): string {
+  return feedText(lawParts(project, entry));
+}
+
+export function lawLogLine(project: Society, entry: LawEntry, time?: string): LogLine {
+  const parts = lawParts(project, entry);
+  const first = parts[0];
+  const actor = first && isMentionPart(first) ? first : undefined;
+  return {
+    tick: entry.tick,
+    time,
+    ...(actor ? { actorId: actor.id, actorName: actor.label } : {}),
+    text: feedText(parts),
+    parts,
+  };
 }
 
 export interface LawPanelProps { project: Society; live: readonly LawEntry[]; tick: number | undefined }
@@ -56,7 +83,7 @@ export function LawPanel({ project, live, tick }: LawPanelProps): React.JSX.Elem
     <h3 className="t-caption">Law history</h3>
     <ol className="law-history" aria-label="Law history">
       {shown.length ? shown.map((entry) => <li key={entry.event.change.id} data-change={entry.event.change.id}>
-        <span>{entry.tick}</span>{lawLine(project, entry)}
+        <span>{entry.tick}</span><p><FeedText parts={lawParts(project, entry)} /></p>
       </li>) : <li className="law-empty">No changes yet{replay ? " at this tick" : ""}.</li>}
     </ol>
     <h3 className="t-caption">In force at tick {Math.max(at, 0)}</h3>

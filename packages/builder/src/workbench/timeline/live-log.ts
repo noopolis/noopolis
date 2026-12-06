@@ -2,6 +2,7 @@
 // activity log lines of a frame and the clock and sky captions.
 import { readPublicTransport, type RoadChange, type Society } from "@noopolis/model";
 import { prepareLoadedSession, type LiveFrame, type LiveWeather, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
+import { createMentionResolver, feedText, isMentionPart, type FeedPart } from "../shared/index.ts";
 
 export interface WorkerMessage { from: string; text: string; status: string; reason?: string }
 export interface ActResult { status: string; reason?: string; code?: string }
@@ -43,46 +44,73 @@ export interface LogLine {
   actorId?: string | undefined;
   actorName?: string | undefined;
   text: string;
+  parts: readonly FeedPart[];
 }
 
-const placeLabel = (place: unknown): string | undefined =>
-  typeof place === "object" && place !== null && "label" in place && typeof place.label === "string" ? place.label : undefined;
+export function frameTime(data: FrameReply, input: SessionInput): string | undefined {
+  const minute = data.localMinute ?? (Number.isFinite(data.simTime) ? input.settings.startMinute + data.simTime / 60 : undefined);
+  return minute !== undefined ? timeText(minute) : undefined;
+}
+
+function lineFromParts(tick: number, time: string | undefined, parts: readonly FeedPart[], actor?: FeedPart): LogLine {
+  const mention = actor && isMentionPart(actor) ? actor : undefined;
+  return {
+    tick,
+    time,
+    ...(mention ? { actorId: mention.id, actorName: mention.label } : {}),
+    text: feedText(parts),
+    parts,
+  };
+}
 
 export function eventLines(data: FrameReply, project: Society, input: SessionInput): LogLine[] {
-  const personOf = (id: string | undefined) => project.people.find(p => p.id === id);
-  const place = (id: string | undefined): string => placeLabel(input.places[String(id)]) || String(id);
-  const minute = data.localMinute ?? (Number.isFinite(data.simTime) ? input.settings.startMinute + data.simTime / 60 : undefined);
-  const time = minute !== undefined ? timeText(minute) : undefined;
+  const liveAgentIds = new Set(data.frame.agents.map((agent) => agent.id));
+  const resolver = createMentionResolver(project, {
+    places: input.places,
+    anchors: input.settings.anchors,
+    unmapped: input.settings.unmapped,
+    cohortIds: input.cohortIds,
+    liveAgentIds,
+  });
+  const time = frameTime(data, input);
   const tick = data.frame.tick;
   const lines: LogLine[] = [];
 
   for (const m of data.messages) {
-    const actor = personOf(m.from);
-    const label = actor?.name || String(m.from);
-    lines.push({
-      tick,
-      time,
-      actorId: actor?.id,
-      actorName: actor?.name,
-      text: m.status === "delivered" ? label + " · " + m.text : label + " · Message refused (" + m.reason + ")",
-    });
+    const actor = resolver.resolveActor(m.from) ?? String(m.from);
+    const suffix = m.status === "delivered" ? " · " + m.text : " · Message refused (" + m.reason + ")";
+    lines.push(lineFromParts(tick, time, [actor, suffix], actor));
   }
   for (const e of data.events) {
     if (e.kind === "presence.left" || e.kind === "presence.arrived") {
-      const actor = personOf(e.actor);
-      const label = actor?.name || String(e.actor);
+      const actor = resolver.resolveActor(e.actor) ?? String(e.actor);
+      const placeId = e.target ?? e.payload.place;
+      const destination = resolver.resolvePlace(placeId) ?? String(placeId);
       const verb = e.kind === "presence.left" ? " left " : " arrived at ";
-      lines.push({ tick, time, actorId: actor?.id, actorName: actor?.name, text: label + verb + place(e.target) });
+      lines.push(lineFromParts(tick, time, [actor, verb, destination], actor));
     } else if (e.kind === "navigation.closed" || e.kind === "navigation.opened") {
-      lines.push({ tick, time, text: (input.settings.roadLabels?.[e.target ?? ""] || e.target) + (e.kind === "navigation.closed" ? " closed" : " reopened") });
+      const text = (input.settings.roadLabels?.[e.target ?? ""] || e.target) + (e.kind === "navigation.closed" ? " closed" : " reopened");
+      lines.push(lineFromParts(tick, time, [text]));
     } else if (e.kind === "world.dm" || e.kind === "world.message") {
-      lines.push({ tick, time, text: "World · " + (payloadText(e.payload, "content") || payloadText(e.payload, "value")) });
+      const body = String(payloadText(e.payload, "content") || payloadText(e.payload, "value") || "");
+      const actor = e.actor && e.actor !== "@world" ? resolver.resolveTarget(e.actor) : undefined;
+      const target = resolver.resolveTarget(e.target);
+      const parts: FeedPart[] = actor && target
+        ? [actor, " to ", target, " · " + body]
+        : target
+          ? ["World to ", target, " · " + body]
+          : actor
+            ? [actor, " · " + body]
+            : ["World · " + body];
+      lines.push(lineFromParts(tick, time, parts, actor ?? target));
     } else if (e.kind === "rule.fired") {
-      lines.push({ tick, time, text: (e.actor ?? "").replaceAll("_", " ") });
+      const rule = (e.actor ?? "").replaceAll("_", " ");
+      const target = resolver.resolveTarget(e.target);
+      lines.push(lineFromParts(tick, time, target ? [rule, " · ", target] : [rule], target));
     }
   }
   for (const act of data.actResults) {
-    if (act.status === "rejected") lines.push({ tick, time, text: "Action refused · " + (act.reason || act.code) });
+    if (act.status === "rejected") lines.push(lineFromParts(tick, time, ["Action refused · " + (act.reason || act.code)]));
   }
   return lines;
 }

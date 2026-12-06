@@ -7,13 +7,13 @@ import { saveDownload } from "../../simulation/export/index.ts";
 import { checkWorldInput, compileSession, frameTransition, loadEngine, openWorldWorker, type LiveFrame } from "../../simulation/live/index.ts";
 import { SkyDial } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
-import { LawPanel, lawLine, type LawEntry } from "./LawPanel.tsx";
+import { LawPanel, lawLogLine, type LawEntry } from "./LawPanel.tsx";
 import { LiveSettings } from "./LiveSettings.tsx";
 import { SessionActivitySidebar } from "./SessionActivitySidebar.tsx";
 import { defaultPlaybackSpeed, rainSecondsPerTick, stepIntervalMs, targetTickForTime } from "./live-speed.ts";
 import { afterLayers, LoadProgress, trackLayer, worldsSettled } from "../shared/index.ts";
 import { enrichLiveFrame, recordLiveFrame } from "../inspector/agent-pov.ts";
-import { applySessionEdits, eventLines, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
+import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 
 // The world the dock draws into.
 export interface LiveView { setLiveFrame(frame: object | null, animate?: boolean): void }
@@ -197,7 +197,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         const resetLog = tick === 0 || (!!data.sought && tick < prevTick);
         // Law changes are world.act events in the ledger; the history keeps every one, the log its line.
         const passed = data.events.flatMap((e): LawEntry[] => { const law = civicEventOf(design, e); return law ? [{ tick, event: law }] : []; });
-        const lines = [...eventLines(data, design, input), ...passed.map((law) => ({ tick, text: lawLine(design, law) }))];
+        const time = frameTime(data, input);
+        const lines = [...eventLines(data, design, input), ...passed.map((law) => lawLogLine(design, law, time))];
         setEntries(old => [...(resetLog ? [] : old), ...lines].slice(-80));
         setLaws(old => (resetLog ? passed : passed.length ? [...old, ...passed] : old));
         recordLiveFrame(data, design, input);

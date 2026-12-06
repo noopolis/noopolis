@@ -4,6 +4,7 @@
 // Vitals and budget are NEVER accumulated imperatively; they are computed seek-deterministically via agent-needs.ts.
 import { availableConnections, scopes, type GitResource, type Person, type Society } from "@noopolis/model";
 import type { FrameAgent, LiveFrame } from "../../simulation/live/index.ts";
+import { createMentionResolver, feedText, type FeedPart, type MentionResolver } from "../shared/index.ts";
 import { timeText, weatherText, type FrameReply } from "../timeline/live-log.ts";
 import {
   bodyIdFor,
@@ -29,6 +30,7 @@ export interface PovEntry {
   kind: PovKind;
   label: string;
   text: string;
+  parts?: readonly FeedPart[] | undefined;
   detail?: string | undefined;
 }
 
@@ -45,6 +47,7 @@ export interface AgentPovSnapshot {
   needs: AgentNeedsSnapshot;
   utility: UtilityDecision;
   nearby: string[];
+  nearbyParts?: readonly FeedPart[] | undefined;
   tools: { name: string; summary: string }[];
   repos: GitResource[];
   feed: PovEntry[];
@@ -63,9 +66,11 @@ interface AgentMemoryState {
 
 export interface PovInput {
   places: Record<string, unknown>;
+  cohortIds?: readonly string[] | undefined;
   settings: {
     roadLabels?: Record<string, string> | undefined;
     anchors?: Record<string, string> | undefined;
+    unmapped?: readonly string[] | undefined;
   };
 }
 
@@ -101,30 +106,40 @@ export function resetAgentPov(): void {
   for (const fn of listeners) fn();
 }
 
-const placeName = (input: PovInput | null, id: string | undefined): string => {
-  if (!id) return "";
+const placeFallback = (id: string): string => id.replace(/^place[-_]?/i, "").replace(/[-_]+/g, " ");
+
+const resolvePlacePart = (resolver: MentionResolver | null, input: PovInput | null, id: string | undefined): FeedPart | undefined => {
+  if (!id) return undefined;
+  if (resolver) return resolver.resolvePlace(id, placeFallback(id));
   const raw = input?.places?.[id];
-  if (typeof raw === "object" && raw !== null && "label" in raw && typeof raw.label === "string") return raw.label;
-  return id.replace(/^place[-_]?/i, "").replace(/[-_]+/g, " ");
+  return typeof raw === "object" && raw !== null && "label" in raw && typeof raw.label === "string" ? raw.label : placeFallback(id);
 };
 
 const isWaitingTransit = (fa: FrameAgent): boolean =>
   Boolean(fa.stage && /wait|board|stop/i.test(fa.stage)) || Boolean(fa.awaitingEntry);
 
-const describeActivity = (fa: FrameAgent | undefined, input: PovInput | null): { activity: string; mode: string; place: string } => {
-  if (!fa) return { activity: "Standing by", mode: "Idle", place: "Starting location" };
-  const dest = placeName(input, fa.to);
-  const here = placeName(input, fa.place || fa.from);
+const describeActivity = (
+  fa: FrameAgent | undefined,
+  input: PovInput | null,
+  resolver: MentionResolver | null,
+): { activity: string; activityParts: FeedPart[]; mode: string; place: string; placePart?: FeedPart | undefined } => {
+  if (!fa) return { activity: "Standing by", activityParts: ["Standing by"], mode: "Idle", place: "Starting location" };
+  const destPart = resolvePlacePart(resolver, input, fa.to);
+  const herePart = resolvePlacePart(resolver, input, fa.place || fa.from);
+  const here = herePart ? feedText([herePart]) : "";
   const mode = fa.mode || (fa.footMoving ? "Walk" : "Idle");
   if (isWaitingTransit(fa)) {
     const line = fa.service ? ` (${fa.service})` : "";
-    return { activity: `Waiting for transit${line}${dest ? " to " + dest : ""}`, mode, place: here || "Transit stop" };
+    const parts: FeedPart[] = destPart ? [`Waiting for transit${line} to `, destPart] : [`Waiting for transit${line}`];
+    return { activity: feedText(parts), activityParts: parts, mode, place: here || "Transit stop", placePart: herePart };
   }
   if (fa.to && (fa.progress ?? 1) < 0.99) {
     const verb = mode === "Car" ? "Driving" : mode === "Bus" ? "Riding the bus" : mode === "Train" ? "Riding the train" : mode === "Bicycle" ? "Cycling" : "Walking";
-    return { activity: `${verb} to ${dest || "destination"}`, mode, place: here || "In transit" };
+    const parts: FeedPart[] = destPart ? [`${verb} to `, destPart] : [`${verb} to destination`];
+    return { activity: feedText(parts), activityParts: parts, mode, place: here || "In transit", placePart: herePart };
   }
-  return { activity: here ? `At ${here}` : "Working", mode: "At place", place: here || "Workspace" };
+  const parts: FeedPart[] = herePart ? ["At ", herePart] : ["Working"];
+  return { activity: feedText(parts), activityParts: parts, mode: "At place", place: here || "Workspace", placePart: herePart };
 };
 
 const pushEntry = (state: AgentMemoryState, entry: Omit<PovEntry, "id">): void => {
@@ -181,10 +196,12 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
   const weather = data.frame.weather;
   const { rain } = resolveWeatherSignals(weather);
   const raining = rain >= 0.25;
-  const nameOf = (id: string | undefined): string => project.people.find((p) => p.id === id)?.name || String(id || "Someone");
-
   const agentsById = new Map<string, FrameAgent>();
   for (const agent of data.frame.agents) if (!agentsById.has(agent.id)) agentsById.set(agent.id, agent);
+  const resolver = createMentionResolver(project, {
+    places: input.places, anchors: input.settings.anchors, unmapped: input.settings.unmapped,
+    cohortIds: input.cohortIds, liveAgentIds: new Set(agentsById.keys()),
+  });
   for (const person of project.people) {
     let mem = store.agents.get(person.id);
     if (!mem) {
@@ -200,7 +217,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
       store.agents.set(person.id, mem);
     }
     const fa = agentsById.get(person.id);
-    const { activity, mode, place } = describeActivity(fa, input);
+    const { activity, activityParts, mode, place, placePart } = describeActivity(fa, input, resolver);
     const waitingTransit = Boolean(fa && isWaitingTransit(fa));
     const nearbyCount = fa?.place
       ? data.frame.agents.filter((a) => a.id !== person.id && a.place && a.place === fa.place).length
@@ -209,7 +226,8 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
     if (waitingTransit) {
       mem.waitTicks += 1;
       if (mem.waitTicks === 3) {
-        pushEntry(mem, { tick, time: clock, kind: "perception", label: "Saw", text: `Still waiting at ${place}; transit is running behind schedule.` });
+        const waitParts: FeedPart[] = ["Still waiting at ", placePart ?? place, "; transit is running behind schedule."];
+        pushEntry(mem, { tick, time: clock, kind: "perception", label: "Saw", text: feedText(waitParts), parts: waitParts });
         pushEntry(mem, { tick, time: clock, kind: "feeling", label: "Felt", text: "Annoyed by the delay and checking the clock." });
         pushEntry(mem, { tick, time: clock, kind: "thought", label: "Thought", text: person.goal ? `If this bus doesn't show soon, I'll fall behind on: ${person.goal}` : "This delay is eating into the morning." });
       }
@@ -234,7 +252,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
     const stageKey = `${activity}|${mode}`;
     if (fa && stageKey !== mem.lastStageKey) {
       mem.lastStageKey = stageKey;
-      pushEntry(mem, { tick, time: clock, kind: "action", label: "Did", text: activity });
+      pushEntry(mem, { tick, time: clock, kind: "action", label: "Did", text: activity, parts: activityParts });
       if (mode === "Car" || mode === "Bus" || mode === "Train") {
         pushEntry(mem, { tick, time: clock, kind: "thought", label: "Thought", text: person.goal ? `Heading over now. First priority on arrival: ${person.goal}` : "En route to the next stop." });
       }
@@ -286,8 +304,9 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
 
     for (const ev of data.events) {
       if (ev.actor === person.id && (ev.kind === "presence.arrived" || ev.kind === "presence.left")) {
-        const target = placeName(input, ev.target);
-        pushEntry(mem, { tick, time: clock, kind: "action", label: "Did", text: ev.kind === "presence.arrived" ? `Arrived at ${target}.` : `Left ${target}.` });
+        const target = resolvePlacePart(resolver, input, ev.target ?? ev.payload.place) ?? "";
+        const parts: FeedPart[] = [ev.kind === "presence.arrived" ? "Arrived at " : "Left ", target, "."];
+        pushEntry(mem, { tick, time: clock, kind: "action", label: "Did", text: feedText(parts), parts });
       } else if (ev.kind === "navigation.closed" && fa?.to) {
         const road = input.settings.roadLabels?.[ev.target ?? ""] || ev.target || "a road ahead";
         pushEntry(mem, { tick, time: clock, kind: "perception", label: "Saw", text: `${road} is closed; recalculating route.` });
@@ -300,7 +319,9 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
       } else if (msg.status === "delivered") {
         const other = msg.from === undefined ? undefined : agentsById.get(msg.from);
         if (!fa || !other || other.place === fa.place) {
-          pushEntry(mem, { tick, time: clock, kind: "perception", label: "Heard", text: `${nameOf(msg.from)}: “${msg.text}”` });
+          const sender = resolver.resolveActor(msg.from) ?? "Someone";
+          const parts: FeedPart[] = [sender, `: “${msg.text}”`];
+          pushEntry(mem, { tick, time: clock, kind: "perception", label: "Heard", text: feedText(parts), parts });
         }
       }
     }
@@ -314,16 +335,23 @@ export function getAgentPov(society: Society, person: Person): AgentPovSnapshot 
   const input = store.projectId === society.id ? store.input : null;
   const mem = store.projectId === society.id ? store.agents.get(person.id) : undefined;
   const fa = frame?.frame.agents.find((a) => a.id === person.id);
-  const { activity, mode, place } = describeActivity(fa, input);
+  const resolver = createMentionResolver(society, {
+    places: input?.places, anchors: input?.settings.anchors, unmapped: input?.settings.unmapped,
+    cohortIds: input?.cohortIds, liveAgentIds: new Set(frame?.frame.agents.map((a) => a.id)),
+  });
+  const { activity, mode, place } = describeActivity(fa, input, resolver);
   const minute = frame?.frame.daylight?.minute ?? frame?.localMinute ?? society.liveSession?.startMinute ?? 540;
   const clock = timeText(minute);
   const weather = frame?.frame.weather ? weatherText(frame.frame.weather, frame.frame.daylight?.phase) : "Clear";
 
-  const nearby = frame && fa?.place
-    ? frame.frame.agents
-      .filter((a) => a.id !== person.id && a.place && a.place === fa.place)
-      .map((a) => society.people.find((p) => p.id === a.id)?.name || a.id)
+  const nearbyAgents = frame && fa?.place
+    ? frame.frame.agents.filter((a) => a.id !== person.id && a.place && a.place === fa.place)
     : [];
+  const nearby = nearbyAgents.map((a) => society.people.find((p) => p.id === a.id)?.name || a.id);
+  const nearbyParts: FeedPart[] = nearbyAgents.slice(0, 3).flatMap((a, i): FeedPart[] => {
+    const part = resolver.resolveActor(a.id) ?? a.id;
+    return i === 0 ? [part] : [", ", part];
+  });
 
   const bodyId = bodyIdFor(society, person);
   const vitalsRecord = getAllAgentVitals(society, frame ? toNeedsFrame(frame) : null, input?.settings.anchors).get(bodyId);
@@ -365,5 +393,5 @@ export function getAgentPov(society: Society, person: Person): AgentPovSnapshot 
     for (const r of repos) feed.push({ id: "init-repo-" + r.id, tick: 0, time: clock, kind: "tool", label: "Repo", text: `${r.name} mounted at ${r.mount}`, detail: r.harness?.test ? `Test: ${r.harness.test}` : r.url });
   }
 
-  return { live: Boolean(frame), tick: frame?.frame.tick ?? 0, time: clock, weather, place, activity, mode, mood, desire, needs, utility, nearby, tools, repos, feed };
+  return { live: Boolean(frame), tick: frame?.frame.tick ?? 0, time: clock, weather, place, activity, mode, mood, desire, needs, utility, nearby, nearbyParts, tools, repos, feed };
 }
