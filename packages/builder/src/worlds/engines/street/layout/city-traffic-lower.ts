@@ -359,16 +359,17 @@ export function installCityRoadTraffic(
   world.policies["taxi-policy"] = { kind: "goal_seeker", estimate: "planner", planner: "planner", margin: "3m", replan: true, modes: { ...zeroAll, taxi: 1.0, walk: 0.8 } };
 
   const curbNodeCache = new Map<string, number | null>();
-  const ensureHomeCurb = (placeId: string, commit = true): boolean => {
+  const ensureHomeCurb = (placeId: string, commit = true, maxDist = 36): boolean => {
     const place = world.places?.[placeId], pose = place && typeof place.at === "number" ? nav.nodes![place.at] : undefined;
     if (!place || typeof place.at !== "number" || !pose) return false;
-    let rNode = curbNodeCache.get(placeId);
+    const cacheKey = `${placeId}|${maxDist}`;
+    let rNode = curbNodeCache.get(cacheKey);
     if (rNode === undefined) {
       const px = pose[0]!, pz = pose[2]!, near: { idx: number; d2: number; x: number; z: number }[] = [];
       for (const idx of mainRoadNodes) {
         const rp = nav.nodes![idx];
         const d2 = rp ? (rp[0]! - px) ** 2 + (rp[2]! - pz) ** 2 : Infinity;
-        if (d2 < 45 * 45) near.push({ idx, d2, x: rp![0]!, z: rp![2]! });
+        if (d2 < maxDist * maxDist) near.push({ idx, d2, x: rp![0]!, z: rp![2]! });
       }
       near.sort((a, b) => a.d2 - b.d2);
       rNode = null;
@@ -378,7 +379,7 @@ export function installCityRoadTraffic(
         const [fwd, rev] = sweptLaneClearDirs(map, stopObstacles, px, pz, near[i]!.x, near[i]!.z, true, plan.profile.driveSide, residentScale, 0.5);
         if (fwd && rev) { rNode = near[i]!.idx; break; }
       }
-      curbNodeCache.set(placeId, rNode);
+      curbNodeCache.set(cacheKey, rNode);
     }
     if (rNode === null) return false;
     if (!commit) return true;
