@@ -39,8 +39,8 @@ export interface ScenePainter {
   prepare(width: number, height: number, ratio: number): void;
   // Compiles the programs the paints draw with; settles once they are linked (nothing to wait for without WebGL).
   warm(): Promise<void> | void;
-  // First uses the warmed programs, drawing nothing.
-  use(): void;
+  // First uses a small batch of warmed programs, drawing nothing; true once all are ready.
+  use(): boolean;
   // Derives a model's vertex array and puts it on the GPU ahead of the first paint that draws it; draws nothing.
   load(mesh: SceneMesh): void;
   // The backdrop's tiles: those held, and those in view still to build or its night light still to upload (draw again
@@ -184,7 +184,7 @@ export function* scenePainterInSteps(canvas: HTMLCanvasElement, size: () => [wid
     yield;
     painter.prepare(...size());
     yield painter.warm();
-    painter.use();
+    while (!painter.use()) yield;
     yield;
     painter.load(mesh);
     yield;
@@ -209,7 +209,7 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
     },
     prepare: () => {},
     warm: () => {},
-    use: () => {},
+    use: () => true,
     load: () => {},
     tiles: () => null,
     memory: () => null,
