@@ -26,7 +26,7 @@ import {
   adoptRealTransitStops, packRealTransitStops, resolveRealTransitStops,
   type RealTransitPlacement, type RealTransitPlacementData,
 } from "./city-stop-real.ts";
-import { resolveCityTransit } from "./city-transit-hubs.ts";
+import { resolveCityTransit, routedHubIds } from "./city-transit-hubs.ts";
 import { cityOfProject, type City } from "./city-registry.ts";
 import { packNetwork, unpackNetwork, type PackedNetwork } from "./street-network.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
@@ -268,8 +268,9 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
   let realStops: RealTransitPlacementData | undefined;
   let legacyStops: Record<string, PlacedStop> | undefined;
   if (realTransit) {
-    // Pin every real station hub onto the walk network so every door connects to every transit stop.
-    for (const hub of realTransit.hubs) pinWalk(hub.at);
+    // Pin every routed station hub onto the walk network so every door connects to every active transit stop.
+    const activeHubs = routedHubIds(realTransit);
+    for (const hub of realTransit.hubs) if (activeHubs.has(hub.id)) pinWalk(hub.at);
     // Solve stop furniture and sidewalk waiting poses once here (on the worker) and pass them to the page.
     realStops = packRealTransitStops(realTransit, RESIDENT_SCALE, resolveRealTransitStops(map, realTransit, RESIDENT_SCALE));
   } else {

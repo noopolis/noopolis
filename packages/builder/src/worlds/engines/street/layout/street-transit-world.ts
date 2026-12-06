@@ -90,12 +90,14 @@ export function* furnishTransitInSteps<C extends TransitCity>(
       const labels = new Map<string, string>();
       const poses = new Map<string, Point3>();
       const placedLinePoses = placedReal?.stopPoses.get(serviceId);
-      const needsViaduct = !line.underground && line.mode === "train" && line.stops.some((s) => !placedLinePoses?.has(s.id));
-      const viaduct = needsViaduct ? viaductProfile(realNetwork.cityId, line, TRACK_Y) : undefined;
+      const needsViaduct = !line.underground && (line.mode === "train" || line.mode === "subway") && line.stops.some((s) => !placedLinePoses?.has(s.id));
+      const viaduct = needsViaduct ? viaductProfile(realNetwork.cityId, line, TRACK_Y, -2.2) : undefined;
       if (viaduct) yield;
       for (let i = 0; i < line.stops.length; i++) {
         const stop = line.stops[i]!;
-        const pose: Point3 = placedLinePoses?.get(stop.id) ?? [stop.at[0], viaduct ? viaduct.heightAt(stop.at) + PLATFORM_OVER_TRACK : WALK_Y, stop.at[1]];
+        const rawY = viaduct ? viaduct.heightAt(stop.at) : WALK_Y;
+        const stopY = rawY > TRACK_Y + 0.5 ? rawY + PLATFORM_OVER_TRACK : WALK_Y;
+        const pose: Point3 = placedLinePoses?.get(stop.id) ?? [stop.at[0], stopY, stop.at[1]];
         labels.set(stop.id, stop.name);
         poses.set(stop.id, pose);
         if (i > 0 && i < line.stops.length - 1) {
@@ -109,7 +111,9 @@ export function* furnishTransitInSteps<C extends TransitCity>(
       // Heavy rail and ferry terminals have mapped platforms/quays rather than street shelters; keep their finder entry.
       const terminal = line.stops[0];
       if (terminal && !line.underground && (!placedReal || (line.mode !== "bus" && line.mode !== "tram"))) {
-        const at: Point3 = [terminal.at[0], viaduct ? viaduct.heightAt(terminal.at) + PLATFORM_OVER_TRACK : WALK_Y, terminal.at[1]];
+        const termRawY = viaduct ? viaduct.heightAt(terminal.at) : WALK_Y;
+        const termY = termRawY > TRACK_Y + 0.5 ? termRawY + PLATFORM_OVER_TRACK : WALK_Y;
+        const at: Point3 = [terminal.at[0], termY, terminal.at[1]];
         const key = `@station/${line.mode}/${serviceId}`;
         stations.set(key, { at, walk: at, ride: at, name: terminal.name, mode: line.mode, terminal: true, id: key, stop: terminal.id, line: serviceId });
       }
