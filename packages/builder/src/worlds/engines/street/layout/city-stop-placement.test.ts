@@ -14,6 +14,7 @@ import { auditSceneStops } from "./city-stop-audit.ts";
 import { resolveRealTransitStops } from "./city-stop-real.ts";
 import { resolveCityTransit } from "./city-transit-hubs.ts";
 import { furnishPlacedStop } from "./street-transit-furniture.ts";
+import { furnishTransitInSteps } from "./street-transit-world.ts";
 
 interface CityCase {
   id: string;
@@ -110,5 +111,19 @@ describe("real-city transit stop placement clearance", () => {
     const connViolation = audit.violations.find((v) => v.id === "walk/sidewalk/" + stopId);
     assert.ok(treeViolation?.reasons.includes("tree"), `expected tree violation, got ${JSON.stringify(audit.violations)}`);
     assert.ok(connViolation?.reasons.includes("connector"), `expected connector violation, got ${JSON.stringify(audit.violations)}`);
+  });
+
+  test("furnishTransitInSteps yields every 4 real stops in Florence to stay within main-thread frame slices", () => {
+    const project = florenceSociety();
+    const map = cityMap("florence");
+    const real = resolveCityTransit(project);
+    assert.ok(real);
+    const resolved = resolveRealTransitStops(map, real, RESIDENT_SCALE);
+    const scene = cityMapScene(project, false, false);
+    const steps = furnishTransitInSteps(scene, project, undefined, resolved);
+    let yields = 0;
+    while (!steps.next().done) yields++;
+    const minStopYields = Math.floor((resolved.stops.length - 1) / 4);
+    assert.ok(yields >= minStopYields, `expected >= ${minStopYields} yields for ${resolved.stops.length} Florence stops (got ${yields})`);
   });
 });

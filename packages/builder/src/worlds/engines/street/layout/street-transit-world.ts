@@ -117,7 +117,7 @@ export function* furnishTransitInSteps<C extends TransitCity>(
     yield;
     const clusters = placedReal?.stops ?? [];
     for (let i = 0; i < clusters.length; i++) {
-      if (i > 0 && i % 8 === 0) yield;
+      if (i > 0 && i % 4 === 0) yield;
       const cluster = clusters[i]!;
       const { placement } = cluster;
       const walk: Point3 = [placement.walkAt[0], WALK_Y, placement.walkAt[1]];

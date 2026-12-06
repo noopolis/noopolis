@@ -45,7 +45,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   yield;
   openingDaylight(project);
   yield;
-  while (!city.mesh.deriveVertices(1500)) yield;
+  while (!city.mesh.deriveVertices(750)) yield;
   yield;
   const painter = yield* scenePainterInSteps(canvas, () => [space.clientWidth, space.clientHeight, renderRatio()], city.mesh);
   const { buildings, places, memberships, mesh } = city;

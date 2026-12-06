@@ -1,6 +1,7 @@
 import type { Society } from "@noopolis/model";
 import type { WorldDressing } from "../../../contract/world-engine.ts";
 import { createPlaceIndex, searchPlaces, type PlaceEntry, type TrackedVehicle } from "../layout/street-place-index.ts";
+import { finderGeometry } from "../layout/street-finder-geometry.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 import { createFinderMap, type FinderMap } from "./street-finder-map.ts";
 import { filterPills, finderDialog, finderFilters, fitDialog, resultRow } from "./street-finder-dom.ts";
@@ -33,6 +34,10 @@ export interface StreetPlaceFinder {
 export function createStreetPlaceFinder({ pane, button, city, project, dressing, onOpen, onChoose, onFollow, getAgentPosition, getVehicles, getVehiclePosition }: PlaceFinderOptions): StreetPlaceFinder {
   const prefix = "street-finder-" + ++serial, dialog = finderDialog(prefix, project.name);
   const abort = new AbortController(), { signal } = abort;
+  if ("requestIdleCallback" in globalThis) {
+    const warm = requestIdleCallback(() => { finderGeometry(city); }, { timeout: 2000 });
+    signal.addEventListener("abort", () => { cancelIdleCallback(warm); }, { once: true });
+  }
   button.setAttribute("aria-haspopup", "dialog");
   button.setAttribute("aria-controls", prefix);
   button.setAttribute("aria-expanded", "false");
@@ -63,13 +68,21 @@ export function createStreetPlaceFinder({ pane, button, city, project, dressing,
     else entries = index.entries;
     byId = index.byId;
     vehicleIds = new Set(fleet?.keys());
-    rows.clear();
+    const nextIds = new Set<string>();
+    for (const [i, entry] of entries.entries()) {
+      nextIds.add(entry.id);
+      const existing = rows.get(entry.id);
+      if (existing) {
+        existing.id = prefix + "-result-" + i;
+        existing.setAttribute("aria-selected", "false");
+      } else {
+        rows.set(entry.id, resultRow(entry, prefix + "-result-" + i));
+      }
+    }
+    for (const id of rows.keys()) if (!nextIds.has(id)) rows.delete(id);
     active = null;
     input.removeAttribute("aria-activedescendant");
     list.removeAttribute("aria-activedescendant");
-    for (const [i, entry] of entries.entries()) {
-      rows.set(entry.id, resultRow(entry, prefix + "-result-" + i));
-    }
     filterBar.replaceChildren(...filterPills(new Set(entries.map(entry => entry.type))));
     return true;
   }
@@ -164,7 +177,8 @@ export function createStreetPlaceFinder({ pane, button, city, project, dressing,
     button.setAttribute("aria-expanded", "true");
     (focusSearch ? input : heading).focus({ preventScroll: true });
     map = createFinderMap(find(".place-finder-map"), city, entries ?? [], {
-      onPick: choose, onPreview: id => mark(id ?? keyboard, id != null), ...(getAgentPosition && { getAgentPosition }),
+      onPick: choose, onPreview: id => mark(id ?? keyboard, id != null), deferUpdate: true,
+      ...(getAgentPosition && { getAgentPosition }),
       ...(getVehiclePosition && { getVehiclePosition }),
     });
     results();

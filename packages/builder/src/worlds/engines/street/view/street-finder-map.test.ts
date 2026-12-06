@@ -64,6 +64,16 @@ test("the 200-agent atlas preserves the real canal, each neighborhood and each s
   assert.equal(finderGeometry(finderOf(town)).areas[0]?.id,"town","town footprint leaves child neighborhoods clickable above it");
 });
 
+test("finderGeometry caches by scene identity and invalidates when mesh faces grow", () => {
+  const city = metropolisScene(canalMetropolis(2));
+  const first = finderGeometry(finderOf(city));
+  const second = finderGeometry(finderOf(city));
+  assert.strictEqual(second, first, "repeated calls reuse cached atlas geometry");
+  city.mesh.faces.push({ points: [[0, 1, 0], [2, 1, 0], [2, 1, 2], [0, 1, 2]], paint: { css: "#abc" } } as unknown as (typeof city.mesh.faces)[number]);
+  const after = finderGeometry(finderOf(city));
+  assert.notStrictEqual(after, first, "cache invalidates when faces are added");
+});
+
 const driver=process.env.NOOPOLIS_PLAYWRIGHT;
 test("the atlas picks physical areas and terminals, follows a live agent and can be resized, panned and disposed",{skip:!driver},async t=>{
   const {build}=await import("esbuild");

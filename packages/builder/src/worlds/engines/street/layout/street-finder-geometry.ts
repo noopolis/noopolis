@@ -107,17 +107,19 @@ function mapDetails(city: FinderCity): Pick<FinderGeometry, "garden" | "roofs"> 
     if (sign) skip.set(sign.firstFace, sign.faceCount);
   }
   const faces = city.mesh?.faces || [];
+  const buildings = city.buildings, districts = city.districts, hasRegions = !!city.regions?.size;
   for (let i = 0; i < faces.length; i++) {
     const skipped = skip.get(i);
     if (skipped !== undefined) { i += skipped - 1; continue; }
     const face = faces[i];
-    if (!face) continue;
+    if (!face || face.figure || face.pavement) continue;
+    const owner = face.owner;
+    // Skip transit stop/station/track furniture faces (@station/, @stop/, @track/) before map lookups.
+    if (owner && owner.charCodeAt(0) === 64 && (owner.startsWith("@station/") || owner.startsWith("@stop/"))) continue;
     const points = face.points, n = points.length;
     if (n < 3) continue;
-    const owner = face.owner, building = owner ? city.buildings?.get(owner) : undefined;
-    if (face.figure || face.pavement || (owner && !building && !city.districts?.has(owner) &&
-      !city.regions?.size)) continue;
-    if (owner && (owner.startsWith("@station/") || owner.startsWith("@stop/"))) continue;
+    const building = owner ? buildings?.get(owner) : undefined;
+    if (owner && !building && !districts?.has(owner) && !hasRegions) continue;
     const roof = !!(building && building.kind !== "park");
     if (roof && !building!.shell) continue;
     const roofMinY = roof ? building!.shell!.base + building!.shell!.height - .01 : .1;
@@ -150,20 +152,32 @@ function mapDetails(city: FinderCity): Pick<FinderGeometry, "garden" | "roofs"> 
   return { garden, roofs };
 }
 
+const geometryCache = new WeakMap<FinderCity, { faces: number; transit: unknown; water: unknown; areas: unknown; regions: unknown; geometry: FinderGeometry }>();
+
 export function finderGeometry(city: FinderCity): FinderGeometry {
+  const faceCount = city.mesh?.faces.length ?? 0;
+  const cached = geometryCache.get(city);
+  if (cached && cached.faces === faceCount && cached.transit === city.transit &&
+      cached.water === city.waterPolygons && cached.areas === city.districtFootprints && cached.regions === city.regions) {
+    return cached.geometry;
+  }
   const streets = city.streetPaths, blocks = city.blocks?.length ? city.blocks :
     (city.xs || []).flatMap(x => (city.zs || []).map(z => ({ x, z, width: city.width ?? Number.NaN, depth: city.depth ?? Number.NaN })));
-  const roads = new Map<number, string>();
+  const roadParts = new Map<number, string[]>();
   for (const road of streets?.roads || []) {
     const width = road.halfWidth * 2;
-    roads.set(width, (roads.get(width) || "") + mapPath(road.points.map(pair)));
+    let list = roadParts.get(width);
+    if (!list) roadParts.set(width, list = []);
+    list.push(mapPath(road.points.map(pair)));
   }
+  const roads = new Map<number, string>();
+  for (const [width, parts] of roadParts) roads.set(width, parts.join(""));
   const footprint = ([x, z, w, d]: [number, number, number, number]): string => mapPath([[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]], true);
   const walkways = streets?.walkways || [];
   const walk = walkways.filter(edge => edge.surface !== "regional-road" && edge.surface !== "crossing")
     .map(edge => mapPath(edge.points.map(pair))).join("");
   const crossings = walkways.filter(edge => edge.surface === "crossing").map(edge => mapPath(edge.points.map(pair))).join("");
-  return {
+  const geometry: FinderGeometry = {
     water: waterways(city), blocks: blocks.map(b => footprint([b.x,b.z,b.width,b.depth])).join(""),
     ...mapDetails(city), roads, walk, crossings, rail: installedTrack(city),
     // Place a regional town first so its neighborhoods can be picked through its footprint.
@@ -172,6 +186,11 @@ export function finderGeometry(city: FinderCity): FinderGeometry {
     buildings: Array.from(city.buildings?.values() || []).filter(b => b.shell && b.shell.width > 0 && b.shell.depth > 0)
       .map(b => ({ id: b.id, kind: b.kind, path: footprint([b.x,b.z,b.shell!.width,b.shell!.depth]) })),
   };
+  geometryCache.set(city, {
+    faces: faceCount, transit: city.transit, water: city.waterPolygons,
+    areas: city.districtFootprints, regions: city.regions, geometry,
+  });
+  return geometry;
 }
 
 export function finderProjection(bounds: Bounds, width: number, height: number, zoom = 1, center?: Point2): FinderProjection | null {

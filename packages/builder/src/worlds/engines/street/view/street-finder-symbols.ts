@@ -59,14 +59,20 @@ function symbol(entry: PlaceEntry): Symbol {
 
 const near = (a: Slot, b: Slot): boolean => a.x < b.x + b.w + 3 && a.x + a.w + 3 > b.x && a.y < b.y + b.h + 2 && a.y + a.h + 2 > b.y;
 
+const sharedMeasures = new Map<string, number>();
+let sharedRuler: CanvasRenderingContext2D | null | undefined;
+function labelRuler(): CanvasRenderingContext2D {
+  if (sharedRuler === undefined) sharedRuler = document.createElement("canvas").getContext("2d");
+  if (!sharedRuler) throw new Error("No 2D canvas to measure the map names");
+  return sharedRuler;
+}
+
 // These symbols stay at reading size as the underlying geographic geometry zooms.
 // Hidden names remain available by search and in the keyboard results.
 export function finderSymbols(layer: Element, getAgentPosition?: (id: string) => ActorPose | null | undefined,
   getVehiclePosition?: (id: string) => ActorPose | null | undefined): FinderSymbols {
-  const items = new Map<string, Symbol>(), measures = new Map<string, number>();
-  const context = document.createElement("canvas").getContext("2d");
-  if (!context) throw new Error("No 2D canvas to measure the map names");
-  const ruler: CanvasRenderingContext2D = context;
+  const items = new Map<string, Symbol>();
+  const ruler = labelRuler();
   let movingSymbols: Symbol[] = [], current: { projection: FinderProjection; width: number; height: number } | undefined;
   function at(entry: PlaceEntry, projection: FinderProjection): [number, number] | null {
     if (entry.type === "agent" || entry.type === "vehicle") {
@@ -92,11 +98,13 @@ export function finderSymbols(layer: Element, getAgentPosition?: (id: string) =>
   }
   function widthOf(name: string, district: boolean): number {
     const key = (district ? "area/" : "place/") + name;
-    if (!measures.has(key)) {
+    let width = sharedMeasures.get(key);
+    if (width === undefined) {
       ruler.font = district ? "700 14px system-ui" : "650 13px system-ui";
-      measures.set(key, ruler.measureText(name).width + 6 + (district ? name.length*.5 : 0));
+      width = ruler.measureText(name).width + 6 + (district ? name.length*.5 : 0);
+      sharedMeasures.set(key, width);
     }
-    return measures.get(key) ?? 0;
+    return width;
   }
   function placeLabel(item: Symbol, active: boolean, busy: Slot[], width: number, height: number): void {
     const {entry,label,x,y,terminal} = item;
