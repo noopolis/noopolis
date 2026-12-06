@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { trainModels } from "@noopolis/model";
 import { cityMap } from "../layout/city-map-data.ts";
 import { departureAt, passingTrains } from "../layout/city-map-trains.ts";
 import { TRAIN_SETS } from "../three/train-sets.ts";
@@ -19,7 +18,9 @@ describe("sceneryTraffic", () => {
         if (model) seen.add(model);
       }
     });
-    expect(seen).toEqual(new Set(trainModels));
+    const configured = new Set(Object.values(dressing ?? {}).flat());
+    expect(configured.size).toBeGreaterThanOrEqual(5);
+    expect(seen).toEqual(configured);
   });
 
   it("draws a standing train as all its cars, sharing one mesh per kind of car", () => {

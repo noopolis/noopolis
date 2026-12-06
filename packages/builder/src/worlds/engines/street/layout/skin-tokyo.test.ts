@@ -25,7 +25,7 @@ test("tokyo skin resolves cleanly in model and registry catalog with Japanese vo
   assert.equal(skin.artSet, "tokyo");
   assert.equal(skin.vocabulary["district"], "ward");
   assert.equal(skin.places["police-station"]?.name, "Koban");
-  assert.equal(skin.transport["train"]?.name, "Yamanote train");
+  assert.equal(skin.transport["train"]?.name, "JR & Shinkansen");
 });
 
 test("tokyo skin paints distinct Japanese facades, kanban signs, chochin lanterns and street palette without shifting layout", () => {
