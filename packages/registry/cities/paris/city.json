@@ -137,7 +137,479 @@
         ["intercity", "high-speed", "sprinter", "intercity"],
         ["sprinter", "high-speed", "intercity", "high-speed"]
       ]
-    }
+    },
+    "lines": [
+      {
+        "id": "m1",
+        "name": "Metro 1",
+        "ref": "1",
+        "mode": "subway",
+        "colour": "#FFBE00",
+        "operator": "RATP",
+        "headway": {
+          "peak": 2.5,
+          "offPeak": 4,
+          "night": 7
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "01:15"
+        },
+        "speedKmh": 30,
+        "vehicleModel": "ratp-metro",
+        "capacity": 700,
+        "underground": true
+      },
+      {
+        "id": "m3",
+        "name": "Metro 3",
+        "ref": "3",
+        "mode": "subway",
+        "colour": "#6E6E00",
+        "operator": "RATP",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "01:15"
+        },
+        "speedKmh": 26,
+        "vehicleModel": "ratp-metro",
+        "capacity": 500,
+        "underground": true
+      },
+      {
+        "id": "m4",
+        "name": "Metro 4",
+        "ref": "4",
+        "mode": "subway",
+        "colour": "#A0006E",
+        "operator": "RATP",
+        "headway": {
+          "peak": 2.5,
+          "offPeak": 4,
+          "night": 8
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "01:15"
+        },
+        "speedKmh": 28,
+        "vehicleModel": "ratp-metro",
+        "capacity": 600,
+        "underground": true
+      },
+      {
+        "id": "m5",
+        "name": "Metro 5",
+        "ref": "5",
+        "mode": "subway",
+        "colour": "#FF7F32",
+        "operator": "RATP",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "01:15"
+        },
+        "speedKmh": 28,
+        "vehicleModel": "ratp-metro",
+        "capacity": 550
+      },
+      {
+        "id": "m6",
+        "name": "Metro 6",
+        "ref": "6",
+        "mode": "subway",
+        "colour": "#82DC73",
+        "operator": "RATP",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "01:15"
+        },
+        "speedKmh": 28,
+        "vehicleModel": "ratp-metro",
+        "capacity": 550
+      },
+      {
+        "id": "m7",
+        "name": "Metro 7",
+        "ref": "7",
+        "mode": "subway",
+        "colour": "#FF82B4",
+        "operator": "RATP",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "01:15"
+        },
+        "speedKmh": 28,
+        "vehicleModel": "ratp-metro",
+        "capacity": 570,
+        "underground": true
+      },
+      {
+        "id": "m8",
+        "name": "Metro 8",
+        "ref": "8",
+        "mode": "subway",
+        "colour": "#D282BE",
+        "operator": "RATP",
+        "headway": {
+          "peak": 3.5,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "01:15"
+        },
+        "speedKmh": 28,
+        "vehicleModel": "ratp-metro",
+        "capacity": 570,
+        "underground": true
+      },
+      {
+        "id": "m9",
+        "name": "Metro 9",
+        "ref": "9",
+        "mode": "subway",
+        "colour": "#B6BD00",
+        "operator": "RATP",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "01:15"
+        },
+        "speedKmh": 28,
+        "vehicleModel": "ratp-metro",
+        "capacity": 570,
+        "underground": true
+      },
+      {
+        "id": "m10",
+        "name": "Metro 10",
+        "ref": "10",
+        "mode": "subway",
+        "colour": "#DC9600",
+        "operator": "RATP",
+        "headway": {
+          "peak": 4,
+          "offPeak": 6,
+          "night": 12
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "01:15"
+        },
+        "speedKmh": 26,
+        "vehicleModel": "ratp-metro",
+        "capacity": 500,
+        "underground": true
+      },
+      {
+        "id": "m11",
+        "name": "Metro 11",
+        "ref": "11",
+        "mode": "subway",
+        "colour": "#6E491E",
+        "operator": "RATP",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "01:15"
+        },
+        "speedKmh": 28,
+        "vehicleModel": "ratp-metro",
+        "capacity": 500,
+        "underground": true
+      },
+      {
+        "id": "m12",
+        "name": "Metro 12",
+        "ref": "12",
+        "mode": "subway",
+        "colour": "#00643C",
+        "operator": "RATP",
+        "headway": {
+          "peak": 3.5,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "01:15"
+        },
+        "speedKmh": 26,
+        "vehicleModel": "ratp-metro",
+        "capacity": 500,
+        "underground": true
+      },
+      {
+        "id": "m13",
+        "name": "Metro 13",
+        "ref": "13",
+        "mode": "subway",
+        "colour": "#82C8E6",
+        "operator": "RATP",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "01:15"
+        },
+        "speedKmh": 28,
+        "vehicleModel": "ratp-metro",
+        "capacity": 570,
+        "underground": true
+      },
+      {
+        "id": "m14",
+        "name": "Metro 14",
+        "ref": "14",
+        "mode": "subway",
+        "colour": "#640082",
+        "operator": "RATP",
+        "headway": {
+          "peak": 2,
+          "offPeak": 3.5,
+          "night": 7
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "01:15"
+        },
+        "speedKmh": 40,
+        "vehicleModel": "ratp-metro",
+        "capacity": 900,
+        "underground": true
+      },
+      {
+        "id": "rer-a",
+        "name": "RER A",
+        "ref": "A",
+        "mode": "train",
+        "colour": "#E3051C",
+        "operator": "RATP/SNCF",
+        "headway": {
+          "peak": 2.5,
+          "offPeak": 5,
+          "night": 12
+        },
+        "dwellSeconds": 30,
+        "hours": {
+          "from": "05:15",
+          "to": "00:45"
+        },
+        "speedKmh": 55,
+        "vehicleModel": "train",
+        "capacity": 1000,
+        "underground": true
+      },
+      {
+        "id": "rer-b",
+        "name": "RER B",
+        "ref": "B",
+        "mode": "train",
+        "colour": "#5291CE",
+        "operator": "RATP/SNCF",
+        "headway": {
+          "peak": 3,
+          "offPeak": 6,
+          "night": 15
+        },
+        "dwellSeconds": 30,
+        "hours": {
+          "from": "05:15",
+          "to": "00:45"
+        },
+        "speedKmh": 50,
+        "vehicleModel": "train",
+        "capacity": 850,
+        "underground": true
+      },
+      {
+        "id": "rer-c",
+        "name": "RER C",
+        "ref": "C",
+        "mode": "train",
+        "colour": "#FFCD2C",
+        "operator": "SNCF",
+        "headway": {
+          "peak": 5,
+          "offPeak": 7.5,
+          "night": 15
+        },
+        "dwellSeconds": 25,
+        "hours": {
+          "from": "05:30",
+          "to": "00:30"
+        },
+        "speedKmh": 45,
+        "vehicleModel": "train",
+        "capacity": 800,
+        "underground": true
+      },
+      {
+        "id": "bus-38",
+        "name": "RATP Bus 38",
+        "ref": "38",
+        "mode": "bus",
+        "colour": "#0055C8",
+        "operator": "RATP",
+        "headway": {
+          "peak": 5,
+          "offPeak": 8
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "ratp-bus",
+        "capacity": 95
+      },
+      {
+        "id": "bus-42",
+        "name": "RATP Bus 42",
+        "ref": "42",
+        "mode": "bus",
+        "colour": "#FFBE00",
+        "operator": "RATP",
+        "headway": {
+          "peak": 7,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "ratp-bus",
+        "capacity": 80
+      },
+      {
+        "id": "bus-63",
+        "name": "RATP Bus 63",
+        "ref": "63",
+        "mode": "bus",
+        "colour": "#D2D200",
+        "operator": "RATP",
+        "headway": {
+          "peak": 7,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "ratp-bus",
+        "capacity": 80
+      },
+      {
+        "id": "bus-69",
+        "name": "RATP Bus 69",
+        "ref": "69",
+        "mode": "bus",
+        "colour": "#82C8E6",
+        "operator": "RATP",
+        "headway": {
+          "peak": 6,
+          "offPeak": 8
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "ratp-bus",
+        "capacity": 80
+      },
+      {
+        "id": "bus-72",
+        "name": "RATP Bus 72",
+        "ref": "72",
+        "mode": "bus",
+        "colour": "#EE1B29",
+        "operator": "RATP",
+        "headway": {
+          "peak": 6,
+          "offPeak": 8
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "ratp-bus",
+        "capacity": 80
+      },
+      {
+        "id": "bus-96",
+        "name": "RATP Bus 96",
+        "ref": "96",
+        "mode": "bus",
+        "colour": "#DFB03A",
+        "operator": "RATP",
+        "headway": {
+          "peak": 7,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "ratp-bus",
+        "capacity": 80
+      }
+    ]
   },
   "night": {
     "windows": [
