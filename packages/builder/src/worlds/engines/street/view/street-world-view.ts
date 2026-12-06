@@ -45,7 +45,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   yield;
   openingDaylight(project);
   yield;
-  while (!city.mesh.deriveVertices(3000)) yield;
+  while (!city.mesh.deriveVertices(1500)) yield;
+  yield;
   const painter = yield* scenePainterInSteps(canvas, () => [space.clientWidth, space.clientHeight, renderRatio()], city.mesh);
   const { buildings, places, memberships, mesh } = city;
   const classic = skin === "city", home = city.regions ? romanEmpireHome : cityHome;
@@ -354,6 +355,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     ui.cityFloorPlace = initial.building.id;
     ui.cityFloor = resolve(ui.focus, ui.buildingRoom ?? undefined).room?.floor ?? metropolisFloor(initial, ui.selected);
   }
+  yield;
   setScope(ui.focus === project.id && initial ? initial.id : ui.focus);
   draw();
   if (previous && camera && previous !== initial) {

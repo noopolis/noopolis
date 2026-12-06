@@ -14,6 +14,7 @@ export const STOP_RAIL_CLEARANCE = 0.20;
 export const STOP_BUILDING_CLEARANCE = 0.15;
 export const STOP_WATER_CLEARANCE = 0.15;
 export const STOP_CROSSING_CLEARANCE = 0.85;
+export const STOP_TREE_CLEARANCE = 1.25;
 export const STOP_MUTUAL_CLEARANCE = 0.30;
 export const STOP_MAX_BOARDING_REACH = 10.5;
 /** Elevated roof canopies/skybridges starting >= 2.0 units (4.8 m) above ground do not block street-level stops. */
@@ -23,7 +24,7 @@ export type StopForm = "shelter" | "platform" | "pole";
 
 export interface StopFootprint { halfU: number; backV: number; frontV: number }
 export interface PlacedStopBox extends StopFootprint { id?: string; center: Point2; facing: Point2 }
-export type ClearanceKind = "road" | "tram" | "rail" | "building" | "water" | "crossing" | "stop";
+export type ClearanceKind = "road" | "tram" | "rail" | "building" | "water" | "crossing" | "tree" | "stop" | "connector";
 
 export interface RoadSegment {
   a: Point2; b: Point2; minX: number; maxX: number; minZ: number; maxZ: number; half: number; kind: string;
@@ -32,12 +33,17 @@ export interface RailSegment {
   a: Point2; b: Point2; minX: number; maxX: number; minZ: number; maxZ: number; kind: "tram" | "rail";
 }
 export interface WaterEntry { box: MapBox; rings: MapRings }
+export interface ClippedWater {
+  box: MapBox;
+  rings: MapRings;
+  edges: [Point2, Point2][];
+}
 export interface LocalObstacles {
   roads: RoadSegment[];
   cycleways: RoadSegment[];
   rails: RailSegment[];
   buildings: MapBuilding[];
-  waters: WaterEntry[];
+  waters: ClippedWater[];
   crossings: Point2[];
   trees: Point2[];
   platforms: WaterEntry[];
@@ -94,40 +100,6 @@ export function stopFootprint(mode: string, form: StopForm, scale: number): Stop
   if (mode === "train") return { halfU: 2.91 * scale, backV: 0.55 * scale, frontV: 0.55 * scale };
   if (mode === "tram") return { halfU: 2.24 * scale, backV: 0.55 * scale, frontV: 0.55 * scale };
   return { halfU: 1.46 * scale, backV: 0.50 * scale, frontV: 0.52 * scale };
-}
-
-export function localPointBlocked(local: LocalObstacles, x: number, z: number, extraMargin = 0): boolean {
-  const rClear = STOP_ROAD_CLEARANCE + extraMargin;
-  for (const seg of local.roads) {
-    const lim = seg.half + rClear;
-    if (x < seg.minX - lim || x > seg.maxX + lim || z < seg.minZ - lim || z > seg.maxZ + lim) continue;
-    if (projectOnSegment([x, z], seg.a, seg.b).distance < lim) return true;
-  }
-  const tLim = TRAM_BED_HALF + STOP_TRAM_CLEARANCE + extraMargin;
-  const hLim = RAIL_BALLAST_HALF + STOP_RAIL_CLEARANCE + extraMargin;
-  for (const seg of local.rails) {
-    const lim = seg.kind === "tram" ? tLim : hLim;
-    if (x < seg.minX - lim || x > seg.maxX + lim || z < seg.minZ - lim || z > seg.maxZ + lim) continue;
-    if (projectOnSegment([x, z], seg.a, seg.b).distance < lim) return true;
-  }
-  const bClear = STOP_BUILDING_CLEARANCE + extraMargin;
-  for (const b of local.buildings) {
-    const [l, r, n, f] = b.box;
-    if (x < l - bClear || x > r + bClear || z < n - bClear || z > f + bClear) continue;
-    if (inRings(b.rings, x, z) || distToRing(x, z, b.rings[0]!) < bClear) return true;
-  }
-  const wClear = STOP_WATER_CLEARANCE + extraMargin;
-  for (const w of local.waters) {
-    const [l, r, n, f] = w.box;
-    if (x < l - wClear || x > r + wClear || z < n - wClear || z > f + wClear) continue;
-    if (inRings(w.rings, x, z) || distToRing(x, z, w.rings[0]!) < wClear) return true;
-  }
-  const cClear = STOP_CROSSING_CLEARANCE + extraMargin, cClear2 = cClear * cClear;
-  for (const c of local.crossings) {
-    const dx = x - c[0], dz = z - c[1];
-    if (dx * dx + dz * dz < cClear2) return true;
-  }
-  return false;
 }
 
 export class StopClearanceIndex {
@@ -216,8 +188,21 @@ export class StopClearanceIndex {
     }
     const buildings = this.map.buildingsNear(at[0], at[1], radius)
       .filter((b) => !b.outline && !b.hidden && b.base < ELEVATED_CANOPY_BASE && (b.rings[0]?.length ?? 0) >= 3);
-    const waters = this.waters.filter(({ box: [l, r, n, f] }) =>
-      at[0] + radius >= l && at[0] - radius <= r && at[1] + radius >= n && at[1] - radius <= f);
+    const waters: ClippedWater[] = [];
+    const wPad = radius + STOP_WATER_CLEARANCE + 0.5;
+    for (const w of this.waters) {
+      const [l, r, n, f] = w.box;
+      if (at[0] + wPad < l || at[0] - wPad > r || at[1] + wPad < n || at[1] - wPad > f) continue;
+      const ring = w.rings[0]!, edges: [Point2, Point2][] = [];
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+        if (Math.max(a[0], b[0]) < at[0] - wPad || Math.min(a[0], b[0]) > at[0] + wPad) continue;
+        if (Math.max(a[1], b[1]) < at[1] - wPad || Math.min(a[1], b[1]) > at[1] + wPad) continue;
+        edges.push([a, b]);
+      }
+      if (!edges.length && !inRings(w.rings, at[0], at[1])) continue;
+      waters.push({ box: w.box, rings: w.rings, edges });
+    }
     const platforms = this.platforms.filter(({ box: [l, r, n, f] }) =>
       at[0] + radius >= l && at[0] - radius <= r && at[1] + radius >= n && at[1] - radius <= f);
     return { roads: [...roadSet], cycleways: [...cycleSet], rails: [...railSet], buildings, waters, crossings, trees, platforms };
@@ -258,7 +243,7 @@ export class StopClearanceIndex {
     return best;
   }
 
-  /** Checks whether a single 2D point violates road, tram, rail, building, water, or crossing clearances. */
+  /** Checks whether a single 2D point violates road, tram, rail, building, water, crossing or tree clearances. */
   pointViolations(x: number, z: number, extraMargin = 0): ClearanceKind[] {
     const found: ClearanceKind[] = [];
     const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), key = cellKey(cx, cz);
@@ -290,16 +275,44 @@ export class StopClearanceIndex {
       if (x < l - wClear || x > r + wClear || z < n - wClear || z > f + wClear) continue;
       if (inRings(w.rings, x, z) || distToRing(x, z, w.rings[0]!) < wClear) { found.push("water"); break; }
     }
-    const cClear = STOP_CROSSING_CLEARANCE + extraMargin;
-    for (let dx = -1; dx <= 1 && !found.includes("crossing"); dx++) {
+    const cClear = STOP_CROSSING_CLEARANCE + extraMargin, tClear = STOP_TREE_CLEARANCE + extraMargin;
+    for (let dx = -1; dx <= 1; dx++) {
       for (let dz = -1; dz <= 1; dz++) {
-        for (const c of this.crossings.get(cellKey(cx + dx, cz + dz)) ?? []) {
-          if (Math.hypot(x - c[0], z - c[1]) < cClear) { found.push("crossing"); break; }
+        const k = cellKey(cx + dx, cz + dz);
+        if (!found.includes("crossing")) {
+          for (const c of this.crossings.get(k) ?? []) {
+            if (Math.hypot(x - c[0], z - c[1]) < cClear) { found.push("crossing"); break; }
+          }
         }
-        if (found.includes("crossing")) break;
+        if (!found.includes("tree")) {
+          for (const t of this.trees.get(k) ?? []) {
+            if (Math.hypot(x - t[0], z - t[1]) < tClear) { found.push("tree"); break; }
+          }
+        }
       }
     }
     return found;
+  }
+
+  /** True if `(x, z)` lies strictly inside a ground-level building footprint. */
+  inGroundBuilding(x: number, z: number): boolean {
+    for (const b of this.map.buildingsNear(x, z, 1)) {
+      if (b.outline || b.hidden || b.base >= ELEVATED_CANOPY_BASE) continue;
+      if ((b.rings[0]?.length ?? 0) >= 3 && inRings(b.rings, x, z)) return true;
+    }
+    return false;
+  }
+
+  /** True if the open segment `(a -> b)` passes through any ground-level building footprint. */
+  segmentHitsBuilding(a: Point2, b: Point2): boolean {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len < 0.05) return false;
+    const steps = Math.max(2, Math.ceil(len / 0.25));
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      if (this.inGroundBuilding(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) return true;
+    }
+    return false;
   }
 }
 
@@ -317,79 +330,4 @@ export function* stopClearanceIndexInSteps(map: CityMap): WorkSteps<StopClearanc
   yield* index.buildInSteps();
   clearanceCache.set(map, index);
   return index;
-}
-
-export function touchesPlacedStop(x: number, z: number, placed: readonly PlacedStopBox[], margin = STOP_MUTUAL_CLEARANCE): boolean {
-  for (const other of placed) {
-    const dx = x - other.center[0], dz = z - other.center[1], [nx, nz] = other.facing;
-    const v = dx * nx + dz * nz, u = dx * nz - dz * nx;
-    if (Math.abs(u) <= other.halfU + margin && v >= -other.backV - margin && v <= other.frontV + margin) return true;
-  }
-  return false;
-}
-
-/** Fast local OBB clearance check (allocation-free center and 4 corners first for immediate rejection). */
-export function localFootprintClear(local: LocalObstacles, box: PlacedStopBox, placed: readonly PlacedStopBox[], extraMargin = 0.02): boolean {
-  const [cx, cz] = box.center, [nx, nz] = box.facing;
-  const blocked = (x: number, z: number): boolean =>
-    touchesPlacedStop(x, z, placed, STOP_MUTUAL_CLEARANCE) || localPointBlocked(local, x, z, extraMargin);
-  if (blocked(cx, cz)) return false;
-  const fx = nx * box.frontV, fz = nz * box.frontV, bx = -nx * box.backV, bz = -nz * box.backV;
-  const ux = nz * box.halfU, uz = -nx * box.halfU;
-  if (blocked(cx + fx - ux, cz + fz - uz) || blocked(cx + fx + ux, cz + fz + uz)) return false;
-  if (blocked(cx + bx - ux, cz + bz - uz) || blocked(cx + bx + ux, cz + bz + uz)) return false;
-  const uSteps = Math.max(2, Math.ceil((box.halfU * 2) / 0.28));
-  for (let iu = 1; iu < uSteps; iu++) {
-    const u = -box.halfU + (2 * box.halfU * iu) / uSteps, sux = nz * u, suz = -nx * u;
-    if (blocked(cx + fx + sux, cz + fz + suz) || blocked(cx + bx + sux, cz + bz + suz) || blocked(cx + sux, cz + suz)) return false;
-  }
-  const vSteps = Math.max(1, Math.ceil((box.backV + box.frontV) / 0.28));
-  for (let iv = 1; iv < vSteps; iv++) {
-    const v = -box.backV + ((box.backV + box.frontV) * iv) / vSteps, svx = nx * v, svz = nz * v;
-    if (blocked(cx + svx - ux, cz + svz - uz) || blocked(cx + svx + ux, cz + svz + uz)) return false;
-  }
-  return true;
-}
-
-export function localOnCycleway(local: LocalObstacles, x: number, z: number): boolean {
-  for (const seg of local.cycleways) {
-    const lim = seg.half + 0.08;
-    if (x < seg.minX - lim || x > seg.maxX + lim || z < seg.minZ - lim || z > seg.maxZ + lim) continue;
-    if (projectOnSegment([x, z], seg.a, seg.b).distance < lim) return true;
-  }
-  return false;
-}
-
-export function localOnPlatform(local: LocalObstacles, x: number, z: number): boolean {
-  for (const p of local.platforms) {
-    const [l, r, n, f] = p.box;
-    if (x < l || x > r || z < n || z > f) continue;
-    if (inRings(p.rings, x, z)) return true;
-  }
-  return false;
-}
-
-export function localTreePenalty(local: LocalObstacles, x: number, z: number): number {
-  let pen = 0;
-  for (const t of local.trees) {
-    const d2 = (x - t[0]) * (x - t[0]) + (z - t[1]) * (z - t[1]);
-    if (d2 < 3.24) pen = Math.max(pen, 3.6);
-    else if (d2 < 6.76) pen = Math.max(pen, 1.8);
-  }
-  return pen;
-}
-
-export function localCrossesCorridor(local: LocalObstacles, a: Point2, b: Point2, mode: string): boolean {
-  if (mode !== "bus" || !local.rails.length) return false;
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  if (len < 1.0) return false;
-  const steps = Math.max(2, Math.ceil(len / 0.45));
-  for (let s = 1; s < steps; s++) {
-    const t = s / steps, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
-    for (const seg of local.rails) {
-      if (x < seg.minX - TRAM_BED_HALF || x > seg.maxX + TRAM_BED_HALF || z < seg.minZ - TRAM_BED_HALF || z > seg.maxZ + TRAM_BED_HALF) continue;
-      if (projectOnSegment([x, z], seg.a, seg.b).distance < TRAM_BED_HALF) return true;
-    }
-  }
-  return false;
 }

@@ -1,0 +1,204 @@
+// Multi-line real-city transit stop clustering, solving and worker-to-page serialization for `transit.json`.
+// Pure layout geometry (no three.js, no DOM).
+import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
+import type { CityMap } from "./city-map-data.ts";
+import { WALK_Y } from "./city-map-levels.ts";
+import { projectOnSegment } from "./city-map-plane.ts";
+import type { ResolvedTransitLine, ResolvedTransitNetwork } from "./city-transit-hubs.ts";
+import { stopClearanceIndexInSteps, type PlacedStopBox } from "./city-stop-clearance.ts";
+import { normalize2, placeStopOnMap, type PlacedStop } from "./city-stop-placement.ts";
+import type { Point2, Point3 } from "./street-path-types.ts";
+
+export interface RealStopCluster {
+  key: string;
+  hubId: string;
+  name: string;
+  mode: "bus" | "tram";
+  terminal: boolean;
+  lineId: string;
+  stopId: string;
+  placement: PlacedStop;
+}
+
+export interface RealTransitPlacement {
+  stops: RealStopCluster[];
+  /** Waiting rider poses `[x, y, z]` keyed by `serviceId -> stopId` (both forward and `-r` reverse stops). */
+  stopPoses: Map<string, Map<string, Point3>>;
+}
+
+/** Plain-data representation sent from the compile worker to the main thread in `MapLayoutData`. */
+export interface RealTransitPlacementData {
+  cacheKey: string;
+  stops: RealStopCluster[];
+  stopPoses: Record<string, Record<string, Point3>>;
+}
+
+function lineTangentAt(line: ResolvedTransitLine, target: Point2): Point2 | undefined {
+  const pts = line.points;
+  if (pts.length < 2) return undefined;
+  let bestDist = Infinity, bestIdx = 0;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const d = projectOnSegment(target, pts[i]!, pts[i + 1]!).distance;
+    if (d < bestDist) { bestDist = d; bestIdx = i; }
+  }
+  const a = pts[bestIdx]!, b = pts[bestIdx + 1]!;
+  return normalize2(b[0] - a[0], b[1] - a[1]);
+}
+
+export const realTransitCacheKey = (network: ResolvedTransitNetwork, scale: number): string =>
+  `${scale}:${network.lines.map((l) => l.id).join(",")}`;
+
+const realCache = new WeakMap<CityMap, Map<string, RealTransitPlacement>>();
+
+/** Packs a solved `RealTransitPlacement` into plain JSON-cloneable data for worker-to-page transfer. */
+export function packRealTransitStops(
+  network: ResolvedTransitNetwork,
+  scale: number,
+  placement: RealTransitPlacement,
+): RealTransitPlacementData {
+  const stopPoses: Record<string, Record<string, Point3>> = {};
+  for (const [serviceId, poses] of placement.stopPoses) {
+    stopPoses[serviceId] = Object.fromEntries(poses);
+  }
+  return { cacheKey: realTransitCacheKey(network, scale), stops: placement.stops, stopPoses };
+}
+
+/** Rebuilds `RealTransitPlacement` from worker-transferred data and seeds the thread cache. */
+export function adoptRealTransitStops(map: CityMap, data: RealTransitPlacementData): RealTransitPlacement {
+  const stopPoses = new Map<string, Map<string, Point3>>();
+  for (const [serviceId, poses] of Object.entries(data.stopPoses)) {
+    stopPoses.set(serviceId, new Map(Object.entries(poses)));
+  }
+  const result: RealTransitPlacement = { stops: data.stops, stopPoses };
+  let byKey = realCache.get(map);
+  if (!byKey) realCache.set(map, (byKey = new Map()));
+  byKey.set(data.cacheKey, result);
+  return result;
+}
+
+/**
+ * Deduplicates and solves clean sidewalk/island stop placements for every surface bus and tram stop
+ * in a baked real-city transit network (`transit.json`), returning placed stops and waiting poses.
+ */
+export function resolveRealTransitStops(
+  map: CityMap,
+  network: ResolvedTransitNetwork,
+  scale: number,
+): RealTransitPlacement {
+  return finishSteps(resolveRealTransitStopsInSteps(map, network, scale));
+}
+
+/** Stepped version of `resolveRealTransitStops` yielding every few stops when solved outside the worker. */
+export function* resolveRealTransitStopsInSteps(
+  map: CityMap,
+  network: ResolvedTransitNetwork,
+  scale: number,
+): WorkSteps<RealTransitPlacement> {
+  const cacheKey = realTransitCacheKey(network, scale);
+  const hit = realCache.get(map)?.get(cacheKey);
+  if (hit) return hit;
+
+  yield* stopClearanceIndexInSteps(map);
+  yield;
+
+  interface RawCluster {
+    key: string;
+    hubId: string;
+    name: string;
+    mode: "bus" | "tram";
+    ride: Point2;
+    tangent?: Point2 | undefined;
+    terminal: boolean;
+    lineIds: Set<string>;
+    firstLineId: string;
+    firstStopId: string;
+    members: { serviceId: string; stopId: string; reverseId?: string }[];
+  }
+
+  const clusters: RawCluster[] = [];
+  for (const line of network.lines) {
+    if (line.underground || (line.mode !== "bus" && line.mode !== "tram")) continue;
+    const serviceId = `line-${line.id}`;
+    const mode = line.mode;
+    for (let i = 0; i < line.stops.length; i++) {
+      const stop = line.stops[i]!;
+      const hubId = line.hubIds[i]!;
+      const terminal = i === 0 || i === line.stops.length - 1;
+      const reverseId = i > 0 && i < line.stops.length - 1 ? `${stop.id}-r` : undefined;
+      let match = clusters.find((c) => {
+        if (c.mode !== mode) return false;
+        const dist = Math.hypot(c.ride[0] - stop.at[0], c.ride[1] - stop.at[1]);
+        return dist <= 10 || (c.hubId === hubId && dist <= 16);
+      });
+      if (!match) {
+        const key = `${mode}/${hubId}/${clusters.length}`;
+        match = {
+          key, hubId, name: stop.name, mode, ride: stop.at,
+          tangent: lineTangentAt(line, stop.at), terminal,
+          lineIds: new Set([serviceId]), firstLineId: serviceId, firstStopId: stop.id,
+          members: [],
+        };
+        clusters.push(match);
+      } else {
+        match.lineIds.add(serviceId);
+        if (terminal) match.terminal = true;
+      }
+      match.members.push({ serviceId, stopId: stop.id, ...(reverseId && { reverseId }) });
+    }
+  }
+
+  const ordered = [...clusters].sort((a, b) => {
+    const aMajor = Number(a.terminal || a.lineIds.size >= 2);
+    const bMajor = Number(b.terminal || b.lineIds.size >= 2);
+    return bMajor - aMajor || a.key.localeCompare(b.key);
+  });
+
+  const placedBoxes: PlacedStopBox[] = [];
+  const stops: RealStopCluster[] = [];
+  const stopPoses = new Map<string, Map<string, Point3>>();
+
+  for (let i = 0; i < ordered.length; i++) {
+    if (i > 0 && i % 6 === 0) yield;
+    const cluster = ordered[i]!;
+    const preferShelter = cluster.terminal || cluster.lineIds.size >= 2;
+    const id = `${preferShelter ? "@station/" : "@stop/"}${cluster.mode}/${cluster.key}`;
+    const placed = placeStopOnMap(map, {
+      id,
+      mode: cluster.mode,
+      ride: cluster.ride,
+      tangent: cluster.tangent,
+      preferShelter,
+      scale,
+      y: WALK_Y,
+    }, placedBoxes);
+    if (!placed) continue;
+
+    const finalId = `${placed.form === "shelter" ? "@station/" : "@stop/"}${cluster.mode}/${cluster.key}`;
+    placed.id = finalId;
+    placed.box.id = finalId;
+    placedBoxes.push(placed.box);
+    stops.push({
+      key: finalId,
+      hubId: cluster.hubId,
+      name: cluster.name,
+      mode: cluster.mode,
+      terminal: placed.form === "shelter",
+      lineId: cluster.firstLineId,
+      stopId: cluster.firstStopId,
+      placement: placed,
+    });
+    const pose: Point3 = [placed.walkAt[0], WALK_Y, placed.walkAt[1]];
+    for (const member of cluster.members) {
+      let lineMap = stopPoses.get(member.serviceId);
+      if (!lineMap) stopPoses.set(member.serviceId, (lineMap = new Map()));
+      lineMap.set(member.stopId, pose);
+      if (member.reverseId) lineMap.set(member.reverseId, pose);
+    }
+  }
+
+  const result: RealTransitPlacement = { stops, stopPoses };
+  let byKey = realCache.get(map);
+  if (!byKey) realCache.set(map, (byKey = new Map()));
+  byKey.set(cacheKey, result);
+  return result;
+}

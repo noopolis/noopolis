@@ -3,7 +3,7 @@
 import { CITY_UNIT, type Society } from "@noopolis/model";
 import { cityMap } from "./city-map-data.ts";
 import { RAIL_Y, ROAD_Y, TRACK_Y, WALK_Y, WATER_Y } from "./city-map-levels.ts";
-import { resolveRealTransitStops } from "./city-stop-placement.ts";
+import { resolveRealTransitStops } from "./city-stop-real.ts";
 import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-format.ts";
 import {
   buildCourse, offsetPolyline, resolveCityTransit, sliceLineSegments, stitchCircuitPaths, type ResolvedTransitLine,

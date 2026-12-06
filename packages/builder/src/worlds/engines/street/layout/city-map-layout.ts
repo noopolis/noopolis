@@ -20,8 +20,12 @@ import { spareRoom } from "./city-map-rooms.ts";
 import { mainNetwork, simplifiedWays, strongNetwork } from "./city-map-simplify.ts";
 import { mapSites, stopGroups, type MapSite } from "./city-map-sites.ts";
 import { tramLine } from "./city-map-trams.ts";
-import type { PlacedStopBox } from "./city-stop-clearance.ts";
-import { placeStopOnMap } from "./city-stop-placement.ts";
+import { stopClearanceIndex, type PlacedStopBox } from "./city-stop-clearance.ts";
+import { placeStopOnMap, type PlacedStop } from "./city-stop-placement.ts";
+import {
+  adoptRealTransitStops, packRealTransitStops, resolveRealTransitStops,
+  type RealTransitPlacement, type RealTransitPlacementData,
+} from "./city-stop-real.ts";
 import { resolveCityTransit } from "./city-transit-hubs.ts";
 import { cityOfProject, type City } from "./city-registry.ts";
 import { packNetwork, unpackNetwork, type PackedNetwork } from "./street-network.ts";
@@ -47,8 +51,17 @@ export interface PlacedSite {
 }
 
 // Everything a design's map layout works out that no drawing changes: the sites, doors, networks and floors.
-export interface MapLayout { map: CityMap; districts: ReturnType<typeof cityPlaces>["districts"]; sites: Map<string, MapSite>;
-  placed: PlacedSite[]; streetPaths: StreetScene["streetPaths"]; skip: Set<number>; landmarks: NonNullable<StreetScene["landmarks"]> }
+export interface MapLayout {
+  map: CityMap;
+  districts: ReturnType<typeof cityPlaces>["districts"];
+  sites: Map<string, MapSite>;
+  placed: PlacedSite[];
+  streetPaths: StreetScene["streetPaths"];
+  skip: Set<number>;
+  landmarks: NonNullable<StreetScene["landmarks"]>;
+  realStops?: RealTransitPlacement | undefined;
+  legacyStops?: Readonly<Record<string, PlacedStop>> | undefined;
+}
 
 // The layout as data: each site by its place and map building or cover (-1: none), in order; each placed site's door
 // and, for a home, the grid its floors start from (the kind of house it is follows from it); the buildings the places
@@ -59,6 +72,8 @@ export interface MapLayoutData {
   skip: number[];
   landmarks: MapLayout["landmarks"];
   network: PackedNetwork;
+  realStops?: RealTransitPlacementData | undefined;
+  legacyStops?: Record<string, PlacedStop> | undefined;
 }
 // What a worker hands the page: the layout, then each building's planned floors by place.
 export type MapLayoutPart = { layout: MapLayoutData } | { floors: Record<string, FootprintPlan> };
@@ -165,7 +180,12 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
     const finish = home && homeFinish(home.type);
     return [{ site, ...door, plan, footprint, ...(finish && { finish }) }];
   });
-  return { map, districts, sites, placed, streetPaths: unpackNetwork(data.network), skip: new Set(data.skip), landmarks: data.landmarks };
+  const realStops = data.realStops ? adoptRealTransitStops(map, data.realStops) : undefined;
+  return {
+    map, districts, sites, placed, streetPaths: unpackNetwork(data.network), skip: new Set(data.skip), landmarks: data.landmarks,
+    ...(realStops && { realStops }),
+    ...(data.legacyStops && { legacyStops: data.legacyStops }),
+  };
 }
 
 // A map building's footprint as a place's floors are planned in it, its door where the layout opens it.
@@ -245,13 +265,19 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
   const realTransit = resolveCityTransit(project);
   let trams: ReturnType<typeof tramLine> = null;
   let stops: MapStopPin[] = [];
+  let realStops: RealTransitPlacementData | undefined;
+  let legacyStops: Record<string, PlacedStop> | undefined;
   if (realTransit) {
     // Pin every real station hub onto the walk network so every door connects to every transit stop.
     for (const hub of realTransit.hubs) pinWalk(hub.at);
+    // Solve stop furniture and sidewalk waiting poses once here (on the worker) and pass them to the page.
+    realStops = packRealTransitStops(realTransit, RESIDENT_SCALE, resolveRealTransitStops(map, realTransit, RESIDENT_SCALE));
   } else {
     trams = transport.tram ? tramLine(map, [...sites.values()], walks, walkPins) : null;
     const buses = transport.bus ? busStops(map, rideWays, [...sites.values()], walks, busDrives, walkPins, roadPins) : [];
+    const index = stopClearanceIndex(map);
     const placedBoxes: PlacedStopBox[] = [];
+    legacyStops = {};
     stops = [...buses, ...trams?.stops ?? []].map((stop) => {
       const placed = placeStopOnMap(map, {
         id: stop.id,
@@ -259,13 +285,20 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
         ride: stop.ride,
         tangent: stop.heading,
         preferredSide: [stop.walk[0] - stop.ride[0], stop.walk[1] - stop.ride[1]],
+        canConnect: (walkAt) => {
+          const hit = walks.nearest(walkAt);
+          return !!hit && !index.segmentHitsBuilding(hit.at, walkAt);
+        },
         preferShelter: true,
         scale: RESIDENT_SCALE,
         y: WALK_Y,
       }, placedBoxes);
       if (!placed) return stop;
       placedBoxes.push(placed.box);
-      return { ...stop, curb: stop.walk, walk: placed.walkAt };
+      legacyStops![stop.id] = placed;
+      // Re-anchor the stop's curb onto the nearest walkable way to `placed.walkAt` so the connector stays clear of buildings.
+      const reAnchored = pinWalk(placed.walkAt);
+      return { ...stop, curb: reAnchored?.at ?? stop.walk, walk: placed.walkAt };
     });
   }
   const gateCurb = pinWalk(arrival)!, gateRide = pinRoad(arrival);
@@ -275,6 +308,8 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     sites: [...sites.values()].map(({ place, building, cover }) => ({ place: place.id, building: building?.index ?? -1, cover: cover ? map.cover.indexOf(cover) : -1 })),
     placed, skip, network: packNetwork(network),
     landmarks: landmarks(city, map, new Set(skip), new Set([...places.values()].map((place) => place.name))),
+    ...(realStops && { realStops }),
+    ...(legacyStops && { legacyStops }),
   };
 }
 

@@ -65,5 +65,20 @@ export function auditSceneStops(map: CityMap, scene: StreetScene): StopAuditRepo
       });
     }
   }
+
+  // Audit every stop sidewalk connector (`walk/sidewalk/<stop.id>`) so no walk edge cuts through a building.
+  const stopConnectorSections = new Set<string>();
+  for (const stop of [...(scene.streetPaths.stops.bus ?? []), ...(scene.streetPaths.stops.rail ?? [])]) {
+    stopConnectorSections.add("walk/sidewalk/" + stop.id);
+  }
+  const reportedConnectors = new Set<string>();
+  for (const edge of scene.streetPaths.walk.edges) {
+    if (!edge.section || !stopConnectorSections.has(edge.section) || reportedConnectors.has(edge.section)) continue;
+    if (index.segmentHitsBuilding([edge.from[0], edge.from[2]], [edge.to[0], edge.to[2]])) {
+      reportedConnectors.add(edge.section);
+      violations.push({ id: edge.section, reasons: ["connector"] });
+    }
+  }
+
   return { total, violations };
 }
