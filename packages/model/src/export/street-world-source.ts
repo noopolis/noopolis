@@ -193,7 +193,16 @@ function emitCompactBlock(value: unknown, indent: string, lines: string[]): void
   if (Array.isArray(value)) {
     for (const item of value) {
       if (isShortTuple(item)) lines.push(indent + "- " + formatFlowArray(item));
-      else if (item && typeof item === "object" && !Array.isArray(item)) {
+      else if (isCompactObject(item)) {
+        const flow = compactYamlFlow(item);
+        if (indent.length + 2 + flow.length <= 120) { lines.push(indent + "- " + flow); continue; }
+        const entries = Object.entries(item).filter(([, entry]) => entry !== undefined);
+        let first = true;
+        for (const [k, v] of entries) {
+          emitCompactEntry(k, v, first ? indent + "- " : indent + "  ", indent + "    ", lines);
+          first = false;
+        }
+      } else if (item && typeof item === "object" && !Array.isArray(item)) {
         const entries = Object.entries(item).filter(([, entry]) => entry !== undefined);
         if (!entries.length) { lines.push(indent + "- {}"); continue; }
         let first = true;
@@ -262,9 +271,10 @@ function blockSource(world: SimWorld): string | undefined {
 }
 
 // Dense worlds can also require flow values on their services and rules.
-const PLAIN_YAML_SCALAR = /^[A-Za-z_][A-Za-z0-9_./-]*$/;
+const PLAIN_YAML_SCALAR = /^(?:[A-Za-z_][A-Za-z0-9_./-]*|[0-9]+(?:[A-Za-z][A-Za-z0-9_.-]*|\.\.[0-9]+))$/;
 const YAML_KEYWORDS = new Set(["true", "false", "null", "yes", "no", "on", "off", "y", "n", "inf", "nan"]);
 const isPlainYaml = (value: string): boolean => PLAIN_YAML_SCALAR.test(value) && !YAML_KEYWORDS.has(value.toLowerCase());
+const isPlainKey = (value: string): boolean => isPlainYaml(value) || /^[0-9]+$/.test(value);
 
 function compactYamlFlow(value: unknown): string {
   if (typeof value === "string") return isPlainYaml(value) ? value : JSON.stringify(value);
@@ -274,7 +284,10 @@ function compactYamlFlow(value: unknown): string {
     const parts: string[] = [];
     for (const [key, entry] of Object.entries(value)) {
       if (entry === undefined) continue;
-      parts.push((isPlainYaml(key) ? key + ": " : JSON.stringify(key) + ":") + compactYamlFlow(entry));
+      const serialized = compactYamlFlow(entry);
+      const plainKey = isPlainKey(key);
+      const sep = plainKey && serialized[0] !== "[" && serialized[0] !== "{" ? ": " : ":";
+      parts.push((plainKey ? key : JSON.stringify(key)) + sep + serialized);
     }
     return "{" + parts.join(",") + "}";
   }

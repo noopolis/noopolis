@@ -189,7 +189,7 @@ export function buildCityRoadTrafficPlan(
       const a = atRoad(pts[i - 1]!), b = atRoad(pts[i]!);
       if (a[0] === b[0] && a[2] === b[2]) continue;
       const mid: Point2 = [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2];
-      const classes = tramIndex.near(mid, 1.6) ? ["road", "shared", "tram"] : ["road"];
+      const classes = tramIndex.near(mid, 1.6) ? ["r", "s", "t"] : ["r"];
       fullRoad.link(a, b, way.kind, secId);
       edgeMeta.set(ptKey(a) + "|" + ptKey(b), { classes, lanes, oneway });
       if (!oneway) {
@@ -234,7 +234,7 @@ export function buildCityRoadTrafficPlan(
       from,
       to,
       section: edge.section ?? `r/${from}-${to}`,
-      classes: meta?.classes ?? ["road"],
+      classes: meta?.classes ?? ["r"],
       lanes: meta?.lanes ?? 1,
       oneway: meta?.oneway ?? false,
     });

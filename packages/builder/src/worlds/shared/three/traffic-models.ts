@@ -367,13 +367,10 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     } else if (seats?.length && occupants.length) {
       const visibleCount = Math.min(occupants.length, seats.length);
       riders = occupants.slice(0, visibleCount).map((riderId, index): SeatedRider => {
-        const seat = seats[index]!;
-        const riderHardware = robotHardware(riderId);
-        return {
-          id: riderId, hardware: riderHardware, posture: seat.posture, idle: true, heading,
+        const seat = seats[index]!, riderHardware = robotHardware(riderId);
+        return { id: riderId, hardware: riderHardware, posture: seat.posture, idle: true, heading,
           at: vehicleSeatWorld(at, turn, scale, seat), scale: scale * seat.scale,
-          ink: materialRgb(robotEnamel(riderHardware)), fallbackMesh: seatedRobotMesh(riderHardware),
-        };
+          ink: materialRgb(robotEnamel(riderHardware)), fallbackMesh: seatedRobotMesh(riderHardware) };
       });
     }
     const open = !pose.underground && (!!riders?.length || isTransitModel(model)) && !(model === "car" && cityStyle !== "modern");

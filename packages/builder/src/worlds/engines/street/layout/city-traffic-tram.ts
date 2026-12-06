@@ -80,7 +80,7 @@ export function bindTramRoadCrossings(
     if (typeof from !== "number" || typeof to !== "number") continue;
     if (from < roadOffset || from >= roadEnd || to < roadOffset || to >= roadEnd) continue;
     const classes = linkClasses(link);
-    if (!classes?.includes("road")) continue;
+    if (!classes?.includes("r")) continue;
     roadLinks.push({ index: i, from, to });
   }
   if (!roadLinks.length) return 0;
@@ -89,15 +89,16 @@ export function bindTramRoadCrossings(
     const idx = links.findIndex((l) => l[0] === from && l[1] === to);
     if (idx < 0) return false;
     const orig = links[idx]!;
-    const classes = linkClasses(orig) ?? ["road"];
-    const sec = linkSection(orig) ?? `r/x`;
+    const classes = linkClasses(orig) ?? ["r"];
+    const sec = linkSection(orig);
     const lanes = linkLanes(orig);
-    const nextClasses = classes.includes("shared") ? classes : [...classes, "shared"];
+    const nextClasses = classes.includes("s") ? classes : [...classes, "s"];
     const opts = { classes: nextClasses, ...(lanes && lanes > 1 ? { lanes } : {}) };
     if (linked.has(`${from}>${crossNode}`) || linked.has(`${crossNode}>${to}`)) return false;
     links.splice(idx, 1);
     linked.delete(`${from}>${to}`);
-    links.push([from, crossNode, sec, opts], [crossNode, to, sec, opts]);
+    if (sec) links.push([from, crossNode, sec, opts], [crossNode, to, sec, opts]);
+    else links.push([from, crossNode, opts], [crossNode, to, opts]);
     linked.add(`${from}>${crossNode}`);
     linked.add(`${crossNode}>${to}`);
     return true;
@@ -106,7 +107,7 @@ export function bindTramRoadCrossings(
   let boundCount = 0;
   const usedRoadLink = new Set<string>();
 
-  for (const [serviceId, service] of Object.entries(world.services ?? {})) {
+  for (const service of Object.values(world.services ?? {})) {
     if (service.mode !== "tram" || !service.stops?.length) continue;
     for (const stop of service.stops) {
       if (boundCount >= MAX_TRAM_ROAD_CROSSINGS) return boundCount;
@@ -161,12 +162,11 @@ export function bindTramRoadCrossings(
         ...crossings.map((c): [number, number] => [c.p, c.node]),
         [last[0]!, endNode],
       ];
-      const sec = `tx/${serviceId}`;
       for (let i = 1; i < chain.length; i++) {
         const a = chain[i - 1]![1], b = chain[i]![1];
         if (!linked.has(`${a}>${b}`)) {
           linked.add(`${a}>${b}`);
-          links.push([a, b, sec, { classes: ["tram"] }]);
+          links.push([a, b, { classes: ["t"] }]);
         }
       }
       stop.via = chain;
