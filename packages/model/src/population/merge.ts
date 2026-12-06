@@ -149,6 +149,26 @@ export function projectPopulation(project: PopulationSource, presets: Population
   return validatePopulation(mergePopulation(preset, project.populationSettings));
 }
 
+function patchActivity(existing: PopulationActivity, change: Exclude<ActivityChange, { remove: true }>): PopulationActivity {
+  const cloned = structuredClone(change);
+  return {
+    ...existing,
+    ...(cloned.need !== undefined ? { need: cloned.need } : {}),
+    ...(cloned.at !== undefined ? { at: cloned.at } : {}),
+    ...(cloned.start !== undefined ? { start: cloned.start } : {}),
+    ...(cloned.stay !== undefined ? { stay: cloned.stay } : {}),
+    ...(cloned.notBefore !== undefined ? { notBefore: cloned.notBefore } : {}),
+    ...(cloned.earlyMinutes !== undefined ? { earlyMinutes: cloned.earlyMinutes } : {}),
+    ...(cloned.lateMinutes !== undefined ? { lateMinutes: cloned.lateMinutes } : {}),
+    ...(cloned.giveUpMinutes !== undefined ? { giveUpMinutes: cloned.giveUpMinutes } : {}),
+    ...(cloned.takes !== undefined ? { takes: cloned.takes } : {}),
+    ...(cloned.through !== undefined ? { through: cloned.through } : {}),
+    ...(cloned.chance !== undefined ? { chance: cloned.chance } : {}),
+    ...(cloned.days !== undefined ? { days: cloned.days } : {}),
+    ...(cloned.when !== undefined ? { when: cloned.when } : {}),
+  };
+}
+
 function applyActivityChanges(inherited: readonly PopulationActivity[], changes: readonly ActivityChange[] | undefined, groupId: string): PopulationActivity[] {
   const order = inherited.map((a) => a.id);
   const byId = new Map<string, PopulationActivity>(inherited.map((a) => [a.id, structuredClone(a)]));
@@ -159,7 +179,7 @@ function applyActivityChanges(inherited: readonly PopulationActivity[], changes:
     }
     const existing = byId.get(change.id);
     if (existing) {
-      byId.set(change.id, { ...existing, ...structuredClone(change) });
+      byId.set(change.id, patchActivity(existing, change));
     } else if (isFullActivity(change)) {
       order.push(change.id);
       byId.set(change.id, structuredClone(change));
