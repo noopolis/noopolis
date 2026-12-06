@@ -97,6 +97,7 @@
   border: 1px solid var(--glass-line); border-radius: var(--radius-sm); background: var(--well);
   color: var(--ink-soft); font-size: var(--text-xs); line-height: var(--leading-tight);
   font-variant-numeric: tabular-nums;
+  white-space: normal; overflow: visible; text-overflow: clip;
 }
 .world-kpis-crowd[hidden] { display: none !important; }
 .world-kpis-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-2); }
