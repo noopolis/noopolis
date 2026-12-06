@@ -60,6 +60,7 @@ export async function applyLiveRunAgentChange(
 export function LiveRunPanel({ project, onAgentSaved, close }: LiveRunPanelProps): React.JSX.Element {
   const [status, setStatus] = React.useState<LiveRunStatus | null>(null);
   const [agentFiles, setAgentFiles] = React.useState<Record<string, LiveRunAgentFileInfo>>({});
+  const statusRefresh = React.useRef(0);
   const [stats, setStats] = React.useState<LiveRunMachineStats | null>(null);
   const [targets, setTargets] = React.useState<RunTargetsFile>(() => defaultRunTargets());
   const [error, setError] = React.useState("");
@@ -173,6 +174,7 @@ export function LiveRunPanel({ project, onAgentSaved, close }: LiveRunPanelProps
   }
 
   async function handleAgentChange(personId: string, patch: { runtime?: string; model?: ExecutionModelTarget }): Promise<void> {
+    statusRefresh.current += 1;
     setSavingAgentId(personId);
     setError("");
     setNotice("");
@@ -188,8 +190,11 @@ export function LiveRunPanel({ project, onAgentSaved, close }: LiveRunPanelProps
           return next;
         });
         setNotice(`Saved ${saved.personName} to ${saved.file}.`);
+        const refresh = ++statusRefresh.current;
         void fetchLiveRunStatus()
           .then((fresh) => {
+            // A newer edit started meanwhile: its own refresh carries the current hashes.
+            if (refresh !== statusRefresh.current) return;
             setStatus(fresh);
             setAgentFiles(fresh.agentFiles ?? {});
           })

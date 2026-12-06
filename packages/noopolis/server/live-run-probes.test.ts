@@ -270,8 +270,10 @@ test("SIGTERM kills in-flight spawnfile child processes and closes keep-alive so
       "#!/bin/sh",
       'if [ "$1" = "--version" ]; then echo "0.2.0"; exit 0; fi',
       'if [ "$1" = "up" ]; then',
-      `  echo $$ > "${pidFile}"`,
-      "  exec sleep 30",
+      // A background grandchild: only a process-group kill reaches it.
+      "  sleep 30 &",
+      `  echo $! > "${pidFile}"`,
+      "  wait",
       "fi",
       'echo "{}"',
       "exit 0",

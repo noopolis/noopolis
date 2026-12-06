@@ -208,7 +208,9 @@ async function probeLocalMoltnet(root: string, projectDir?: string | null): Prom
   const addr = (projectDir ? await readLoopbackMoltnetAddr(projectDir) : null) ?? (await readLoopbackMoltnetAddr(root));
   if (!addr) return { reachable: false, probed: false, detail: "Offline" };
   try {
-    const res = await fetch(`http://${addr}/healthz`, {
+    // Never let name resolution decide where the probe goes: localhost means 127.0.0.1.
+    const target = addr.replace(/^localhost:/i, "127.0.0.1:");
+    const res = await fetch(`http://${target}/healthz`, {
       redirect: "manual",
       signal: AbortSignal.timeout(800),
     });
