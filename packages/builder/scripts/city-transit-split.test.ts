@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DRIVABLE_WAY_KINDS, farOutsideOutline, segmentAllowed, splitTracedRun,
+  DRIVABLE_WAY_KINDS, farOutsideOutline, segmentAllowed, shouldFlushOffOutline, splitTracedRun,
   type SpatialLineIndex, type TransitBakeContext,
 } from "./city-transit-split.ts";
 import type { P } from "./city-map-geometry.ts";
@@ -99,5 +99,38 @@ describe("city-transit-split", () => {
     expect(segmentAllowed(offRoad, { mode: "bus" }, ctx)).toBe(false);
     // Underground lines ignore surface road geometry while inside the outline.
     expect(segmentAllowed(offRoad, { mode: "subway", underground: true }, ctx)).toBe(true);
+  });
+
+  it("splits underground off-outline loops by default (Paris Metro 8 case) and keeps them joined when opted in (Tokyo Hibiya case)", () => {
+    const ctx = makeContext();
+    // Same off-outline loop (> MAX_OFF_MAP_LENGTH 80 and > MAX_OFF_MAP_DEPTH 25) that splits surface trams.
+    const offMapLoop: P[] = [[20, 20], [20, 0], [20, -42], [140, -42], [140, 0], [140, 20]];
+    expect(segmentAllowed(offMapLoop, { mode: "subway", underground: true }, ctx)).toBe(false);
+    expect(shouldFlushOffOutline([80, -38], { underground: true }, outline)).toBe(true);
+
+    const optIn = { allowOffOutlineUnderground: true };
+    expect(segmentAllowed(offMapLoop, { mode: "subway", underground: true }, ctx, optIn)).toBe(true);
+    expect(shouldFlushOffOutline([80, -38], { underground: true }, outline, optIn)).toBe(false);
+    expect(shouldFlushOffOutline([80, -38], {}, outline, optIn)).toBe(true);
+    // An underground segment with an endpoint outside the outline is still rejected.
+    expect(segmentAllowed([[20, -40], [140, 20]], { mode: "subway", underground: true }, ctx, optIn)).toBe(false);
+
+    const stops = ["Higashi-Ginza", "Hatchobori", "Kayabacho", "Kodemmacho"];
+    const snapped: P[] = [[20, 40], [20, 20], [140, 20], [140, 40]];
+    const traced = {
+      snappedStops: snapped,
+      segments: [
+        [[20, 40], [20, 20]] as P[],
+        offMapLoop,
+        [[140, 20], [140, 40]] as P[],
+      ],
+      segmentLayers: [[-1, -1], [-1, -1, -1, -1, -1, -1], [-1, -1]],
+    };
+    expect(splitTracedRun(stops, traced, { mode: "subway", underground: true }, ctx).map((r) => r.stops))
+      .toEqual([["Higashi-Ginza", "Hatchobori"], ["Kayabacho", "Kodemmacho"]]);
+
+    const joined = splitTracedRun(stops, traced, { mode: "subway", underground: true }, ctx, optIn);
+    expect(joined.map((r) => r.stops)).toEqual([stops]);
+    expect(joined[0]?.layers?.length).toBe(joined[0]?.path.length);
   });
 });

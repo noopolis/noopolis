@@ -8,7 +8,7 @@ import {
 } from "../src/worlds/engines/street/layout/city-transit-format.ts";
 import { pointInPolygon, type P } from "./city-map-geometry.ts";
 import {
-  DRIVABLE_WAY_KINDS, farOutsideOutline, splitTracedRun,
+  DRIVABLE_WAY_KINDS, shouldFlushOffOutline, splitTracedRun,
   type TransitBakeContext,
 } from "./city-transit-split.ts";
 import type { CityLineTimetable, CityTransitBakeOptions } from "./city-transit-timetable-types.ts";
@@ -239,7 +239,8 @@ export function bakeCityTransit({
       if (!el) continue;
       const at = stopPoint(el, projectLatLon);
       if (!at) continue;
-      const name = rawStopName(el.tags, nativeToEn, options) ?? (within(at) ? fallbackStopName(at, spec.mode) : undefined);
+      const fallback = !options.romanizedNameTag && within(at) ? fallbackStopName(at, spec.mode) : undefined;
+      const name = rawStopName(el.tags, nativeToEn, options) ?? fallback;
       if (!name) continue;
       const cleaned = cleanStopName(name, options);
       if (!cleaned || /^spoor\s+\d|^\d+[ab]?$|\bplatform\b|番線/i.test(cleaned)) continue;
@@ -250,7 +251,7 @@ export function bakeCityTransit({
       const curBase = baseStopKey(cleaned);
       const sameAsPrev = !!prev && ((!!prevSlug && prevSlug === curSlug) || (!!prevBase && prevBase === curBase));
       if (!within(at)) {
-        if (!sameAsPrev && farOutsideOutline(at, outline)) flush();
+        if (!sameAsPrev && shouldFlushOffOutline(at, spec, outline, options)) flush();
         continue;
       }
       if (prev && (sameAsPrev || dist(prev.at, at) < 12)) {
@@ -272,7 +273,7 @@ export function bakeCityTransit({
     for (const rel of candidates) {
       for (const run of extractStopRuns(rel, spec)) {
         const traced = traceRelationPath(rel, run, ways, projectLatLon, allowMixedLayers);
-        for (const split of splitTracedRun(run, traced, spec, bakeCtx)) {
+        for (const split of splitTracedRun(run, traced, spec, bakeCtx, options)) {
           const preferred = !!preferKey && split.stops.some((s) => slug(s.name).includes(preferKey));
           if (!best || (preferred && !best.preferred) || (preferred === best.preferred && split.stops.length > best.stops.length)) {
             best = { rel, ...split, preferred };

@@ -11,7 +11,7 @@
 //    mode: rail tracks for trains (<= 3 units), tram tracks for trams (<= 3 units), and
 //    drivable ways for buses (<= 5 units, excluding cycleways, footways and steps).
 import { pointInPolygon, type P } from "./city-map-geometry.ts";
-import type { CityLineTimetable } from "./city-transit-timetables.ts";
+import type { CityLineTimetable, CityTransitBakeOptions } from "./city-transit-timetable-types.ts";
 
 /** Maximum cumulative off-outline distance (scene units) tolerated in one inter-stop segment. */
 export const MAX_OFF_MAP_LENGTH = 80;
@@ -50,6 +50,16 @@ export function farOutsideOutline(p: P, outline: readonly P[]): boolean {
   return !pointInPolygon(p, outline) && distanceToPolygonEdge(p, outline) > MAX_OFF_MAP_DEPTH;
 }
 
+/** True when an off-outline stop should split a stop run; underground runs stay joined only when opted in. */
+export function shouldFlushOffOutline(
+  p: P,
+  spec: Pick<CityLineTimetable, "underground">,
+  outline: readonly P[],
+  options: Pick<CityTransitBakeOptions, "allowOffOutlineUnderground"> = {},
+): boolean {
+  return !(spec.underground && options.allowOffOutlineUnderground) && farOutsideOutline(p, outline);
+}
+
 function pointOnMappedSurface(p: P, spec: Pick<CityLineTimetable, "mode" | "underground">, ctx: TransitBakeContext): boolean {
   if (spec.underground) return true;
   if (spec.mode === "train") return !!ctx.railIdx.near(p, 3);
@@ -68,9 +78,14 @@ export function segmentAllowed(
   pts: readonly P[],
   spec: Pick<CityLineTimetable, "mode" | "underground">,
   ctx: TransitBakeContext,
+  options: Pick<CityTransitBakeOptions, "allowOffOutlineUnderground"> = {},
 ): boolean {
   if (pts.length < 2) return true;
   const first = pts[0]!, last = pts.at(-1)!;
+  if (spec.underground && options.allowOffOutlineUnderground) {
+    // Underground runs are unseen between stations, so passing outside map.outline is allowed when both ends are inside.
+    return pointInPolygon(first, ctx.outline) && pointInPolygon(last, ctx.outline);
+  }
   if (pointInPolygon(first, ctx.outline) && !pointOnMappedSurface(first, spec, ctx)) return false;
   if (pointInPolygon(last, ctx.outline) && !pointOnMappedSurface(last, spec, ctx)) return false;
 
@@ -111,11 +126,12 @@ export function splitTracedRun<S>(
   },
   spec: Pick<CityLineTimetable, "mode" | "underground">,
   ctx: TransitBakeContext,
+  options: Pick<CityTransitBakeOptions, "allowOffOutlineUnderground"> = {},
 ): SplitRun<S>[] {
   const out: SplitRun<S>[] = [];
   let start = 0;
   for (let i = 0; i <= traced.segments.length; i++) {
-    if (i < traced.segments.length && segmentAllowed(traced.segments[i]!, spec, ctx)) continue;
+    if (i < traced.segments.length && segmentAllowed(traced.segments[i]!, spec, ctx, options)) continue;
     const count = i - start + 1;
     if (count >= 2) {
       const subSnapped = traced.snappedStops.slice(start, i + 1);
