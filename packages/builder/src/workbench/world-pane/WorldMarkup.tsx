@@ -66,8 +66,9 @@ export interface WorldMarkupProps {
 // The live figures (worlds/shared/view/world-kpis.ts) before the first frame, at the size they will have, so the
 // toolbox below them never moves when they arrive.
 const kpiLabels = ["Travelling", "In place", "Vehicles"];
-const PendingKpis = (): React.JSX.Element => <div className="world-kpis-block" data-pending-hud="kpis" aria-hidden="true">
+const PendingKpis = ({ hasCrowd }: { hasCrowd: boolean }): React.JSX.Element => <div className="world-kpis-block" data-pending-hud="kpis" aria-hidden="true">
   <dl className="world-kpis">{kpiLabels.map((label) => <div key={label} className="stat-tile"><dt>{label}</dt><dd><b>–</b><small>–</small></dd></div>)}</dl>
+  {hasCrowd && <p className="world-kpis-crowd">Crowd – · – on the move · – riding</p>}
   <div className="world-kpis-foot"><span>Change appears after a few minutes</span>
     <button type="button" className="world-kpis-expand hud-chip" disabled tabIndex={-1}>Trends</button></div></div>;
 
@@ -96,7 +97,7 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
       )}
     </div>
     <p>{[count(s.people.length, "agent"), count(s.teams.length, "group")].join(" · ")}</p>
-    {live && <PendingKpis />}</header>;
+    {live && <PendingKpis hasCrowd={Boolean(s.population)} />}</header>;
   const actions = !previewTitle ? <div className="world-hud-actions">
     <div className="world-hud-mode-switch" role="group" aria-label="World mode">
       <button

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { changeText, kpiTrend, recordKpis, recordTimeline, sparkPath, windowText, type KpiFrame, type KpiSample, type TimelinePoint } from "./world-kpis.ts";
+import { changeText, crowdCaption, frameKpis, kpiTrend, recordKpis, recordTimeline, sparkPath, windowText, type KpiFrame, type KpiSample, type TimelinePoint } from "./world-kpis.ts";
+import { crowdCounts } from "../../contract/live-frame.ts";
 
 const frame = (tick: number, minute: number, moving: number, loop = 0): KpiFrame => ({
   tick, loop, localMinute: minute,
@@ -45,4 +46,27 @@ test("the timeline keeps one point per simulated minute for the whole run and re
   assert.match(line, /^M0\.0 /);
   recordTimeline(timeline, recordKpis(history, frame(0, 480, 1)));
   assert.equal(timeline.length, 1);
+});
+
+test("crowd counts stay separate from named agent KPIs and report total, moving and riding", () => {
+  const sample: KpiFrame = {
+    tick: 120,
+    loop: 0,
+    localMinute: 487,
+    agents: [
+      { id: "anouk", moving: true },
+      { id: "bram", moving: false },
+      { id: "day-workers-planner.1", moving: true, stage: "riding", vehicleId: "tram-2" },
+      { id: "day-workers-planner.2", moving: true },
+    ],
+    crowd: { at: { "dam-square": 427, "home-1": 1000 }, travelling: 573 },
+    vehicles: [
+      { id: "tram-2", mode: "tram", passengers: ["day-workers-planner.1", "students-planner.7"], riderCount: 41 },
+    ],
+  };
+  assert.deepEqual(frameKpis(sample), { moving: 1, staying: 1, vehicles: 1 });
+  const counts = crowdCounts(sample);
+  assert.deepEqual(counts, { total: 2000, moving: 573, riding: 41 });
+  assert.equal(crowdCaption(counts), "Crowd 2,000 · 573 on the move · 41 riding");
+  assert.equal(crowdCaption(null), "");
 });

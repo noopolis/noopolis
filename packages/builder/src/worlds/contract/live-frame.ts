@@ -277,9 +277,57 @@ function level(n: number, words: [number, string][]): string {
   return "";
 }
 
+export interface CrowdCounts {
+  readonly total: number;
+  readonly moving: number;
+  readonly riding: number;
+}
+
+const isCohortId = (id: string): boolean => id.includes(".");
+
 export function liveCounts(frame: Pick<NormalizedLiveFrame, "agents">): { moving: number; staying: number } {
-  const moving = frame.agents.filter((a) => a.moving).length;
-  return { moving, staying: frame.agents.length - moving };
+  let moving = 0, staying = 0;
+  for (const agent of frame.agents) {
+    if (isCohortId(agent.id)) continue;
+    if (agent.moving) moving++;
+    else staying++;
+  }
+  return { moving, staying };
+}
+
+/** Non-agent crowd totals from a live frame: total members, moving members, and members riding vehicles. */
+export function crowdCounts(frame: Pick<NormalizedLiveFrame, "crowd" | "agents" | "vehicles">): CrowdCounts | null {
+  const crowd = frame.crowd;
+  if (!crowd) return null;
+  let resting = 0;
+  for (const count of Object.values(crowd.at)) resting += count;
+  const moving = crowd.travelling;
+  const total = resting + moving;
+  const riderIds = new Set<string>();
+  for (const agent of frame.agents) {
+    if (!isCohortId(agent.id)) continue;
+    if (agent.stage === "riding" || (agent.vehicleId !== undefined && agent.mode !== "walk")) riderIds.add(agent.id);
+  }
+  let extraRiders = 0;
+  for (const raw of frame.vehicles ?? []) {
+    if (!raw || typeof raw !== "object") continue;
+    const v = raw as Fields;
+    let listedCrowd = 0;
+    if (Array.isArray(v.passengers)) {
+      for (const p of v.passengers) {
+        if (typeof p === "string" && isCohortId(p)) {
+          riderIds.add(p);
+          listedCrowd++;
+        }
+      }
+    }
+    const crowdRiders = num(v.crowdRiders) ? Math.max(0, Math.round(v.crowdRiders)) : undefined;
+    const riderCount = num(v.riderCount) ? Math.max(0, Math.round(v.riderCount)) : undefined;
+    const listedAll = Array.isArray(v.passengers) ? v.passengers.length : 0;
+    if (crowdRiders !== undefined && crowdRiders > listedCrowd) extraRiders += crowdRiders - listedCrowd;
+    else if (riderCount !== undefined && riderCount > listedAll) extraRiders += riderCount - listedAll;
+  }
+  return { total, moving, riding: Math.min(total, riderIds.size + extraRiders) };
 }
 
 export function liveSummary(frame: Pick<NormalizedLiveFrame, "agents" | "daylight" | "weather">): string {

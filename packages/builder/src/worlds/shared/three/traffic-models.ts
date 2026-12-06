@@ -63,6 +63,8 @@ export interface TrafficPose {
   waiting?: unknown;
   service?: unknown;
   passengers?: unknown[] | undefined;
+  riderCount?: number | undefined;
+  crowdRiders?: number | undefined;
   stop?: unknown;
   nextStop?: unknown;
   lap?: unknown;
@@ -284,12 +286,17 @@ function seatedRobotMesh(hardware: RobotHardware): CityMesh {
   return mesh;
 }
 
-function vehicleOccupants(model: EnclosedVehicleModel, pose: TrafficPose): string[] {
+function vehicleOccupants(model: EnclosedVehicleModel, pose: TrafficPose, maxSeats = 24): string[] {
   const ids: string[] = [];
   if (model === "car" && !pose.parked && typeof pose.driver === "string" && pose.driver) ids.push(pose.driver);
   if (Array.isArray(pose.passengers)) {
     for (const rider of pose.passengers) if (typeof rider === "string" && rider && !ids.includes(rider)) ids.push(rider);
   }
+  const reported = typeof pose.riderCount === "number" && Number.isFinite(pose.riderCount) ? Math.round(pose.riderCount)
+    : typeof pose.crowdRiders === "number" && Number.isFinite(pose.crowdRiders) ? Math.round(pose.crowdRiders) : 0;
+  const target = Math.min(maxSeats, Math.max(ids.length, reported));
+  const baseId = String(pose.vehicleId ?? pose.id ?? model);
+  for (let i = ids.length; i < target; i++) ids.push(`crowd-rider.${baseId}.${i}`);
   return ids;
 }
 
@@ -337,8 +344,8 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     let body: TrafficBody | undefined;
     let riders: SeatedRider[] | undefined;
     const saddle = saddles[model];
-    const occupants = isEnclosed(model) ? vehicleOccupants(model, pose) : [];
-    const seats = occupants.length ? vehicleSeats(model) : undefined;
+    const seats = isEnclosed(model) ? vehicleSeats(model) : undefined;
+    const occupants = isEnclosed(model) ? vehicleOccupants(model, pose, seats?.length || 16) : [];
     if (mode === "walk") {
       const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
         ? pose.posture : "standing";
