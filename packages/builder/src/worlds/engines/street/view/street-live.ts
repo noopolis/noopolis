@@ -10,6 +10,7 @@ import { atSeat } from "../../../shared/layout/live-pose.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { CityLight } from "../../../shared/layout/city-lighting.ts";
 import { cityById } from "../layout/city-registry.ts";
+import { cityDriveSide } from "../layout/city-traffic-config.ts";
 import { cityMap, cityMapLoaded } from "../layout/city-map-data.ts";
 import { GROUND_Y, ROAD_Y, WALK_Y } from "../layout/city-map-levels.ts";
 import {
@@ -92,6 +93,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
   const architecture = city.dressedAs ?? sceneArchitecture(project);
   const canHaveRoadTraffic = Boolean(city.mapCity && architecture !== "roman" && project.behavior !== "behavior/historical-rome");
+  const roadVehicles = city.mapCity ? cityById(city.mapCity).definition.traffic?.vehicles : undefined;
   let lastSessionTraffic: unknown;
   let roadView: ViewRoadTraffic | null = null;
   const syncRoadView = (traffic: unknown): void => {
@@ -104,10 +106,10 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     yield* lookup.prepare();
     if (!surface) surface = yield* streetWeatherSurfaceInSteps(city);
     if (canHaveRoadTraffic) {
-      yield; trafficInstances([{ id: "w/c", mode: "drive", at: z }, { id: "w/cb", mode: "drive", waiting: true, at: z }], architecture, city.vehicleModels);
-      yield; trafficInstances([{ id: "w/v", mode: "van", at: z }, { id: "w/vb", mode: "van", waiting: true, at: z }], architecture, city.vehicleModels);
-      yield; trafficInstances([{ id: "w/t", mode: "taxi", at: z }, { id: "w/tb", mode: "taxi", waiting: true, at: z }], architecture, city.vehicleModels);
-      yield; trafficInstances([{ id: "w/sg", mode: "signal", vehicleModel: "signal-green", at: z }, { id: "w/sa", mode: "signal", vehicleModel: "signal-amber", at: z }, { id: "w/sr", mode: "signal", vehicleModel: "signal-red", at: z }], architecture, city.vehicleModels);
+      yield; trafficInstances([{ id: "w/c", mode: "drive", at: z }, { id: "w/cb", mode: "drive", waiting: true, at: z }], architecture, city.vehicleModels, roadVehicles);
+      yield; trafficInstances([{ id: "w/v", mode: "van", at: z }, { id: "w/vb", mode: "van", waiting: true, at: z }], architecture, city.vehicleModels, roadVehicles);
+      yield; trafficInstances([{ id: "w/t", mode: "taxi", at: z }, { id: "w/tb", mode: "taxi", waiting: true, at: z }], architecture, city.vehicleModels, roadVehicles);
+      yield; trafficInstances([{ id: "w/sg", mode: "signal", vehicleModel: "signal-green", at: z }, { id: "w/sa", mode: "signal", vehicleModel: "signal-amber", at: z }, { id: "w/sr", mode: "signal", vehicleModel: "signal-red", at: z }], architecture, city.vehicleModels, roadVehicles);
     }
   })());
   const router = city.streetRouter || createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
@@ -118,7 +120,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   let cachedSentimentFrame: unknown = null;
   let cachedSentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
   const scale = city.residentScale ?? 1;
-  const driveSide: "left" | "right" = city.mapCity === "tokyo" ? "left" : "right";
+  const driveSide = cityDriveSide(city.mapCity);
   const streetLamps = streetLampPools(city);
   const walkers = createStreetWalkers(city, project);
   const cohortDoor: CohortDoor = (placeId) => {
@@ -331,7 +333,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         ? [...prepared.robots, ...prepared.vehicles, ...interior]
         : prepared.vehicles;
       return {
-        items: trafficInstances(combined, architecture, city.vehicleModels).concat(trains),
+        items: trafficInstances(combined, architecture, city.vehicleModels, roadVehicles).concat(trains),
         dots: prepared.dots,
         drawnWalkers: prepared.drawnWalkers + interior.length,
         drawnDots: prepared.drawnDots,
