@@ -1,5 +1,6 @@
-import { DEFAULT_STREET_LEAD_MINUTES, DEFAULT_STREET_TICK, physicalTravelTicks, tripSites, permittedTripMode, readLocalTravelModes, tickMinutes, tripPlace, type BehaviorSettings } from "@noopolis/model";
-import { tripIndoorFractions, type installStreetNavigation, type installStreetService, type installTransitServices } from "../../worlds/contract/index.ts";
+import { DEFAULT_STREET_LEAD_MINUTES, DEFAULT_STREET_TICK, isBuildingSkin, physicalTravelTicks, sceneLayout, tripSites, permittedTripMode, readLocalTravelModes, tickMinutes, tripPlace, type BehaviorSettings } from "@noopolis/model";
+import { buildingLayout, buildingLocator, indoorWalkLength, tripIndoorFractions } from "../../worlds/contract/index.ts";
+import type { installStreetNavigation, installStreetService, installTransitServices } from "../../worlds/contract/index.ts";
 import type { Person, SimWorld, Society, Trip } from "@noopolis/model";
 import type { ClearanceWorld } from "./street-clearance.ts";
 import type { PopulationWorld } from "./world-population-presence.ts";
@@ -131,57 +132,83 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
     world.generators.commute_clock = { kind: "deterministic", variable: "local_minute", set_eq: "mod(" + startMinute + " + t / 60, 1440)" };
   }
   const streets = journeys.size ? getStreets?.() : undefined;
+  const locateBuilding = !streets && journeys.size && isBuildingSkin(sceneLayout(project))
+    ? buildingLocator(buildingLayout(project), project)
+    : undefined;
   const streetScale = streets?.city.residentScale ?? 1;
-  // The street length of a trip; undefined when the trip is not on the streets (no street scene, or an end is
-  // offstage), so its authored minutes stand; "unreachable" when both ends are on the streets and no path joins them.
-  const routedLength = (fromPlace: string, toPlace: string, mode: string, actorId: string): number | "unreachable" | undefined => {
-    if (!streets) return undefined;
-    const from = streets.locate(fromPlace, actorId), to = streets.locate(toPlace, actorId);
-    if (!from?.siteId || !to?.siteId || from.offstage || to.offstage) return undefined;
+  const isWalk = (mode: string) => mode === "walk" || mode === "walking";
+  const anchorOf = (id: string) => project.liveSession?.anchors?.[id] || byPlace.get(id)?.anchor || id;
+  // The physical length of a trip (street route or same-building indoor walk); undefined when offstage or in a world
+  // without spatial routing so authored minutes stand; "unreachable" when both ends are on stage and no path joins them.
+  const measureTrip = (fromPlace: string, toPlace: string, mode: string, actorId: string): { length?: number | "unreachable"; indoor?: boolean } => {
+    const fromKey = anchorOf(fromPlace), toKey = anchorOf(toPlace);
+    if (!streets) {
+      if (!locateBuilding || !isWalk(mode)) return {};
+      const length = indoorWalkLength(locateBuilding(fromKey, actorId), locateBuilding(toKey, actorId));
+      return length !== undefined ? { length, indoor: true } : {};
+    }
+    const from = streets.locate(fromKey, actorId), to = streets.locate(toKey, actorId);
+    if (!from?.siteId || !to?.siteId || from.offstage || to.offstage) return {};
+    if (from.siteId === to.siteId) {
+      const length = isWalk(mode) ? indoorWalkLength(from, to) : undefined;
+      return length !== undefined ? { length, indoor: true } : { length: "unreachable" };
+    }
     const routed = (streets.router as RouteLength)(from.siteId, to.siteId, mode);
-    return typeof routed?.length === "number" && Number.isFinite(routed.length) && routed.length > 0 ? routed.length : "unreachable";
+    return { length: typeof routed?.length === "number" && Number.isFinite(routed.length) && routed.length > 0 ? routed.length : "unreachable" };
   };
-  const travel = new Map<string, string>();
-  const departures = new Map<string, Departure>();
-  let end = 0, sequence = 0;
+  // Walkers sharing an indoor origin and destination share one route duration, matching street routes.
+  const measured: { person: Person; trip: PlannedTrip; mode: string; length?: number | "unreachable"; indoorKey?: string }[] = [];
+  const indoorMax = new Map<string, number>();
   for (const [person, trips] of journeys) {
     for (const trip of trips) {
       const mode = permittedTripMode(trip.mode, travelModes).trim().toLowerCase();
-      const length = routedLength(trip.from, trip.to, mode, person.id);
-      // An unreachable trip is reported and left out, never compiled as a timetable from its authored minutes.
-      if (length === "unreachable") {
-        warnings.push(person.name + ": no " + mode + " route joins " + definition(trip.from).label + " and " + definition(trip.to).label +
-          "; this trip is left out.");
-        continue;
+      const { length, indoor } = measureTrip(trip.from, trip.to, mode, person.id);
+      let indoorKey: string | undefined;
+      if (indoor && typeof length === "number") {
+        indoorKey = JSON.stringify([trip.from, trip.to, mode]);
+        indoorMax.set(indoorKey, Math.max(indoorMax.get(indoorKey) ?? 0, length));
       }
-      const fromSite = streets?.locate(trip.from, person.id);
-      const toSite = streets?.locate(trip.to, person.id);
-      const timing = length !== undefined ? tripIndoorFractions(length, mode, streetScale, fromSite, toSite) : undefined;
-      const duration = length !== undefined
-        ? (timing?.hasLift ? Math.max(1, Math.round(timing.totalSeconds / stepSec)) : physicalTravelTicks(length, mode, stepSec, streetScale))
-        : Math.max(1, Math.ceil(trip.minutes / step));
-      const tick = Math.round(((minutesOf(trip.departure) - startMinute + 1440) % 1440) / step);
-      const key = "c" + ++sequence;
-      const privateVehicle = mode === "car" || mode === "cart" || mode === "bicycle";
-      const routeKey = JSON.stringify([trip.from, trip.to, duration, mode, trip.party || null, !trip.party && privateVehicle ? person.id : null]);
-      const reverseRoute = !trip.party && mode === "bicycle"
-        ? [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5]
-          .map(delta => travel.get(JSON.stringify([trip.to, trip.from, duration + delta, mode, null, person.id])))
-          .find((id): id is string => id !== undefined)
-        : undefined;
-      const route = travel.get(routeKey) || reverseRoute || key;
-      travel.set(routeKey, route);
-      places[trip.from] ??= definition(trip.from);
-      places[trip.to] ??= definition(trip.to);
-      if (reverseRoute && routes[reverseRoute]) routes[reverseRoute]!.direction = "bidirectional";
-      routes[route] ??= { from: trip.from, to: trip.to, direction: "one_way", travel_ticks: duration, mode };
-      // Companions who leave together take one decision. Other riders choose independently.
-      const boarding = trip.party ? route + "/" + tick : key;
-      const departure = departures.get(boarding) ?? { key, route, to: trip.to, tick, riders: [] };
-      departures.set(boarding, departure);
-      departure.riders.push(person);
-      end = Math.max(end, tick + duration);
+      measured.push({ person, trip, mode, ...(length !== undefined && { length }), ...(indoorKey && { indoorKey }) });
     }
+  }
+  const travel = new Map<string, string>();
+  const departures = new Map<string, Departure>();
+  let end = 0, sequence = 0;
+  for (const { person, trip, mode, length: rawLength, indoorKey } of measured) {
+    const length = indoorKey ? indoorMax.get(indoorKey) : rawLength;
+    // An unreachable trip is reported and left out, never compiled as a timetable from its authored minutes.
+    if (length === "unreachable") {
+      warnings.push(person.name + ": no " + mode + " route joins " + definition(trip.from).label + " and " + definition(trip.to).label +
+        "; this trip is left out.");
+      continue;
+    }
+    const fromSite = streets?.locate(trip.from, person.id);
+    const toSite = streets?.locate(trip.to, person.id);
+    const timing = length !== undefined ? tripIndoorFractions(length, mode, streetScale, fromSite, toSite) : undefined;
+    const duration = length !== undefined
+      ? (timing?.hasLift ? Math.max(1, Math.round(timing.totalSeconds / stepSec)) : physicalTravelTicks(length, mode, stepSec, streetScale))
+      : Math.max(1, Math.ceil(trip.minutes / step));
+    const tick = Math.round(((minutesOf(trip.departure) - startMinute + 1440) % 1440) / step);
+    const key = "c" + ++sequence;
+    const privateVehicle = mode === "car" || mode === "cart" || mode === "bicycle";
+    const routeKey = JSON.stringify([trip.from, trip.to, duration, mode, trip.party || null, !trip.party && privateVehicle ? person.id : null]);
+    const reverseRoute = !trip.party && mode === "bicycle"
+      ? [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5]
+        .map(delta => travel.get(JSON.stringify([trip.to, trip.from, duration + delta, mode, null, person.id])))
+        .find((id): id is string => id !== undefined)
+      : undefined;
+    const route = travel.get(routeKey) || reverseRoute || key;
+    travel.set(routeKey, route);
+    places[trip.from] ??= definition(trip.from);
+    places[trip.to] ??= definition(trip.to);
+    if (reverseRoute && routes[reverseRoute]) routes[reverseRoute]!.direction = "bidirectional";
+    routes[route] ??= { from: trip.from, to: trip.to, direction: "one_way", travel_ticks: duration, mode };
+    // Companions who leave together take one decision. Other riders choose independently.
+    const boarding = trip.party ? route + "/" + tick : key;
+    const departure = departures.get(boarding) ?? { key, route, to: trip.to, tick, riders: [] };
+    departures.set(boarding, departure);
+    departure.riders.push(person);
+    end = Math.max(end, tick + duration);
   }
   for (const { key, route, to, tick, riders } of departures.values()) {
     const leader = riders.find(p => p.householdRole === "adult") || riders[0];

@@ -52,7 +52,8 @@ test("four workshop agents share the real stairs, yield for one another and reac
   const starts = project.people.filter(p => p.trips?.length).map(({ id }) => nav.nodes[must(must((course.by_agent?.[id] || course).via[0])[1])]);
   assert.equal(new Set(starts).size, 4);
   const session = createSession(input);
-  const steps = Array.from({ length: 18 }, () => session.step());
+  // At 5s/tick physical walking pace (1.4 m/s), four agents sharing a single-file flight finish in ~24 ticks.
+  const steps = Array.from({ length: 28 }, () => session.step());
   assert.ok(steps.some(step => step.sample.transit.some(a => a.navigation === "crowded")));
   const arrivals = steps.flatMap(step => step.events.filter(e => e.kind === "presence.arrived" && e.payload.place === "dispatch" && e.actor !== "host-dispatch"));
   assert.deepEqual(arrivals.map(event => event.actor).sort(), ["brass", "copper", "reed", "zinc"]);
@@ -103,7 +104,8 @@ test("office walkers stop on the approach while opposing traffic clears the shar
   const { foot, top: landing } = must(buildingFloor(layout, 0, { mesh: anchorsOnly }).stairs);
   const input = sessionInput(projectFiles(project)), { foot_spacing: diameter } = (parse(input.world) as NavWorld).navigation;
   const run = createSession(input);
-  const steps = Array.from({ length: 18 }, () => run.step());
+  // At 5s/tick physical walking pace, three downward walkers plus one opposing walker finish in ~27 ticks.
+  const steps = Array.from({ length: 30 }, () => run.step());
   const traversed = new Set<string>();
   let approachWait = false;
   for (let i = 1; i < steps.length; i++) {
@@ -113,19 +115,20 @@ test("office walkers stop on the approach while opposing traffic clears the shar
       for (const a of agents) if (a.at && Math.abs(height(a.at) - bottom) < .01 &&
         must(a.at[0]) > foot[0] + .35 && must(a.at[0]) < landing[0] - .15)
         assert.ok(Math.abs(must(a.at[2]) - foot[2]) > .57, "a ground-floor walker uses the aisle beside the steps");
+      if (agents.some(a => {
+        if (a.navigation !== "crowded" || a.footMoving !== false || !a.at || !a.from) return false;
+        if (!agents.some(other => other.id !== a.id && other.from === a.to && other.to === a.from)) return false;
+        const seat = must(locate(a.from, a.id).at);
+        return Math.abs(height(a.at) - height(seat)) < .01 && gap(a.at, seat) > diameter;
+      })) approachWait = true;
       const onStairs = agents.filter(a => a.at && height(a.at) > bottom + .05 && height(a.at) < top - .05);
       if (!onStairs.length) continue;
       for (const a of onStairs) traversed.add(a.id);
       assert.ok(onStairs.every(a => a.id === upward.id) || onStairs.every(a => a.id !== upward.id));
-      if (agents.some(a => {
-        if (a.navigation !== "crowded" || a.footMoving !== false || !a.at || !a.from) return false;
-        const seat = must(locate(a.from, a.id).at);
-        return Math.abs(height(a.at) - height(seat)) < .01 && gap(a.at, seat) > diameter;
-      })) approachWait = true;
     }
   }
   assert.deepEqual([...traversed].sort(), ["brass", "copper", "reed", "zinc"]);
-  assert.ok(approachWait, "a walker who already left their seat is stationary on the origin floor while someone uses the stairs");
+  assert.ok(approachWait, "a walker who already left their seat is stationary on the origin floor while opposing traffic clears");
   const last = must(steps.at(-1)).sample.occupancy;
   assert.ok(must(last.upstairs).includes(upward.id));
   for (const id of ["brass", "copper", "reed"]) assert.ok(must(last.dispatch).includes(id));
@@ -148,7 +151,8 @@ test("two apartment residents can swap floors through a single switchback stairw
   const ascents = gates.filter(([a, b]) => must(navigation.nodes[a])[1] < must(navigation.nodes[b])[1]);
   assert.equal(ascents.length, 2, "both flights share the landing between the three storeys");
   const run = createSession(input);
-  const steps = Array.from({ length: 18 }, () => run.step());
+  // At 5s/tick physical walking pace, two residents swapping floors through a switchback finish at tick 18.
+  const steps = Array.from({ length: 20 }, () => run.step());
   assert.ok(steps.some(s => s.sample.transit.some(a => a.navigation === "crowded")));
   for (const [id, , destination] of trips) assert.ok(must(must(steps.at(-1)).sample.occupancy[destination]).includes(id));
 });

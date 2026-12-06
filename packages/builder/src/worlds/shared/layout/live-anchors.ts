@@ -301,6 +301,18 @@ export function buildingLocator(b: BuildingLayout, project: Society,
 
 export interface GraphNode { id: string; x: number; y: number; body?: { w?: number } | undefined }
 
+// Physical 3D path length of a walk between two anchors inside the same building, or undefined if not an indoor walk.
+export function indoorWalkLength(
+  from: Anchor | { offstage?: boolean | undefined; inside?: undefined } | undefined,
+  to: Anchor | { offstage?: boolean | undefined; inside?: undefined } | undefined,
+): number | undefined {
+  if (!from || !to || from.offstage || to.offstage || !from.inside || !to.inside || from.inside.id !== to.inside.id || !from.indoor) return;
+  const legs = from.indoor(from, to).legs;
+  if (!legs?.length) return;
+  const length = legs.reduce((sum, leg) => sum + leg.span, 0);
+  return Number.isFinite(length) && length > 0 ? length : undefined;
+}
+
 // Graph nodes are already screen points. The ground plane of a pose is the screen itself.
 export function graphLocator(project: Society, visible: readonly GraphNode[], ownerId: string): Located {
   const groups = new Map<string | null | undefined, Team>(project.teams.map((t) => [t.id, t]));
