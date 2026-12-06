@@ -1,0 +1,193 @@
+// The real-city fidelity checklist (docs/city-fidelity.md) checked by machine where a machine can: each line passes or
+// fails with what it measured; what only a person can judge is listed for a screenshot, and the browser budgets for
+// a browser run. scripts/city-verify.ts prints it; city-verify.test.ts holds Amsterdam to it.
+import { existsSync, statSync } from "node:fs";
+import {
+  CITY_UNIT, MAX_WORLD_UTF8_BYTES, climatePreset, compileProject, entryRef, insideRing, layoutRegistry, parseRegistryIndex,
+  utf8ByteLength, validateSociety, type Society,
+} from "@noopolis/model";
+import registry from "@noopolis/registry/registry.json" with { type: "json" };
+import { liveSessionFiles } from "../src/simulation/live/index.ts";
+import { registryDocument } from "../src/simulation/catalog/index.ts";
+import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
+import { skippedBuilding } from "../src/worlds/engines/street/three/city-backdrop-buildings.ts";
+import { homeFinish } from "../src/worlds/engines/street/layout/city-home-finishes.ts";
+import { landmarkBuilders } from "../src/worlds/engines/street/layout/city-landmark-builders.ts";
+import { cityMap, type CityMap } from "../src/worlds/engines/street/layout/city-map-data.ts";
+import { CITY_MAP_VERSION } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { typologyOf } from "../src/worlds/engines/street/layout/city-map-homes.ts";
+import { mapLandmark } from "../src/worlds/engines/street/layout/city-map-landmarks.ts";
+import { cityMapLayout } from "../src/worlds/engines/street/layout/city-map-layout.ts";
+import { WayIndex } from "../src/worlds/engines/street/layout/city-map-network.ts";
+import { nightWindowFronts } from "../src/worlds/engines/street/layout/city-map-night-windows.ts";
+import { lineIndex } from "../src/worlds/engines/street/layout/city-map-plane.ts";
+import { SLIVER } from "../src/worlds/engines/street/layout/city-map-settle.ts";
+import { cityMapSettlement } from "../src/worlds/engines/street/layout/city-map-settled-bake.ts";
+import { simplifiedWays } from "../src/worlds/engines/street/layout/city-map-simplify.ts";
+import { grandStation } from "../src/worlds/engines/street/layout/city-map-station.ts";
+import { passingTrains } from "../src/worlds/engines/street/layout/city-map-trains.ts";
+import { tramLine } from "../src/worlds/engines/street/layout/city-map-trams.ts";
+import { cityById, type City } from "../src/worlds/engines/street/layout/city-registry.ts";
+import { cityMapFiles } from "#city-maps";
+
+export type CheckStatus = "pass" | "fail" | "human" | "browser";
+export interface Check { section: string; label: string; status: CheckStatus; detail?: string }
+
+const folderOf = (id: string): URL => new URL(`../../registry/cities/${id}/`, import.meta.url);
+
+/** The browser tests that hold a city to the load budgets, when it has them. */
+export const budgetTests = (id: string): string[] =>
+  [`${id}-load-budget-browser.test.ts`, `${id}-long-tasks-browser.test.ts`].map((name) => new URL(name, import.meta.url).pathname);
+
+/** Every check of a city, in the checklist's order. */
+export function verifyCity(id: string): Check[] {
+  const checks: Check[] = [];
+  const check = (section: string, label: string, ok: boolean, detail?: string): void => {
+    checks.push({ section, label, status: ok ? "pass" : "fail", ...(detail !== undefined && { detail }) });
+  };
+  const human = (section: string, label: string): void => { checks.push({ section, label, status: "human" }); };
+  let city: City;
+  try { city = cityById(id); } catch (error) {
+    check("Map", "city.json and areas.geo.json parse and the city is registered", false, String(error));
+    return checks;
+  }
+  check("Map", "city.json and areas.geo.json parse and the city is registered", true);
+  mapChecks(id, city, check);
+  const map = cityMap(id);
+  const project = referenceSociety(city);
+  look(city, check, human);
+  landmarks(city, map, check, human);
+  interiors(city, map, check, human);
+  transport(city, map, project, check, human);
+  // Budgets.
+  if (project) {
+    const files = compileProject(project, liveSessionFiles);
+    const session = Object.entries(files).find(([name]) => name.endsWith("live-session.json"))?.[1];
+    const { world, warnings } = JSON.parse(String(session)) as { world: string; warnings: string[] };
+    const simfile = String(files[world.startsWith("preview/") ? world : "preview/" + world] ?? files[world] ?? "");
+    const bytes = utf8ByteLength(simfile);
+    check("Budgets", "the reference society's Simfile is under 1 MB with no warnings", bytes > 0 && bytes <= MAX_WORLD_UTF8_BYTES && !warnings.length,
+      bytes + " bytes, " + warnings.length + " warnings");
+  }
+  const tests = budgetTests(id).filter((file) => existsSync(file));
+  checks.push({ section: "Budgets", label: "first map under 0.7 s, first live tick under 1.5 s, no task over 50 ms (static build)",
+    status: tests.length === 2 ? "browser" : "fail", detail: tests.length === 2 ? tests.map((file) => file.split("/").at(-1)).join(", ")
+      : "add " + id + "-load-budget-browser.test.ts and " + id + "-long-tasks-browser.test.ts beside this script" });
+  human("Budgets", "screenshots before and after for every section");
+  return checks;
+}
+
+type Add = (section: string, label: string, ok: boolean, detail?: string) => void;
+type Human = (section: string, label: string) => void;
+
+function mapChecks(id: string, city: City, check: Add): void {
+  const file = new URL("map.json", folderOf(id)), size = existsSync(file) ? statSync(file).size : 0;
+  check("Map", "baked once, under its size budget", size > 0 && size <= city.definition.map.maxBytes,
+    (size / 1e6).toFixed(2) + " MB of " + (city.definition.map.maxBytes / 1e6).toFixed(2) + " MB");
+  const files = cityMapFiles(id);
+  if (!files) return void check("Map", "the baked map loads", false);
+  const { map: raw } = files;
+  check("Map", "the bake's format, scale and origin match the city", raw.version === CITY_MAP_VERSION && raw.unit === CITY_UNIT
+    && raw.origin[0] === city.definition.map.origin[0] && raw.origin[1] === city.definition.map.origin[1]);
+  check("Map", "OpenStreetMap attribution kept (ODbL)", /OpenStreetMap/.test(raw.attribution));
+  check("Map", "the kept settlement is the one the map works out", JSON.stringify(files.settled) === JSON.stringify(cityMapSettlement(id)));
+  const map = cityMap(id), drawn = map.buildings.filter((b) => !b.outline && !b.hidden);
+  check("Map", "every building has a height, none drawn underground", drawn.length > 0 && drawn.every((b) => b.top > 0 && b.base >= 0),
+    drawn.length + " buildings");
+  const overlapping = overlaps(map);
+  check("Map", "no overlapping buildings (zero overlaps)", overlapping.length === 0, overlapping.slice(0, 3).join("; ") || "0 overlaps");
+  const kinds = new Set(map.ways.map((way) => way.kind));
+  check("Map", "roads, footways, cycleways and squares", ["main", "street", "footway", "cycleway"].every((kind) => kinds.has(kind as never))
+    && map.cover.some((cover) => cover.kind === "square"), [...kinds].join(", "));
+  check("Map", "water and land cover", map.water.length > 0 && map.cover.length > 0 && map.trees.length > 0,
+    map.water.length + " water, " + map.cover.length + " cover, " + map.trees.length + " trees");
+  check("Map", "rail and tram tracks and stops", map.rails.length > 0 && map.stops.length > 0, map.rails.length + " rails, " + map.stops.length + " stops");
+  const outline = map.outline, named = city.areas.filter((area) => area.role === "district" || area.role === "neighbourhood");
+  check("Map", "every district named and inside the map", named.length > 0 && named.every((area) => area.name && insideRing(area.at, outline)),
+    named.map((area) => area.name).join(", "));
+}
+
+// The buildings drawn over one another: places drawn by the reference layout and every backdrop building.
+function overlaps(map: CityMap): string[] {
+  const drawn = new Set(map.buildings.filter((b) => !skippedBuilding(b, new Set()) && (b.rings[0]?.length ?? 0) >= 3)), found: string[] = [];
+  for (const a of drawn) {
+    const [l, r, n, f] = a.box;
+    for (const b of map.buildingsNear((l + r) / 2, (n + f) / 2, Math.max(r - l, f - n) / 2)) {
+      if (b.index <= a.index || !drawn.has(b) || (a.partOf !== undefined && a.partOf === b.partOf)) continue;
+      if (Math.min(a.top, b.top) <= Math.max(a.base, b.base)) continue;
+      if (footprintOverlap(a.rings, b.rings) > SLIVER) found.push(a.index + " and " + b.index);
+    }
+  }
+  return found;
+}
+
+// The registry society laid out on the city's layout, if there is one.
+function referenceSociety(city: City): Society | undefined {
+  const entry = parseRegistryIndex(registry).entries.find((e) => e.kind === "society" && e.layout === "layout/" + city.definition.layout);
+  return entry && validateSociety(registryDocument(entryRef(entry)));
+}
+
+function look(city: City, check: Add, human: Human): void {
+  const entries = parseRegistryIndex(registry).entries, has = (ref: string): boolean => entries.some((e) => entryRef(e) === ref);
+  const { skin, layout, behavior, climate } = city.definition;
+  check("Look", "the city's skin, layout and behavior are in the registry", has("skin/" + skin) && has("layout/" + layout) && has("behavior/" + behavior)
+    && layoutRegistry.get(layout)?.engine === "street", [skin, layout, behavior].join(", "));
+  check("Look", "a climate preset for the city", !!climatePreset(climate), climate);
+  human("Look", "facade materials, roof shapes and colours against reference photos");
+  human("Look", "street furniture, lamps and trees in the local style");
+  human("Look", "night lighting: lamps, lit windows and the signature light; water reflections dark between lights");
+}
+
+function landmarks(city: City, map: CityMap, check: Add, human: Human): void {
+  for (const [area, builder] of Object.entries(city.definition.landmarks)) {
+    const feature = city.areas.find((a) => a.id === area && a.role === "landmark");
+    const building = feature && map.buildings.find((b) => b.name === feature.name && mapLandmark(map, b));
+    const near = building && Math.hypot(building.centre[0] - feature.at[0], building.centre[1] - feature.at[1]) < 40;
+    check("Landmarks", area + " resolves to its builder and its mapped building", !!landmarkBuilders[builder] && !!near,
+      builder + (feature ? " on " + feature.name : ", no area"));
+  }
+  check("Landmarks", "a main station with platforms", map.buildings.some(grandStation) && map.cover.some((cover) => cover.kind === "platform"));
+  human("Landmarks", "each landmark outside and inside at real dimensions against freely licensed references");
+}
+
+function interiors(city: City, map: CityMap, check: Add, human: Human): void {
+  const homes = map.buildings.filter((b) => b.use === "house" && !b.outline && !b.hidden), counts = new Map<string, number>();
+  for (const b of homes) {
+    const typology = typologyOf(city, b);
+    if (typology) counts.set(typology.id, (counts.get(typology.id) ?? 0) + 1);
+  }
+  for (const typology of new Set(city.definition.typologies.map((t) => t.id)))
+    check("Interiors", "typology " + typology + " lays homes out and the skin finishes them", (counts.get(typology) ?? 0) > 0 && !!homeFinish(typology),
+      (counts.get(typology) ?? 0) + " buildings");
+  human("Interiors", "furniture inside rooms, aligned to walls and in scale; residents in sensible rooms");
+}
+
+function transport(city: City, map: CityMap, project: Society | undefined, check: Add, human: Human): void {
+  const { transport: config } = city.definition;
+  const rails = (kind: string) => lineIndex(map.rails.filter((rail) => rail.kind === kind).map((rail) => rail.points));
+  const onTrack = (kind: string, points: readonly (readonly [number, number])[], reach: number): number =>
+    points.filter((p) => !rails(kind).near([p[0], p[1]], reach)).length;
+  if (config.tram && project) {
+    const { sites } = cityMapLayout(project), line = tramLine(map, [...sites.values()], new WayIndex(simplifiedWays(map), () => true), []);
+    const nodes = [...line?.track.nodes.values() ?? []].map((node) => [node.at[0], node.at[2]] as const);
+    check("Transport", "the tram line runs on the mapped tram tracks", !!line && nodes.length > 1 && onTrack("tram", nodes, 1) === 0,
+      nodes.length + " track points, " + (line?.stops.length ?? 0) + " stops");
+  }
+  if (config.trains) {
+    const trains = passingTrains(map), points = trains.flatMap((train) =>
+      [...Array(41).keys()].map((k) => { const at = train.path.at(k / 40).at; return [at[0], at[2]] as const; }));
+    check("Transport", "trains run through the main station on the mapped rails", trains.length === config.trains.count && onTrack("rail", points, 1.5) === 0,
+      trains.length + " trains");
+    const skin = parseRegistryIndex(registry).entries.find((e) => e.kind === "skin" && e.slug === city.definition.skin);
+    const sets = skin?.kind === "skin" ? skin.transport.train?.trains : undefined;
+    const services = new Set(config.trains.rotations.flat());
+    check("Transport", "every train service has a liveried set in the skin", [...services].every((service) => !!sets?.[service]?.length),
+      [...services].join(", "));
+  }
+  const skin = parseRegistryIndex(registry).entries.find((e) => e.kind === "skin" && e.slug === city.definition.skin);
+  const dressed = skin?.kind === "skin" ? skin.transport : {};
+  check("Transport", "the skin names its trams and buses", (!config.tram || !!dressed.tram) && (!config.bus || !!dressed.bus));
+  const fronts = nightWindowFronts(map).size;
+  check("Look", "the signature night windows front their streets", city.definition.night.windows.length === 0 || fronts > 0, fronts + " buildings");
+  human("Transport", "vehicles in their real liveries and dimensions against photos; trains read clearly in the station");
+}

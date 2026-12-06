@@ -46,10 +46,13 @@ function holds(city: City, { when }: CityTypology, b: MapBuilding): boolean {
   return true;
 }
 
+/** The typology a map building's conditions select, whatever its size. */
+export const typologyOf = (city: City, b: MapBuilding): CityTypology | undefined =>
+  city.definition.typologies.find((typology) => holds(city, typology, b));
+
 /** The typology a map building's home is laid out as, or undefined for one no typology takes or too small for rooms of its own. */
 export function homeTypology(city: City, b: MapBuilding, grid: FootprintGrid): CityTypology | undefined {
-  if (grid.cells < 2 || grid.storeys < 2) return undefined;
-  return city.definition.typologies.find((typology) => holds(city, typology, b));
+  return grid.cells < 2 || grid.storeys < 2 ? undefined : typologyOf(city, b);
 }
 
 const dressed = (base: StreetRoom, extra: Partial<StreetRoom>): StreetRoom => ({ ...base, ...extra });
