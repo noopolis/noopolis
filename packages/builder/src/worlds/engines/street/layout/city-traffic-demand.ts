@@ -225,6 +225,17 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
         policy: "driver-policy",
         anchors: { ...structuredClone(cohort.anchors), [startKey]: [...driverStarts] },
       };
+      // Stagger cloned commuter drivers off tick 0 so none plan before their start gate opens.
+      if (Array.isArray(driverCohort.goals) && driverCohort.goals.length > 0) {
+        const first = driverCohort.goals[0] as Record<string, unknown>;
+        if (first.at === startKey) {
+          first.not_before = { uniform: ["00:08", "00:26"] };
+          for (let gi = 1; gi < driverCohort.goals.length; gi++) {
+            const g = driverCohort.goals[gi] as Record<string, unknown>;
+            if (g.at !== startKey) delete g.not_before;
+          }
+        }
+      }
       if (driverCohort.params && typeof driverCohort.params === "object") {
         delete driverCohort.params.walk_speed;
         delete (driverCohort.params as Record<string, unknown>).speed;
@@ -255,9 +266,9 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
         start: "origin",
         anchors: { origin: [...rushOrigins], stop1: rushDests.slice(0, 12), stop2: rushDests.slice(0, 12) },
         goals: [
-          { at: "origin", not_before: { uniform: ["00:01", "00:15"] } },
-          { at: "stop1", not_before: shiftRange(462, 486, startMinute), by: shiftRange(484, 512, startMinute), early: "20m", stay: { uniform: ["12m", "28m"] }, late: "25m", give_up: "2h" },
-          { at: "stop2", not_before: shiftRange(486, 514, startMinute), by: shiftRange(514, 548, startMinute), early: "20m", stay: { uniform: ["2h", "4h"] }, late: "30m", give_up: "2h" },
+          { at: "origin", not_before: shiftRange(456, 484, startMinute) },
+          { at: "stop1", by: shiftRange(484, 512, startMinute), early: "20m", stay: { uniform: ["12m", "28m"] }, late: "25m", give_up: "2h" },
+          { at: "stop2", by: shiftRange(514, 548, startMinute), early: "20m", stay: { uniform: ["2h", "4h"] }, late: "30m", give_up: "2h" },
           { at: "origin", not_before: shiftRange(960, 1050, startMinute), by: shiftRange(1060, 1140, startMinute), late: "30m", give_up: "2h" },
         ],
       };
@@ -307,7 +318,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
         start: "home",
         anchors: { home: [bestErrand.origin], shop: [bestErrand.shop] },
         goals: [
-          { at: "home", not_before: { uniform: ["00:01", "00:08"] } },
+          { at: "home", not_before: { uniform: ["00:02", "00:10"] } },
           { at: "shop", by: shiftRange(405, 430, startMinute), early: "25m", stay: { uniform: ["4m", "8m"] }, late: "20m", give_up: "2h" },
           { at: "home", not_before: shiftRange(462, 472, startMinute), by: shiftRange(476, 488, startMinute), early: "15m", stay: { uniform: ["20m", "40m"] }, late: "25m", give_up: "2h" },
         ],
@@ -351,10 +362,10 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       start: "depot",
       anchors: { depot: [...depotIds], stop1: stops, stop2: stops, stop3: stops },
       goals: [
-        { at: "depot", not_before: { uniform: ["00:01", "00:10"] } },
+        { at: "depot", not_before: { uniform: ["00:04", "00:16"] } },
         { at: "stop1", by: shiftRange(405, 455, startMinute), early: "25m", stay: { uniform: ["3m", "6m"] }, late: "20m", give_up: "2h" },
-        { at: "stop2", not_before: shiftRange(445, 488, startMinute), by: shiftRange(484, 515, startMinute), early: "20m", stay: { uniform: ["3m", "6m"] }, late: "25m", give_up: "2h" },
-        { at: "stop3", not_before: shiftRange(482, 508, startMinute), by: shiftRange(508, 540, startMinute), early: "20m", stay: { uniform: ["4m", "8m"] }, late: "25m", give_up: "2h" },
+        { at: "stop2", by: shiftRange(484, 515, startMinute), early: "20m", stay: { uniform: ["3m", "6m"] }, late: "25m", give_up: "2h" },
+        { at: "stop3", by: shiftRange(508, 540, startMinute), early: "20m", stay: { uniform: ["4m", "8m"] }, late: "25m", give_up: "2h" },
         { at: "depot", not_before: shiftRange(535, 575, startMinute), by: shiftRange(585, 630, startMinute), stay: { uniform: ["5m", "10m"] }, late: "25m", give_up: "2h" },
       ],
     };
@@ -374,11 +385,11 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       start: "rank",
       anchors: { rank: [...rankIds], fare1: fareTargets, fare2: fareTargets, fare3: fareTargets },
       goals: [
-        { at: "rank", not_before: { uniform: ["00:01", "00:10"] } },
+        { at: "rank", not_before: { uniform: ["00:06", "00:20"] } },
         { at: "fare1", by: shiftRange(415, 465, startMinute), early: "25m", stay: { uniform: ["3m", "6m"] }, late: "20m", give_up: "2h" },
-        { at: "fare2", not_before: shiftRange(460, 492, startMinute), by: shiftRange(488, 520, startMinute), early: "20m", stay: { uniform: ["3m", "6m"] }, late: "25m", give_up: "2h" },
+        { at: "fare2", by: shiftRange(488, 520, startMinute), early: "20m", stay: { uniform: ["3m", "6m"] }, late: "25m", give_up: "2h" },
         { at: "rank", not_before: shiftRange(490, 520, startMinute), by: shiftRange(520, 555, startMinute), early: "15m", stay: { uniform: ["4m", "8m"] }, late: "25m", give_up: "2h" },
-        { at: "fare3", not_before: shiftRange(960, 1050, startMinute), by: shiftRange(1055, 1140, startMinute), stay: { uniform: ["5m", "12m"] }, late: "25m", give_up: "2h" },
+        { at: "fare3", by: shiftRange(1055, 1140, startMinute), stay: { uniform: ["5m", "12m"] }, late: "25m", give_up: "2h" },
       ],
     };
   }

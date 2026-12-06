@@ -2,6 +2,7 @@
 // real OSM traffic signals, pedestrian crossings, shared tram corridors and bike lanes from a baked CityMap.
 // Pure geometry (no DOM, no three.js).
 import type { BehaviorSettings } from "@noopolis/model";
+import { cityMapFiles } from "#city-maps";
 import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { WAY_BRIDGE, WAY_ONEWAY, WAY_TUNNEL } from "./city-map-format.ts";
@@ -11,32 +12,22 @@ import { Pins, WayIndex } from "./city-map-network.ts";
 import { keepJoiningEdges, prunedGraph } from "./city-map-prune.ts";
 import { simplifiedWays, strongNetwork } from "./city-map-simplify.ts";
 import type { City } from "./city-registry.ts";
-import { resolveCityTrafficProfile, type CityTrafficProfile, type DriveSide } from "./city-traffic-config.ts";
+import { resolveCityTrafficProfile, type DriveSide } from "./city-traffic-config.ts";
 import {
   chordOnCarriageway, EMPTY_STOP_OBSTACLES, mainRoadComponent, polePointClear, sweptLaneClearDirs, type CityStopObstacles,
 } from "./city-traffic-clearance.ts";
+import {
+  unpackBakedTraffic, type CityRoadTrafficPlan, type TrafficCrossingSpec,
+  type TrafficRoadLink, type TrafficRoadNode, type TrafficSignalSpec,
+} from "./city-traffic-codec.ts";
 import { extractTrafficPlaces, type TrafficPlace, type TrafficPlaceKind } from "./city-traffic-places.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
-export { mainRoadComponent, type TrafficPlace, type TrafficPlaceKind };
-
-export interface TrafficRoadNode { readonly index: number; readonly at: Point3; readonly heading: number }
-export interface TrafficRoadLink {
-  readonly from: number; readonly to: number; readonly section: string;
-  readonly classes: readonly string[]; readonly lanes: number; readonly oneway: boolean;
-}
-export interface TrafficSignalSpec {
-  readonly id: string; readonly node: number; readonly at: Point3; readonly poleAt: Point3;
-  readonly heading: number; readonly cycleTicks: number; readonly openTicks: number; readonly offsetTicks: number;
-}
-export interface TrafficCrossingSpec { readonly node: number; readonly at: Point3 }
-export interface CityRoadTrafficPlan {
-  readonly cityId: string; readonly profile: CityTrafficProfile;
-  readonly nodes: readonly TrafficRoadNode[]; readonly links: readonly TrafficRoadLink[];
-  readonly parking: readonly TrafficPlace[]; readonly depots: readonly TrafficPlace[]; readonly taxiRanks: readonly TrafficPlace[];
-  readonly signals: readonly TrafficSignalSpec[]; readonly crossings: readonly TrafficCrossingSpec[];
-  readonly bikeLinks: readonly [Point3, Point3][]; readonly tramOnlyLinks: readonly [Point3, Point3][];
-}
+export {
+  mainRoadComponent,
+  type CityRoadTrafficPlan, type TrafficCrossingSpec, type TrafficPlace, type TrafficPlaceKind,
+  type TrafficRoadLink, type TrafficRoadNode, type TrafficSignalSpec,
+};
 
 const CAR_ROAD_KINDS = new Set(["main", "street"]);
 
@@ -51,14 +42,8 @@ const sameClasses = (a: readonly string[], b: readonly string[]): boolean =>
 
 // Collapses non-adjacent straight degree-2 pass-through nodes only when the resulting chord clears all buildings.
 function simplifyRoadGraph(
-  rawNodes: readonly TrafficRoadNode[],
-  rawLinks: readonly TrafficRoadLink[],
-  pinnedKeys: ReadonlySet<string>,
-  map: CityMap,
-  stops: CityStopObstacles,
-  driveSide: DriveSide,
-  scale: number,
-  failedChords: Set<string>,
+  rawNodes: readonly TrafficRoadNode[], rawLinks: readonly TrafficRoadLink[], pinnedKeys: ReadonlySet<string>,
+  map: CityMap, stops: CityStopObstacles, driveSide: DriveSide, scale: number, failedChords: Set<string>,
 ): { nodes: TrafficRoadNode[]; links: TrafficRoadLink[] } {
   const outAdj: TrafficRoadLink[][] = rawNodes.map(() => []);
   const inAdj: TrafficRoadLink[][] = rawNodes.map(() => []);
@@ -133,28 +118,35 @@ function simplifyRoadGraph(
 
 const planCache = new WeakMap<CityMap, Map<string, CityRoadTrafficPlan | null>>();
 
-/** Builds (and caches) a compact road traffic plan for a real city from its baked CityMap and City config. */
+/** Builds (and caches) a compact road traffic plan, preferring the city's baked `traffic.json` when valid. */
 export function buildCityRoadTrafficPlan(
-  map: CityMap,
-  city: City,
-  behavior: BehaviorSettings | undefined,
-  societyAnchorPoints: readonly Point2[] = [],
-  stops: CityStopObstacles = EMPTY_STOP_OBSTACLES,
-  scale = 0.72,
+  map: CityMap, city: City, behavior: BehaviorSettings | undefined,
+  societyAnchorPoints: readonly Point2[] = [], stops: CityStopObstacles = EMPTY_STOP_OBSTACLES, scale = 0.72,
 ): CityRoadTrafficPlan | null {
   const profile = resolveCityTrafficProfile(city.id, behavior);
   if (!profile) return null;
-
   const cacheKey = `${profile.carShare}|${profile.speedKmh}|${societyAnchorPoints.length}|${stops.boxes.length}|${stops.waits.length}|${Math.round(scale * 100)}`;
   let byKey = planCache.get(map);
   if (!byKey) planCache.set(map, (byKey = new Map()));
   if (byKey.has(cacheKey)) return byKey.get(cacheKey) ?? null;
+  const fromBake = unpackBakedTraffic(cityMapFiles(city.id)?.traffic, map, city.id, profile, stops, scale);
+  const plan = fromBake ?? computeCityRoadTrafficPlan(map, city, behavior, societyAnchorPoints, stops, scale);
+  byKey.set(cacheKey, plan);
+  return plan;
+}
 
-  // Filter drivable ways to swept-lane-clear directed edges (2.0u upfront scan + exact 0.5u post-prune check)
-  // and take the largest strongly connected clear component before placing parking, depots, and taxi ranks.
+/** Computes a fresh road traffic plan from `map` and `stops` (used by `city-traffic-bake.ts` and unbaked fallback). */
+export function computeCityRoadTrafficPlan(
+  map: CityMap, city: City, behavior: BehaviorSettings | undefined,
+  societyAnchorPoints: readonly Point2[] = [], stops: CityStopObstacles = EMPTY_STOP_OBSTACLES, scale = 0.72,
+): CityRoadTrafficPlan | null {
+  const profile = resolveCityTrafficProfile(city.id, behavior);
+  if (!profile) return null;
+
+  // Filter drivable ways to swept-lane-clear directed edges and take the largest strongly connected component.
   const ways = simplifiedWays(map, 0.25);
   const strong = strongNetwork(ways, (way) => CAR_ROAD_KINDS.has(way.kind) && !(way.flags & WAY_TUNNEL));
-  if (!strong.size) { byKey.set(cacheKey, null); return null; }
+  if (!strong.size) return null;
 
   const nodeIdByKey = new Map<string, number>();
   const keyOfNode = (p: Point2): number => {
@@ -179,7 +171,7 @@ export function buildCityRoadTrafficPlan(
     }
   }
   const clearScc = mainRoadComponent(clearLinks, nodeIdByKey.size);
-  if (!clearScc.size) { byKey.set(cacheKey, null); return null; }
+  if (!clearScc.size) return null;
 
   const clearWaySet = new Set<number>(), clearSegSet = new Set<string>(), clearDirSet = new Set<string>();
   for (const seg of clearSegs) {
@@ -221,11 +213,7 @@ export function buildCityRoadTrafficPlan(
     }
   }
 
-  const terminals: Point3[] = [
-    ...parking.map((p) => atRoad(p.at)),
-    ...depots.map((d) => atRoad(d.at)),
-    ...taxiRanks.map((r) => atRoad(r.at)),
-  ];
+  const terminals: Point3[] = [...parking.map((p) => atRoad(p.at)), ...depots.map((d) => atRoad(d.at)), ...taxiRanks.map((r) => atRoad(r.at))];
   const preferArterial = city.definition.traffic?.preferArterial ?? fullRoad.nodes.size > 1500;
   const edgeWeight = preferArterial
     ? (edge: { readonly surface: string; readonly length: number }): number => (edge.surface === "main" ? edge.length : edge.length * 1.35)
@@ -245,7 +233,7 @@ export function buildCityRoadTrafficPlan(
     }
     pruned = prunedGraph(fullRoad, keepJoiningEdges(fullRoad, [...terminals, ...extra], edgeWeight));
   }
-  if (!pruned.edges.length) { byKey.set(cacheKey, null); return null; }
+  if (!pruned.edges.length) return null;
 
   const rawIndex = new Map<string, number>(), rawNodes: TrafficRoadNode[] = [];
   for (const node of pruned.nodes.values()) {
@@ -391,9 +379,5 @@ export function buildCityRoadTrafficPlan(
     if (tramOnlyLinks.length >= 2) break;
   }
 
-  const plan: CityRoadTrafficPlan = {
-    cityId: city.id, profile, nodes, links, parking, depots, taxiRanks, signals, crossings, bikeLinks, tramOnlyLinks,
-  };
-  byKey.set(cacheKey, plan);
-  return plan;
+  return { cityId: city.id, profile, nodes, links, parking, depots, taxiRanks, signals, crossings, bikeLinks, tramOnlyLinks };
 }

@@ -12,15 +12,10 @@ import { collectCityStopObstacles, sweptLaneClear, sweptLaneClearDirs, type Stop
 import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-export interface SessionTrafficRoadMeta {
-  readonly nodes: string; readonly links: string;
-  readonly signalNodes?: Readonly<Record<number, number>> | undefined;
-}
-
+export interface SessionTrafficRoadMeta { readonly nodes: string; readonly links: string; readonly signalNodes?: Readonly<Record<number, number>> | undefined }
 export interface SessionTrafficPlaceMeta {
   readonly id: string; readonly label: string; readonly kind: TrafficPlace["kind"];
-  readonly at: [number, number, number]; readonly capacity: number;
-  readonly spots: readonly [number, number, number, number][];
+  readonly at: [number, number, number]; readonly capacity: number; readonly spots: readonly [number, number, number, number][];
 }
 
 export interface SessionTrafficSignalMeta {
@@ -373,11 +368,13 @@ export function installCityRoadTraffic(
       for (const idx of mainRoadNodes) {
         const rp = nav.nodes![idx];
         const d2 = rp ? (rp[0]! - px) ** 2 + (rp[2]! - pz) ** 2 : Infinity;
-        if (d2 < 36 * 36) near.push({ idx, d2, x: rp![0]!, z: rp![2]! });
+        if (d2 < 45 * 45) near.push({ idx, d2, x: rp![0]!, z: rp![2]! });
       }
       near.sort((a, b) => a.d2 - b.d2);
       rNode = null;
       for (let i = 0; i < near.length && i < 6; i++) {
+        const [cFwd, cRev] = sweptLaneClearDirs(map, stopObstacles, px, pz, near[i]!.x, near[i]!.z, true, plan.profile.driveSide, residentScale, 1.5);
+        if (!cFwd || !cRev) continue;
         const [fwd, rev] = sweptLaneClearDirs(map, stopObstacles, px, pz, near[i]!.x, near[i]!.z, true, plan.profile.driveSide, residentScale, 0.5);
         if (fwd && rev) { rNode = near[i]!.idx; break; }
       }

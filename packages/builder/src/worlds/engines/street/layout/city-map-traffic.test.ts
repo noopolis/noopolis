@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "vitest";
 import { insideRing } from "@noopolis/model";
+import { cityMapFiles } from "#city-maps";
 import { cityMap } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
 import { buildCityRoadTrafficPlan } from "./city-map-traffic.ts";
@@ -11,8 +12,18 @@ import { cityDriveSide } from "./city-traffic-config.ts";
 describe("city-map-traffic", () => {
   for (const cityId of ["amsterdam", "berlin", "paris", "tokyo", "florence"] as const) {
     it(`extracts a strongly connected road network, parking, signals and crossings for ${cityId}`, () => {
-      const plan = buildCityRoadTrafficPlan(cityMap(cityId), cityById(cityId), undefined);
+      const map = cityMap(cityId);
+      const city = cityById(cityId);
+      const baked = cityMapFiles(cityId)?.traffic;
+      assert.ok(baked, `${cityId} has baked traffic.json`);
+      assert.equal(baked.buildings, map.buildings.length);
+      assert.equal(baked.ways, map.ways.length);
+      const t0 = performance.now();
+      const plan = buildCityRoadTrafficPlan(map, city, undefined);
+      const elapsedMs = performance.now() - t0;
       assert.ok(plan, `${cityId} produces a road traffic plan`);
+      assert.strictEqual(plan.links, baked.links, `${cityId} reuses baked traffic.json directly`);
+      assert.ok(elapsedMs < 50, `${cityId} loads baked traffic plan quickly (${elapsedMs.toFixed(1)} ms)`);
       assert.ok(plan.nodes.length >= 200 && plan.nodes.length <= 1200, `${cityId} road nodes compact: ${plan.nodes.length}`);
       assert.ok(plan.links.length >= 250 && plan.links.length <= 1800, `${cityId} road links compact: ${plan.links.length}`);
       assert.ok(plan.parking.length >= 8, `${cityId} has parking places`);
@@ -24,7 +35,6 @@ describe("city-map-traffic", () => {
       if (cityId === "tokyo") assert.equal(plan.profile.driveSide, "left");
       else assert.equal(plan.profile.driveSide, "right");
 
-      const map = cityMap(cityId);
       const clearance = stopClearanceIndex(map);
       for (const link of plan.links) {
         const a = plan.nodes[link.from]!.at, b = plan.nodes[link.to]!.at;
