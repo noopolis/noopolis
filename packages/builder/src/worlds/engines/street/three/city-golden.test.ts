@@ -1,0 +1,130 @@
+// Amsterdam on the generic real-city pipeline is the Amsterdam it was: digests of the baked map, the decoded map, the
+// reference society's layout and floors, its scene, its compiled session and the backdrop's tiles, taken on main
+// before the pipeline was made generic. A change here is a change to what Amsterdam looks like or how it runs; run
+// with NOOPOLIS_PRINT_GOLDEN=1 to print the new values, and only take them with screenshots that show why.
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { validateSociety } from "@noopolis/model";
+import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { prepareSession } from "../../../../simulation/live/index.ts";
+import type { Backdrop } from "../../../shared/three/city-mesh.ts";
+import { amsterdamMap } from "../layout/amsterdam-map-data.ts";
+import { amsterdamMapLayout, amsterdamMapLayoutParts } from "../layout/amsterdam-map-layout.ts";
+import { amsterdamMapScene } from "../layout/amsterdam-map-scene.ts";
+import { passingTrains } from "../layout/amsterdam-map-trains.ts";
+import { amsterdamBackdrop } from "./amsterdam-backdrop.ts";
+import { trainShedBodies } from "./amsterdam-train-sheds.ts";
+
+const MAP_FILE = new URL("../layout/amsterdam-map.json", import.meta.url);
+const SETTLED_FILE = new URL("../layout/amsterdam-map-settled.json", import.meta.url);
+
+// Measured on main at b6dff5f.
+const GOLDEN: Record<string, string | number> = {
+  mapFile: "8a60d0478373efb3",
+  settledFile: "0d69bf51cc5a964f",
+  buildings: 17292,
+  hidden: 12,
+  decoded: "0e22d3d368eb652d",
+  layoutParts: "95bbe5b076c2e723",
+  finishes: "e9cc0c6ae6a375e1",
+  floors: "5bb919c707a714a6",
+  sceneFaces: 21523,
+  scene: "422046bbcdc6f786",
+  trains: "57c84a2de0f0ab15",
+  sessionBytes: 1055424,
+  session: "9fedf2372287e114",
+  tiles: 920,
+  tileVertices: 4511196,
+  tileHash: "73bb372dcf766205",
+  sheds: "8cb1c379efa199e8",
+};
+
+// A value as one string: typed arrays by their bytes, maps and sets as lists, functions left out. Values here hold
+// no cycles (a scene's graph and sites are digested through their plain parts).
+function hash(value: unknown): string {
+  const sha = createHash("sha256");
+  sha.update(JSON.stringify(value, (_key, v: unknown) => {
+    if (ArrayBuffer.isView(v)) {
+      sha.update(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
+      return "#" + v.byteLength;
+    }
+    if (v instanceof Map) return [...v];
+    if (v instanceof Set) return [...v];
+    return typeof v === "function" ? undefined : v;
+  }));
+  return sha.digest("hex").slice(0, 16);
+}
+const fileHash = (url: URL): string => createHash("sha256").update(readFileSync(url)).digest("hex").slice(0, 16);
+
+// Every tile of every level, built in order.
+function tileDigest(backdrop: Backdrop): { tiles: number; vertices: number; hash: string } {
+  const { tiles } = backdrop, parts: unknown[] = [];
+  let count = 0, vertices = 0;
+  while (tiles.prepare && !tiles.prepare());
+  for (const level of tiles.levels)
+    for (let row = 0; row < Math.ceil(tiles.depth / level.size); row++)
+      for (let column = 0; column < Math.ceil(tiles.width / level.size); column++) {
+        const box = level.box(column, row);
+        if (!box) continue;
+        const tile = level.build(column, row);
+        count++;
+        vertices += tile.flats.length / 6;
+        parts.push(hash([box, tile.flats, tile.facades ?? [], tile.ground ?? [], tile.layers ?? [], [...tile.spans ?? []]]));
+      }
+  return { tiles: count, vertices, hash: hash(parts) };
+}
+
+describe("Amsterdam golden", () => {
+  const project = validateSociety(amsterdamSociety());
+  const map = amsterdamMap();
+  const measured: Record<string, string | number> = {};
+  const check = (key: string, value: string | number): void => {
+    measured[key] = value;
+    if (process.env["NOOPOLIS_PRINT_GOLDEN"]) return;
+    expect(value, key).toBe(GOLDEN[key]);
+  };
+
+  it("bakes the same map bytes and settlement", () => {
+    check("mapFile", fileHash(MAP_FILE));
+    check("settledFile", fileHash(SETTLED_FILE));
+  });
+
+  it("decodes the same map", () => {
+    check("buildings", map.buildings.length);
+    check("hidden", map.buildings.filter((b) => b.hidden).length);
+    check("decoded", hash({ ...map, buildingsNear: undefined }));
+  });
+
+  it("lays the reference society out on the same sites, doors, networks and floors", () => {
+    check("layoutParts", hash(structuredClone([...amsterdamMapLayoutParts(project)])));
+    const { placed } = amsterdamMapLayout(project);
+    check("finishes", hash(placed.map(({ site, finish }) => [site.place.id, finish ?? null])));
+    check("floors", hash(placed.map(({ site, footprint }) => [site.place.id, footprint?.floors() ?? null])));
+  });
+
+  it("draws the same scene", () => {
+    const scene = amsterdamMapScene(project, true, true);
+    check("sceneFaces", scene.mesh.faces.length);
+    check("scene", hash({ faces: scene.mesh.faces, buildings: [...scene.buildings.values()].map((b) => [b.id, b.x, b.z, b.entrance, b.anchor, b.shell]),
+      districts: [...scene.districts.values()].map((d) => [d.id, d.name, d.bounds]), landmarks: scene.landmarks, scenery: scene.scenery }));
+    check("trains", hash(passingTrains(map)));
+  });
+
+  it("compiles the same session", () => {
+    const prepared = prepareSession(project);
+    check("sessionBytes", prepared.key?.length ?? 0);
+    check("session", hash(prepared.key ?? prepared.error));
+  });
+
+  it("builds the same backdrop tiles and train sheds", () => {
+    const { mapSkip } = amsterdamMapScene(project, false, false);
+    const digest = tileDigest(amsterdamBackdrop(map, mapSkip ?? new Set()));
+    check("tiles", digest.tiles);
+    check("tileVertices", digest.vertices);
+    check("tileHash", digest.hash);
+    check("sheds", hash(trainShedBodies(map)));
+    const out = process.env["NOOPOLIS_PRINT_GOLDEN"];
+    if (out) writeFileSync(out, JSON.stringify(measured, null, 2) + "\n");
+  });
+}, 600_000);
