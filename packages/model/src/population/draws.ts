@@ -15,6 +15,11 @@ export interface DrawnMemberTraits {
   usePlanner?: boolean;
 }
 
+export interface PreparedCategory {
+  readonly category: TraitCategory;
+  readonly defaultShares: Readonly<Record<string, number>>;
+}
+
 function orderCategories(categories: readonly TraitCategory[]): TraitCategory[] {
   const byId = new Map(categories.map((c) => [c.id, c]));
   const ordered: TraitCategory[] = [];
@@ -32,7 +37,16 @@ function orderCategories(categories: readonly TraitCategory[]): TraitCategory[] 
   return ordered;
 }
 
-function sharesFor(category: TraitCategory, group: ResolvedLeafGroup, drawn: Readonly<Record<string, string[]>>): Record<string, number> {
+/** Topologically orders categories and caches default share maps once per compilation. */
+export function prepareTraitCategories(categories: readonly TraitCategory[]): readonly PreparedCategory[] {
+  return orderCategories(categories).map((category) => ({
+    category,
+    defaultShares: Object.fromEntries(category.values.map((v) => [v.id, v.share])),
+  }));
+}
+
+function sharesFor(entry: PreparedCategory, group: ResolvedLeafGroup, drawn: Readonly<Record<string, string[]>>): Readonly<Record<string, number>> {
+  const { category } = entry;
   const override = group.traits[category.id];
   if (override) return override;
   if (category.given) {
@@ -40,7 +54,7 @@ function sharesFor(category: TraitCategory, group: ResolvedLeafGroup, drawn: Rea
     const row = parentChoice ? category.given.shares[parentChoice] : undefined;
     if (row) return row;
   }
-  return Object.fromEntries(category.values.map((v) => [v.id, v.share]));
+  return entry.defaultShares;
 }
 
 function pickOne(category: TraitCategory, shares: Readonly<Record<string, number>>, unit: number): TraitValue | undefined {
@@ -56,17 +70,14 @@ function pickOne(category: TraitCategory, shares: Readonly<Record<string, number
 }
 
 /**
- * Draws every trait category for member `index` of leaf `group` under `seed`.
- * Stream keys: `SHA-256(seed : "trait" : groupId : index : categoryId)` for pick="one",
- * and `SHA-256(seed : "trait" : groupId : index : categoryId/valueId)` for pick="some".
+ * Draws every trait category for member `index` of leaf `group` under `seed` using pre-ordered categories.
  */
-export function drawMemberTraits(
-  settings: PopulationSettings,
+export function drawMemberTraitsPrepared(
+  prepared: readonly PreparedCategory[],
   group: ResolvedLeafGroup,
   index: number,
   seed: string,
 ): DrawnMemberTraits {
-  const ordered = orderCategories(settings.categories ?? []);
   const values: Record<string, string[]> = {};
   const likes: Record<string, number> = {};
   const modes: Record<string, number> = {};
@@ -76,17 +87,22 @@ export function drawMemberTraits(
   let usePlanner: boolean | undefined;
 
   const applyValue = (val: TraitValue): void => {
-    for (const [kind, bonus] of Object.entries(val.likes ?? {})) likes[kind] = (likes[kind] ?? 0) + bonus;
+    if (val.likes) {
+      for (const [kind, bonus] of Object.entries(val.likes)) likes[kind] = (likes[kind] ?? 0) + bonus;
+    }
     if (val.crowdAversion !== undefined) crowdAversion += val.crowdAversion;
     if (val.walkSpeedMultiplier !== undefined) walkSpeedMultiplier *= val.walkSpeedMultiplier;
     if (val.marginMinutes !== undefined) marginMinutes = (marginMinutes ?? 0) + val.marginMinutes;
-    for (const [mode, pref] of Object.entries(val.modes ?? {})) modes[mode] = pref;
+    if (val.modes) {
+      for (const [mode, pref] of Object.entries(val.modes)) modes[mode] = pref;
+    }
     if (val.usePlanner !== undefined) usePlanner = val.usePlanner;
   };
 
-  const prefix = `${seed.trim()}:trait:${group.id}:${index}`;
-  for (const category of ordered) {
-    const shares = sharesFor(category, group, values);
+  const prefix = `${seed}:trait:${group.id}:${index}`;
+  for (const entry of prepared) {
+    const { category } = entry;
+    const shares = sharesFor(entry, group, values);
     if (category.pick === "one") {
       const chosen = pickOne(category, shares, drawUnitForStream(`${prefix}:${category.id}`));
       if (chosen) {
@@ -114,4 +130,18 @@ export function drawMemberTraits(
     modes,
     ...(usePlanner !== undefined ? { usePlanner } : {}),
   };
+}
+
+/**
+ * Draws every trait category for member `index` of leaf `group` under `seed`.
+ * Stream keys: `SHA-256(seed : "trait" : groupId : index : categoryId)` for pick="one",
+ * and `SHA-256(seed : "trait" : groupId : index : categoryId/valueId)` for pick="some".
+ */
+export function drawMemberTraits(
+  settings: PopulationSettings,
+  group: ResolvedLeafGroup,
+  index: number,
+  seed: string,
+): DrawnMemberTraits {
+  return drawMemberTraitsPrepared(prepareTraitCategories(settings.categories ?? []), group, index, seed.trim());
 }
