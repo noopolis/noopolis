@@ -301,7 +301,10 @@ test("the camera follows a real commute from indoors onto a bus, and can follow 
   await frame(page, first);
   await find(person.name, false);
   assert.equal(await pane.getAttribute("data-following"), person.id);
-  assert.ok(await pane.getAttribute("data-cutaway"), "the camera opens the rider's home floor");
+  assert.equal(await pane.getAttribute("data-cutaway"), "", "following indoors keeps the outside view until opened");
+  const insideHint = pane.getByRole("button", { name: person.name + " is inside: show interior", exact: true });
+  await insideHint.click();
+  assert.ok(await pane.getAttribute("data-cutaway"), "clicking the hint opens the rider's home floor");
   assert.equal(await pane.locator(".city-resident .avatar, .city-resident canvas").count(), 0);
   const awake = await position();
   const night = { ...first, daylight: { minute: 1380, phase: "night", light: .16 } };
@@ -321,6 +324,8 @@ test("the camera follows a real commute from indoors onto a bus, and can follow 
   await keep(page, "follow-bus-passenger");
   const arrived = must(day.find(f => f.tick > trip.tick && f.agents.some(a => a.id === person.id && a.place)));
   await frame(page, arrived);
+  assert.equal(await pane.getAttribute("data-cutaway"), "", "arriving indoors keeps the outside view until opened");
+  await insideHint.click();
   assert.ok(await pane.getAttribute("data-cutaway"), "the same agent is now inside the destination");
   await keep(page, "follow-agent-inside");
   await find("Bus 1", true);
