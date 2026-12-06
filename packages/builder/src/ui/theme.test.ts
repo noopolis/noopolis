@@ -22,6 +22,7 @@ function stubEnv(): { dataset: Record<string, string | undefined>; meta: { conte
     value: {
       documentElement: { dataset },
       querySelector: () => ({ setAttribute: (_: string, v: string) => { meta.content = v; } }),
+      querySelectorAll: () => [],
     },
   });
   return { dataset, meta, store };

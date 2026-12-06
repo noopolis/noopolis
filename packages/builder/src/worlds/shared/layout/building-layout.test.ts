@@ -36,11 +36,14 @@ test("saved summit societies have real delegation rooms even after renaming", ()
   ];
   for (const [forum, delegates, people] of forums) {
     const s = summitWorld(forum);
-    delete s.sceneRenderer;
     for (const g of s.teams) delete g.summitRole;
     s.name = "Forum";
     s.id = "saved-copy";
     assert.equal(sceneKind(s), "summit");
+    // Without an explicit skin, sceneKind never guesses summit from team contents (b75f3a1).
+    const plain = { ...s };
+    delete plain.sceneRenderer;
+    assert.equal(sceneKind(plain), "hierarchy");
     const b = buildingLayout(s);
     assert.equal(b.rooms.length, delegates);
     assert.equal(b.rooms.flatMap((r) => r.people).length, people);

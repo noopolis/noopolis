@@ -42,6 +42,7 @@ test("each section joins the next lane at its marked stop, including the lap sea
   for (const [skin, scene] of [["metropolis", metropolisScene], ["city", neighborhoodScene]] as const) {
     const project = canalMetropolis(1);
     project.sceneRenderer = skin;
+    project.worldLayout = skin;
     const city = scene(project), router = createStreetRouter(city);
     const input = sessionInput(projectFiles(project)), world: World = parse(input.world);
     const loop = need(router.busLines[0]), line = need(world.services[loop.id]);

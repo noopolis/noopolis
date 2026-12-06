@@ -16,11 +16,19 @@ test("every civic place kind has a name and a model in every street skin", () =>
     }
 });
 
-test("each street skin draws its civic kinds in models of its own", () => {
+test("each street skin gives every civic kind a distinct model, and the three architectural families share no model", () => {
   for (const skin of streetSkins) {
     const models = civicPlaceKindIds.map((kind) => skin.places[kind]?.model);
     assert.equal(new Set(models).size, civicPlaceKindIds.length, skin.id + " gives every kind its own model");
-    for (const other of streetSkins)
+  }
+  const families = ["city", "metropolis", "roman-empire"].map((id) => {
+    const skin = streetSkins.find((entry) => entry.id === id);
+    assert.ok(skin, id + " skin exists");
+    return skin;
+  });
+  for (const skin of families) {
+    const models = civicPlaceKindIds.map((kind) => skin.places[kind]?.model);
+    for (const other of families)
       if (other !== skin) assert.ok(models.every((model) => !civicPlaceKindIds.some((kind) => other.places[kind]?.model === model)),
         skin.id + " and " + other.id + " share no model");
   }
