@@ -240,4 +240,69 @@ export const CITY_TIMETABLES: Readonly<Record<string, readonly CityLineTimetable
       speedKmh: 15, capacity: 75, vehicleModel: "bus",
     },
   ],
+  florence: [
+    // GEST Tramvia Sirio lines serving Firenze Santa Maria Novella, Fortezza, Lavagnini and Belfiore
+    {
+      osmRoutes: ["tram"], ref: "T1", id: "t1", name: "Tramvia T1 Leonardo", mode: "tram",
+      colour: "#254395", operator: "GEST",
+      headway: { peak: 4, offPeak: 6, night: 15 }, dwellSeconds: 20, hours: { from: "05:00", to: "00:30" },
+      speedKmh: 20, capacity: 200, vehicleModel: "sirio-tram",
+    },
+    {
+      osmRoutes: ["tram"], ref: "T2", id: "t2", name: "Tramvia T2 Vespucci", mode: "tram",
+      colour: "#5D3988", operator: "GEST",
+      headway: { peak: 4.5, offPeak: 6, night: 15 }, dwellSeconds: 20, hours: { from: "05:00", to: "00:30" },
+      speedKmh: 20, capacity: 200, vehicleModel: "sirio-tram",
+    },
+    // Autolinee Toscane electric minibuses (Linee C) threading the historic ZTL centre and Oltrarno
+    {
+      osmRoutes: ["bus"], ref: "C1", id: "bus-c1", name: "Linea C1", mode: "bus",
+      colour: "#838381", operator: "Autolinee Toscane",
+      headway: { peak: 10, offPeak: 12 }, dwellSeconds: 18, hours: { from: "06:30", to: "20:30" },
+      speedKmh: 14, capacity: 50, vehicleModel: "at-minibus",
+    },
+    {
+      osmRoutes: ["bus"], ref: "C2", id: "bus-c2", name: "Linea C2", mode: "bus",
+      colour: "#C9C77C", operator: "Autolinee Toscane",
+      headway: { peak: 10, offPeak: 12 }, dwellSeconds: 18, hours: { from: "06:30", to: "20:30" },
+      speedKmh: 14, capacity: 50, vehicleModel: "at-minibus",
+    },
+    {
+      osmRoutes: ["bus"], ref: "C3", id: "bus-c3", name: "Linea C3", mode: "bus",
+      colour: "#943F17", operator: "Autolinee Toscane",
+      headway: { peak: 12, offPeak: 15 }, dwellSeconds: 18, hours: { from: "06:45", to: "20:30" },
+      speedKmh: 14, capacity: 50, vehicleModel: "at-minibus",
+    },
+    {
+      osmRoutes: ["bus"], ref: "C4", id: "bus-c4", name: "Linea C4", mode: "bus",
+      colour: "#EC6508", operator: "Autolinee Toscane",
+      headway: { peak: 12, offPeak: 15 }, dwellSeconds: 18, hours: { from: "06:45", to: "20:30" },
+      speedKmh: 14, capacity: 50, vehicleModel: "at-minibus",
+    },
+    // Autolinee Toscane main urban bus lines linking SMN, San Marco, Duomo, Santa Croce and Oltrarno
+    {
+      osmRoutes: ["bus"], ref: "6", id: "bus-6", name: "Linea 6", mode: "bus",
+      colour: "#D70E2D", operator: "Autolinee Toscane",
+      headway: { peak: 8, offPeak: 10 }, dwellSeconds: 20, hours: { from: "05:30", to: "00:30" },
+      speedKmh: 16, capacity: 75, vehicleModel: "at-bus",
+    },
+    {
+      osmRoutes: ["bus"], ref: "11", id: "bus-11", name: "Linea 11", mode: "bus",
+      colour: "#FFD709", operator: "Autolinee Toscane",
+      headway: { peak: 10, offPeak: 12 }, dwellSeconds: 20, hours: { from: "05:30", to: "00:30" },
+      speedKmh: 16, capacity: 75, vehicleModel: "at-bus",
+    },
+    {
+      osmRoutes: ["bus"], ref: "14", id: "bus-14", name: "Linea 14", mode: "bus",
+      colour: "#515C2D", operator: "Autolinee Toscane",
+      headway: { peak: 8, offPeak: 10 }, dwellSeconds: 20, hours: { from: "05:30", to: "00:30" },
+      speedKmh: 16, capacity: 75, vehicleModel: "at-bus",
+    },
+    {
+      osmRoutes: ["bus"], ref: "23", id: "bus-23", name: "Linea 23", mode: "bus",
+      colour: "#CED956", operator: "Autolinee Toscane",
+      headway: { peak: 7, offPeak: 10 }, dwellSeconds: 20, hours: { from: "05:30", to: "00:30" },
+      speedKmh: 16, capacity: 85, vehicleModel: "at-bus",
+    },
+  ],
 };

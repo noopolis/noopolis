@@ -119,7 +119,211 @@
         ["sprinter", "high-speed", "intercity", "sprinter"],
         ["high-speed", "sprinter", "intercity", "high-speed"]
       ]
-    }
+    },
+    "lines": [
+      {
+        "id": "t1",
+        "name": "Tramvia T1 Leonardo",
+        "ref": "T1",
+        "mode": "tram",
+        "colour": "#254395",
+        "operator": "GEST",
+        "headway": {
+          "peak": 4,
+          "offPeak": 6,
+          "night": 15
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:00",
+          "to": "00:30"
+        },
+        "speedKmh": 20,
+        "vehicleModel": "sirio-tram",
+        "capacity": 200
+      },
+      {
+        "id": "t2",
+        "name": "Tramvia T2 Vespucci",
+        "ref": "T2",
+        "mode": "tram",
+        "colour": "#5D3988",
+        "operator": "GEST",
+        "headway": {
+          "peak": 4.5,
+          "offPeak": 6,
+          "night": 15
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:00",
+          "to": "00:30"
+        },
+        "speedKmh": 20,
+        "vehicleModel": "sirio-tram",
+        "capacity": 200
+      },
+      {
+        "id": "bus-c1",
+        "name": "Linea C1",
+        "ref": "C1",
+        "mode": "bus",
+        "colour": "#838381",
+        "operator": "Autolinee Toscane",
+        "headway": {
+          "peak": 10,
+          "offPeak": 12
+        },
+        "dwellSeconds": 18,
+        "hours": {
+          "from": "06:30",
+          "to": "20:30"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "at-minibus",
+        "capacity": 50
+      },
+      {
+        "id": "bus-c2",
+        "name": "Linea C2",
+        "ref": "C2",
+        "mode": "bus",
+        "colour": "#C9C77C",
+        "operator": "Autolinee Toscane",
+        "headway": {
+          "peak": 10,
+          "offPeak": 12
+        },
+        "dwellSeconds": 18,
+        "hours": {
+          "from": "06:30",
+          "to": "20:30"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "at-minibus",
+        "capacity": 50
+      },
+      {
+        "id": "bus-c3",
+        "name": "Linea C3",
+        "ref": "C3",
+        "mode": "bus",
+        "colour": "#943F17",
+        "operator": "Autolinee Toscane",
+        "headway": {
+          "peak": 12,
+          "offPeak": 15
+        },
+        "dwellSeconds": 18,
+        "hours": {
+          "from": "06:45",
+          "to": "20:30"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "at-minibus",
+        "capacity": 50
+      },
+      {
+        "id": "bus-c4",
+        "name": "Linea C4",
+        "ref": "C4",
+        "mode": "bus",
+        "colour": "#EC6508",
+        "operator": "Autolinee Toscane",
+        "headway": {
+          "peak": 12,
+          "offPeak": 15
+        },
+        "dwellSeconds": 18,
+        "hours": {
+          "from": "06:45",
+          "to": "20:30"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "at-minibus",
+        "capacity": 50
+      },
+      {
+        "id": "bus-6",
+        "name": "Linea 6",
+        "ref": "6",
+        "mode": "bus",
+        "colour": "#D70E2D",
+        "operator": "Autolinee Toscane",
+        "headway": {
+          "peak": 8,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "00:30"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "at-bus",
+        "capacity": 75
+      },
+      {
+        "id": "bus-11",
+        "name": "Linea 11",
+        "ref": "11",
+        "mode": "bus",
+        "colour": "#FFD709",
+        "operator": "Autolinee Toscane",
+        "headway": {
+          "peak": 10,
+          "offPeak": 12
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "00:30"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "at-bus",
+        "capacity": 75
+      },
+      {
+        "id": "bus-14",
+        "name": "Linea 14",
+        "ref": "14",
+        "mode": "bus",
+        "colour": "#515C2D",
+        "operator": "Autolinee Toscane",
+        "headway": {
+          "peak": 8,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "00:30"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "at-bus",
+        "capacity": 75
+      },
+      {
+        "id": "bus-23",
+        "name": "Linea 23",
+        "ref": "23",
+        "mode": "bus",
+        "colour": "#CED956",
+        "operator": "Autolinee Toscane",
+        "headway": {
+          "peak": 7,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "00:30"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "at-bus",
+        "capacity": 85
+      }
+    ]
   },
   "night": {
     "windows": [

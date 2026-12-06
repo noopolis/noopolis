@@ -6,6 +6,7 @@ import amsterdamSettled from "@noopolis/registry/cities/amsterdam/settled.json?u
 import amsterdamTransit from "@noopolis/registry/cities/amsterdam/transit.json?url";
 import florenceMap from "@noopolis/registry/cities/florence/map.json?url";
 import florenceSettled from "@noopolis/registry/cities/florence/settled.json?url";
+import florenceTransit from "@noopolis/registry/cities/florence/transit.json?url";
 import parisMap from "@noopolis/registry/cities/paris/map.json?url";
 import parisSettled from "@noopolis/registry/cities/paris/settled.json?url";
 import berlinMap from "@noopolis/registry/cities/berlin/map.json?url";
@@ -20,7 +21,7 @@ import type { CityTransitFile } from "./city-transit-format.ts";
 interface OfflineCityHost { __noopolisCityMap?: (id: string) => string | null }
 const assetUrls: Readonly<Record<string, { map: string; settled: string; transit?: string }>> = {
   amsterdam: { map: amsterdamMap, settled: amsterdamSettled, transit: amsterdamTransit },
-  florence: { map: florenceMap, settled: florenceSettled },
+  florence: { map: florenceMap, settled: florenceSettled, transit: florenceTransit },
   paris: { map: parisMap, settled: parisSettled },
   berlin: { map: berlinMap, settled: berlinSettled, transit: berlinTransit },
   tokyo: { map: tokyoMap, settled: tokyoSettled },

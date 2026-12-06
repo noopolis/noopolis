@@ -1,0 +1,2672 @@
+{
+  "version": 1,
+  "attribution": "Map data © OpenStreetMap contributors (ODbL)",
+  "city": "florence",
+  "unit": 2.4,
+  "origin": [
+    43.7696,
+    11.2558
+  ],
+  "lines": [
+    {
+      "id": "t1",
+      "ref": "T1",
+      "name": "Tramvia T1 Leonardo",
+      "mode": "tram",
+      "colour": "#254395",
+      "operator": "GEST",
+      "stops": [
+        {
+          "id": "fortezza",
+          "name": "Fortezza",
+          "at": [
+            -209.8,
+            -502.6
+          ]
+        },
+        {
+          "id": "valfonda-stazione-santa-maria-novella",
+          "name": "Valfonda - Stazione Santa Maria Novella",
+          "at": [
+            -216.4,
+            -323.1
+          ]
+        },
+        {
+          "id": "alamanni-stazione-santa-maria-novella",
+          "name": "Alamanni - Stazione Santa Maria Novella",
+          "at": [
+            -294.9,
+            -300
+          ]
+        }
+      ],
+      "path": [
+        33,
+        -2098,
+        -5026,
+        -85,
+        82,
+        -48,
+        40,
+        -143,
+        64,
+        -58,
+        33,
+        -29,
+        32,
+        -10,
+        26,
+        -4,
+        33,
+        6,
+        42,
+        71,
+        261,
+        103,
+        500,
+        18,
+        133,
+        6,
+        138,
+        107,
+        411,
+        65,
+        229,
+        7,
+        54,
+        -2,
+        49,
+        -17,
+        60,
+        -19,
+        35,
+        -20,
+        27,
+        -38,
+        34,
+        -55,
+        30,
+        -33,
+        9,
+        -49,
+        4,
+        -341,
+        -17,
+        -41,
+        -4,
+        -26,
+        -6,
+        -22,
+        -12,
+        -25,
+        -24,
+        -15,
+        -24,
+        -30,
+        -71,
+        -14,
+        -23,
+        -110,
+        -119
+      ],
+      "headway": {
+        "peak": 4,
+        "offPeak": 6,
+        "night": 15
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "05:00",
+        "to": "00:30"
+      },
+      "speedKmh": 20,
+      "capacity": 200,
+      "vehicleModel": "sirio-tram"
+    },
+    {
+      "id": "t2",
+      "ref": "T2",
+      "name": "Tramvia T2 Vespucci",
+      "mode": "tram",
+      "colour": "#5D3988",
+      "operator": "GEST",
+      "stops": [
+        {
+          "id": "lavagnini-poliziano",
+          "name": "Lavagnini Poliziano",
+          "at": [
+            60.9,
+            -620.7
+          ]
+        },
+        {
+          "id": "lavagnini-fortezza",
+          "name": "Lavagnini Fortezza",
+          "at": [
+            -84.3,
+            -574.4
+          ]
+        },
+        {
+          "id": "fortezza",
+          "name": "Fortezza",
+          "at": [
+            -209.8,
+            -502.6
+          ]
+        },
+        {
+          "id": "valfonda-stazione-santa-maria-novella",
+          "name": "Valfonda - Stazione Santa Maria Novella",
+          "at": [
+            -216.4,
+            -323.1
+          ]
+        },
+        {
+          "id": "alamanni-stazione-santa-maria-novella",
+          "name": "Alamanni - Stazione Santa Maria Novella",
+          "at": [
+            -294.9,
+            -300
+          ]
+        },
+        {
+          "id": "rosselli",
+          "name": "Rosselli",
+          "at": [
+            -358.5,
+            -429.2
+          ]
+        },
+        {
+          "id": "belfiore",
+          "name": "Belfiore",
+          "at": [
+            -428.8,
+            -573.5
+          ]
+        }
+      ],
+      "path": [
+        64,
+        609,
+        -6207,
+        -157,
+        48,
+        -279,
+        95,
+        -741,
+        239,
+        -69,
+        18,
+        -206,
+        63,
+        -177,
+        61,
+        -39,
+        24,
+        -35,
+        44,
+        -151,
+        244,
+        -24,
+        31,
+        -34,
+        24,
+        -67,
+        24,
+        -327,
+        60,
+        -148,
+        39,
+        -83,
+        32,
+        -51,
+        26,
+        -119,
+        109,
+        -85,
+        82,
+        -48,
+        40,
+        -143,
+        64,
+        -58,
+        33,
+        -29,
+        32,
+        -10,
+        26,
+        -4,
+        33,
+        6,
+        42,
+        71,
+        261,
+        103,
+        500,
+        18,
+        133,
+        6,
+        138,
+        107,
+        411,
+        65,
+        229,
+        7,
+        54,
+        -2,
+        49,
+        -17,
+        60,
+        -19,
+        35,
+        -20,
+        27,
+        -38,
+        34,
+        -55,
+        30,
+        -33,
+        9,
+        -49,
+        4,
+        -341,
+        -17,
+        -41,
+        -4,
+        -26,
+        -6,
+        -22,
+        -12,
+        -25,
+        -24,
+        -15,
+        -24,
+        -30,
+        -71,
+        -14,
+        -23,
+        -110,
+        -119,
+        -251,
+        -276,
+        -49,
+        -74,
+        -51,
+        -99,
+        -64,
+        -213,
+        -221,
+        -630,
+        -257,
+        -747,
+        -38,
+        -74,
+        -169,
+        -211,
+        -274,
+        -188,
+        -15,
+        -14,
+        -11,
+        -19,
+        -5,
+        -39,
+        5,
+        -26,
+        61,
+        -125
+      ],
+      "headway": {
+        "peak": 4.5,
+        "offPeak": 6,
+        "night": 15
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "05:00",
+        "to": "00:30"
+      },
+      "speedKmh": 20,
+      "capacity": 200,
+      "vehicleModel": "sirio-tram"
+    },
+    {
+      "id": "bus-c1",
+      "ref": "C1",
+      "name": "Linea C1",
+      "mode": "bus",
+      "colour": "#838381",
+      "operator": "Autolinee Toscane",
+      "stops": [
+        {
+          "id": "cavour-guelfa",
+          "name": "Cavour Guelfa",
+          "at": [
+            69.2,
+            -363.7
+          ]
+        },
+        {
+          "id": "cavour-palazzo-medici",
+          "name": "Cavour Palazzo Medici",
+          "at": [
+            29.6,
+            -293.4
+          ]
+        },
+        {
+          "id": "piazza-di-san-lorenzo",
+          "name": "Piazza di San Lorenzo",
+          "at": [
+            -27.8,
+            -253.1
+          ]
+        },
+        {
+          "id": "cappelle-medicee",
+          "name": "Cappelle Medicee",
+          "at": [
+            -95.4,
+            -254.3
+          ]
+        },
+        {
+          "id": "pecori-vecchietti",
+          "name": "Pecori Vecchietti",
+          "at": [
+            -111.6,
+            -145.7
+          ]
+        },
+        {
+          "id": "roma-duomo",
+          "name": "Roma Duomo",
+          "at": [
+            -45.1,
+            -130.2
+          ]
+        },
+        {
+          "id": "studio",
+          "name": "Studio",
+          "at": [
+            33.3,
+            -126.1
+          ]
+        },
+        {
+          "id": "proconsolo",
+          "name": "Proconsolo",
+          "at": [
+            70,
+            -110
+          ]
+        },
+        {
+          "id": "galleria-degli-uffizi",
+          "name": "Galleria degli Uffizi",
+          "at": [
+            30.2,
+            52.8
+          ]
+        },
+        {
+          "id": "saponai",
+          "name": "Saponai",
+          "at": [
+            52.7,
+            92.7
+          ]
+        },
+        {
+          "id": "santa-maria-soprarno",
+          "name": "Santa Maria Soprarno",
+          "at": [
+            -16.8,
+            136.4
+          ]
+        },
+        {
+          "id": "borgo-san-iacopo",
+          "name": "Borgo San Iacopo",
+          "at": [
+            -109.7,
+            93.8
+          ]
+        },
+        {
+          "id": "frescobaldi",
+          "name": "Frescobaldi",
+          "at": [
+            -197,
+            54.4
+          ]
+        },
+        {
+          "id": "piazza-sauro",
+          "name": "Piazza Sauro",
+          "at": [
+            -304.3,
+            10.1
+          ]
+        },
+        {
+          "id": "serragli-santa-monaca",
+          "name": "Serragli Santa Monaca",
+          "at": [
+            -345,
+            108.1
+          ]
+        },
+        {
+          "id": "serragli-campuccio",
+          "name": "Serragli Campuccio",
+          "at": [
+            -387.1,
+            206.2
+          ]
+        }
+      ],
+      "path": [
+        87,
+        692,
+        -3637,
+        -396,
+        703,
+        -133,
+        246,
+        -147,
+        286,
+        -294,
+        -129,
+        -305,
+        -134,
+        -20,
+        -15,
+        -28,
+        -5,
+        -103,
+        -45,
+        -220,
+        187,
+        -70,
+        63,
+        40,
+        115,
+        103,
+        178,
+        14,
+        59,
+        29,
+        57,
+        156,
+        230,
+        23,
+        58,
+        -364,
+        14,
+        -176,
+        0,
+        -260,
+        260,
+        -8,
+        42,
+        106,
+        14,
+        245,
+        -4,
+        344,
+        3,
+        309,
+        -22,
+        11,
+        6,
+        3,
+        9,
+        -2,
+        159,
+        -1,
+        95,
+        304,
+        -4,
+        239,
+        6,
+        81,
+        7,
+        165,
+        26,
+        -4,
+        -89,
+        2,
+        -120,
+        4,
+        -11,
+        342,
+        13,
+        19,
+        279,
+        13,
+        271,
+        0,
+        80,
+        -11,
+        141,
+        -16,
+        136,
+        -48,
+        280,
+        -58,
+        262,
+        -60,
+        150,
+        -43,
+        74,
+        -106,
+        132,
+        -69,
+        102,
+        -125,
+        194,
+        -48,
+        84,
+        -11,
+        30,
+        409,
+        91,
+        64,
+        8,
+        129,
+        -8,
+        -10,
+        69,
+        -39,
+        146,
+        246,
+        73,
+        18,
+        13,
+        109,
+        31,
+        41,
+        7,
+        -213,
+        635,
+        -64,
+        -30,
+        -976,
+        -507,
+        -126,
+        -63,
+        -108,
+        -63,
+        -66,
+        -32,
+        -41,
+        -9,
+        -66,
+        0,
+        -386,
+        -147,
+        -97,
+        -16,
+        29,
+        -46,
+        -30,
+        -37,
+        -38,
+        -13,
+        -325,
+        -107,
+        -423,
+        -131,
+        -173,
+        -38,
+        48,
+        -118,
+        17,
+        -43,
+        2,
+        -15,
+        -211,
+        -99,
+        -832,
+        -411,
+        -24,
+        70,
+        -25,
+        55,
+        -184,
+        467,
+        -223,
+        513,
+        -224,
+        511,
+        -197,
+        470
+      ],
+      "headway": {
+        "peak": 10,
+        "offPeak": 12
+      },
+      "dwellSeconds": 18,
+      "hours": {
+        "from": "06:30",
+        "to": "20:30"
+      },
+      "speedKmh": 14,
+      "capacity": 50,
+      "vehicleModel": "at-minibus"
+    },
+    {
+      "id": "bus-c2",
+      "ref": "C2",
+      "name": "Linea C2",
+      "mode": "bus",
+      "colour": "#C9C77C",
+      "operator": "Autolinee Toscane",
+      "stops": [
+        {
+          "id": "piazza-beccaria",
+          "name": "Piazza Beccaria",
+          "at": [
+            489.1,
+            -44.5
+          ]
+        },
+        {
+          "id": "agnolo",
+          "name": "Agnolo",
+          "at": [
+            341.2,
+            -14.3
+          ]
+        },
+        {
+          "id": "salvemini",
+          "name": "Salvemini",
+          "at": [
+            221.9,
+            -77.8
+          ]
+        },
+        {
+          "id": "oriuolo-duomo",
+          "name": "Oriuolo Duomo",
+          "at": [
+            90.6,
+            -134.7
+          ]
+        },
+        {
+          "id": "proconsolo",
+          "name": "Proconsolo",
+          "at": [
+            70,
+            -110
+          ]
+        },
+        {
+          "id": "condotta",
+          "name": "Condotta",
+          "at": [
+            -13.9,
+            -28.3
+          ]
+        },
+        {
+          "id": "porta-rossa",
+          "name": "Porta Rossa",
+          "at": [
+            -59.5,
+            -28.4
+          ]
+        },
+        {
+          "id": "piazza-della-repubblica",
+          "name": "Piazza della Repubblica",
+          "at": [
+            -74.7,
+            -80.8
+          ]
+        },
+        {
+          "id": "olio-duomo",
+          "name": "Olio Duomo",
+          "at": [
+            -60.7,
+            -170.7
+          ]
+        },
+        {
+          "id": "panzani-unita",
+          "name": "Panzani Unità",
+          "at": [
+            -170.5,
+            -217.8
+          ]
+        },
+        {
+          "id": "stazione-scalette",
+          "name": "Stazione Scalette",
+          "at": [
+            -259.4,
+            -264.8
+          ]
+        },
+        {
+          "id": "palazzuolo",
+          "name": "Palazzuolo",
+          "at": [
+            -339.6,
+            -205.5
+          ]
+        },
+        {
+          "id": "borgo-ognissanti",
+          "name": "Borgo Ognissanti",
+          "at": [
+            -393.2,
+            -183.3
+          ]
+        },
+        {
+          "id": "rotonda-barbetti",
+          "name": "Rotonda Barbetti",
+          "at": [
+            -440.9,
+            -239.9
+          ]
+        },
+        {
+          "id": "solferino",
+          "name": "Solferino",
+          "at": [
+            -521.7,
+            -260.4
+          ]
+        }
+      ],
+      "path": [
+        81,
+        4891,
+        -445,
+        37,
+        36,
+        52,
+        23,
+        -4,
+        28,
+        -10,
+        38,
+        -77,
+        206,
+        -127,
+        307,
+        -342,
+        -90,
+        -452,
+        -107,
+        -556,
+        -139,
+        -463,
+        -118,
+        -227,
+        -68,
+        -268,
+        -72,
+        -387,
+        -116,
+        103,
+        -160,
+        49,
+        -101,
+        42,
+        -83,
+        4,
+        -56,
+        -152,
+        -52,
+        -108,
+        -43,
+        -789,
+        -261,
+        -145,
+        -42,
+        -100,
+        -23,
+        -65,
+        -9,
+        -225,
+        -32,
+        19,
+        279,
+        13,
+        223,
+        0,
+        128,
+        -11,
+        141,
+        -16,
+        136,
+        -52,
+        300,
+        -84,
+        -48,
+        -135,
+        -47,
+        -64,
+        -10,
+        -145,
+        -7,
+        -193,
+        3,
+        -152,
+        -2,
+        -456,
+        -1,
+        -159,
+        2,
+        7,
+        -526,
+        4,
+        -75,
+        10,
+        -573,
+        116,
+        -7,
+        3,
+        -134,
+        7,
+        -110,
+        6,
+        -78,
+        -422,
+        16,
+        -176,
+        0,
+        -303,
+        -229,
+        -203,
+        -180,
+        -241,
+        -225,
+        -19,
+        -24,
+        -10,
+        -20,
+        -39,
+        -117,
+        -27,
+        -38,
+        -22,
+        -17,
+        -22,
+        -8,
+        -509,
+        -21,
+        -349,
+        -18,
+        -66,
+        24,
+        -105,
+        48,
+        -72,
+        74,
+        291,
+        292,
+        -217,
+        358,
+        -284,
+        -185,
+        -98,
+        -64,
+        -7,
+        21,
+        -148,
+        220,
+        -156,
+        167,
+        -127,
+        -122,
+        -151,
+        -143,
+        -193,
+        -191,
+        -9,
+        -18,
+        18,
+        -16,
+        1,
+        -24,
+        -18,
+        -16,
+        -24,
+        2,
+        -101,
+        -160,
+        -116,
+        -189,
+        -235,
+        324,
+        -457,
+        -340
+      ],
+      "headway": {
+        "peak": 10,
+        "offPeak": 12
+      },
+      "dwellSeconds": 18,
+      "hours": {
+        "from": "06:30",
+        "to": "20:30"
+      },
+      "speedKmh": 14,
+      "capacity": 50,
+      "vehicleModel": "at-minibus"
+    },
+    {
+      "id": "bus-c3",
+      "ref": "C3",
+      "name": "Linea C3",
+      "mode": "bus",
+      "colour": "#943F17",
+      "operator": "Autolinee Toscane",
+      "stops": [
+        {
+          "id": "il-prato",
+          "name": "Il Prato",
+          "at": [
+            -463.9,
+            -277.1
+          ]
+        },
+        {
+          "id": "curtatone",
+          "name": "Curtatone",
+          "at": [
+            -464.7,
+            -190.9
+          ]
+        },
+        {
+          "id": "piazza-d-ognissanti",
+          "name": "Piazza d'Ognissanti",
+          "at": [
+            -359.5,
+            -111.6
+          ]
+        },
+        {
+          "id": "piazza-sauro",
+          "name": "Piazza Sauro",
+          "at": [
+            -304.3,
+            10.1
+          ]
+        },
+        {
+          "id": "sant-agostino",
+          "name": "Sant'Agostino",
+          "at": [
+            -329.5,
+            99.4
+          ]
+        },
+        {
+          "id": "santo-spirito",
+          "name": "Santo Spirito",
+          "at": [
+            -274.7,
+            193.1
+          ]
+        },
+        {
+          "id": "pitti",
+          "name": "Pitti",
+          "at": [
+            -192.1,
+            166.6
+          ]
+        },
+        {
+          "id": "bardi",
+          "name": "Bardi",
+          "at": [
+            -40.2,
+            123.8
+          ]
+        },
+        {
+          "id": "torrigiani-chiesa-luterana",
+          "name": "Torrigiani Chiesa Luterana",
+          "at": [
+            73.2,
+            183.2
+          ]
+        },
+        {
+          "id": "benci",
+          "name": "Benci",
+          "at": [
+            118.5,
+            98.9
+          ]
+        },
+        {
+          "id": "verdi",
+          "name": "Verdi",
+          "at": [
+            183.2,
+            -14.3
+          ]
+        },
+        {
+          "id": "ghibellina-pepi",
+          "name": "Ghibellina Pepi",
+          "at": [
+            225.2,
+            -19.9
+          ]
+        },
+        {
+          "id": "malborghetto",
+          "name": "Malborghetto",
+          "at": [
+            325.9,
+            0.3
+          ]
+        },
+        {
+          "id": "piazza-annigoni",
+          "name": "Piazza Annigoni",
+          "at": [
+            394.8,
+            -60.4
+          ]
+        },
+        {
+          "id": "leopardi-gramsci",
+          "name": "Leopardi Gramsci",
+          "at": [
+            488.1,
+            -133.9
+          ]
+        },
+        {
+          "id": "piazza-beccaria",
+          "name": "Piazza Beccaria",
+          "at": [
+            489.1,
+            -44.5
+          ]
+        }
+      ],
+      "path": [
+        81,
+        -4639,
+        -2771,
+        331,
+        532,
+        -13,
+        15,
+        -1,
+        19,
+        4,
+        9,
+        -156,
+        112,
+        -71,
+        68,
+        -102,
+        107,
+        -100,
+        105,
+        695,
+        423,
+        457,
+        265,
+        848,
+        516,
+        51,
+        35,
+        -283,
+        511,
+        -25,
+        53,
+        -14,
+        47,
+        -25,
+        55,
+        -145,
+        372,
+        -174,
+        405,
+        67,
+        116,
+        258,
+        451,
+        290,
+        486,
+        113,
+        192,
+        285,
+        -178,
+        428,
+        -279,
+        93,
+        -58,
+        119,
+        -92,
+        36,
+        -59,
+        27,
+        -29,
+        30,
+        -28,
+        82,
+        -61,
+        91,
+        -58,
+        239,
+        -140,
+        50,
+        -32,
+        96,
+        -75,
+        97,
+        16,
+        386,
+        147,
+        66,
+        0,
+        32,
+        6,
+        75,
+        35,
+        108,
+        63,
+        1026,
+        531,
+        140,
+        69,
+        283,
+        -846,
+        13,
+        -14,
+        17,
+        -52,
+        16,
+        -50,
+        -1,
+        -19,
+        12,
+        -27,
+        96,
+        -145,
+        275,
+        -454,
+        249,
+        -437,
+        94,
+        -153,
+        326,
+        97,
+        590,
+        172,
+        386,
+        108,
+        31,
+        -78,
+        72,
+        -180,
+        65,
+        -182,
+        349,
+        131,
+        100,
+        -248,
+        54,
+        -19,
+        49,
+        -109,
+        230,
+        -536,
+        154,
+        -372,
+        265,
+        170,
+        39,
+        4,
+        245,
+        -1,
+        204,
+        -1,
+        -17,
+        383,
+        -3,
+        150,
+        -9,
+        70,
+        -11,
+        53,
+        -53,
+        -7,
+        -51,
+        13,
+        -34,
+        25,
+        -27,
+        35,
+        -17,
+        39,
+        -5,
+        46,
+        12,
+        53,
+        21,
+        35
+      ],
+      "headway": {
+        "peak": 12,
+        "offPeak": 15
+      },
+      "dwellSeconds": 18,
+      "hours": {
+        "from": "06:45",
+        "to": "20:30"
+      },
+      "speedKmh": 14,
+      "capacity": 50,
+      "vehicleModel": "at-minibus"
+    },
+    {
+      "id": "bus-c4",
+      "ref": "C4",
+      "name": "Linea C4",
+      "mode": "bus",
+      "colour": "#EC6508",
+      "operator": "Autolinee Toscane",
+      "stops": [
+        {
+          "id": "santa-maria-maggiore",
+          "name": "Santa Maria Maggiore",
+          "at": [
+            -101.3,
+            -155.4
+          ]
+        },
+        {
+          "id": "panzani-unita",
+          "name": "Panzani Unità",
+          "at": [
+            -170.5,
+            -217.8
+          ]
+        },
+        {
+          "id": "stazione-scalette",
+          "name": "Stazione Scalette",
+          "at": [
+            -259.4,
+            -264.8
+          ]
+        },
+        {
+          "id": "scala-orti-oricellari",
+          "name": "Scala Orti Oricellari",
+          "at": [
+            -361.1,
+            -293.8
+          ]
+        },
+        {
+          "id": "rucellai",
+          "name": "Rucellai",
+          "at": [
+            -437.7,
+            -278.5
+          ]
+        },
+        {
+          "id": "curtatone",
+          "name": "Curtatone",
+          "at": [
+            -464.7,
+            -190.9
+          ]
+        },
+        {
+          "id": "soderini-torrino-santa-rosa",
+          "name": "Soderini Torrino Santa Rosa",
+          "at": [
+            -480,
+            -92.4
+          ]
+        },
+        {
+          "id": "san-frediano-cestello",
+          "name": "San Frediano Cestello",
+          "at": [
+            -414.1,
+            -10.3
+          ]
+        },
+        {
+          "id": "san-frediano-serragli",
+          "name": "San Frediano Serragli",
+          "at": [
+            -334,
+            18
+          ]
+        },
+        {
+          "id": "sant-agostino",
+          "name": "Sant'Agostino",
+          "at": [
+            -329.5,
+            99.4
+          ]
+        },
+        {
+          "id": "santo-spirito",
+          "name": "Santo Spirito",
+          "at": [
+            -274.7,
+            193.1
+          ]
+        },
+        {
+          "id": "pitti",
+          "name": "Pitti",
+          "at": [
+            -192.1,
+            166.6
+          ]
+        },
+        {
+          "id": "bardi",
+          "name": "Bardi",
+          "at": [
+            -40.2,
+            123.8
+          ]
+        },
+        {
+          "id": "torrigiani-chiesa-luterana",
+          "name": "Torrigiani Chiesa Luterana",
+          "at": [
+            73.2,
+            183.2
+          ]
+        },
+        {
+          "id": "serristori-demidoff",
+          "name": "Serristori Demidoff",
+          "at": [
+            116.5,
+            194.4
+          ]
+        },
+        {
+          "id": "serristori-piazza-poggi",
+          "name": "Serristori Piazza Poggi",
+          "at": [
+            237.9,
+            210.9
+          ]
+        }
+      ],
+      "path": [
+        76,
+        -1013,
+        -1554,
+        -10,
+        -215,
+        -176,
+        0,
+        -303,
+        -229,
+        -203,
+        -180,
+        -241,
+        -225,
+        -19,
+        -24,
+        -10,
+        -20,
+        -39,
+        -117,
+        -27,
+        -38,
+        -22,
+        -17,
+        -22,
+        -8,
+        -509,
+        -21,
+        -349,
+        -18,
+        -66,
+        24,
+        -105,
+        48,
+        -72,
+        74,
+        -425,
+        -418,
+        -394,
+        -384,
+        -372,
+        537,
+        -148,
+        197,
+        217,
+        349,
+        -13,
+        15,
+        -1,
+        19,
+        4,
+        9,
+        -156,
+        112,
+        -71,
+        68,
+        -102,
+        107,
+        -100,
+        105,
+        652,
+        398,
+        -32,
+        31,
+        -139,
+        208,
+        -263,
+        377,
+        -271,
+        -134,
+        -131,
+        -63,
+        -18,
+        -2,
+        -7,
+        3,
+        -119,
+        349,
+        -36,
+        56,
+        -49,
+        137,
+        -16,
+        33,
+        790,
+        230,
+        245,
+        78,
+        443,
+        142,
+        358,
+        141,
+        69,
+        24,
+        169,
+        43,
+        -86,
+        226,
+        -174,
+        405,
+        67,
+        116,
+        258,
+        451,
+        290,
+        486,
+        113,
+        192,
+        285,
+        -178,
+        428,
+        -279,
+        93,
+        -58,
+        119,
+        -92,
+        36,
+        -59,
+        27,
+        -29,
+        30,
+        -28,
+        82,
+        -61,
+        91,
+        -58,
+        239,
+        -140,
+        50,
+        -32,
+        96,
+        -75,
+        97,
+        16,
+        386,
+        147,
+        66,
+        0,
+        32,
+        6,
+        75,
+        35,
+        108,
+        63,
+        1026,
+        531,
+        140,
+        69,
+        54,
+        11,
+        239,
+        32,
+        1214,
+        165
+      ],
+      "headway": {
+        "peak": 12,
+        "offPeak": 15
+      },
+      "dwellSeconds": 18,
+      "hours": {
+        "from": "06:45",
+        "to": "20:30"
+      },
+      "speedKmh": 14,
+      "capacity": 50,
+      "vehicleModel": "at-minibus"
+    },
+    {
+      "id": "bus-6",
+      "ref": "6",
+      "name": "Linea 6",
+      "mode": "bus",
+      "colour": "#D70E2D",
+      "operator": "Autolinee Toscane",
+      "stops": [
+        {
+          "id": "porta-san-frediano",
+          "name": "Porta San Frediano",
+          "at": [
+            -553,
+            -49.5
+          ]
+        },
+        {
+          "id": "sant-onofrio",
+          "name": "Sant'Onofrio",
+          "at": [
+            -456.5,
+            -64.9
+          ]
+        },
+        {
+          "id": "piazza-d-ognissanti",
+          "name": "Piazza d'Ognissanti",
+          "at": [
+            -359.5,
+            -111.6
+          ]
+        },
+        {
+          "id": "vigna-nuova",
+          "name": "Vigna Nuova",
+          "at": [
+            -234.7,
+            -67.9
+          ]
+        },
+        {
+          "id": "vecchietti",
+          "name": "Vecchietti",
+          "at": [
+            -100.8,
+            -131
+          ]
+        },
+        {
+          "id": "panzani-unita",
+          "name": "Panzani Unità",
+          "at": [
+            -170.5,
+            -217.8
+          ]
+        },
+        {
+          "id": "stazione-piazza-adua",
+          "name": "Stazione Piazza Adua",
+          "at": [
+            -223.1,
+            -359.4
+          ]
+        },
+        {
+          "id": "indipendenza-xxvii-aprile",
+          "name": "Indipendenza XXVII Aprile",
+          "at": [
+            -60.8,
+            -476.1
+          ]
+        },
+        {
+          "id": "xxvii-aprile-santa-reparata",
+          "name": "XXVII Aprile Santa Reparata",
+          "at": [
+            8.5,
+            -435.7
+          ]
+        },
+        {
+          "id": "san-marco-piazza",
+          "name": "San Marco Piazza",
+          "at": [
+            105.6,
+            -389.7
+          ]
+        },
+        {
+          "id": "colonna-pergola",
+          "name": "Colonna Pergola",
+          "at": [
+            239.2,
+            -280.9
+          ]
+        },
+        {
+          "id": "colonna-liceo-michelangiolo",
+          "name": "Colonna Liceo Michelangiolo",
+          "at": [
+            326.6,
+            -221
+          ]
+        },
+        {
+          "id": "niccolini",
+          "name": "Niccolini",
+          "at": [
+            417.3,
+            -161.2
+          ]
+        },
+        {
+          "id": "leopardi-gramsci",
+          "name": "Leopardi Gramsci",
+          "at": [
+            488.1,
+            -133.9
+          ]
+        }
+      ],
+      "path": [
+        79,
+        -5530,
+        -495,
+        354,
+        84,
+        493,
+        143,
+        50,
+        -184,
+        68,
+        -197,
+        39,
+        -109,
+        7,
+        -9,
+        39,
+        -27,
+        265,
+        -383,
+        111,
+        -172,
+        9,
+        -57,
+        500,
+        290,
+        848,
+        516,
+        51,
+        35,
+        21,
+        -4,
+        58,
+        -80,
+        35,
+        5,
+        29,
+        10,
+        206,
+        -45,
+        832,
+        -180,
+        27,
+        -24,
+        24,
+        -4,
+        451,
+        2,
+        5,
+        -425,
+        -1,
+        -147,
+        -14,
+        -312,
+        -176,
+        0,
+        -303,
+        -229,
+        -203,
+        -180,
+        -125,
+        -115,
+        -45,
+        -74,
+        -158,
+        -486,
+        -56,
+        -251,
+        -142,
+        -490,
+        -19,
+        -70,
+        -25,
+        -47,
+        -16,
+        -43,
+        -35,
+        -222,
+        -82,
+        -404,
+        -89,
+        -338,
+        -7,
+        -41,
+        2,
+        -15,
+        8,
+        -25,
+        15,
+        -19,
+        162,
+        -109,
+        333,
+        -135,
+        109,
+        -56,
+        103,
+        -34,
+        123,
+        -31,
+        85,
+        -18,
+        168,
+        -2,
+        33,
+        4,
+        25,
+        9,
+        730,
+        429,
+        693,
+        404,
+        803,
+        480,
+        51,
+        -90,
+        117,
+        70,
+        100,
+        60,
+        -45,
+        87,
+        0,
+        19,
+        16,
+        20,
+        346,
+        219,
+        112,
+        75,
+        54,
+        45,
+        13,
+        22,
+        126,
+        116,
+        128,
+        84,
+        486,
+        341,
+        548,
+        386,
+        326,
+        213,
+        903,
+        592,
+        4,
+        6,
+        7,
+        12,
+        47,
+        32,
+        23,
+        2,
+        347,
+        224,
+        39,
+        4,
+        245,
+        -1
+      ],
+      "headway": {
+        "peak": 8,
+        "offPeak": 10
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "05:30",
+        "to": "00:30"
+      },
+      "speedKmh": 16,
+      "capacity": 75,
+      "vehicleModel": "at-bus"
+    },
+    {
+      "id": "bus-11",
+      "ref": "11",
+      "name": "Linea 11",
+      "mode": "bus",
+      "colour": "#FFD709",
+      "operator": "Autolinee Toscane",
+      "stops": [
+        {
+          "id": "romana-boboli",
+          "name": "Romana Boboli",
+          "at": [
+            -366.1,
+            285.4
+          ]
+        },
+        {
+          "id": "piazza-san-felice",
+          "name": "Piazza San Felice",
+          "at": [
+            -270.2,
+            217.2
+          ]
+        },
+        {
+          "id": "frescobaldi",
+          "name": "Frescobaldi",
+          "at": [
+            -197,
+            54.4
+          ]
+        },
+        {
+          "id": "guicciardini-carraia",
+          "name": "Guicciardini Carraia",
+          "at": [
+            -289.5,
+            2.6
+          ]
+        },
+        {
+          "id": "vigna-nuova",
+          "name": "Vigna Nuova",
+          "at": [
+            -234.7,
+            -67.9
+          ]
+        },
+        {
+          "id": "vecchietti",
+          "name": "Vecchietti",
+          "at": [
+            -100.8,
+            -131
+          ]
+        },
+        {
+          "id": "panzani-unita",
+          "name": "Panzani Unità",
+          "at": [
+            -170.5,
+            -217.8
+          ]
+        },
+        {
+          "id": "stazione-piazza-adua",
+          "name": "Stazione Piazza Adua",
+          "at": [
+            -223.1,
+            -359.4
+          ]
+        },
+        {
+          "id": "lorenzo-il-magnifico-strozzi",
+          "name": "Lorenzo il Magnifico Strozzi",
+          "at": [
+            -79.1,
+            -614.2
+          ]
+        }
+      ],
+      "path": [
+        64,
+        -3661,
+        2854,
+        731,
+        -546,
+        80,
+        -53,
+        148,
+        -83,
+        68,
+        -49,
+        107,
+        -235,
+        197,
+        -490,
+        96,
+        -218,
+        264,
+        -636,
+        17,
+        -43,
+        2,
+        -15,
+        -211,
+        -99,
+        -733,
+        -361,
+        -99,
+        -50,
+        298,
+        -541,
+        21,
+        -4,
+        58,
+        -80,
+        35,
+        5,
+        29,
+        10,
+        206,
+        -45,
+        832,
+        -180,
+        27,
+        -24,
+        24,
+        -4,
+        451,
+        2,
+        5,
+        -425,
+        -1,
+        -147,
+        -14,
+        -312,
+        -176,
+        0,
+        -303,
+        -229,
+        -203,
+        -180,
+        -125,
+        -115,
+        -45,
+        -74,
+        -158,
+        -486,
+        -56,
+        -251,
+        -142,
+        -490,
+        -19,
+        -70,
+        -25,
+        -47,
+        -16,
+        -43,
+        -35,
+        -222,
+        -82,
+        -404,
+        -78,
+        -289,
+        -17,
+        -75,
+        1,
+        -30,
+        8,
+        -25,
+        15,
+        -19,
+        162,
+        -109,
+        333,
+        -135,
+        109,
+        -56,
+        103,
+        -34,
+        66,
+        -18,
+        343,
+        -76,
+        56,
+        -19,
+        31,
+        -18,
+        61,
+        -52,
+        34,
+        -41,
+        123,
+        -186,
+        25,
+        -56,
+        8,
+        -29,
+        6,
+        -50,
+        -2,
+        -49,
+        -87,
+        -266,
+        1,
+        -15,
+        23,
+        -14,
+        293,
+        -101
+      ],
+      "headway": {
+        "peak": 10,
+        "offPeak": 12
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "05:30",
+        "to": "00:30"
+      },
+      "speedKmh": 16,
+      "capacity": 75,
+      "vehicleModel": "at-bus"
+    },
+    {
+      "id": "bus-14",
+      "ref": "14",
+      "name": "Linea 14",
+      "mode": "bus",
+      "colour": "#515C2D",
+      "operator": "Autolinee Toscane",
+      "stops": [
+        {
+          "id": "duca-degli-abruzzi",
+          "name": "Duca degli Abruzzi",
+          "at": [
+            485.1,
+            51.2
+          ]
+        },
+        {
+          "id": "agnolo",
+          "name": "Agnolo",
+          "at": [
+            341.2,
+            -14.3
+          ]
+        },
+        {
+          "id": "salvemini",
+          "name": "Salvemini",
+          "at": [
+            221.9,
+            -77.8
+          ]
+        },
+        {
+          "id": "sant-egidio",
+          "name": "Sant'Egidio",
+          "at": [
+            171.7,
+            -126.9
+          ]
+        },
+        {
+          "id": "santa-maria-nuova",
+          "name": "Santa Maria Nuova",
+          "at": [
+            112.4,
+            -174.4
+          ]
+        },
+        {
+          "id": "pucci-duomo",
+          "name": "Pucci Duomo",
+          "at": [
+            20.9,
+            -231.4
+          ]
+        },
+        {
+          "id": "cavour-san-marco",
+          "name": "Cavour San Marco",
+          "at": [
+            66.9,
+            -359.4
+          ]
+        },
+        {
+          "id": "xxvii-aprile-san-zanobi",
+          "name": "XXVII Aprile San Zanobi",
+          "at": [
+            0.6,
+            -440.1
+          ]
+        },
+        {
+          "id": "indipendenza-nazionale",
+          "name": "Indipendenza Nazionale",
+          "at": [
+            -56.3,
+            -450.6
+          ]
+        },
+        {
+          "id": "stazione-nazionale",
+          "name": "Stazione Nazionale",
+          "at": [
+            -193.2,
+            -298.8
+          ]
+        }
+      ],
+      "path": [
+        46,
+        4851,
+        512,
+        -61,
+        -12,
+        -27,
+        -48,
+        -4,
+        -26,
+        3,
+        -34,
+        44,
+        -144,
+        0,
+        -12,
+        -7,
+        -17,
+        -23,
+        -22,
+        -356,
+        -94,
+        -452,
+        -107,
+        -556,
+        -139,
+        -463,
+        -118,
+        -227,
+        -68,
+        -268,
+        -72,
+        -387,
+        -116,
+        103,
+        -160,
+        49,
+        -101,
+        42,
+        -83,
+        4,
+        -56,
+        -152,
+        -52,
+        -108,
+        -43,
+        -71,
+        -80,
+        -217,
+        -177,
+        -593,
+        -475,
+        -427,
+        -348,
+        -488,
+        -222,
+        -193,
+        -88,
+        244,
+        -469,
+        409,
+        -723,
+        101,
+        -182,
+        18,
+        -19,
+        31,
+        -17,
+        69,
+        -65,
+        -781,
+        -468,
+        -101,
+        -56,
+        -467,
+        -275,
+        -102,
+        170,
+        -306,
+        511,
+        -142,
+        227,
+        -75,
+        94,
+        -172,
+        174,
+        -154,
+        137,
+        -331,
+        284,
+        -52,
+        7,
+        -137,
+        84
+      ],
+      "headway": {
+        "peak": 8,
+        "offPeak": 10
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "05:30",
+        "to": "00:30"
+      },
+      "speedKmh": 16,
+      "capacity": 75,
+      "vehicleModel": "at-bus"
+    },
+    {
+      "id": "bus-23",
+      "ref": "23",
+      "name": "Linea 23",
+      "mode": "bus",
+      "colour": "#CED956",
+      "operator": "Autolinee Toscane",
+      "stops": [
+        {
+          "id": "stazione-t1",
+          "name": "Stazione T1",
+          "at": [
+            -301.8,
+            -301.5
+          ]
+        },
+        {
+          "id": "stazione-abside-smn",
+          "name": "Stazione Abside SMN",
+          "at": [
+            -246.1,
+            -264.2
+          ]
+        },
+        {
+          "id": "stazione-piazza-adua",
+          "name": "Stazione Piazza Adua",
+          "at": [
+            -223.1,
+            -359.4
+          ]
+        },
+        {
+          "id": "indipendenza-xxvii-aprile",
+          "name": "Indipendenza XXVII Aprile",
+          "at": [
+            -60.8,
+            -476.1
+          ]
+        },
+        {
+          "id": "xxvii-aprile-santa-reparata",
+          "name": "XXVII Aprile Santa Reparata",
+          "at": [
+            8.5,
+            -435.7
+          ]
+        },
+        {
+          "id": "san-marco-piazza",
+          "name": "San Marco Piazza",
+          "at": [
+            105.6,
+            -389.7
+          ]
+        },
+        {
+          "id": "colonna-pergola",
+          "name": "Colonna Pergola",
+          "at": [
+            239.2,
+            -280.9
+          ]
+        },
+        {
+          "id": "colonna-liceo-michelangiolo",
+          "name": "Colonna Liceo Michelangiolo",
+          "at": [
+            326.6,
+            -221
+          ]
+        },
+        {
+          "id": "niccolini",
+          "name": "Niccolini",
+          "at": [
+            417.3,
+            -161.2
+          ]
+        },
+        {
+          "id": "leopardi-gramsci",
+          "name": "Leopardi Gramsci",
+          "at": [
+            488.1,
+            -133.9
+          ]
+        },
+        {
+          "id": "gramsci-porta-alla-croce",
+          "name": "Gramsci Porta alla Croce",
+          "at": [
+            506.8,
+            -95.7
+          ]
+        },
+        {
+          "id": "giovine-italia",
+          "name": "Giovine Italia",
+          "at": [
+            469.8,
+            35.8
+          ]
+        },
+        {
+          "id": "zecca-vecchia-nazionale",
+          "name": "Zecca Vecchia Nazionale",
+          "at": [
+            262.6,
+            143.7
+          ]
+        },
+        {
+          "id": "corso-dei-tintori",
+          "name": "Corso dei Tintori",
+          "at": [
+            134.2,
+            95.2
+          ]
+        },
+        {
+          "id": "serristori-demidoff",
+          "name": "Serristori Demidoff",
+          "at": [
+            116.5,
+            194.4
+          ]
+        },
+        {
+          "id": "serristori-piazza-poggi",
+          "name": "Serristori Piazza Poggi",
+          "at": [
+            237.9,
+            210.9
+          ]
+        }
+      ],
+      "path": [
+        105,
+        -3018,
+        -3015,
+        159,
+        178,
+        56,
+        109,
+        19,
+        25,
+        41,
+        39,
+        22,
+        11,
+        260,
+        11,
+        376,
+        15,
+        22,
+        8,
+        22,
+        17,
+        27,
+        38,
+        49,
+        137,
+        52,
+        57,
+        83,
+        77,
+        178,
+        -139,
+        -87,
+        -130,
+        -184,
+        52,
+        -110,
+        -343,
+        -56,
+        -251,
+        -142,
+        -490,
+        -19,
+        -70,
+        -25,
+        -47,
+        -16,
+        -43,
+        -35,
+        -222,
+        -82,
+        -404,
+        -89,
+        -338,
+        -7,
+        -41,
+        2,
+        -15,
+        8,
+        -25,
+        15,
+        -19,
+        162,
+        -109,
+        333,
+        -135,
+        109,
+        -56,
+        103,
+        -34,
+        123,
+        -31,
+        85,
+        -18,
+        168,
+        -2,
+        33,
+        4,
+        25,
+        9,
+        730,
+        429,
+        693,
+        404,
+        803,
+        480,
+        51,
+        -90,
+        117,
+        70,
+        100,
+        60,
+        -45,
+        87,
+        0,
+        19,
+        16,
+        20,
+        346,
+        219,
+        112,
+        75,
+        54,
+        45,
+        13,
+        22,
+        126,
+        116,
+        128,
+        84,
+        486,
+        341,
+        548,
+        386,
+        326,
+        213,
+        903,
+        592,
+        4,
+        6,
+        7,
+        12,
+        47,
+        32,
+        23,
+        2,
+        347,
+        224,
+        39,
+        4,
+        245,
+        -1,
+        204,
+        -1,
+        -17,
+        383,
+        -3,
+        150,
+        -9,
+        70,
+        -11,
+        53,
+        -44,
+        87,
+        -18,
+        56,
+        -5,
+        43,
+        2,
+        112,
+        -14,
+        66,
+        -77,
+        206,
+        -191,
+        472,
+        -225,
+        527,
+        -85,
+        193,
+        -108,
+        231,
+        -117,
+        166,
+        -44,
+        57,
+        -12,
+        9,
+        -30,
+        9,
+        -118,
+        18,
+        -482,
+        -45,
+        -250,
+        -28,
+        -601,
+        -58,
+        -209,
+        -23,
+        -182,
+        -29,
+        -16,
+        -33,
+        -34,
+        -41,
+        -20,
+        -20,
+        -60,
+        -46,
+        -490,
+        -174,
+        -273,
+        -119,
+        -130,
+        -59,
+        -12,
+        27,
+        -13,
+        14,
+        -33,
+        104,
+        1,
+        17,
+        -283,
+        846,
+        54,
+        11,
+        239,
+        32,
+        1214,
+        165
+      ],
+      "headway": {
+        "peak": 7,
+        "offPeak": 10
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "05:30",
+        "to": "00:30"
+      },
+      "speedKmh": 16,
+      "capacity": 85,
+      "vehicleModel": "at-bus"
+    }
+  ]
+}
