@@ -27,6 +27,8 @@ import { SLIVER } from "../src/worlds/engines/street/layout/city-map-settle.ts";
 import { cityMapSettlement } from "../src/worlds/engines/street/layout/city-map-settled-bake.ts";
 import { simplifiedWays } from "../src/worlds/engines/street/layout/city-map-simplify.ts";
 import { grandStation } from "../src/worlds/engines/street/layout/city-map-station.ts";
+import { cityMapScene } from "../src/worlds/engines/street/layout/city-map-scene.ts";
+import { auditSceneStops } from "../src/worlds/engines/street/layout/city-stop-audit.ts";
 import { passingTrains } from "../src/worlds/engines/street/layout/city-map-trains.ts";
 import { tramLine } from "../src/worlds/engines/street/layout/city-map-trams.ts";
 import { cityById, type City } from "../src/worlds/engines/street/layout/city-registry.ts";
@@ -216,6 +218,14 @@ function transport(city: City, map: CityMap, project: Society | undefined, check
     const services = new Set(config.trains.rotations.flat());
     check("Transport", "every train service has a liveried set in the skin", [...services].every((service) => !!sets?.[service]?.length),
       [...services].join(", "));
+  }
+  if (project) {
+    const scene = cityMapScene(project, true, false);
+    const audit = auditSceneStops(map, scene);
+    const sample = audit.violations.slice(0, 3).map((v) => `${v.id}(${v.reasons.join(",") || "reach"})`).join("; ");
+    check("Transport", "transit stops sit clear of roads, rails, crossings and buildings",
+      audit.total > 0 && audit.violations.length === 0,
+      audit.violations.length ? `${audit.violations.length}/${audit.total} violations: ${sample}` : `${audit.total} stops, 0 violations`);
   }
   const skin = parseRegistryIndex(registry).entries.find((e) => e.kind === "skin" && e.slug === city.definition.skin);
   const dressed = skin?.kind === "skin" ? skin.transport : {};
