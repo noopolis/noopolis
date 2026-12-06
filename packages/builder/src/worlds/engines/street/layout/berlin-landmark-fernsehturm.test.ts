@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { compileProject, tickMinutes, validateSociety } from "@noopolis/model";
-import { berlinSociety } from "../../../../simulation/catalog/berlin-society.ts";
+import { berlinSociety } from "../../../../simulation/catalog/index.ts";
 import { engineModule, liveSessionFiles, sessionInput } from "../../../../simulation/live/index.ts";
 import type { LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
