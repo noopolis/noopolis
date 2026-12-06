@@ -2,23 +2,24 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import {
   ALL_SENTIMENTS,
-  SENTIMENT_BUBBLE_WINDOW_TICKS,
-  SENTIMENT_STRONG_COOLDOWN_TICKS,
+  SENTIMENT_BUBBLE_WINDOW_MINUTES,
+  SENTIMENT_STRONG_COOLDOWN_MINUTES,
   createSentimentTracker,
   deriveFrameSentiments,
   evaluateSentiment,
+  rainAnnoyanceThreshold,
   type AgentSentiment,
   type SentimentVitalsLike,
 } from "./live-sentiment.ts";
 
-const CALM: SentimentVitalsLike = { energy: 65, hunger: 32, social: 60, mood: 66, budget: 48 };
+const CALM: SentimentVitalsLike = { energy: 65, hunger: 32, social: 66, mood: 75, budget: 55 };
 
 describe("evaluateSentiment: concrete mapping for every sentiment", () => {
   test("returns null when vitals are absent (crowd members get no invented feelings)", () => {
     assert.equal(evaluateSentiment(undefined, { partyTrip: true, conversation: true, waitTicks: 5 }), null);
   });
 
-  test("returns null for calm neutral vitals with no events", () => {
+  test("returns null for calm median vitals with no events", () => {
     assert.equal(evaluateSentiment(CALM, { nearbyCount: 0 }), null);
   });
 
@@ -29,22 +30,23 @@ describe("evaluateSentiment: concrete mapping for every sentiment", () => {
       readonly signals?: Parameters<typeof evaluateSentiment>[1];
       readonly label: string;
     }[] = [
-      { expected: "happy", vitals: { ...CALM, mood: 80, energy: 62, hunger: 30 }, label: "high steady mood" },
-      { expected: "happy", vitals: { ...CALM, mood: 62, social: 58 }, signals: { conversation: true }, label: "conversation event" },
-      { expected: "love", vitals: { ...CALM, social: 85, mood: 78 }, signals: { nearbyCount: 2 }, label: "high social with company" },
-      { expected: "love", vitals: { ...CALM, mood: 64 }, signals: { partyTrip: true }, label: "party trip event" },
-      { expected: "excited", vitals: { ...CALM, energy: 85, mood: 83 }, label: "high energy and mood" },
-      { expected: "excited", vitals: { ...CALM, mood: 66, budget: 44 }, signals: { bought: true }, label: "buying something with healthy budget" },
-      { expected: "tired", vitals: { ...CALM, energy: 34 }, label: "low energy" },
-      { expected: "hungry", vitals: { ...CALM, hunger: 72 }, label: "high hunger" },
-      { expected: "lonely", vitals: { ...CALM, social: 38 }, signals: { nearbyCount: 0 }, label: "low social while alone" },
-      { expected: "annoyed", vitals: CALM, signals: { waitingTransit: true, waitTicks: 3 }, label: "waiting long for a tram" },
-      { expected: "annoyed", vitals: CALM, signals: { exposedToRain: true, rain: 0.45 }, label: "caught in rain" },
+      { expected: "happy", vitals: { ...CALM, mood: 88, energy: 68, hunger: 30 }, label: "genuinely bright mood" },
+      { expected: "happy", vitals: { ...CALM, mood: 68, social: 62 }, signals: { conversation: true }, label: "conversation event" },
+      { expected: "love", vitals: { ...CALM, social: 95, mood: 86 }, signals: { nearbyCount: 2 }, label: "peak social warmth with company" },
+      { expected: "love", vitals: { ...CALM, mood: 68 }, signals: { partyTrip: true }, label: "party trip event" },
+      { expected: "excited", vitals: { ...CALM, energy: 93, mood: 90 }, label: "peak awake energy and mood" },
+      { expected: "excited", vitals: { ...CALM, mood: 70, budget: 50 }, signals: { bought: true }, label: "real purchase with healthy budget" },
+      { expected: "tired", vitals: { ...CALM, energy: 38 }, label: "low energy" },
+      { expected: "hungry", vitals: { ...CALM, hunger: 70 }, label: "high hunger" },
+      { expected: "lonely", vitals: { ...CALM, social: 48 }, signals: { nearbyCount: 0 }, label: "low social while alone" },
+      { expected: "annoyed", vitals: CALM, signals: { waitingTransit: true, waitTicks: 3 }, label: "waiting long for transit" },
+      { expected: "annoyed", vitals: CALM, signals: { agentId: "alice", exposedToRain: true, rain: 0.45, rainExposure: 12 }, label: "sustained rain exposure" },
       { expected: "annoyed", vitals: CALM, signals: { roadClosed: true }, label: "road closed detour" },
       { expected: "doubtful", vitals: CALM, signals: { arrivedLate: true }, label: "arriving late" },
-      { expected: "doubtful", vitals: { ...CALM, budget: 18 }, signals: { bought: true }, label: "tight budget spend" },
-      { expected: "doubtful", vitals: { ...CALM, budget: 18 }, label: "low budget state" },
-      { expected: "sad", vitals: { ...CALM, mood: 38 }, label: "low mood" },
+      { expected: "doubtful", vitals: { ...CALM, budget: 28 }, signals: { bought: true }, label: "tight budget spend" },
+      { expected: "doubtful", vitals: { ...CALM, budget: 26 }, label: "low budget state" },
+      { expected: "sad", vitals: { ...CALM, mood: 54 }, label: "low mood tail" },
+      { expected: "sad", vitals: { ...CALM, mood: 62 }, signals: { baselineMood: 76 }, label: "mood drop below personal baseline" },
     ];
 
     const covered = new Set<AgentSentiment>();
@@ -57,91 +59,90 @@ describe("evaluateSentiment: concrete mapping for every sentiment", () => {
     assert.deepEqual([...covered].sort(), [...ALL_SENTIMENTS].sort(), "every declared sentiment has a concrete state");
   });
 
+  test("sleeping agents never fire excited or other waking sentiments", () => {
+    // Early morning in bed with high circadian energy + home bonus: quiet sleep (null), never excited.
+    assert.equal(evaluateSentiment({ energy: 96, hunger: 20, social: 88, mood: 92, budget: 60 }, { sleeping: true }), null);
+    // Turning in late at night tired: brief sleep glyph (tired) only.
+    assert.equal(evaluateSentiment({ energy: 40, hunger: 20, social: 70, mood: 68, budget: 60 }, { sleeping: true })?.sentiment, "tired");
+  });
+
+  test("rain staggers annoyance by exposure time and person instead of a flat switch", () => {
+    const people = Array.from({ length: 15 }, (_, i) => `commuter-${i}`);
+    const annoyedAtTick1 = people.filter(
+      (id) => evaluateSentiment(CALM, { agentId: id, exposedToRain: true, rain: 0.4, rainExposure: 1 })?.sentiment === "annoyed",
+    );
+    assert.equal(annoyedAtTick1.length, 0, "nobody flips annoyed on the very first tick of rain");
+
+    const thresholds = new Set(people.map((id) => rainAnnoyanceThreshold(id, 0.4, CALM.mood)));
+    assert.ok(thresholds.size >= 4, `expected staggered personal rain tolerances (got ${thresholds.size} distinct values)`);
+
+    const annoyedByTick10 = people.filter(
+      (id) => evaluateSentiment(CALM, { agentId: id, exposedToRain: true, rain: 0.4, rainExposure: 10 })?.sentiment === "annoyed",
+    );
+    assert.ok(annoyedByTick10.length >= 12, "sustained rain exposure eventually annoys unsheltered commuters");
+  });
+
   test("lonely does not trigger when companions are nearby", () => {
-    assert.equal(evaluateSentiment({ ...CALM, social: 38 }, { nearbyCount: 2 }), null);
+    assert.equal(evaluateSentiment({ ...CALM, social: 45 }, { nearbyCount: 2 }), null);
   });
 });
 
-describe("hysteresis and anti-flicker", () => {
-  test("hungry holds across the hysteresis deadband and exits only below exit threshold", () => {
-    assert.equal(evaluateSentiment({ ...CALM, hunger: 64 }, {}, null), null);
-    assert.equal(evaluateSentiment({ ...CALM, hunger: 66 }, {}, null)?.sentiment, "hungry");
-    // Drops below enter (66) but stays above exit (58): holds hungry without flickering.
-    assert.equal(evaluateSentiment({ ...CALM, hunger: 62 }, {}, "hungry")?.sentiment, "hungry");
-    assert.equal(evaluateSentiment({ ...CALM, hunger: 58 }, {}, "hungry")?.sentiment, "hungry");
-    assert.equal(evaluateSentiment({ ...CALM, hunger: 57 }, {}, "hungry"), null);
+describe("hysteresis and time-based windows", () => {
+  test("hungry, tired, sad, lonely, happy and excited all respect hysteresis deadbands", () => {
+    assert.equal(evaluateSentiment({ ...CALM, hunger: 63 }, {}, null), null);
+    assert.equal(evaluateSentiment({ ...CALM, hunger: 63 }, {}, "hungry")?.sentiment, "hungry");
+    assert.equal(evaluateSentiment({ ...CALM, hunger: 58 }, {}, "hungry"), null);
+
+    assert.equal(evaluateSentiment({ ...CALM, energy: 47 }, {}, null), null);
+    assert.equal(evaluateSentiment({ ...CALM, energy: 47 }, {}, "tired")?.sentiment, "tired");
+    assert.equal(evaluateSentiment({ ...CALM, energy: 51 }, {}, "tired"), null);
+
+    assert.equal(evaluateSentiment({ ...CALM, mood: 58 }, {}, null), null);
+    assert.equal(evaluateSentiment({ ...CALM, mood: 58 }, {}, "sad")?.sentiment, "sad");
+    assert.equal(evaluateSentiment({ ...CALM, mood: 61 }, {}, "sad"), null);
+
+    assert.equal(evaluateSentiment({ ...CALM, social: 55 }, { nearbyCount: 0 }, null), null);
+    assert.equal(evaluateSentiment({ ...CALM, social: 55 }, { nearbyCount: 0 }, "lonely")?.sentiment, "lonely");
+    assert.equal(evaluateSentiment({ ...CALM, social: 58 }, { nearbyCount: 0 }, "lonely"), null);
+
+    assert.equal(evaluateSentiment({ ...CALM, mood: 85 }, {}, null), null);
+    assert.equal(evaluateSentiment({ ...CALM, mood: 85 }, {}, "happy")?.sentiment, "happy");
+    assert.equal(evaluateSentiment({ ...CALM, mood: 82 }, {}, "happy"), null);
+
+    assert.equal(evaluateSentiment({ ...CALM, energy: 89, mood: 87 }, {}, null)?.sentiment, "happy");
+    assert.equal(evaluateSentiment({ ...CALM, energy: 89, mood: 87 }, {}, "excited")?.sentiment, "excited");
+    assert.equal(evaluateSentiment({ ...CALM, energy: 85, mood: 84 }, {}, "excited"), null);
   });
 
-  test("tired, sad, lonely, happy and excited all respect hysteresis deadbands", () => {
-    assert.equal(evaluateSentiment({ ...CALM, energy: 44 }, {}, null), null);
-    assert.equal(evaluateSentiment({ ...CALM, energy: 44 }, {}, "tired")?.sentiment, "tired");
-    assert.equal(evaluateSentiment({ ...CALM, energy: 49 }, {}, "tired"), null);
-
-    assert.equal(evaluateSentiment({ ...CALM, mood: 47 }, {}, null), null);
-    assert.equal(evaluateSentiment({ ...CALM, mood: 47 }, {}, "sad")?.sentiment, "sad");
-    assert.equal(evaluateSentiment({ ...CALM, mood: 51 }, {}, "sad"), null);
-
-    assert.equal(evaluateSentiment({ ...CALM, social: 48 }, { nearbyCount: 0 }, null), null);
-    assert.equal(evaluateSentiment({ ...CALM, social: 48 }, { nearbyCount: 0 }, "lonely")?.sentiment, "lonely");
-    assert.equal(evaluateSentiment({ ...CALM, social: 53 }, { nearbyCount: 0 }, "lonely"), null);
-
-    assert.equal(evaluateSentiment({ ...CALM, mood: 75 }, {}, null), null);
-    assert.equal(evaluateSentiment({ ...CALM, mood: 75 }, {}, "happy")?.sentiment, "happy");
-    assert.equal(evaluateSentiment({ ...CALM, mood: 71 }, {}, "happy"), null);
-
-    assert.equal(evaluateSentiment({ ...CALM, energy: 78, mood: 76 }, {}, null), null);
-    assert.equal(evaluateSentiment({ ...CALM, energy: 78, mood: 76 }, {}, "excited")?.sentiment, "excited");
-    assert.equal(evaluateSentiment({ ...CALM, energy: 74, mood: 73 }, {}, "excited"), null);
-  });
-
-  test("tracker prevents flickering when vitals oscillate around a threshold and hides bubbles after the display window", () => {
+  test("window and strong-state cooldown are time-based in sim minutes so 60x playback reads calmly", () => {
     const tracker = createSentimentTracker();
-    const id = "agent-1";
+    const id = "agent-60x";
+    const strongSad = { ...CALM, mood: 46 };
+    const mpt = 1 / 12; // 5 s per tick (12 ticks = 1 sim minute = 1 wall second at 60x)
 
-    // Tick 1: crosses hungry threshold -> visible.
-    const t1 = tracker.update(1, new Map([[id, { vitals: { ...CALM, hunger: 67 }, signals: {} }]]));
-    assert.equal(t1[id]?.sentiment, "hungry");
-    assert.equal(t1[id]?.visible, true);
+    // Tick 12 (minute 1.0): enters sad -> visible.
+    const t0 = tracker.update(12, new Map([[id, { vitals: strongSad, signals: {} }]]), { minute: 1.0, minutesPerTick: mpt });
+    assert.equal(t0[id]?.sentiment, "sad");
+    assert.equal(t0[id]?.visible, true);
 
-    // Ticks 2..7: oscillates 65 -> 67 -> 63 -> 66 -> 61 -> 65 inside hysteresis band; never resets window or flickers.
-    const oscillating = [65, 67, 63, 66, 61, 65];
-    for (let i = 0; i < oscillating.length; i++) {
-      const tick = 2 + i;
-      const out = tracker.update(tick, new Map([[id, { vitals: { ...CALM, hunger: oscillating[i]! }, signals: {} }]]));
-      assert.equal(out[id]?.sentiment, "hungry", `tick ${tick} holds hungry`);
-      assert.equal(out[id]?.changedAtTick, 1, `tick ${tick} does not reset trigger`);
-      assert.equal(out[id]?.visible, tick <= 1 + SENTIMENT_BUBBLE_WINDOW_TICKS, `tick ${tick} window visibility`);
-    }
+    // 2.0 sim minutes later (24 ticks, 2 s at 60x): still steadily visible (no 0.6 s blink!).
+    const tMid = tracker.update(36, new Map([[id, { vitals: strongSad, signals: {} }]]), { minute: 3.0, minutesPerTick: mpt });
+    assert.equal(tMid[id]?.visible, true);
 
-    // Tick 8: past display window -> bubble hides while sentiment remains tracked.
-    const t8 = tracker.update(8, new Map([[id, { vitals: { ...CALM, hunger: 66 }, signals: {} }]]));
-    assert.equal(t8[id]?.sentiment, "hungry");
-    assert.equal(t8[id]?.visible, false);
+    // Past SENTIMENT_BUBBLE_WINDOW_MINUTES (3.5 sim min): hides calmly.
+    const hideMin = 1.0 + SENTIMENT_BUBBLE_WINDOW_MINUTES + 0.25;
+    const tHide = tracker.update(60, new Map([[id, { vitals: strongSad, signals: {} }]]), { minute: hideMin, minutesPerTick: mpt });
+    assert.equal(tHide[id]?.visible, false);
 
-    // Tick 9: sentiment changes to annoyed (tram wait) -> bubble pops back up immediately.
-    const t9 = tracker.update(9, new Map([[id, { vitals: { ...CALM, hunger: 66 }, signals: { waitingTransit: true, waitTicks: 3 } }]]));
-    assert.equal(t9[id]?.sentiment, "annoyed");
-    assert.equal(t9[id]?.visible, true);
-    assert.equal(t9[id]?.changedAtTick, 9);
-  });
+    // 10 sim minutes into cooldown (10 s at 60x): still hidden (no 1.1 s re-blink!).
+    const tCool = tracker.update(180, new Map([[id, { vitals: strongSad, signals: {} }]]), { minute: hideMin + 10, minutesPerTick: mpt });
+    assert.equal(tCool[id]?.visible, false);
 
-  test("persistent strong states gently re-pulse after cooldown", () => {
-    const tracker = createSentimentTracker();
-    const id = "agent-2";
-    const strongSad = { ...CALM, mood: 30 };
-
-    const t1 = tracker.update(1, new Map([[id, { vitals: strongSad, signals: {} }]]));
-    assert.equal(t1[id]?.visible, true);
-
-    const hiddenTick = 1 + SENTIMENT_BUBBLE_WINDOW_TICKS + 1;
-    const tHidden = tracker.update(hiddenTick, new Map([[id, { vitals: strongSad, signals: {} }]]));
-    assert.equal(tHidden[id]?.visible, false);
-
-    const repulseTick = 1 + SENTIMENT_BUBBLE_WINDOW_TICKS + SENTIMENT_STRONG_COOLDOWN_TICKS;
-    const tRepulse = tracker.update(repulseTick, new Map([[id, { vitals: strongSad, signals: {} }]]));
+    // After SENTIMENT_STRONG_COOLDOWN_MINUTES: calmly re-pulses.
+    const repulseMin = 1.0 + SENTIMENT_BUBBLE_WINDOW_MINUTES + SENTIMENT_STRONG_COOLDOWN_MINUTES + 0.1;
+    const tRepulse = tracker.update(500, new Map([[id, { vitals: strongSad, signals: {} }]]), { minute: repulseMin, minutesPerTick: mpt });
     assert.equal(tRepulse[id]?.sentiment, "sad");
     assert.equal(tRepulse[id]?.visible, true);
-    assert.equal(tRepulse[id]?.changedAtTick, repulseTick);
   });
 
   test("crowd members without vitals never receive sentiments in deriveFrameSentiments", () => {
@@ -155,13 +156,13 @@ describe("hysteresis and anti-flicker", () => {
           { id: "commuters.42", moving: true, mode: "walk", group: "tour#1" },
         ],
         vitals: {
-          alice: { energy: 65, hunger: 32, social: 60, mood: 66 },
+          alice: { energy: 65, hunger: 72, social: 60, mood: 66 },
         },
       },
       tracker,
     );
     assert.ok(sentiments);
-    assert.equal(sentiments["alice"]?.sentiment, "annoyed");
+    assert.equal(sentiments["alice"]?.sentiment, "hungry");
     assert.equal(sentiments["commuters.42"], undefined);
   });
 
@@ -170,13 +171,13 @@ describe("hysteresis and anti-flicker", () => {
     const id = "agent-3";
     const hungryVitals = { ...CALM, hunger: 70 };
 
-    tracker.update(1, new Map([[id, { vitals: hungryVitals, signals: {} }]]));
-    const expired = tracker.update(12, new Map([[id, { vitals: hungryVitals, signals: {} }]]));
+    tracker.update(1, new Map([[id, { vitals: hungryVitals, signals: {} }]]), { minute: 720 });
+    const expired = tracker.update(120, new Map([[id, { vitals: hungryVitals, signals: {} }]]), { minute: 730 });
     assert.equal(expired[id]?.visible, false);
 
-    const sought = tracker.update(12, new Map([[id, { vitals: hungryVitals, signals: {} }]]), { sought: true });
+    const sought = tracker.update(120, new Map([[id, { vitals: hungryVitals, signals: {} }]]), { minute: 730, sought: true });
     assert.equal(sought[id]?.sentiment, "hungry");
     assert.equal(sought[id]?.visible, true);
-    assert.equal(sought[id]?.changedAtTick, 12);
+    assert.equal(sought[id]?.changedAtTick, 120);
   });
 });

@@ -283,11 +283,9 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
       }
     }
 
-    let budgetDelta = 0;
     if (!data.sought && needs.budget !== undefined) {
       if (mem.lastBudget !== undefined) {
         const delta = Math.round(needs.budget - mem.lastBudget);
-        budgetDelta = delta;
         if (delta < 0) {
           pushEntry(mem, { tick, time: clock, kind: "action", label: "Spent", text: `Spent ${Math.abs(delta)} cr (${Math.round(needs.budget)} cr left).` });
         } else if (delta > 0) {
@@ -298,7 +296,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
     } else {
       mem.lastBudget = needs.budget;
     }
-    sentimentMemory.set(person.id, { waitTicks: mem.waitTicks, budgetDelta, hadLongWait: prevWaitTicks >= 3 && !waitingTransit });
+    sentimentMemory.set(person.id, { waitTicks: mem.waitTicks, hadLongWait: prevWaitTicks >= 3 && !waitingTransit });
 
     if (needs.energy <= 25 && !mem.lowEnergyNoted) {
       mem.lowEnergyNoted = true;
@@ -344,6 +342,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
     {
       tick,
       minute,
+      minutesPerTick: input.minutesPerTick,
       sought: data.sought,
       weather,
       agents: data.frame.agents,
