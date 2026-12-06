@@ -78,27 +78,34 @@ const radiusOf = (mesh: CityMesh): number => mesh.faces.reduce((r, f) => Math.ma
 
 // Tokyo Station uses narrow individual island-platform butterfly canopies leaving open-sky track corridors so
 // Shinkansen and JR commuter trains read clearly between platforms.
-const CANOPY_ROOF = "#4c545e", CANOPY_TRIM = "#cfd6dc";
+const CANOPY_ROOF = "#3d434c", CANOPY_TRIM = "#cfd6dc";
 function tokyoCanopy(m: MeshSink, map: CityMap, frame: ShedFrame, origin: Corner): void {
   const yaw = Math.atan2(frame.u[1], frame.u[0]), length = frame.to - frame.from;
   const mid = (frame.from + frame.to) / 2;
   const [mx, , mz] = vaultPoint(frame, mid, 0);
   const trackY = cityRailElevation(map).trackYAt(mx, mz, TRACK_Y);
   const deckBase = trackY > TRACK_Y + 0.5 ? trackY + PLATFORM_OVER_TRACK : GROUND_Y;
-  const half = Math.min(frame.half * 0.46, metres(5.4)), eave = deckBase + metres(5.6);
+  const half = Math.min(frame.half * 0.46, metres(5.4)), eave = deckBase + metres(5.6), tiltH = metres(0.45);
   const cx = mx - origin[0], cz = mz - origin[2];
-  // Slender dark-slate roof deck and pale steel fascia trim strictly over the island platform.
-  m.box(cx, eave, cz, length, metres(0.28), half * 2, CANOPY_ROOF, yaw);
+  // Twin gently upturned butterfly roof wings and pale silver fascia trim strictly over the island platform.
   for (const side of [-1, 1] as const) {
-    const sx = cx + frame.v[0] * side * half, sz = cz + frame.v[1] * side * half;
-    m.box(sx, eave - metres(0.06), sz, length, metres(0.32), metres(0.22), CANOPY_TRIM, yaw);
+    const [x0, , z0] = vaultPoint(frame, frame.from, 0), [x1, , z1] = vaultPoint(frame, frame.to, 0);
+    const ox = frame.v[0] * side * half, oz = frame.v[1] * side * half;
+    m.face([
+      [x0 - origin[0], eave, z0 - origin[2]],
+      [x1 - origin[0], eave, z1 - origin[2]],
+      [x1 + ox - origin[0], eave + tiltH, z1 + oz - origin[2]],
+      [x0 + ox - origin[0], eave + tiltH, z0 + oz - origin[2]],
+    ], CANOPY_ROOF, 0.94);
+    m.box(cx + ox, eave + tiltH - metres(0.14), cz + oz, length, metres(0.28), metres(0.22), CANOPY_TRIM, yaw);
   }
-  // Central row of slim steel columns and warm under-canopy platform lighting.
+  // Central row of slim steel columns standing on the elevated platform deck and warm under-canopy platform lighting.
   const cols = Math.max(2, Math.floor(length / metres(18)));
   for (let i = 0; i <= cols; i++) {
     const a = frame.from + (length * (i + 0.5)) / (cols + 1);
     const [vx, , vz] = vaultPoint(frame, a, 0);
     m.box(vx - origin[0], deckBase, vz - origin[2], metres(0.38), eave - deckBase, metres(0.38), COLUMN, yaw);
+    m.box(vx - origin[0], eave - metres(0.18), vz - origin[2], metres(2.4), metres(0.14), metres(0.4), illuminated(LAMP), yaw);
   }
   for (const { at: [x, z] } of shedLamps(map, frame)) {
     m.box(x - origin[0], eave - metres(0.22), z - origin[2], metres(1.8), metres(0.14), metres(0.36), illuminated(LAMP), yaw);
@@ -136,7 +143,7 @@ export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> 
     mesh.radius = radiusOf(mesh);
     return { mesh, at: [x, 0, z], scale: 1, turn: [1, 0], step: 0, ink: [1, 1, 1], ...(alpha < 1 && { alpha }) };
   };
-  if (isTokyo) return [body(frame, 1)];
+  if (!pane.faces.length) return [body(frame, 1)];
   return frame.faces.length ? [body(frame, 1), body(pane, GLASS_ALPHA)] : [body(pane, GLASS_ALPHA)];
 }
 

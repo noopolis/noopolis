@@ -13,7 +13,7 @@ import { DetailIndex } from "./city-detail-index.ts";
 import { skippedBuilding } from "./city-backdrop-buildings.ts";
 import { blockRings } from "./city-backdrop-blocks.ts";
 import { drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
-import { cityLandmarkTop } from "../layout/city-map-landmarks.ts";
+import { cityLandmarkTop, mapLandmark } from "../layout/city-map-landmarks.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { bakeLightInSteps } from "./city-backdrop-light.ts";
 import type { GroundParts } from "./city-ground.ts";
@@ -74,7 +74,13 @@ export class BackdropIndex {
 
   constructor(map: CityMap, skip: ReadonlySet<number>) {
     this.map = map;
-    this.skip = skip;
+    const expanded = new Set(skip);
+    for (const b of map.buildings) {
+      if (expanded.has(b.index)) continue;
+      const extra = mapLandmark(map, b)?.skip?.(map, b);
+      if (extra) for (const idx of extra) expanded.add(idx);
+    }
+    this.skip = expanded;
     const [l, r, n, f] = map.bounds;
     [this.left, this.near, this.width, this.depth] = [l, n, r - l, f - n];
     const streetscape = cityStreetscape(map.city);
@@ -140,8 +146,9 @@ export class BackdropIndex {
           push(this.houses, key, building);
           // The part that draws a landmark's whole model makes room in its tile for all of it.
           const whole = landmarkOwner(this.map, building, this.outlineOf(building));
-          const [l, r, n, f] = whole && drawsLandmark(building, whole) ? whole.box : building.box;
-          const pad = whole && drawsLandmark(building, whole) ? 1.5 : overhangPad;
+          const lm = whole && drawsLandmark(building, whole) ? mapLandmark(this.map, whole) : undefined;
+          const [l, r, n, f] = lm && whole ? (lm.bounds?.(this.map, whole) ?? whole.box) : building.box;
+          const pad = lm ? 1.5 : overhangPad;
           grow(this.houseBoxes, key, pad ? [l - pad, r + pad, n - pad, f + pad] : [l, r, n, f]);
         }
         if (block) {

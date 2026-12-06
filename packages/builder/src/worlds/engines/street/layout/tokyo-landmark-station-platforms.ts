@@ -1,0 +1,241 @@
+// Elevated +7.2 m JR viaduct deck, mapped island platforms, steel rails, missing butterfly canopies,
+// docked Shinkansen sets, Yaesu GranRoof white tensile membrane sail canopy and GranTokyo North Tower twin.
+import { illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
+import { earClip, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { edgesOf } from "./amsterdam-landmark-kit.ts";
+import type { CityMap } from "./city-map-data.ts";
+import { WAY_TUNNEL } from "./city-map-format.ts";
+import { GROUND_Y } from "./city-map-levels.ts";
+import { ringCentre } from "./city-map-plane.ts";
+import { TOKYO_STATION_LOOK } from "./skin-tokyo-landmarks.ts";
+import type { Point3 } from "./street-path-types.ts";
+import {
+  GRANROOF_NAME, GRANTOKYO_NORTH_NAME, TS_CANOPY_EAVE, TS_GRANROOF_DECK_Y, TS_GRANROOF_SAIL_HI,
+  TS_GRANROOF_SAIL_LO, TS_PLAT_TOP_Y, TS_TOWER_TOP, TS_VIADUCT_S0, TS_VIADUCT_S1, TS_VIADUCT_T0,
+  TS_VIADUCT_T1, TS_VIADUCT_THICK, TS_VIADUCT_Y, tsMetres, type TokyoStationFrame,
+} from "./tokyo-landmark-station-frame.ts";
+
+const m = tsMetres;
+const VIADUCT_Y = GROUND_Y + TS_VIADUCT_Y;
+const SOFFIT_Y = VIADUCT_Y - TS_VIADUCT_THICK;
+const PLAT_TOP_Y = GROUND_Y + TS_PLAT_TOP_Y;
+const CANOPY_Y = GROUND_Y + TS_CANOPY_EAVE;
+
+function stBox(
+  s: CitySolids, f: TokyoStationFrame, uPos: number, y: number, tPos: number, lenU: number, h: number, lenT: number,
+  color: Material,
+): void {
+  const [x, z] = f.toWorld(uPos, tPos);
+  s.box(x, y, z, lenU, h, lenT, color, f.yaw);
+}
+
+// Butterfly island-platform canopy matching city-train-sheds.ts at TS_CANOPY_EAVE (for un-shedded platform bays).
+function platformCanopy(s: CitySolids, f: TokyoStationFrame, midS: number, midT: number, lenS: number, halfT: number): void {
+  const L = TOKYO_STATION_LOOK;
+  const wingW = halfT * 0.96, tiltH = m(0.45);
+  for (const side of [-1, 1] as const) {
+    const tIn = midT, tOut = midT + side * wingW;
+    const [x0, z0] = f.toWorld(midS - lenS / 2, tIn), [x1, z1] = f.toWorld(midS + lenS / 2, tIn);
+    const [x2, z2] = f.toWorld(midS + lenS / 2, tOut), [x3, z3] = f.toWorld(midS - lenS / 2, tOut);
+    s.face([[x0, CANOPY_Y, z0], [x1, CANOPY_Y, z1], [x2, CANOPY_Y + tiltH, z2], [x3, CANOPY_Y + tiltH, z3]], L.slate, 0.94);
+    stBox(s, f, midS, CANOPY_Y + tiltH - m(0.14), tOut, lenS, m(0.28), m(0.22), L.steel);
+  }
+  const cols = Math.max(3, Math.floor(lenS / m(20)));
+  for (let i = 0; i <= cols; i++) {
+    const cs = midS - lenS / 2 + lenS * (i + 0.5) / (cols + 1);
+    stBox(s, f, cs, PLAT_TOP_Y, midT, m(0.38), CANOPY_Y - PLAT_TOP_Y, m(0.38), L.steelDark);
+    stBox(s, f, cs, CANOPY_Y - m(0.18), midT, m(2.6), m(0.14), m(0.42), illuminated(L.lit));
+  }
+}
+
+// Docked Tokaido N700S or Tohoku E5 Shinkansen set resting flush on the +7.2 m elevated viaduct rails.
+function dockedShinkansen(
+  s: CitySolids, f: TokyoStationFrame, midS: number, midT: number, lenS: number, style: "n700s" | "e5",
+): void {
+  const L = TOKYO_STATION_LOOK;
+  const w = m(3.36), h = m(3.6), y0 = VIADUCT_Y + m(0.18), bodyLen = lenS - m(14);
+  if (style === "n700s") {
+    stBox(s, f, midS, y0, midT, bodyLen, h, w, L.shinkansenWhite);
+    stBox(s, f, midS, y0 + m(0.85), midT, bodyLen + 0.08, m(0.36), w + 0.08, L.jrBlue);
+    stBox(s, f, midS, y0 + m(1.32), midT, bodyLen + 0.08, m(0.18), w + 0.08, L.jrBlue);
+    stBox(s, f, midS, y0 + m(1.85), midT, bodyLen + 0.06, m(0.82), w + 0.06, L.glass);
+    stBox(s, f, midS, y0 + h, midT, bodyLen * 0.96, m(0.24), w * 0.86, L.steel);
+    for (const end of [-1, 1] as const) {
+      const ns = midS + end * (bodyLen / 2 + m(3.4));
+      stBox(s, f, ns, y0, midT, m(6.8), h * 0.72, w * 0.88, L.shinkansenWhite);
+      stBox(s, f, ns + end * m(3.3), y0 + m(0.55), midT, m(0.25), m(0.32), w * 0.65, illuminated(L.lit));
+    }
+  } else {
+    stBox(s, f, midS, y0, midT, bodyLen, h * 0.44, w, L.shinkansenWhite);
+    stBox(s, f, midS, y0 + h * 0.44, midT, bodyLen, h * 0.56, w, L.shinkansenTeal);
+    stBox(s, f, midS, y0 + h * 0.42, midT, bodyLen + 0.08, m(0.26), w + 0.08, L.shinkansenPink);
+    stBox(s, f, midS, y0 + m(1.95), midT, bodyLen + 0.06, m(0.76), w + 0.06, L.glass);
+    for (const end of [-1, 1] as const) {
+      const ns = midS + end * (bodyLen / 2 + m(4.2));
+      stBox(s, f, ns, y0, midT, m(8.4), h * 0.66, w * 0.82, L.shinkansenTeal);
+      stBox(s, f, ns + end * m(4.1), y0 + m(0.55), midT, m(0.25), m(0.32), w * 0.56, illuminated(L.lit));
+    }
+  }
+}
+
+/** Draws the +7.2 m elevated JR viaduct deck, piers, 10 mapped island platforms, steel rails and docked Shinkansen. */
+export function drawElevatedViaduct(s: CitySolids, map: CityMap, f: TokyoStationFrame): void {
+  const L = TOKYO_STATION_LOOK;
+  const deckMidS = (TS_VIADUCT_S0 + TS_VIADUCT_S1) / 2, deckLenS = TS_VIADUCT_S1 - TS_VIADUCT_S0;
+  const deckMidT = (TS_VIADUCT_T0 + TS_VIADUCT_T1) / 2, deckLenT = TS_VIADUCT_T1 - TS_VIADUCT_T0;
+  stBox(s, f, deckMidS, SOFFIT_Y, deckMidT, deckLenS, TS_VIADUCT_THICK, deckLenT, L.viaduct);
+  stBox(s, f, deckMidS, VIADUCT_Y - 0.02, deckMidT, deckLenS - 0.4, 0.03, deckLenT - 0.8, L.ballast);
+  for (const edgeT of [TS_VIADUCT_T0 + 0.3, TS_VIADUCT_T1 - 0.3]) {
+    stBox(s, f, deckMidS, VIADUCT_Y, edgeT, deckLenS, m(1.1), m(0.55), L.viaduct);
+  }
+  for (let ps = TS_VIADUCT_S0 + 8; ps <= TS_VIADUCT_S1 - 8; ps += 18) {
+    stBox(s, f, ps, SOFFIT_Y - m(0.95), deckMidT, m(1.2), m(0.95), deckLenT - 1.5, L.steelDark);
+    for (const pt of [-42, -26, -10, 6, 22, 32]) {
+      stBox(s, f, ps, GROUND_Y, pt, m(1.7), SOFFIT_Y - GROUND_Y, m(1.7), pt > 10 ? L.viaductArch : L.viaduct);
+    }
+  }
+  // Extrude the 10 real mapped elevated JR & Shinkansen island platforms at +7.97 m with Tokyo yellow tenji stripes.
+  for (const cover of map.cover) {
+    if (cover.kind !== "platform") continue;
+    const ring = cover.rings[0] ?? [];
+    if (ring.length < 3 || ringArea(ring) < 120) continue;
+    const [pcx, pcz] = ringCentre(ring);
+    const [ps, pt] = f.fromWorld(pcx, pcz);
+    if (ps < TS_VIADUCT_S0 - 6 || ps > TS_VIADUCT_S1 + 6 || pt < TS_VIADUCT_T0 - 2 || pt > TS_VIADUCT_T1 + 2) continue;
+    const pob = orientedBox(ring);
+    if (Math.abs(pob.u[0] * f.u[0] + pob.u[1] * f.u[1]) < 0.92) continue;
+    for (const tri of earClip(ring)) {
+      s.face(tri.map(([x, z]): Point3 => [x, PLAT_TOP_Y, z]), L.platform, 0.98);
+    }
+    for (const e of edgesOf(ring, 0.8)) {
+      s.face([
+        [e.a[0], VIADUCT_Y, e.a[1]], [e.b[0], VIADUCT_Y, e.b[1]],
+        [e.b[0], PLAT_TOP_Y, e.b[1]], [e.a[0], PLAT_TOP_Y, e.a[1]],
+      ], L.platformSide, 0.82);
+    }
+    const pLen = Math.min(pob.hi[0] - pob.lo[0] - 2.0, deckLenS - 4);
+    const pWid = Math.min(pob.hi[1] - pob.lo[1], 10.5);
+    const signColor = pt < 2 ? L.jrBlue : L.jrGreen;
+    for (const side of [-1, 1] as const) {
+      stBox(s, f, ps, PLAT_TOP_Y + 0.01, pt + side * Math.max(0.9, pWid * 0.42), pLen, 0.02, 0.16, L.tenji);
+    }
+    for (const frac of [-0.32, 0, 0.32]) {
+      const ss = ps + pLen * frac;
+      stBox(s, f, ss, PLAT_TOP_Y, pt, m(0.24), m(3.0), m(0.24), L.steelDark);
+      stBox(s, f, ss, PLAT_TOP_Y + m(2.6), pt, m(5.8), m(0.82), m(0.36), signColor);
+      stBox(s, f, ss, PLAT_TOP_Y + m(2.85), pt, m(4.2), m(0.22), m(0.42), illuminated(L.lit));
+    }
+  }
+  // Missing butterfly canopies for the two un-shedded elevated bays (Chuo Tracks 1-2 and Shinkansen Tracks 14-15).
+  platformCanopy(s, f, -1.0, 28.6, 100, 3.0);
+  platformCanopy(s, f, -4.0, -21.0, 162, 4.4);
+  const railY = VIADUCT_Y + 0.05, halfGauge = m(0.62), railW = m(0.11);
+  for (const rail of map.rails) {
+    if (rail.kind !== "rail" || (rail.flags & WAY_TUNNEL)) continue;
+    for (let i = 0; i + 1 < rail.points.length; i++) {
+      const a = rail.points[i]!, c = rail.points[i + 1]!;
+      const [ms, mt] = f.fromWorld((a[0] + c[0]) / 2, (a[1] + c[1]) / 2);
+      if (ms < TS_VIADUCT_S0 || ms > TS_VIADUCT_S1 || mt < TS_VIADUCT_T0 || mt > TS_VIADUCT_T1) continue;
+      const dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz);
+      if (len < 0.6) continue;
+      const nx = -dz / len, nz = dx / len;
+      for (const side of [-1, 1]) {
+        const ox = nx * halfGauge * side, oz = nz * halfGauge * side;
+        s.face([
+          [a[0] + ox - nx * railW, railY, a[1] + oz - nz * railW],
+          [c[0] + ox - nx * railW, railY, c[1] + oz - nz * railW],
+          [c[0] + ox + nx * railW, railY, c[1] + oz + nz * railW],
+          [a[0] + ox + nx * railW, railY, a[1] + oz + nz * railW],
+        ], L.rail, 0.95);
+      }
+    }
+  }
+  dockedShinkansen(s, f, 2.0, -31.8, m(155), "n700s");
+  dockedShinkansen(s, f, -6.0, -15.6, m(145), "e5");
+}
+
+/** Draws Helmut Jahn's 234 m white PTFE membrane GranRoof canopy and the 205 m GranTokyo North Tower twin. */
+export function drawYaesuGranRoofAndTower(s: CitySolids, map: CityMap, f: TokyoStationFrame): void {
+  const L = TOKYO_STATION_LOOK;
+  const granRoof = map.buildings.find((b) => b.name === GRANROOF_NAME);
+  let grS0 = -6.6, grS1 = 91.1, grT0 = -60.8, grT1 = -48.3;
+  if (granRoof?.rings[0]?.length) {
+    const pts = granRoof.rings[0].map(([x, z]) => f.fromWorld(x, z));
+    grS0 = Math.min(...pts.map(([u]) => u));
+    grS1 = Math.max(...pts.map(([u]) => u));
+    grT0 = Math.min(...pts.map(([, t]) => t));
+    grT1 = Math.max(...pts.map(([, t]) => t));
+  }
+  const grMidS = (grS0 + grS1) / 2, grLen = grS1 - grS0;
+  const deckY = GROUND_Y + TS_GRANROOF_DECK_Y, deckMidT = (grT0 + grT1) / 2, deckW = grT1 - grT0;
+  stBox(s, f, grMidS, deckY - m(0.85), deckMidT, grLen, m(0.85), deckW, L.granite);
+  stBox(s, f, grMidS, deckY, grT0 + 0.2, grLen, m(1.15), 0.16, L.glassLight);
+  stBox(s, f, grMidS, deckY - m(0.45), grT0 + 0.12, grLen - 2, m(0.24), 0.22, illuminated(L.lit));
+  const bays = 12;
+  for (let i = 0; i <= bays; i++) {
+    const bs = grS0 + grLen * i / bays;
+    for (const pt of [grT0 + 1.4, grT1 - 1.4]) {
+      stBox(s, f, bs, GROUND_Y, pt, m(0.65), deckY - GROUND_Y - m(0.8), m(0.65), L.steel);
+    }
+  }
+  const sailLo = GROUND_Y + TS_GRANROOF_SAIL_LO, sailHi = GROUND_Y + TS_GRANROOF_SAIL_HI;
+  const sailInnerT = grT1 + 1.4, sailOuterT = grT0 - 1.8;
+  const sailPt = (ss: number, q: number, dy = 0): Point3 => {
+    const t = sailInnerT + (sailOuterT - sailInnerT) * q;
+    const y = sailLo + (sailHi - sailLo) * (0.28 * q + 0.72 * q * q) + dy;
+    const [x, z] = f.toWorld(ss, t);
+    return [x, y, z];
+  };
+  const curveSteps = 4;
+  for (let i = 0; i < bays; i++) {
+    const s0 = grS0 + grLen * i / bays, s1 = grS0 + grLen * (i + 1) / bays;
+    for (let j = 0; j < curveSteps; j++) {
+      const q0 = j / curveSteps, q1 = (j + 1) / curveSteps;
+      s.face([sailPt(s0, q0), sailPt(s1, q0), sailPt(s1, q1), sailPt(s0, q1)], L.granRoof, 1.0);
+      s.face([sailPt(s0, q1, -0.14), sailPt(s1, q1, -0.14), sailPt(s1, q0, -0.14), sailPt(s0, q0, -0.14)],
+        illuminated(L.granRoofGlow, true), 0.92);
+    }
+    stBox(s, f, s0, deckY, grT1 - 1.5, m(0.42), sailLo - deckY, m(0.42), L.steel);
+    stBox(s, f, s0, deckY, deckMidT - 0.8, m(0.36), (sailLo + sailHi) * 0.48 - deckY, m(0.36), L.steel);
+    const ribHalf = m(0.24);
+    for (let j = 0; j < curveSteps; j++) {
+      const q0 = j / curveSteps, q1 = (j + 1) / curveSteps;
+      s.face([
+        sailPt(s0 - ribHalf, q0, 0.1), sailPt(s0 + ribHalf, q0, 0.1),
+        sailPt(s0 + ribHalf, q1, 0.1), sailPt(s0 - ribHalf, q1, 0.1),
+      ], L.steel, 0.95);
+    }
+  }
+  const [px, pz] = f.toWorld(grMidS, sailOuterT);
+  s.box(px, sailHi - m(0.24), pz, grLen, m(0.44), m(0.44), illuminated(L.granRoofGlow, true), f.yaw);
+  for (const sc of [grS0 + grLen * 0.25, grS0 + grLen * 0.75]) {
+    for (let step = 0; step < 5; step++) {
+      const sy = GROUND_Y + (deckY - GROUND_Y) * (step + 1) / 5;
+      stBox(s, f, sc, GROUND_Y, grT0 - 0.4 - (4 - step) * 0.65, m(11), sy - GROUND_Y, 0.72, L.granite);
+    }
+  }
+
+  // GranTokyo North Tower (205 m glass skyscraper twin to GranTokyo South Tower, replacing its 5 m OSM stub).
+  const northTower = map.buildings.find((b) => b.name === GRANTOKYO_NORTH_NAME);
+  if (northTower?.rings[0]?.length) {
+    const tPts = northTower.rings[0].map(([x, z]) => f.fromWorld(x, z));
+    const ns0 = Math.min(...tPts.map(([u]) => u)), ns1 = Math.max(...tPts.map(([u]) => u));
+    const nt0 = Math.min(...tPts.map(([, t]) => t)), nt1 = Math.max(...tPts.map(([, t]) => t));
+    const nMidS = (ns0 + ns1) / 2, nMidT = (nt0 + nt1) / 2;
+    const nLenS = (ns1 - ns0) * 0.86, nLenT = (nt1 - nt0) * 0.84;
+    const podiumH = m(22.0), towerTopY = GROUND_Y + TS_TOWER_TOP;
+    stBox(s, f, nMidS, GROUND_Y, nMidT, nLenS * 1.06, podiumH, nLenT * 1.06, L.granite);
+    stBox(s, f, nMidS, GROUND_Y + m(1.2), nMidT, nLenS * 1.07, m(5.4), nLenT * 1.07, illuminated(L.lit));
+    const shaftW = nLenS * 0.72, shaftD = nLenT * 0.72;
+    stBox(s, f, nMidS, GROUND_Y + podiumH, nMidT, shaftW, TS_TOWER_TOP - podiumH, shaftD, L.towerGlass);
+    stBox(s, f, nMidS, GROUND_Y + podiumH + m(4), nMidT, shaftW * 0.64, TS_TOWER_TOP - podiumH - m(8), shaftD + 0.3, L.glassLight);
+    for (const h of [48, 86, 124, 162, 198]) {
+      stBox(s, f, nMidS, GROUND_Y + m(h), nMidT, shaftW + 0.45, m(2.2), shaftD + 0.45, L.towerMullion);
+    }
+    for (const h of [34, 62, 102, 138, 174]) {
+      stBox(s, f, nMidS, GROUND_Y + m(h), nMidT, shaftW + 0.25, m(3.2), shaftD + 0.25, illuminated(L.lit, true));
+    }
+    stBox(s, f, nMidS, towerTopY - m(4.2), nMidT, shaftW + 0.6, m(4.2), shaftD + 0.6, L.steel);
+    stBox(s, f, nMidS, towerTopY - m(1.8), nMidT, shaftW + 0.7, m(0.8), shaftD + 0.7, illuminated(L.granRoofGlow, true));
+  }
+}
