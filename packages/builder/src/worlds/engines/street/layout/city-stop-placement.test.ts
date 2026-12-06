@@ -11,7 +11,7 @@ import { cityMap } from "./city-map-data.ts";
 import { RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { auditSceneStops } from "./city-stop-audit.ts";
-import { resolveRealTransitStops } from "./city-stop-placement.ts";
+import { resolveRealTransitStops } from "./city-stop-real.ts";
 import { resolveCityTransit } from "./city-transit-hubs.ts";
 import { furnishPlacedStop } from "./street-transit-furniture.ts";
 
@@ -86,5 +86,29 @@ describe("real-city transit stop placement clearance", () => {
     assert.equal(audit.total, 1);
     assert.equal(audit.violations.length, 1);
     assert.ok(audit.violations[0]!.reasons.includes("tram"), `expected tram violation, got ${JSON.stringify(audit.violations[0])}`);
+  });
+
+  test("auditSceneStops catches a stop on a tree trunk and a stop connector cutting through a building", () => {
+    const project = florenceSociety();
+    const map = cityMap("florence");
+    const scene = cityMapScene(project, false, false);
+    const tree = map.trees[0]!;
+    const treeWalk: [number, number, number] = [tree[0], WALK_Y, tree[1]];
+    furnishPlacedStop(scene.mesh, tree, [1, 0], treeWalk, treeWalk, "bus", "pole", RESIDENT_SCALE, "@stop/bus/tree-test");
+
+    const building = map.buildings.find((b) => !b.outline && !b.hidden && b.base < 2 && (b.rings[0]?.length ?? 0) >= 3)!;
+    const [l, r, n, f] = building.box;
+    const midZ = (n + f) / 2;
+    const a: [number, number, number] = [l - 2, WALK_Y, midZ];
+    const b: [number, number, number] = [r + 2, WALK_Y, midZ];
+    const stopId = "bus/cut-test";
+    (scene.streetPaths.stops.bus ??= []).push({ id: stopId, walk: b, ride: b });
+    scene.streetPaths.walk.link(a, b, "sidewalk", "walk/sidewalk/" + stopId);
+
+    const audit = auditSceneStops(map, scene);
+    const treeViolation = audit.violations.find((v) => v.id === "@stop/bus/tree-test");
+    const connViolation = audit.violations.find((v) => v.id === "walk/sidewalk/" + stopId);
+    assert.ok(treeViolation?.reasons.includes("tree"), `expected tree violation, got ${JSON.stringify(audit.violations)}`);
+    assert.ok(connViolation?.reasons.includes("connector"), `expected connector violation, got ${JSON.stringify(audit.violations)}`);
   });
 });
