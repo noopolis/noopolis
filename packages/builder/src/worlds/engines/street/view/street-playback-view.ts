@@ -3,6 +3,7 @@ import type { Society } from "@noopolis/model";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { LiveFrame } from "../../../contract/world-engine.ts";
 import type { LiveAgentVitals } from "../../../contract/live-frame.ts";
+import type { LiveAgentSentiment } from "../../../contract/live-sentiment.ts";
 import type { ResolveSite } from "../../../shared/layout/live-anchor-types.ts";
 import type { ScenePainter } from "../../../shared/view/scene-painter.ts";
 import type { Occupied } from "../../../shared/view/scene-labels.ts";
@@ -21,12 +22,13 @@ import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, walkingLayerButton } from "../../../shared/view/street-foot-flow.ts";
-import { vitalsLayerButton } from "../../../shared/view/street-world-navigation.ts";
+import { sentimentLayerButton, vitalsLayerButton } from "../../../shared/view/street-world-navigation.ts";
 
-// The view state the playback reads and the walkway/vitals toggles write.
+// The view state the playback reads and the walkway/vitals/sentiment toggles write.
 export interface PlaybackUi extends DistrictUi {
   showWalkways?: boolean | undefined;
   showVitals?: boolean | undefined;
+  showSentiments?: boolean | undefined;
   selected?: string | null | undefined;
 }
 
@@ -36,6 +38,7 @@ export interface StreetPlayback {
   trackingPose(entry: TrackEntry): TrackedPose | undefined;
   vehicles(): ReadonlyMap<string, TrafficPose>;
   readonly vitals: Readonly<Record<string, LiveAgentVitals>> | undefined;
+  readonly sentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
   readonly hoveredAgent: string | null;
   onPaint(listener: (changedCamera: boolean) => void): void;
   vehicleAt(x: number, y: number): StreetActor | null;
@@ -83,7 +86,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   const panel: HTMLElement = pane.closest<HTMLElement>(".map-panel") ?? wrongPlace();
   walkingLayerButton(pane, ui, () => paint(), "Show walkways", "Walkways");
   vitalsLayerButton(pane, ui, () => paint(true));
+  sentimentLayerButton(pane, ui, () => paint(true));
   pane.dataset["showVitals"] = String(!!ui.showVitals);
+  pane.dataset["showSentiments"] = String(ui.showSentiments !== false);
   const warning = document.createElement("output");
   warning.className = "city-route-warning";
   warning.hidden = true;
@@ -200,7 +205,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       warning.hidden = !live.warning;
     }
     if (changedCamera || ((cut?.amount ?? 0) > .72 && (cut?.hidden !== lastHidden || live.housePhase !== lastPhase))) labels?.(districts.reserved, false);
-    else if (ui.showVitals) labels?.(districts.reserved, true);
+    else if (ui.showVitals || ui.showSentiments !== false) labels?.(districts.reserved, true);
     lastHidden = cut?.hidden; lastPhase = live.housePhase;
     notify?.(changedCamera);
   }
@@ -217,6 +222,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     trackingPose: entry => live.trackingPose(entry),
     vehicles: () => live.vehicles,
     get vitals() { return live.vitals; },
+    get sentiments() { return live.sentiments; },
     get hoveredAgent() { return hoveredAgent; },
     onPaint: listener => { notify = listener; },
     vehicleAt: (x, y) => !roads.editing && camera && canInspect && !districts.hit(x, y)
