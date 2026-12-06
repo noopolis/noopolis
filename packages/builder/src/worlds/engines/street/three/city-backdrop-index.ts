@@ -21,7 +21,7 @@ import { coverLookup, junctionsInSteps, type CoverAt } from "./city-ground-ways.
 
 export const GROUND_TILE = 192, HOUSE_TILE = 96;
 // Buildings indexed per step.
-const CHUNK = 200;
+const CHUNK = 100;
 
 export interface GroundItems extends GroundParts {
   water: number[]; cover: number[]; ways: number[]; rails: number[]; junctions: GroundParts["junctions"][number][]; trees: number[];
@@ -162,27 +162,35 @@ export class BackdropIndex {
     if (map.outline.length >= 3) ground(boxOf(map.outline)).outline = true;
     // Quays reach a little past the water's edge.
     map.water.forEach((rings, i) => ground(boxOf(rings[0] ?? [], 0.5)).water.push(i));
-    map.cover.forEach((cover, i) => {
+    for (let i = 0; i < map.cover.length; i++) {
+      const cover = map.cover[i]!;
       ground([...cover.box] as Box).cover.push(i);
       const [l, r, n, f] = cover.box;
       for (let x = Math.floor(l / COVER_CELL); x <= Math.floor(r / COVER_CELL); x++)
         for (let z = Math.floor(n / COVER_CELL); z <= Math.floor(f / COVER_CELL); z++) push(this.covers, x + "/" + z, cover);
-    });
+      if (i % 500 === 499) yield;
+    }
     yield;
     // Ways and rails reach past their middle line by half their width and their sidewalks.
-    map.ways.forEach((way, i) => { if (way.points.length >= 2) ground(boxOf(way.points, 5)).ways.push(i); });
+    for (let i = 0; i < map.ways.length; i++) {
+      const way = map.ways[i]!;
+      if (way.points.length >= 2) ground(boxOf(way.points, 5)).ways.push(i);
+      if (i % 1500 === 1499) yield;
+    }
     map.rails.forEach((rail, i) => { if (rail.points.length >= 2) ground(boxOf(rail.points, 1.5)).rails.push(i); });
     yield;
     // A junction's corners reach a carriageway and its sidewalk past the point.
     for (const junction of yield* junctionsInSteps(map.ways, groundPalette(map.city))) ground(boxOf([junction.at], 6)).junctions.push(junction);
     yield;
     // A crown reaches 1.7 units round its trunk.
-    map.trees.forEach((tree, i) => {
+    for (let i = 0; i < map.trees.length; i++) {
+      const tree = map.trees[i]!;
       const key = this.key(HOUSE_TILE, tree);
       push(this.trees, key, i);
       grow(this.houseBoxes, key, boxOf([tree], 2));
       ground(boxOf([tree], 0.5)).trees.push(i);
-    });
+      if (i % 2000 === 1999) yield;
+    }
     yield;
     this.red = yield* nightWindowFrontsInSteps(map);
     yield;
