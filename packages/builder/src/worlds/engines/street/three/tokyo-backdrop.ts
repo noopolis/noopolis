@@ -3,7 +3,7 @@
 // penthouses, rooftop billboards, exterior slab ledges, steel balconies with hanging laundry, external stairs,
 // shopfronts (awnings, noren, konbini, lit windows) and stacked tate-kanban signs.
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import { inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
 import { FacadeStyle, type FacadeStyleId } from "../../../shared/three/facade-shader.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import { classifyTokyoBuilding, type TokyoBuildingProfile } from "../layout/tokyo-building-kind.ts";
@@ -181,28 +181,49 @@ function drawExteriorStairs(sink: BackdropSink, a: Point2, b: Point2, floor: num
   }
 }
 
+/** Fast O(n) footprint frame aligned to the longest outer edge (avoids O(n^2) orientedBox per building). */
+function roofFrame(outer: readonly Point2[]): { ux: number; uz: number; vx: number; vz: number; wU: number; wV: number } {
+  let ux = 1, uz = 0, best2 = 0;
+  for (let i = 0; i < outer.length; i++) {
+    const a = outer[i]!, b = outer[(i + 1) % outer.length]!;
+    const dx = b[0] - a[0], dz = b[1] - a[1], d2 = dx * dx + dz * dz;
+    if (d2 > best2) { best2 = d2; ux = dx; uz = dz; }
+  }
+  const len = Math.sqrt(best2) || 1;
+  ux /= len; uz /= len;
+  const vx = -uz, vz = ux;
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const [x, z] of outer) {
+    const u = x * ux + z * uz, v = x * vx + z * vz;
+    if (u < u0) u0 = u; if (u > u1) u1 = u;
+    if (v < v0) v0 = v; if (v > v1) v1 = v;
+  }
+  return { ux, uz, vx, vz, wU: u1 - u0, wV: v1 - v0 };
+}
+
 /** Draws rooftop parapets, penthouse bulkhead, elevated water tank (koka-suiso) and AC compressor units. */
 function drawRooftopClutter(sink: BackdropSink, shell: TokyoShellView, profile: TokyoBuildingProfile): void {
   const outer = shell.building.rings[0] ?? [];
   if (outer.length < 3) return;
   const roofY = shell.top, h = hashOf(shell.seed + 71);
 
-  // 1. Perimeter roof parapet rim (1 quad per outer edge).
-  const parapetH = profile.kind === "office-tower" ? 0.30 : 0.20;
-  const parapetCol = (h & 1) === 0 ? PARAPET_LIGHT : PARAPET_MID;
-  for (let i = 0; i < outer.length; i++) {
-    const a = outer[i]!, b = outer[(i + 1) % outer.length]!;
-    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
-    if (len < 0.3) continue;
-    sink.quad([a[0], roofY, a[1]], [b[0], roofY, b[1]], [b[0], roofY + parapetH, b[1]], [a[0], roofY + parapetH, a[1]],
-      parapetCol, wallLight(dz / len, -dx / len));
+  // 1. Perimeter roof parapet rim on medium/large buildings (skips tiny lot edges to keep vertex counts lean).
+  if (shell.area >= 10) {
+    const parapetH = profile.kind === "office-tower" ? 0.30 : 0.20;
+    const parapetCol = (h & 1) === 0 ? PARAPET_LIGHT : PARAPET_MID;
+    for (let i = 0; i < outer.length; i++) {
+      const a = outer[i]!, b = outer[(i + 1) % outer.length]!;
+      const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+      if (len < 1.0) continue;
+      sink.quad([a[0], roofY, a[1]], [b[0], roofY, b[1]], [b[0], roofY + parapetH, b[1]], [a[0], roofY + parapetH, a[1]],
+        parapetCol, wallLight(dz / len, -dx / len));
+    }
   }
 
-  if (shell.area < 4.5) return;
-  const { u, v, lo, hi } = orientedBox(outer);
-  const wU = hi[0] - lo[0], wV = hi[1] - lo[1];
-  if (wU < 1.6 || wV < 1.6) return;
-  const [cx, cz] = shell.building.centre, [ux, uz] = u, [vx, vz] = v;
+  if (shell.area < 5.0) return;
+  const { ux, uz, vx, vz, wU, wV } = roofFrame(outer);
+  if (wU < 1.8 || wV < 1.8) return;
+  const [cx, cz] = shell.building.centre;
   const fits = (x: number, z: number): boolean => inFootprint([x, z], shell.building.rings);
 
   if (profile.kind === "office-tower") {
@@ -213,15 +234,16 @@ function drawRooftopClutter(sink: BackdropSink, shell: TokyoShellView, profile: 
     return;
   }
 
+  const compact = shell.area < 12;
   // 2. Stair/elevator penthouse bulkhead (toya), scaled generously on large commercial roofs.
-  if (wU >= 2.6 && wV >= 2.2) {
+  if ((!compact || (h & 1) === 0) && wU >= 2.6 && wV >= 2.2) {
     const pw = Math.min(4.2, wU * 0.30), pd = Math.min(3.2, wV * 0.28), ph = 0.72 + ((h >>> 2) % 3) * 0.22;
     const px = cx - ux * (wU * 0.18) - vx * (wV * 0.14), pz = cz - uz * (wU * 0.18) - vz * (wV * 0.14);
     if (fits(px, pz)) box(sink, px, pz, ux, uz, vx, vz, pw / 2, pd / 2, roofY, roofY + ph, PENTHOUSE);
   }
 
-  // 3. Elevated FRP rooftop water tank (koka-suiso) on crossed trestle frame (~65% of mid-rises).
-  if ((h >>> 4) % 3 !== 0 && wU >= 2.1 && wV >= 1.9) {
+  // 3. Elevated FRP rooftop water tank (koka-suiso) on crossed trestle frame.
+  if ((compact ? (h & 1) === 1 : (h >>> 4) % 3 !== 0) && wU >= 2.1 && wV >= 1.9) {
     const tx = cx + ux * (wU * 0.20) - vx * (wV * 0.14), tz = cz + uz * (wU * 0.20) - vz * (wV * 0.14);
     if (fits(tx, tz)) {
       const ts = Math.min(0.62, Math.max(0.32, wV * 0.14)), legH = 0.32;
@@ -234,11 +256,11 @@ function drawRooftopClutter(sink: BackdropSink, shell: TokyoShellView, profile: 
   }
 
   // 4. Rooftop AC outdoor compressor banks / chillers (scaled to large commercial roofs too).
-  if ((h >>> 7) % 5 !== 0) {
+  if ((h >>> 7) % (compact ? 2 : 5) !== 0) {
     const large = wU > 8.0 && wV > 6.0;
-    const count = large ? 3 : wU > 4.2 ? 2 : 1;
-    const step = large ? 1.15 : 0.56;
-    const halfU = large ? 0.38 : 0.20, halfV = large ? 0.28 : 0.14, hAC = large ? 0.44 : 0.28;
+    const count = large ? 2 : 1;
+    const step = large ? 1.35 : 0.60;
+    const halfU = large ? 0.42 : 0.22, halfV = large ? 0.30 : 0.15, hAC = large ? 0.44 : 0.28;
     const baseU = cx + vx * (wV * 0.20), baseV = cz + vz * (wV * 0.20);
     for (let i = 0; i < count; i++) {
       const off = (i - (count - 1) / 2) * step;

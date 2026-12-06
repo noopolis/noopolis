@@ -256,26 +256,23 @@ export function drawTokyoKanban(
           tier++;
           continue;
         }
-        const yEnd = Math.min(maxY, y + 1.12);
+        const yEnd = Math.min(maxY, y + 1.08);
         const col = NEON_COLORS[(h + colIdx * 5 + tier * 3 + 1) % NEON_COLORS.length]!;
-        const isLight = col[0] > 0.85 && col[1] > 0.72;
-        const barCol = isLight ? GRAPHIC_DARK[(h + tier) % GRAPHIC_DARK.length]! : WHITE_INK;
         const ax = px + nx * outNear, az = pz + nz * outNear;
         const bx = px + nx * outFar, bz = pz + nz * outFar;
-        const mx0 = px + nx * (outNear + (outFar - outNear) * 0.28);
-        const mz0 = pz + nz * (outNear + (outFar - outNear) * 0.28);
-        const mx1 = px + nx * (outNear + (outFar - outNear) * 0.72);
-        const mz1 = pz + nz * (outNear + (outFar - outNear) * 0.72);
-        // Non-overlapping 3-part vertical signboard (outer glow + vertical kanji accent strip + inner glow) with dark rim.
-        const rim0 = y + 0.07, rim1 = yEnd - 0.07;
-        sink.quad([ax, y, az], [bx, y, bz], [bx, rim0, bz], [ax, rim0, az], STEEL_DARK, 0.75);
-        sink.quad([ax, rim1, az], [bx, rim1, bz], [bx, yEnd, bz], [ax, yEnd, az], STEEL_DARK, 0.75);
-        signQuad(facades, ax, az, mx0, mz0, rim0, rim1, col);
-        signQuad(facades, mx0, mz0, ax, az, rim0, rim1, col);
-        signQuad(facades, mx0, mz0, mx1, mz1, rim0, rim1, barCol);
-        signQuad(facades, mx1, mz1, mx0, mz0, rim0, rim1, barCol);
-        signQuad(facades, mx1, mz1, bx, bz, rim0, rim1, col);
-        signQuad(facades, bx, bz, mx1, mz1, rim0, rim1, col);
+        if (dense && tier % 2 === 0) {
+          const isLight = col[0] > 0.85 && col[1] > 0.72;
+          const barCol = isLight ? GRAPHIC_DARK[(h + tier) % GRAPHIC_DARK.length]! : WHITE_INK;
+          const mx = px + nx * ((outNear + outFar) * 0.5);
+          const mz = pz + nz * ((outNear + outFar) * 0.5);
+          signQuad(facades, ax, az, mx, mz, y, yEnd, col);
+          signQuad(facades, mx, mz, ax, az, y, yEnd, col);
+          signQuad(facades, mx, mz, bx, bz, y, yEnd, barCol);
+          signQuad(facades, bx, bz, mx, mz, y, yEnd, barCol);
+        } else {
+          signQuad(facades, ax, az, bx, bz, y, yEnd, col);
+          signQuad(facades, bx, bz, ax, az, y, yEnd, col);
+        }
         y += tierStep;
         tier++;
       }
@@ -322,10 +319,10 @@ export function drawTokyoRooftopBillboard(
   const top = base + bh;
 
   // Steel truss frame and dark backing board.
-  for (const s of [-w * 0.42, 0, w * 0.42]) {
+  for (const s of [-w * 0.40, w * 0.40]) {
     const px = cx + ux * s, pz = cz + uz * s;
     sink.quad([px - ux * 0.05, roofY, pz - uz * 0.05], [px + ux * 0.05, roofY, pz + uz * 0.05],
-      [px + ux * 0.05, top + 0.08, pz + uz * 0.05], [px - ux * 0.05, top + 0.08, pz - uz * 0.05], STEEL_DARK, 0.8);
+      [px + ux * 0.05, top + 0.06, pz + uz * 0.05], [px - ux * 0.05, top + 0.06, pz - uz * 0.05], STEEL_DARK, 0.8);
   }
   sink.quad(
     [cx - ux * (w / 2 + 0.06), base - 0.05, cz - uz * (w / 2 + 0.06)],
@@ -334,20 +331,18 @@ export function drawTokyoRooftopBillboard(
     [cx - ux * (w / 2 + 0.06), top + 0.05, cz - uz * (w / 2 + 0.06)],
     STEEL_DARK, 0.72,
   );
-  // Double-sided glowing billboard face with non-overlapping framed bands (zero Z-fighting at any zoom).
+  // Double-sided glowing billboard face with two non-overlapping colour bands (zero Z-fighting at any zoom).
   const mainCol = NEON_COLORS[h % NEON_COLORS.length]!;
   const isLight = mainCol[0] > 0.85 && mainCol[1] > 0.72;
   const accentCol = isLight ? GRAPHIC_DARK[(h >>> 2) % GRAPHIC_DARK.length]! : WHITE_INK;
-  const yA = base + bh * 0.26, yB = base + bh * 0.56, yC = base + bh * 0.76;
+  const yMid = base + bh * 0.42;
   for (const side of [1, -1] as const) {
     const off = side * 0.07;
     const x0 = cx - ux * (w / 2) + nx * off, z0 = cz - uz * (w / 2) + nz * off;
     const x1 = cx + ux * (w / 2) + nx * off, z1 = cz + uz * (w / 2) + nz * off;
     const [p0x, p0z, p1x, p1z] = side > 0 ? [x0, z0, x1, z1] : [x1, z1, x0, z0];
-    signQuad(facades, p0x, p0z, p1x, p1z, base, yA, mainCol);
-    signQuad(facades, p0x, p0z, p1x, p1z, yA, yB, accentCol);
-    signQuad(facades, p0x, p0z, p1x, p1z, yB, yC, mainCol);
-    signQuad(facades, p0x, p0z, p1x, p1z, yC, top, accentCol);
+    signQuad(facades, p0x, p0z, p1x, p1z, base, yMid, accentCol);
+    signQuad(facades, p0x, p0z, p1x, p1z, yMid, top, mainCol);
   }
 }
 
