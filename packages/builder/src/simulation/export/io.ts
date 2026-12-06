@@ -1,5 +1,6 @@
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import { liveChecks, projectChecks, worldOnlyChecks } from "./export-checks.ts";
+import { localSessionToken } from "./live-run-client.ts";
 import { compileProject, filterTar, projectGitScaffold, validateSociety, FORMAT, STORAGE, uid } from "@noopolis/model";
 import type { FolderLink, GraphNode, Person, ProjectFiles, RoomSummary, Society, Workspace } from "@noopolis/model";
 import { liveSessionFiles } from "../live/index.ts";
@@ -112,9 +113,12 @@ export async function readMemory(file: File, person: Pick<Person, "id" | "mnemeI
   };
 }
 export async function folderRead(): Promise<WorkspaceFolder | null> {
-  if (!document.querySelector('meta[name="noopolis-folder"]')) return null;
-  if (!["127.0.0.1", "localhost", "[::1]"].includes(location.hostname) || location.protocol !== "http:") return null;
-  const response = await fetch("/api/workspace", { cache: "no-store" });
+  const token = localSessionToken();
+  if (!token) return null;
+  const response = await fetch("/api/workspace", {
+    cache: "no-store",
+    headers: { "X-Noopolis-Token": token },
+  });
   if (response.status === 404 || !response.headers.get("content-type")?.includes("json")) return null;
   if (!response.ok) {
     const problem = (await response.json()) as { error?: string };
@@ -125,9 +129,11 @@ export async function folderRead(): Promise<WorkspaceFolder | null> {
   return data;
 }
 export async function folderWrite(folder: Pick<WorkspaceFolder, "revision">, society: Society): Promise<WorkspaceFolder> {
+  const token = localSessionToken();
+  if (!token) throw new Error("Local launcher session token is unavailable.");
   const response = await fetch("/api/workspace", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Noopolis-Token": token },
     body: JSON.stringify({ revision: folder.revision, society }),
   });
   const data = (await response.json()) as WorkspaceFolder & { error?: string; message?: string };

@@ -95,9 +95,19 @@ test("native room access in a nested team is read-only metadata for its source r
   ].join("\n");
   await writeFile(path.join(root, "desk/Spawnfile"), native);
   const { view } = await loadWorkspace(root);
-  const { server, url } = await startNoopolis({ folder: root, port: 0 });
+  const { server, url, token } = await startNoopolis({ folder: root, port: 0 });
   t.onTestFinished(() => new Promise<void>((resolve) => server.close(() => resolve())));
-  const response = await fetch(new URL("api/workspace", url));
+  const unauthedGet = await fetch(new URL("api/workspace", url));
+  assert.equal(unauthedGet.status, 401);
+  const unauthedPost = await fetch(new URL("api/workspace", url), {
+    method: "POST",
+    headers: { Origin: url.replace(/\/$/, ""), "Content-Type": "application/json" },
+    body: "{}",
+  });
+  assert.equal(unauthedPost.status, 401);
+  const response = await fetch(new URL("api/workspace", url), {
+    headers: { "X-Noopolis-Token": token },
+  });
   assert.equal(response.status, 200);
   const served = await response.json() as { outlets: Outlet[] };
   assert.deepEqual(served.outlets, view.outlets);
@@ -145,4 +155,48 @@ test("an exported design keeps call signs and shows rooms declared in its compan
     saveWorkspace(root, { revision: view.revision, society: view.society }),
     conflict,
   );
+});
+
+test("GET and POST /api/workspace require the launcher session token", async (t) => {
+  const root = await folder(t);
+  const { server, url, token } = await startNoopolis({ folder: root, port: 0 });
+  t.onTestFinished(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const origin = url.replace(/\/$/, "");
+  const wrongToken = "0".repeat(token.length);
+
+  assert.equal((await fetch(new URL("api/workspace", url))).status, 401);
+  assert.equal(
+    (await fetch(new URL("api/workspace", url), { headers: { "X-Noopolis-Token": wrongToken } })).status,
+    401,
+  );
+
+  const okGet = await fetch(new URL("api/workspace", url), {
+    headers: { "X-Noopolis-Token": token },
+  });
+  assert.equal(okGet.status, 200);
+  const initial = (await okGet.json()) as { revision: string };
+
+  const s = demo();
+  const noTokenPost = await fetch(new URL("api/workspace", url), {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ revision: initial.revision, society: s }),
+  });
+  assert.equal(noTokenPost.status, 401);
+
+  const wrongTokenPost = await fetch(new URL("api/workspace", url), {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json", "X-Noopolis-Token": wrongToken },
+    body: JSON.stringify({ revision: initial.revision, society: s }),
+  });
+  assert.equal(wrongTokenPost.status, 401);
+
+  const okPost = await fetch(new URL("api/workspace", url), {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json", "X-Noopolis-Token": token },
+    body: JSON.stringify({ revision: initial.revision, society: s }),
+  });
+  assert.equal(okPost.status, 200);
+  const saved = (await okPost.json()) as { society?: { name?: string } };
+  assert.equal(saved.society?.name, s.name);
 });

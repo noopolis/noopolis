@@ -54,13 +54,13 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   t.onTestFinished(() => closed(host));
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-library-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
-  const { server, url } = await startNoopolis({ folder: dir });
+  const { server, url, token } = await startNoopolis({ folder: dir });
   t.onTestFinished(() => closed(server));
   const official = await fetch(new URL("library.json", url));
   assert.equal(official.headers.get("access-control-allow-origin"), "*");
   const example = entry((await official.json() as { entries: { url: string }[] }).entries);
   assert.equal((await fetch(new URL(example.url, url))).headers.get("access-control-allow-origin"), "*");
-  assert.equal((await fetch(new URL("api/workspace", url))).headers.get("access-control-allow-origin"), null);
+  assert.equal((await fetch(new URL("api/workspace", url), { headers: { "X-Noopolis-Token": token } })).headers.get("access-control-allow-origin"), null);
   const browser = await launch();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1320, height: 820 }, reducedMotion: "reduce" });
