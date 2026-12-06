@@ -53,6 +53,7 @@ test("Amsterdam shows the crowd counter and draws walkers at overview zoom at 08
   const crowdTotal = Number(await pane.getAttribute("data-crowd-total"));
   const crowdMoving = Number(await pane.getAttribute("data-crowd-moving"));
   const crowdRiding = Number(await pane.getAttribute("data-crowd-riding"));
+  const crowdGroups = Number(await pane.getAttribute("data-crowd-groups"));
   const drawnWalkers = Number(await pane.getAttribute("data-drawn-walkers"));
   const drawnDots = Number(await pane.getAttribute("data-drawn-walker-dots"));
   const drawnRobots = Number(await pane.getAttribute("data-drawn-walker-robots"));
@@ -60,7 +61,8 @@ test("Amsterdam shows the crowd counter and draws walkers at overview zoom at 08
   assert.equal(crowdTotal, 5000);
   assert.ok(crowdMoving > 100, `expected >100 crowd moving at 08:30 (got ${crowdMoving})`);
   assert.ok(crowdRiding >= 0);
-  assert.match(String(await counter.textContent()), /Crowd 5,000 · [\d,]+ on the move · [\d,]+ riding/);
+  assert.ok(crowdGroups > 0, `expected >0 active groups at 08:30 (got ${crowdGroups})`);
+  assert.match(String(await counter.textContent()), /Crowd 5,000 · [\d,]+ on the move · [\d,]+ riding · [\d,]+ groups?/);
   assert.ok(drawnWalkers > 100, `expected >100 drawn walkers at overview zoom (got ${drawnWalkers})`);
   assert.equal(drawnDots, drawnWalkers, "overview zoom draws all walkers as far dots");
   assert.equal(drawnRobots, 0, "overview zoom draws zero 3D robot meshes");

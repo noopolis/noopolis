@@ -68,5 +68,7 @@ test("crowd counts stay separate from named agent KPIs and report total, moving 
   const counts = crowdCounts(sample);
   assert.deepEqual(counts, { total: 2000, moving: 573, riding: 41 });
   assert.equal(crowdCaption(counts), "Crowd 2,000 · 573 on the move · 41 riding");
+  assert.equal(crowdCaption({ total: 5000, moving: 640, riding: 85, groups: 92 }), "Crowd 5,000 · 640 on the move · 85 riding · 92 groups");
+  assert.equal(crowdCaption({ total: 5000, moving: 14, riding: 0, groups: 1 }), "Crowd 5,000 · 14 on the move · 0 riding · 1 group");
   assert.equal(crowdCaption(null), "");
 });

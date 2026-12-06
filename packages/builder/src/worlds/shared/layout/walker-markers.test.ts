@@ -5,12 +5,14 @@ import { sceneCamera } from "./scene-camera.ts";
 import {
   CROWD_DOT_PX,
   DOT_INSTANCE_FLOATS,
+  GROUP_DOT_MAX_PX,
   GROUP_MARKER_RGB,
   GROUP_MARKER_SHAPE,
   NAMED_DOT_PX,
   WALKER_FAR_FULL_PX,
   WALKER_NEAR_FULL_PX,
   cohortGroupColor,
+  groupDotPx,
   visibleGroundBounds,
   walkerGroupColor,
   walkerLod,
@@ -59,6 +61,14 @@ describe("walker far markers", () => {
     assert.equal(end, DOT_INSTANCE_FLOATS * 2);
     assert.equal(out[next + 3], NAMED_DOT_PX);
     assert.equal(out[next + 9], 1);
+
+    const groupOut = new Float32Array(DOT_INSTANCE_FLOATS * 2);
+    writeDotInstance(groupOut, 0, 0, 0.7, 0, "blue", 1, false, false, 4, false);
+    writeDotInstance(groupOut, DOT_INSTANCE_FLOATS, 0, 0.7, 0, "blue", 1, false, false, 20, true);
+    assert.ok(groupOut[3]! > CROWD_DOT_PX, "far family draws as a slightly bigger dot than solo crowd");
+    assert.ok(groupOut[DOT_INSTANCE_FLOATS + 3]! > groupOut[3]! && groupOut[DOT_INSTANCE_FLOATS + 3]! <= GROUP_DOT_MAX_PX, "tour herd dot scales up within cap");
+    assert.equal(groupOut[DOT_INSTANCE_FLOATS + 9], 1, "tour guide dot carries a crisp ring cue");
+    assert.equal(groupDotPx(1, false, false), CROWD_DOT_PX);
   });
 
   it("computes world XZ ground bounds covering the visible camera frustum", () => {
