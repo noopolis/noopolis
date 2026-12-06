@@ -9,6 +9,7 @@
     "allowJs": true,
     "checkJs": false,
     "jsx": "react-jsx",
+    "types": ["node", "vite/client"],
     "rootDir": ".",
     "outDir": "types"
   },
