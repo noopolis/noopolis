@@ -106,6 +106,7 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
     water = !!(metro ? channel !== null : city.canal);
   const halfCanal = (metro ? city.canalWidth : city.channelWidth) / 2;
   const quayMargin = metro ? 0.325 : 0.555;
+  const bridgeMargin = 0.555;
   const curb = metro ? 0.47 : 0.36;
   const laneOffset = metro ? 0.79 : 0.47;
   const northRoad = (z: number) => (!metro && z === zs[0] ? city.bounds[2] + 1.65 : z - (d + gap) / 2);
@@ -174,7 +175,7 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
     const { x, z } = tile;
     const col = xs.indexOf(x),
       row = zs.indexOf(z);
-    const railRow = !metro && managedRail && row === 0;
+    const railRow = !metro && !roman && managedRail && row === 0;
     const left = x - w / 2 + curb,
       right = x + w / 2 - curb,
       near = z - d / 2 + curb,
@@ -218,8 +219,8 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
       if (channel !== null && channel > right && channel < next) {
         // Join both sidewalks to the walkable edge of the actual bridge deck.
         const bridge = northRoad(z) + (metro ? gap * 0.29 : 1.3);
-        const deckWest = channel - halfCanal - quayMargin;
-        const deckEast = channel + halfCanal + quayMargin;
+        const deckWest = channel - halfCanal - bridgeMargin;
+        const deckEast = channel + halfCanal + bridgeMargin;
         v(right, bridge, near, "sidewalk");
         v(next, bridge, near, "sidewalk");
         h(right, bridge, deckWest, "crossing");
@@ -297,7 +298,7 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
     gz = bridge + (metro ? gap * 0.29 : 1.3);
     const near = gateTile.z - d / 2 + curb,
       bank = sideRoad(gateTile.x, 1),
-      deckWest = channel - halfCanal - quayMargin;
+      deckWest = channel - halfCanal - bridgeMargin;
     v(gx, gz, near, "sidewalk");
     h(gx, gz, deckWest, "crossing");
     h(deckWest, gz, city.bounds[1], "bridge");
