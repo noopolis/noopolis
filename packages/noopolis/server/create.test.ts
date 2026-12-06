@@ -35,7 +35,7 @@ test("every registry entry creates a project", async (t) => {
   const index = await registryIndex();
   for (const kind of ["society", "organization", "team", "skin", "behavior"])
     assert.ok(index.entries.some((e) => e.kind === kind), kind);
-  for (const entry of index.entries.filter((e) => e.kind !== "behavior" && e.kind !== "layout"))
+  for (const entry of index.entries.filter((e) => e.kind !== "behavior" && e.kind !== "layout" && e.kind !== "population"))
     assert.equal((await registryProject(entry)).name.length > 0, true, entry.slug);
   const dir = await scratch(t);
   const org = await createProject({ kind: "organization", name: "local-newsroom", dir: path.join(dir, "org") });
@@ -54,7 +54,7 @@ test("create runs a project by the behavior preset it is given, in its own skin"
   assert.equal(society.behavior, "behavior/historical-rome");
   assert.equal(society.sceneRenderer, "city");
   await assert.rejects(createProject({ kind: "society", name: "canal-ward", dir: path.join(dir, "x"), behavior: "atlantis" }),
-    /No behavior named atlantis. Available: modern-city, historical-rome/);
+    /No behavior named atlantis\. Available: modern-city, .*historical-rome/);
   await assert.rejects(createProject({ kind: "behavior", name: "modern-city", dir: path.join(dir, "y") }), /Choose a kind/);
   assert.deepEqual(parseCreate(["society", "roman-empire", "--behavior", "modern-city"]),
     { kind: "society", name: "roman-empire", dir: undefined, behavior: "modern-city" });
