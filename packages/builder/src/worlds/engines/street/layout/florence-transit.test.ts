@@ -28,7 +28,8 @@ describe("Florence real public transport", () => {
     assert.ok(transit);
     const map = cityMap("florence");
     const tramIdx = lineIndex(map.rails.filter((r) => r.kind === "tram").map((r) => r.points));
-    const wayIdx = lineIndex(map.ways.map((w) => w.points));
+    const drivableKinds = new Set(["main", "street", "service", "pedestrian", "busway"]);
+    const drivableWayIdx = lineIndex(map.ways.filter((w) => drivableKinds.has(w.kind)).map((w) => w.points));
 
     const expected: Record<string, { ref: string; mode: "tram" | "bus"; minStops: number; model: string }> = {
       t1: { ref: "T1", mode: "tram", minStops: 3, model: "sirio-tram" },
@@ -58,16 +59,26 @@ describe("Florence real public transport", () => {
 
       for (const stop of line.stops) {
         expect(insideRing(stop.at, map.outline), `${lineId} stop ${stop.name} inside extent`).toBe(true);
+        if (line.mode === "tram") {
+          expect(!!tramIdx.near(stop.at, 3), `${lineId} stop ${stop.name} on mapped tram tracks`).toBe(true);
+        } else {
+          expect(!!drivableWayIdx.near(stop.at, 5), `${lineId} stop ${stop.name} on mapped drivable street`).toBe(true);
+        }
       }
       for (let i = 1; i < line.points.length; i++) {
         const a = line.points[i - 1]!, b = line.points[i]!;
-        const mid: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        expect(insideRing(mid, map.outline), `${lineId} seg ${i} inside extent`).toBe(true);
-        expect(Math.hypot(b[0] - a[0], b[1] - a[1]), `${lineId} seg ${i} length`).toBeLessThan(150);
-        if (line.mode === "tram") {
-          expect(!!tramIdx.near(mid, 3), `${lineId} seg ${i} on mapped tram tracks`).toBe(true);
-        } else {
-          expect(!!wayIdx.near(mid, 10), `${lineId} seg ${i} on mapped street`).toBe(true);
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        expect(len, `${lineId} seg ${i} length`).toBeLessThan(200);
+        const steps = Math.max(2, Math.ceil(len / 20));
+        for (let s = 1; s < steps; s++) {
+          const t = s / steps;
+          const pt: [number, number] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+          expect(insideRing(pt, map.outline), `${lineId} seg ${i} inside extent`).toBe(true);
+          if (line.mode === "tram") {
+            expect(!!tramIdx.near(pt, 3), `${lineId} seg ${i} on mapped tram tracks`).toBe(true);
+          } else {
+            expect(!!drivableWayIdx.near(pt, 5), `${lineId} seg ${i} on mapped drivable street`).toBe(true);
+          }
         }
       }
     }
