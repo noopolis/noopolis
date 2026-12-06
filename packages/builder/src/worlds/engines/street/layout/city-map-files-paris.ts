@@ -1,0 +1,7 @@
+// Paris's baked map and its settlement, as one module: Node loads it at once, browsers as a chunk of its own.
+import map from "@noopolis/registry/cities/paris/map.json" with { type: "json" };
+import settled from "@noopolis/registry/cities/paris/settled.json" with { type: "json" };
+import type { CityMapFile } from "./city-map-format.ts";
+import type { CityMapFiles, SettledMap } from "./city-map-settled.ts";
+
+export const files: CityMapFiles = { map: map as CityMapFile, settled: settled as SettledMap };

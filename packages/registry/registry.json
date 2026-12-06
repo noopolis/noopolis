@@ -41,6 +41,25 @@
     },
     {
       "kind": "society",
+      "slug": "paris",
+      "name": "Paris",
+      "description": "62 residents in 20 households across Ile de la Cite, Louvre & Les Halles, Le Marais, the Quartier Latin and Bastille & Gare de Lyon. Follow commutes, school runs and evenings out across the Seine.",
+      "version": "0.1.0",
+      "order": 6,
+      "tags": [
+        "city",
+        "river",
+        "european"
+      ],
+      "skin": "skin/paris",
+      "behavior": "behavior/paris-transit",
+      "layout": "layout/paris",
+      "world": {
+        "generator": "paris"
+      }
+    },
+    {
+      "kind": "society",
       "slug": "canal-ward",
       "name": "Canal Ward",
       "description": "200 residents in 50 families. Follow family ties, commutes, schools and workplaces in a canal town.",
@@ -672,6 +691,20 @@
       "tags": [
         "street",
         "historic",
+        "map"
+      ],
+      "engine": "street"
+    },
+    {
+      "kind": "layout",
+      "slug": "paris",
+      "name": "Paris",
+      "description": "The real map of historic central Paris and Gare de Lyon from OpenStreetMap: places take real limestone buildings along the Seine, the Marais and the Latin Quarter.",
+      "version": "0.1.0",
+      "order": 22,
+      "tags": [
+        "street",
+        "river",
         "map"
       ],
       "engine": "street"
@@ -1461,6 +1494,188 @@
     },
     {
       "kind": "skin",
+      "slug": "paris",
+      "name": "Paris",
+      "description": "Lutetian limestone facades, standing-seam zinc mansard roofs, wrought-iron balconies, Seine stone quays and RATP/IDFM transit.",
+      "version": "0.1.0",
+      "order": 36,
+      "tags": [
+        "street",
+        "modern",
+        "european"
+      ],
+      "look": {
+        "engine": "street",
+        "artSet": "paris"
+      },
+      "picker": {
+        "tab": "Paris",
+        "icon": "home"
+      },
+      "preview": "society/paris",
+      "vocabulary": {
+        "district": "arrondissement",
+        "neighborhood": "quartier",
+        "canal": "quai",
+        "bicycle": "velo",
+        "boat": "batobus",
+        "tram": "tramway"
+      },
+      "transport": {
+        "walk": {
+          "name": "Walk"
+        },
+        "bicycle": {
+          "name": "Velib"
+        },
+        "car": {
+          "name": "Voiture"
+        },
+        "boat": {
+          "name": "Batobus"
+        },
+        "bus": {
+          "name": "RATP bus"
+        },
+        "train": {
+          "name": "SNCF train",
+          "trains": {
+            "high-speed": [
+              "sncf-tgv-duplex"
+            ],
+            "intercity": [
+              "sncf-regio2n"
+            ],
+            "sprinter": [
+              "ratp-mi09"
+            ]
+          }
+        },
+        "tram": {
+          "name": "RATP tram"
+        }
+      },
+      "networks": {},
+      "corridorArt": {
+        "alley": {
+          "color": "#8f8a83",
+          "surface": "stone-paving"
+        },
+        "quay": {
+          "color": "#847a69",
+          "surface": "stone-paving"
+        },
+        "shared-street": {
+          "color": "#7b7873",
+          "surface": "stone-paving"
+        },
+        "bike-path": {
+          "color": "#5d6d68"
+        },
+        "bike-bridge": {
+          "color": "#8f877b",
+          "surface": "stone-paving"
+        },
+        "tram-street": {
+          "color": "#63676b",
+          "surface": "asphalt"
+        },
+        "ring-road": {
+          "color": "#5a5e62",
+          "surface": "asphalt"
+        },
+        "waterway": {
+          "color": "#4a605d",
+          "surface": "canal"
+        }
+      },
+      "places": {
+        "city-hall": {
+          "name": "Hotel de Ville",
+          "model": "clock-tower-hall"
+        },
+        "courthouse": {
+          "name": "Palais de Justice",
+          "model": "columned-courthouse"
+        },
+        "police-station": {
+          "name": "Commissariat",
+          "model": "police-station"
+        },
+        "fire-station": {
+          "name": "Caserne des Pompiers",
+          "model": "bay-door-firehouse"
+        },
+        "hospital": {
+          "name": "Hopital",
+          "model": "glass-hospital"
+        },
+        "post-office": {
+          "name": "La Poste",
+          "model": "post-office"
+        },
+        "temple": {
+          "name": "Eglise",
+          "model": "spire-temple"
+        },
+        "theater": {
+          "name": "Theatre",
+          "model": "playhouse"
+        },
+        "stadium": {
+          "name": "Stade",
+          "model": "stadium-bowl"
+        },
+        "baths": {
+          "name": "Piscine",
+          "model": "bathhouse"
+        },
+        "bank": {
+          "name": "Banque",
+          "model": "bank-hall"
+        },
+        "museum": {
+          "name": "Musee",
+          "model": "gallery-museum"
+        },
+        "library": {
+          "name": "Bibliotheque",
+          "model": "reading-library"
+        },
+        "archive": {
+          "name": "Archives",
+          "model": "records-hall"
+        },
+        "plaza": {
+          "name": "Place",
+          "model": "town-square"
+        }
+      },
+      "characters": {
+        "roles": {
+          "civilian": {
+            "outfit": "plain"
+          },
+          "police": {
+            "outfit": "police-uniform"
+          },
+          "government": {
+            "outfit": "suit"
+          },
+          "judge": {
+            "outfit": "judge-robe"
+          }
+        },
+        "places": {
+          "police-station": "police-uniform",
+          "courthouse": "judge-robe",
+          "city-hall": "suit",
+          "bank": "suit"
+        }
+      }
+    },
+    {
+      "kind": "skin",
       "slug": "tokyo",
       "name": "Tokyo",
       "description": "Crisp ceramic mid-rises, steel balconies, glowing vertical kanban signs, paper lanterns and charcoal urban streets.",
@@ -2174,6 +2389,91 @@
     },
     {
       "kind": "behavior",
+      "slug": "paris-transit",
+      "name": "Paris walking and transit",
+      "description": "A dense walking and transit city: pedestrians lead on the Seine quays and passages, RATP buses serve the grands boulevards and Batobus boats ply the river.",
+      "version": "0.1.0",
+      "order": 16,
+      "tags": [
+        "modern",
+        "european"
+      ],
+      "settings": {
+        "travelModes": [
+          "walk",
+          "bicycle",
+          "car",
+          "boat"
+        ],
+        "transport": {
+          "bus": {
+            "fleet": 3
+          }
+        },
+        "modeShare": {
+          "walk": 0.44,
+          "bicycle": 0.24,
+          "car": 0.14,
+          "tram": 0.12,
+          "boat": 0.06
+        },
+        "speedKmh": {
+          "bicycle": 14,
+          "car": 22,
+          "boat": 10
+        },
+        "corridors": {
+          "alley": {
+            "walk": "priority",
+            "bicycle": "forbid"
+          },
+          "shared-street": {
+            "walk": "priority",
+            "bicycle": "allow",
+            "car": "oneway"
+          },
+          "quay": {
+            "walk": "priority",
+            "bicycle": "priority",
+            "car": "forbid"
+          },
+          "bike-path": {
+            "walk": "allow",
+            "bicycle": "priority"
+          },
+          "bike-bridge": {
+            "walk": "priority",
+            "bicycle": "priority"
+          },
+          "ring-road": {
+            "walk": "allow",
+            "bicycle": "allow",
+            "car": "allow",
+            "bus": "priority"
+          },
+          "waterway": {
+            "boat": "allow"
+          },
+          "rail": {
+            "train": "priority"
+          }
+        },
+        "lines": {
+          "bus": {
+            "runsOn": [
+              "ring-road"
+            ]
+          },
+          "boat": {
+            "runsOn": [
+              "waterway"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "behavior",
       "slug": "historical-rome",
       "name": "Historical Rome",
       "description": "Roman transport as it was: on foot, on horseback, by cart or by boat, and any line is slow, rare and long at rest.",
@@ -2251,6 +2551,22 @@
       "layout": "layout/florence",
       "skin": "skin/florence",
       "behavior": "behavior/florence-ztl"
+    },
+    {
+      "kind": "blueprint",
+      "slug": "paris",
+      "name": "Paris",
+      "description": "Paris looks on Haussmann limestone blocks and zinc mansards along the Seine, run by Paris walking and transit.",
+      "version": "0.1.0",
+      "order": 22,
+      "tags": [
+        "street",
+        "river",
+        "european"
+      ],
+      "layout": "layout/paris",
+      "skin": "skin/paris",
+      "behavior": "behavior/paris-transit"
     },
     {
       "kind": "blueprint",

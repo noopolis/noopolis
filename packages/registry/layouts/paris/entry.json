@@ -1,0 +1,14 @@
+{
+  "kind": "layout",
+  "slug": "paris",
+  "name": "Paris",
+  "description": "The real map of historic central Paris and Gare de Lyon from OpenStreetMap: places take real limestone buildings along the Seine, the Marais and the Latin Quarter.",
+  "version": "0.1.0",
+  "order": 22,
+  "tags": [
+    "street",
+    "river",
+    "map"
+  ],
+  "engine": "street"
+}

@@ -1,0 +1,85 @@
+{
+  "kind": "behavior",
+  "slug": "paris-transit",
+  "name": "Paris walking and transit",
+  "description": "A dense walking and transit city: pedestrians lead on the Seine quays and passages, RATP buses serve the grands boulevards and Batobus boats ply the river.",
+  "version": "0.1.0",
+  "order": 16,
+  "tags": [
+    "modern",
+    "european"
+  ],
+  "settings": {
+    "travelModes": [
+      "walk",
+      "bicycle",
+      "car",
+      "boat"
+    ],
+    "modeShare": {
+      "walk": 0.44,
+      "bicycle": 0.24,
+      "car": 0.14,
+      "tram": 0.12,
+      "boat": 0.06
+    },
+    "transport": {
+      "bus": {
+        "fleet": 3
+      }
+    },
+    "speedKmh": {
+      "bicycle": 14,
+      "car": 22,
+      "boat": 10
+    },
+    "corridors": {
+      "alley": {
+        "walk": "priority",
+        "bicycle": "forbid"
+      },
+      "shared-street": {
+        "walk": "priority",
+        "bicycle": "allow",
+        "car": "oneway"
+      },
+      "quay": {
+        "walk": "priority",
+        "bicycle": "priority",
+        "car": "forbid"
+      },
+      "bike-path": {
+        "walk": "allow",
+        "bicycle": "priority"
+      },
+      "bike-bridge": {
+        "walk": "priority",
+        "bicycle": "priority"
+      },
+      "ring-road": {
+        "walk": "allow",
+        "bicycle": "allow",
+        "car": "allow",
+        "bus": "priority"
+      },
+      "waterway": {
+        "boat": "allow"
+      },
+      "rail": {
+        "train": "priority"
+      }
+    },
+    "lines": {
+      "bus": {
+        "runsOn": [
+          "ring-road"
+        ]
+      },
+      "boat": {
+        "runsOn": [
+          "waterway"
+        ]
+      }
+    }
+  }
+}

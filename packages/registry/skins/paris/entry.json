@@ -1,0 +1,182 @@
+{
+  "kind": "skin",
+  "slug": "paris",
+  "name": "Paris",
+  "description": "Lutetian limestone facades, standing-seam zinc mansard roofs, wrought-iron balconies, Seine stone quays and RATP/IDFM transit.",
+  "version": "0.1.0",
+  "order": 36,
+  "tags": [
+    "street",
+    "modern",
+    "european"
+  ],
+  "look": {
+    "engine": "street",
+    "artSet": "paris"
+  },
+  "picker": {
+    "tab": "Paris",
+    "icon": "home"
+  },
+  "preview": "society/paris",
+  "vocabulary": {
+    "district": "arrondissement",
+    "neighborhood": "quartier",
+    "canal": "quai",
+    "bicycle": "velo",
+    "boat": "batobus",
+    "tram": "tramway"
+  },
+  "transport": {
+    "walk": {
+      "name": "Walk"
+    },
+    "bicycle": {
+      "name": "Velib"
+    },
+    "car": {
+      "name": "Voiture"
+    },
+    "boat": {
+      "name": "Batobus"
+    },
+    "bus": {
+      "name": "RATP bus"
+    },
+    "train": {
+      "name": "SNCF train",
+      "trains": {
+        "high-speed": [
+          "sncf-tgv-duplex"
+        ],
+        "intercity": [
+          "sncf-regio2n"
+        ],
+        "sprinter": [
+          "ratp-mi09"
+        ]
+      }
+    },
+    "tram": {
+      "name": "RATP tram"
+    }
+  },
+  "networks": {},
+  "corridorArt": {
+    "alley": {
+      "color": "#8f8a83",
+      "surface": "stone-paving"
+    },
+    "quay": {
+      "color": "#847a69",
+      "surface": "stone-paving"
+    },
+    "shared-street": {
+      "color": "#7b7873",
+      "surface": "stone-paving"
+    },
+    "bike-path": {
+      "color": "#5d6d68"
+    },
+    "bike-bridge": {
+      "color": "#8f877b",
+      "surface": "stone-paving"
+    },
+    "tram-street": {
+      "color": "#63676b",
+      "surface": "asphalt"
+    },
+    "ring-road": {
+      "color": "#5a5e62",
+      "surface": "asphalt"
+    },
+    "waterway": {
+      "color": "#4a605d",
+      "surface": "canal"
+    }
+  },
+  "places": {
+    "city-hall": {
+      "name": "Hotel de Ville",
+      "model": "clock-tower-hall"
+    },
+    "courthouse": {
+      "name": "Palais de Justice",
+      "model": "columned-courthouse"
+    },
+    "police-station": {
+      "name": "Commissariat",
+      "model": "police-station"
+    },
+    "fire-station": {
+      "name": "Caserne des Pompiers",
+      "model": "bay-door-firehouse"
+    },
+    "hospital": {
+      "name": "Hopital",
+      "model": "glass-hospital"
+    },
+    "post-office": {
+      "name": "La Poste",
+      "model": "post-office"
+    },
+    "temple": {
+      "name": "Eglise",
+      "model": "spire-temple"
+    },
+    "theater": {
+      "name": "Theatre",
+      "model": "playhouse"
+    },
+    "stadium": {
+      "name": "Stade",
+      "model": "stadium-bowl"
+    },
+    "baths": {
+      "name": "Piscine",
+      "model": "bathhouse"
+    },
+    "bank": {
+      "name": "Banque",
+      "model": "bank-hall"
+    },
+    "museum": {
+      "name": "Musee",
+      "model": "gallery-museum"
+    },
+    "library": {
+      "name": "Bibliotheque",
+      "model": "reading-library"
+    },
+    "archive": {
+      "name": "Archives",
+      "model": "records-hall"
+    },
+    "plaza": {
+      "name": "Place",
+      "model": "town-square"
+    }
+  },
+  "characters": {
+    "roles": {
+      "civilian": {
+        "outfit": "plain"
+      },
+      "police": {
+        "outfit": "police-uniform"
+      },
+      "government": {
+        "outfit": "suit"
+      },
+      "judge": {
+        "outfit": "judge-robe"
+      }
+    },
+    "places": {
+      "police-station": "police-uniform",
+      "courthouse": "judge-robe",
+      "city-hall": "suit",
+      "bank": "suit"
+    }
+  }
+}

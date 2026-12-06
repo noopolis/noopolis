@@ -5,6 +5,7 @@ import type { CityMapFiles } from "./city-map-settled.ts";
 const loaders: Readonly<Record<string, () => Promise<CityMapFiles>>> = {
   amsterdam: () => import("./city-map-files-amsterdam.ts").then((module) => module.files),
   florence: () => import("./city-map-files-florence.ts").then((module) => module.files),
+  paris: () => import("./city-map-files-paris.ts").then((module) => module.files),
 };
 
 const loaded = new Map<string, CityMapFiles>(), pending = new Map<string, Promise<CityMapFiles>>();

@@ -2,9 +2,10 @@
 // city-maps-browser.ts, which downloads each city's map in a chunk of its own on first use.
 import { files as amsterdam } from "./city-map-files-amsterdam.ts";
 import { files as florence } from "./city-map-files-florence.ts";
+import { files as paris } from "./city-map-files-paris.ts";
 import type { CityMapFiles } from "./city-map-settled.ts";
 
-const files: Readonly<Record<string, CityMapFiles>> = { amsterdam, florence };
+const files: Readonly<Record<string, CityMapFiles>> = { amsterdam, florence, paris };
 
 export const cityMapFiles = (id: string): CityMapFiles | undefined => files[id];
 export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
