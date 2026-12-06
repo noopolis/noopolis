@@ -62,16 +62,19 @@ export function drawTokyoStation(m: CitySolids, _map: CityMap, b: MapBuilding): 
   walls(m, ring, GROUND_Y, EAVE, L.brick);
   cap(m, ring, EAVE, L.slate, 0.85);
   for (const e of edgesOf(ring)) {
+    if (e.length < 1.2) continue;
     band(m, e, GROUND_Y, 0.55, 0.14, L.granite);
-    for (const h of [1.9, 3.6, 5.3, 6.7]) band(m, e, GROUND_Y + h, 0.22, 0.12, L.granite);
+    band(m, e, GROUND_Y + 2.4, 0.24, 0.12, L.granite);
+    band(m, e, GROUND_Y + 4.9, 0.24, 0.12, L.granite);
     band(m, e, EAVE - 0.28, 0.36, 0.22, L.granite);
-    const count = Math.floor(e.length / 2.2);
+    if (e.length < 2.6) continue;
+    const count = Math.floor(e.length / 3.4);
     for (let k = 0; k < count; k++) {
       const pos = (k + 0.5) * e.length / count;
-      if (k % 3 === 0) pilaster(m, e, pos - 1.05, GROUND_Y + 0.55, EAVE - GROUND_Y - 0.8, 0.28, 0.14, L.granite);
-      opening(m, e, { at: pos, y: GROUND_Y + 0.85, width: 0.95, height: 1.45, head: "round", glass: illuminated(L.lit), frame: L.granite, mullions: 1 });
-      opening(m, e, { at: pos, y: GROUND_Y + 2.75, width: 0.92, height: 1.35, head: "square", glass: L.glass, frame: L.granite, mullions: 1 });
-      opening(m, e, { at: pos, y: GROUND_Y + 4.65, width: 0.88, height: 1.25, head: "square", glass: k % 2 ? illuminated(L.lit) : L.glass, frame: L.granite });
+      if (k % 2 === 0) pilaster(m, e, pos - 1.5, GROUND_Y + 0.55, EAVE - GROUND_Y - 0.8, 0.28, 0.14, L.granite);
+      opening(m, e, { at: pos, y: GROUND_Y + 0.85, width: 1.05, height: 1.45, head: "round", glass: illuminated(L.lit), frame: L.granite });
+      opening(m, e, { at: pos, y: GROUND_Y + 2.95, width: 1.0, height: 1.35, head: "square", glass: L.glass });
+      opening(m, e, { at: pos, y: GROUND_Y + 5.1, width: 0.96, height: 1.25, head: "square", glass: k % 2 ? illuminated(L.lit) : L.glass });
     }
   }
 
