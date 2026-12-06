@@ -2,7 +2,7 @@
 // polychrome marble facade + Baccani campanile) and Basilica di Santa Maria Novella (Leon Battista
 // Alberti bichrome Renaissance temple facade with volutes + Romanesque-Gothic campanile and spire).
 import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { clipRing, inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import {
   band, edgesOf, facing, lathe, onEdge, opening, pilaster, polygon, prism, ridgeRoof, walls, type Edge,
 } from "./amsterdam-landmark-kit.ts";
@@ -184,21 +184,24 @@ export function drawSantaMariaNovella(m: CitySolids, _map: CityMap, b: MapBuildi
   const fLeft = fPts.reduce((p, q) => q[0] < p[0] ? q : p, fPts[0]!);
   const fMidX = (fRight[0] + fLeft[0]) / 2, fMidZ = (fRight[1] + fLeft[1]) / 2;
   const naveHalfW = metres(6.8), naveNorthZ = b.box[2] + metres(8);
-  const naveRing: Point2[] = [[fMidX - naveHalfW, naveNorthZ], [fMidX + naveHalfW, naveNorthZ], [fMidX + naveHalfW, fMidZ], [fMidX - naveHalfW, fMidZ]];
-  walls(m, naveRing, aisleH, naveEave, L.stone);
-  ridgeRoof(m, naveRing, naveEave, navePeak - naveEave, L.roof, L.stone, L.stone);
-  for (const e of edgesOf(naveRing)) {
-    if (Math.abs(e.n[1]) > .5) continue;
-    const bays = Math.max(2, Math.round(e.length / metres(8)));
-    for (let i = 0; i < bays; i++) {
-      opening(m, e, { at: (i + .5) * e.length / bays, y: aisleH + metres(3.2), width: metres(2.1), height: metres(2.1),
-        head: "round", glass: illuminated(L.glass, i % 2 === 0), frame: L.stoneDark });
+  const naveRing = clipRing(outer, [fMidX - naveHalfW, fMidX + naveHalfW, naveNorthZ, fMidZ]);
+  if (naveRing.length >= 3) {
+    walls(m, naveRing, aisleH, naveEave, L.stone);
+    ridgeRoof(m, naveRing, naveEave, navePeak - naveEave, L.roof, L.stone, L.stone);
+    for (const e of edgesOf(naveRing)) {
+      if (Math.abs(e.n[1]) > .5) continue;
+      const bays = Math.max(2, Math.round(e.length / metres(8)));
+      for (let i = 0; i < bays; i++) {
+        opening(m, e, { at: (i + .5) * e.length / bays, y: aisleH + metres(3.2), width: metres(2.1), height: metres(2.1),
+          head: "round", glass: illuminated(L.glass, i % 2 === 0), frame: L.stoneDark });
+      }
     }
   }
-  const transRing: Point2[] = [[b.box[0] + metres(2), b.box[2] + metres(18)], [b.box[1] - metres(2), b.box[2] + metres(18)],
-    [b.box[1] - metres(2), b.box[2] + metres(30)], [b.box[0] + metres(2), b.box[2] + metres(30)]];
-  walls(m, transRing, aisleH, metres(21.5), L.stone);
-  ridgeRoof(m, transRing, metres(21.5), metres(4), L.roof, L.stone, L.stone);
+  const transRing = clipRing(outer, [b.box[0] + metres(2), b.box[1] - metres(2), b.box[2] + metres(18), b.box[2] + metres(30)]);
+  if (transRing.length >= 3) {
+    walls(m, transRing, aisleH, metres(21.5), L.stone);
+    ridgeRoof(m, transRing, metres(21.5), metres(4), L.roof, L.stone, L.stone);
+  }
 
   // 3. Leon Battista Alberti's 1470 bichrome Carrara & Verde di Prato SOUTH facade (n[1] > 0.6).
   const fLen = Math.hypot(fLeft[0] - fRight[0], fLeft[1] - fRight[1]) || metres(28.3);
