@@ -10,12 +10,36 @@ export interface SimClock { seed?: string; tick?: string; sim_per_tick?: string;
 export interface SimAccessSet {
   senses?: string[];
   affordances?: string[];
+  profile?: string;
+  classes?: string[];
+  [key: string]: unknown;
+}
+export interface SimMovementProfile {
+  speed: number;
+  size?: [number, number, number];
+  classes?: string[];
+  rest_classes?: string[];
+  yield_priority?: number;
+  altitude?: [number, number];
+  switch_to?: string[];
+  [key: string]: unknown;
+}
+export interface SimOpening {
+  section?: string;
+  node?: number;
+  cycle_ticks: number;
+  open_ticks: number;
+  offset_ticks?: number;
+  classes?: string[];
   [key: string]: unknown;
 }
 export interface SimActor {
   policy?: string;
   entity?: string;
   access?: string;
+  profile?: string;
+  classes?: string[];
+  speed?: number;
   senses?: string[];
   affordances?: string[];
   walk_speed?: number;
@@ -56,6 +80,8 @@ export interface SimCohort {
   policy?: string;
   start?: string;
   access?: string;
+  profile?: string;
+  classes?: string[];
   senses?: string[];
   affordances?: string[];
   group_size?: SimCohortGroupSize;
@@ -83,7 +109,13 @@ export interface SimGenerator {
   uniform?: number[];
   [key: string]: unknown;
 }
-export interface SimPlace { label?: string; at?: number; [key: string]: unknown }
+export interface SimPlace {
+  label?: string;
+  at?: number;
+  classes?: string[];
+  rest_capacity?: Record<string, number>;
+  [key: string]: unknown;
+}
 // A walking route's gates: [fraction along the path, node] pairs, optionally per walker.
 export type SimGate = [number, unknown];
 export interface SimWalk { via: SimGate[]; reverse_via?: SimGate[]; by_agent?: Record<string, { via: SimGate[] }> }
@@ -100,6 +132,7 @@ export interface SimRule { do?: { route?: string | undefined; [key: string]: unk
 export interface SimNavigation {
   links?: unknown[][];
   changes?: unknown[];
+  openings?: SimOpening[];
   foot_detail?: "adaptive" | "full";
   detail_radius?: number;
   trip_detail?: "crowd" | "everyone";
@@ -117,6 +150,7 @@ export interface SimWorld {
   clock: SimClock;
   data?: SimData;
   movement?: { walk_speed?: number; [key: string]: unknown };
+  movement_profiles?: Record<string, SimMovementProfile>;
   instruments?: Record<string, SimInstrument>;
   access?: Record<string, SimAccessSet>;
   policies?: Record<string, SimPolicy>;
