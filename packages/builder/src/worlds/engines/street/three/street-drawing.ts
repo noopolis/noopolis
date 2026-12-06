@@ -41,7 +41,7 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     yield;
     const map = cityMap(drawn.mapCity);
     drawn.mesh.backdrop = cityBackdrop(map, drawn.mapSkip);
-    drawn.visits = mapVisits(map, drawn.mapSkip, shellPaint);
+    drawn.visits = mapVisits(map, drawn.mapSkip, (b) => shellPaint(b, map.city));
     yield;
     drawn.sheds = trainShedBodies(map);
   }

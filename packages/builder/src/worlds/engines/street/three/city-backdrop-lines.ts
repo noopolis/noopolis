@@ -12,8 +12,10 @@ const DECK_WIDTHS: Record<WayKind, number> = {
   main: 3.2, busway: 2.2, street: 2.2, service: 1.4, pedestrian: 2.4, cycleway: 0.9, footway: 0.9, steps: 0.9,
 };
 export const backdropWayWidth = (kind: WayKind): number => DECK_WIDTHS[kind];
-const PARAPET = rgb("#3a3230"), PARAPET_HEIGHT = 0.35, PARAPET_THICK = 0.12;
+const PARAPET = rgb("#3a3230"), FLORENCE_PARAPET = rgb("#8c7d6b"), PARAPET_HEIGHT = 0.35, PARAPET_THICK = 0.12;
 const TRUNK = rgb("#3b3029");
+const FLORENCE_BROAD = ["#4f6e3f", "#5a7745", "#456238", "#637d4a"].map(rgb);
+const FLORENCE_CYPRESS = ["#2d4732", "#355038", "#263e2b"].map(rgb);
 
 // Left and right edges of a ribbon of half width `half` around a line, shifted `offset` to the left, with mitred
 // joins (bevel-limited) and, unless closed, ends pushed out by `cap`.
@@ -54,45 +56,54 @@ export function ribbonEdges(line: readonly Point2[], half: number, offset = 0, c
 }
 
 // The parapets of every bridge among the ways.
-export function drawParapets(sink: BackdropSink, ways: readonly MapWay[]): void {
+export function drawParapets(sink: BackdropSink, ways: readonly MapWay[], city = "amsterdam"): void {
+  const color = city === "florence" ? FLORENCE_PARAPET : PARAPET;
   for (const way of ways) {
     if (!(way.flags & WAY_BRIDGE) || way.flags & WAY_TUNNEL || way.points.length < 2) continue;
     const half = backdropWayWidth(way.kind) / 2;
-    for (const side of [1, -1]) parapet(sink, way.points, side * (half - PARAPET_THICK / 2));
+    for (const side of [1, -1]) parapet(sink, way.points, side * (half - PARAPET_THICK / 2), color);
   }
 }
 
-// A low dark wall along one edge of a bridge deck: two faces and a cap.
-function parapet(sink: BackdropSink, line: readonly Point2[], offset: number): void {
+// A low wall along one edge of a bridge deck: two faces and a cap.
+function parapet(sink: BackdropSink, line: readonly Point2[], offset: number, color = PARAPET): void {
   const [left, right] = ribbonEdges(line, PARAPET_THICK / 2, offset), top = BRIDGE_Y + PARAPET_HEIGHT;
   for (const edge of [left, right])
     for (let i = 0; i + 1 < edge.length; i++) {
       const a = edge[i]!, b = edge[i + 1]!, dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1;
-      sink.quad([a[0], BRIDGE_Y, a[1]], [b[0], BRIDGE_Y, b[1]], [b[0], top, b[1]], [a[0], top, a[1]], PARAPET,
+      sink.quad([a[0], BRIDGE_Y, a[1]], [b[0], BRIDGE_Y, b[1]], [b[0], top, b[1]], [a[0], top, a[1]], color,
         wallLight(Math.abs(dz) / length, Math.abs(dx) / length));
     }
   for (let i = 0; i + 1 < left.length; i++) {
     const a = left[i]!, b = left[i + 1]!, c = right[i + 1]!, d = right[i]!;
-    sink.quad([a[0], top, a[1]], [b[0], top, b[1]], [c[0], top, c[1]], [d[0], top, d[1]], PARAPET);
+    sink.quad([a[0], top, a[1]], [b[0], top, b[1]], [c[0], top, c[1]], [d[0], top, d[1]], color);
   }
 }
 
 const CROWN_SIDES = 6;
 
-// An elm: a short trunk and a low faceted crown, sized and tinted by its index in `trees`; `which` picks the ones drawn.
-export function drawTrees(sink: BackdropSink, trees: readonly Point2[], which: readonly number[]): void {
+// A tree: Amsterdam elms, or Florence plane trees and tall slender Italian cypresses; `which` picks the ones drawn.
+export function drawTrees(sink: BackdropSink, trees: readonly Point2[], which: readonly number[], city = "amsterdam"): void {
+  const florence = city === "florence";
   for (const index of which) {
     const [x, z] = trees[index]!;
     const seed = hashOf(index + 7919), size = 0.85 + (seed % 31) / 100, turn = (seed >>> 8) % 360 * Math.PI / 180;
-    const crown = rgb(amsterdamElmColor(seed >>> 4)), r = 1.7 * size, t = 0.14;
-    const trunkTop = GROUND_Y + 2.2 * size;
+    const cypress = florence && (seed >>> 2) % 3 === 0;
+    const crown = florence
+      ? (cypress ? FLORENCE_CYPRESS[(seed >>> 4) % FLORENCE_CYPRESS.length]! : FLORENCE_BROAD[(seed >>> 4) % FLORENCE_BROAD.length]!)
+      : rgb(amsterdamElmColor(seed >>> 4));
+    const r = (cypress ? 0.65 : 1.7) * size, t = cypress ? 0.1 : 0.14;
+    const trunkTop = GROUND_Y + (cypress ? 1.0 : 2.2) * size;
     for (let i = 0; i < 3; i++) {
       const s0 = turn + i * 2 * Math.PI / 3, s1 = s0 + 2 * Math.PI / 3, mid = (s0 + s1) / 2;
       const a: Point2 = [x + Math.cos(s0) * t, z + Math.sin(s0) * t], b: Point2 = [x + Math.cos(s1) * t, z + Math.sin(s1) * t];
       sink.quad([a[0], GROUND_Y, a[1]], [b[0], GROUND_Y, b[1]], [b[0], trunkTop, b[1]], [a[0], trunkTop, a[1]], TRUNK,
         wallLight(Math.cos(mid), Math.sin(mid)));
     }
-    const bottom = trunkTop - 0.5 * size, low = trunkTop + 1.0 * size, high = trunkTop + 2.3 * size, top = trunkTop + 3.1 * size;
+    const bottom = trunkTop - (cypress ? 0.2 : 0.5) * size;
+    const low = trunkTop + (cypress ? 1.2 : 1.0) * size;
+    const high = trunkTop + (cypress ? 3.5 : 2.3) * size;
+    const top = trunkTop + (cypress ? 5.2 : 3.1) * size;
     const ring = (radius: number, y: number, shift: number): [number, number, number][] =>
       Array.from({ length: CROWN_SIDES }, (_, i) => {
         const angle = turn + (i + shift) * 2 * Math.PI / CROWN_SIDES;

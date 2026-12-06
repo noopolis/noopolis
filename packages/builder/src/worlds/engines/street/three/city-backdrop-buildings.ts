@@ -40,6 +40,14 @@ const RUIN = palette("#6e6862");
 const SLATES = palette("#363a40", "#4a3833", "#2f353b", "#7a3b2e", "#5a3a30");
 const FLATS = palette("#4a4744", "#55514c", "#3f3d3b");
 const BOAT_ROOF = palette("#2b2f30", "#3a3330");
+// Florence facade and terracotta roof palettes measured from references/colours.md.
+const FLORENCE_INTONACO = palette("#e1ceae", "#d4be92", "#c8a45c", "#b88f6a", "#c9b99c", "#d9c6a3", "#c4a87d", "#b59d7a");
+const FLORENCE_STONE = palette("#bf8e5f", "#a87e55", "#967251", "#85674c");
+const FLORENCE_CHURCH = palette("#cfc9b8", "#c2bca9", "#b5ae9a");
+const FLORENCE_STATION = palette("#c49664");
+const FLORENCE_WORKS = palette("#9a8b78", "#8d7e6c", "#a69885");
+const FLORENCE_TERRACOTTA = palette("#a06e3d", "#935e40", "#885a43", "#7d5544", "#9a6640");
+const FLORENCE_ROOF_FLAT = palette("#8c5e42", "#966545", "#82563e");
 // The ground storey's height in units and how dark a wall's foot is; gables only on houses under GABLE_AREA square units.
 const STOREY = 1.25, FOOT_SHADE = 0.72, GABLE_AREA = 140;
 // Mapped roof shapes a part draws as a ridge, and as a pyramid.
@@ -52,8 +60,17 @@ export function skippedBuilding(building: MapBuilding, skip: ReadonlySet<number>
   return !!building.outline || !!building.hidden || !!building.shed || skip.has(building.index) || (building.partOf !== undefined && skip.has(building.partOf));
 }
 
-function wallColor(building: MapBuilding, seed: number): Rgb {
+function wallColor(building: MapBuilding, seed: number, city = "amsterdam", size = 0): Rgb {
   const { use, year } = building;
+  if (city === "florence") {
+    if (use === "church") return pick(FLORENCE_CHURCH, seed);
+    if (use === "station") return pick(FLORENCE_STATION, seed);
+    if (use === "ruin") return pick(RUIN, seed);
+    if (use === "works") return pick(FLORENCE_WORKS, seed);
+    if (use === "civic") return pick(FLORENCE_STONE, seed >>> 1);
+    const palazzoOrTower = building.rings.length > 1 || size > 55 || (size < 14 && building.top > 6);
+    return palazzoOrTower && seed % 2 === 0 ? pick(FLORENCE_STONE, seed >>> 2) : pick(FLORENCE_INTONACO, seed >>> 3);
+  }
   if (use === "houseboat") return pick(BOATS, seed);
   if (use === "church") return pick(CHURCH, seed);
   if (use === "station") return pick(STATION, seed);
@@ -73,7 +90,7 @@ const area = (ring: readonly Point2[]): number => {
 };
 
 // The ridge of a gabled house along the long side of its smallest enclosing rectangle.
-function gableOf(outer: readonly Point2[], top: number, floor: number, steep = false): Gable | undefined {
+function gableOf(outer: readonly Point2[], top: number, floor: number, steep = false, lowPitch = false): Gable | undefined {
   let best: { ux: number; uz: number; u: number; v: number; vc: number; size: number } | undefined;
   for (let i = 0; i < outer.length; i++) {
     const a = outer[i]!, b = outer[(i + 1) % outer.length]!, length = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -105,7 +122,9 @@ function gableOf(outer: readonly Point2[], top: number, floor: number, steep = f
     }
     vc = (low + high) / 2;
   }
-  const rise = steep ? Math.min(1.15 * half, (top - floor) * 0.45) : Math.min(1.15 * half, 1.8, (top - floor) * 0.4);
+  const rise = lowPitch
+    ? Math.min(0.38 * half, 1.35, (top - floor) * 0.25)
+    : steep ? Math.min(1.15 * half, (top - floor) * 0.45) : Math.min(1.15 * half, 1.8, (top - floor) * 0.4);
   return rise > 0.2 && half > 0.3 ? { ux, uz, vc, half, eave: top - rise, rise } : undefined;
 }
 
@@ -118,20 +137,25 @@ function spireOf(outer: readonly Point2[], top: number, floor: number, size: num
 }
 
 // A building's shell; a part (`outline` given) wears its outline's colours and windows and its own mapped roof.
-export function shellOf(building: MapBuilding, outline: MapBuilding = building): Shell {
+export function shellOf(building: MapBuilding, outline: MapBuilding = building, city = "amsterdam"): Shell {
   const seed = hashOf(outline.index), boat = building.use === "houseboat", part = outline !== building;
   const floor = (boat ? WATER_Y : GROUND_Y) + (boat ? 0 : building.base);
   const top = boat ? WATER_Y + Math.min(1.3, Math.max(0.7, building.top - building.base)) : GROUND_Y + Math.max(building.top, building.base + 0.4);
   const outer = building.rings[0] ?? [], size = Math.abs(area(outer));
   const spire = part && POINTED.has(building.roof) ? spireOf(outer, top, floor, size) : undefined;
-  const ridged = part ? RIDGED.has(building.roof) : building.use === "house" && (building.roof === "unknown" || building.roof === "gabled")
-    && size < GABLE_AREA;
-  const gable = ridged && building.rings.length === 1 ? gableOf(outer, top, floor, part) : undefined;
+  const florence = city === "florence";
+  const ridged = part ? RIDGED.has(building.roof)
+    : florence
+      ? (building.use === "house" || building.use === "shop" || building.use === "civic") && building.roof !== "flat" && size < 400
+      : building.use === "house" && (building.roof === "unknown" || building.roof === "gabled") && size < GABLE_AREA;
+  const gable = ridged && building.rings.length === 1 ? gableOf(outer, top, floor, part, florence && !part) : undefined;
   const lower = !boat && building.base === 0 && ["house", "shop", "works"].includes(outline.use);
   return {
-    building, floor, top, ...(gable && { gable }), ...(spire && { spire }), wall: wallColor(outline, seed), style: facadeStyle(outline),
+    building, floor, top, ...(gable && { gable }), ...(spire && { spire }), wall: wallColor(outline, seed, city, size), style: facadeStyle(outline),
     seed, area: size, group: part ? outline.index : -1,
-    roof: boat ? pick(BOAT_ROOF, seed) : gable || spire ? pick(SLATES, seed >>> 5) : pick(FLATS, seed >>> 5),
+    roof: boat ? pick(BOAT_ROOF, seed)
+      : florence ? (gable || spire ? pick(FLORENCE_TERRACOTTA, seed >>> 5) : pick(FLORENCE_ROOF_FLAT, seed >>> 5))
+        : gable || spire ? pick(SLATES, seed >>> 5) : pick(FLATS, seed >>> 5),
     band: lower ? floor + STOREY : -Infinity,
   };
 }
@@ -158,7 +182,8 @@ export interface WallSinks { facades: FacadeSink; red: ReadonlyMap<number, Reado
  *  landmark of the `map` draws as its own model in the tile of its first part. */
 export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: readonly MapBuilding[], around: readonly MapBuilding[],
   outlineOf: OutlineOf, options: BuildingOptions = {}, map?: CityMap): void {
-  const shell = (b: MapBuilding): Shell => shellOf(b, outlineOf(b));
+  const city = map?.city ?? "amsterdam";
+  const shell = (b: MapBuilding): Shell => shellOf(b, outlineOf(b), city);
   const plain = owned.filter((b) => {
     const whole = map && landmarkOwner(map, b, outlineOf(b));
     if (!whole || !map) return true;
@@ -187,8 +212,8 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
 const hex = (color: Rgb): string => "#" + color.map((c) => Math.round(c * 255).toString(16).padStart(2, "0")).join("");
 
 /** The colours the backdrop gives a building's walls and roof, as hex. */
-export function shellPaint(building: MapBuilding): [wall: string, roof: string] {
-  const { wall, roof } = shellOf(building);
+export function shellPaint(building: MapBuilding, city = "amsterdam"): [wall: string, roof: string] {
+  const { wall, roof } = shellOf(building, building, city);
   return [hex(wall), hex(roof)];
 }
 

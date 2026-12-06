@@ -14,14 +14,14 @@ import { backdropWayWidth, ribbonEdges } from "./city-backdrop-lines.ts";
 import type { GroundSink } from "./city-backdrop-sink.ts";
 import { inside, lineOf, type DetailIndex } from "./city-detail-index.ts";
 import { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y, wayProfile, type WayProfile } from "./city-detail-streets.ts";
-import {
-  ASPHALT, BUSWAY, CLINKER, CYCLE, DECK, FOOTWAY, KERB, Layer, PARK_PATH, PEDESTRIAN, SERVICE, SIDEWALK, STEPS, type Look,
-} from "./city-ground-layers.ts";
+import { AMSTERDAM_GROUND, Layer, type GroundPalette, type Look } from "./city-ground-layers.ts";
 
-const CARRIAGE: Partial<Record<MapWay["kind"], Look>> = {
-  main: ASPHALT, busway: BUSWAY, street: CLINKER, service: SERVICE, pedestrian: PEDESTRIAN,
-};
-const PATHS: Partial<Record<MapWay["kind"], Look>> = { footway: FOOTWAY, steps: STEPS, cycleway: CYCLE };
+const carriageLook = (palette: GroundPalette): Partial<Record<MapWay["kind"], Look>> => ({
+  main: palette.asphalt, busway: palette.busway, street: palette.clinker, service: palette.service, pedestrian: palette.pedestrian,
+});
+const pathLook = (palette: GroundPalette): Partial<Record<MapWay["kind"], Look>> => ({
+  footway: palette.footway, steps: palette.steps, cycleway: palette.cycle,
+});
 // A footpath through these is a park path; across a square it is only a route, and draws nothing.
 const PARK = new Set<CoverKind>(["grass", "garden", "trees", "pitch", "playground", "flowerbed"]);
 const OPEN = new Set<CoverKind>(["square"]);
@@ -36,21 +36,22 @@ export interface Arm {
 }
 export interface Junction { at: Point2; arms: Arm[] }
 
-const carriage = (way: MapWay): boolean => !(way.flags & WAY_TUNNEL) && way.points.length > 1 && !!CARRIAGE[way.kind];
+const carriage = (way: MapWay): boolean => !(way.flags & WAY_TUNNEL) && way.points.length > 1
+  && ["main", "busway", "street", "service", "pedestrian"].includes(way.kind);
 const carriageLayer = (way: MapWay): number => way.kind === "main" || way.kind === "busway" ? Layer.main : Layer.minor;
 
 /** Every point where two or more carriageways meet, with their arms in order of angle. */
-export function junctionsOf(ways: readonly MapWay[]): Junction[] {
-  return finishSteps(junctionsInSteps(ways));
+export function junctionsOf(ways: readonly MapWay[], palette: GroundPalette = AMSTERDAM_GROUND): Junction[] {
+  return finishSteps(junctionsInSteps(ways, palette));
 }
 
 // The same, pausing every few hundred ways.
-export function* junctionsInSteps(ways: readonly MapWay[]): WorkSteps<Junction[]> {
-  const nodes = new Map<string, { at: Point2; ways: Set<MapWay>; arms: Arm[] }>();
+export function* junctionsInSteps(ways: readonly MapWay[], palette: GroundPalette = AMSTERDAM_GROUND): WorkSteps<Junction[]> {
+  const nodes = new Map<string, { at: Point2; ways: Set<MapWay>; arms: Arm[] }>(), looks = carriageLook(palette);
   for (const [index, way] of ways.entries()) {
     if (index % 800 === 799) yield;
     if (!carriage(way)) continue;
-    const profile = wayProfile(way), points = way.points, layer = carriageLayer(way), look = CARRIAGE[way.kind]!;
+    const profile = wayProfile(way), points = way.points, layer = carriageLayer(way), look = looks[way.kind]!;
     points.forEach((at, i) => {
       const key = Math.round(at[0] * 10) + "," + Math.round(at[1] * 10);
       let node = nodes.get(key);
@@ -90,14 +91,14 @@ const cleaned = (points: readonly Point2[]): Point2[] =>
 
 /** A carriageway with its bridge deck, cycle lanes, sidewalks and kerbs; a pedestrian street leaves the squares it
  *  crosses as they are. */
-function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt: CoverAt): void {
-  const profile = wayProfile(way), look = CARRIAGE[way.kind]!, { half, y } = profile;
+function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt: CoverAt, palette: GroundPalette): void {
+  const profile = wayProfile(way), look = carriageLook(palette)[way.kind]!, { half, y } = profile;
   const line = way.kind === "pedestrian" ? lineOf(way.points).points : cleaned(way.points);
   if (line.length < 2) return;
   const open = (a: Point2, b: Point2): boolean => way.kind !== "pedestrian" || !OPEN.has(coverAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)?.kind ?? "parking");
-  if (way.flags & WAY_BRIDGE) ribbon(sink, Layer.minor, line, backdropWayWidth(way.kind) / 2, 0, BRIDGE_Y + 0.002, DECK);
+  if (way.flags & WAY_BRIDGE) ribbon(sink, Layer.minor, line, backdropWayWidth(way.kind) / 2, 0, BRIDGE_Y + 0.002, palette.deck);
   ribbon(sink, carriageLayer(way), line, half, 0, y, look, open);
-  if (profile.cycle) for (const side of [1, -1]) ribbon(sink, Layer.lane, line, profile.cycle / 2, side * (half - profile.cycle / 2), y, CYCLE);
+  if (profile.cycle) for (const side of [1, -1]) ribbon(sink, Layer.lane, line, profile.cycle / 2, side * (half - profile.cycle / 2), y, palette.cycle);
   [1, -1].forEach((side, n) => {
     if (!profile.kerbs[n]) return;
     // Sidewalks the map does not give are left out where they would stand over a canal's quay.
@@ -107,29 +108,31 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
       const x = (a[0] + b[0]) / 2 - (dz / length) * reach, z = (a[1] + b[1]) / 2 + (dx / length) * reach;
       return !detail.nearQuay(x, z, 0.9);
     };
-    ribbon(sink, Layer.sidewalk, line, SIDEWALK_WIDTH / 2, side * (half + SIDEWALK_WIDTH / 2), SIDEWALK_Y, SIDEWALK, keep);
-    ribbon(sink, Layer.kerb, line, KERB_WIDTH / 2, side * (half + KERB_WIDTH / 2), SIDEWALK_Y, KERB, keep);
+    ribbon(sink, Layer.sidewalk, line, SIDEWALK_WIDTH / 2, side * (half + SIDEWALK_WIDTH / 2), SIDEWALK_Y, palette.sidewalk, keep);
+    ribbon(sink, Layer.kerb, line, KERB_WIDTH / 2, side * (half + KERB_WIDTH / 2), SIDEWALK_Y, palette.kerb, keep);
   });
 }
 
 // A footpath, flight of steps or cycle track; footpaths through a park are gravel, across a square nothing.
-function path(sink: GroundSink, way: MapWay, coverAt: CoverAt): void {
+function path(sink: GroundSink, way: MapWay, coverAt: CoverAt, palette: GroundPalette): void {
   const profile = wayProfile(way), y = way.flags & WAY_BRIDGE ? profile.y : SIDEWALK_Y - 0.0005;
   if (way.kind !== "footway") {
-    ribbon(sink, Layer.path, cleaned(way.points), profile.half, 0, y, PATHS[way.kind]!);
+    ribbon(sink, Layer.path, cleaned(way.points), profile.half, 0, y, pathLook(palette)[way.kind]!);
     return;
   }
   const { points } = lineOf(way.points), under = (a: Point2, b: Point2): CoverKind | undefined => coverAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)?.kind;
-  ribbon(sink, Layer.path, points, profile.half, 0, y, FOOTWAY, (a, b) => { const kind = under(a, b); return !kind || (!PARK.has(kind) && !OPEN.has(kind)); });
-  ribbon(sink, Layer.path, points, profile.half, 0, y, PARK_PATH, (a, b) => { const kind = under(a, b); return !!kind && PARK.has(kind); });
+  ribbon(sink, Layer.path, points, profile.half, 0, y, palette.footway, (a, b) => { const kind = under(a, b); return !kind || (!PARK.has(kind) && !OPEN.has(kind)); });
+  ribbon(sink, Layer.path, points, profile.half, 0, y, palette.parkPath, (a, b) => { const kind = under(a, b); return !!kind && PARK.has(kind); });
 }
 
 /** The ways a ground tile owns. */
-export function drawGroundWays(sink: GroundSink, detail: DetailIndex, ways: readonly MapWay[], coverAt: CoverAt): void {
+export function drawGroundWays(sink: GroundSink, detail: DetailIndex, ways: readonly MapWay[], coverAt: CoverAt,
+  palette: GroundPalette = AMSTERDAM_GROUND): void {
+  const cars = carriageLook(palette), paths = pathLook(palette);
   for (const way of ways) {
     if (way.flags & WAY_TUNNEL || way.points.length < 2) continue;
-    if (CARRIAGE[way.kind]) carriageway(sink, detail, way, coverAt);
-    else if (PATHS[way.kind]) path(sink, way, coverAt);
+    if (cars[way.kind]) carriageway(sink, detail, way, coverAt, palette);
+    else if (paths[way.kind]) path(sink, way, coverAt, palette);
   }
 }
 
@@ -147,7 +150,8 @@ function mitre(at: Point2, a: Arm, b: Arm, extra: number): { from: Point2; to: P
 }
 
 /** The outer corners of the junctions a ground tile owns: carriageway, and sidewalk and kerb where both ways have one. */
-export function drawJunctions(sink: GroundSink, detail: DetailIndex, junctions: readonly Junction[]): void {
+export function drawJunctions(sink: GroundSink, detail: DetailIndex, junctions: readonly Junction[],
+  palette: GroundPalette = AMSTERDAM_GROUND): void {
   for (const { at, arms } of junctions)
     arms.forEach((a, i) => {
       const b = arms[(i + 1) % arms.length]!;
@@ -165,8 +169,8 @@ export function drawJunctions(sink: GroundSink, detail: DetailIndex, junctions: 
         const { tip } = mitre(at, a, b, SIDEWALK_WIDTH);
         const probe = tip ?? at;
         if (a.mapped || b.mapped || !detail.nearQuay(probe[0], probe[1], 0.9)) {
-          corner(Layer.sidewalk, SIDEWALK_WIDTH, SIDEWALK_Y, SIDEWALK);
-          corner(Layer.kerb, KERB_WIDTH, SIDEWALK_Y, KERB);
+          corner(Layer.sidewalk, SIDEWALK_WIDTH, SIDEWALK_Y, palette.sidewalk);
+          corner(Layer.kerb, KERB_WIDTH, SIDEWALK_Y, palette.kerb);
         }
       }
       // The kerb fills out to its outer edge and the carriageway covers all but the kerb's band.

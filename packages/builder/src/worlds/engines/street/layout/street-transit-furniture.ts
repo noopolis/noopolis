@@ -4,6 +4,7 @@ import { furnitureStyle, type StreetDressing } from "./street-dressing.ts";
 import { milestone, portico } from "./street-stone-furniture.ts";
 import { trackPaint } from "./street-surfaces.ts";
 import { AMSTERDAM_GVB_BLUE, AMSTERDAM_GVB_WHITE } from "./skin-amsterdam.ts";
+import { FLORENCE_BUS_BLUE, FLORENCE_BUS_WHITE, FLORENCE_TRAM_RED } from "./skin-florence.ts";
 import { BERLIN_BVG_YELLOW, BERLIN_IRON, drawBerlinHaltestelle } from "./skin-berlin.ts";
 import { TOKYO_YAMANOTE_GREEN, TOKYO_YAMANOTE_SILVER } from "./skin-tokyo.ts";
 import { citySurfaceIndex } from "../../../shared/layout/city-surfaces.ts";
@@ -36,10 +37,13 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
   if (known) return known;
   const tokyo = dressing?.architecture === "tokyo";
   const amsterdam = dressing?.architecture === "amsterdam";
+  const florence = dressing?.architecture === "florence";
   const berlin = dressing?.architecture === "berlin";
-  const m = citySolids(), accent = (berlin ? BERLIN_BVG_YELLOW : amsterdam ? AMSTERDAM_GVB_BLUE : tokyo && mode !== "bus" ? TOKYO_YAMANOTE_GREEN : colors[mode]) ?? "",
-    steel = berlin ? BERLIN_IRON : amsterdam ? "#2c3640" : tokyo ? "#47525c" : "#4c6267",
-    ivory = amsterdam ? AMSTERDAM_GVB_WHITE : tokyo ? TOKYO_YAMANOTE_SILVER : "#f1deb3";
+  const m = citySolids(), accent = (berlin ? BERLIN_BVG_YELLOW : amsterdam ? AMSTERDAM_GVB_BLUE
+    : florence ? (mode === "bus" ? FLORENCE_BUS_BLUE : FLORENCE_TRAM_RED)
+    : tokyo && mode !== "bus" ? TOKYO_YAMANOTE_GREEN : colors[mode]) ?? "",
+    steel = berlin ? BERLIN_IRON : amsterdam ? "#2c3640" : florence ? "#353436" : tokyo ? "#47525c" : "#4c6267",
+    ivory = amsterdam ? AMSTERDAM_GVB_WHITE : florence ? FLORENCE_BUS_WHITE : tokyo ? TOKYO_YAMANOTE_SILVER : "#f1deb3";
   const rail = mode !== "bus", width = rail ? (mode === "train" ? 5.4 : 4.05) : 2.6;
   const name = (dressing?.lineName?.(mode) ?? mode).toUpperCase() + " STATION";
   if (style === "milestone") milestone(m, rail);

@@ -70,11 +70,11 @@ export function blockRing(building: MapBuilding): Point2[] {
 
 /** Draws each building as its block (`ringOf`); `spans` records each one's vertices by its index. */
 export function drawBlocks(sink: BackdropSink, facades: FacadeSink, buildings: readonly MapBuilding[], spans: Map<number, TileSpan>,
-  ringOf: (building: MapBuilding) => readonly Point2[] = blockRing): void {
+  ringOf: (building: MapBuilding) => readonly Point2[] = blockRing, city = "amsterdam"): void {
   for (const building of buildings) {
     const ring = ringOf(building);
     if (ring.length < 3) continue;
-    const shell = shellOf(building), { floor, top, seed } = shell, size = Math.abs(area(ring));
+    const shell = shellOf(building, building, city), { floor, top, seed } = shell, size = Math.abs(area(ring));
     const flats = sink.floats / 6, walls = facades.floats / 10, light = 0.96 + (hashOf(building.index + 1) % 9) / 100;
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i]!, b = ring[(i + 1) % ring.length]!, dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);

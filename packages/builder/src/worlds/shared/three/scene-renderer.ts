@@ -141,7 +141,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       light.rows = end;
       light.texture.needsUpdate = true;
     }
-    materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources });
+    materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources,
+      ...(light.map.accent && { accent: light.map.accent }) });
   }
   // Backdrop tiles around their holes, solid, or (`ghost`) only the spans given, faint.
   function backdropTiles(draws: readonly TileDraw[], ghost = false): void {

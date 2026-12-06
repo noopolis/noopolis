@@ -24,7 +24,7 @@ import { drawParapets, drawTrees } from "./city-backdrop-lines.ts";
 import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import { cityDetail } from "./city-detail.ts";
 import { drawGround } from "./city-ground.ts";
-import { LAND } from "./city-ground-layers.ts";
+import { groundPalette } from "./city-ground-layers.ts";
 
 export { shellPaint, skippedBuilding } from "./city-backdrop-buildings.ts";
 
@@ -52,7 +52,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         build(column, row) {
           const sink = new BackdropSink(1 << 16), facades = new FacadeSink(1 << 16), spans = new Map<number, TileSpan>();
           drawBlocks(sink, facades, index.blocks.get(index.keyAt(GROUND_TILE, column, row)) ?? [], spans,
-            (b) => index.blockRings.get(b.index) ?? []);
+            (b) => index.blockRings.get(b.index) ?? [], map.city);
           return { flats: sink.result(), facades: facades.result(), spans };
         },
       },
@@ -68,7 +68,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ],
   };
   const land = new BackdropSink(1 << 10);
-  land.polygon([map.outline], GROUND_Y, LAND.color);
+  land.polygon([map.outline], GROUND_Y, groundPalette(map.city).land.color);
   return {
     tiles,
     land: land.result(),
@@ -86,7 +86,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
 function groundTile(map: CityMap, index: BackdropIndex, key: number): TileData {
   const items = index.ground.get(key), sink = new BackdropSink(1 << 12);
   if (!items || !index.detail) return { flats: sink.result() };
-  drawParapets(sink, items.ways.map((i) => map.ways[i]!));
+  drawParapets(sink, items.ways.map((i) => map.ways[i]!), map.city);
   return { flats: sink.result(), ...drawGround(map, index.detail, items, index.coverAt) };
 }
 
@@ -99,6 +99,6 @@ function houseTile(map: CityMap, index: BackdropIndex, key: number, options: Bui
     const around = index.housesIn([x0 - 0.1, x1 + 0.1, z0 - 0.1, z1 + 0.1]);
     drawBuildings(sink, { facades, red: index.red, spans }, owned, around, index.outlineOf, options, map);
   }
-  drawTrees(sink, map.trees, index.trees.get(key) ?? []);
+  drawTrees(sink, map.trees, index.trees.get(key) ?? [], map.city);
   return { flats: sink.result(), facades: facades.result(), spans };
 }

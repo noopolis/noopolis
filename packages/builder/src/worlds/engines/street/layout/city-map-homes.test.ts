@@ -7,7 +7,7 @@ import { roomPieces } from "../../../shared/layout/footprint-floor.ts";
 import type { RoomPiece } from "../../../shared/layout/footprint-floor.ts";
 import { toPlan } from "../../../shared/layout/place-frame.ts";
 import type { PlaceFrame } from "../../../shared/layout/place-frame.ts";
-import { homeTypology } from "./city-map-homes.ts";
+import { homeTypology, typologyOf } from "./city-map-homes.ts";
 import { cityById } from "./city-registry.ts";
 import { cityMap, type MapBuilding } from "./city-map-data.ts";
 import { RESIDENT_SCALE } from "./city-map-levels.ts";
@@ -115,4 +115,17 @@ test("Amsterdam's households keep their bedrooms and stand where they can walk o
     });
   }
   assert.ok(typed >= 10, typed + " households live in a canal house or a flat of their time");
+});
+
+test("Florence classifies homes deterministically across palazzo, casa-torre, casa-a-schiera and palazzina", () => {
+  const flCity = cityById("florence"), flMap = cityMap("florence");
+  const counts = new Map<string, number>();
+  for (const b of flMap.buildings) {
+    if (b.use !== "house" || b.outline || b.hidden) continue;
+    const t = typologyOf(flCity, b);
+    if (t) counts.set(t.id, (counts.get(t.id) ?? 0) + 1);
+  }
+  for (const id of ["palazzo", "casa-torre", "casa-a-schiera", "palazzina"]) {
+    assert.ok((counts.get(id) ?? 0) >= 50, id + " count " + (counts.get(id) ?? 0));
+  }
 });

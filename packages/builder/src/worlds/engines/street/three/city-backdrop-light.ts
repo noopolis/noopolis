@@ -61,10 +61,45 @@ export function bakeLight(map: CityMap, red: ReadonlyMap<number, ReadonlySet<num
       }
     }
   }
+  // Florence's signature night light: warm golden-amber monumental grazing and Arno embankment reflections.
+  const florence = map.city === "florence";
+  if (florence) {
+    for (const way of map.ways) {
+      if (!way.name || !/^Lungarno\b|Ponte Vecchio|Ponte Santa Trinita|Ponte alla Carraia|Ponte alle Grazie/i.test(way.name)) continue;
+      for (let i = 0; i + 1 < way.points.length; i++) {
+        const a = way.points[i]!, b = way.points[i + 1]!, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const steps = Math.max(1, Math.round(len / 9));
+        for (let k = 0; k < steps; k++) {
+          const t = (k + 0.5) / steps, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+          splat(x, z, LAMP_REACH * 1.15, LAMP_PEAK, 0);
+          splat(x, z, SOURCE_REACH, LAMP_SOURCE, 2);
+        }
+      }
+    }
+    const monuments = new Set([
+      "Cattedrale di Santa Maria del Fiore", "Campanile di Giotto", "Battistero di San Giovanni",
+      "Palazzo Vecchio", "Galleria degli Uffizi", "Ponte Vecchio", "Palazzo Pitti",
+      "Basilica di Santa Croce", "Basilica di Santa Maria Novella", "Stazione di Santa Maria Novella",
+    ]);
+    for (const b of map.buildings) {
+      if (!b.name || !monuments.has(b.name) || b.partOf !== undefined) continue;
+      const ring = b.rings[0] ?? [];
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i]!, c = ring[(i + 1) % ring.length]!, len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        const steps = Math.max(1, Math.round(len / 8));
+        for (let k = 0; k < steps; k++) {
+          const t = (k + 0.5) / steps, x = a[0] + (c[0] - a[0]) * t, z = a[1] + (c[1] - a[1]) * t;
+          splat(x, z, LAMP_REACH * 1.4, 120, 1);
+          splat(x, z, SOURCE_REACH, 180, 3);
+        }
+      }
+    }
+  }
   // Texel i holds the light at l + i texels, so the texture's edge lies half a texel further out.
   const half = LIGHT_TEXEL / 2;
   return {
     width, height, data, frame: [l - half, n - half, width * LIGHT_TEXEL, height * LIGHT_TEXEL], floor: GROUND_Y,
     sources: [LAMP_HEAD, RED_WINDOW],
+    ...(florence && { accent: [0.95, 0.68, 0.22] as const }),
   };
 }
