@@ -66,11 +66,22 @@ function flatGraph(graph: StreetGraph) {
   }
   first[size] = edges.length;
   const end = Int32Array.from(ends), length = Float64Array.from(lengths);
+  const cost = new Float64Array(size).fill(Infinity), via = new Int32Array(size).fill(-1), from = new Int32Array(size).fill(-1);
+  const touched = new Int32Array(size), targetMask = new Uint8Array(size);
+  let touchedCount = 0;
+  const heap = size > 4000 ? new IndexHeap() : null;
   return {
     search(start: number, targets: readonly number[]): ((to: number) => StreetEdge[] | null) & { distance(to: number): number } {
-      const cost = new Float64Array(size).fill(Infinity), via = new Int32Array(size).fill(-1), from = new Int32Array(size).fill(-1);
-      const heap = size > 4000 ? new IndexHeap() : null, queue: number[] = [start], left = new Set(targets);
+      for (let i = 0; i < touchedCount; i++) cost[touched[i]!] = Infinity;
+      touchedCount = 0;
+      heap?.reset();
+      const queue: number[] = heap ? [] : [start];
+      let leftCount = 0;
+      for (const t of targets) {
+        if (!targetMask[t]) { targetMask[t] = 1; leftCount++; }
+      }
       cost[start] = 0;
+      touched[touchedCount++] = start;
       heap?.push(start, 0);
       const next = (): number => {
         if (heap) {
@@ -83,17 +94,24 @@ function flatGraph(graph: StreetGraph) {
         return queue.splice(best, 1)[0]!;
       };
       for (let node = next(); node >= 0; node = next()) {
-        if (left.delete(node) && !left.size) break;
+        if (targetMask[node]) {
+          targetMask[node] = 0;
+          if (--leftCount === 0) break;
+        }
         for (let e = first[node]!; e < first[node + 1]!; e++) {
           const to = end[e]!, reached = cost[node]! + length[e]!, known = cost[to]!;
           if (reached >= known) continue;
+          if (known === Infinity) {
+            touched[touchedCount++] = to;
+            if (!heap) queue.push(to);
+          }
           if (heap) heap.push(to, reached);
-          else if (known === Infinity) queue.push(to);
           cost[to] = reached;
           via[to] = e;
           from[to] = node;
         }
       }
+      if (leftCount > 0) for (const t of targets) targetMask[t] = 0;
       const path = (to: number): StreetEdge[] | null => {
         if (cost[to] === Infinity) return null;
         const legs: StreetEdge[] = [];
@@ -112,6 +130,7 @@ class IndexHeap {
   private size = 0;
   // The cost of the node the last pop returned.
   cost = 0;
+  reset(): void { this.size = 0; }
   push(node: number, cost: number): void {
     if (this.size === this.nodes.length) {
       const nodes = new Int32Array(this.size * 2), costs = new Float64Array(this.size * 2);
