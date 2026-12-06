@@ -18,8 +18,11 @@ const pane = (el: Element): "world" | "canvas" | undefined => {
 export function bindWorkspace(app: HTMLElement, dialog: HTMLDialogElement, ui: ViewState, { action, render, clear, toast }: WorkspaceEvents): void {
   bindPresetPanel(app, ui);
   let lastNodeClick: { id: string | undefined; at: number } | null = null;
-  const run = (name: string, id?: string, from?: Element): Promise<void> =>
-    action(name, id, { pane: from && pane(from) }).catch((error: unknown) => toast(error instanceof Error ? error.message : String(error)));
+  const run = (name: string, id?: string, from?: Element): Promise<void> => {
+    const label = from instanceof HTMLElement ? from.dataset["mentionLabel"] : undefined;
+    return action(name, id, { pane: from && pane(from), ...(label ? { label } : {}) }).catch((error: unknown) =>
+      toast(error instanceof Error ? error.message : String(error)));
+  };
   app.addEventListener("change", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;

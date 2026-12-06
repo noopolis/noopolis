@@ -15,6 +15,10 @@ export interface WorldGraph {
   setLiveFrame(frame: object | null, animate?: boolean): void;
   // Follows an agent or vehicle; false when the world cannot.
   follow(id: string): boolean;
+  // Follows an agent or crowd member on camera.
+  followAgent(id: string, name?: string): boolean;
+  // Flies the camera to a place or group and opens it.
+  visitPlace(id: string): boolean;
   dispose(): void;
 }
 
@@ -36,6 +40,8 @@ export function worldGraph(scene: MountedScene): WorldGraph {
     select: () => void call("select"),
     setLiveFrame: (frame, animate) => void call("setLiveFrame", frame, animate),
     follow: (id) => !!call("follow", id),
+    followAgent: (id, name) => !!call("followAgent", id, name),
+    visitPlace: (id) => !!call("visitPlace", id),
     dispose: () => void call("dispose"),
   };
 }
@@ -45,5 +51,5 @@ export function worldGraph(scene: MountedScene): WorldGraph {
 export function pendingGraph(owner: string): WorldGraph {
   const idle = (): void => {};
   return { owner, canFocus: false, draw: idle, resize: idle, zoom: idle, fit: idle, focus: idle, select: idle, setLiveFrame: idle,
-    follow: () => false, dispose: idle };
+    follow: () => false, followAgent: () => false, visitPlace: () => false, dispose: idle };
 }

@@ -265,5 +265,17 @@ export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingU
       navigate(r, id === r.groupId ? null : id);
       return true;
     },
+    followAgent(id) {
+      const r = roomFor(id);
+      if (!r) return false;
+      navigate(r, id === r.groupId ? null : id);
+      return true;
+    },
+    visitPlace(id) {
+      const r = roomByKey.get(id) ?? roomFor(id);
+      if (!r) return false;
+      navigate(r, null);
+      return true;
+    },
   };
 }
