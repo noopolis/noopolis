@@ -11,6 +11,7 @@ import { hashOf, rgb, triangulate, type BackdropSink, type Point3, type Rgb } fr
 import { SIDEWALK_Y } from "./city-detail-streets.ts";
 import { beam, block, edgeFace, jitter, lerp2, pieces, spots, stripPiece } from "./city-detail-parts.ts";
 import type { DetailIndex, Line, TileItems } from "./city-detail-index.ts";
+import { cityPalette } from "./city-palettes.ts";
 
 // Half the standard gauge (1.435 m) between rail centres, in units.
 export const HALF_GAUGE = 1.435 / 2 / CITY_UNIT;
@@ -21,7 +22,7 @@ const metres = (m: number): number => m / CITY_UNIT;
 const POLE = rgb("#33403a"), WIRE = rgb("#262626");
 const BALLAST = rgb("#6f6254"), SLEEPER = rgb("#8f8a83"), TIMBER = rgb("#5b4738"), RAIL_TOP = rgb("#c3c7c9"), RAIL_SIDE = rgb("#5a3424");
 const DECK = rgb("#45413e"), MAST = rgb("#4f5559"), MAST_FOOT = rgb("#8a857d");
-const PLATFORM = rgb("#aea9a1"), PLATFORM_SIDE = rgb("#bcb5ac"), EDGE_WHITE = rgb("#ecebe4"), TACTILE = rgb("#c9b56a");
+const EDGE_WHITE = rgb("#ecebe4");
 
 // Tram heights: the rails a little over the carriageway, the wire 5.5 m up.
 const TRAM_Y = WAY_Y + 0.0085, TRAM_WIRE = metres(5.6), TRAM_POLE = metres(7.4);
@@ -174,15 +175,16 @@ const signedArea = (ring: readonly Point2[]): number => {
 function platform(sink: BackdropSink, index: DetailIndex, cover: MapCover): void {
   const ring = cover.rings[0];
   if (!ring || ring.length < 3) return;
+  const d = cityPalette(index.map.city).detail;
   const railway = railwayPlatform(index, cover), y = railway ? RAILWAY_PLATFORM_Y : SIDEWALK_Y + 0.0015;
-  for (const [a, b, c] of triangulate(cover.rings)) sink.triangle([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], PLATFORM);
+  for (const [a, b, c] of triangulate(cover.rings)) sink.triangle([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], d.platform);
   const closed = [...ring, ring[0]!];
-  for (let i = 0; i + 1 < closed.length; i++) edgeFace(sink, closed, i, GROUND_Y, y, PLATFORM_SIDE);
+  for (let i = 0; i + 1 < closed.length; i++) edgeFace(sink, closed, i, GROUND_Y, y, d.platformSide);
   const inward = signedArea(ring) > 0 ? 1 : -1, stripes: [Rgb, number, number][] = [[EDGE_WHITE, 0.06, 0.04]];
   // The tactile line only on platforms wide enough for one: twice the area over the perimeter is about the width.
   let perimeter = 0;
   for (let i = 0; i + 1 < closed.length; i++) perimeter += Math.hypot(closed[i + 1]![0] - closed[i]![0], closed[i + 1]![1] - closed[i]![1]);
-  if (railway && (2 * Math.abs(signedArea(ring))) / perimeter > 1.5) stripes.push([TACTILE, 0.34, 0.06]);
+  if (railway && (2 * Math.abs(signedArea(ring))) / perimeter > 1.5) stripes.push([d.tactile, 0.34, 0.06]);
   for (const [color, offset, width] of stripes) {
     const [left, right] = ribbonEdges(ring, width / 2, inward * offset, true);
     for (let i = 0; i + 1 < left.length; i++) stripPiece(sink, left, right, i, 0, 1, y + 0.0008, color);

@@ -9,10 +9,11 @@ import {
 import type { MapWay } from "../layout/city-map-data.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { backdropWayWidth, ribbonEdges } from "./city-backdrop-lines.ts";
-import { rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
+import { type BackdropSink, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
 import { edgeFace, lerp2, pieces } from "./city-detail-parts.ts";
 import { DRIVABLE, type DetailIndex, type Line, type TileItems } from "./city-detail-index.ts";
 import { Layer, PAINT, type Look } from "./city-ground-layers.ts";
+import { cityPalette } from "./city-palettes.ts";
 import { surfaceOf } from "../../../shared/three/ground-shader.ts";
 
 export interface WayProfile {
@@ -33,7 +34,6 @@ export interface WayProfile {
 
 // Each kind's carriageway a hair over the last, so the raised parts stand on the highest.
 const LIFT: Record<WayKind, number> = { main: 0, busway: 1, street: 2, service: 3, pedestrian: 4, cycleway: 5, footway: 6, steps: 7 };
-const KERB_FACE = rgb("#87837b");
 export const SIDEWALK_WIDTH = 0.72, KERB_WIDTH = 0.07;
 const CYCLE_LANE = 0.62, LINE = 0.028;
 const SURFACE = 0.006, SURFACE_STEP = 0.0003, PAINT_Y = 0.0105;
@@ -73,27 +73,27 @@ export function paintPiece(sink: GroundSink, left: readonly Point2[], right: rea
 }
 
 // Paint along a line at an offset, solid or dashed (`dash` on, `dash` off), over the given segments.
-function paintLine(sink: GroundSink, line: Line, segments: readonly number[], offset: number, y: number, dash = 0): void {
+function paintLine(sink: GroundSink, line: Line, segments: readonly number[], offset: number, y: number, look: Look, dash = 0): void {
   const [left, right] = ribbonEdges(line.points, LINE, offset);
   for (const i of segments)
-    if (!dash) paintPiece(sink, left, right, i, 0, 1, y);
-    else for (const [t0, t1, k] of pieces(line.at, i, dash)) if (k % 2 === 0) paintPiece(sink, left, right, i, t0, t1, y);
+    if (!dash) paintPiece(sink, left, right, i, 0, 1, y, look);
+    else for (const [t0, t1, k] of pieces(line.at, i, dash)) if (k % 2 === 0) paintPiece(sink, left, right, i, t0, t1, y, look);
 }
 
 // Lane lines of a main road or bus lane, and the dashed edges of the cycle lanes along it.
-function markings(sink: GroundSink, way: MapWay, profile: WayProfile, line: Line, segments: readonly number[]): void {
+function markings(sink: GroundSink, way: MapWay, profile: WayProfile, line: Line, segments: readonly number[], look: Look): void {
   const { half, cycle, paint, lanes, oneway } = profile;
-  if (cycle) for (const side of [1, -1]) paintLine(sink, line, segments, side * (half - cycle), paint, 0.5);
+  if (cycle) for (const side of [1, -1]) paintLine(sink, line, segments, side * (half - cycle), paint, look, 0.5);
   if (way.kind !== "main" && way.kind !== "busway") return;
-  if (half > 1 && !cycle) for (const side of [1, -1]) paintLine(sink, line, segments, side * (half - 0.12), paint);
+  if (half > 1 && !cycle) for (const side of [1, -1]) paintLine(sink, line, segments, side * (half - 0.12), paint, look);
   const inner = half - cycle;
-  if (!oneway && lanes >= 2) paintLine(sink, line, segments, 0, paint, 1.2);
-  else for (let lane = 1; lane < lanes; lane++) paintLine(sink, line, segments, -inner + (2 * inner * lane) / lanes, paint, 1.2);
+  if (!oneway && lanes >= 2) paintLine(sink, line, segments, 0, paint, look, 1.2);
+  else for (let lane = 1; lane < lanes; lane++) paintLine(sink, line, segments, -inner + (2 * inner * lane) / lanes, paint, look, 1.2);
 }
 
 // The upright face of each kerb, from the carriageway up to the sidewalk, in runs that stop where the kerb crosses
 // another carriageway (a side street's mouth) and where the ground left the sidewalk out over a quay.
-function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: WayProfile, line: Line, segments: readonly number[]): void {
+function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: WayProfile, line: Line, segments: readonly number[], kerbFace: Rgb): void {
   const { half, y } = profile;
   const across = (x: number, z: number): boolean => {
     const road = index.nearestRoad(x, z, 4, n);
@@ -114,7 +114,7 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
         const at = j < count ? lerp2(a, b, (j + 0.5) / count) : null, open = !!at && (count === 1 || !across(at[0], at[1]));
         if (open && from < 0) from = j;
         if (!open && from >= 0) {
-          edgeFace(sink, [lerp2(a, b, from / count), lerp2(a, b, j / count)], 0, y, SIDEWALK_Y, KERB_FACE);
+          edgeFace(sink, [lerp2(a, b, from / count), lerp2(a, b, j / count)], 0, y, SIDEWALK_Y, kerbFace);
           from = -1;
         }
       }
@@ -124,11 +124,12 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
 
 /** What the detail adds to the ways of one tile: paint on the ground, the kerbs' faces as solids. */
 export function drawDetailWays(sink: BackdropSink, ground: GroundSink, index: DetailIndex, items: TileItems): void {
+  const pal = cityPalette(index.map.city);
   for (const { line: n, segments } of items.ways) {
     const way = index.ways[n]!, line = index.wayLines[n]!, profile = wayProfile(way);
     if (!DRIVABLE.has(way.kind)) continue;
-    markings(ground, way, profile, line, segments);
-    kerbFaces(sink, index, n, profile, line, segments);
+    markings(ground, way, profile, line, segments, pal.ground.paint);
+    kerbFaces(sink, index, n, profile, line, segments, pal.detail.kerbFace);
   }
 }
 
