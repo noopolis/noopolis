@@ -12,15 +12,20 @@ export interface LiveRunAgentsProps {
   onChangeAgent(personId: string, patch: { runtime?: string; model?: ExecutionModelTarget }): void;
 }
 
+const INITIAL_VISIBLE = 12;
+
 export function LiveRunAgents({ people, auth, savingAgentId, onChangeAgent }: LiveRunAgentsProps): React.JSX.Element {
   const [query, setQuery] = React.useState("");
+  const [limit, setLimit] = React.useState(INITIAL_VISIBLE);
   const trimmed = query.trim().toLowerCase();
-  const visible = React.useMemo(() => {
+  const matched = React.useMemo(() => {
     if (!trimmed) return people;
     return people.filter((p) =>
       p.name.toLowerCase().includes(trimmed) || p.role.toLowerCase().includes(trimmed) || p.id.toLowerCase().includes(trimmed),
     );
   }, [people, trimmed]);
+  const visible = matched.slice(0, limit);
+  const remaining = matched.length - visible.length;
 
   const baseOptions = React.useMemo(() => buildModelOptions(null, auth), [auth]);
 
@@ -35,7 +40,10 @@ export function LiveRunAgents({ people, auth, savingAgentId, onChangeAgent }: Li
           type="search"
           className="lr-agent-filter"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setLimit(INITIAL_VISIBLE);
+          }}
           placeholder="Filter agents..."
           aria-label="Filter agents in live run panel"
         />
@@ -97,6 +105,15 @@ export function LiveRunAgents({ people, auth, savingAgentId, onChangeAgent }: Li
               </div>
             );
           })}
+          {remaining > 0 && (
+            <button
+              type="button"
+              className="lr-mini-btn"
+              onClick={() => setLimit((prev) => prev + 24)}
+            >
+              Show more ({visible.length} of {matched.length})
+            </button>
+          )}
         </div>
       )}
     </section>
