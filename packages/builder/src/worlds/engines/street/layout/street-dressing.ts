@@ -28,6 +28,8 @@ export interface StreetDressing {
   inventory?: Set<string> | undefined;
   // The skin's name for a line's vehicles ("Carriage" for a bus), lettered on station boards.
   lineName?(mode: string): string;
+  // The skin's accent colour for a transport mode's stop or station signage, if declared.
+  lineColor?(mode: string): string | undefined;
 }
 
 // The layout's own style when the skin names none: what Roman and modern layouts drew before skins dressed them.
