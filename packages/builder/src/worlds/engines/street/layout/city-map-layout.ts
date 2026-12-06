@@ -222,7 +222,11 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     const courtyard = site.building?.rings[1];
     const stay = place.kind === "park" || site.cover ? insidePoint(courtyard ?? ring) : undefined;
     const ride = pinRoad(curb.at);
-    if (site.building) skip.push(site.building.index, ...site.building.parts ?? []);
+    if (site.building) {
+      skip.push(site.building.index, ...site.building.parts ?? []);
+      const extra = mapLandmark(map, site.building)?.skip?.(map, site.building);
+      if (extra) skip.push(...extra);
+    }
     // A home's grid is worked out with the heavy part, so a page adopting the layout does not.
     const grid = site.building && homeSite(place) ? footprintGrid(shapeOf(site.building, place.kind, face.at)) : undefined;
     placed.push({ place: place.id, centre, face, entrance, curb: curb.at, ride, stay, ...(grid && { grid }) });

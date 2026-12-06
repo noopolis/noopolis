@@ -25,5 +25,7 @@ export interface MapLandmark {
   top?: number;
   // Draws the exterior (tagged by the caller); returns the top of its highest point.
   draw(m: CitySolids, map: CityMap, b: MapBuilding): number;
+  // Additional backdrop building indices this landmark replaces (e.g. separate OSM platform roof polygons).
+  skip?(map: CityMap, b: MapBuilding): number[];
   plan(map: CityMap, b: MapBuilding, own: readonly (readonly StreetRoom[])[]): LandmarkPlan;
 }

@@ -205,7 +205,7 @@ export function drawSmnStation(m: CitySolids, map: CityMap, b: MapBuilding): num
     const run = pob.hi[0] - pob.lo[0], pWidth = pob.hi[1] - pob.lo[1];
     if (run < 5 || pWidth < .4) continue;
     const pMidT = (pob.lo[1] + pob.hi[1]) / 2, pMidS = (pob.lo[0] + pob.hi[0]) / 2;
-    const pYaw = Math.atan2(pob.u[1], pob.u[0]), canopyW = Math.min(pWidth + metres(1.3), pWidth * 1.18);
+    const pYaw = Math.atan2(pob.u[1], pob.u[0]), canopyW = pWidth * .76;
     const cols = Math.max(2, Math.round(run / metres(12)));
     for (let i = 0; i < cols; i++) {
       const cs = pob.lo[0] + 1.5 + (run - 3) * i / Math.max(1, cols - 1);

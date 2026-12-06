@@ -44,7 +44,7 @@ const DUOMO: MapLandmark = {
       spare: cycle([["chapel", "North Tribune"], ["chapel", "East Tribune"], ["chapel", "South Tribune"],
         ["storage", "Old Sacristy"], ["storage", "New Sacristy"], ["chapel", "Santa Reparata Crypt"],
         ["passage", "Dome Staircase"]]),
-      storeys: 1, eave: 12, axis, hall: { width: Math.min(12, width * .38), through: b.centre },
+      storeys: 1, eave: 12, axis, hall: { width: Math.min(20, width * .56), through: b.centre },
       finish: DUOMO_LOOK.finish, what: "Cattedrale di Santa Maria del Fiore and Brunelleschi's Dome",
       fixtures: (frame) => florenceChurchFixtures(frame, { look: DUOMO_LOOK, pillars: 4.5, bay: 3.4 }),
     };
@@ -139,7 +139,7 @@ const UFFIZI: MapLandmark = {
           breakroom: "Loggia Terrace Cafe" }),
       ],
       spare: (floor, slot) => cycle(UFFIZI_ROOMS[Math.min(floor, 2)]!)(floor, slot),
-      storeys: 3, eave: 9.5, axis, hall: { width: Math.min(6, width * .16), through: b.centre },
+      storeys: 3, eave: 9.5, axis, hall: { width: Math.min(14, width * .36), through: b.centre },
       finish: UFFIZI_LOOK.finish, what: "Galleria degli Uffizi, Vasari's Mannerist gallery complex",
       fixtures: (frame) => uffiziFixtures(frame),
     };
@@ -183,7 +183,7 @@ const PALAZZO_PITTI: MapLandmark = {
         [room("meeting", "Gallery of Modern Art"), room("meeting", "Costume and Fashion Museum")],
       ],
       spare: (floor, slot) => cycle(PITTI_ROOMS[Math.min(floor, 2)]!)(floor, slot),
-      storeys: 3, eave: 13, axis, hall: { width: Math.min(9, width * .18), through: b.centre },
+      storeys: 3, eave: 13, axis, hall: { width: Math.min(16, width * .32), through: b.centre },
       finish: PALAZZO_PITTI_LOOK.finish, what: "Palazzo Pitti, the Medici grand-ducal palace in Oltrarno",
       fixtures: (frame) => pittiFixtures(frame),
     };
@@ -199,7 +199,7 @@ const SANTA_CROCE: MapLandmark = {
       floors: [renamed(own, { office: "Opera di Santa Croce", meeting: "Pazzi Chapel", reception: "West Portal" })],
       spare: cycle([["chapel", "Bardi Chapel"], ["chapel", "Peruzzi Chapel"], ["storage", "Sacristy"],
         ["chapel", "Pazzi Chapel"], ["chapel", "Michelangelo Tomb Bay"], ["meeting", "First Cloister"]]),
-      storeys: 1, eave: 11, axis, hall: { width: Math.min(11, width * .4), through: b.centre },
+      storeys: 1, eave: 11, axis, hall: { width: Math.min(16, width * .52), through: b.centre },
       finish: SANTA_CROCE_LOOK.finish, what: "Basilica di Santa Croce, the Franciscan pantheon of Florence",
       fixtures: (frame) => florenceChurchFixtures(frame, { look: SANTA_CROCE_LOOK, pillars: 4.0, bay: 3.2, tombs: true }),
     };
@@ -215,7 +215,7 @@ const SANTA_MARIA_NOVELLA: MapLandmark = {
       floors: [renamed(own, { office: "Dominican Chapter", meeting: "Spanish Chapel", reception: "Alberti Portal" })],
       spare: cycle([["chapel", "Tornabuoni Choir"], ["chapel", "Strozzi Chapel"], ["chapel", "Gondi Chapel"],
         ["storage", "Sacristy"], ["meeting", "Chiostro Verde"], ["chapel", "Spanish Chapel"]]),
-      storeys: 1, eave: 10, axis, hall: { width: Math.min(9, width * .38), through: b.centre },
+      storeys: 1, eave: 10, axis, hall: { width: Math.min(14, width * .5), through: b.centre },
       finish: SMN_BASILICA_LOOK.finish, what: "Basilica di Santa Maria Novella, Alberti's Renaissance facade and Dominican nave",
       fixtures: (frame) => florenceChurchFixtures(frame, { look: SMN_BASILICA_LOOK, pillars: 3.6, bay: 3.0 }),
     };
@@ -225,6 +225,20 @@ const SANTA_MARIA_NOVELLA: MapLandmark = {
 const SMN_STATION: MapLandmark = {
   draw: drawSmnStation,
   top: SMN_STATION_TOP,
+  skip(map) {
+    const plats = map.cover.filter((c) => c.kind === "platform").map((c) => {
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [x, z] of c.rings[0] ?? []) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (z < z0) z0 = z;
+        if (z > z1) z1 = z;
+      }
+      return [x0, x1, z0, z1] as const;
+    });
+    return map.buildings.filter((m) => !m.hidden && !m.shed && !m.name && m.use === "works" && m.partOf === undefined && m.top < 3.5
+      && plats.some(([x0, x1, z0, z1]) => m.box[0] < x1 && m.box[1] > x0 && m.box[2] < z1 && m.box[3] > z0)).map((m) => m.index);
+  },
   plan(map: CityMap, b: MapBuilding, own) {
     const { axis, width } = axisOf(b);
     return {
