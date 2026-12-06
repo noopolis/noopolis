@@ -163,19 +163,31 @@ export function installPedestrianNavigation(project: Society, world: PedestrianW
     const center = Array.isArray(stay) && stay.length >= 3 ? stay : base;
     const slot = outdoorSlots.get(key) ?? 0;
     outdoorSlots.set(key, slot + 1);
-    const pitch = 1.25 * streetScale;
-    const ring = Math.floor(slot / 6) + 1;
-    const angle = ((slot % 6) / 6) * Math.PI * 2;
-    const spot: [number, number, number] = [
-      center[0]! + Math.cos(angle) * pitch * ring,
-      center[1] ?? base[1] ?? 0,
-      center[2]! + Math.sin(angle) * pitch * ring,
-    ];
-    const spotNode = graph.index(spot);
+    const pitch = 1.4 * streetScale;
+    const dx = center[0]! - base[0]!, dz = center[2]! - base[2]!;
+    const dist = Math.hypot(dx, dz);
+    const fx = dist > 1e-3 ? dx / dist : 1, fz = dist > 1e-3 ? dz / dist : 0;
+    const px = -fz, pz = fx;
+    const y = center[1] ?? base[1] ?? 0;
+    const row = Math.floor(slot / 2), side = slot % 2 === 0 ? 1 : -1;
     const section = `walk/entry/${key}`;
-    if (spotNode !== streetNode && !navigation.links.some(([a, b]) => a === streetNode && b === spotNode)) {
-      navigation.links.push([streetNode, spotNode, section], [spotNode, streetNode, section]);
+    const addLink = (from: number, to: number): void => {
+      if (from !== to && !navigation.links.some(([a, b]) => a === from && b === to)) {
+        navigation.links.push([from, to, section], [to, from, section]);
+      }
+    };
+    let prevHub = streetNode;
+    for (let r = 0; r <= row; r++) {
+      const hubNode = graph.index([center[0]! + fx * r * pitch, y, center[2]! + fz * r * pitch]);
+      addLink(prevHub, hubNode);
+      prevHub = hubNode;
     }
+    const spotNode = graph.index([
+      center[0]! + fx * row * pitch + px * side * pitch,
+      y,
+      center[2]! + fz * row * pitch + pz * side * pitch,
+    ]);
+    addLink(prevHub, spotNode);
     return spotNode;
   }
   for (const [id, byDriver] of actors) {
