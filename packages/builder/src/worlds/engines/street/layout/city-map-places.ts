@@ -10,6 +10,7 @@ import { drawWindows } from "./city-map-windows.ts";
 import { amsterdamBrick } from "./skin-amsterdam.ts";
 import { florenceIntonaco, florenceTerracotta, FLORENCE_PIETRA_FORTE, FLORENCE_PIETRA_SERENA } from "./skin-florence.ts";
 import { parisLimestone } from "./skin-paris.ts";
+import { tokyoPlaceLook } from "./tokyo-building-kind.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 const stone = "#d6cbb6", slate = "#3b3f45", door = "#2a3a30";
@@ -17,6 +18,11 @@ const stone = "#d6cbb6", slate = "#3b3f45", door = "#2a3a30";
 // Small houses with no flat roof mapped get a gable along their long side, rising this far from the eave.
 function gable(b: MapBuilding, city = "amsterdam"): number | null {
   const outer = b.rings[0] ?? [];
+  if (city === "tokyo") {
+    if (!tokyoPlaceLook(b, b.index).pitched || b.top <= 1.8) return null;
+    const { lo, hi } = orientedBox(outer);
+    return Math.min(1.15, (hi[1] - lo[1]) * .32);
+  }
   const limit = city === "florence" ? 400 : 140;
   if (!((b.use === "house" || b.use === "shop") && b.roof !== "flat" && ringArea(outer) < limit && b.top > 2)) return null;
   const { lo, hi } = orientedBox(outer);
@@ -47,15 +53,18 @@ export function drawMapBuilding(m: CitySolids, b: MapBuilding, wall: Material, r
 /** A place's building, or its parts, tagged with the place id, with windows on the storeys at `levels` (its floors)
  * but by its street `door`. Returns the top of its roof. */
 export function drawPlaceBuilding(m: CitySolids, map: CityMap, b: MapBuilding, id: string, levels?: readonly number[], door?: Point2): number {
-  const seed = parcelSeed(id), florence = map.city === "florence", paris = map.city === "paris";
-  const wall = florence
-    ? (b.use === "church" ? "#cfc9b8" : b.use === "civic" ? FLORENCE_PIETRA_FORTE[seed % FLORENCE_PIETRA_FORTE.length]! : florenceIntonaco(seed))
-    : paris
-      ? (b.use === "church" ? "#dac8b4" : b.use === "civic" ? "#d4c5ab" : parisLimestone(seed))
-      : (b.use === "church" ? "#5b3a32" : b.use === "civic" ? "#c9bca3" : amsterdamBrick(seed));
-  const roof = florence ? florenceTerracotta(seed)
-    : paris ? (b.use === "church" || b.use === "civic" ? "#4c5259" : "#677280")
-      : (b.use === "church" ? "#3f4a4c" : slate);
+  const seed = parcelSeed(id), florence = map.city === "florence", paris = map.city === "paris", tokyo = map.city === "tokyo";
+  const tokyoLook = tokyo ? tokyoPlaceLook(b, seed) : null;
+  const wall = tokyoLook ? tokyoLook.wall
+    : florence
+      ? (b.use === "church" ? "#cfc9b8" : b.use === "civic" ? FLORENCE_PIETRA_FORTE[seed % FLORENCE_PIETRA_FORTE.length]! : florenceIntonaco(seed))
+      : paris
+        ? (b.use === "church" ? "#dac8b4" : b.use === "civic" ? "#d4c5ab" : parisLimestone(seed))
+        : (b.use === "church" ? "#5b3a32" : b.use === "civic" ? "#c9bca3" : amsterdamBrick(seed));
+  const roof = tokyoLook ? tokyoLook.roof
+    : florence ? florenceTerracotta(seed)
+      : paris ? (b.use === "church" || b.use === "civic" ? "#4c5259" : "#677280")
+        : (b.use === "church" ? "#3f4a4c" : slate);
   let top = b.top;
   m.tag(id);
   const pieces = b.parts?.length ? b.parts.map((index) => map.buildings[index]!) : [b];
