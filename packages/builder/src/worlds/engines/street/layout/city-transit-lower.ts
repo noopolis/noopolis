@@ -6,7 +6,8 @@ import { PLATFORM_OVER_TRACK, RAIL_Y, ROAD_Y, TRACK_Y, WALK_Y, WATER_Y } from ".
 import { resolveRealTransitStops } from "./city-stop-real.ts";
 import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-format.ts";
 import {
-  buildCourse, offsetPolyline, resolveCityTransit, sliceLineSegments, stitchCircuitPaths, type ResolvedTransitLine,
+  buildCourse, hubLineCounts, isDenseTransitNetwork, offsetPolyline, resolveCityTransit, routedHubIds, routedStopIndices,
+  sliceLineSegments, stitchCircuitPaths, type ResolvedTransitLine,
 } from "./city-transit-hubs.ts";
 import { viaductProfile } from "./city-transit-elevation.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -44,7 +45,7 @@ const round4 = (v: number): number => Math.round(v * 10000) / 10000;
 
 function elevationOf(line: ResolvedTransitLine, undergroundIndex: number): number {
   if (line.underground) return SUBWAY_Y - undergroundIndex * 2.2;
-  if (line.mode === "train") return TRACK_Y;
+  if (line.mode === "train" || line.mode === "subway") return TRACK_Y;
   if (line.mode === "tram") return RAIL_Y;
   if (line.mode === "ferry") return WATER_Y;
   return ROAD_Y;
@@ -167,11 +168,11 @@ export function installCityTransitLines(
   for (const place of Object.values(world.places)) {
     if (typeof place.at === "number") usedWalkNodes.add(place.at);
   }
-  const hubCounts = new Map<string, number>();
-  for (const line of network.lines) {
-    for (const hubId of new Set(line.hubIds)) hubCounts.set(hubId, (hubCounts.get(hubId) ?? 0) + 1);
-  }
+  const hubCounts = hubLineCounts(network);
+  const denseNetwork = isDenseTransitNetwork(network);
+  const activeHubs = routedHubIds(network);
   for (const hub of network.hubs) {
+    if (!activeHubs.has(hub.id)) continue;
     const node = walkComponent.length && navNodes ? nearestWalkNode(navNodes, walkComponent, hub.at, usedWalkNodes) : undefined;
     const pose = node !== undefined ? navNodes?.[node] : undefined;
     world.places[hub.id] = { label: hub.name, kind: "square", ...(node !== undefined ? { at: node } : {}) };
@@ -189,10 +190,13 @@ export function installCityTransitLines(
     const k = line.stops.length;
     if (k < 2) continue;
     const serviceId = `line-${line.id}`;
-    const y = elevationOf(line, line.underground ? undergroundIndex++ : 0);
-    const viaduct = viaductProfile(network.cityId, line, y);
+    const hasLayers = Boolean(line.layers?.length);
+    const underSlot = line.underground || hasLayers ? undergroundIndex++ : 0;
+    const y = elevationOf(line, underSlot);
+    const viaduct = viaductProfile(network.cityId, line, y, SUBWAY_Y - underSlot * 2.2);
     const heightAt = viaduct ? viaduct.heightAt : y;
-    const segments = sliceLineSegments(line.points, line.stops, line.mode === "train" && !line.underground ? 0.3 : 0.9);
+    const isSurfaceRail = (line.mode === "train" || line.mode === "subway") && !line.underground;
+    const segments = sliceLineSegments(line.points, line.stops, isSurfaceRail ? 0.3 : 0.9);
     const speedMps = (line.speedKmh * 1000) / 3600;
     const baseDwell = Math.max(1, Math.round(line.dwellSeconds / tickSeconds));
 
@@ -205,7 +209,7 @@ export function installCityTransitLines(
       travelTicks: number;
       path: number[][];
     }
-    const lineOffset = line.mode === "train" && !line.underground ? 0.55 * residentScale : laneOffset;
+    const lineOffset = isSurfaceRail ? 0.55 * residentScale : laneOffset;
     const circuit: CircuitEntry[] = [];
     for (let i = 0; i < k - 1; i++) {
       const stop = line.stops[i]!, shifted = offsetPolyline(segments[i]!, lineOffset);
@@ -232,7 +236,7 @@ export function installCityTransitLines(
 
     const runningTicks = circuit.reduce((sum, s) => sum + s.dwellTicks + s.travelTicks, 0);
     const headwayTicks = Math.max(12, Math.round((line.headway.peak * 60) / tickSeconds));
-    const maxFleet = k >= 7 ? 2 : 1;
+    const maxFleet = k >= 7 || (k >= 3 && line.headway.peak <= 5 && runningTicks >= headwayTicks * 4) ? 2 : 1;
     const targetFleet = Math.max(1, Math.min(maxFleet, Math.round(runningTicks / headwayTicks) || 1));
     const targetLoop = targetFleet * headwayTicks;
     if (targetLoop > runningTicks) {
@@ -266,17 +270,16 @@ export function installCityTransitLines(
       if (placedPose) {
         poses[entry.stopId] = [round4(placedPose[0]), round4(placedPose[1]), round4(placedPose[2])];
       } else {
-        const stopY = viaduct ? viaduct.heightAt(entry.at) + PLATFORM_OVER_TRACK : WALK_Y;
+        const rawY = viaduct ? viaduct.heightAt(entry.at) : WALK_Y;
+        const stopY = rawY > TRACK_Y + 0.5 ? rawY + PLATFORM_OVER_TRACK : WALK_Y;
         poses[entry.stopId] = [round4(entry.at[0]), round4(stopY), round4(entry.at[1])];
       }
     }
     session.transitStopLabels[serviceId] = labels;
     session.transitStopPoses[serviceId] = poses;
 
-    const keepStop = (idx: number): boolean => {
-      if (k <= 10 || idx === 0 || idx === k - 1) return true;
-      return (hubCounts.get(line.hubIds[idx]!) ?? 0) >= 2 || idx % 2 === 0;
-    };
+    const keptStops = routedStopIndices(line, hubCounts, denseNetwork);
+    const keepStop = (idx: number): boolean => keptStops.has(idx);
     const emitHalf = (indices: readonly number[], dir: "o" | "r"): void => {
       for (let a = 0; a < indices.length; a++) {
         const fromEntry = circuit[indices[a]!]!;

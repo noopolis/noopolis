@@ -87,12 +87,23 @@ function observerPoints(world: LiveWorld): [number, number][] {
   return out;
 }
 
+const OBSERVER_CLEARANCE_SQ = 10 * 10;
+
+function nearObserver(x: number, z: number, avoid: readonly (readonly [number, number])[]): boolean {
+  for (const [ax, az] of avoid) {
+    const dx = x - ax, dz = z - az;
+    if (dx * dx + dz * dz < OBSERVER_CLEARANCE_SQ) return true;
+  }
+  return false;
+}
+
 function bindPlaceWalkNodes(
   world: LiveWorld,
   session: SessionSettings,
   streets: LiveStreets | undefined,
   usedPlaces: readonly string[],
   bakedById: ReadonlyMap<string, BakedPopulationPlace>,
+  avoidObservers: readonly (readonly [number, number])[],
 ): void {
   const nav = world.navigation;
   const nodes = nav && Array.isArray(nav.nodes) ? (nav.nodes as number[][]) : undefined;
@@ -121,20 +132,29 @@ function bindPlaceWalkNodes(
     const [tx = 0, ty = 0, tz = 0] = target;
     let bestNode: number | undefined;
     let bestDist = Infinity;
+    let fallbackNode: number | undefined;
+    let fallbackDist = Infinity;
     for (const nodeIdx of component) {
       if (used.has(nodeIdx)) continue;
       const pose = nodes[nodeIdx];
       if (!pose) continue;
-      const dx = (pose[0] ?? 0) - tx, dy = (pose[1] ?? 0) - ty, dz = (pose[2] ?? 0) - tz;
+      const px = pose[0] ?? 0, py = pose[1] ?? 0, pz = pose[2] ?? 0;
+      const dx = px - tx, dy = py - ty, dz = pz - tz;
       const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < fallbackDist) {
+        fallbackDist = d2;
+        fallbackNode = nodeIdx;
+      }
+      if (baked && nearObserver(px, pz, avoidObservers)) continue;
       if (d2 < bestDist) {
         bestDist = d2;
         bestNode = nodeIdx;
       }
     }
-    if (bestNode !== undefined) {
-      place.at = bestNode;
-      used.add(bestNode);
+    const chosen = bestNode ?? fallbackNode;
+    if (chosen !== undefined) {
+      place.at = chosen;
+      used.add(chosen);
     }
   }
 }
@@ -194,10 +214,11 @@ export function installPopulationCohorts(
   const settings = projectPopulation(project, populations.preset);
   if (!settings) return false;
   const streets = getStreets();
+  const observers = observerPoints(world);
   const baked = bakedPopulationPlaces(
     streets?.city.mapCity,
     streets?.city.districts,
-    observerPoints(world),
+    observers,
     transitHubPoints(world, session, streets),
   );
   const bakedById = new Map(baked.map((p) => [p.id, p]));
@@ -233,7 +254,7 @@ export function installPopulationCohorts(
     }
   }
   const bindPlaces = [...new Set([...compiled.usedPlaces, ...transitEndpointPlaces(world)])].sort();
-  bindPlaceWalkNodes(world, session, streets, bindPlaces, bakedById);
+  bindPlaceWalkNodes(world, session, streets, bindPlaces, bakedById, observers);
 
   world.movement = { ...world.movement, walk_speed: Math.min(3, Math.max(0.3, round3(1.34 * speedScale))) };
   if (Object.keys(compiled.instruments).length) world.instruments = { ...world.instruments, ...compiled.instruments };

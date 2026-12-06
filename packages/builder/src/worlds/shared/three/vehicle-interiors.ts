@@ -10,10 +10,11 @@ import { atBusCanopy, atMinibusCanopy, openAtBus, openAtMinibus, openSirioTram, 
 import {
   doubleDeckerBusCanopy, openDoubleDeckerBus, openSBahnCar, openYellowTram, sBahnCanopy, yellowTramCanopy,
 } from "./berlin-vehicles.ts";
+import { openRatpBus, openRatpMetro, ratpBusCanopy, ratpMetroCanopy } from "./paris-vehicles.ts";
 
 export type EnclosedVehicleModel =
   | "car" | "bus" | "tram" | "train" | "at-bus" | "at-minibus" | "sirio-tram"
-  | "double-decker-bus" | "yellow-tram" | "sbahn-br481";
+  | "double-decker-bus" | "yellow-tram" | "sbahn-br481" | "ratp-bus" | "ratp-metro";
 
 export interface VehicleSeat {
   readonly x: number;
@@ -60,6 +61,8 @@ const seatsByModel: Readonly<Record<EnclosedVehicleModel, readonly VehicleSeat[]
   "double-decker-bus": doubleDeckerSeats,
   "yellow-tram": tramSeats,
   "sbahn-br481": sbahnSeats,
+  "ratp-bus": busSeats,
+  "ratp-metro": sbahnSeats,
 };
 
 export function isEnclosedVehicle(model: string): model is EnclosedVehicleModel {
@@ -215,6 +218,8 @@ export function buildOpenVehicle(model: EnclosedVehicleModel, m: MeshSink, mode:
   else if (model === "double-decker-bus") openDoubleDeckerBus(m);
   else if (model === "yellow-tram") openYellowTram(m);
   else if (model === "sbahn-br481") openSBahnCar(m);
+  else if (model === "ratp-bus") openRatpBus(m);
+  else if (model === "ratp-metro") openRatpMetro(m);
   else openRailcar(m, model === "train" && (mode === "train" || mode === "rail" || mode === "subway"));
 }
 
@@ -232,6 +237,8 @@ export function vehicleCanopyMesh(model: EnclosedVehicleModel, mode: string): Ci
     else if (model === "double-decker-bus") doubleDeckerBusCanopy(sink);
     else if (model === "yellow-tram") yellowTramCanopy(sink);
     else if (model === "sbahn-br481") sBahnCanopy(sink);
+    else if (model === "ratp-bus") ratpBusCanopy(sink);
+    else if (model === "ratp-metro") ratpMetroCanopy(sink);
     else railcarCanopy(sink, train);
     const radius = .22 + sink.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0);
     mesh = finishTintedMesh(sink, radius);

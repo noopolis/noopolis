@@ -4,7 +4,7 @@ import type { Society, TransitLineSpec } from "@noopolis/model";
 import { projectOnSegment } from "./city-map-plane.ts";
 import { cityById, cityOfProject } from "./city-registry.ts";
 import { cityTransit } from "./city-transit-data.ts";
-import type { DecodedTransitLine, DecodedTransitStop } from "./city-transit-format.ts";
+import type { DecodedTransitEntrance, DecodedTransitLine, DecodedTransitStop } from "./city-transit-format.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export interface TransitHub {
@@ -25,6 +25,7 @@ export interface ResolvedTransitNetwork {
   cityId: string;
   lines: ResolvedTransitLine[];
   hubs: TransitHub[];
+  entrances?: DecodedTransitEntrance[] | undefined;
 }
 
 const slug = (text: string): string => text
@@ -88,7 +89,7 @@ export function resolveCityTransit(project: Society): ResolvedTransitNetwork | u
   // When a society (e.g. Berlin) is relocated onto another city with baked transit (e.g. Amsterdam),
   // adopt the host city's real lines so transit continues to work on the new map.
   const active = matched.length ? matched : baked.lines;
-  const result = groupStationHubs(city.id, active);
+  const result = groupStationHubs(city.id, active, baked.entrances);
   resolvedCache.set(project, { key: cacheKey, baked, result });
   return result;
 }
@@ -96,7 +97,11 @@ export function resolveCityTransit(project: Society): ResolvedTransitNetwork | u
 // Maximum distance (in scene units, ~260 m) for two stops with the same station base name to share a transfer hub.
 const HUB_MERGE_DIST = 110;
 
-function groupStationHubs(cityId: string, lines: readonly DecodedTransitLine[]): ResolvedTransitNetwork {
+function groupStationHubs(
+  cityId: string,
+  lines: readonly DecodedTransitLine[],
+  entrances?: DecodedTransitEntrance[],
+): ResolvedTransitNetwork {
   const groups: { key: string; name: string; points: Point2[]; sumX: number; sumZ: number }[] = [];
   const lineHubIds: string[][] = [];
 
@@ -164,7 +169,72 @@ function groupStationHubs(cityId: string, lines: readonly DecodedTransitLine[]):
     return { ...line, hubIds };
   });
 
-  return { cityId, lines: resolvedLines, hubs };
+  return { cityId, lines: resolvedLines, hubs, ...(entrances?.length ? { entrances } : {}) };
+}
+
+/** Counts how many lines in `network` serve each station hub. */
+export function hubLineCounts(network: ResolvedTransitNetwork): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const line of network.lines) {
+    for (const hubId of new Set(line.hubIds)) counts.set(hubId, (counts.get(hubId) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Selects stop indices of `line` for the planner route graph, capping dense networks (>17-stop lines). */
+export function routedStopIndices(line: ResolvedTransitLine, hubCounts: ReadonlyMap<string, number>, denseNetwork = false): Set<number> {
+  const k = line.stops.length, kept = new Set<number>();
+  if (!denseNetwork && k <= 17) {
+    for (let idx = 0; idx < k; idx++) {
+      if (k <= 10 || idx === 0 || idx === k - 1 || (hubCounts.get(line.hubIds[idx]!) ?? 0) >= 2 || idx % 2 === 0) kept.add(idx);
+    }
+    return kept;
+  }
+  kept.add(0);
+  kept.add(k - 1);
+  const maxStops = line.mode === "bus" ? 7 : 8;
+  if (line.mode !== "bus") {
+    for (let idx = 1; idx < k - 1; idx++) {
+      if ((hubCounts.get(line.hubIds[idx]!) ?? 0) >= 2 && kept.size < maxStops) kept.add(idx);
+    }
+  }
+  const slots = Math.min(maxStops - 1, k - 1);
+  if (slots >= 2) {
+    const step = (k - 1) / slots;
+    const win = line.mode === "bus" ? 2 : 1;
+    for (let slot = 1; slot < slots && kept.size < maxStops; slot++) {
+      const target = Math.round(slot * step);
+      let best = target, bestDeg = -1;
+      for (let d = -win; d <= win; d++) {
+        const cand = target + d;
+        if (cand <= 0 || cand >= k - 1 || kept.has(cand)) continue;
+        const deg = hubCounts.get(line.hubIds[cand]!) ?? 0;
+        if (deg > bestDeg) { bestDeg = deg; best = cand; }
+      }
+      kept.add(best);
+    }
+  }
+  return kept;
+}
+
+/** Whether `network` is dense enough to prune single-line intermediate hubs from the planner graph. */
+export const isDenseTransitNetwork = (network: ResolvedTransitNetwork): boolean =>
+  network.lines.some((line) => line.stops.length > 17);
+
+/** Returns the set of hub ids referenced by at least one planner route in `network`. */
+export function routedHubIds(network: ResolvedTransitNetwork): Set<string> {
+  const dense = isDenseTransitNetwork(network);
+  if (!dense) return new Set(network.hubs.map((hub) => hub.id));
+  const counts = hubLineCounts(network);
+  const active = new Set<string>();
+  for (const line of network.lines) {
+    if (line.stops.length < 2) continue;
+    for (const idx of routedStopIndices(line, counts, true)) {
+      const hubId = line.hubIds[idx];
+      if (hubId) active.add(hubId);
+    }
+  }
+  return active;
 }
 
 /** Slices a line's polyline into consecutive segments between its ordered stops. */

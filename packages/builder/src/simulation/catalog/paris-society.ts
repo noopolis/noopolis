@@ -3,6 +3,7 @@
 // coordinates: the Paris world preset lays it out on the real map, and any other street world relocates it intact.
 import { applyBlueprint, minuteOf, teamFields } from "@noopolis/model";
 import type { OutdoorPlace, Person, Relation, Society, Team, Trip } from "@noopolis/model";
+import { cityTransitLineSpecs } from "../../worlds/contract/index.ts";
 import { parisDistricts, parisPlace, parisPlaces, type ParisPlace } from "./paris-places.ts";
 import { extendedFamilies, interests, parisHouseholds, type Household, type Resident } from "./paris-residents.ts";
 
@@ -109,7 +110,8 @@ function resident(home: Household, [given, stage, role, place, mode, trait, shif
   const site = parisPlace(place), child = stage === "C";
   const doing = child ? "goes to " + site.name : stage === "S" ? "studies at " + site.name : "works as " + role.toLowerCase() + " at " + site.name;
   const person: Person = {
-    id: slug(name), name, role, householdRole: child ? "child" : "adult", teamIds: [home.id, place], tools: [], traits: [trait],
+    id: slug(name), name, role, householdRole: child ? "child" : "adult", teamIds: [home.id, place], tools: [],
+    traits: mode === "Bicycle" ? [trait, "Bike lover"] : mode === "Bus" ? [trait, "Transit commuter"] : [trait, "Never drives"],
     story: name + " lives with the " + home.surname + " household at " + home.address + " in " + area + " and " + doing +
       ". A favorite pastime is " + hobby + ".",
     goal: "This week, " + goal + ".",
@@ -142,8 +144,8 @@ function householdTies(days: Day[], surname: string, address: string): Relation[
 export function parisSociety(): Society {
   const s: Society = {
     id: "paris", name: "Paris", projectType: "society", description: "",
-    // A minute a second: central Paris runs surface RATP buses, bicycles and walking across the Seine.
-    liveSession: { speed: 60, publicTransport: { buses: {} } },
+    // A minute a second: central Paris runs real RATP Metro, RER and buses alongside Velib and walking.
+    liveSession: { speed: 60, publicTransport: { lines: cityTransitLineSpecs("paris") } },
     // Weather drawn from the climate calibrated to Meteo-France Paris-Montsouris normals.
     liveWeather: { mode: "climate", preset: "paris" },
     teams: [], people: [], relations: [], outdoorPlaces: [],
