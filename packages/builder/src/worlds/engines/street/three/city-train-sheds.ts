@@ -11,6 +11,7 @@ import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y, PLATFORM_OVER_TRACK, TRACK_Y } from "../layout/city-map-levels.ts";
 import { landmarkSheds } from "../layout/city-map-landmarks.ts";
 import { ribStations, shedColumns, shedFrames, shedLamps, vaultPoint, type ShedFrame } from "../layout/city-map-sheds.ts";
+import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
@@ -76,10 +77,9 @@ function steel(m: MeshSink, map: CityMap, frame: ShedFrame, origin: Corner): voi
 
 const radiusOf = (mesh: CityMesh): number => mesh.faces.reduce((r, f) => Math.max(r, ...f.points.map((p) => Math.hypot(p[0]!, p[2]!))), 0);
 
-// Tokyo Station uses narrow individual island-platform butterfly canopies leaving open-sky track corridors so
-// Shinkansen and JR commuter trains read clearly between platforms.
+// Narrow individual island-platform butterfly canopies leaving open-sky track corridors so trains read clearly.
 const CANOPY_ROOF = "#3d434c", CANOPY_TRIM = "#cfd6dc";
-function tokyoCanopy(m: MeshSink, map: CityMap, frame: ShedFrame, origin: Corner): void {
+function butterflyCanopy(m: MeshSink, map: CityMap, frame: ShedFrame, origin: Corner): void {
   const yaw = Math.atan2(frame.u[1], frame.u[0]), length = frame.to - frame.from;
   const mid = (frame.from + frame.to) / 2;
   const [mx, , mz] = vaultPoint(frame, mid, 0);
@@ -125,10 +125,10 @@ export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> 
     z += cz / all.length;
   }
   const origin: Corner = [x, 0, z], frame = cityMesh(), pane = cityMesh();
-  const isTokyo = map.city === "tokyo";
+  const butterfly = cityStreetscape(map.city)?.shedStyle === "butterfly";
   for (const shed of frames) {
-    if (isTokyo) {
-      tokyoCanopy(frame, map, shed, origin);
+    if (butterfly) {
+      butterflyCanopy(frame, map, shed, origin);
     } else {
       steel(frame, map, shed, origin);
       glass(pane, shed, origin);

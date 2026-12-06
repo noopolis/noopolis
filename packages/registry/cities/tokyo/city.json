@@ -101,6 +101,7 @@
     "rooftopHeadroom": 3,
     "overhangPad": 1.2,
     "modernFacades": true,
+    "shedStyle": "butterfly",
     "utilityPoles": true,
     "vendingMachines": true,
     "lanternAlleys": true,

@@ -188,7 +188,13 @@ describe("Tokyo Station landmark", () => {
     const index = new BackdropIndex(map, new Set());
     while (!index.prepare());
     const granRoof = map.buildings.find((b) => b.name === GRANROOF_NAME)!;
-    assert.ok(index.skip.has(granRoof.index), "BackdropIndex skips fragments replaced by unplaced landmark");
+    const northTower = map.buildings.find((b) => b.name === GRANTOKYO_NORTH_NAME)!;
+    const northTowerPart = map.buildings[northTower.parts![0]!]!;
+    assert.ok(index.skip.has(granRoof.index), "BackdropIndex skips fragments replaced by unplaced landmark in house tiles");
+    assert.equal(index.drawsHouse(granRoof), false, "house tiles skip GranRoof replaced by unplaced landmark");
+    assert.equal(index.drawsHouse(northTowerPart), false, "house tiles skip GranTokyo North Tower stub replaced by unplaced landmark");
+    assert.equal(index.drawsBlock(granRoof), true, "far-zoom blocks tiles keep GranRoof when Tokyo Station is unplaced");
+    assert.equal(index.drawsBlock(northTowerPart), true, "far-zoom blocks tiles keep GranTokyo North Tower when Tokyo Station is unplaced");
     const bounds = tokyoStationBounds(map, station);
     assert.ok(bounds[1] > station.box[1] + 50, "expanded landmark bounds cover Yaesu side for tile culling");
 
