@@ -3,6 +3,7 @@
 // behavior and lives here; how a service looks is the skin's (`transport.train.trains`).
 import type { RailService } from "@noopolis/model";
 import { sampledPath, StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
+import { hauptbahnhofTrackElevation } from "./berlin-landmark-hauptbahnhof-frame.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { CITY_UNIT, WAY_SIDING, WAY_TUNNEL } from "./city-map-format.ts";
 import { TRACK_Y } from "./city-map-levels.ts";
@@ -27,8 +28,11 @@ export function passingTrains(map: CityMap): SceneryTrain[] {
   const toD = northSouth ? toPt[0] * ux + toPt[1] * uz : toPt[0];
   const runs = simplifyRuns(map.rails.filter((rail) => rail.kind === "rail" && !(rail.flags & (WAY_TUNNEL | WAY_SIDING))).map((rail) => rail.points), .2);
   const track = new StreetGraph(false, ["train"]);
-  for (const run of runs) for (let i = 1; i < run.length; i++)
-    track.link([run[i - 1]![0], TRACK_Y, run[i - 1]![1]], [run[i]![0], TRACK_Y, run[i]![1]], "rail");
+  const trackY = map.city === "berlin" ? (x: number, z: number): number => hauptbahnhofTrackElevation(map, x, z) : (): number => TRACK_Y;
+  for (const run of runs) for (let i = 1; i < run.length; i++) {
+    const a = run[i - 1]!, b = run[i]!;
+    track.link([a[0], trackY(a[0], a[1]), a[1]], [b[0], trackY(b[0], b[1]), b[1]], "rail");
+  }
   const ends = [...track.nodes.values()].filter((node) => node.out.size === 1).map((node) => node.at);
   const station = map.buildings.find(grandStation)?.centre;
   if (config.terminus) return terminusTrains(track, ends, fromPt, toPt, count, config.headway, rotations);

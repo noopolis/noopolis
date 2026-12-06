@@ -82,6 +82,7 @@ test("each Berlin landmark builds a valid interior plan with non-empty floors an
     const { frame, floors } = planFootprint({
       rings: b.rings, door, base: .34, eave: own.eave, kind: b.use === "house" ? "house" : "office",
       scale: RESIDENT_SCALE, floors: own.floors, spare: own.spare, storeys: own.storeys, rows: 2,
+      ...(own.fill !== undefined && { fill: own.fill }),
       axis: own.axis, hall: own.hall, fixtures: own.fixtures,
       ...(own.levels && { levels: own.levels }), ...(own.ceilings && { ceilings: own.ceilings }),
       ...(own.lifts && { lifts: own.lifts }), ...(own.guestFloor !== undefined && { guestFloor: own.guestFloor }),

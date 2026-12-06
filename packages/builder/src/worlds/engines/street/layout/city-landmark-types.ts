@@ -13,6 +13,7 @@ export interface LandmarkPlan {
   floors: StreetRoom[][];
   spare(floor: number, slot: number): StreetRoom;
   storeys: number;
+  fill?: boolean;
   eave: number;
   levels?: readonly number[];
   ceilings?: readonly number[];

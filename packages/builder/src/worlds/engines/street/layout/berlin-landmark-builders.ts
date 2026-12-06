@@ -2,7 +2,6 @@
 // Brandenburger Tor, Reichstagsgebaeude, Berliner Fernsehturm, Berliner Dom, Rotes Rathaus, Altes Museum,
 // Konzerthaus Berlin and Berlin Hauptbahnhof.
 import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
 import { centreOf } from "./amsterdam-landmark-kit.ts";
 import {
   BRANDENBURGER_ATTIC, drawBrandenburgerTor, drawReichstag, drawRotesRathaus, metres, REICHSTAG_CORNICE,
@@ -10,11 +9,11 @@ import {
 } from "./berlin-landmark-civic.ts";
 import { drawAltesMuseum, drawBerlinerDom, drawKonzerthaus } from "./berlin-landmark-culture.ts";
 import {
-  altesMuseumFixtures, berlinerDomFixtures, brandenburgerTorFixtures, hauptbahnhofFixtures,
+  altesMuseumFixtures, berlinerDomFixtures, brandenburgerTorFixtures,
   konzerthausFixtures, reichstagFixtures, rotesRathausFixtures,
 } from "./berlin-landmark-interiors.ts";
 import { FERNSEHTURM } from "./berlin-landmark-fernsehturm.ts";
-import { drawHauptbahnhof } from "./berlin-landmark-modern.ts";
+import { HAUPTBAHNHOF } from "./berlin-landmark-hauptbahnhof.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
@@ -25,11 +24,6 @@ import {
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
 import { BERLIN_MUSEUM_ISLAND_LANDMARKS } from "./berlin-landmark-museum-island.ts";
-
-const HAUPTBAHNHOF_FINISH: InteriorFinish = {
-  floors: { "ticket-hall": "#d5d0c6", "shop-floor": "#cfc9bc", cafe: "#c7beb0", waiting: "#c9c4ba", passage: "#bdb8ae" },
-  hall: ["#d8d3c9", "#968f83"],
-};
 
 const cycle = (names: readonly (readonly [string, string])[]) => (_floor: number, slot: number): StreetRoom =>
   room(...names[slot % names.length]!);
@@ -153,26 +147,6 @@ const KONZERTHAUS: MapLandmark = {
       storeys: 2, eave: metres(20), axis, hall: { width: 8.5, through: b.centre },
       finish: KONZERTHAUS_FINISH, what: "Schinkel's neoclassical concert hall on Gendarmenmarkt",
       fixtures: konzerthausFixtures,
-    };
-  },
-};
-
-const HAUPTBAHNHOF: MapLandmark = {
-  top: 47 / CITY_UNIT,
-  draw: drawHauptbahnhof,
-  plan(map, b) {
-    const { u } = orientedBox(b.rings[0] ?? []);
-    const concourse: StreetRoom[] = [
-      room("ticket-hall", "Reisezentrum", 3), room("shop-floor", "Einkaufspassage", 2),
-      room("cafe", "Bahnhofscafe"), room("waiting", "Wartehalle", 2),
-      room("passage", "Weststeg", 2), room("passage", "Oststeg", 2),
-    ];
-    return {
-      floors: [concourse, [room("waiting", "Stadtbahnhalle", 2)]],
-      spare: cycle([["shop-floor", "Ladengalerie"], ["cafe", "Bistro"], ["spare-office", "DB Betrieb"]]),
-      storeys: 2, eave: metres(12), axis: u, hall: { width: 8, through: b.centre },
-      finish: HAUPTBAHNHOF_FINISH, what: "Berlin's glass-and-steel crossing main railway station",
-      fixtures: (frame) => hauptbahnhofFixtures(map, b, frame, concourse),
     };
   },
 };

@@ -141,7 +141,8 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
       // A great landmark lays its floors out by its own program: its nave or great hall as the plan's spine.
       const own = landmark.plan(map, site.building, plan.floors);
       const footprint = lazyFootprint({ rings: site.building.rings, door: door.face.at, base: .34, eave: own.eave, kind: place.kind,
-        scale: RESIDENT_SCALE, floors: own.floors, spare: own.spare, storeys: own.storeys, rows: 2, axis: own.axis, hall: own.hall,
+        scale: RESIDENT_SCALE, floors: own.floors, spare: own.spare, storeys: own.storeys, rows: 2,
+        ...(own.fill !== undefined && { fill: own.fill }), axis: own.axis, hall: own.hall,
         fixtures: own.fixtures, ...(own.levels && { levels: own.levels }), ...(own.ceilings && { ceilings: own.ceilings }),
         ...(own.lifts && { lifts: own.lifts }), ...(own.guestFloor !== undefined && { guestFloor: own.guestFloor }) }, floorsOnTheWay);
       return [{ site, ...door, plan, footprint, finish: own.finish }];
