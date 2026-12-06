@@ -1,5 +1,5 @@
 Tokyo Reference Photos - Sources and Licences
-All 19 images were downloaded via curl from Wikimedia Commons (1280 px wide JPEG thumbnails) for the Noopolis Tokyo research pack.
+All 23 images were downloaded via curl from Wikimedia Commons (1280 px wide JPEG thumbnails) for the Noopolis Tokyo research pack.
 
 01-tokyo-station-marunouchi.jpg
   Subject: Tokyo Station Marunouchi red-brick building facade, octagonal domes, and station plaza
