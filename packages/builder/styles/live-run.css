@@ -197,6 +197,7 @@
   background: color-mix(in srgb, var(--positive) 10%, var(--surface-panel));
 }
 .lr-target-hit {
+  display: block;
   flex: 1;
   min-width: 0;
   padding: 0;
@@ -289,7 +290,7 @@
   color: var(--text-strong);
   font-size: 12px;
 }
-.lr-agent-list { display: flex; flex-direction: column; gap: 5px; max-height: 215px; overflow-y: auto; scrollbar-width: thin; }
+.lr-agent-list { display: flex; flex-direction: column; gap: 5px; max-height: 224px; overflow-y: auto; scrollbar-width: thin; }
 .lr-agent-row {
   padding: 6px 9px;
   border-radius: var(--radius-sm);
@@ -303,15 +304,16 @@
 .lr-agent-id { display: flex; flex-direction: column; min-width: 0; }
 .lr-agent-name { font-size: 12px; font-weight: 600; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lr-agent-role { font-size: 10.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lr-agent-controls { display: grid; grid-template-columns: minmax(96px, 0.9fr) minmax(0, 1.3fr); gap: 6px; }
+.lr-agent-controls { display: grid; grid-template-columns: minmax(92px, 0.9fr) minmax(0, 1.2fr); gap: 6px; }
 .lr-select {
   height: 26px;
-  padding: 0 6px;
+  min-height: 26px;
+  padding: 0 7px;
   border-radius: var(--radius-sm);
   background: var(--surface-base);
   border: 1px solid var(--line-subtle);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-strong);
   min-width: 0;
   width: 100%;
