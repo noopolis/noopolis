@@ -1,67 +1,19 @@
-// Pure geometry, OSM way-layer tracing and subway entrance matching helpers for scripts/city-transit-bake.ts.
-import { pointInPolygon, type P } from "./city-map-geometry.ts";
-
-export interface StationEntranceOut {
-  id: string;
-  name: string;
-  mode: "subway" | "train";
-  at: [number, number];
-  label?: string | undefined;
-}
-
-export interface EntranceLineInput {
-  id: string;
-  mode: string;
-  underground?: boolean | undefined;
-  stops: readonly { id: string; name: string; at: readonly number[] }[];
-  path: readonly number[];
-  layers?: readonly number[] | undefined;
-}
+// OSM way-graph construction, stop snapping, shortest-path tracing, way-layer preservation and
+// polyline simplification for scripts/city-transit-bake-core.ts.
+import type { P } from "./city-map-geometry.ts";
 
 export interface LatLon { lat: number; lon: number }
 export interface RawMember { type: "node" | "way" | "relation"; ref: number; role: string }
 export interface RawElement {
-  type: "node" | "way" | "relation";
-  id: number;
-  lat?: number;
-  lon?: number;
-  center?: LatLon;
-  geometry?: LatLon[];
-  members?: RawMember[];
-  tags?: Record<string, string>;
+  type: "node" | "way" | "relation"; id: number; lat?: number; lon?: number;
+  center?: LatLon; geometry?: LatLon[]; members?: RawMember[]; tags?: Record<string, string>;
 }
 export interface RawStop { name: string; at: P; isStopPos: boolean }
 
 export const dist = (a: readonly [number, number], b: readonly [number, number]): number =>
   Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-export const slug = (text: string): string => text
-  .normalize("NFD")
-  .replace(/[\u0300-\u036f]/g, "")
-  .replace(/ß/g, "ss")
-  .toLowerCase()
-  .replace(/[^a-z0-9]+/g, "-")
-  .replace(/^-|-$/g, "");
-
-export const baseStopKey = (name: string): string =>
-  slug(name.replace(/^(s\+u|s|u)\s+/i, "").replace(/\/.*$/, ""));
-
-export function cleanStopName(rawName: string): string {
-  return rawName
-    .replace(/^Amsterdam,\s*/i, "")
-    .replace(/^Berlin\s+/i, "")
-    .replace(/\bstr\./gi, "straße")
-    .replace(/\s*\(tief\)$/i, "")
-    .replace(/\s*\(Invalidenstraße\)$/i, "")
-    .replace(/\s*\(RER\)$/i, "")
-    .replace(/\/(Memhardstraße|Gontardstraße|Dircksenstraße|Grunerstraße|Washingtonplatz)$/i, "")
-    .replace(/\s*[\u2013\u2014]\s*/g, " - ")
-    .replace(/^Paris Austerlitz$/i, "Gare d'Austerlitz")
-    .replace(/\u200B/g, "")
-    .replace(/\s{2,}/g, " ")
-    .trim();
-}
-
+// Project a point onto a segment [a, b].
 export function projectOnSeg(p: P, a: P, b: P): { at: P; t: number; d: number } {
   const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
   const t = l2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) : 0;
@@ -69,6 +21,7 @@ export function projectOnSeg(p: P, a: P, b: P): { at: P; t: number; d: number } 
   return { at, t, d: dist(p, at) };
 }
 
+// Douglas-Peucker polyline simplification keeping endpoints.
 export function simplify(points: readonly P[], tol: number): P[] {
   if (points.length <= 2) return [...points];
   const first = points[0]!, last = points.at(-1)!;
@@ -97,7 +50,7 @@ export function wayLayer(tags?: Record<string, string>): number {
   return 0;
 }
 
-/** Traces shortest paths between consecutive stops over the relation's OSM ways, preserving OSM bridge/tunnel layer tags. */
+/** Traces shortest paths between consecutive stops over the relation's OSM ways, preserving bridge/tunnel layer tags. */
 export function traceRelationPath(
   rel: RawElement,
   stops: readonly RawStop[],
@@ -123,6 +76,7 @@ export function traceRelationPath(
     };
   }
 
+  // Merge vertices within 0.6 units (~1.4 m) so adjacent OSM ways join cleanly.
   const verts: P[] = [];
   const adj: Map<number, { d: number; layer: number }>[] = [];
   const cellKey = (x: number, z: number) => `${Math.round(x * 1.5)},${Math.round(z * 1.5)}`;
@@ -154,6 +108,7 @@ export function traceRelationPath(
     }
   };
 
+  // Insert stops into the nearest way segment so stop points become exact graph vertices.
   const segPins = new Map<string, { t: number; at: P }[]>();
   const snappedStops: P[] = [];
   for (const stop of stops) {
@@ -298,87 +253,4 @@ export function traceRelationPath(
     segments,
     segmentLayers,
   };
-}
-
-/** Matches real OSM `railway=subway_entrance` nodes inside the city outline to underground transit station hubs. */
-export function extractStationEntrances(
-  nodes: ReadonlyMap<number, RawElement>,
-  lines: readonly EntranceLineInput[],
-  outline: readonly P[],
-  projectLatLon: (lat: number, lon: number) => P,
-  quant: (p: P) => [number, number],
-): StationEntranceOut[] {
-  const osmEntrances: { at: P; label?: string }[] = [];
-  for (const el of nodes.values()) {
-    if (el.tags?.["railway"] !== "subway_entrance" || el.lat === undefined || el.lon === undefined) continue;
-    const at = projectLatLon(el.lat, el.lon);
-    if (!pointInPolygon(at, outline)) continue;
-    const rawLabel = el.tags["name"] ?? el.tags["ref"];
-    const label = rawLabel ? cleanStopName(rawLabel) : undefined;
-    osmEntrances.push({ at, ...(label ? { label } : {}) });
-  }
-  if (!osmEntrances.length) return [];
-
-  // Group underground stops into station hubs (same base name within 110 units).
-  interface HubSeed { key: string; name: string; mode: "subway" | "train"; sumX: number; sumZ: number; count: number; lines: Set<string> }
-  const hubs: HubSeed[] = [];
-  for (const line of lines) {
-    if (line.mode !== "subway" && line.mode !== "train") continue;
-    for (let si = 0; si < line.stops.length; si++) {
-      const stop = line.stops[si]!;
-      const isUndergroundStop = Boolean(line.underground) || (line.layers ? stopLayerAt(line, stop.at) < 0 : false);
-      if (!isUndergroundStop) continue;
-      const key = baseStopKey(stop.name) || stop.id;
-      const sx = stop.at[0] ?? 0, sz = stop.at[1] ?? 0;
-      const match = hubs.find((h) => h.key === key && Math.hypot(h.sumX / h.count - sx, h.sumZ / h.count - sz) <= 110);
-      if (match) {
-        match.sumX += sx;
-        match.sumZ += sz;
-        match.count++;
-        match.lines.add(line.id);
-        if (line.mode === "train") match.mode = "train";
-      } else {
-        hubs.push({ key, name: stop.name, mode: line.mode, sumX: sx, sumZ: sz, count: 1, lines: new Set([line.id]) });
-      }
-    }
-  }
-
-  const out: StationEntranceOut[] = [];
-  const usedIds = new Set<string>();
-  const pickedPts: P[] = [];
-  for (const hub of hubs.sort((a, b) => b.lines.size - a.lines.size || a.key.localeCompare(b.key))) {
-    const center: P = [hub.sumX / hub.count, hub.sumZ / hub.count];
-    const nearby = osmEntrances
-      .map((e) => ({ e, d: dist(e.at, center) }))
-      .filter(({ d }) => d <= 125)
-      .sort((a, b) => a.d - b.d);
-    const maxEntrances = hub.lines.size >= 3 ? 2 : 1;
-    let added = 0;
-    for (const { e } of nearby) {
-      if (added >= maxEntrances) break;
-      if (pickedPts.some((p) => dist(p, e.at) < 16)) continue;
-      pickedPts.push(e.at);
-      let id = `entrance-${hub.key}`;
-      for (let n = 2; usedIds.has(id); n++) id = `entrance-${hub.key}-${n}`;
-      usedIds.add(id);
-      out.push({ id, name: hub.name, mode: hub.mode, at: quant(e.at), ...(e.label ? { label: e.label } : {}) });
-      added++;
-    }
-  }
-  return out;
-}
-
-function stopLayerAt(line: EntranceLineInput, at: readonly number[]): number {
-  if (!line.layers?.length) return line.underground ? -1 : 0;
-  // Decode delta-coded path pairs to find nearest vertex's layer.
-  const px = at[0] ?? 0, pz = at[1] ?? 0;
-  const count = line.path[0] ?? 0;
-  let x = 0, z = 0, bestD = Infinity, bestL = 0;
-  for (let i = 0; i < count; i++) {
-    x += line.path[1 + i * 2] ?? 0;
-    z += line.path[2 + i * 2] ?? 0;
-    const d = Math.hypot(x / 10 - px, z / 10 - pz);
-    if (d < bestD) { bestD = d; bestL = line.layers[i] ?? 0; }
-  }
-  return bestL;
 }
