@@ -111,10 +111,13 @@ export class SunShadowPass {
   private readonly staticMaterial: RawShaderMaterial;
   private readonly instancedMaterial: RawShaderMaterial;
   private readonly pool: Mesh[] = [];
+  private poolActive = 0;
   private target: WebGLRenderTarget | null = null;
   private depthTexture: DepthTexture | null = null;
   private mapSize = 0;
   private lastKey = "";
+  private hasRendered = false;
+  private deferred = false;
 
   constructor(renderer: WebGLRenderer) {
     this.renderer = renderer;
@@ -129,6 +132,17 @@ export class SunShadowPass {
     return [this.staticMaterial, this.instancedMaterial];
   }
 
+  /** Pre-allocates the shadow FBO and depth texture during mount so the first lit frame never stalls. */
+  prepare(): void {
+    const size = shadowSize(qualityProfile().shadows);
+    if (!size) return;
+    this.ensureTarget(size);
+    const prevTarget = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(this.target);
+    this.renderer.clearDepth();
+    this.renderer.setRenderTarget(prevTarget);
+  }
+
   /** Whether close-up moving bodies (robots, vehicles) should be collected as shadow casters for this view. */
   wantsTrafficCasters(view: AxisView, sun: SunLight | undefined): boolean {
     if (!sun || sun.shadowStrength <= 0.01) return false;
@@ -136,9 +150,15 @@ export class SunShadowPass {
     return tier === "full" && view.w / Math.max(view.scale, 0.01) <= TRAFFIC_SHADOW_MAX_ACROSS;
   }
 
+  /** Whether a shadow refresh was deferred off a heavy tile-upload frame and needs one more animation frame. */
+  pending(): boolean {
+    return this.deferred;
+  }
+
   /** Updates sun uniforms and renders the view-fitted depth shadow map when shadows are active. */
-  render(sun: SunLight | undefined, view: AxisView, reach: number, casters: readonly ShadowCaster[], casterSig: string): void {
+  render(sun: SunLight | undefined, view: AxisView, reach: number, casters: readonly ShadowCaster[], casterSig: string, defer = false): void {
     const u = this.uniforms;
+    this.deferred = false;
     if (!sun) {
       u.sunShadowParams.value[0] = -1;
       u.sunShadowMap.value = this.empty;
@@ -161,6 +181,14 @@ export class SunShadowPass {
       return;
     }
     this.ensureTarget(size);
+    if (defer && this.hasRendered) {
+      // A new backdrop tile already spent frame budget on CPU/VBO upload: keep last shadow map for this frame
+      // and refresh on the next animation frame so no frame crosses 50 ms.
+      u.sunShadowParams.value[0] = 1;
+      u.sunShadowMap.value = this.depthTexture!;
+      this.deferred = true;
+      return;
+    }
     const { bias, key: viewKey } = this.fitLightMatrix(view, reach, sun.shadowDirection, size);
     u.sunShadowParams.value[0] = 1;
     u.sunShadowParams.value[1] = 1 / size;
@@ -173,27 +201,36 @@ export class SunShadowPass {
     if (!hasInstanced && fullKey === this.lastKey) return;
     this.lastKey = hasInstanced ? "" : fullKey;
 
-    this.scene.clear();
-    const list: Mesh[] = [];
     for (let i = 0; i < casters.length; i++) {
       const c = casters[i]!;
-      const mesh = (this.pool[i] ??= freshMesh());
+      let mesh = this.pool[i];
+      if (!mesh) {
+        mesh = freshMesh();
+        this.pool[i] = mesh;
+        this.scene.add(mesh);
+      }
       mesh.geometry = c.geometry;
       mesh.material = c.instanced ? this.instancedMaterial : this.staticMaterial;
-      list.push(mesh);
+      mesh.visible = true;
     }
-    if (list.length) this.scene.add(...list);
+    for (let i = casters.length; i < this.poolActive; i++) {
+      const mesh = this.pool[i];
+      if (mesh) mesh.visible = false;
+    }
+    this.poolActive = casters.length;
 
     const prevTarget = this.renderer.getRenderTarget();
     this.renderer.setRenderTarget(this.target);
     this.renderer.clearDepth();
     this.renderer.render(this.scene, this.camera);
     this.renderer.setRenderTarget(prevTarget);
+    this.hasRendered = true;
   }
 
   dispose(): void {
     this.scene.clear();
     this.pool.length = 0;
+    this.poolActive = 0;
     this.releaseTarget();
     this.empty.dispose();
     this.staticMaterial.dispose();
@@ -228,6 +265,8 @@ export class SunShadowPass {
     this.target = null;
     this.mapSize = 0;
     this.lastKey = "";
+    this.hasRendered = false;
+    this.deferred = false;
   }
 
   // Fits a square, texel-snapped orthographic frustum tightly around what is in view, extended up-sun for tall casters.

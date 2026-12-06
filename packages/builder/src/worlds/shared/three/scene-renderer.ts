@@ -31,8 +31,8 @@ export interface SceneRenderer {
   // Compiles every program a frame may draw with; settles once they are linked. Where the browser links off the main
   // thread (KHR_parallel_shader_compile) no frame then waits on a link. Draws nothing.
   warm(): Promise<void>;
-  // Reads the warmed programs' uniforms (each program's first use), drawing nothing.
-  use(): void;
+  // Reads a small batch of warmed programs' uniforms (each program's first use), drawing nothing; true once all are done.
+  use(): boolean;
   // Puts a model's vertices on the GPU ahead of the first frame that draws it, drawing nothing on the canvas.
   upload(vertices: Vertices): void;
   // Whether the backdrop's night light is still going up to the GPU, a band of rows a frame: draw again while it is.
@@ -67,8 +67,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   let light: { map: LightMap; texture: DataTexture; rows: number } | null = null;
   const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [], casters: ShadowCaster[] = [];
   // Empty meshes, one per program, from warm() until use().
-  const programs = new Scene(), empty = new BufferGeometry();
-  let usedMeshes = 0, usedLines = 0, castTraffic = false;
+  const programs = new Scene(), useBatch = new Scene(), empty = new BufferGeometry();
+  const pendingUse: Mesh[] = [];
+  let usedMeshes = 0, usedLines = 0, castTraffic = false, uploadedTiles = false;
 
   const identity = new Matrix4(), lifted = new Matrix4();
   function emit(geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
@@ -104,6 +105,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       };
       tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout),
         data.ground && load(topFirst(data.ground, tile.layers), groundLayout)]));
+      if (held) uploadedTiles = true;
     }
     if (held && !tilesDrawn.has(tile)) {
       tilesDrawn.add(tile);
@@ -158,13 +160,14 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const [plain, walls] = held, pick = (ranges: VertexRanges, count: number, spans: readonly Span[]): BufferGeometry[] =>
         ghost ? spans.map(([from, to]) => ranges.range(from, to - from)) : around(ranges, count, spans);
       const place = ghost ? lifted : identity;
+      const castShadow = !ghost && tile.level < 3;
       for (const part of pick(plain, tile.flats, flats)) {
         emit(part, flat, false, place);
-        if (!ghost) casters.push({ geometry: part, instanced: false });
+        if (castShadow) casters.push({ geometry: part, instanced: false });
       }
       if (walls) for (const part of pick(walls, tile.facades, facades)) {
         emit(part, wall, false, place);
-        if (!ghost) casters.push({ geometry: part, instanced: false });
+        if (castShadow) casters.push({ geometry: part, instanced: false });
       }
     }
   }
@@ -236,6 +239,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       tilesDrawn.clear();
       list.length = usedMeshes = usedLines = 0;
       casters.length = 0;
+      uploadedTiles = false;
       castTraffic = sun.wantsTrafficCasters(frame.view, frame.lighting.sun);
       let tileSig = 0;
       nightLight(frame.backdrop?.light);
@@ -258,7 +262,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       for (const section of frame.layers) layer(section);
       const casterSig = `${tileSig}:${casters.length}:${frame.base?.spans.length ?? 0}:${frame.layers.length}`;
-      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig);
+      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, uploadedTiles);
       const ghosts = frame.backdrop?.ghosts;
       if (ghosts) {
         towardViewer(frame.view, GHOST_LIFT, lifted);
@@ -286,18 +290,32 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     },
     prepare(width, height, ratio) {
       surface.resize(width, height, ratio);
+      sun.prepare();
     },
     warm() {
-      for (const material of [materials.model(false, "solid"), materials.ground(), materials.facade(), ...sky.materials(), ...sun.materials()])
-        programs.add(fresh(new Mesh(empty, material)));
-      programs.add(dots.warmMesh());
-      return renderer.compileAsync(programs, camera).then(() => {});
+      programs.clear();
+      pendingUse.length = 0;
+      for (const material of [materials.model(false, "solid"), materials.ground(), materials.facade(), ...sky.materials(), ...sun.materials()]) {
+        const probe = fresh(new Mesh(empty, material));
+        programs.add(probe);
+        pendingUse.push(probe);
+      }
+      const dotProbe = dots.warmMesh();
+      programs.add(dotProbe);
+      pendingUse.push(dotProbe);
+      return renderer.compileAsync(programs, camera).then(() => { programs.clear(); });
     },
     use() {
-      // The warmed programs drawn empty through an empty scissor box: each reads its uniforms on first use, a round trip
-      // to the GPU process that waits behind whatever it is busy with, better in a step of its own than in a frame.
-      scissored(programs);
-      programs.clear();
+      // A few warmed programs per step through an empty scissor box: each reads its uniforms on first use, a GPU
+      // round trip that stays well below 50 ms when batched across mount steps.
+      const batch = pendingUse.splice(0, 3);
+      if (batch.length) {
+        useBatch.clear();
+        useBatch.add(...batch);
+        scissored(useBatch);
+        useBatch.clear();
+      }
+      return pendingUse.length === 0;
     },
     upload(vertices) {
       // Drawn once through an empty scissor box, which colours no pixel: three uploads a buffer the first time it draws it.
@@ -305,8 +323,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       probe.add(fresh(new Mesh(whole(vertices), materials.model(false, "solid"))));
       scissored(probe);
     },
-    // A band the last frame did not take up (it sampled no night light) waits for a frame that does.
-    uploading: () => !!light && light.rows < light.map.height && !light.texture.updateRanges.length,
+    // A band the last frame did not take up (it sampled no night light) or a shadow pass deferred off a tile-upload frame waits for the next frame.
+    uploading: () => (!!light && light.rows < light.map.height && !light.texture.updateRanges.length) || sun.pending(),
     memory: () => surface.memory(),
     dispose() {
       scene.clear();
@@ -323,6 +341,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       sun.dispose();
       materials.dispose();
       programs.clear();
+      useBatch.clear();
+      pendingUse.length = 0;
       empty.dispose();
       surface.dispose(scene);
     },
