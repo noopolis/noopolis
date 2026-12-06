@@ -60,10 +60,11 @@ function drawDenchu(
   beam(sink, [px, ly, pz], [lx, ly + 0.06, lz], 0.036, POLE_STEEL);
   post(sink, lx, ly + 0.01, lz, 0.13, 0.06, LAMP_LED);
 
-  // Lateral service-drop wires angling from the pole toward the adjacent building eaves.
+  // Lateral service-drop wires angling from the pole toward the adjacent building eaves (lean quads).
   const dropX = px + nx * 1.55, dropZ = pz + nz * 1.55;
-  beam(sink, [px, WALK_Y + POLE_HEIGHT - 0.52, pz], [dropX, WALK_Y + 2.38, dropZ], 0.022, WIRE_BLACK);
-  beam(sink, [px, WALK_Y + POLE_HEIGHT - 0.66, pz], [dropX, WALK_Y + 2.24, dropZ], 0.022, WIRE_BLACK);
+  for (const [y0, y1] of [[WALK_Y + POLE_HEIGHT - 0.52, WALK_Y + 2.38], [WALK_Y + POLE_HEIGHT - 0.66, WALK_Y + 2.24]] as const) {
+    sink.quad([px, y0 - 0.015, pz], [dropX, y1 - 0.015, dropZ], [dropX, y1 + 0.015, dropZ], [px, y0 + 0.015, pz], WIRE_BLACK, 0.85);
+  }
 }
 
 /** Draws dense multi-strand overhead black cables running along a street segment (lean quad ribbons). */
@@ -174,10 +175,10 @@ function drawBicycleCluster(
     const u = (k - (count - 1) / 2) * 0.28;
     const bx = at[0] + ux * u, bz = at[1] + uz * u;
     const frame = BIKE_FRAMES[(seed + k) % BIKE_FRAMES.length]!;
-    // Front & rear wheel silhouettes + upright frame/basket bar (perpendicular to sidewalk).
+    // Front & rear wheel silhouettes + upright frame/basket bar (lean quads).
     sink.quad(
       [bx - nx * 0.24, WALK_Y, bz - nz * 0.24], [bx - nx * 0.04, WALK_Y, bz - nz * 0.04],
-      [bx - nx * 0.04, WALK_Y + 0.24, bz - nz * 0.24], [bx - nx * 0.24, WALK_Y + 0.24, bz - nz * 0.24],
+      [bx - nx * 0.04, WALK_Y + 0.24, bz - nz * 0.04], [bx - nx * 0.24, WALK_Y + 0.24, bz - nz * 0.24],
       BIKE_WHEEL, light,
     );
     sink.quad(
@@ -185,7 +186,11 @@ function drawBicycleCluster(
       [bx + nx * 0.24, WALK_Y + 0.24, bz + nz * 0.24], [bx + nx * 0.04, WALK_Y + 0.24, bz + nz * 0.04],
       BIKE_WHEEL, light,
     );
-    beam(sink, [bx - nx * 0.16, WALK_Y + 0.18, bz - nz * 0.16], [bx + nx * 0.16, WALK_Y + 0.34, bz + nz * 0.16], 0.026, frame);
+    sink.quad(
+      [bx - nx * 0.16, WALK_Y + 0.16, bz - nz * 0.16], [bx + nx * 0.16, WALK_Y + 0.30, bz + nz * 0.16],
+      [bx + nx * 0.16, WALK_Y + 0.36, bz + nz * 0.16], [bx - nx * 0.16, WALK_Y + 0.22, bz - nz * 0.16],
+      frame, light,
+    );
   }
 }
 
@@ -205,8 +210,8 @@ function drawYokochoLanterns(
   const normal: Point2 = [-along[1], along[0]];
   const wireY = WALK_Y + 1.58;
 
-  // Overhead wire string running down the narrow alley.
-  beam(sink, [a[0], wireY, a[1]], [b[0], wireY, b[1]], 0.015, WIRE_BLACK);
+  // Overhead wire string running down the narrow alley (lean quad).
+  sink.quad([a[0], wireY - 0.014, a[1]], [b[0], wireY - 0.014, b[1]], [b[0], wireY + 0.014, b[1]], [a[0], wireY + 0.014, a[1]], WIRE_BLACK, 0.85);
 
   for (const [t, k] of spots(line.at, i, 2.2, 1.1)) {
     const [at] = wayFrame(line, i, t);
