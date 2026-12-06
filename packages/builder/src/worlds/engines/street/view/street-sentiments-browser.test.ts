@@ -51,9 +51,25 @@ test("Amsterdam shows vitals-backed sentiment bubbles at a known tick, keeps lab
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ timeout: 60_000 });
   await painted(page);
 
-  // Default ON in the VIEW row, hidden at overview zoom by crowd LOD.
+  // Default ON in the VIEW row, fitting on one row without growing .world-hud, hidden at overview zoom by crowd LOD.
   const sentimentToggle = page.getByRole("button", { name: "Show agent sentiments", exact: true });
   await sentimentToggle.waitFor({ state: "visible" });
+  const rowLayout = await page.evaluate(() => {
+    const hud = document.querySelector<HTMLElement>(".world-hud")?.getBoundingClientRect();
+    const buttons = [...document.querySelectorAll<HTMLElement>(".world-hud .view-layers > button")]
+      .filter((el) => el.getClientRects().length > 0 && !el.hidden)
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        return { name: el.getAttribute("aria-label") ?? el.textContent ?? "", top: r.top, right: r.right, height: r.height };
+      });
+    return { hudRight: hud?.right ?? 0, buttons };
+  });
+  assert.ok(rowLayout.buttons.length >= 4, `expected at least 4 VIEW buttons (got ${rowLayout.buttons.length})`);
+  const firstTop = rowLayout.buttons[0]!.top;
+  for (const btn of rowLayout.buttons) {
+    assert.ok(Math.abs(btn.top - firstTop) <= 2, `VIEW button "${btn.name}" must stay on one row without wrapping`);
+    assert.ok(btn.right <= rowLayout.hudRight + 0.5, `VIEW button "${btn.name}" must fit inside .world-hud`);
+  }
   assert.equal(await sentimentToggle.getAttribute("aria-pressed"), "true");
   assert.equal(await pane.getAttribute("data-show-sentiments"), "true");
   assert.equal(await pane.getAttribute("data-visible-sentiments"), "0");

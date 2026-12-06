@@ -63,14 +63,15 @@ export function streetToolbar(pane: HTMLElement, plan: unknown, ui: { cityTab?: 
 }
 
 // A toggle in the view controls beside Pan and Orbit: it changes what the render shows.
-export function viewLayerButton(pane: HTMLElement, symbol: string, label: string, pressed: unknown): HTMLButtonElement {
+export function viewLayerButton(pane: HTMLElement, symbol: string, label: string, pressed: unknown, iconOnly = false): HTMLButtonElement {
   const layers = pane.querySelector(".view-layers") || pane;
   const button = document.createElement("button");
   button.type = "button";
   button.setAttribute("aria-pressed", String(!!pressed));
   button.setAttribute("aria-label", label);
   button.title = label;
-  button.append(iconNode(symbol), span(label));
+  button.append(iconNode(symbol));
+  if (!iconOnly) button.append(span(label));
   layers.append(button);
   drawIcons(button);
   return button;
@@ -101,7 +102,7 @@ export function sentimentLayerButton(
   redraw: () => void,
 ): HTMLButtonElement {
   const on = ui.showSentiments !== false;
-  const button = viewLayerButton(pane, "sentiment", "Sentiment", on);
+  const button = viewLayerButton(pane, "sentiment", "Sentiment", on, true);
   button.dataset["sentimentToggle"] = "";
   button.setAttribute("aria-label", "Show agent sentiments");
   button.title = "Show floating sentiment speech bubbles above visible agents";
