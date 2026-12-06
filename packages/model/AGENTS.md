@@ -14,6 +14,7 @@ both consume it. Strict TypeScript; the tsconfig has no DOM library.
 | `src/skins/` | Skin rules (engine, art set, camera, kept root, group match) per skin id, the default skin by project type, transport kinds, and `createSkinCatalog`, which joins the rules with registry skin entries. Engines live in the builder. |
 | `src/world/` | The three world axes: the layout and blueprint registries, axis resolution and one-axis edits (`setSkin`, `setLayout`, `applyBlueprint`), and the normalized districts, places and corridors. Its guide has the rules. |
 | `src/behavior/` | Behavior settings (travel modes, line tuning, mode shares, corridor rules and the resolved corridor table), merging a preset with a project's own settings, and `createBehaviorCatalog` over registry behavior entries. |
+| `src/population/` | Population by rules (trait categories, nested group trees, routines, merge rules, seeded trait draws and lowering to Simfile 0.2 cohorts) and `createPopulationCatalog` over registry population entries. |
 | `src/registry/` | The zod schema of each registry entry kind, entry references (`kind/slug@version`) and the index check. |
 | `src/export/` | `compileProject`, the documents it writes, the scripted voice harness and the Simfile serializer. |
 | `src/folder/` | `@noopolis/model/folder`: contained paths, safe reads and writes, reading a Spawnfile folder and reading the registry folder. Node only. |

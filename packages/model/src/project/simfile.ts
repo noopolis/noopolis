@@ -22,12 +22,34 @@ export interface SimActor {
   goals?: Record<string, unknown>[];
   [key: string]: unknown;
 }
+export interface SimInstrument {
+  kind: string;
+  latency?: string;
+  refresh?: string;
+  error?: string;
+  [key: string]: unknown;
+}
+export interface SimPolicy {
+  kind: string;
+  estimate?: "habit" | "planner";
+  planner?: string;
+  margin?: unknown;
+  learn?: number;
+  modes?: Record<string, number>;
+  replan?: boolean;
+  [key: string]: unknown;
+}
 export interface SimCohort {
   count?: number;
+  seed?: string;
   policy?: string;
+  start?: string;
   access?: string;
   senses?: string[];
   affordances?: string[];
+  params?: Record<string, unknown>;
+  anchors?: Record<string, string[] | Record<string, number>>;
+  goals?: Record<string, unknown>[];
   [key: string]: unknown;
 }
 export interface SimVariable {
@@ -46,7 +68,7 @@ export interface SimGenerator {
   uniform?: number[];
   [key: string]: unknown;
 }
-export interface SimPlace { label?: string; [key: string]: unknown }
+export interface SimPlace { label?: string; at?: number; [key: string]: unknown }
 // A walking route's gates: [fraction along the path, node] pairs, optionally per walker.
 export type SimGate = [number, unknown];
 export interface SimWalk { via: SimGate[]; reverse_via?: SimGate[]; by_agent?: Record<string, { via: SimGate[] }> }
@@ -60,13 +82,23 @@ export interface SimRoute {
   [key: string]: unknown;
 }
 export interface SimRule { do?: { route?: string | undefined; [key: string]: unknown }[] | undefined; [key: string]: unknown }
-export interface SimNavigation { links?: unknown[][]; changes?: unknown[]; [key: string]: unknown }
+export interface SimNavigation {
+  links?: unknown[][];
+  changes?: unknown[];
+  foot_detail?: "adaptive" | "full";
+  detail_radius?: number;
+  trip_detail?: "crowd" | "everyone";
+  [key: string]: unknown;
+}
 export interface SimWorld {
   simfile_version?: string;
   name?: string;
   spawnfile?: string;
   clock: SimClock;
+  movement?: { walk_speed?: number; [key: string]: unknown };
+  instruments?: Record<string, SimInstrument>;
   access?: Record<string, SimAccessSet>;
+  policies?: Record<string, SimPolicy>;
   actors?: Record<string, SimActor>;
   cohorts?: Record<string, SimCohort>;
   variables?: Record<string, SimVariable>;

@@ -5,7 +5,8 @@ import { skinRules } from "../skins/renderers.ts";
 import { blueprintRules, createBlueprintCatalog } from "../world/blueprints.ts";
 import { createLayoutCatalog, layoutRules } from "../world/layouts.ts";
 import {
-  REGISTRY_FORMAT, behaviorEntrySchema, blueprintEntrySchema, layoutEntrySchema, organizationEntrySchema, parseEntryRef, parseRegistryIndex, skinEntrySchema, type SkinEntry,
+  REGISTRY_FORMAT, behaviorEntrySchema, blueprintEntrySchema, layoutEntrySchema, organizationEntrySchema, parseEntryRef, parseRegistryIndex,
+  populationEntrySchema, skinEntrySchema, type SkinEntry,
 } from "./entries.ts";
 
 const common = { name: "Desk", description: "", version: "0.1.0", order: 1, tags: [] };
@@ -47,6 +48,17 @@ test("each kind's schema rejects what that kind cannot be", () => {
   assert.equal(behaviorEntrySchema.safeParse({ ...behavior, settings: { travelModes: ["cart"] } }).success, false);
   assert.ok(organizationEntrySchema.safeParse({ ...org, source: "source", behavior: "behavior/slow" }).success);
   assert.equal(organizationEntrySchema.safeParse({ ...org, source: "source", behavior: "skin/city" }).success, false);
+  const pop = {
+    kind: "population", slug: "town", ...common,
+    settings: { groups: [{ id: "residents", label: "Residents", size: { count: 100 } }] },
+  };
+  assert.ok(populationEntrySchema.safeParse(pop).success);
+  assert.equal(populationEntrySchema.safeParse({
+    ...pop,
+    settings: { groups: [{ id: "residents", label: "Residents", size: { share: 1 } }] },
+  }).success, false, "population entry rejects invalid tree");
+  assert.ok(organizationEntrySchema.safeParse({ ...org, source: "source", population: "population/town" }).success);
+  assert.equal(organizationEntrySchema.safeParse({ ...org, source: "source", population: "behavior/slow" }).success, false);
 });
 
 test("an index resolves every reference and honours version pins", () => {

@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { behaviorRefSchema, behaviorSettingsSchema } from "../behavior/behavior.ts";
 import { civicsSchema } from "../civics/civics-schema.ts";
+import { populationRefSchema, populationSettingsSchema } from "../population/schema.ts";
 import { placeAffordanceSchema } from "./place-kinds.ts";
 
 const record = z.record(z.string(), z.unknown());
@@ -288,6 +289,9 @@ export const societySchema = z.looseObject({
   // How the world runs: a registry preset (behavior/<slug>), then the project's own settings over it.
   behavior: behaviorRefSchema.optional(),
   behaviorSettings: behaviorSettingsSchema.optional(),
+  // Population by rules: a registry preset (population/<slug>), then the project's own overrides over it.
+  population: populationRefSchema.optional(),
+  populationSettings: populationSettingsSchema.optional(),
   // Roles, government and the versioned rulebook. checkCivics gives the friendly messages.
   civics: civicsSchema.optional(),
   // Optional v0.1 world ontology seams: realms, polities (may be empty) and place-to-place corridors.
