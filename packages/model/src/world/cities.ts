@@ -74,6 +74,48 @@ const roofsSchema = z.strictObject({
 });
 export type CityRoofs = z.infer<typeof roofsSchema>;
 
+const viaductShopSchema = z.strictObject({
+  id: slug,
+  // Geographic bounding box [southLat, westLon, northLat, eastLon] projected via the city's projection.
+  bounds: box,
+});
+export type CityViaductShop = z.infer<typeof viaductShopSchema>;
+
+const streetscapeSchema = z.strictObject({
+  // District ids (from areas.geo.json) controlling building zoning, cable burial and quiet exclusion zones.
+  corporateDistricts: z.array(slug).optional(),
+  commercialDistricts: z.array(slug).optional(),
+  backstreetDistricts: z.array(slug).optional(),
+  quietDistricts: z.array(slug).optional(),
+  buriedCableDistricts: z.array(slug).optional(),
+  // Extra geographic boxes [southLat, westLon, northLat, eastLon] where overhead cables are buried.
+  buriedCableBoxes: z.array(box).optional(),
+  // Architectural dressing preset and culling margins for rooftop clutter and projecting signs.
+  buildingDressing: z.enum(["zakkyo"]).optional(),
+  rooftopHeadroom: z.number().min(0).optional(),
+  overhangPad: z.number().min(0).optional(),
+  // Use modern curtain-wall / punched glazing on towers and commercial mid-rises instead of mullions.
+  modernFacades: z.boolean().optional(),
+  // Street-level detail features enabled on near-camera detail tiles.
+  utilityPoles: z.boolean().optional(),
+  vendingMachines: z.boolean().optional(),
+  lanternAlleys: z.boolean().optional(),
+  guardrails: z.boolean().optional(),
+  bicycleClusters: z.boolean().optional(),
+  viaductShops: z.array(viaductShopSchema).optional(),
+});
+export type CityStreetscape = z.infer<typeof streetscapeSchema>;
+
+const streetLightSchema = z.strictObject({
+  excludeDistricts: z.array(slug).optional(),
+  neonDistricts: z.array(slug).optional(),
+  avenueSpacing: z.number().positive().optional(),
+  alleySpacing: z.number().positive().optional(),
+  lampReach: z.number().positive().optional(),
+  neonReach: z.number().positive().optional(),
+});
+export type CityStreetLight = z.infer<typeof streetLightSchema>;
+
 // A stretch of a street: north of where cross streets meet it, or between two cross streets on their side.
 const stretchSchema = z.union([
   z.strictObject({ street: z.string().min(1), northOf: z.array(z.string().min(1)).min(1) }),
@@ -108,6 +150,7 @@ export const cityDefinitionSchema = z.strictObject({
   anchors: z.record(z.string(), anchorSchema),
   typologies: z.array(typologySchema),
   roofs: roofsSchema.optional(),
+  streetscape: streetscapeSchema.optional(),
   landmarks: z.record(slug, z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, "Name a builder as city/name.")),
   transport: z.strictObject({
     tram: z.boolean(),
@@ -123,7 +166,10 @@ export const cityDefinitionSchema = z.strictObject({
       streets: z.array(z.string().min(1)),
       stretches: z.array(stretchSchema).optional(),
       uses: z.array(z.string().min(1)).min(1),
+      frontReach: z.number().positive().optional(),
     })),
+    accent: z.tuple([z.number(), z.number(), z.number()]).optional(),
+    streetLight: streetLightSchema.optional(),
   }),
 });
 export type CityDefinition = z.infer<typeof cityDefinitionSchema>;
