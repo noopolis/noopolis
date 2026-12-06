@@ -9,7 +9,7 @@ import {
   type SentimentEventSignals,
   type SentimentTrackerInput,
 } from "../../worlds/contract/index.ts";
-import { bodyIdFor, classifyPlace, resolveWeatherSignals, type BodyVitalsRecord } from "./agent-needs.ts";
+import { bodyIdFor, classifyPlace, isSleepingAtHome, resolveWeatherSignals, type BodyVitalsRecord } from "./agent-needs.ts";
 
 export interface SentimentMessageLike {
   readonly from: string;
@@ -41,18 +41,10 @@ interface PersonClockMemory {
   rainExposure: number;
 }
 
-const SLEEP_START = 22 * 60 + 30;
-const SLEEP_END = 6 * 60 + 30;
 const WAITING_STAGES = new Set(["waiting", "wait", "boarding", "board", "stop"]);
 const WORK_EARN_EVENT_KINDS = new Set(["work.completed", "work.earned", "economy.earned"]);
 const isWaitingTransit = (fa: FrameAgent | undefined): boolean =>
   Boolean(fa?.awaitingEntry || (fa?.stage && WAITING_STAGES.has(fa.stage.toLowerCase())));
-
-function wakeOffsetMinutes(id: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return (h >>> 0) % 24;
-}
 
 // Shared clock-step helper mirroring agent-needs.ts so synchronized routine spend flips never fire city-wide bubbles.
 const routineSpendCrossed = (prevM: number, curM: number): number =>
@@ -145,9 +137,7 @@ export function recordAgentSentiments(
     const inTransit = Boolean(fa?.to && (fa.progress ?? 1) < 0.99);
     const waitingTransit = isWaitingTransit(fa);
     const currentPlace = classifyPlace(project, fa?.place || fa?.from, ctx.anchors);
-    const wakeMin = SLEEP_END + wakeOffsetMinutes(person.id);
-    const sleepHour = minuteOfDay >= SLEEP_START || minuteOfDay < wakeMin;
-    const sleeping = sleepHour && !inTransit && !waitingTransit && currentPlace.isHome;
+    const sleeping = isSleepingAtHome(bodyId, minuteOfDay, inTransit || waitingTransit, currentPlace.isHome);
     const nearbyCount = !inTransit && fa?.place ? Math.max(0, (placeOccupancy.get(fa.place) ?? 1) - 1) : 0;
 
     const prevClock = personClock.get(person.id);
