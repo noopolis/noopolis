@@ -17,7 +17,7 @@
     "planner": {
       "id": "planner",
       "latencyMinutes": 5,
-      "refreshMinutes": 5,
+      "refreshMinutes": 30,
       "errorMinutes": 1
     },
     "categories": [

@@ -10,7 +10,7 @@ import registry from "@noopolis/registry/registry.json" with { type: "json" };
 import { amsterdamSociety, registryDocument } from "../catalog/index.ts";
 import { attachCompileWorker, prepareSession, type CompileCache, type CompileReply, type CompileRequest, type PreparedInput } from "./session-compile.ts";
 
-const projects = parseRegistryIndex(registry).entries.filter((entry) => entry.kind !== "behavior" && entry.kind !== "layout" && entry.kind !== "blueprint").map((entry) => entryRef(entry));
+const projects = parseRegistryIndex(registry).entries.filter((entry) => entry.kind !== "behavior" && entry.kind !== "layout" && entry.kind !== "blueprint" && entry.kind !== "population").map((entry) => entryRef(entry));
 
 function workerPair(cache?: CompileCache): { compile(project: Society): Promise<PreparedInput>; close(): void } {
   const { port1: page, port2: worker } = new MessageChannel();

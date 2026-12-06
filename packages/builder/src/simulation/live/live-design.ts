@@ -5,6 +5,7 @@ import { parse } from "yaml";
 import { behaviors, installStreetService, installTransitServices, installStreetNavigation, installPedestrianNavigation } from "../../worlds/contract/index.ts";
 import { installStreetClearance } from "./street-clearance.ts";
 import { addPopulationPresence, sourceWithPopulation } from "./world-population-presence.ts";
+import { installPopulationCohorts } from "./live-population.ts";
 import { addRoutines, decisionChoices, restoreParking } from "./live-routines.ts";
 import type { LiveDecision, LiveWorld } from "./live-routines.ts";
 import { liveStreets } from "./live-streets.ts";
@@ -112,6 +113,7 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
   const hasService = installTransitServices(world, session, getStreets, () => tickMinutes(world.clock), authored, behavior);
   const hasNavigation = installStreetNavigation(world, session, getStreets, authored, !!session.publicTransport && hasService);
   if (!authored && !worldOnly) installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
+  const hasPopulation = !authored && installPopulationCohorts(project, world, session, getStreets);
   if (world.navigation) {
     const paths = getStreets()?.city.streetPaths;
     const admitted = new Set(roadSections(world.navigation));
@@ -123,7 +125,7 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
     if (classes.length) session.corridors = resolvedCorridorTable(classes, behavior);
   }
   const roadsChanged = installRoadChanges(world, session, settings.roadChanges);
-  const rebuildSource = path !== "Simfile" || worldOnly || civicChanged || installedStreetService || hasClearance || hasService || hasNavigation || roadsChanged;
+  const rebuildSource = path !== "Simfile" || worldOnly || civicChanged || installedStreetService || hasClearance || hasService || hasNavigation || hasPopulation || roadsChanged;
   const outputSource = rebuildSource ? streetWorldSource(world) : addedPopulation && sourceWithPopulation(source, addedPopulation);
   return {
     ...(outputSource && { [path]: outputSource }),

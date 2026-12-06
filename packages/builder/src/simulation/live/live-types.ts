@@ -74,10 +74,16 @@ export interface FrameVehicle extends Journey {
   lap?: number | undefined;
 }
 
+export interface CrowdSample {
+  at: Record<string, number>;
+  travelling: number;
+}
+
 export interface LiveFrame {
   tick: number;
   loop: number;
   agents: FrameAgent[];
+  crowd?: CrowdSample | undefined;
   weather?: LiveWeather | undefined;
   physicalWalk?: true;
   roadSections?: string[];
@@ -119,6 +125,7 @@ export interface SimSample {
   sim_time: number;
   variables: Record<string, number>;
   occupancy: Record<string, string[]>;
+  crowd?: CrowdSample;
   transit: SimTrip[];
   bodies?: SimBody[];
   closedSections?: string[];
@@ -220,5 +227,6 @@ export interface SessionInput {
   transitStops?: Record<string, Record<string, string>>;
   minutesPerTick?: number;
   terminals?: Record<string, { stop: string; dwell: unknown }>;
+  cohortIds?: string[];
   privateVehicles?: VehiclePlan | null;
 }

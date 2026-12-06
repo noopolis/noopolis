@@ -71,6 +71,7 @@ export interface NormalizedLiveFrame {
   loop: number;
   trafficDistance: number | undefined;
   agents: LiveAgent[];
+  crowd?: { at: Record<string, number>; travelling: number } | undefined;
   vehicles?: unknown[];
   daylight?: LiveDaylight;
   weather: LiveWeather | null;
@@ -157,6 +158,10 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
   const daylight = fields(frame.daylight);
   const vitals = normalizeVitals(frame.vitals);
   const economy = normalizeEconomy(frame.economy);
+  const rawCrowd = frame.crowd && typeof frame.crowd === "object" ? fields(frame.crowd) : undefined;
+  const crowd = rawCrowd && num(rawCrowd.travelling) && rawCrowd.at && typeof rawCrowd.at === "object"
+    ? { at: Object.fromEntries(Object.entries(rawCrowd.at).filter((entry): entry is [string, number] => num(entry[1]))), travelling: rawCrowd.travelling }
+    : undefined;
   return {
     tick: num(frame.tick) ? frame.tick : 0,
     ...(frame.physicalWalk ? { physicalWalk: true } : {}),
@@ -165,7 +170,7 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
     ...(num(frame.rainTime) ? { rainTime: frame.rainTime } : {}),
     loop: num(frame.loop) ? frame.loop : 0,
     trafficDistance: num(frame.trafficDistance) ? frame.trafficDistance : undefined,
-    agents, ...(Array.isArray(frame.vehicles) ? { vehicles: frame.vehicles } : {}),
+    agents, ...(crowd ? { crowd } : {}), ...(Array.isArray(frame.vehicles) ? { vehicles: frame.vehicles } : {}),
     ...(num(daylight.minute) && num(daylight.light)
       ? { daylight: { minute: wrap(daylight.minute, 1440), light: unit(daylight.light), phase: daylight.phase } } : {}),
     weather: w && liveWeather(w),
