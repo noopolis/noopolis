@@ -31,7 +31,7 @@ const result = await build({
     "import { createBrowserWorld } from " + JSON.stringify(simfile.entry) + ";",
     "import { createBrowserOrganization } from " + JSON.stringify(spawnfile.entry) + ";",
     'import { openLiveSession, attachLiveWorker } from "./src/simulation/live/live-runtime.ts";',
-    'export { sessionInput } from "./src/simulation/live/live-input.ts";',
+    'export { sessionInput, referencedWorldFiles } from "./src/simulation/live/live-input.ts";',
     'export { recordedTick } from "./src/simulation/live/live-runtime.ts";',
     "const engines = { createBrowserWorld, createBrowserOrganization };",
     "export const createSession = (input) => openLiveSession(input, engines);",
@@ -43,7 +43,7 @@ const output = result.outputFiles[0];
 if (!output) throw Error("esbuild wrote no browser engine.");
 const source = output.contents;
 const provenance = packages.map(({ name, version, commit }) => ({ name, version, commit }));
-const moduleFooter = "\nexport const { createSession, sessionInput, recordedTick } = NoopolisPreview;\n";
+const moduleFooter = "\nexport const { createSession, sessionInput, recordedTick, referencedWorldFiles } = NoopolisPreview;\n";
 const workerSha256 = createHash("sha256").update(source).digest("hex");
 const sha256 = createHash("sha256").update(source).update(moduleFooter).digest("hex");
 const notices = new Set(packages.map(({ name, dir }) => name + "\n" + readFileSync(path.join(dir, "LICENSE"), "utf8")));

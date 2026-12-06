@@ -21,8 +21,9 @@ import { pedestrianVerifier, terminalVerifier, verifyClearance } from "./verify-
  *   roadChanges?: RoadChange[], roadSections?: string[], places: Record<string, unknown> }} SessionInput
  * @typedef {{ step(): Step, organization?: { agentIds: string[] } }} Session
  */
-const { createSession, sessionInput, recordedTick } = /** @type {{ createSession(input: SessionInput): Session,
-  sessionInput(files: Record<string, string>): SessionInput, recordedTick(step: Step): string }} */ (engine);
+const { createSession, sessionInput, recordedTick, referencedWorldFiles } = /** @type {{ createSession(input: SessionInput): Session,
+  sessionInput(files: Record<string, string>): SessionInput, recordedTick(step: Step): string,
+  referencedWorldFiles?: (source: string) => string[] }} */ (engine);
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 /** @param {string} relative */
@@ -30,11 +31,17 @@ const read = relative => readFile(path.join(root, relative), "utf8");
 /** @type {{ world: string, ticks: number, checks?: { variable: string, risesAbove: number, agent: string, place: string }[] }} */
 const settings = JSON.parse(await read("live-session.json"));
 if (!["Simfile", "preview/Simfile"].includes(settings.world)) throw Error("Unknown session world path.");
+const worldSource = await read(settings.world);
 /** @type {Record<string, string>} */
 const files = {
   "live-session.json": JSON.stringify(settings), "browser-agents.json": await read("browser-agents.json"),
-  [settings.world]: await read(settings.world),
+  [settings.world]: worldSource,
 };
+const worldDir = settings.world.includes("/") ? settings.world.slice(0, settings.world.lastIndexOf("/") + 1) : "";
+for (const ref of referencedWorldFiles?.(worldSource) ?? []) {
+  const rel = worldDir + ref.slice(2);
+  files[rel] = await read(rel);
+}
 /** @param {string} folder */
 async function manifests(folder) {
   for (const entry of await readdir(path.join(root, folder), { withFileTypes: true })) {

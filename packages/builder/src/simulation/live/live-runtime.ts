@@ -38,8 +38,8 @@ export interface LiveSession {
 
 // Both clocks advance once per step. The scene only receives observations.
 export function openLiveSession(input: SessionInput, engines: BrowserEngines): LiveSession {
-  const { world: source, manifests, seed, settings } = input;
-  const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks });
+  const { world: source, worldFiles, manifests, seed, settings } = input;
+  const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, ...(worldFiles && { files: worldFiles }) });
   const organization = settings.worldOnly ? null : engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
   const actors = new Set(organization?.agentIds);
   const cohortIds = new Set(input.cohortIds ?? []);

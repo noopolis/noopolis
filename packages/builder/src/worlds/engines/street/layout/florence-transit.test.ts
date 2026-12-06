@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, expect, it } from "vitest";
-import { parse } from "yaml";
 import {
-  MAX_WORLD_UTF8_BYTES, compileProject, insideRing, utf8ByteLength, validateSociety, type SimWorld,
+  MAX_WORLD_UTF8_BYTES, compileProject, insideRing, parseProjectWorld, utf8ByteLength, validateSociety,
 } from "@noopolis/model";
 import { florenceSociety } from "../../../../simulation/catalog/index.ts";
 import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
@@ -96,7 +95,7 @@ describe("Florence real public transport", () => {
     assert.deepEqual(session.warnings, []);
     assert.ok(utf8ByteLength(simfile) <= MAX_WORLD_UTF8_BYTES, `Florence Simfile ${utf8ByteLength(simfile)} > 1 MB`);
 
-    const world = parse(simfile) as SimWorld;
+    const world = parseProjectWorld(files, "preview/Simfile").world;
     const services = Object.entries(world.services ?? {});
     assert.equal(services.length, 10);
     for (const [, svc] of services) {

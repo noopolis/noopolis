@@ -1,9 +1,10 @@
-import { parse } from "yaml";
 import { vehicleDeclarations } from "./live-fleet.ts";
 import type { FleetWorld } from "./live-fleet.ts";
-import { roadSections, simfileAgentIds, tickMinutes, writtenWorld } from "@noopolis/model";
+import { parseProjectWorld, referencedWorldFiles, roadSections, simfileAgentIds, tickMinutes } from "@noopolis/model";
 import type { ProjectFiles, SimActor, SimClock, SimCohort, SimGroup, SimNavigation } from "@noopolis/model";
 import type { SessionGroupMeta, SessionInput, SessionSettings } from "./live-types.ts";
+
+export { referencedWorldFiles };
 
 // The parts of the session's Simfile the input reads.
 interface InputWorld extends FleetWorld {
@@ -30,7 +31,8 @@ export function sessionInput(files: Readonly<ProjectFiles>): SessionInput {
     return typeof text === "string" && (path === "browser-agents.json" || path === "Spawnfile" || path.endsWith("/Spawnfile"));
   }));
   // A world just compiled on this thread is the object its text was written from: no need to read it back.
-  const parsed = (writtenWorld(world) ?? parse(world)) as InputWorld;
+  const { world: resolvedWorld, sidecars } = parseProjectWorld(files, settings.world);
+  const parsed = resolvedWorld as InputWorld;
   if (settings.worldOnly && (parsed.spawnfile || manifests.Spawnfile || Object.keys(parsed.presence || {}).length || simfileAgentIds(parsed).length))
     throw Error("This world declares an organization. Include its Spawnfile in the session.");
   const segments = settings.world.split("/").slice(0, -1);
@@ -103,7 +105,7 @@ export function sessionInput(files: Readonly<ProjectFiles>): SessionInput {
   const crowdGroupRate = totalCrowd > 0 ? totalGroupedParties / totalCrowd : 0;
   const hasGroupMeta = Object.keys(namedLeaders).length > 0 || tourCohorts.length > 0 || crowdGroupRate > 0;
   const groupMeta: SessionGroupMeta | undefined = hasGroupMeta ? { namedLeaders, tourCohorts, crowdGroupRate } : undefined;
-  return { settings: effectiveSettings, world, manifests, seed: parsed.clock.seed, organizationRoot, publicVariables, places: parsed.places || {},
+  return { settings: effectiveSettings, world, ...(Object.keys(sidecars).length > 0 && { worldFiles: sidecars }), manifests, seed: parsed.clock.seed, organizationRoot, publicVariables, places: parsed.places || {},
     minutesPerTick,
     ...(pedestrianClearance && { physicalWalk: true, pedestrianClearance }),
     ...(parsed.navigation && { roadSections: roadSections(parsed.navigation), roadChanges: parsed.navigation.changes ?? [] }),

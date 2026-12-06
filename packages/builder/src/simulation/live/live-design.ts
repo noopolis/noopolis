@@ -1,5 +1,5 @@
 import { civicDecisions, installCivicVariables, projectBehavior, readPublicTransport, tripSites, simfileAgentIds, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock,
-  installRoadChanges, navigationCorridorClasses, resolvedCorridorTable, roadSections, streetWorldSource, upgradeSimfileSource } from "@noopolis/model";
+  installRoadChanges, navigationCorridorClasses, prefixSidecarFiles, resolvedCorridorTable, roadSections, streetWorldPackage, upgradeSimfileSource } from "@noopolis/model";
 import type { ProjectFiles, PublicTransport, Society } from "@noopolis/model";
 import { parse } from "yaml";
 import {
@@ -153,9 +153,12 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
   }
   const roadsChanged = installRoadChanges(world, session, settings.roadChanges);
   const rebuildSource = path !== "Simfile" || worldOnly || civicChanged || installedStreetService || hasClearance || hasService || hasNavigation || hasPedestrian || hasRealTransit || hasResidentGoals || hasPopulation || roadsChanged;
-  const outputSource = rebuildSource ? streetWorldSource(world) : addedPopulation && sourceWithPopulation(source, addedPopulation);
+  const packaged = rebuildSource ? streetWorldPackage(world) : undefined;
+  const outputSource = packaged ? packaged.source : addedPopulation && sourceWithPopulation(source, addedPopulation);
+  const sidecarFiles = packaged ? prefixSidecarFiles(path, packaged.files) : {};
   return {
     ...(outputSource && { [path]: outputSource }),
+    ...sidecarFiles,
     "browser-agents.json": pretty({ version: 1, decisions }),
     "live-session.json": pretty(session),
   };

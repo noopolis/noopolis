@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parse } from "yaml";
-import { compileProject, validateSociety } from "@noopolis/model";
+import { compileProject, parseProjectWorld, prefixSidecarFiles, validateSociety } from "@noopolis/model";
 import { liveSessionFiles, prepareSession } from "../../../../simulation/live/index.ts";
 import { amsterdamSociety, canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import type { NavWorld } from "./navigation-test-support.ts";
@@ -11,7 +10,7 @@ test("crowd-enabled legacy worlds keep public walk and ride courses out of priva
   society.population = "population/amsterdam-centre";
   const project = validateSociety(society);
   const files = compileProject(project, liveSessionFiles);
-  const world = parse(String(files["preview/Simfile"])) as NavWorld;
+  const world = parseProjectWorld(files, "preview/Simfile").world as unknown as NavWorld;
   const nodes = world.navigation.nodes;
   const indoorNodes = new Set<number>();
   for (const [a, b, section] of world.navigation.links) {
@@ -68,7 +67,10 @@ test("crowd-enabled legacy worlds keep public walk and ride courses out of priva
 test("outdoor park resting spots keep clear of every other visitor's walk/entry corridor", () => {
   const input = prepareSession(amsterdamSociety()).input;
   assert.ok(input);
-  const world = parse(input.world) as NavWorld & {
+  const world = parseProjectWorld(
+    { Simfile: input.world, ...prefixSidecarFiles("Simfile", input.worldFiles ?? {}) },
+    "Simfile",
+  ).world as unknown as NavWorld & {
     navigation: NavWorld["navigation"] & { foot_spacing?: number; foot_places?: Record<string, Record<string, number>> };
   };
   const nodes = world.navigation.nodes;

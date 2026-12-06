@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parse } from "yaml";
-import { compileProject, validateSociety, type SimWorld } from "@noopolis/model";
+import { compileProject, parseProjectWorld, validateSociety, type SimWorld } from "@noopolis/model";
 import { amsterdamSociety, berlinSociety } from "../catalog/index.ts";
 import { liveSessionFiles } from "./live-design.ts";
 
 test("real-transit societies compile named residents into Simfile 0.2 goal actors with trait-driven mode preferences", () => {
   const project = validateSociety(berlinSociety());
   const files = compileProject(project, liveSessionFiles);
-  const world = parse(String(files["preview/Simfile"])) as SimWorld;
+  const world = parseProjectWorld(files, "preview/Simfile").world;
 
   assert.equal(world.simfile_version, "0.2");
   assert.equal(world.instruments?.planner?.kind, "route_planner");
@@ -45,7 +44,7 @@ test("named goal residents rest at distinct indoor/park spots off shared street 
   for (const society of [amsterdamSociety(), berlinSociety()]) {
     const project = validateSociety(society);
     const files = compileProject(project, liveSessionFiles);
-    const world = parse(String(files["preview/Simfile"])) as SimWorld & {
+    const world = parseProjectWorld(files, "preview/Simfile").world as SimWorld & {
       navigation?: { foot_starts?: Record<string, number>; foot_places?: Record<string, Record<string, number>> };
     };
     const starts = world.navigation?.foot_starts ?? {};
