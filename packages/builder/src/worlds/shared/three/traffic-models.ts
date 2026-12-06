@@ -6,7 +6,7 @@ import type { BodyTraffic, RobotBody, SeatedRider } from "./robot-body-render.ts
 import { robotSeatHeight } from "../layout/robot-measures.ts";
 import { walkStepFromDistance } from "../layout/walk-gait.ts";
 import { simpleSleepingRobot } from "./robot-body-sleep.ts";
-import { finishTintedMesh, instanceEnamel } from "./robot-body-geometry.ts";
+import { drawTourGuideFlag, finishTintedMesh, instanceEnamel } from "./robot-body-geometry.ts";
 import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
 import type { TransportKindId, VehicleModel } from "@noopolis/model";
 import { chrome, cream, glass, horse, plank, profile, strip, timber, tyres, wheel, type Pair } from "./vehicle-parts.ts";
@@ -43,6 +43,7 @@ export interface TrafficPose {
   heading?: number | undefined;
   scale?: number | undefined;
   child?: boolean | undefined;
+  guide?: boolean | undefined;
   posture?: string | undefined;
   offstage?: boolean | undefined;
   moving?: boolean | undefined;
@@ -292,20 +293,20 @@ function vehicleOccupants(model: EnclosedVehicleModel, pose: TrafficPose, maxSea
   return ids;
 }
 
-function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware, parked: boolean | undefined, bare = false, open = false): CityMesh {
+function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware, parked: boolean | undefined, bare = false, open = false, guide = false): CityMesh {
   const hasRider = model === "robot" || !!saddles[model];
   // A railcar and an ox wagon are as long as the line they serve.
   const length = model === "tram" || model === "train" || model === "ox-wagon" ? (mode === "tram" ? "/short" : "/long") : "";
   const key = open && isEnclosedVehicle(model) ? model + length + "/open"
     : bare ? model + "/carrier" : hasRider
-      ? [model, hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0, (model === "cart" || model === "bicycle") && !!parked].join("/")
+      ? [model, hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0, (model === "cart" || model === "bicycle") && !!parked, model === "robot" && guide ? "guide" : ""].join("/")
       : model + length;
   let mesh = templates.get(key);
   if (!mesh) {
     const sink = cityMesh();
     const style = { mode, hardware, enamel: instanceEnamel, body: instanceEnamel, parked, bare };
     if (open && isEnclosedVehicle(model)) buildOpenVehicle(model, sink, mode, style.body);
-    else build[model](sink, style);
+    else { build[model](sink, style); if (model === "robot" && guide) drawTourGuideFlag(sink); }
     const radius = .22 + sink.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0);
     mesh = finishTintedMesh(sink, radius);
     templates.set(key, mesh);
@@ -342,7 +343,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     if (mode === "walk") {
       const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
         ? pose.posture : "standing";
-      body = { id: poseId, hardware, posture,
+      body = { id: poseId, hardware, posture, ...(pose.guide && { guide: true }),
         idle: posture !== "standing" || (!pose.moving && !pose.stride) || pose.stage === "waiting" || pose.footFlow === "waiting" };
     }
     else if (saddle && !pose.parked) {
@@ -373,7 +374,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       ink: materialRgb(mode === "drive" ? carColors[hardware.finish] ?? "#e5805e" : robotEnamel(hardware)),
       mesh: body?.posture === "sleeping" ? simpleSleepingRobot(hardware)
         : body?.posture === "seated" ? seatedRobotMesh(hardware)
-          : template(model, mode, hardware, pose.parked, false, open) };
+          : template(model, mode, hardware, pose.parked, false, open, Boolean(pose.guide)) };
     if (body) instance.body = body;
     if (open && isEnclosedVehicle(model)) {
       if (riders?.length) instance.riders = riders;

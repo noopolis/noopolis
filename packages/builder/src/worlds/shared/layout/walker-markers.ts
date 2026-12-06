@@ -11,9 +11,17 @@ export type GroupColorKey = "blue" | "coral" | "green" | "gold";
 export const WALKER_FAR_FULL_PX = 2.5;
 export const WALKER_NEAR_FULL_PX = 5.0;
 
-// Constant screen diameters in CSS pixels (within the 2 to 4 px budget).
+// Constant screen diameters in CSS pixels (2 to 4 px for solo walkers; slightly larger for linked groups).
 export const CROWD_DOT_PX = 3.5;
 export const NAMED_DOT_PX = 4.0;
+export const GROUP_DOT_MAX_PX = 6.2;
+
+/** Constant screen diameter in CSS pixels: linked groups draw slightly bigger than solo walkers. */
+export function groupDotPx(groupSize: number, named: boolean, selected = false): number {
+  const base = named || selected ? NAMED_DOT_PX : CROWD_DOT_PX;
+  if (groupSize <= 1) return base;
+  return Math.min(GROUP_DOT_MAX_PX, Math.round((base + Math.min(2.4, Math.log2(groupSize) * 0.72)) * 10) / 10);
+}
 
 // Floats packed per far-walker dot instance: x, y, z, sizePx, r, g, b, alpha, shape, ring.
 export const DOT_INSTANCE_FLOATS = 10;
@@ -121,17 +129,19 @@ export function writeDotInstance(
   alpha: number,
   named: boolean,
   selected = false,
+  groupSize = 1,
+  guide = false,
 ): number {
   const rgb = GROUP_MARKER_RGB[group];
   out[offset] = x;
   out[offset + 1] = y;
   out[offset + 2] = z;
-  out[offset + 3] = named || selected ? NAMED_DOT_PX : CROWD_DOT_PX;
+  out[offset + 3] = groupDotPx(groupSize, named, selected);
   out[offset + 4] = rgb[0];
   out[offset + 5] = rgb[1];
   out[offset + 6] = rgb[2];
   out[offset + 7] = alpha;
   out[offset + 8] = GROUP_MARKER_SHAPE[group];
-  out[offset + 9] = named || selected ? 1 : 0;
+  out[offset + 9] = named || selected || guide ? 1 : 0;
   return offset + DOT_INSTANCE_FLOATS;
 }

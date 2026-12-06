@@ -14,6 +14,7 @@ export interface RobotBody {
   scale?: number | undefined;
   heading?: number | undefined;
   ink?: readonly number[] | undefined;
+  guide?: boolean | undefined;
   // A vehicle or mount drawn under a rider, without its own robot.
   carrierMesh?: CityMesh | undefined;
 }
@@ -153,8 +154,8 @@ function bodyParts<K>({ body, item, idle, id, at, scale }: Candidate<K>, tick: n
   const ink = body.ink ?? item.ink ?? [];
   const motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick) : null;
   const gaze = motion?.headYaw ? [Math.cos(heading + motion.headYaw), Math.sin(heading + motion.headYaw)] : turn;
-  return detailedRobotParts(body.hardware, body.posture, outfits?.get(id)).map((mesh, i): BodyPart =>
-    ({ mesh, id, at, scale, turn: i ? gaze : turn, step, ink, deformation: motion?.deformation }));
+  return detailedRobotParts(body.hardware, body.posture, outfits?.get(id), Boolean(body.guide)).map((mesh, i): BodyPart =>
+    ({ mesh, id, at, scale, turn: i && i < 5 ? gaze : turn, step, ink, deformation: motion?.deformation }));
 }
 
 // Choose across moving agents and all visible floor sections before asking for any body geometry.

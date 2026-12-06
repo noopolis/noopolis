@@ -63,12 +63,13 @@ function presenceIntervals(
     const trip = trips[i]!;
     const override = aligned?.get(i);
     const depMin = afterStart(override?.departure ?? trip.departure, startMinute);
+    const departParty = override?.party ?? trip.party;
     out.push({
       place,
       fromMin: arrivedMin,
       toMin: depMin,
       departTo: trip.to,
-      ...(override?.party || trip.party ? { departParty: override?.party ?? trip.party } : {}),
+      ...(departParty ? { departParty } : {}),
     });
     place = trip.to;
     arrivedMin = depMin + Math.max(1, trip.minutes);

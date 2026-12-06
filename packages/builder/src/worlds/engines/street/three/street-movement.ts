@@ -36,6 +36,9 @@ export interface PoseFields {
   moving?: boolean | undefined;
   offstage?: boolean | undefined;
   child?: boolean | undefined;
+  group?: string | undefined;
+  guide?: boolean | undefined;
+  groupSize?: number | undefined;
   rideId?: string | undefined;
   vehicleId?: unknown;
   parkingPlace?: unknown;
@@ -184,7 +187,7 @@ export function streetPose(agent: StreetAgent, locate: StreetLocate, router: Str
   if (agent.offstage) return { id: agent.id, offstage: true };
   if (agent.id.includes(".")) {
     const fast = cohortPose(agent, router, scale, cohortDoor, stops, recordedPlaces, stopPoses);
-    if (fast) return fast;
+    if (fast) return { ...fast, ...(agent.group ? { group: agent.group } : {}), ...(agent.guide ? { guide: true } : {}) };
   }
   if (!agent.moving) {
     const place = spot(locate, agent.place, agent.id);
@@ -200,10 +203,13 @@ export function streetPose(agent: StreetAgent, locate: StreetLocate, router: Str
     }
     return { ...a, id: agent.id, child, mode: "walk", scale: Math.min(scale, a.interiorScale ?? scale), moving: false };
   }
-  if (agent.service && agent.stage) return transitPassenger(agent, a, b, router, child, scale, stops, recordedPlaces, stopPoses);
+  if (agent.service && agent.stage) {
+    const ride = transitPassenger(agent, a, b, router, child, scale, stops, recordedPlaces, stopPoses);
+    return { ...ride, ...(agent.group ? { group: agent.group } : {}), ...(agent.guide ? { guide: true } : {}) };
+  }
   // Cohort members walk outdoors along Simfile's observed street pose without indoor desk routing.
   if (agent.physicalWalk && agent.at && !agent.vehicleId && (agent.id.includes(".") || !a.siteId || !b.siteId)) {
-    return observe({ id: agent.id, moving: true, scale, child, stride: 0 }, agent.at);
+    return observe({ id: agent.id, moving: true, scale, child, stride: 0, ...(agent.group ? { group: agent.group } : {}), ...(agent.guide ? { guide: true } : {}) }, agent.at);
   }
   if (a.inside && a.inside.id === b.inside?.id) {
     const course = a.indoor?.(a, b);
@@ -247,6 +253,8 @@ export function streetPose(agent: StreetAgent, locate: StreetLocate, router: Str
   const bay = agent.footStage ? (agent.footStage === "access" ? agent.from : agent.to) : path.driveRange && (distance < path.driveRange.start ? agent.from :
     distance > path.driveRange.end ? agent.to : undefined);
   return { ...step, id: agent.id, moving: true, child, scale: step.scale ?? scale,
+    ...(agent.group ? { group: agent.group } : {}),
+    ...(agent.guide ? { guide: true } : {}),
     ...(agent.vehicleId ? { vehicleId: agent.vehicleId, parkingPlace: bay } : {}) };
 }
 

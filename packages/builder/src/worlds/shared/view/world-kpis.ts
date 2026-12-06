@@ -108,7 +108,9 @@ const fmtWhole = (value: number): string => (wholeNumber ??= new Intl.NumberForm
 
 export function crowdCaption(crowd: CrowdCounts | null): string {
   if (!crowd || crowd.total <= 0) return "";
-  return `Crowd ${fmtWhole(crowd.total)} · ${fmtWhole(crowd.moving)} on the move · ${fmtWhole(crowd.riding)} riding`;
+  const base = `Crowd ${fmtWhole(crowd.total)} · ${fmtWhole(crowd.moving)} on the move · ${fmtWhole(crowd.riding)} riding`;
+  if (crowd.groups === undefined) return base;
+  return `${base} · ${fmtWhole(crowd.groups)} ${crowd.groups === 1 ? "group" : "groups"}`;
 }
 
 function economyCaption(economy: LiveEconomySummary | undefined): { text: string; title: string } | null {

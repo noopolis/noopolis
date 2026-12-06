@@ -27,6 +27,7 @@ import { publicMode } from "../layout/street-transit-world.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { crowdPlaces } from "./street-crowd-places.ts";
+import { applyGroupFormations } from "../layout/street-group-formation.ts";
 import { sceneryTraffic } from "./street-scenery-trains.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 
@@ -259,7 +260,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const nativeRail = [...vehicles.values()].some(body => body.mode !== "bus");
       const visible = outside.filter(p => !p["onboard"] && !(typeof p.vehicleId === "string" && cars.has(p.vehicleId) && (p.mode === "drive" || p.mode === "cart" || p.mode === "cycle")) &&
         !(publicMode(p.mode) && (city.transit?.explicit || managed.has(p.mode) || (p.mode === "rail" && nativeRail))));
-      visibleWalkers = visible.filter(p => !p.mode || p.mode === "walk");
+      visibleWalkers = applyGroupFormations(visible.filter(p => !p.mode || p.mode === "walk"), scale);
       const visibleRides = visible.filter(p => p.mode && p.mode !== "walk");
       const serviceBodies = Array.from(vehicles.values(), (body): TrafficPose => {
         const stops = city.transit?.names.get(body.service);

@@ -142,6 +142,7 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
     delete pane.dataset["crowdTotal"];
     delete pane.dataset["crowdMoving"];
     delete pane.dataset["crowdRiding"];
+    delete pane.dataset["crowdGroups"];
   }
   function set(next: unknown): void {
     frame = normalizeLiveFrame(next);
@@ -162,10 +163,16 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
       if (pane.dataset["crowdTotal"] !== String(crowd.total)) pane.dataset["crowdTotal"] = String(crowd.total);
       if (pane.dataset["crowdMoving"] !== String(crowd.moving)) pane.dataset["crowdMoving"] = String(crowd.moving);
       if (pane.dataset["crowdRiding"] !== String(crowd.riding)) pane.dataset["crowdRiding"] = String(crowd.riding);
+      if (crowd.groups !== undefined) {
+        if (pane.dataset["crowdGroups"] !== String(crowd.groups)) pane.dataset["crowdGroups"] = String(crowd.groups);
+      } else {
+        delete pane.dataset["crowdGroups"];
+      }
     } else {
       delete pane.dataset["crowdTotal"];
       delete pane.dataset["crowdMoving"];
       delete pane.dataset["crowdRiding"];
+      delete pane.dataset["crowdGroups"];
     }
     const summary = liveSummary(frame);
     if (status.textContent !== summary) status.textContent = summary;
