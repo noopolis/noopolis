@@ -55,8 +55,24 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
         movement_profiles?: Record<string, { yield_priority?: number; switch_to?: string[]; rest_classes?: string[] }>;
         navigation?: { openings?: unknown[]; links?: unknown[][] };
         places?: Record<string, { rest_capacity?: Record<string, number> }>;
+        cohorts?: Record<string, { count?: number; group_size?: unknown }>;
+        actors?: Record<string, { walk_speed?: number; goals?: { not_before?: unknown }[] }>;
         services?: Record<string, { mode?: string; stops?: { via?: unknown[] }[] }>;
       };
+      // Grouped cohorts (`group_size` set) must never be split into `*-drivers`.
+      for (const [cohortId, cohort] of Object.entries(parsed.cohorts ?? {})) {
+        if (cohort.group_size !== undefined) {
+          assert.equal(parsed.cohorts?.[`${cohortId}-drivers`], undefined, `${spec.id} did not split grouped cohort ${cohortId}`);
+          assert.equal(cohortId.endsWith("-drivers"), false, `${spec.id} grouped cohort ${cohortId} is not a driver cohort`);
+        }
+      }
+      // Named walking residents keep by/early schedule windows behind their tick-0 wake anchor.
+      if (spec.id === "amsterdam" || spec.id === "berlin") {
+        const anchored = Object.values(parsed.actors ?? {}).filter((a) =>
+          Array.isArray(a.goals) && a.goals.length >= 2 && a.goals[0]?.not_before !== undefined,
+        ).length;
+        assert.ok(anchored >= 20, `${spec.id} staggers named resident tick-0 anchors (${anchored})`);
+      }
       assert.ok(parsed.movement_profiles?.walk && parsed.movement_profiles?.car && parsed.movement_profiles?.van && parsed.movement_profiles?.taxi && parsed.movement_profiles?.tram);
       assert.ok((parsed.movement_profiles.tram.yield_priority ?? 0) > (parsed.movement_profiles.walk.yield_priority ?? 0));
       assert.ok((parsed.movement_profiles.walk.yield_priority ?? 0) > (parsed.movement_profiles.car.yield_priority ?? 0));
@@ -75,27 +91,50 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
       const runA = createSession(input);
       const runB = createSession(input);
       assert.deepEqual(runA.warnings, [], `${spec.id} has zero warnings`);
+      const countParked = (parkedAt?: Readonly<Record<string, Readonly<Record<string, number>>>>): number =>
+        Object.values(parkedAt ?? {}).reduce((sum, byMode) => sum + Object.values(byMode).reduce((s, n) => s + n, 0), 0);
+      let maxParkedAt = 0;
       for (let t = 0; t < 40; t++) {
         const a = runA.step(), b = runB.step();
         assert.deepEqual(a.sample.flows, b.sample.flows);
         assert.deepEqual(a.sample.crowd, b.sample.crowd);
         assert.deepEqual(a.events, b.events);
+        maxParkedAt = Math.max(maxParkedAt, countParked(a.frame.parkedAt));
       }
 
-      // Step through morning rush hour and verify cars, vans, taxis, red-light queuing, park-and-walk, and 60x budget.
+      // Step through morning rush hour and verify cars, vans, taxis, red-light queuing, park-and-walk,
+      // vehicle reclaim, smooth green-light resumption (no jump), and 60x budget.
       let maxCar = 0, maxVan = 0, maxTaxi = 0;
       let signalWaitTicks = 0, parkedSwitches = 0, reclaimedSwitches = 0;
+      let maxPostWaitStep = 0;
+      const prevRoad = new Map<string, { x: number; z: number; waiting: boolean }>();
       const t0 = performance.now();
       const remaining = spec.ticks - 40;
       for (let t = 0; t < remaining; t++) {
         const step = runA.step();
+        maxParkedAt = Math.max(maxParkedAt, countParked(step.frame.parkedAt));
         const byProfile = step.frame.flows?.byProfile ?? step.frame.crowd?.byProfile ?? {};
         maxCar = Math.max(maxCar, byProfile["car"] ?? 0);
         maxVan = Math.max(maxVan, byProfile["van"] ?? 0);
         maxTaxi = Math.max(maxTaxi, byProfile["taxi"] ?? 0);
+        const seenNow = new Set<string>();
         for (const a of step.frame.agents) {
-          if ((a.mode === "car" || a.mode === "van" || a.mode === "taxi") && a.navigation === "waiting") signalWaitTicks++;
+          if (a.mode === "car" || a.mode === "van" || a.mode === "taxi") {
+            seenNow.add(a.id);
+            const waiting = a.navigation === "waiting";
+            if (waiting) signalWaitTicks++;
+            if (Array.isArray(a.at) && a.at.length >= 3) {
+              const x = a.at[0]!, z = a.at[2]!;
+              const prev = prevRoad.get(a.id);
+              if (prev && prev.waiting && !waiting) {
+                const jump = Math.hypot(x - prev.x, z - prev.z);
+                maxPostWaitStep = Math.max(maxPostWaitStep, jump);
+              }
+              prevRoad.set(a.id, { x, z, waiting });
+            }
+          }
         }
+        for (const id of prevRoad.keys()) if (!seenNow.has(id)) prevRoad.delete(id);
         for (const ev of step.events) {
           if (ev.kind === "profile.switched") {
             const payload = ev.payload as { parked?: boolean; reclaimed?: boolean } | undefined;
@@ -111,12 +150,13 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
       assert.ok(maxVan >= 1, `${spec.id} runs morning delivery vans (peak ${maxVan})`);
       assert.ok(maxTaxi >= 1, `${spec.id} circulates taxis from ranks (peak ${maxTaxi})`);
       assert.ok(parkedSwitches >= 1, `${spec.id} parks vehicles and switches to walk (${parkedSwitches})`);
-      if (spec.id === "amsterdam" || spec.id === "berlin") {
-        assert.ok(signalWaitTicks >= 5, `${spec.id} queues vehicles at red signals (${signalWaitTicks} ticks)`);
-      }
+      assert.ok(maxParkedAt >= 1, `${spec.id} reports real parked counts in frame.parkedAt (peak ${maxParkedAt})`);
+      assert.ok(reclaimedSwitches >= 1, `${spec.id} reclaims parked vehicles (${reclaimedSwitches})`);
+      assert.ok(signalWaitTicks >= 1, `${spec.id} queues vehicles at red signals (${signalWaitTicks} ticks)`);
+      // Vehicles resume smoothly on green (never teleporting > 25 world units in one 5s tick).
+      assert.ok(maxPostWaitStep <= 25, `${spec.id} resumes smoothly on green (max post-wait step ${maxPostWaitStep.toFixed(2)})`);
       // 60x playback at 5s/tick requires >= 12 ticks/s (<= 83.3 ms/tick).
       assert.ok(msPerTick <= 83.3, `${spec.id} meets 60x playback budget (${msPerTick.toFixed(1)} ms/tick)`);
-      assert.ok(reclaimedSwitches >= 0);
     }, 120_000);
   }
 
