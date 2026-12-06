@@ -338,13 +338,7 @@ function level(n: number, words: [number, string][]): string {
   return "";
 }
 
-export interface CrowdCounts {
-  readonly total: number;
-  readonly moving: number;
-  readonly riding: number;
-  readonly groups?: number | undefined;
-  readonly driving?: number | undefined;
-}
+export interface CrowdCounts { readonly total: number; readonly moving: number; readonly riding: number; readonly groups?: number | undefined; readonly driving?: number | undefined }
 
 const isCohortId = (id: string): boolean => id.includes(".");
 const DRIVING_PROFILES = new Set(["car", "drive", "van", "taxi"]);
@@ -382,12 +376,7 @@ export function crowdCounts(frame: Pick<NormalizedLiveFrame, "crowd" | "flows" |
     const v = raw as Fields;
     let listedCrowd = 0;
     if (Array.isArray(v.passengers)) {
-      for (const p of v.passengers) {
-        if (typeof p === "string" && isCohortId(p)) {
-          riderIds.add(p);
-          listedCrowd++;
-        }
-      }
+      for (const p of v.passengers) if (typeof p === "string" && isCohortId(p)) { riderIds.add(p); listedCrowd++; }
     }
     const crowdRiders = num(v.crowdRiders) ? Math.max(0, Math.round(v.crowdRiders)) : undefined;
     const riderCount = num(v.riderCount) ? Math.max(0, Math.round(v.riderCount)) : undefined;
@@ -395,9 +384,7 @@ export function crowdCounts(frame: Pick<NormalizedLiveFrame, "crowd" | "flows" |
     if (crowdRiders !== undefined && crowdRiders > listedCrowd) extraRiders += crowdRiders - listedCrowd;
     else if (riderCount !== undefined && riderCount > listedAll) extraRiders += riderCount - listedAll;
   }
-  const groups = crowd.groups !== undefined
-    ? crowd.groups
-    : activeAgentGroups.size > 0 ? activeAgentGroups.size : undefined;
+  const groups = crowd.groups ?? (activeAgentGroups.size > 0 ? activeAgentGroups.size : undefined);
   const byProfile = frame.flows?.byProfile ?? crowd.byProfile;
   const driving = byProfile ? (byProfile.car ?? 0) + (byProfile.van ?? 0) + (byProfile.taxi ?? 0) : recordedDriving;
   const hasTraffic = frame.flows !== undefined || crowd.byProfile !== undefined || recordedDriving > 0;

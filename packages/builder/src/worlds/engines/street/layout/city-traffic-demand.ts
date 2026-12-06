@@ -6,6 +6,7 @@ import type { CityTrafficProfile } from "./city-traffic-config.ts";
 export interface DemandWorld {
   actors?: Record<string, Record<string, unknown>>;
   cohorts?: Record<string, SimCohort>;
+  groups?: Record<string, { members?: string[] }>;
   places?: Record<string, Record<string, unknown>>;
   presence?: Record<string, string>;
   navigation?: {
@@ -89,6 +90,10 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
   // Simfile's opening-aware route-planner graph cache builds once instead of per-speed. Also stagger
   // named residents whose first goal is >= 20 min away over minutes 1..10 (matching main's cohort
   // wake) so tick 0 stays well inside the first-live-tick load budget.
+  const groupedMembers = new Set<string>();
+  for (const group of Object.values(world.groups ?? {})) {
+    for (const member of group.members ?? []) groupedMembers.add(member);
+  }
   const clockMinutes = (v: unknown): number => {
     if (typeof v !== "string") return -1;
     const m = /^(\d{2}):(\d{2})$/u.exec(v);
@@ -105,7 +110,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       delete existing.walk_speed;
       delete existing.speed;
       const goals = existing.goals as { at?: string; not_before?: unknown; by?: unknown; early?: unknown }[] | undefined;
-      if (home && Array.isArray(goals) && goals.length > 0 && goals[0]?.at !== home && goals.every((g) => g.by !== undefined)) {
+      if (!groupedMembers.has(actorId) && home && Array.isArray(goals) && goals.length > 0 && goals[0]?.at !== home && goals.every((g) => g.by !== undefined)) {
         const firstMin = Math.max(clockMinutes(goals[0]?.not_before), clockMinutes(goals[0]?.by) - 30);
         const wakeMin = firstMin >= 20 ? 1 + (wakeIdx++ % 10) : 1;
         const chained = goals.map((g) => {
@@ -144,6 +149,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
   if (goalActors.length > 0 && profile.carShare > 0) {
     const candidates: { id: string; home: string; maxDist: number; parkDist: number }[] = [];
     for (const [id, actor] of goalActors) {
+      if (groupedMembers.has(id) || (typeof actor.profile === "string" && actor.profile !== "walk")) continue;
       const home = world.presence?.[id];
       const homeNode = home ? world.places[home]?.at : undefined;
       if (!home || typeof homeNode !== "number") continue;
@@ -195,7 +201,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
   const carveFromCrowd = (wanted: number): void => {
     if (!existingCohorts.length || wanted <= 0) return;
     let remaining = wanted;
-    const donors = [...existingCohorts].sort(([, a], [, b]) => (b.count ?? 0) - (a.count ?? 0));
+    const donors = [...existingCohorts].filter(([, c]) => !c.group).sort(([, a], [, b]) => (b.count ?? 0) - (a.count ?? 0));
     for (const [, cohort] of donors) {
       if (remaining <= 0) break;
       const available = Math.max(0, (cohort.count ?? 0) - 8);
@@ -212,7 +218,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       if (splitDrivers >= 2) break;
       const count = cohort.count ?? 0;
       const startKey = cohort.start;
-      if (count < 12 || !startKey || !cohort.anchors?.[startKey] || !cohort.goals?.length) continue;
+      if (count < 12 || cohort.group || !startKey || !cohort.anchors?.[startKey] || !cohort.goals?.length) continue;
       const driverCount = Math.max(4, Math.min(Math.floor(count * 0.45), Math.round(count * profile.carShare)));
       if (driverCount >= count) continue;
       const startRaw = cohort.anchors[startKey]!;
