@@ -140,6 +140,8 @@ export interface EventPayload extends FootObservation {
   service?: unknown;
   motion?: number[];
   footPlacement?: unknown;
+  content?: string;
+  value?: unknown;
 }
 export interface SimEvent {
   kind: string;

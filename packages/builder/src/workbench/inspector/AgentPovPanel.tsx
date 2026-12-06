@@ -2,6 +2,7 @@
 // with ONLY the cognitive timeline scrolling independently below.
 import * as React from "react";
 import type { Person, Society } from "@noopolis/model";
+import { FeedText } from "../shared/index.ts";
 import { getAgentPov, subscribeAgentPov, type PovEntry, type PovKind } from "./agent-pov.ts";
 
 type Filter = "all" | "perception" | "thought" | "action" | "tool";
@@ -106,7 +107,9 @@ export function AgentPovPanel({ society, person }: AgentPovPanelProps): React.JS
           {(pov.nearby.length > 0 || pov.tools.length > 0 || pov.repos.length > 0) && (
             <div className="pov-attention">
               {pov.nearby.length > 0 && (
-                <span className="pov-ctx-chip">With {pov.nearby.slice(0, 3).join(", ")}</span>
+                <span className="pov-ctx-chip">
+                  With {pov.nearbyParts?.length ? <FeedText parts={pov.nearbyParts} /> : pov.nearby.slice(0, 3).join(", ")}
+                </span>
               )}
               {pov.tools.map((t) => (
                 <span key={t.name} className="pov-ctx-chip">{t.name}</span>
@@ -149,7 +152,7 @@ export function AgentPovPanel({ society, person }: AgentPovPanelProps): React.JS
                   <span className={kindClass(entry.kind)}>{entry.label}</span>
                   <time className="pov-time">{entry.time}</time>
                 </div>
-                <p className="pov-entry-text">{entry.text}</p>
+                <p className="pov-entry-text"><FeedText parts={entry.parts ?? [entry.text]} /></p>
                 {entry.detail && <code className="pov-entry-detail">{entry.detail}</code>}
               </li>
             ))}

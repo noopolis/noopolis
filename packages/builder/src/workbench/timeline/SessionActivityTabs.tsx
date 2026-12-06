@@ -5,7 +5,7 @@ import type { Person, Society } from "@noopolis/model";
 import type { FrameAgent, LiveWeather, SessionInput } from "../../simulation/live/index.ts";
 import { CopyButton, Icon, SkyDial } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
-import { Portrait } from "../shared/index.ts";
+import { FeedText, Portrait } from "../shared/index.ts";
 import { timeText, weatherText, type FrameReply, type LogLine } from "./live-log.ts";
 import { formatSpeedOption } from "./live-speed.ts";
 import { LiveTransit, LiveVehicles } from "./LiveVehicles.tsx";
@@ -75,28 +75,14 @@ export function SessionFeedTab({ entries, warnings }: SessionFeedTabProps): Reac
         </div>
         {recent.length > 0 ? (
           <ol className="live-log">
-            {recent.map((e, i) => {
-              const clickable = Boolean(e.actorId && e.actorName && e.text.startsWith(e.actorName));
-              return (
-                <li key={`${e.tick}-${i}`}>
-                  <span className="activity-log-time" title={`Tick ${e.tick}`}>
-                    {e.time ?? `T${e.tick}`}
-                  </span>
-                  <p>
-                    {clickable && e.actorId && e.actorName ? (
-                      <>
-                        <button type="button" className="activity-actor-link" data-action="select" data-id={e.actorId}>
-                          {e.actorName}
-                        </button>
-                        {e.text.slice(e.actorName.length)}
-                      </>
-                    ) : (
-                      e.text
-                    )}
-                  </p>
-                </li>
-              );
-            })}
+            {recent.map((e, i) => (
+              <li key={`${e.tick}-${i}`}>
+                <span className="activity-log-time" title={`Tick ${e.tick}`}>
+                  {e.time ?? `T${e.tick}`}
+                </span>
+                <p><FeedText parts={e.parts} /></p>
+              </li>
+            ))}
           </ol>
         ) : (
           <p className="pov-empty" role="status">No session events recorded yet.</p>

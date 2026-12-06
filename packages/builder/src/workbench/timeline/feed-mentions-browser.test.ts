@@ -1,0 +1,162 @@
+// Clicking structured agent and place mentions in the live chronological feed, the agent cognitive
+// stream and the law history (both live and replay) reuses the world's follow and place navigation.
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test, type TestContext } from "vitest";
+import type { Page } from "playwright-core";
+import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
+import { registryDocument, registryWorld } from "../../simulation/catalog/index.ts";
+import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { painted, playToTick } from "../../../scripts/time-driver.ts";
+import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
+
+const options = { skip: !driver, timeout: 90000 };
+const axeSource = readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+
+interface AxeResult { violations: { id: string; impact: string | null; nodes: { target: unknown[] }[] }[] }
+interface AxeGlobal { run(context: string, options: object): Promise<AxeResult> }
+
+async function axeViolations(page: Page, selector: string): Promise<{ id: string; impact: string; nodes: string[] }[]> {
+  await page.evaluate(() => document.fonts.ready);
+  await page.addScriptTag({ content: await axeSource });
+  return page.evaluate(async (scope) => {
+    const axe = (window as Window & { axe?: AxeGlobal }).axe;
+    if (!axe) throw Error("axe-core did not load");
+    const result = await axe.run(scope, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } });
+    return result.violations
+      .filter((v) => v.impact === "serious" || v.impact === "critical")
+      .map((v) => ({ id: v.id, impact: v.impact ?? "", nodes: v.nodes.map((n) => n.target.join(" ")) }));
+  }, selector);
+}
+
+async function openWorld(t: TestContext, project: Society): Promise<Page> {
+  const browser = await launchChrome();
+  t.onTestFinished(() => browser.close());
+  const context = await browser.newContext({
+    viewport: { width: 1360, height: 860 },
+    reducedMotion: "reduce",
+    offline: true,
+    acceptDownloads: true,
+  });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  t.onTestFinished(() => assert.deepEqual(errors, []));
+  await page.clock.install();
+  const url = new URL("../../../dist/offline.html?page=canvas&project=" + project.id + "#world", import.meta.url);
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
+  await page.locator('.orbit-pane[data-world-layer="meshes"]').waitFor();
+  await page.locator('.live-dock[data-live-tick="0"][aria-busy="false"]').waitFor();
+  return page;
+}
+
+async function stepToTick(page: Page, tick: number): Promise<void> {
+  const raw = await page.locator(".live-dock").getAttribute("data-live-step-ms");
+  const stepMs = Math.max(650, Number(raw) || 650);
+  await playToTick(page, tick, stepMs);
+  await page.locator('.live-dock[aria-busy="false"]').waitFor();
+}
+
+test("clicking agent and place mentions in the live feed and POV timeline follows agents and opens places", options, async (t) => {
+  const project = validateSociety(registryWorld("organization/press-shift"));
+  const page = await openWorld(t, project);
+  const pane = page.locator("[data-pane=world] .orbit-pane");
+
+  // Tick 6 has presence.left (Copy desk), presence.arrived (Print works) and room messages.
+  await stepToTick(page, 6);
+
+  await page.getByRole("button", { name: "Show session activity" }).click();
+  const sidebar = page.getByRole("region", { name: "Session activity" });
+  const feed = sidebar.locator(".live-log");
+  await feed.waitFor();
+
+  const agentMention = feed.getByRole("button", { name: "Follow Spool-8" }).first();
+  const placeMention = feed.getByRole("button", { name: "Go to Print works" }).first();
+  await agentMention.waitFor();
+  await placeMention.waitFor();
+
+  // Both mentions have visible underline non-colour cues at rest and pass axe in dark and light themes.
+  assert.match(await agentMention.evaluate((el) => getComputedStyle(el).textDecorationLine), /underline/);
+  assert.match(await placeMention.evaluate((el) => getComputedStyle(el).textDecorationLine), /underline/);
+  assert.deepEqual(await axeViolations(page, ".live-activity-sidebar"), [], "session activity feed passes axe in dark mode");
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+  assert.deepEqual(await axeViolations(page, ".live-activity-sidebar .live-log"), [], "feed mentions pass axe in light mode");
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+
+  // Keyboard activation of an agent mention selects it and engages the existing Following behavior.
+  await agentMention.focus();
+  await page.keyboard.press("Enter");
+  await page.locator('.orbit-pane[data-following="kit"]').waitFor();
+  await page.locator('#inspector[data-entity="kit"]').waitFor();
+  const followBanner = page.getByRole("button", { name: "Following Spool-8", exact: true });
+  await followBanner.waitFor();
+  assert.equal(await followBanner.getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#inspector").getByRole("button", { name: "Stop following Spool-8", exact: true }).getAttribute("aria-pressed"), "true");
+
+  // Clicking a place mention in the feed clears follow, flies to the place and opens its panel.
+  await page.getByRole("button", { name: "Show session activity" }).click();
+  await feed.getByRole("button", { name: "Go to Print works" }).first().click();
+  await page.locator('.orbit-pane[data-city-scope="press"]').waitFor();
+  await page.locator('#inspector[data-entity="press"]').waitFor();
+  await painted(page);
+  assert.equal(await pane.getAttribute("data-following"), null);
+  await pane.locator(".orbit-path").getByText("Print works", { exact: true }).waitFor();
+
+  // Clicking a place mention inside the Inspector Live POV timeline navigates to that place too.
+  await page.getByRole("button", { name: "Show session activity" }).click();
+  await feed.getByRole("button", { name: "Follow Pica-4" }).first().click();
+  await page.locator('.orbit-pane[data-following="mara"]').waitFor();
+  await page.locator('#inspector[data-entity="mara"]').waitFor();
+  await page.locator("#inspector").getByRole("button", { name: "Live", exact: true }).click();
+  const povTimeline = page.getByRole("list", { name: "Agent cognitive stream" });
+  await povTimeline.getByRole("button", { name: "Go to Copy desk" }).first().click();
+  await page.locator('.orbit-pane[data-city-scope="desk"]').waitFor();
+  await page.locator('#inspector[data-entity="desk"]').waitFor();
+  assert.equal(await pane.getAttribute("data-following"), null);
+});
+
+test("clicking an agent mention in law history works during recorded session replay", options, async (t) => {
+  const rome = validateSociety(registryDocument("society/roman-empire"));
+  assert.ok(rome.civics);
+  rome.civics.agenda = [{
+    kind: "enact",
+    id: "enact-water-fountains",
+    tick: 2,
+    by: "toga-08",
+    rule: {
+      id: "water-fountains",
+      title: "Water for the fountains",
+      attributes: [],
+      deontic: "must-not",
+      aim: "draw water from the aqueducts for private baths",
+      conditions: "",
+      orElse: "a fine of a hundred denarii",
+    },
+  }];
+  const page = await openWorld(t, rome);
+
+  await stepToTick(page, 3);
+
+  const dir = await mkdtemp(path.join(tmpdir(), "noopolis-feed-replay-"));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  await page.getByRole("button", { name: "Show session activity" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download session" }).click();
+  const file = path.join(dir, "rome-session.jsonl");
+  await (await download).saveAs(file);
+
+  await page.getByRole("button", { name: "Show law history" }).click();
+  const lawRegion = page.getByRole("region", { name: "Law history" });
+  await lawRegion.getByLabel("Recorded session file").setInputFiles(file);
+  await lawRegion.getByLabel("Replay tick").fill("2");
+  const lawHistory = lawRegion.getByRole("list", { name: "Law history" });
+  assert.deepEqual(await axeViolations(page, ".law-history"), [], "law history replay mentions pass axe");
+  await lawHistory.getByRole("button", { name: "Follow TOGA-08" }).click();
+
+  await page.locator('.orbit-pane[data-following="toga-08"]').waitFor();
+  await page.locator('#inspector[data-entity="toga-08"]').waitFor();
+  await page.getByRole("button", { name: "Following TOGA-08", exact: true }).waitFor();
+});
