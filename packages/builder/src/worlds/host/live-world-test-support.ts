@@ -30,11 +30,10 @@ export const harness = `
 import "../../../styles/main.css";
 import { renderWorldPane } from "../../workbench/world-pane/index.ts";
 import {mountScene} from "../manifest.ts";
-import {loadStreetData} from "../contract/index.ts";
 import { initialView } from "../../workbench/shared/index.ts";
 import {drawIcons} from "../../ui/index.ts";
 import {canalMetropolis,canalWard} from "../../simulation/catalog/canal-ward.ts";
-import {romeSociety} from "../../simulation/catalog/rome-society.ts";
+import roman from "../../../../registry/societies/roman-empire/project.json";
 import {summitWorld} from "../../simulation/summit/summit-worlds.ts";
 
 const designs = {
@@ -47,14 +46,13 @@ const designs = {
     design.people[0].teamIds.push("home-amber");
     return { ...design, sceneRenderer: "metropolis" };
   },
-  "roman-empire": () => romeSociety(),
+  "roman-empire": () => structuredClone(roman.society),
   building: () => ({ ...canalWard(3), sceneRenderer: "building" }),
   summit: () => summitWorld("G7"),
   hierarchy: () => ({ ...canalWard(3), sceneRenderer: "hierarchy" }),
 };
-window.mountWorld = async (kind) => {
+window.mountWorld = (kind) => {
   const project = designs[kind](), ui = initialView(project);
-  await loadStreetData(project);
   const panel = document.querySelector("[data-pane=world]");
   renderWorldPane(panel, project, ui.focus);
   drawIcons(panel);

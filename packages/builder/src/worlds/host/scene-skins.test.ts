@@ -1,7 +1,6 @@
 import { skins } from "../contract/skins.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { romanRegionalFixture } from "../engines/street/layout/roman-regional-test-fixture.ts";
 import { blankProject, projectFromTemplate, reusableProjects, captureTemplate, placeTemplate, registryWorld } from "../../simulation/catalog/index.ts";
 import {
   resolvedArtSet, resolvedSkin, sceneBranch, sceneKind, sceneLayout, setSkin, teamFields, validTrip, validateSociety, type Society, type Team,
@@ -19,7 +18,7 @@ function found<T>(item: T | null | undefined): T {
 }
 
 test("each city's skin and layout survive ZIP export and reuse; its looks come from its skin alone", async () => {
-  const world = romanRegionalFixture();
+  const world = registryWorld("society/roman-empire");
   const rome = found(world.teams.find(t => t.id === "rome"));
   const ostia = found(world.teams.find(t => t.id === "ostia"));
   const axes = (s: Society, id: string): string[] => {

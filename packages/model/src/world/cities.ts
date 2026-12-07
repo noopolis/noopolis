@@ -48,7 +48,7 @@ const typologyWhen = z.strictObject({
   uses: z.array(z.string().min(1)).optional(),
   districts: z.array(slug).optional(),
 });
-export const homePrograms = ["narrow-house", "flats", "palazzo", "tower-house", "row-house", "palazzina", "domus", "insula"] as const;
+export const homePrograms = ["narrow-house", "flats", "palazzo", "tower-house", "row-house", "palazzina", "atrium-domus", "insula"] as const;
 export const roofStyles = ["flat", "gabled", "hipped", "berliner-dach", "mansard"] as const;
 export type RoofStyle = typeof roofStyles[number];
 export const typologySchema = z.strictObject({
@@ -92,7 +92,7 @@ const streetscapeSchema = z.strictObject({
   // Extra geographic boxes [southLat, westLon, northLat, eastLon] where overhead cables are buried.
   buriedCableBoxes: z.array(box).optional(),
   // Architectural dressing preset and culling margins for rooftop clutter and projecting signs.
-  buildingDressing: z.enum(["zakkyo"]).optional(),
+  buildingDressing: z.enum(["zakkyo", "classical-masonry"]).optional(),
   rooftopHeadroom: z.number().min(0).optional(),
   overhangPad: z.number().min(0).optional(),
   // Use modern curtain-wall / punched glazing on towers and commercial mid-rises instead of mullions.
@@ -105,9 +105,52 @@ const streetscapeSchema = z.strictObject({
   lanternAlleys: z.boolean().optional(),
   guardrails: z.boolean().optional(),
   bicycleClusters: z.boolean().optional(),
+  noRoadPaint: z.boolean().optional(),
   viaductShops: z.array(viaductShopSchema).optional(),
 });
 export type CityStreetscape = z.infer<typeof streetscapeSchema>;
+
+const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i, "Use a #rrggbb hex colour.");
+const hexList = z.array(hexColor).min(1);
+const cityGroundPaletteSchema = z.strictObject({
+  land: hexColor,
+  water: hexColor,
+  quayShadow: hexColor,
+  coping: hexColor,
+  cover: z.strictObject({
+    square: hexColor, parking: hexColor, grass: hexColor, garden: hexColor, trees: hexColor,
+    flowerbed: hexColor, playground: hexColor, pitch: hexColor, platform: hexColor, pier: hexColor,
+    bridge: hexColor, construction: hexColor,
+  }),
+  sidewalk: hexColor, kerb: hexColor, footway: hexColor, parkPath: hexColor, steps: hexColor, cycle: hexColor,
+  clinker: hexColor, service: hexColor, pedestrian: hexColor, asphalt: hexColor, busway: hexColor, deck: hexColor,
+  tramBed: hexColor, ballast: hexColor, pit: hexColor, paint: hexColor,
+});
+const cityDetailPaletteSchema = z.strictObject({
+  style: z.enum(["amsterdam", "tokyo", "classical"]),
+  bollard: hexColor, bollardCap: hexColor, wood: hexColor, iron: hexColor, bin: hexColor, binLid: hexColor,
+  hoop: hexColor, signalPole: hexColor, signalHead: hexColor, fence: hexColor, railing: hexColor,
+  wall: hexColor, wallCap: hexColor, kerb: hexColor, kerbFace: hexColor, coping: hexColor,
+  quayWall: hexColor, quayBollards: z.boolean(), platform: hexColor, platformSide: hexColor, tactile: hexColor,
+});
+const cityPaletteSchema = z.strictObject({
+  ground: cityGroundPaletteSchema,
+  parapet: hexColor,
+  trunk: hexColor,
+  trees: hexList,
+  cypress: hexList.optional(),
+  treeStyle: z.enum(["broad", "mediterranean"]).optional(),
+  walls: z.strictObject({
+    brick: hexList, plaster: hexList, stone: hexList, marble: hexList, ruin: hexList, trim: hexColor,
+  }),
+  roofs: z.strictObject({
+    pitched: hexList, flat: hexList, lowPitch: z.boolean().optional(), pitchAreaLimit: z.number().positive().optional(),
+  }),
+  lampStyle: z.enum(["torch"]).optional(),
+  crossingStyle: z.enum(["zebra", "stepping-stones"]).optional(),
+  detail: cityDetailPaletteSchema,
+});
+export type CityPaletteConfig = z.infer<typeof cityPaletteSchema>;
 
 const streetLightSchema = z.strictObject({
   excludeDistricts: z.array(slug).optional(),
@@ -135,7 +178,7 @@ export const cityDefinitionSchema = z.strictObject({
   skin: slug,
   behavior: slug,
   climate: slug,
-  historical: z.boolean().optional(),
+  era: z.enum(["ancient", "modern"]).optional(),
   timeZone: ianaTimeZone.optional(),
   map: z.strictObject({
     origin: latLon,
@@ -155,6 +198,7 @@ export const cityDefinitionSchema = z.strictObject({
   typologies: z.array(typologySchema),
   roofs: roofsSchema.optional(),
   streetscape: streetscapeSchema.optional(),
+  palette: cityPaletteSchema.optional(),
   landmarks: z.record(slug, z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, "Name a builder as city/name.")),
   transport: z.strictObject({
     tram: z.boolean(),

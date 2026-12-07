@@ -2,6 +2,7 @@
 // humidity, wind) drive the generator directly; the diurnal range and the model rates are calibrated so a simulated
 // climate reproduces the observed daily range, rain days, totals, rain hours and fog days.
 // docs/weather.md cites every observed figure and describes the calibration.
+import dataClimatePresets from "./climate-presets.json" with { type: "json" };
 
 export type Monthly = readonly [number, number, number, number, number, number, number, number, number, number, number, number];
 
@@ -141,28 +142,23 @@ export const tokyoClimate: ClimatePreset = {
   anomaly: 2.8,
 };
 
-// Rome: WMO Roma Ciampino (station 16239) 1991-2020 normals.
-// Hot dry Mediterranean summers (31 C July-Aug highs, ~20-30 mm/mo), mild wet late autumn (108 mm Nov),
-// gentle Tyrrhenian sea breeze (2.1-3.1 m/s) and infrequent winter valley fog.
-export const romeClimate: ClimatePreset = {
-  id: "rome", name: "Rome",
-  temperature: [7.7, 8.2, 10.8, 13.7, 17.9, 22.4, 25.1, 25.7, 21.3, 17.3, 12.7, 8.7],
-  range: [6.4, 7.2, 7.5, 7.8, 8.3, 8.8, 9.2, 9.2, 8.3, 7.4, 6.4, 6.1],
-  humidity: [76.0, 74.0, 72.0, 72.0, 70.0, 66.0, 62.0, 63.0, 69.0, 74.0, 77.0, 77.0],
-  wind: [2.7, 2.9, 3.0, 2.9, 2.8, 2.7, 2.7, 2.5, 2.4, 2.3, 2.6, 2.7],
-  fronts: [0.135, 0.135, 0.12, 0.125, 0.095, 0.05, 0.025, 0.035, 0.095, 0.145, 0.185, 0.175],
-  frontHours: [5.0, 5.0, 4.8, 4.6, 4.4, 3.8, 3.2, 3.4, 4.4, 5.2, 5.6, 5.4],
-  frontRate: [2.2, 2.3, 2.3, 2.6, 2.9, 3.2, 3.8, 4.5, 4.0, 3.8, 3.6, 2.8],
-  cells: [0.5, 0.5, 0.58, 0.72, 0.78, 0.55, 0.35, 0.45, 0.85, 1.05, 0.95, 0.65],
-  cellRate: [4.8, 5.2, 6.0, 7.8, 10.5, 14.0, 17.5, 19.5, 16.5, 13.5, 9.5, 6.0],
-  convection: [0.0, 0.0, 0.003, 0.008, 0.014, 0.015, 0.012, 0.016, 0.015, 0.01, 0.004, 0.0],
-  drizzle: [0.09, 0.08, 0.07, 0.07, 0.05, 0.03, 0.02, 0.02, 0.05, 0.08, 0.11, 0.10],
-  fog: [0.06, 0.05, 0.025, 0.01, 0.005, 0.002, 0.001, 0.002, 0.01, 0.03, 0.06, 0.065],
-  prevailing: 235, veer: [0, -15, -35, 45],
-  anomaly: 2.5,
-};
+const toMonthly = (arr: readonly number[]): Monthly => [
+  arr[0] ?? 0, arr[1] ?? 0, arr[2] ?? 0, arr[3] ?? 0, arr[4] ?? 0, arr[5] ?? 0,
+  arr[6] ?? 0, arr[7] ?? 0, arr[8] ?? 0, arr[9] ?? 0, arr[10] ?? 0, arr[11] ?? 0,
+];
+const toVeer = (arr: readonly number[]): readonly [number, number, number, number] => [arr[0] ?? 0, arr[1] ?? 0, arr[2] ?? 0, arr[3] ?? 0];
+const extraClimatePresets: readonly ClimatePreset[] = dataClimatePresets.map((p) => ({
+  id: p.id, name: p.name,
+  temperature: toMonthly(p.temperature), range: toMonthly(p.range), humidity: toMonthly(p.humidity), wind: toMonthly(p.wind),
+  fronts: toMonthly(p.fronts), frontHours: toMonthly(p.frontHours), frontRate: toMonthly(p.frontRate),
+  cells: toMonthly(p.cells), cellRate: toMonthly(p.cellRate), convection: toMonthly(p.convection),
+  drizzle: toMonthly(p.drizzle), fog: toMonthly(p.fog),
+  prevailing: p.prevailing, veer: toVeer(p.veer), anomaly: p.anomaly,
+}));
 
-export const climatePresets: readonly ClimatePreset[] = [temperateClimate, amsterdamClimate, florenceClimate, parisClimate, berlinClimate, tokyoClimate, romeClimate];
+export const climatePresets: readonly ClimatePreset[] = [
+  temperateClimate, amsterdamClimate, florenceClimate, parisClimate, berlinClimate, tokyoClimate, ...extraClimatePresets,
+];
 export const climatePreset = (id: string | undefined): ClimatePreset | undefined => climatePresets.find(p => p.id === id);
 
 // Mid-month day of year (0 = 1 January) for each month.

@@ -1,0 +1,14 @@
+{
+  "kind": "layout",
+  "slug": "rome",
+  "name": "Imperial Rome (AD 320)",
+  "description": "The real topography of Imperial Rome under Constantine (AD 320): seven hills above the Forum, Circus Maximus and Colosseum valleys, basalt streets, 16 landmarks, courtyard domus and multi-storey brick insulae.",
+  "version": "0.1.0",
+  "order": 35,
+  "tags": [
+    "street",
+    "historical",
+    "map"
+  ],
+  "engine": "street"
+}

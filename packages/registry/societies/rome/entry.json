@@ -1,0 +1,19 @@
+{
+  "kind": "society",
+  "slug": "rome",
+  "name": "Imperial Rome (AD 320)",
+  "description": "48 named citizens in 16 households across the Forum Romanum, Subura, Colosseum and Palatine under Constantine. Follow dawn salutatio, courts, markets, baths and nocturnal grain carts.",
+  "version": "0.1.0",
+  "order": 28,
+  "tags": [
+    "city",
+    "historical"
+  ],
+  "skin": "skin/rome",
+  "layout": "layout/rome",
+  "behavior": "behavior/historical-rome",
+  "population": "population/imperial-rome",
+  "world": {
+    "generator": "rome"
+  }
+}

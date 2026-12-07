@@ -166,9 +166,56 @@ export function romanHouseRooms(rooms: readonly PlanRoom[]): PlanRoom[] {
 
 interface HouseRoom { label: string; station?: string; x?: number; z?: number; beds?: Bed[] }
 
+const GENERIC_HOUSE_ROOMS = new Set(["", "living room", "kitchen", "bathroom", "bath", "front room", "back room"]);
+const authoredName = (room: PlanRoom): string | undefined => {
+  const trimmed = room.name?.trim() ?? "";
+  return trimmed && !GENERIC_HOUSE_ROOMS.has(trimmed.toLowerCase()) ? trimmed : undefined;
+};
+
+function atriumImpluvium(m: MeshSink, x: number, z: number): void {
+  // Travertine impluvium rim and shallow rainwater basin flanked by a household lararium altar.
+  m.box(x, .15, z + .1, 2.05, .22, 1.55, "#d6cab2");
+  m.box(x, .24, z + .1, 1.65, .1, 1.15, "#5c7a7c");
+  m.box(x - 1.35, .15, z - .72, .56, .95, .44, "#dfd5c0");
+  m.box(x - 1.35, 1.1, z - .72, .64, .1, .5, "#c68a54");
+  vessel(m, x + 1.28, .15, z + .45, [[0, .2], [.34, .32]], "#bd975f", linen);
+}
+
+function tricliniumCouches(m: MeshSink, x: number, z: number): void {
+  // Three dining lecti arranged in a U around a low marble mensa table.
+  m.box(x, .15, z + .05, 1.0, .44, .88, "#dfd5c0");
+  m.box(x, .59, z + .05, 1.06, .08, .94, "#eee6d8");
+  for (const [cx, cz, w, d] of [[x, z - .88, 1.85, .64], [x - 1.18, z + .1, .64, 1.65], [x + 1.18, z + .1, .64, 1.65]] as const) {
+    m.box(cx, .15, cz, w, .36, d, wood);
+    m.box(cx, .51, cz, w - .08, .14, d - .08, "#9c483d");
+  }
+  vessel(m, x + .22, .67, z + .05, [[0, .09], [.2, .14]], "#b97f4d", "#88683d");
+}
+
+function tablinumStudy(m: MeshSink, x: number, z: number): void {
+  // Senatorial marble reception desk, scroll chest (capsa) and curule seat.
+  m.box(x, .15, z + .15, 1.75, .74, .76, "#dfd5c0");
+  m.box(x, .89, z + .15, 1.82, .08, .82, "#eee6d8");
+  m.box(x - .55, .97, z + .15, .42, .09, .24, linen);
+  m.box(x + 1.18, .15, z + .38, .54, .46, .48, wood);
+  m.box(x, .15, z - .58, .56, .46, .48, timber);
+}
+
 export function romanHouseRoom(m: MeshSink, room: PlanRoom, x: number, z: number): HouseRoom {
+  const custom = authoredName(room);
+  const key = custom?.toLowerCase() ?? "";
   switch (room.type) {
     case "living":
+      if (key === "atrium") { atriumImpluvium(m, x, z); return { label: custom!, z: -.68 }; }
+      if (key === "triclinium") { tricliniumCouches(m, x, z); return { label: custom!, z: .95 }; }
+      if (key === "tablinum") { tablinumStudy(m, x, z); return { label: custom!, z: -.62 }; }
+      if (custom) {
+        // Peristylium, Exedra, Cenaculum, Vestibulum: Roman table, bench and storage vessel with the authored name.
+        m.box(x, .15, z + .12, 1.35, .64, .72, wood);
+        m.box(x - 1.05, .15, z + .2, .48, .42, .95, "#d6cab2");
+        vessel(m, x + 1.05, .15, z + .3, [[0, .2], [.33, .3]], "#bd975f", linen);
+        return { label: custom, z: -.48 };
+      }
       loom(m, x, z + .08);
       vessel(m, x + 1.03, .14, z + .3, [[0,.22],[.33,.34]], "#bd975f", linen);
       return { label: "Weaving room", station: "Upright loom", z: -.46 };
@@ -176,11 +223,11 @@ export function romanHouseRoom(m: MeshSink, room: PlanRoom, x: number, z: number
       hearth(m, x - 1.28, z + 1.02);
       mill(m, x, z);
       jar(m, x + 1.2, z + .85);
-      return { label: "Hearth and hand mill", station: "Hand mill", z: -.53 };
+      return custom ? { label: custom, station: "Hearth", z: -.53 } : { label: "Hearth and hand mill", station: "Hand mill", z: -.53 };
     case "bath":
       vessel(m, x, .14, z, [[0,.36],[.53,.32],[.65,.72],[.88,.69]], "#d3be9f", "#8ca9a3");
       jar(m, x + 1.07, z + .23, .86);
-      return { label: "Washroom" };
+      return { label: custom ?? "Washroom" };
     case "bedroom": {
       const cx = x - .66, width = (room.sleepers ?? room.people).length > 1 ? 2.08 : 1.43;
       for (const side of [-1,1]) m.box(cx, .15, z + side * .81, width + .02, .32, .14, timber);

@@ -1,0 +1,177 @@
+{
+  "kind": "skin",
+  "slug": "rome",
+  "name": "Imperial Rome (AD 320)",
+  "description": "Warm opus latericium brick, Tiburtine travertine, marble porticoes, basalt selce streets, Mediterranean stone pines and bronze street braziers.",
+  "version": "0.1.0",
+  "order": 48,
+  "tags": [
+    "street",
+    "historical"
+  ],
+  "look": {
+    "engine": "street",
+    "artSet": "roman"
+  },
+  "picker": {
+    "tab": "Rome",
+    "icon": "compass"
+  },
+  "preview": "society/rome",
+  "vocabulary": {
+    "district": "regio",
+    "car": "cart",
+    "bicycle": "horse",
+    "textiles": "fullery"
+  },
+  "transport": {
+    "walk": {
+      "name": "Walk"
+    },
+    "horse": {
+      "name": "Horse",
+      "model": "horse"
+    },
+    "cart": {
+      "name": "Cart",
+      "model": "cart"
+    },
+    "boat": {
+      "name": "Tiber barge",
+      "model": "sailboat"
+    },
+    "bicycle": {
+      "name": "Horse",
+      "model": "horse"
+    },
+    "car": {
+      "name": "Cart",
+      "model": "cart"
+    },
+    "bus": {
+      "name": "Carriage",
+      "model": "carriage"
+    },
+    "tram": {
+      "name": "Ox wagon",
+      "model": "ox-wagon"
+    },
+    "train": {
+      "name": "Ox wagon",
+      "model": "ox-wagon"
+    }
+  },
+  "networks": {
+    "road": {
+      "surface": "stone-paving"
+    },
+    "foot": {
+      "surface": "packed-earth"
+    },
+    "rail": {
+      "drawAs": "road",
+      "surface": "cart-ruts"
+    }
+  },
+  "furniture": {
+    "lamp": "torch",
+    "stop": "milestone",
+    "station": "portico",
+    "crossing": "stepping-stones"
+  },
+  "places": {
+    "city-hall": {
+      "name": "Curia",
+      "model": "curia"
+    },
+    "courthouse": {
+      "name": "Basilica",
+      "model": "basilica"
+    },
+    "police-station": {
+      "name": "Statio cohortis",
+      "model": "statio-urbana"
+    },
+    "fire-station": {
+      "name": "Vigiles station",
+      "model": "vigiles-station"
+    },
+    "hospital": {
+      "name": "Valetudinarium",
+      "model": "valetudinarium"
+    },
+    "post-office": {
+      "name": "Statio cursus",
+      "model": "cursus-statio"
+    },
+    "temple": {
+      "name": "Templum",
+      "model": "pediment-temple"
+    },
+    "theater": {
+      "name": "Theatrum",
+      "model": "theatrum"
+    },
+    "stadium": {
+      "name": "Amphitheatrum",
+      "model": "amphitheatrum"
+    },
+    "baths": {
+      "name": "Thermae",
+      "model": "thermae"
+    },
+    "bank": {
+      "name": "Argentaria",
+      "model": "argentaria"
+    },
+    "museum": {
+      "name": "Pinacotheca",
+      "model": "pinacotheca"
+    },
+    "library": {
+      "name": "Bibliotheca",
+      "model": "bibliotheca"
+    },
+    "archive": {
+      "name": "Tabularium",
+      "model": "tabularium"
+    },
+    "plaza": {
+      "name": "Forum",
+      "model": "forum"
+    }
+  },
+  "characters": {
+    "roles": {
+      "civilian": {
+        "outfit": "tunic"
+      },
+      "police": {
+        "outfit": "vigiles-kit"
+      },
+      "government": {
+        "outfit": "toga-praetexta"
+      },
+      "judge": {
+        "outfit": "magistrate-toga"
+      }
+    },
+    "places": {
+      "city-hall": "toga-praetexta",
+      "courthouse": "magistrate-toga",
+      "police-station": "vigiles-kit",
+      "fire-station": "vigiles-kit",
+      "temple": "toga",
+      "archive": "toga",
+      "bank": "toga",
+      "baths": "worker-cloak",
+      "stadium": "worker-cloak"
+    },
+    "variety": [
+      "stola-palla",
+      "worker-cloak",
+      "toga",
+      "tunic"
+    ]
+  }
+}

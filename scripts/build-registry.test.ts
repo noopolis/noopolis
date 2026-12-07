@@ -52,16 +52,16 @@ test("every entry creates a valid project drawn in the skin and laid out on the 
 test("skin entries join the model's skin rules in registry order", async () => {
   const catalog = registrySkinCatalog(JSON.parse(await registryJson()));
   assert.deepEqual(catalog.all.map((skin) => skin.id),
-    ["mind", "summit", "city", "amsterdam", "berlin", "florence", "paris", "tokyo", "metropolis", "roman-empire", "building", "hierarchy"]);
+    ["mind", "summit", "city", "amsterdam", "berlin", "florence", "paris", "tokyo", "metropolis", "rome", "roman-empire", "building", "hierarchy"]);
   assert.equal(catalog.get("roman-empire")?.vocabulary.car, "cart");
   assert.equal(catalog.get("city")?.transport.bus?.name, "Bus");
 });
 
 test("layout and blueprint entries join the model's rules: every street layout, every world preset", async () => {
   const index: unknown = JSON.parse(await registryJson());
-  assert.deepEqual(registryLayoutCatalog(index).forEngine("street").map((layout) => layout.id), ["city", "amsterdam", "berlin", "tokyo", "florence", "paris", "metropolis", "roman-empire"]);
+  assert.deepEqual(registryLayoutCatalog(index).forEngine("street").map((layout) => layout.id), ["city", "amsterdam", "berlin", "tokyo", "florence", "paris", "metropolis", "rome", "roman-empire"]);
   const blueprints = registryBlueprintCatalog(index);
-  assert.deepEqual(blueprints.all.map((blueprint) => blueprint.id), ["city", "amsterdam", "florence", "paris", "berlin", "tokyo", "metropolis", "roman-empire"]);
+  assert.deepEqual(blueprints.all.map((blueprint) => blueprint.id), ["city", "amsterdam", "florence", "paris", "berlin", "tokyo", "rome", "metropolis", "roman-empire"]);
   assert.deepEqual([blueprints.get("amsterdam")?.layout, blueprints.get("amsterdam")?.skin], ["amsterdam", "amsterdam"]);
 });
 

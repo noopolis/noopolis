@@ -6,7 +6,7 @@ import { behaviorRefSchema } from "../behavior/behavior.ts";
 import { rendererRegistry } from "../skins/renderers.ts";
 import type { District, GraphNode, Society, Team } from "../project/schema.ts";
 import { blueprintRegistry } from "./blueprints.ts";
-import { engineLayouts, knownLayout, layoutEngine } from "./layouts.ts";
+import { engineLayouts, knownLayout, layoutEngine, layoutRegistry } from "./layouts.ts";
 
 type AxisNode = Society | Team;
 export type WorldAxis = "layout" | "skin" | "behavior";
@@ -180,14 +180,12 @@ const isFamily = (value: unknown): value is LayoutFamily => layoutFamilies.some(
  */
 export function layoutFamily(project: Society, node: GraphNode = project): LayoutFamily {
   for (const group of lineage(project, node)) {
-    const own = ownLayout(project, group);
-    if (own === "amsterdam") return "amsterdam";
-    if (own === "roman-empire") return "roman";
-    if (own === "city" || own === "building") return "modern";
+    const family = layoutRegistry.get(ownLayout(project, group))?.family;
+    if (family) return family;
   }
   const rootLayout = ownLayout(project, project) ?? resolvedLayout(project, project);
-  if (rootLayout === "amsterdam") return "amsterdam";
-  if (rootLayout === "roman-empire") return "roman";
+  const rootFamily = layoutRegistry.get(rootLayout)?.family;
+  if (rootFamily) return rootFamily;
   const carried: unknown = project["layoutFamily"];
   return isFamily(carried) ? carried : "modern";
 }

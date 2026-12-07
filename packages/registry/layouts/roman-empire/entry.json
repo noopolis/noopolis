@@ -1,14 +1,13 @@
 {
   "kind": "layout",
   "slug": "roman-empire",
-  "name": "Imperial Rome (AD 320)",
-  "description": "Archaeological reconstruction of Imperial Rome in AD 320 under Constantine: Forum Romanum, Imperial Fora, Palatine, Colosseum, Circus Maximus, Capitoline, Subura insulae, Arcus Neroniani aqueduct and Tiber bridges.",
-  "version": "0.2.0",
+  "name": "Roman Empire",
+  "description": "Walled settlements on a regional road network across provinces, coasts and terrain.",
+  "version": "0.1.0",
   "order": 40,
   "tags": [
     "street",
-    "historical",
-    "map"
+    "regional"
   ],
   "engine": "street"
 }
