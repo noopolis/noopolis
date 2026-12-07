@@ -22,13 +22,15 @@ const TENJI = rgb("#f2c900");
 const STRIPE = 0.2, STRIPE_STEP = 0.4, KERB_CLEAR = 0.12, MOUTH_CLEAR = 0.15, STOP_CLEAR = 0.34, STOP_WIDTH = 0.08;
 
 /** Where a crossing stands: its middle, the way's direction there, the carriageway's half-width and paint height,
- *  whether the way is one-way (along `along`), and the junction arm it was moved to, if any. */
+ *  whether the way is one-way (along `along`), how far its stripes reach along the road, and the junction arm it was
+ *  moved to, if any. */
 export interface CrossingFrame {
   centre: Point2;
   along: Point2;
   half: number;
   paint: number;
   oneway: boolean;
+  halfLen: number;
   arm?: { core: JunctionCore; index: number };
 }
 
@@ -51,27 +53,33 @@ function onArm(core: JunctionCore, index: number, distance: number): { at: Point
   return { at: [core.at[0] + hx * distance, core.at[1] + hz * distance], arm, along: arm.forward ? [hx, hz] : [-hx, -hz] };
 }
 
-/** Where the crossing mapped at a point is drawn, or null where no carriageway is near or no room is left on its arm. */
+/** Where the crossing mapped at a point is drawn, or null where no carriageway is near or no room is left on its arm:
+ *  a crossing reaching into a junction moves out along its arm to just past the mouth, its stripes shortened to fit
+ *  before the next junction. */
 export function crossingFrame(index: DetailIndex, at: Point2, halfLen: number): CrossingFrame | null {
   const road = index.nearestRoad(at[0], at[1], 2.2);
   if (!road) return null;
   const profile = wayProfile(index.ways[road.line]!), cores = index.junctionCores;
-  const frame: CrossingFrame = { centre: road.foot, along: road.along, half: profile.half, paint: profile.paint, oneway: profile.oneway };
+  const frame: CrossingFrame = { centre: road.foot, along: road.along, half: profile.half, paint: profile.paint, oneway: profile.oneway, halfLen };
   // Room for the stop bars a crossing may carry beyond its stripes.
-  const reach = halfLen + STOP_CLEAR + STOP_WIDTH;
-  const touched = corners(frame, reach).map(([x, z]) => cores.coreAt(x, z)).find((core) => !!core);
+  const touched = corners({ ...frame, halfLen: halfLen + STOP_CLEAR + STOP_WIDTH }).map(([x, z]) => cores.coreAt(x, z)).find((core) => !!core);
   if (!touched) return frame;
-  const k = armToward(touched, road.foot, road.along), distance = touched.mouths[k]! + MOUTH_CLEAR + halfLen;
-  const { at: centre, arm, along } = onArm(touched, k, distance);
-  const moved: CrossingFrame = { centre, along, half: arm.effectiveHalf, paint: profile.paint, oneway: arm.profile.oneway, arm: { core: touched, index: k } };
-  // The arm's street runs on under the moved crossing, clear of the next junction.
-  const under = index.nearestRoad(centre[0], centre[1], arm.effectiveHalf);
-  if (!under || Math.abs(under.along[0] * along[0] + under.along[1] * along[1]) < 0.97) return null;
-  return corners(moved, halfLen).some(([x, z]) => cores.inside(x, z)) ? null : moved;
+  const k = armToward(touched, road.foot, road.along);
+  for (const fit of [1, 0.75, 0.5]) {
+    const length = halfLen * fit, distance = touched.mouths[k]! + MOUTH_CLEAR + length;
+    const { at: centre, arm, along } = onArm(touched, k, distance);
+    const moved: CrossingFrame = { centre, along, half: arm.effectiveHalf, paint: profile.paint, oneway: arm.profile.oneway, halfLen: length,
+      arm: { core: touched, index: k } };
+    // The arm's street runs on under the moved crossing, clear of the next junction.
+    const under = index.nearestRoad(centre[0], centre[1], arm.effectiveHalf);
+    if (!under || Math.abs(under.along[0] * along[0] + under.along[1] * along[1]) < 0.97) return null;
+    if (!corners(moved).some(([x, z]) => cores.inside(x, z))) return moved;
+  }
+  return null;
 }
 
 // The four corners and the middle of a crossing's paint.
-function corners({ centre: [cx, cz], along: [dx, dz], half }: CrossingFrame, halfLen: number): Point2[] {
+function corners({ centre: [cx, cz], along: [dx, dz], half, halfLen }: CrossingFrame): Point2[] {
   return [[cx, cz], ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, w]): Point2 => [cx + dx * u! * halfLen - dz * w! * half, cz + dz * u! * halfLen + dx * w! * half])];
 }
 
@@ -96,9 +104,9 @@ function approachLanes(city: string, frame: CrossingFrame, u: number): [number, 
 
 /** A zebra across the road, or raised stepping stones for historical skins. */
 export function drawCrossing(sink: BackdropSink, ground: GroundSink, index: DetailIndex, at: Point2, d: DetailPalette): void {
-  const city = index.map.city, halfLen = halfLength(d), frame = crossingFrame(index, at, halfLen);
+  const city = index.map.city, frame = crossingFrame(index, at, halfLength(d));
   if (!frame) return;
-  const { centre: [cx, cz], along: [dx, dz], half } = frame, yaw = Math.atan2(dz, dx);
+  const { centre: [cx, cz], along: [dx, dz], half, halfLen } = frame, yaw = Math.atan2(dz, dx);
   if (cityPalette(city).crossingStyle === "stepping-stones") {
     const lift = index.map.hasTerrain ? terrainLayerLift(Layer.main) : 0;
     const stoneColor = d.style === "classical" ? rgb("#8a857e") : d.kerb;
@@ -141,7 +149,7 @@ export function drawSignals(sink: BackdropSink, ground: GroundSink, index: Detai
     ?? index.junctionCores.near(road.foot[0] - 3, road.foot[0] + 3, road.foot[1] - 3, road.foot[1] + 3)
       .find((c) => !c.link && Math.hypot(road.foot[0] - c.at[0], road.foot[1] - c.at[1]) < Math.max(...c.mouths) + 3);
   if (!core) {
-    const frame: CrossingFrame = { centre: road.foot, along: road.along, half: profile.half, paint: profile.paint, oneway: profile.oneway };
+    const frame: CrossingFrame = { centre: road.foot, along: road.along, half: profile.half, paint: profile.paint, oneway: profile.oneway, halfLen: 0 };
     bar(ground, frame, -STOP_WIDTH / 2, STOP_WIDTH / 2, -profile.half + 0.06, profile.half - 0.06, paint, surface);
     for (const side of [1, -1] as const) signalHead(sink, frame, 0, side, seed, d);
     return;
@@ -152,13 +160,13 @@ export function drawSignals(sink: BackdropSink, ground: GroundSink, index: Detai
   for (const k of arms) {
     const arm = core.arms[k]!;
     if (!arm.profile.drivable || (arm.profile.oneway && arm.forward)) continue;
-    const behind = crossingOn(index, core, k, halfLen) ? 2 * halfLen + STOP_CLEAR : 0;
+    const crossing = crossingOn(index, core, k, halfLen), behind = crossing ? 2 * crossing.halfLen + STOP_CLEAR : 0;
     const distance = core.mouths[k]! + MOUTH_CLEAR + behind + STOP_WIDTH / 2;
     if (distance + STOP_WIDTH > arm.segLen) continue;
     // Framed facing into the junction.
     const [hx, hz] = arm.heading;
     const frame: CrossingFrame = { centre: [core.at[0] + hx * distance, core.at[1] + hz * distance], along: [-hx, -hz], half: arm.effectiveHalf,
-      paint: profile.paint, oneway: arm.profile.oneway };
+      paint: profile.paint, oneway: arm.profile.oneway, halfLen: 0 };
     // The traffic coming in runs along the frame, as if from behind a bar at negative u.
     const lanes = approachLanes(city, frame, -1);
     if (!lanes) continue;
@@ -167,16 +175,16 @@ export function drawSignals(sink: BackdropSink, ground: GroundSink, index: Detai
   }
 }
 
-// Whether a mapped crossing is drawn on a core's arm.
-function crossingOn(index: DetailIndex, core: JunctionCore, k: number, halfLen: number): boolean {
+// The mapped crossing drawn on a core's arm, if any.
+function crossingOn(index: DetailIndex, core: JunctionCore, k: number, halfLen: number): CrossingFrame | null {
   const { at } = onArm(core, k, core.mouths[k]! + MOUTH_CLEAR + halfLen);
   for (const items of index.around(at[0], at[1]))
     for (const item of items.furniture) {
       if (item.kind !== "crossing" || Math.hypot(item.at[0] - at[0], item.at[1] - at[1]) > core.mouths[k]! + 6) continue;
       const frame = crossingFrame(index, item.at, halfLen);
-      if (frame?.arm?.core === core && frame.arm.index === k) return true;
+      if (frame?.arm?.core === core && frame.arm.index === k) return frame;
     }
-  return false;
+  return null;
 }
 
 // A signal pole and head on the kerb at `u` along a frame, on the side `side` of it, its lamps facing the traffic.

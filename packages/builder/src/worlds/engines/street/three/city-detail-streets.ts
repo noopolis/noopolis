@@ -149,7 +149,7 @@ function clivusSteps(sink: BackdropSink, index: DetailIndex, way: MapWay, line: 
 }
 
 // The upright face of each kerb, from the carriageway up to the sidewalk, in runs that stop where the kerb crosses
-// another carriageway (a side street's mouth), where a junction's kerb return takes over (its core, tested just on the
+// another carriageway (a side street's mouth), where a junction's kerb return takes over (its zone, tested just on the
 // road side of the kerb) and where the ground left the sidewalk out over a quay.
 function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: WayProfile, line: Line, segments: readonly number[], kerbFace: Rgb, raised = false): void {
   const { half, y } = profile;
@@ -169,7 +169,7 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]), mid = lerp2(a, b, 0.5);
       // A kerb crosses another carriageway only where ways meet.
       const meets = index.meetsNear(mid[0], mid[1], length / 2 + half + 4);
-      for (const [t0, t1] of index.junctionCores.outside(inner[i]!, inner[i + 1]!)) {
+      for (const [t0, t1] of index.junctionCores.outside(inner[i]!, inner[i + 1]!, true)) {
         const count = meets ? Math.max(1, Math.ceil((length * (t1 - t0)) / KERB_PIECE)) : 1, at = (j: number): number => t0 + ((t1 - t0) * j) / count;
         let from = -1;
         for (let j = 0; j <= count; j++) {
