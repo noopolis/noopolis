@@ -12,6 +12,7 @@ interface SlideNode {
   location: string;
   shotLabel: string;
   alt: string;
+  holdMs: number;
   hasPoster: boolean;
   video: HTMLVideoElement | null;
 }
@@ -76,6 +77,7 @@ export function initLandingSlideshow(): void {
     location: el.dataset["location"] ?? "",
     shotLabel: el.dataset["shotLabel"] ?? "",
     alt: el.dataset["alt"] ?? "",
+    holdMs: Number(el.dataset["holdMs"]) || SLIDE_INTERVAL_MS,
     hasPoster: Boolean(el.querySelector("picture")),
     video: null,
   }));
@@ -181,7 +183,7 @@ export function initLandingSlideshow(): void {
     if (paused || reducedMotion || document.hidden) return;
     timer = setTimeout(() => {
       goTo((active + 1) % slides.length);
-    }, SLIDE_INTERVAL_MS);
+    }, slides[active]!.holdMs);
   }
 
   function goTo(nextIndex: number): void {

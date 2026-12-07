@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { cameraPathDistance, LANDING_SHOTS, sampleCameraPath } from "./landing-shots.ts";
+import { cameraPath, cameraPathDistance, LANDING_SHOTS, sampleCameraPath } from "./landing-shots.ts";
 
 test("sampleCameraPath interpolates smoothly between endpoints and rises in 3D", () => {
   const path = [
@@ -21,10 +21,23 @@ test("sampleCameraPath interpolates smoothly between endpoints and rises in 3D",
 });
 
 test("every landing shot travels a real world distance and declares valid keyframes", () => {
-  assert.ok(LANDING_SHOTS.length >= 7);
+  assert.ok(LANDING_SHOTS.length === 9);
   for (const shot of LANDING_SHOTS) {
     assert.equal(shot.kind, "video", `${shot.id} must be a video clip`);
     assert.ok(shot.keyframes.length >= 2, `${shot.id} must have >= 2 keyframes`);
+    assert.ok(shot.speed >= 1 && shot.speed <= 3, `${shot.id} speed ${shot.speed}x`);
+    const sample = cameraPath(shot.keyframes);
+    if (shot.lockedCamera) {
+      assert.deepEqual(sample(0), sample(0.5));
+      assert.deepEqual(sample(0), sample(1));
+    } else {
+      const steps = Array.from({ length: 216 }, (_, i) => {
+        const [x, y, z] = sample(i / 216).anchor;
+        const [nx, ny, nz] = sample((i + 1) / 216).anchor;
+        return Math.hypot(nx - x, ny - y, nz - z);
+      });
+      assert.ok(Math.max(...steps) / Math.min(...steps) < 1.02, `${shot.id} speed wavers`);
+    }
     const travel = cameraPathDistance(shot.keyframes);
     assert.ok(travel >= shot.minWorldTravel, `${shot.id} travels ${travel.toFixed(1)} < ${shot.minWorldTravel}`);
   }

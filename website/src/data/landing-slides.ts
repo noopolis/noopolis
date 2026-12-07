@@ -6,6 +6,7 @@ export interface LandingSlide {
   readonly city: string;
   readonly location: string;
   readonly alt: string;
+  readonly holdMs?: number;
 }
 
 export const LANDING_SLIDES: readonly LandingSlide[] = [
@@ -64,5 +65,23 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     city: "Berlin",
     location: "Alexanderplatz & Stadtbahn",
     alt: "Low morning-rush pass over Alexanderplatz where S-Bahn trains, trams, buses, cars and pedestrians cross.",
+  },
+  {
+    id: "berlin-hauptbahnhof-platform",
+    kind: "video",
+    shotLabel: "Street pass",
+    city: "Berlin",
+    location: "Hauptbahnhof Stadtbahn",
+    holdMs: 22_000,
+    alt: "Platform-level view as S-Bahn trains arrive and depart at Berlin Hauptbahnhof.",
+  },
+  {
+    id: "berlin-alexanderplatz-crossing",
+    kind: "video",
+    shotLabel: "Street pass",
+    city: "Berlin",
+    location: "Alexanderplatz",
+    holdMs: 14_000,
+    alt: "Street-level morning traffic at Alexanderplatz with trams, buses, cars and crossing pedestrians.",
   },
 ];
