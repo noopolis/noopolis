@@ -4,6 +4,7 @@
 // when the session reports them, and enforces non-overlapping spacing on both moving and parked poses.
 import { ROAD_Y } from "./city-map-levels.ts";
 import type { SessionTrafficPlaceMeta, SessionTrafficRoadMeta, SessionTrafficSignalMeta } from "./city-traffic-lower.ts";
+import { buildLaneOffsetLookup } from "./street-road-trail.ts";
 import {
   buildRoadRoutes, laneOffsetXZ, signalControlledDistance, signalPhaseAt, visibleFlowVehicles,
   type RoadSignalPhase, type ViewRoadRoute,
@@ -67,6 +68,7 @@ export interface ViewRoadTraffic {
   readonly places: readonly ViewParkedPlace[];
   readonly routes: readonly ViewRoadRoute[];
   readonly totalRouteLength: number;
+  readonly laneOffsetAt?: (x: number, z: number, heading: number, fallbackScale: number) => number;
 }
 
 const ROAD_MODES = new Set(["car", "drive", "van", "taxi"]);
@@ -84,11 +86,11 @@ export function roadVehicleLength(mode: string | undefined, scale = 1): number {
  */
 export function buildSessionRoadTraffic(meta: SessionTrafficInput | null | undefined): ViewRoadTraffic | null {
   if (!meta) return null;
+  const driveSide: "left" | "right" = meta.driveSide === "left" ? "left" : "right";
   const rawSignals = meta.signals ?? [];
   const rawPlaces = meta.places ? Object.values(meta.places) : [];
-  const { routes, totalLength } = buildRoadRoutes(meta.road);
+  const { routes, totalLength } = buildRoadRoutes(meta.road, driveSide);
   if (!rawSignals.length && !rawPlaces.length && !routes.length) return null;
-  const driveSide: "left" | "right" = meta.driveSide === "left" ? "left" : "right";
   const side = driveSide === "left" ? -1 : 1;
   const signals: ViewSignalSpec[] = rawSignals.map((sig) => {
     const poleAt: readonly [number, number, number] = sig.poleAt
@@ -110,7 +112,8 @@ export function buildSessionRoadTraffic(meta: SessionTrafficInput | null | undef
     at: [place.at[0], place.at[2]],
     spots: place.spots.map((s) => [s[0], s[1] ?? ROAD_Y, s[2], s[3]] as const),
   }));
-  return { driveSide, signals, places, routes, totalRouteLength: totalLength };
+  const laneOffsetAt = buildLaneOffsetLookup(meta.road);
+  return { driveSide, signals, places, routes, totalRouteLength: totalLength, ...(laneOffsetAt ? { laneOffsetAt } : {}) };
 }
 
 /** Emits live traffic signal lamp poses inside the visible ground bounds directly from session signals. */

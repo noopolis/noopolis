@@ -7,12 +7,18 @@ import { cityMap } from "./city-map-data.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
 import { buildCityRoadTrafficPlan, mainRoadComponent, type TrafficPlace } from "./city-map-traffic.ts";
 import { cityOfProject } from "./city-registry.ts";
+import { cityRoadNorms } from "./city-traffic-config.ts";
 import { installTrafficDemand } from "./city-traffic-demand.ts";
 import { collectCityStopObstacles, sweptLaneClear, sweptLaneClearDirs, type StopSceneLike } from "./city-traffic-clearance.ts";
 import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
+import { packSessionTrafficRoad } from "./city-traffic-codec.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-export interface SessionTrafficRoadMeta { readonly nodes: string; readonly links: string; readonly signalNodes?: Readonly<Record<number, number>> | undefined }
+export interface SessionTrafficRoadMeta {
+  readonly nodes: string; readonly links: string; readonly offsets?: string | undefined;
+  readonly kerbRadiusU?: number | undefined; readonly mergeTaperRatio?: number | undefined;
+  readonly signalNodes?: Readonly<Record<number, number>> | undefined;
+}
 export interface SessionTrafficPlaceMeta {
   readonly id: string; readonly label: string; readonly kind: TrafficPlace["kind"];
   readonly at: [number, number, number]; readonly capacity: number; readonly spots: readonly [number, number, number, number][];
@@ -255,16 +261,8 @@ export function installCityRoadTraffic(
     poleAt: [sig.poleAt[0], sig.poleAt[1], sig.poleAt[2]],
     heading: sig.heading, cycleTicks: sig.cycleTicks, openTicks: sig.openTicks, offsetTicks: sig.offsetTicks,
   }));
-  const round2 = (n: number): number => Math.round(n * 100) / 100;
-  const flatRoadNodes: number[] = [], flatRoadLinks: number[] = [];
-  for (const node of plan.nodes) flatRoadNodes.push(round2(node.at[0]), round2(node.at[2]));
-  for (const link of plan.links) flatRoadLinks.push(link.from, link.to);
-  const signalNodes: Record<number, number> = {};
-  for (let i = 0; i < plan.signals.length; i++) signalNodes[plan.signals[i]!.node] = i;
-  session.trafficRoad = {
-    nodes: flatRoadNodes.join(","), links: flatRoadLinks.join(","),
-    ...(Object.keys(signalNodes).length ? { signalNodes } : {}),
-  };
+  const { kerbRadiusU, mergeTaperRatio } = cityRoadNorms(city.id);
+  session.trafficRoad = packSessionTrafficRoad(plan, residentScale, kerbRadiusU, mergeTaperRatio);
   session.trafficDriveSide = plan.profile.driveSide;
   bindTramRoadCrossings(
     world, linked, roadOffset, roadEnd,

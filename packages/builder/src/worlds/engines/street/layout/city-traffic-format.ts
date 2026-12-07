@@ -16,6 +16,7 @@ export interface BakedTrafficLink {
   readonly classes: readonly string[];
   readonly lanes: number;
   readonly oneway: boolean;
+  readonly half?: number | undefined;
 }
 
 export interface BakedTrafficPlace {

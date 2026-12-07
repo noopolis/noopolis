@@ -195,7 +195,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           : legacy?.origin ? { ...agent, fromParking: legacy.fromParking, toParking: legacy.toParking } : agent;
         const physical = agent.service ? city.transit?.physicalStops.get(agent.service) : undefined;
         const stopPoses = agent.service ? city.transit?.stopPoses?.get(agent.service) : undefined;
-        let pose = streetPose(rider, locate, router, cohort ? undefined : people.get(agent.id), scale, physical, recordedPlaces, cohortDoor, stopPoses, driveSide);
+        let pose = streetPose(rider, locate, router, cohort ? undefined : people.get(agent.id), scale, physical, recordedPlaces, cohortDoor, stopPoses, driveSide, roadView?.laneOffsetAt);
         if (pose.mode === "walk" && !pose.offstage) pose.footFlow = footFlowState(agent);
         if (!cohort && !agent.moving && !agent.offstage) {
           const household = pose["household"];

@@ -9,11 +9,13 @@ import {
 } from "./city-traffic-format.ts";
 import type { TrafficPlace, TrafficPlaceKind } from "./city-traffic-places.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
+import { roadLaneOffset } from "./street-road-curves.ts";
 
 export interface TrafficRoadNode { readonly index: number; readonly at: Point3; readonly heading: number }
 export interface TrafficRoadLink {
   readonly from: number; readonly to: number; readonly section: string;
   readonly classes: readonly string[]; readonly lanes: number; readonly oneway: boolean;
+  readonly half?: number | undefined;
 }
 export interface TrafficSignalSpec {
   readonly id: string; readonly node: number; readonly at: Point3; readonly poleAt: Point3;
@@ -221,5 +223,39 @@ export function unpackBakedTraffic(
   return {
     cityId, profile, nodes: dec.nodes, links, parking, depots, taxiRanks, signals, crossings,
     bikeLinks: dec.bikeLinks, tramOnlyLinks: dec.tramOnlyLinks,
+  };
+}
+
+/** Packs road geometry, per-link lane offsets and local norms into compact session settings metadata. */
+export function packSessionTrafficRoad(
+  plan: CityRoadTrafficPlan,
+  residentScale: number,
+  kerbRadiusU: number,
+  mergeTaperRatio: number,
+): {
+  nodes: string;
+  links: string;
+  offsets: string;
+  kerbRadiusU: number;
+  mergeTaperRatio: number;
+  signalNodes?: Record<number, number>;
+} {
+  const round2 = (n: number): number => Math.round(n * 100) / 100;
+  const flatNodes: number[] = [], flatLinks: number[] = [], flatOffsets: number[] = [];
+  for (const node of plan.nodes) flatNodes.push(round2(node.at[0]), round2(node.at[2]));
+  for (const link of plan.links) {
+    flatLinks.push(link.from, link.to);
+    const half = link.half ?? (link.section.startsWith("rm/") ? link.lanes * 0.65 : link.oneway ? 0.75 : 1.05);
+    flatOffsets.push(round2(roadLaneOffset(half, link.lanes, link.oneway, residentScale)));
+  }
+  const signalNodes: Record<number, number> = {};
+  for (let i = 0; i < plan.signals.length; i++) signalNodes[plan.signals[i]!.node] = i;
+  return {
+    nodes: flatNodes.join(","),
+    links: flatLinks.join(","),
+    offsets: flatOffsets.join(","),
+    kerbRadiusU: round2(kerbRadiusU),
+    mergeTaperRatio: round2(mergeTaperRatio),
+    ...(Object.keys(signalNodes).length ? { signalNodes } : {}),
   };
 }
