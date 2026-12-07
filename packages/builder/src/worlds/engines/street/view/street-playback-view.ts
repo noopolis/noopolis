@@ -21,11 +21,14 @@ import { streetActorAt, streetVehicleAt } from "../three/street-vehicle-picking.
 import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
-import { pedestrianFlow, walkingLayerButton } from "../../../shared/view/street-foot-flow.ts";
-import { sentimentLayerButton, vitalsLayerButton } from "../../../shared/view/street-world-navigation.ts";
+import { pedestrianFlow } from "../../../shared/view/street-foot-flow.ts";
+import { mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/map-layers-picker.ts";
+import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 
-// The view state the playback reads and the walkway/vitals/sentiment toggles write.
+// The view state the playback reads and the map layers picker writes.
 export interface PlaybackUi extends DistrictUi {
+  showTraffic?: boolean | undefined;
+  trafficFilter?: TrafficFilter | undefined;
   showWalkways?: boolean | undefined;
   showVitals?: boolean | undefined;
   showSentiments?: boolean | undefined;
@@ -84,11 +87,17 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   const wrongPlace = (): never => { throw Error("The street playback needs its world pane"); };
   const pane: HTMLElement = canvas.closest<HTMLElement>(".orbit-pane") ?? wrongPlace();
   const panel: HTMLElement = pane.closest<HTMLElement>(".map-panel") ?? wrongPlace();
-  walkingLayerButton(pane, ui, () => paint(), "Show walkways", "Walkways");
-  vitalsLayerButton(pane, ui, () => paint(true));
-  sentimentLayerButton(pane, ui, () => paint(true));
-  pane.dataset["showVitals"] = String(!!ui.showVitals);
-  pane.dataset["showSentiments"] = String(ui.showSentiments !== false);
+  const layersPicker = mountMapLayersPicker(pane, ui, {
+    onTrafficChange: () => {
+      heatmap.observe(live.frame, live.visibleWalkers, live.vehicleTraffic);
+      heatmap.syncUi();
+      paint();
+    },
+    onWalkwaysChange: () => paint(),
+    onVitalsChange: () => paint(true),
+    onSentimentsChange: () => paint(true),
+  });
+  const heatmap = createStreetTrafficHeatmap(canvas, city.streetPaths, ui, () => layersPicker.sync());
   const warning = document.createElement("output");
   warning.className = "city-route-warning";
   warning.hidden = true;
@@ -200,6 +209,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       if (mapTiles.pending) queue();
     }
     live.paint(cut);
+    heatmap.draw(camera, ratio);
     if (warning.textContent !== live.warning) {
       warning.textContent = live.warning;
       warning.hidden = !live.warning;
@@ -254,6 +264,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       }
       roads.observe(frame);
       live.set(frame);
+      heatmap.observe(live.frame, live.visibleWalkers, live.vehicleTraffic);
       const tracked = track?.();
       if (animate) queue(tracked);
       else if (cameraDirty || tracked) redrawCamera();
@@ -270,6 +281,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       hoverAbort.abort();
       roads.dispose();
       districts.dispose();
+      layersPicker.dispose();
+      heatmap.dispose();
       warning.remove();
       delete fleet.inspect;
       fleet.clear();

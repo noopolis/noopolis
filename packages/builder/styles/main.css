@@ -31,6 +31,7 @@
 @import "./live.css";
 @import "./live-run.css";
 @import "./timeline-drawer.css";
+@import "./traffic-heatmap.css";
 @import "./world-builder.css";
 @import "./world-hud.css";
 @import "./city-minimap.css";
