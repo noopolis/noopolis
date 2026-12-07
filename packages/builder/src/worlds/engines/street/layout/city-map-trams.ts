@@ -14,7 +14,7 @@ export interface TramLine { track: StreetGraph; stops: MapStopPin[] }
 
 export function tramLine(map: CityMap, sites: readonly MapSite[], walks: WayIndex,
   walkPins: [number, number, number, Point2][]): TramLine | null {
-  const runs = simplifyRuns(map.rails.filter((rail) => rail.kind === "tram" && !(rail.flags & WAY_TUNNEL)).map((rail) => rail.points));
+  const runs = simplifyRuns(map.rails.filter((rail) => rail.kind === "tram" && !(rail.flags & WAY_TUNNEL)).map((rail) => rail.points), 0.05);
   const rails = runs.map((points): MapWay => ({ kind: "service", flags: 0, layer: 0, points }));
   const index = new WayIndex(rails, () => true);
   const used = new Set<string>(), chosen: { id: string; walk: Point2; ride: Point2; way: number; segment: number; t: number }[] = [];
