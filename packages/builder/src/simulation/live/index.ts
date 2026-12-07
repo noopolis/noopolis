@@ -8,6 +8,7 @@ export * from "./live-motion.ts";
 export * from "./live-runtime.ts";
 export type * from "./live-streets.ts";
 export type * from "./live-types.ts";
+export * from "./live-walk-links.ts";
 export * from "./session-compile.ts";
 export * from "./session-compiler.ts";
 export * from "./street-clearance.ts";
