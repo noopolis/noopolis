@@ -41,15 +41,17 @@ const GOLDEN: Record<string, string | number> = {
   sceneFaces: 23258,
   scene: "28bcfd0684f62d4e",
   trains: "57c84a2de0f0ab15",
-  // The 20,000-person preset uses workplace meeting rooms and reuses the Rembrandtplein interchange as a population gateway.
+  // The preset uses workplace meeting rooms and reuses the Rembrandtplein interchange as a population gateway.
   // Errand drivers never take an open square as their home curb, and its visitors stand on spots around its middle.
   // Car links carry class r, so the compiled session is larger.
   // Lines run their full peak-headway fleets, a quarter of planners keep to trams and buses, and each tram direction
   // keeps its own track of a double track.
   // Every city with cohorts runs them as group flows (navigation.flow_groups).
   // Trams ride the drawn tracks' curves to within a centimetre, so their courses keep more points.
-  sessionBytes: 1302478,
-  session: "702be62298fbed27",
+  // The preset runs the centre's real daytime 230,000 with its outings declared as data (CBS ODiN hours), and
+  // commuters who arrive on a square park their cars in garages.
+  sessionBytes: 1299930,
+  session: "c64241e63717b7cd",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
