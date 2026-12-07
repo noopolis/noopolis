@@ -11,8 +11,9 @@ import { signedArea, type P } from "./city-map-geometry.ts";
 import { settle } from "./city-map-settle.ts";
 import { buildFurniture, buildTrees, buildUrbanFabric } from "./city-map-bake-rome-fabric.ts";
 import { buildCovers, buildMonuments, buildTiber, buildWays } from "./city-map-bake-rome-monuments.ts";
+import { buildRomeTerrain } from "./city-map-bake-rome-terrain.ts";
 
-const ATTRIBUTION = "Imperial Rome AD 320: Forma Urbis Romae, Lanciani, Pleiades, DARMC & LTUR";
+const ATTRIBUTION = "Imperial Rome AD 320: Forma Urbis Romae, Lanciani, Pleiades, DARMC, LTUR & Copernicus DEM GLO-30";
 
 const folder = new URL("../../registry/cities/rome/", import.meta.url);
 const city = parseCityDefinition(JSON.parse(await readFile(new URL("city.json", folder), "utf8")), "rome");
@@ -33,12 +34,19 @@ const nameOf = (name: string | undefined): number => {
   return idx;
 };
 
-const { water, canals } = buildTiber(proj);
+const { water, canals, island } = buildTiber(proj);
+const bounds: [number, number, number, number] = [
+  Math.round(Math.min(...xs)), Math.round(Math.max(...xs)), Math.round(Math.min(...zs)), Math.round(Math.max(...zs)),
+];
+const terrain = await buildRomeTerrain(proj, bounds, water, island);
 const monuments = buildMonuments(proj);
 const covers = buildCovers(proj);
 const ways = buildWays(proj);
 const fabric = buildUrbanFabric(proj, outline, monuments, covers, ways, water);
-const buildings = [...monuments, ...fabric];
+const buildings = [...monuments, ...fabric].map((b) => {
+  const baseM = terrain.buildingBaseM(b.rings[0] ?? []);
+  return { ...b, baseM, heightM: Math.round((baseM + b.heightM) * 10) / 10 };
+});
 const trees = buildTrees(outline, buildings, covers, ways, water);
 const furniture = buildFurniture(ways);
 
@@ -48,7 +56,7 @@ const file: CityMapFile = {
   unit: CITY_UNIT,
   origin: city.map.origin,
   outline: [],
-  bounds: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)].map((v) => Math.round(v)),
+  bounds,
   names,
   buildings: { rings: [], use: [], roof: [], height: [], base: [], year: [], named: [], outline: [], partOf: [] },
   water: { rings: [] },
@@ -60,6 +68,7 @@ const file: CityMapFile = {
   stops: { kind: [], name: [], points: [] },
   furniture: { kind: [], points: [] },
   barriers: { kind: [], points: [] },
+  terrain: { cols: terrain.cols, rows: terrain.rows, heights: terrain.heights },
 };
 
 encodeRun(outline, file.outline);

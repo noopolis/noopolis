@@ -1,11 +1,14 @@
-// Procedural Roman urban fabric generator for Imperial Rome (AD 320): fills residential and commercial blocks
-// along Lanciani's attested street corridors (Subura insulae, Velabrum/Forum Boarium tabernae and horrea,
-// Caelian/Aventine/Oppian aristocratic domus with courtyard holes, Transtiberim blocks), keeping strict
-// zero-overlap clearance from monuments, roads, squares and the Tiber. Also generates Mediterranean trees,
-// street torches, stepping-stone crossings and public street fountains (lacus).
+// Procedural AD 320 Roman urban fabric generator:
+// 1) Explicit named courtyard domus parcels for all 6 senatorial/priestly domus households and tall street-fronting
+//    insulae for all 10 insula households, guaranteed clear of monuments, roads, squares and the Tiber.
+// 2) Dense, tight street-fronting insula ribbons (4 to 6 floors, 15 to 21 m eaves, 0.15 m party-wall spacing,
+//    broken by narrow 3 m angiportus alleys) along every attested Subura, Velabrum, Quirinal, Campus and
+//    Transtiberim street, plus contiguous multi-lot city blocks behind them.
+// 3) Courtyard domus (2 storeys, central peristyle/atrium hole) on Oppian, Caelian, Aventine, Carinae and Quirinal.
+// 4) Mediterranean pines/cypresses, street fire braziers and stepping-stone crossings.
 import type { CityProjection } from "@noopolis/model";
 import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
-import { CITY_UNIT, type FurnitureKind } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { CITY_UNIT, WAY_BRIDGE, type FurnitureKind } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { pointInPolygon, type P } from "./city-map-geometry.ts";
 import { courtyardRings, metres, rectRing, type RawBuilding, type RawCover, type RawWay } from "./city-map-bake-rome-monuments.ts";
 
@@ -14,8 +17,17 @@ interface Zone {
   bounds: [s: number, w: number, n: number, e: number];
   bearingDeg: number;
   kind: "insula" | "domus" | "horrea";
-  stepX: number;
-  stepZ: number;
+}
+
+interface HouseholdParcel {
+  name: string;
+  lat: number;
+  lon: number;
+  wM: number;
+  dM: number;
+  bearingDeg: number;
+  kind: "domus" | "insula";
+  heightM: number;
 }
 
 // Deterministic hash PRNG so the baked map is 100% reproducible.
@@ -45,7 +57,12 @@ function distToSeg(p: P, a: P, b: P): number {
 function nearWays(ring: readonly P[], ways: readonly RawWay[], padUnits: number): boolean {
   const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length;
   const cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;
+  // Also test edge midpoints so long lots never intrude across narrow streets.
   const samples: P[] = [[cx, cz], ...ring];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+    samples.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+  }
   for (const w of ways) {
     const clear = metres((w.widthM ?? 7) * 0.5) + padUnits;
     for (let i = 0; i + 1 < w.points.length; i++) {
@@ -70,28 +87,58 @@ function inWater(ring: readonly P[], water: readonly P[][][]): boolean {
   return false;
 }
 
-const URBAN_ZONES: readonly Zone[] = [
-  // Subura & Argiletum dense 4-5 storey brick insulae (Regio IV).
-  { id: "subura-core", bounds: [41.8933, 12.4876, 41.8977, 12.4958], bearingDeg: 18, kind: "insula", stepX: 25, stepZ: 22 },
-  { id: "subura-east", bounds: [41.8935, 12.4956, 41.8976, 12.4982], bearingDeg: 10, kind: "domus", stepX: 32, stepZ: 28 },
-  // Quirinal / North Imperial Fora flanks.
-  { id: "quirinal", bounds: [41.8958, 12.4810, 41.8978, 12.4878], bearingDeg: 32, kind: "insula", stepX: 26, stepZ: 22 },
-  // Campus Martius / Theatre of Marcellus flank.
-  { id: "campus", bounds: [41.8933, 12.4768, 41.8976, 12.4814], bearingDeg: -22, kind: "insula", stepX: 26, stepZ: 22 },
-  // Velabrum & Forum Boarium shops and river horrea.
-  { id: "velabrum", bounds: [41.8895, 12.4812, 41.8916, 12.4844], bearingDeg: 16, kind: "insula", stepX: 24, stepZ: 21 },
-  { id: "portus", bounds: [41.8860, 12.4800, 41.8886, 12.4822], bearingDeg: 8, kind: "horrea", stepX: 28, stepZ: 24 },
-  // Oppian / Carinae slopes north & east of Colosseum.
-  { id: "oppian", bounds: [41.8902, 12.4936, 41.8936, 12.4982], bearingDeg: 18, kind: "domus", stepX: 30, stepZ: 26 },
-  // Caelian Hill aristocratic domus south of Colosseum & along Arcus Neroniani.
-  { id: "caelian", bounds: [41.8838, 12.4906, 41.8894, 12.4982], bearingDeg: -6, kind: "domus", stepX: 32, stepZ: 28 },
-  // Aventine northern slope aristocratic domus overlooking Circus Maximus.
-  { id: "aventine", bounds: [41.8836, 12.4802, 41.8862, 12.4888], bearingDeg: 30, kind: "domus", stepX: 30, stepZ: 26 },
-  // Transtiberim bank: working-class insulae & river warehouses west of Tiber.
-  { id: "transtiberim", bounds: [41.8840, 12.4742, 41.8968, 12.4776], bearingDeg: -12, kind: "insula", stepX: 25, stepZ: 22 },
+// All 16 named Roman households anchored explicitly: 6 courtyard senatorial/priestly domus + 10 street-front insulae.
+const HOUSEHOLD_PARCELS: readonly HouseholdParcel[] = [
+  // 6 Senatorial & Priestly Courtyard Domus (2 storeys, central peristyle/atrium courtyard hole, 9.2-10.6 m)
+  { name: "Domus of the Valerii", lat: 41.8971, lon: 12.4851, wM: 30, dM: 25, bearingDeg: 32, kind: "domus", heightM: 10.2 },
+  { name: "Domus of the Ceionii", lat: 41.8938, lon: 12.4816, wM: 28, dM: 24, bearingDeg: 22, kind: "domus", heightM: 9.8 },
+  { name: "House of the Capitoline Priests", lat: 41.8973, lon: 12.4864, wM: 28, dM: 24, bearingDeg: 30, kind: "domus", heightM: 9.6 },
+  { name: "Domus of the Aurelii", lat: 41.8907, lon: 12.4964, wM: 31, dM: 26, bearingDeg: 18, kind: "domus", heightM: 10.4 },
+  { name: "Domus of the Anicii", lat: 41.8855, lon: 12.4930, wM: 30, dM: 25, bearingDeg: -6, kind: "domus", heightM: 10.2 },
+  { name: "Domus of the Palatine Clerks", lat: 41.8899, lon: 12.4836, wM: 27, dM: 23, bearingDeg: 20, kind: "domus", heightM: 9.8 },
+  // 10 Multi-storey Brick Insulae (4-6 floors, 16.5-20.5 m eaves)
+  { name: "Insula Vici Iugarii", lat: 41.8907, lon: 12.4818, wM: 20, dM: 15, bearingDeg: 12, kind: "insula", heightM: 18.2 },
+  { name: "Insula Argileti", lat: 41.8941, lon: 12.4882, wM: 20, dM: 16, bearingDeg: 22, kind: "insula", heightM: 19.6 },
+  { name: "Insula Clivi Suburani", lat: 41.8953, lon: 12.4936, wM: 21, dM: 16, bearingDeg: 14, kind: "insula", heightM: 20.4 },
+  { name: "Insula Vici Patricii", lat: 41.8962, lon: 12.4919, wM: 20, dM: 15, bearingDeg: 26, kind: "insula", heightM: 19.2 },
+  { name: "Insula Vici Sandaliarii", lat: 41.8938, lon: 12.4916, wM: 19, dM: 15, bearingDeg: 18, kind: "insula", heightM: 18.8 },
+  { name: "Insula Collis Oppii", lat: 41.8941, lon: 12.4964, wM: 20, dM: 16, bearingDeg: 18, kind: "insula", heightM: 18.4 },
+  { name: "Insula Ludi Magni", lat: 41.8896, lon: 12.4966, wM: 20, dM: 15, bearingDeg: 12, kind: "insula", heightM: 17.6 },
+  { name: "Insula Vici Tusci", lat: 41.8906, lon: 12.4827, wM: 19, dM: 15, bearingDeg: 18, kind: "insula", heightM: 18.6 },
+  { name: "Insula Fori Boarii", lat: 41.8885, lon: 12.4826, wM: 20, dM: 15, bearingDeg: 10, kind: "insula", heightM: 17.4 },
+  { name: "Insula Transtiberina", lat: 41.8895, lon: 12.4762, wM: 20, dM: 16, bearingDeg: -12, kind: "insula", heightM: 17.8 },
 ];
 
-/** Generates non-overlapping urban blocks (insulae, domus, horrea) around the attested monuments. */
+const URBAN_ZONES: readonly Zone[] = [
+  // Subura & Argiletum dense 4-6 storey brick insulae (Regio IV).
+  { id: "subura-core", bounds: [41.8931, 12.4875, 41.8979, 12.4959], bearingDeg: 18, kind: "insula" },
+  { id: "subura-east", bounds: [41.8934, 12.4956, 41.8978, 12.4984], bearingDeg: 10, kind: "domus" },
+  // Quirinal / North Imperial Fora flanks.
+  { id: "quirinal", bounds: [41.8957, 12.4808, 41.8980, 12.4879], bearingDeg: 32, kind: "insula" },
+  // Campus Martius / Theatre of Marcellus flank.
+  { id: "campus", bounds: [41.8931, 12.4764, 41.8978, 12.4816], bearingDeg: -22, kind: "insula" },
+  // Velabrum & Forum Boarium shops and river horrea.
+  { id: "velabrum", bounds: [41.8893, 12.4810, 41.8917, 12.4846], bearingDeg: 16, kind: "insula" },
+  { id: "portus", bounds: [41.8858, 12.4798, 41.8887, 12.4825], bearingDeg: 8, kind: "horrea" },
+  // Oppian / Carinae slopes north & east of Colosseum.
+  { id: "oppian", bounds: [41.8900, 12.4935, 41.8937, 12.4984], bearingDeg: 18, kind: "domus" },
+  // Caelian Hill aristocratic domus south of Colosseum & along Arcus Neroniani.
+  { id: "caelian", bounds: [41.8836, 12.4904, 41.8895, 12.4984], bearingDeg: -6, kind: "domus" },
+  // Aventine northern slope aristocratic domus overlooking Circus Maximus.
+  { id: "aventine", bounds: [41.8835, 12.4800, 41.8863, 12.4890], bearingDeg: 30, kind: "domus" },
+  // Transtiberim bank: dense working-class insulae & river warehouses west of Tiber.
+  { id: "transtiberim", bounds: [41.8838, 12.4740, 41.8970, 12.4778], bearingDeg: -12, kind: "insula" },
+];
+
+const STREET_RIBBON_WAYS = new Set([
+  "Argiletum", "Clivus Suburanus", "Vicus Patricius", "Vicus Sandaliarius", "Vicus Cyprius", "Clivus Pullius",
+  "Via Lata", "Alta Semita", "Vicus Tuscus", "Vicus Iugarius", "Via Transtiberina", "Via Ostiensis",
+  "Via Labicana", "Via Tusculana", "Clivus Scauri", "Clivus Publicius",
+]);
+
+const DOMUS_WAYS = new Set(["Clivus Scauri", "Clivus Publicius", "Via Labicana", "Via Tusculana"]);
+
+/** Generates dense street-fronting Roman insulae, aristocratic courtyard domus and anchored households. */
 export function buildUrbanFabric(
   proj: CityProjection,
   outline: readonly P[],
@@ -103,75 +150,164 @@ export function buildUrbanFabric(
   const rand = rng(320_0753);
   const placed: { rings: P[][]; box: [number, number, number, number] }[] =
     monuments.map((m) => ({ rings: m.rings, box: boxOf(m.rings[0]!) }));
+  const monumentCount = placed.length;
   const plazas = covers.filter((c) => c.kind === "square" || c.kind === "garden").map((c) => ({ rings: c.rings, box: boxOf(c.rings[0]!) }));
   const out: RawBuilding[] = [];
-  const gap = metres(1.8);
 
   const hitsAny = (rings: P[][], list: readonly { rings: P[][]; box: [number, number, number, number] }[], pad: number): boolean => {
     const [l, r, n, f] = boxOf(rings[0]!);
     for (const item of list) {
       if (l - pad > item.box[1] || r + pad < item.box[0] || n - pad > item.box[3] || f + pad < item.box[2]) continue;
-      if (pad > 0 && footprintOverlap(rings, item.rings) > 0.001) return true;
-      // Check slightly expanded clearance against monuments/squares using corner containment.
-      if (footprintOverlap(rings, item.rings) > 0.001) return true;
+      if (footprintOverlap(rings, item.rings) > 0.0005) return true;
       for (const pt of rings[0]!) if (pointInPolygon(pt, item.rings[0]!)) return true;
       for (const pt of item.rings[0]!) if (pointInPolygon(pt, rings[0]!)) return true;
     }
     return false;
   };
 
-  let insulaSeq = 1, domusSeq = 1;
-  for (const zone of URBAN_ZONES) {
-    const [x0, z1] = proj.project(zone.bounds[0], zone.bounds[1]);
-    const [x1, z0] = proj.project(zone.bounds[2], zone.bounds[3]);
-    const sx = metres(zone.stepX), sz = metres(zone.stepZ);
-    for (let x = x0 + sx * 0.5; x < x1 - sx * 0.3; x += sx) {
-      for (let z = z0 + sz * 0.5; z < z1 - sz * 0.3; z += sz) {
-        const jx = (rand() - 0.5) * metres(2.8), jz = (rand() - 0.5) * metres(2.8);
-        const cx = x + jx, cz = z + jz;
-        const bearing = zone.bearingDeg + (rand() - 0.5) * 6;
-        let rings: P[][], use: RawBuilding["use"], heightM: number, name: string | undefined;
-        if (zone.kind === "domus" && rand() < 0.72) {
-          const wM = 23 + rand() * 6, dM = 20 + rand() * 5;
-          rings = rand() < 0.45 && wM >= 25 && dM >= 22
-            ? courtyardRings(cx, cz, wM, dM, 6.8 + rand() * 0.8, bearing)
-            : [rectRing(cx, cz, wM, dM, bearing)];
-          use = "house";
-          heightM = 12.6 + rand() * 1.2;
-          name = domusSeq <= 6 ? undefined : undefined;
-          domusSeq++;
-        } else if (zone.kind === "horrea") {
-          const wM = 20 + rand() * 6, dM = 16 + rand() * 5;
-          rings = [rectRing(cx, cz, wM, dM, bearing)];
-          use = "works";
-          heightM = 12.5 + rand() * 3.0;
-        } else {
-          const wM = 16 + rand() * 6, dM = 14 + rand() * 5;
-          rings = [rectRing(cx, cz, wM, dM, bearing)];
-          use = rand() < 0.24 ? "shop" : "house";
-          // Roman building codes (Augustus 20m / Trajan 18m max): 3 to 5 storeys (13 to 17.8 m).
-          heightM = 13.0 + rand() * 4.8;
-          insulaSeq++;
+  const tryPlace = (
+    rings: P[][],
+    use: RawBuilding["use"],
+    roof: RawBuilding["roof"],
+    heightM: number,
+    wayPadM: number,
+    monumentPadM: number,
+    name?: string,
+  ): boolean => {
+    const outer = rings[0]!;
+    if (!outer.every((pt) => pointInPolygon(pt, outline))) return false;
+    if (inWater(outer, water)) return false;
+    if (nearWays(outer, ways, metres(wayPadM))) return false;
+    if (hitsAny(rings, plazas, 0)) return false;
+    if (hitsAny(rings, placed, metres(0.12))) return false;
+    if (monumentPadM > 0) {
+      const [l, r, n, f] = boxOf(outer);
+      const cx = (l + r) / 2, cz = (n + f) / 2;
+      const buffered: P[][] = [rectRing(cx, cz, (r - l) * CITY_UNIT + monumentPadM, (f - n) * CITY_UNIT + monumentPadM, 0)];
+      if (hitsAny(buffered, placed.slice(0, monumentCount), 0)) return false;
+    }
+    placed.push({ rings, box: boxOf(outer) });
+    out.push({ rings, use, roof, heightM: Math.round(heightM * 10) / 10, year: 320, ...(name && { name }) });
+    return true;
+  };
+
+  // Phase 1: Place all 16 explicit named Roman household parcels first (zero chance of collision or missing domus).
+  for (const hp of HOUSEHOLD_PARCELS) {
+    const [cx, cz] = proj.project(hp.lat, hp.lon);
+    const rings = hp.kind === "domus"
+      ? courtyardRings(cx, cz, hp.wM, hp.dM, 6.4, hp.bearingDeg)
+      : [rectRing(cx, cz, hp.wM, hp.dM, hp.bearingDeg)];
+    const roof: RawBuilding["roof"] = hp.kind === "domus" ? "hipped" : "flat";
+    let ok = tryPlace(rings, "house", roof, hp.heightM, 1.0, 0.8, hp.name);
+    if (!ok) {
+      // Spiral micro-search within 22 m if a street alignment shifted slightly.
+      for (let rad = 3; rad <= 22 && !ok; rad += 3) {
+        for (let a = 0; a < 12 && !ok; a++) {
+          const ang = (a * Math.PI * 2) / 12;
+          const sx = cx + metres(rad * Math.cos(ang)), sz = cz + metres(rad * Math.sin(ang));
+          const shifted = hp.kind === "domus"
+            ? courtyardRings(sx, sz, hp.wM, hp.dM, 6.4, hp.bearingDeg)
+            : [rectRing(sx, sz, hp.wM, hp.dM, hp.bearingDeg)];
+          ok = tryPlace(shifted, "house", roof, hp.heightM, 0.9, 0.5, hp.name);
         }
-        const outer = rings[0]!;
-        if (!outer.every((pt) => pointInPolygon(pt, outline))) continue;
-        if (inWater(outer, water)) continue;
-        if (nearWays(outer, ways, metres(2.0))) continue;
-        if (hitsAny(rings, plazas, 0)) continue;
-        if (hitsAny(rings, placed, gap)) continue;
-        // Double-check strict zero overlap against all placed buildings using slightly buffered box.
-        const candidateBox = boxOf(outer);
-        const buffered: P[][] = [rectRing(cx, cz, (candidateBox[1] - candidateBox[0]) * CITY_UNIT + 1.4, (candidateBox[3] - candidateBox[2]) * CITY_UNIT + 1.4, 0)];
-        if (hitsAny(buffered, placed.slice(0, monuments.length), 0)) continue;
-        placed.push({ rings, box: candidateBox });
-        out.push({
-          rings, use, roof: use === "works" ? "hipped" : rand() < 0.55 ? "gabled" : "hipped",
-          heightM: Math.round(heightM * 10) / 10, year: 320, ...(name && { name }),
-        });
+      }
+    }
+    if (!ok) throw Error("Failed to place anchored Roman household parcel: " + hp.name);
+  }
+
+  // Phase 2: Tight street-fronting insula/domus ribbons directly facing every attested Roman street.
+  for (const way of ways) {
+    if (!way.name || !STREET_RIBBON_WAYS.has(way.name) || (way.flags ?? 0) & WAY_BRIDGE) continue;
+    const isDomusWay = DOMUS_WAYS.has(way.name);
+    const halfWayM = (way.widthM ?? 7.5) * 0.5;
+    for (let i = 0; i + 1 < way.points.length; i++) {
+      const a = way.points[i]!, b = way.points[i + 1]!;
+      const dx = b[0] - a[0], dz = b[1] - a[1], segLenM = Math.hypot(dx, dz) * CITY_UNIT;
+      if (segLenM < 18) continue;
+      const ux = dx / (segLenM / CITY_UNIT), uz = dz / (segLenM / CITY_UNIT);
+      const nx = -uz, nz = ux;
+      const bearingDeg = (Math.atan2(uz, ux) * 180) / Math.PI;
+
+      for (const side of [-1, 1] as const) {
+        let cursorM = 7;
+        let lotInBlock = 0;
+        while (cursorM < segLenM - 12) {
+          const wM = isDomusWay ? 24 + rand() * 6 : 14.5 + rand() * 5.5;
+          const dM = isDomusWay ? 20 + rand() * 5 : 14.0 + rand() * 4.5;
+          const alongM = cursorM + wM * 0.5;
+          if (alongM + wM * 0.5 > segLenM - 5) break;
+          const offsetM = halfWayM + 1.55 + dM * 0.5;
+          const cx = a[0] + ux * metres(alongM) + nx * metres(offsetM * side);
+          const cz = a[1] + uz * metres(alongM) + nz * metres(offsetM * side);
+          if (isDomusWay && rand() < 0.78) {
+            const rings = courtyardRings(cx, cz, wM, dM, 6.2 + rand() * 0.7, bearingDeg);
+            tryPlace(rings, "house", "hipped", 9.0 + rand() * 2.2, 1.1, 1.0);
+          } else {
+            const rings = [rectRing(cx, cz, wM, dM, bearingDeg)];
+            const use: RawBuilding["use"] = rand() < 0.28 ? "shop" : "house";
+            const flat = rand() < 0.42;
+            // 4 to 6 floors: 15.2 to 21.0 m eaves (flat) or 16.5 to 22.0 m ridge (low-pitch terracotta).
+            const heightM = flat ? 15.2 + rand() * 5.8 : 16.8 + rand() * 5.2;
+            tryPlace(rings, use, flat ? "flat" : rand() < 0.55 ? "gabled" : "hipped", heightM, 1.1, 1.0);
+          }
+          lotInBlock++;
+          // Tight party-wall adjacency (0.25 m) within a block; narrow 3.2 m Roman angiportus alley every 3-4 lots.
+          const alleyGap = lotInBlock % (isDomusWay ? 2 : 3 + (Math.floor(rand() * 2))) === 0 ? 3.2 : 0.25;
+          cursorM += wM + alleyGap;
+        }
       }
     }
   }
-  void insulaSeq;
+
+  // Phase 3: Dense contiguous multi-lot city blocks filling zone interiors (minimal party-wall gap, narrow 3 m alleys).
+  for (const zone of URBAN_ZONES) {
+    const [x0, z1] = proj.project(zone.bounds[0], zone.bounds[1]);
+    const [x1, z0] = proj.project(zone.bounds[2], zone.bounds[3]);
+    const a = (zone.bearingDeg * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+    const cxZone = (x0 + x1) / 2, czZone = (z0 + z1) / 2;
+    const spanU = Math.hypot(x1 - x0, z1 - z0) * 0.58;
+    const spanV = spanU;
+
+    const isDomus = zone.kind === "domus";
+    const isHorrea = zone.kind === "horrea";
+    const lotW = isDomus ? 25.0 : isHorrea ? 24.0 : 16.5;
+    const lotD = isDomus ? 22.0 : isHorrea ? 18.0 : 15.0;
+    const lotsPerBlockU = isDomus ? 2 : isHorrea ? 2 : 3;
+    const lotsPerBlockV = isDomus ? 2 : 2;
+    const partyGap = 0.25;
+    const alleyGap = isDomus ? 3.6 : 3.0;
+    const blockPitchU = lotsPerBlockU * lotW + (lotsPerBlockU - 1) * partyGap + alleyGap;
+    const blockPitchV = lotsPerBlockV * lotD + (lotsPerBlockV - 1) * partyGap + alleyGap;
+
+    for (let bu = -spanU; bu <= spanU; bu += metres(blockPitchU)) {
+      for (let bv = -spanV; bv <= spanV; bv += metres(blockPitchV)) {
+        for (let lu = 0; lu < lotsPerBlockU; lu++) {
+          for (let lv = 0; lv < lotsPerBlockV; lv++) {
+            const u = bu + metres(lu * (lotW + partyGap) + lotW * 0.5);
+            const v = bv + metres(lv * (lotD + partyGap) + lotD * 0.5);
+            const cx = cxZone + u * ca - v * sa;
+            const cz = czZone + u * sa + v * ca;
+            if (cx < x0 || cx > x1 || cz < z0 || cz > z1) continue;
+            const wM = lotW - 0.1 - rand() * 0.6;
+            const dM = lotD - 0.1 - rand() * 0.6;
+            if (isDomus && rand() < 0.82) {
+              const rings = courtyardRings(cx, cz, wM, dM, 6.2 + rand() * 0.7, zone.bearingDeg);
+              tryPlace(rings, "house", "hipped", 8.8 + rand() * 2.4, 1.3, 1.2);
+            } else if (isHorrea) {
+              const rings = [rectRing(cx, cz, wM, dM, zone.bearingDeg)];
+              tryPlace(rings, "works", "hipped", 13.5 + rand() * 3.0, 1.3, 1.2);
+            } else {
+              const rings = [rectRing(cx, cz, wM, dM, zone.bearingDeg)];
+              const use: RawBuilding["use"] = rand() < 0.24 ? "shop" : "house";
+              const flat = rand() < 0.4;
+              const heightM = flat ? 15.0 + rand() * 6.0 : 16.5 + rand() * 5.4;
+              tryPlace(rings, use, flat ? "flat" : rand() < 0.55 ? "gabled" : "hipped", heightM, 1.3, 1.2);
+            }
+          }
+        }
+      }
+    }
+  }
   return out;
 }
 
@@ -204,7 +340,7 @@ export function buildTrees(
   return trees;
 }
 
-/** Places torches (street lamps), stone bollards/fountains and stepping-stone crossings along the major Roman roads. */
+/** Places torches (street lamps), stone bollards and stepping-stone crossings along the major Roman roads. */
 export function buildFurniture(ways: readonly RawWay[]): { kind: FurnitureKind; at: P }[] {
   const out: { kind: FurnitureKind; at: P }[] = [];
   for (const way of ways) {
