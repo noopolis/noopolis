@@ -266,7 +266,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
         start: "origin",
         anchors: { origin: [...rushOrigins], stop1: rushDests.slice(0, 12), stop2: rushDests.slice(0, 12) },
         goals: [
-          { at: "origin", not_before: shiftRange(460, 488, startMinute) },
+          { at: "origin", not_before: shiftRange(456, 484, startMinute) },
           { at: "stop1", by: shiftRange(484, 512, startMinute), early: "20m", stay: { uniform: ["12m", "28m"] }, late: "25m", give_up: "2h" },
           { at: "stop2", by: shiftRange(514, 548, startMinute), early: "20m", stay: { uniform: ["2h", "4h"] }, late: "30m", give_up: "2h" },
           { at: "origin", not_before: shiftRange(960, 1050, startMinute), by: shiftRange(1060, 1140, startMinute), late: "30m", give_up: "2h" },
