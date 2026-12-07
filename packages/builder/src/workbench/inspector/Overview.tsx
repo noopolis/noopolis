@@ -56,13 +56,17 @@ function Distribution({ s, n, folder }: { s: Society; n: GraphNode; folder: Fold
   const imported: Outlet[] = (folder?.outlets || []).filter((r) => n === s || scope.has(r.teamId));
   const unique = new Map([...imported, ...authored].map((r) => [JSON.stringify([r.teamId, r.network, r.room]), r]));
   const rooms = [...unique.values()];
-  if (!rooms.length && n !== s && !(isTeam(n) && n.groupType === "Organization")) return null;
+  const hasFolderOrOrgRoot = n === s && (!!folder || s.projectType === "organization");
+  if (!rooms.length && !hasFolderOrOrgRoot) return null;
   const rows = rooms.map((r) => <Room key={JSON.stringify([r.teamId, r.network, r.room])} s={s} r={r} />);
+  const showBulletin = rooms.some((r) => r.visibility === "public" || r.publicRead === true || /newsroom|bulletin|press/i.test(r.room))
+    || (isTeam(n) && n.buildingUse === "press")
+    || /newsroom|press/i.test(`${s.id} ${s.name} ${n.name}`);
   return (
     <section className="outlet-summary">
       <Kicker>Distribution</Kicker>
       {rows.length > 1 ? <details><summary>{rows.length} rooms</summary>{rows}</details> : rows[0] || <p>No Moltnet rooms are declared here.</p>}
-      <a data-app-link="" href={bulletinUrl()}>Explore the newsroom bulletin <CanvasIcon name="arrow" /></a>
+      {showBulletin && <a data-app-link="" href={bulletinUrl()}>Explore the newsroom bulletin <CanvasIcon name="arrow" /></a>}
     </section>
   );
 }

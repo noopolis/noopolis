@@ -7,8 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, test } from "vitest";
-import { parse } from "yaml";
-import { MAX_WORLD_UTF8_BYTES, compileProject, utf8ByteLength, validateSociety, type SimWorld } from "@noopolis/model";
+import { MAX_WORLD_UTF8_BYTES, compileProject, parseWorldSource, utf8ByteLength, validateSociety, type SimWorld } from "@noopolis/model";
 import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../live/index.ts";
 import { athensHouseholds, athensPlaces, athensSociety } from "./index.ts";
 
@@ -47,11 +46,11 @@ test("Classical Athens compiles to a Simfile under 1 MB with real gate anchors a
   assert.ok(rawSession, "live-session.json emitted");
   const meta = JSON.parse(String(rawSession)) as { world: string; warnings: string[]; ticks: number; startMinute: number };
   assert.deepEqual(meta.warnings, []);
-  const simfile = String(files[meta.world.startsWith("preview/") ? meta.world : "preview/" + meta.world] ?? files[meta.world] ?? "");
-  const bytes = utf8ByteLength(simfile);
+  const input = sessionInput(files);
+  const bytes = utf8ByteLength(input.world);
   assert.ok(bytes > 0 && bytes <= MAX_WORLD_UTF8_BYTES, `Simfile ${bytes} B exceeds ${MAX_WORLD_UTF8_BYTES} B`);
 
-  const world = parse(simfile) as SimWorld;
+  const world = parseWorldSource(input.world, input.worldFiles) as SimWorld;
   const gatePlaces = Object.keys(world.places ?? {}).filter((id) => id.startsWith("map-gate-"));
   assert.ok(gatePlaces.length >= 2, "Dipylon and Sacred gates bound as map-gate places");
   const visitorHome = world.cohorts?.["deme-farmers"]?.anchors?.["home"];
@@ -59,7 +58,7 @@ test("Classical Athens compiles to a Simfile under 1 MB with real gate anchors a
   assert.ok(visitorPlaces.length > 0 && visitorPlaces.every((id) => id.startsWith("map-gate-")),
     `attica-visitors anchored at real city gates (got ${visitorPlaces.join(", ")})`);
 
-  const session = createSession(sessionInput(files));
+  const session = createSession(input);
   assert.deepEqual(session.warnings, []);
   const namedIds = new Set(society.people.map((p) => p.id));
   const samples = new Map<number, { crowd: number; named: number }>();
