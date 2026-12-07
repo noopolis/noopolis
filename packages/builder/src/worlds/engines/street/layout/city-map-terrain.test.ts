@@ -93,7 +93,7 @@ test("footprintTerrainRange and seatOffsetForFootprint seat buildings above inte
 });
 
 test("no drawn building base sits below its DEM terrain on terrain cities", () => {
-  for (const id of ["rome", "athens"] as const) {
+  for (const id of ["rome", "athens", "pompeii"] as const) {
     const map = cityMap(id);
     assert.equal(map.hasTerrain, true, `${id} has terrain`);
     let worstBelow = 0;
