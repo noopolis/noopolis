@@ -23,13 +23,13 @@ export interface SquarePose {
 
 const TAU = Math.PI * 2;
 // Lengths are in resident-scale units, as the crowd's group formations are.
-const SLOT_SPACING = 4.2;
+const SLOT_SPACING = 5;
 const EDGE_MARGIN = 0.9;
-const RING_GAP = 0.62;
-const RING_MIN = 0.36;
+const RING_GAP = 0.95;
+const RING_MIN = 0.55;
 // A first ring holds this many people; more stand in rings this far behind it.
 const RING_MAX = 9;
-const RING_STEP = 0.7;
+const RING_STEP = 0.9;
 // The crowd's stroll pace, per tick: the same pace the view walks unrecorded travellers at.
 const STROLL_PER_TICK = 0.9;
 // One talker holds the floor this many ticks before another picks it up.
@@ -156,11 +156,12 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
     const center = slots[plan.slot]!;
     const walk = walkTicks(plan);
     if (plan.phase < walk) {
-      const from = slots[plan.previous]!, t = plan.phase / walk;
-      const ox = Math.cos(plan.angle) * RING_MIN * scale, oz = Math.sin(plan.angle) * RING_MIN * scale;
-      const x = from.x + ox + (center.x - from.x) * t, z = from.z + oz + (center.z - from.z) * t;
-      return { id: plan.id, x, y: area.y, z, heading: Math.atan2(center.z - from.z, center.x - from.x), moving: true,
-        stride: plan.phase * STROLL_PER_TICK * scale, activity: "walking", groupSize: 1 };
+      // From the place this person held in the gathering they left to the one they will hold in the next.
+      const ringPlace = (slot: number): [number, number] =>
+        ringSpots([...(bySlot.get(slot) ?? []), plan], slots[slot]!, scale).get(plan.id) ?? [slots[slot]!.x, slots[slot]!.z];
+      const [ax, az] = ringPlace(plan.previous), [bx, bz] = ringPlace(plan.slot), t = plan.phase / walk;
+      return { id: plan.id, x: ax + (bx - ax) * t, y: area.y, z: az + (bz - az) * t, heading: Math.atan2(bz - az, bx - ax), moving: true,
+        stride: t * Math.hypot(bx - ax, bz - az), activity: "walking", groupSize: 1 };
     }
     const members = bySlot.get(plan.slot) ?? [plan];
     const [x, z] = spots.get(plan.id) ?? [center.x, center.z];
