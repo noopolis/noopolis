@@ -288,27 +288,29 @@ function palazzinaFlats(typology: CityTypology, { storeys, cells }: FootprintGri
   };
 }
 
-// Classical Roman courtyard domus (Vitruvius VI): fauces entry, atrium with impluvium, tablinum reception study,
-// triclinium dining hall, culina hearth and private cubicula around the peristyle and upper storey.
+// Classical Roman courtyard domus (Vitruvius VI): atrium with impluvium, tablinum reception study,
+// triclinium dining hall and culina around the open peristyle garden, with cubicula and balneum above.
 function domusHome(typology: CityTypology, { storeys, cells }: FootprintGrid, bedrooms: readonly StreetRoom[]): HomePlan {
-  const rest = [...bedrooms], floors: StreetRoom[][] = [];
-  const groundOwn = rest.splice(0, Math.max(1, cells - 4));
-  floors.push([
+  const rest = [...bedrooms], cap = Math.max(2, cells), floors: StreetRoom[][] = [];
+  const domusStoreys = Math.min(2, Math.max(1, storeys));
+  const ground: StreetRoom[] = [
     dressed(room("living", "Atrium"), { set: "front" }),
     dressed(room("living", "Tablinum"), { set: "study" }),
     dressed(room("living", "Triclinium"), { set: "dining" }),
-    dressed(room("kitchen", "Culina"), { set: "diner" }),
-    ...groundOwn,
-    ...(groundOwn.length ? [] : [room("bedroom", "Cubiculum")]),
-  ]);
-  const domusStoreys = Math.min(2, Math.max(1, storeys));
-  for (let f = 1; f < domusStoreys; f++) {
-    const own = rest.splice(0, Math.max(1, cells - 1));
-    floors.push([...(own.length ? own : [room("bedroom", "Cubiculum")]), dressed(room("bath", "Balneum"), { closet: true })]);
+  ];
+  if (cap >= 4) ground.push(dressed(room("kitchen", "Culina"), { set: "diner" }));
+  if (cap >= 5) ground.push(dressed(room("living", "Peristylium"), { set: "study" }));
+  if (domusStoreys === 1) {
+    ground.push(...rest.splice(0, rest.length));
   }
-  floors.at(-1)!.push(...rest);
+  floors.push(ground);
+  if (domusStoreys >= 2) {
+    const upper: StreetRoom[] = [...(rest.length ? rest.splice(0, rest.length) : [room("bedroom", "Cubiculum")])];
+    if (upper.length < cap) upper.push(room("bath", "Balneum"));
+    floors.push(upper);
+  }
   return {
-    type: typology.id, floors, storeys: domusStoreys, what: typology.what ?? "A classical domus: atrium, tablinum, triclinium and peristyle cubicula",
+    type: typology.id, floors, storeys: domusStoreys, what: typology.what ?? "A classical domus: atrium, tablinum, triclinium, peristyle garden and cubicula",
     spare: (floor, slot) => floor === 0
       ? (slot % 2 ? dressed(room("living", "Peristylium"), { set: "study" }) : room("storage", "Cella penaria"))
       : (slot % 2 ? room("bedroom", "Cubiculum") : dressed(room("living", "Exedra"), { set: "study" })),
@@ -318,15 +320,18 @@ function domusHome(typology: CityTypology, { storeys, cells }: FootprintGrid, be
 // Classical Roman multi-storey brick insula: ground-floor tabernae shops fronting the street, stacked cenacula
 // apartments above off the interior timber/masonry stairwell.
 function insulaHome(typology: CityTypology, { storeys, cells }: FootprintGrid, bedrooms: readonly StreetRoom[]): HomePlan {
-  const rest = [...bedrooms], floors: StreetRoom[][] = [];
-  floors.push([room("storage", "Taberna"), room("storage", "Thermopolium"), room("living", "Vestibulum")]);
-  const cenaculum = (own: readonly StreetRoom[]): StreetRoom[] => [
-    dressed(room("living", "Cenaculum"), { set: "front" }),
-    dressed(room("kitchen", "Focus"), { set: "galley" }),
-    ...(own.length ? own : [room("bedroom", "Cubiculum")]),
-  ];
-  for (let f = 1; f < storeys; f++) floors.push(cenaculum(rest.splice(0, Math.max(1, cells - 2))));
-  floors.at(-1)!.push(...rest);
+  const rest = [...bedrooms], cap = Math.max(2, cells), floors: StreetRoom[][] = [];
+  const ground: StreetRoom[] = [room("storage", "Taberna"), room("storage", "Thermopolium")];
+  if (cap >= 3) ground.push(room("living", "Vestibulum"));
+  floors.push(ground);
+  const cenaculum = (own: readonly StreetRoom[]): StreetRoom[] => {
+    const rooms: StreetRoom[] = [dressed(room("living", "Cenaculum"), { set: "front" })];
+    if (cap >= 3) rooms.push(dressed(room("kitchen", "Focus"), { set: "galley" }));
+    rooms.push(...(own.length ? own : [room("bedroom", "Cubiculum")]));
+    return rooms;
+  };
+  for (let f = 1; f < storeys; f++) floors.push(cenaculum(rest.splice(0, Math.max(1, cap - (cap >= 3 ? 2 : 1)))));
+  if (rest.length) floors.at(-1)!.push(...rest);
   return {
     type: typology.id, floors, what: typology.what ?? "A multi-storey brick insula: ground tabernae with stacked cenacula apartments above",
     spare: (floor, slot) => floor === 0

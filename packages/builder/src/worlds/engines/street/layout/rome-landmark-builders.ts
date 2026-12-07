@@ -40,7 +40,7 @@ const COLOSSEUM: MapLandmark = {
       floors: [renamed(own, { office: "Editor's Office", meeting: "Imperial Pulvinar", reception: "Porta Triumphalis" })],
       spare: cycle([["meeting", "Cavea Gallery"], ["passage", "Vaulted Ambulatory"], ["storage", "Hypogeum Machinery"],
         ["reception", "Vomitorium Entry"], ["meeting", "Equites Seating"]]),
-      storeys: 1, eave: 12, axis, hall: { width: Math.min(22, width * 0.45), through: b.centre },
+      storeys: 1, fill: false, eave: 12, axis, hall: { width: Math.min(22, width * 0.45), through: b.centre },
       finish: ROME_TRAVERTINE_LOOK.finish, what: "Amphitheatrum Flavium (Colosseum), four-storey travertine amphitheatre",
       fixtures: arenaFixtures,
     };
@@ -55,7 +55,7 @@ const CIRCUS_MAXIMUS: MapLandmark = {
       floors: [renamed(own, { office: "Faction Stewards", meeting: "Imperial Pulvinar", reception: "Carceres Gates" })],
       spare: cycle([["storage", "Chariot Carceres"], ["meeting", "Spina Shrine"], ["shop-floor", "Arcade Tabernae"],
         ["passage", "Cavea Promenade"]]),
-      storeys: 1, eave: 9, axis, hall: { width: Math.min(24, width * 0.5), through: b.centre },
+      storeys: 1, fill: false, eave: 9, axis, hall: { width: Math.min(24, width * 0.5), through: b.centre },
       finish: ROME_MARBLE_LOOK.finish, what: "Circus Maximus, grand chariot-racing stadium between the Palatine and Aventine",
       fixtures: arenaFixtures,
     };
@@ -67,10 +67,13 @@ const CURIA_JULIA: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [renamed(own, { office: "Senate Chamber", "spare-office": "Secretarium Senatus", meeting: "Consul's Tribune",
-        reception: "Bronze Portal Vestibule", council: "Senate Chamber" })],
+      floors: [[
+        ...renamed(own, { office: "Senate Chamber", "spare-office": "Secretarium Senatus", meeting: "Consul's Tribune",
+          reception: "Chalcidicum Portico", council: "Senate Chamber" }),
+        room("archive", "Acta Senatus Rolls"),
+      ]],
       spare: cycle([["archive", "Acta Senatus Rolls"], ["passage", "Chalcidicum Portico"], ["storage", "Curia Treasury"]]),
-      storeys: 1, eave: 9, axis, hall: { width: Math.min(8, width * 0.55), through: b.centre },
+      storeys: 1, fill: false, eave: 9, axis, hall: { width: Math.min(8, width * 0.55), through: b.centre },
       finish: ROME_BRICK_LOOK.finish, what: "Curia Julia, Diocletianic brick hall of the Roman Senate",
       fixtures: curiaFixtures,
     };
@@ -82,10 +85,13 @@ const BASILICA_JULIA: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [renamed(own, { office: "Centumviri Court", meeting: "Tribunal Hall", reception: "Forum Portico" })],
-      spare: cycle([["meeting", "Court of the Centumviri"], ["archive", "Legal Tablets"], ["passage", "Marble Ambulatory"],
+      floors: [[
+        ...renamed(own, { office: "Centumviri Court", meeting: "Tribunal Hall", reception: "Forum Portico" }),
+        room("passage", "North Aisle"), room("passage", "South Aisle"), room("tribunal", "Centumviri Tribunal"),
+      ]],
+      spare: cycle([["tribunal", "Court of the Centumviri"], ["archive", "Legal Tablets"], ["passage", "Marble Ambulatory"],
         ["shop-floor", "Scribes' Portico"]]),
-      storeys: 1, eave: 9, axis, hall: { width: Math.min(14, width * 0.46), through: b.centre },
+      storeys: 1, fill: false, eave: 9, axis, hall: { width: Math.min(14, width * 0.46), through: b.centre },
       finish: ROME_TRAVERTINE_LOOK.finish, what: "Basilica Julia, imperial law courts lining the south side of the Forum Romanum",
       fixtures: basilicaFixtures,
     };
@@ -97,9 +103,12 @@ const BASILICA_AEMILIA: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [renamed(own, { office: "Argentaria Counter", meeting: "Polychrome Nave", reception: "Tabernae Novae Portico" })],
+      floors: [[
+        ...renamed(own, { office: "Argentaria Counter", meeting: "Polychrome Nave", reception: "Tabernae Novae Portico" }),
+        room("passage", "North Aisle"), room("passage", "South Aisle"), room("shop-floor", "Tabernae Novae"),
+      ]],
       spare: cycle([["shop-floor", "Tabernae Novae"], ["office", "Moneychangers' Desk"], ["passage", "Portico of Gaius & Lucius"]]),
-      storeys: 1, eave: 8.5, axis, hall: { width: Math.min(10, width * 0.45), through: b.centre },
+      storeys: 1, fill: false, eave: 8.5, axis, hall: { width: Math.min(10, width * 0.45), through: b.centre },
       finish: ROME_MARBLE_LOOK.finish, what: "Basilica Aemilia, marble basilica and moneychangers' portico on the Via Sacra",
       fixtures: basilicaFixtures,
     };
@@ -111,10 +120,13 @@ const BASILICA_MAXENTIUS: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [renamed(own, { office: "Urban Prefect's Court", meeting: "Vaulted Great Hall", reception: "Constantinian Porch" })],
-      spare: cycle([["meeting", "West Apse of Constantine"], ["meeting", "North Vaulted Bay"], ["archive", "Prefectural Chancery"],
+      floors: [[
+        ...renamed(own, { office: "Urban Prefect's Court", meeting: "Vaulted Great Hall", reception: "Constantinian Porch" }),
+        room("passage", "North Vaulted Aisle"), room("passage", "South Vaulted Aisle"), room("tribunal", "West Apse of Constantine"),
+      ]],
+      spare: cycle([["tribunal", "West Apse of Constantine"], ["meeting", "North Vaulted Bay"], ["archive", "Prefectural Chancery"],
         ["passage", "Clerestory Nave"]]),
-      storeys: 1, eave: 14, axis, hall: { width: Math.min(16, width * 0.45), through: b.centre },
+      storeys: 1, fill: false, eave: 14, axis, hall: { width: Math.min(16, width * 0.45), through: b.centre },
       finish: ROME_BRICK_LOOK.finish, what: "Basilica of Maxentius and Constantine, colossal triple-vaulted imperial hall",
       fixtures: basilicaFixtures,
     };
@@ -131,7 +143,7 @@ const TABULARIUM: MapLandmark = {
         renamed(own, { office: "State Archive Desk", "spare-office": "Surveyors' Hall", reception: "Doric Arcade Gallery" }),
       ],
       spare: cycle([["archive", "Public Records Vault"], ["office", "Scribes' Gallery"], ["passage", "Capitoline Arcade"]]),
-      storeys: 2, eave: 10, axis, hall: { width: Math.min(10, width * 0.38), through: b.centre },
+      storeys: 2, fill: false, eave: 10, axis, hall: { width: Math.min(10, width * 0.38), through: b.centre },
       finish: ROME_TUFF_LOOK.finish, what: "Tabularium, state records archive overlooking the Forum from the Capitoline",
       fixtures: basilicaFixtures,
     };
@@ -145,7 +157,7 @@ const TEMPLE_SATURN: MapLandmark = {
     return {
       floors: [renamed(own, { office: "Aerarium Treasury", meeting: "Cella of Saturn", reception: "Ionic Pronaos" })],
       spare: cycle([["archive", "Aerarium Bullion Vault"], ["chapel", "Sanctuary of Saturn"], ["storage", "Treasury Chests"]]),
-      storeys: 1, eave: 8, axis, hall: { width: Math.min(8, width * 0.48), through: b.centre },
+      storeys: 1, fill: false, eave: 8, axis, hall: { width: Math.min(8, width * 0.48), through: b.centre },
       finish: ROME_TRAVERTINE_LOOK.finish, what: "Temple of Saturn and Aerarium state treasury on the Clivus Capitolinus",
       fixtures: templeFixtures,
     };
@@ -159,7 +171,7 @@ const TEMPLE_JUPITER: MapLandmark = {
     return {
       floors: [renamed(own, { office: "Pontifical College", meeting: "Cella of Jupiter", reception: "Hexastyle Pronaos" })],
       spare: cycle([["chapel", "Cella of Juno"], ["chapel", "Cella of Minerva"], ["archive", "Sibylline Vault"]]),
-      storeys: 1, eave: 10, axis, hall: { width: Math.min(14, width * 0.45), through: b.centre },
+      storeys: 1, fill: false, eave: 10, axis, hall: { width: Math.min(14, width * 0.45), through: b.centre },
       finish: ROME_MARBLE_LOOK.finish, what: "Temple of Jupiter Optimus Maximus, supreme temple on the Capitoline Hill",
       fixtures: templeFixtures,
     };
@@ -173,7 +185,7 @@ const TEMPLE_MARS_ULTOR: MapLandmark = {
     return {
       floors: [renamed(own, { office: "Temple Wardens", meeting: "Sanctuary of Mars Ultor", reception: "Octastyle Pronaos" })],
       spare: cycle([["chapel", "Apsidal Sanctuary"], ["storage", "Standards Vault"], ["passage", "Augustan Colonnade"]]),
-      storeys: 1, eave: 9.5, axis, hall: { width: Math.min(10, width * 0.46), through: b.centre },
+      storeys: 1, fill: false, eave: 9.5, axis, hall: { width: Math.min(10, width * 0.46), through: b.centre },
       finish: ROME_MARBLE_LOOK.finish, what: "Temple of Mars Ultor and the Subura peperino firewall in the Forum of Augustus",
       fixtures: templeFixtures,
     };
@@ -187,7 +199,7 @@ const TEMPLE_VENUS_ROMA: MapLandmark = {
     return {
       floors: [renamed(own, { office: "Sacristy of Roma", meeting: "Cella of Roma Aeterna", reception: "Velian Peristyle" })],
       spare: cycle([["chapel", "Cella of Venus Felix"], ["chapel", "Cella of Roma Aeterna"], ["passage", "Granite Colonnade"]]),
-      storeys: 1, eave: 10, axis, hall: { width: Math.min(16, width * 0.42), through: b.centre },
+      storeys: 1, fill: false, eave: 10, axis, hall: { width: Math.min(16, width * 0.42), through: b.centre },
       finish: ROME_MARBLE_LOOK.finish, what: "Temple of Venus and Roma, Rome's largest double-apsed temple on the Velia",
       fixtures: templeFixtures,
     };
@@ -199,10 +211,13 @@ const BASILICA_ULPIA: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [renamed(own, { office: "Praetor's Chancery", meeting: "Apse of Liberty", reception: "Trajanic Portico" })],
-      spare: cycle([["meeting", "West Apse Court"], ["meeting", "East Apse Court"], ["archive", "Bibliotheca Ulpia"],
+      floors: [[
+        ...renamed(own, { office: "Praetor's Chancery", meeting: "Apse of Liberty", reception: "Trajanic Portico" }),
+        room("passage", "North Aisle"), room("passage", "South Aisle"), room("archive", "Bibliotheca Ulpia"),
+      ]],
+      spare: cycle([["tribunal", "West Apse Court"], ["tribunal", "East Apse Court"], ["archive", "Bibliotheca Ulpia"],
         ["passage", "Five-Aisled Marble Nave"]]),
-      storeys: 1, eave: 11, axis, hall: { width: Math.min(16, width * 0.45), through: b.centre },
+      storeys: 1, fill: false, eave: 11, axis, hall: { width: Math.min(16, width * 0.45), through: b.centre },
       finish: ROME_MARBLE_LOOK.finish, what: "Basilica Ulpia and Trajan's Column in the Forum of Trajan",
       fixtures: basilicaFixtures,
     };
@@ -220,7 +235,7 @@ const PALATINE_PALACE: MapLandmark = {
       ],
       spare: cycle([["meeting", "Domus Flavia Basilica"], ["living", "Imperial Peristyle"], ["archive", "Palatine Library"],
         ["passage", "Stadium of Domitian Gallery"]]),
-      storeys: 2, eave: 11, axis, hall: { width: Math.min(18, width * 0.36), through: b.centre },
+      storeys: 2, fill: false, eave: 11, axis, hall: { width: Math.min(18, width * 0.36), through: b.centre },
       finish: ROME_BRICK_LOOK.finish, what: "Domus Flavia, Domus Augustana and Stadium of Domitian on the Palatine Hill",
       fixtures: thermaeFixtures,
     };
@@ -232,10 +247,18 @@ const BATHS_OF_TRAJAN: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [renamed(own, { office: "Balneator's Desk", meeting: "Frigidarium Hall", reception: "Apodyterium Changing Hall" })],
-      spare: cycle([["bath", "Caldarium Hot Baths"], ["bath", "Tepidarium Warm Hall"], ["bath", "Natatio Swimming Pool"],
-        ["meeting", "Palaestra Exercise Court"], ["archive", "Greek & Latin Reading Exedra"]]),
-      storeys: 1, eave: 11, axis, hall: { width: Math.min(18, width * 0.42), through: b.centre },
+      floors: [[
+        ...renamed(own, { office: "Balneator's Desk", meeting: "Frigidarium", reception: "Apodyterium" }),
+        room("reception", "Apodyterium"),
+        room("meeting", "Palaestra"),
+        room("bath", "Natatio"),
+        room("bath", "Frigidarium"),
+        room("bath", "Tepidarium"),
+        room("bath", "Caldarium"),
+      ]],
+      spare: cycle([["bath", "Caldarium"], ["bath", "Tepidarium"], ["bath", "Natatio"],
+        ["meeting", "Palaestra"], ["archive", "Reading Exedra"]]),
+      storeys: 1, fill: false, eave: 11, axis, hall: { width: Math.min(18, width * 0.42), through: b.centre },
       finish: ROME_BRICK_LOOK.finish, what: "Thermae Traiani (Baths of Trajan), monumental imperial bath complex on the Oppian Hill",
       fixtures: thermaeFixtures,
     };
@@ -249,7 +272,7 @@ const THEATRE_MARCELLUS: MapLandmark = {
     return {
       floors: [renamed(own, { office: "Stage Master's Room", meeting: "Orchestra & Scaenae Frons", reception: "Travertine Arcade" })],
       spare: cycle([["meeting", "Cavea Seating"], ["passage", "Radial Ambulatory"], ["storage", "Props & Masks Store"]]),
-      storeys: 1, eave: 10, axis, hall: { width: Math.min(14, width * 0.44), through: b.centre },
+      storeys: 1, fill: false, eave: 10, axis, hall: { width: Math.min(14, width * 0.44), through: b.centre },
       finish: ROME_TRAVERTINE_LOOK.finish, what: "Theatre of Marcellus, semicircular travertine theatre beside the Tiber",
       fixtures: arenaFixtures,
     };
@@ -263,7 +286,7 @@ const ARCUS_NERONIANI: MapLandmark = {
     return {
       floors: [renamed(own, { office: "Aquarius Inspection Post", reception: "Castellum Aquae" })],
       spare: cycle([["passage", "Aqueduct Pier Gallery"], ["storage", "Lead Fistulae Store"]]),
-      storeys: 1, eave: 7, axis, hall: { width: Math.max(1.5, width * 0.5), through: b.centre },
+      storeys: 1, fill: false, eave: 7, axis, hall: { width: Math.max(1.5, width * 0.5), through: b.centre },
       finish: ROME_BRICK_LOOK.finish, what: "Arcus Neroniani, Neronian brick aqueduct arcade carrying Aqua Claudia across the Caelian",
       fixtures: thermaeFixtures,
     };
