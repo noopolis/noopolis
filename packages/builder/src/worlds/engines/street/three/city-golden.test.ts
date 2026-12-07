@@ -29,8 +29,8 @@ const GOLDEN: Record<string, string | number> = {
   buildings: 17292,
   hidden: 47,
   decoded: "6983dd8213171415",
-  // Updated to include worker-solved transit stop placements handed to the page.
-  layoutParts: "ae62fbdfc94a6159",
+  // Updated for sidewalk-projected walk networks and junction crossings (city-map-sidewalks.ts).
+  layoutParts: "6df6ffdb60c98eeb",
   finishes: "e9cc0c6ae6a375e1",
   floors: "48263163b13e6bc0",
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
