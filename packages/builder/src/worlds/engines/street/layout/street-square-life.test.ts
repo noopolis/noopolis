@@ -76,17 +76,22 @@ describe("life on an open square", () => {
     assert.ok(changedGathering.size >= 6, `people drift between gatherings (${changedGathering.size} of 18 moved on)`);
   });
 
-  it("walks between gatherings instead of jumping", () => {
-    const people = ids(12);
+  it.each([12, 60])("walks between gatherings instead of jumping, and makes room smoothly (%i people)", (count) => {
+    const people = ids(count);
     let previous = squareLife(square, people, "amsterdam", 0, 0.7);
-    let largest = 0;
-    for (let tick = 0.25; tick < 600; tick += 0.25) {
+    let largest = 0, standing = 0;
+    for (let tick = 0.25; tick < 1200; tick += 0.25) {
       const poses = squareLife(square, people, "amsterdam", tick, 0.7);
-      poses.forEach((pose, i) => { largest = Math.max(largest, Math.hypot(pose.x - previous[i]!.x, pose.z - previous[i]!.z)); });
+      poses.forEach((pose, i) => {
+        const was = previous[i]!, step = Math.hypot(pose.x - was.x, pose.z - was.z);
+        largest = Math.max(largest, step);
+        if (!pose.moving && !was.moving) standing = Math.max(standing, step);
+      });
       previous = poses;
     }
-    // A gathering closing up when someone joins or leaves shifts its members a little; a jump across the square is far more.
-    assert.ok(largest < 1.5, `nobody jumps across the square in a quarter tick (largest step ${largest.toFixed(2)})`);
+    assert.ok(largest < 1.2, `nobody jumps across the square in a quarter tick (largest step ${largest.toFixed(2)})`);
+    // Someone joining or leaving a gathering eases the others aside instead of shoving them.
+    assert.ok(standing < 0.25, `people standing in a gathering shift gently (largest step ${standing.toFixed(2)})`);
   });
 
   it("lets newcomers join without moving everyone else to another gathering during playback", () => {

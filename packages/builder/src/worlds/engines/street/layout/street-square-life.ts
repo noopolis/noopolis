@@ -27,9 +27,6 @@ const SLOT_SPACING = 5;
 const EDGE_MARGIN = 0.9;
 const RING_GAP = 0.95;
 const RING_MIN = 0.55;
-// A first ring holds this many people; more stand in rings this far behind it.
-const RING_MAX = 9;
-const RING_STEP = 0.9;
 // The crowd's stroll pace, per tick: the same pace the view walks unrecorded travellers at.
 const STROLL_PER_TICK = 0.9;
 // One talker holds the floor this many ticks before another picks it up.
@@ -38,6 +35,9 @@ const TURN_TICKS: readonly [number, number] = [3, 7];
 const STAY_TICKS: readonly [number, number] = [48, 132];
 // About this many people share a gathering: the square opens one spot per this many people there.
 const PER_GATHERING = 3.4;
+// A gathering makes room for a newcomer over the last ticks of their walk and closes up over the first ticks after
+// someone leaves, so nobody standing in it is ever shoved.
+const EASE_TICKS = 4;
 
 interface Slot { x: number; z: number; angle: number }
 
@@ -100,24 +100,26 @@ function planOf(id: string, seed: string, area: string, open: number, tick: numb
   };
 }
 
-// Members stand on rings around the gathering's middle, in the order of their own angles, spaced evenly; a big
-// gathering fills a second ring behind the first. The rings start at the spot's own angle, so nobody's leaving
-// turns the others.
-function ringSpots(members: readonly Plan[], center: Slot, scale: number): Map<string, [number, number]> {
-  const sorted = [...members].sort((a, b) => a.angle - b.angle || (a.id < b.id ? -1 : 1));
-  const spots = new Map<string, [number, number]>();
-  let placed = 0, radius = Math.max(RING_MIN, (Math.min(sorted.length, RING_MAX) * RING_GAP) / TAU);
-  while (placed < sorted.length) {
-    const ring = sorted.slice(placed, placed + Math.max(1, Math.floor((TAU * radius) / RING_GAP)));
-    ring.forEach((plan, i) => {
-      const angle = center.angle + (i * TAU) / ring.length;
-      spots.set(plan.id, [center.x + Math.cos(angle) * radius * scale, center.z + Math.sin(angle) * radius * scale]);
-    });
-    placed += ring.length;
-    radius += RING_STEP;
+// Someone in a gathering's ring, with the room they take: 1 once there, less while arriving or leaving.
+interface Member { plan: Plan; room: number }
+
+// Members stand on one ring around the gathering's middle, in the order of their own angles, each given a share of
+// it as wide as their room. The ring starts at the spot's own angle and grows with the room taken, so someone
+// arriving or leaving moves the others smoothly.
+function ringSpots(members: readonly Member[], center: Slot, scale: number): Map<string, [number, number]> {
+  const sorted = [...members].sort((a, b) => a.plan.angle - b.plan.angle || (a.plan.id < b.plan.id ? -1 : 1));
+  // A ring with less than one person's room left (its last members leaving) keeps their shares as they were.
+  const room = Math.max(1, sorted.reduce((sum, member) => sum + member.room, 0));
+  const radius = Math.max(RING_MIN, (room * RING_GAP) / TAU) * scale, spots = new Map<string, [number, number]>();
+  let before = 0;
+  for (const { plan, room: own } of sorted) {
+    const angle = center.angle + (TAU * (before + own / 2)) / room;
+    before += own;
+    spots.set(plan.id, [center.x + Math.cos(angle) * radius, center.z + Math.sin(angle) * radius]);
   }
   return spots;
 }
+const smooth = (t: number): number => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
 
 /**
  * Poses for everyone staying on an open square at `renderTick`. `ids` lists who is there, in any order;
@@ -142,24 +144,34 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
     const a = slots[plan.previous]!, b = slots[plan.slot]!;
     return Math.hypot(b.x - a.x, b.z - a.z) / (STROLL_PER_TICK * scale);
   };
-  const bySlot = new Map<number, Plan[]>();
+  // Who talks together: those who have arrived. Who takes room in a ring: they, and anyone arriving or leaving.
+  const bySlot = new Map<number, Plan[]>(), rings = new Map<number, Member[]>();
+  const add = <T>(map: Map<number, T[]>, slot: number, item: T): void => {
+    let list = map.get(slot);
+    if (!list) map.set(slot, (list = []));
+    list.push(item);
+  };
   for (const plan of plans) {
-    if (plan.phase < walkTicks(plan)) continue;
-    let list = bySlot.get(plan.slot);
-    if (!list) bySlot.set(plan.slot, (list = []));
-    list.push(plan);
+    const walk = walkTicks(plan), ease = Math.min(EASE_TICKS, walk);
+    if (plan.phase >= walk) add(bySlot, plan.slot, plan);
+    if (plan.phase >= walk || plan.phase > walk - ease) add(rings, plan.slot, { plan, room: plan.phase >= walk ? 1 : smooth((plan.phase - walk + ease) / ease) });
+    if (plan.phase < walk && plan.phase < ease) add(rings, plan.previous, { plan, room: 1 - smooth(plan.phase / ease) });
   }
-  const spots = new Map<string, [number, number]>();
-  for (const [slot, members] of bySlot) for (const [id, at] of ringSpots(members, slots[slot]!, scale)) spots.set(id, at);
+  const spots = new Map<string, [number, number]>(), leaving = new Map<string, [number, number]>();
+  for (const [slot, members] of rings) {
+    const at = ringSpots(members, slots[slot]!, scale);
+    for (const { plan } of members) (plan.slot === slot ? spots : leaving).set(plan.id, at.get(plan.id)!);
+  }
 
   return plans.map((plan): SquarePose => {
     const center = slots[plan.slot]!;
     const walk = walkTicks(plan);
     if (plan.phase < walk) {
-      // From the place this person held in the gathering they left to the one they will hold in the next.
-      const ringPlace = (slot: number): [number, number] =>
-        ringSpots([...(bySlot.get(slot) ?? []), plan], slots[slot]!, scale).get(plan.id) ?? [slots[slot]!.x, slots[slot]!.z];
-      const [ax, az] = ringPlace(plan.previous), [bx, bz] = ringPlace(plan.slot), t = plan.phase / walk;
+      // From the place this person held in the gathering they left to the one they will hold in the next, each
+      // where it would be with them in that ring.
+      const ringPlace = (slot: number, known: [number, number] | undefined): [number, number] => known ??
+        ringSpots([...(rings.get(slot) ?? []), { plan, room: 1e-6 }], slots[slot]!, scale).get(plan.id) ?? [slots[slot]!.x, slots[slot]!.z];
+      const [ax, az] = ringPlace(plan.previous, leaving.get(plan.id)), [bx, bz] = ringPlace(plan.slot, spots.get(plan.id)), t = plan.phase / walk;
       return { id: plan.id, x: ax + (bx - ax) * t, y: area.y, z: az + (bz - az) * t, heading: Math.atan2(bz - az, bx - ax), moving: true,
         stride: t * Math.hypot(bx - ax, bz - az), activity: "walking", groupSize: 1 };
     }
