@@ -74,11 +74,20 @@ export function classifyPeopleCounts(frame: LiveFrame): PeopleModeCounts {
     if (!flowProfiles) {
       for (const agent of frame.agents) {
         if (agent.id.includes(".") || !agent.to) continue;
-        const bucket = classifyProfileKey(agent.mode ?? (agent.service ? "transit" : "walk"));
+        const bucket = agent.stage === "riding" || agent.service
+          ? "transit"
+          : classifyProfileKey(agent.mode ?? "walk");
         if (bucket === "walk") walk++;
         else if (bucket === "bike") bike++;
         else if (bucket === "transit") transit++;
         else car++;
+      }
+      const normalized = normalizeLiveFrame(frame);
+      const crowd = normalized ? crowdCounts(normalized) : null;
+      if (crowd && crowd.riding > 0) {
+        const shift = Math.min(walk, crowd.riding);
+        transit += shift;
+        walk -= shift;
       }
     }
     const total = Math.round(walk + bike + transit + car);
@@ -87,6 +96,7 @@ export function classifyPeopleCounts(frame: LiveFrame): PeopleModeCounts {
 
   let walk = 0, bike = 0, transit = 0, car = 0;
   let recordedCohort = 0;
+  let cohortTransit = 0;
   for (const agent of frame.agents) {
     if (!agent.to && !agent.footMoving && !agent.stage) continue;
     const isCohort = agent.id.includes(".");
@@ -96,17 +106,23 @@ export function classifyPeopleCounts(frame: LiveFrame): PeopleModeCounts {
       : classifyProfileKey(agent.mode ?? "walk");
     if (bucket === "walk") walk++;
     else if (bucket === "bike") bike++;
-    else if (bucket === "transit") transit++;
-    else car++;
+    else if (bucket === "transit") {
+      transit++;
+      if (isCohort) cohortTransit++;
+    } else car++;
   }
 
   const normalized = normalizeLiveFrame(frame);
   const crowd = normalized ? crowdCounts(normalized) : null;
-  if (crowd && crowd.moving > recordedCohort) {
-    const extraMoving = crowd.moving - recordedCohort;
-    const extraRiding = Math.min(extraMoving, Math.max(0, crowd.riding));
-    transit += extraRiding;
-    walk += Math.max(0, extraMoving - extraRiding);
+  if (crowd) {
+    if (crowd.moving > recordedCohort) {
+      walk += crowd.moving - recordedCohort;
+    }
+    if (crowd.riding > cohortTransit) {
+      const shift = Math.min(walk, crowd.riding - cohortTransit);
+      transit += shift;
+      walk -= shift;
+    }
   }
 
   const total = walk + bike + transit + car;
@@ -151,7 +167,7 @@ export function estimateWeatherTempC(point: TimelineWeatherPoint, minute: number
 
 export function estimateJumpSeconds(deltaTicks: number, supportsCoarse: boolean): number {
   const ticks = Math.max(0, Math.abs(deltaTicks));
-  const rate = supportsCoarse ? 1400 : 85;
+  const rate = supportsCoarse ? 1400 : 260;
   return Math.max(0.2, Math.round((ticks / rate) * 10) / 10);
 }
 

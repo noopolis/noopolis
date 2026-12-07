@@ -160,7 +160,9 @@ export function createTrafficHeatmapChrome(
         slot.tag.style.top = `${(p.y - 16).toFixed(1)}px`;
         slot.tag.dataset["severity"] = h.loadPct >= 75 || h.delayed >= 2 ? "high" : "mid";
         slot.head.textContent = `${h.label} · ${h.loadPct}% load`;
-        const parts = [`${h.people} people`, `${h.vehicles} veh`];
+        const parts: string[] = [];
+        if (h.people > 0) parts.push(`${h.people} people`);
+        if (h.vehicles > 0) parts.push(`${h.vehicles} veh`);
         if (h.delayed > 0) parts.push(`${h.delayed} delayed`);
         slot.sub.textContent = parts.join(" · ");
       }

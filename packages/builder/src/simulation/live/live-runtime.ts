@@ -191,11 +191,11 @@ export type WorkerCommand =
 export interface WorkerPort {
   onmessage: ((event: { data: WorkerCommand }) => void) | null;
   postMessage(message: unknown): void;
-  __noopolisSeek?: boolean;
+  __noopolisSeek?: boolean | "v2";
 }
 
 export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): void {
-  port.__noopolisSeek = true;
+  port.__noopolisSeek = "v2";
   let session: LiveSession | undefined, input: SessionInput | undefined, nextPass: LiveSession | null = null, loop = 0, edits: RoadChange[] = [];
   let seekId = 0, lastSeekResult: LiveStep | null = null;
   function fresh(source: SessionInput | undefined, changes: RoadChange[]): LiveSession {

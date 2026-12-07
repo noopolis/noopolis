@@ -95,15 +95,22 @@ function polylineMidpoint(pts: readonly Point3[]): Point3 {
   return pts[Math.floor(pts.length / 2)]!;
 }
 
+function cleanStreetLabel(raw: string): string {
+  return raw.replace(/\s*·\s*(?:sidewalk|pavement|footway|footpath|alley|walkway)\b/gi, "").trim() || raw;
+}
+
+const isGenericLabel = (label: string): boolean => /^(?:footpath|footway|sidewalk|pavement|walkway|alley|street corridor|transit corridor)$/i.test(label.trim());
+
 function addSection(list: TrafficCorridor[], byId: Map<string, number>, section: RoadSection, kind: "road" | "walkway"): void {
   if (section.points.length < 2 || byId.has(section.id)) return;
   const length = polylineLength(section.points);
   if (length < 1) return;
   const lanes = section.lanes ?? Math.max(1, Math.round(section.halfWidth));
+  const cap = kind === "walkway" ? Math.max(26, length * 0.95) : Math.max(14, lanes * Math.max(6, length / 4.5));
   byId.set(section.id, list.length);
   list.push({
-    id: section.id, label: section.label || section.id, kind, polylines: [section.points],
-    midpoint: polylineMidpoint(section.points), capacity: Math.max(8, lanes * Math.max(4, length / 6)), length, isTransitTrack: false,
+    id: section.id, label: cleanStreetLabel(section.label || section.id), kind, polylines: [section.points],
+    midpoint: polylineMidpoint(section.points), capacity: cap, length, isTransitTrack: false,
   });
 }
 
@@ -135,14 +142,8 @@ function addGraphEdges(
       ? (kind === "track" ? "Transit corridor" : kind === "walkway" ? "Walkway" : "Street corridor")
       : id.replace(/^(?:road|walk|track)\//, "").replaceAll("-", " ");
     list.push({
-      id,
-      label: cleanLabel,
-      kind,
-      polylines,
-      midpoint: polylineMidpoint(first),
-      capacity: Math.max(10, totalLen / 4.5),
-      length: totalLen,
-      isTransitTrack: kind === "track",
+      id, label: cleanLabel, kind, polylines, midpoint: polylineMidpoint(first),
+      capacity: Math.max(10, totalLen / 4.5), length: totalLen, isTransitTrack: kind === "track",
     });
     byId.set(id, idx);
   }
@@ -331,7 +332,7 @@ export function aggregateTrafficLoads(
   const crowdMoving = input.crowd?.travelling ?? 0;
   totalPeople = Math.max(input.walkers.length, crowdMoving);
   if (!usedFlows && mappedWalkers > 0 && crowdMoving > mappedWalkers) {
-    const scale = Math.min(8, crowdMoving / mappedWalkers);
+    const scale = Math.min(5, crowdMoving / mappedWalkers);
     for (let i = 0; i < n; i++) rawPeople[i] = (rawPeople[i] ?? 0) * scale;
   }
 
@@ -356,30 +357,21 @@ export function aggregateTrafficLoads(
     const vehicleRatio = Math.min(1.4, v / Math.max(3, cap * 0.35));
     const c = index.corridors[i]!;
     corridors.push({
-      corridor: c,
-      people: Math.round(p),
-      vehicles: Math.round(v),
-      peopleRatio,
-      vehicleRatio,
-      transitActive: transitActive[i] === 1 || (c.isTransitTrack && v > 0),
-      delayed: delayed[i] ?? 0,
+      corridor: c, people: Math.round(p), vehicles: Math.round(v), peopleRatio, vehicleRatio,
+      transitActive: transitActive[i] === 1 || (c.isTransitTrack && v > 0), delayed: delayed[i] ?? 0,
     });
     const peakRatio = Math.max(peopleRatio, vehicleRatio);
     if (peakRatio >= 0.42 || (delayed[i] ?? 0) >= 1) {
       hotspotCandidates.push({
-        id: c.id,
-        label: c.label,
-        at: c.midpoint,
-        loadPct: Math.min(100, Math.round(peakRatio * 100)),
-        people: Math.round(p),
-        vehicles: Math.round(v),
-        delayed: delayed[i] ?? 0,
+        id: c.id, label: c.label, at: c.midpoint, loadPct: Math.min(100, Math.round(peakRatio * 100)),
+        people: Math.round(p), vehicles: Math.round(v), delayed: delayed[i] ?? 0,
       });
     }
   }
   if (smooth) smooth.initialized = true;
 
-  hotspotCandidates.sort((a, b) => (b.delayed * 30 + b.loadPct) - (a.delayed * 30 + a.loadPct));
+  const scoreHotspot = (h: TrafficHotspot): number => h.delayed * 30 + h.loadPct + (isGenericLabel(h.label) ? -45 : 0);
+  hotspotCandidates.sort((a, b) => scoreHotspot(b) - scoreHotspot(a));
   const hotspots: TrafficHotspot[] = [];
   for (const cand of hotspotCandidates) {
     if (hotspots.length >= MAX_HOTSPOTS) break;

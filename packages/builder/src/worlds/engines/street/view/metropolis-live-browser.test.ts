@@ -91,11 +91,14 @@ test("the city preset opens from Welcome, shows walkable paths and sleeps when h
   const dock = page.locator(".live-dock");
   await page.waitForFunction(() => document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"] === "0");
   assert.match(String(await city.locator(".live-world-status").textContent()), /200 agents in place/);
-  const walkways = city.getByRole("button", { name: "Walkways" });
   const screenshot = () => city.locator("#orbit").screenshot();
   const before = await screenshot();
+  const layers = city.getByRole("button", { name: "Map layers", exact: true });
+  await layers.click();
+  const walkways = city.getByRole("button", { name: "Show walkways", exact: true });
   await walkways.click();
   assert.equal(await walkways.getAttribute("aria-pressed"), "true");
+  await layers.click();
   assert.notDeepEqual(await screenshot(), before);
   const directory = process.env.NOOPOLIS_LIVE_ARTIFACTS;
   if (directory) { await mkdir(directory, { recursive: true }); await page.screenshot({ path: path.join(directory, "canal-walkways.png") }); }

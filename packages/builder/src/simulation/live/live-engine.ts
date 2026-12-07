@@ -38,7 +38,8 @@ async function unpacked(base64: string): Promise<string> {
 export const engineModule = (): string => engineSource() + payload().moduleFooter;
 
 const SEEK_WORKER_SHIM = `\n;(() => {
-  if (self.__noopolisSeek) return;
+  if (self.__noopolisSeek === "v2") return;
+  self.__noopolisSeek = "v2";
   const orig = self.onmessage;
   if (typeof orig !== "function") return;
   const post = self.postMessage.bind(self);
