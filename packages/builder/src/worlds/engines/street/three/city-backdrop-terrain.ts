@@ -4,7 +4,7 @@ import { CITY_UNIT, WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityMap, MapWay } from "../layout/city-map-data.ts";
 import { findCityById } from "../layout/city-registry.ts";
-import { bridgeOffset, signedDistanceToRing, subdivideTriangle } from "../layout/city-map-terrain.ts";
+import { bridgeOffset, signedDistanceToRing, subdivideLine, subdivideTriangle } from "../layout/city-map-terrain.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { surfaceOf } from "../../../shared/three/ground-shader.ts";
 import { FacadeStyle, packFacade } from "../../../shared/three/facade-shader.ts";
@@ -287,21 +287,25 @@ export function drawBuildingPlinth(
   color: Rgb = PLINTH_STONE,
 ): void {
   if (!map.hasTerrain) return;
-  const bury = 0.5 / CITY_UNIT;
+  const bury = 0.7 / CITY_UNIT;
   const outer = rings[0];
   if (!outer || outer.length < 3) return;
   for (let i = 0; i < outer.length; i++) {
-    const a = outer[i]!, b = outer[(i + 1) % outer.length]!;
-    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
-    if (len < 1e-6) continue;
-    const ga = GROUND_Y + map.groundOffset(a[0], a[1]) - bury;
-    const gb = GROUND_Y + map.groundOffset(b[0], b[1]) - bury;
-    if (ga >= floor - 0.02 && gb >= floor - 0.02) continue;
-    const loA = Math.min(ga, floor), loB = Math.min(gb, floor);
-    const shade = 0.88 * wallLight(dz / len, -dx / len);
-    const code = packFacade({ seed, style: FacadeStyle.blank, red: false, bay: 1, shade });
-    const v = (p: Point2, y: number): void => facades.vertex(p[0], y, p[1], color, shade, 0, 0, floor - loA, code);
-    v(a, loA); v(b, loB); v(b, floor);
-    v(a, loA); v(b, floor); v(a, floor);
+    const start = outer[i]!, end = outer[(i + 1) % outer.length]!;
+    const pts = subdivideLine([start, end], 6);
+    for (let j = 0; j + 1 < pts.length; j++) {
+      const a = pts[j]!, b = pts[j + 1]!;
+      const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+      if (len < 1e-6) continue;
+      const ga = GROUND_Y + map.groundOffset(a[0], a[1]) - bury;
+      const gb = GROUND_Y + map.groundOffset(b[0], b[1]) - bury;
+      if (ga >= floor - 0.02 && gb >= floor - 0.02) continue;
+      const loA = Math.min(ga, floor), loB = Math.min(gb, floor);
+      const shade = 0.88 * wallLight(dz / len, -dx / len);
+      const code = packFacade({ seed, style: FacadeStyle.blank, red: false, bay: 1, shade });
+      const v = (p: Point2, y: number): void => facades.vertex(p[0], y, p[1], color, shade, 0, 0, floor - Math.min(loA, loB), code);
+      v(a, loA); v(b, loB); v(b, floor);
+      v(a, loA); v(b, floor); v(a, floor);
+    }
   }
 }

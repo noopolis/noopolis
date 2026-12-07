@@ -155,6 +155,69 @@ export function createTerrainField(
   return { hasTerrain: true, maxOffset, plateaus, offsetAt, normalAt, ringRange };
 }
 
+/**
+ * Computes the min and max terrain offset across a building's footprint by sampling all ring vertices,
+ * subdivided perimeter edges (at most `step` units apart), centroid, and interior grid points.
+ */
+export function footprintTerrainRange(
+  rings: readonly (readonly Point2[])[],
+  offsetAt: (x: number, z: number) => number,
+  step = 5,
+): { min: number; max: number } {
+  const outer = rings[0];
+  if (!outer || outer.length === 0) return { min: 0, max: 0 };
+  let min = Infinity, max = -Infinity;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, cx = 0, cz = 0;
+  const sample = (x: number, z: number): void => {
+    const h = offsetAt(x, z);
+    if (h < min) min = h;
+    if (h > max) max = h;
+  };
+  for (let i = 0; i < outer.length; i++) {
+    const a = outer[i]!, b = outer[(i + 1) % outer.length]!;
+    sample(a[0], a[1]);
+    cx += a[0]; cz += a[1];
+    if (a[0] < minX) minX = a[0]; if (a[0] > maxX) maxX = a[0];
+    if (a[1] < minZ) minZ = a[1]; if (a[1] > maxZ) maxZ = a[1];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len > step) {
+      const segs = Math.ceil(len / step);
+      for (let s = 1; s < segs; s++) {
+        const t = s / segs;
+        sample(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+      }
+    }
+  }
+  sample(cx / outer.length, cz / outer.length);
+  for (let ri = 1; ri < rings.length; ri++) {
+    for (const [x, z] of rings[ri]!) sample(x, z);
+  }
+  const spanX = maxX - minX, spanZ = maxZ - minZ;
+  if (spanX > step && spanZ > step) {
+    const nx = Math.min(24, Math.ceil(spanX / step));
+    const nz = Math.min(24, Math.ceil(spanZ / step));
+    const dx = spanX / nx, dz = spanZ / nz;
+    for (let ix = 1; ix < nx; ix++) {
+      const x = minX + ix * dx;
+      for (let iz = 1; iz < nz; iz++) {
+        const z = minZ + iz * dz;
+        if (pointInRing(x, z, outer)) sample(x, z);
+      }
+    }
+  }
+  return min <= max ? { min, max } : { min: 0, max: 0 };
+}
+
+/** Minimum terrain base offset (above GROUND_Y) that seats an entire building footprint above the terrain mesh. */
+export function seatOffsetForFootprint(
+  rings: readonly (readonly Point2[])[],
+  offsetAt: (x: number, z: number) => number,
+  clearance = 0.06,
+): number {
+  const { max } = footprintTerrainRange(rings, offsetAt);
+  return max + clearance;
+}
+
 /** Subdivides a 2D polyline so no segment exceeds `maxStep` scene units, allowing ways to hug sloped terrain. */
 export function subdivideLine(points: readonly Point2[], maxStep: number): Point2[] {
   if (points.length < 2) return [...points];
