@@ -6,13 +6,13 @@ import { readFile, writeFile } from "node:fs/promises";
 import { cityProjection, parseCityAreas, parseCityDefinition, projectAreas } from "@noopolis/model";
 import {
   BARRIER_KINDS, BUILDING_USES, CITY_MAP_VERSION, CITY_UNIT, COVER_KINDS, FURNITURE_KINDS, MAP_QUANTUM,
-  ROOF_SHAPES, WAY_BRIDGE, WAY_KINDS, encodeRun, encodeTerrain, type CityMapFile, type CoverKind, type FurnitureKind,
+  ROOF_SHAPES, WAY_BRIDGE, WAY_KINDS, encodeRun, type CityMapFile, type CoverKind, type FurnitureKind,
 } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { ringArea } from "../src/worlds/shared/layout/footprint-geometry.ts";
 import type { Point2 } from "../src/worlds/engines/street/layout/street-path-types.ts";
 import {
-  addFortificationLine, boxOfRing, holeRing, m2u, makeRng, polyRing, populateCourtyardQuarters, rectRing,
-  resampleDem, ringHitsBuildings, ringHitsWays, type QuarterSpec, type RawBuilding, type RawDemGrid, type RawWay,
+  addFortificationLine, boxOfRing, buildAthensTerrain, holeRing, m2u, makeRng, polyRing, populateCourtyardQuarters,
+  rectRing, ringHitsBuildings, ringHitsWays, type QuarterSpec, type RawBuilding, type RawDemGrid, type RawWay,
 } from "./city-map-blocks-athens.ts";
 
 const dir = new URL("../../registry/cities/athens/", import.meta.url);
@@ -164,7 +164,7 @@ const acropRing: Point2[] = [
   pt(37.9719, 23.72505), pt(37.97225, 23.7256), pt(37.9723, 23.7272), pt(37.97205, 23.72805),
   pt(37.9713, 23.7281), pt(37.97095, 23.72715), pt(37.9710, 23.72565), pt(37.97135, 23.72505),
 ];
-addLandmark("Acropolis", acropC, 270, 128, 6.0, "civic", "flat", 0, 0,
+addLandmark("Acropolis", acropC, 270, 128, 0.4, "civic", "flat", 0, 0,
   [ringArea(acropRing) >= 0 ? acropRing : acropRing.reverse()]);
 addLandmark("Parthenon", lmAt("parthenon"), 69.5, 30.9, 18.8, "church", "gabled", -0.21, 0);
 addLandmark("Erechtheion", lmAt("erechtheion"), 25.0, 16.5, 11.2, "church", "gabled", -0.05, 0);
@@ -337,14 +337,20 @@ const nameId = (text?: string): number => {
   return names.length - 1;
 };
 
+const rawBounds = boxOfRing(extent).map((v) => Math.round(v * MAP_QUANTUM) / MAP_QUANTUM);
+const bounds: [number, number, number, number] = [rawBounds[0]!, rawBounds[1]!, rawBounds[2]!, rawBounds[3]!];
+const demRaw = JSON.parse(await readFile(new URL("./athens-copernicus-dem.json", import.meta.url), "utf8")) as RawDemGrid;
+const terrain = buildAthensTerrain(demRaw, bounds, cityDef.terrain?.plateaus ?? [], (ll) => projection.point(ll));
+
 const bRings: number[] = [], bUse: number[] = [], bRoof: number[] = [], bHeight: number[] = [], bBase: number[] = [], bYear: number[] = [], bNamed: number[] = [];
 buildings.forEach((b, idx) => {
   bRings.push(b.rings.length);
   for (const ring of b.rings) encodeRun(ring, bRings);
   bUse.push(BUILDING_USES.indexOf(b.use));
   bRoof.push(ROOF_SHAPES.indexOf(b.roof));
-  bHeight.push(Math.round(b.heightM * 10));
-  bBase.push(Math.round((b.baseM ?? 0) * 10));
+  const baseM = terrain.buildingBaseM(b.rings[0] ?? []) + (b.baseM ?? 0);
+  bHeight.push(Math.round((baseM + b.heightM) * 10));
+  bBase.push(Math.round(baseM * 10));
   bYear.push(0);
   if (b.name) bNamed.push(idx, nameId(b.name));
 });
@@ -369,11 +375,6 @@ for (const item of furniture) fKind.push(FURNITURE_KINDS.indexOf(item.kind));
 encodeRun(furniture.map((f) => f.at), fPts);
 for (const bar of barriers) { barKind.push(BARRIER_KINDS.indexOf(bar.kind)); encodeRun(bar.points, barPts); }
 encodeRun(extent, outlinePts);
-const rawBounds = boxOfRing(extent).map((v) => Math.round(v * MAP_QUANTUM) / MAP_QUANTUM);
-const bounds: [number, number, number, number] = [rawBounds[0]!, rawBounds[1]!, rawBounds[2]!, rawBounds[3]!];
-
-const demRaw = JSON.parse(await readFile(new URL("./athens-copernicus-dem.json", import.meta.url), "utf8")) as RawDemGrid;
-const resampledDm = resampleDem(demRaw, bounds);
 
 const file: CityMapFile = {
   version: CITY_MAP_VERSION,
@@ -384,7 +385,7 @@ const file: CityMapFile = {
   ways: { kind: wayKind, flags: wayFlags, layer: wayLayer, name: wayName, width: wayWidth, lanes: wayLanes, points: wayPts },
   rails: { kind: [], flags: [], points: [] }, trees: treePts, stops: { kind: [], name: [], points: [] },
   furniture: { kind: fKind, points: fPts }, barriers: { kind: barKind, points: barPts },
-  terrain: encodeTerrain(demRaw.cols, demRaw.rows, resampledDm),
+  terrain: terrain.encoded,
 };
 
 const outPath = new URL("map.json", dir), json = JSON.stringify(file);

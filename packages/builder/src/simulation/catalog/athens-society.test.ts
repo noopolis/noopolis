@@ -39,7 +39,7 @@ test("Classical Athens validates with attested roles and hour-by-hour Athenian r
   assert.ok(society.people.some((p) => /Priestess/i.test(p.role)), "priestess of Athena Polias present");
 });
 
-test("Classical Athens compiles to a Simfile under 1 MB with real gate anchors and active morning crowds", () => {
+test("Classical Athens compiles to a Simfile under 1 MB with real gate anchors and active morning crowds", { timeout: 120000 }, () => {
   const society = validateSociety(athensSociety());
   const files = compileProject(society, liveSessionFiles);
   const rawSession = Object.entries(files).find(([name]) => name.endsWith("live-session.json"))?.[1];

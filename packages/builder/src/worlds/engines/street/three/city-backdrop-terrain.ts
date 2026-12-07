@@ -2,7 +2,7 @@
 // for real-city maps that carry DEM elevation data (map.hasTerrain === true). Flat cities never invoke these.
 import { CITY_UNIT, WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
-import type { CityMap, MapBox, MapWay } from "../layout/city-map-data.ts";
+import type { CityMap, MapWay } from "../layout/city-map-data.ts";
 import { findCityById } from "../layout/city-registry.ts";
 import { bridgeOffset, signedDistanceToRing, subdivideTriangle } from "../layout/city-map-terrain.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";

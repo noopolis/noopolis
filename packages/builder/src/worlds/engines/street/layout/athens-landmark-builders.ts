@@ -65,7 +65,7 @@ const PARTHENON: MapLandmark = {
   entry: acropolisEntry,
   plan(map, b, own) {
     const { axis, width } = axisOf(b);
-    const y = groundYAt(map, b.centre[0], b.centre[1]) + b.base + 0.65;
+    const y = groundYAt(map, b.centre[0], b.centre[1]) + 0.65;
     return {
       floors: [renamed(own, { office: "Opisthodomos Treasury", meeting: "Hekatompedos Naos", reception: "East Pronaos" })],
       spare: cycle([["chapel", "Hekatompedos Naos"], ["storage", "Parthenon Treasury Chamber"], ["passage", "East Pronaos"], ["storage", "Opisthodomos"]]),
@@ -83,7 +83,7 @@ const ERECHTHEION: MapLandmark = {
   entry: acropolisEntry,
   plan(map, b, own) {
     const { axis, width } = axisOf(b);
-    const y = groundYAt(map, b.centre[0], b.centre[1]) + b.base + 0.45;
+    const y = groundYAt(map, b.centre[0], b.centre[1]) + 0.45;
     return {
       floors: [renamed(own, { office: "Sanctuary of Athena Polias", meeting: "Shrine of Poseidon-Erechtheus", reception: "Caryatid Porch" })],
       spare: cycle([["chapel", "Sanctuary of Athena Polias"], ["chapel", "Altar of Poseidon-Erechtheus"], ["passage", "Porch of the Caryatids"]]),
@@ -101,7 +101,7 @@ const PROPYLAIA: MapLandmark = {
   entry: acropolisEntry,
   plan(map, b, own) {
     const { axis, width } = axisOf(b);
-    const y = groundYAt(map, b.centre[0], b.centre[1]) + b.base + 0.5;
+    const y = groundYAt(map, b.centre[0], b.centre[1]) + 0.5;
     return {
       floors: [renamed(own, { office: "Pinakotheke", reception: "West Doric Portico", meeting: "Central Ionic Hall" })],
       spare: cycle([["passage", "Central Processional Hall"], ["meeting", "Pinakotheke (Picture Gallery)"], ["passage", "East Portico"]]),
