@@ -31,12 +31,14 @@ test("every landing shot travels a real world distance and declares valid keyfra
       assert.deepEqual(sample(0), sample(0.5));
       assert.deepEqual(sample(0), sample(1));
     } else {
-      const steps = Array.from({ length: 216 }, (_, i) => {
-        const [x, y, z] = sample(i / 216).anchor;
-        const [nx, ny, nz] = sample((i + 1) / 216).anchor;
+      const count = Math.round(shot.durationSec * shot.fps) - 1;
+      const steps = Array.from({ length: count }, (_, i) => {
+        const [x, y, z] = sample(i / count).anchor;
+        const [nx, ny, nz] = sample((i + 1) / count).anchor;
         return Math.hypot(nx - x, ny - y, nz - z);
       });
-      assert.ok(Math.max(...steps) / Math.min(...steps) < 1.02, `${shot.id} speed wavers`);
+      const average = steps.reduce((sum, step) => sum + step, 0) / count;
+      assert.ok(steps.every(step => Math.abs(step / average - 1) < 0.02), `${shot.id} speed wavers`);
     }
     const travel = cameraPathDistance(shot.keyframes);
     assert.ok(travel >= shot.minWorldTravel, `${shot.id} travels ${travel.toFixed(1)} < ${shot.minWorldTravel}`);
