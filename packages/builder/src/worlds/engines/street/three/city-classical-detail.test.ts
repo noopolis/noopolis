@@ -43,4 +43,9 @@ test("buildHorizonDraw produces finite 10-float terrain vertices and unit normal
     assert.ok(ny > 0, "normal points upward");
   }
   assert.ok(maxY > 750, `horizon summit reaches ~1,900 m ASL (${(maxY * 2.4).toFixed(0)} m)`);
+  assert.ok(horizon!.structures && horizon!.structures.length > 6000, "horizon includes countryside roads, villas, tombs, port and vine rows");
+  for (let i = 0; i + 5 < horizon!.structures!.length; i += 6) {
+    assert.ok(Number.isFinite(horizon!.structures![i]!) && Number.isFinite(horizon!.structures![i + 1]!) && Number.isFinite(horizon!.structures![i + 2]!),
+      "finite horizon structure vertex");
+  }
 });

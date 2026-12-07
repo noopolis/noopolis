@@ -101,9 +101,11 @@ export interface TileDraw {
   facades: readonly Span[];
 }
 
-// Far regional horizon terrain drawn before the city with its own clip reach (ten-float terrainGroundLayout).
+// Far regional horizon terrain (ten-float terrainGroundLayout) plus optional six-float countryside structures
+// drawn before the city with its own clip reach and perspective-matched horizon camera.
 export interface HorizonDraw {
   readonly vertices: Vertices;
+  readonly structures?: Vertices;
   readonly reach: number;
 }
 

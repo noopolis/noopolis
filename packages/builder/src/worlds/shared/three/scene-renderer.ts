@@ -69,7 +69,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   let nextTileId = 1;
   let light: { map: LightMap; texture: DataTexture; rows: number } | null = null;
   const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [], sharp: Object3D[] = [], casters: ShadowCaster[] = [];
-  const horizonMesh = fresh(new Mesh());
+  const horizonMesh = fresh(new Mesh()), horizonPropsMesh = fresh(new Mesh());
   // Empty meshes, one per program, from warm() until use().
   const programs = new Scene(), useBatch = new Scene(), empty = new BufferGeometry();
   const pendingUse: Mesh[] = [];
@@ -293,10 +293,16 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const state = looks.beginScene(look, frame.view, frame.ratio), activeView = state.snapped?.view ?? frame.view;
       const horizon = frame.backdrop?.horizon;
       if (horizon && horizon.vertices.length >= terrainGroundFloats * 3) {
-        camera.set(activeView, Math.max(frame.reach, horizon.reach));
+        camera.setHorizon(activeView, Math.max(frame.reach, horizon.reach));
         horizonMesh.geometry = model(horizon.vertices, terrainGroundLayout).range(0, horizon.vertices.length / terrainGroundFloats);
         horizonMesh.material = materials.groundTerrain(detailedLook);
-        scene.clear(); scene.add(horizonMesh); renderer.render(scene, camera); renderer.clearDepth();
+        scene.clear(); scene.add(horizonMesh);
+        if (horizon.structures && horizon.structures.length >= 18) {
+          horizonPropsMesh.geometry = model(horizon.structures).range(0, horizon.structures.length / 6);
+          horizonPropsMesh.material = materials.model(false, "solid");
+          scene.add(horizonPropsMesh);
+        }
+        renderer.render(scene, camera); renderer.clearDepth();
         camera.set(activeView, frame.reach);
       } else if (state.snapped) camera.set(state.snapped.view, frame.reach);
       scene.clear(); if (list.length) scene.add(...list); renderer.render(scene, camera);

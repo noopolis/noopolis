@@ -1,18 +1,23 @@
-// Builds the far regional horizon mesh (terrainGroundLayout: 10 floats per vertex) from a city's baked
-// MapHorizon heightfield so distant mountains, plains, rivers and ancient coastlines draw in their real places
-// with smooth normals, rock/ash/vegetation surface variation and zero impact on city depth or shadow precision.
+// Builds the far regional horizon mesh (terrainGroundLayout: 10 floats per vertex) plus optional static
+// countryside structures (villas, tombs, extra-mural roads, ports, vineyard rows and orchards) from a city's
+// baked MapHorizon heightfield so distant mountains, cultivated plains, rivers and ancient coastlines draw in
+// their real places with smooth normals and zero impact on city depth or shadow precision.
 import type { HorizonDraw } from "../../../shared/three/scene-frame.ts";
 import { Surface, surfaceOf, terrainGroundFloats } from "../../../shared/three/ground-shader.ts";
 import type { CityMap, MapHorizon } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { groundPalette } from "./city-ground-layers.ts";
 import { rgb, type Rgb } from "./city-backdrop-sink.ts";
+import { buildHorizonStructures } from "./city-backdrop-horizon-features.ts";
 
-const PLAIN_LOW: Rgb = rgb("#8c925e");
-const PLAIN_DRY: Rgb = rgb("#a49b6f");
-const VINEYARD: Rgb = rgb("#6c8246");
-const WOODS: Rgb = rgb("#445d37");
-const SCRUB: Rgb = rgb("#807f4f");
+const PLAIN_LOW: Rgb = rgb("#889158");
+const PLAIN_DRY: Rgb = rgb("#a99b6d");
+const PLAIN_LOAM: Rgb = rgb("#8f7e58");
+const VINEYARD_ROW: Rgb = rgb("#526e38");
+const VINEYARD_SOIL: Rgb = rgb("#7e7c4d");
+const OLIVE_GROVE: Rgb = rgb("#697d49");
+const WOODS: Rgb = rgb("#425b36");
+const SCRUB: Rgb = rgb("#7c7d4d");
 const ROCK_DARK: Rgb = rgb("#4d4640");
 const ROCK_TUFF: Rgb = rgb("#84786a");
 const ASH_LIGHT: Rgb = rgb("#aba194");
@@ -20,7 +25,7 @@ const CLIFF: Rgb = rgb("#7a6c5a");
 const SEA_SHALLOW: Rgb = rgb("#3a7080");
 const SEA_DEEP: Rgb = rgb("#21495b");
 const RIVER: Rgb = rgb("#3f7474");
-const SAND: Rgb = rgb("#b5a382");
+const SAND: Rgb = rgb("#b8a684");
 
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => {
   const k = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -28,7 +33,7 @@ const mix = (a: Rgb, b: Rgb, t: number): Rgb => {
 };
 
 const hash2 = (x: number, z: number): number => {
-  const s = Math.sin(x * 0.0173 + z * 0.0317) * 43758.5453;
+  const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
   return s - Math.floor(s);
 };
 
@@ -39,6 +44,32 @@ const fbm = (x: number, z: number): number => {
   return a * 0.5 + b * 0.32 + c * 0.18;
 };
 
+// Rectilinear centuriated agricultural field pattern rotated to match ancient survey axes (~14 deg).
+function centuriatedColor(x: number, z: number, foothill: boolean): { color: Rgb; surface: number } {
+  const ca = 0.9703, sa = 0.2419;
+  const u = x * ca + z * sa, v = -x * sa + z * ca;
+  const cellW = foothill ? 165 : 210, cellH = foothill ? 130 : 165;
+  const gx = Math.floor(u / cellW), gz = Math.floor(v / cellH);
+  const fu = ((u % cellW) + cellW) % cellW / cellW;
+  const fv = ((v % cellH) + cellH) % cellH / cellH;
+  const id = hash2(gx, gz);
+  const border = fu < 0.045 || fu > 0.955 || fv < 0.045 || fv > 0.955;
+  if (border) return { color: PLAIN_LOAM, surface: surfaceOf(Surface.gravel, 0) };
+  // Parallel vine or orchard rows inside each centuriated parcel.
+  const rowAxis = (gx + gz) % 2 === 0 ? u : v;
+  const stripe = 0.5 + 0.5 * Math.sin(rowAxis * 0.28);
+  if (foothill || id < 0.44) {
+    return { color: mix(VINEYARD_SOIL, VINEYARD_ROW, 0.35 + 0.65 * stripe), surface: surfaceOf(Surface.grass, 0) };
+  }
+  if (id < 0.70) {
+    return { color: mix(PLAIN_LOW, OLIVE_GROVE, 0.3 + 0.7 * stripe), surface: surfaceOf(Surface.grass, 0) };
+  }
+  if (id < 0.88) {
+    return { color: mix(PLAIN_DRY, PLAIN_LOW, 0.25 + 0.5 * stripe), surface: surfaceOf(Surface.grass, 0) };
+  }
+  return { color: mix(PLAIN_LOAM, PLAIN_DRY, 0.35 + 0.45 * stripe), surface: surfaceOf(Surface.gravel, 0) };
+}
+
 function horizonStyleAt(
   x: number,
   z: number,
@@ -47,6 +78,7 @@ function horizonStyleAt(
   ny: number,
   biome: number,
   seaNear: boolean,
+  hasFeatures: boolean,
 ): { color: Rgb; surface: number } {
   if (biome === 1) {
     const deep = Math.min(1, Math.max(0, (-x - 320) / 1400));
@@ -64,7 +96,6 @@ function horizonStyleAt(
     return { color: mix(CLIFF, ROCK_DARK, 0.35 * n), surface: surfaceOf(Surface.gravel, 0) };
   }
   if (biome === 5) {
-    // High volcanic cone: stratified rock ridges, radial scree ribs, dark basalt ravines and pale ash summit rock.
     const elevT = Math.min(1, Math.max(0, (h - maxH * 0.30) / Math.max(1, maxH * 0.65)));
     const strata = 0.5 + 0.5 * Math.sin(h * 0.22 + n * 5.2);
     const baseRock = mix(ROCK_DARK, ROCK_TUFF, 0.28 + 0.58 * strata);
@@ -78,11 +109,23 @@ function horizonStyleAt(
     return { color: mix(veg, ROCK_TUFF, rockMix), surface: surfaceOf(rockMix > 0.35 ? Surface.gravel : Surface.woods, 0) };
   }
   if (biome === 3) {
-    const field = mix(VINEYARD, WOODS, 0.22 + 0.5 * n);
+    const field = hasFeatures ? centuriatedColor(x, z, true).color : mix(VINEYARD_ROW, WOODS, 0.22 + 0.5 * n);
     const rocky = Math.min(0.4, Math.max(0, (slope - 0.34) * 1.2));
     return { color: mix(field, ROCK_TUFF, rocky), surface: surfaceOf(Surface.grass, 0) };
   }
+  if (hasFeatures) return centuriatedColor(x, z, false);
   return { color: mix(PLAIN_LOW, PLAIN_DRY, 0.25 + 0.6 * n), surface: surfaceOf(Surface.grass, 0) };
+}
+
+function sampleHorizonHeight(hz: MapHorizon, x: number, z: number): number {
+  const [x0, x1, z0, z1] = hz.bounds;
+  const u = Math.max(0, Math.min(hz.cols - 1.0001, ((x - x0) / (x1 - x0)) * (hz.cols - 1)));
+  const v = Math.max(0, Math.min(hz.rows - 1.0001, ((z - z0) / (z1 - z0)) * (hz.rows - 1)));
+  const c0 = Math.floor(u), r0 = Math.floor(v), fx = u - c0, fz = v - r0;
+  const i00 = r0 * hz.cols + c0;
+  const h00 = hz.heights[i00]!, h10 = hz.heights[i00 + 1]!;
+  const h01 = hz.heights[i00 + hz.cols]!, h11 = hz.heights[i00 + hz.cols + 1]!;
+  return (h00 * (1 - fx) + h10 * fx) * (1 - fz) + (h01 * (1 - fx) + h11 * fx) * fz;
 }
 
 /** Builds a cached HorizonDraw payload for maps that carry a far regional heightfield, or null otherwise. */
@@ -93,6 +136,7 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
   const [x0, x1, z0, z1] = bounds;
   const [ml, mr, mn, mf] = map.bounds;
   const dx = (x1 - x0) / (cols - 1), dz = (z1 - z0) / (rows - 1);
+  const hasFeatures = !!hz.features;
 
   let maxH = 1;
   for (let i = 0; i < heights.length; i++) if (heights[i]! > maxH) maxH = heights[i]!;
@@ -116,8 +160,7 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
     }
   }
 
-  // Precompute per-grid-vertex colours and surface codes once, feathering seamlessly into the city's land colour
-  // along map.bounds so no rectangular border appears where the detailed DEM ground meets the far horizon.
+  // Precompute per-grid-vertex colours and surface codes, feathering into the city's land colour at map.bounds.
   const landColor = groundPalette(map.city).land.color;
   const landSurface = surfaceOf(groundPalette(map.city).land.surface);
   const colors = new Float32Array(cols * rows * 4);
@@ -131,17 +174,17 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
         || (c + 1 < cols && biomes[idx + 1] === 1)
         || (r > 0 && biomes[idx - cols] === 1)
         || (r + 1 < rows && biomes[idx + cols] === 1);
-      const styled = horizonStyleAt(x, z, heights[idx]!, maxH, ny, biomes[idx]!, seaNear);
+      const styled = horizonStyleAt(x, z, heights[idx]!, maxH, ny, biomes[idx]!, seaNear, hasFeatures);
       const ex = x < ml ? ml - x : x > mr ? x - mr : 0;
       const ez = z < mn ? mn - z : z > mf ? z - mf : 0;
       const edgeDist = Math.hypot(ex, ez);
       let color = styled.color;
       let surface = styled.surface;
-      if (biomes[idx] !== 1 && biomes[idx] !== 2 && edgeDist < 220) {
-        const t = edgeDist / 220;
+      if (biomes[idx] !== 1 && biomes[idx] !== 2 && edgeDist < 120) {
+        const t = edgeDist / 120;
         const blend = t * t * (3 - 2 * t);
         color = mix(landColor, styled.color, blend);
-        if (edgeDist < 60) surface = landSurface;
+        if (edgeDist < 32) surface = landSurface;
       }
       const o = idx * 4;
       colors[o] = color[0];
@@ -151,19 +194,9 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
     }
   }
 
-  // Skip quads lying strictly inside the detailed city map bounds (keeping 1-cell overlap under the rim).
-  const pad = 12;
-  let kept = 0;
-  for (let r = 0; r < rows - 1; r++) {
-    const za = z0 + r * dz, zb = za + dz;
-    for (let c = 0; c < cols - 1; c++) {
-      const xa = x0 + c * dx, xb = xa + dx;
-      if (xa > ml + pad && xb < mr - pad && za > mn + pad && zb < mf - pad) continue;
-      kept++;
-    }
-  }
-
-  const vertices = new Float32Array(kept * 6 * terrainGroundFloats);
+  // Keep the floor continuous under map.bounds so perspective-matched horizon views never reveal a seam.
+  const quadCount = (rows - 1) * (cols - 1);
+  const vertices = new Float32Array(quadCount * 6 * terrainGroundFloats);
   let at = 0;
   const push = (c: number, r: number): void => {
     const idx = r * cols + c;
@@ -175,7 +208,7 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
     if (map.hasTerrain && edgeDist < 90) {
       const t = edgeDist / 90;
       const s = t * t * (3 - 2 * t);
-      const cityH = map.groundOffset(cx, cz) - (edgeDist < 2 ? 0.12 : 0);
+      const cityH = map.groundOffset(cx, cz) - (edgeDist < 2 ? 0.15 : 0);
       h = cityH + (h - cityH) * s;
     }
     const y = GROUND_Y + h;
@@ -193,10 +226,7 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
   };
 
   for (let r = 0; r < rows - 1; r++) {
-    const za = z0 + r * dz, zb = za + dz;
     for (let c = 0; c < cols - 1; c++) {
-      const xa = x0 + c * dx, xb = xa + dx;
-      if (xa > ml + pad && xb < mr - pad && za > mn + pad && zb < mf - pad) continue;
       const h00 = heights[r * cols + c]!, h10 = heights[r * cols + c + 1]!;
       const h01 = heights[(r + 1) * cols + c]!, h11 = heights[(r + 1) * cols + c + 1]!;
       if (Math.abs(h00 - h11) <= Math.abs(h10 - h01)) {
@@ -209,6 +239,9 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
     }
   }
 
-  const reach = Math.max(Math.abs(x0), Math.abs(x1)) + Math.max(Math.abs(z0), Math.abs(z1)) + GROUND_Y + maxH * 1.15 + 40;
-  return { vertices, reach };
+  const structures = hz.features
+    ? buildHorizonStructures(hz.features, (x, z) => sampleHorizonHeight(hz, x, z))
+    : undefined;
+  const reach = Math.max(-x0, x1) + Math.max(-z0, z1) + GROUND_Y + maxH + 40;
+  return { vertices, ...(structures && structures.length > 0 && { structures }), reach };
 }

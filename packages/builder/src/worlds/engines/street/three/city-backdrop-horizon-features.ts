@@ -1,0 +1,236 @@
+// Builds six-float flat-shaded countryside structures (roads, villas, peristyles, tombs, river ports, barges,
+// vineyard trellis rows, olive orchards and cypresses) for cities whose MapHorizon carries regional features.
+// Built once on map load into one static VBO so distant agricultural landscapes cost a single draw call.
+import type { CityHorizonFeaturesFile } from "../layout/city-map-format.ts";
+import { GROUND_Y } from "../layout/city-map-levels.ts";
+import { BackdropSink, rgb, wallLight, type Rgb } from "./city-backdrop-sink.ts";
+
+const ROAD_DARK: Rgb = rgb("#64605c");
+const ROAD_KERB: Rgb = rgb("#beb49e");
+const WALL_WARM: Rgb = rgb("#d5c7ab");
+const WALL_OCHRE: Rgb = rgb("#c9ae82");
+const WALL_STONE: Rgb = rgb("#c5bba6");
+const ROOF_TERRA: Rgb = rgb("#a4593c");
+const ROOF_DARK: Rgb = rgb("#8f4b33");
+const COURT_GREEN: Rgb = rgb("#56723e");
+const TOMB_STONE: Rgb = rgb("#cfc4ad");
+const TOMB_CAP: Rgb = rgb("#b6aa92");
+const QUAY_STONE: Rgb = rgb("#9d917c");
+const TIMBER: Rgb = rgb("#6e4e34");
+const BARGE_HULL: Rgb = rgb("#5e422b");
+const BARGE_CANOPY: Rgb = rgb("#ddd2bc");
+const VINE_GREEN: Rgb = rgb("#486932");
+const VINE_LIGHT: Rgb = rgb("#5a7b3d");
+const OLIVE_GREEN: Rgb = rgb("#617846");
+const CYPRESS_GREEN: Rgb = rgb("#2b452f");
+
+type HeightFn = (x: number, z: number) => number;
+
+const shade = (color: Rgb, k: number): Rgb => [color[0] * k, color[1] * k, color[2] * k];
+
+function wallQuad(sink: BackdropSink, a: [number, number], b: [number, number], y0: number, y1: number, color: Rgb): void {
+  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
+  const col = shade(color, wallLight(dz / len, -dx / len));
+  sink.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], col);
+}
+
+function rotBox(
+  sink: BackdropSink,
+  cx: number,
+  cz: number,
+  baseY: number,
+  w: number,
+  d: number,
+  h: number,
+  yaw: number,
+  wall: Rgb,
+  top: Rgb,
+): void {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const hw = w * 0.5, hd = d * 0.5;
+  const pt = (lx: number, lz: number): [number, number] => [cx + lx * c - lz * s, cz + lx * s + lz * c];
+  const ring: [number, number][] = [pt(-hw, -hd), pt(hw, -hd), pt(hw, hd), pt(-hw, hd)];
+  wallQuad(sink, ring[0]!, ring[1]!, baseY, baseY + h, wall);
+  wallQuad(sink, ring[1]!, ring[2]!, baseY, baseY + h, wall);
+  wallQuad(sink, ring[2]!, ring[3]!, baseY, baseY + h, wall);
+  wallQuad(sink, ring[3]!, ring[0]!, baseY, baseY + h, wall);
+  sink.quad(
+    [ring[0]![0], baseY + h, ring[0]![1]],
+    [ring[3]![0], baseY + h, ring[3]![1]],
+    [ring[2]![0], baseY + h, ring[2]![1]],
+    [ring[1]![0], baseY + h, ring[1]![1]],
+    top,
+  );
+}
+
+function pitchedRoof(
+  sink: BackdropSink,
+  cx: number,
+  cz: number,
+  eaveY: number,
+  w: number,
+  d: number,
+  rise: number,
+  yaw: number,
+  roof: Rgb,
+  gable: Rgb,
+): void {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const hw = w * 0.52, hd = d * 0.52;
+  const pt = (lx: number, lz: number, y: number): [number, number, number] => [
+    cx + lx * c - lz * s, y, cz + lx * s + lz * c,
+  ];
+  const alongX = w >= d;
+  if (alongX) {
+    const a = pt(-hw, -hd, eaveY), b = pt(hw, -hd, eaveY), cc = pt(hw, hd, eaveY), dd = pt(-hw, hd, eaveY);
+    const r0 = pt(-hw, 0, eaveY + rise), r1 = pt(hw, 0, eaveY + rise);
+    sink.quad(a, b, r1, r0, roof);
+    sink.quad(cc, dd, r0, r1, roof);
+    sink.triangle(dd, a, r0, gable);
+    sink.triangle(b, cc, r1, gable);
+  } else {
+    const a = pt(-hw, -hd, eaveY), b = pt(hw, -hd, eaveY), cc = pt(hw, hd, eaveY), dd = pt(-hw, hd, eaveY);
+    const r0 = pt(0, -hd, eaveY + rise), r1 = pt(0, hd, eaveY + rise);
+    sink.quad(dd, a, r0, r1, roof);
+    sink.quad(b, cc, r1, r0, roof);
+    sink.triangle(a, b, r0, gable);
+    sink.triangle(cc, dd, r1, gable);
+  }
+}
+
+function drawRoad(sink: BackdropSink, road: readonly number[], sampleH: HeightFn): void {
+  if (road.length < 5) return;
+  const halfW = (road[0] ?? 18) * 0.05;
+  const kerbW = Math.min(0.45, halfW * 0.25);
+  for (let i = 1; i + 3 < road.length; i += 2) {
+    const x0 = road[i]!, z0 = road[i + 1]!, x1 = road[i + 2]!, z1 = road[i + 3]!;
+    const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
+    if (len < 1e-3) continue;
+    const nx = -dz / len, nz = dx / len;
+    const cuts = Math.max(1, Math.ceil(len / 35));
+    for (let k = 0; k < cuts; k++) {
+      const t0 = k / cuts, t1 = (k + 1) / cuts;
+      const ax = x0 + dx * t0, az = z0 + dz * t0;
+      const bx = x0 + dx * t1, bz = z0 + dz * t1;
+      const ya = GROUND_Y + sampleH(ax, az) + 0.62;
+      const yb = GROUND_Y + sampleH(bx, bz) + 0.62;
+      const outer = halfW + kerbW;
+      // Stone kerb border strip underneath the slightly elevated paving surface so roads never dip under terrain chords.
+      sink.quad(
+        [ax - nx * outer, ya - 0.08, az - nz * outer],
+        [bx - nx * outer, yb - 0.08, bz - nz * outer],
+        [bx + nx * outer, yb - 0.08, bz + nz * outer],
+        [ax + nx * outer, ya - 0.08, az + nz * outer],
+        ROAD_KERB,
+      );
+      sink.quad(
+        [ax - nx * halfW, ya, az - nz * halfW],
+        [bx - nx * halfW, yb, bz - nz * halfW],
+        [bx + nx * halfW, yb, bz + nz * halfW],
+        [ax + nx * halfW, ya, az + nz * halfW],
+        ROAD_DARK,
+      );
+    }
+  }
+}
+
+function drawPeristyleVilla(
+  sink: BackdropSink,
+  x: number,
+  z: number,
+  baseY: number,
+  w: number,
+  d: number,
+  h: number,
+  yaw: number,
+): void {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const skirt = 1.6;
+  const wall = WALL_WARM, roof = ROOF_TERRA;
+  // Terrace plinth + green courtyard floor.
+  rotBox(sink, x, z, baseY - skirt, w, d, skirt + 0.35, yaw, WALL_STONE, COURT_GREEN);
+  const wing = Math.max(2.2, Math.min(w, d) * 0.26);
+  const roofH = Math.max(0.7, h * 0.35);
+  const offset = (lx: number, lz: number): [number, number] => [x + lx * c - lz * s, z + lx * s + lz * c];
+  // North and south wings.
+  for (const sign of [-1, 1]) {
+    const [wx, wz] = offset(0, sign * (d * 0.5 - wing * 0.5));
+    rotBox(sink, wx, wz, baseY + 0.25, w, wing, h, yaw, wall, roof);
+    pitchedRoof(sink, wx, wz, baseY + 0.25 + h, w, wing, roofH, yaw, roof, wall);
+  }
+  // East and west wings spanning between north and south.
+  const innerD = Math.max(1.5, d - wing * 2);
+  for (const sign of [-1, 1]) {
+    const [wx, wz] = offset(sign * (w * 0.5 - wing * 0.5), 0);
+    rotBox(sink, wx, wz, baseY + 0.25, wing, innerD, h * 0.88, yaw, WALL_OCHRE, ROOF_DARK);
+    pitchedRoof(sink, wx, wz, baseY + 0.25 + h * 0.88, wing, innerD, roofH * 0.85, yaw, ROOF_DARK, WALL_OCHRE);
+  }
+}
+
+function drawItem(
+  sink: BackdropSink,
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  h: number,
+  yaw: number,
+  kind: number,
+  sampleH: HeightFn,
+): void {
+  const groundY = GROUND_Y + sampleH(x, z);
+  const skirt = 1.4;
+  if (kind === 0) {
+    // Villa rustica / farmstead block with terracotta pitched roof.
+    const wall = ((Math.round(x + z) & 1) === 0) ? WALL_WARM : WALL_OCHRE;
+    const roof = ((Math.round(x) & 1) === 0) ? ROOF_TERRA : ROOF_DARK;
+    rotBox(sink, x, z, groundY - skirt, w, d, h + skirt, yaw, wall, roof);
+    pitchedRoof(sink, x, z, groundY + h, w, d, Math.max(0.65, h * 0.38), yaw, roof, wall);
+  } else if (kind === 1) {
+    drawPeristyleVilla(sink, x, z, groundY, w, d, h, yaw);
+  } else if (kind === 2) {
+    // Funerary tomb monument / exedra: stepped travertine plinth + chamber + cap.
+    rotBox(sink, x, z, groundY - skirt, w * 1.15, d * 1.15, h * 0.32 + skirt, yaw, TOMB_CAP, TOMB_CAP);
+    rotBox(sink, x, z, groundY + h * 0.3, w * 0.85, d * 0.85, h * 0.52, yaw, TOMB_STONE, TOMB_STONE);
+    rotBox(sink, x, z, groundY + h * 0.82, w * 0.55, d * 0.55, h * 0.24, yaw, TOMB_CAP, TOMB_STONE);
+  } else if (kind === 3) {
+    // Port quay / horrea warehouse / timber pier.
+    if (h < 1.2) {
+      rotBox(sink, x, z, groundY - skirt, w, d, h + skirt, yaw, d < w * 0.35 ? TIMBER : QUAY_STONE, d < w * 0.35 ? TIMBER : QUAY_STONE);
+    } else {
+      rotBox(sink, x, z, groundY - skirt, w, d, h + skirt, yaw, WALL_STONE, ROOF_TERRA);
+      pitchedRoof(sink, x, z, groundY + h, w, d, Math.max(0.7, h * 0.32), yaw, ROOF_TERRA, WALL_STONE);
+    }
+  } else if (kind === 4) {
+    // Moored Roman river barge / merchant boat sitting on the water surface.
+    const wy = GROUND_Y + Math.max(0.2, sampleH(x, z)) + 0.08;
+    rotBox(sink, x, z, wy, w, d, h * 0.55, yaw, BARGE_HULL, TIMBER);
+    rotBox(sink, x, z, wy + h * 0.52, w * 0.56, d * 0.72, h * 0.55, yaw, BARGE_CANOPY, BARGE_CANOPY);
+  } else if (kind === 5) {
+    // Vineyard trellis row (continuous low vine hedge over timber stakes).
+    const green = ((Math.round(x * 0.2 + z * 0.2) & 1) === 0) ? VINE_GREEN : VINE_LIGHT;
+    rotBox(sink, x, z, groundY - 0.3, w, d, h + 0.3, yaw, green, green);
+  } else if (kind === 6) {
+    // Olive / orchard tree: short trunk + broad Mediterranean olive canopy.
+    rotBox(sink, x, z, groundY - 0.4, w * 0.24, d * 0.24, h * 0.42 + 0.4, yaw, TIMBER, TIMBER);
+    rotBox(sink, x, z, groundY + h * 0.38, w, d, h * 0.62, yaw, OLIVE_GREEN, OLIVE_GREEN);
+  } else if (kind === 7) {
+    // Tall columnar Mediterranean cypress (two tapered tiers for silhouette clarity).
+    rotBox(sink, x, z, groundY - 0.4, w, d, h * 0.62 + 0.4, yaw, CYPRESS_GREEN, CYPRESS_GREEN);
+    rotBox(sink, x, z, groundY + h * 0.58, w * 0.62, d * 0.62, h * 0.44, yaw, CYPRESS_GREEN, CYPRESS_GREEN);
+  }
+}
+
+/** Builds a single static 6-float vertex buffer for all distant countryside roads, villas, tombs, ports and rows. */
+export function buildHorizonStructures(features: CityHorizonFeaturesFile, sampleH: HeightFn): Float32Array {
+  const sink = new BackdropSink(1 << 16);
+  for (const road of features.roads) drawRoad(sink, road, sampleH);
+  const items = features.items;
+  for (let i = 0; i + 6 < items.length; i += 7) {
+    const x = items[i]!, z = items[i + 1]!;
+    const w = items[i + 2]! * 0.1, d = items[i + 3]! * 0.1, h = items[i + 4]! * 0.1;
+    const yaw = items[i + 5]! * 0.01, kind = items[i + 6]!;
+    drawItem(sink, x, z, w, d, h, yaw, kind, sampleH);
+  }
+  return sink.result();
+}

@@ -4,7 +4,7 @@ import { cityMapFiles, loadCityMapFiles } from "#city-maps";
 import {
   CITY_UNIT, BARRIER_KINDS, BUILDING_USES, COVER_KINDS, FURNITURE_KINDS, type BarrierKind, type FurnitureKind, RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_KINDS, decodeHorizon, decodeRuns,
   eachRingGroup, eachRun,
-  type CityMapFile, type CoverKind, type RailKind, type StopKind, type WayKind,
+  type CityHorizonFeaturesFile, type CityMapFile, type CoverKind, type RailKind, type StopKind, type WayKind,
 } from "./city-map-format.ts";
 import type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
 import { settleBuildings } from "./city-map-settle.ts";
@@ -29,6 +29,7 @@ export interface MapHorizon {
   readonly rows: number;
   readonly heights: Float32Array;
   readonly biomes: Uint8Array;
+  readonly features?: CityHorizonFeaturesFile;
 }
 export interface CityMap {
   // The city it maps.
@@ -317,6 +318,7 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
       cols: file.horizon.cols,
       rows: file.horizon.rows,
       ...decodeHorizon(file.horizon),
+      ...(file.horizon.features && { features: file.horizon.features }),
     }
     : undefined;
   Object.defineProperties(map, {
