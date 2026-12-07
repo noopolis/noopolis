@@ -277,7 +277,7 @@ export const ROME_GROUND: GroundPalette = {
   tramBed: look("#8f867a", Surface.slabs),
   ballast: look("#867c6e", Surface.gravel),
   pit: look("#5c4a38", Surface.pit),
-  paint: look("#dfd5c0", Surface.slabs),
+  paint: look("#585450", Surface.setts),
   steel: STEEL,
   groove: GROOVE,
 };

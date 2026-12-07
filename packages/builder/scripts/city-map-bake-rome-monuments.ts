@@ -77,12 +77,14 @@ export function circusRing(cx: number, cz: number, lengthM: number, widthM: numb
   const c = Math.cos(a), s = Math.sin(a);
   const pt = (u: number, v: number): P => [cx + u * c - v * s, cz + u * s + v * c];
   const straight = hl - hw;
-  const pts: P[] = [pt(-hl, -hw), pt(straight, -hw)];
-  for (let i = 1; i < 12; i++) {
-    const t = -Math.PI / 2 + (Math.PI * i) / 12;
+  const pts: P[] = [];
+  for (let i = 0; i <= 4; i++) pts.push(pt(-hl + (straight + hl) * (i / 4), -hw));
+  for (let i = 1; i < 6; i++) {
+    const t = -Math.PI / 2 + (Math.PI * i) / 6;
     pts.push(pt(straight + hw * Math.cos(t), hw * Math.sin(t)));
   }
-  pts.push(pt(straight, hw), pt(-hl, hw));
+  for (let i = 0; i <= 4; i++) pts.push(pt(straight - (straight + hl) * (i / 4), hw));
+  for (let i = 1; i < 6; i++) pts.push(pt(-hl, hw - (2 * hw * i) / 6));
   return ccw(pts, true);
 }
 
