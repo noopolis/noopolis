@@ -1,10 +1,10 @@
 {
   "kind": "society",
   "slug": "roman-empire",
-  "name": "Imperial Rome (AD 320)",
-  "description": "48 named citizens and 4,500 statistical inhabitants across AD 320 Imperial Rome: Forum Romanum, Imperial Fora, Palatine, Colosseum, Circus Maximus, Capitoline, Subura and the Tiber bridges.",
-  "version": "0.2.0",
-  "order": 7,
+  "name": "Roman Empire",
+  "description": "Follow families and workplaces from Rome to Ostia and Pompeii. This fictional society uses a schematic map inspired by Roman Italy.",
+  "version": "0.1.0",
+  "order": 30,
   "tags": [
     "historical",
     "city"
@@ -12,8 +12,7 @@
   "skin": "skin/roman-empire",
   "layout": "layout/roman-empire",
   "behavior": "behavior/historical-rome",
-  "population": "population/imperial-rome",
   "world": {
-    "generator": "rome"
+    "file": "project.json"
   }
 }

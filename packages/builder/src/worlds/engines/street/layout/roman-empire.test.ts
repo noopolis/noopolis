@@ -4,7 +4,7 @@ import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.t
 import { placeAt } from "../../../shared/view/scene-picking.ts";
 import { emptySociety, teamFields, worldBranch, validateSociety } from "@noopolis/model";
 import { romanCoast } from "./roman-empire-landscape.ts";
-import { romanRegionalFixture } from "./roman-regional-test-fixture.ts";
+import { registryWorld } from "../../../../simulation/catalog/index.ts";
 import { romanEmpireScene } from "./roman-empire-scene.ts";
 import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
 import { cutawayBuilder } from "../../../shared/three/city-cutaway.ts";
@@ -16,9 +16,9 @@ function must<T>(value: T | null | undefined, what = "value"): T {
 }
 
 test("Roman Empire is a valid editable society with real nested cities, families and workplaces", () => {
-  const project = romanRegionalFixture();
+  const project = registryWorld("society/roman-empire");
   validateSociety(project);
-  assert.deepEqual(project, romanRegionalFixture());
+  assert.deepEqual(project, registryWorld("society/roman-empire"));
   assert.equal(project.sceneRenderer, "roman-empire");
   assert.equal(project.worldLayout, "roman-empire");
   for (const id of ["rome", "ostia", "pompeii"]) {
@@ -33,7 +33,7 @@ test("Roman Empire is a valid editable society with real nested cities, families
 });
 
 test("the empire contains the same pickable household shell and its occupied floors before any navigation", () => {
-  const project = romanRegionalFixture();
+  const project = registryWorld("society/roman-empire");
   const home = must(project.teams.find(t => t.id === "ostia-household"));
   project.teams.push({ ...home, id: "upper-home", name: "House of the Marcii" });
   const neighbor = { ...must(project.people[0]), id: "marcius", teamIds: ["upper-home"] };
@@ -53,7 +53,7 @@ test("the empire contains the same pickable household shell and its occupied flo
 });
 
 test("the capital is inland, the port touches the coast, and region picks map to real group IDs", () => {
-  const project = romanRegionalFixture(), scene = romanEmpireScene(project);
+  const project = registryWorld("society/roman-empire"), scene = romanEmpireScene(project);
   const regions = must(scene.regions), capital = must(regions.get("rome")), port = must(regions.get("ostia")), scale = must(scene.scale);
   assert.equal(capital.type, "capital");
   assert.equal(port.type, "port");
@@ -78,7 +78,7 @@ test("empty and existing societies render without borrowing preset geography or 
     teamFields("first", "First"), teamFields("second", "Second", "first"),
     teamFields("third", "Third", "second"), teamFields("last", "Last", "third"),
   );
-  const person = { ...must(romanRegionalFixture().people[0]), teamIds: ["last"] };
+  const person = { ...must(registryWorld("society/roman-empire").people[0]), teamIds: ["last"] };
   project.people.push(person);
   const scene = romanEmpireScene(project);
   assert.deepEqual([...must(scene.regions).keys()], ["first", "second"]);
@@ -99,7 +99,7 @@ test("an authored town keeps its households and a standalone venue keeps its nam
     { ...teamFields("archive", "Archive", "hall"), sceneRenderer: "building" },
     teamFields("records", "Public records", "archive"),
   );
-  const resident = { ...must(romanRegionalFixture().people[0]), teamIds: ["home", "records"] };
+  const resident = { ...must(registryWorld("society/roman-empire").people[0]), teamIds: ["home", "records"] };
   p.people.push(resident);
   const scene = romanEmpireScene(p), navigation = streetNavigation(scene, p);
   assert.deepEqual([...must(scene.regions).keys()], ["town", "hall"]);

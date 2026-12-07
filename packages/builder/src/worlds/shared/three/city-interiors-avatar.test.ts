@@ -4,8 +4,7 @@ import { buildingLayout } from "../layout/building-layout.ts";
 import { metropolisScene, neighborhoodScene } from "../../engines/street/layout/street-models.ts";
 import { buildingMesh } from "./building-mesh.ts";
 import { buildingFloor } from "../layout/building-floor.ts";
-import { romanRegionalFixture } from "../../engines/street/layout/roman-regional-test-fixture.ts";
-import { canalWard } from "../../../simulation/catalog/index.ts";
+import { canalWard, registryWorld } from "../../../simulation/catalog/index.ts";
 import { cutawayBuilder } from "./city-cutaway.ts";
 import { floorInWorld } from "../layout/city-floors.ts";
 import { anchorsOnly, materialRgb } from "./city-mesh.ts";
@@ -125,7 +124,7 @@ test("moved summit decks preserve real seats, floor height, picking and the dire
 });
 
 test("Roman residents stand at their loom or mill and sit on the clerk's actual writing stool", () => {
-  const project = sceneBranch(romanRegionalFixture(), "ostia"), city = metropolisScene(project, false, false);
+  const project = sceneBranch(registryWorld("society/roman-empire"), "ostia"), city = metropolisScene(project, false, false);
   const cut = cutawayBuilder(city.mesh);
   for (const id of ["ostia-household", "ostia-workplace"]) {
     const site = need(city.places.get(id), id), room = need(cut(shape(site), site.floor, 1, .3), id);

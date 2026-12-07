@@ -123,12 +123,12 @@ test("all city skins expose stable foot sections, including scaled provincial tr
     for (const way of map.walkways) {
       assert.ok(way.id.startsWith("walk/") && !ids.has(way.id) && graph.has(way.id));
       assert.ok(way.halfWidth > 0 && way.points.length > 1 && way.kind === "walkway");
-      if (project !== roman) assert.ok(!names.has(way.label), way.label);
+      assert.ok(!names.has(way.label), way.label);
       ids.add(way.id);
       names.add(way.label);
     }
     assert.ok(map.roads.every((r: RoadSection) => r.kind === "road" && !ids.has(r.id)));
-    if (project === roman) assert.ok(map.walkways.some((s: { surface?: string }) => s.surface === "bridge") && ids.size > 20);
+    if (project === roman) assert.ok(ids.has("walk/route/latium/ostia"));
     else {
       for (const surface of ["park-path", "bridge", "crossing", "sidewalk", "entrance"])
         assert.ok(map.walkways.some((s: { surface?: string }) => s.surface === surface));
@@ -170,15 +170,13 @@ test("an old road-only export acquires pedestrian bindings while a custom naviga
 });
 
 test("a legacy Roman world can expose its physical footways before any walking trips are scheduled", () => {
-  const project = registryWorld("society/roman-empire");
-  for (const p of project.people) p.trips = [];
-  const { world, session } = exportWorld(project);
+  const project = registryWorld("society/roman-empire"), { world, session } = exportWorld(project);
   assert.equal(Object.keys(world.routes || {}).length, 0);
   const first = Math.min(...world.navigation.links.filter(link => link[2]?.startsWith("walk/")).flatMap(([a, b]) => [a, b]));
   world.navigation.nodes.length = first;
   world.navigation.links = world.navigation.links.filter(([from, to]) => from < first && to < first);
   assert.ok(installStreetNavigation(installable(world), session, streetsOf(project), true));
-  assert.ok(world.navigation.links.some(link => link[2]?.startsWith("walk/sidewalk/")));
+  assert.ok(world.navigation.links.some(link => link[2] === "walk/route/latium/rome"));
 });
 
 test("a platform waiting bay joins the approach before the train door in both directions", () => {

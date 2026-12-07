@@ -46,7 +46,7 @@ test("new inhabitants of Rome and Ostia join local houses and workplaces in the 
     const [home, work] = p.teamIds.map(id => must(city.places.get(id), id));
     assert.ok(home && work);
     assert.equal(home.district, work.district);
-    assert.ok(["forum-capitoline", "subura", "colosseum-oppian", "palatine-circus"].includes(home.district));
+    assert.ok(["rome", "ostia", "pompeii"].includes(home.district));
     assert.deepEqual(must(p.trips).map(t => [t.from, t.to]), [[home.id, work.id], [work.id, home.id]]);
   }
   const files = projectFiles(placed), input = sessionInput(files), run = createSession(input);

@@ -3,18 +3,19 @@
 // repeat the engine and add the name and description the editor shows.
 import { entryRef, parseRegistryIndex, type EngineId, type LayoutEntry } from "../registry/entries.ts";
 
-export interface LayoutRule { id: string; engine: EngineId }
+export interface LayoutRule { id: string; engine: EngineId; family?: "modern" | "amsterdam" | "roman" }
 
 export const layoutRules: readonly LayoutRule[] = Object.freeze([
-  { id: "city", engine: "street" },
-  { id: "amsterdam", engine: "street" },
+  { id: "city", engine: "street", family: "modern" },
+  { id: "amsterdam", engine: "street", family: "amsterdam" },
   { id: "florence", engine: "street" },
   { id: "paris", engine: "street" },
   { id: "berlin", engine: "street" },
   { id: "tokyo", engine: "street" },
+  { id: "rome", engine: "street", family: "roman" },
   { id: "metropolis", engine: "street" },
-  { id: "roman-empire", engine: "street" },
-  { id: "building", engine: "building" },
+  { id: "roman-empire", engine: "street", family: "roman" },
+  { id: "building", engine: "building", family: "modern" },
   { id: "summit", engine: "building" },
   { id: "mind", engine: "building" },
   { id: "hierarchy", engine: "hierarchy" },

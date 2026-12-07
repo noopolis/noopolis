@@ -24,6 +24,7 @@ export interface HomePlan {
   // The rooms each floor must have, in the order they take cells; `spare` fills the cells they leave.
   floors: StreetRoom[][];
   spare(floor: number, slot: number): StreetRoom;
+  storeys?: number;
   what: string;
 }
 
@@ -84,7 +85,7 @@ export function homePlan(city: City, b: MapBuilding, grid: FootprintGrid, househ
   if (typology.program === "tower-house") return towerHouse(typology, grid, b.index, bedrooms);
   if (typology.program === "row-house") return rowHouse(typology, grid, b.index, bedrooms);
   if (typology.program === "palazzina") return palazzinaFlats(typology, grid, b.index, bedrooms);
-  if (typology.program === "domus") return domusHome(typology, grid, bedrooms);
+  if (typology.program === "atrium-domus") return domusHome(typology, grid, bedrooms);
   if (typology.program === "insula") return insulaHome(typology, grid, bedrooms);
   return flats(typology, grid, b.index, bedrooms);
 }
@@ -296,13 +297,14 @@ function domusHome(typology: CityTypology, { storeys, cells }: FootprintGrid, be
     ...groundOwn,
     ...(groundOwn.length ? [] : [room("bedroom", "Cubiculum")]),
   ]);
-  for (let f = 1; f < storeys; f++) {
+  const domusStoreys = Math.min(2, Math.max(1, storeys));
+  for (let f = 1; f < domusStoreys; f++) {
     const own = rest.splice(0, Math.max(1, cells - 1));
     floors.push([...(own.length ? own : [room("bedroom", "Cubiculum")]), dressed(room("bath", "Balneum"), { closet: true })]);
   }
   floors.at(-1)!.push(...rest);
   return {
-    type: typology.id, floors, what: typology.what ?? "A classical domus: atrium, tablinum, triclinium and peristyle cubicula",
+    type: typology.id, floors, storeys: domusStoreys, what: typology.what ?? "A classical domus: atrium, tablinum, triclinium and peristyle cubicula",
     spare: (floor, slot) => floor === 0
       ? (slot % 2 ? dressed(room("living", "Peristylium"), { set: "study" }) : room("storage", "Cella penaria"))
       : (slot % 2 ? room("bedroom", "Cubiculum") : dressed(room("living", "Exedra"), { set: "study" })),

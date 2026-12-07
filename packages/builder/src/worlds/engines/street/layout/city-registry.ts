@@ -70,6 +70,9 @@ function load(id: string): City | undefined {
 /** Every city's id. */
 export const cityIds = (): string[] => Object.keys(sources);
 
+/** A city by id, or undefined when not registered. */
+export const findCityById = (id: string): City | undefined => load(id);
+
 /** A city by id; throws for one not registered. */
 export function cityById(id: string): City {
   const city = load(id);

@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
+import { canalMetropolis, registryWorld } from "../../../../simulation/catalog/index.ts";
 import { cityLayout } from "../../../shared/layout/city-layout.ts";
-import { romanRegionalFixture } from "./roman-regional-test-fixture.ts";
 import { romanEmpireScene } from "./roman-empire-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { sceneSubtree } from "@noopolis/model";
@@ -101,7 +100,7 @@ test("both street skins enclose only their own houses and workplaces, leave cana
 });
 
 test("a Roman town and its nested neighborhood follow their placed parcels while provinces keep their own map", () => {
-  const project = romanRegionalFixture(), rome = must(project.teams.find(team => team.id === "rome"));
+  const project = registryWorld("society/roman-empire"), rome = must(project.teams.find(team => team.id === "rome"));
   project.teams.push({ id: "forum-quarter", name: "Forum Quarter", parentId: rome.id, groupType: "Circle", mapSymbol: "district" } as Team);
   must(project.teams.find(team => team.id === "rome-household")).parentId = "forum-quarter";
   const local = metropolisScene(sceneSubtree(project, rome, "metropolis", false));

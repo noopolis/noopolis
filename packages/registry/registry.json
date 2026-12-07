@@ -103,25 +103,6 @@
     },
     {
       "kind": "society",
-      "slug": "roman-empire",
-      "name": "Imperial Rome (AD 320)",
-      "description": "48 named citizens and 4,500 statistical inhabitants across AD 320 Imperial Rome: Forum Romanum, Imperial Fora, Palatine, Colosseum, Circus Maximus, Capitoline, Subura and the Tiber bridges.",
-      "version": "0.2.0",
-      "order": 7,
-      "tags": [
-        "historical",
-        "city"
-      ],
-      "skin": "skin/roman-empire",
-      "behavior": "behavior/historical-rome",
-      "layout": "layout/roman-empire",
-      "population": "population/imperial-rome",
-      "world": {
-        "generator": "rome"
-      }
-    },
-    {
-      "kind": "society",
       "slug": "canal-ward",
       "name": "Canal Ward",
       "description": "200 residents in 50 families. Follow family ties, commutes, schools and workplaces in a canal town.",
@@ -161,6 +142,43 @@
           "households": 50,
           "civic": true
         }
+      }
+    },
+    {
+      "kind": "society",
+      "slug": "rome",
+      "name": "Imperial Rome (AD 320)",
+      "description": "48 named citizens in 16 households across the Forum Romanum, Subura, Colosseum and Palatine under Constantine. Follow dawn salutatio, courts, markets, baths and nocturnal grain carts.",
+      "version": "0.1.0",
+      "order": 28,
+      "tags": [
+        "city",
+        "historical"
+      ],
+      "skin": "skin/rome",
+      "behavior": "behavior/historical-rome",
+      "layout": "layout/rome",
+      "population": "population/imperial-rome",
+      "world": {
+        "generator": "rome"
+      }
+    },
+    {
+      "kind": "society",
+      "slug": "roman-empire",
+      "name": "Roman Empire",
+      "description": "Follow families and workplaces from Rome to Ostia and Pompeii. This fictional society uses a schematic map inspired by Roman Italy.",
+      "version": "0.1.0",
+      "order": 30,
+      "tags": [
+        "historical",
+        "city"
+      ],
+      "skin": "skin/roman-empire",
+      "behavior": "behavior/historical-rome",
+      "layout": "layout/roman-empire",
+      "world": {
+        "file": "project.json"
       }
     },
     {
@@ -796,15 +814,28 @@
     },
     {
       "kind": "layout",
-      "slug": "roman-empire",
+      "slug": "rome",
       "name": "Imperial Rome (AD 320)",
-      "description": "Archaeological reconstruction of Imperial Rome in AD 320 under Constantine: Forum Romanum, Imperial Fora, Palatine, Colosseum, Circus Maximus, Capitoline, Subura insulae, Arcus Neroniani aqueduct and Tiber bridges.",
-      "version": "0.2.0",
-      "order": 40,
+      "description": "The real topography of Imperial Rome under Constantine (AD 320): seven hills above the Forum, Circus Maximus and Colosseum valleys, basalt streets, 16 landmarks, courtyard domus and multi-storey brick insulae.",
+      "version": "0.1.0",
+      "order": 35,
       "tags": [
         "street",
         "historical",
         "map"
+      ],
+      "engine": "street"
+    },
+    {
+      "kind": "layout",
+      "slug": "roman-empire",
+      "name": "Roman Empire",
+      "description": "Walled settlements on a regional road network across provinces, coasts and terrain.",
+      "version": "0.1.0",
+      "order": 40,
+      "tags": [
+        "street",
+        "regional"
       ],
       "engine": "street"
     },
@@ -2077,6 +2108,183 @@
           "city-hall": "suit",
           "bank": "suit"
         }
+      }
+    },
+    {
+      "kind": "skin",
+      "slug": "rome",
+      "name": "Imperial Rome (AD 320)",
+      "description": "Warm opus latericium brick, Tiburtine travertine, marble porticoes, basalt selce streets, Mediterranean stone pines and bronze street braziers.",
+      "version": "0.1.0",
+      "order": 48,
+      "tags": [
+        "street",
+        "historical"
+      ],
+      "look": {
+        "engine": "street",
+        "artSet": "roman"
+      },
+      "picker": {
+        "tab": "Rome",
+        "icon": "compass"
+      },
+      "preview": "society/rome",
+      "vocabulary": {
+        "district": "regio",
+        "car": "cart",
+        "bicycle": "horse",
+        "textiles": "fullery"
+      },
+      "transport": {
+        "walk": {
+          "name": "Walk"
+        },
+        "horse": {
+          "name": "Horse",
+          "model": "horse"
+        },
+        "cart": {
+          "name": "Cart",
+          "model": "cart"
+        },
+        "boat": {
+          "name": "Tiber barge",
+          "model": "sailboat"
+        },
+        "bicycle": {
+          "name": "Horse",
+          "model": "horse"
+        },
+        "car": {
+          "name": "Cart",
+          "model": "cart"
+        },
+        "bus": {
+          "name": "Carriage",
+          "model": "carriage"
+        },
+        "tram": {
+          "name": "Ox wagon",
+          "model": "ox-wagon"
+        },
+        "train": {
+          "name": "Ox wagon",
+          "model": "ox-wagon"
+        }
+      },
+      "networks": {
+        "road": {
+          "surface": "stone-paving"
+        },
+        "foot": {
+          "surface": "packed-earth"
+        },
+        "rail": {
+          "drawAs": "road",
+          "surface": "cart-ruts"
+        }
+      },
+      "furniture": {
+        "lamp": "torch",
+        "stop": "milestone",
+        "station": "portico",
+        "crossing": "stepping-stones"
+      },
+      "places": {
+        "city-hall": {
+          "name": "Curia",
+          "model": "curia"
+        },
+        "courthouse": {
+          "name": "Basilica",
+          "model": "basilica"
+        },
+        "police-station": {
+          "name": "Statio cohortis",
+          "model": "statio-urbana"
+        },
+        "fire-station": {
+          "name": "Vigiles station",
+          "model": "vigiles-station"
+        },
+        "hospital": {
+          "name": "Valetudinarium",
+          "model": "valetudinarium"
+        },
+        "post-office": {
+          "name": "Statio cursus",
+          "model": "cursus-statio"
+        },
+        "temple": {
+          "name": "Templum",
+          "model": "pediment-temple"
+        },
+        "theater": {
+          "name": "Theatrum",
+          "model": "theatrum"
+        },
+        "stadium": {
+          "name": "Amphitheatrum",
+          "model": "amphitheatrum"
+        },
+        "baths": {
+          "name": "Thermae",
+          "model": "thermae"
+        },
+        "bank": {
+          "name": "Argentaria",
+          "model": "argentaria"
+        },
+        "museum": {
+          "name": "Pinacotheca",
+          "model": "pinacotheca"
+        },
+        "library": {
+          "name": "Bibliotheca",
+          "model": "bibliotheca"
+        },
+        "archive": {
+          "name": "Tabularium",
+          "model": "tabularium"
+        },
+        "plaza": {
+          "name": "Forum",
+          "model": "forum"
+        }
+      },
+      "characters": {
+        "roles": {
+          "civilian": {
+            "outfit": "tunic"
+          },
+          "police": {
+            "outfit": "vigiles-kit"
+          },
+          "government": {
+            "outfit": "toga-praetexta"
+          },
+          "judge": {
+            "outfit": "magistrate-toga"
+          }
+        },
+        "places": {
+          "city-hall": "toga-praetexta",
+          "courthouse": "magistrate-toga",
+          "police-station": "vigiles-kit",
+          "fire-station": "vigiles-kit",
+          "temple": "toga",
+          "archive": "toga",
+          "bank": "toga",
+          "baths": "worker-cloak",
+          "stadium": "worker-cloak"
+        },
+        "variety": [
+          "stola-palla",
+          "worker-cloak",
+          "toga",
+          "tunic"
+        ]
       }
     },
     {
@@ -7392,7 +7600,7 @@
       "kind": "population",
       "slug": "imperial-rome",
       "name": "Imperial Rome (AD 320)",
-      "description": "4,500 statistical inhabitants across four Augustan regiones living by the Roman hourly rhythm: dawn salutatio and fountain water runs, morning Forum courts and markets, afternoon baths and spectacles, evening cena and night vigiles patrols.",
+      "description": "4,500 statistical inhabitants across four Augustan regiones living by the Roman hourly rhythm: dawn salutatio at patron domus and fountain water runs, staggered morning Forum courts, markets and trades, afternoon baths and spectacles, evening cena and night vigiles patrols.",
       "version": "0.1.0",
       "order": 7,
       "tags": [
@@ -7522,7 +7730,7 @@
           },
           {
             "id": "senators-and-clients",
-            "label": "Senators, magistrates and morning clients (salutatio, courts, baths)",
+            "label": "Senators, magistrates and morning clients (salutatio at patron domus, then Forum courts and baths)",
             "parent": "citizens",
             "size": {
               "share": 0.24
@@ -7532,7 +7740,8 @@
               "districts": [
                 "forum-capitoline",
                 "palatine-circus",
-                "colosseum-oppian"
+                "colosseum-oppian",
+                "subura"
               ]
             },
             "work": {
@@ -7547,38 +7756,41 @@
             "routine": {
               "activities": [
                 {
-                  "id": "salutatio-forum",
+                  "id": "salutatio-domus",
                   "need": "social",
                   "at": {
                     "affordance": [
-                      "social",
-                      "errands"
+                      "salutatio"
                     ]
                   },
                   "start": {
-                    "from": "06:00",
+                    "from": "06:20",
                     "to": "07:15"
                   },
                   "stay": {
-                    "from": 45,
-                    "to": 75
+                    "from": 25,
+                    "to": 55
                   },
                   "lateMinutes": 15
                 },
                 {
                   "id": "morning-courts",
                   "need": "work",
-                  "at": "work",
+                  "at": {
+                    "affordance": [
+                      "adjudicate"
+                    ]
+                  },
                   "start": {
-                    "from": "07:45",
-                    "to": "08:45"
+                    "from": "07:20",
+                    "to": "08:50"
                   },
                   "stay": {
-                    "from": 240,
-                    "to": 300
+                    "from": 220,
+                    "to": 280
                   },
                   "earlyMinutes": 10,
-                  "lateMinutes": 10
+                  "lateMinutes": 15
                 },
                 {
                   "id": "afternoon-baths",
@@ -7658,15 +7870,35 @@
                   "need": "work",
                   "at": "work",
                   "start": {
-                    "from": "06:15",
-                    "to": "07:30"
+                    "from": "06:30",
+                    "to": "08:30"
                   },
                   "stay": {
-                    "from": 330,
-                    "to": 420
+                    "from": 150,
+                    "to": 210
                   },
                   "earlyMinutes": 10,
-                  "lateMinutes": 10
+                  "lateMinutes": 15
+                },
+                {
+                  "id": "midmorning-supply",
+                  "need": "shopping",
+                  "at": {
+                    "affordance": [
+                      "store_goods",
+                      "shopping",
+                      "errands"
+                    ]
+                  },
+                  "start": {
+                    "from": "08:50",
+                    "to": "10:15"
+                  },
+                  "stay": {
+                    "from": 120,
+                    "to": 180
+                  },
+                  "lateMinutes": 15
                 },
                 {
                   "id": "afternoon-thermae",
@@ -7704,7 +7936,7 @@
           },
           {
             "id": "slaves-and-freedmen",
-            "label": "Domestic slaves and freedmen (fountain water runs and market errands)",
+            "label": "Domestic slaves and freedmen (dawn fountain water runs and staggered morning market errands)",
             "parent": "citizens",
             "size": {
               "share": 0.26
@@ -7730,12 +7962,12 @@
                     ]
                   },
                   "start": {
-                    "from": "05:45",
-                    "to": "07:00"
+                    "from": "06:20",
+                    "to": "07:20"
                   },
                   "stay": {
-                    "from": 20,
-                    "to": 40
+                    "from": 15,
+                    "to": 35
                   },
                   "lateMinutes": 10
                 },
@@ -7750,8 +7982,8 @@
                     ]
                   },
                   "start": {
-                    "from": "07:30",
-                    "to": "09:30"
+                    "from": "07:20",
+                    "to": "09:20"
                   },
                   "stay": {
                     "from": 90,
@@ -7820,8 +8052,8 @@
                     ]
                   },
                   "start": {
-                    "from": "06:30",
-                    "to": "08:30"
+                    "from": "06:40",
+                    "to": "09:15"
                   },
                   "stay": {
                     "from": 120,
@@ -7878,7 +8110,7 @@
           },
           {
             "id": "vigiles-watch",
-            "label": "Vigiles Urbani evening and night fire watch",
+            "label": "Vigiles Urbani morning inspection and night fire watch",
             "parent": "citizens",
             "size": {
               "share": 0.06
@@ -7899,6 +8131,35 @@
             },
             "routine": {
               "activities": [
+                {
+                  "id": "morning-inspection",
+                  "need": "work",
+                  "at": "work",
+                  "start": {
+                    "from": "06:35",
+                    "to": "07:40"
+                  },
+                  "stay": {
+                    "from": 60,
+                    "to": 90
+                  },
+                  "earlyMinutes": 10,
+                  "lateMinutes": 10
+                },
+                {
+                  "id": "midday-rest",
+                  "need": "home",
+                  "at": "home",
+                  "start": {
+                    "from": "08:40",
+                    "to": "09:20"
+                  },
+                  "stay": {
+                    "from": 480,
+                    "to": 540
+                  },
+                  "lateMinutes": 15
+                },
                 {
                   "id": "evening-watch",
                   "need": "work",
@@ -8007,6 +8268,22 @@
       "layout": "layout/berlin",
       "skin": "skin/berlin",
       "behavior": "behavior/modern-city"
+    },
+    {
+      "kind": "blueprint",
+      "slug": "rome",
+      "name": "Imperial Rome (AD 320)",
+      "description": "Imperial Rome under Constantine on its seven hills: basalt streets, marble monuments, courtyard domus and tall brick insulae, run by ancient Roman civic law.",
+      "version": "0.1.0",
+      "order": 35,
+      "tags": [
+        "street",
+        "historical",
+        "map"
+      ],
+      "layout": "layout/rome",
+      "skin": "skin/rome",
+      "behavior": "behavior/historical-rome"
     },
     {
       "kind": "blueprint",

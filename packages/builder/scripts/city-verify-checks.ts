@@ -93,7 +93,7 @@ function mapChecks(id: string, city: City, check: Add): void {
   const { map: raw } = files;
   check("Map", "the bake's format, scale and origin match the city", raw.version === CITY_MAP_VERSION && raw.unit === CITY_UNIT
     && raw.origin[0] === city.definition.map.origin[0] && raw.origin[1] === city.definition.map.origin[1]);
-  const historical = !!city.definition.historical;
+  const historical = city.definition.era === "ancient";
   check("Map", historical ? "historical map attribution kept" : "OpenStreetMap attribution kept (ODbL)",
     historical ? raw.attribution.trim().length > 0 : /OpenStreetMap/.test(raw.attribution), raw.attribution);
   check("Map", "the kept settlement is the one the map works out", JSON.stringify(files.settled) === JSON.stringify(cityMapSettlement(id)));
@@ -184,7 +184,7 @@ function landmarks(city: City, map: CityMap, check: Add, human: Human): void {
     check("Landmarks", area + " resolves to its builder and its mapped building", !!landmarkBuilders[builder] && !!near,
       builder + (feature ? " on " + feature.name : ", no area"));
   }
-  if (!city.definition.historical) {
+  if (city.definition.era !== "ancient") {
     check("Landmarks", "a main station with platforms", map.buildings.some(grandStation) && map.cover.some((cover) => cover.kind === "platform"));
   }
   human("Landmarks", "each landmark outside and inside at real dimensions against freely licensed references");

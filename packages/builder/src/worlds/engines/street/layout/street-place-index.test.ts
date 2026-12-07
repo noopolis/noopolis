@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { canalMetropolis, registryWorld, skinExample } from "../../../../simulation/catalog/index.ts";
-import { romanRegionalFixture } from "./roman-regional-test-fixture.ts";
 import { romanEmpireScene } from "./roman-empire-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { createPlaceIndex, searchPlaces } from "./street-place-index.ts";
@@ -75,7 +74,7 @@ test("households, mapped workplaces, unplaced agents and park names survive in a
 });
 
 test("a composed regional scene uses placed settlement coordinates and includes every member once", () => {
-  const project = romanRegionalFixture(), city = romanEmpireScene(project);
+  const project = registryWorld("society/roman-empire"), city = romanEmpireScene(project);
   const { entries, byId } = createPlaceIndex(city, project);
   assert.equal(entries.filter(e => e.type === "agent").length, project.people.length);
   for (const region of must(city.regions).values()) {

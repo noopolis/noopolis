@@ -1,0 +1,16 @@
+{
+  "kind": "blueprint",
+  "slug": "rome",
+  "name": "Imperial Rome (AD 320)",
+  "description": "Imperial Rome under Constantine on its seven hills: basalt streets, marble monuments, courtyard domus and tall brick insulae, run by ancient Roman civic law.",
+  "version": "0.1.0",
+  "order": 35,
+  "tags": [
+    "street",
+    "historical",
+    "map"
+  ],
+  "layout": "layout/rome",
+  "skin": "skin/rome",
+  "behavior": "behavior/historical-rome"
+}
