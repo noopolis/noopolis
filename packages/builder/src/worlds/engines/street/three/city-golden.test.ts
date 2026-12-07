@@ -28,11 +28,12 @@ const GOLDEN: Record<string, string | number> = {
   settledFile: "cf454d9d2e92254f",
   buildings: 17292,
   hidden: 47,
-  decoded: "6983dd8213171415",
+  // Squares keep off the water (cut along the banks, a fountain's basin left open).
+  decoded: "0e29b9e595af1513",
   // Updated for two-sided sidewalks, OSM crossing links, shared-street lanes,
   // 0.12 walk-way simplification tolerance, and corrected OSM left/right kerb sign.
   // The packed layout also includes an empty station entrance map for Amsterdam, and open places their standing spots.
-  layoutParts: "ea7a93212ddea053",
+  layoutParts: "5494fef30a67270b",
   finishes: "e9cc0c6ae6a375e1",
   floors: "375d943862a87099",
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
@@ -56,9 +57,9 @@ const GOLDEN: Record<string, string | number> = {
   // and each junction's road is filled. Tram tracks curve through their bends, joins and switches. Bridge walls stop
   // inside decks and ashore and run round bridge areas over the water; lane paint keeps off tram beds. Each junction's
   // road runs out along both kerb lines to the mouth and in to the middle, with a pedestrian street's own ground under
-  // it; a bridge's walls end where they come ashore.
+  // it; a bridge's walls end where they come ashore. Squares keep off the water.
   tileVertices: 4980345,
-  tileHash: "c8afa4814cc110e6",
+  tileHash: "40f421eb08cd553f",
   sheds: "8cb1c379efa199e8",
   // Every map building's typology (homeType on main, the city's first matching typology now).
   typologies: "9dfb441f85e6afc0",

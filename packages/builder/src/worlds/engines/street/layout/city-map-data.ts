@@ -7,6 +7,7 @@ import {
   type CityHorizonFeaturesFile, type CityMapFile, type CoverKind, type RailKind, type StopKind, type WayKind,
 } from "./city-map-format.ts";
 import type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
+import { ringsOffWater } from "./city-map-squares.ts";
 import { settleBuildings } from "./city-map-settle.ts";
 import { applySettled, type CityMapFiles, type SettledMap } from "./city-map-settled.ts";
 import { inFootprint, orientedBox, pointInRing, ringArea } from "../../../shared/layout/footprint-geometry.ts";
@@ -250,8 +251,11 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
   // Nothing finds a hidden building by where it stands.
   for (const [key, list] of grid) grid.set(key, list.filter((building) => !building.hidden));
   const water = yield* paced(eachRingGroup(file.water.rings), (rings) => rings);
-  const cover = yield* paced(eachRingGroup(file.cover.rings), (rings, i): MapCover => ({ kind: COVER_KINDS[file.cover.kind[i] ?? 0] ?? "square",
-    ...(name(file.cover.name[i]) && { name: name(file.cover.name[i])! }), rings, box: boxOf(rings[0] ?? []) }));
+  const banks = water.map((rings) => ({ rings, box: boxOf(rings[0] ?? []) }));
+  const cover = (yield* paced(eachRingGroup(file.cover.rings), (rings, i): MapCover[] => {
+    const kind = COVER_KINDS[file.cover.kind[i] ?? 0] ?? "square", label = name(file.cover.name[i]);
+    return (kind === "square" ? ringsOffWater(rings, banks) : [rings]).map((piece) => ({ kind, ...(label && { name: label }), rings: piece, box: boxOf(piece[0] ?? []) }));
+  })).flat();
   liftPlatformCanopies(buildings, cover);
   const ways = yield* paced(eachRun(file.ways.points), (points, i): MapWay => ({ kind: WAY_KINDS[file.ways.kind[i] ?? 0] ?? "footway",
     flags: file.ways.flags[i] ?? 0, layer: file.ways.layer[i] ?? 0, ...(name(file.ways.name[i]) && { name: name(file.ways.name[i])! }),
