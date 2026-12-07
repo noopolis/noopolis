@@ -1,6 +1,8 @@
 // Generates the historical residential courtyard-house blocks, Themistoclean Wall segments, Long Walls,
 // trees and street furniture for Classical Athens (c. 400 BC). Pure data helper for athens-map-generate.ts.
 import { CITY_UNIT } from "@noopolis/model";
+import { encodeTerrain } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { createTerrainField, type TerrainPlateauSpec } from "../src/worlds/engines/street/layout/city-map-terrain.ts";
 import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
 import { ringArea } from "../src/worlds/shared/layout/footprint-geometry.ts";
 import type { Point2 } from "../src/worlds/engines/street/layout/street-path-types.ts";
@@ -238,4 +240,31 @@ export function resampleDem(demRaw: RawDemGrid, bounds: readonly [number, number
     }
   }
   return out;
+}
+
+/** Encodes the resampled DEM and creates the runtime terrain field (including declared plateaus) for building base baking. */
+export function buildAthensTerrain(
+  demRaw: RawDemGrid,
+  bounds: [number, number, number, number],
+  rawPlateaus: readonly { ring: readonly [number, number][]; elevationM: number; cliffWidthM?: number | undefined }[],
+  project: (ll: readonly [number, number]) => Point2,
+): { encoded: ReturnType<typeof encodeTerrain>; buildingBaseM: (outer: readonly Point2[]) => number } {
+  const plateaus: TerrainPlateauSpec[] = rawPlateaus.map((p) => {
+    const ring = p.ring.map((ll) => project(ll));
+    return { ring, box: boxOfRing(ring), elevation: p.elevationM / CITY_UNIT, cliffWidth: (p.cliffWidthM ?? 6) / CITY_UNIT };
+  });
+  const encoded = encodeTerrain(demRaw.cols, demRaw.rows, resampleDem(demRaw, bounds));
+  const field = createTerrainField(bounds, encoded, plateaus);
+  const buildingBaseM = (outer: readonly Point2[]): number => {
+    if (!outer.length) return 0;
+    let sum = 0, max = -Infinity;
+    for (const [x, z] of outer) {
+      const h = field.offsetAt(x, z) * CITY_UNIT;
+      sum += h;
+      if (h > max) max = h;
+    }
+    const mean = sum / outer.length;
+    return Math.round((0.5 * mean + 0.5 * max) * 10) / 10;
+  };
+  return { encoded, buildingBaseM };
 }

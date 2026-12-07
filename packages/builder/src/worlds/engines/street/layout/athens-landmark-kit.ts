@@ -66,7 +66,7 @@ export function landmarkElevation(map: CityMap, b: MapBuilding): { baseY: number
     if (h < min) min = h;
     if (h > max) max = h;
   }
-  const baseY = GROUND_Y + centre + b.base;
+  const baseY = GROUND_Y + centre;
   const skirtY = GROUND_Y + min - (map.hasTerrain ? m2u(0.45) : 0);
   return { baseY, skirtY, maxY: GROUND_Y + max };
 }
