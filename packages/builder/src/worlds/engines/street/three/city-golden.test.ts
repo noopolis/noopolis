@@ -40,7 +40,7 @@ const GOLDEN: Record<string, string | number> = {
   sceneFaces: 23258,
   scene: "28bcfd0684f62d4e",
   trains: "57c84a2de0f0ab15",
-  // The 20,000-person preset uses workplace meeting rooms and reuses routed hubs for matching population gateways.
+  // The 20,000-person preset uses workplace meeting rooms and reuses the Rembrandtplein interchange as a population gateway.
   sessionBytes: 1074881,
   session: "81a631fe641a4f47",
   tiles: 920,
