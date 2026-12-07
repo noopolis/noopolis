@@ -78,8 +78,8 @@ export function crowdHalfWidth(surface: string | undefined): number {
   if (surface === "park-path" || surface === "courtyard") return 1.4;
   if (surface === "shared-street") return 1.1;
   if (surface === "bridge") return 0.45;
-  if (surface === "sidewalk") return 1.8;
-  return 0.7;
+  if (surface === "sidewalk") return 4.2;
+  return 2.4;
 }
 
 /**

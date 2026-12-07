@@ -160,7 +160,7 @@ export const activityChangeSchema = z.union([activityRemoveSchema, activitySchem
 export type ActivityChange = z.infer<typeof activityChangeSchema>;
 
 export const groupSizeSchema = z.union([
-  z.strictObject({ count: z.number().int().positive().max(100_000) }),
+  z.strictObject({ count: z.number().int().positive().max(1_000_000) }),
   z.strictObject({ share: z.number().finite().positive().max(1) }),
 ]);
 export type GroupSize = z.infer<typeof groupSizeSchema>;

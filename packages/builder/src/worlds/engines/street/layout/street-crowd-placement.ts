@@ -199,7 +199,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
           const [along, side] = cluster > 1 ? groupFormationOffset(m, cluster, false, id) : [0, 0];
           const slot = Math.floor(phase * Math.max(1, len / gap)) + i;
           const dist = ((slot * gap + dir * (travel + along * residentScale)) % len + len) % len;
-          const lane = slot % lanes;
+          const lane = (slot + m) % lanes;
           const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, -poly.halfWidth + laneGap * (lane + 0.5) + side * residentScale * dir));
           const [cx, y, cz, heading] = samplePolyline(poly, dist, dir, 0);
           const area = index.outdoorPlaces.find((a) => Math.abs(cx - a.x) <= a.halfW && Math.abs(cz - a.z) <= a.halfD);
