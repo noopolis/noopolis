@@ -35,7 +35,7 @@ export const BUILDER_ROOT = path.dirname(createRequire(import.meta.url).resolve(
 export const INDEX_HTML = path.join(BUILDER_ROOT, "dist", "index.html");
 const routes = new Set<string>([...Object.values(pagePaths as Record<string, string>), ...Object.keys(legacyPages)]);
 const mime: Record<string, string> = {
-  ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json",
+  ".js": "text/javascript", ".css": "text/css", ".avif": "image/avif", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json",
 };
 const MAX_BODY = 2 * 1024 * 1024;
 const BASE_HEADERS = {
@@ -215,7 +215,7 @@ export function createNoopolisServer({ root, indexPath = INDEX_HTML, token = ran
     const pathname = url.split("?")[0] ?? "/";
     const name = pathname.slice(1).replace(/\/$/, "");
     const route = routes.has(name);
-    const asset = /^assets\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(name)
+    const asset = /^(assets|covers)\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(name)
       || isLibraryFile(name) || name === "marketplace.json";
     const type = mime[path.extname(name)];
     if (!route && !(asset && type)) return send(res, 404, { error: "Not found" });

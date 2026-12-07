@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { Page } from "playwright-core";
-import { emptyWorkspace, type Society } from "@noopolis/model";
+import type { Society } from "@noopolis/model";
 import {
   amsterdamSociety,
   athensSociety,
@@ -16,10 +16,10 @@ import {
   parisSociety,
   romeSociety,
 } from "../src/simulation/catalog/index.ts";
+import { encodeStillAvifAndWebp, openWorldForCapture, readCaptureStats } from "./capture-helpers.ts";
 import { launchChrome } from "./chrome-driver.ts";
 import { LANDING_SHOTS, type LandingCityId, type LandingShot } from "./landing-shots.ts";
 import { serveDist } from "./static-site-driver.ts";
-import { openWithWorkspace } from "./workspace-driver.ts";
 
 const execFileAsync = promisify(execFile);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -29,30 +29,6 @@ const defaultScratchDir = "/private/tmp/claude-501/-Users-apresmoi-Documents-noo
 const CAPTURE_PORT = 55961;
 const WIDTH = 1920;
 const HEIGHT = 1080;
-
-const CAPTURE_CSS = `
-.topbar, .rail, .workspace-sidebar, .outline-panel, .inspector, .world-hud, .view-dock,
-.stage-tools, .stage-bottom, .add-wrap, .orbit-nodes, .orbit-pages, .city-minimap,
-.map-credit, .load-progress, .city-route-warning, .street-tooltip, #toast, #dialog {
-  display: none !important;
-  visibility: hidden !important;
-}
-.live-mount {
-  opacity: 0 !important;
-  pointer-events: none !important;
-}
-.shell, .map-panel, .map-stage, .orbit-pane, .orbit-space {
-  position: fixed !important;
-  inset: 0 !important;
-  width: 100vw !important;
-  height: 100vh !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  overflow: hidden !important;
-}
-`;
 
 function societyForCity(city: LandingCityId, shot: LandingShot): Society {
   const builders: Record<LandingCityId, () => Society> = {
@@ -71,21 +47,6 @@ function societyForCity(city: LandingCityId, shot: LandingShot): Society {
   };
   project.liveWeather = { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0 };
   return project;
-}
-
-async function waitFrames(page: Page, count: number): Promise<void> {
-  await page.evaluate(
-    (n) =>
-      new Promise<void>((resolve) => {
-        let left = n;
-        const step = (): void => {
-          if (--left <= 0) resolve();
-          else requestAnimationFrame(step);
-        };
-        requestAnimationFrame(step);
-      }),
-    count,
-  );
 }
 
 async function startPanDrag(page: Page): Promise<void> {
@@ -118,79 +79,13 @@ async function movePanDrag(page: Page, totalDx: number, totalDy: number, done = 
 
 async function openShotPage(page: Page, origin: string, shot: LandingShot): Promise<void> {
   const project = societyForCity(shot.city, shot);
-  const viewKey = "noopolis.view.v2." + project.id;
-  const viewState = {
-    view: "3d",
-    cityVersion: 2,
-    canvasLayout: 2,
-    focus: project.id,
-    selected: project.rootGroupId || project.id,
-    cityAnchor: [...shot.anchor],
-    yaw: shot.yaw,
-    tilt: shot.tilt,
-    zoom: shot.zoom,
-    orbitPan: { x: 0, y: 0 },
-    outline: false,
-    inspectorOpen: false,
-    cityTourSeen: true,
-  };
-  await page.addInitScript(
-    ({ key, value }) => {
-      sessionStorage.setItem(key, value);
-    },
-    { key: viewKey, value: JSON.stringify(viewState) },
-  );
-
-  const url = `${origin}canvas/?project=${encodeURIComponent(project.id)}&quality=high#world`;
-  await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
-  await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 60000 });
-  await page.locator(".load-progress").waitFor({ state: "detached", timeout: 60000 }).catch(() => {});
-  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 60000 });
-
-  // Jump via the real Session Activity time-jump control to the target morning-rush minute so
-  // rush-hour car cohorts, delivery vans, taxis, trams, S-Bahn trains and commuters are all active.
-  const activityBtn = page.getByRole("button", { name: "Show session activity" });
-  await activityBtn.click();
-  const timeInput = page.locator(".activity-time-input");
-  await timeInput.waitFor({ timeout: 15000 });
-  await timeInput.fill(shot.targetTime);
-  await page.locator(".activity-jump-btn").click();
-  const [th = 8, tm = 0] = shot.targetTime.split(":").map(Number);
-  const targetMinutes = th * 60 + tm;
-  await page.waitForFunction(
-    (wantMin) => {
-      const dock = document.querySelector<HTMLElement>(".live-dock");
-      if (dock?.getAttribute("aria-busy") !== "false") return false;
-      const match = /(\d{2}):(\d{2})/.exec(dock.querySelector(".live-time")?.textContent ?? "");
-      if (!match) return false;
-      const curMin = Number(match[1]) * 60 + Number(match[2]);
-      return curMin >= wantMin - 5 && curMin <= wantMin + 10;
-    },
-    targetMinutes,
-    { timeout: 120000, polling: 150 },
-  );
-  // Close the activity sidebar, then expand the WebGL canvas full-screen cleanly.
-  await activityBtn.click();
-  await page.addStyleTag({ content: CAPTURE_CSS });
-
-  // Advance a few live ticks so traffic, trams and walkers settle cleanly into smooth motion.
-  const arrivedTick = await page.evaluate(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"] ?? 0));
-  await page.waitForFunction(
-    (minTick) => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"] ?? 0) >= minTick,
-    arrivedTick + shot.settleTicks,
-    { timeout: 60000, polling: 100 },
-  );
-  // Wait for map tiles in the 1920x1080 frustum to finish streaming in.
-  await waitFrames(page, 45);
-}
-
-async function encodeStill(pngPath: string, outDir: string, id: string): Promise<{ avifBytes: number; webpBytes: number }> {
-  const avifPath = path.join(outDir, `${id}.avif`);
-  const webpPath = path.join(outDir, `${id}.webp`);
-  await execFileAsync("avifenc", ["--min", "28", "--max", "40", "--speed", "6", "--yuv", "420", pngPath, avifPath]);
-  await execFileAsync("cwebp", ["-q", "78", "-m", "6", pngPath, "-o", webpPath]);
-  const [avifStat, webpStat] = await Promise.all([stat(avifPath), stat(webpPath)]);
-  return { avifBytes: avifStat.size, webpBytes: webpStat.size };
+  await openWorldForCapture(page, origin, project, {
+    camera: { anchor: shot.anchor, yaw: shot.yaw, tilt: shot.tilt, zoom: shot.zoom },
+    targetTime: shot.targetTime,
+    settleTicks: shot.settleTicks,
+    waitRenderFrames: 45,
+    waitLiveTick: true,
+  });
 }
 
 async function encodeSeamlessLoop(
@@ -284,21 +179,7 @@ async function captureShot(
     const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
     await page.clock.install();
     await openShotPage(page, origin, shot);
-
-    const stats = await page.evaluate(() => {
-      const pane = document.querySelector<HTMLElement>(".orbit-pane");
-      return {
-        tick: pane?.dataset["liveTick"],
-        walkers: pane?.dataset["drawnWalkers"],
-        robots: pane?.dataset["drawnWalkerRobots"],
-        dots: pane?.dataset["drawnWalkerDots"],
-        vehicles: pane?.dataset["liveVehicles"],
-        driving: pane?.dataset["liveCarsDriving"],
-        trams: pane?.dataset["liveTrams"],
-        trains: pane?.dataset["liveTrains"],
-        buses: pane?.dataset["liveBuses"],
-      };
-    });
+    const stats = await readCaptureStats(page);
 
     if (opts.scout) {
       const scoutDir = path.join(opts.scratchDir, "scout");
@@ -317,7 +198,7 @@ async function captureShot(
     if (shot.kind === "still") {
       const pngPath = path.join(framesDir, "still.png");
       await page.screenshot({ path: pngPath, type: "png" });
-      const stillSizes = await encodeStill(pngPath, opts.outDir, shot.id);
+      const stillSizes = await encodeStillAvifAndWebp(pngPath, opts.outDir, shot.id);
       await rm(framesDir, { recursive: true, force: true });
       console.log(`[still] ${shot.id}:`, stats, stillSizes);
       return { id: shot.id, kind: "still", stats, ...stillSizes };
@@ -353,7 +234,7 @@ async function captureShot(
     const endTick = await page.evaluate(() => document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"]);
 
     const posterSource = path.join(framesDir, "frame-0000.png");
-    const posterSizes = await encodeStill(posterSource, opts.outDir, shot.id);
+    const posterSizes = await encodeStillAvifAndWebp(posterSource, opts.outDir, shot.id);
     const videoSizes = await encodeSeamlessLoop(framesDir, opts.outDir, shot, opts.measureWebp);
     await rm(framesDir, { recursive: true, force: true });
     console.log(`[video] ${shot.id}:`, { ...stats, endTick }, { ...posterSizes, ...videoSizes });
