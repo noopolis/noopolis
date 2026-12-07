@@ -11,6 +11,7 @@ import { cityRoadNorms } from "./city-traffic-config.ts";
 import { installTrafficDemand } from "./city-traffic-demand.ts";
 import { collectCityStopObstacles, sweptLaneClear, sweptLaneClearDirs, type StopSceneLike } from "./city-traffic-clearance.ts";
 import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
+import { ferryPiers, walkReach } from "../../../shared/layout/walk-reach.ts";
 import { packSessionTrafficRoad } from "./city-traffic-codec.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -63,30 +64,6 @@ interface TrafficLocate {
 }
 
 const round3 = (n: number): number => Math.round(n * 1000) / 1000;
-
-function largestWalkNodes(links: readonly unknown[][], nodeCount: number): number[] {
-  const adj: number[][] = Array.from({ length: nodeCount }, () => []);
-  const touched: number[] = [], seen = new Uint8Array(nodeCount);
-  for (const [from, to, section] of links) {
-    if (typeof from !== "number" || typeof to !== "number" || from < 0 || from >= nodeCount || to < 0 || to >= nodeCount) continue;
-    if (typeof section !== "string" || !section.startsWith("walk/") || section.startsWith("walk/entry/")) continue;
-    adj[from]!.push(to); adj[to]!.push(from);
-    if (!seen[from]) { seen[from] = 1; touched.push(from); }
-    if (!seen[to]) { seen[to] = 1; touched.push(to); }
-  }
-  const visited = new Uint8Array(nodeCount), queue = new Int32Array(touched.length);
-  let best: number[] = [];
-  for (const start of touched) {
-    if (visited[start]) continue;
-    let head = 0, tail = 0;
-    queue[tail++] = start; visited[start] = 1;
-    while (head < tail) {
-      for (const next of adj[queue[head++]!]!) if (!visited[next]) { visited[next] = 1; queue[tail++] = next; }
-    }
-    if (tail > best.length) best = Array.from(queue.subarray(0, tail));
-  }
-  return best;
-}
 
 function nearestNode(nodes: readonly number[][], candidates: readonly number[], x: number, z: number, maxDist = Infinity, skip?: ReadonlySet<number>): number | undefined {
   let best: number | undefined, bestD2 = maxDist * maxDist;
@@ -164,7 +141,7 @@ export function installCityRoadTraffic(
   if (!nav?.nodes?.length || !nav.links?.length) return false;
 
   const map = cityMapFor(city.id, project.mapArea);
-  const existingWalkNodes = largestWalkNodes(nav.links, nav.nodes.length);
+  const existingWalkNodes = walkReach(nav.nodes, nav.links, ferryPiers(world.services), { entries: false });
   if (!existingWalkNodes.length) return false;
 
   bindMissingPlaces(world, session, streets, nav.nodes, existingWalkNodes);

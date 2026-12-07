@@ -8,6 +8,7 @@ export { cityLayout, householdRole } from "../shared/layout/city-layout.ts";
 export { PEDESTRIAN_SHAPE_OFFSET } from "../shared/layout/walker-markers.ts";
 export { indoorTripFraction, streetClearancePath } from "../shared/layout/street-clearance-path.ts";
 export { anchorLiftTiming, tripIndoorFractions } from "../shared/layout/vertical-links.ts";
+export { ferryPiers, walkReach } from "../shared/layout/walk-reach.ts";
 export { createPlaceIndex } from "../engines/street/layout/street-place-index.ts";
 export { bakedPopulationPlaces, type BakedPopulationPlace } from "../engines/street/layout/city-map-population.ts";
 export { installStreetNavigation } from "../engines/street/layout/street-navigation.ts";

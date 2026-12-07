@@ -102,6 +102,8 @@ export interface MapNetworkInput {
   rideWays: readonly MapWay[];
   doors: MapAccess[];
   stops: MapStopPin[];
+  // Walk curbs the pruned network must also reach: ferry piers, which may stand on a shore with no door.
+  piers?: readonly Point2[];
   gate: MapAccess;
   // Pins placed on ways before the graphs are built: curbs and ride points, by way and segment.
   walkPins: [way: number, segment: number, t: number, at: Point2][];
@@ -114,7 +116,7 @@ export interface MapNetworkInput {
   elevAt?: (x: number, z: number) => number;
 }
 
-export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, roadPins, track, map, driveBetweenDoors, elevAt }: MapNetworkInput): StreetNetwork {
+export function mapNetwork({ id, ways, rideWays, doors, stops, piers = [], gate, walkPins, roadPins, track, map, driveBetweenDoors, elevAt }: MapNetworkInput): StreetNetwork {
   const walkAt = new Pins(), roadAt = new Pins();
   for (const [w, s, t, p] of walkPins) walkAt.add(w, s, t, p);
   for (const [w, s, t, p] of roadPins) roadAt.add(w, s, t, p);
@@ -144,7 +146,7 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
   const terminals: Point3[] = [...doors.map((door) => at(door.curb, walkY(door.curb))), ...stops.map((stop) => {
     const p = stop.curb ?? stop.walk;
     return at(p, walkY(p));
-  }), at(gate.curb, walkY(gate.curb))];
+  }), ...piers.map((p) => at(p, walkY(p))), at(gate.curb, walkY(gate.curb))];
   const kept = keepJoiningEdges(full, terminals);
 
   // Walk sections: each run of kept edges along one way, projected onto drawn sidewalks.

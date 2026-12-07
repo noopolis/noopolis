@@ -29,6 +29,7 @@ import {
   adoptRealTransitStops, packRealTransitStops, resolveRealTransitStops,
   type RealTransitPlacement, type RealTransitPlacementData,
 } from "./city-stop-real.ts";
+import { cityTransit } from "./city-transit-data.ts";
 import { resolveCityTransit, routedHubIds } from "./city-transit-hubs.ts";
 import { cityOfProject, type City } from "./city-registry.ts";
 import { packNetwork, unpackNetwork, type PackedNetwork } from "./street-network.ts";
@@ -215,8 +216,12 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
   const sites = mapSites(city, map, places.values(), (place) => place.group?.description ?? "", project.mapArea);
   const ways = simplifiedWays(map), rideWays = simplifiedWays(map, .9);
   // Doors and stops open only on the connected network, never on a stray courtyard path or driveway.
-  const walkNet = mainNetwork(ways, (way) => walkable.has(way.kind) && !(way.flags & WAY_TUNNEL));
-  const driveNet = mainNetwork(rideWays, (way) => drivable.has(way.kind) && !(way.flags & WAY_TUNNEL));
+  // When a map carries ferry lines across water, keep the connected street network on every ferry-served shore.
+  const ferrySeeds: Point2[] = (cityTransit(city.id)?.lines ?? [])
+    .filter((line) => line.mode === "ferry")
+    .flatMap((line) => line.stops.map((stop) => stop.at));
+  const walkNet = mainNetwork(ways, (way) => walkable.has(way.kind) && !(way.flags & WAY_TUNNEL), ferrySeeds);
+  const driveNet = mainNetwork(rideWays, (way) => drivable.has(way.kind) && !(way.flags & WAY_TUNNEL), ferrySeeds);
   const busNet = strongNetwork(rideWays, (way) => drivable.has(way.kind) && !(way.flags & WAY_TUNNEL));
   const walks = new WayIndex(ways, (_, i) => walkNet.has(i));
   const drives = new WayIndex(rideWays, (_, i) => driveNet.has(i));
@@ -281,10 +286,13 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
   let stops: MapStopPin[] = [];
   let realStops: RealTransitPlacementData | undefined;
   let legacyStops: Record<string, PlacedStop> | undefined;
+  const piers: Point2[] = [];
   if (realTransit) {
     // Pin every routed station hub onto the walk network so every door connects to every active transit stop.
     const activeHubs = routedHubIds(realTransit);
     for (const hub of realTransit.hubs) if (activeHubs.has(hub.id)) pinWalk(hub.at);
+    // A ferry pier is a walk terminal of its own: on a shore with no other door the pruned network still reaches it.
+    for (const seed of ferrySeeds) { const pier = pinWalk(seed); if (pier) piers.push(pier.at); }
     // Solve stop furniture and sidewalk waiting poses once here (on the worker) and pass them to the page.
     realStops = packRealTransitStops(realTransit, RESIDENT_SCALE, resolveRealTransitStops(map, realTransit, RESIDENT_SCALE));
   } else {
@@ -321,7 +329,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
   const gateLift = map.hasTerrain ? map.groundOffset(gateCurb.at[0], gateCurb.at[1]) + 0.06 : 0;
   const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], WALK_Y + gateLift, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };
   const network = mapNetwork({
-    id: project.id, ways, rideWays, doors, stops, gate, walkPins, roadPins, map, ...(trams && { track: trams.track }), ...(transport.drive && { driveBetweenDoors: true }),
+    id: project.id, ways, rideWays, doors, stops, piers, gate, walkPins, roadPins, map, ...(trams && { track: trams.track }), ...(transport.drive && { driveBetweenDoors: true }),
     ...(map.hasTerrain && { elevAt: map.groundOffset }),
   });
   return {
