@@ -43,8 +43,9 @@ const GOLDEN: Record<string, string | number> = {
   // The 20,000-person preset uses workplace meeting rooms and reuses the Rembrandtplein interchange as a population gateway.
   // Errand drivers never take an open square as their home curb.
   // Car links carry class r, so the compiled session is larger.
-  sessionBytes: 1089587,
-  session: "2a5b93e78329bf56",
+  // Lines run their peak-headway fleets and a quarter of planners keep to trams and buses.
+  sessionBytes: 1106455,
+  session: "58f5f169a006696d",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
