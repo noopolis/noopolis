@@ -51,7 +51,9 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const maxTerrain = map.maxGroundOffset;
   const hasBridgeRail = map.rails.some((rail) => rail.kind === "rail" && (rail.flags & WAY_BRIDGE));
   const groundCeiling = (hasBridgeRail ? Math.max(BRIDGE_Y + 0.4, VIADUCT_TRACK_Y + 2.5) : BRIDGE_Y + 0.4) + maxTerrain + (map.hasTerrain ? 1.2 : 0);
-  const detailCeiling = hasBridgeRail ? Math.max(GROUND_Y + 3.6, VIADUCT_TRACK_Y + 5.5) + maxTerrain : (map.hasTerrain ? GROUND_Y + 3.6 + maxTerrain : undefined);
+  // Street detail reaches the catenary masts, or an elevated viaduct deck where a rail bridge or viaduct shops stand.
+  const elevated = hasBridgeRail || !!cityStreetscape(map.city)?.viaductShops?.length;
+  const detailCeiling = (elevated ? Math.max(GROUND_Y + 3.6, VIADUCT_TRACK_Y + 5.5) : GROUND_Y + 3.6) + maxTerrain;
   const facadeMode = cityStreetscape(map.city)?.buildingDressing === "classical-masonry" ? 1 : 0;
   const effectiveDetailCeiling = facadeMode ? GROUND_Y + top : detailCeiling;
   const classicalDetail = facadeMode

@@ -1,9 +1,8 @@
 // The near-camera detail of the Amsterdam map: the finest level of the backdrop's tiles (city-backdrop.ts), over
 // 48-unit tiles, each built on demand from the map parts it owns: platforms and rails, the kerbs' faces, then
 // furniture, barriers and quays as solids, and the paint on the roads in the ground's top layer.
-import { GROUND_Y, VIADUCT_TRACK_Y, WATER_Y } from "../layout/city-map-levels.ts";
-import { WAY_BRIDGE } from "../layout/city-map-format.ts";
-import { cityStreetscape, hasStreetscapeDetail } from "../layout/city-streetscape.ts";
+import { GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
+import { hasStreetscapeDetail } from "../layout/city-streetscape.ts";
 import type { TileLevel, TileSpan } from "../../../shared/three/map-tiles.ts";
 import { BackdropSink, FacadeSink, GroundSink } from "./city-backdrop-sink.ts";
 import { LAYERS } from "./city-ground-layers.ts";
@@ -19,26 +18,16 @@ export const DETAIL_FROM = 6;
 const CEILING = GROUND_Y + 3.6;
 
 /** The detail level over an index of the map, which `index` hands over once built. */
-function detailCeiling(index: () => DetailIndex, ceiling: number | undefined): number {
-  if (ceiling !== undefined) return ceiling;
-  const map = index().map;
-  const elevated = !!cityStreetscape(map.city)?.viaductShops?.length
-    || map.rails.some((rail) => rail.kind === "rail" && (rail.flags & WAY_BRIDGE));
-  const base = elevated ? Math.max(CEILING, VIADUCT_TRACK_Y + 4) : CEILING;
-  return base + map.maxGroundOffset;
-}
-
 export function cityDetail(
   index: () => DetailIndex,
-  ceiling?: number,
+  ceiling = CEILING,
   extra?: (sink: BackdropSink, column: number, row: number, spans: Map<number, TileSpan>) => void,
 ): TileLevel {
-  const resolvedCeiling = detailCeiling(index, ceiling);
   return {
     size: TILE,
     from: DETAIL_FROM,
     floor: Math.min(GROUND_Y, WATER_Y),
-    ceiling: resolvedCeiling,
+    ceiling,
     box(column, row) {
       const { ways, rails, barriers, quays, furniture, platforms, box } = index().items(column, row);
       return ways.length + rails.length + barriers.length + quays.length + furniture.length + platforms.length ? box : null;
