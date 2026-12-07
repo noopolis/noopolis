@@ -34,6 +34,8 @@ export interface WalkerFrameInput {
   readonly walkers: readonly StreetPose[];
   readonly vehicles?: readonly TrafficPose[] | undefined;
   readonly crowd: CrowdSnapshot | undefined;
+  /** Walkers per walk link from the live frame, so the crowd follows its real routes. */
+  readonly walkLinks?: ArrayLike<number> | undefined;
   readonly recordedCohortMoving: number;
   readonly renderTick: number;
   readonly overlay: StreetCut | undefined;
@@ -196,7 +198,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const squareMemories = new Map<string, SquareMemory>();
 
   return {
-    prepare({ camera, walkers, vehicles, crowd, recordedCohortMoving, renderTick, overlay, selectedId }) {
+    prepare({ camera, walkers, vehicles, crowd, walkLinks, recordedCohortMoving, renderTick, overlay, selectedId }) {
       const robotPx = 1.2 * scale * camera.scale;
       const namedLod = walkerLod(robotPx);
       const crowdLod = walkerLod(robotPx, true);
@@ -367,6 +369,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           index: idx,
           bounds,
           crowd: walkCrowd,
+          walkLinks,
           recordedMoving: recordedCohortMoving,
           seed,
           renderTick,

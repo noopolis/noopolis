@@ -6,6 +6,7 @@ import {
   buildCrowdWalkIndex, crowdHalfWidth, nearestWalkCorridor,
   type CorridorBounds, type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex, type WalkPolyline,
 } from "./street-crowd-index.ts";
+import { polylineLinkLoads } from "./street-crowd-links.ts";
 import { groupFormationOffset } from "./street-group-formation.ts";
 
 export { buildCrowdWalkIndex, crowdHalfWidth, nearestWalkCorridor };
@@ -20,6 +21,8 @@ export interface VisibleCrowdInput {
   readonly seed: string;
   readonly renderTick: number;
   readonly residentScale: number;
+  /** Walkers per walk link from the live frame (`LiveFrame.walkLinks`): the crowd is drawn along these first. */
+  readonly walkLinks?: ArrayLike<number> | undefined;
   /** Opened cutaway building area so resting indoor crowd appears on its open floor. */
   readonly openCutaway?: CrowdPlaceArea | undefined;
   readonly maxTotal?: number | undefined;
@@ -165,11 +168,15 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
     }
 
     const regularUnrecorded = Math.max(0, unrecorded - tourBudget);
-    const density = regularUnrecorded / index.totalWeight;
+    // Walkers the simulation places on links go to those streets; only the rest spread over every path.
+    const route = polylineLinkLoads(index, input.walkLinks);
+    const onRoutes = Math.min(regularUnrecorded, route.total);
+    const routeShare = route.total > 0 ? onRoutes / route.total : 0;
+    const density = (regularUnrecorded - onRoutes) / index.totalWeight;
     for (let p = 0; p < index.polylines.length && placed < maxTotal; p++) {
       const poly = index.polylines[p]!;
       if (poly.maxX < minX || poly.minX > maxX || poly.maxZ < minZ || poly.minZ > maxZ) continue;
-      const expected = density * poly.weight;
+      const expected = density * poly.weight + routeShare * route.loads[p]!;
       const whole = Math.floor(expected);
       const frac = expected - whole;
       const rand = seededRng(mixSeed(seedHash, poly.index, 1));
