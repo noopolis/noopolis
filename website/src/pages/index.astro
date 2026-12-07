@@ -70,7 +70,6 @@ const first = LANDING_SLIDES[0]!;
             data-location={slide.location}
             data-shot-label={slide.shotLabel}
             data-alt={slide.alt}
-            data-osm-credit={String(slide.osmCredit)}
           >
             {index === 0 && (
               <picture>
@@ -95,7 +94,7 @@ const first = LANDING_SLIDES[0]!;
       <header class="topnav">
         <a class="brand" href="/" aria-label="Noopolis">
           <Fragment set:html={logoSvg} />
-          <span>Noopolis</span>
+          <span>NOOPOLIS</span>
         </a>
         <nav class="nav-links" aria-label="Primary">
           <a href="/builder/">Builder</a>
@@ -107,9 +106,8 @@ const first = LANDING_SLIDES[0]!;
 
       <section class="hero-footer" aria-labelledby="hero-heading">
         <div class="hero-copy">
-          <h1 id="hero-heading" class="hero-title">
-            Simulate living<br />agent societies.
-          </h1>
+          <h1 id="hero-heading" class="hero-wordmark">NOOPOLIS</h1>
+          <p class="hero-title">Simulate living agent societies.</p>
           <p class="hero-sub">
             Real city maps, transit, traffic and daily routines running in your browser, with open Spawnfile and Simfile exports.
           </p>
@@ -158,12 +156,15 @@ const first = LANDING_SLIDES[0]!;
               </svg>
             </button>
           </div>
-          <span class="osm-credit" data-osm-credit hidden={!first.osmCredit}>
-            Map data &copy; OpenStreetMap contributors
-          </span>
         </aside>
       </section>
     </main>
+
+    <footer class="page-footer">
+      <p class="osm-credit">
+        Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors
+      </p>
+    </footer>
 
     <script>
       import '../scripts/landing-slideshow.ts';

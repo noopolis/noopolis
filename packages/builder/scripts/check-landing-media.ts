@@ -58,7 +58,7 @@ interface Blob {
 }
 
 interface TrafficWindow {
-  label: "first" | "middle" | "last";
+  label: string;
   frameIndex: number;
   panDx: number;
   panDy: number;
@@ -261,7 +261,7 @@ function minDiff5x5(a: Uint8Array, b: Uint8Array, x: number, y: number, dx: numb
 }
 
 function analyzeIntersectionTraffic(
-  label: "first" | "middle" | "last",
+  label: string,
   frameIndex: number,
   motionA: Uint8Array,
   motionB: Uint8Array,
@@ -348,10 +348,11 @@ async function main(): Promise<void> {
     const f50 = Math.floor(total * 0.5);
     const f75 = Math.floor(total * 0.75);
     const f100 = total - 1;
-    const step = 10;
+    const step = 4;
+    const trafficAnchors = [0, 30, 60, 90, 120, 150, Math.max(0, f100 - step)];
     const indices = [f0, f25, f50, f75, f100];
     if (shot.expectIntersectionTraffic) {
-      indices.push(f0 + step, f50 + step, Math.max(0, f100 - step));
+      for (const a of trafficAnchors) indices.push(a, Math.min(f100, a + step));
     }
     const frames = await decodeFramesRgb(webmPath, indices);
 
@@ -374,11 +375,9 @@ async function main(): Promise<void> {
 
     if (shot.expectIntersectionTraffic) {
       const robotPx = midRobotPx(shot);
-      const windows: TrafficWindow[] = [
-        analyzeIntersectionTraffic("first", f0, frames.get(f0)!, frames.get(f0 + step)!, robotPx),
-        analyzeIntersectionTraffic("middle", f50, frames.get(f50)!, frames.get(f50 + step)!, robotPx),
-        analyzeIntersectionTraffic("last", f100, frames.get(f100 - step)!, frames.get(f100)!, robotPx),
-      ];
+      const windows: TrafficWindow[] = trafficAnchors.map((a, idx) =>
+        analyzeIntersectionTraffic(`t${idx}`, a, frames.get(a)!, frames.get(Math.min(f100, a + step))!, robotPx),
+      );
       const maxRailPx = Math.max(...windows.map((w) => w.maxVehicleLenPx));
       const maxVehicles = Math.max(...windows.map((w) => w.vehicleCount));
       const maxPeople = Math.max(...windows.map((w) => w.peopleCount));

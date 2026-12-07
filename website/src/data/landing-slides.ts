@@ -1,76 +1,68 @@
-// Slide metadata for the landing page slideshow. Every asset is pre-recorded from the Noopolis app.
+// Slide metadata for the landing page slideshow. Every clip is pre-recorded from the Noopolis app.
 export interface LandingSlide {
   readonly id: string;
   readonly kind: "video" | "still";
-  readonly shotLabel: "Aerial" | "Street pass" | "Still";
+  readonly shotLabel: "Aerial" | "Fly-over" | "Street pass";
   readonly city: string;
   readonly location: string;
   readonly alt: string;
-  readonly osmCredit: boolean;
 }
 
 export const LANDING_SLIDES: readonly LandingSlide[] = [
   {
     id: "berlin-tv-tower",
     kind: "video",
-    shotLabel: "Street pass",
+    shotLabel: "Aerial",
     city: "Berlin",
-    location: "Karl-Liebknecht-Straße & Marx-Engels-Forum",
-    alt: "Street pass along Karl-Liebknecht-Straße in Berlin with BVG buses, trams, cars and pedestrians beside St. Marienkirche.",
-    osmCredit: true,
+    location: "Fernsehturm & Museum Island",
+    alt: "Aerial fly-over from the Berlin TV tower across the Spree onto Museum Island and Berliner Dom at golden hour.",
   },
   {
     id: "amsterdam-canals",
     kind: "video",
-    shotLabel: "Street pass",
+    shotLabel: "Fly-over",
     city: "Amsterdam",
-    location: "Dam Square & Rokin",
-    alt: "Street pass across Dam Square and Rokin in Amsterdam with GVB trams curving past the Royal Palace and sunlit square crowds.",
-    osmCredit: true,
+    location: "Canal Ring & Westerkerk",
+    alt: "Golden-hour fly-over along Amsterdam's canal ring as a dusk rainstorm rolls in over Westerkerk.",
   },
   {
     id: "paris-eiffel",
     kind: "video",
-    shotLabel: "Street pass",
+    shotLabel: "Aerial",
     city: "Paris",
-    location: "Tour Eiffel & Champ de Mars",
-    alt: "Street pass along Champ de Mars beneath the Eiffel Tower arches with crowds and RATP Bus 42 crossing.",
-    osmCredit: true,
+    location: "Louvre, Seine & Tour Eiffel",
+    alt: "Dusk fly-over from the Louvre courtyard and glass pyramid along the Seine to the Eiffel Tower.",
   },
   {
     id: "florence-ponte-vecchio",
     kind: "video",
-    shotLabel: "Street pass",
+    shotLabel: "Aerial",
     city: "Florence",
-    location: "Piazza della Signoria & Palazzo Vecchio",
-    alt: "Close pass across Piazza della Signoria in Florence with pedestrians walking and standing outside Palazzo Vecchio and shops.",
-    osmCredit: true,
+    location: "Ponte Vecchio, Arno & Duomo",
+    alt: "Morning rain clearing along the Arno from Ponte Vecchio past Palazzo Vecchio to the Florence Duomo.",
   },
   {
     id: "rome-forum",
     kind: "video",
-    shotLabel: "Street pass",
+    shotLabel: "Aerial",
     city: "Imperial Rome",
-    location: "Forum Romanum",
-    alt: "Street-level pass over the morning Forum Romanum crowd walking between the Curia and basilicas in AD 320 Rome.",
-    osmCredit: false,
+    location: "Forum Romanum & Colosseum",
+    alt: "Golden-hour fly-over across the Forum Romanum and Via Sacra toward the Colosseum in AD 320 Rome.",
   },
   {
     id: "athens-acropolis",
-    kind: "still",
-    shotLabel: "Still",
+    kind: "video",
+    shotLabel: "Aerial",
     city: "Classical Athens",
-    location: "Agora & Stoa",
-    alt: "Morning still across the Athenian Agora as citizens walk and gather around the Tholos and Stoa.",
-    osmCredit: false,
+    location: "Agora & Parthenon",
+    alt: "Dawn fly-over over the Athenian Agora rising up the Acropolis slope to the Parthenon.",
   },
   {
-    id: "berlin-street-rush",
-    kind: "still",
-    shotLabel: "Still",
+    id: "berlin-alexanderplatz",
+    kind: "video",
+    shotLabel: "Street pass",
     city: "Berlin",
-    location: "Fernsehturm & Alexanderplatz",
-    alt: "Morning rush overview near the Berlin TV tower with S-Bahn trains on the viaduct, trams, buses, cars and commuters.",
-    osmCredit: true,
+    location: "Alexanderplatz & Stadtbahn",
+    alt: "Low morning-rush pass over Alexanderplatz where S-Bahn trains, trams, buses, cars and pedestrians cross.",
   },
 ];

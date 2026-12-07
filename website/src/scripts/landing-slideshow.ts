@@ -1,7 +1,7 @@
 // Lightweight slideshow controller for the Noopolis landing page.
 // First paint shows the AVIF/WebP poster with zero video requests. Video clips load only for the active
 // and next slides after initial paint, and never when prefers-reduced-motion is active.
-const SLIDE_INTERVAL_MS = 6500;
+const SLIDE_INTERVAL_MS = 6600;
 const FIRST_VIDEO_DELAY_MS = 450;
 
 interface SlideNode {
@@ -12,7 +12,6 @@ interface SlideNode {
   location: string;
   shotLabel: string;
   alt: string;
-  osmCredit: boolean;
   hasPoster: boolean;
   video: HTMLVideoElement | null;
 }
@@ -36,7 +35,7 @@ function createVideo(id: string): HTMLVideoElement {
   const video = document.createElement("video");
   video.muted = true;
   video.defaultMuted = true;
-  video.loop = true;
+  video.loop = false;
   video.playsInline = true;
   video.autoplay = true;
   video.preload = "auto";
@@ -58,7 +57,9 @@ function createVideo(id: string): HTMLVideoElement {
   };
   video.addEventListener("playing", reveal, { once: true });
   video.addEventListener("canplay", () => {
-    void video.play().catch(() => {});
+    if (video.closest(".slide")?.classList.contains("is-active")) {
+      void video.play().catch(() => {});
+    }
   });
   return video;
 }
@@ -75,7 +76,6 @@ export function initLandingSlideshow(): void {
     location: el.dataset["location"] ?? "",
     shotLabel: el.dataset["shotLabel"] ?? "",
     alt: el.dataset["alt"] ?? "",
-    osmCredit: el.dataset["osmCredit"] === "true",
     hasPoster: Boolean(el.querySelector("picture")),
     video: null,
   }));
@@ -86,7 +86,6 @@ export function initLandingSlideshow(): void {
   const cityEl = document.querySelector<HTMLElement>("[data-scene-city]");
   const tagEl = document.querySelector<HTMLElement>("[data-scene-tag]");
   const locEl = document.querySelector<HTMLElement>("[data-scene-location]");
-  const osmEl = document.querySelector<HTMLElement>("[data-osm-credit]");
 
   const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
   let reducedMotion = motionQuery.matches;
@@ -112,7 +111,6 @@ export function initLandingSlideshow(): void {
     if (cityEl) cityEl.textContent = slide.city;
     if (tagEl) tagEl.textContent = slide.shotLabel;
     if (locEl) locEl.textContent = slide.location;
-    if (osmEl) osmEl.hidden = !slide.osmCredit;
     for (let i = 0; i < dots.length; i++) {
       dots[i]?.setAttribute("aria-selected", String(i === index));
     }
@@ -134,12 +132,15 @@ export function initLandingSlideshow(): void {
     slide.hasPoster = true;
   }
 
-  function ensureVideo(slide: SlideNode, playNow: boolean): void {
+  function ensureVideo(slide: SlideNode, playNow: boolean, resetTime = false): void {
     ensurePoster(slide);
     if (reducedMotion || slide.kind !== "video") return;
     if (!slide.video) {
       slide.video = createVideo(slide.id);
       slide.el.append(slide.video);
+    }
+    if (resetTime && slide.video.currentTime > 0.15) {
+      try { slide.video.currentTime = 0; } catch { /* ignore seek before metadata */ }
     }
     if (playNow && !paused) {
       void slide.video.play().catch(() => {});
@@ -148,7 +149,7 @@ export function initLandingSlideshow(): void {
     }
   }
 
-  function syncMediaWindow(): void {
+  function syncMediaWindow(resetActive = false): void {
     const nextIndex = (active + 1) % slides.length;
     ensurePoster(slides[active]!);
     if (videosStarted) ensurePoster(slides[nextIndex]!);
@@ -159,9 +160,9 @@ export function initLandingSlideshow(): void {
     for (let i = 0; i < slides.length; i++) {
       const slide = slides[i]!;
       if (i === active) {
-        ensureVideo(slide, !paused);
+        ensureVideo(slide, !paused, resetActive);
       } else if (i === nextIndex) {
-        ensureVideo(slide, false);
+        ensureVideo(slide, false, true);
       } else {
         releaseVideo(slide);
       }
@@ -194,7 +195,7 @@ export function initLandingSlideshow(): void {
     window.setTimeout(() => prev.el.classList.remove("is-leaving"), 950);
     active = nextIndex;
     updateMeta(active);
-    syncMediaWindow();
+    syncMediaWindow(true);
     scheduleNext();
   }
 
@@ -212,7 +213,7 @@ export function initLandingSlideshow(): void {
       if (!reducedMotion && !videosStarted) {
         videosStarted = true;
       }
-      syncMediaWindow();
+      syncMediaWindow(false);
       scheduleNext();
     }
   });
@@ -234,7 +235,7 @@ export function initLandingSlideshow(): void {
       clearSchedule();
     }
     updateToggleIcon();
-    syncMediaWindow();
+    syncMediaWindow(false);
   });
 
   updateMeta(0);
@@ -244,7 +245,7 @@ export function initLandingSlideshow(): void {
     const startVideos = (): void => {
       window.setTimeout(() => {
         videosStarted = true;
-        syncMediaWindow();
+        syncMediaWindow(false);
         scheduleNext();
       }, FIRST_VIDEO_DELAY_MS);
     };
