@@ -144,7 +144,8 @@ export function resolveDataDrivenRoof(
   if (building.use === "houseboat") return { kind: "flat", roof: pick(skin.flat, seed >>> 5) };
   const height = top - floor;
   const style = resolveStyle(city, building, outline);
-  if (style === "flat" || height < 1.8 || size < 3.5) {
+  const pitchedBlock = style === "berliner-dach" || style === "mansard" || style === "hipped";
+  if (style === "flat" || ((height < 1.8 || size < 3.5) && !pitchedBlock)) {
     return { kind: "flat", roof: pick(skin.flat, seed >>> 5) };
   }
   const pitchedColor = pick(slopePalette(skin, building.use), seed >>> 5);
