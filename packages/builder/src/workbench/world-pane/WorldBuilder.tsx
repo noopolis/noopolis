@@ -13,6 +13,7 @@ import { worldActionTone } from "../../ui/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import type { ServicePatch } from "../shared/index.ts";
 import { WorldCivicPlaces } from "./WorldCivicPlaces.tsx";
+import { WorldPlacement } from "./WorldPlacement.tsx";
 import { WorldDailyLife } from "./WorldDailyLife.tsx";
 import { WorldTransportFields } from "./WorldTransportFields.tsx";
 
@@ -243,6 +244,7 @@ export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDraw
                 </section>
 
                 {removed && <p className="wb-notice">Applying removes {removed} from this project.</p>}
+                <WorldPlacement project={project} />
               </>
             )}
 

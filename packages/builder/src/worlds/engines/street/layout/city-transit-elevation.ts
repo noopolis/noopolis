@@ -1,7 +1,7 @@
 // Unified rail and viaduct elevation for scenery trains (city-map-trains.ts), baked real-city transit lines
 // (city-transit-lower.ts, street-transit-world.ts) and the view's drawn viaducts, tracks, platforms and sheds.
 // Pure layout geometry (no three.js, no DOM).
-import { cityMap, type CityMap, type MapCover } from "./city-map-data.ts";
+import { cityMap, type CityMap } from "./city-map-data.ts";
 import { croppedMapInfo } from "./city-map-crop.ts";
 import { croppedRailElevation } from "./city-transit-crop.ts";
 import { WAY_BRIDGE } from "./city-map-format.ts";
@@ -10,7 +10,10 @@ import { GROUND_Y, METRO_VIADUCT_Y, PLATFORM_OVER_TRACK, TRACK_Y, VIADUCT_DECK_T
 import { pointInRing, projectOnSegment } from "./city-map-plane.ts";
 import { buildRailGraph, projectRailArc, rampTrackY } from "./city-rail-graph.ts";
 import type { ResolvedTransitLine } from "./city-transit-hubs.ts";
+import type { RailElevationModel } from "./city-transit-elevation-model.ts";
 import type { Point2 } from "./street-path-types.ts";
+
+export type { RailElevationModel };
 
 // Spatial cell size for rail segment lookups.
 const SEG_CELL = 10;
@@ -28,23 +31,6 @@ export interface ViaductProfile {
   heightAt(point: Point2): number;
   /** Inserts vertices along elevation ramps so linear segments follow smooth approaches. */
   densify(points: readonly Point2[]): Point2[];
-}
-
-export interface RailElevationModel {
-  readonly hasElevated: boolean;
-  readonly maxTrackY: number;
-  isElevatedRail(railIndex: number): boolean;
-  isRampRail(railIndex: number): boolean;
-  isElevatedPoint(x: number, z: number, reach?: number): boolean;
-  hasOtherElevatedRail(x: number, z: number, reach: number, excludeRailIndex: number): boolean;
-  elevatedYAt(x: number, z: number): number;
-  nearestRailY(x: number, z: number, reach?: number): number | undefined;
-  trackYAt(x: number, z: number, baseY?: number): number;
-  railYAt(railIndex: number, x: number, z: number): number;
-  railYAtArc(railIndex: number, arc: number, x: number, z: number): number;
-  platformYAt(cover: MapCover): number | undefined;
-  inLandmarkDeck(x: number, z: number): boolean;
-  buildingCap(buildingIndex: number): number | undefined;
 }
 
 type Seg = readonly [ax: number, az: number, bx: number, bz: number, ya: number, yb: number, isBridge: boolean, railIndex: number];

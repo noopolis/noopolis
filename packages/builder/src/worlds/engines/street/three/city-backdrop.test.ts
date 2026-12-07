@@ -80,7 +80,11 @@ describe("cityBackdrop", () => {
       }
     expect(bad).toBe(0);
     expect(red).toBeGreaterThan(0);
-    for (const style of Object.values(FacadeStyle)) expect(styles.has(style)).toBe(true);
+    // Curtain glazing is a Tokyo office style. Amsterdam's facadeStyle never assigns it.
+    const amsterdam = new Set<number>(Object.values(FacadeStyle));
+    amsterdam.delete(FacadeStyle.curtain);
+    for (const style of amsterdam) expect(styles.has(style)).toBe(true);
+    expect(styles.has(FacadeStyle.curtain)).toBe(false);
   });
 
   it("draws the same tile the same way every time", () => {

@@ -8,7 +8,7 @@ import { boxOf } from "./city-map-data.ts";
 import type { CroppedMapMeta } from "./city-map-crop.ts";
 import { TRACK_Y } from "./city-map-levels.ts";
 import { pointInRing, projectOnSegment } from "./city-map-plane.ts";
-import type { RailElevationModel } from "./city-transit-elevation.ts";
+import type { RailElevationModel } from "./city-transit-elevation-model.ts";
 import type {
   DecodedTransitEntrance, DecodedTransitLine, DecodedTransitStop, DecodedUndergroundStation,
 } from "./city-transit-format.ts";

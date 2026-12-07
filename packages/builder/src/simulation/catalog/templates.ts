@@ -19,12 +19,14 @@ function settingsOf(s: Society): Partial<Society> {
 }
 
 export function captureTemplate(s: Society, node: Society | Team, templateId?: string): Template {
-  const whole = (n: Society | Team): n is Society => n.id === s.id;
-  if (s.rootGroupId && whole(node)) node = s.teams.find((t) => t.id === s.rootGroupId) ?? node;
+  // A society with a root group is captured as that group. Remember the caller asked for the
+  // society itself: the root swap happens before the checks that keep its preset and layout.
+  const forSociety = node.id === s.id;
+  if (s.rootGroupId && forSociety) node = s.teams.find((t) => t.id === s.rootGroupId) ?? node;
   let scene = buildScene(s),
     source = s,
     root: Team;
-  if (whole(node)) {
+  if (forSociety && node.id === s.id) {
     const team: Team = {
       ...teamFields(s.id, s.name, null, "gold"),
       groupType: "Organization",
@@ -51,7 +53,7 @@ export function captureTemplate(s: Society, node: Society | Team, templateId?: s
   const snapshot: Template = teamSnapshot(source, root, templateId);
   const savedRoot = snapshot.teams.find((t) => t.id === root.id);
   if (!savedRoot) throw new Error("The template lost its root group.");
-  if (node.id === s.id || node.id === s.rootGroupId) {
+  if (forSociety || node.id === s.rootGroupId) {
     const skin = chosenSkin(s) || sceneKind(s);
     if (skin !== "hierarchy" || chosenSkin(s)) savedRoot.sceneRenderer = skin;
   }
@@ -59,12 +61,12 @@ export function captureTemplate(s: Society, node: Society | Team, templateId?: s
     const landscape = sceneLandscape(s, node);
     if (landscape) savedRoot.cityLandscape = landscape;
   }
-  if (node.id === s.id || node.id === s.rootGroupId) {
+  if (forSociety || node.id === s.rootGroupId) {
     const layout = ownLayout(s, s);
     if (layout) savedRoot.worldLayout = layout;
     if (s.blueprint) savedRoot.blueprint = s.blueprint;
   }
-  if (node.id === s.id) snapshot.societyPreset = structuredClone(s);
+  if (forSociety) snapshot.societyPreset = structuredClone(s);
   if (node.id === s.rootGroupId) snapshot.projectSettings = structuredClone(settingsOf(s));
   if (node.id === s.rootGroupId && s.worldFiles) {
     snapshot.worldFiles = structuredClone(s.worldFiles);

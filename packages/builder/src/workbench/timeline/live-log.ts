@@ -2,26 +2,11 @@
 // activity log lines of a frame and the clock and sky captions.
 import { readPublicTransport, type RoadChange, type Society } from "@noopolis/model";
 import { saveDownload } from "../../simulation/export/index.ts";
-import { openWorldWorker, prepareLoadedSession, type LiveFrame, type LiveWeather, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
-import { createMentionResolver, feedText, isMentionPart, type FeedPart } from "../shared/index.ts";
+import { openWorldWorker, prepareLoadedSession, type LiveFrame, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
+import { createMentionResolver, feedText, isMentionPart, timeText, weatherText, type ActResult, type FeedPart, type FrameReply, type WorkerMessage } from "../shared/index.ts";
 
-export interface WorkerMessage { from: string; text: string; status: string; reason?: string }
-export interface ActResult { status: string; reason?: string; code?: string }
-
-// One observed tick, as the worker posts it.
-export interface FrameReply {
-  type: "frame";
-  frame: LiveFrame & { localMinute?: number };
-  simTime: number;
-  localMinute: number | undefined;
-  events: SimEvent[];
-  messages: WorkerMessage[];
-  actResults: ActResult[];
-  done: boolean;
-  warnings: string[];
-  supportsCoarseSeek?: boolean;
-  sought?: boolean;
-}
+export type { ActResult, FrameReply, WorkerMessage };
+export { timeText, weatherText };
 // Everything the worker posts back: frames, road edits, recording chunks and failures.
 export type WorkerReply =
   | FrameReply
@@ -120,14 +105,6 @@ export function eventLines(data: FrameReply, project: Society, input: SessionInp
 function payloadText(payload: object, key: string): unknown {
   return key in payload ? Reflect.get(payload, key) : undefined;
 }
-
-export const weatherText = (w: LiveWeather, phase: string | undefined): string => w.rain >= .35 ? "Rain" : w.rain >= .05 ? "Drizzle" : w.wind > .6 ? "Windy"
-  : w.cloud > .45 ? "Cloudy" : (phase === "night" || w.sun < .4) ? "Clear" : "Sunny";
-
-export const timeText = (localMinutes: number): string => {
-  const minutes = Math.floor(localMinutes % 1440);
-  return [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, "0")).join(":");
-};
 
 // Copies validated session settings and trip edits onto the active project, returning whether places/transit changed.
 export function applySessionEdits(project: Society, next: Society): boolean {

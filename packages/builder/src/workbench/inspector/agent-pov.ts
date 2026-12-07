@@ -4,8 +4,7 @@
 // Vitals and budget are NEVER accumulated imperatively; they are computed seek-deterministically via agent-needs.ts.
 import { availableConnections, scopes, type GitResource, type Person, type Society } from "@noopolis/model";
 import type { FrameAgent, LiveFrame } from "../../simulation/live/index.ts";
-import { createMentionResolver, feedText, type FeedPart, type MentionResolver } from "../shared/index.ts";
-import { timeText, weatherText, type FrameReply } from "../timeline/live-log.ts";
+import { createMentionResolver, feedText, timeText, weatherText, type FeedPart, type FrameReply, type MentionResolver } from "../shared/index.ts";
 import { recordRoutineFrame, resetRoutineSession } from "./routine-session.ts";
 import { recordAgentSentiments, resetAgentSentiments, type SentimentMemoryLike } from "./agent-sentiment.ts";
 import {

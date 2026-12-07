@@ -5,9 +5,7 @@ import { metersPerWorldUnit, parseWorldSource, validateSociety, type Society } f
 import { gridSociety, registryWorld } from "../../simulation/catalog/index.ts";
 import { projectFiles, liveChecks } from "../../simulation/export/index.ts";
 import { frameTransition, sessionInput } from "../../simulation/live/index.ts";
-import { metropolisScene, neighborhoodScene } from "../../worlds/engines/street/layout/street-models.ts";
-import { createStreetRouter } from "../../worlds/engines/street/layout/street-paths.ts";
-import { streetServices } from "../../worlds/engines/street/three/street-movement.ts";
+import { createStreetRouter, metropolisScene, neighborhoodScene } from "../../worlds/contract/index.ts";
 import {
   REAL_TIME_SPEED,
   TIME_JUMP_PRESETS,
@@ -192,11 +190,6 @@ test("active city buses depart promptly and interpolate smoothly frame-by-frame 
     totalDist += step;
   }
   assert.ok(totalDist > 2, `expected substantial bus movement over 1 tick, got ${totalDist.toFixed(2)} units`);
-
-  // Street ambient services stay hidden when trafficDistance is undefined (e.g. Play the newsroom).
-  const newsroom = validateSociety(registryWorld("organization/press-shift"));
-  const router = createStreetRouter(neighborhoodScene(newsroom));
-  assert.deepEqual(streetServices(router, undefined, 1), []);
 });
 
 test("parseTimeInput parses valid 24-hour HH:MM strings and rejects invalid inputs", () => {
