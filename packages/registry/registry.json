@@ -9289,7 +9289,7 @@
       "kind": "population",
       "slug": "pompeii-ad79",
       "name": "Pompeii AD 79",
-      "description": "12,000 Pompeians across the six excavated regiones living by the Roman hourly rhythm: dawn salutatio at patron domus and fountain water runs, staggered shop openings, morning Forum courts and Macellum trade, afternoon thermae and Amphitheatre crowds, and evening cena.",
+      "description": "9,000 Pompeians across the six excavated regiones living by the Roman hourly rhythm: dawn salutatio at patron domus and fountain water runs, staggered shop openings, morning Forum courts and Macellum trade, afternoon thermae and Amphitheatre crowds, and evening cena.",
       "version": "0.1.0",
       "order": 6,
       "tags": [
@@ -9299,7 +9299,7 @@
       ],
       "settings": {
         "seed": "pompeii-ad79",
-        "scale": 1.8,
+        "scale": 2.4,
         "footDetail": "adaptive",
         "categories": [
           {
@@ -9376,7 +9376,7 @@
             "id": "townsfolk",
             "label": "Pompeian townsfolk",
             "size": {
-              "count": 12000
+              "count": 9000
             },
             "home": {
               "affordance": "home",
