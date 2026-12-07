@@ -2,14 +2,14 @@
 import * as React from "react";
 import { blueprintRegistry, type Society } from "@noopolis/model";
 import {
-  isProjectKind, libraryKind, projectFromTemplate, projectKinds, projectTemplates, sharedItems, skinExample, type LibraryWorkspace, type ProjectKind,
+  isProjectKind, libraryKind, presetCoverId, presetStats, projectFromTemplate, projectKinds, projectTemplates, sharedItems, skinExample,
+  type LibraryWorkspace, type ProjectKind,
 } from "../../simulation/catalog/index.ts";
 import { count } from "../../ui/index.ts";
 import { Action, Icon } from "../../ui/components.ts";
 import { blueprints, skins } from "../../worlds/contract/index.ts";
-import { SkinPreview, type ViewState } from "../shared/index.ts";
+import { PresetCard, SkinPreview, SocietyPreview, WorldCover, type ViewState } from "../shared/index.ts";
 import { OpenFolder } from "./OpenFolder.tsx";
-import { StarterOption } from "./StarterOption.tsx";
 
 // Creates a blank project: its name, kind and world (a world preset, which sets layout and skin, or a skin alone).
 export type CreateProject = (name: string, type: string, world: string) => void;
@@ -190,23 +190,51 @@ function StarterPresets({ data, type }: { data: LibraryWorkspace; type: ProjectK
           const root = p.teams.find((t) => t.id === p.root);
           const preview = previews.get(p.id);
           const skin = preview ? skins.resolve(preview) : null;
-          const meta = [count(p.people.length, "agent"), skin?.name].filter(Boolean).join(" · ");
+          const coverId = presetCoverId(p);
+          const stats = preview ? presetStats(preview, type) : null;
+          const cover = coverId || (preview && skin)
+            ? <WorldCover project={preview} kind={skin?.id || "building"} coverId={coverId} label="" />
+            : preview
+              ? <span className="diagram-slot"><SocietyPreview society={preview} /></span>
+              : <i className="starter-symbol"><Icon name={projectKinds[type].icon} /></i>;
           return (
-            <StarterOption
+            <PresetCard
               key={p.id}
-              action="start-template"
-              id={p.id}
-              icon={projectKinds[type].icon}
-              title={p.name}
-              detail={root?.description || count(p.people.length, "agent")}
-              meta={meta}
+              as="button"
+              dataAction="start-template"
+              dataId={p.id}
               className={root?.color}
-              society={preview}
+              cover={cover}
+              title={p.name}
+              headerEnd={<Icon name="right" />}
+              description={root?.description || count(p.people.length, "agent")}
+              meta={stats?.text || count(p.people.length, "agent")}
             />
           );
         })}
-        {shared.map((p) => <StarterOption key={p.id} action="start-template" id={p.id} icon={projectKinds[type].icon}
-          title={p.name} detail={p.sourceName ?? ""} society={designOf(p)} />)}
+        {shared.map((p) => {
+          const design = designOf(p);
+          const skin = design ? skins.resolve(design) : null;
+          const stats = design ? presetStats(design, type) : null;
+          const cover = design && skin
+            ? <WorldCover project={design} kind={skin.id} label="" />
+            : design
+              ? <span className="diagram-slot"><SocietyPreview society={design} /></span>
+              : <i className="starter-symbol"><Icon name={projectKinds[type].icon} /></i>;
+          return (
+            <PresetCard
+              key={p.id}
+              as="button"
+              dataAction="start-template"
+              dataId={p.id}
+              cover={cover}
+              title={p.name}
+              headerEnd={<Icon name="right" />}
+              description={p.sourceName ?? ""}
+              meta={stats?.text}
+            />
+          );
+        })}
         {!items.length && !shared.length && <p>No presets for this type yet.</p>}
       </div>
     </>

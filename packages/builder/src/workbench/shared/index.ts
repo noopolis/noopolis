@@ -12,6 +12,7 @@ export * from "./agent-settings.ts";
 export { AppLink, type AppLinkProps } from "./AppLink.tsx";
 export { initialView } from "./initial-view.ts";
 export { SkinPreview, SkinPreviewLink, WorldCover, type FindSkinExample, type SkinPreviewExample } from "./WorldCover.tsx";
+export { PresetCard, type PresetCardProps } from "./PresetCard.tsx";
 export { ModelPortrait } from "./ModelPortrait.tsx";
 export { runInSlices, yieldToPage } from "./slices.ts";
 export { afterLayers, trackLayer, useLoading, type LoadLayer, type LoadState } from "./loading.ts";

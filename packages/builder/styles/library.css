@@ -121,10 +121,13 @@
   border-bottom: var(--border-width) solid var(--glass-line);
 }
 .world-cover {
+  flex: none;
   display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); place-items: center; overflow: hidden; width: 100%;
-  aspect-ratio: 720 / 330; min-height: 9rem;
+  aspect-ratio: 16 / 10; min-height: 9rem;
 }
 .world-cover img, .cover-placeholder { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; }
+.world-cover.is-capture { background: var(--surface-chrome); }
+.world-cover.is-capture img { object-fit: cover; object-position: center; }
 .world-cover.building, .world-cover.summit, .world-cover.hierarchy {
   background: radial-gradient(ellipse at 50% 65%, var(--library-world-cover-fill), var(--library-world-cover-fill-2) 82%);
 }

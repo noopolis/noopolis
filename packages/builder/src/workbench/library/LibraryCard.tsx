@@ -1,12 +1,11 @@
-// One Library card: unified anatomy across all 12 categories with compact headers, technical meta
-// pills, consistent footer buttons, and visible labels on every action.
+// One Library card: uses the shared PresetCard with real covers, real computed stats, and visible action labels.
 import * as React from "react";
 import { blueprintRegistry, isAssetKind, type Person, type Society } from "@noopolis/model";
-import { libraryKind, skinExample, type LibraryItem } from "../../simulation/catalog/index.ts";
+import { libraryDesign, libraryKind, presetStats, skinExample, type LibraryItem } from "../../simulation/catalog/index.ts";
 import { transportAction } from "../../simulation/world/index.ts";
 import { Action, Icon } from "../../ui/components.ts";
 import { count, iconPaths, type IconName } from "../../ui/index.ts";
-import { AppLink, Portrait, SkinPreview, bulletinUrl } from "../shared/index.ts";
+import { AppLink, Portrait, PresetCard, SkinPreview, bulletinUrl } from "../shared/index.ts";
 import { LibraryCover } from "./LibraryCover.tsx";
 
 const symbols: Partial<Record<string, IconName>> = { agent: "agent", server: "code", toolset: "layers", bundle: "library",
@@ -48,6 +47,7 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
   const group = groupTabs.includes(tab);
   const skin = tab === "skins";
   const transit = React.useMemo(() => (tab === "simulation" ? transportAction(project, item.id) : undefined), [tab, project, item.id]);
+  const design = React.useMemo(() => (group ? libraryDesign(item) : undefined), [group, item]);
   const agent = item.kind === "agent";
   const asset = isAssetKind(item.kind);
   const root = item.teams?.find((t) => t.id === item.root);
@@ -59,10 +59,11 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
   const description = item.description || root?.description || dynamics;
   const noun = kind === "family" ? "family team" : kind;
   const draggable = group || agent || asset;
-  const drag = draggable ? { draggable: true, [asset ? "data-asset" : "data-preset"]: ref } : {};
-  const counts = root && item.teams && [item.teams.length > 1 && count(item.teams.length - 1, "subgroup"),
+  const drag = draggable ? { draggable: true, [asset ? "data-asset" : "data-preset"]: ref } : undefined;
+  const stats = React.useMemo(() => (design ? presetStats(design, kind) : undefined), [design, kind]);
+  const fallbackCounts = root && item.teams && [item.teams.length > 1 && count(item.teams.length - 1, "subgroup"),
     count(item.people?.length ?? 0, "agent"), count(item.relations?.length ?? 0, "tie")].filter(Boolean).join(" · ");
-  const meta = counts || cardMeta(item, tab, profile);
+  const meta = stats?.text || fallbackCounts || cardMeta(item, tab, profile);
   const note = transit && "note" in transit ? transit.note : undefined;
   const install = transit && "action" in transit ? transit : undefined;
   const color = root?.color || (agent ? "shared-card green" : "gold");
@@ -72,48 +73,69 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
   const canApplySimOrSkin = Boolean(project && (skin || tab === "simulation") && !note);
   // A skin with a world preset of its name applies the preset (layout and skin) first; the skin alone is second.
   const preset = skin ? blueprintRegistry.get(item.id) : undefined;
-  return <article className={"preset-card " + color + (skin ? " skin-card" : "")} aria-label={item.name} {...drag}>
-    {group ? <LibraryCover tab={tab} item={item} /> : skin ? <SkinPreview id={item.id} layout={preset?.layout} findExample={skinExample} /> : null}
-    <div className="preset-info">
-      <div className="preset-name">
-        <div className="preset-title-row">
-          {!group && !skin && (profile
-            ? <span className="mini-face card-inline-avatar"><Portrait agent={profile} /></span>
-            : <span className="card-inline-icon"><Icon name={icon} /></span>)}
-          <h2>{item.name}</h2>
-        </div>
-        {personal && (agent || root) && <Action action={agent ? "remove-agent" : "remove-template"} id={ref}
-          label={"Remove " + item.name + " from My library"} icon="x" only />}
-      </div>
-      {description && <p>{description}</p>}
-      {meta && <div className="preset-counts">{meta}</div>}
-      {item.id === "preset-local-newsroom" && <AppLink className="preset-bulletin" href={bulletinUrl()}>
-        Explore bulletin distribution <Icon name="arrow" /></AppLink>}
-      <div className="card-actions">
-        {canUseOnCanvas &&
-          <Action action={asset ? "assign-asset" : "use-template"} id={ref} label={asset ? "Add to…" : "Add to canvas"} icon="plus" className="button ink preset-add" />}
-        {canStartTemplate &&
-          <Action action="start-template" id={ref} label={agent ? "Create team with agent" : "Create " + noun} icon="plus"
-            className={canUseOnCanvas ? "button outline preset-add" : "button ink preset-add"} />}
-        {canApplySimOrSkin && preset &&
-          <Action action="apply-blueprint" id={preset.id} label="Apply world" icon="plus" className="button ink preset-add" />}
-        {canApplySimOrSkin && !preset &&
-          <Action action={skin ? "apply-skin" : install?.action || "world-package"}
-            id={ref} label={skin ? "Apply world" : install?.label || "Add to simulation"}
-            icon={install?.icon || "plus"} className="button ink preset-add" />}
-        {asset && !item.shared && <Action action="configure-asset" id={ref}
-          label={personal ? "Edit" : "Customize"} icon="settings" className="button outline card-customize" />}
-        {skin ? (
-          <button type="button" className={canApplySimOrSkin ? "button outline card-open skin-preview-hit" : "button ink skin-preview-hit"} aria-label={"Preview " + item.name} onClick={() => onOpen(item)}>
-            <Icon name="orbit" />Preview
-          </button>
-        ) : (
-          <button type="button" className="button subtle card-open" onClick={() => onOpen(item)}>
-            View details<Icon name="arrow" />
-          </button>
-        )}
-        {note && <small>{note}</small>}
-      </div>
-    </div>
-  </article>;
+
+  const cover = group
+    ? <LibraryCover tab={tab} item={item} />
+    : skin
+      ? <SkinPreview id={item.id} layout={preset?.layout} findExample={skinExample} />
+      : null;
+
+  const leading = !group && !skin
+    ? (profile
+      ? <span className="mini-face card-inline-avatar"><Portrait agent={profile} /></span>
+      : <span className="card-inline-icon"><Icon name={icon} /></span>)
+    : undefined;
+
+  const headerEnd = personal && (agent || root)
+    ? <Action action={agent ? "remove-agent" : "remove-template"} id={ref} label={"Remove " + item.name + " from My library"} icon="x" only />
+    : undefined;
+
+  const extra = item.id === "preset-local-newsroom"
+    ? <AppLink className="preset-bulletin" href={bulletinUrl()}>Explore bulletin distribution <Icon name="arrow" /></AppLink>
+    : undefined;
+
+  const actions = (
+    <>
+      {canUseOnCanvas &&
+        <Action action={asset ? "assign-asset" : "use-template"} id={ref} label={asset ? "Add to…" : "Add to canvas"} icon="plus" className="button ink preset-add" />}
+      {canStartTemplate &&
+        <Action action="start-template" id={ref} label={agent ? "Create team with agent" : "Create " + noun} icon="plus"
+          className={canUseOnCanvas ? "button outline preset-add" : "button ink preset-add"} />}
+      {canApplySimOrSkin && preset &&
+        <Action action="apply-blueprint" id={preset.id} label="Apply world" icon="plus" className="button ink preset-add" />}
+      {canApplySimOrSkin && !preset &&
+        <Action action={skin ? "apply-skin" : install?.action || "world-package"}
+          id={ref} label={skin ? "Apply world" : install?.label || "Add to simulation"}
+          icon={install?.icon || "plus"} className="button ink preset-add" />}
+      {asset && !item.shared && <Action action="configure-asset" id={ref}
+        label={personal ? "Edit" : "Customize"} icon="settings" className="button outline card-customize" />}
+      {skin ? (
+        <button type="button" className={canApplySimOrSkin ? "button outline card-open skin-preview-hit" : "button ink skin-preview-hit"} aria-label={"Preview " + item.name} onClick={() => onOpen(item)}>
+          <Icon name="orbit" />Preview
+        </button>
+      ) : (
+        <button type="button" className="button subtle card-open" onClick={() => onOpen(item)}>
+          View details<Icon name="arrow" />
+        </button>
+      )}
+      {note && <small>{note}</small>}
+    </>
+  );
+
+  return (
+    <PresetCard
+      as="article"
+      className={color + (skin ? " skin-card" : "")}
+      ariaLabel={item.name}
+      dragProps={drag}
+      cover={cover}
+      leading={leading}
+      title={item.name}
+      headerEnd={headerEnd}
+      description={description}
+      meta={meta}
+      extra={extra}
+      actions={actions}
+    />
+  );
 }

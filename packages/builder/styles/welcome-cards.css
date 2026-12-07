@@ -19,7 +19,6 @@
   background: var(--welcome-cards-start-card-fill); color: var(--welcome-cards-start-card-ink); text-align: left;
 }
 .start-card.organization { --paper: var(--welcome-cards-organization-paper); --light: var(--welcome-cards-organization-light); --accent: var(--welcome-cards-organization-accent); }
-.society-presets .world-cover { width: 100%; aspect-ratio: 120 / 82; border-radius: 5px; }
 .start-card.presets { --paper: var(--welcome-cards-presets-paper); --light: var(--welcome-cards-presets-light); --accent: var(--welcome-cards-presets-accent); }
 .start-art {
   position: relative; display: block; aspect-ratio: 1.74; width: 100%;

@@ -339,7 +339,7 @@
   font-size: 23px;
 }
 .starter-card.preset-chooser {
-  width: min(100%, 820px);
+  width: min(100%, 1040px);
 }
 #blank-project {
   display: grid;
@@ -377,41 +377,7 @@
 }
 .starter-presets {
   display: grid;
-  gap: 8px;
-}
-.starter-option {
-  width: 100%;
-  justify-content: start;
-  text-align: left;
-  gap: 10px;
-  padding: 10px;
-  border: 1px solid var(--home-welcome-action-fill);
-  border-radius: 8px;
-  background: var(--surface-raised);
-}
-.starter-option:hover {
-  background: var(--surface-hover);
-}
-.starter-option > span {
-  flex: 1;
-  min-width: 0;
-}
-.starter-option strong,
-.starter-option small {
-  display: block;
-  overflow-wrap: anywhere;
-}
-.starter-option strong {
-  font-size: var(--text-label);
-}
-.starter-option small {
-  font-size: var(--text-label);
-  margin-top: 2px;
-  color: var(--muted);
-}
-.starter-option > .icon {
-  width: 13px;
-  color: var(--faint);
+  gap: var(--space-3);
 }
 .starter-symbol {
   display: grid;

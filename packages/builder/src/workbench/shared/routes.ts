@@ -100,6 +100,11 @@ export function bulletinUrl(): string {
   return pageUrl("bulletin");
 }
 
+/** The lazily served static URL of a captured preset cover image. */
+export function coverUrl(coverId: string, from: string = location.href): string {
+  return new URL("covers/" + encodeURIComponent(coverId) + ".avif", pageUrl("home", from)).href;
+}
+
 // The Library's full-screen preview of a skin, optionally on a chosen layout.
 export function skinPreviewUrl(id: string, from: string = location.href, layout?: string | null): string {
   const here = new URL(from);

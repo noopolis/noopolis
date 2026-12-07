@@ -1,7 +1,7 @@
 // The cover of a group card: a small team chart, or a picture of its world.
 import * as React from "react";
 import type { Person, Society, Team } from "@noopolis/model";
-import { coverKind, libraryDesign, type LibraryItem } from "../../simulation/catalog/index.ts";
+import { coverKind, libraryDesign, presetCoverId, type LibraryItem } from "../../simulation/catalog/index.ts";
 import { Icon } from "../../ui/components.ts";
 import { Portrait, WorldCover } from "../shared/index.ts";
 
@@ -44,7 +44,12 @@ function TeamChart({ design }: { design: Society }): React.JSX.Element {
 
 export function LibraryCover({ item, tab }: { item: LibraryItem; tab: string }): React.JSX.Element {
   const project = React.useMemo(() => libraryDesign(item), [item]);
+  const coverId = presetCoverId(item);
   const kind = coverKind(project, tab);
+  if (coverId) {
+    const coverClass = kind === "chart" ? (project?.sceneRenderer || "building") : kind;
+    return <WorldCover project={project} kind={coverClass} coverId={coverId} label={item.name} />;
+  }
   if (kind === "chart") return project ? <TeamChart design={project} /> :
     <div className="team-chart" data-cover="chart"><Icon name="people" /></div>;
   return <WorldCover project={project} kind={kind} />;
