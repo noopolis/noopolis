@@ -93,7 +93,9 @@ function mapChecks(id: string, city: City, check: Add): void {
   const { map: raw } = files;
   check("Map", "the bake's format, scale and origin match the city", raw.version === CITY_MAP_VERSION && raw.unit === CITY_UNIT
     && raw.origin[0] === city.definition.map.origin[0] && raw.origin[1] === city.definition.map.origin[1]);
-  check("Map", "OpenStreetMap attribution kept (ODbL)", /OpenStreetMap/.test(raw.attribution));
+  const historical = !!city.definition.historical;
+  check("Map", historical ? "historical map attribution kept" : "OpenStreetMap attribution kept (ODbL)",
+    historical ? raw.attribution.trim().length > 0 : /OpenStreetMap/.test(raw.attribution), raw.attribution);
   check("Map", "the kept settlement is the one the map works out", JSON.stringify(files.settled) === JSON.stringify(cityMapSettlement(id)));
   const map = cityMap(id), drawn = map.buildings.filter((b) => !b.outline && !b.hidden);
   check("Map", "every building has a height, none drawn underground", drawn.length > 0 && drawn.every((b) => b.top > 0 && b.base >= 0),
@@ -101,11 +103,12 @@ function mapChecks(id: string, city: City, check: Add): void {
   const overlapping = overlaps(map);
   check("Map", "no overlapping buildings (zero overlaps)", overlapping.length === 0, overlapping.slice(0, 3).join("; ") || "0 overlaps");
   const kinds = new Set(map.ways.map((way) => way.kind));
-  check("Map", "roads, footways, cycleways and squares", ["main", "street", "footway", "cycleway"].every((kind) => kinds.has(kind as never))
-    && map.cover.some((cover) => cover.kind === "square"), [...kinds].join(", "));
+  const neededWays = historical ? ["main", "street", "footway"] : ["main", "street", "footway", "cycleway"];
+  check("Map", historical ? "roads, footways and squares" : "roads, footways, cycleways and squares",
+    neededWays.every((kind) => kinds.has(kind as never)) && map.cover.some((cover) => cover.kind === "square"), [...kinds].join(", "));
   check("Map", "water and land cover", map.water.length > 0 && map.cover.length > 0 && map.trees.length > 0,
     map.water.length + " water, " + map.cover.length + " cover, " + map.trees.length + " trees");
-  check("Map", "rail and tram tracks and stops", map.rails.length > 0 && map.stops.length > 0, map.rails.length + " rails, " + map.stops.length + " stops");
+  if (!historical) check("Map", "rail and tram tracks and stops", map.rails.length > 0 && map.stops.length > 0, map.rails.length + " rails, " + map.stops.length + " stops");
   const outline = map.outline, named = city.areas.filter((area) => area.role === "district" || area.role === "neighbourhood");
   check("Map", "every district named and inside the map", named.length > 0 && named.every((area) => area.name && insideRing(area.at, outline)),
     named.map((area) => area.name).join(", "));
@@ -181,7 +184,9 @@ function landmarks(city: City, map: CityMap, check: Add, human: Human): void {
     check("Landmarks", area + " resolves to its builder and its mapped building", !!landmarkBuilders[builder] && !!near,
       builder + (feature ? " on " + feature.name : ", no area"));
   }
-  check("Landmarks", "a main station with platforms", map.buildings.some(grandStation) && map.cover.some((cover) => cover.kind === "platform"));
+  if (!city.definition.historical) {
+    check("Landmarks", "a main station with platforms", map.buildings.some(grandStation) && map.cover.some((cover) => cover.kind === "platform"));
+  }
   human("Landmarks", "each landmark outside and inside at real dimensions against freely licensed references");
 }
 
@@ -219,7 +224,7 @@ function transport(city: City, map: CityMap, project: Society | undefined, check
     check("Transport", "every train service has a liveried set in the skin", [...services].every((service) => !!sets?.[service]?.length),
       [...services].join(", "));
   }
-  if (project) {
+  if (project && (config.tram || config.bus || config.lines?.length)) {
     const scene = cityMapScene(project, true, false);
     const audit = auditSceneStops(map, scene);
     const sample = audit.violations.slice(0, 3).map((v) => `${v.id}(${v.reasons.join(",") || "reach"})`).join("; ");

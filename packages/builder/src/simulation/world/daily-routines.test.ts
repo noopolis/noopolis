@@ -90,16 +90,17 @@ test("a summit delegate finds a host in its actual room and returns to the origi
   assert.ok(nativePath && back);
 });
 
-test("Roman residents commute through their own towns, with a round trip for the cross-town surveyor", () => {
+test("Roman residents commute through Imperial Rome on foot, by mount and by nocturnal cart", () => {
   const project = preset("society-roman-empire");
-  const surveyor = find(project.people, p => p.id === "stylus-02");
-  assert.deepEqual(tripsOf(surveyor).filter(t => t.id.includes("visit") || t.id === "return-to-work").map(t => [t.from, t.to, t.mode]),
-    [["rome-workplace", "ostia-workplace", "Cart"], ["ostia-workplace", "rome-workplace", "Cart"]]);
+  delete project.population;
+  const senator = find(project.people, p => p.id === "toga-08");
+  assert.deepEqual(tripsOf(senator).slice(0, 3).map(t => [t.from, t.to, t.mode]),
+    [["domus-valerii", "rome-curia", "Horse"], ["rome-curia", "rome-thermae", "Horse"], ["rome-thermae", "domus-valerii", "Horse"]]);
   assert.ok(project.people.every(p => must(p.trips).every(t => ["Walk", "Horse", "Cart", "Boat"].includes(t.mode))));
   const input = sessionInput(projectFiles(project)), session = createSession(input), arrivals: (string | undefined)[] = [];
   for (let t = 0; t < input.settings.ticks; t++)
-    arrivals.push(...session.step().events.filter(e => e.kind === "presence.arrived" && e.actor === surveyor.id).map(e => e.payload.place));
-  assert.deepEqual(arrivals, [tripsOf(surveyor)[0].from, ...tripsOf(surveyor).map(t => t.to)]);
+    arrivals.push(...session.step().events.filter(e => e.kind === "presence.arrived" && e.actor === senator.id).map(e => e.payload.place));
+  assert.deepEqual(arrivals, [tripsOf(senator)[0].from, ...tripsOf(senator).map(t => t.to)]);
 });
 
 test("an assembly speaker reaches the panel's meeting area past occupied rows, then returns to the seat", () => {

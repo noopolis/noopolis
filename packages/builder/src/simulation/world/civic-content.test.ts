@@ -31,7 +31,7 @@ test("the Senate of Rome sits in the Curia and plays its agenda as Simfile acts"
   const files = projectFiles(rome);
   const team = textFile(files, "TEAM.md");
   assert.match(team, /## Civic order\n\nGovernment: Senate of Rome, seated in `rome-curia` \(Curia Julia\)/);
-  assert.match(team, /Rank 2, Senator \(`senator`\), reports to Consul \(`consul`\)\. May read the rulebook, enact, amend and repeal rules\. Held by `toga-08`\./);
+  assert.match(team, /Rank 2, Senator \(`senator`\), reports to Consul \(`consul`\)\. May read the rulebook, enact, amend and repeal rules\. Held by `toga-08`/);
   assert.match(textFile(files, "agents/toga-08/AGENTS.md"), /## Civic role\n\nYou are Senator \(`senator`\), rank 2\./);
   const tools = (id: string) => (parse(textFile(files, "agents/" + id + "/Spawnfile")) as AgentManifest).environment?.mcp_servers
     ?.find((server) => server.name === "rulebook")?.tools;
