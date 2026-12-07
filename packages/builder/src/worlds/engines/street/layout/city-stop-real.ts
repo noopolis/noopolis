@@ -256,8 +256,9 @@ export function* resolveRealTransitStopsInSteps(
         const hubId = line.hubIds[i]!;
         const pose = entrancePoseByHub.get(hubId);
         if (!pose) continue;
-        // Skip stops on elevated viaducts of mixed lines (e.g. Bir-Hakeim on Metro 6).
-        if (!line.underground && line.layers?.length) {
+        // Skip surface and elevated lines without negative-layer tunnel segments (e.g. elevated Stadtbahn viaducts).
+        if (!line.underground) {
+          if (!line.layers?.length) continue;
           let bestD = Infinity, bestL = 0;
           for (let p = 0; p < line.points.length; p++) {
             const d = Math.hypot(line.points[p]![0] - stop.at[0], line.points[p]![1] - stop.at[1]);

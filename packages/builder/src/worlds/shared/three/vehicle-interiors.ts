@@ -10,12 +10,16 @@ import { atBusCanopy, atMinibusCanopy, openAtBus, openAtMinibus, openSirioTram, 
 import {
   doubleDeckerBusCanopy, openDoubleDeckerBus, openSBahnCar, openYellowTram, sBahnCanopy, yellowTramCanopy,
 } from "./berlin-vehicles.ts";
+import {
+  largeProfileMetroCanopy, METRO_SEAT_XS, openLargeProfileMetro, openSmallProfileMetro, smallProfileMetroCanopy,
+} from "./metro-vehicles.ts";
 import { openRatpBus, openRatpMetro, ratpBusCanopy, ratpMetroCanopy } from "./paris-vehicles.ts";
 import { jrCommuterCanopy, openJrCommuterCar, type TokyoTrainModel } from "./tokyo-vehicles.ts";
 
 export type EnclosedVehicleModel =
   | "car" | "bus" | "tram" | "train" | "at-bus" | "at-minibus" | "sirio-tram"
-  | "double-decker-bus" | "yellow-tram" | "sbahn-br481" | "ratp-bus" | "ratp-metro" | TokyoTrainModel;
+  | "double-decker-bus" | "yellow-tram" | "sbahn-br481" | "metro-small" | "metro-large"
+  | "ratp-bus" | "ratp-metro" | TokyoTrainModel;
 
 export interface VehicleSeat {
   readonly x: number;
@@ -50,6 +54,8 @@ const doubleDeckerSeats = seatRows([1.20, .54, -.12, -.78, -1.44], 1.10, [-.25, 
 const tramSeats = seatRows([1.18, .56, -.56, -1.18], .52, [-.21, .21], .60);
 const trainSeats = seatRows([1.65, 1.00, .35, -.35, -1.00, -1.65], .62, [-.23, .23], .66);
 const sbahnSeats = seatRows([1.95, 1.30, .65, 0, -.65, -1.30, -1.95], .60, [-.24, .24], .64);
+const metroSmallSeats = seatRows(METRO_SEAT_XS, .60, [-.35, .35], .64);
+const metroLargeSeats = seatRows(METRO_SEAT_XS, .64, [-.40, .40], .64);
 
 const seatsByModel: Readonly<Record<EnclosedVehicleModel, readonly VehicleSeat[]>> = {
   car: carSeats,
@@ -62,6 +68,8 @@ const seatsByModel: Readonly<Record<EnclosedVehicleModel, readonly VehicleSeat[]
   "double-decker-bus": doubleDeckerSeats,
   "yellow-tram": tramSeats,
   "sbahn-br481": sbahnSeats,
+  "metro-small": metroSmallSeats,
+  "metro-large": metroLargeSeats,
   "ratp-bus": busSeats,
   "ratp-metro": sbahnSeats,
   "jr-e235": sbahnSeats,
@@ -223,6 +231,8 @@ export function buildOpenVehicle(model: EnclosedVehicleModel, m: MeshSink, mode:
   else if (model === "double-decker-bus") openDoubleDeckerBus(m);
   else if (model === "yellow-tram") openYellowTram(m);
   else if (model === "sbahn-br481") openSBahnCar(m);
+  else if (model === "metro-small") openSmallProfileMetro(m);
+  else if (model === "metro-large") openLargeProfileMetro(m);
   else if (model === "ratp-bus") openRatpBus(m);
   else if (model === "ratp-metro") openRatpMetro(m);
   else if (model === "jr-e235" || model === "jr-e233" || model === "jr-e233-kt" || model === "jr-e231-sobu") openJrCommuterCar(m, model);
@@ -243,6 +253,8 @@ export function vehicleCanopyMesh(model: EnclosedVehicleModel, mode: string): Ci
     else if (model === "double-decker-bus") doubleDeckerBusCanopy(sink);
     else if (model === "yellow-tram") yellowTramCanopy(sink);
     else if (model === "sbahn-br481") sBahnCanopy(sink);
+    else if (model === "metro-small") smallProfileMetroCanopy(sink);
+    else if (model === "metro-large") largeProfileMetroCanopy(sink);
     else if (model === "ratp-bus") ratpBusCanopy(sink);
     else if (model === "ratp-metro") ratpMetroCanopy(sink);
     else if (model === "jr-e235" || model === "jr-e233" || model === "jr-e233-kt" || model === "jr-e231-sobu") jrCommuterCanopy(sink);

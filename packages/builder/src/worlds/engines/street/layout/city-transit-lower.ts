@@ -10,7 +10,11 @@ import {
   sliceLineSegments, stitchCircuitPaths, type ResolvedTransitLine,
 } from "./city-transit-hubs.ts";
 import { viaductProfile } from "./city-transit-elevation.ts";
+<<<<<<< HEAD
 import { traceTramCircuitOnRails } from "./city-tram-track.ts";
+=======
+import { alignSegmentToUndergroundStations, undergroundLineElevation } from "./city-transit-underground-track.ts";
+>>>>>>> 4a4e1090 (feat(transit): align underground trains to station depths and add small/large metro models)
 import type { Point2 } from "./street-path-types.ts";
 import { transitSize, type TransitMode } from "./street-transit-fleet.ts";
 
@@ -44,8 +48,8 @@ interface LowerSession {
 
 const round4 = (v: number): number => Math.round(v * 10000) / 10000;
 
-function elevationOf(line: ResolvedTransitLine, undergroundIndex: number): number {
-  if (line.underground) return SUBWAY_Y - undergroundIndex * 2.2;
+function elevationOf(line: ResolvedTransitLine, undergroundIndex: number, bakedUndergroundY?: number): number {
+  if (line.underground) return bakedUndergroundY ?? (SUBWAY_Y - undergroundIndex * 2.2);
   if (line.mode === "train" || line.mode === "subway") return TRACK_Y;
   if (line.mode === "tram") return RAIL_Y;
   if (line.mode === "ferry") return WATER_Y;
@@ -193,15 +197,17 @@ export function installCityTransitLines(
     if (k < 2) continue;
     const serviceId = `line-${line.id}`;
     const hasLayers = Boolean(line.layers?.length);
+    const bakedUnderY = line.underground ? undergroundLineElevation(network.stations, line.id) : undefined;
     const underSlot = line.underground || hasLayers ? undergroundIndex++ : 0;
-    const y = elevationOf(line, underSlot);
+    const y = elevationOf(line, underSlot, bakedUnderY);
     const viaduct = viaductProfile(network.cityId, line, y, SUBWAY_Y - underSlot * 2.2);
     const heightAt = viaduct ? viaduct.heightAt : y;
     const isSurfaceRail = (line.mode === "train" || line.mode === "subway") && !line.underground;
     const tramCircuit = line.mode === "tram" && !line.underground
       ? traceTramCircuitOnRails(map, line.points, line.stops)
       : null;
-    const segments = tramCircuit ? tramCircuit.forward : sliceLineSegments(line.points, line.stops, isSurfaceRail ? 0.3 : 0.9);
+    const isUndergroundSubway = line.mode === "subway" && Boolean(line.underground) && Boolean(network.stations?.length);
+    const segments = tramCircuit ? tramCircuit.forward : sliceLineSegments(line.points, line.stops, isSurfaceRail || isUndergroundSubway ? 0.3 : 0.9);
     const speedMps = (line.speedKmh * 1000) / 3600;
     const baseDwell = Math.max(1, Math.round(line.dwellSeconds / tickSeconds));
 
@@ -218,7 +224,10 @@ export function installCityTransitLines(
     const circuit: CircuitEntry[] = [];
     for (let i = 0; i < k - 1; i++) {
       const stop = line.stops[i]!, shifted = offsetPolyline(segments[i]!, lineOffset);
-      const seg = viaduct ? viaduct.densify(shifted) : shifted;
+      const aligned = isUndergroundSubway
+        ? alignSegmentToUndergroundStations(shifted, network.stations, line.id, "forward", line.hubIds[i]!, line.hubIds[i + 1]!, line.points)
+        : shifted;
+      const seg = viaduct ? viaduct.densify(aligned) : aligned;
       const travelTicks = Math.max(2, Math.round((segmentLength(seg) * CITY_UNIT) / speedMps / tickSeconds));
       const dwellTicks = stop.dwellSeconds ? Math.max(1, Math.round(stop.dwellSeconds / tickSeconds)) : baseDwell;
       circuit.push({
@@ -230,7 +239,10 @@ export function installCityTransitLines(
       const revIdx = k - 1 - i;
       const rawRev = tramCircuit ? tramCircuit.reverse[revIdx]! : [...segments[i - 1]!].reverse();
       const stop = line.stops[i]!, shifted = offsetPolyline(rawRev, lineOffset);
-      const seg = viaduct ? viaduct.densify(shifted) : shifted;
+      const aligned = isUndergroundSubway
+        ? alignSegmentToUndergroundStations(shifted, network.stations, line.id, "reverse", line.hubIds[i]!, line.hubIds[i - 1]!, line.points)
+        : shifted;
+      const seg = viaduct ? viaduct.densify(aligned) : aligned;
       const travelTicks = Math.max(2, Math.round((segmentLength(seg) * CITY_UNIT) / speedMps / tickSeconds));
       const dwellTicks = stop.dwellSeconds ? Math.max(1, Math.round(stop.dwellSeconds / tickSeconds)) : baseDwell;
       circuit.push({

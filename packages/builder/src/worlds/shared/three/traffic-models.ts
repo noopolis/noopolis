@@ -13,6 +13,7 @@ import { chrome, cream, glass, horse, plank, profile, strip, timber, tyres, whee
 import { carriage, oxWagon } from "./period-vehicles.ts";
 import { atBus, atMinibus, sirioTram } from "./florence-vehicles.ts";
 import { doubleDeckerBus, sbahnCar, yellowTram } from "./berlin-vehicles.ts";
+import { largeProfileMetro, smallProfileMetro } from "./metro-vehicles.ts";
 import { ratpBus, ratpMetro } from "./paris-vehicles.ts";
 import { jrCommuterCar, type TokyoTrainModel } from "./tokyo-vehicles.ts";
 import {
@@ -26,7 +27,11 @@ import {
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
 export type TrafficMode = "walk" | "drive" | "van" | "taxi" | "signal" | "cycle" | "bus" | "rail" | "train" | "tram" | "subway" | "ferry" | "horse" | "cart" | "boat";
 // A walker is a robot; every other body is a vehicle model a skin or transit line may choose.
+<<<<<<< HEAD
 export type DrawnModel = VehicleModel | "sbahn-br481" | "at-minibus" | "ratp-bus" | "ratp-metro" | TokyoTrainModel | "van" | "taxi" | "signal-green" | "signal-amber" | "signal-red" | "robot";
+=======
+export type DrawnModel = VehicleModel | "sbahn-br481" | "metro-small" | "metro-large" | "at-minibus" | "ratp-bus" | "ratp-metro" | TokyoTrainModel | "robot";
+>>>>>>> 4a4e1090 (feat(transit): align underground trains to station depths and add small/large metro models)
 // The vehicle model each transport kind is drawn as, from the skin's dressing.
 export type VehicleModels = Readonly<Partial<Record<TransportKindId, VehicleModel>>>;
 // What one traffic body is drawn from: the mode it serves, the model it is drawn as and the finish.
@@ -263,8 +268,15 @@ const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> =
   bus, tram: railcar, train: railcar, bicycle: cycle, robot, cart, boat: (m) => { boat(m, false); }, sailboat: (m) => { boat(m, true); }, carriage,
   "at-bus": (m) => { atBus(m); }, "at-minibus": (m) => { atMinibus(m); }, "sirio-tram": (m) => { sirioTram(m); },
   "ox-wagon": (m, { mode }) => { oxWagon(m, mode === "train" || mode === "rail"); },
+<<<<<<< HEAD
   "double-decker-bus": (m) => { doubleDeckerBus(m); }, "yellow-tram": (m) => { yellowTram(m); },
   "sbahn-br481": (m) => { sbahnCar(m); }, "ratp-bus": (m) => { ratpBus(m); }, "ratp-metro": (m) => { ratpMetro(m); },
+=======
+  "double-decker-bus": (m) => { doubleDeckerBus(m); },
+  "yellow-tram": (m) => { yellowTram(m); },
+  "sbahn-br481": (m) => { sbahnCar(m); }, "metro-small": (m) => { smallProfileMetro(m); }, "metro-large": (m) => { largeProfileMetro(m); },
+  "ratp-bus": (m) => { ratpBus(m); }, "ratp-metro": (m) => { ratpMetro(m); },
+>>>>>>> 4a4e1090 (feat(transit): align underground trains to station depths and add small/large metro models)
   "jr-e235": (m) => { jrCommuterCar(m, "jr-e235"); }, "jr-e233": (m) => { jrCommuterCar(m, "jr-e233"); },
   "jr-e233-kt": (m) => { jrCommuterCar(m, "jr-e233-kt"); }, "jr-e231-sobu": (m) => { jrCommuterCar(m, "jr-e231-sobu"); },
   horse(m: MeshSink, style: Style): void { horse(m, 0); if (!style.bare) robot(m, style, -.10, .93, true); } };
@@ -368,8 +380,8 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     }
     const open = !pose.underground && (!!riders?.length || isTransitModel(model)) && !(model === "car" && !!roadVehicles);
     const stride = pose.stride;
-    const gaitStep = typeof pose.step === "number" && Number.isFinite(pose.step)
-      ? pose.step : typeof stride === "number" && Number.isFinite(stride) ? walkStepFromDistance(stride, scale) : 0;
+    const gaitStep = typeof pose.step === "number" && Number.isFinite(pose.step) ? pose.step
+      : typeof stride === "number" && Number.isFinite(stride) ? walkStepFromDistance(stride, scale) : 0;
     const instance: TrafficInstance = { id, mode, model, at, heading, scale, turn,
       step: mode === "walk" && body?.posture === "standing" && !body.idle ? gaitStep : 0,
       ink: materialRgb(mode === "drive" ? cityCarColor(roadVehicles, hardware.finish) : robotEnamel(hardware)),
