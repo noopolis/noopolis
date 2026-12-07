@@ -3,8 +3,8 @@
 import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import type { MapWay } from "../layout/city-map-data.ts";
-import { WAY_TUNNEL } from "../layout/city-map-format.ts";
 import { wayProfile } from "./city-detail-streets.ts";
+import { drawnPoints, isCarriageway } from "./city-way-drawn.ts";
 
 export interface EndAdjustment {
   targetHalf?: number;
@@ -17,8 +17,6 @@ export interface WayAdjustment {
   end?: EndAdjustment;
 }
 
-const CARRIAGE_KINDS = new Set<MapWay["kind"]>(["main", "busway", "street", "service", "pedestrian"]);
-const isCarriage = (way: MapWay): boolean => !(way.flags & WAY_TUNNEL) && way.points.length > 1 && CARRIAGE_KINDS.has(way.kind);
 
 const adjCache = new WeakMap<readonly MapWay[], Map<MapWay, WayAdjustment>>();
 
@@ -52,9 +50,9 @@ export function* wayAdjustmentsInSteps(ways: readonly MapWay[], mergeTaperRatio 
   for (let wi = 0; wi < ways.length; wi++) {
     if (wi % 400 === 399) yield;
     const way = ways[wi]!;
-    if (!isCarriage(way)) continue;
+    if (!isCarriageway(way)) continue;
     const half = wayProfile(way).half;
-    const pts = way.points;
+    const pts = drawnPoints(ways, way);
     const wayLen = polylineLength(pts);
     for (let i = 0; i < pts.length; i++) {
       const at = pts[i]!;
@@ -198,6 +196,12 @@ function sampleAtDist(pts: readonly Point2[], cum: readonly number[], dist: numb
 }
 
 /** Splits and eases a way's polyline + per-vertex half-widths when its endpoints have tapers or setbacks. */
+// Enough straight pieces that the kerb turns at most about TAPER_TURN at each joint: a cosine ease over `len` that
+// moves the kerb by `shift` leans out at most atan(pi / 2 * shift / len), and each of n pieces turns up to pi / n of that.
+const TAPER_TURN = (4 * Math.PI) / 180;
+const taperSteps = (len: number, shift: number): number =>
+  Math.min(24, Math.max(3, Math.ceil((Math.PI * Math.atan((Math.PI / 2) * Math.abs(shift) / len)) / TAPER_TURN)));
+
 export function taperedLine(
   line: readonly Point2[],
   baseHalf: number,
@@ -223,14 +227,13 @@ export function taperedLine(
   if (total < 1e-4) return null;
 
   const stops = new Set<number>(cum);
-  const STEPS = 3;
   if (hasStartTaper) {
-    const len = Math.min(adj.start!.taperLen!, total * 0.48);
-    for (let k = 1; k <= STEPS; k++) stops.add((len * k) / STEPS);
+    const len = Math.min(adj.start!.taperLen!, total * 0.48), steps = taperSteps(len, adj.start!.targetHalf! - baseHalf);
+    for (let k = 1; k <= steps; k++) stops.add((len * k) / steps);
   }
   if (hasEndTaper) {
-    const len = Math.min(adj.end!.taperLen!, total * 0.48);
-    for (let k = 1; k <= STEPS; k++) stops.add(total - (len * k) / STEPS);
+    const len = Math.min(adj.end!.taperLen!, total * 0.48), steps = taperSteps(len, adj.end!.targetHalf! - baseHalf);
+    for (let k = 1; k <= steps; k++) stops.add(total - (len * k) / steps);
   }
   const sorted = [...stops].sort((a, b) => a - b);
   const outPts: Point2[] = [];

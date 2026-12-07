@@ -6,6 +6,7 @@ import { WAY_TUNNEL } from "../layout/city-map-format.ts";
 import type { CityMap, MapBarrier, MapBox, MapCover, MapFurniture, MapRail, MapWay } from "../layout/city-map-data.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { JunctionCores } from "./city-junction-cores.ts";
+import { drawnPoints } from "./city-way-drawn.ts";
 import { wayHalfWidth } from "../layout/city-map-way-width.ts";
 
 export const TILE = 48;
@@ -32,8 +33,15 @@ export interface TileItems {
   // The tile's own square, without the overhang: what stands in it (a junction's kerb returns) is drawn by it alone.
   square: MapBox;
 }
+/** A carriageway's line as its ground eases its width: the given points and those the taper turns at between them,
+ *  the half-width at each, and where each given point sits among them. */
+export interface GroundLine { readonly points: readonly Point2[]; readonly halfs: readonly number[]; readonly starts: readonly number[] }
 /** A carriageway's half-width along it, as its ground is drawn. */
-export interface WayWidths { halfAt(way: MapWay, x: number, z: number): number }
+export interface WayWidths {
+  halfAt(way: MapWay, x: number, z: number): number;
+  // `points` (along the way's drawn line) with the taper's own; null where the way keeps one width all along.
+  lineAlong(way: MapWay, points: readonly Point2[]): GroundLine | null;
+}
 
 export interface NearestSegment { line: number; segment: number; distance: number; foot: Point2; along: Point2 }
 
@@ -104,7 +112,7 @@ export class DetailIndex {
   junctionCores: JunctionCores = new JunctionCores();
   // The ground's own carriageway widths where it tapers them (city-ground-widths.ts), handed over with the cores.
   private widths: WayWidths | null = null;
-  private readonly halfs = new Map<number, readonly number[] | null>();
+  private readonly groundLines = new Map<number, GroundLine | null>();
 
   // Files every line and item into its tile at once, or (`inSteps`) in the steps `filing()` hands out.
   constructor(map: CityMap, inSteps = false) {
@@ -135,7 +143,7 @@ export class DetailIndex {
 
   private *file(): WorkSteps<void> {
     const { map } = this, lines = (from: readonly { points: Point2[] }[], into: Line[]) => paced(from, (item) => into.push(lineOf(item.points)));
-    yield* lines(this.ways, this.wayLines);
+    yield* paced(this.ways, (way) => this.wayLines.push(lineOf(drawnPoints(map.ways, way))));
     yield* lines(this.rails, this.railLines);
     yield* lines(this.barriers, this.barrierLines);
     for (const rings of map.water)
@@ -266,7 +274,7 @@ export class DetailIndex {
 
   set wayWidths(widths: WayWidths | null) {
     this.widths = widths;
-    this.halfs.clear();
+    this.groundLines.clear();
   }
 
   /** How far a way's ground reaches from its middle near a point. */
@@ -275,15 +283,14 @@ export class DetailIndex {
     return this.widths ? this.widths.halfAt(way, x, z) : wayHalfWidth(way);
   }
 
-  /** The same at each point of a way's line, or null where its ground keeps one width all along. */
-  groundHalfs(line: number): readonly number[] | null {
-    let halfs = this.halfs.get(line);
-    if (halfs === undefined) {
-      const base = wayHalfWidth(this.ways[line]!), found = this.widths ? this.wayLines[line]!.points.map(([x, z]) => this.groundHalf(line, x, z)) : null;
-      halfs = found?.some((h) => Math.abs(h - base) > 1e-3) ? found : null;
-      this.halfs.set(line, halfs);
+  /** A way's line as its ground tapers it, or null where its ground keeps one width all along. */
+  groundLine(line: number): GroundLine | null {
+    let found = this.groundLines.get(line);
+    if (found === undefined) {
+      found = this.widths?.lineAlong(this.ways[line]!, this.wayLines[line]!.points) ?? null;
+      this.groundLines.set(line, found);
     }
-    return halfs;
+    return found;
   }
 
   // Whether a point lies on a carriageway, more than `margin` inside its kerbs.

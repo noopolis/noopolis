@@ -75,7 +75,7 @@ export function paintPiece(sink: GroundSink, left: readonly Point2[], right: rea
 function paintLine(sink: GroundSink, index: DetailIndex, wayIndex: number, half: number, line: Line, segments: readonly number[],
   offset: number, y: number, look: Look, dash = 0, elev?: (x: number, z: number) => number): void {
   // Where the ground tapers the way, its paint keeps its place across it.
-  const halfs = index.groundHalfs(wayIndex), shift = halfs ? halfs.map((h) => (offset * h) / half) : offset;
+  const ground = index.groundLine(wayIndex), shift = ground ? ground.starts.map((k) => (offset * ground.halfs[k]!) / half) : offset;
   const [left, right] = ribbonEdges(line.points, LINE, shift), [middle] = ribbonEdges(line.points, 0, shift);
   const crossesRoad = (x: number, z: number, ux: number, uz: number): boolean => {
     if (!index.meetsNear(x, z, half + 3.5)) return false;
@@ -163,9 +163,11 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
   [1, -1].forEach((side, k) => {
     if (!profile.kerbs[k]) return;
     // On the ground's own kerb, where it tapers the way too.
-    const halfs = index.groundHalfs(n), at = (d: number): number | number[] => (halfs ? halfs.map((h) => side * (h + d)) : side * (half + d));
-    const [edge] = ribbonEdges(line.points, 0, at(0)), [outer] = ribbonEdges(line.points, 0, at(0.9)), [inner] = ribbonEdges(line.points, 0, at(-0.06));
-    for (const i of segments) {
+    // Through the points its taper turns at too, so each segment may hold several pieces.
+    const ground = index.groundLine(n), points = ground?.points ?? line.points, starts = ground?.starts;
+    const at = (d: number): number | number[] => (ground ? ground.halfs.map((h) => side * (h + d)) : side * (half + d));
+    const [edge] = ribbonEdges(points, 0, at(0)), [outer] = ribbonEdges(points, 0, at(0.9)), [inner] = ribbonEdges(points, 0, at(-0.06));
+    for (const s of segments) for (let i = starts ? starts[s]! : s, end = starts ? starts[s + 1]! : s + 1; i < end; i++) {
       const a = edge[i], b = edge[i + 1], o = outer[i] && outer[i + 1] && lerp2(outer[i]!, outer[i + 1]!, 0.5);
       if (!a || !b || !o || !inner[i] || !inner[i + 1]) continue;
       if (!profile.mapped && index.nearQuay(o[0], o[1], 0.9)) continue;

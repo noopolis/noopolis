@@ -20,6 +20,7 @@ import { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y, wayProfile } from "./city-detai
 import { AMSTERDAM_GROUND, Layer, type GroundPalette, type Look } from "./city-ground-layers.ts";
 import { drawSmoothJunctions, type JunctionArm } from "./city-ground-junctions.ts";
 import type { JunctionCores } from "./city-junction-cores.ts";
+import { drawnPoints, isCarriageway } from "./city-way-drawn.ts";
 import { taperedLine, variableRibbonEdges, wayAdjustmentsInSteps, wayAdjustmentsOf, type WayAdjustment } from "./city-ground-tapers.ts";
 
 const carriageLook = (palette: GroundPalette): Partial<Record<MapWay["kind"], Look>> => ({
@@ -40,8 +41,6 @@ export type CoverAt = (x: number, z: number) => MapCover | undefined;
 export type Arm = JunctionArm;
 export interface Junction { at: Point2; arms: Arm[] }
 
-const carriage = (way: MapWay): boolean => !(way.flags & WAY_TUNNEL) && way.points.length > 1
-  && ["main", "busway", "street", "service", "pedestrian"].includes(way.kind);
 const carriageLayer = (way: MapWay): number => way.kind === "main" || way.kind === "busway" ? Layer.main : Layer.minor;
 
 /** Every point where two or more carriageways meet, with their arms in order of angle. */
@@ -56,7 +55,7 @@ export function* junctionsInSteps(ways: readonly MapWay[], palette: GroundPalett
   const nodes = new Map<number, { at: Point2; ways: Set<MapWay>; arms: Arm[] }>(), looks = carriageLook(palette);
   for (const [index, way] of ways.entries()) {
     if (index % 400 === 399) yield;
-    if (!carriage(way)) continue;
+    if (!isCarriageway(way)) continue;
     const profile = wayProfile(way), points = way.points, layer = carriageLayer(way), look = looks[way.kind]!;
     const adj = adjustments.get(way);
     points.forEach((at, i) => {
@@ -116,10 +115,15 @@ function variableRibbon(sink: GroundSink, layer: number, pts: readonly Point2[],
   emitRibbon(sink, layer, pts, left, right, y, look, keep, map, isBridge);
 }
 
-// The runs of a line (with its half-widths) whose offset line lies outside every junction core.
-function outsideCores(cores: JunctionCores, points: readonly Point2[], halfs: readonly number[], offsetAt: (h: number) => number):
+// The spans both span lists cover.
+const bothSpans = (a: readonly (readonly [number, number])[], b: readonly (readonly [number, number])[]): [number, number][] =>
+  a.flatMap(([a0, a1]) => b.flatMap(([b0, b1]): [number, number][] => (Math.max(a0, b0) < Math.min(a1, b1) ? [[Math.max(a0, b0), Math.min(a1, b1)]] : [])));
+
+// The runs of a line (with its half-widths) whose offset lines all lie outside every junction core.
+function outsideCores(cores: JunctionCores, points: readonly Point2[], halfs: readonly number[], offsetsAt: readonly ((h: number) => number)[]):
   { points: Point2[]; halfs: number[] }[] {
-  const [offset] = variableRibbonEdges(points, halfs, () => 0, offsetAt), runs: { points: Point2[]; halfs: number[] }[] = [];
+  const lines = offsetsAt.map((offsetAt) => variableRibbonEdges(points, halfs, () => 0, offsetAt)[0]);
+  const runs: { points: Point2[]; halfs: number[] }[] = [];
   let run: { points: Point2[]; halfs: number[] } | null = null;
   const close = (): void => {
     if (run && run.points.length > 1) runs.push(run);
@@ -128,7 +132,7 @@ function outsideCores(cores: JunctionCores, points: readonly Point2[], halfs: re
   const at = (i: number, t: number): [Point2, number] =>
     [[points[i]![0] + (points[i + 1]![0] - points[i]![0]) * t, points[i]![1] + (points[i + 1]![1] - points[i]![1]) * t], halfs[i]! + (halfs[i + 1]! - halfs[i]!) * t];
   for (let i = 0; i + 1 < points.length; i++) {
-    const spans = cores.outside(offset[i]!, offset[i + 1]!);
+    const spans = lines.map((line) => cores.outside(line[i]!, line[i + 1]!)).reduce(bothSpans);
     if (!spans.length) close();
     for (const [t0, t1] of spans) {
       if (!run || t0 > 0) {
@@ -155,7 +159,7 @@ const cleaned = (points: readonly Point2[]): Point2[] =>
 function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt: CoverAt, palette: GroundPalette,
   map?: CityMap, adj?: WayAdjustment): void {
   const profile = wayProfile(way), look = carriageLook(palette)[way.kind]!, { half, y } = profile;
-  const line = way.kind === "pedestrian" ? lineOf(way.points).points : cleaned(way.points);
+  const drawn = drawnPoints(detail.map.ways, way), line = way.kind === "pedestrian" ? lineOf(drawn).points : [...drawn];
   if (line.length < 2) return;
   const bridge = !!(way.flags & WAY_BRIDGE);
   const open = (a: Point2, b: Point2): boolean => way.kind !== "pedestrian" || !OPEN.has(coverAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)?.kind ?? "parking");
@@ -193,7 +197,7 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
       const widthAt = (h: number): number => (tapered ? Math.min(profile.cycle, h * 0.45) : profile.cycle) / 2;
       const offsetAt = (h: number): number => side * (h - widthAt(h));
       // The lane ends at the mouth of each junction it runs into.
-      for (const run of outsideCores(detail.junctionCores, cyclePts, cycleHalfs, offsetAt))
+      for (const run of outsideCores(detail.junctionCores, cyclePts, cycleHalfs, [(h) => offsetAt(h) - widthAt(h), (h) => offsetAt(h) + widthAt(h)]))
         variableRibbon(sink, Layer.lane, run.points, run.halfs, widthAt, offsetAt, y, palette.cycle, keepCycle, map, bridge);
     }
   }
