@@ -223,9 +223,24 @@ export function installPopulationCohorts(
   );
   const bakedById = new Map(baked.map((p) => [p.id, p]));
   const outdoorIds = new Set((project.outdoorPlaces ?? []).map((p) => p.id));
-  const places: PopulationPlace[] = baked.length
+  const basePlaces: PopulationPlace[] = baked.length
     ? [...societyPlaces(project).filter((p) => outdoorIds.has(p.id)), ...baked]
     : societyPlaces(project);
+  // Keep society places that satisfy a cohort affordance not provided by baked or outdoor places (e.g. patron domus salutatio).
+  const baseTags = new Set(basePlaces.flatMap((p) => p.affordances.flatMap((a) => [a.kind, ...a.satisfies])));
+  const wantedCustom = new Set<string>();
+  for (const group of settings.groups ?? []) {
+    for (const act of group.routine?.activities ?? []) {
+      if ("at" in act && typeof act.at === "object" && act.at && "affordance" in act.at) {
+        for (const tag of act.at.affordance) if (!baseTags.has(tag)) wantedCustom.add(tag);
+      }
+    }
+  }
+  const customPlaces = baked.length && wantedCustom.size
+    ? societyPlaces(project).filter((p) => !outdoorIds.has(p.id) && !bakedById.has(p.id)
+      && p.affordances.some((a) => wantedCustom.has(a.kind) || a.satisfies.some((tag) => wantedCustom.has(tag))))
+    : [];
+  const places: PopulationPlace[] = [...basePlaces, ...customPlaces];
   if (!places.length) return false;
   const streetScale = streets?.city.residentScale ?? 1;
   const speedScale = worldUnitsPerMeter(streetScale);
