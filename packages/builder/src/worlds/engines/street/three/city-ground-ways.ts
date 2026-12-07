@@ -73,7 +73,7 @@ export function* junctionsInSteps(ways: readonly MapWay[], palette: GroundPalett
         node.ways.add(way);
         const [left, right] = profile.kerbs;
         node.arms.push({ heading: [dx / length, dz / length], angle: Math.atan2(dz, dx), profile, effectiveHalf, segLen: length,
-          ccw: forward ? left : right, cw: forward ? right : left, mapped: profile.mapped, forward, layer, look });
+          ccw: forward ? left : right, cw: forward ? right : left, mapped: profile.mapped, forward, setback: endAdj?.setback ?? 0, layer, look });
       }
     });
   }

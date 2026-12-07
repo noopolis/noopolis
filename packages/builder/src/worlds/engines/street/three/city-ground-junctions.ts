@@ -9,7 +9,7 @@ import type { GroundSink } from "./city-backdrop-sink.ts";
 import type { DetailIndex } from "./city-detail-index.ts";
 import { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y, kerbedReturn, type WayProfile } from "./city-detail-streets.ts";
 import { Layer, type GroundPalette, type Look } from "./city-ground-layers.ts";
-import { FILLET_STEPS, filletArc, innerCorner, type CoreArm } from "./city-junction-cores.ts";
+import { FILLET_STEPS, filletArc, innerCorner, junctionCore, type CoreArm } from "./city-junction-cores.ts";
 
 export interface JunctionArm extends CoreArm {
   readonly heading: Point2;
@@ -22,6 +22,8 @@ export interface JunctionArm extends CoreArm {
   readonly mapped: boolean;
   // Whether the way runs away from the junction along this arm.
   readonly forward: boolean;
+  // How far back from the junction the ground trims the way's own ribbon.
+  readonly setback: number;
   readonly layer: number;
   readonly look: Look;
 }
@@ -102,6 +104,27 @@ function drawOuterCorner(
   }
 }
 
+// The junction's own carriageway, each arm out to its mouth, under the ribbons that meet there: where a ribbon is
+// tapered or set back at the junction, this keeps the road whole.
+function drawCoreFill(sink: GroundSink, at: Point2, arms: readonly JunctionArm[], kerbRadiusU: number, terrain: boolean, map?: CityMap): void {
+  const core = junctionCore(at, arms, kerbRadiusU);
+  if (!core) return;
+  let top = arms[0]!;
+  for (const arm of arms) if (arm.layer > top.layer) top = arm;
+  const y = Math.min(...arms.map((arm) => arm.profile.y)), surface = surfaceOf(top.look.surface, top.angle);
+  const p3 = (q: Point2): [number, number, number] =>
+    [q[0], y + (terrain ? terrainLayerLift(top.layer) + (map ? map.groundOffset(q[0], q[1]) : 0) : 0), q[1]];
+  const centre = p3(at), ring = core.road;
+  for (let k = 0; k < ring.length; k++) sink.triangle(top.layer, centre, p3(ring[k]!), p3(ring[(k + 1) % ring.length]!), top.look.color, surface);
+  // An arm trimmed back past its mouth: from the mouth out to where its ribbon starts.
+  arms.forEach(({ heading: [hx, hz], effectiveHalf: half, setback }, i) => {
+    const [cw, ccw] = core.sides[i]!, reach = setback + 0.05;
+    if (reach <= Math.min(cw, ccw)) return;
+    const p = (t: number, w: number): [number, number, number] => p3([at[0] + hx * t - hz * w, at[1] + hz * t + hx * w]);
+    sink.quad(top.layer, p(cw, -half), p(Math.max(reach, cw), -half), p(Math.max(reach, ccw), half), p(ccw, half), top.look.color, surface);
+  });
+}
+
 function drawInnerFillet(
   sink: GroundSink,
   detail: DetailIndex,
@@ -159,6 +182,7 @@ export function drawSmoothJunctions(
   const terrain = !!map?.hasTerrain;
   const { kerbRadiusU } = cityRoadNorms(map?.city);
   for (const { at, arms } of junctions) {
+    drawCoreFill(sink, at, arms, kerbRadiusU, terrain, map);
     for (let i = 0; i < arms.length; i++) {
       const a = arms[i]!, b = arms[(i + 1) % arms.length]!;
       let gap = b.angle - a.angle;

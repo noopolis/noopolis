@@ -35,6 +35,8 @@ export interface JunctionCore<A extends CoreArm = CoreArm> {
   readonly mouths: readonly number[];
   // The inner corner between arm i and arm i + 1 (null where the gap is straight or turns outward).
   readonly corners: readonly (InnerCorner | null)[];
+  // Along each arm, where its two kerbs (clockwise, counter-clockwise side) meet the outline.
+  readonly sides: readonly (readonly [number, number])[];
   // The carriageways' own outline, mouth to mouth, round the sharp kerb corners.
   readonly road: readonly Point2[];
   // Its convex hull: the junction, which paint, cycle lanes and crossings stay out of.
@@ -163,7 +165,8 @@ export function junctionCore<A extends CoreArm>(at: Point2, arms: readonly A[], 
   for (const [x, z] of [...ring, ...zones.flat()]) {
     l = Math.min(l, x); r = Math.max(r, x); near = Math.min(near, z); far = Math.max(far, z);
   }
-  return { at, arms, mouths, corners, road, ring, zones, box: [l, r, near, far] };
+  const sides = arms.map((_, i): [number, number] => [cwSide[i]!, ccwSide[i]!]);
+  return { at, arms, mouths, corners, sides, road, ring, zones, box: [l, r, near, far] };
 }
 
 // The convex hull of points, counter-clockwise (monotone chain).
@@ -313,7 +316,7 @@ export function junctionCores<A extends CoreArm>(junctions: readonly { readonly 
     const p = (t: number, w: number): Point2 => [core.at[0] + hx * t - hz * w, core.at[1] + hz * t + hx * w];
     const ring = [p(from - 0.05, -half), p(to + 0.05, -half), p(to + 0.05, half), p(from - 0.05, half)];
     const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z);
-    links.push({ at: p((from + to) / 2, 0), arms: [], mouths: [], corners: [], road: ring, ring, zones: [], box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], link: true });
+    links.push({ at: p((from + to) / 2, 0), arms: [], mouths: [], corners: [], sides: [], road: ring, ring, zones: [], box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], link: true });
   }));
   return new JunctionCores([...cores, ...links]);
 }
