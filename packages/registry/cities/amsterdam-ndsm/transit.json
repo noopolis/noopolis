@@ -1,0 +1,199 @@
+{
+  "version": 1,
+  "attribution": "Map data © OpenStreetMap contributors (ODbL)",
+  "city": "amsterdam-ndsm",
+  "unit": 2.4,
+  "origin": [
+    52.3998,
+    4.8935
+  ],
+  "lines": [
+    {
+      "id": "ferry-f4",
+      "ref": "F4",
+      "name": "GVB Ferry F4 Centraal-NDSM",
+      "mode": "ferry",
+      "colour": "#90498C",
+      "operator": "GVB",
+      "stops": [
+        {
+          "id": "centraal-station",
+          "name": "Centraal Station",
+          "at": [
+            161.2,
+            878.8
+          ]
+        },
+        {
+          "id": "ndsm",
+          "name": "NDSM",
+          "at": [
+            -64.8,
+            -56.1
+          ]
+        }
+      ],
+      "path": [
+        12,
+        1612,
+        8788,
+        116,
+        -153,
+        36,
+        -81,
+        7,
+        -121,
+        -16,
+        -95,
+        -2659,
+        -7228,
+        -115,
+        -318,
+        -99,
+        -384,
+        -15,
+        -191,
+        49,
+        -140,
+        378,
+        -558,
+        58,
+        -80
+      ],
+      "headway": {
+        "peak": 15,
+        "offPeak": 15,
+        "night": 30
+      },
+      "dwellSeconds": 30,
+      "hours": {
+        "from": "06:30",
+        "to": "01:30"
+      },
+      "speedKmh": 16,
+      "capacity": 250,
+      "vehicleModel": "boat"
+    },
+    {
+      "id": "ferry-f7",
+      "ref": "F7",
+      "name": "GVB Ferry F7 Pontsteiger-NDSM",
+      "mode": "ferry",
+      "colour": "#E39635",
+      "operator": "GVB",
+      "stops": [
+        {
+          "id": "ndsm",
+          "name": "NDSM",
+          "at": [
+            -71.1,
+            -61
+          ]
+        },
+        {
+          "id": "pontsteiger",
+          "name": "Pontsteiger",
+          "at": [
+            -211.8,
+            352.9
+          ]
+        }
+      ],
+      "path": [
+        13,
+        -711,
+        -610,
+        -63,
+        84,
+        -402,
+        578,
+        -62,
+        148,
+        -2,
+        110,
+        145,
+        1048,
+        93,
+        711,
+        -4,
+        158,
+        -48,
+        216,
+        -118,
+        179,
+        -727,
+        726,
+        -212,
+        170,
+        -7,
+        11
+      ],
+      "headway": {
+        "peak": 20,
+        "offPeak": 20
+      },
+      "dwellSeconds": 30,
+      "hours": {
+        "from": "06:30",
+        "to": "23:30"
+      },
+      "speedKmh": 16,
+      "capacity": 200,
+      "vehicleModel": "boat"
+    },
+    {
+      "id": "ferry-f3",
+      "ref": "F3",
+      "name": "GVB Ferry F3 Buiksloterweg",
+      "mode": "ferry",
+      "colour": "#4D9C46",
+      "operator": "GVB",
+      "stops": [
+        {
+          "id": "buiksloterweg",
+          "name": "Buiksloterweg",
+          "at": [
+            274,
+            818.5
+          ]
+        },
+        {
+          "id": "centraal-station",
+          "name": "Centraal Station",
+          "at": [
+            175.5,
+            890.2
+          ]
+        }
+      ],
+      "path": [
+        6,
+        2740,
+        8185,
+        -130,
+        93,
+        -560,
+        317,
+        -126,
+        102,
+        -58,
+        60,
+        -111,
+        145
+      ],
+      "headway": {
+        "peak": 4,
+        "offPeak": 6,
+        "night": 12
+      },
+      "dwellSeconds": 25,
+      "hours": {
+        "from": "00:00",
+        "to": "23:59"
+      },
+      "speedKmh": 15,
+      "capacity": 250,
+      "vehicleModel": "boat"
+    }
+  ]
+}

@@ -32,6 +32,7 @@ export const skinRules: readonly SkinRule[] = [
   { id: "paris", ...street, artSet: "paris" },
   { id: "berlin", ...street, artSet: "berlin" },
   { id: "tokyo", ...street, artSet: "tokyo" },
+  { id: "new-york", ...street, artSet: "modern" },
   { id: "rome", ...street, artSet: "roman" },
   { id: "athens", ...street, artSet: "athens" },
   { id: "pompeii", ...street, artSet: "roman" },

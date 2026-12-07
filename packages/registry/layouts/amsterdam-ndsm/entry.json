@@ -1,0 +1,15 @@
+{
+  "kind": "layout",
+  "slug": "amsterdam-ndsm",
+  "name": "Amsterdam NDSM Wharf",
+  "description": "The real map of Amsterdam's NDSM shipyard wharf in Noord across the IJ to Centraal from OpenStreetMap: the converted shipyard hall, Kraanspoor, Noord cycleways and the free GVB ferry.",
+  "version": "0.1.0",
+  "order": 24,
+  "tags": [
+    "street",
+    "european",
+    "waterfront",
+    "map"
+  ],
+  "engine": "street"
+}

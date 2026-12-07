@@ -6,6 +6,7 @@ import { berlinInteriorFinishes } from "./skin-berlin-interiors.ts";
 import { florenceInteriorFinishes } from "./skin-florence-interiors.ts";
 import { parisInteriorFinishes } from "./skin-paris-interiors.ts";
 import { tokyoInteriorFinishes } from "./skin-tokyo-interiors.ts";
+import { newYorkInteriorFinishes } from "./skin-new-york-interiors.ts";
 import { romeInteriorFinishes } from "./skin-rome-interiors.ts";
 import { athensInteriorFinishes } from "./skin-athens-interiors.ts";
 import { pompeiiInteriorFinishes } from "./skin-pompeii-interiors.ts";
@@ -18,6 +19,7 @@ const finishes: Readonly<Record<string, InteriorFinish>> = {
   ...parisInteriorFinishes,
   ...berlinInteriorFinishes,
   ...tokyoInteriorFinishes,
+  ...newYorkInteriorFinishes,
   ...romeInteriorFinishes,
   ...athensInteriorFinishes,
   ...pompeiiInteriorFinishes,

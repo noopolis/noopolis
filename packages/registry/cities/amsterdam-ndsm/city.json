@@ -1,0 +1,172 @@
+{
+  "format": "noopolis.city.v1",
+  "id": "amsterdam-ndsm",
+  "name": "Amsterdam NDSM Wharf",
+  "layout": "amsterdam-ndsm",
+  "skin": "amsterdam",
+  "behavior": "amsterdam-cycle",
+  "climate": "amsterdam",
+  "timeZone": "Europe/Amsterdam",
+  "map": {
+    "origin": [52.3998, 4.8935],
+    "fetch": [
+      [52.3770, 4.8825, 52.3918, 4.8940],
+      [52.3770, 4.8940, 52.3918, 4.9055],
+      [52.3918, 4.8825, 52.4065, 4.8940],
+      [52.3918, 4.8940, 52.4065, 4.9055]
+    ],
+    "clip": "extent",
+    "maxBytes": 3000000
+  },
+  "arrival": [52.4004, 4.8925],
+  "numbering": [52.3998, 4.8935],
+  "quarters": [
+    [52.4008, 4.8940],
+    [52.4025, 4.8970],
+    [52.3985, 4.8975],
+    [52.3802, 4.8998]
+  ],
+  "labels": {
+    "aliases": {},
+    "skip": "^(gebouw|parking|parkeergarage)\\b|\\d{3}"
+  },
+  "anchors": {
+    "ndsm-studio": { "building": "NDSM-loods" },
+    "kraanspoor-archive": { "building": "Kraanspoor" },
+    "timmerwerkplaats-cafe": { "building": "Timmerwerkplaats" },
+    "lasloods-hall": { "building": "Lasloods" },
+    "centraal-ferry": { "building": "Centraal Station" }
+  },
+  "typologies": [
+    {
+      "id": "amsterdam-school",
+      "program": "flats",
+      "shower": true,
+      "when": { "builtBefore": 1950 },
+      "what": "An Amsterdam-Noord brick garden-village home with warm brick masonry and pitched roof"
+    },
+    {
+      "id": "portiek",
+      "program": "flats",
+      "shower": true,
+      "when": { "uses": ["house", "shop"] },
+      "what": "A contemporary NDSM waterfront apartment loft overlooking the IJ"
+    }
+  ],
+  "roofs": {
+    "typologyUses": ["house", "shop"],
+    "byUse": {
+      "works": "flat",
+      "civic": "flat",
+      "station": "flat",
+      "church": "gabled"
+    }
+  },
+  "landmarks": {
+    "ndsm-loods": "amsterdam-ndsm/ndsm-loods",
+    "kraanspoor": "amsterdam-ndsm/kraanspoor"
+  },
+  "transport": {
+    "tram": false,
+    "bus": true,
+    "lines": [
+      {
+        "id": "ferry-f4",
+        "name": "GVB Ferry F4 Centraal-NDSM",
+        "ref": "F4",
+        "mode": "ferry",
+        "colour": "#90498C",
+        "operator": "GVB",
+        "headway": {
+          "peak": 15,
+          "offPeak": 15,
+          "night": 30
+        },
+        "dwellSeconds": 30,
+        "hours": {
+          "from": "06:30",
+          "to": "01:30"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "boat",
+        "capacity": 250
+      },
+      {
+        "id": "ferry-f7",
+        "name": "GVB Ferry F7 Pontsteiger-NDSM",
+        "ref": "F7",
+        "mode": "ferry",
+        "colour": "#E39635",
+        "operator": "GVB",
+        "headway": {
+          "peak": 20,
+          "offPeak": 20
+        },
+        "dwellSeconds": 30,
+        "hours": {
+          "from": "06:30",
+          "to": "23:30"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "boat",
+        "capacity": 200
+      },
+      {
+        "id": "ferry-f3",
+        "name": "GVB Ferry F3 Buiksloterweg",
+        "ref": "F3",
+        "mode": "ferry",
+        "colour": "#4D9C46",
+        "operator": "GVB",
+        "headway": {
+          "peak": 4,
+          "offPeak": 6,
+          "night": 12
+        },
+        "dwellSeconds": 25,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 15,
+        "vehicleModel": "boat",
+        "capacity": 250
+      }
+    ]
+  },
+  "night": {
+    "windows": [
+      {
+        "streets": [
+          "NDSM-plein",
+          "Tt. Neveritaweg",
+          "Ms. van Riemsdijkweg",
+          "Klaprozenweg"
+        ],
+        "uses": ["house", "shop"]
+      }
+    ]
+  },
+  "traffic": {
+    "driveSide": "right",
+    "preferArterial": false,
+    "carShare": 0.14,
+    "speedKmh": 22,
+    "walkSpeedMs": 1.36,
+    "vanCount": 24,
+    "taxiCount": 18,
+    "maxParkingPlaces": 8,
+    "maxTaxiRanks": 3,
+    "maxDepots": 2,
+    "signalCycleTicks": 14,
+    "signalOpenTicks": 7,
+    "kerbRadiusM": 4.5,
+    "mergeTaperRatio": 4.5,
+    "vehicles": {
+      "carForm": "hatchback",
+      "carPalette": ["#4b5a68", "#8f9aa3", "#384654", "#6e7e86", "#9a6c5d", "#516b78", "#c2c7cc", "#41544d"],
+      "van": { "main": "#e8eae6", "stripe": "#e06d24", "trim": "#38414a" },
+      "taxi": { "body": "#2c3645", "sign": "#ffe074", "stripe": "#4f8ec9" }
+    }
+  }
+}

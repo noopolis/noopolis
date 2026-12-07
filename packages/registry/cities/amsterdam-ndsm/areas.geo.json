@@ -1,0 +1,89 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "ndsm-ij",
+      "properties": {
+        "role": "extent",
+        "name": "NDSM Wharf in Amsterdam-Noord across the IJ to Centraal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [4.8830, 52.3775],
+            [4.9045, 52.3775],
+            [4.9045, 52.4058],
+            [4.8830, 52.4058],
+            [4.8830, 52.3775]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "ndsm-werf",
+      "properties": {
+        "role": "district",
+        "name": "NDSM-werf"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [4.8840, 52.3970],
+            [4.9020, 52.3970],
+            [4.9020, 52.4052],
+            [4.8840, 52.4052],
+            [4.8840, 52.3970]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "centraal-ij",
+      "properties": {
+        "role": "district",
+        "name": "Centraal & IJ Waterfront"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [4.8920, 52.3778],
+            [4.9040, 52.3778],
+            [4.9040, 52.3835],
+            [4.8920, 52.3835],
+            [4.8920, 52.3778]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "ndsm-loods",
+      "properties": {
+        "role": "landmark",
+        "name": "NDSM-loods"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [4.89582, 52.40111]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kraanspoor",
+      "properties": {
+        "role": "landmark",
+        "name": "Kraanspoor"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [4.88743, 52.40467]
+      }
+    }
+  ]
+}

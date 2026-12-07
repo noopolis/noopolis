@@ -1,0 +1,142 @@
+{
+  "kind": "skin",
+  "slug": "new-york",
+  "name": "New York",
+  "description": "Art Deco limestone setbacks, glass curtain-wall towers, dark asphalt avenues, bright Times Square signage, MTA subways and yellow cabs.",
+  "version": "0.1.0",
+  "order": 36,
+  "tags": [
+    "street",
+    "modern",
+    "new-york"
+  ],
+  "look": {
+    "engine": "street",
+    "artSet": "modern"
+  },
+  "picker": {
+    "tab": "New York",
+    "icon": "org"
+  },
+  "preview": "society/new-york",
+  "vocabulary": {
+    "district": "neighborhood",
+    "neighborhood": "block",
+    "street": "avenue",
+    "plaza": "square",
+    "shop": "bodega",
+    "cafe": "deli"
+  },
+  "transport": {
+    "walk": {
+      "name": "Walk"
+    },
+    "bicycle": {
+      "name": "Bike"
+    },
+    "car": {
+      "name": "Yellow cab"
+    },
+    "boat": {
+      "name": "Ferry"
+    },
+    "bus": {
+      "name": "MTA bus"
+    },
+    "train": {
+      "name": "Commuter rail"
+    },
+    "tram": {
+      "name": "Streetcar"
+    },
+    "subway": {
+      "name": "Subway",
+      "color": "#0039a6"
+    }
+  },
+  "networks": {},
+  "places": {
+    "city-hall": {
+      "name": "Municipal building",
+      "model": "civic-center-tower"
+    },
+    "courthouse": {
+      "name": "Courthouse",
+      "model": "justice-tower"
+    },
+    "police-station": {
+      "name": "Precinct",
+      "model": "precinct-tower"
+    },
+    "fire-station": {
+      "name": "FDNY firehouse",
+      "model": "hose-tower-firehouse"
+    },
+    "hospital": {
+      "name": "Medical center",
+      "model": "medical-tower"
+    },
+    "post-office": {
+      "name": "Post office",
+      "model": "mail-center"
+    },
+    "temple": {
+      "name": "Cathedral",
+      "model": "cathedral"
+    },
+    "theater": {
+      "name": "Broadway theater",
+      "model": "opera-house"
+    },
+    "stadium": {
+      "name": "Arena",
+      "model": "arena-dome"
+    },
+    "baths": {
+      "name": "Bathhouse",
+      "model": "spa-tower"
+    },
+    "bank": {
+      "name": "Bank tower",
+      "model": "bank-tower"
+    },
+    "museum": {
+      "name": "Museum",
+      "model": "museum-atrium"
+    },
+    "library": {
+      "name": "Public library",
+      "model": "library-tower"
+    },
+    "archive": {
+      "name": "Archive",
+      "model": "archive-vault"
+    },
+    "plaza": {
+      "name": "Public plaza",
+      "model": "civic-plaza"
+    }
+  },
+  "characters": {
+    "roles": {
+      "civilian": {
+        "outfit": "plain"
+      },
+      "police": {
+        "outfit": "police-uniform"
+      },
+      "government": {
+        "outfit": "suit"
+      },
+      "judge": {
+        "outfit": "judge-robe"
+      }
+    },
+    "places": {
+      "police-station": "police-uniform",
+      "courthouse": "judge-robe",
+      "city-hall": "suit",
+      "bank": "suit"
+    }
+  }
+}

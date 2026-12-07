@@ -20,4 +20,8 @@ export const berlinInteriorFinishes: Readonly<Record<string, InteriorFinish>> = 
     floors: { living: "#ccb086", bedroom: "#d1b78f", kitchen: "#cec8bc", wc: "#e0e2e0", bath: "#d6dedc", hall: "#c2a882" },
     planks: "#a18762", hall: ["#dcd6ca", "#b4aea2"], tiles: "#eceee9", beams: "#7a6852",
   },
+  "zehlendorf-villa": {
+    floors: { living: "#c49c6e", bedroom: "#cca67a", attic: "#b08a5f", kitchen: "#d6cebe", wc: "#e4e3dc", bath: "#dae2de", hall: "#ba9468" },
+    planks: "#8f6a44", hall: ["#ece5d6", "#b87a56"], tiles: "#f1eee5", beams: "#6b5036",
+  },
 };
