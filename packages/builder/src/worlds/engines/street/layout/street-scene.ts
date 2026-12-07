@@ -197,7 +197,7 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   // Painted carriageways in scene units, for keeping standing people off the road. Walk routing does not use these.
   carriageways?: readonly { points: readonly (readonly number[])[]; halfWidth: number }[];
   // Treads people may stand on, in scene units. Drawing only.
-  bleachers?: readonly { x: number; y: number; z: number }[];
+  bleachers?: readonly { x: number; y: number; z: number; heading?: number; kind?: string }[];
   districtFootprints?: Map<string, DistrictFootprint>;
   blocks?: MetropolisBlock[];
   publicTransport?: PublicTransport | undefined;

@@ -49,7 +49,7 @@ export interface MapLandmark {
   // Draws the exterior (tagged by the caller); returns the top of its highest point.
   draw(m: CitySolids, map: CityMap, b: MapBuilding): number;
   // Where people may stand on this landmark (bleacher treads). Drawing only.
-  seats?(b: MapBuilding): readonly { x: number; y: number; z: number }[];
+  seats?(b: MapBuilding): readonly { x: number; y: number; z: number; heading?: number; kind?: string }[];
   // Optional dynamic night lighting (hourly facade sparkles, rotating summit beacon) rendered after dusk.
   nightEffect?(map: CityMap, b: MapBuilding): LandmarkNightEffect | undefined;
   // Additional backdrop building indices this landmark replaces (e.g. separate OSM platform roof polygons).

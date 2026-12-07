@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { bowlFrame, bowlSpectator, FLAVIAN_BOWL, inArena, publicArch } from "./stadium-bowl.ts";
+import { bowlFrame, bowlHouse, bowlSpectator, FLAVIAN_BOWL, inArena, publicArch } from "./stadium-bowl.ts";
 
 test("a full house sits on the cited tiers, outside the arena, facing inward", () => {
   const plan = FLAVIAN_BOWL;
@@ -42,6 +42,32 @@ test("a show hour counts tens of thousands seated and people still on the stairs
   assert.ok(house.drawn.some((pose) => pose.seated));
   assert.ok(house.drawn.some((pose) => !pose.seated));
   assert.ok(house.drawn.filter((pose) => pose.seated).every((pose) => !inArena(FLAVIAN_BOWL, pose.x, pose.z)));
+});
+
+test("the drawn house packs the tiers and keeps the arena and the stairs apart", () => {
+  const house = bowlHouse(FLAVIAN_BOWL);
+  const seated = house.filter((pose) => pose.seated);
+  const stairs = house.filter((pose) => pose.tier === "stair");
+  const gates = house.filter((pose) => pose.tier === "vomitorium");
+  assert.ok(seated.length > 4000, `seated drawn ${seated.length}`);
+  assert.ok(stairs.length > 40);
+  assert.ok(gates.length > 16);
+  for (const pose of house) {
+    assert.equal(inArena(FLAVIAN_BOWL, pose.x, pose.z), false, pose.id);
+    if (pose.seated) assert.ok(pose.y >= 4);
+    else assert.ok(pose.y > 0 && pose.y < 40);
+  }
+  const samples: number[] = [];
+  for (let i = 0; i < 20; i++) {
+    const t0 = performance.now();
+    let n = 0;
+    for (const pose of house) n += pose.seated ? 1 : 0;
+    samples.push(performance.now() - t0);
+    assert.ok(n > 4000);
+  }
+  samples.sort((a, b) => a - b);
+  const p95 = samples[Math.floor(samples.length * 0.95)]!;
+  assert.ok(p95 < 16.7, `house walk p95 ${p95.toFixed(2)} ms`);
 });
 
 test("a full-house frame stays inside a 60 fps budget", () => {

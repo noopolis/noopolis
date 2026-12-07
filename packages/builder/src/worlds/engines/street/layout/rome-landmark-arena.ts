@@ -10,7 +10,7 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { ROME_MARBLE_LOOK, ROME_TRAVERTINE_LOOK } from "./skin-rome-landmarks.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
-import { bowlFrame, drawBowl, FLAVIAN_BOWL, poseOnFrame } from "./stadium-bowl.ts";
+import { bowlHouse, drawBowl, FLAVIAN_BOWL, poseOnFrame } from "./stadium-bowl.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
@@ -51,13 +51,14 @@ function ovalRiser(m: CitySolids, ring: readonly Point2[], y0: number, y1: numbe
 /** Flavian Amphitheatre (Colosseum): Platner 188 x 156 m, 48.50 m tall, 80 arcade bays (Tuscan, Ionic,
  *  Corinthian), attic, and a Platner 86 x 54 m arena with the hypogeum. Seats come from the shared bowl. */
 
-/** Seat sample on the cavea. The full house is counted in bowlFrame. This list is only the places a frame may draw. */
-export function colosseumSeats(b: MapBuilding): { x: number; y: number; z: number }[] {
+/** Every drawn spectator: packed seats, stair climbers and people in the arches. Counts stay in bowlFrame. */
+export function colosseumSeats(b: MapBuilding): { x: number; y: number; z: number; heading: number; kind: string }[] {
   const f = landmarkFrame(b.rings[0] ?? []);
   const y0 = GROUND_Y + b.base;
-  return bowlFrame(FLAVIAN_BOWL, 1, 96).drawn.filter((pose) => pose.seated).map((pose) => {
+  return bowlHouse(FLAVIAN_BOWL).map((pose) => {
     const at = poseOnFrame(f, y0, FLAVIAN_BOWL, pose);
-    return { x: at.x, y: at.y, z: at.z };
+    const kind = pose.tier === "stair" ? "stair" : pose.tier === "vomitorium" ? "gate" : "seat";
+    return { x: at.x, y: at.y, z: at.z, heading: at.heading, kind };
   });
 }
 

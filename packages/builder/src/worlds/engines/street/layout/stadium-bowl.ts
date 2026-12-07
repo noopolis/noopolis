@@ -163,7 +163,58 @@ export function bowlFrame(plan: BowlPlan, progress: number, draw: number): BowlF
 
 export function inArena(plan: BowlPlan, x: number, z: number): boolean {
   const nx = x / (plan.arenaA / 2), nz = z / (plan.arenaB / 2);
-  return nx * nx + nz * nz < 1;
+  return nx * nx + nz * nz < 0.98;
+}
+
+const SEAT_SPACING_M = 1.15;
+
+function onStairBay(plan: BowlPlan, angle: number): boolean {
+  const arch = ((angle / TAU) * plan.arches) % plan.arches;
+  const nearest = Math.round(arch / 10) * 10;
+  return Math.abs(arch - nearest) < 0.55 || Math.abs(arch - (nearest - plan.arches)) < 0.55;
+}
+
+/** Packed seats, one person per 1.15 m of each row, plus climbers on the radial stairs and people in the arches. */
+export function bowlHouse(plan: BowlPlan): BowlPose[] {
+  const people: BowlPose[] = [];
+  const spanA = plan.outerA / 2 - plan.arenaA / 2;
+  const spanB = plan.outerB / 2 - plan.arenaB / 2;
+  let n = 0;
+  for (const tier of plan.tiers) {
+    for (let row = 0; row < tier.rows; row++) {
+      const along = tier.rows === 1 ? 1 : row / Math.max(1, tier.rows - 1);
+      const seat = radii(plan, tier, along);
+      const count = Math.max(12, Math.round((Math.PI * (seat.a + seat.b)) / SEAT_SPACING_M));
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * TAU;
+        if (onStairBay(plan, angle)) continue;
+        const x = seat.a * Math.cos(angle), z = seat.b * Math.sin(angle);
+        people.push({ id: `seat.${n++}`, x, y: seat.y, z, heading: Math.atan2(-z, -x), tier: tier.id, seated: true });
+      }
+    }
+  }
+  for (let arch = 0; arch < plan.arches; arch += 10) {
+    const angle = (arch / plan.arches) * TAU;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    for (let step = 0; step < 12; step++) {
+      const t = 0.12 + (step / 12) * 0.72;
+      const a = plan.outerA / 2 - spanA * t * 0.85;
+      const b = plan.outerB / 2 - spanB * t * 0.85;
+      const x = a * cos, z = b * sin;
+      const y = plan.podium + (plan.caveaTop - plan.podium) * t;
+      people.push({ id: `stair.${arch}.${step}`, x, y, z, heading: angle + Math.PI, tier: "stair", seated: false });
+    }
+    for (let v = 0; v < 4; v++) {
+      const t = 0.02 + v * 0.012;
+      const a = plan.outerA / 2 - spanA * t;
+      const b = plan.outerB / 2 - spanB * t;
+      people.push({
+        id: `gate.${arch}.${v}`, x: a * cos, y: 0.4 + v * 0.15, z: b * sin,
+        heading: angle, tier: "vomitorium", seated: false,
+      });
+    }
+  }
+  return people;
 }
 
 /** Stepped treads and a stair in every tenth bay. Other bowls pass their own plan. */
@@ -183,6 +234,8 @@ export function drawBowl(m: CitySolids, frame: LandmarkFrame, y0: number, plan: 
       const y = y0 + metres(tier.y0 + (tier.y1 - tier.y0) * ((row + 1) / tier.rows));
       const yIn = y0 + metres(tier.y0 + (tier.y1 - tier.y0) * (row / tier.rows));
       for (let i = 0; i < sides; i++) {
+        const angle = ((i + 0.5) / sides) * TAU;
+        if (onStairBay(plan, angle)) continue;
         const j = (i + 1) % sides;
         const o0 = outer[i]!, o1 = outer[j]!, n0 = inner[i]!, n1 = inner[j]!;
         m.face([[o0[0], y, o0[1]], [o1[0], y, o1[1]], [n1[0], y, n1[1]], [n0[0], y, n0[1]]], tread, 0.9);
@@ -201,7 +254,7 @@ export function drawBowl(m: CitySolids, frame: LandmarkFrame, y0: number, plan: 
       const radB = plan.outerB / 2 - (plan.outerB / 2 - plan.arenaB / 2) * t * 0.85;
       const [x, z] = frame.at((radA / (plan.outerA / 2)) * frame.halfU * Math.cos(angle), (radB / (plan.outerB / 2)) * frame.halfV * Math.sin(angle));
       const y = y0 + metres(plan.podium + (plan.caveaTop - plan.podium) * t);
-      m.box(x, y, z, metres(bay / 3), metres(0.3), metres(bay / 5), stair, frame.yaw + angle);
+      m.box(x, y, z, metres(bay / 2.2), metres(0.55), metres(bay / 3.2), "#8d7860", frame.yaw + angle);
     }
   }
 }
