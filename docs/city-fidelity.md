@@ -98,6 +98,8 @@ one hand-picked spot.
       hidden.
 - [ ] Landmarks stay inside their footprints with the entrance facing the street.
 - [ ] Hills come from elevation data where the city has relief, never flat ground.
+- [ ] Every size and location is real: buildings, hills and far features (a volcano, a coast, a river) at their
+      measured size, height, distance and bearing from the centre, never moved closer to fit the view.
 - [ ] Natural features carry real surface texture (a volcano is rock and ash, not one flat colour).
 
 **Time, light and weather**
