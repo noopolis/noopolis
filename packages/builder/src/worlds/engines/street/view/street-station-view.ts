@@ -1,6 +1,7 @@
 import { sceneCamera as cityCamera, type CameraPose, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { CameraFlight } from "../../../shared/view/camera-flight.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
+import { findUndergroundStation, undergroundStationId } from "../layout/city-map-underground.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { streetOccludes } from "../three/street-vehicle-picking.ts";
 import type { FollowEntry, FrameTarget, Landmark, ActorPose, StreetUi } from "./street-view-types.ts";
@@ -120,10 +121,19 @@ export interface StreetOpenTarget {
   go(id: string, personId?: string | null, building?: StreetBuilding | null, notify?: boolean): boolean;
 }
 
-// Opens a building, unit, visitable map building, district or station via the street view's go() action.
+// Opens a building, unit, visitable map building, underground station, district or station via the street view's go() action.
 export function openStreetPlace(id: string, roomKey: string | undefined, target: StreetOpenTarget): boolean {
   const visit = target.visitBuilding(id);
   if (visit) return target.go(target.projectId, null, visit, false);
+  // Clicking a street-level subway entrance opens its underground cutaway when baked station data exists.
+  const stop = target.city.transit?.stations.get(id);
+  if (stop && stop.mode === "subway" && target.city.mapCity) {
+    const station = findUndergroundStation(target.city.mapCity, { near: [stop.at[0], stop.at[2]] });
+    if (station) {
+      const under = target.visitBuilding(undergroundStationId(station.id));
+      if (under) return target.go(target.projectId, null, under, false);
+    }
+  }
   if (roomKey) target.ui.buildingRoom = roomKey;
   const key = id.startsWith("@region/") ? id.slice(8) : id;
   const building = target.city.buildings.get(key);

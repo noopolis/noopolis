@@ -51,6 +51,7 @@ interface Section {
   mesh: CityMesh;
   front: CityMesh;
   roof: CityMesh;
+  groundCut?: { cavity: CityMesh; cap: CityMesh } | undefined;
   perimeter: Point3[];
   contours: { exterior: boolean; corners: Point3[] }[];
   stairs: WalkFloor["stairs"];
@@ -58,6 +59,48 @@ interface Section {
   first: number;
   end: number;
   inside: FullWorldFloor;
+}
+
+// Builds the 3D stencil cavity and far-side intact-street cap for an underground cutaway.
+function undergroundGroundCut(frame: PlaceFrame, toward: Point2 | null): { cavity: CityMesh; cap: CityMesh } {
+  const spec = frame.underground!;
+  const ring = frame.rings[0] ?? [];
+  const cavity = cityMesh(), cap = cityMesh();
+  if (ring.length < 3) return { cavity, cap };
+  const topY = spec.surfaceY + 0.08;
+  const botY = spec.surfaceY - spec.depth - 0.25;
+  const world = (p: Point2, y: number): Point3 => toWorld(frame, fromOrigin(frame, p, y));
+  const topPts = ring.map((p) => world(p, topY));
+  const botPts = ring.map((p) => world(p, botY));
+  cavity.face(topPts, "#000000");
+  cavity.face([...botPts].reverse(), "#000000");
+  for (let i = 0; i < ring.length; i++) {
+    const j = (i + 1) % ring.length;
+    cavity.face([botPts[i]!, botPts[j]!, topPts[j]!, topPts[i]!], "#000000");
+  }
+  // Keep a narrow intact street overhang along the far edge (away from the camera) in 3/4 views.
+  if (toward) {
+    const [tx, tz] = toward;
+    const dots = topPts.map((p) => (p[0] ?? 0) * tx + (p[2] ?? 0) * tz);
+    const minD = Math.min(...dots), maxD = Math.max(...dots);
+    const cutD = minD + (maxD - minD) * 0.16;
+    const clipped: Point3[] = [];
+    for (let i = 0; i < topPts.length; i++) {
+      const a = topPts[i]!, b = topPts[(i + 1) % topPts.length]!;
+      const da = dots[i]!, db = dots[(i + 1) % topPts.length]!;
+      if (da <= cutD) clipped.push(a);
+      if ((da < cutD && db > cutD) || (da > cutD && db < cutD)) {
+        const t = (cutD - da) / (db - da);
+        clipped.push([
+          (a[0] ?? 0) + ((b[0] ?? 0) - (a[0] ?? 0)) * t,
+          topY,
+          (a[2] ?? 0) + ((b[2] ?? 0) - (a[2] ?? 0)) * t,
+        ]);
+      }
+    }
+    if (clipped.length >= 3) cap.face(clipped, "#000000");
+  }
+  return { cavity, cap };
 }
 
 // The facing a cut opens toward: the quarter of the compass for a grid building, an eighth of it for one at an
@@ -135,9 +178,36 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
   const halfW = shell.width / 2,
     halfD = shell.depth / 2,
     sill = base + 0.12 * floor.sy;
-  const walls = frame ? footprintWalls(frame, sill, Math.min(ceiling, base + WALL_CAP), floor.partitions, toward)
+  const underground = frame?.underground;
+  const walls = frame ? footprintWalls(frame, sill, underground ? underground.surfaceY : Math.min(ceiling, base + WALL_CAP), floor.partitions, toward)
     : floorWalls(x, z, shell.width, shell.depth, sill, ceiling, floor.partitions, frontX, frontZ);
   for (const face of owner.faces) {
+    if (frame && underground) {
+      // Underground station shell: keep street-level entrances intact, peel camera-facing earth walls down to sill,
+      // and preserve far earth cross-section walls, utilities and concrete slabs up to street level.
+      const minY = Math.min(...face.points.map((p) => coord(p, 1)));
+      if (minY >= underground.surfaceY - 0.08) {
+        open.surface(face.points, face.paint, place.id);
+        continue;
+      }
+      const at = placing(frame, face.points);
+      if (at.kind === "flat") {
+        open.surface(face.points, face.paint, place.id);
+        continue;
+      }
+      const near = !!toward && (
+        facesToward(frame, at.normal, toward) ||
+        (at.kind === "protruding" && facesToward(frame, at.center, toward, 0))
+      );
+      if (near) {
+        const [lower, upper] = splitAt(face.points, sill);
+        if (lower.length >= 3) open.surface(lower, face.paint, place.id);
+        if (upper.length >= 3) front.surface(upper, face.paint, place.id);
+      } else {
+        open.surface(face.points, face.paint, place.id);
+      }
+      continue;
+    }
     const [wall, above] = splitAt(face.points, ceiling);
     if (above.length >= 3) roof.surface(above, face.paint, place.id);
     if (wall.length < 3) continue;
@@ -174,10 +244,12 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
   }
   for (const f of floor.faces) open.surface(f.points, f.paint, f.owner, f.figure);
   open.robotBodies.push(...floor.robotBodies);
+  const groundCut = frame?.underground ? undergroundGroundCut(frame, toward) : undefined;
   return {
     mesh: open,
     front,
     roof,
+    ...(groundCut && { groundCut }),
     ...walls,
     stairs: floor.stairs,
     id: place.id,
@@ -231,7 +303,13 @@ export function cutawayBuilder(street: CutawayOwners) {
       { mesh: model.front, alpha: frontAlpha },
       { mesh: model.roof, alpha: roofAlpha },
     ];
-    return { ...model, amount, outlineOpacity: 1 - frontAlpha, layers };
+    return {
+      ...model,
+      groundCut: amount > 0.35 ? model.groundCut : undefined,
+      amount,
+      outlineOpacity: 1 - frontAlpha,
+      layers,
+    };
   }, { forget });
 }
 

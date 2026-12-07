@@ -141,7 +141,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
     const amount = forceOpen && target && target.kind !== "park" ? Math.max(baseAmount, 1) : baseAmount;
     const visible = amount > 0.72;
     // A building that is not opening has no floors to step through yet: its floors are planned once it opens.
-    nav.sync(target?.id ?? "", level, amount ? target?.plan.floors.length || 0 : 0, visible);
+    nav.sync(target?.id ?? "", level, amount ? target?.plan.floors.length || 0 : 0, visible, false, target?.frame?.levelNames);
     const showClose = !!onClose && !!target && visible;
     if (closeButton.hidden === showClose) closeButton.hidden = !showClose;
     if (!target || !amount) {
@@ -158,7 +158,14 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
       closest = read(Math.round(nav.position));
     outlines(camera, blend.walls);
     if (labels) labels.style.opacity = String(nav.labelOpacity);
-    return { ...closest, layers: blend.layers, stairs: blend.stairs, focus: amount > GHOSTS_FROM ? focusOf(target, closest.inside.base, agent) : null };
+    const focusFloor = target.frame?.underground ? target.frame.underground.surfaceY - 0.1 : closest.inside.base;
+    return {
+      ...closest,
+      layers: blend.layers,
+      stairs: blend.stairs,
+      ...(target.frame?.underground && { underground: target.frame.underground }),
+      focus: amount > GHOSTS_FROM ? focusOf(target, focusFloor, agent) : null,
+    };
   }
   return { cameraFloor, drawFloor, landings: nav.landings, open: nav.open, forget: cut.forget };
 }

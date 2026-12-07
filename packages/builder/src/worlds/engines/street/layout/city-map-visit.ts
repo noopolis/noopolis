@@ -18,6 +18,7 @@ import { drawParts, partEave, standsOn } from "./city-map-parts.ts";
 import { nearestOnRing } from "./city-map-plane.ts";
 import { room, spareRoom } from "./city-map-rooms.ts";
 import { grandStation, stationFixtures } from "./city-map-station.ts";
+import { buildUndergroundStationVisit, findUndergroundStation, parseUndergroundStationId } from "./city-map-underground.ts";
 import { cityById } from "./city-registry.ts";
 import { homeFinish } from "./city-home-finishes.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -62,8 +63,19 @@ export function mapVisits(map: CityMap, skip: ReadonlySet<number>, paint: ShellP
       const b = pickMapBuilding(map, origin, toward, ruled);
       return b ? mapBuildingId(b.partOf ?? b.index) : null;
     },
-    title: (id) => { const b = whole(id); return b && nameOf(map, b); },
-    open: (id) => { const b = whole(id); return b && visit(map, b, paint); },
+    title: (id) => {
+      if (parseUndergroundStationId(id)) return findUndergroundStation(map.city, { stationId: id })?.name;
+      const b = whole(id);
+      return b && nameOf(map, b);
+    },
+    open: (id) => {
+      if (parseUndergroundStationId(id)) {
+        const station = findUndergroundStation(map.city, { stationId: id });
+        return station ? buildUndergroundStationVisit(map, station) : undefined;
+      }
+      const b = whole(id);
+      return b && visit(map, b, paint);
+    },
   };
 }
 

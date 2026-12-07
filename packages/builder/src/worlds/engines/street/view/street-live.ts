@@ -37,7 +37,11 @@ import { crowdPlaces } from "./street-crowd-places.ts";
 import { sceneryTraffic } from "./street-scenery-trains.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 import { appendLiftCabs, insideOf, isCar, isVehicle, streetSunContext, syncAbsentSeats, waitingAgent, type ServiceBody } from "./street-live-helpers.ts";
+<<<<<<< HEAD
 import { createIdlePreparer } from "./street-idle-prepare.ts";
+=======
+import { isVisibleUndergroundVehicle, undergroundStationRiders } from "./street-underground-riders.ts";
+>>>>>>> de8aa4a1 (feat(street): integrate underground station cutaway, stencil ground cut, live trains and tests)
 
 // What follows an agent or a vehicle: its pose, or an anchor when the live frame has not placed it.
 export type TrackedPose = StreetPose | TrafficPose | Anchor;
@@ -307,11 +311,12 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     },
     traffic(overlay, camera, selectedId) {
       const floor = overlay?.inside?.index;
+      const openUnderground = overlay && (overlay.amount ?? 0) > .35 ? overlay.underground : undefined;
       const interior = overlay && (overlay.amount ?? 0) > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
         insideOf(p).id === overlay.id && (insideOf(p).floor === floor || p["surface"] === "lift")) : [];
       const renderTick = layer.frame?.renderTick ?? 0;
       if (layer.frame?.traffic) syncRoadView(layer.frame.traffic);
-      const frameVehicles = roadView && layer.frame
+      const baseVehicles = roadView && layer.frame
         ? appendRoadTrafficPoses(roadView, vehicleTraffic, {
           crowdAt: layer.frame.crowd?.at,
           parkedAt: layer.frame.parkedAt,
@@ -319,6 +324,14 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           seed: project.id,
         }, visibleGroundBounds(camera, ROAD_Y, 16), renderTick, scale, architecture)
         : vehicleTraffic;
+      const stationRiders = openUnderground
+        ? undergroundStationRiders(openUnderground, poses, vehicleTraffic, scale, renderTick)
+        : [];
+      // When an underground station cutaway is open, reveal underground trains inside its tunnel envelope so
+      // they draw with open cabins and seated riders directly on their baked tracks.
+      const frameVehicles = openUnderground
+        ? baseVehicles.map(v => isVisibleUndergroundVehicle(v, openUnderground) ? { ...v, underground: false } : v)
+        : baseVehicles;
       const prepared = walkers.prepare({
         camera,
         walkers: visibleWalkers,
@@ -329,15 +342,15 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         overlay,
         selectedId,
       });
-      const combined = prepared.robots.length || interior.length
-        ? [...prepared.robots, ...prepared.vehicles, ...interior]
+      const combined = prepared.robots.length || interior.length || stationRiders.length
+        ? [...prepared.robots, ...prepared.vehicles, ...interior, ...stationRiders]
         : prepared.vehicles;
       return {
         items: trafficInstances(combined, architecture, city.vehicleModels, roadVehicles).concat(trains),
         dots: prepared.dots,
-        drawnWalkers: prepared.drawnWalkers + interior.length,
+        drawnWalkers: prepared.drawnWalkers + interior.length + stationRiders.length,
         drawnDots: prepared.drawnDots,
-        drawnRobots: prepared.drawnRobots + interior.length,
+        drawnRobots: prepared.drawnRobots + interior.length + stationRiders.length,
       };
     },
     // An agent who left this floor must also disappear from its furnished seats.

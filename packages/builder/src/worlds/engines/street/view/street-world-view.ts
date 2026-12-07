@@ -378,7 +378,10 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     },
     visitPlace(id: string): boolean {
       follow.stop();
-      const { placeId, roomKey } = splitPlaceAnchor(id, k => places.has(k) || buildings.has(k) || districtViews.has(k));
+      const { placeId, roomKey } = splitPlaceAnchor(
+        id,
+        k => places.has(k) || buildings.has(k) || districtViews.has(k) || k.startsWith("map/") || k.startsWith("underground/"),
+      );
       return openPlace(placeId, roomKey);
     },
     memory: painter.memory,

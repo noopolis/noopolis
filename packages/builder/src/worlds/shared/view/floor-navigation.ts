@@ -9,7 +9,7 @@ export interface FloorStairs { index: number; at: Point }
 // A request to a floor that also names what to show there; only the overview flag is read here.
 export interface FloorVisit { overview?: boolean | null | undefined }
 export interface FloorNavigation<V extends FloorVisit = FloorVisit> {
-  sync(id: string, level: number, total: number, visible?: boolean, showAll?: boolean): void;
+  sync(id: string, level: number, total: number, visible?: boolean, showAll?: boolean, names?: readonly string[]): void;
   request(level: number, visit?: V): boolean;
   landings(camera: SceneCamera, stairs: readonly (FloorStairs | null | undefined)[], occupied: Occupied[]): void;
   open(id: unknown): boolean;
@@ -75,7 +75,7 @@ export function floorNavigation<V extends FloorVisit = FloorVisit>(pane: HTMLEle
     const position = String(value);
     if (pane.dataset["floorPosition"] !== position) pane.dataset["floorPosition"] = position;
   }
-  function sync(id: string, level: number, total: number, visible = true, showAll = false): void {
+  function sync(id: string, level: number, total: number, visible = true, showAll = false, names?: readonly string[]): void {
     if (scope !== id || count !== total) {
       stop();
       scope = id;
@@ -85,7 +85,7 @@ export function floorNavigation<V extends FloorVisit = FloorVisit>(pane: HTMLEle
       all = showAll;
       if (!overview) {
         center.replaceChildren(
-          ...Array.from({ length: count }, (_, i) => new Option("Floor " + (i + 1) + " / " + count, String(i))),
+          ...Array.from({ length: count }, (_, i) => new Option(names?.[i] || "Floor " + (i + 1) + " / " + count, String(i))),
         );
       }
     } else if (level !== target || all !== showAll) {
