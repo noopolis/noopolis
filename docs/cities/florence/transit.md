@@ -23,3 +23,26 @@ Baked into `packages/registry/cities/florence/transit.json` from OpenStreetMap r
 - Pedestrian ZTL core: most of the historic centre remains pedestrian-only; bus lines follow only the real streets where OpenStreetMap routes them, with compact electric minibuses (`at-minibus`, Rampini Ale EL class) on C1, C2, C3 and C4.
 - Major transfer hubs where lines share a station place: Fortezza / Valfonda SMN / Alamanni SMN (T1, T2), Stazione Piazza Adua (6, 11, 23), Stazione Scalette (C2, C4), Panzani Unita (C2, C4, 6, 11), Piazza Sauro (C1, C3), Frescobaldi (C1, 11), Santo Spirito / Pitti / Bardi / Torrigiani (C3, C4), Salvemini (C2, 14), Proconsolo (C1, C2), San Marco Piazza (6, 23).
 - Data attribution: Map and route geometry from OpenStreetMap contributors (ODbL).
+
+## Corridor demand
+
+The map ends at the edge of the centre, so the tram corridors reach it through three portals in `city.json`
+(`transport.portals`): Firenze Santa Maria Novella station, Careggi (T1 beyond Fortezza) and Novoli (T2 beyond
+Belfiore). Population groups that start or end at a portal are sized from published figures, and each group
+carries its citations in `sources`. Their mode inside the map is the planner's choice, as for everyone else.
+
+- Students: 56,724 enrolled; 564 of 2,006 surveyed study at Morgagni-Careggi and 491 at Novoli; 0.688 of them are
+  there on a weekday; 17.9% come by train (UniFI, Piano degli Spostamenti Casa-Universita 2025, section 1.1,
+  Tabella 11, Tabella 13, Grafico 30). That gives 1,964 Careggi and 1,710 Novoli students arriving at SMN.
+- University staff: 1,336 at Careggi and 579 at Novoli; 5.1% and 3.3% come by train (same plan, Tabelle 1 and 8):
+  68 and 19 people.
+- One choice is not a published figure: every train arrival comes through SMN, the map's only railway station
+  (some Careggi riders use Firenze Rifredi in reality).
+- Not yet modelled, for lack of a published split of who crosses the centre: Peretola airport (3,516,925
+  passengers in 2024), the Novoli courthouse, Fortezza fair visitors and Scandicci commuters.
+- Check: published weekday ridership is 66,398 (T1) and 33,671 (T2) passengers on 13 February 2024 (GEST, Report
+  primo trimestre 2024). The simulated day boards about 2,900 (T1) and 1,500 (T2) at the map's own stops: 3 of
+  T1's 26 stops and 7 stops of T2.
+
+Source: https://www.unifisostenibile.unifi.it/upload/sub/cosa_facciamo/mobilita/piano_spostamenti_casa_lavoro_2025.pdf
+and https://mobilita.comune.fi.it/export/sites/mobilita/materiali/tramvia/12_04_59_Report_Primo_Trimestre_2024.pdf

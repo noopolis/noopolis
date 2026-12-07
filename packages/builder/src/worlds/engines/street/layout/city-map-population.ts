@@ -3,6 +3,7 @@
 import type { MapArea, PlaceAffordance, PopulationPlace } from "@noopolis/model";
 import { cityMapFor, croppedMapInfo } from "./city-map-crop.ts";
 import { cityMapLoaded, type MapBuilding } from "./city-map-data.ts";
+import { cityById } from "./city-registry.ts";
 
 export interface BakedPopulationPlace extends PopulationPlace {
   label: string;
@@ -308,6 +309,22 @@ export function bakedPopulationPlaces(
         affordances: GATE_AFFORDANCES,
         at: [b.centre[0], map.groundOffset(b.centre[0], b.centre[1]), b.centre[1]],
       });
+    });
+  }
+
+  // The city's portals: real stops where people from beyond the map enter it, one place each, kind `portal-<id>`.
+  for (const portal of cityById(cityId).definition.transport.portals ?? []) {
+    const stop = map.stops.find((s) => s.name === portal.stop);
+    if (!stop) continue;
+    out.push({
+      id: `map-portal-${portal.id}`,
+      label: portal.name,
+      district: districtForPoint(stop.at[0], stop.at[1], districts),
+      use: "portal",
+      kind: `portal-${portal.id}`,
+      isHome: false,
+      affordances: GATE_AFFORDANCES,
+      at: [stop.at[0], map.groundOffset(stop.at[0], stop.at[1]), stop.at[1]],
     });
   }
 

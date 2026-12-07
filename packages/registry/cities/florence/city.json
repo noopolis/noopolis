@@ -112,6 +112,11 @@
   "transport": {
     "tram": true,
     "bus": true,
+    "portals": [
+      { "id": "smn-rail", "name": "Firenze Santa Maria Novella railway station", "stop": "Firenze Santa Maria Novella" },
+      { "id": "careggi", "name": "Careggi hospital and university campus, on Tramvia T1 north of Fortezza", "stop": "Fortezza" },
+      { "id": "novoli", "name": "Novoli university campus, on Tramvia T2 west of Belfiore", "stop": "Belfiore" }
+    ],
     "trains": {
       "from": [43.7835, 11.2435],
       "to": [43.7768, 11.2476],

@@ -218,6 +218,8 @@ export const populationGroupSchema = z.strictObject({
   replan: z.boolean().optional(),
   travelGroups: z.array(travelGroupShareSchema).optional(),
   addons: z.record(z.string(), z.unknown()).optional(),
+  /** Where the group's size and habits come from: published figures, one citation each. */
+  sources: z.array(z.string().min(1)).min(1).optional(),
 });
 export type PopulationGroup = z.infer<typeof populationGroupSchema>;
 
