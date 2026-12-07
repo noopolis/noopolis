@@ -80,8 +80,8 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     kind: "video",
     shotLabel: "Street pass",
     city: "Berlin",
-    location: "Alexanderplatz",
+    location: "Spandauer Straße",
     holdMs: 24_000,
-    alt: "Street-level morning traffic at Alexanderplatz with trams, buses, cars and crossing pedestrians.",
+    alt: "Street-level morning traffic on Spandauer Straße near Alexanderplatz with trams, buses, cars and crossing pedestrians.",
   },
 ];
