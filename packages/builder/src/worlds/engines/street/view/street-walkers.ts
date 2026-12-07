@@ -11,7 +11,7 @@ import {
 import type { DotDraw } from "../../../shared/three/scene-frame.ts";
 import type { TrafficPose } from "../../../shared/three/traffic-models.ts";
 import {
-  buildCrowdWalkIndex, placeVisibleCrowd,
+  buildCrowdWalkIndex, nearestWalkCorridor, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
 } from "../layout/street-crowd-placement.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
@@ -227,7 +227,11 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         }
       };
 
-      const formedWalkers = applyGroupFormations(walkers, scale);
+      const hasGrouped = walkers.some((w) => w.group && w.moving);
+      const corridorLookup = hasGrouped && city.streetPaths?.walk.edges.length
+        ? (x: number, z: number) => nearestWalkCorridor(getCrowdIndex(true), x, z)
+        : undefined;
+      const formedWalkers = applyGroupFormations(walkers, scale, corridorLookup);
       for (const pose of formedWalkers) {
         const at = pose.at;
         if (!at || at.length < 3) continue;

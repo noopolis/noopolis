@@ -12,9 +12,30 @@ export interface GroupWalkerPose {
   guide?: boolean | undefined;
   groupSize?: number | undefined;
   stage?: string | undefined;
+  surface?: string | undefined;
 }
 
+export interface GroupCorridorBounds {
+  readonly cx: number;
+  readonly cz: number;
+  readonly nx: number;
+  readonly nz: number;
+  readonly halfWidth: number;
+  readonly along?: readonly [min: number, max: number];
+}
+
+export type GroupCorridorLookup = (x: number, z: number) => GroupCorridorBounds | undefined;
+
 const MAX_COHESION_RADIUS = 32;
+
+function surfaceHalfWidth(surface: string | undefined): number | undefined {
+  if (surface === "bridge") return 0.1;
+  if (surface === "sidewalk") return 0.28;
+  if (surface === "footpath" || surface === "alley") return 0.22;
+  if (surface === "shared-street") return 0.36;
+  if (surface === "pavement" || surface === "courtyard") return 0.85;
+  return undefined;
+}
 
 function memberRank(pose: GroupWalkerPose): number {
   const dot = pose.id.indexOf(".");
@@ -69,9 +90,13 @@ export function groupFormationOffset(
 
 /**
  * Applies side-by-side / cluster / guided-tour formations to moving outdoor walkers sharing a
- * `group` id. Members currently split beyond cohesion radius keep their observed poses.
+ * `group` id, keeping every member inside the walkable corridor surface in both directions.
  */
-export function applyGroupFormations<T extends GroupWalkerPose>(walkers: readonly T[], scale: number): T[] {
+export function applyGroupFormations<T extends GroupWalkerPose>(
+  walkers: readonly T[],
+  scale: number,
+  corridorAt?: GroupCorridorLookup,
+): T[] {
   const buckets = new Map<string, number[]>();
   for (let i = 0; i < walkers.length; i++) {
     const w = walkers[i]!;
@@ -110,17 +135,60 @@ export function applyGroupFormations<T extends GroupWalkerPose>(walkers: readonl
     const rx = -fz, rz = fx;
     const isTour = Boolean(leader.guide) || cohesive.length >= 7;
     const rawOffsets = cohesive.map((idx, rank) => groupFormationOffset(rank, cohesive.length, isTour, walkers[idx]!.id));
-    // Simfile walks leaders in the right-hand sidewalk lane (+rx); bias group spread inward (-rx) so
-    // companions step toward the sidewalk centre instead of off the kerb into the carriageway.
-    const maxSide = rawOffsets.reduce((m, [, s]) => Math.max(m, s), 0);
 
+    let rawMin = Infinity, rawMax = -Infinity;
+    for (const [, s] of rawOffsets) {
+      const scaled = s * scale;
+      if (scaled < rawMin) rawMin = scaled;
+      if (scaled > rawMax) rawMax = scaled;
+    }
+    const rawHalf = (rawMax - rawMin) / 2;
+    const rawMid = (rawMin + rawMax) / 2;
+    const bounds = corridorAt?.(ax, az);
+
+    if (bounds) {
+      const hw = bounds.halfWidth;
+      const align = bounds.nx * rx + bounds.nz * rz >= 0 ? 1 : -1;
+      const cnx = bounds.nx * align, cnz = bounds.nz * align;
+      const tx = cnz, tz = -cnx;
+      const leaderLat = (ax - bounds.cx) * cnx + (az - bounds.cz) * cnz;
+      const compress = rawHalf > hw && rawHalf > 1e-6 ? hw / rawHalf : 1;
+      const spanHalf = rawHalf * compress;
+      const maxCenter = Math.max(0, hw - spanHalf);
+      const centerLat = Math.max(-maxCenter, Math.min(maxCenter, leaderLat));
+
+      for (let rank = 0; rank < cohesive.length; rank++) {
+        const idx = cohesive[rank]!;
+        const pose = walkers[idx]!;
+        const [along, rawSide] = rawOffsets[rank]!;
+        const memberLat = centerLat + (rawSide * scale - rawMid) * compress;
+        const shift = along * scale;
+        const distance = bounds.along
+          ? Math.max(bounds.along[0], Math.min(bounds.along[1], shift * align)) * align
+          : shift;
+        const x = bounds.cx + cnx * memberLat + tx * distance;
+        const z = bounds.cz + cnz * memberLat + tz * distance;
+        const y = pose.at?.[1] ?? ay;
+        out[idx] = {
+          ...pose,
+          at: [x, y, z],
+          heading,
+          groupSize: cohesive.length,
+          ...(isTour && rank === 0 ? { guide: true } : {}),
+        };
+      }
+      continue;
+    }
+
+    const fallbackHw = surfaceHalfWidth(leader.surface);
+    const compress = fallbackHw !== undefined && rawHalf > fallbackHw && rawHalf > 1e-6 ? fallbackHw / rawHalf : 1;
     for (let rank = 0; rank < cohesive.length; rank++) {
       const idx = cohesive[rank]!;
       const pose = walkers[idx]!;
       const [along, rawSide] = rawOffsets[rank]!;
-      const side = rawSide - maxSide;
-      const x = ax + (fx * along + rx * side) * scale;
-      const z = az + (fz * along + rz * side) * scale;
+      const side = (rawSide * scale - rawMid) * compress;
+      const x = ax + fx * along * scale + rx * side;
+      const z = az + fz * along * scale + rz * side;
       const y = pose.at?.[1] ?? ay;
       out[idx] = {
         ...pose,
