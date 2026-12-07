@@ -48,7 +48,7 @@ const typologyWhen = z.strictObject({
   uses: z.array(z.string().min(1)).optional(),
   districts: z.array(slug).optional(),
 });
-export const homePrograms = ["narrow-house", "flats", "palazzo", "tower-house", "row-house", "palazzina", "atrium-domus", "insula"] as const;
+export const homePrograms = ["narrow-house", "flats", "palazzo", "tower-house", "row-house", "palazzina", "atrium-domus", "insula", "courtyard-house"] as const;
 export const roofStyles = ["flat", "gabled", "hipped", "berliner-dach", "mansard"] as const;
 export type RoofStyle = typeof roofStyles[number];
 export const typologySchema = z.strictObject({
@@ -125,6 +125,9 @@ const cityGroundPaletteSchema = z.strictObject({
   sidewalk: hexColor, kerb: hexColor, footway: hexColor, parkPath: hexColor, steps: hexColor, cycle: hexColor,
   clinker: hexColor, service: hexColor, pedestrian: hexColor, asphalt: hexColor, busway: hexColor, deck: hexColor,
   tramBed: hexColor, ballast: hexColor, pit: hexColor, paint: hexColor,
+  // Optional surface overrides for cities whose squares or carriageways are beaten earth/gravel rather than stone slabs/setts.
+  squareSurface: z.enum(["slabs", "setts", "gravel"]).optional(),
+  roadSurface: z.enum(["asphalt", "setts", "gravel"]).optional(),
 });
 const cityDetailPaletteSchema = z.strictObject({
   style: z.enum(["amsterdam", "tokyo", "classical"]),
@@ -144,13 +147,44 @@ const cityPaletteSchema = z.strictObject({
     brick: hexList, plaster: hexList, stone: hexList, marble: hexList, ruin: hexList, trim: hexColor,
   }),
   roofs: z.strictObject({
-    pitched: hexList, flat: hexList, lowPitch: z.boolean().optional(), pitchAreaLimit: z.number().positive().optional(),
+    pitched: hexList, flat: hexList, temple: hexList.optional(), lowPitch: z.boolean().optional(), pitchAreaLimit: z.number().positive().optional(),
   }),
-  lampStyle: z.enum(["torch"]).optional(),
+  lampStyle: z.enum(["torch", "brazier"]).optional(),
   crossingStyle: z.enum(["zebra", "stepping-stones"]).optional(),
   detail: cityDetailPaletteSchema,
 });
 export type CityPaletteConfig = z.infer<typeof cityPaletteSchema>;
+
+// Generic terrain-shaping features declared in city.json so steep natural outcrops, plateaus, and cliffs
+// (smoothed away by 30 m DEM grids) are shaped deterministically from mapped outlines (e.g. OSM natural=cliff or fortifications).
+const terrainPlateauSchema = z.strictObject({
+  // Closed polygon ring in [lat, lon] coordinates defining the flat-topped plateau rim.
+  ring: z.array(latLon).min(3),
+  // Target elevation of the plateau surface in metres above the city's DEM base datum.
+  elevationM: z.number(),
+  // Optional outer slope/cliff transition width in metres (defaults to 6 m for near-vertical rock cliffs).
+  cliffWidthM: z.number().positive().optional(),
+});
+export type TerrainPlateau = z.infer<typeof terrainPlateauSchema>;
+
+const terrainStyleSchema = z.strictObject({
+  baseColor: hexColor.optional(),
+  midColor: hexColor.optional(),
+  rockColor: hexColor.optional(),
+  // Slope tangent threshold above which ground faces show exposed bedrock/cliff colouring.
+  cliffSlope: z.number().positive().optional(),
+});
+export type TerrainStyle = z.infer<typeof terrainStyleSchema>;
+
+const cityTerrainSchema = z.strictObject({
+  // Flat-topped rock plateaus and cliffs shaped from mapped outlines (e.g. OSM natural=cliff / fortification wall line).
+  plateaus: z.array(terrainPlateauSchema).optional(),
+  // Optional terrain surface shading and exposed rock slope thresholds.
+  style: terrainStyleSchema.optional(),
+  // Optional sampling step in scene units for dense terrain mesh around landmarks (defaults to 4).
+  landmarkStep: z.number().positive().optional(),
+});
+export type CityTerrainConfig = z.infer<typeof cityTerrainSchema>;
 
 const streetLightSchema = z.strictObject({
   excludeDistricts: z.array(slug).optional(),
@@ -233,6 +267,7 @@ export const cityDefinitionSchema = z.strictObject({
   typologies: z.array(typologySchema),
   roofs: roofsSchema.optional(),
   streetscape: streetscapeSchema.optional(),
+  terrain: cityTerrainSchema.optional(),
   palette: cityPaletteSchema.optional(),
   landmarks: z.record(slug, z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, "Name a builder as city/name.")),
   transport: z.strictObject({

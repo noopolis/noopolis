@@ -33,6 +33,7 @@ export const skinRules: readonly SkinRule[] = [
   { id: "berlin", ...street, artSet: "berlin" },
   { id: "tokyo", ...street, artSet: "tokyo" },
   { id: "rome", ...street, artSet: "roman" },
+  { id: "athens", ...street, artSet: "athens" },
   { id: "metropolis", ...street, artSet: "modern" },
   { id: "roman-empire", ...street, artSet: "roman", camera: () => romanEmpireHome, keepsRoot: () => false },
   { id: "building", engine: "building", artSet: "office", camera: () => isometric, keepsRoot: () => true, matchesGroup: (t) => t.groupType === "Organization" },

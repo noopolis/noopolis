@@ -1,0 +1,196 @@
+{
+  "format": "noopolis.city.v1",
+  "id": "athens",
+  "name": "Classical Athens (400 BC)",
+  "layout": "athens",
+  "skin": "athens",
+  "behavior": "classical-athens",
+  "climate": "athens",
+  "era": "ancient",
+  "timeZone": "Europe/Athens",
+  "map": {
+    "origin": [37.9742, 23.7232],
+    "fetch": [
+      [37.9675, 23.7155, 37.98, 23.732]
+    ],
+    "clip": "extent",
+    "maxBytes": 2000000
+  },
+  "arrival": [37.9784, 23.7191],
+  "numbering": [37.9786, 23.719],
+  "quarters": [
+    [37.9752, 23.7229],
+    [37.9718, 23.7263],
+    [37.9722, 23.7204],
+    [37.9776, 23.7198]
+  ],
+  "labels": {
+    "aliases": {
+      "Temple of Hephaistos": "Hephaisteion",
+      "Southeast Fountain House": "Enneakrounos"
+    },
+    "skip": "^(wall|tower|block|lot)\\b"
+  },
+  "anchors": {
+    "parthenon": { "building": "Parthenon" },
+    "erechtheion": { "building": "Erechtheion" },
+    "propylaia": { "building": "Propylaia" },
+    "theatre-dionysos": { "building": "Theatre of Dionysos" },
+    "odeion-pericles": { "building": "Odeion of Pericles" },
+    "hephaisteion": { "building": "Temple of Hephaistos" },
+    "stoa-poikile": { "building": "Stoa Poikile" },
+    "stoa-zeus": { "building": "Stoa of Zeus Eleutherios" },
+    "royal-stoa": { "building": "Royal Stoa" },
+    "new-bouleuterion": { "building": "New Bouleuterion" },
+    "tholos": { "building": "Tholos" },
+    "south-stoa-i": { "building": "South Stoa I" },
+    "heliaia": { "building": "Heliaia" },
+    "enneakrounos": { "building": "Southeast Fountain House" },
+    "mint": { "building": "Athenian Mint" },
+    "agora-square": { "cover": "Athenian Agora" },
+    "pnyx": { "building": "Pnyx Assembly" },
+    "areopagus": { "building": "Areopagus" },
+    "dipylon-gate": { "building": "Dipylon Gate" },
+    "pompeion": { "building": "Pompeion" },
+    "palaistra": { "building": "City Palaistra" },
+    "kerameikos-pottery": { "building": "Kerameikos Pottery Workshop" },
+    "melite-marble-works": { "building": "Melite Marble Workshop" },
+    "kolonos-foundry": { "building": "Kolonos Bronze Foundry" }
+  },
+  "typologies": [
+    {
+      "id": "oikos-courtyard",
+      "program": "courtyard-house",
+      "roof": "hipped",
+      "when": { "hasCourtyard": true },
+      "what": "A Classical Athenian pastas courtyard house (oikos): street prothyron, sunlit inner aule with altar and cistern, men's andron, pastas portico and upper gynaikeion"
+    },
+    {
+      "id": "ergasterion-house",
+      "program": "courtyard-house",
+      "roof": "gabled",
+      "when": { "uses": ["house"] },
+      "what": "A Classical Athenian artisan dwelling and workshop (ergasterion): street shopfront, compact inner court, hearth room and upper sleeping loft"
+    }
+  ],
+  "roofs": {
+    "typologyUses": ["house"],
+    "byUse": {
+      "house": "hipped",
+      "shop": "hipped",
+      "civic": "hipped",
+      "church": "gabled",
+      "works": "flat"
+    }
+  },
+  "landscape": {
+    "terrain": {
+      "baseColor": "#b8a688",
+      "midColor": "#a2967c",
+      "rockColor": "#8b8170",
+      "cliffSlope": 0.28
+    }
+  },
+  "palette": {
+    "ground": {
+      "land": "#b8a688",
+      "water": "#4e6d63",
+      "quayShadow": "#2f443d",
+      "coping": "#c4b69a",
+      "square": "#cabda0",
+      "grass": "#8c8e5c",
+      "garden": "#788450",
+      "trees": "#6f7b4c",
+      "sidewalk": "#c6b799",
+      "kerb": "#cfc2a8",
+      "footway": "#bfa985",
+      "steps": "#cec2a8",
+      "road": "#b9a583",
+      "mainRoad": "#c6b99c",
+      "pedestrian": "#c4b495",
+      "pit": "#7c684d",
+      "paint": "#dcd2bc"
+    },
+    "walls": {
+      "house": ["#dfd0b0", "#d6c29a", "#cbb286", "#e4d8be", "#c4a77d", "#d3bc94"],
+      "civic": ["#b7ab96", "#a89c86", "#9a8f7b", "#8a806f"],
+      "temple": ["#ece4d2", "#e4dac5", "#dbd0b8"],
+      "works": ["#b7ab96", "#a89c86", "#9a8f7b", "#8a806f"]
+    },
+    "roofs": {
+      "pitched": ["#b36644", "#a35a3b", "#965136", "#bd734e", "#8c4a32"],
+      "flat": ["#b5a78e", "#a89b84", "#c2b499"],
+      "temple": ["#e5dcc8", "#dbd0b8", "#efe7d6"],
+      "civic": ["#b36644", "#a35a3b", "#c0734e"],
+      "deck": ["#a35a3b", "#965136", "#ad6343"]
+    },
+    "trees": {
+      "broad": ["#6e7c52", "#7b895d", "#606f47", "#839166"],
+      "cypress": ["#2f4733", "#385239", "#273c2b"],
+      "cypressRatio": 0.34,
+      "trunk": "#5c4a39"
+    },
+    "parapet": "#b9ab92",
+    "facadeStyle": "clerestory",
+    "gableMaxArea": 320,
+    "lowPitchGable": true,
+    "detail": {
+      "style": "ancient",
+      "bollard": "#cfc4ad",
+      "bollardCap": "#e6dcc6",
+      "wall": "#b5a78e",
+      "wallCap": "#d1c5ad",
+      "kerb": "#c4b79e",
+      "kerbFace": "#a69a82",
+      "coping": "#c4b69a",
+      "quayWall": "#948772",
+      "wood": "#7d5d3e",
+      "iron": "#4b4338"
+    }
+  },
+  "landmarks": {
+    "acropolis-rock": "athens/acropolis-rock",
+    "parthenon": "athens/parthenon",
+    "erechtheion": "athens/erechtheion",
+    "propylaia": "athens/propylaia",
+    "hephaisteion": "athens/hephaisteion",
+    "tholos": "athens/tholos",
+    "new-bouleuterion": "athens/bouleuterion",
+    "stoa-poikile": "athens/stoa-poikile",
+    "stoa-zeus": "athens/stoa-zeus",
+    "royal-stoa": "athens/royal-stoa",
+    "south-stoa-i": "athens/south-stoa",
+    "enneakrounos": "athens/fountain-house",
+    "pnyx": "athens/pnyx",
+    "areopagus": "athens/areopagus",
+    "dipylon-gate": "athens/dipylon-gate",
+    "sacred-gate": "athens/sacred-gate",
+    "pompeion": "athens/pompeion",
+    "theatre-dionysos": "athens/theatre-dionysos",
+    "odeion-pericles": "athens/odeion",
+    "palaistra": "athens/palaistra",
+    "mouseion-hill": "athens/hill",
+    "nymphs-hill": "athens/hill"
+  },
+  "transport": {
+    "tram": false,
+    "bus": false
+  },
+  "night": {
+    "windows": [
+      {
+        "streets": [
+          "Panathenaic Way",
+          "Street of the Marble Workers",
+          "Melite Lane",
+          "Kydathenaion Road",
+          "Kerameikos Potters Street",
+          "South Agora Street"
+        ],
+        "uses": ["house", "shop", "civic", "works"],
+        "frontReach": 7.5
+      }
+    ],
+    "accent": [0.96, 0.64, 0.24]
+  }
+}

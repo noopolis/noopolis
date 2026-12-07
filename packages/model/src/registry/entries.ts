@@ -8,7 +8,7 @@ import { behaviorSettingsSchema } from "../behavior/behavior.ts";
 import { populationSettingsSchema } from "../population/schema.ts";
 import { validatePopulation } from "../population/validate.ts";
 import { transportKindIds, transportNetworks } from "../skins/transport-kinds.ts";
-import { corridorArtSchema, furnitureDressingSchema, networkDressingSchema, placeDressingsSchema, transportDressingSchema } from "../skins/skin-dressing.ts";
+import { corridorArtSchema, furnitureDressingSchema, houseTypes, networkDressingSchema, placeDressingsSchema, transportDressingSchema } from "../skins/skin-dressing.ts";
 import { characterDressingSchema } from "../skins/character-dressing.ts";
 
 // The drawing engines a skin can name. The builder keeps one implementation of each.
@@ -106,8 +106,8 @@ export const teamEntrySchema = z.strictObject({
 
 export const skinEntrySchema = z.strictObject({
   kind: z.literal("skin"), ...common,
-  // Which engine draws it and with which art set.
-  look: z.strictObject({ engine: z.enum(engineIds), artSet: slug }),
+  // Which engine draws it, with which art set, and optional generic house style for grid lots.
+  look: z.strictObject({ engine: z.enum(engineIds), artSet: slug, houseType: z.enum(houseTypes).optional() }),
   picker: z.strictObject({ tab: z.string().min(1), icon: z.string().min(1) }),
   // The entry the Library shows as this skin's example.
   preview: entryRefSchema,

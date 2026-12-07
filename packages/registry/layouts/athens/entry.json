@@ -1,0 +1,14 @@
+{
+  "kind": "layout",
+  "slug": "athens",
+  "name": "Classical Athens (400 BC)",
+  "description": "Classical Athens around 400 BC: Acropolis rock and sanctuaries, Athenian Agora, Panathenaic Way, Pnyx, Areopagus, Kerameikos, Dipylon Gate, Themistoclean Wall and courtyard house quarters.",
+  "version": "0.1.0",
+  "order": 25,
+  "tags": [
+    "street",
+    "historical",
+    "map"
+  ],
+  "engine": "street"
+}

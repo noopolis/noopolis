@@ -1,0 +1,20 @@
+{
+  "kind": "society",
+  "slug": "athens",
+  "name": "Classical Athens (400 BC)",
+  "description": "Citizens, metics, potters, archons, Scythian archers, priests and household women living an Athenian day from dawn fountain-house trips and Pnyx assemblies through the morning Agora and afternoon palaistra to evening symposia.",
+  "version": "0.1.0",
+  "order": 7,
+  "tags": [
+    "city",
+    "historical",
+    "classical"
+  ],
+  "skin": "skin/athens",
+  "layout": "layout/athens",
+  "behavior": "behavior/classical-athens",
+  "population": "population/classical-athens",
+  "world": {
+    "generator": "athens"
+  }
+}

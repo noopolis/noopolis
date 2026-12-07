@@ -1,0 +1,101 @@
+{
+  "kind": "skin",
+  "slug": "athens",
+  "name": "Classical Athens",
+  "description": "Pentelic marble sanctuaries, warm Attic limestone and limewashed mudbrick courtyard houses, Laconian terracotta roofs, packed-earth lanes, olive and cypress groves, and oil-lamp night light.",
+  "version": "0.1.0",
+  "order": 39,
+  "tags": [
+    "street",
+    "historical",
+    "classical"
+  ],
+  "look": {
+    "engine": "street",
+    "artSet": "athens",
+    "houseType": "classical-courtyard"
+  },
+  "picker": {
+    "tab": "Athens",
+    "icon": "compass"
+  },
+  "preview": "society/athens",
+  "vocabulary": {
+    "district": "deme",
+    "neighborhood": "quarter",
+    "car": "cart",
+    "bicycle": "horse",
+    "bus": "ox wagon",
+    "tram": "ox wagon",
+    "train": "wagon train"
+  },
+  "transport": {
+    "walk": { "name": "Walk" },
+    "horse": { "name": "Horse", "model": "horse" },
+    "cart": { "name": "Cart", "model": "cart" },
+    "boat": { "name": "Skiff", "model": "sailboat" },
+    "bicycle": { "name": "Horse", "model": "horse" },
+    "car": { "name": "Cart", "model": "cart" },
+    "bus": { "name": "Ox wagon", "model": "ox-wagon" },
+    "tram": { "name": "Ox wagon", "model": "ox-wagon" },
+    "train": { "name": "Ox wagon", "model": "ox-wagon" }
+  },
+  "networks": {
+    "road": { "surface": "stone-paving", "color": "#c5b494" },
+    "foot": { "surface": "packed-earth", "color": "#b8a381" },
+    "rail": { "drawAs": "road", "surface": "cart-ruts" }
+  },
+  "furniture": {
+    "lamp": "brazier",
+    "stop": "milestone",
+    "station": "portico",
+    "crossing": "stepping-stones"
+  },
+  "corridorArt": {
+    "alley": { "color": "#bda886", "surface": "packed-earth" },
+    "quay": { "color": "#c8b89a", "surface": "stone-paving" },
+    "shared-street": { "color": "#c4b08e", "surface": "packed-earth" },
+    "ring-road": { "color": "#b8a68a", "surface": "stone-paving" },
+    "waterway": { "color": "#58736a", "surface": "canal" }
+  },
+  "places": {
+    "city-hall": { "name": "Bouleuterion", "model": "bouleuterion" },
+    "courthouse": { "name": "Heliaia", "model": "dikasterion" },
+    "police-station": { "name": "Archers' Post", "model": "toxotai-post" },
+    "fire-station": { "name": "Astynomoi Cistern", "model": "krene-station" },
+    "hospital": { "name": "Asklepieion", "model": "asklepieion" },
+    "post-office": { "name": "Heralds' Stoa", "model": "kerykeion" },
+    "temple": { "name": "Temple", "model": "doric-temple" },
+    "theater": { "name": "Theatre", "model": "theatron" },
+    "stadium": { "name": "Stadion", "model": "stadion" },
+    "baths": { "name": "Palaistra", "model": "palaistra" },
+    "bank": { "name": "Mint", "model": "argyrokopeion" },
+    "museum": { "name": "Pinakotheke", "model": "pinakotheke" },
+    "library": { "name": "Scroll Hall", "model": "gymnasion-hall" },
+    "archive": { "name": "Metroon", "model": "metroon" },
+    "plaza": { "name": "Agora", "model": "agora" }
+  },
+  "characters": {
+    "roles": {
+      "civilian": { "outfit": "chiton" },
+      "police": { "outfit": "scythian-archer" },
+      "government": { "outfit": "archon-himation" },
+      "judge": { "outfit": "dikastes-cloak" }
+    },
+    "places": {
+      "city-hall": "archon-himation",
+      "courthouse": "dikastes-cloak",
+      "police-station": "scythian-archer",
+      "temple": "himation",
+      "archive": "himation",
+      "bank": "exomis",
+      "baths": "chiton"
+    },
+    "variety": [
+      "chiton",
+      "himation",
+      "peplos",
+      "exomis"
+    ]
+  }
+}

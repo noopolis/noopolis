@@ -18,6 +18,9 @@ export const outfitIds = [
   // Roman dress, each with sandals: a belted tunic, a citizen's toga, the purple-bordered toga praetexta with a
   // laurel wreath, a magistrate's toga, a stola under a palla, a worker's cloak and the vigiles' kit with a bucket.
   "tunic", "toga", "toga-praetexta", "magistrate-toga", "stola-palla", "worker-cloak", "vigiles-kit",
+  // Classical Greek dress: chiton, citizen himation, archon himation with wreath, dikastes cloak, Doric peplos,
+  // artisan exomis, and the Scythian public archers' patterned tunic and trousers.
+  "chiton", "himation", "archon-himation", "dikastes-cloak", "peplos", "exomis", "scythian-archer",
 ] as const;
 export type OutfitId = (typeof outfitIds)[number];
 

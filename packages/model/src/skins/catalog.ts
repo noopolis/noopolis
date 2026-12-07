@@ -1,5 +1,6 @@
 // Joins the registry's skin entries with the model's skin rules into the catalog the editor shows.
 import { entryRef, parseRegistryIndex, type SkinEntry } from "../registry/entries.ts";
+import type { HouseType } from "./skin-dressing.ts";
 import { createRendererRegistry, type RendererRegistry, type SkinRule } from "./registry.ts";
 import { defaultSkin, fallbackSkin, skinRules } from "./renderers.ts";
 
@@ -17,6 +18,7 @@ export interface SkinDefinition extends SkinRule {
   furniture: NonNullable<SkinEntry["furniture"]>;
   places: NonNullable<SkinEntry["places"]>;
   characters?: SkinEntry["characters"];
+  houseType?: HouseType | undefined;
 }
 
 export interface SkinCatalog extends RendererRegistry<SkinDefinition> {
@@ -37,6 +39,7 @@ export function createSkinCatalog(entries: readonly SkinEntry[], rules: readonly
       transport: entry.transport, networks: entry.networks, furniture: entry.furniture ?? {},
       places: entry.places ?? {},
       ...(entry.characters && { characters: entry.characters }),
+      ...(entry.look.houseType && { houseType: entry.look.houseType }),
     };
   });
   const missing = rules.filter((rule) => !entries.some((entry) => entry.slug === rule.id));
