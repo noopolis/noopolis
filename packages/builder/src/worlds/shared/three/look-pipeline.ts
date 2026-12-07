@@ -1,0 +1,67 @@
+// Coordinates optional render looks ("current", "detailed", "pixel") inside SceneRenderer.
+// All GPU resources for detailed and pixel looks are allocated lazily on first use, so the default "current" look
+// allocates nothing extra, compiles no extra shaders, and renders directly to the canvas.
+import type { WebGLRenderer } from "three";
+import type { RenderLook } from "../../contract/look.ts";
+import type { AxisView } from "./axis-camera.ts";
+import { DetailedPostPass } from "./detailed-post.ts";
+import { generateDetailedTextures, type DetailedTextures } from "./detailed-textures.ts";
+import { PixelPostPass, type SnappedPixelView } from "./pixel-post.ts";
+
+export interface LookFrameState {
+  readonly look: RenderLook;
+  readonly snapped: SnappedPixelView | null;
+}
+
+export class LookPipeline {
+  private readonly renderer: WebGLRenderer;
+  private textures: DetailedTextures | null = null;
+  private detailed: DetailedPostPass | null = null;
+  private pixel: PixelPostPass | null = null;
+
+  constructor(renderer: WebGLRenderer) {
+    this.renderer = renderer;
+  }
+
+  /** Lazily generates procedural texture arrays only when the detailed look is active. */
+  texturesFor(look: RenderLook): DetailedTextures | null {
+    if (look !== "detailed") return null;
+    this.textures ??= generateDetailedTextures(this.renderer);
+    return this.textures;
+  }
+
+  /** Binds and clears the look's offscreen target (or the default canvas for "current") before scene drawing. */
+  beginScene(look: RenderLook, view: AxisView, ratio: number): LookFrameState {
+    if (look === "detailed") {
+      this.detailed ??= new DetailedPostPass(this.renderer);
+      this.detailed.begin(view.w * ratio, view.h * ratio);
+      return { look, snapped: null };
+    }
+    if (look === "pixel") {
+      this.pixel ??= new PixelPostPass(this.renderer);
+      const snapped = this.pixel.begin(view);
+      return { look, snapped };
+    }
+    this.renderer.setRenderTarget(null);
+    this.renderer.clear();
+    return { look, snapped: null };
+  }
+
+  /** Resolves post-processing onto the canvas after the main 3D scene has rendered. */
+  finishScene(state: LookFrameState, view: AxisView, reach: number, nightGlow: number): void {
+    if (state.look === "detailed") {
+      this.detailed?.finish(view.w, view.h, view.scale, reach, nightGlow);
+    } else if (state.look === "pixel" && state.snapped) {
+      this.pixel?.finish(view, state.snapped, reach);
+    }
+  }
+
+  dispose(): void {
+    this.textures?.dispose();
+    this.detailed?.dispose();
+    this.pixel?.dispose();
+    this.textures = null;
+    this.detailed = null;
+    this.pixel = null;
+  }
+}

@@ -8,8 +8,12 @@ import {
   NoBlending, NotEqualStencilFunc, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, ReplaceStencilOp, SrcAlphaFactor,
   type Texture,
 } from "three";
-import { facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
-import { groundFragmentShader, groundTerrainFragmentShader, groundTerrainVertexShader, groundVertexShader } from "./ground-shader.ts";
+import { facadeDetailedFragmentShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
+import {
+  groundDetailedFragmentShader, groundFragmentShader, groundTerrainDetailedFragmentShader,
+  groundTerrainFragmentShader, groundTerrainVertexShader, groundVertexShader,
+} from "./ground-shader.ts";
+import type { DetailedTextures } from "./detailed-textures.ts";
 import { sceneFragmentShader, sceneInkShader, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
 import { sunVertexChunk } from "./sun-chunks.ts";
 import type { SceneLighting } from "./scene-frame.ts";
@@ -69,6 +73,9 @@ export class SceneMaterials {
     lightMap: { value: null as Texture | null }, lightFrame: { value: [0, 0, 0, 0] }, lightOn: { value: 0 }, lightFloor: { value: 0 },
     lightSources: { value: [0, 0] }, lightAccent: { value: [1, 0.07, 0.16] }, viewAway: { value: [0, -1] }, viewTilt: { value: Math.PI / 4 },
   };
+  private readonly detail = {
+    detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] },
+  };
 
   constructor(sky: SkyUniforms = {}) {
     this.sky = { ...sky, ...this.light };
@@ -76,12 +83,19 @@ export class SceneMaterials {
 
   // Starts a frame: pooled blend materials are handed out again from the first. `away` is the way the view looks,
   // flat on the ground, and `tilt` how far it looks down (radians over the horizon).
-  begin(lighting: SceneLighting, away: readonly [number, number] = [0, -1], tilt = Math.PI / 4): void {
+  begin(lighting: SceneLighting, away: readonly [number, number] = [0, -1], tilt = Math.PI / 4, front?: readonly [number, number, number]): void {
     this.gain.value = [...lighting.gain];
     this.glow.value = lighting.glow;
     this.light.viewAway.value = [...away];
     this.light.viewTilt.value = tilt;
+    if (front) this.detail.viewFront.value = [...front];
     this.usedBlends = 0;
+  }
+
+  // Binds procedural texture arrays for the detailed look, or clears them when unused.
+  detailWith(textures: DetailedTextures | null): void {
+    this.detail.detailAlb.value = textures?.albedo ?? null;
+    this.detail.detailNrm.value = textures?.normal ?? null;
   }
 
   // The night light every lit surface reads after dusk, or none (by day no surface samples it).
@@ -99,10 +113,10 @@ export class SceneMaterials {
 
   // A map's ground: drawn first, the top layer first, each pixel taken by the first surface that reaches it
   // (stencil), whatever its depth, and writing the depth everything after tests against.
-  ground(): RawShaderMaterial {
-    return this.cached("ground", () => new RawShaderMaterial({
-      vertexShader: groundVertexShader, fragmentShader: groundFragmentShader, glslVersion: GLSL3,
-      uniforms: { daylightGain: this.gain, nightGlow: this.glow, ...this.sky },
+  ground(detailed = false): RawShaderMaterial {
+    return this.cached(detailed ? "ground/detailed" : "ground", () => new RawShaderMaterial({
+      vertexShader: groundVertexShader, fragmentShader: detailed ? groundDetailedFragmentShader : groundFragmentShader, glslVersion: GLSL3,
+      uniforms: { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...(detailed ? this.detail : {}) },
       side: DoubleSide, depthFunc: AlwaysDepth, transparent: false, blending: NoBlending,
       stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilRef: 1, stencilZPass: ReplaceStencilOp,
     }));
@@ -110,10 +124,12 @@ export class SceneMaterials {
 
   // Terrain ground for hilly maps: smooth interpolated per-vertex normals and depth testing so hills occlude cleanly,
   // while respecting any ground-cutaway stencil mask (ref 1) stamped ahead of it.
-  groundTerrain(): RawShaderMaterial {
-    return this.cached("ground-terrain", () => new RawShaderMaterial({
-      vertexShader: groundTerrainVertexShader, fragmentShader: groundTerrainFragmentShader, glslVersion: GLSL3,
-      uniforms: { daylightGain: this.gain, nightGlow: this.glow, ...this.sky },
+  groundTerrain(detailed = false): RawShaderMaterial {
+    return this.cached(detailed ? "ground-terrain/detailed" : "ground-terrain", () => new RawShaderMaterial({
+      vertexShader: groundTerrainVertexShader,
+      fragmentShader: detailed ? groundTerrainDetailedFragmentShader : groundTerrainFragmentShader,
+      glslVersion: GLSL3,
+      uniforms: { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...(detailed ? this.detail : {}) },
       side: DoubleSide, depthFunc: LessEqualDepth, depthWrite: true, transparent: false, blending: NoBlending,
       stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilRef: 1,
       stencilFail: KeepStencilOp, stencilZFail: KeepStencilOp, stencilZPass: KeepStencilOp,
@@ -179,12 +195,12 @@ export class SceneMaterials {
 
   // Backdrop walls with their windows drawn by the shader, under the same daylight and night glow: solid, or faint
   // as a ghost.
-  facade(ghost = false): RawShaderMaterial {
-    return this.cached("facade/" + ghost, () => new RawShaderMaterial({
-      vertexShader: facadeVertexShader, fragmentShader: facadeFragmentShader, glslVersion: GLSL3,
+  facade(ghost = false, detailed = false): RawShaderMaterial {
+    return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost, () => new RawShaderMaterial({
+      vertexShader: facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 },
-        facadeMode: this.facadeModeUniform, ...this.sky,
+        facadeMode: this.facadeModeUniform, ...this.sky, ...(detailed ? this.detail : {}),
       },
       side: DoubleSide, depthFunc: LessEqualDepth, transparent: false, ...ghost ? GHOST_BLEND : { blending: NoBlending },
     }));
