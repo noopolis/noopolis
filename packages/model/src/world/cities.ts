@@ -295,6 +295,13 @@ export const cityDefinitionSchema = z.strictObject({
       uses: z.array(z.string().min(1)).min(1),
       frontReach: z.number().positive().optional(),
     })),
+    // Stacked lit screens and billboards on the facades facing the named open spaces (Times Square's plazas) within
+    // `reach` units, from the shopfronts up to `rise` units over the ground floor.
+    screens: z.array(z.strictObject({
+      covers: z.array(z.string().min(1)).min(1),
+      reach: z.number().positive(),
+      rise: z.number().positive(),
+    })).optional(),
     accent: z.tuple([z.number(), z.number(), z.number()]).optional(),
     streetLight: streetLightSchema.optional(),
   }),

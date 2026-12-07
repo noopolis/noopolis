@@ -96,11 +96,11 @@ export function* nightWindowFrontsInSteps(map: CityMap): WorkSteps<Map<number, S
 const SEG_CELL = 10;
 const segKey = (cx: number, cz: number): number => (cx + 4096) * 8192 + cz + 4096;
 
-// The edges of buildings of `uses` that front `segments`, added to `fronts`.
-function* frontsOf(
+/** The edges of buildings of `uses` (any use when left out) that front `segments`, added to `fronts`. */
+export function* frontsOf(
   map: CityMap,
   segments: readonly Segment[],
-  uses: ReadonlySet<string>,
+  uses: ReadonlySet<string> | undefined,
   fronts: Map<number, Set<number>>,
   frontReach = FRONT_REACH,
 ): WorkSteps<void> {
@@ -129,7 +129,7 @@ function* frontsOf(
   yield;
   for (const [index, building] of map.buildings.entries()) {
     if (index % 500 === 499) yield;
-    if (!uses.has(building.use) || building.outline || building.hidden || !near(building)) continue;
+    if ((uses && !uses.has(building.use)) || building.outline || building.hidden || !near(building)) continue;
     const ring = building.rings[0] ?? [];
     const [bl, br, bn, bf] = building.box;
     close.length = 0;
