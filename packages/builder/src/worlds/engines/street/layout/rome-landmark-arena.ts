@@ -1,8 +1,8 @@
 // Imperial Rome (AD 320) spectacle landmarks: Flavian Amphitheatre (Colosseum), Circus Maximus, and Theatre of Marcellus.
 // Every exterior is aligned to its mapped footprint via orientedBox and built to published metric dimensions.
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import { band, cap, edgesOf, facing, lathe, onEdge, opening, pilaster, prism, walls } from "./amsterdam-landmark-kit.ts";
+import { band, cap, edgesOf, facing, lathe, opening, pilaster, prism, walls } from "./amsterdam-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { ROME_MARBLE_LOOK, ROME_TRAVERTINE_LOOK } from "./skin-rome-landmarks.ts";

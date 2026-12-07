@@ -153,7 +153,9 @@ export function createStreetRouter(city: RouterCity): StreetRoute {
     }
     const arrive = from(network.walk, b.walk);
     const transit = network.stops[mode];
-    const graph = mode === "rail" ? network.track : mode === "boat" ? network.river : mode === "cycle" && network.bike ? network.bike : network.road;
+    const graph = mode === "rail" ? network.track : mode === "boat" ? network.river
+      : (mode === "cycle" || ((mode === "cart" || mode === "mount") && !network.road.edges.length)) && network.bike ? network.bike
+      : network.road;
     const nearest = (routes: StreetPaths, choices: StreetStop[]): Candidate[] =>
       choices
         .map((s) => ({ ...s, access: routes.distance(s.ride) }))

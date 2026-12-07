@@ -63,7 +63,7 @@ const CIRCUS_MAXIMUS: MapLandmark = {
 };
 
 const CURIA_JULIA: MapLandmark = {
-  draw: drawCuriaJulia, top: CURIA_TOP,
+  draw: drawCuriaJulia, top: CURIA_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
@@ -78,7 +78,7 @@ const CURIA_JULIA: MapLandmark = {
 };
 
 const BASILICA_JULIA: MapLandmark = {
-  draw: drawBasilicaJulia, top: BASILICA_JULIA_TOP,
+  draw: drawBasilicaJulia, top: BASILICA_JULIA_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
@@ -93,7 +93,7 @@ const BASILICA_JULIA: MapLandmark = {
 };
 
 const BASILICA_AEMILIA: MapLandmark = {
-  draw: drawBasilicaAemilia, top: BASILICA_AEMILIA_TOP,
+  draw: drawBasilicaAemilia, top: BASILICA_AEMILIA_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
@@ -107,7 +107,7 @@ const BASILICA_AEMILIA: MapLandmark = {
 };
 
 const BASILICA_MAXENTIUS: MapLandmark = {
-  draw: drawBasilicaMaxentius, top: BASILICA_MAXENTIUS_TOP,
+  draw: drawBasilicaMaxentius, top: BASILICA_MAXENTIUS_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
@@ -122,7 +122,7 @@ const BASILICA_MAXENTIUS: MapLandmark = {
 };
 
 const TABULARIUM: MapLandmark = {
-  draw: drawTabularium, top: TABULARIUM_TOP,
+  draw: drawTabularium, top: TABULARIUM_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
@@ -139,7 +139,7 @@ const TABULARIUM: MapLandmark = {
 };
 
 const TEMPLE_SATURN: MapLandmark = {
-  draw: drawTempleSaturn, top: TEMPLE_SATURN_TOP,
+  draw: drawTempleSaturn, top: TEMPLE_SATURN_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
@@ -153,7 +153,7 @@ const TEMPLE_SATURN: MapLandmark = {
 };
 
 const TEMPLE_JUPITER: MapLandmark = {
-  draw: drawTempleJupiter, top: TEMPLE_JUPITER_TOP,
+  draw: drawTempleJupiter, top: TEMPLE_JUPITER_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
@@ -167,7 +167,7 @@ const TEMPLE_JUPITER: MapLandmark = {
 };
 
 const TEMPLE_MARS_ULTOR: MapLandmark = {
-  draw: drawTempleMarsUltor, top: TEMPLE_MARS_TOP,
+  draw: drawTempleMarsUltor, top: TEMPLE_MARS_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
@@ -181,7 +181,7 @@ const TEMPLE_MARS_ULTOR: MapLandmark = {
 };
 
 const TEMPLE_VENUS_ROMA: MapLandmark = {
-  draw: drawTempleVenusRoma, top: TEMPLE_VENUS_ROMA_TOP,
+  draw: drawTempleVenusRoma, top: TEMPLE_VENUS_ROMA_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
@@ -195,7 +195,7 @@ const TEMPLE_VENUS_ROMA: MapLandmark = {
 };
 
 const BASILICA_ULPIA: MapLandmark = {
-  draw: drawBasilicaUlpia, top: BASILICA_ULPIA_TOP,
+  draw: drawBasilicaUlpia, top: BASILICA_ULPIA_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
@@ -210,7 +210,7 @@ const BASILICA_ULPIA: MapLandmark = {
 };
 
 const PALATINE_PALACE: MapLandmark = {
-  draw: drawPalatinePalace, top: PALATINE_TOP,
+  draw: drawPalatinePalace, top: PALATINE_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
@@ -228,7 +228,7 @@ const PALATINE_PALACE: MapLandmark = {
 };
 
 const BATHS_OF_TRAJAN: MapLandmark = {
-  draw: drawBathsOfTrajan, top: BATHS_TRAJAN_TOP,
+  draw: drawBathsOfTrajan, top: BATHS_TRAJAN_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {

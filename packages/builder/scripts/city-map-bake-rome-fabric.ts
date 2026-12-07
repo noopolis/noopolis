@@ -132,24 +132,25 @@ export function buildUrbanFabric(
         const bearing = zone.bearingDeg + (rand() - 0.5) * 6;
         let rings: P[][], use: RawBuilding["use"], heightM: number, name: string | undefined;
         if (zone.kind === "domus" && rand() < 0.72) {
-          const wM = 20 + rand() * 8, dM = 18 + rand() * 7;
-          rings = courtyardRings(cx, cz, wM, dM, 4.4 + rand() * 1.2, bearing);
+          const wM = 23 + rand() * 6, dM = 20 + rand() * 5;
+          rings = rand() < 0.45 && wM >= 25 && dM >= 22
+            ? courtyardRings(cx, cz, wM, dM, 6.8 + rand() * 0.8, bearing)
+            : [rectRing(cx, cz, wM, dM, bearing)];
           use = "house";
-          heightM = 7.2 + rand() * 3.4;
+          heightM = 12.6 + rand() * 1.2;
           name = domusSeq <= 6 ? undefined : undefined;
           domusSeq++;
         } else if (zone.kind === "horrea") {
           const wM = 20 + rand() * 6, dM = 16 + rand() * 5;
           rings = [rectRing(cx, cz, wM, dM, bearing)];
           use = "works";
-          heightM = 10 + rand() * 3.5;
+          heightM = 12.5 + rand() * 3.0;
         } else {
-          const wM = 15 + rand() * 7, dM = 13 + rand() * 5.5;
-          const withLightwell = wM > 19 && dM > 16 && rand() < 0.32;
-          rings = withLightwell ? courtyardRings(cx, cz, wM, dM, 4.6, bearing) : [rectRing(cx, cz, wM, dM, bearing)];
+          const wM = 16 + rand() * 6, dM = 14 + rand() * 5;
+          rings = [rectRing(cx, cz, wM, dM, bearing)];
           use = rand() < 0.24 ? "shop" : "house";
-          // Roman building codes (Augustus 20m / Trajan 18m max): 3 to 5 storeys (11 to 17.5 m).
-          heightM = 11.2 + rand() * 6.3;
+          // Roman building codes (Augustus 20m / Trajan 18m max): 3 to 5 storeys (13 to 17.8 m).
+          heightM = 13.0 + rand() * 4.8;
           insulaSeq++;
         }
         const outer = rings[0]!;

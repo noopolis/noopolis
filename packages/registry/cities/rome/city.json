@@ -71,7 +71,7 @@
     {
       "id": "roman-domus",
       "program": "domus",
-      "when": { "minArea": 360, "maxHeight": 11.5 },
+      "when": { "minArea": 360, "maxHeight": 13.9 },
       "what": "A senatorial Roman domus: columned atrium, tablinum reception hall, triclinium and household cubicula"
     },
     {

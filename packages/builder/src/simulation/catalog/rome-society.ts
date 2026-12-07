@@ -3,7 +3,7 @@
 // Municipalis banning daytime supply carts), Moltnet local rooms, and authentic hour-by-hour Roman daily routines
 // (dawn salutatio, morning Forum courts/markets/fountain water runs, afternoon thermae, evening cena, nightfall).
 import { applyBlueprint, minuteOf, teamFields } from "@noopolis/model";
-import type { OutdoorPlace, Person, Relation, Society, Team, Trip } from "@noopolis/model";
+import type { OutdoorPlace, Person, Society, Team, Trip } from "@noopolis/model";
 import { romeDistricts, romePlace, romePlaces, type RomePlace } from "./rome-places.ts";
 import {
   romeExtendedFamilies, romeHouseholds, romeInterests, type RomanHousehold, type RomanResident,
@@ -158,7 +158,7 @@ function buildPerson(home: RomanHousehold, r: RomanResident, index: number): Per
 export function romeSociety(): Society {
   const s: Society = {
     id: "roman-empire", name: "Imperial Rome (AD 320)", projectType: "society", description: "",
-    liveSession: { speed: 60 },
+    liveSession: { speed: 60, startMinute: 450 },
     liveWeather: { mode: "climate", preset: "rome" },
     teams: [], people: [], relations: [], outdoorPlaces: [],
     polities: [{ id: polityId, name: "Senatus Populusque Romanus" }],
