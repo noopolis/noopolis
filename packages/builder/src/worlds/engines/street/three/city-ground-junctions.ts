@@ -151,7 +151,8 @@ function drawCoreFill(sink: GroundSink, at: Point2, arms: readonly JunctionArm[]
     if (!arms[i]!.profile.drivable) continue;
     fill(own(i));
     if (!b.profile.drivable) continue;
-    fill([left, ...(corner ? (corner.fillet ? filletArc(corner.fillet, FILLET_STEPS) : [corner.corner]) : []), mouth((i + 1) % n)[0]]);
+    const right = mouth((i + 1) % n)[0];
+    fill([left, ...(corner ? (corner.fillet ? filletArc(corner.fillet, FILLET_STEPS) : [corner.corner]) : kerbsMeet(at, left, arms[i]!, right, b)), right]);
   }
   // An arm trimmed back past its mouth: from the mouth out to where its ribbon starts, in its own surface.
   arms.forEach(({ heading: [hx, hz], effectiveHalf: half, setback, profile, layer, look, angle }, i) => {
@@ -246,4 +247,17 @@ export function drawSmoothJunctions(
       }
     }
   }
+}
+
+// Where two streets meet almost straight on (too shallow a bend for a corner of their own), the point their kerb lines
+// cross on the inside of the bend, so the road between their mouths keeps inside both kerbs rather than cutting
+// straight across past them; none on the outside of the bend, where the kerbs part.
+// (Only beside the middle: two kerbs a width step apart can cross far behind it.)
+function kerbsMeet(at: Point2, left: Point2, a: JunctionArm, right: Point2, b: JunctionArm): Point2[] {
+  const [ax, az] = a.heading, [bx, bz] = b.heading, det = ax * bz - az * bx;
+  if (det <= 1e-6) return [];
+  const rx = right[0] - left[0], rz = right[1] - left[1], ta = (rx * bz - rz * bx) / det, tb = (rx * az - rz * ax) / det;
+  const meet: Point2 = [left[0] + ax * ta, left[1] + az * ta];
+  const near = Math.hypot(meet[0] - at[0], meet[1] - at[1]) <= 1.5 * Math.max(a.effectiveHalf, b.effectiveHalf);
+  return ta < 0 && tb < 0 && near ? [meet] : [];
 }
