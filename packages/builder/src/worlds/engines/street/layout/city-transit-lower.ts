@@ -88,6 +88,20 @@ function nearestWalkNode(
   return best;
 }
 
+const loopTicks = (stops: readonly LowerServiceStop[]): number => stops.reduce((sum, stop) => sum + stop.dwell_ticks + stop.travel_ticks, 0);
+
+/** The stop a vehicle reaches `ticks` after leaving stop `first`, so a fleet starts evenly spaced in time. */
+function stopAfterTicks(stops: readonly LowerServiceStop[], first: number, ticks: number): number {
+  let idx = first, elapsed = 0;
+  for (let n = 0; n < stops.length; n++) {
+    const stop = stops[idx]!, leg = stop.dwell_ticks + stop.travel_ticks;
+    if (elapsed + leg / 2 > ticks) break;
+    elapsed += leg;
+    idx = (idx + 1) % stops.length;
+  }
+  return idx;
+}
+
 interface BuiltLine {
   line: ResolvedTransitLine;
   serviceId: string;
@@ -224,9 +238,10 @@ export function installCityTransitLines(
     stitchCircuitPaths(circuit.map((entry) => entry.path));
 
     const runningTicks = circuit.reduce((sum, s) => sum + s.dwellTicks + s.travelTicks, 0);
+    // The fleet runs the line at its declared peak headway: the planner's timetable is the bodies
+    // themselves, so a short fleet would stretch every wait on long surface lines.
     const headwayTicks = Math.max(12, Math.round((line.headway.peak * 60) / tickSeconds));
-    const maxFleet = k >= 7 || (k >= 3 && line.headway.peak <= 5 && runningTicks >= headwayTicks * 4) ? 2 : 1;
-    const targetFleet = Math.max(1, Math.min(maxFleet, Math.round(runningTicks / headwayTicks) || 1));
+    const targetFleet = Math.max(1, Math.min(circuit.length, Math.round(runningTicks / headwayTicks) || 1));
     const targetLoop = targetFleet * headwayTicks;
     if (targetLoop > runningTicks) {
       const layover = Math.min(Math.round((targetLoop - runningTicks) / 2), Math.round(headwayTicks * 0.55));
@@ -306,9 +321,8 @@ export function installCityTransitLines(
       const radius = Math.hypot((item.bodySize[0] ?? 1) / 2, (item.bodySize[2] ?? 1) / 2);
       const edgeSet = new Set(session.transitEdgeStops?.[item.serviceId] ?? []);
       const realOffset = item.stops.findIndex((s) => !edgeSet.has(s.id));
-      const preferred = realOffset >= 0 && round === 0
-        ? (realOffset + item.stagger) % item.stops.length
-        : (Math.floor((round * item.stops.length) / item.targetFleet) + item.stagger) % item.stops.length;
+      const first = Math.max(0, realOffset);
+      const preferred = (stopAfterTicks(item.stops, first, (round * loopTicks(item.stops)) / item.targetFleet) + item.stagger) % item.stops.length;
       for (let offset = 0; offset < item.stops.length; offset++) {
         const stop = item.stops[(preferred + offset) % item.stops.length]!;
         const at = stop.path[0]!.slice(1);
