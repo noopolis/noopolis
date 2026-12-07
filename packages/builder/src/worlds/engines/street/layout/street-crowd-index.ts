@@ -74,12 +74,12 @@ interface ChainEdge {
 
 /** Lateral half-width (scene units) available to walkers on a given walk surface. */
 export function crowdHalfWidth(surface: string | undefined): number {
-  if (surface === "pavement") return 0.85;
-  if (surface === "park-path" || surface === "courtyard") return 0.55;
-  if (surface === "shared-street") return 0.36;
-  if (surface === "bridge") return 0.05;
-  if (surface === "sidewalk") return 0.14;
-  return 0.12;
+  if (surface === "pavement") return 3.2;
+  if (surface === "park-path" || surface === "courtyard") return 1.4;
+  if (surface === "shared-street") return 1.1;
+  if (surface === "bridge") return 0.45;
+  if (surface === "sidewalk") return 1.8;
+  return 0.7;
 }
 
 /**

@@ -122,7 +122,6 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
     const tourBands = bands.filter((b) => b.kind === "tour" && b.weight > 0);
     const smallBands = bands.filter((b) => b.kind !== "tour" && b.weight > 0);
     const baseSpeed = 1.15 * residentScale;
-    const lateralRange = 0.85 * residentScale;
 
     let tourBudget = 0;
     if (tourBands.length && unrecorded >= 60) {
@@ -177,11 +176,13 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
       const count = Math.min(whole + (rand() < frac ? 1 : 0), maxTotal - placed);
       if (count <= 0) continue;
       const len = poly.length;
+      const gap = Math.max(0.65, 0.75 * residentScale);
+      const lanes = Math.max(1, Math.floor((poly.halfWidth * 2) / gap));
+      const laneGap = (poly.halfWidth * 2) / lanes;
       for (let i = 0; i < count; ) {
         const phase = rand();
         const dir = rand() < 0.5 ? 1 : -1;
         const speed = baseSpeed * (0.85 + rand() * 0.30);
-        const lateral = (rand() - 0.5) * Math.min(lateralRange, poly.halfWidth * 1.6);
         const group = groups[Math.floor(rand() * groupCount)] ?? "coral";
         let chosen: CrowdGroupBand | undefined;
         let roll = rand();
@@ -196,9 +197,26 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
         for (let m = 0; m < cluster; m++) {
           const id = `crowd.${poly.index}.${i + m}`;
           const [along, side] = cluster > 1 ? groupFormationOffset(m, cluster, false, id) : [0, 0];
-          const dist = ((phase * len + dir * (travel + along * residentScale)) % len + len) % len;
-          const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, lateral + side * residentScale * dir));
-          const [x, y, z, heading] = samplePolyline(poly, dist, dir, lat);
+          const slot = Math.floor(phase * Math.max(1, len / gap)) + i;
+          const dist = ((slot * gap + dir * (travel + along * residentScale)) % len + len) % len;
+          const lane = slot % lanes;
+          const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, -poly.halfWidth + laneGap * (lane + 0.5) + side * residentScale * dir));
+          const [cx, y, cz, heading] = samplePolyline(poly, dist, dir, 0);
+          const area = index.outdoorPlaces.find((a) => Math.abs(cx - a.x) <= a.halfW && Math.abs(cz - a.z) <= a.halfD);
+          let x = cx;
+          let z = cz;
+          if (area) {
+            const cols = Math.max(2, Math.floor((area.halfW * 2) / gap));
+            const rows = Math.max(2, Math.floor((area.halfD * 2) / gap));
+            const col = (slot + lane) % cols;
+            const row = (Math.floor(slot / cols) + Math.floor(travel / gap)) % rows;
+            x = area.x - area.halfW + (col + 0.5) * ((area.halfW * 2) / cols);
+            z = area.z - area.halfD + (row + 0.5) * ((area.halfD * 2) / rows);
+          } else {
+            const shifted = samplePolyline(poly, dist, dir, lat);
+            x = shifted[0];
+            z = shifted[2];
+          }
           if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
             const isChild = chosen?.kind === "family" && cluster >= 3 && m >= 2;
             emit(x, y, z, heading, travel, group, id, true, cluster, false, isChild);
