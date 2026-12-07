@@ -15,6 +15,7 @@ import {
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
 } from "../layout/street-crowd-placement.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
+import { squareOccupants } from "../layout/street-square-life.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -139,6 +140,12 @@ function roadDotGroup(mode: string | undefined, id: string): GroupColorKey {
 
 const MAX_VEHICLE_DOTS = 24;
 
+function hashId(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
 export function createStreetWalkers(city: StreetScene, project: Society): StreetWalkers {
   const namedGroups = projectWalkerGroups(project);
   const { seed, groupCycle, groupBands } = populationVisuals(project);
@@ -171,11 +178,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
     return crowdIndex;
   };
 
-  const hasOutdoorCrowd = (crowd: CrowdSnapshot, openArea: CrowdPlaceArea | undefined): boolean => {
-    if (openArea && (crowd.at[openArea.id] ?? 0) > 0) return true;
-    for (const area of outdoor) if ((crowd.at[area.id] ?? 0) > 0) return true;
-    return false;
-  };
+  const outdoorIds = new Set(outdoor.map(area => area.id));
 
   return {
     prepare({ camera, walkers, vehicles, crowd, recordedCohortMoving, renderTick, overlay, selectedId }) {
@@ -206,6 +209,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         groupSize = 1,
         guide = false,
         child = false,
+        activity?: string,
       ): void => {
         const perspective = camera.perspective && camera.project([x, y, z]);
         const screenX = perspective?.x ?? ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
@@ -234,6 +238,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
               stride,
               ...(child && { child: true }),
               ...(guide && { guide: true }),
+              ...(activity && { activity }),
               ...(robotAlpha < 1 && { alpha: robotAlpha }),
             });
           }
@@ -245,7 +250,21 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         ? (x: number, z: number) => nearestWalkCorridor(getCrowdIndex(true), x, z)
         : undefined;
       const formedWalkers = applyGroupFormations(walkers, scale, corridorLookup);
+      // Whoever stays on an open square joins its gatherings, named people and counted crowd alike.
+      const staying = new Map<string, StreetPose>();
       for (const pose of formedWalkers) {
+        if (!pose.moving && !pose.inside && typeof pose["siteId"] === "string" && outdoorIds.has(pose["siteId"])) staying.set(pose.id, pose);
+      }
+      const squareBounds = visibleGroundBounds(camera, outdoor[0]?.y ?? 0.33, 12);
+      squareOccupants(outdoor, staying.values(), crowd?.at, seed, renderTick, scale, squareBounds, (square, existing) => {
+        const group = existing ? walkerGroupColor(square.id, namedGroups) : (groupCycle[hashId(square.id) % groupCycle.length] ?? "blue");
+        const pose = existing && { ...existing, at: [square.x, square.y, square.z], heading: square.heading, moving: square.moving,
+          stride: square.stride, step: undefined, activity: square.activity };
+        pushWalker(square.x, square.y, square.z, square.heading, square.stride, group, square.id, !square.id.includes("."), square.moving, pose,
+          square.groupSize, false, false, square.activity);
+      });
+      for (const pose of formedWalkers) {
+        if (staying.has(pose.id)) continue;
         const at = pose.at;
         if (!at || at.length < 3) continue;
         const x = at[0]!, y = at[1]!, z = at[2]!;
@@ -325,7 +344,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         : 0;
       const walkCrowd = crowd ? { ...crowd, travelling: Math.max(0, crowd.travelling - drivingCrowd) } : undefined;
       const needStreets = Boolean(walkCrowd && walkCrowd.travelling > recordedCohortMoving);
-      if (walkCrowd && (needStreets || hasOutdoorCrowd(walkCrowd, openArea))) {
+      if (walkCrowd && (needStreets || (openArea && !outdoorIds.has(openArea.id) && (walkCrowd.at[openArea.id] ?? 0) > 0))) {
         const idx = getCrowdIndex(needStreets);
         const groundY = idx.polylines[0]?.points[1] ?? openArea?.y ?? 0.33;
         const bounds = visibleGroundBounds(camera, groundY, 12);
