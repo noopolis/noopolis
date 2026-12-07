@@ -36,6 +36,8 @@ export interface StopNameRule {
 export interface CityTransitBakeOptions {
   /** Per-city stop-name cleanup rules applied in order before generic whitespace trimming. */
   stopNameRules?: readonly StopNameRule[];
+  /** Per-city rules applied before deduplicating consecutive stops and grouping station hubs. */
+  stopKeyRules?: readonly StopNameRule[];
   /** Extra case-insensitive RegExp patterns for local platform/track labels that are not stop names. */
   ignoreStopPatterns?: readonly string[];
   /** Strip a trailing " Station" suffix when OSM English translations append it to station names. */

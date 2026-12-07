@@ -21,8 +21,13 @@ export const slug = (text: string): string => text
   .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").toLowerCase()
   .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-export const baseStopKey = (name: string): string =>
-  slug(name.replace(/^(s\+u|s|u)\s+/i, "").replace(/\/.*$/, ""));
+export function baseStopKey(name: string, options: CityTransitBakeOptions = {}): string {
+  let key = name;
+  for (const rule of options.stopKeyRules ?? []) {
+    key = key.replace(new RegExp(rule.pattern, rule.flags ?? "i"), rule.replace ?? "");
+  }
+  return slug(key.replace(/\/.*$/, ""));
+}
 
 export function cleanStopName(rawName: string, options: CityTransitBakeOptions = {}): string {
   let cleaned = rawName.replace(/\s*[\u2013\u2014]\s*/g, " - ");
@@ -96,6 +101,7 @@ function nearestStopEntrance(stopAt: P, stopName: string, entrances: readonly Os
 function matchHubEntrances(
   lines: readonly BakedTransitLine[],
   osmEntrances: readonly OsmSubwayEntrance[],
+  options: CityTransitBakeOptions,
 ): BakedTransitEntrance[] {
   if (!osmEntrances.length) return [];
   interface HubSeed { key: string; name: string; mode: "subway" | "train"; sumX: number; sumZ: number; count: number; lines: Set<string> }
@@ -105,7 +111,7 @@ function matchHubEntrances(
     for (const stop of line.stops) {
       const isUndergroundStop = Boolean(line.underground) || (line.layers ? stopLayerAt(line, stop.at) < 0 : false);
       if (!isUndergroundStop) continue;
-      const key = baseStopKey(stop.name) || stop.id;
+      const key = baseStopKey(stop.name, options) || stop.id;
       const sx = stop.at[0] ?? 0, sz = stop.at[1] ?? 0;
       const match = hubs.find((h) => h.key === key && Math.hypot(h.sumX / h.count - sx, h.sumZ / h.count - sz) <= 110);
       if (match) {
@@ -241,8 +247,8 @@ export function bakeCityTransit({
       const prev = current.at(-1);
       const prevSlug = prev ? slug(prev.name) : "";
       const curSlug = slug(cleaned);
-      const prevBase = prev ? baseStopKey(prev.name) : "";
-      const curBase = baseStopKey(cleaned);
+      const prevBase = prev ? baseStopKey(prev.name, options) : "";
+      const curBase = baseStopKey(cleaned, options);
       const sameAsPrev = !!prev && ((!!prevSlug && prevSlug === curSlug) || (!!prevBase && prevBase === curBase));
       if (!within(at)) {
         if (!sameAsPrev && shouldFlushOffOutline(at, spec, outline, options)) flush();
@@ -306,7 +312,7 @@ export function bakeCityTransit({
   }
 
   const lines = timetables.map(bakeLine).filter((line): line is BakedTransitLine => line !== null);
-  const entrances = entranceMode === "hub" ? matchHubEntrances(lines, subwayEntrances) : [];
+  const entrances = entranceMode === "hub" ? matchHubEntrances(lines, subwayEntrances, options) : [];
   return {
     version: CITY_TRANSIT_VERSION,
     attribution: MAP_ATTRIBUTION,
