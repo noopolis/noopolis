@@ -100,12 +100,13 @@ function nearestNode(nodes: readonly number[][], candidates: readonly number[], 
   return best;
 }
 
-function addLink(links: unknown[][], linked: Set<string>, from: number, to: number, options: { classes: string[]; lanes?: number }): void {
+function addLink(links: unknown[][], linked: Set<string>, from: number, to: number, options: { classes: string[]; lanes?: number }, section?: string): void {
   if (from === to) return;
   const k = `${from}>${to}`;
   if (linked.has(k)) return;
   linked.add(k);
-  links.push([from, to, options]);
+  // Cars ride a road section. A class object alone is not a walk link and is not a road section.
+  links.push(section ? [from, to, section, options] : [from, to, options]);
 }
 
 // Tags only walk links incident to `boundaryNodes` (home_curb nodes) plus crossing links so cars/vans/taxis
@@ -199,7 +200,8 @@ export function installCityRoadTraffic(
   const roadEnd = nav.nodes.length;
   for (const link of plan.links) {
     const opts = { classes: [...link.classes], ...(link.lanes > 1 ? { lanes: link.lanes } : {}) };
-    addLink(nav.links, linked, roadOffset + link.from, roadOffset + link.to, opts);
+    const roadSection = link.classes.includes("r") ? "road/" + (link.section || "street") : undefined;
+    addLink(nav.links, linked, roadOffset + link.from, roadOffset + link.to, opts, roadSection);
   }
 
   // 3. Bridge unsignalised OSM pedestrian crossings through shared road nodes (cars yield to pedestrians via yield_priority).
@@ -385,7 +387,8 @@ export function installCityRoadTraffic(
     const classes = Array.isArray(place.classes) ? (place.classes as string[]) : [];
     if (!classes.includes("home_curb")) place.classes = [...classes, "home_curb"];
     homeCurbNodes.add(place.at);
-    addLink(nav.links!, linked, place.at, rNode, { classes: ["r"] }); addLink(nav.links!, linked, rNode, place.at, { classes: ["r"] });
+    addLink(nav.links!, linked, place.at, rNode, { classes: ["r"] }, "road/curb/" + placeId);
+    addLink(nav.links!, linked, rNode, place.at, { classes: ["r"] }, "road/curb/" + placeId);
     return true;
   };
   installTrafficDemand({ cityId: city.id, profile: plan.profile, world, startMinute: session.startMinute, parkingIds, depotIds, rankIds, ensureHomeCurb, gatewayAliases });

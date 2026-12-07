@@ -85,10 +85,21 @@ export const knownCorridorClass = (id: string | null | undefined): boolean => !!
  * The corridor classes a navigation graph uses, in registry order. A walk section ("walk/<scope>/<surface>/...")
  * names its class in one of its parts; any other section is a road section.
  */
+function linkMovementClasses(link: readonly unknown[]): readonly string[] {
+  for (const part of link.slice(2)) {
+    if (!part || typeof part !== "object") continue;
+    const classes = (part as { classes?: unknown }).classes;
+    if (Array.isArray(classes)) return classes.filter((id): id is string => typeof id === "string");
+  }
+  return [];
+}
+
 export function navigationCorridorClasses(navigation: SimNavigation | undefined, registry: CorridorRegistry = corridorRegistry): string[] {
   const found = new Set<string>();
   for (const link of navigation?.links ?? []) {
     const section = link[2];
+    // A car link is a road even when the graph stores it as class "r" instead of a "road/..." section.
+    if (linkMovementClasses(link).includes("r")) found.add("road");
     if (typeof section !== "string") continue;
     const parts = section.split("/");
     if (parts[0] !== "walk") found.add("road");
