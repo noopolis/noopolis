@@ -9,8 +9,9 @@ import { simpleSleepingRobot } from "./robot-body-sleep.ts";
 import { drawTourGuideFlag, finishTintedMesh, instanceEnamel } from "./robot-body-geometry.ts";
 import { robotEnamel, robotHardware, type RobotHardware } from "../layout/robot-hardware.ts";
 import type { RoadVehicleStyle, TransportKindId, VehicleModel } from "@noopolis/model";
-import { chrome, cream, glass, horse, plank, profile, strip, timber, tyres, wheel, type Pair } from "./vehicle-parts.ts";
+import { chrome, cream, glass, horse, plank, profile, timber, tyres, wheel, type Pair } from "./vehicle-parts.ts";
 import { carriage, oxWagon } from "./period-vehicles.ts";
+import { boat, ferry } from "./boat-models.ts";
 import { atBus, atMinibus, sirioTram } from "./florence-vehicles.ts";
 import { doubleDeckerBus, sbahnCar, yellowTram } from "./berlin-vehicles.ts";
 import { largeProfileMetro, smallProfileMetro } from "./metro-vehicles.ts";
@@ -123,7 +124,7 @@ const saddles: Partial<Record<DrawnModel, Pair>> = { bicycle: [-.13, .658], cart
 const kinds: Readonly<Record<TrafficMode, TransportKindId>> = { walk: "walk", drive: "car", van: "car", taxi: "car", signal: "car", cycle: "bicycle",
   bus: "bus", rail: "train", train: "train", tram: "tram", subway: "subway", ferry: "ferry", horse: "horse", cart: "cart", boat: "boat" };
 const native: Readonly<Record<TrafficMode, DrawnModel>> = { walk: "robot", drive: "car", van: "van", taxi: "taxi", signal: "signal-green",
-  cycle: "bicycle", bus: "bus", rail: "train", train: "train", tram: "tram", subway: "train", ferry: "boat", horse: "horse", cart: "cart", boat: "boat" };
+  cycle: "bicycle", bus: "bus", rail: "train", train: "train", tram: "tram", subway: "train", ferry: "ferry", horse: "horse", cart: "cart", boat: "boat" };
 
 /** The model a mode is drawn as: the skin's choice for its kind, else its own (a Roman layout's boats sail). */
 export function drawnModel(mode: TrafficMode, architecture: string, vehicles: VehicleModels = {}): DrawnModel {
@@ -245,24 +246,10 @@ function cart(m: MeshSink, style: Style): void {
   if (!style.parked && !style.bare) robot(m, style, -.36, .60, true);
 }
 
-function boat(m: MeshSink, roman: boolean): void {
-  const bottom: Point[] = [[-1.51, -.12, -.31], [.78, -.12, -.38], [1.61, -.12, 0], [.78, -.12, .38], [-1.51, -.12, .31]];
-  const deck = bottom.map(([x = 0, , z = 0]): Point => [x * 1.12, .23, z * 1.58]);
-  for (let i = 0; i < deck.length; i++) strip(m, bottom, deck, i, (i + 1) % deck.length, roman ? "#a77a4f" : "#4c7175", .86);
-  m.face(deck, "#d3ae7e");
-  if (roman) {
-    m.box(.07, .24, 0, .075, 1.72, .07, "#866547");
-    m.face([[-.75, 1.69, -.034], [.14, 1.89, -.034], [.44, .74, .13], [-.61, .71, .10]], "#eadcbb");
-  } else {
-    m.box(-.46, .23, 0, 1.40, .43, .75, glass);
-    m.box(-.46, .66, 0, 1.59, .12, .86, cream);
-  }
-}
-
 const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> = { car, van: (m, s) => { cityVan(m, s.roadVehicles, s.braking); },
   taxi: (m, s) => { cityTaxi(m, s.roadVehicles, s.braking); }, "signal-green": (m) => { trafficSignalPost(m, "green"); },
   "signal-amber": (m) => { trafficSignalPost(m, "amber"); }, "signal-red": (m) => { trafficSignalPost(m, "red"); },
-  bus, tram: railcar, train: railcar, bicycle: cycle, robot, cart, boat: (m) => { boat(m, false); }, sailboat: (m) => { boat(m, true); }, carriage,
+  bus, tram: railcar, train: railcar, bicycle: cycle, robot, cart, boat: (m) => { boat(m, false); }, sailboat: (m) => { boat(m, true); }, carriage, ferry,
   "at-bus": (m) => { atBus(m); }, "at-minibus": (m) => { atMinibus(m); }, "sirio-tram": (m) => { sirioTram(m); },
   "ox-wagon": (m, { mode }) => { oxWagon(m, mode === "train" || mode === "rail"); },
   "double-decker-bus": (m) => { doubleDeckerBus(m); }, "yellow-tram": (m) => { yellowTram(m); },

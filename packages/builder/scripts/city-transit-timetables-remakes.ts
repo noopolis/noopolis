@@ -105,20 +105,21 @@ export const AMSTERDAM_NDSM_TIMETABLES: readonly CityLineTimetable[] = [
   {
     osmRoutes: ["ferry"], ref: "F4", id: "ferry-f4", name: "GVB Ferry F4 Centraal-NDSM", mode: "ferry",
     colour: "#005CA9", operator: "GVB",
+    // Every 15 minutes by day and 30 at night; GVB sails the crossing in about 14 minutes, so 11 km/h on the course.
     headway: { peak: 15, offPeak: 15, night: 30 }, dwellSeconds: 30, hours: { from: "06:30", to: "01:30" },
-    speedKmh: 16, capacity: 250, vehicleModel: "boat",
+    speedKmh: 11, capacity: 250, vehicleModel: "ferry",
   },
   {
     osmRoutes: ["ferry"], ref: "F7", id: "ferry-f7", name: "GVB Ferry F7 Pontsteiger-NDSM", mode: "ferry",
     colour: "#005CA9", operator: "GVB",
     headway: { peak: 20, offPeak: 20 }, dwellSeconds: 30, hours: { from: "06:30", to: "23:30" },
-    speedKmh: 16, capacity: 200, vehicleModel: "boat",
+    speedKmh: 16, capacity: 200, vehicleModel: "ferry",
   },
   {
     osmRoutes: ["ferry"], ref: "F3", id: "ferry-f3", name: "GVB Ferry F3 Buiksloterweg", mode: "ferry",
     colour: "#005CA9", operator: "GVB",
     headway: { peak: 4, offPeak: 6, night: 12 }, dwellSeconds: 25, hours: { from: "00:00", to: "23:59" },
-    speedKmh: 15, capacity: 250, vehicleModel: "boat",
+    speedKmh: 15, capacity: 250, vehicleModel: "ferry",
   },
   // GVB Noord buses along Klaprozenweg / NDSM
   {

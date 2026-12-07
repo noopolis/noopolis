@@ -70,9 +70,9 @@
         "from": "06:30",
         "to": "01:30"
       },
-      "speedKmh": 16,
+      "speedKmh": 11,
       "capacity": 250,
-      "vehicleModel": "boat"
+      "vehicleModel": "ferry"
     },
     {
       "id": "ferry-f7",
@@ -139,7 +139,7 @@
       },
       "speedKmh": 16,
       "capacity": 200,
-      "vehicleModel": "boat"
+      "vehicleModel": "ferry"
     },
     {
       "id": "ferry-f3",
@@ -193,7 +193,7 @@
       },
       "speedKmh": 15,
       "capacity": 250,
-      "vehicleModel": "boat"
+      "vehicleModel": "ferry"
     }
   ]
 }

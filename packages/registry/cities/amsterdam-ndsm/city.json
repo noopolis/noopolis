@@ -88,8 +88,8 @@
           "from": "06:30",
           "to": "01:30"
         },
-        "speedKmh": 16,
-        "vehicleModel": "boat",
+        "speedKmh": 11,
+        "vehicleModel": "ferry",
         "capacity": 250
       },
       {
@@ -109,7 +109,7 @@
           "to": "23:30"
         },
         "speedKmh": 16,
-        "vehicleModel": "boat",
+        "vehicleModel": "ferry",
         "capacity": 200
       },
       {
@@ -130,7 +130,7 @@
           "to": "23:59"
         },
         "speedKmh": 15,
-        "vehicleModel": "boat",
+        "vehicleModel": "ferry",
         "capacity": 250
       }
     ]

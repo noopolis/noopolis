@@ -67,6 +67,14 @@ test("the regional train, streetcar and bus have distinct bodies inside their na
   assert.ok(dimensions(train)[0] > dimensions(tram)[0]*1.35);
 });
 
+test("a ferry line sails a harbour ferry the size of a real one, not a canal boat", () => {
+  const [ferry, boat] = trafficInstances([pose("ferry", { id: "f4", driver: "d" }), pose("boat", { id: "b", driver: "d" })]);
+  assert.deepEqual([ferry?.model, boat?.model], ["ferry", "boat"]);
+  const [length = 0, height = 0, beam = 0] = ferry ? dimensions(ferry) : [];
+  // GVB's IJ ferries are about 36 m long and 11 m wide, with the wheelhouse some 8 m over the water: in 2.4 m units.
+  assert.ok(length > 14 && length < 16 && beam > 4 && beam < 5 && height > 4, [length, height, beam].join());
+});
+
 test("a skin's vehicle models keep each mode's pose and fit the line's clearance", () => {
   const vehicles = { car: "cart", bicycle: "horse", bus: "carriage", tram: "ox-wagon", train: "ox-wagon", boat: "sailboat" } as const;
   const modes = ["Car", "Bicycle", "Bus", "Tram", "Train", "Boat", "Walk"];
