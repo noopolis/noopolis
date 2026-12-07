@@ -21,6 +21,7 @@ import {
 import { visibleGroundBounds } from "../../../shared/layout/walker-markers.ts";
 import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
+import { crowdClock } from "../layout/street-walk-pace.ts";
 import type { DotDraw } from "../../../shared/three/scene-frame.ts";
 import type { LiveAgentVitals, NormalizedLiveFrame } from "../../../contract/live-frame.ts";
 import { createSentimentTracker, deriveFrameSentiments, type LiveAgentSentiment } from "../../../contract/live-sentiment.ts";
@@ -347,7 +348,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         crowd: layer.frame?.crowd,
         walkLinks: layer.frame?.walkLinks,
         recordedCohortMoving,
-        renderTick: renderTick * ((layer.frame?.tickSeconds ?? 5) / 5),
+        renderTick: crowdClock(renderTick, layer.frame?.tickSeconds),
         overlay,
         selectedId,
       });
