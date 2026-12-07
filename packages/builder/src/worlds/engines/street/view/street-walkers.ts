@@ -87,7 +87,7 @@ function populationVisuals(project: Society): { seed: string; groupCycle: GroupC
 function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
   const areas: CrowdPlaceArea[] = [];
   for (const building of city.buildings.values()) {
-    if (building.kind !== "park" && building.use !== "stadium") continue;
+    if (building.kind !== "park") continue;
     const y = building.stay?.[1] ?? building.entrance[1] ?? 0.33;
     const halfW = Math.max(2, building.shell.width * 0.42), halfD = Math.max(2, building.shell.depth * 0.42);
     const seats = (city.bleachers ?? []).filter((seat) => Math.abs(seat.x - building.x) <= halfW + 8 && Math.abs(seat.z - building.z) <= halfD + 8);
@@ -262,13 +262,11 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           }
         }
       };
-
       const hasGrouped = walkers.some((w) => w.group && w.moving);
       const corridorLookup = hasGrouped && city.streetPaths?.walk.edges.length
         ? (x: number, z: number) => nearestWalkCorridor(getCrowdIndex(true), x, z)
         : undefined;
       const formedWalkers = applyGroupFormations(walkers, scale, corridorLookup);
-      // Whoever stays on an open square joins its gatherings, named people and counted crowd alike.
       const staying = new Map<string, StreetPose>();
       for (const pose of formedWalkers) {
         if (!pose.moving && !pose.inside && typeof pose["siteId"] === "string" && outdoorIds.has(pose["siteId"])) staying.set(pose.id, pose);
@@ -281,6 +279,12 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         pushWalker(square.x, square.y, square.z, square.heading, square.stride, group, square.id, !square.id.includes("."), square.moving, pose,
           square.groupSize, false, false, square.activity);
       }, squareMemories, offCarriageway);
+      const bowl = city.bleachers;
+      if (bowl) for (let i = 0; i < bowl.length; i++) {
+        const seat = bowl[i]!, sitting = seat.kind === "seat";
+        if (seat.kind !== "seat" && seat.kind !== "stair" && seat.kind !== "gate") continue;
+        pushWalker(seat.x, seat.y, seat.z, seat.heading ?? 0, sitting ? 0 : 0.55, groupCycle[i % groupCycle.length] ?? "coral", `bowl.${i}`, false, !sitting, undefined, 1, false, false, sitting ? "sitting" : "walking");
+      }
       for (const pose of formedWalkers) {
         if (staying.has(pose.id)) continue;
         const at = pose.at;
