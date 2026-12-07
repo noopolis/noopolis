@@ -1,16 +1,19 @@
 {
   "kind": "society",
   "slug": "g7-world",
-  "name": "G7 world",
-  "description": "7 countries and the European Union. Officeholders on 20 October 2026.",
+  "name": "G7 Summit, Évian-les-Bains",
+  "description": "52nd G7 Summit at Hôtel Royal in Évian-les-Bains (15 to 17 June 2026) on Lake Geneva. 7 countries and the European Union. Officeholders on 20 October 2026.",
   "version": "0.1.0",
   "order": 40,
   "tags": [
     "summit",
-    "procedural"
+    "city",
+    "evian",
+    "european"
   ],
-  "skin": "skin/summit",
-  "layout": "layout/summit",
+  "skin": "skin/evian",
+  "layout": "layout/evian",
+  "behavior": "behavior/modern-city",
   "world": {
     "generator": "summit-world",
     "params": {

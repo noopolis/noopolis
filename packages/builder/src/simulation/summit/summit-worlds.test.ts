@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
 import { societyPresets, projectFromTemplate } from "../catalog/index.ts";
-import { validateSociety, type ProjectFiles, type Society } from "@noopolis/model";
+import { isDelegation, validateSociety, type ProjectFiles, type Society } from "@noopolis/model";
 import { projectFiles } from "../export/index.ts";
 import { evianReplay, forecastBrief, setInterests, leadersIn } from "./summit-replay.ts";
 import { newsWeek, archiveDigests, cutoff, publicBriefs } from "./summit-archive.ts";
@@ -19,6 +19,8 @@ function text(files: ProjectFiles, name: string): string {
 }
 const from = (key: string): Society =>
   projectFromTemplate(must(societyPresets().find((p) => p.id === "society-" + key), key));
+const delegationsOf = (s: Society) => s.teams.filter(isDelegation);
+const officeholdersOf = (s: Society) => s.people.filter((p) => delegationsOf(s).some((t) => t.id === p.teamIds[0]));
 test("G7 and G20 are independent editable societies with the countries and union officeholders in their dated rosters", () => {
   const g7 = from("g7-world"),
     g20 = from("g20-world"),
@@ -44,12 +46,12 @@ test("G7 and G20 are independent editable societies with the countries and union
     "United Kingdom",
     "United States",
   ];
-  assert.deepEqual(g20.teams.map((t) => t.name).sort(), [...countries, "African Union", "European Union"].sort());
+  assert.deepEqual(delegationsOf(g20).map((t) => t.name).sort(), [...countries, "African Union", "European Union"].sort());
   assert.deepEqual(
-    g7.teams.map((t) => t.name).sort(),
+    delegationsOf(g7).map((t) => t.name).sort(),
     ["Canada", "France", "Germany", "Italy", "Japan", "United Kingdom", "United States", "European Union"].sort(),
   );
-  assert.deepEqual([g7.people.length, g20.people.length], [9, 23]);
+  assert.deepEqual([officeholdersOf(g7).length, officeholdersOf(g20).length], [9, 23]);
   assert.equal(g7.people.find((p) => p.teamIds[0] === "united-kingdom")?.name, "Andy Burnham");
   assert.deepEqual(
     g20.people.filter((p) => p.teamIds[0] === "african-union").map((p) => p.name),
@@ -57,11 +59,13 @@ test("G7 and G20 are independent editable societies with the countries and union
   );
   assert.equal(must(g7.teams.find((t) => t.id === "european-union")).leadId, null);
   assert.equal(g7.projectType, "society");
+  assert.deepEqual([g7.worldLayout, g20.worldLayout], ["evian", "doral"]);
+  assert.ok(delegationsOf(g7).every((t) => t.parentId === "hotel-royal"));
   must(g7.people[0]).name = "Changed";
   assert.notEqual(g7.people[0]?.name, other.people[0]?.name);
   for (const s of [g7, g20]) {
     const files = projectFiles(s);
-    assert.equal(parse(text(files, "Spawnfile")).members.length, s.teams.length);
+    assert.equal(parse(text(files, "Spawnfile")).members.length, s.teams.filter((t) => !t.parentId).length);
     assert.equal(parse(text(files, "Simfile")).name, s.id);
     assert.match(text(files, "TEAM.md"), /20 October 2026/);
   }
@@ -72,7 +76,9 @@ test("the archival replay wires the newsroom through each representative and com
   assert.equal(leadersIn(s).length, 9);
   assert.ok(s.people.some((p) => p.name === "Keir Starmer"));
   assert.ok(!s.people.some((p) => p.name === "Andy Burnham"));
-  assert.equal(s.teams.length, 17);
+  // The delegations and the newsroom sit in the Palais Lumière press centre.
+  assert.equal(s.teams.length, 18);
+  assert.equal(must(s.teams.find((t) => t.id === "newsroom")).parentId, "palais-lumiere");
   assert.equal(s.people.length, 27);
   for (const p of leadersIn(s)) {
     const id = must(p.teamIds[0]),

@@ -3,3 +3,5 @@ export * from "./summit-archive.ts";
 export * from "./summit-evaluation.ts";
 export * from "./summit-replay.ts";
 export * from "./summit-worlds.ts";
+export * from "./evian-summit.ts";
+export * from "./doral-summit.ts";

@@ -2,16 +2,17 @@
   "kind": "organization",
   "slug": "evian-newsroom",
   "name": "G7 newsroom replay",
-  "description": "Évian, 15 June 2026. Use a week of news to forecast what the leaders will say.",
+  "description": "Évian, 15 June 2026, inside the Palais Lumière press centre. Use a week of news to forecast what the leaders will say.",
   "version": "0.1.0",
   "order": 60,
   "tags": [
     "newsroom",
     "summit",
-    "replay"
+    "replay",
+    "evian"
   ],
-  "skin": "skin/summit",
-  "layout": "layout/summit",
+  "skin": "skin/evian",
+  "layout": "layout/evian",
   "world": {
     "generator": "evian-replay"
   }

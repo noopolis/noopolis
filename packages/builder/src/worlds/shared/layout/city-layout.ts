@@ -136,15 +136,30 @@ export function cityPlaces(s: Society): CityPlaces {
     const home = kind === "house" ? districtOf(t) : null;
     if (home) district(home);
   }
+  const rootIsSingleBuilding = (t: Team): boolean =>
+    t.id === s.rootGroupId &&
+    !isHousehold(t) &&
+    (!!t.buildingUse || t.mapSymbol === "office") &&
+    !s.teams.some(
+      (child) =>
+        child.parentId === t.id &&
+        (isStreetNode(child) ||
+          isHousehold(child) ||
+          knownSkin(child.sceneRenderer) ||
+          !!child.buildingUse ||
+          child.mapSymbol === "district" ||
+          child.mapSymbol === "office"),
+    );
   for (const t of s.teams) {
     let parent = groups.get(t.parentId);
     while (
       parent &&
-      !(parent.id !== s.rootGroupId && knownSkin(parent.sceneRenderer) && !isStreetNode(parent))
+      !(parent.id !== s.rootGroupId && knownSkin(parent.sceneRenderer) && !isStreetNode(parent)) &&
+      !rootIsSingleBuilding(parent)
     )
       parent = groups.get(parent.parentId);
     if (parent) continue;
-    if (t.id === s.rootGroupId && !isHousehold(t) && s.teams.some((child) => child.parentId === t.id)) continue;
+    if (t.id === s.rootGroupId && !isHousehold(t) && !rootIsSingleBuilding(t) && s.teams.some((child) => child.parentId === t.id)) continue;
     if (t.id !== s.rootGroupId && isStreetNode(t) && !isHousehold(t)) {
       district(t.id);
       continue;

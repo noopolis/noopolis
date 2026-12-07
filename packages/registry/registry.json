@@ -183,16 +183,19 @@
     {
       "kind": "society",
       "slug": "g7-world",
-      "name": "G7 world",
-      "description": "7 countries and the European Union. Officeholders on 20 October 2026.",
+      "name": "G7 Summit, Évian-les-Bains",
+      "description": "52nd G7 Summit at Hôtel Royal in Évian-les-Bains (15 to 17 June 2026) on Lake Geneva. 7 countries and the European Union. Officeholders on 20 October 2026.",
       "version": "0.1.0",
       "order": 40,
       "tags": [
         "summit",
-        "procedural"
+        "city",
+        "evian",
+        "european"
       ],
-      "skin": "skin/summit",
-      "layout": "layout/summit",
+      "skin": "skin/evian",
+      "behavior": "behavior/modern-city",
+      "layout": "layout/evian",
       "world": {
         "generator": "summit-world",
         "params": {
@@ -203,16 +206,19 @@
     {
       "kind": "society",
       "slug": "g20-world",
-      "name": "G20 world",
-      "description": "19 countries, the European Union and the African Union. Officeholders on 20 October 2026.",
+      "name": "G20 Summit, Trump National Doral",
+      "description": "21st G20 Leaders' Summit at Trump National Doral, Miami (14 to 15 December 2026). 19 countries, the European Union and the African Union. Officeholders on 20 October 2026.",
       "version": "0.1.0",
       "order": 50,
       "tags": [
         "summit",
-        "procedural"
+        "city",
+        "doral",
+        "miami"
       ],
-      "skin": "skin/summit",
-      "layout": "layout/summit",
+      "skin": "skin/doral",
+      "behavior": "behavior/modern-city",
+      "layout": "layout/doral",
       "world": {
         "generator": "summit-world",
         "params": {
@@ -223,151 +229,21 @@
     {
       "kind": "society",
       "slug": "european-summit-district",
-      "name": "European summit neighborhood",
-      "description": "A fictional European neighborhood hosts a G7 meeting. Its residents share households and workplaces.",
+      "name": "Évian-les-Bains · Summit Town",
+      "description": "Real Évian-les-Bains hosting the 2026 G7 Summit (15 to 17 June 2026): residents, Rue Nationale shops, CGN Lake Geneva ferry pier, gendarmerie security perimeter, Palais Lumière press centre and Hôtel Royal.",
       "version": "0.1.0",
       "order": 60,
       "tags": [
         "city",
         "summit",
-        "households"
+        "households",
+        "evian"
       ],
-      "skin": "skin/city",
+      "skin": "skin/evian",
+      "behavior": "behavior/modern-city",
+      "layout": "layout/evian",
       "world": {
-        "file": "project.json",
-        "includes": [
-          {
-            "ref": "society/g7-world",
-            "parent": "summit-venue"
-          },
-          {
-            "ref": "team/quill-household",
-            "parent": "lakeside",
-            "relationPrefix": "quill-household-"
-          },
-          {
-            "ref": "team/moss-household",
-            "parent": "lakeside",
-            "relationPrefix": "moss-household-"
-          },
-          {
-            "ref": "team/lumen-household",
-            "parent": "lakeside",
-            "relationPrefix": "lumen-household-"
-          }
-        ],
-        "overrides": {
-          "people": {
-            "quill-3": {
-              "teamIds": [
-                "quill-household",
-                "clinical-team"
-              ],
-              "role": "Nurse",
-              "trips": [
-                {
-                  "id": "out",
-                  "from": "Quill household",
-                  "to": "Lakeside Hospital",
-                  "departure": "07:30",
-                  "mode": "Walk",
-                  "minutes": 15,
-                  "channels": []
-                },
-                {
-                  "id": "back",
-                  "from": "Lakeside Hospital",
-                  "to": "Quill household",
-                  "departure": "17:00",
-                  "mode": "Walk",
-                  "minutes": 15,
-                  "channels": []
-                }
-              ]
-            },
-            "moss-4": {
-              "teamIds": [
-                "moss-household",
-                "clinical-team"
-              ],
-              "role": "Physician",
-              "trips": [
-                {
-                  "id": "out",
-                  "from": "Moss household",
-                  "to": "Lakeside Hospital",
-                  "departure": "07:30",
-                  "mode": "Bicycle",
-                  "minutes": 12,
-                  "channels": []
-                },
-                {
-                  "id": "back",
-                  "from": "Lakeside Hospital",
-                  "to": "Moss household",
-                  "departure": "17:00",
-                  "mode": "Bicycle",
-                  "minutes": 12,
-                  "channels": []
-                }
-              ]
-            },
-            "dial-6": {
-              "teamIds": [
-                "quill-household",
-                "terminal-team"
-              ],
-              "role": "Passenger services agent",
-              "trips": [
-                {
-                  "id": "out",
-                  "from": "Quill household",
-                  "to": "Regional Airport",
-                  "departure": "07:30",
-                  "mode": "Bus",
-                  "minutes": 35,
-                  "channels": []
-                },
-                {
-                  "id": "back",
-                  "from": "Regional Airport",
-                  "to": "Quill household",
-                  "departure": "17:00",
-                  "mode": "Bus",
-                  "minutes": 35,
-                  "channels": []
-                }
-              ]
-            },
-            "lumen-7": {
-              "teamIds": [
-                "lumen-household",
-                "terminal-team"
-              ],
-              "role": "Terminal supervisor",
-              "trips": [
-                {
-                  "id": "out",
-                  "from": "Lumen household",
-                  "to": "Regional Airport",
-                  "departure": "07:30",
-                  "mode": "Tram",
-                  "minutes": 25,
-                  "channels": []
-                },
-                {
-                  "id": "back",
-                  "from": "Regional Airport",
-                  "to": "Lumen household",
-                  "departure": "17:00",
-                  "mode": "Tram",
-                  "minutes": 25,
-                  "channels": []
-                }
-              ]
-            }
-          }
-        }
+        "generator": "evian-town"
       }
     },
     {
@@ -594,16 +470,17 @@
       "kind": "organization",
       "slug": "evian-newsroom",
       "name": "G7 newsroom replay",
-      "description": "Évian, 15 June 2026. Use a week of news to forecast what the leaders will say.",
+      "description": "Évian, 15 June 2026, inside the Palais Lumière press centre. Use a week of news to forecast what the leaders will say.",
       "version": "0.1.0",
       "order": 60,
       "tags": [
         "newsroom",
         "summit",
-        "replay"
+        "replay",
+        "evian"
       ],
-      "skin": "skin/summit",
-      "layout": "layout/summit",
+      "skin": "skin/evian",
+      "layout": "layout/evian",
       "world": {
         "generator": "evian-replay"
       }
@@ -860,6 +737,36 @@
       "tags": [
         "street",
         "historical",
+        "map"
+      ],
+      "engine": "street"
+    },
+    {
+      "kind": "layout",
+      "slug": "evian",
+      "name": "Évian-les-Bains",
+      "description": "The real map of Évian-les-Bains on Lake Geneva from OpenStreetMap: Hôtel Royal and Hôtel Ermitage on the wooded hillside above the Palais Lumière, Casino, ferry pier and Rue Nationale.",
+      "version": "0.1.0",
+      "order": 28,
+      "tags": [
+        "street",
+        "lake",
+        "summit",
+        "map"
+      ],
+      "engine": "street"
+    },
+    {
+      "kind": "layout",
+      "slug": "doral",
+      "name": "Trump National Doral, Miami",
+      "description": "The real map of Trump National Doral and surrounding Doral, Florida from OpenStreetMap: the resort clubhouse and ballrooms, villa lodges, Blue Monster golf courses, NW 36th St and the Palmetto Expressway.",
+      "version": "0.1.0",
+      "order": 29,
+      "tags": [
+        "street",
+        "resort",
+        "summit",
         "map"
       ],
       "engine": "street"
@@ -2408,6 +2315,240 @@
           "peplos",
           "exomis"
         ]
+      }
+    },
+    {
+      "kind": "skin",
+      "slug": "evian",
+      "name": "Évian-les-Bains",
+      "description": "Belle Epoque palace facades, blue-grey slate roofs, alpine lakeside promenades and Lake Geneva waters.",
+      "version": "0.1.0",
+      "order": 39,
+      "tags": [
+        "street",
+        "modern",
+        "european",
+        "summit"
+      ],
+      "look": {
+        "engine": "street",
+        "artSet": "evian"
+      },
+      "picker": {
+        "tab": "Évian-les-Bains",
+        "icon": "globe"
+      },
+      "preview": "society/g7-world",
+      "vocabulary": {
+        "district": "quartier",
+        "neighborhood": "secteur",
+        "canal": "quai",
+        "bicycle": "vélo",
+        "boat": "bateau CGN",
+        "tram": "funiculaire"
+      },
+      "transport": {
+        "walk": {
+          "name": "Walk"
+        },
+        "bicycle": {
+          "name": "Vélo"
+        },
+        "car": {
+          "name": "Motorcade"
+        },
+        "boat": {
+          "name": "CGN Ferry"
+        },
+        "bus": {
+          "name": "ÉVA'D bus"
+        },
+        "train": {
+          "name": "SNCF TER"
+        }
+      },
+      "networks": {},
+      "corridorArt": {
+        "alley": {
+          "color": "#a8a196",
+          "surface": "stone-paving"
+        },
+        "quay": {
+          "color": "#bfb8ab",
+          "surface": "stone-paving"
+        },
+        "shared-street": {
+          "color": "#8f8a82",
+          "surface": "stone-paving"
+        },
+        "bike-path": {
+          "color": "#7b6d62"
+        },
+        "bike-bridge": {
+          "color": "#9b9387",
+          "surface": "stone-paving"
+        },
+        "tram-street": {
+          "color": "#64676b",
+          "surface": "asphalt"
+        },
+        "ring-road": {
+          "color": "#55585c",
+          "surface": "asphalt"
+        },
+        "waterway": {
+          "color": "#2e6487",
+          "surface": "canal"
+        }
+      },
+      "places": {
+        "city-hall": {
+          "name": "Mairie",
+          "model": "clock-tower-hall"
+        },
+        "police-station": {
+          "name": "Gendarmerie",
+          "model": "police-station"
+        },
+        "museum": {
+          "name": "Palais",
+          "model": "gallery-museum"
+        },
+        "temple": {
+          "name": "Église",
+          "model": "spire-temple"
+        },
+        "plaza": {
+          "name": "Place",
+          "model": "town-square"
+        }
+      },
+      "characters": {
+        "roles": {
+          "civilian": {
+            "outfit": "plain"
+          },
+          "police": {
+            "outfit": "police-uniform"
+          },
+          "government": {
+            "outfit": "suit"
+          }
+        },
+        "places": {
+          "police-station": "police-uniform",
+          "city-hall": "suit"
+        }
+      }
+    },
+    {
+      "kind": "skin",
+      "slug": "doral",
+      "name": "Miami Doral",
+      "description": "Sunlit Florida Mediterranean stucco villas, terracotta barrel-tile roofs, emerald championship golf fairways and palm-lined avenues.",
+      "version": "0.1.0",
+      "order": 40,
+      "tags": [
+        "street",
+        "modern",
+        "resort",
+        "summit"
+      ],
+      "look": {
+        "engine": "street",
+        "artSet": "doral"
+      },
+      "picker": {
+        "tab": "Miami Doral",
+        "icon": "globe"
+      },
+      "preview": "society/g20-world",
+      "vocabulary": {
+        "district": "sector",
+        "neighborhood": "zone",
+        "canal": "waterway",
+        "bicycle": "bicycle",
+        "boat": "launch",
+        "tram": "shuttle"
+      },
+      "transport": {
+        "walk": {
+          "name": "Walk"
+        },
+        "bicycle": {
+          "name": "Bicycle"
+        },
+        "car": {
+          "name": "Motorcade"
+        },
+        "bus": {
+          "name": "Doral Trolley"
+        }
+      },
+      "networks": {},
+      "corridorArt": {
+        "alley": {
+          "color": "#c9c2b6",
+          "surface": "stone-paving"
+        },
+        "quay": {
+          "color": "#d6cfc2",
+          "surface": "stone-paving"
+        },
+        "shared-street": {
+          "color": "#7b7d80",
+          "surface": "asphalt"
+        },
+        "bike-path": {
+          "color": "#7d858c"
+        },
+        "bike-bridge": {
+          "color": "#a8a49c",
+          "surface": "stone-paving"
+        },
+        "tram-street": {
+          "color": "#585a60",
+          "surface": "asphalt"
+        },
+        "ring-road": {
+          "color": "#4c4e54",
+          "surface": "asphalt"
+        },
+        "waterway": {
+          "color": "#2e7e99",
+          "surface": "canal"
+        }
+      },
+      "places": {
+        "city-hall": {
+          "name": "City Hall",
+          "model": "clock-tower-hall"
+        },
+        "police-station": {
+          "name": "Security Post",
+          "model": "police-station"
+        },
+        "plaza": {
+          "name": "Plaza",
+          "model": "town-square"
+        }
+      },
+      "characters": {
+        "roles": {
+          "civilian": {
+            "outfit": "plain"
+          },
+          "police": {
+            "outfit": "police-uniform"
+          },
+          "government": {
+            "outfit": "suit"
+          }
+        },
+        "places": {
+          "police-station": "police-uniform",
+          "city-hall": "suit"
+        }
       }
     },
     {
@@ -10347,6 +10488,39 @@
       "layout": "layout/athens",
       "skin": "skin/athens",
       "behavior": "behavior/classical-athens"
+    },
+    {
+      "kind": "blueprint",
+      "slug": "evian",
+      "name": "Évian-les-Bains",
+      "description": "Évian-les-Bains on Lake Geneva with Belle Epoque palaces on the hillside above the Palais Lumière and ferry pier.",
+      "version": "0.1.0",
+      "order": 46,
+      "tags": [
+        "street",
+        "lake",
+        "european",
+        "summit"
+      ],
+      "layout": "layout/evian",
+      "skin": "skin/evian",
+      "behavior": "behavior/modern-city"
+    },
+    {
+      "kind": "blueprint",
+      "slug": "doral",
+      "name": "Trump National Doral, Miami",
+      "description": "Trump National Doral and surrounding Doral, Florida with resort ballrooms, Blue Monster golf fairways and NW 36th St.",
+      "version": "0.1.0",
+      "order": 47,
+      "tags": [
+        "street",
+        "resort",
+        "summit"
+      ],
+      "layout": "layout/doral",
+      "skin": "skin/doral",
+      "behavior": "behavior/modern-city"
     },
     {
       "kind": "blueprint",
