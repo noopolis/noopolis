@@ -163,6 +163,7 @@ district's share of the area. The result is deterministic: the same society, cit
 3. Fetch and bake, then add the climate preset, the skin and the behavior it names.
 4. Write the bespoke landmark builders and register them (`layout/city-landmark-builders.ts`).
 5. Run `pnpm city:verify <id>` until every machine line passes, then take the screenshots it lists.
+6. Go through the known gotchas in [city-fidelity.md](city-fidelity.md#8-known-gotchas) and add any new one you find.
 
 Berlin plugs in this way: `cities/berlin/` with its origin at the Lustgarten, `"clip": "extent"` over Mitte, the
 Spree as its water, typologies for the Altbau (`builtBefore: 1918`), the Hinterhof block and the Plattenbau
