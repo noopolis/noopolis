@@ -38,13 +38,13 @@ const GOLDEN: Record<string, string | number> = {
   sceneFaces: 23256,
   scene: "5527157baa8db076",
   trains: "57c84a2de0f0ab15",
-  // Updated for tram courses traced on the drawn rails, Simfile 0.2 road traffic (profiles, signals, crossings,
-  // parking, vans, taxis) and named residents' first wakes staggered off tick 0.
-  sessionBytes: 953918,
-  session: "cf6c57fd0f7df3da",
+  // Updated for width-scaled road simplification, per-link lane offsets and local road norms in trafficRoad,
+  // plus kerb-to-kerb junction fillets, rounded outer corners, tapered width merges and clean intersection markings.
+  sessionBytes: 978894,
+  session: "f49e6644d7171b9a",
   tiles: 920,
   tileVertices: 4564023,
-  tileHash: "f02053f26783ec94",
+  tileHash: "8774500206a00ad7",
   sheds: "8cb1c379efa199e8",
   // Every map building's typology (homeType on main, the city's first matching typology now).
   typologies: "9dfb441f85e6afc0",
