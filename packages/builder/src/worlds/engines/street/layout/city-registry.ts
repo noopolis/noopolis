@@ -19,6 +19,8 @@ import romeCity from "@noopolis/registry/cities/rome/city.json" with { type: "js
 import romeAreas from "@noopolis/registry/cities/rome/areas.geo.json" with { type: "json" };
 import athensCity from "@noopolis/registry/cities/athens/city.json" with { type: "json" };
 import athensAreas from "@noopolis/registry/cities/athens/areas.geo.json" with { type: "json" };
+import pompeiiCity from "@noopolis/registry/cities/pompeii/city.json" with { type: "json" };
+import pompeiiAreas from "@noopolis/registry/cities/pompeii/areas.geo.json" with { type: "json" };
 import type { Point2 } from "./street-path-types.ts";
 
 const sources: Readonly<Record<string, readonly [config: unknown, areas: unknown]>> = {
@@ -29,6 +31,7 @@ const sources: Readonly<Record<string, readonly [config: unknown, areas: unknown
   tokyo: [tokyoCity, tokyoAreas],
   rome: [romeCity, romeAreas],
   athens: [athensCity, athensAreas],
+  pompeii: [pompeiiCity, pompeiiAreas],
 };
 
 /** A city ready for laying out: its configuration, projection, areas and configured points in scene units. */

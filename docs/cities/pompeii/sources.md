@@ -1,0 +1,47 @@
+# Pompeii (AD 79): Sources and Reconstruction Choices
+
+This document records the open, citable sources behind the Pompeii AD 79 city world in Noopolis and separates archaeologically attested evidence from inferred reconstructions. All geometry, palettes and materials are authored from scratch from published plans and GIS footprints; no third-party 3D models or textures are copied.
+
+## Open and Citable Sources
+
+1. **Pompeii Bibliography and Mapping Project (PBMP) / Pompeii Linked Open Data (P-LOD)**
+   - Repository: `https://github.com/p-lod/p-lod-data` and `https://github.com/p-lod/p-lod-csv` (directed by Eric Poehler, University of Massachusetts Amherst, and Sebastian Heath, NYU ISAW).
+   - License: CC0 1.0 Universal (Public Domain).
+   - Used for: exact 472-point fortified city perimeter (`city.ttl`), all 9 Regiones (`region.ttl`), 107 Insulae (`insula.ttl`), and 1,101 surveyed AD 79 property footprints with functional classifications (`property.ttl`: private dwellings, shops, workshops, public buildings, temples, guilds, market gardens, urban supply system).
+
+2. **OpenStreetMap Archaeological Park of Pompeii**
+   - Attribution: Map data (c) OpenStreetMap contributors (ODbL).
+   - Used for: excavated ancient street network (Via dell'Abbondanza, Via Stabiana, Via di Nola, Via della Fortuna, Via delle Terme, Via di Mercurio, Via Consolare, Via Marina, Via del Foro, Via di Nocera, vicoli), 44 mapped stepping-stone crossings, 7 principal city gates (Porta Marina, Porta Ercolano, Porta Vesuvio, Porta Nola, Porta Sarno, Porta Nocera, Porta Stabia), 12 wall towers (Torre I to XII), and exact building outlines where PBMP lacked polygon geometry (Temple of Jupiter VII.8.1 normalized to its published 37 m x 17 m podium, Large Theatre, Odeon VIII.7.17, Castellum Aquae VI.16, Municipal Offices VIII.2.6-10).
+
+3. **Eschebach Urban Plan and Pleiades Gazetteer**
+   - Hans Eschebach, *Die staedtebauliche Entwicklung des antiken Pompeji* (Heidelberg, 1970); Pleiades Place 433032 (`https://pleiades.stoa.org/places/433032`, CC-BY 3.0).
+   - Used for: Regio and Insula numbering (Fiorelli system), projected unexcavated street grid in Regiones III, IV, V and IX, and ancient gate/road nomenclature.
+
+4. **Roman Traffic and Street Infrastructure**
+   - Eric E. Poehler, *The Traffic Systems of Classical Pompeii* (Oxford University Press, 2017); Sumiyo Tsujimura, "Ruts in Pompeii" (*Opuscula Pompeiana* 1, 1991).
+   - Used for: attested pedestrianization of the Forum (blocking stones and steps on Via Marina, Via dell'Abbondanza west, and Via del Foro), east-west vehicular break on Via dell'Abbondanza, one-way vicoli circulation (`WAY_ONEWAY`), ~1.35 m cart wheel-rut gauge, raised sidewalks (*crepidines*), and basalt stepping stones (*pondera*).
+
+5. **Water Supply, Architecture, Gardens and Society**
+   - Christoph Ohlig, *De Aquis Pompeiorum* (2001): Aqua Augusta (Serino aqueduct), Castellum Aquae at Porta Vesuvio (tripartite sluice chamber, 42 m elevation), water towers (*castella secundaria*), and ~42+ public street fountains (*lacus*).
+   - August Mau, *Pompeii: Its Life and Art* (1899); Roger Ling, *Pompeii: History, Life and Afterlife* (2005); John J. Dobbins and Pedar W. Foss (eds.), *The World of Pompeii* (Routledge, 2007); Andrew Wallace-Hadrill, *Houses and Society in Pompeii and Herculaneum* (1994); Wilhelmina Jashemski, *The Gardens of Pompeii* (1979).
+   - Used for: published plans and real dimensions of the Forum (142 m x 38 m), Basilica (55 m x 24 m, 28 columns), Temple of Jupiter, Temple of Apollo, Building of Eumachia, Macellum, Stabian Baths (~3,300 m2), Forum Baths, Amphitheatre (135 m x 104 m, ~20,000 seats), Large Theatre, Odeon, Quadriporticus (Gladiators' Barracks), Temple of Isis, Palaestra Grande, House of the Faun (~2,930 m2), Bakery of Modestus (VII.1.36), Fullonica of Stephanus (I.6.7), and Thermopolium of Vetutius Placidus (I.8.8).
+   - Epigraphy (*CIL* IV): *programmata* (red/black painted election notices on main-street plaster), attested Pompeian names (Aulus Vettius Conviva, Marcus Holconius Rufus, Gaius Cuspius Pansa, Lucius Caecilius Iucundus, Umbricius Scaurus, Stephanus, Modestus, Vetutius Placidus, Asellina, Celadus Thraex, Crescens Retiarius).
+
+6. **Pre-Eruption Mount Vesuvius Profile, Ancient Coastline, Sarno River & Regional Elevation (DEM)**
+   - Raffaello Cioni, Roberto Santacroce & Alessandro Sbrana, "Pyroclastic deposits as a guide for reconstructing the multi-stage evolution of the Somma-Vesuvius Caldera", *Bulletin of Volcanology* 60 (1999), 207-222 (Fig. 12: pre-AD 79 asymmetric single-cone Somma-Vesuvius edifice rising to ~1,900 m ASL); Roberto Santacroce et al. (2003); Haraldur Sigurdsson et al., *The Eruption of Vesuvius in A.D. 79* (1985); Strabo *Geography* 5.4.8; *Bacchus and Vesuvius* lararium fresco from the House of the Centenary (IX.8.6).
+   - Paleogeography of the AD 79 Sarno plain and coastline: Tullio Pescatore et al. (2001), Grete Stefani & Giovanni Di Maio (2003), Aldo Cinque & Giuseppina Irollo (2004, "Il paleo-ambiente costiero di Pompei", *Il Quaternario*).
+   - Regional elevation: AWS Open Terrain Terrarium DEM tiles (z12 tiles `2212/1538..2213/1539`, Copernicus DEM / SRTM open elevation data), sampled at 1:1 scale for Pompeii's sloping volcanic lava spur (~10-45 m ASL inside the walls) and the 20 km x 19 km far horizon.
+   - Used for: pre-AD 79 Mount Vesuvius / Monte Somma at its exact measured place (`40.8225 N, 14.4265 E`, 9.52 km NNW, bearing 326.6 deg from centre; 9.49 km, bearing 328.8 deg from the Forum; Punta Nasone crest 9.95 km), 1,900 m ASL height with real DEM outer flank gullies and Strabo's flat-ish ash-rock summit; the AD 79 Bay of Naples shoreline (~750-950 m SW of Porta Marina); and the AD 79 Sarno River channel (~900-1,100 m south of the southern walls via Bottaro river port).
+
+## Attested vs. Inferred
+
+| Feature | Attested (Archaeology / Primary Sources) | Inferred / Modeled for AD 79 |
+|---|---|---|
+| City perimeter, walls, 7 gates, 12 towers | Complete 3.2 km fortification circuit, gate locations and Torre I-XII positions from PBMP and OSM. | Intact AD 79 masonry rampart height (~7.5 m) and vaulted gate passages restored where modern ruins are truncated. |
+| Excavated parcels (Regiones I, II, VI, VII, VIII, parts of V, IX) | 1,101 surveyed footprints and functional types from PBMP + OSM key monuments. | Upper-storey heights (*cenacula* / *pergulae*, 5.5-8.5 m) and low-pitched terracotta *tegulae* roofs reconstructed from wall thickness and Campanian comparanda. |
+| Unexcavated insulae (Regiones III, IV, northern V, eastern IX) | Outer insula blocks and projected street grid from PBMP / Eschebach. | Subdivided into plausible courtyard domus, tabernae and market-garden parcels matching adjacent excavated densities. |
+| Street network and traffic | Excavated basalt paving, stepping stones, wheel-rut gauge (~1.35 m), Forum vehicular blocks, major one-way vicoli (Poehler 2017). | Complete directed graph connectivity for unexcavated alleys so carts can circulate without dead-end traps. |
+| Bespoke landmarks (15+ complexes) | Ground plans, footprints, column counts, basins and orientations from published surveys. | Full AD 79 superstructures: upper colonnades, timber trusses, terracotta roofs, vaults, stucco finishes and *velarium* masts on the Amphitheatre. |
+| House interiors (domus and tabernae) | Axial sequence (*fauces*, *atrium*, *impluvium*, *tablinum*, *triclinium*, *cubicula*, *culina*, *peristylium*) and masonry shop counters with *dolia*. | Standardized shared Roman room programs (`atrium-domus`, `insula`) fitted to each real parcel footprint and seeded deterministically. |
+| Mount Vesuvius, Sarno River & AD 79 coast | Measured distance (~9.5-10 km NNW, bearing ~327-329 deg), ~1,900 m pre-79 height (Cioni et al. 1999), AD 79 coastline (~750-950 m SW of Porta Marina) and Sarno River channel (~900-1,100 m S). | Rendered at true 1:1 world coordinates as a far regional horizon pass (never moved closer), blending real DEM flank relief with the reconstructed pre-79 upper cone above the Somma caldera rim. |
+| Society and daily rhythm | Roman hour structure (*prima hora* to *cena*), civic offices (*decuriones*, *duoviri*), guilds, trades, gladiators, cults, water fetching, *programmata*. | Specific household groupings, named daily trips and 60x simulation schedules synthesized from attested Pompeian families and workplaces. |
