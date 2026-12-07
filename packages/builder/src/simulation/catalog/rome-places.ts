@@ -63,7 +63,7 @@ export const romePlaces: readonly RomePlace[] = [
     affordances: [work(["07:00", "15:30"], "economic"), offer("bank", ["bank", "errands", "shopping"], ["07:30", "15:00"], "economic")] },
   { id: "rome-forum", name: "Forum Romanum", district: "forum-capitoline", use: "plaza", outdoor: true,
     description: "The travertine civic heart of Rome ringed by rostra, temples and colonnades where citizens gather from dawn to dusk.",
-    affordances: [offer("social", ["social", "leisure"], ["06:00", "21:00"]), offer("errands", ["errands", "shopping"], ["07:00", "16:00"])] },
+    affordances: [offer("social", ["social", "leisure"], ["06:00", "21:00"]), offer("adjudicate", ["adjudicate", "errands", "shopping"], ["07:00", "16:00"])] },
   { id: "forum-trajan", name: "Forum of Trajan", district: "forum-capitoline", use: "plaza", outdoor: true,
     description: "The paved imperial square framed by porticoes and Trajan's Markets where patrons, scribes and rhetors confer.",
     affordances: [offer("social", ["social", "leisure"], ["06:00", "20:30"]), offer("shopping", ["shopping", "errands"], ["07:30", "17:00"])] },

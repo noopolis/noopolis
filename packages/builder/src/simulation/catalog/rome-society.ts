@@ -82,11 +82,11 @@ function romanRoutine(home: RomanHousehold, r: RomanResident, index: number): Tr
     return trips;
   }
 
-  // Vigiles Urbani: brief morning inspection at barracks, then dusk-to-night fire watch patrol.
+  // Vigiles Urbani: morning inspection at barracks (06:35-07:00), midday rest, then dusk-to-night fire watch patrol.
   if (r.stratum === "V") {
     trips.push(
-      trip("morning-roll", home.id, r.place, 450 + stagger, "Walk", 14),
-      trip("midday-rest", r.place, home.id, 660 + stagger, "Walk", 14),
+      trip("morning-roll", home.id, r.place, 395 + stagger, "Walk", 14),
+      trip("midday-rest", r.place, home.id, 540 + stagger, "Walk", 14),
       trip("night-watch-out", home.id, r.place, 1110 + stagger, "Walk", 14),
       trip("night-patrol", r.place, "subura-lacus", 1220 + stagger, "Walk", 12),
       trip("watch-return", "subura-lacus", home.id, 1340 + stagger, "Walk", 14),
@@ -94,20 +94,21 @@ function romanRoutine(home: RomanHousehold, r: RomanResident, index: number): Tr
     return trips;
   }
 
-  // Dawn salutatio (clients walking to patron domus) or water fetching from a public lacus fountain.
+  // Dawn salutatio (clients walking to patron domus 06:25-06:50, then proceeding to Forum courts 07:20-07:50)
+  // or water fetching from a public lacus fountain (06:20-07:10) before staggered morning market/craft work (07:25-08:30).
   if (r.patronHome) {
     trips.push(
-      trip("salutatio-out", home.id, r.patronHome, 370 + stagger, "Walk", 14),
-      trip("morning-business", r.patronHome, r.place, 465 + stagger, "Walk", 14),
+      trip("salutatio-out", home.id, r.patronHome, 385 + stagger, "Walk", 14),
+      trip("morning-business", r.patronHome, r.place, 440 + stagger, "Walk", 14),
     );
   } else if (r.fountain) {
     trips.push(
-      trip("fountain-water", home.id, r.fountain, 365 + stagger, "Walk", 10),
-      trip("water-home", r.fountain, home.id, 395 + stagger, "Walk", 10),
-      trip("morning-work", home.id, r.place, 455 + stagger, r.mode, 16),
+      trip("fountain-water", home.id, r.fountain, 380 + stagger, "Walk", 12),
+      trip("water-home", r.fountain, home.id, 415 + stagger, "Walk", 12),
+      trip("morning-work", home.id, r.place, 450 + stagger * 2, r.mode, 16),
     );
   } else {
-    const start = r.shift ? minuteOf(r.shift[0]) : r.stratum === "S" ? 465 + stagger : 420 + stagger;
+    const start = r.shift ? minuteOf(r.shift[0]) : r.stratum === "S" ? 445 + stagger * 2 : r.stratum === "P" ? 415 + stagger * 2 : 400 + stagger * 2;
     trips.push(trip("morning-work", home.id, r.place, start, r.mode, r.mode === "Walk" ? 16 : 12));
   }
 
@@ -157,8 +158,8 @@ function buildPerson(home: RomanHousehold, r: RomanResident, index: number): Per
 /** Imperial Rome (AD 320 under Constantine): four Augustan regiones, 25 places, 16 households, Senate civics. */
 export function romeSociety(): Society {
   const s: Society = {
-    id: "roman-empire", name: "Imperial Rome (AD 320)", projectType: "society", description: "",
-    liveSession: { speed: 60, startMinute: 450 },
+    id: "rome", name: "Imperial Rome (AD 320)", projectType: "society", description: "",
+    liveSession: { speed: 60, startMinute: 375 },
     liveWeather: { mode: "climate", preset: "rome" },
     teams: [], people: [], relations: [], outdoorPlaces: [],
     polities: [{ id: polityId, name: "Senatus Populusque Romanus" }],
@@ -182,6 +183,13 @@ export function romeSociety(): Society {
         `A Roman ${home.kind} of ${home.members.length} at ${home.address}.`,
         "Household members coordinate salutatio, market runs, water fetching and cena."),
       mapSymbol: "house",
+      // Senatorial & priestly domus receive morning salutatio clients before proceeding to the Forum.
+      ...(home.kind === "domus" && {
+        affordances: [
+          { kind: "home", satisfies: ["home"] },
+          { kind: "salutatio", satisfies: ["salutatio", "social"], hours: [minuteOf("06:00"), minuteOf("08:15")] },
+        ],
+      }),
     });
     const built = home.members.map((m) => buildPerson(home, m, idx++));
     s.people.push(...built);
@@ -257,7 +265,7 @@ export function romeSociety(): Society {
   };
 
   s.description = `${s.people.length} residents in ${romeHouseholds.length} households across Imperial Rome (AD 320): Forum Romanum, Imperial Fora, Palatine, Colosseum, Circus Maximus, Capitoline, Subura and the Tiber bridges.`;
-  applyBlueprint(s, s, "roman-empire");
+  applyBlueprint(s, s, "rome");
   s.population = "population/imperial-rome";
   return s;
 }

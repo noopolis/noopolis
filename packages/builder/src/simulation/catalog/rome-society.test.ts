@@ -51,9 +51,10 @@ test("Rome AD 320 declares four Augustan regiones, 25 places, 16 households, 48 
   }
   const found = keys(s);
   for (const key of ["position", "overviewPosition", "x", "y", "z", "bounds", "coordinates"]) assert.equal(found.has(key), false, key);
-  assert.equal(s.worldLayout, "roman-empire");
-  assert.equal(s.sceneRenderer, "roman-empire");
+  assert.equal(s.worldLayout, "rome");
+  assert.equal(s.sceneRenderer, "rome");
   assert.equal(s.behavior, "behavior/historical-rome");
+  assert.equal(s.liveSession?.startMinute, 375);
   assert.deepEqual(s.liveWeather, { mode: "climate", preset: "rome" });
   const districts = s.teams.filter((t) => !t.parentId);
   assert.ok(districts.every((d) => d.localRoomServers === true && (d.networks?.[0]?.rooms?.length ?? 0) >= 8), "each regio declares Moltnet rooms");
@@ -71,8 +72,10 @@ test("Roman daily rhythm covers dawn salutatio, morning courts, afternoon baths,
     const dep = minuteOf(trip.departure);
     assert.ok(dep < minuteOf("06:00") || dep >= minuteOf("17:30"), `${person.name} cart at ${trip.departure}`);
   }
-  // Dawn salutatio visits to patron domus between 05:30 and 07:30.
-  assert.ok(allTrips.some(({ trip }) => trip.id === "salutatio-out" && minuteOf(trip.departure) < minuteOf("07:00")));
+  // Dawn salutatio visits to patron domus between 06:00 and 07:30, and all 6 domus expose the salutatio affordance.
+  assert.ok(allTrips.some(({ trip }) => trip.id === "salutatio-out" && minuteOf(trip.departure) >= minuteOf("06:15") && minuteOf(trip.departure) < minuteOf("07:00")));
+  const salutatioPlaces = s.teams.filter((t) => (t.affordances ?? []).some((a) => a.kind === "salutatio"));
+  assert.equal(salutatioPlaces.length, 6, "all 6 senatorial/priestly domus host morning salutatio");
   // Afternoon baths at Thermae Traiani between 12:30 and 17:30.
   assert.ok(allTrips.some(({ trip }) => trip.id === "afternoon-baths" && trip.to === "rome-thermae" && minuteOf(trip.departure) >= minuteOf("12:30")));
   // Daily water fetching at public lacus fountains.

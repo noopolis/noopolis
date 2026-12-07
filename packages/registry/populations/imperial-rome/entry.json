@@ -2,7 +2,7 @@
   "kind": "population",
   "slug": "imperial-rome",
   "name": "Imperial Rome (AD 320)",
-  "description": "4,500 statistical inhabitants across four Augustan regiones living by the Roman hourly rhythm: dawn salutatio and fountain water runs, morning Forum courts and markets, afternoon baths and spectacles, evening cena and night vigiles patrols.",
+  "description": "4,500 statistical inhabitants across four Augustan regiones living by the Roman hourly rhythm: dawn salutatio at patron domus and fountain water runs, staggered morning Forum courts, markets and trades, afternoon baths and spectacles, evening cena and night vigiles patrols.",
   "version": "0.1.0",
   "order": 7,
   "tags": ["city", "historical", "rome"],
@@ -56,18 +56,18 @@
       },
       {
         "id": "senators-and-clients",
-        "label": "Senators, magistrates and morning clients (salutatio, courts, baths)",
+        "label": "Senators, magistrates and morning clients (salutatio at patron domus, then Forum courts and baths)",
         "parent": "citizens",
         "size": { "share": 0.24 },
-        "home": { "affordance": "home", "districts": ["forum-capitoline", "palatine-circus", "colosseum-oppian"] },
+        "home": { "affordance": "home", "districts": ["forum-capitoline", "palatine-circus", "colosseum-oppian", "subura"] },
         "work": { "affordance": "work", "kinds": ["city-hall", "courthouse", "archive", "bank"] },
         "travelGroups": [
           { "id": "escort", "kind": "friends", "share": 0.24, "size": { "from": 2, "to": 4 }, "cohesion": 4, "split": "on_capacity", "rejoin": "at_destination" }
         ],
         "routine": {
           "activities": [
-            { "id": "salutatio-forum", "need": "social", "at": { "affordance": ["social", "errands"] }, "start": { "from": "06:00", "to": "07:15" }, "stay": { "from": 45, "to": 75 }, "lateMinutes": 15 },
-            { "id": "morning-courts", "need": "work", "at": "work", "start": { "from": "07:45", "to": "08:45" }, "stay": { "from": 240, "to": 300 }, "earlyMinutes": 10, "lateMinutes": 10 },
+            { "id": "salutatio-domus", "need": "social", "at": { "affordance": ["salutatio"] }, "start": { "from": "06:20", "to": "07:15" }, "stay": { "from": 25, "to": 55 }, "lateMinutes": 15 },
+            { "id": "morning-courts", "need": "work", "at": { "affordance": ["adjudicate"] }, "start": { "from": "07:20", "to": "08:50" }, "stay": { "from": 220, "to": 280 }, "earlyMinutes": 10, "lateMinutes": 15 },
             { "id": "afternoon-baths", "need": "care", "at": { "affordance": ["care", "leisure"] }, "start": { "from": "13:30", "to": "14:45" }, "stay": { "from": 105, "to": 150 }, "lateMinutes": 15 },
             { "id": "cena-home", "need": "home", "at": "home", "start": "17:30", "notBefore": { "from": "16:45", "to": "18:00" }, "stay": 0 }
           ]
@@ -82,7 +82,8 @@
         "work": { "affordance": "work", "kinds": ["market", "workshop", "textiles", "granary", "bank"] },
         "routine": {
           "activities": [
-            { "id": "morning-trade", "need": "work", "at": "work", "start": { "from": "06:15", "to": "07:30" }, "stay": { "from": 330, "to": 420 }, "earlyMinutes": 10, "lateMinutes": 10 },
+            { "id": "morning-trade", "need": "work", "at": "work", "start": { "from": "06:30", "to": "08:30" }, "stay": { "from": 150, "to": 210 }, "earlyMinutes": 10, "lateMinutes": 15 },
+            { "id": "midmorning-supply", "need": "shopping", "at": { "affordance": ["store_goods", "shopping", "errands"] }, "start": { "from": "08:50", "to": "10:15" }, "stay": { "from": 120, "to": 180 }, "lateMinutes": 15 },
             { "id": "afternoon-thermae", "need": "leisure", "at": { "affordance": ["leisure", "social", "care"] }, "start": { "from": "14:00", "to": "15:30" }, "stay": { "from": 75, "to": 120 }, "lateMinutes": 15 },
             { "id": "home-dusk", "need": "home", "at": "home", "start": "18:15", "notBefore": { "from": "17:30", "to": "19:00" }, "stay": 0 }
           ]
@@ -90,14 +91,14 @@
       },
       {
         "id": "slaves-and-freedmen",
-        "label": "Domestic slaves and freedmen (fountain water runs and market errands)",
+        "label": "Domestic slaves and freedmen (dawn fountain water runs and staggered morning market errands)",
         "parent": "citizens",
         "size": { "share": 0.26 },
         "work": { "affordance": "errands", "kinds": ["market", "granary", "workshop", "archive"] },
         "routine": {
           "activities": [
-            { "id": "dawn-fountain", "need": "care", "at": { "affordance": ["care", "errands"] }, "start": { "from": "05:45", "to": "07:00" }, "stay": { "from": 20, "to": 40 }, "lateMinutes": 10 },
-            { "id": "morning-errands", "need": "shopping", "at": { "affordance": ["shopping", "store_goods", "errands"] }, "start": { "from": "07:30", "to": "09:30" }, "stay": { "from": 90, "to": 150 }, "lateMinutes": 15 },
+            { "id": "dawn-fountain", "need": "care", "at": { "affordance": ["care", "errands"] }, "start": { "from": "06:20", "to": "07:20" }, "stay": { "from": 15, "to": 35 }, "lateMinutes": 10 },
+            { "id": "morning-errands", "need": "shopping", "at": { "affordance": ["shopping", "store_goods", "errands"] }, "start": { "from": "07:20", "to": "09:20" }, "stay": { "from": 90, "to": 150 }, "lateMinutes": 15 },
             { "id": "afternoon-fountain", "need": "errands", "at": { "affordance": ["errands", "social"] }, "start": { "from": "15:00", "to": "16:30" }, "stay": { "from": 30, "to": 60 }, "lateMinutes": 15 },
             { "id": "home-cena-prep", "need": "home", "at": "home", "start": "17:45", "notBefore": { "from": "17:00", "to": "18:30" }, "stay": 0 }
           ]
@@ -114,7 +115,7 @@
         ],
         "routine": {
           "activities": [
-            { "id": "morning-rites", "need": "worship", "at": { "affordance": ["worship", "work"] }, "start": { "from": "06:30", "to": "08:30" }, "stay": { "from": 120, "to": 180 }, "lateMinutes": 15 },
+            { "id": "morning-rites", "need": "worship", "at": { "affordance": ["worship", "work"] }, "start": { "from": "06:40", "to": "09:15" }, "stay": { "from": 120, "to": 180 }, "lateMinutes": 15 },
             { "id": "afternoon-games", "need": "leisure", "at": { "affordance": ["leisure", "social"] }, "start": { "from": "13:00", "to": "15:00" }, "stay": { "from": 120, "to": 180 }, "lateMinutes": 15 },
             { "id": "home-nightfall", "need": "home", "at": "home", "start": "18:45", "notBefore": { "from": "17:45", "to": "19:30" }, "stay": 0 }
           ]
@@ -122,13 +123,15 @@
       },
       {
         "id": "vigiles-watch",
-        "label": "Vigiles Urbani evening and night fire watch",
+        "label": "Vigiles Urbani morning inspection and night fire watch",
         "parent": "citizens",
         "size": { "share": 0.06 },
         "home": { "affordance": "home", "districts": ["subura", "colosseum-oppian", "palatine-circus"] },
         "work": { "affordance": "work", "kinds": ["fire-station"] },
         "routine": {
           "activities": [
+            { "id": "morning-inspection", "need": "work", "at": "work", "start": { "from": "06:35", "to": "07:40" }, "stay": { "from": 60, "to": 90 }, "earlyMinutes": 10, "lateMinutes": 10 },
+            { "id": "midday-rest", "need": "home", "at": "home", "start": { "from": "08:40", "to": "09:20" }, "stay": { "from": 480, "to": 540 }, "lateMinutes": 15 },
             { "id": "evening-watch", "need": "work", "at": "work", "start": { "from": "18:30", "to": "20:00" }, "stay": { "from": 210, "to": 270 }, "earlyMinutes": 10, "lateMinutes": 10 },
             { "id": "return-barracks", "need": "home", "at": "home", "start": "23:45", "notBefore": { "from": "23:00", "to": "23:55" }, "stay": 0 }
           ]

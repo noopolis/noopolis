@@ -56,15 +56,20 @@ function shiftClock(clock: string, offsetMinutes: number): string {
 }
 
 export function lowerTimeSpread(spread: TimeSpread, offsetMinutes: number): string | { uniform: [string, string] } | { normal: [string, string] } {
-  if (typeof spread === "string") return shiftClock(spread, offsetMinutes);
+  const offset = Math.round(offsetMinutes);
+  if (typeof spread === "string") return shiftClock(spread, offset);
   if ("from" in spread) {
-    const low = ((parseClockMinutes(spread.from) - Math.round(offsetMinutes)) % 1440 + 1440) % 1440;
-    const high = ((parseClockMinutes(spread.to) - Math.round(offsetMinutes)) % 1440 + 1440) % 1440;
+    const rawLow = parseClockMinutes(spread.from) - offset;
+    const rawHigh = parseClockMinutes(spread.to) - offset;
+    // A morning window ending shortly before session start (within 3 hours) clamps to tick 0 instead of wrapping to 23:xx.
+    if (rawLow < 0 && rawHigh <= 0 && rawLow >= -180 && rawHigh >= rawLow) return "00:00";
+    const low = ((rawLow % 1440) + 1440) % 1440;
+    const high = ((rawHigh % 1440) + 1440) % 1440;
     if (low === high) return formatClockMinutes(low);
     if (low < high) return { uniform: [formatClockMinutes(low), formatClockMinutes(high)] };
     return high > 0 ? { uniform: ["00:00", formatClockMinutes(high)] } : formatClockMinutes(low);
   }
-  const mean = shiftClock(spread.mean, offsetMinutes);
+  const mean = shiftClock(spread.mean, offset);
   return spread.sd > 0 ? { normal: [mean, formatDurationMinutes(spread.sd)] } : mean;
 }
 

@@ -150,6 +150,9 @@ test("shifts goal clock times by startMinute so cohort routines align with sessi
   assert.ok(officePlanner);
   assert.deepEqual(officePlanner.goals?.[0]?.by, { uniform: ["03:00", "04:00"] });
   assert.deepEqual(officePlanner.goals?.[1]?.not_before, { uniform: ["12:00", "13:30"] });
+  // A morning window shortly before startMinute clamps to 00:00 instead of wrapping to late night (23:xx).
+  const lateStart = compilePopulation({ settings, places, startMinute: 570 }); // 09:30, after 08:00-09:00 window
+  assert.equal(lateStart.cohorts["office-planner"]?.goals?.[0]?.by, "00:00");
 });
 
 test("staggerWakeMinutes prepends a deterministic zero-stay home wake gate before the first trip", () => {
