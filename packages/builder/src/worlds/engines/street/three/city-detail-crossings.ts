@@ -12,7 +12,7 @@ import type { DetailIndex } from "./city-detail-index.ts";
 import { beam, block } from "./city-detail-parts.ts";
 import { SIDEWALK_Y, wayProfile } from "./city-detail-streets.ts";
 import { groundPalette, Layer } from "./city-ground-layers.ts";
-import type { CoreArm, JunctionCore } from "./city-junction-cores.ts";
+import { insideRing, type CoreArm, type JunctionCore } from "./city-junction-cores.ts";
 import { cityPalette, type DetailPalette } from "./city-palettes.ts";
 
 const SIGNAL_POLE = rgb("#2d302f"), SIGNAL_HEAD = rgb("#1b1d1c"), RED = rgb("#e0392c"), AMBER = rgb("#6a5120"), GREEN = rgb("#2a5a3a"), GO = rgb("#39d16a");
@@ -67,12 +67,12 @@ export function crossingFrame(index: DetailIndex, at: Point2, halfLen: number): 
   const k = armToward(touched, road.foot, road.along);
   for (const fit of [1, 0.75, 0.5]) {
     const length = halfLen * fit, distance = touched.mouths[k]! + MOUTH_CLEAR + length;
-    const { at: centre, arm, along } = onArm(touched, k, distance);
-    const moved: CrossingFrame = { centre, along, half: arm.effectiveHalf, paint: profile.paint, oneway: arm.profile.oneway, halfLen: length,
-      arm: { core: touched, index: k } };
-    // The arm's street runs on under the moved crossing, clear of the next junction.
-    const under = index.nearestRoad(centre[0], centre[1], arm.effectiveHalf);
-    if (!under || Math.abs(under.along[0] * along[0] + under.along[1] * along[1]) < 0.97) return null;
+    const { at, arm, along } = onArm(touched, k, distance);
+    // The arm's street runs on under the moved crossing, clear of the next junction; the crossing sits square on it.
+    const under = index.nearestRoad(at[0], at[1], arm.effectiveHalf), dot = under ? under.along[0] * along[0] + under.along[1] * along[1] : 0;
+    if (!under || Math.abs(dot) < 0.97) return null;
+    const moved: CrossingFrame = { centre: under.foot, along: dot > 0 ? under.along : [-under.along[0], -under.along[1]], half: arm.effectiveHalf,
+      paint: profile.paint, oneway: arm.profile.oneway, halfLen: length, arm: { core: touched, index: k } };
     if (!corners(moved).some(([x, z]) => cores.inside(x, z))) return moved;
   }
   return null;
@@ -170,6 +170,9 @@ export function drawSignals(sink: BackdropSink, ground: GroundSink, index: Detai
     // The traffic coming in runs along the frame, as if from behind a bar at negative u.
     const lanes = approachLanes(city, frame, -1);
     if (!lanes) continue;
+    // An arm that runs straight into the next junction of a pair has its stop line at the pair's outer mouth.
+    const w = (lanes[0] + lanes[1]) / 2, mid: Point2 = [frame.centre[0] + hz * w, frame.centre[1] - hx * w];
+    if (index.junctionCores.near(mid[0], mid[0], mid[1], mid[1]).some((c) => c !== core && insideRing(c.ring, mid[0], mid[1]))) continue;
     bar(ground, frame, -STOP_WIDTH / 2, STOP_WIDTH / 2, lanes[0], lanes[1], paint, surface);
     signalHead(sink, frame, 0, lanes[0] > 0 ? 1 : -1, seed + k, d);
   }

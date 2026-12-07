@@ -242,6 +242,14 @@ export function auditCityJunctions(city: string): JunctionAudit {
       return;
     }
     let inside = false, off = false, skew = false;
+    // The road the whole marking stands on, found from its middle: a stripe near a mouth is closer to the cross street.
+    const mean = quads.flat().reduce<Point2>((m, [x, z]) => [m[0] + x, m[1] + z], [0, 0]).map((v) => v / (4 * quads.length)) as Point2;
+    // Where a mapped street bends under the marking, either piece's direction is square to it.
+    const under = detail.nearestRoad(mean[0], mean[1], 4), points = under ? detail.wayLines[under.line]!.points : [];
+    const directions = under ? [under.segment - 1, under.segment, under.segment + 1].filter((i) => i >= 0 && i + 1 < points.length).map((i): Point2 => {
+      const dx = points[i + 1]![0] - points[i]![0], dz = points[i + 1]![1] - points[i]![1], l = Math.hypot(dx, dz) || 1;
+      return [dx / l, dz / l];
+    }) : [];
     for (const quad of quads) {
       const c: Point2 = [(quad[0]![0] + quad[2]![0]) / 2, (quad[0]![1] + quad[2]![1]) / 2];
       if (deepIn(cores, c)) inside = true;
@@ -251,13 +259,13 @@ export function auditCityJunctions(city: string): JunctionAudit {
       })) off = true;
       const e1 = Math.hypot(quad[1]![0] - quad[0]![0], quad[1]![1] - quad[0]![1]), e2 = Math.hypot(quad[3]![0] - quad[0]![0], quad[3]![1] - quad[0]![1]);
       const [p, q] = e1 >= e2 ? [quad[0]!, quad[1]!] : [quad[0]!, quad[3]!];
-      const along = detail.nearestRoad(c[0], c[1], 4);
-      if (along) {
-        const ux = q[0] - p[0], uz = q[1] - p[1], ul = Math.hypot(ux, uz) || 1;
-        const cos = Math.abs((ux * along.along[0] + uz * along.along[1]) / ul);
-        // Square to the road: the long side along it or straight across.
-        if (Math.min(Math.acos(Math.min(1, cos)), Math.asin(Math.min(1, cos))) > (8 * Math.PI) / 180) skew = true;
-      }
+      const ux = q[0] - p[0], uz = q[1] - p[1], ul = Math.hypot(ux, uz) || 1;
+      // Square to the road: the long side along it or straight across.
+      const tilt = (along: Point2): number => {
+        const cos = Math.abs((ux * along[0] + uz * along[1]) / ul);
+        return Math.min(Math.acos(Math.min(1, cos)), Math.asin(Math.min(1, cos)));
+      };
+      if (directions.length && Math.min(...directions.map(tilt)) > (8 * Math.PI) / 180) skew = true;
     }
     if (kind === "crosswalks") {
       if (inside) note("crosswalksInJunction", item.at);
