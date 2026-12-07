@@ -95,6 +95,8 @@ Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
   street). `trains` run ambient scenery trains through the main station on the real tracks, from the track ends west of
   `from`'s longitude to those east of `to`'s, `count` at a time, each `headway` seconds apart, their services in
   `rotations`. Vehicle looks and liveries are the skin's (`transport`).
+- `drive`: cars drive the streets between every place's door, not only the bus circuit (a summit's motorcades). Off by
+  default: the compiled world carries every door's route.
 - `night.windows`: the city's signature light: ground floors of buildings of `uses` fronting the `streets` (the
   whole street) or `stretches` (`{ "street", "northOf": [cross streets] }` or
   `{ "street", "between": [two cross streets], "side": units }`) glow after dusk. The colour is the skin's.

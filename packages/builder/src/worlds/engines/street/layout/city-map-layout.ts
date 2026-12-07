@@ -230,7 +230,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
   // Each door gets a curb of its own on the street, so two neighbours never share one (a trip of no length).
   const rideKeys = new Set<string>();
   const pinRoad = (p: Point2): Point2 | undefined => {
-    const hit = drives.nearest(p);
+    const hit = busDrives.nearest(p);
     if (!hit) return undefined;
     const [a, b] = [rideWays[hit.way]!.points[hit.segment]!, rideWays[hit.way]!.points[hit.segment + 1]!];
     const step = .6 / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1);
@@ -321,7 +321,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
   const gateLift = map.hasTerrain ? map.groundOffset(gateCurb.at[0], gateCurb.at[1]) + 0.06 : 0;
   const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], WALK_Y + gateLift, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };
   const network = mapNetwork({
-    id: project.id, ways, rideWays, doors, stops, gate, walkPins, roadPins, map, ...(trams && { track: trams.track }),
+    id: project.id, ways, rideWays, doors, stops, gate, walkPins, roadPins, map, ...(trams && { track: trams.track }), ...(transport.drive && { driveBetweenDoors: true }),
     ...(map.hasTerrain && { elevAt: map.groundOffset }),
   });
   return {
