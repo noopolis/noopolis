@@ -158,7 +158,7 @@ test("opened Rome buildings have authentic Roman interiors with zero modern moni
         }
         assert.ok(names.length <= 16, `Baths of Trajan spawned too many rooms (${names.length})`);
       }
-      if (f === 0 && b.id === "rome-basilica-julia") {
+      if (f === 0 && b.id === "rome-basilica") {
         const names = floors[0]!.map((r) => r.name);
         assert.ok(names.includes("North Aisle") && names.includes("South Aisle"), `Basilica Julia aisles: ${names.join(", ")}`);
         assert.ok(built.labels.some((l) => l.name === "Marble Nave"), "Basilica Julia missing Marble Nave fixture");

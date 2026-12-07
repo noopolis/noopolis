@@ -94,7 +94,7 @@ function drawCourtyardDetails(sink: BackdropSink, shell: ClassicalShellView): vo
     const hole = shell.building.rings[r]!;
     if (hole.length < 3) continue;
     const area = Math.abs(ringArea(hole));
-    if (area < 4) continue;
+    if (area < 8) continue;
     let cx = 0, cz = 0;
     for (const [x, z] of hole) { cx += x / hole.length; cz += z / hole.length; }
     const courtColor = isHouse ? STONE : SAND;
@@ -106,7 +106,7 @@ function drawCourtyardDetails(sink: BackdropSink, shell: ClassicalShellView): vo
       const dx = cx - x, dz = cz - z, d = Math.hypot(dx, dz) || 1;
       return [x + (dx / d) * inset, z + (dz / d) * inset];
     });
-    if (isHouse && area > 9) {
+    if (isHouse && area > 12) {
       const garden: Point2[] = inner.map(([x, z]) => [cx + (x - cx) * 0.72, cz + (z - cz) * 0.72]);
       for (const [a, b, c] of triangulate([garden])) {
         sink.triangle([a[0], floorY + 0.04, a[1]], [b[0], floorY + 0.04, b[1]], [c[0], floorY + 0.04, c[1]], FOLIAGE, 0.94);
@@ -122,8 +122,8 @@ function drawCourtyardDetails(sink: BackdropSink, shell: ClassicalShellView): vo
       const a = inner[i]!, b = inner[(i + 1) % inner.length]!;
       const oa = hole[i]!, ob = hole[(i + 1) % hole.length]!;
       const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
-      if (len < 0.7) continue;
-      const cols = Math.max(2, Math.min(6, Math.round(len / 1.25) + 1));
+      if (len < 1.1) continue;
+      const cols = Math.max(2, Math.min(4, Math.round(len / 2.6) + 1));
       for (let k = 0; k < cols; k++) {
         const t = k / (cols - 1);
         drawPillar(sink, a[0] + dx * t, a[1] + dz * t, floorY, floorY + colH, colHw, MARBLE);
@@ -144,25 +144,16 @@ function drawMaenianum(
   b: Point2,
   len: number,
   y: number,
-  seed: number,
 ): void {
   const dx = b[0] - a[0], dz = b[1] - a[1], ux = dx / len, uz = dz / len, nx = uz, nz = -ux;
-  const w = Math.min(len - 0.45, Math.max(1.2, len * 0.72));
+  const w = Math.min(len - 0.55, Math.max(1.2, len * 0.68));
   const hw = w * 0.5, depth = 0.34, light = wallLight(nx, nz);
   const cx = (a[0] + b[0]) / 2, cz = (a[1] + b[1]) / 2;
   const x0 = cx - ux * hw, z0 = cz - uz * hw, x1 = cx + ux * hw, z1 = cz + uz * hw;
   const fx0 = x0 + nx * depth, fz0 = z0 + nz * depth, fx1 = x1 + nx * depth, fz1 = z1 + nz * depth;
-  // Deck top + timber fascia + front balustrade rail.
   sink.quad([x0, y + 0.08, z0], [x1, y + 0.08, z1], [fx1, y + 0.08, fz1], [fx0, y + 0.08, fz0], TIMBER, 1);
   sink.quad([fx0, y, fz0], [fx1, y, fz1], [fx1, y + 0.08, fz1], [fx0, y + 0.08, fz0], TIMBER, light);
   sink.quad([fx0, y + 0.28, fz0], [fx1, y + 0.28, fz1], [fx1, y + 0.36, fz1], [fx0, y + 0.36, fz0], SHUTTER, light);
-  // Two timber corbel brackets underneath the balcony deck.
-  const sideColor = (seed & 1) === 0 ? SHUTTER : TIMBER;
-  for (const s of [-0.72, 0.72]) {
-    const bx = cx + ux * (hw * s), bz = cz + uz * (hw * s);
-    sink.quad([bx, y - 0.16, bz], [bx + nx * depth * 0.85, y, bz + nz * depth * 0.85],
-      [bx + nx * depth * 0.85, y + 0.04, bz + nz * depth * 0.85], [bx, y + 0.04, bz], sideColor, wallLight(ux, uz));
-  }
 }
 
 function drawTabernaHood(sink: BackdropSink, a: Point2, b: Point2, len: number, y: number, roof: Rgb): void {
@@ -212,11 +203,11 @@ export function drawClassicalBuildingDetails(
   const isInsula = (shell.building.use === "house" || shell.building.use === "shop") && height >= INSULA_MIN_H;
   if (!isInsula) return;
   for (const edge of exposed) {
-    if (edge.length < 1.8) continue;
+    if (edge.length < 2.8) continue;
     const h = hashOf(shell.seed * 31 + edge.index * 17);
-    if (h % 10 < 6) drawTabernaHood(sink, edge.a, edge.b, edge.length, shell.floor + 1.34, shell.roof);
-    if ((h >>> 4) % 10 < 7) drawMaenianum(sink, edge.a, edge.b, edge.length, shell.floor + 1.56, h);
-    if (height > 6.2 && (h >>> 8) % 10 < 4) drawMaenianum(sink, edge.a, edge.b, edge.length, shell.floor + 2.74, h >>> 1);
+    if (h % 10 < 4) drawTabernaHood(sink, edge.a, edge.b, edge.length, shell.floor + 1.34, shell.roof);
+    if ((h >>> 4) % 10 < 5) drawMaenianum(sink, edge.a, edge.b, edge.length, shell.floor + 1.56);
+    if (height > 6.5 && (h >>> 8) % 10 < 3) drawMaenianum(sink, edge.a, edge.b, edge.length, shell.floor + 2.74);
     if (!shell.gable && !shell.spire) {
       const dx = edge.b[0] - edge.a[0], dz = edge.b[1] - edge.a[1], nx = dz / edge.length, nz = -dx / edge.length;
       const out = 0.03, light = wallLight(nx, nz);

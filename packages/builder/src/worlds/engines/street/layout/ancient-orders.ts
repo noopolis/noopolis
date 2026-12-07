@@ -69,7 +69,7 @@ export function ancientColumn(
   } else if (order === "doric" || order === "tuscan") {
     profile.push([r * 1.1, topY - capH * 0.42]);
   }
-  lathe(m, x, z, profile, 8, shaft);
+  lathe(m, x, z, profile, 6, shaft);
   if (order === "ionic") {
     m.box(x, neckY, z, r * 2.55, capH * 0.62, r * 1.75, capColor, yaw);
     m.box(x, topY - capH * 0.38, z, r * 2.15, capH * 0.38, r * 2.15, capColor, yaw);
