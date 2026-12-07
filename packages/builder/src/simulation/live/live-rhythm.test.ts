@@ -1,0 +1,53 @@
+// The day's rhythm a city's population declares reaches the live session: in Imperial Rome nobody strolls the dark
+// streets before dawn; only the carters who may drive wagons by night are out. Rome's world borrowed Amsterdam's
+// nightlife and 05:00 early starters before outings became population data (4.2% out at 05:00).
+import { afterAll, test } from "vitest";
+import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { compileProject, parseProjectWorld, validateSociety } from "@noopolis/model";
+import { amsterdamSociety, romeSociety } from "../catalog/index.ts";
+import { liveSessionFiles } from "./live-design.ts";
+import { engineModule } from "./live-engine.ts";
+import { sessionInput } from "./live-input.ts";
+import type { LiveSession } from "./live-runtime.ts";
+import type { SessionInput } from "./live-types.ts";
+
+interface Engine { createSession(input: SessionInput): LiveSession }
+
+const dir = await mkdtemp(path.join(tmpdir(), "noopolis-rhythm-test-"));
+afterAll(() => rm(dir, { recursive: true, force: true }));
+await writeFile(path.join(dir, "engine.mjs"), engineModule());
+const { createSession } = (await import(pathToFileURL(path.join(dir, "engine.mjs")).href)) as Engine;
+
+test("cities declare their own outings; Rome's nights hold none", () => {
+  const outings = (files: Record<string, unknown>) => parseProjectWorld(files, "preview/Simfile").world.navigation?.outings ?? [];
+  assert.deepEqual(outings(compileProject(validateSociety(romeSociety()), liveSessionFiles)), []);
+  const amsterdam = outings(compileProject(validateSociety(amsterdamSociety()), liveSessionFiles)).map((outing) => outing.id);
+  assert.ok(amsterdam.includes("nightlife") && amsterdam.includes("lunch"), `Amsterdam keeps its own rhythm (${amsterdam.join(", ")})`);
+});
+
+test("Imperial Rome is dark and still at 05:00 but for carters, who haul by night", () => {
+  const input = sessionInput(compileProject(validateSociety(romeSociety()), liveSessionFiles));
+  const session = createSession(input);
+  const minutesPerTick = input.minutesPerTick;
+  assert.ok(minutesPerTick);
+  // Local minutes from the opening to 05:00 the next morning.
+  const until0500 = (((300 - input.settings.startMinute) % 1440) + 1440) % 1440;
+  let night = 0, population = 0, at0500 = -1;
+  for (let tick = 0; tick <= Math.round(until0500 / minutesPerTick); tick++) {
+    const { frame, sample } = session.step();
+    const minute = Math.round(sample.variables["local_minute"] ?? 0) % 1440;
+    const crowd = frame.crowd;
+    const travelling = crowd?.travelling ?? 0;
+    population = Math.max(population, travelling + Object.values(crowd?.at ?? {}).reduce((sum, n) => sum + n, 0));
+    if (minute >= 60 && minute < 180) night = Math.max(night, travelling);
+    if (minute === 300) at0500 = travelling;
+  }
+  assert.ok(population >= 20000, `Rome's crowd is counted (${population})`);
+  assert.ok(at0500 >= 0, "the session reached 05:00");
+  assert.ok(at0500 <= population * 0.002, `at most 0.2% of Rome is out at 05:00, got ${at0500} of ${population}`);
+  assert.ok(night > 0 && night <= population * 0.01, `carters, and only a few, are out between 01:00 and 03:00 (${night})`);
+}, 180_000);

@@ -2,7 +2,7 @@
   "kind": "population",
   "slug": "berlin-mitte",
   "name": "Berlin Mitte",
-  "description": "20,000 statistical inhabitants across Berlin-Mitte's six quarters: early ministry and Charite shifts, Spandauer Vorstadt galleries and Spaetis, Hauptbahnhof Stadtbahn commuters, students and Museumsinsel visitors.",
+  "description": "360,000 statistical inhabitants across Berlin-Mitte's six quarters: early ministry and Charite shifts, Spandauer Vorstadt galleries and Spaetis, Hauptbahnhof Stadtbahn commuters, students and Museumsinsel visitors.",
   "version": "0.1.0",
   "order": 4,
   "tags": ["city", "berlin", "modern"],
@@ -61,11 +61,27 @@
         ]
       }
     ],
+    "sources": [
+      "Amt fuer Statistik Berlin-Brandenburg: Ortsteil Mitte, 10.69 km2 and about 108,000 residents; the map's 14.18 km2 extent adds edges of Tiergarten, Kreuzberg and Prenzlauer Berg, about 27,000 more. https://www.statistik-berlin-brandenburg.de/",
+      "Noopolis real-scale study (2026-12-06), daytime peak inside the map's extent polygon (packages/registry/cities/<id>/areas.geo.json): 360,000 people on a weekday: about 70,000 residents who stay, 210,000 workers (about 55% of Bezirk Mitte's more than 300,000 insured jobs and civil service), 30,000 HU and Charite students and 50,000 visitors. Commuters are 360,000 less 135,000 residents and 50,000 visitors."
+    ],
+    "outings": [
+      {"id": "early-errand", "label": "An early errand", "share": 0.1, "at": "06:50", "spreadMinutes": 30, "stayMinutes": 30, "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "errands", "label": "Morning errands from home", "share": 0.2, "at": "10:45", "spreadMinutes": 75, "stayMinutes": 35, "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "lunch", "label": "Lunch out from work", "share": 0.22, "at": "12:10", "spreadMinutes": 55, "stayMinutes": 25, "from": "work", "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "shop", "label": "A short shop from home", "share": 0.2, "at": "13:45", "spreadMinutes": 80, "stayMinutes": 30, "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "pickup", "label": "School pickup from work", "share": 0.1, "at": "15:20", "spreadMinutes": 35, "stayMinutes": 25, "from": "work", "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "after-work", "label": "An errand after work", "share": 0.08, "at": "17:15", "spreadMinutes": 40, "stayMinutes": 30, "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "evening", "label": "An evening out from home", "share": 0.14, "at": "19:30", "spreadMinutes": 50, "stayMinutes": 60, "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "nightlife", "label": "Bars and clubs", "share": 0.015, "at": "23:00", "spreadMinutes": 60, "stayMinutes": 90, "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "clubs", "label": "Clubs", "share": 0.005, "at": "01:30", "spreadMinutes": 50, "stayMinutes": 90, "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "late-shift", "label": "Late shift", "share": 0.015, "at": "22:00", "spreadMinutes": 25, "stayMinutes": 420, "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]}
+    ],
     "groups": [
       {
         "id": "residents",
         "label": "Mitte residents",
-        "size": { "count": 12800 },
+        "size": { "count": 135000 },
         "home": { "affordance": "home", "weightBy": "even" },
         "walkSpeed": { "mean": 1.35, "sd": 0.14 },
         "marginMinutes": { "from": 3, "to": 8 },
@@ -154,7 +170,7 @@
       {
         "id": "commuters",
         "label": "Hauptbahnhof Stadtbahn commuters",
-        "size": { "count": 4600 },
+        "size": { "count": 175000 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.4, "sd": 0.12 },
         "marginMinutes": { "from": 3, "to": 7 },
@@ -195,7 +211,7 @@
       {
         "id": "tourists",
         "label": "Mitte and Museumsinsel visitors",
-        "size": { "count": 2600 },
+        "size": { "count": 50000 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.18, "sd": 0.12 },
         "marginMinutes": { "from": 2, "to": 6 },

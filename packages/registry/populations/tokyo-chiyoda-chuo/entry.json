@@ -2,7 +2,7 @@
   "kind": "population",
   "slug": "tokyo-chiyoda-chuo",
   "name": "Tokyo Chiyoda and Chuo",
-  "description": "20,000 statistical inhabitants across Marunouchi, Nihonbashi, Ginza, Kanda, Ningyocho and Kokyo: large Tokyo Station daytime commuter surge (2020 Census Chiyoda 13.6x / Chuo 3.7x), late office hours, yokocho after-work stops and shitamachi residents.",
+  "description": "980,000 statistical inhabitants across Marunouchi, Nihonbashi, Ginza, Kanda, Ningyocho and Kokyo: large Tokyo Station daytime commuter surge (2020 Census Chiyoda 13.6x / Chuo 3.7x), late office hours, yokocho after-work stops and shitamachi residents.",
   "version": "0.1.0",
   "order": 5,
   "tags": ["city", "tokyo", "asian", "modern"],
@@ -52,11 +52,24 @@
         ]
       }
     ],
+    "sources": [
+      "Statistics of Tokyo, 2020 Census: Chiyoda 66,680 by night and 903,780 by day; Chuo 169,179 by night and 633,390 by day. https://www.toukei.metro.tokyo.lg.jp/",
+      "Noopolis real-scale study (2026-12-06), daytime peak inside the map's extent polygon (packages/registry/cities/<id>/areas.geo.json): 980,000 people on a weekday: about 65% of Chiyoda's daytime population (590,000) and 60% of Chuo's (380,000) fall inside the 9.29 km2 extent, plus about 50,000 shoppers and travellers; residents about 75,000. Commuters are 980,000 less 75,000 residents and 50,000 visitors."
+    ],
+    "outings": [
+      {"id": "early-errand", "label": "An early errand", "share": 0.06, "at": "07:00", "spreadMinutes": 40, "stayMinutes": 30, "sources": ["FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"]},
+      {"id": "errands", "label": "Morning errands from home", "share": 0.22, "at": "10:45", "spreadMinutes": 80, "stayMinutes": 35, "sources": ["FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"]},
+      {"id": "lunch", "label": "Lunch out from work", "share": 0.22, "at": "12:15", "spreadMinutes": 55, "stayMinutes": 25, "from": "work", "sources": ["FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"]},
+      {"id": "shop", "label": "A short shop from home", "share": 0.14, "at": "14:00", "spreadMinutes": 80, "stayMinutes": 30, "sources": ["FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"]},
+      {"id": "after-school", "label": "After-school and after-work errands", "share": 0.16, "at": "16:40", "spreadMinutes": 40, "stayMinutes": 30, "sources": ["FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"]},
+      {"id": "pickup", "label": "School pickup from work", "share": 0.1, "at": "17:20", "spreadMinutes": 35, "stayMinutes": 25, "from": "work", "sources": ["FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"]},
+      {"id": "nightlife", "label": "Bars and clubs", "share": 0.01, "at": "23:30", "spreadMinutes": 60, "stayMinutes": 60, "sources": ["FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"]}
+    ],
     "groups": [
       {
         "id": "residents",
         "label": "Chiyoda and Chuo residents",
-        "size": { "count": 9000 },
+        "size": { "count": 75000 },
         "home": { "affordance": "home", "weightBy": "even" },
         "walkSpeed": { "mean": 1.38, "sd": 0.12 },
         "marginMinutes": { "from": 4, "to": 8 },
@@ -147,7 +160,7 @@
       {
         "id": "commuters",
         "label": "Tokyo Station commuters",
-        "size": { "count": 8600 },
+        "size": { "count": 855000 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.44, "sd": 0.12 },
         "marginMinutes": { "from": 4, "to": 8 },
@@ -190,7 +203,7 @@
       {
         "id": "tourists",
         "label": "Imperial Palace and Ginza visitors",
-        "size": { "count": 2400 },
+        "size": { "count": 50000 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.2, "sd": 0.12 },
         "marginMinutes": { "from": 2, "to": 6 },

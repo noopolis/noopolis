@@ -89,7 +89,7 @@ async function damPixels(page: Page, origin: string, quarterCrowd: boolean): Pro
   await jumpToClockTime(page, "08:00");
   if (await pause.count()) await pause.click();
   await page.locator(".live-time").filter({ hasText: "08:00" }).waitFor();
-  assert.equal(await pane.getAttribute("data-crowd-total"), quarterCrowd ? "5000" : "20000");
+  assert.equal(await pane.getAttribute("data-crowd-total"), quarterCrowd ? "57500" : "230000");
   await page.addStyleTag({ content: CAPTURE_CSS });
   await page.evaluate(detail => {
     window.dispatchEvent(new Event("resize"));
@@ -110,7 +110,7 @@ async function damPixels(page: Page, origin: string, quarterCrowd: boolean): Pro
   return visiblePixels(withPeople, withoutPeople, await capture(true));
 }
 
-test("Dam Square at 08:00 has visibly more pedestrian pixels at 20,000 than at 5,000", {
+test("Dam Square at 08:00 has visibly more pedestrian pixels at 230,000 than at 57,500", {
   skip: !driver, timeout: 180_000,
 }, async (t) => {
   const browser = await launchChrome(), site = await serveDist();

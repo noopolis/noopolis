@@ -33,6 +33,14 @@
         ]
       }
     ],
+    "outings": [
+      {"id": "salutatio", "label": "Morning greetings at a patron's house", "share": 0.1, "at": "06:45", "spreadMinutes": 30, "stayMinutes": 45, "sources": ["Martial, Epigrams 4.8: the first two hours for the morning greetings, work to the fifth, rest at the sixth, the eighth for exercise and the baths, dinner at the ninth; the town is home by dark. https://www.thelatinlibrary.com/martial/mart4.shtml"]},
+      {"id": "market", "label": "The morning market", "share": 0.12, "at": "09:30", "spreadMinutes": 60, "stayMinutes": 30, "sources": ["Martial, Epigrams 4.8: the first two hours for the morning greetings, work to the fifth, rest at the sixth, the eighth for exercise and the baths, dinner at the ninth; the town is home by dark. https://www.thelatinlibrary.com/martial/mart4.shtml"]},
+      {"id": "prandium", "label": "A light meal at the sixth hour", "share": 0.15, "at": "12:15", "spreadMinutes": 40, "stayMinutes": 30, "from": "work", "sources": ["Martial, Epigrams 4.8: the first two hours for the morning greetings, work to the fifth, rest at the sixth, the eighth for exercise and the baths, dinner at the ninth; the town is home by dark. https://www.thelatinlibrary.com/martial/mart4.shtml"]},
+      {"id": "baths", "label": "The baths at the eighth hour", "share": 0.25, "at": "14:30", "spreadMinutes": 50, "stayMinutes": 80, "sources": ["Martial, Epigrams 4.8: the first two hours for the morning greetings, work to the fifth, rest at the sixth, the eighth for exercise and the baths, dinner at the ninth; the town is home by dark. https://www.thelatinlibrary.com/martial/mart4.shtml"]},
+      {"id": "cena", "label": "Dinner as a guest", "share": 0.08, "at": "16:00", "spreadMinutes": 40, "stayMinutes": 150, "sources": ["Martial, Epigrams 4.8: the first two hours for the morning greetings, work to the fifth, rest at the sixth, the eighth for exercise and the baths, dinner at the ninth; the town is home by dark. https://www.thelatinlibrary.com/martial/mart4.shtml"]},
+      {"id": "taverns", "label": "Taverns", "share": 0.03, "at": "20:00", "spreadMinutes": 40, "stayMinutes": 60, "sources": ["Martial, Epigrams 4.8: the first two hours for the morning greetings, work to the fifth, rest at the sixth, the eighth for exercise and the baths, dinner at the ninth; the town is home by dark. https://www.thelatinlibrary.com/martial/mart4.shtml"]}
+    ],
     "groups": [
       {
         "id": "townsfolk",

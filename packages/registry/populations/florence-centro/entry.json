@@ -2,7 +2,7 @@
   "kind": "population",
   "slug": "florence-centro",
   "name": "Florence Centro Storico",
-  "description": "23,761 statistical people across Florence's four historic quartieri: Oltrarno artisans and shops keeping afternoon riposo, civic and museum staff, SMN commuters, Accademia students, cultural visitors, and Careggi and Novoli students and staff changing from the train to the tram corridors.",
+  "description": "130,000 statistical people across Florence's four historic quartieri: Oltrarno artisans and shops keeping afternoon riposo, civic and museum staff, SMN commuters, Accademia students, cultural visitors, and Careggi and Novoli students and staff changing from the train to the tram corridors.",
   "version": "0.1.0",
   "order": 2,
   "tags": ["city", "florence", "modern"],
@@ -62,11 +62,25 @@
         ]
       }
     ],
+    "sources": [
+      "Comune di Firenze: Quartiere 1 (11.4 km2) has about 66,000 residents; about 70% of them, 46,000, live inside the map's 5.91 km2 historic centre. https://www.comune.fi.it/",
+      "Noopolis real-scale study (2026-12-06), daytime peak inside the map's extent polygon (packages/registry/cities/<id>/areas.geo.json): 130,000 people on a weekday: about 28,000 residents who stay, 42,000 workers, 15,000 UniFI and school students and 45,000 tourists and day trippers. Commuters are 130,000 less 46,000 residents, 45,000 tourists and the 3,761 rail students and staff counted from UniFI figures in their own groups."
+    ],
+    "outings": [
+      {"id": "morning", "label": "Morning coffee and errands", "share": 0.08, "at": "08:30", "spreadMinutes": 40, "stayMinutes": 25, "sources": ["Isfort, 21st Audimob report (2024), Graf. 23: 48.2% of 2023 trips start 7-10 or 17-20; the outings are set so the model matches it (Noopolis hourly check, 2026-12-08). https://www.isfort.it/wp-content/uploads/2024/11/RapportoMobilita2024.pdf"]},
+      {"id": "errands", "label": "Morning errands from home", "share": 0.12, "at": "10:45", "spreadMinutes": 75, "stayMinutes": 35, "sources": ["Isfort, 21st Audimob report (2024), Graf. 23: 48.2% of 2023 trips start 7-10 or 17-20; the outings are set so the model matches it (Noopolis hourly check, 2026-12-08). https://www.isfort.it/wp-content/uploads/2024/11/RapportoMobilita2024.pdf"]},
+      {"id": "lunch", "label": "Lunch out from work", "share": 0.18, "at": "12:45", "spreadMinutes": 55, "stayMinutes": 60, "from": "work", "sources": ["Isfort, 21st Audimob report (2024), Graf. 23: 48.2% of 2023 trips start 7-10 or 17-20; the outings are set so the model matches it (Noopolis hourly check, 2026-12-08). https://www.isfort.it/wp-content/uploads/2024/11/RapportoMobilita2024.pdf"]},
+      {"id": "shop", "label": "A short shop from home", "share": 0.14, "at": "15:00", "spreadMinutes": 80, "stayMinutes": 30, "sources": ["Isfort, 21st Audimob report (2024), Graf. 23: 48.2% of 2023 trips start 7-10 or 17-20; the outings are set so the model matches it (Noopolis hourly check, 2026-12-08). https://www.isfort.it/wp-content/uploads/2024/11/RapportoMobilita2024.pdf"]},
+      {"id": "evening", "label": "An evening out from home", "share": 0.24, "at": "18:15", "spreadMinutes": 60, "stayMinutes": 60, "sources": ["Isfort, 21st Audimob report (2024), Graf. 23: 48.2% of 2023 trips start 7-10 or 17-20; the outings are set so the model matches it (Noopolis hourly check, 2026-12-08). https://www.isfort.it/wp-content/uploads/2024/11/RapportoMobilita2024.pdf"]},
+      {"id": "late-evening", "label": "A late evening out", "share": 0.06, "at": "21:30", "spreadMinutes": 40, "stayMinutes": 60, "sources": ["Isfort, 21st Audimob report (2024), Graf. 23: 48.2% of 2023 trips start 7-10 or 17-20; the outings are set so the model matches it (Noopolis hourly check, 2026-12-08). https://www.isfort.it/wp-content/uploads/2024/11/RapportoMobilita2024.pdf"]},
+      {"id": "nightlife", "label": "Bars and clubs", "share": 0.01, "at": "23:30", "spreadMinutes": 50, "stayMinutes": 60, "sources": ["Isfort, 21st Audimob report (2024), Graf. 23: 48.2% of 2023 trips start 7-10 or 17-20; the outings are set so the model matches it (Noopolis hourly check, 2026-12-08). https://www.isfort.it/wp-content/uploads/2024/11/RapportoMobilita2024.pdf"]},
+      {"id": "late-shift", "label": "Late shift", "share": 0.02, "at": "22:00", "spreadMinutes": 25, "stayMinutes": 420, "sources": ["Isfort, 21st Audimob report (2024), Graf. 23: 48.2% of 2023 trips start 7-10 or 17-20; the outings are set so the model matches it (Noopolis hourly check, 2026-12-08). https://www.isfort.it/wp-content/uploads/2024/11/RapportoMobilita2024.pdf"]}
+    ],
     "groups": [
       {
         "id": "residents",
         "label": "Centro Storico residents",
-        "size": { "count": 10800 },
+        "size": { "count": 46000 },
         "home": { "affordance": "home", "weightBy": "even" },
         "walkSpeed": { "mean": 1.28, "sd": 0.14 },
         "marginMinutes": { "from": 3, "to": 8 },
@@ -159,7 +173,7 @@
       {
         "id": "commuters",
         "label": "Firenze SMN commuters",
-        "size": { "count": 4400 },
+        "size": { "count": 35239 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.36, "sd": 0.12 },
         "marginMinutes": { "from": 3, "to": 7 },
@@ -204,7 +218,7 @@
       {
         "id": "tourists",
         "label": "Cultural day visitors",
-        "size": { "count": 4800 },
+        "size": { "count": 45000 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.15, "sd": 0.12 },
         "marginMinutes": { "from": 2, "to": 6 },

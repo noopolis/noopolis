@@ -2,7 +2,7 @@
   "kind": "population",
   "slug": "paris-centre",
   "name": "Paris Centre and Quartier Latin",
-  "description": "20,000 statistical inhabitants across Ile de la Cite, Louvre & Les Halles, Le Marais, Quartier Latin and Bastille & Gare de Lyon: Parisian office rhythms, late brasserie dinners, lycee students, Gare de Lyon commuters and Seine visitors.",
+  "description": "920,000 statistical inhabitants across Ile de la Cite, Louvre & Les Halles, Le Marais, Quartier Latin and Bastille & Gare de Lyon: Parisian office rhythms, late brasserie dinners, lycee students, Gare de Lyon commuters and Seine visitors.",
   "version": "0.1.0",
   "order": 3,
   "tags": ["city", "paris", "modern"],
@@ -61,11 +61,26 @@
         ]
       }
     ],
+    "sources": [
+      "INSEE, recensement 2022: arrondissements 1 to 8 hold 276,690 residents (Paris Centre 96,719; 5e 55,925; 6e 40,432; 7e 48,196; 8e 35,418); the map's 18.99 km2 extent adds Bastille and Gare de Lyon slivers, about 13,000 more. https://www.insee.fr/",
+      "Noopolis real-scale study (2026-12-06), daytime peak inside the map's extent polygon (packages/registry/cities/<id>/areas.geo.json): 920,000 people on a weekday: about 170,000 residents who stay, 470,000 on-site workers (about 590,000 jobs across Paris Centre, the 5e to 8e and the 12e edge), 90,000 students and 190,000 visitors. Commuters are 920,000 less 290,000 residents and 190,000 visitors."
+    ],
+    "outings": [
+      {"id": "early-errand", "label": "An early errand", "share": 0.12, "at": "06:45", "spreadMinutes": 30, "stayMinutes": 30, "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: the Ile-de-France EGT hourly table could not be fetched (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "errands", "label": "Morning errands from home", "share": 0.18, "at": "10:45", "spreadMinutes": 75, "stayMinutes": 35, "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: the Ile-de-France EGT hourly table could not be fetched (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "lunch", "label": "Lunch out from work", "share": 0.22, "at": "12:30", "spreadMinutes": 55, "stayMinutes": 40, "from": "work", "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: the Ile-de-France EGT hourly table could not be fetched (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "shop", "label": "A short shop from home", "share": 0.18, "at": "14:00", "spreadMinutes": 80, "stayMinutes": 30, "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: the Ile-de-France EGT hourly table could not be fetched (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "pickup", "label": "School pickup from work", "share": 0.1, "at": "16:20", "spreadMinutes": 35, "stayMinutes": 25, "from": "work", "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: the Ile-de-France EGT hourly table could not be fetched (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "after-school", "label": "After-school and after-work errands", "share": 0.14, "at": "16:50", "spreadMinutes": 40, "stayMinutes": 30, "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: the Ile-de-France EGT hourly table could not be fetched (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "evening", "label": "An evening out from home", "share": 0.05, "at": "20:00", "spreadMinutes": 50, "stayMinutes": 60, "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: the Ile-de-France EGT hourly table could not be fetched (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "nightlife", "label": "Bars and clubs", "share": 0.01, "at": "23:15", "spreadMinutes": 60, "stayMinutes": 90, "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: the Ile-de-France EGT hourly table could not be fetched (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]},
+      {"id": "late-shift", "label": "Late shift", "share": 0.01, "at": "22:00", "spreadMinutes": 25, "stayMinutes": 420, "sources": ["MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: the Ile-de-France EGT hourly table could not be fetched (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"]}
+    ],
     "groups": [
       {
         "id": "residents",
         "label": "Central Paris residents",
-        "size": { "count": 12400 },
+        "size": { "count": 290000 },
         "home": { "affordance": "home", "weightBy": "even" },
         "walkSpeed": { "mean": 1.36, "sd": 0.14 },
         "marginMinutes": { "from": 3, "to": 8 },
@@ -156,7 +171,7 @@
       {
         "id": "commuters",
         "label": "Gare de Lyon commuters",
-        "size": { "count": 4400 },
+        "size": { "count": 440000 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.42, "sd": 0.12 },
         "marginMinutes": { "from": 3, "to": 7 },
@@ -197,7 +212,7 @@
       {
         "id": "tourists",
         "label": "Seine and museum visitors",
-        "size": { "count": 3200 },
+        "size": { "count": 190000 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.18, "sd": 0.12 },
         "marginMinutes": { "from": 2, "to": 6 },
