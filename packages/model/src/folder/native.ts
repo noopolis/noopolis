@@ -9,7 +9,8 @@ import { isSimfileVersion, upgradeSimfileWorld, type SimWorld } from "../project
 import { normalizeForecast } from "../project/weather-package.ts";
 import type { LiveSessionFiles } from "../export/spawnfile.ts";
 import { streetWorldSource } from "../export/street-world-source.ts";
-import { parseProjectWorld, referencedWorldFiles, worldDirectoryPrefix } from "../export/world-sidecars.ts";
+import { isAllowedWorldSidecarKey, parseProjectWorld, referencedWorldFiles, worldDirectoryPrefix } from "../export/world-sidecars.ts";
+import { BoundaryError } from "./fsafe.ts";
 
 // The parts of a Spawnfile manifest the folder reader maps into a design.
 export interface SpawnfileDoc {
@@ -29,7 +30,8 @@ export interface SpawnfileDoc {
   [key: string]: unknown;
 }
 type McpDeclaration = ConnectionInput & { opt_in?: boolean; env?: Record<string, unknown> };
-export type ReadText = (rel: string) => Promise<string | undefined>;
+export interface ReadOptions { sidecar?: boolean }
+export type ReadText = (rel: string, options?: ReadOptions) => Promise<string | undefined>;
 interface ImportedWorld {
   source: string | undefined;
   sourceFiles?: Record<string, string> | undefined;
@@ -128,17 +130,24 @@ export async function nativeWorldFiles(s: Society, read: ReadText, unmapped: Set
         )
           throw Error();
         s.follows = doc.follows;
-      } else if (!isSimfileVersion(doc?.simfile_version) || doc.dynamics || doc.world_sidecar) throw Error();
-      worldFiles[name] = body;
-      if (name === "Simfile") {
+        worldFiles[name] = body;
+      } else {
+        if (!isSimfileVersion(doc?.simfile_version) || doc.dynamics || doc.world_sidecar) throw Error();
+        if (doc.simfile_version === "0.1" && doc.data !== undefined) throw Error();
+        const loaded: Record<string, string> = { [name]: body };
+        const prefix = worldDirectoryPrefix(name);
         for (const ref of referencedWorldFiles(body)) {
-          const rel = ref.slice(2);
-          const sidecar = await read(rel);
+          const rel = prefix + ref.slice(2);
+          if (!isAllowedWorldSidecarKey(rel)) throw Error();
+          const sidecar = await read(rel, { sidecar: true });
           if (sidecar === undefined) throw Error();
-          worldFiles[rel] = sidecar;
+          loaded[rel] = sidecar;
         }
+        if (doc.data !== undefined) parseProjectWorld(loaded, name);
+        Object.assign(worldFiles, loaded);
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof BoundaryError) throw error;
       unmapped.add(name + " references additional source in the original folder.");
     }
   }
@@ -171,7 +180,8 @@ export async function nativeWorldFiles(s: Society, read: ReadText, unmapped: Set
         const prefix = worldDirectoryPrefix("preview/Simfile");
         for (const ref of referencedWorldFiles(imported.preview)) {
           const rel = ref.slice(2);
-          const sidecar = await read(prefix + rel);
+          if (!isAllowedWorldSidecarKey(rel)) throw Error("Unsupported world project file.");
+          const sidecar = await read(prefix + rel, { sidecar: true });
           if (sidecar !== undefined) previewFiles[prefix + rel] = sidecar;
         }
       }
@@ -182,7 +192,13 @@ export async function nativeWorldFiles(s: Society, read: ReadText, unmapped: Set
           promotedSidecars[key.slice("preview/".length)] = value;
         }
       }
-      s.worldFiles = { ...s.worldFiles, ...promotedSidecars, Simfile: promotePreview(imported.preview ?? "") };
+      const retained: Record<string, string> = {};
+      for (const [key, value] of Object.entries(s.worldFiles || {})) {
+        if (key === "board/Simfile" || key === "reader/follows.yaml" || key.startsWith("board/")) {
+          retained[key] = value;
+        }
+      }
+      s.worldFiles = { ...retained, ...promotedSidecars, Simfile: promotePreview(imported.preview ?? "") };
     }
     if (config.environment && s.worldFiles?.Simfile) {
       const world = parse(s.worldFiles.Simfile) as SimWorld, { weather, daylight } = config.environment, session = live;
@@ -236,7 +252,7 @@ function managedWorld(design: Society, native: Society, liveSession: LiveSession
   if (original.preview && !same(original.previewFiles, "preview/Simfile", expected, "preview/Simfile")) return native.worldFiles;
   const expectedRoot = expected.Simfile ? expected : { Simfile: source };
   if (original.source && !same(original.sourceFiles, "Simfile", expectedRoot, "Simfile"))
-    return { ...native.worldFiles, Simfile: original.source };
+    return { ...original.sourceFiles, Simfile: original.source };
   if (original.editedCast) return native.worldFiles;
   return null;
 }

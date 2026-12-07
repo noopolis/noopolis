@@ -5,6 +5,7 @@ import { stringify } from "yaml";
 import { cityEnvironment, generatedCityWorld } from "./city-environment.ts";
 import type { Person, Society, Team } from "./schema.ts";
 import { CURRENT_SIMFILE_VERSION, upgradeSimfileSource, type SimWorld } from "./simfile.ts";
+import { FIXED_WORLD_FILES, referencedWorldProjectPaths } from "../export/world-sidecar-paths.ts";
 export { tickMinutes, tickSeconds } from "./sim-time.ts";
 
 // A place a journey can name: a group, an outdoor place or a shared room.
@@ -54,9 +55,9 @@ export function worldFiles(s: Society): Record<string, string> {
   if (s.sourceNotes?.length)
     files["SOURCE-NOTES.md"] =
       "# Source folder dependencies\n\n" + s.sourceNotes.map((line) => "- " + line).join("\n") + "\n";
+  const referenced = referencedWorldProjectPaths(native);
   for (const [path, body] of Object.entries(native)) {
-    const allowed = ["Simfile", "board/Simfile", "reader/follows.yaml"].includes(path)
-      || /^world-data\/[a-z0-9._-]+\.(?:json|yaml|yml)$/iu.test(path);
+    const allowed = FIXED_WORLD_FILES.has(path) || referenced.has(path);
     if (!allowed || typeof body !== "string")
       throw Error("Unsupported world project file.");
     files[path] = path === "Simfile" || path === "board/Simfile" ? upgradeSimfileSource(body) : body;
