@@ -2,20 +2,20 @@
 // changes the compiled world in exactly the ways it declares.
 import { test } from "vitest";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { setImmediate as yieldToWorker } from "node:timers/promises";
 import {
-  compileProject, entryRef, lineTuning, parseEntryRef, parseProjectWorld, parseRegistryIndex, registryBehaviorCatalog, registrySkinCatalog, setSkin,
-  tickMinutes, transportKindIds, transportNetworks, validateSociety, chosenSkin, type BehaviorSettings, type ProjectFiles, type Society,
+  compileProject, entryRef, lineTuning, parseEntryRef, parseProjectWorld, parseRegistryIndex, registryBehaviorCatalog, registrySkinCatalog,
+  tickMinutes, transportKindIds, transportNetworks, validateSociety, type BehaviorSettings, type ProjectFiles, type Society,
 } from "@noopolis/model";
 import registry from "@noopolis/registry/registry.json" with { type: "json" };
 import { liveSessionFiles } from "../live/index.ts";
 import { registryDocument } from "./projects.ts";
+import { projectText as text, SKIN_SWAP_SHARDS, skinSwapProjects as projects } from "./skinswap-test-support.ts";
 
 const { entries } = parseRegistryIndex(registry);
 const skins = registrySkinCatalog(registry), behaviors = registryBehaviorCatalog(registry);
-const projects = entries.filter((entry) => entry.kind !== "behavior" && entry.kind !== "layout" && entry.kind !== "blueprint" && entry.kind !== "population").map((entry) => entryRef(entry));
 const compile = (project: Society): ProjectFiles => compileProject(project, liveSessionFiles);
-const text = (files: ProjectFiles): Record<string, string> => Object.fromEntries(Object.entries(files).map(([k, v]) => [k, String(v)]));
 
 interface Stop { id: string; dwell_ticks: number; travel_ticks: number }
 interface World {
@@ -28,24 +28,13 @@ const world = (files: ProjectFiles): World =>
   parseProjectWorld(files, files["preview/Simfile"] ? "preview/Simfile" : "Simfile").world as World;
 const withBehavior = (project: Society, settings: BehaviorSettings): Society => ({ ...structuredClone(project), behaviorSettings: settings });
 
-// The loops below compile every registry project several times. Each project yields to the event loop once, so the
-// worker answers the runner's progress calls instead of starving them past vitest's 60 second RPC timeout.
-// With all real-city and grid skins, the full matrix runs ~135 s on a single worker, past the 120 s default.
-test("every registry project compiles byte-identical in every other skin on the same engine", async () => {
-  for (const ref of projects) {
-    await yieldToWorker();
-    const project = validateSociety(registryDocument(ref));
-    const own = skins.get(chosenSkin(project));
-    assert.ok(own, ref + " names its skin");
-    const before = text(compile(project));
-    const others = skins.all.filter((skin) => skin.engine === own.engine && skin.id !== own.id);
-    for (const other of others) {
-      const dressed = structuredClone(project);
-      setSkin(dressed, dressed, other.id);
-      assert.deepEqual(text(compile(dressed)), before, ref + " dressed as " + other.id);
-    }
+// Every skin swap compiling byte-identical is checked in shards, one file each, so all of them must be there.
+test("a skin swap shard file stands for every shard", () => {
+  for (let shard = 0; shard < SKIN_SWAP_SHARDS; shard += 1) {
+    const file = new URL(`./skins-swap-${shard + 1}.test.ts`, import.meta.url);
+    assert.match(readFileSync(file, "utf8"), new RegExp(`skinSwapShard\\(${shard}\\);`), file.pathname);
   }
-}, 300_000);
+});
 
 test("modern-city is today's default behavior: every registry project compiles byte-identical under it", async () => {
   for (const ref of projects) {
