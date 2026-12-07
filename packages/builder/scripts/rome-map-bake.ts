@@ -1,0 +1,112 @@
+// Deterministically bakes Imperial Rome (AD 320) into packages/registry/cities/rome/map.json and settled.json
+// using the exact CityMapFile format shared by all real-city worlds. Run:
+//   node --conditions=noopolis-source packages/builder/scripts/rome-map-bake.ts
+import { readFile, writeFile } from "node:fs/promises";
+import { cityProjection, parseCityAreas, parseCityDefinition } from "@noopolis/model";
+import {
+  BUILDING_USES, CITY_MAP_VERSION, CITY_UNIT, COVER_KINDS, FURNITURE_KINDS, MAP_QUANTUM,
+  ROOF_SHAPES, WAY_KINDS, encodeRun, type CityMapFile,
+} from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { signedArea, type P } from "./city-map-geometry.ts";
+import { settle } from "./city-map-settle.ts";
+import { buildFurniture, buildTrees, buildUrbanFabric } from "./rome-map-fabric.ts";
+import { buildCovers, buildMonuments, buildTiber, buildWays } from "./rome-map-monuments.ts";
+
+const ATTRIBUTION = "Imperial Rome AD 320: Forma Urbis Romae, Lanciani, Pleiades, DARMC & LTUR";
+
+const folder = new URL("../../registry/cities/rome/", import.meta.url);
+const city = parseCityDefinition(JSON.parse(await readFile(new URL("city.json", folder), "utf8")), "rome");
+const areas = parseCityAreas(JSON.parse(await readFile(new URL("areas.geo.json", folder), "utf8")));
+const proj = cityProjection(city.map.origin);
+
+const extent = areas.features.find((f) => f.properties.role === "extent");
+if (extent?.geometry.type !== "Polygon") throw Error("cities/rome/areas.geo.json needs an extent Polygon.");
+const rawOutline: P[] = (extent.geometry.coordinates[0] ?? []).slice(0, -1).map(([lon, lat]) => proj.project(lat, lon));
+const outline: P[] = signedArea(rawOutline) > 0 ? rawOutline : [...rawOutline].reverse();
+const xs = outline.map((p) => p[0]), zs = outline.map((p) => p[1]);
+
+const names: string[] = [], nameIndex = new Map<string, number>();
+const nameOf = (name: string | undefined): number => {
+  if (!name) return -1;
+  let idx = nameIndex.get(name);
+  if (idx === undefined) nameIndex.set(name, (idx = names.push(name) - 1));
+  return idx;
+};
+
+const { water, canals } = buildTiber(proj);
+const monuments = buildMonuments(proj);
+const covers = buildCovers(proj);
+const ways = buildWays(proj);
+const fabric = buildUrbanFabric(proj, outline, monuments, covers, ways, water);
+const buildings = [...monuments, ...fabric];
+const trees = buildTrees(outline, buildings, covers, ways, water);
+const furniture = buildFurniture(ways);
+
+const file: CityMapFile = {
+  version: CITY_MAP_VERSION,
+  attribution: ATTRIBUTION,
+  unit: CITY_UNIT,
+  origin: city.map.origin,
+  outline: [],
+  bounds: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)].map((v) => Math.round(v)),
+  names,
+  buildings: { rings: [], use: [], roof: [], height: [], base: [], year: [], named: [], outline: [], partOf: [] },
+  water: { rings: [] },
+  cover: { kind: [], name: [], rings: [] },
+  canals: { name: [], points: [] },
+  ways: { kind: [], flags: [], layer: [], name: [], width: [], lanes: [], points: [] },
+  rails: { kind: [], flags: [], points: [] },
+  trees: [],
+  stops: { kind: [], name: [], points: [] },
+  furniture: { kind: [], points: [] },
+  barriers: { kind: [], points: [] },
+};
+
+encodeRun(outline, file.outline);
+buildings.forEach((b, index) => {
+  file.buildings.rings.push(b.rings.length);
+  for (const ring of b.rings) encodeRun(ring, file.buildings.rings);
+  file.buildings.use.push(BUILDING_USES.indexOf(b.use));
+  file.buildings.roof.push(ROOF_SHAPES.indexOf(b.roof));
+  file.buildings.height.push(Math.round(b.heightM * 10));
+  file.buildings.base.push(Math.round((b.baseM ?? 0) * 10));
+  file.buildings.year.push(b.year ?? 320);
+  if (b.name) file.buildings.named.push(index, nameOf(b.name));
+});
+
+for (const rings of water) {
+  file.water.rings.push(rings.length);
+  for (const ring of rings) encodeRun(ring, file.water.rings);
+}
+for (const c of covers) {
+  file.cover.kind.push(COVER_KINDS.indexOf(c.kind));
+  file.cover.name.push(nameOf(c.name));
+  file.cover.rings.push(c.rings.length);
+  for (const ring of c.rings) encodeRun(ring, file.cover.rings);
+}
+for (const canal of canals) {
+  file.canals.name.push(nameOf(canal.name));
+  encodeRun(canal.points, file.canals.points);
+}
+for (const w of ways) {
+  file.ways.kind.push(WAY_KINDS.indexOf(w.kind));
+  file.ways.flags.push(w.flags ?? 0);
+  file.ways.layer.push(0);
+  file.ways.name.push(nameOf(w.name));
+  file.ways.width.push(Math.round((w.widthM ?? 0) * 10));
+  file.ways.lanes.push(0);
+  encodeRun(w.points, file.ways.points);
+}
+encodeRun(trees, file.trees);
+for (const item of furniture) file.furniture.kind.push(FURNITURE_KINDS.indexOf(item.kind));
+encodeRun(furniture.map((item) => item.at), file.furniture.points);
+
+// Sanity check: every quantised coordinate is finite.
+if (!Number.isFinite(MAP_QUANTUM)) throw Error("Invalid MAP_QUANTUM.");
+
+const mapPath = new URL("map.json", folder);
+const json = JSON.stringify(file);
+await writeFile(mapPath, json + "\n");
+console.log(`baked rome: ${buildings.length} buildings (${monuments.length} monuments, ${fabric.length} urban blocks), ` +
+  `${ways.length} ways, ${covers.length} covers, ${trees.length} trees, ${furniture.length} furniture (${(json.length / 1024).toFixed(1)} KB)`);
+await settle("rome");
