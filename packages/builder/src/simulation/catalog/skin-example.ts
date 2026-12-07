@@ -4,7 +4,6 @@
 import { applyBlueprint, knownBlueprint, knownLayout, setLayout, setSkin, type SkinDefinition, type Society } from "@noopolis/model";
 import { skins } from "../../worlds/contract/index.ts";
 import { registryTemplate } from "./presets.ts";
-import { adaptGridPreview } from "./projects.ts";
 import { libraryDesign } from "./templates.ts";
 
 export interface SkinExample { skin: SkinDefinition; project: Society; label: string; caption: string }
@@ -26,6 +25,5 @@ export function skinExample(id: string, layout?: string | null): SkinExample | u
       setLayout(project, project, layout);
     } else if (knownBlueprint(id)) applyBlueprint(project, project, id);
     else setSkin(project, project, id);
-    adaptGridPreview(project);
   });
 }

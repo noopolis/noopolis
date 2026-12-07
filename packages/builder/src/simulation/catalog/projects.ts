@@ -1,4 +1,4 @@
-import { applyBlueprint, chosenSkin, emptySociety, knownBlueprint, ownLayout, reidProject, sceneLayout, setLayout, setSkin, teamFields, uid, validateSociety } from "@noopolis/model";
+import { applyBlueprint, chosenSkin, emptySociety, knownBlueprint, ownLayout, reidProject, setLayout, setSkin, teamFields, uid, validateSociety } from "@noopolis/model";
 import type { Society, Team } from "@noopolis/model";
 import type { IconName } from "../../ui/index.ts";
 import { presets, societyPresets, registryEntry, registryTemplate } from "./presets.ts";
@@ -40,7 +40,7 @@ export function blankProject(name: string, type = "society", world = ""): Societ
 }
 
 export function templateType(template: LibraryItem): ProjectKind {
-  if (template.societyPreset) return "society";
+  if (template.societyPreset) return isProjectKind(template.societyPreset.projectType) ? template.societyPreset.projectType : "society";
   if (template.marketplaceSlug) return "organization";
   const root = template.teams?.find((t) => t.id === template.root);
   return root?.groupType === "Organization" ? "organization" : "team";
@@ -102,18 +102,6 @@ export function projectTemplates(data: ProjectLibrary, exclude?: string): Templa
 }
 
 /**
- * Adapts a real-city society preview when shown on the generic City or Metropolis street grid, replacing baked
- * real-city transit lines with the grid's own bus and rail service.
- */
-export function adaptGridPreview(project: Society): void {
-  if (!project.liveSession?.publicTransport?.lines) return;
-  const layout = sceneLayout(project);
-  if (layout !== "city" && layout !== "metropolis") return;
-  delete project.liveWeather;
-  project.liveSession = { publicTransport: { buses: {}, rail: { mode: "train" } } };
-}
-
-/**
  * The project document a registry entry creates, with a stable id: <kind>-<slug>. A skin shows its preview, on the
  * layout of the world preset of its name when there is one (as the Library card applies it), else as looks only.
  * A world preset shows its skin's preview with the preset applied. A layout or behavior entry makes no project.
@@ -126,6 +114,5 @@ export function registryDocument(ref: string): Society {
   if (entry.kind === "blueprint") applyBlueprint(project, project, entry.slug);
   else if (entry.kind === "skin" && knownBlueprint(entry.slug)) applyBlueprint(project, project, entry.slug);
   else if (entry.kind === "skin") setSkin(project, project, entry.slug);
-  adaptGridPreview(project);
   return reidProject(project, entry.kind + "-" + entry.slug);
 }
