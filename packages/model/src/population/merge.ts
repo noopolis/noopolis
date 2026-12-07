@@ -123,11 +123,13 @@ export function mergePopulation(
   const seed = own?.seed ?? preset?.seed;
   const scale = own?.scale ?? preset?.scale;
   const footDetail = own?.footDetail ?? preset?.footDetail;
+  const flowGroups = own?.flowGroups ?? preset?.flowGroups;
   return {
     ...(seed !== undefined ? { seed } : {}),
     ...(scale !== undefined ? { scale } : {}),
     ...(planner ? { planner } : {}),
     ...(footDetail !== undefined ? { footDetail } : {}),
+    ...(flowGroups !== undefined ? { flowGroups } : {}),
     ...(categories ? { categories } : {}),
     ...(groups ? { groups } : {}),
     ...(visitors ? { visitors } : {}),

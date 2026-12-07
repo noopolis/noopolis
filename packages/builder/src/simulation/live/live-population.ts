@@ -282,6 +282,7 @@ export function installPopulationCohorts(
   if (compiled.crowdGroups?.length) session.crowdGroups = compiled.crowdGroups;
   if (world.navigation) {
     world.navigation.foot_detail = compiled.footDetail;
+    if (compiled.flowGroups) world.navigation.flow_groups = true;
     const spacing = typeof world.navigation["foot_spacing"] === "number" ? world.navigation["foot_spacing"] : 0;
     if (compiled.footDetail === "adaptive" && spacing > 0 && world.navigation.detail_radius === undefined) {
       world.navigation.detail_radius = round3(spacing * 3);
