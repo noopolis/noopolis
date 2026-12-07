@@ -5,6 +5,7 @@ export { runWorldContractTests, type WorldContractFixture, type WorldContractRep
 export { buildingLayout } from "../shared/layout/building-layout.ts";
 export { buildingLocator, indoorWalkLength } from "../shared/layout/live-anchors.ts";
 export { cityLayout, householdRole } from "../shared/layout/city-layout.ts";
+export { PEDESTRIAN_SHAPE_OFFSET } from "../shared/layout/walker-markers.ts";
 export { indoorTripFraction, streetClearancePath } from "../shared/layout/street-clearance-path.ts";
 export { anchorLiftTiming, tripIndoorFractions } from "../shared/layout/vertical-links.ts";
 export { createPlaceIndex } from "../engines/street/layout/street-place-index.ts";

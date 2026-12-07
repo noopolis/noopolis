@@ -2,15 +2,15 @@
 // sits on its real street with neighbouring blocks, and lays out its designed interior room program.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { registryDocument } from "./projects.ts";
-import { cityMapLayout } from "../../worlds/engines/street/layout/city-map-layout.ts";
-import { mapLandmark } from "../../worlds/engines/street/layout/city-map-landmarks.ts";
-import { cityMapScene } from "../../worlds/engines/street/layout/city-map-scene.ts";
-import { homeTypology } from "../../worlds/engines/street/layout/city-map-homes.ts";
-import { footprintGrid } from "../../worlds/shared/layout/footprint-plan.ts";
-import { eaveOf } from "../../worlds/engines/street/layout/city-map-places.ts";
-import { RESIDENT_SCALE } from "../../worlds/engines/street/layout/city-map-levels.ts";
-import { cityById } from "../../worlds/engines/street/layout/city-registry.ts";
+import { registryDocument } from "../../../../simulation/catalog/index.ts";
+import { cityMapLayout } from "./city-map-layout.ts";
+import { mapLandmark } from "./city-map-landmarks.ts";
+import { cityMapScene } from "./city-map-scene.ts";
+import { homeTypology } from "./city-map-homes.ts";
+import { footprintGrid } from "../../../shared/layout/footprint-plan.ts";
+import { eaveOf } from "./city-map-places.ts";
+import { RESIDENT_SCALE } from "./city-map-levels.ts";
+import { cityById } from "./city-registry.ts";
 
 interface OrgExpectation {
   readonly ref: string;
