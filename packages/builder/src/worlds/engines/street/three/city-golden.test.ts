@@ -41,8 +41,9 @@ const GOLDEN: Record<string, string | number> = {
   scene: "28bcfd0684f62d4e",
   trains: "57c84a2de0f0ab15",
   // The 20,000-person preset uses workplace meeting rooms and reuses the Rembrandtplein interchange as a population gateway.
-  sessionBytes: 1074881,
-  session: "81a631fe641a4f47",
+  // Errand drivers never take an open square as their home curb.
+  sessionBytes: 1074746,
+  session: "eca59da65630f461",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles.
   tileVertices: 4597353,
