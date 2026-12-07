@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "vitest";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
-import { squareLife, squareMemory, squareOccupants, type SquarePose } from "./street-square-life.ts";
+import { carriagewayBlock, squareLife, squareMemory, squareOccupants, type SquarePose } from "./street-square-life.ts";
 
 const square: CrowdPlaceArea = { id: "dam-square", x: 40, y: 0.33, z: -20, halfW: 14, halfD: 10 };
 const other: CrowdPlaceArea = { id: "rembrandtplein", x: 400, y: 0.33, z: 60, halfW: 9, halfD: 9 };
@@ -38,7 +38,7 @@ describe("life on an open square", () => {
       assert.ok(Math.abs(pose.x - square.x) <= square.halfW && Math.abs(pose.z - square.z) <= square.halfD, `${pose.id} stays on the square`);
       if (pose.moving || pose.groupSize < 2) continue;
       // Members of one gathering stand within a few units of each other.
-      const key = [...groups.keys()].find(k => groups.get(k)!.some(p => Math.hypot(p.x - pose.x, p.z - pose.z) < 2.2)) ?? pose.id;
+      const key = [...groups.keys()].find(k => groups.get(k)!.some(p => Math.hypot(p.x - pose.x, p.z - pose.z) < 0.65)) ?? pose.id;
       groups.set(key, [...(groups.get(key) ?? []), pose]);
     }
     const gatherings = [...groups.values()].filter(group => group.length >= 2);
@@ -107,6 +107,17 @@ describe("life on an open square", () => {
     squareLife(square, later, "amsterdam", 900, 0.7, memory);
     assert.deepEqual(squareLife(square, later, "amsterdam", 900.25, 0.7, memory), squareLife(square, later, "amsterdam", 900.25, 0.7),
       "a seek forgets the memory and draws what a fresh run draws");
+  });
+
+  it("keeps a busy square in knots of at most five, off the carriageway", () => {
+    const road = carriagewayBlock([{ points: [[20, 0, -29], [60, 0, -29]], halfWidth: 1.6 }]);
+    const poses = squareLife(square, ids(240), "times-square", 4800, 0.7, undefined, road);
+    const standing = poses.filter(pose => !pose.moving);
+    for (const pose of standing) assert.equal(road(pose.x, pose.z), false, `${pose.id} stands on the road`);
+    const biggest = Math.max(...standing.map(pose => pose.groupSize));
+    assert.ok(biggest <= 5, `a knot holds at most five (largest ${biggest})`);
+    assert.ok(standing.some(pose => pose.groupSize === 1), "some people stand alone");
+    assert.ok(standing.some(pose => pose.groupSize >= 2 && pose.groupSize <= 5), "others stand in small knots");
   });
 
   it("imports neither simulation nor three.js nor DOM modules", async () => {

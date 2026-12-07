@@ -128,11 +128,11 @@ export function createStreetTrafficHeatmap(
 
   const userHasHeatmap = (): boolean => Boolean(ui.showTraffic || ui.showTransit || ui.showActivity);
 
-  // During a jump, if the user enabled any layer, show what they enabled; otherwise auto-show coarse Traffic.
+  // During a skip, show coarse traffic so the jump is visible. Once it lands, only layers the viewer turned on stay up.
   function activeLayers(): HeatmapLegendLayers {
     const userOn = userHasHeatmap();
     return {
-      traffic: Boolean(ui.showTraffic) || (jumpPhase !== "full" && !userOn),
+      traffic: Boolean(ui.showTraffic) || (jumpPhase === "coarse" && !userOn),
       transit: Boolean(ui.showTransit),
       activity: Boolean(ui.showActivity),
     };
@@ -350,12 +350,20 @@ export function createStreetTrafficHeatmap(
         chrome.setCoarseState(frame, "coarse");
         dirty = true;
       } else if (jumpPhase === "coarse") {
-        jumpPhase = "handoff";
-        handoffStart = performance.now();
-        pane.dataset["trafficJump"] = "handoff";
-        chrome.setCoarseState(frame, "handoff");
-        dirty = true;
-        scheduleHandoffLoop();
+        // The skip banner is the jump the viewer asked for. Once it lands, a viewer who did not turn a
+        // heatmap on goes straight back to the street: no handoff banner and no flow-layer card.
+        if (!userHasHeatmap()) {
+          jumpPhase = "full";
+          delete pane.dataset["trafficJump"];
+          chrome.setCoarseState(null, "full");
+        } else {
+          jumpPhase = "handoff";
+          handoffStart = performance.now();
+          pane.dataset["trafficJump"] = "handoff";
+          chrome.setCoarseState(frame, "handoff");
+          dirty = true;
+          scheduleHandoffLoop();
+        }
       }
 
       lastRenderTick = frame?.renderTick ?? frame?.tick ?? lastRenderTick;
