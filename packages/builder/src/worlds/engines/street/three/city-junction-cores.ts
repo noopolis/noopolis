@@ -6,7 +6,8 @@
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 
 /** What the core needs of an arm: its heading away from the junction, carriageway half-width, the length of its
- *  first segment, and whether it has a sidewalk on its counter-clockwise and clockwise sides. */
+ *  first segment, whether it has a sidewalk on its counter-clockwise and clockwise sides (and the map says so),
+ *  whether its way runs away from the junction, and its carriageway's height and one-way flag. */
 export interface CoreArm {
   readonly heading: Point2;
   readonly angle: number;
@@ -14,6 +15,9 @@ export interface CoreArm {
   readonly segLen: number;
   readonly ccw: boolean;
   readonly cw: boolean;
+  readonly mapped: boolean;
+  readonly forward: boolean;
+  readonly profile: { readonly y: number; readonly oneway: boolean; readonly drivable: boolean };
 }
 
 /** The kerb return rounding the corner between two arms: a circle of radius r about `centre` from the tangent
@@ -78,6 +82,9 @@ export function innerCorner(at: Point2, a: CoreArm, b: CoreArm, gap: number, ker
   return { corner, ta, tb, fillet: { centre: [ox, oz], r, angA, dAng, tanA: ta + dTan, tanB: tb + dTan } };
 }
 
+/** The pieces a kerb return is drawn in. */
+export const FILLET_STEPS = 8;
+
 /** Points along a fillet's arc at a radius (its own by default), from arm a's side to arm b's. */
 export function filletArc(fillet: CornerFillet, steps: number, radius = fillet.r): Point2[] {
   const { centre: [ox, oz], angA, dAng } = fillet, arc: Point2[] = [];
@@ -98,15 +105,16 @@ export function junctionCore<A extends CoreArm>(at: Point2, arms: readonly A[], 
   const cap = 2.5 * maxHalf + kerbRadiusU;
   const ccwSide = new Array<number>(n).fill(0), cwSide = new Array<number>(n).fill(0);
   const straight = new Array<boolean>(n).fill(false), corners: (InnerCorner | null)[] = new Array<InnerCorner | null>(n).fill(null);
-  const limit = (arm: CoreArm, t: number): number => Math.max(0, Math.min(t, cap, arm.segLen));
+  // A fillet's tangent point is where its kerb return starts, however far; a bare corner stops at the cap.
+  const limit = (arm: CoreArm, t: number, filleted: boolean): number => Math.max(0, Math.min(t, filleted ? Infinity : cap, arm.segLen));
   for (let i = 0; i < n; i++) {
     const a = arms[i]!, j = (i + 1) % n, b = arms[j]!, gap = gapOf(a, b);
     if (gap < STRAIGHT) {
       const corner = innerCorner(at, a, b, gap, kerbRadiusU);
       if (!corner) continue;
       corners[i] = corner;
-      ccwSide[i] = limit(a, corner.fillet ? corner.fillet.tanA : corner.ta);
-      cwSide[j] = limit(b, corner.fillet ? corner.fillet.tanB : corner.tb);
+      ccwSide[i] = limit(a, corner.fillet ? corner.fillet.tanA : corner.ta, !!corner.fillet);
+      cwSide[j] = limit(b, corner.fillet ? corner.fillet.tanB : corner.tb, !!corner.fillet);
     } else if (gap <= Math.PI + STRAIGHT_SPREAD) {
       straight[i] = true;
     }
@@ -129,7 +137,11 @@ export function junctionCore<A extends CoreArm>(at: Point2, arms: readonly A[], 
   for (let i = 0; i < n; i++) {
     const { heading: [hx, hz], effectiveHalf: half } = arms[i]!;
     const cw = cwSide[i]!, ccw = ccwSide[i]!;
+    // Each mouth corner gets a short square notch, so a line just inside the kerb leaves at the corner itself.
+    const notch = Math.min(0.1, half / 2);
     ring.push([at[0] + hx * cw + hz * half, at[1] + hz * cw - hx * half]);
+    ring.push([at[0] + hx * cw + hz * (half - notch), at[1] + hz * cw - hx * (half - notch)]);
+    ring.push([at[0] + hx * ccw - hz * (half - notch), at[1] + hz * ccw + hx * (half - notch)]);
     ring.push([at[0] + hx * ccw - hz * half, at[1] + hz * ccw + hx * half]);
     const corner = corners[i];
     if (corner) ring.push(corner.corner);
@@ -188,12 +200,14 @@ export class JunctionCores<A extends CoreArm = CoreArm> {
   /** The cores whose boxes meet a box. */
   near(l: number, r: number, n: number, f: number): JunctionCore<A>[] {
     if (!this.cells.size) return [];
+    const overlaps = ({ box: [cl, cr, cn, cf] }: JunctionCore<A>): boolean => cl <= r && cr >= l && cn <= f && cf >= n;
+    // A box wider than the cells are many: look at every core.
+    if ((r - l) * (f - n) > this.cells.size * CELL * CELL) return this.all.filter(overlaps);
     const found = new Set<JunctionCore<A>>();
     for (let i = Math.floor(l / CELL); i <= Math.floor(r / CELL); i++)
       for (let j = Math.floor(n / CELL); j <= Math.floor(f / CELL); j++)
         for (const core of this.cells.get(cellKey(i, j)) ?? []) {
-          const [cl, cr, cn, cf] = core.box;
-          if (cl <= r && cr >= l && cn <= f && cf >= n) found.add(core);
+          if (overlaps(core)) found.add(core);
         }
     return [...found];
   }

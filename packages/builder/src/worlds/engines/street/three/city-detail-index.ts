@@ -5,6 +5,7 @@ import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import { WAY_TUNNEL } from "../layout/city-map-format.ts";
 import type { CityMap, MapBarrier, MapBox, MapCover, MapFurniture, MapRail, MapWay } from "../layout/city-map-data.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import { JunctionCores } from "./city-junction-cores.ts";
 
 export const TILE = 48;
 // The ways cars use.
@@ -27,10 +28,13 @@ export interface TileItems {
   furniture: MapFurniture[];
   platforms: MapCover[];
   box: MapBox;
+  // The tile's own square, without the overhang: what stands in it (a junction's kerb returns) is drawn by it alone.
+  square: MapBox;
 }
 export interface NearestSegment { line: number; segment: number; distance: number; foot: Point2; along: Point2 }
 
-const emptyItems = (box: MapBox): TileItems => ({ ways: [], rails: [], barriers: [], quays: [], furniture: [], platforms: [], box });
+const emptyItems = (box: MapBox, square: MapBox = box): TileItems =>
+  ({ ways: [], rails: [], barriers: [], quays: [], furniture: [], platforms: [], box, square });
 
 // A line with no repeated points and no piece longer than STEP.
 export function lineOf(points: readonly Point2[]): Line {
@@ -92,6 +96,8 @@ export class DetailIndex {
   // Which side of each quay line the water lies on: 1 left, -1 right.
   readonly quayWater: number[] = [];
   private readonly tiles = new Map<number, TileItems>();
+  // The junctions' cores (city-junction-cores.ts), handed over by whoever found the junctions; none until then.
+  junctionCores: JunctionCores = new JunctionCores();
 
   // Files every line and item into its tile at once, or (`inSteps`) in the steps `filing()` hands out.
   constructor(map: CityMap, inSteps = false) {
@@ -159,7 +165,7 @@ export class DetailIndex {
 
   // The tile's parts; an empty set outside the map.
   items(column: number, row: number): TileItems {
-    return this.tiles.get(row * this.columns + column) ?? emptyItems(this.square(column, row));
+    return this.tiles.get(row * this.columns + column) ?? emptyItems(this.square(column, row), this.ownSquare(column, row));
   }
 
   // The ground the tile's drawing covers.
@@ -169,8 +175,14 @@ export class DetailIndex {
 
   // The square of a tile pushed out by the overhang.
   square(column: number, row: number): MapBox {
+    const [l, r, n, f] = this.ownSquare(column, row);
+    return [l - OVERHANG, r + OVERHANG, n - OVERHANG, f + OVERHANG];
+  }
+
+  // The square of a tile.
+  private ownSquare(column: number, row: number): MapBox {
     const x = this.left + column * TILE, z = this.near + row * TILE;
-    return [x - OVERHANG, x + TILE + OVERHANG, z - OVERHANG, z + TILE + OVERHANG];
+    return [x, x + TILE, z, z + TILE];
   }
 
   // The tiles around a point's tile (its own and the eight next to it).
@@ -289,7 +301,7 @@ export class DetailIndex {
     if (column < 0 || row < 0 || column >= this.columns || row >= this.rows) return undefined;
     const key = row * this.columns + column;
     let items = this.tiles.get(key);
-    if (!items) this.tiles.set(key, (items = emptyItems(this.square(column, row))));
+    if (!items) this.tiles.set(key, (items = emptyItems(this.square(column, row), this.ownSquare(column, row))));
     return items;
   }
 }
