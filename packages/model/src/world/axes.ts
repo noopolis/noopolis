@@ -105,7 +105,12 @@ function keepBlueprint(at: AxisNode): void {
 export function setSkin(s: Society, node: GraphNode, id: string | null | undefined): void {
   if (id && !knownSkin(id)) throw Error("Choose a skin from the Library.");
   const at = holder(s, node);
-  if (!ownLayout(s, at)) at.worldLayout = resolvedLayout(s, at);
+  // Pin the layout actually being drawn. A stored layout from another engine is not in effect, so a
+  // namesake layout such as summit must stay when the skin changes to another skin of that engine.
+  const drawn = resolvedLayout(s, at);
+  const chosen = ownLayout(s, at);
+  const nextEngine = id ? rendererRegistry.get(id)?.engine : undefined;
+  if (!chosen || (nextEngine && layoutEngine(chosen) !== nextEngine && layoutEngine(drawn) === nextEngine)) at.worldLayout = drawn;
   if (id) at.sceneRenderer = id;
   else delete at.sceneRenderer;
   if (at === s) delete rootOf(s)?.sceneRenderer;
