@@ -26,6 +26,7 @@ const fields = [
   "orbitPan",
   "cameraTool",
   "cityTourSeen",
+  "hideDistrictTitles",
   "orbitPage",
   "orbitMembers",
   "view",

@@ -12,7 +12,8 @@ const execFileAsync = promisify(execFile);
 export const CAPTURE_CSS = `
 .topbar, .rail, .workspace-sidebar, .outline-panel, .inspector, .world-hud, .view-dock,
 .stage-tools, .stage-bottom, .add-wrap, .orbit-nodes, .orbit-pages, .city-minimap,
-.map-credit, .load-progress, .city-route-warning, .street-tooltip, #toast, #dialog {
+.map-credit, .load-progress, .city-route-warning, .street-tooltip, #toast, #dialog,
+.city-district, .city-building, .city-landmark {
   display: none !important;
   visibility: hidden !important;
 }
@@ -135,6 +136,7 @@ export async function openWorldForCapture(
     outline: false,
     inspectorOpen: false,
     cityTourSeen: true,
+    hideDistrictTitles: true,
     ...(camera?.anchor ? { cityAnchor: [...camera.anchor] } : {}),
     ...(camera?.yaw !== undefined ? { yaw: camera.yaw } : {}),
     ...(camera?.tilt !== undefined ? { tilt: camera.tilt } : {}),
