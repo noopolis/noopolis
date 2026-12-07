@@ -15,7 +15,7 @@ import { cityMesh, type CityMesh } from "../../../shared/three/city-mesh.ts";
 import { liftCabSolids } from "../../../shared/layout/vertical-links.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
 import type { DotDraw } from "../../../shared/three/scene-frame.ts";
-import type { LiveAgent, LiveAgentVitals } from "../../../contract/live-frame.ts";
+import type { LiveAgent, LiveAgentVitals, NormalizedLiveFrame } from "../../../contract/live-frame.ts";
 import { createSentimentTracker, deriveFrameSentiments, type LiveAgentSentiment } from "../../../contract/live-sentiment.ts";
 import { createStreetRouter } from "../layout/street-paths.ts";
 import { streetPose, streetServices, walkwayMesh, type CohortDoor, type PoseFields, type RecordedPlaces, type StreetPose } from "../three/street-movement.ts";
@@ -80,6 +80,9 @@ export interface StreetLive {
   readonly motion: LiveLayer["motion"];
   readonly vitals: Readonly<Record<string, LiveAgentVitals>> | undefined;
   readonly sentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
+  readonly frame: NormalizedLiveFrame | null | undefined;
+  readonly visibleWalkers: readonly StreetPose[];
+  readonly vehicleTraffic: readonly TrafficPose[];
   atmosphere(camera: SceneCamera): Atmosphere;
   network(overlay: StreetCut | undefined, show: boolean | undefined): StreetCut | undefined;
   traffic(overlay: StreetCut | undefined, camera: SceneCamera, selectedId?: string | null): DrawnTraffic;
@@ -306,6 +309,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     get lighting() { return layer.lighting; },
     get motion() { return layer.motion; },
     get vitals() { return layer.frame?.vitals; },
+    get frame() { return layer.frame; },
+    get visibleWalkers() { return visibleWalkers; },
+    get vehicleTraffic() { return vehicleTraffic; },
     get sentiments() {
       const f = layer.frame;
       if (f !== cachedSentimentFrame) {

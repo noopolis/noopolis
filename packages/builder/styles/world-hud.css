@@ -482,7 +482,7 @@
   padding-top: var(--space-3);
   border-top: 1px solid var(--glass-line);
 }
-.world-hud-footer:not(:has(.view-layers > button:not([hidden]), .floor-stepper:not([hidden]), .street-interior-close:not([hidden]))) {
+.world-hud-footer:not(:has(.view-layers > button:not([hidden]), .view-layers > .map-layers-wrap, .floor-stepper:not([hidden]), .street-interior-close:not([hidden]))) {
   display: none;
 }
 .world-hud-view-row {
@@ -491,7 +491,7 @@
   gap: var(--space-2);
   min-width: 0;
 }
-.world-hud-view-row:not(:has(.view-layers > button:not([hidden]))) {
+.world-hud-view-row:not(:has(.view-layers > button:not([hidden]), .view-layers > .map-layers-wrap)) {
   display: none;
 }
 .world-hud-footer-label {

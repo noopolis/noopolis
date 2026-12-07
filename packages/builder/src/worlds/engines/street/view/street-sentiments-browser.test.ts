@@ -51,29 +51,33 @@ test("Amsterdam shows vitals-backed sentiment bubbles at a known tick, keeps lab
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ timeout: 60_000 });
   await painted(page);
 
-  // Default ON in the VIEW row, fitting on one row without growing .world-hud, hidden at overview zoom by crowd LOD.
-  const sentimentToggle = page.getByRole("button", { name: "Show agent sentiments", exact: true });
-  await sentimentToggle.waitFor({ state: "visible" });
+  // Default ON in the unified Map layers picker, fitting on one row beside Street plan without growing .world-hud.
+  const layersTrigger = page.getByRole("button", { name: "Map layers", exact: true });
+  await layersTrigger.waitFor({ state: "visible" });
   const rowLayout = await page.evaluate(() => {
     const hud = document.querySelector<HTMLElement>(".world-hud")?.getBoundingClientRect();
-    const buttons = [...document.querySelectorAll<HTMLElement>(".world-hud .view-layers > button")]
+    const controls = [...document.querySelectorAll<HTMLElement>(".world-hud .view-layers > button, .world-hud .view-layers > .map-layers-wrap > button")]
       .filter((el) => el.getClientRects().length > 0 && !el.hidden)
       .map((el) => {
         const r = el.getBoundingClientRect();
         return { name: el.getAttribute("aria-label") ?? el.textContent ?? "", top: r.top, right: r.right, height: r.height };
       });
-    return { hudRight: hud?.right ?? 0, buttons };
+    return { hudRight: hud?.right ?? 0, controls };
   });
-  assert.ok(rowLayout.buttons.length >= 4, `expected at least 4 VIEW buttons (got ${rowLayout.buttons.length})`);
-  const firstTop = rowLayout.buttons[0]!.top;
-  for (const btn of rowLayout.buttons) {
+  assert.ok(rowLayout.controls.length >= 2, `expected Street plan + Map layers in VIEW row (got ${rowLayout.controls.length})`);
+  const firstTop = rowLayout.controls[0]!.top;
+  for (const btn of rowLayout.controls) {
     assert.ok(Math.abs(btn.top - firstTop) <= 2, `VIEW button "${btn.name}" must stay on one row without wrapping`);
     assert.ok(btn.right <= rowLayout.hudRight + 0.5, `VIEW button "${btn.name}" must fit inside .world-hud`);
   }
+  await layersTrigger.click();
+  const sentimentToggle = page.getByRole("button", { name: "Show agent sentiments", exact: true });
+  await sentimentToggle.waitFor({ state: "visible" });
   assert.equal(await sentimentToggle.getAttribute("aria-pressed"), "true");
   assert.equal(await pane.getAttribute("data-show-sentiments"), "true");
   assert.equal(await pane.getAttribute("data-visible-sentiments"), "0");
   assert.equal(await page.locator(".city-sentiment-bubble:visible").count(), 0);
+  await layersTrigger.click();
 
   // Jump to known morning rush time 08:25 (tick 2463 in Amsterdam).
   const pauseBtn = page.getByRole("button", { name: "Pause live simulation" });
@@ -124,7 +128,8 @@ test("Amsterdam shows vitals-backed sentiment bubbles at a known tick, keeps lab
     }
   }
 
-  // Enable Vitals overlay and verify each bubble matches the agent's live vitals and never covers their vitals badge.
+  // Enable Vitals overlay via Map layers picker and verify each bubble matches the agent's live vitals and never covers their vitals badge.
+  await layersTrigger.click();
   await page.getByRole("button", { name: "Show agent vitals", exact: true }).click();
   await painted(page);
 
@@ -189,6 +194,7 @@ test("Amsterdam shows vitals-backed sentiment bubbles at a known tick, keeps lab
   assert.equal(await sentimentToggle.getAttribute("aria-pressed"), "true");
   assert.equal(await pane.getAttribute("data-show-sentiments"), "true");
   assert.ok((await visibleBubbles.count()) >= 1, "toggling Sentiment back on restores visible bubbles");
+  await layersTrigger.click();
 
   // Stopping follow closes the interior while keeping the agent selected: indoor bubbles must NOT float over closed roofs.
   await pane.getByRole("button", { name: "Stop following Pieter de Vries", exact: true }).click();

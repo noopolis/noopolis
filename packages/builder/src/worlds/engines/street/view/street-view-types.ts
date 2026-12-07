@@ -17,6 +17,8 @@ export interface StreetUi extends WorldUi, CameraPose {
   cityTourSeen?: boolean;
   shelf?: unknown;
   inspectorOpen?: boolean;
+  showTraffic?: boolean;
+  trafficFilter?: "all" | "people" | "vehicles";
   showWalkways?: boolean;
   showVitals?: boolean;
   showSentiments?: boolean;
