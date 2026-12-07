@@ -19,7 +19,7 @@ import { inside, lineOf, type DetailIndex } from "./city-detail-index.ts";
 import { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y, wayProfile } from "./city-detail-streets.ts";
 import { AMSTERDAM_GROUND, Layer, type GroundPalette, type Look } from "./city-ground-layers.ts";
 import { drawSmoothJunctions, type JunctionArm } from "./city-ground-junctions.ts";
-import { taperedLine, variableRibbonEdges, wayAdjustmentsOf, type WayAdjustment } from "./city-ground-tapers.ts";
+import { taperedLine, variableRibbonEdges, wayAdjustmentsInSteps, wayAdjustmentsOf, type WayAdjustment } from "./city-ground-tapers.ts";
 
 const carriageLook = (palette: GroundPalette): Partial<Record<MapWay["kind"], Look>> => ({
   main: palette.asphalt, busway: palette.busway, street: palette.clinker, service: palette.service, pedestrian: palette.pedestrian,
@@ -51,15 +51,15 @@ export function junctionsOf(ways: readonly MapWay[], palette: GroundPalette = AM
 // The same, pausing every few hundred ways.
 export function* junctionsInSteps(ways: readonly MapWay[], palette: GroundPalette = AMSTERDAM_GROUND, cityId?: string, coverAt?: CoverAt): WorkSteps<Junction[]> {
   const { mergeTaperRatio } = cityRoadNorms(cityId);
-  const adjustments = wayAdjustmentsOf(ways, mergeTaperRatio);
-  const nodes = new Map<string, { at: Point2; ways: Set<MapWay>; arms: Arm[] }>(), looks = carriageLook(palette);
+  const adjustments = yield* wayAdjustmentsInSteps(ways, mergeTaperRatio);
+  const nodes = new Map<number, { at: Point2; ways: Set<MapWay>; arms: Arm[] }>(), looks = carriageLook(palette);
   for (const [index, way] of ways.entries()) {
-    if (index % 800 === 799) yield;
+    if (index % 400 === 399) yield;
     if (!carriage(way)) continue;
     const profile = wayProfile(way), points = way.points, layer = carriageLayer(way), look = looks[way.kind]!;
     const adj = adjustments.get(way);
     points.forEach((at, i) => {
-      const key = Math.round(at[0] * 10) + "," + Math.round(at[1] * 10);
+      const key = (Math.round(at[0] * 10) + 131072) * 262144 + (Math.round(at[1] * 10) + 131072);
       let node = nodes.get(key);
       const endAdj = i === 0 ? adj?.start : i === points.length - 1 ? adj?.end : undefined;
       const effectiveHalf = endAdj?.targetHalf ?? profile.half;
@@ -153,6 +153,7 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
         if (!detail.meetsNear(mx, mz, len / 2 + half + 2)) return true;
         const cx = mx - (dz / len) * side * (half - profile.cycle / 2);
         const cz = mz + (dx / len) * side * (half - profile.cycle / 2);
+        if (!detail.meetsNear(cx, cz, half + 3.5)) return true;
         const hit = detail.nearestRoad(cx, cz, 4);
         if (!hit || detail.ways[hit.line] === way) return true;
         const align = Math.abs(hit.along[0] * (dx / len) + hit.along[1] * (dz / len));

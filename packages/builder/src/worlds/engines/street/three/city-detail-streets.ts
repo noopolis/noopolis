@@ -77,6 +77,7 @@ function paintLine(sink: GroundSink, index: DetailIndex, wayIndex: number, half:
   offset: number, y: number, look: Look, dash = 0, elev?: (x: number, z: number) => number): void {
   const [left, right] = ribbonEdges(line.points, LINE, offset);
   const crossesRoad = (x: number, z: number, ux: number, uz: number): boolean => {
+    if (!index.meetsNear(x, z, half + 3.5)) return false;
     const road = index.nearestRoad(x, z, 4, wayIndex);
     if (!road) return false;
     const align = Math.abs(road.along[0] * ux + road.along[1] * uz);
@@ -93,7 +94,7 @@ function paintLine(sink: GroundSink, index: DetailIndex, wayIndex: number, half:
     if (!l0 || !l1 || !r0 || !r1) continue;
     if (!dash) {
       if (!nearJunction) { paintPiece(sink, left, right, i, 0, 1, y, look, elev); continue; }
-      const cuts = Math.max(1, Math.ceil(len / 0.6));
+      const cuts = Math.max(1, Math.ceil(len / 1.2));
       let from = -1;
       for (let j = 0; j <= cuts; j++) {
         const at = j < cuts ? lerp2(lerp2(l0, r0, 0.5), lerp2(l1, r1, 0.5), (j + 0.5) / cuts) : null;

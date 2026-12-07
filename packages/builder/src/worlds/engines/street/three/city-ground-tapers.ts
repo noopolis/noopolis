@@ -1,5 +1,6 @@
 // Per-way endpoint width tapers (collinear lane/width merges), oblique butt-end setbacks,
 // and variable-width carriageway ribbon edges. Pure geometry.
+import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import type { MapWay } from "../layout/city-map-data.ts";
 import { WAY_TUNNEL } from "../layout/city-map-format.ts";
@@ -36,19 +37,28 @@ function polylineLength(pts: readonly Point2[]): number {
   return len;
 }
 
+const nodeKey = (x: number, z: number): number => (Math.round(x * 10) + 131072) * 262144 + (Math.round(z * 10) + 131072);
+
 /** Computes per-way endpoint width tapers (collinear merges) and oblique butt-end setbacks. */
 export function wayAdjustmentsOf(ways: readonly MapWay[], mergeTaperRatio = 4.5): Map<MapWay, WayAdjustment> {
+  return finishSteps(wayAdjustmentsInSteps(ways, mergeTaperRatio));
+}
+
+/** Cooperative stepped version of `wayAdjustmentsOf` so tile-index preparation never causes a long task. */
+export function* wayAdjustmentsInSteps(ways: readonly MapWay[], mergeTaperRatio = 4.5): WorkSteps<Map<MapWay, WayAdjustment>> {
   const cached = adjCache.get(ways);
   if (cached) return cached;
-  const nodes = new Map<string, { ways: Set<MapWay>; arms: NodeArm[] }>();
-  for (const way of ways) {
+  const nodes = new Map<number, { ways: Set<MapWay>; arms: NodeArm[] }>();
+  for (let wi = 0; wi < ways.length; wi++) {
+    if (wi % 400 === 399) yield;
+    const way = ways[wi]!;
     if (!isCarriage(way)) continue;
     const half = wayProfile(way).half;
     const pts = way.points;
     const wayLen = polylineLength(pts);
     for (let i = 0; i < pts.length; i++) {
       const at = pts[i]!;
-      const key = Math.round(at[0] * 10) + "," + Math.round(at[1] * 10);
+      const key = nodeKey(at[0], at[1]);
       let node = nodes.get(key);
       if (!node) nodes.set(key, (node = { ways: new Set(), arms: [] }));
       node.ways.add(way);
@@ -61,6 +71,7 @@ export function wayAdjustmentsOf(ways: readonly MapWay[], mergeTaperRatio = 4.5)
       }
     }
   }
+  yield;
 
   const out = new Map<MapWay, WayAdjustment>();
   const ensure = (way: MapWay, end: 0 | 1): EndAdjustment => {
@@ -70,7 +81,9 @@ export function wayAdjustmentsOf(ways: readonly MapWay[], mergeTaperRatio = 4.5)
     return (entry.end ??= {});
   };
 
+  let ni = 0;
   for (const node of nodes.values()) {
+    if (++ni % 800 === 0) yield;
     if (node.ways.size < 2 || node.arms.length < 2) continue;
     const { arms } = node;
 
@@ -207,7 +220,7 @@ export function taperedLine(
   if (total < 1e-4) return null;
 
   const stops = new Set<number>(cum);
-  const STEPS = 5;
+  const STEPS = 3;
   if (hasStartTaper) {
     const len = Math.min(adj.start!.taperLen!, total * 0.48);
     for (let k = 1; k <= STEPS; k++) stops.add((len * k) / STEPS);

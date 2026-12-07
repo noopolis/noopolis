@@ -44,7 +44,7 @@ const GOLDEN: Record<string, string | number> = {
   session: "f49e6644d7171b9a",
   tiles: 920,
   tileVertices: 4564023,
-  tileHash: "8774500206a00ad7",
+  tileHash: "5c4001f29d17a73f",
   sheds: "8cb1c379efa199e8",
   // Every map building's typology (homeType on main, the city's first matching typology now).
   typologies: "9dfb441f85e6afc0",
