@@ -233,6 +233,8 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   scenery?: SceneryTrain[];
   // Named buildings of a real map that are not places (a station, churches), labelled where they stand.
   landmarks?: { name: string; at: Point3 }[];
+  // Optional terrain surface height at (x, z) for label horizon occlusion on hilly maps.
+  terrainHeight?: ((x: number, z: number) => number) | undefined;
 };
 
 // The metropolis layout hands its buildings over before any is built. The solid builders fill in each shell span,

@@ -167,7 +167,8 @@ void main(){
     c*=.78+.25*n+.12*litter;
   }else if(code<5.5){
     float speck=hash(p*34.);
-    c*=.88+.12*n+(.22*speck-.11)*sharp(.03,px);
+    float earth=noise(p*.22)*.6+noise(p*1.4)*.4;
+    c*=.84+.14*n+.12*(earth-.5)+(.22*speck-.11)*sharp(.03,px);
   }else if(code<6.5){
     vec3 b=bond(u,.11,1.2);
     float tone=hash(b.xy+7.);

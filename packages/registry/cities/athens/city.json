@@ -91,14 +91,14 @@
     "plateaus": [
       {
         "ring": [
-          [37.9719, 23.72485],
+          [37.9719, 23.72505],
           [37.97225, 23.7256],
           [37.9723, 23.7272],
           [37.97205, 23.72805],
           [37.9713, 23.7281],
           [37.97095, 23.72715],
           [37.971, 23.72565],
-          [37.97135, 23.72485]
+          [37.97135, 23.72505]
         ],
         "elevationM": 108,
         "cliffWidthM": 9
@@ -119,7 +119,7 @@
       "quayShadow": "#2f443d",
       "coping": "#c4b69a",
       "cover": {
-        "square": "#c6b38f",
+        "square": "#c6b28c",
         "parking": "#a69578",
         "grass": "#8c8e5c",
         "garden": "#788450",
@@ -141,13 +141,13 @@
       "clinker": "#b9a583",
       "service": "#b5a07e",
       "pedestrian": "#c4b495",
-      "asphalt": "#ccb996",
-      "busway": "#c6b594",
+      "asphalt": "#dfd0b0",
+      "busway": "#d4c3a2",
       "deck": "#c4b69a",
       "tramBed": "#b2a286",
       "ballast": "#a4947a",
       "pit": "#7c684d",
-      "paint": "#ccb996",
+      "paint": "#dfd0b0",
       "squareSurface": "gravel",
       "roadSurface": "gravel"
     },
@@ -211,6 +211,8 @@
     "royal-stoa": "athens/royal-stoa",
     "south-stoa-i": "athens/south-stoa",
     "enneakrounos": "athens/fountain-house",
+    "altar-twelve-gods": "athens/altar-twelve-gods",
+    "heliaia": "athens/heliaia",
     "pnyx": "athens/pnyx",
     "areopagus": "athens/areopagus",
     "dipylon-gate": "athens/dipylon-gate",

@@ -150,6 +150,18 @@
     },
     {
       "type": "Feature",
+      "id": "altar-twelve-gods",
+      "properties": { "role": "landmark", "name": "Altar of the Twelve Gods" },
+      "geometry": { "type": "Point", "coordinates": [23.72275, 37.97592] }
+    },
+    {
+      "type": "Feature",
+      "id": "heliaia",
+      "properties": { "role": "landmark", "name": "Heliaia" },
+      "geometry": { "type": "Point", "coordinates": [23.7224, 37.97425] }
+    },
+    {
+      "type": "Feature",
       "id": "pnyx",
       "properties": { "role": "landmark", "name": "Pnyx Assembly" },
       "geometry": { "type": "Point", "coordinates": [23.7194, 37.97165] }

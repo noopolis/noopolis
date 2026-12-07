@@ -7,9 +7,10 @@ import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
-import { RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
+import { GROUND_Y, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { drawDoor, drawOpenGround, drawPlaceBuilding } from "./city-map-places.ts";
 import { hull, innerBox, ringCentre } from "./city-map-plane.ts";
+import { findCityById } from "./city-registry.ts";
 import { passingTrainsInSteps } from "./city-map-trains.ts";
 import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { StreetDressing } from "./street-dressing.ts";
@@ -25,6 +26,7 @@ export function cityMapScene(project: Society, furniture = true, includeDistrict
 export function* cityMapSceneInSteps(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing):
   WorkSteps<StreetScene> {
   const { map, districts, sites, placed, streetPaths, skip, landmarks, realStops, legacyStops } = cityMapLayout(project);
+  const ancientCity = findCityById(map.city)?.definition.era === "ancient";
   const mesh = citySolids(), buildings = new Map<string, StreetBuilding>(), siteOf = new Map<string, StreetSite>();
   const memberships = new Map<string, StreetSite[]>();
   for (const [index, { site, centre, face, entrance, stay, plan, footprint, finish }] of placed.entries()) {
@@ -33,7 +35,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     const first = mesh.vertexCount;
     const baseLift = map.hasTerrain && site.building ? site.building.base : 0;
     const shellBase = .34 + baseLift;
-    let top = 1.2 + baseLift, noRoofName = false;
+    let top = 1.2 + baseLift, noRoofName = ancientCity;
     if (site.building) {
       const landmark = mapLandmark(map, site.building);
       if (landmark) {
@@ -87,6 +89,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
   const city: StreetScene = {
     id: project.id, mesh, bounds: map.bounds, height: 12, attribution: map.attribution, scenery, landmarks, residentScale: RESIDENT_SCALE, buildings, places: siteOf, memberships,
     districts: streetDistricts, streetPaths, mapCity: map.city, mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),
+    ...(map.hasTerrain && { terrainHeight: (x: number, z: number) => GROUND_Y + map.groundOffset(x, z) }),
     publicTransport: project.liveSession?.publicTransport, authoredServices: authoredPublicServices(project),
   };
   if (includeDistricts) city.districtFootprints = footprints;

@@ -10,8 +10,9 @@ import {
   ERECHTHEION_TOP, PARTHENON_TOP, PROPYLAIA_TOP,
 } from "./athens-landmark-acropolis.ts";
 import {
-  BOULEUTERION_TOP, drawBouleuterion, drawFountainHouse, drawHephaisteion, drawStoa, drawTholos,
-  FOUNTAIN_TOP, HEPHAISTEION_TOP, STOA_TOP, THOLOS_TOP,
+  ALTAR_TWELVE_TOP, BOULEUTERION_TOP, drawAltarTwelveGods, drawBouleuterion, drawFountainHouse,
+  drawHeliaia, drawHephaisteion, drawStoa, drawTholos, FOUNTAIN_TOP, HELIAIA_TOP, HEPHAISTEION_TOP,
+  STOA_TOP, THOLOS_TOP,
 } from "./athens-landmark-agora.ts";
 import {
   AREOPAGUS_TOP, drawAreopagus, drawAtticHill, drawDipylonGate, drawOdeion, drawPeristyleHall,
@@ -191,6 +192,38 @@ const FOUNTAIN_HOUSE: MapLandmark = {
   },
 };
 
+const ALTAR_TWELVE_GODS: MapLandmark = {
+  draw: drawAltarTwelveGods,
+  top: ALTAR_TWELVE_TOP,
+  noRoofName: true,
+  plan(_map, b, own) {
+    const { axis, width } = axisOf(b);
+    return {
+      floors: [renamed(own, { reception: "Sanctuary Peribolos" })],
+      spare: cycle([["chapel", "Altar of the Twelve Gods"], ["passage", "Panathenaic Milestone"]]),
+      storeys: 1, eave: 3, axis, hall: { width: Math.min(4, width * 0.45), through: b.centre },
+      finish: TEMPLE_FINISH, what: "Altar of the Twelve Gods (c. 522 BC), sacred sanctuary and zero milestone of Athens beside the Panathenaic Way",
+      fixtures: (frame) => stoaFixtures(frame),
+    };
+  },
+};
+
+const HELIAIA: MapLandmark = {
+  draw: drawHeliaia,
+  top: HELIAIA_TOP,
+  noRoofName: true,
+  plan(_map, b, own) {
+    const { axis, width } = axisOf(b);
+    return {
+      floors: [renamed(own, { office: "Magistrates' Dais", meeting: "Dikastai Benches", reception: "North Entrance Porch" })],
+      spare: cycle([["meeting", "Jurors' Court"], ["passage", "Allotment Porch"], ["storage", "Ballot & Klepsydra Store"]]),
+      storeys: 1, eave: 4, axis, hall: { width: Math.min(8, width * 0.45), through: b.centre },
+      finish: OUTDOOR_STONE_FINISH, what: "The Heliaia, open-air walled people's lawcourt at the southwest corner of the Agora",
+      fixtures: (frame) => assemblyFixtures(frame),
+    };
+  },
+};
+
 const PNYX: MapLandmark = {
   draw: drawPnyx,
   top: PNYX_TOP,
@@ -319,6 +352,8 @@ export const athensLandmarks: Readonly<Record<string, MapLandmark>> = {
   "athens/royal-stoa": stoaLandmark("royal", "Royal Stoa (Stoa Basileios), seat of the Archon Basileus"),
   "athens/south-stoa": stoaLandmark("south", "South Stoa I, long Doric colonnade with fifteen civic dining rooms"),
   "athens/fountain-house": FOUNTAIN_HOUSE,
+  "athens/altar-twelve-gods": ALTAR_TWELVE_GODS,
+  "athens/heliaia": HELIAIA,
   "athens/pnyx": PNYX,
   "athens/areopagus": AREOPAGUS,
   "athens/dipylon-gate": gateLandmark(drawDipylonGate, "Dipylon Gate, double-courtyard main fortress gate of Athens in the Kerameikos"),

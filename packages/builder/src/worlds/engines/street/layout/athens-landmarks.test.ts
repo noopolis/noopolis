@@ -73,6 +73,20 @@ test("all Classical Athens bespoke landmarks build valid exteriors and interior 
   }), "Parthenon draws recessed Aegean-blue pediment tympanum");
   assert.ok(pedimentFaces.length >= 60, `Parthenon draws tiled roof ribbing and raking cornices (${pedimentFaces.length} roof/pediment faces)`);
   assert.ok(ATHENS_LOOK.tympanumBlue.startsWith("#"));
+
+  // Acropolis plateau keeps Parthenon & Erechtheion corner-to-center drops under 1.5 m (at most 1-2 foundation courses).
+  for (const templeName of ["Parthenon", "Erechtheion", "Propylaia"]) {
+    const t = map.buildings.find((item) => item.name === templeName)!;
+    const centerH = map.groundOffset(t.centre[0], t.centre[1]) * CITY_UNIT;
+    const minH = Math.min(...t.rings[0]!.map(([x, z]) => map.groundOffset(x, z) * CITY_UNIT));
+    assert.ok(centerH - minH < 1.5, `${templeName} plateau drop ${(centerH - minH).toFixed(2)} m exceeds 1.5 m`);
+  }
+
+  // Theatre of Dionysos builds a semicircular hillside cavea on the south slope (over 100 stepped faces).
+  const theatre = map.buildings.find((item) => item.name === "Theatre of Dionysos")!;
+  const theatreSolids = citySolids();
+  mapLandmark(map, theatre)!.draw(theatreSolids, map, theatre);
+  assert.ok(theatreSolids.faces.length >= 400, `Theatre of Dionysos cavea drew ${theatreSolids.faces.length} faces`);
 });
 
 test("Classical Athens courtyard houses select oikos-courtyard and lay out an Athenian oikos interior", () => {

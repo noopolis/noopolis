@@ -4,66 +4,170 @@
 // - Erechtheion (split-level Ionic temple, Eleusinian frieze, East & North porticoes, South Porch of the Caryatids, sacred olive tree)
 // - Propylaia (monumental hexastyle Doric/Ionic gateway with Pinakotheke north wing & south wing)
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
-import { cap, edgesOf, onEdge, polygon, prism } from "./amsterdam-landmark-kit.ts";
+import { cap, facing, polygon, prism } from "./amsterdam-landmark-kit.ts";
 import {
   colonnadeRow, crepidoma, doricEntablature, expandRing, frameOf, groundYAt, ionicColumn,
-  landmarkElevation, local2, localRect, m2u, pedimentRoof, precinctOliveTree, scaleRing,
+  landmarkElevation, local2, localRect, m2u, pedimentRoof, precinctOliveTree,
 } from "./athens-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { ATHENS_LOOK } from "./skin-athens-landmarks.ts";
-import type { Point2 } from "./street-path-types.ts";
+import type { Point2, Point3 } from "./street-path-types.ts";
 
 export const ACROPOLIS_ROCK_TOP = m2u(6.0);
 export const PARTHENON_TOP = m2u(18.8);
 export const ERECHTHEION_TOP = m2u(11.2);
 export const PROPYLAIA_TOP = m2u(13.8);
 
-/** Acropolis Kimonian & Themistoclean circuit fortification walls, western ramp, Athena Nike & Athena Promachos. */
+// Draws one continuous, gap-free mitered ashlar wall along an open polyline (outer wall face, inner wall face,
+// walkway top, and continuous raised limestone parapet), gripping the cliff edge down to `footAt`.
+function drawContinuousCircuitWall(
+  m: CitySolids,
+  pts: readonly Point2[],
+  thick: number,
+  footAt: (p: Point2) => number,
+  topAt: (p: Point2) => number,
+  wallColor: string,
+  capColor: string,
+): void {
+  const n = pts.length;
+  if (n < 2) return;
+  const half = thick / 2;
+  // Compute outward-pointing unit normals per segment (assuming CCW order around the plateau -> right side is outward).
+  const segN: Point2[] = [];
+  for (let i = 0; i + 1 < n; i++) {
+    const a = pts[i]!, b = pts[i + 1]!;
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
+    // In XZ (+x east, +z south), CCW polygon has interior on the left (-dz, dx) and exterior on the right (dz, -dx).
+    segN.push([dz / len, -dx / len]);
+  }
+  const outerPts: Point2[] = [], innerPts: Point2[] = [];
+  const capOutPts: Point2[] = [], capInPts: Point2[] = [];
+  for (let i = 0; i < n; i++) {
+    const p = pts[i]!;
+    const n0 = segN[Math.max(0, i - 1)]!;
+    const n1 = segN[Math.min(segN.length - 1, i)]!;
+    let mx = n0[0] + n1[0], mz = n0[1] + n1[1];
+    const mLen = Math.hypot(mx, mz);
+    let scale = 1;
+    if (mLen > 1e-4) {
+      mx /= mLen;
+      mz /= mLen;
+      const dot = mx * n1[0] + mz * n1[1];
+      scale = Math.min(1.8, 1 / Math.max(0.45, dot));
+    } else {
+      [mx, mz] = n1;
+    }
+    outerPts.push([p[0] + mx * half * scale, p[1] + mz * half * scale]);
+    innerPts.push([p[0] - mx * half * scale, p[1] - mz * half * scale]);
+    capOutPts.push([p[0] + mx * (half * 1.05) * scale, p[1] + mz * (half * 1.05) * scale]);
+    capInPts.push([p[0] + mx * (half * 0.15) * scale, p[1] + mz * (half * 0.15) * scale]);
+  }
+  const feet = pts.map(footAt);
+  const tops = pts.map(topAt);
+  const paraH = m2u(1.25);
+  const p3 = (p: Point2, y: number): Point3 => [p[0], y, p[1]];
+  for (let i = 0; i + 1 < n; i++) {
+    const o0 = outerPts[i]!, o1 = outerPts[i + 1]!, i0 = innerPts[i]!, i1 = innerPts[i + 1]!;
+    const co0 = capOutPts[i]!, co1 = capOutPts[i + 1]!, ci0 = capInPts[i]!, ci1 = capInPts[i + 1]!;
+    const f0 = feet[i]!, f1 = feet[i + 1]!, t0 = tops[i]!, t1 = tops[i + 1]!;
+    const [nx, nz] = segN[i]!;
+    const outLight = facing([nx, nz]);
+    const inLight = facing([-nx, -nz]);
+    // Main ashlar retaining curtain wall (outer cliff face, inner sanctuary face, top wall-walk).
+    m.face([p3(o0, f0), p3(o1, f1), p3(o1, t1), p3(o0, t0)], wallColor, outLight);
+    m.face([p3(i1, f1), p3(i0, f0), p3(i0, t0), p3(i1, t1)], wallColor, inLight);
+    m.face([p3(o0, t0), p3(o1, t1), p3(i1, t1), p3(i0, t0)], capColor, 0.96);
+    // Continuous crowning limestone parapet along the outer crest.
+    m.face([p3(co0, t0), p3(co1, t1), p3(co1, t1 + paraH), p3(co0, t0 + paraH)], capColor, outLight * 1.02);
+    m.face([p3(ci1, t1), p3(ci0, t0), p3(ci0, t0 + paraH), p3(ci1, t1 + paraH)], wallColor, inLight);
+    m.face([p3(co0, t0 + paraH), p3(co1, t1 + paraH), p3(ci1, t1 + paraH), p3(ci0, t0 + paraH)], capColor, 1.0);
+  }
+  // Cap the two gate-junction ends where the circuit wall meets the Propylaia wings.
+  for (const endIdx of [0, n - 1] as const) {
+    const o = outerPts[endIdx]!, inn = innerPts[endIdx]!, fY = feet[endIdx]!, tY = tops[endIdx]!;
+    m.face([p3(o, fY), p3(inn, fY), p3(inn, tY), p3(o, tY)], wallColor, 0.85);
+  }
+}
+
+/** Acropolis Kimonian & Themistoclean continuous limestone circuit wall, Propylaia gate junction, ramp, Athena Nike & Promachos. */
 export function drawAcropolisRock(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
   const { maxY } = landmarkElevation(map, b);
-  const plateauY = maxY + m2u(0.6);
+  const plateauY = maxY + m2u(0.35);
 
-  // 1. Sheer ashlar Kimonian & Themistoclean perimeter retaining walls gripping the real DEM Acropolis cliff.
-  const wallRing = scaleRing(outer, 0.96);
-  for (const e of edgesOf(wallRing, 0.8)) {
-    const segs = Math.max(2, Math.ceil(e.length / m2u(22)));
-    for (let i = 0; i < segs; i++) {
-      const a = onEdge(e, (i * e.length) / segs, 0);
-      const c = onEdge(e, ((i + 1) * e.length) / segs, 0);
-      const mid: Point2 = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2];
-      const groundHere = groundYAt(map, mid[0], mid[1]);
-      const wallTop = Math.max(groundHere + m2u(2.2), plateauY - m2u(2.2));
-      const wallFoot = Math.min(groundHere - m2u(6.5), wallTop - m2u(10.5));
-      const segLen = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      const yaw = Math.atan2(c[1] - a[1], c[0] - a[0]);
-      // Heavy retaining wall + crowning parapet + external buttress pier.
-      m.box(mid[0], wallFoot, mid[1], segLen + 0.15, wallTop - wallFoot, m2u(2.0), L.limestone, yaw);
-      m.box(mid[0], wallTop, mid[1], segLen + 0.15, m2u(1.3), m2u(0.95), L.limestoneDark, yaw);
-      const [bx, bz] = onEdge(e, ((i + 0.5) * e.length) / segs, m2u(1.15));
-      m.box(bx, wallFoot, bz, m2u(2.4), wallTop - wallFoot + m2u(0.4), m2u(1.6), L.limestoneDark, yaw);
+  // 1. One continuous mitered limestone circuit wall along the Acropolis cliff rim, opening at the Propylaia gate on the west.
+  const prop = map.buildings.find((item) => item.name === "Propylaia");
+  const propCx = prop ? prop.centre[0] : local2(f, -f.len * 0.42, 0)[0];
+  const propCz = prop ? prop.centre[1] : f.cz;
+  const gateHalfZ = prop ? (prop.box[3] - prop.box[2]) * 0.52 + m2u(1.2) : m2u(12.5);
+  const westX = prop ? prop.box[0] + m2u(2.0) : outer[0]?.[0] ?? f.cx - f.len / 2;
+
+  // Order outer vertices starting from the NW vertex (smallest x among north vertices) going CCW around N -> E -> S -> SW.
+  let startIdx = 0;
+  let bestScore = Infinity;
+  for (let i = 0; i < outer.length; i++) {
+    const [x, z] = outer[i]!;
+    if (z <= propCz) {
+      const score = x * 2 + z;
+      if (score < bestScore) { bestScore = score; startIdx = i; }
     }
   }
+  const ordered: Point2[] = [];
+  for (let i = 0; i < outer.length; i++) ordered.push(outer[(startIdx + i) % outer.length]!);
+  // Ensure the polyline traverses N -> E -> S (increasing x first) so the west gap is cleanly between the last and first points.
+  if (ordered.length >= 3 && ordered[1]![0] < ordered[0]![0] - 1) {
+    ordered.reverse();
+    ordered.unshift(ordered.pop()!);
+  }
+  // Subdivide each rim edge into smooth ~18 m spans so the wall bottom follows the cliff contour continuously.
+  const circuitPts: Point2[] = [[propCx, propCz - gateHalfZ], [westX, propCz - gateHalfZ - m2u(1.5)]];
+  for (let i = 0; i < ordered.length; i++) {
+    const a = ordered[i]!;
+    circuitPts.push(a);
+    if (i + 1 < ordered.length) {
+      const c = ordered[i + 1]!;
+      const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      const segs = Math.max(1, Math.ceil(len / m2u(18)));
+      for (let s = 1; s < segs; s++) {
+        const t = s / segs;
+        circuitPts.push([a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t]);
+      }
+    }
+  }
+  circuitPts.push([westX, propCz + gateHalfZ + m2u(1.5)], [propCx, propCz + gateHalfZ]);
 
-  // 2. Stepped western processional ramp climbing from the Panathenaic Way up to the Propylaia threshold.
-  const rampSteps = 8;
-  const footPt = local2(f, -f.len * 0.58, m2u(3));
-  const headPt = local2(f, -f.len * 0.36, m2u(3));
+  drawContinuousCircuitWall(
+    m,
+    circuitPts,
+    m2u(2.4),
+    (p) => Math.min(groundYAt(map, p[0], p[1]) - m2u(6.5), plateauY - m2u(12.0)),
+    () => plateauY + m2u(1.1),
+    L.limestone,
+    L.marbleShade,
+  );
+
+  // 2. Stepped western processional ramp climbing from the Panathenaic Way up to the Propylaia gate threshold.
+  const rampSteps = 10;
+  const footPt: Point2 = [westX - m2u(34), propCz + m2u(1.5)];
+  const headPt: Point2 = [westX + m2u(1.5), propCz];
   const footY = groundYAt(map, footPt[0], footPt[1]);
   const headY = groundYAt(map, headPt[0], headPt[1]);
+  const rampYaw = Math.atan2(headPt[1] - footPt[1], headPt[0] - footPt[0]);
+  const rampLen = Math.hypot(headPt[0] - footPt[0], headPt[1] - footPt[1]);
   for (let i = 0; i < rampSteps; i++) {
     const t = (i + 0.5) / rampSteps;
-    const [rx, rz] = [footPt[0] + (headPt[0] - footPt[0]) * t, footPt[1] + (headPt[1] - footPt[1]) * t];
-    const stepTop = footY + (headY - footY) * ((i + 1) / rampSteps) + m2u(0.5);
-    const stepBase = groundYAt(map, rx, rz) - m2u(2.5);
-    m.box(rx, stepBase, rz, Math.hypot(headPt[0] - footPt[0], headPt[1] - footPt[1]) / rampSteps + 0.25, stepTop - stepBase, m2u(12.0), L.limestone, f.yaw);
+    const rx = footPt[0] + (headPt[0] - footPt[0]) * t;
+    const rz = footPt[1] + (headPt[1] - footPt[1]) * t;
+    const stepTop = footY + (headY - footY) * ((i + 1) / rampSteps) + m2u(0.3);
+    const stepBase = Math.min(groundYAt(map, rx, rz) - m2u(2.0), stepTop - m2u(1.5));
+    m.box(rx, stepBase, rz, rampLen / rampSteps + 0.25, stepTop - stepBase, m2u(11.0), L.limestone, rampYaw);
   }
 
-  // 3. Temple of Athena Nike on the projecting southwest Pyrgos bastion (8.17 x 5.40 m amphiprostyle Ionic).
-  const [nx, nz] = local2(f, -f.len * 0.44, f.wid * 0.24);
+  // 3. Temple of Athena Nike on the projecting southwest Pyrgos bastion beside the Propylaia south wing.
+  const nx = westX - m2u(5.5), nz = propCz + gateHalfZ + m2u(4.5);
   const nikeGround = groundYAt(map, nx, nz);
-  const nikeBaseY = nikeGround + m2u(4.2);
-  m.box(nx, nikeGround - m2u(6.0), nz, m2u(13.5), m2u(10.2), m2u(9.6), L.limestone, f.yaw);
+  const nikeBaseY = Math.max(nikeGround + m2u(3.2), plateauY - m2u(1.2));
+  m.box(nx, nikeGround - m2u(7.0), nz, m2u(13.0), nikeBaseY - (nikeGround - m2u(7.0)), m2u(9.6), L.limestone, f.yaw);
   const nikeFrame = { ...f, cx: nx, cz: nz };
   const nikeRing = localRect(nikeFrame, -m2u(4.1), m2u(4.1), -m2u(2.7), m2u(2.7));
   const nikeStyle = crepidoma(m, nikeRing, nikeBaseY, m2u(0.9), 3, L.marbleShade, m2u(0.38));
@@ -77,7 +181,7 @@ export function drawAcropolisRock(m: CitySolids, map: CityMap, b: MapBuilding): 
   // 4. Colossal bronze statue of Athena Promachos (9 m tall) between Propylaia and Parthenon.
   const [px, pz] = local2(f, -f.len * 0.17, -f.wid * 0.04);
   const promY = groundYAt(map, px, pz);
-  m.box(px, promY - m2u(1.0), pz, m2u(4.8), m2u(3.4), m2u(4.8), L.marbleShade, f.yaw);
+  m.box(px, promY - m2u(0.6), pz, m2u(4.8), m2u(3.0), m2u(4.8), L.marbleShade, f.yaw);
   m.box(px, promY + m2u(2.4), pz, m2u(1.7), m2u(6.4), m2u(1.5), L.bronzePatina, f.yaw);
   m.box(px, promY + m2u(8.8), pz, m2u(1.1), m2u(1.4), m2u(1.1), L.bronze, f.yaw);
   m.box(px + m2u(1.1), promY + m2u(2.4), pz, m2u(0.18), m2u(9.6), m2u(0.18), L.gold, f.yaw);

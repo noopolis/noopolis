@@ -28,6 +28,8 @@ export interface LabelCity {
   footprints?: ReadonlyMap<string, unknown> | undefined;
   // Named buildings that are not places, shown below every place name.
   landmarks?: readonly { name: string; at: Point }[] | undefined;
+  // Optional terrain surface height at (x, z) so labels occluded behind hills/cliffs hide automatically.
+  terrainHeight?: ((x: number, z: number) => number) | undefined;
 }
 // The opened building: its seats and beds, and the room names of its floor.
 export interface LabelInside {
@@ -186,7 +188,15 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       const [px = 0, py = 0, pz = 0] = relocated ?? [];
       const lift = pose?.posture === "sleeping" ? .55 : 1.25;
       const anchor: Point = relocated ? [px, py + lift * (pose?.scale ?? 1), pz] : useSigns && n.sign ? n.sign.at : n.at;
-      return { ...n, relocated: !!relocated, ...camera.project(anchor) };
+      let occluded = false;
+      if (!inside && city.terrainHeight && n.type !== "district") {
+        const [ax = 0, ay = 0, az = 0] = anchor;
+        const [fx, fy, fz] = camera.front;
+        for (const d of [6, 12, 20, 30, 42, 56, 74, 96]) {
+          if (city.terrainHeight(ax + fx * d, az + fz * d) > ay + fy * d + 1.4) { occluded = true; break; }
+        }
+      }
+      return { ...n, relocated: !!relocated, occluded, ...camera.project(anchor) };
     });
     const distance = (n: { x: number; y: number }): number => Math.hypot(n.x - w / 2, n.y - h / 2);
     at.sort((a, b) => b.priority - a.priority || distance(a) - distance(b));
@@ -200,7 +210,7 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       const suppressedByVitals = Boolean(u.showVitals && n.type === "person" && inside);
       // A live agent away from this seat is drawn where it is now.
       const absent = suppressedByVitals || (n.type === "person" && !n.relocated && (n.bedOnly || (n.id !== undefined && away?.has(n.id))));
-      if (absent || !reveal || n.x < 2 || n.y < 2 || n.x > w - 2 || n.y > h - 2) {
+      if (absent || n.occluded || !reveal || n.x < 2 || n.y < 2 || n.x > w - 2 || n.y > h - 2) {
         if (!el.hidden) el.hidden = true;
         continue;
       }

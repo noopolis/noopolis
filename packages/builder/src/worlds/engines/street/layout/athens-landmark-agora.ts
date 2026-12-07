@@ -7,8 +7,8 @@
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import { cap, lathe, polygon, prism } from "./amsterdam-landmark-kit.ts";
 import {
-  colonnadeRow, crepidoma, doricEntablature, expandRing, frameOf, landmarkElevation,
-  local2, localRect, m2u, pedimentRoof, scaleRing,
+  colonnadeRow, crepidoma, doricEntablature, expandRing, frameOf, groundYAt, landmarkElevation,
+  local2, localRect, m2u, pedimentRoof, precinctOliveTree, scaleRing,
 } from "./athens-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { ATHENS_LOOK } from "./skin-athens-landmarks.ts";
@@ -18,6 +18,8 @@ export const THOLOS_TOP = m2u(11.8);
 export const BOULEUTERION_TOP = m2u(11.5);
 export const STOA_TOP = m2u(10.0);
 export const FOUNTAIN_TOP = m2u(7.8);
+export const ALTAR_TWELVE_TOP = m2u(3.2);
+export const HELIAIA_TOP = m2u(5.4);
 
 /** Temple of Hephaistos (Hephaisteion, c. 449-415 BC): 6x13 Doric temple crowning the real DEM Kolonos Agoraios hillock. */
 export function drawHephaisteion(m: CitySolids, map: CityMap, b: MapBuilding): number {
@@ -154,4 +156,61 @@ export function drawFountainHouse(m: CitySolids, map: CityMap, b: MapBuilding): 
   return pedimentRoof(m, outer, eaveY, m2u(1.55), L.terracotta, L.limestone, {
     acroteria: false, sculptures: false, tympanumColor: L.redFrieze, ribColor: L.terracottaRib,
   });
+}
+
+/** Altar of the Twelve Gods (c. 522 BC): Pentelic marble peribolos enclosure & central stepped altar beside the Panathenaic Way. */
+export function drawAltarTwelveGods(m: CitySolids, map: CityMap, b: MapBuilding): number {
+  const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
+  const { baseY, skirtY } = landmarkElevation(map, b);
+  const padY = crepidoma(m, outer, baseY, m2u(0.45), 2, L.marbleShade, m2u(0.3), skirtY);
+  const wallH = m2u(1.35), wallT = m2u(0.48);
+  // Square Pentelic marble peribolos parapet enclosing the sanctuary, open on the west (-u) entrance.
+  prism(m, localRect(f, -f.len * 0.48, f.len * 0.48, -f.wid * 0.48, -f.wid * 0.48 + wallT), padY, padY + wallH, L.marble, L.marbleShade);
+  prism(m, localRect(f, -f.len * 0.48, f.len * 0.48, f.wid * 0.48 - wallT, f.wid * 0.48), padY, padY + wallH, L.marble, L.marbleShade);
+  prism(m, localRect(f, f.len * 0.48 - wallT, f.len * 0.48, -f.wid * 0.48, f.wid * 0.48), padY, padY + wallH, L.marble, L.marbleShade);
+  for (const side of [-1, 1] as const) {
+    prism(m, localRect(f, -f.len * 0.48, -f.len * 0.48 + wallT, side * f.wid * 0.22, side * f.wid * 0.48), padY, padY + wallH, L.marble, L.marbleShade);
+  }
+  // Stepped central marble altar table with bronze offering brazier.
+  const altarBase = localRect(f, -m2u(2.1), m2u(2.1), -m2u(1.7), m2u(1.7));
+  const altarMid = crepidoma(m, altarBase, padY, m2u(0.55), 2, L.marbleShade, m2u(0.3));
+  m.box(f.cx, altarMid, f.cz, m2u(3.2), m2u(1.25), m2u(2.4), L.marble, f.yaw);
+  m.box(f.cx, altarMid + m2u(1.25), f.cz, m2u(3.55), m2u(0.24), m2u(2.75), L.marbleShade, f.yaw);
+  m.box(f.cx, altarMid + m2u(1.49), f.cz, m2u(0.95), m2u(0.45), m2u(0.95), L.bronze, f.yaw);
+  // Pair of plane/olive trees shading the sanctuary beside the Agora edge.
+  for (const side of [-1, 1] as const) {
+    const [tx, tz] = local2(f, f.len * 0.65, side * f.wid * 0.55);
+    precinctOliveTree(m, tx, groundYAt(map, tx, tz), tz, 1.25);
+  }
+  return altarMid + m2u(2.0);
+}
+
+/** Heliaia (Square Peristyle / People's Lawcourt): open-air poros limestone walled court with juror benches and dais. */
+export function drawHeliaia(m: CitySolids, map: CityMap, b: MapBuilding): number {
+  const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
+  const { baseY, skirtY } = landmarkElevation(map, b);
+  const padY = crepidoma(m, outer, baseY, m2u(0.55), 2, L.limestone, m2u(0.35), skirtY);
+  const wallH = m2u(3.8), wallT = m2u(1.2);
+  // Open-air gravel court floor inside the limestone peribolos wall.
+  cap(m, localRect(f, -f.len * 0.44, f.len * 0.44, -f.wid * 0.44, f.wid * 0.44), padY + 0.03, L.sand, 0.98);
+  // Perimeter poros limestone walls with wide northern entrance gateway facing the Agora (-v).
+  prism(m, localRect(f, -f.len * 0.5, f.len * 0.5, f.wid * 0.5 - wallT, f.wid * 0.5), padY, padY + wallH, L.limestone, L.limestoneDark);
+  prism(m, localRect(f, -f.len * 0.5, -f.len * 0.5 + wallT, -f.wid * 0.5, f.wid * 0.5), padY, padY + wallH, L.limestone, L.limestoneDark);
+  prism(m, localRect(f, f.len * 0.5 - wallT, f.len * 0.5, -f.wid * 0.5, f.wid * 0.5), padY, padY + wallH, L.limestone, L.limestoneDark);
+  for (const side of [-1, 1] as const) {
+    prism(m, localRect(f, side * f.len * 0.16, side * f.len * 0.5, -f.wid * 0.5, -f.wid * 0.5 + wallT), padY, padY + wallH, L.limestone, L.limestoneDark);
+  }
+  // Covered north entrance portico & interior magistrate dais with tiered stone juror benches.
+  const porch = localRect(f, -f.len * 0.2, f.len * 0.2, -f.wid * 0.54, -f.wid * 0.36);
+  colonnadeRow(m, local2(f, -f.len * 0.17, -f.wid * 0.5), local2(f, f.len * 0.17, -f.wid * 0.5), 4, padY, m2u(3.6), m2u(0.26), "doric", L.marble);
+  pedimentRoof(m, porch, padY + m2u(3.75), m2u(1.1), L.terracotta, L.limestone, {
+    acroteria: false, sculptures: false, tympanumColor: L.redFrieze, ribColor: L.terracottaRib,
+  });
+  const [dx, dz] = local2(f, 0, f.wid * 0.24);
+  m.box(dx, padY, dz, m2u(6.4), m2u(0.9), m2u(3.2), L.marbleShade, f.yaw);
+  for (let row = 0; row < 3; row++) {
+    const [bx, bz] = local2(f, 0, -f.wid * 0.16 + row * m2u(2.6));
+    m.box(bx, padY, bz, f.len * 0.62, m2u(0.65), m2u(1.0), L.limestone, f.yaw);
+  }
+  return padY + m2u(4.9);
 }

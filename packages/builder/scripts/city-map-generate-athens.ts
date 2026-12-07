@@ -12,7 +12,7 @@ import { ringArea } from "../src/worlds/shared/layout/footprint-geometry.ts";
 import type { Point2 } from "../src/worlds/engines/street/layout/street-path-types.ts";
 import {
   addFortificationLine, boxOfRing, holeRing, m2u, makeRng, polyRing, populateCourtyardQuarters, rectRing,
-  ringHitsBuildings, ringHitsWays, type QuarterSpec, type RawBuilding, type RawWay,
+  resampleDem, ringHitsBuildings, ringHitsWays, type QuarterSpec, type RawBuilding, type RawDemGrid, type RawWay,
 } from "./city-map-blocks-athens.ts";
 
 const dir = new URL("../../registry/cities/athens/", import.meta.url);
@@ -161,8 +161,8 @@ const addLandmark = (
 // Parthenon, Erechtheion and Propylaia rest directly on the real DEM summit (`baseM = 0` relative to terrain).
 const acropC = lmAt("acropolis-rock");
 const acropRing: Point2[] = [
-  pt(37.9719, 23.72485), pt(37.97225, 23.7256), pt(37.9723, 23.7272), pt(37.97205, 23.72805),
-  pt(37.9713, 23.7281), pt(37.97095, 23.72715), pt(37.9710, 23.72565), pt(37.97135, 23.72485),
+  pt(37.9719, 23.72505), pt(37.97225, 23.7256), pt(37.9723, 23.7272), pt(37.97205, 23.72805),
+  pt(37.9713, 23.7281), pt(37.97095, 23.72715), pt(37.9710, 23.72565), pt(37.97135, 23.72505),
 ];
 addLandmark("Acropolis", acropC, 270, 128, 6.0, "civic", "flat", 0, 0,
   [ringArea(acropRing) >= 0 ? acropRing : acropRing.reverse()]);
@@ -185,13 +185,13 @@ addLandmark("Stoa Poikile", lmAt("stoa-poikile"), 46.0, 12.6, 8.8, "civic", "gab
 addLandmark("South Stoa I", lmAt("south-stoa-i"), 78.0, 14.8, 8.4, "civic", "gabled", 0.06);
 addLandmark("Southeast Fountain House", lmAt("enneakrounos"), 18.2, 9.4, 7.0, "civic", "gabled", 0.04);
 
-// Non-landmark Agora civic places (Heliaia lawcourt, Mint, Altar of the Twelve Gods, Eponymous Heroes).
-const heliaiaAt = pt(37.97425, 23.7224);
-buildings.push({ name: "Heliaia", rings: [rectRing(heliaiaAt[0], heliaiaAt[1], m2u(26), m2u(22), 0.05), holeRing(heliaiaAt[0], heliaiaAt[1], m2u(17), m2u(13), 0.05)], use: "civic", roof: "flat", heightM: 6.2 });
+// Agora civic & sacred monuments (Heliaia open-air lawcourt, Mint, Altar of the Twelve Gods, Eponymous Heroes).
+const heliaiaAt = lmAt("heliaia");
+buildings.push({ name: "Heliaia", rings: [rectRing(heliaiaAt[0], heliaiaAt[1], m2u(26), m2u(22), 0.05)], use: "civic", roof: "flat", heightM: 5.4 });
 const mintAt = pt(37.97405, 23.72455);
 buildings.push({ name: "Athenian Mint", rings: [rectRing(mintAt[0], mintAt[1], m2u(24), m2u(20), 0.04), holeRing(mintAt[0], mintAt[1], m2u(12), m2u(10), 0.04)], use: "works", roof: "hipped", heightM: 6.8 });
-const altar12 = pt(37.97595, 23.72265);
-buildings.push({ name: "Altar of the Twelve Gods", rings: [rectRing(altar12[0], altar12[1], m2u(9.8), m2u(9.4), -0.05)], use: "church", roof: "flat", heightM: 2.8 });
+const altar12 = lmAt("altar-twelve-gods");
+buildings.push({ name: "Altar of the Twelve Gods", rings: [rectRing(altar12[0], altar12[1], m2u(10.2), m2u(9.6), -0.05)], use: "church", roof: "flat", heightM: 3.2 });
 const eponymous = pt(37.97505, 23.72245);
 buildings.push({ name: "Monument of the Eponymous Heroes", rings: [rectRing(eponymous[0], eponymous[1], m2u(16.6), m2u(3.6), Math.PI / 2 - 0.04)], use: "civic", roof: "flat", heightM: 3.4 });
 
@@ -269,9 +269,24 @@ const quarters: QuarterSpec[] = [
 ];
 populateCourtyardQuarters(buildings, trees, ways, forbidden, quarters, rng);
 
-// 7. Olive, plane and cypress trees on hills, Agora grove, sanctuaries & Kerameikos cemetery road.
+// 7. Kimon's plane trees lining the Agora edges (keeping the central square & Panathenaic Way open),
+// plus olive and cypress groves on the hills, sanctuaries & Kerameikos cemetery road.
+const agoraPerimeterTrees: readonly Point2[] = [
+  // North edge below Stoa Poikile & flanking the Altar of the Twelve Gods.
+  pt(37.97612, 23.72315), pt(37.97614, 23.72348), pt(37.97612, 23.72382), pt(37.97608, 23.72415),
+  // East edge framing the open Agora square.
+  pt(37.97585, 23.72422), pt(37.97555, 23.72424), pt(37.97524, 23.72424), pt(37.97494, 23.72422), pt(37.97466, 23.7242),
+  // South edge along South Stoa I & Heliaia, keeping the square center open.
+  pt(37.97442, 23.72282), pt(37.97442, 23.72322), pt(37.97442, 23.72362),
+  // West edge beside Stoa of Zeus Eleutherios & Royal Stoa.
+  pt(37.97588, 23.72235), pt(37.97542, 23.72235), pt(37.97475, 23.72232),
+];
+for (const p of agoraPerimeterTrees) {
+  const probe = rectRing(p[0], p[1], 1.1, 1.1);
+  if (!ringHitsWays(probe, ways, 0.45) && !ringHitsBuildings(probe, buildings, 0.25)) trees.push(p);
+}
+
 const treeClusters: readonly [Point2, number, number][] = [
-  [pt(37.9754, 23.7235), 24, 18], // Agora plane trees (planted by Kimon)
   [pt(37.9726, 23.7255), 26, 22], // Acropolis north slope
   [pt(37.9704, 23.726), 28, 20],  // Acropolis south slope
   [pt(37.9724, 23.7234), 22, 14], // Areopagus flanks
@@ -357,33 +372,8 @@ encodeRun(extent, outlinePts);
 const rawBounds = boxOfRing(extent).map((v) => Math.round(v * MAP_QUANTUM) / MAP_QUANTUM);
 const bounds: [number, number, number, number] = [rawBounds[0]!, rawBounds[1]!, rawBounds[2]!, rawBounds[3]!];
 
-const demRaw = JSON.parse(await readFile(new URL("./athens-copernicus-dem.json", import.meta.url), "utf8")) as {
-  bounds: [number, number, number, number];
-  cols: number;
-  rows: number;
-  baseMeters: number;
-  heightsDm: number[];
-};
-
-// Resample Copernicus DEM grid cleanly onto exact map `bounds` [left, right, near, far] for shared CityMapFile.terrain.
-const [bl, br, bn, bf] = bounds;
-const [dl, dr, dn, df] = demRaw.bounds;
-const resampledDm: number[] = [];
-for (let r = 0; r < demRaw.rows; r++) {
-  const z = bn + (bf - bn) * (r / Math.max(1, demRaw.rows - 1));
-  const fz = Math.max(0, Math.min(demRaw.rows - 1, ((z - dn) / (df - dn)) * (demRaw.rows - 1)));
-  const r0 = Math.min(demRaw.rows - 2, Math.floor(fz)), tr = fz - r0;
-  for (let c = 0; c < demRaw.cols; c++) {
-    const x = bl + (br - bl) * (c / Math.max(1, demRaw.cols - 1));
-    const fx = Math.max(0, Math.min(demRaw.cols - 1, ((x - dl) / (dr - dl)) * (demRaw.cols - 1)));
-    const c0 = Math.min(demRaw.cols - 2, Math.floor(fx)), tc = fx - c0;
-    const i0 = r0 * demRaw.cols + c0, i1 = i0 + demRaw.cols;
-    const h00 = demRaw.heightsDm[i0] ?? 0, h10 = demRaw.heightsDm[i0 + 1] ?? 0;
-    const h01 = demRaw.heightsDm[i1] ?? 0, h11 = demRaw.heightsDm[i1 + 1] ?? 0;
-    const val = (h00 * (1 - tc) + h10 * tc) * (1 - tr) + (h01 * (1 - tc) + h11 * tc) * tr;
-    resampledDm.push(Math.round(val));
-  }
-}
+const demRaw = JSON.parse(await readFile(new URL("./athens-copernicus-dem.json", import.meta.url), "utf8")) as RawDemGrid;
+const resampledDm = resampleDem(demRaw, bounds);
 
 const file: CityMapFile = {
   version: CITY_MAP_VERSION,
