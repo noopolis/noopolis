@@ -4,7 +4,8 @@ import { parse } from "yaml";
 import { buildingLayout } from "../../../shared/layout/building-layout.ts";
 import { buildingFloor } from "../../../shared/layout/building-floor.ts";
 import { anchorsOnly } from "../../../shared/three/city-mesh.ts";
-import { gridSociety, registryWorld, blankProject } from "../../../../simulation/catalog/index.ts";
+import { gridSociety, blankProject } from "../../../../simulation/catalog/index.ts";
+import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { buildingLocator } from "../../../shared/layout/live-anchors.ts";
 import { streetContext } from "./street-paths-context.ts";
 import { engineModule, sessionInput, frameTransition } from "../../../../simulation/live/index.ts";
@@ -85,7 +86,7 @@ test("four workshop agents share the real stairs, yield for one another and reac
 });
 
 test("a resident leaves their side of a shared bedroom while their housemate stays home", () => {
-  const project = registryWorld("society/european-summit-district");
+  const project = summitNeighborhood();
   for (const person of project.people) if (person.id !== "quill-3") person.trips = [];
   const input = sessionInput(projectFiles(project)), run = createSession(input);
   const steps = Array.from({ length: 14 }, () => run.step());
@@ -158,7 +159,7 @@ test("two apartment residents can swap floors through a single switchback stairw
 });
 
 test("only scheduled unbound destinations get seats and an unbound rider occupies the exact rendered desk", () => {
-  const project = registryWorld("society/european-summit-district"), rider = "moss-4";
+  const project = summitNeighborhood(), rider = "moss-4";
   for (const person of project.people) {
     if (person.id !== rider) person.trips = [];
     else for (const trip of person.trips || []) trip.mode = "Horse";

@@ -8,7 +8,8 @@ import type { Locator } from "playwright-core";
 import { emptySociety, STORAGE, teamFields, sceneBranch, type Society } from "@noopolis/model";
 import { must } from "../shared/layout/layout-test-support.ts";
 import { options, open, signPoint } from "./skin-browser-test-support.ts";
-import { gridSociety, registryWorld } from "../../simulation/catalog/index.ts";
+import { gridSociety } from "../../simulation/catalog/index.ts";
+import { summitNeighborhood } from "../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { cityLayout } from "../shared/layout/city-layout.ts";
 import { drawnMetropolisScene as metropolisScene } from "../engines/street/three/street-drawing.ts";
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
@@ -47,7 +48,7 @@ test(
   "the same neighborhood contains its nested summit, hospital and residents",
   options,
   async (t) => {
-    const page = await open(t, registryWorld("society/european-summit-district"));
+    const page = await open(t, summitNeighborhood());
     const scope = (id: string) => page.locator('.city-pane[data-city-scope="' + id + '"]');
     await choosePlace(page, "lakeside");
     await scope("lakeside").waitFor();
@@ -109,7 +110,7 @@ test(
 );
 
 test("entering and leaving a summit connects the hall to its place in the neighborhood", options, async t => {
-  const page = await open(t, registryWorld("society/european-summit-district"));
+  const page = await open(t, summitNeighborhood());
   await choosePlace(page, "lakeside");
   const world = page.locator('[data-pane="world"]');
   const canvas = must(await world.locator("#orbit").elementHandle());
@@ -140,7 +141,7 @@ test("entering and leaving a summit connects the hall to its place in the neighb
 });
 
 test("every Lakeside place stays closed on zoom, opens on click and closes on Escape", { ...options, timeout: 180000 }, async (t) => {
-  const project = registryWorld("society/european-summit-district");
+  const project = summitNeighborhood();
   const page = await open(t, project);
   await choosePlace(page, "lakeside");
   const city = page.locator('.orbit-pane[data-skin="city"]');

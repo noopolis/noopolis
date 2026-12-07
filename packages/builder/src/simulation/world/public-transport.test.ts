@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";
-import { metropolisGrid, registryWorld, blankProject } from "../catalog/index.ts";
+import { metropolisGrid, blankProject } from "../catalog/index.ts";
+import { summitNeighborhood } from "../catalog/summit-neighborhood-test-support.ts";
 import { emptyWorkspace, validateSociety, type PublicTransport, type Society } from "@noopolis/model";
 import { paletteSections } from "../../workbench/editor/index.ts";
 import { authoredPublicServices, authoredStreetTraffic, configurePublicTransport, effectivePublicTransport, readPublicTransport } from "@noopolis/model";
@@ -21,7 +22,7 @@ interface PaletteButton { id: string; action?: string }
 test("new cities pick their own public transport and old designs keep their implicit services", () => {
   assert.deepEqual(readPublicTransport(blankProject("New city")), {});
   assert.equal(readPublicTransport(blankProject("Workshop", "organization")), undefined);
-  assert.deepEqual(readPublicTransport(registryWorld("society/european-summit-district")), { buses: {}, rail: { mode: "tram" } });
+  assert.deepEqual(readPublicTransport(summitNeighborhood()), { buses: {}, rail: { mode: "tram" } });
   const city: Society = metropolisGrid(1);
   assert.deepEqual(readPublicTransport(city), { buses: {}, rail: { mode: "train" } });
   delete must(city.liveSession).publicTransport;

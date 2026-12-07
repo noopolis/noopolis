@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { gridSociety, metropolisGridPreview, registryWorld, skinExample } from "../../../../simulation/catalog/index.ts";
+import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { createPlaceIndex, searchPlaces } from "./street-place-index.ts";
@@ -56,7 +57,7 @@ test("the finder lists the terminal and each actual stop or platform of installe
 });
 
 test("households, mapped workplaces, unplaced agents and park names survive in a small neighborhood", () => {
-  const project = registryWorld("society/european-summit-district");
+  const project = summitNeighborhood();
   const civic = must(project.people.find(p => p.role));
   const city = neighborhoodScene(project);
   const unplaced = { id: "yet-to-place", name: "Unplaced agent", role: "Editor", teamIds: [] };
