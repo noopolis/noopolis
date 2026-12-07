@@ -47,6 +47,15 @@ interface LowerSession {
 
 const round4 = (v: number): number => Math.round(v * 10000) / 10000;
 
+/**
+ * Seconds from the street to a metro or rail platform (and back): a concourse of about 60 m walked
+ * at 1.34 m/s and one level of about 6 m climbed on stairs at 0.3 m/s vertical (Fruin's stair
+ * speeds), so a change between two such lines at one hub costs a real minute or two. Tram, bus and
+ * ferry stops sit at the kerb or pier.
+ */
+export const STATION_ACCESS_SECONDS = Math.round(60 / 1.34 + 6 / 0.3);
+const platformSeconds = (mode: string): number => (mode === "train" || mode === "subway" ? STATION_ACCESS_SECONDS : 0);
+
 function elevationOf(line: ResolvedTransitLine, undergroundIndex: number, bakedUndergroundY?: number): number {
   if (line.underground) return bakedUndergroundY ?? (SUBWAY_Y - undergroundIndex * 2.2);
   if (line.mode === "train" || line.mode === "subway") return TRACK_Y;
@@ -193,6 +202,7 @@ export function installCityTransitLines(
     const segments = tramCircuit ? tramCircuit.forward : sliceLineSegments(line.points, line.stops, isSurfaceRail || isUndergroundSubway ? 0.3 : 0.9);
     const speedMps = (line.speedKmh * 1000) / 3600;
     const baseDwell = Math.max(1, Math.round(line.dwellSeconds / tickSeconds));
+    const platformTicks = Math.round(platformSeconds(line.mode) / tickSeconds);
 
     interface CircuitEntry {
       stopId: string;
@@ -301,7 +311,7 @@ export function installCityTransitLines(
           world.routes![`r-${line.id}-${dir}${a}-${b}`] = {
             from: fromEntry.hubId, to: toEntry.hubId, mode: line.mode, direction: "one_way",
             travel_ticks: Math.max(1, ticks),
-            ride: { line: serviceId, board: fromEntry.stopId, alight: toEntry.stopId, access_ticks: 0, exit_ticks: 0 },
+            ride: { line: serviceId, board: fromEntry.stopId, alight: toEntry.stopId, access_ticks: platformTicks, exit_ticks: platformTicks },
           };
         }
       }
