@@ -8,8 +8,8 @@
   "tags": [
     "newsroom"
   ],
-  "skin": "skin/building",
-  "layout": "layout/building",
+  "skin": "skin/paris",
+  "layout": "layout/paris",
   "subteam": {
     "of": "organization/local-newsroom",
     "id": "field-reporting"

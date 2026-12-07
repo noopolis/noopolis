@@ -9,7 +9,8 @@
     "newsroom",
     "city"
   ],
-  "skin": "skin/city",
+  "skin": "skin/amsterdam",
+  "layout": "layout/amsterdam",
   "world": {
     "file": "project.json"
   }

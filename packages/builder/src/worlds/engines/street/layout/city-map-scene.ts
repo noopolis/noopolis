@@ -86,9 +86,11 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
   yield;
   const scenery = yield* passingTrainsInSteps(map);
   yield;
-  // Standalone organizations and teams frame their building(s) on their real street with neighbours rather than the whole city.
+  // Standalone organizations, teams and small focused presets frame their building(s) on their real street with neighbours.
   const localFrame: StreetBounds | undefined =
-    (project.projectType === "organization" || project.projectType === "team") && !project.mapArea?.crop && placed.length > 0
+    (project.projectType === "organization" || project.projectType === "team" || placed.length <= 4) &&
+    !project.mapArea?.crop &&
+    placed.length > 0
       ? neighbourhoodFrame(placed, map.bounds)
       : undefined;
   const city: StreetScene = {

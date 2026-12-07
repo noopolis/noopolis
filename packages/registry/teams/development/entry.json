@@ -8,8 +8,8 @@
   "tags": [
     "studio"
   ],
-  "skin": "skin/building",
-  "layout": "layout/building",
+  "skin": "skin/florence",
+  "layout": "layout/florence",
   "subteam": {
     "of": "organization/product-studio",
     "id": "development"

@@ -8,7 +8,8 @@
   "tags": [
     "household"
   ],
-  "skin": "skin/city",
+  "skin": "skin/florence",
+  "layout": "layout/florence",
   "world": {
     "file": "project.json"
   }
