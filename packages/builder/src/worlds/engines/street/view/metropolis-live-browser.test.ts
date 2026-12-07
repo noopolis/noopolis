@@ -93,11 +93,11 @@ test("the city preset opens from Welcome, shows walkable paths and sleeps when h
   await page.clock.install();
   await page.goto(new URL("../../../../../dist/offline.html", import.meta.url).href);
   await page.getByRole("button", { name: "Use a preset", exact: true }).click();
-  await page.getByRole("button", { name: /Jordaan, Amsterdam/ }).click();
+  await page.getByRole("button", { name: /^Amsterdam\b/ }).click();
   const city = page.locator('.orbit-pane[data-skin="amsterdam"]');
   const dock = page.locator(".live-dock");
   await page.waitForFunction(() => document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"] === "0");
-  assert.match(String(await city.locator(".live-world-status").textContent()), /25 agents in place/);
+  assert.match(String(await city.locator(".live-world-status").textContent()), /63 agents in place/);
   const screenshot = () => city.locator("#orbit").screenshot();
   const before = await screenshot();
   const layers = city.getByRole("button", { name: "Map layers", exact: true });

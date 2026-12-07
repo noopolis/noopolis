@@ -103,17 +103,19 @@ test("a recorded city day lights the same streets and windows through dusk and a
 
 test("the Roman world keeps its canvas, moves avatars on trips and clears back to the baseline", options, async (t) => {
   const page = await open(t);
-  const design = await page.evaluate(() => window.mountWorld("roman-empire"));
-  assert.equal(design.skin, "roman-empire");
+  const design = await page.evaluate(() => window.mountWorld("rome"));
+  assert.equal(design.skin, "rome");
   const before = await read(page);
   assert.equal(before.layer, false);
   await page.evaluate(() => { window.mainCanvas = document.querySelector("#orbit"); });
   await keep(page, "roman-baseline");
   const emptyStreet = await mesh(page);
+  const [p0, p1, p2] = design.people;
+  assert.ok(p0 && p1 && p2);
   const agents = [
-    { id: "tessera-01", from: "rome-household", to: "ostia-workplace", progress: 0.5, bend: 0.2 },
-    { id: "stylus-02", place: "rome-workplace" },
-    { id: "anchora-03", from: "ostia-household", to: "ostia-workplace", progress: 0.4, bend: -0.3 },
+    { id: p0.id, from: p0.teamIds[0] ?? "", to: p0.teamIds[1] ?? "", progress: 0.5, bend: 0.2 },
+    { id: p1.id, place: p1.teamIds[1] ?? "" },
+    { id: p2.id, from: p2.teamIds[0] ?? "", to: p2.teamIds[1] ?? "", progress: 0.4, bend: -0.3 },
   ];
   await frame(page, { tick: 3, loop: 0, agents });
   const still = await read(page);

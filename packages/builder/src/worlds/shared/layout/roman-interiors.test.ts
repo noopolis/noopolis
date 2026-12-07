@@ -18,7 +18,7 @@ function romanTownsFixture(): Society {
     ...teamFields(id, name), groupType: "Circle", mapSymbol: "district", sceneRenderer: "rome", worldLayout: "metropolis",
   });
   const person = (id: string, role: string, teamIds: string[]): Person => ({
-    id, name: id.toUpperCase(), role, instructions: "", teamIds, householdRole: "adult", traits: [], tools: [],
+    id, name: id.toUpperCase(), role, story: "", goal: "", instructions: "", teamIds, householdRole: "adult", traits: [], tools: [],
   });
   s.teams.push(
     town("rome", "Rome"),

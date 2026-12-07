@@ -32,8 +32,7 @@ import { renderWorldPane } from "../../workbench/world-pane/index.ts";
 import {mountScene} from "../manifest.ts";
 import { initialView } from "../../workbench/shared/index.ts";
 import {drawIcons} from "../../ui/index.ts";
-import {gridSociety} from "../../simulation/catalog/city-slices.ts";
-import roman from "../../../../registry/societies/roman-empire/project.json";
+import {gridSociety} from "../../simulation/catalog/grid-sample.ts";
 import {summitWorld} from "../../simulation/summit/summit-worlds.ts";
 
 const trackingCity = () => {
@@ -56,7 +55,7 @@ const designs = {
     design.people[0].teamIds.push("home-bakker");
     return design;
   },
-  "roman-empire": () => structuredClone(roman.society),
+  rome: () => ({ ...gridSociety(2, { layout: "metropolis" }), sceneRenderer: "rome", worldLayout: "metropolis" }),
   building: () => ({ ...gridSociety(3), sceneRenderer: "building", worldLayout: "building" }),
   summit: () => summitWorld("G7"),
   hierarchy: () => ({ ...gridSociety(3), sceneRenderer: "hierarchy", worldLayout: "hierarchy" }),

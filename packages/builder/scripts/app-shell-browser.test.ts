@@ -91,7 +91,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
 
   test("a heavy world reaches its live frame with no main-thread task near the old session compile", async () => {
     const { registryDocument } = await import("../src/simulation/catalog/index.ts");
-    const society = validateSociety(registryDocument("society/amsterdam-jordaan"));
+    const society = validateSociety(registryDocument("society/amsterdam"));
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {
       await page.addInitScript(() => {

@@ -68,7 +68,7 @@ describe.skipIf(!driver)("loading without moving", () => {
     };
   });
 
-  for (const slug of ["amsterdam-jordaan", "roman-empire"])
+  for (const slug of ["amsterdam", "rome"])
     test(`${slug}: the chrome holds its boxes, nothing shifts and the preview's camera is the engine's`, async () => {
       const { registryDocument } = await import("../src/simulation/catalog/index.ts");
       const society = validateSociety(registryDocument("society/" + slug));

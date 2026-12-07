@@ -18,7 +18,7 @@ test("architecture previews and saves independently of the Metropolis layout", o
   await page.getByRole("button", { name: "New society", exact: true }).click();
   await page.getByLabel("Society name").fill("Courtyard city");
   await page.getByLabel("Visual skin").selectOption("metropolis");
-  const image = page.getByRole("img", { name: "Metropolis preview of Spandauer Vorstadt, Berlin" });
+  const image = page.getByRole("img", { name: "Metropolis preview of Dense Metropolis Grid" });
   await image.waitFor();
   const before = await image.getAttribute("src");
   await page.getByLabel("City architecture").selectOption("roman");
@@ -222,7 +222,7 @@ test("new projects, the skin palette and settings edit the saved design offline"
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Edit organization", exact: true }).click();
   assert.equal(await page.getByLabel("Visual skin").inputValue(), "city");
-  await page.getByRole("dialog").getByRole("img", { name: "City preview of Jordaan, Amsterdam" }).waitFor();
+  await page.getByRole("dialog").getByRole("img", { name: "City preview of Open City Grid" }).waitFor();
   await page.getByLabel("Visual skin").selectOption("hierarchy");
   await page.getByRole("dialog").getByRole("img", { name: "Hierarchy preview of Local newsroom" }).waitFor();
   assert.equal(new URL(must(await page.getByRole("dialog").getByRole("link", { name: "Preview Hierarchy skin in a new tab" }).getAttribute("href"))).searchParams.get("skin"), "hierarchy");

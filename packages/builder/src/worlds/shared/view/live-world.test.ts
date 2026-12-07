@@ -6,7 +6,7 @@ import { metropolisScene, neighborhoodScene } from "../../engines/street/layout/
 import { buildingMesh } from "../three/building-mesh.ts";
 import { cutawayBuilder } from "../three/city-cutaway.ts";
 import { summitScene } from "../../engines/building/view/summit-scene.ts";
-import { amsterdamAssembly, gridSociety, blankProject, registryWorld } from "../../../simulation/catalog/index.ts";
+import { amsterdamAssembly, gridSociety, blankProject } from "../../../simulation/catalog/index.ts";
 import { visibleSpans } from "../three/city-mesh.ts";
 import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
 import type { Point3 } from "../layout/street-turns.ts";
