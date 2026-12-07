@@ -58,9 +58,10 @@ export const STATION_ACCESS_SECONDS = Math.round(60 / 1.34 + 6 / 0.3);
 /**
  * Vehicles one line runs at most. Simfile sweeps every vehicle's clearance each tick and the cost grows
  * faster than the fleet: ten simulated minutes of Paris without its crowd take 4.8 s with two vehicles
- * a line, 11.5 s with four, 16 s with six and 35 s at every line's peak headway (up to 15).
+ * a line, 11.5 s with four, 16 s with six and 35 s at every line's peak headway (up to 15); two hours
+ * of Paris's named residents take 44 s at the old one or two, 89 s at three and 110 s at four.
  */
-export const MAX_LINE_FLEET = 4;
+export const MAX_LINE_FLEET = 3;
 const platformSeconds = (mode: string): number => (mode === "train" || mode === "subway" ? STATION_ACCESS_SECONDS : 0);
 
 function elevationOf(line: ResolvedTransitLine, undergroundIndex: number, bakedUndergroundY?: number): number {
