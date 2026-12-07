@@ -115,14 +115,14 @@ function paintQuads(ground: Float32Array, layers: readonly number[], color: Rgb)
   return quads;
 }
 
-const emptyItems = (): TileItems => ({ ways: [], rails: [], barriers: [], quays: [], furniture: [], platforms: [], box: [0, 0, 0, 0] });
+const emptyItems = (box: TileItems["box"]): TileItems => ({ ways: [], rails: [], barriers: [], quays: [], furniture: [], platforms: [], box, square: box });
 
-/** Scans one city. `adopt` hands the detail its junction cores where the drawing knows them. */
-export function auditCityJunctions(city: string, adopt?: (detail: DetailIndex, cores: JunctionCores<Arm>) => void): JunctionAudit {
+/** Scans one city. */
+export function auditCityJunctions(city: string): JunctionAudit {
   const map = cityMap(city), detail = new DetailIndex(map), palette = groundPalette(city), coverAt = coverLookup(map.cover);
   const junctions = junctionsOf(map.ways, palette, city, coverAt);
   const cores = junctionCores(junctions, cityRoadNorms(city).kerbRadiusU);
-  adopt?.(detail, cores);
+  detail.junctionCores = cores;
   const sink = new GroundSink(LAYERS, 1 << 18);
   drawGroundWays(sink, detail, map.ways, coverAt, palette, map);
   drawJunctions(sink, detail, junctions, palette, map);
@@ -133,7 +133,7 @@ export function auditCityJunctions(city: string, adopt?: (detail: DetailIndex, c
   const lane = new Cover(ground, layers[Layer.lane]!, layers[Layer.lane + 1]!);
 
   // The detail over the whole map at once: lane paint and kerb faces.
-  const all = emptyItems();
+  const all = emptyItems([-1e6, 1e6, -1e6, 1e6]);
   all.ways = detail.wayLines.map((line, n) => ({ line: n, segments: line.points.slice(1).map((_, i) => i) }));
   const solids = new BackdropSink(1 << 18), paint = new GroundSink(LAYERS, 1 << 16);
   drawDetailWays(solids, paint, detail, all);
@@ -197,7 +197,11 @@ export function auditCityJunctions(city: string, adopt?: (detail: DetailIndex, c
         const [hx, hz] = arm.heading, half = arm.effectiveHalf;
         for (let t = from + 0.1; t < to - 0.1; t += 0.1) {
           const p: Point2 = [core.at[0] + hx * t - side * hz * half, core.at[1] + hz * t + side * hx * half];
-          for (const [fa, fb] of facesNear(p)) if (segmentDistance(p, fa, fb) < 0.02) return true;
+          for (const [fa, fb] of facesNear(p)) {
+            // The return's own faces lie on its circle.
+            const onArc = [fa, fb].every(([x, z]) => Math.abs(Math.hypot(x - fillet.centre[0], z - fillet.centre[1]) - fillet.r) < 0.01);
+            if (!onArc && segmentDistance(p, fa, fb) < 0.02) return true;
+          }
         }
         return false;
       });
@@ -228,7 +232,7 @@ export function auditCityJunctions(city: string, adopt?: (detail: DetailIndex, c
   const check = (item: MapFurniture, kind: "crosswalks" | "stopLines"): void => {
     const near = detail.nearestRoad(item.at[0], item.at[1], 4);
     if (!near) return;
-    const items = emptyItems();
+    const items = emptyItems([0, 0, 0, 0]);
     items.furniture = [item];
     const g = new GroundSink(LAYERS, 1 << 10);
     drawDetailFurniture(new BackdropSink(1 << 12), g, detail, items);

@@ -9,8 +9,9 @@ import type { GroundSink } from "./city-backdrop-sink.ts";
 import type { DetailIndex } from "./city-detail-index.ts";
 import { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y, type WayProfile } from "./city-detail-streets.ts";
 import { Layer, type GroundPalette, type Look } from "./city-ground-layers.ts";
+import { FILLET_STEPS, filletArc, innerCorner, type CoreArm } from "./city-junction-cores.ts";
 
-export interface JunctionArm {
+export interface JunctionArm extends CoreArm {
   readonly heading: Point2;
   readonly angle: number;
   readonly profile: WayProfile;
@@ -19,6 +20,8 @@ export interface JunctionArm {
   readonly ccw: boolean;
   readonly cw: boolean;
   readonly mapped: boolean;
+  // Whether the way runs away from the junction along this arm.
+  readonly forward: boolean;
   readonly layer: number;
   readonly look: Look;
 }
@@ -113,44 +116,9 @@ function drawInnerFillet(
   terrain: boolean,
   map?: CityMap,
 ): void {
-  const ha = a.effectiveHalf, hb = b.effectiveHalf;
-  const det = a.heading[0] * b.heading[1] - a.heading[1] * b.heading[0];
-  if (det <= 0.15) return;
-  const na: Point2 = [-a.heading[1], a.heading[0]], nb: Point2 = [b.heading[1], -b.heading[0]];
-  const pax = at[0] + na[0] * ha, paz = at[1] + na[1] * ha;
-  const pbx = at[0] + nb[0] * hb, pbz = at[1] + nb[1] * hb;
-  const rx = pbx - pax, rz = pbz - paz;
-  const ta = (rx * b.heading[1] - rz * b.heading[0]) / det;
-  const tb = (rx * a.heading[1] - rz * a.heading[0]) / det;
-  if (ta < -0.05 || tb < -0.05) return;
-
-  const availA = Math.max(0, a.segLen * 0.72 - Math.max(0, ta));
-  const availB = Math.max(0, b.segLen * 0.72 - Math.max(0, tb));
-  const maxTan = Math.min(availA, availB);
-  const halfGap = gap / 2;
-  const localR = Math.min(kerbRadiusU, Math.max(1.15, 0.55 * (ha + hb)));
-  const r = Math.min(localR, maxTan * Math.tan(halfGap));
-  const spandrel = r * (1 / Math.sin(halfGap) - 1);
-  if (r < 0.22 || spandrel < 0.08) return;
-
-  const cx = pax + a.heading[0] * ta, cz = paz + a.heading[1] * ta;
-  let bx = a.heading[0] + b.heading[0], bz = a.heading[1] + b.heading[1];
-  const bl = Math.hypot(bx, bz) || 1;
-  bx /= bl; bz /= bl;
-  const distToCenter = r / Math.sin(halfGap);
-  const ox = cx + bx * distToCenter, oz = cz + bz * distToCenter;
-  const dTan = r / Math.tan(halfGap);
-  const tax = cx + a.heading[0] * dTan, taz = cz + a.heading[1] * dTan;
-  const tbx = cx + b.heading[0] * dTan, tbz = cz + b.heading[1] * dTan;
-  const angA = Math.atan2(taz - oz, tax - ox);
-  const angB = Math.atan2(tbz - oz, tbx - ox);
-  const dAng = wrapAngle(angB - angA);
-  const STEPS = 4;
-  const arc: Point2[] = [];
-  for (let k = 0; k <= STEPS; k++) {
-    const ang = angA + (dAng * k) / STEPS;
-    arc.push([ox + Math.cos(ang) * r, oz + Math.sin(ang) * r]);
-  }
+  const inner = innerCorner(at, a, b, gap, kerbRadiusU), fillet = inner?.fillet;
+  if (!inner || !fillet) return;
+  const arc = filletArc(fillet, FILLET_STEPS);
 
   const p3 = (q: Point2, height: number, layer: number): [number, number, number] => [
     q[0],
@@ -161,26 +129,23 @@ function drawInnerFillet(
   const top = a.layer >= b.layer ? a : b;
   const y = Math.min(a.profile.y, b.profile.y);
   const roadSurface = surfaceOf(top.look.surface, a.angle);
-  const corner3 = p3([cx, cz], y, top.layer);
-  for (let k = 0; k < STEPS; k++) {
+  const corner3 = p3(inner.corner, y, top.layer);
+  for (let k = 0; k < FILLET_STEPS; k++) {
     sink.triangle(top.layer, corner3, p3(arc[k]!, y, top.layer), p3(arc[k + 1]!, y, top.layer), top.look.color, roadSurface);
   }
 
   if (a.ccw && b.cw) {
-    const midPt = arc[STEPS >> 1]!;
+    const midPt = arc[FILLET_STEPS >> 1]!;
     if (a.mapped || b.mapped || !detail.nearQuay(midPt[0], midPt[1], 0.9)) {
       const walkY = palette.raisedSidewalks ? SIDEWALK_Y + 0.085 : SIDEWALK_Y;
       const kerbW = palette.raisedSidewalks ? KERB_WIDTH * 1.85 : KERB_WIDTH;
       const kerbY = walkY + (palette.raisedSidewalks ? 0.004 : 0);
       const band = (layer: number, bandW: number, height: number, part: Look): void => {
-        const innerR = Math.max(0.02, r - bandW);
+        const inside = filletArc(fillet, FILLET_STEPS, Math.max(0.02, fillet.r - bandW));
         const surf = surfaceOf(part.surface, a.angle);
-        for (let k = 0; k < STEPS; k++) {
-          const a0 = angA + (dAng * k) / STEPS, a1 = angA + (dAng * (k + 1)) / STEPS;
-          const out0 = arc[k]!, out1 = arc[k + 1]!;
-          const in0: Point2 = [ox + Math.cos(a0) * innerR, oz + Math.sin(a0) * innerR];
-          const in1: Point2 = [ox + Math.cos(a1) * innerR, oz + Math.sin(a1) * innerR];
-          sink.quad(layer, p3(out0, height, layer), p3(out1, height, layer), p3(in1, height, layer), p3(in0, height, layer), part.color, surf);
+        for (let k = 0; k < FILLET_STEPS; k++) {
+          sink.quad(layer, p3(arc[k]!, height, layer), p3(arc[k + 1]!, height, layer), p3(inside[k + 1]!, height, layer), p3(inside[k]!, height, layer),
+            part.color, surf);
         }
       };
       band(Layer.sidewalk, SIDEWALK_WIDTH, walkY, palette.sidewalk);

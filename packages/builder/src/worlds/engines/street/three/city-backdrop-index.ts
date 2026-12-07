@@ -19,6 +19,8 @@ import { bakeLightInSteps } from "./city-backdrop-light.ts";
 import type { GroundParts } from "./city-ground.ts";
 import { groundPalette } from "./city-ground-layers.ts";
 import { coverLookup, junctionsInSteps, type CoverAt } from "./city-ground-ways.ts";
+import { junctionCores } from "./city-junction-cores.ts";
+import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 
 export const GROUND_TILE = 192, HOUSE_TILE = 96;
 // Buildings indexed per step.
@@ -217,7 +219,8 @@ export class BackdropIndex {
     cityRailElevation(map);
     yield;
     // A junction's corners reach a carriageway and its sidewalk past the point.
-    for (const junction of yield* junctionsInSteps(map.ways, groundPalette(map.city), map.city, this.coverAt)) ground(boxOf([junction.at], 6)).junctions.push(junction);
+    const junctions = yield* junctionsInSteps(map.ways, groundPalette(map.city), map.city, this.coverAt);
+    for (const junction of junctions) ground(boxOf([junction.at], 6)).junctions.push(junction);
     yield;
     // A crown reaches 1.7 units round its trunk.
     for (let i = 0; i < map.trees.length; i++) {
@@ -232,6 +235,8 @@ export class BackdropIndex {
     this.red = yield* nightWindowFrontsInSteps(map);
     yield;
     const detail = new DetailIndex(map, true);
+    detail.junctionCores = junctionCores(junctions, cityRoadNorms(map.city).kerbRadiusU);
+    yield;
     yield* detail.filing();
     this.detail = detail;
     yield;

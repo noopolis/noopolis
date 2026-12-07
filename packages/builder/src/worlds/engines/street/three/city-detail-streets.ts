@@ -15,6 +15,7 @@ import { type BackdropSink, type GroundSink, type Rgb } from "./city-backdrop-si
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { block, edgeFace, lerp2, pieces } from "./city-detail-parts.ts";
 import { DRIVABLE, type DetailIndex, type Line, type TileItems } from "./city-detail-index.ts";
+import { FILLET_STEPS, filletArc } from "./city-junction-cores.ts";
 import { Layer, PAINT, type Look } from "./city-ground-layers.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { surfaceOf } from "../../../shared/three/ground-shader.ts";
@@ -148,7 +149,8 @@ function clivusSteps(sink: BackdropSink, index: DetailIndex, way: MapWay, line: 
 }
 
 // The upright face of each kerb, from the carriageway up to the sidewalk, in runs that stop where the kerb crosses
-// another carriageway (a side street's mouth) and where the ground left the sidewalk out over a quay.
+// another carriageway (a side street's mouth), where a junction's kerb return takes over (its core, tested just on the
+// road side of the kerb) and where the ground left the sidewalk out over a quay.
 function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: WayProfile, line: Line, segments: readonly number[], kerbFace: Rgb, raised = false): void {
   const { half, y } = profile;
   const across = (x: number, z: number): boolean => {
@@ -159,26 +161,48 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
   [1, -1].forEach((side, k) => {
     if (!profile.kerbs[k]) return;
     const [edge] = ribbonEdges(line.points, 0, side * half), [outer] = ribbonEdges(line.points, 0, side * (half + 0.9));
+    const [inner] = ribbonEdges(line.points, 0, side * (half - 0.06));
     for (const i of segments) {
       const a = edge[i], b = edge[i + 1], o = outer[i] && outer[i + 1] && lerp2(outer[i]!, outer[i + 1]!, 0.5);
-      if (!a || !b || !o) continue;
+      if (!a || !b || !o || !inner[i] || !inner[i + 1]) continue;
       if (!profile.mapped && index.nearQuay(o[0], o[1], 0.9)) continue;
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]), mid = lerp2(a, b, 0.5);
       // A kerb crosses another carriageway only where ways meet.
-      const count = index.meetsNear(mid[0], mid[1], length / 2 + half + 4) ? Math.max(1, Math.ceil(length / KERB_PIECE)) : 1;
-      let from = -1;
-      for (let j = 0; j <= count; j++) {
-        const at = j < count ? lerp2(a, b, (j + 0.5) / count) : null, open = !!at && (count === 1 || !across(at[0], at[1]));
-        if (open && from < 0) from = j;
-        if (!open && from >= 0) {
-          const p0 = lerp2(a, b, from / count), p1 = lerp2(a, b, j / count);
-          const dh = index.map.hasTerrain ? index.map.groundOffset((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2) + terrainLayerLift(Layer.sidewalk) : 0;
-          edgeFace(sink, [p0, p1], 0, y + dh, topY + dh, kerbFace);
-          from = -1;
+      const meets = index.meetsNear(mid[0], mid[1], length / 2 + half + 4);
+      for (const [t0, t1] of index.junctionCores.outside(inner[i]!, inner[i + 1]!)) {
+        const count = meets ? Math.max(1, Math.ceil((length * (t1 - t0)) / KERB_PIECE)) : 1, at = (j: number): number => t0 + ((t1 - t0) * j) / count;
+        let from = -1;
+        for (let j = 0; j <= count; j++) {
+          const p = j < count ? lerp2(a, b, at(j + 0.5)) : null, open = !!p && (count === 1 || !across(p[0], p[1]));
+          if (open && from < 0) from = j;
+          if (!open && from >= 0) {
+            const p0 = lerp2(a, b, at(from)), p1 = lerp2(a, b, at(j));
+            const dh = index.map.hasTerrain ? index.map.groundOffset((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2) + terrainLayerLift(Layer.sidewalk) : 0;
+            edgeFace(sink, [p0, p1], 0, y + dh, topY + dh, kerbFace);
+            from = -1;
+          }
         }
       }
     }
   });
+}
+
+// The upright face round each kerb return of the junctions standing in the tile, from the road up to the sidewalk.
+function kerbReturns(sink: BackdropSink, index: DetailIndex, items: TileItems, kerbFace: Rgb, raised: boolean): void {
+  const topY = raised ? SIDEWALK_Y + 0.09 : SIDEWALK_Y, [l, r, n, f] = items.square;
+  for (const core of index.junctionCores.centredIn(l, r, n, f))
+    core.corners.forEach((corner, i) => {
+      const a = core.arms[i]!, b = core.arms[(i + 1) % core.arms.length]!, fillet = corner?.fillet;
+      if (!fillet || !a.ccw || !b.cw || !(a.profile.drivable || b.profile.drivable)) return;
+      const arc = filletArc(fillet, FILLET_STEPS), mid = arc[FILLET_STEPS >> 1]!;
+      if (!a.mapped && !b.mapped && index.nearQuay(mid[0], mid[1], 0.9)) return;
+      const y = Math.min(a.profile.y, b.profile.y);
+      for (let k = 0; k < FILLET_STEPS; k++) {
+        const p = lerp2(arc[k]!, arc[k + 1]!, 0.5);
+        const dh = index.map.hasTerrain ? index.map.groundOffset(p[0], p[1]) + terrainLayerLift(Layer.sidewalk) : 0;
+        edgeFace(sink, arc, k, y + dh, topY + dh, kerbFace);
+      }
+    });
 }
 
 /** What the detail adds to the ways of one tile: paint on the ground, the kerbs' faces as solids, and sloped steps. */
@@ -192,6 +216,7 @@ export function drawDetailWays(sink: BackdropSink, ground: GroundSink, index: De
     if (!noPaint) markings(ground, index, n, way, profile, line, segments, pal.ground.paint, paintElev);
     kerbFaces(sink, index, n, profile, line, segments, pal.detail.kerbFace, !!pal.ground.raisedSidewalks);
   }
+  kerbReturns(sink, index, items, pal.detail.kerbFace, !!pal.ground.raisedSidewalks);
 }
 
 // A point on a way's centre line by segment and fraction, and the unit direction there.
