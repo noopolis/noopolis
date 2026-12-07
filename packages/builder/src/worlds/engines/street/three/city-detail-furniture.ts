@@ -65,43 +65,43 @@ function bollard(sink: BackdropSink, x: number, z: number, city: string, d: Deta
   post(sink, x, y + (florence ? 0.31 : 0.33), z, florence ? 0.075 : 0.06, 0.035, cap);
 }
 
-function bench(sink: BackdropSink, [x, z]: Point2, yaw: number, d: DetailPalette): void {
+function bench(sink: BackdropSink, [x, z]: Point2, yaw: number, d: DetailPalette, y = WALK_Y): void {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const iron = d.style === "tokyo" ? d.iron : IRON, wood = d.style === "tokyo" ? d.wood : WOOD;
-  for (const u of [-0.27, 0.27]) block(sink, x + c * u, WALK_Y, z + s * u, 0.04, 0.18, 0.2, iron, yaw);
-  block(sink, x, WALK_Y + 0.18, z, 0.75, 0.03, 0.2, wood, yaw);
-  block(sink, x - s * 0.1, WALK_Y + 0.24, z + c * 0.1, 0.75, 0.12, 0.025, wood, yaw);
+  for (const u of [-0.27, 0.27]) block(sink, x + c * u, y, z + s * u, 0.04, 0.18, 0.2, iron, yaw);
+  block(sink, x, y + 0.18, z, 0.75, 0.03, 0.2, wood, yaw);
+  block(sink, x - s * 0.1, y + 0.24, z + c * 0.1, 0.75, 0.12, 0.025, wood, yaw);
 }
 
-function bin(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d: DetailPalette, seed: number): void {
+function bin(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d: DetailPalette, seed: number, y = WALK_Y): void {
   if (d.style === "tokyo") {
     // Roadside beverage vending machine (jidohanbaiki, 1.83 m x 0.95 m x 0.70 m) with glowing cool-white display.
     const solids = citySolids(), accent = seed % 2 === 0 ? "#d43c2c" : "#1d68b8";
     const c = Math.cos(yaw), s = Math.sin(yaw);
-    solids.box(x, WALK_Y, z, 0.4, 0.76, 0.29, "#eef1f4", yaw);
-    solids.box(x, WALK_Y + 0.64, z, 0.41, 0.12, 0.3, accent, yaw);
-    solids.box(x - s * 0.15, WALK_Y + 0.3, z + c * 0.15, 0.33, 0.29, 0.015, illuminated("#e8f6ff"), yaw);
-    solids.box(x + c * 0.32, WALK_Y, z + s * 0.32, 0.18, 0.34, 0.18, "#6a737b", yaw);
+    solids.box(x, y, z, 0.4, 0.76, 0.29, "#eef1f4", yaw);
+    solids.box(x, y + 0.64, z, 0.41, 0.12, 0.3, accent, yaw);
+    solids.box(x - s * 0.15, y + 0.3, z + c * 0.15, 0.33, 0.29, 0.015, illuminated("#e8f6ff"), yaw);
+    solids.box(x + c * 0.32, y, z + s * 0.32, 0.18, 0.34, 0.18, "#6a737b", yaw);
     appendFaces(sink, solids.faces);
     return;
   }
   const berlin = city === "berlin";
-  block(sink, x, WALK_Y, z, 0.2, 0.36, 0.2, berlin ? BERLIN_BIN : BIN, yaw);
-  block(sink, x, WALK_Y + 0.36, z, 0.22, 0.03, 0.22, berlin ? BERLIN_BIN_LID : BIN_LID, yaw);
+  block(sink, x, y, z, 0.2, 0.36, 0.2, berlin ? BERLIN_BIN : BIN, yaw);
+  block(sink, x, y + 0.36, z, 0.22, 0.03, 0.22, berlin ? BERLIN_BIN_LID : BIN_LID, yaw);
 }
 
 // A row of inverted-U hoops across the street, with a few bicycles parked against them.
-function bikeRack(sink: BackdropSink, [x, z]: Point2, yaw: number, seed: number, d: DetailPalette): void {
+function bikeRack(sink: BackdropSink, [x, z]: Point2, yaw: number, seed: number, d: DetailPalette, y = WALK_Y): void {
   const c = Math.cos(yaw), s = Math.sin(yaw), hoops = 3 + (seed % 3), solids = citySolids();
   const hoop = d.style === "tokyo" ? d.hoop : HOOP;
   for (let k = 0; k < hoops; k++) {
     const u = (k - (hoops - 1) / 2) * 0.36, hx = x + c * u, hz = z + s * u;
     const foot = (v: number): [number, number] => [hx - s * v, hz + c * v];
-    const [ax, az] = foot(-0.16), [bx, bz] = foot(0.16), top = WALK_Y + 0.32;
-    beam(sink, [ax, WALK_Y, az], [ax, top, az], 0.025, hoop);
-    beam(sink, [bx, WALK_Y, bz], [bx, top, bz], 0.025, hoop);
+    const [ax, az] = foot(-0.16), [bx, bz] = foot(0.16), top = y + 0.32;
+    beam(sink, [ax, y, az], [ax, top, az], 0.025, hoop);
+    beam(sink, [bx, y, bz], [bx, top, bz], 0.025, hoop);
     beam(sink, [ax, top, az], [bx, top, bz], 0.025, hoop);
-    if ((seed >>> (k + 3)) % 3 !== 0) parkedFiets(solids, hx + c * 0.1, WALK_Y, hz + s * 0.1, yaw + Math.PI / 2);
+    if ((seed >>> (k + 3)) % 3 !== 0) parkedFiets(solids, hx + c * 0.1, y, hz + s * 0.1, yaw + Math.PI / 2);
   }
   appendFaces(sink, solids.faces);
 }
@@ -188,24 +188,30 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
       return;
     default: {
       const road = nearestWay(index, item.at, 6, false), yaw = road?.yaw ?? (seed % 628) / 100;
-      if (item.kind === "bench") bench(sink, item.at, yaw, d);
-      else if (item.kind === "bin") bin(sink, item.at, yaw, city, d, seed);
-      else bikeRack(sink, item.at, yaw, seed, d);
+      if (item.kind === "bench") bench(sink, item.at, yaw, d, WALK_Y + dy);
+      else if (item.kind === "bin") bin(sink, item.at, yaw, city, d, seed, WALK_Y + dy);
+      else bikeRack(sink, item.at, yaw, seed, d, WALK_Y + dy);
     }
   }
 }
 
 function barrier(sink: BackdropSink, index: DetailIndex, n: number, segments: readonly number[], d: DetailPalette): void {
   const { kind } = index.barriers[n]!, line = index.barrierLines[n]!, city = index.map.city;
+  const terrain = index.map.hasTerrain;
+  const liftAt = (p: Point2): number => terrain ? index.map.groundOffset(p[0], p[1]) + terrainLayerLift(Layer.sidewalk) : 0;
   if (kind === "wall" || kind === "kerb") {
-    const half = kind === "wall" ? 0.07 : 0.04, top = kind === "wall" ? WALK_Y + 0.55 : SIDEWALK_Y;
+    const half = kind === "wall" ? 0.07 : 0.04, topBase = kind === "wall" ? WALK_Y + 0.55 : SIDEWALK_Y;
     const [left, right] = ribbonEdges(line.points, half);
-    const wallTone = city === "tokyo" ? d.wall
+    const themed = d.style === "tokyo" || d.style === "classical";
+    const wallTone = themed ? d.wall
       : city === "florence" ? FLORENCE_WALL : city === "paris" ? PARIS_WALL : city === "berlin" ? BERLIN_WALL : WALL;
-    const cap = city === "tokyo" ? d.wallCap : WALL_CAP, kerb = city === "tokyo" ? d.kerb : KERB;
+    const cap = themed ? d.wallCap : WALL_CAP, kerb = themed ? d.kerb : KERB;
     for (const i of segments) {
+      const a = line.points[i], b = line.points[i + 1];
+      const dh = terrain && a && b ? liftAt([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) : 0;
+      const top = topBase + dh;
       stripPiece(sink, left, right, i, 0, 1, top, kind === "wall" ? cap : kerb);
-      for (const edge of [left, right]) edgeFace(sink, edge, i, WAY_Y, top, kind === "wall" ? jitter(wallTone, n, 0.05) : kerb);
+      for (const edge of [left, right]) edgeFace(sink, edge, i, WAY_Y + dh, top, kind === "wall" ? jitter(wallTone, n, 0.05) : kerb);
     }
     return;
   }
@@ -214,10 +220,12 @@ function barrier(sink: BackdropSink, index: DetailIndex, n: number, segments: re
   const every = kind === "fence" ? 1 : 0.6;
   for (const i of segments) {
     const a = line.points[i]!, b = line.points[i + 1]!;
-    for (const h of kind === "fence" ? [0.15, 0.45] : [0.38]) beam(sink, [a[0], WALK_Y + h, a[1]], [b[0], WALK_Y + h, b[1]], 0.025, color);
+    const da = liftAt(a), db = liftAt(b);
+    for (const h of kind === "fence" ? [0.15, 0.45] : [0.38]) beam(sink, [a[0], WALK_Y + da + h, a[1]], [b[0], WALK_Y + db + h, b[1]], 0.025, color);
     for (const [t] of spots(line.at, i, every)) {
       const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
-      beam(sink, [x, WALK_Y, z], [x, WALK_Y + height, z], 0.035, color);
+      const dAt = liftAt([x, z]);
+      beam(sink, [x, WALK_Y + dAt, z], [x, WALK_Y + dAt + height, z], 0.035, color);
     }
   }
 }

@@ -6,6 +6,7 @@ import { earClip, inFootprint, orientedBox } from "../../../shared/layout/footpr
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { drawRidgeRoof, ridgeOver } from "./city-map-roofs.ts";
+import { subdivideLine } from "./city-map-terrain.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 const TAU = Math.PI * 2;
@@ -39,14 +40,18 @@ export const landmarkBaseY = (map: CityMap, b: MapBuilding): number => (map.hasT
 export function retainingPlinth(m: CitySolids, map: CityMap, ring: readonly Point2[], baseY: number, color: Material): void {
   if (!map.hasTerrain || ring.length < 3) return;
   for (const e of edgesOf(ring)) {
-    const ga = GROUND_Y + map.groundOffset(e.a[0], e.a[1]) - 0.35;
-    const gb = GROUND_Y + map.groundOffset(e.b[0], e.b[1]) - 0.35;
-    if (ga >= baseY - 0.02 && gb >= baseY - 0.02) continue;
-    m.face(
-      [[e.a[0], Math.min(ga, baseY), e.a[1]], [e.b[0], Math.min(gb, baseY), e.b[1]], [e.b[0], baseY, e.b[1]], [e.a[0], baseY, e.a[1]]],
-      color,
-      facing(e.n) * 0.9,
-    );
+    const pts = subdivideLine([e.a, e.b], 6);
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i]!, b = pts[i + 1]!;
+      const ga = GROUND_Y + map.groundOffset(a[0], a[1]) - 0.45;
+      const gb = GROUND_Y + map.groundOffset(b[0], b[1]) - 0.45;
+      if (ga >= baseY - 0.02 && gb >= baseY - 0.02) continue;
+      m.face(
+        [[a[0], Math.min(ga, baseY), a[1]], [b[0], Math.min(gb, baseY), b[1]], [b[0], baseY, b[1]], [a[0], baseY, a[1]]],
+        color,
+        facing(e.n) * 0.9,
+      );
+    }
   }
 }
 

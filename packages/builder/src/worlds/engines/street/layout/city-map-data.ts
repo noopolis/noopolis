@@ -11,7 +11,7 @@ import { settleBuildings } from "./city-map-settle.ts";
 import { applySettled, type CityMapFiles, type SettledMap } from "./city-map-settled.ts";
 import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import { findCityById } from "./city-registry.ts";
-import { createTerrainField, type TerrainPlateauSpec } from "./city-map-terrain.ts";
+import { createTerrainField, seatOffsetForFootprint, type TerrainPlateauSpec } from "./city-map-terrain.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
@@ -261,6 +261,30 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
     };
   });
   const terrain = createTerrainField(bounds, file.terrain, plateaus);
+  if (terrain.hasTerrain) {
+    // Seat every building onto the highest point of its terrain footprint so no corner, edge or floor sits below ground.
+    const lifts = new Map<number, number>();
+    for (const b of buildings) {
+      if (b.hidden || b.use === "houseboat" || b.partOf !== undefined || !b.rings[0]?.length) continue;
+      const seat = seatOffsetForFootprint(b.rings, terrain.offsetAt);
+      if (b.base < seat) {
+        const delta = seat - b.base;
+        b.base = seat;
+        b.top += delta;
+        lifts.set(b.index, delta);
+      }
+    }
+    for (const b of buildings) {
+      if (b.hidden || b.use === "houseboat" || b.partOf === undefined || !b.rings[0]?.length) continue;
+      const parentLift = lifts.get(b.partOf) ?? 0;
+      const seat = seatOffsetForFootprint(b.rings, terrain.offsetAt);
+      const delta = Math.max(parentLift, Math.max(0, seat - b.base));
+      if (delta > 0) {
+        b.base += delta;
+        b.top += delta;
+      }
+    }
+  }
   const map = {
     city: id,
     attribution: file.attribution,

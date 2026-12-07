@@ -3,7 +3,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { encodeTerrain } from "./city-map-format.ts";
-import { createTerrainField, FLAT_TERRAIN, signedDistanceToRing, type TerrainPlateauSpec } from "./city-map-terrain.ts";
+import {
+  createTerrainField, FLAT_TERRAIN, footprintTerrainRange, seatOffsetForFootprint, signedDistanceToRing,
+  type TerrainPlateauSpec,
+} from "./city-map-terrain.ts";
+import { cityMap } from "./city-map-data.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 test("FLAT_TERRAIN returns zero height and upward unit normal with no allocations", () => {
@@ -67,4 +71,42 @@ test("declared plateau shapes a flat-topped rock with near-vertical cliffs at it
   assert.ok(rimH - footH > 12, `steep cliff drop (${rimH - footH})`);
   const cliffN = field.normalAt(18, 0);
   assert.ok(cliffN[0] > 0.5, `cliff face normal tilts strongly outward (nx=${cliffN[0]})`);
+});
+
+test("footprintTerrainRange and seatOffsetForFootprint seat buildings above interior crests and slopes", () => {
+  const cols = 6, rows = 6;
+  const dm: number[] = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      // Hill crest peaking at the centre of the grid so corners sit lower than the interior.
+      const dx = c - 2.5, dz = r - 2.5;
+      dm.push(Math.round(Math.max(0, 600 - (dx * dx + dz * dz) * 60)));
+    }
+  }
+  const field = createTerrainField([-40, 40, -40, 40], encodeTerrain(cols, rows, dm));
+  const footprint: Point2[][] = [[[-20, -20], [20, -20], [20, 20], [-20, 20]]];
+  const range = footprintTerrainRange(footprint, field.offsetAt);
+  const cornerMax = Math.max(...footprint[0]!.map(([x, z]) => field.offsetAt(x, z)));
+  assert.ok(range.max > cornerMax + 5, `interior crest (${range.max}) exceeds corners (${cornerMax})`);
+  const seat = seatOffsetForFootprint(footprint, field.offsetAt);
+  assert.ok(seat >= field.offsetAt(0, 0), `seat (${seat}) sits above central crest`);
+});
+
+test("no drawn building base sits below its DEM terrain on terrain cities", () => {
+  for (const id of ["rome", "athens"] as const) {
+    const map = cityMap(id);
+    assert.equal(map.hasTerrain, true, `${id} has terrain`);
+    let worstBelow = 0;
+    let worstName = "";
+    for (const b of map.buildings) {
+      if (b.hidden || b.outline || b.use === "houseboat" || !b.rings[0]?.length) continue;
+      const { max } = footprintTerrainRange(b.rings, map.groundOffset);
+      const below = max - b.base;
+      if (below > worstBelow) {
+        worstBelow = below;
+        worstName = b.name ?? `#${b.index}`;
+      }
+    }
+    assert.equal(worstBelow, 0, `${id} has building ${worstName} below terrain by ${worstBelow.toFixed(3)} units`);
+  }
 });

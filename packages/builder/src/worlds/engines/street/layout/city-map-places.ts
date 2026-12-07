@@ -6,7 +6,7 @@ import { earClip, orientedBox, ringArea } from "../../../shared/layout/footprint
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { drawRidgeRoof, ridgeOver } from "./city-map-roofs.ts";
-import { subdivideTriangle } from "./city-map-terrain.ts";
+import { subdivideLine, subdivideTriangle } from "./city-map-terrain.ts";
 import { drawWindows } from "./city-map-windows.ts";
 import { amsterdamBrick } from "./skin-amsterdam.ts";
 import { florenceIntonaco, florenceTerracotta, FLORENCE_PIETRA_FORTE, FLORENCE_PIETRA_SERENA } from "./skin-florence.ts";
@@ -20,15 +20,16 @@ const stone = "#d6cbb6", slate = "#3b3f45", door = "#2a3a30";
 // Small houses with no flat roof mapped get a gable along their long side, rising this far from the eave.
 function gable(b: MapBuilding, city = "amsterdam"): number | null {
   const outer = b.rings[0] ?? [];
+  const height = b.top - b.base;
   const look = streetscapePlaceLook(city, b, b.index);
   if (look) {
-    if (!look.pitched || b.top <= 1.8) return null;
+    if (!look.pitched || height <= 1.8) return null;
     const { lo, hi } = orientedBox(outer);
     return Math.min(1.15, (hi[1] - lo[1]) * .32);
   }
   const placeLook = cityPlaceLook(city);
   const limit = placeLook?.pitchAreaLimit ?? (city === "florence" ? 400 : 140);
-  if (!((b.use === "house" || b.use === "shop") && b.roof !== "flat" && ringArea(outer) < limit && b.top > 2)) return null;
+  if (!((b.use === "house" || b.use === "shop") && b.roof !== "flat" && ringArea(outer) < limit && height > 2)) return null;
   const { lo, hi } = orientedBox(outer);
   return (placeLook?.lowPitch || city === "florence") ? Math.min(1.35, (hi[1] - lo[1]) * .22) : Math.min(2.2, (hi[1] - lo[1]) * .55);
 }
@@ -47,9 +48,13 @@ export function drawMapBuilding(m: CitySolids, b: MapBuilding, wall: Material, r
     const [ax, az] = ring[i]!, [bx, bz] = ring[(i + 1) % ring.length]!;
     m.face([[ax, base, az], [bx, base, bz], [bx, eave, bz], [ax, eave, az]], wall);
     if (map?.hasTerrain && ring === outer) {
-      const ga = GROUND_Y + map.groundOffset(ax, az) - 0.25, gb = GROUND_Y + map.groundOffset(bx, bz) - 0.25;
-      if (ga < base - 0.02 || gb < base - 0.02) {
-        m.face([[ax, Math.min(ga, base), az], [bx, Math.min(gb, base), bz], [bx, base, bz], [ax, base, az]], "#9d917e");
+      const pts = subdivideLine([[ax, az], [bx, bz]], 6);
+      for (let s = 0; s + 1 < pts.length; s++) {
+        const [p0x, p0z] = pts[s]!, [p1x, p1z] = pts[s + 1]!;
+        const ga = GROUND_Y + map.groundOffset(p0x, p0z) - 0.35, gb = GROUND_Y + map.groundOffset(p1x, p1z) - 0.35;
+        if (ga < base - 0.02 || gb < base - 0.02) {
+          m.face([[p0x, Math.min(ga, base), p0z], [p1x, Math.min(gb, base), p1z], [p1x, base, p1z], [p0x, base, p0z]], "#9d917e");
+        }
       }
     }
   }
