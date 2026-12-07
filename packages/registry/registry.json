@@ -103,6 +103,26 @@
     },
     {
       "kind": "society",
+      "slug": "athens",
+      "name": "Classical Athens (400 BC)",
+      "description": "Citizens, metics, potters, archons, Scythian archers, priests and household women living an Athenian day from dawn fountain-house trips and Pnyx assemblies through the morning Agora and afternoon palaistra to evening symposia.",
+      "version": "0.1.0",
+      "order": 7,
+      "tags": [
+        "city",
+        "historical",
+        "classical"
+      ],
+      "skin": "skin/athens",
+      "behavior": "behavior/classical-athens",
+      "layout": "layout/athens",
+      "population": "population/classical-athens",
+      "world": {
+        "generator": "athens"
+      }
+    },
+    {
+      "kind": "society",
       "slug": "amsterdam-jordaan",
       "name": "Jordaan, Amsterdam",
       "description": "25 residents in 8 households across the Jordaan and De Negen Straatjes. Follow commutes, school runs, market errands and evenings along the Amsterdam canals.",
@@ -834,6 +854,20 @@
       "tags": [
         "street",
         "river",
+        "map"
+      ],
+      "engine": "street"
+    },
+    {
+      "kind": "layout",
+      "slug": "athens",
+      "name": "Classical Athens (400 BC)",
+      "description": "Classical Athens around 400 BC: Acropolis rock and sanctuaries, Athenian Agora, Panathenaic Way, Pnyx, Areopagus, Kerameikos, Dipylon Gate, Themistoclean Wall and courtyard house quarters.",
+      "version": "0.1.0",
+      "order": 25,
+      "tags": [
+        "street",
+        "historical",
         "map"
       ],
       "engine": "street"
@@ -2021,6 +2055,210 @@
     },
     {
       "kind": "skin",
+      "slug": "athens",
+      "name": "Classical Athens",
+      "description": "Pentelic marble sanctuaries, warm Attic limestone and limewashed mudbrick courtyard houses, Laconian terracotta roofs, packed-earth lanes, olive and cypress groves, and oil-lamp night light.",
+      "version": "0.1.0",
+      "order": 39,
+      "tags": [
+        "street",
+        "historical",
+        "classical"
+      ],
+      "look": {
+        "engine": "street",
+        "artSet": "athens",
+        "houseType": "classical-courtyard"
+      },
+      "picker": {
+        "tab": "Athens",
+        "icon": "compass"
+      },
+      "preview": "society/athens",
+      "vocabulary": {
+        "district": "deme",
+        "neighborhood": "quarter",
+        "car": "cart",
+        "bicycle": "horse",
+        "bus": "ox wagon",
+        "tram": "ox wagon",
+        "train": "wagon train"
+      },
+      "transport": {
+        "walk": {
+          "name": "Walk"
+        },
+        "horse": {
+          "name": "Horse",
+          "model": "horse"
+        },
+        "cart": {
+          "name": "Cart",
+          "model": "cart"
+        },
+        "boat": {
+          "name": "Skiff",
+          "model": "sailboat"
+        },
+        "bicycle": {
+          "name": "Horse",
+          "model": "horse"
+        },
+        "car": {
+          "name": "Cart",
+          "model": "cart"
+        },
+        "bus": {
+          "name": "Ox wagon",
+          "model": "ox-wagon"
+        },
+        "tram": {
+          "name": "Ox wagon",
+          "model": "ox-wagon"
+        },
+        "train": {
+          "name": "Ox wagon",
+          "model": "ox-wagon"
+        }
+      },
+      "networks": {
+        "road": {
+          "surface": "stone-paving",
+          "color": "#c5b494"
+        },
+        "foot": {
+          "surface": "packed-earth",
+          "color": "#b8a381"
+        },
+        "rail": {
+          "drawAs": "road",
+          "surface": "cart-ruts"
+        }
+      },
+      "furniture": {
+        "lamp": "brazier",
+        "stop": "milestone",
+        "station": "portico",
+        "crossing": "stepping-stones"
+      },
+      "corridorArt": {
+        "alley": {
+          "color": "#bda886",
+          "surface": "packed-earth"
+        },
+        "quay": {
+          "color": "#c8b89a",
+          "surface": "stone-paving"
+        },
+        "shared-street": {
+          "color": "#c4b08e",
+          "surface": "packed-earth"
+        },
+        "ring-road": {
+          "color": "#b8a68a",
+          "surface": "stone-paving"
+        },
+        "waterway": {
+          "color": "#58736a",
+          "surface": "canal"
+        }
+      },
+      "places": {
+        "city-hall": {
+          "name": "Bouleuterion",
+          "model": "bouleuterion"
+        },
+        "courthouse": {
+          "name": "Heliaia",
+          "model": "dikasterion"
+        },
+        "police-station": {
+          "name": "Archers' Post",
+          "model": "toxotai-post"
+        },
+        "fire-station": {
+          "name": "Astynomoi Cistern",
+          "model": "krene-station"
+        },
+        "hospital": {
+          "name": "Asklepieion",
+          "model": "asklepieion"
+        },
+        "post-office": {
+          "name": "Heralds' Stoa",
+          "model": "kerykeion"
+        },
+        "temple": {
+          "name": "Temple",
+          "model": "doric-temple"
+        },
+        "theater": {
+          "name": "Theatre",
+          "model": "theatron"
+        },
+        "stadium": {
+          "name": "Stadion",
+          "model": "stadion"
+        },
+        "baths": {
+          "name": "Palaistra",
+          "model": "palaistra"
+        },
+        "bank": {
+          "name": "Mint",
+          "model": "argyrokopeion"
+        },
+        "museum": {
+          "name": "Pinakotheke",
+          "model": "pinakotheke"
+        },
+        "library": {
+          "name": "Scroll Hall",
+          "model": "gymnasion-hall"
+        },
+        "archive": {
+          "name": "Metroon",
+          "model": "metroon"
+        },
+        "plaza": {
+          "name": "Agora",
+          "model": "agora"
+        }
+      },
+      "characters": {
+        "roles": {
+          "civilian": {
+            "outfit": "chiton"
+          },
+          "police": {
+            "outfit": "scythian-archer"
+          },
+          "government": {
+            "outfit": "archon-himation"
+          },
+          "judge": {
+            "outfit": "dikastes-cloak"
+          }
+        },
+        "places": {
+          "city-hall": "archon-himation",
+          "courthouse": "dikastes-cloak",
+          "police-station": "scythian-archer",
+          "temple": "himation",
+          "archive": "himation",
+          "bank": "exomis",
+          "baths": "chiton"
+        },
+        "variety": [
+          "chiton",
+          "himation",
+          "peplos",
+          "exomis"
+        ]
+      }
+    },
+    {
+      "kind": "skin",
       "slug": "metropolis",
       "name": "Metropolis",
       "description": "Explore apartment floors, workplaces and the streets between them.",
@@ -2980,6 +3218,25 @@
             "dwell": 0.75
           }
         }
+      }
+    },
+    {
+      "kind": "behavior",
+      "slug": "classical-athens",
+      "name": "Classical Athens (400 BC)",
+      "description": "Athenian movement as it was around 400 BC: nearly everyone walks the Panathenaic Way and deme lanes, with horses for cavalrymen and ox carts carrying clay, marble and grain.",
+      "version": "0.1.0",
+      "order": 22,
+      "tags": [
+        "historical",
+        "classical"
+      ],
+      "settings": {
+        "travelModes": [
+          "walk",
+          "horse",
+          "cart"
+        ]
       }
     },
     {
@@ -7637,6 +7894,602 @@
     },
     {
       "kind": "population",
+      "slug": "classical-athens",
+      "name": "Classical Athens (c. 400 BC)",
+      "description": "3,600 statistical inhabitants of Classical Athens across Agora, Acropolis-Kydathenaion, Pnyx-Melite and Kerameikos: citizen men at dawn Pnyx assemblies, morning Agora market and afternoon palaistra, household women and enslaved water-carriers at Enneakrounos, metic merchants, Kerameikos potters, Scythian archers, archons and priests.",
+      "version": "0.1.0",
+      "order": 6,
+      "tags": [
+        "city",
+        "athens",
+        "historical"
+      ],
+      "settings": {
+        "seed": "classical-athens-400bc",
+        "scale": 8,
+        "footDetail": "adaptive",
+        "categories": [
+          {
+            "id": "pace",
+            "label": "Walking pace",
+            "pick": "one",
+            "values": [
+              {
+                "id": "brisk",
+                "label": "Brisk walker",
+                "share": 0.25,
+                "walkSpeedMultiplier": 1.12
+              },
+              {
+                "id": "steady",
+                "label": "Steady walker",
+                "share": 0.55,
+                "walkSpeedMultiplier": 1
+              },
+              {
+                "id": "measured",
+                "label": "Unhurried philosopher pace",
+                "share": 0.2,
+                "walkSpeedMultiplier": 0.85
+              }
+            ]
+          },
+          {
+            "id": "civic-interest",
+            "label": "Civic engagement",
+            "pick": "some",
+            "values": [
+              {
+                "id": "assembly",
+                "label": "Attends Pnyx assembly and courts",
+                "share": 0.45,
+                "likes": {
+                  "adjudicate": 1,
+                  "errands": 0.7
+                }
+              },
+              {
+                "id": "market",
+                "label": "Frequents Agora market",
+                "share": 0.55,
+                "likes": {
+                  "shopping": 0.9,
+                  "store_goods": 0.8
+                }
+              },
+              {
+                "id": "palaistra",
+                "label": "Trains at the palaistra",
+                "share": 0.35,
+                "likes": {
+                  "leisure": 1,
+                  "social": 0.8
+                }
+              },
+              {
+                "id": "piety",
+                "label": "Visits Acropolis and Agora sanctuaries",
+                "share": 0.4,
+                "likes": {
+                  "worship": 1.2
+                }
+              }
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "residents",
+            "label": "Inhabitants of the Asty",
+            "size": {
+              "count": 3200
+            },
+            "home": {
+              "affordance": "home",
+              "weightBy": "even"
+            },
+            "walkSpeed": {
+              "mean": 1.24,
+              "sd": 0.14
+            },
+            "marginMinutes": {
+              "from": 3,
+              "to": 8
+            },
+            "learn": 0.4,
+            "modes": {
+              "walk": 1
+            },
+            "replan": true
+          },
+          {
+            "id": "citizen-men",
+            "label": "Athenian citizens (Pnyx, Agora, Palaistra, Symposia)",
+            "parent": "residents",
+            "size": {
+              "share": 0.26
+            },
+            "work": {
+              "affordance": "adjudicate",
+              "kinds": [
+                "city-hall",
+                "courthouse",
+                "plaza"
+              ]
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "pnyx-assembly",
+                  "need": "adjudicate",
+                  "at": "work",
+                  "start": {
+                    "from": "07:15",
+                    "to": "09:15"
+                  },
+                  "stay": {
+                    "from": 135,
+                    "to": 195
+                  },
+                  "earlyMinutes": 15,
+                  "lateMinutes": 15
+                },
+                {
+                  "id": "agora-morning",
+                  "need": "shopping",
+                  "at": {
+                    "affordance": [
+                      "shopping",
+                      "social",
+                      "errands"
+                    ]
+                  },
+                  "start": {
+                    "from": "10:15",
+                    "to": "12:15"
+                  },
+                  "stay": {
+                    "from": 120,
+                    "to": 180
+                  },
+                  "lateMinutes": 15
+                },
+                {
+                  "id": "palaistra-afternoon",
+                  "need": "leisure",
+                  "at": {
+                    "affordance": [
+                      "leisure",
+                      "social"
+                    ]
+                  },
+                  "start": {
+                    "from": "14:30",
+                    "to": "16:30"
+                  },
+                  "stay": {
+                    "from": 120,
+                    "to": 165
+                  },
+                  "lateMinutes": 15
+                },
+                {
+                  "id": "symposium-evening",
+                  "need": "eating",
+                  "at": {
+                    "affordance": [
+                      "eating",
+                      "social"
+                    ]
+                  },
+                  "start": {
+                    "from": "18:30",
+                    "to": "20:30"
+                  },
+                  "stay": {
+                    "from": 120,
+                    "to": 165
+                  },
+                  "lateMinutes": 15
+                },
+                {
+                  "id": "home",
+                  "need": "home",
+                  "at": "home",
+                  "start": "22:30",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "21:30",
+                    "to": "22:45"
+                  }
+                }
+              ]
+            },
+            "travelGroups": [
+              {
+                "id": "companions",
+                "kind": "friends",
+                "share": 0.28,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
+          },
+          {
+            "id": "household-women-and-water",
+            "label": "Citizen women and enslaved household water-carriers",
+            "parent": "residents",
+            "size": {
+              "share": 0.24
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "morning-fountain",
+                  "need": "errands",
+                  "at": {
+                    "affordance": [
+                      "errands",
+                      "store_goods"
+                    ]
+                  },
+                  "start": {
+                    "from": "07:20",
+                    "to": "09:45"
+                  },
+                  "stay": {
+                    "from": 60,
+                    "to": 90
+                  },
+                  "lateMinutes": 15
+                },
+                {
+                  "id": "oikos-morning",
+                  "need": "home",
+                  "at": "home",
+                  "start": {
+                    "from": "09:15",
+                    "to": "11:30"
+                  },
+                  "stay": {
+                    "from": 180,
+                    "to": 240
+                  },
+                  "lateMinutes": 20
+                },
+                {
+                  "id": "sanctuary-offering",
+                  "need": "worship",
+                  "at": {
+                    "affordance": [
+                      "worship",
+                      "errands"
+                    ]
+                  },
+                  "start": {
+                    "from": "14:30",
+                    "to": "16:30"
+                  },
+                  "stay": {
+                    "from": 75,
+                    "to": 120
+                  },
+                  "lateMinutes": 15
+                },
+                {
+                  "id": "home",
+                  "need": "home",
+                  "at": "home",
+                  "start": "18:00",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "17:00",
+                    "to": "18:30"
+                  }
+                }
+              ]
+            },
+            "travelGroups": [
+              {
+                "id": "fountain-pair",
+                "kind": "friends",
+                "share": 0.3,
+                "size": {
+                  "from": 2,
+                  "to": 3
+                },
+                "cohesion": 3.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
+          },
+          {
+            "id": "potters-and-artisans",
+            "label": "Kerameikos potters, bronzesmiths and marble-workers",
+            "parent": "residents",
+            "size": {
+              "share": 0.24
+            },
+            "work": {
+              "affordance": "work",
+              "kinds": [
+                "workshop",
+                "market",
+                "bank"
+              ]
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "morning-kiln",
+                  "need": "work",
+                  "at": "work",
+                  "start": {
+                    "from": "07:15",
+                    "to": "09:00"
+                  },
+                  "stay": {
+                    "from": 240,
+                    "to": 300
+                  },
+                  "earlyMinutes": 15,
+                  "lateMinutes": 10
+                },
+                {
+                  "id": "midday-rest",
+                  "need": "home",
+                  "at": "home",
+                  "start": {
+                    "from": "12:15",
+                    "to": "13:30"
+                  },
+                  "stay": {
+                    "from": 75,
+                    "to": 105
+                  },
+                  "lateMinutes": 15
+                },
+                {
+                  "id": "afternoon-bench",
+                  "need": "work",
+                  "at": "work",
+                  "start": {
+                    "from": "14:15",
+                    "to": "15:30"
+                  },
+                  "stay": {
+                    "from": 195,
+                    "to": 240
+                  },
+                  "earlyMinutes": 10,
+                  "lateMinutes": 10
+                },
+                {
+                  "id": "home",
+                  "need": "home",
+                  "at": "home",
+                  "start": "19:00",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "18:15",
+                    "to": "19:15"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "metics-and-merchants",
+            "label": "Metic merchants, bankers and market stallholders",
+            "parent": "residents",
+            "size": {
+              "share": 0.16
+            },
+            "work": {
+              "affordance": "store_goods",
+              "kinds": [
+                "market",
+                "bank",
+                "plaza"
+              ]
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "market-setup",
+                  "need": "work",
+                  "at": "work",
+                  "start": {
+                    "from": "07:30",
+                    "to": "10:00"
+                  },
+                  "stay": {
+                    "from": 240,
+                    "to": 300
+                  },
+                  "earlyMinutes": 15,
+                  "lateMinutes": 10
+                },
+                {
+                  "id": "afternoon-trade",
+                  "need": "shopping",
+                  "at": {
+                    "affordance": [
+                      "shopping",
+                      "social",
+                      "errands"
+                    ]
+                  },
+                  "start": {
+                    "from": "14:30",
+                    "to": "16:30"
+                  },
+                  "stay": {
+                    "from": 120,
+                    "to": 165
+                  },
+                  "lateMinutes": 15
+                },
+                {
+                  "id": "home",
+                  "need": "home",
+                  "at": "home",
+                  "start": "19:30",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "18:30",
+                    "to": "19:45"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "magistrates-priests-archers",
+            "label": "Archons, prytaneis, priests and Scythian archers",
+            "parent": "residents",
+            "size": {
+              "share": 0.1
+            },
+            "work": {
+              "affordance": "work",
+              "kinds": [
+                "city-hall",
+                "museum",
+                "depot",
+                "market"
+              ]
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "civic-duty",
+                  "need": "work",
+                  "at": "work",
+                  "start": {
+                    "from": "07:30",
+                    "to": "09:30"
+                  },
+                  "stay": {
+                    "from": 360,
+                    "to": 450
+                  },
+                  "earlyMinutes": 15,
+                  "lateMinutes": 10
+                },
+                {
+                  "id": "home",
+                  "need": "home",
+                  "at": "home",
+                  "start": "18:00",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "16:30",
+                    "to": "18:30"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "attica-visitors",
+            "label": "Farmers and travellers entering via Dipylon and Sacred Gates",
+            "size": {
+              "count": 400
+            },
+            "home": {
+              "affordance": "work",
+              "kinds": [
+                "depot"
+              ]
+            },
+            "walkSpeed": {
+              "mean": 1.18,
+              "sd": 0.12
+            },
+            "marginMinutes": {
+              "from": 3,
+              "to": 8
+            },
+            "learn": 0.3,
+            "modes": {
+              "walk": 1
+            },
+            "replan": true
+          },
+          {
+            "id": "deme-farmers",
+            "label": "Attic deme farmers bringing produce to the Agora",
+            "parent": "attica-visitors",
+            "size": {
+              "share": 1
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "agora-stalls",
+                  "need": "shopping",
+                  "at": {
+                    "affordance": [
+                      "shopping",
+                      "store_goods",
+                      "social"
+                    ]
+                  },
+                  "start": {
+                    "from": "07:45",
+                    "to": "11:15"
+                  },
+                  "stay": {
+                    "from": 180,
+                    "to": 240
+                  },
+                  "lateMinutes": 20
+                },
+                {
+                  "id": "temple-visit",
+                  "need": "worship",
+                  "at": {
+                    "affordance": [
+                      "worship",
+                      "leisure"
+                    ]
+                  },
+                  "start": {
+                    "from": "13:30",
+                    "to": "15:30"
+                  },
+                  "stay": {
+                    "from": 75,
+                    "to": 120
+                  },
+                  "lateMinutes": 20
+                },
+                {
+                  "id": "depart-gate",
+                  "need": "home",
+                  "at": "home",
+                  "start": "17:00",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "15:45",
+                    "to": "17:15"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "kind": "population",
       "slug": "imperial-rome",
       "name": "Imperial Rome (AD 320)",
       "description": "4,500 statistical inhabitants across four Augustan regiones living by the Roman hourly rhythm: dawn salutatio at patron domus and fountain water runs, staggered morning Forum courts, markets and trades, afternoon baths and spectacles, evening cena and night vigiles patrols.",
@@ -8338,6 +9191,22 @@
       "layout": "layout/tokyo",
       "skin": "skin/tokyo",
       "behavior": "behavior/tokyo-transit"
+    },
+    {
+      "kind": "blueprint",
+      "slug": "athens",
+      "name": "Classical Athens (400 BC)",
+      "description": "Classical Athens around 400 BC: Pentelic marble temples on the Acropolis, the Agora stoas, Pnyx assembly, Kerameikos potters and pastas courtyard houses.",
+      "version": "0.1.0",
+      "order": 45,
+      "tags": [
+        "street",
+        "historical",
+        "classical"
+      ],
+      "layout": "layout/athens",
+      "skin": "skin/athens",
+      "behavior": "behavior/classical-athens"
     },
     {
       "kind": "blueprint",

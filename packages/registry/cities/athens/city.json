@@ -83,13 +83,34 @@
       "works": "flat"
     }
   },
-  "landscape": {
-    "terrain": {
+  "streetscape": {
+    "buildingDressing": "classical-masonry",
+    "noRoadPaint": true
+  },
+  "terrain": {
+    "plateaus": [
+      {
+        "ring": [
+          [37.9719, 23.72485],
+          [37.97225, 23.7256],
+          [37.9723, 23.7272],
+          [37.97205, 23.72805],
+          [37.9713, 23.7281],
+          [37.97095, 23.72715],
+          [37.971, 23.72565],
+          [37.97135, 23.72485]
+        ],
+        "elevationM": 108,
+        "cliffWidthM": 9
+      }
+    ],
+    "style": {
       "baseColor": "#b8a688",
       "midColor": "#a2967c",
       "rockColor": "#8b8170",
-      "cliffSlope": 0.28
-    }
+      "cliffSlope": 0.42
+    },
+    "landmarkStep": 3
   },
   "palette": {
     "ground": {
@@ -97,55 +118,84 @@
       "water": "#4e6d63",
       "quayShadow": "#2f443d",
       "coping": "#c4b69a",
-      "square": "#cabda0",
-      "grass": "#8c8e5c",
-      "garden": "#788450",
-      "trees": "#6f7b4c",
+      "cover": {
+        "square": "#c6b38f",
+        "parking": "#a69578",
+        "grass": "#8c8e5c",
+        "garden": "#788450",
+        "trees": "#6f7b4c",
+        "flowerbed": "#7c684d",
+        "playground": "#c4b18e",
+        "pitch": "#7f8756",
+        "platform": "#c8bda4",
+        "pier": "#8c7356",
+        "bridge": "#c4b69a",
+        "construction": "#b5a486"
+      },
       "sidewalk": "#c6b799",
       "kerb": "#cfc2a8",
       "footway": "#bfa985",
+      "parkPath": "#c4b292",
       "steps": "#cec2a8",
-      "road": "#b9a583",
-      "mainRoad": "#c6b99c",
+      "cycle": "#b5a07e",
+      "clinker": "#b9a583",
+      "service": "#b5a07e",
       "pedestrian": "#c4b495",
+      "asphalt": "#ccb996",
+      "busway": "#c6b594",
+      "deck": "#c4b69a",
+      "tramBed": "#b2a286",
+      "ballast": "#a4947a",
       "pit": "#7c684d",
-      "paint": "#dcd2bc"
+      "paint": "#ccb996",
+      "squareSurface": "gravel",
+      "roadSurface": "gravel"
     },
+    "parapet": "#b9ab92",
+    "trunk": "#5c4a39",
+    "trees": ["#6e7c52", "#7b895d", "#606f47", "#839166"],
+    "cypress": ["#2f4733", "#385239", "#273c2b"],
+    "treeStyle": "mediterranean",
     "walls": {
-      "house": ["#dfd0b0", "#d6c29a", "#cbb286", "#e4d8be", "#c4a77d", "#d3bc94"],
-      "civic": ["#b7ab96", "#a89c86", "#9a8f7b", "#8a806f"],
-      "temple": ["#ece4d2", "#e4dac5", "#dbd0b8"],
-      "works": ["#b7ab96", "#a89c86", "#9a8f7b", "#8a806f"]
+      "brick": ["#d6c29a", "#cbb286", "#c4a77d", "#d3bc94"],
+      "plaster": ["#dfd0b0", "#e4d8be", "#d6c29a", "#cbb286"],
+      "stone": ["#c2b499", "#b7ab96", "#a89c86", "#cfc3aa"],
+      "marble": ["#ece4d2", "#e4dac5", "#dbd0b8"],
+      "ruin": ["#9a8f7b", "#8a806f", "#a89c86"],
+      "trim": "#dfd4be"
     },
     "roofs": {
       "pitched": ["#b36644", "#a35a3b", "#965136", "#bd734e", "#8c4a32"],
       "flat": ["#b5a78e", "#a89b84", "#c2b499"],
       "temple": ["#e5dcc8", "#dbd0b8", "#efe7d6"],
-      "civic": ["#b36644", "#a35a3b", "#c0734e"],
-      "deck": ["#a35a3b", "#965136", "#ad6343"]
+      "lowPitch": true,
+      "pitchAreaLimit": 320
     },
-    "trees": {
-      "broad": ["#6e7c52", "#7b895d", "#606f47", "#839166"],
-      "cypress": ["#2f4733", "#385239", "#273c2b"],
-      "cypressRatio": 0.34,
-      "trunk": "#5c4a39"
-    },
-    "parapet": "#b9ab92",
-    "facadeStyle": "clerestory",
-    "gableMaxArea": 320,
-    "lowPitchGable": true,
+    "lampStyle": "brazier",
+    "crossingStyle": "stepping-stones",
     "detail": {
-      "style": "ancient",
+      "style": "classical",
       "bollard": "#cfc4ad",
       "bollardCap": "#e6dcc6",
-      "wall": "#b5a78e",
-      "wallCap": "#d1c5ad",
+      "wood": "#7d5d3e",
+      "iron": "#4b4338",
+      "bin": "#a87050",
+      "binLid": "#8e5c40",
+      "hoop": "#cfc4ad",
+      "signalPole": "#5c4a38",
+      "signalHead": "#42362c",
+      "fence": "#8a7d6c",
+      "railing": "#cfc4ad",
+      "wall": "#c2b499",
+      "wallCap": "#d8ccb4",
       "kerb": "#c4b79e",
       "kerbFace": "#a69a82",
       "coping": "#c4b69a",
       "quayWall": "#948772",
-      "wood": "#7d5d3e",
-      "iron": "#4b4338"
+      "quayBollards": false,
+      "platform": "#d2c6ae",
+      "platformSide": "#bfb298",
+      "tactile": "#d4a442"
     }
   },
   "landmarks": {
