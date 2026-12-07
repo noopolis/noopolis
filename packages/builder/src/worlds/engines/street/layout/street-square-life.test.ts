@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "vitest";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
-import { carriagewayBlock, squareLife, squareMemory, squareOccupants, type SquarePose } from "./street-square-life.ts";
+import { carriagewayBlock, squareLife, squareMemory, squareOccupants, STROLL_MPS, type SquarePose } from "./street-square-life.ts";
+import { unitsPerCrowdStep } from "./street-walk-pace.ts";
 
 const square: CrowdPlaceArea = { id: "dam-square", x: 40, y: 0.33, z: -20, halfW: 14, halfD: 10 };
 const other: CrowdPlaceArea = { id: "rembrandtplein", x: 400, y: 0.33, z: 60, halfW: 9, halfD: 9 };
@@ -89,7 +90,9 @@ describe("life on an open square", () => {
       });
       previous = poses;
     }
-    assert.ok(largest < 1.2, `nobody jumps across the square in a quarter tick (largest step ${largest.toFixed(2)})`);
+    // A stroller covers a quarter of a crowd step's stroll; the gathering they head for may shift a little meanwhile.
+    const stroll = unitsPerCrowdStep(0.7, STROLL_MPS) / 4;
+    assert.ok(largest < 5 * stroll, `nobody jumps across the square in a quarter tick (largest step ${largest.toFixed(2)}, stroll ${stroll.toFixed(2)})`);
     // Someone joining or leaving a gathering eases the others aside instead of shoving them.
     assert.ok(standing < 0.25, `people standing in a gathering shift gently (largest step ${standing.toFixed(2)})`);
   });

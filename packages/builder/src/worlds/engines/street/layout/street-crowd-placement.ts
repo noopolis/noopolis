@@ -8,6 +8,7 @@ import {
 } from "./street-crowd-index.ts";
 import { polylineLinkLoads } from "./street-crowd-links.ts";
 import { groupFormationOffset } from "./street-group-formation.ts";
+import { unitsPerCrowdStep } from "./street-walk-pace.ts";
 
 export { buildCrowdWalkIndex, crowdHalfWidth, nearestWalkCorridor };
 export type { CorridorBounds, CrowdGroupBand, CrowdPlaceArea, CrowdSnapshot, CrowdWalkIndex, WalkPolyline };
@@ -19,6 +20,7 @@ export interface VisibleCrowdInput {
   /** Cohort members already moving in `frame.agents`, subtracted from `crowd.travelling`. */
   readonly recordedMoving: number;
   readonly seed: string;
+  /** The view's crowd clock (`crowdClock`): five simulated seconds a step. */
   readonly renderTick: number;
   readonly residentScale: number;
   /** Walkers per walk link from the live frame (`LiveFrame.walkLinks`): the crowd is drawn along these first. */
@@ -124,7 +126,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
     const bands = index.groupBands?.length ? index.groupBands : DEFAULT_GROUP_BANDS;
     const tourBands = bands.filter((b) => b.kind === "tour" && b.weight > 0);
     const smallBands = bands.filter((b) => b.kind !== "tour" && b.weight > 0);
-    const baseSpeed = 1.15 * residentScale;
+    const baseSpeed = unitsPerCrowdStep(residentScale);
 
     let tourBudget = 0;
     if (tourBands.length && unrecorded >= 60) {

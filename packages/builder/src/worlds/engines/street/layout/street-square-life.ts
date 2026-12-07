@@ -4,6 +4,7 @@
 // the camera, the actor's kind of mind and earlier frames never change it, and nothing here reaches the run.
 import { liveNoise } from "../../../contract/live-frame.ts";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
+import { unitsPerCrowdStep } from "./street-walk-pace.ts";
 
 interface RoadSeg { ax: number; az: number; bx: number; bz: number; limit: number }
 
@@ -75,15 +76,16 @@ const RING_MIN = 0.42;
 const KNOTS = 5;
 const KNOT_REACH = 2.2;
 // The crowd's stroll pace, per tick: the same pace the view walks unrecorded travellers at.
-const STROLL_PER_TICK = 0.9;
+// Crossing a square between gatherings, a little slower than a walk.
+export const STROLL_MPS = 1.15;
 // One talker holds the floor this many ticks before another picks it up.
 const TURN_TICKS: readonly [number, number] = [3, 7];
 // A person stays with one gathering for this many ticks before choosing again (5 s ticks: 4 to 11 minutes).
 const STAY_TICKS: readonly [number, number] = [48, 132];
 // About this many people share a gathering: the square opens one spot per this many people there.
 const PER_GATHERING = 1.8;
-// A gathering makes room for a newcomer over the last ticks of their walk and closes up over the first ticks after
-// someone leaves, so nobody standing in it is ever shoved.
+// A gathering makes room for a newcomer over these ticks, ending as they arrive (or starting as they set off on a
+// shorter walk), and closes up over as many after someone leaves, so nobody standing in it is ever shoved.
 const EASE_TICKS = 4;
 
 interface Slot { x: number; z: number; angle: number }
@@ -234,7 +236,7 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
   const walkTicks = (plan: Plan): number => {
     if (plan.slot === plan.previous) return 0;
     const a = slots[plan.previous]!, b = slots[plan.slot]!;
-    return Math.hypot(b.x - a.x, b.z - a.z) / (STROLL_PER_TICK * scale);
+    return Math.hypot(b.x - a.x, b.z - a.z) / unitsPerCrowdStep(scale, STROLL_MPS);
   };
   // Knot index is a function of the person alone, so arrivals never move anyone into another knot.
   const knotOf = (id: string): number => Math.floor(liveNoise(seed, area.id, id, "knot") * KNOTS);
@@ -256,10 +258,10 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
     list.push(item);
   };
   for (const plan of plans) {
-    const walk = walkTicks(plan), ease = Math.min(EASE_TICKS, walk);
+    const walk = walkTicks(plan), joins = Math.max(0, walk - EASE_TICKS);
     if (plan.phase >= walk) add(bySlot, knotKey(plan.slot, plan.id), plan);
-    if (plan.phase >= walk || plan.phase > walk - ease) add(rings, knotKey(plan.slot, plan.id), { plan, room: plan.phase >= walk ? 1 : smooth((plan.phase - walk + ease) / ease) });
-    if (plan.phase < walk && plan.phase < ease) add(rings, knotKey(plan.previous, plan.id), { plan, room: 1 - smooth(plan.phase / ease) });
+    if (walk === 0 || plan.phase > joins) add(rings, knotKey(plan.slot, plan.id), { plan, room: walk === 0 ? 1 : smooth((plan.phase - joins) / EASE_TICKS) });
+    if (walk > 0 && plan.phase < EASE_TICKS) add(rings, knotKey(plan.previous, plan.id), { plan, room: 1 - smooth(plan.phase / EASE_TICKS) });
   }
   const spots = new Map<string, [number, number]>(), leaving = new Map<string, [number, number]>();
   for (const [key, members] of rings) {
