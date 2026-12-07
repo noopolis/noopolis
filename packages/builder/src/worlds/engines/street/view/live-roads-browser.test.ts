@@ -8,7 +8,8 @@ import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
-import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
+import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
 import type { RoadSection } from "../layout/street-path-types.ts";
@@ -30,11 +31,22 @@ interface Row {
 test("clicking a street and a walkway changes their traffic in the editor, the download and the native run", {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 60000,
 }, async t => {
-  const project = canalMetropolis(2), { city } = must(streetContext(project)());
-  const road = city.streetPaths.roads.find(section => section.id === "avenue/2/1");
-  const walkway = city.streetPaths.walkways.find(section => section.id === "walk/sidewalk/-afu.0/-afu.8wa");
+  const project = amsterdamGrid(2, { layout: "metropolis" });
+  const walker = must(project.people.find(p => p.id === "pieter-de-vries"));
+  for (const person of project.people) person.trips = [];
+  walker.trips = [{ id: "walk-work", from: "home-de-vries", to: "zeedijk-press", departure: "08:00", minutes: 10, mode: "Walk", channels: [] }];
+  project.liveSession = { ...project.liveSession, startMinute: 479.75, ticks: 18 };
+  const { city } = must(streetContext(project)());
+  const compiled = parse(must(liveSessionFiles(project, {})["preview/Simfile"])) as {
+    navigation: { links: [number, number, string | undefined][] };
+    routes: Record<string, { from: string; to: string; walk?: { via: [number, number][] } }>;
+  };
+  const walkVia = must(Object.values(compiled.routes).find(r => r.from === "home-de-vries" && r.to === "zeedijk-press")?.walk?.via);
+  const edgeMap = new Map(compiled.navigation.links.map(([a, b, s]) => [`${a}/${b}`, s]));
+  const walkSidewalkId = must(walkVia.slice(1).map(([, b], i) => edgeMap.get(`${must(walkVia[i])[1]}/${b}`)).find(s => s?.startsWith("walk/sidewalk/")));
+  const road = city.streetPaths.roads.find(section => section.id === "avenue/2/1") ?? city.streetPaths.roads.find(s => !s.id.startsWith("terminal/"));
+  const walkway = city.streetPaths.walkways.find(section => section.id === walkSidewalkId);
   assert.ok(road && walkway);
-  must(project.liveSession).ticks = 18;
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-road-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const browser = await launchChrome();
@@ -103,8 +115,8 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   const rows: Row[] = recording.toString().trim().split("\n").map(row => JSON.parse(row));
   assert.deepEqual(rows.map(row => row.sample.closedSections ?? []),
     rows.map((_, tick) => tick >= 1 && tick <= held ? [road.id, walkway.id] : []));
-  assert.ok(rows.some(row => row.sample.transit.some(trip => trip.agent === "relay-001" && trip.navigation === "detour")));
-  assert.ok(rows.some(row => row.sample.occupancy["lockside-school"]?.includes("relay-001")));
+  assert.ok(rows.some(row => row.sample.transit.some(trip => trip.agent === "pieter-de-vries" && trip.navigation === "detour")));
+  assert.ok(rows.some(row => row.sample.occupancy["zeedijk-press"]?.includes("pieter-de-vries")));
   assert.ok(rows.some(row => row.sample.bodies.some(body => body.service && body.navigation === "blocked")));
   assert.ok(rows.slice(held + 1).some(row => row.sample.bodies.some(body => body.service && (body.lap ?? 0) > 0)));
   for (const [name, bytes] of Object.entries(files)) {

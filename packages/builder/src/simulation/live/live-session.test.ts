@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { parse, stringify } from "yaml";
-import { registryWorld, canalWard, blankProject } from "../catalog/index.ts";
+import { amsterdamGrid, amsterdamJordaan, blankProject, registryWorld } from "../catalog/index.ts";
 import { projectFiles, liveChecks } from "../export/index.ts";
 import { sessionInput } from "./live-input.ts";
 import { configureWeather } from "../world/index.ts";
@@ -21,7 +21,7 @@ interface EngineSession extends Omit<LiveSession, "organization"> { organization
 interface Engine { createSession(input: SessionInput): EngineSession }
 interface TestWorld {
   clock: { seed?: string };
-  routes: Record<string, { travel_ticks?: number; mode?: string }>;
+  routes: Record<string, { from?: string; to?: string; travel_ticks?: number; mode?: string }>;
   variables: Record<string, { scope?: string; fed_by?: string }>;
   rules: Record<string, { do: { route?: string; with?: string[] }[] }>;
   groups?: Record<string, { members: string[]; leader?: string }>;
@@ -129,14 +129,14 @@ test("an empty world can play and export weather before it has a cast", () => {
 });
 
 test("a household shares its real members with the workplace and the authored commute keeps its duration", () => {
-  const ward: Society = canalWard(1);
-  const input = sessionInput(projectFiles(ward)), session = createSession(input);
+  const town: Society = amsterdamGrid(1);
+  const input = sessionInput(projectFiles(town)), session = createSession(input);
   assert.equal(input.settings.world, "preview/Simfile");
-  const actor = at(ward.people, 0), target = actor.teamIds[1];
+  const actor = at(town.people, 0), target = actor.teamIds[1];
   const world = parse(input.world) as TestWorld;
-  const duration = found(Object.values(world.routes).find(r => r.mode === "walk")).travel_ticks;
+  const duration = found(Object.values(world.routes).find(r => r.from === actor.teamIds[0] && r.to === target && r.mode === "walk")).travel_ticks;
   let departure: number | undefined, arrival: number | undefined;
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 60; i++) {
     const { frame } = session.step();
     const a = agent(frame, actor.id);
     if (a.from && departure === undefined) departure = i;
@@ -157,15 +157,17 @@ test("motion interpolates confirmed transit and never interpolates between loops
 });
 
 test("a school carpool, a connecting bus and a park visit follow the selected native routes", () => {
-  const town: Society = canalWard(1);
-  const parent = at(town.people, 0), child = at(town.people, 1);
+  const town: Society = amsterdamJordaan({ districts: ["jordaan"], households: 1, layout: "city" });
+  const parent = found(town.people.find((p) => p.householdRole === "adult" && p.teamIds[1] !== "jordaan-school"));
+  const child = found(town.people.find((p) => p.householdRole === "child"));
   const home = at(parent.teamIds, 0), office = at(parent.teamIds, 1), school = at(child.teamIds, 1);
   const park = "riverside-park";
-  town.outdoorPlaces = [{ id: park, name: "Riverside Park", kind: "park", district: "lockside" }];
+  town.outdoorPlaces = [{ id: park, name: "Riverside Park", kind: "park", district: "jordaan" }];
   const trip = (id: string, from: string, to: string, departure: string, minutes: number, mode: string, party?: string): Trip =>
     ({ id, from, to, departure, minutes, mode, channels: [], ...(party ? { party } : {}) });
   const schoolRun = trip("school", home, school, "07:30", 10, "Car", "school run");
   const commute = trip("bus", school, office, "07:31", 15, "Bus");
+  for (const p of town.people) p.trips = [];
   parent.trips = [schoolRun, commute, trip("lunch", office, "Riverside Park", "07:35", 5, "Walk"), trip("back", park, office, "07:38", 5, "Walk")];
   child.trips = [{ ...schoolRun }];
   const neighbour: Person = { ...parent, id: "neighbour", name: "Neighbour", trips: [
@@ -192,8 +194,8 @@ test("a school carpool, a connecting bus and a park visit follow the selected na
   const arrival = (person: Person, place: string) => ticks.findIndex((row, i) => i > 0 && row.events.some(e =>
     e.kind === "presence.arrived" && e.actor === person.id && e.target === place));
   const reachedSchool = arrival(parent, school), toPark = arrival(parent, park);
-  assert.ok(reachedSchool > first && arrival(child, school) >= first && arrival(neighbour, school) > first);
-  assert.ok(ticks.slice(8).every(row => found(row.sample.occupancy[school]).includes(child.id)));
+  assert.ok(reachedSchool > first && reachedSchool < 20 && arrival(child, school) >= first && arrival(neighbour, school) > first);
+  assert.ok(ticks.slice(reachedSchool + 1).every(row => found(row.sample.occupancy[school]).includes(child.id)));
   const trips = ticks.flatMap(row => row.events).filter(e => e.kind === "service.boarded");
   const boarded = (person: Person) => trips.find(e => e.actor === person.id);
   assert.ok(boarded(parent) && boarded(neighbour));
@@ -244,13 +246,15 @@ test("a supplied Simfile controls transport and background traffic even without 
 });
 
 test("an edited school run cannot take a child home without the adult at school", () => {
-  const town: Society = canalWard(1);
-  const adult = at(town.people, 0), child = at(town.people, 1);
+  const town: Society = amsterdamJordaan({ districts: ["jordaan"], households: 1, layout: "city" });
+  const adult = found(town.people.find((p) => p.householdRole === "adult" && p.teamIds[1] !== "jordaan-school"));
+  const child = found(town.people.find((p) => p.householdRole === "child"));
   const home = at(adult.teamIds, 0), office = at(adult.teamIds, 1), school = at(child.teamIds, 1);
   const park = "detour";
-  town.outdoorPlaces = [{ id: park, name: "Detour Park", kind: "park", district: "canal" }];
+  town.outdoorPlaces = [{ id: park, name: "Detour Park", kind: "park", district: "jordaan" }];
   const trip = (id: string, from: string, to: string, departure: string): Trip => ({ id, from, to, departure, mode: "Walk", minutes: 5, channels: [] });
   const pickup = { ...trip("pickup", school, home, "08:00"), mode: "Car", party: "school run" };
+  for (const p of town.people) p.trips = [];
   adult.trips = [trip("work", home, office, "07:30"), trip("missed", park, school, "07:50"), pickup];
   child.trips = [pickup];
   town.liveSession = { ticks: 13 };
@@ -264,14 +268,14 @@ test("an edited school run cannot take a child home without the adult at school"
 
 
 test("a night-shift worker starts at home when the return journey falls after midnight", () => {
-  const ward: Society = canalWard(1), worker = at(ward.people, 0);
+  const town: Society = amsterdamGrid(1), worker = at(town.people, 0);
   const home = at(worker.teamIds, 0), work = at(worker.teamIds, 1);
-  ward.liveSession = { startMinute: 19 * 60 + 29.75, ticks: 24 };
+  town.liveSession = { startMinute: 19 * 60 + 29.75, ticks: 24 };
   worker.trips = [
     { id: "homeward", from: work, to: home, departure: "06:00", minutes: 10, mode: "Walk", channels: [] },
     { id: "night-shift", from: home, to: work, departure: "19:30", minutes: 10, mode: "Walk", channels: [] },
   ];
-  const session = createSession(sessionInput(projectFiles(ward)));
+  const session = createSession(sessionInput(projectFiles(town)));
   const frames = Array.from({ length: 24 }, () => session.step().frame);
   const poses = frames.map(f => agent(f, worker.id));
   assert.equal(at(poses, 0).place,home);

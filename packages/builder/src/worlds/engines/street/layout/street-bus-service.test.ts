@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { stringify } from "yaml";
-import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
 import { liveChecks, projectFiles } from "../../../../simulation/export/index.ts";
 import { sessionInput, liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { emptySociety, parseProjectWorld, parseWorldSource, teamFields } from "@noopolis/model";
@@ -40,13 +40,13 @@ const yaw = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.
 
 test("each section joins the next lane at its marked stop, including the lap seam", () => {
   for (const [skin, scene] of [["metropolis", metropolisScene], ["city", neighborhoodScene]] as const) {
-    const project = canalMetropolis(1);
+    const project = amsterdamGrid(1, { layout: "metropolis" });
     project.sceneRenderer = skin;
     project.worldLayout = skin;
     const city = scene(project), router = createStreetRouter(city);
     const input = sessionInput(projectFiles(project)), world = parseWorldSource(input.world, input.worldFiles) as unknown as World;
     const loop = need(router.busLines[0]), line = need(world.services[loop.id]);
-    const trip = need(router("home-alder", "lockside-works", "Bus"));
+    const trip = need(router("home-de-vries", "zeedijk-press", "Bus"));
     assert.ok(trip.legs.filter(l => l.mode === "bus").every(l => l.rideId === loop.id));
     assert.equal(line.stops.length, need(city.streetPaths.stops.bus).length);
     assert.ok(Object.values(world.bodies).some(b => b.service?.line === loop.id));
@@ -112,7 +112,8 @@ test("disconnected street circuits and Roman streets do not share a bus", () => 
 });
 
 test("an authored service name retains its bodies and binds only to matching physical stop endpoints", () => {
-  const project = canalMetropolis(3);
+  const project = amsterdamGrid(3, { layout: "metropolis" });
+  need(need(project.people[0]).trips?.[0]).mode = "Bus";
   delete need(project.liveSession).publicTransport;
   const input = sessionInput(projectFiles(project)), world = parseWorldSource(input.world, input.worldFiles) as unknown as World;
   const [generated, line] = need(Object.entries(world.services)[0]), id = "Local 12";
@@ -135,9 +136,9 @@ test("an authored service name retains its bodies and binds only to matching phy
 });
 
 test("two downloaded agents walk to a real curb, wait, share the physical bus and leave it circulating", async () => {
-  const project = canalMetropolis(2), riders = project.people.slice(0, 2);
+  const project = amsterdamGrid(1, { layout: "metropolis" }), riders = project.people.slice(0, 2);
   delete need(project.liveSession).publicTransport;
-  const home = need(project.teams.find(g => g.id === "home-alder")).name, work = need(project.teams.find(g => g.id === "lockside-works")).name;
+  const home = need(project.teams.find(g => g.id === "home-de-vries")).name, work = need(project.teams.find(g => g.id === "warmoesstraat-care")).name;
   for (const agent of project.people) agent.trips = [];
   const trip = { id: "out", from: home, to: work, departure: "08:00", minutes: 30, mode: "Bus", channels: [] };
   for (const agent of riders) agent.trips = [trip];
@@ -153,7 +154,7 @@ test("two downloaded agents walk to a real curb, wait, share the physical bus an
   const steps = Array.from({ length: input.settings.ticks }, () => run.step());
   const frames = steps.map(step => step.frame), events = steps.flatMap(step => step.events);
   const bus = need(frames[0]?.vehicles[0]).id, person = need(riders[0]);
-  const journey = need(router.busJourney("home-alder", "lockside-works"));
+  const journey = need(router.busJourney("home-de-vries", "warmoesstraat-care"));
   const queue = events.filter(e => e.kind === "service.boarded").map(e => e.payload.at);
   assert.equal(queue.length, 2);
   assert.ok(queue.every(at => distance(at, journey.board.walk) < 10));
@@ -179,7 +180,7 @@ test("two downloaded agents walk to a real curb, wait, share the physical bus an
     assert.deepEqual(transfers.map(e => [e.kind, e.target, e.payload.stop]), [
       ["service.boarded", bus, journey.board.id], ["service.alighted", bus, journey.alight.id],
     ]);
-    assert.equal(frames.at(-1)?.agents.find(a => a.id === rider.id)?.place, "lockside-works");
+    assert.equal(frames.at(-1)?.agents.find(a => a.id === rider.id)?.place, "warmoesstraat-care");
   }
   const leaving = need(frames.find(f => f.agents.some(a => a.id === person.id && a.stage === "egress")));
   assert.ok(!need(leaving.vehicles[0]).passengers.includes(person.id));

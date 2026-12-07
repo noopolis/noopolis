@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { fileURLToPath } from "node:url";
-import type { canalMetropolis } from "../../../../simulation/catalog/index.ts";
+import type { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
 import type { cityLighting } from "../../../shared/layout/city-lighting.ts";
 import type { testPainter } from "../../../shared/view/painter-test-support.ts";
 import type { drawnMetropolisScene } from "../three/street-drawing.ts";
@@ -14,7 +14,7 @@ declare global {
   interface Window { lampTest: LampTest }
 }
 interface LampTest {
-  canalMetropolis: typeof canalMetropolis;
+  amsterdamGrid: typeof amsterdamGrid;
   metropolisScene: typeof drawnMetropolisScene;
   streetLampPools: typeof streetLampPools;
   cityLighting: typeof cityLighting;
@@ -29,12 +29,12 @@ test("the actual lamp head and a bounded patch of pavement brighten in both nigh
       bundle: true, write: false, format: "iife", platform: "browser", stdin: {
         resolveDir: fileURLToPath(new URL(".", import.meta.url)),
         contents: [
-          'import {canalMetropolis} from "../../../../simulation/catalog/canal-ward.ts";',
+          'import {amsterdamGrid} from "../../../../simulation/catalog/city-slices.ts";',
           'import {drawnMetropolisScene as metropolisScene} from "../three/street-drawing.ts";',
           'import { streetLampPools } from "./street-lights.ts";',
           'import {cityLighting} from "../../../shared/layout/city-lighting.ts";',
           'import {testPainter} from "../../../shared/view/painter-test-support.ts";',
-          "window.lampTest = { canalMetropolis, metropolisScene, streetLampPools, cityLighting, testPainter };",
+          "window.lampTest = { amsterdamGrid, metropolisScene, streetLampPools, cityLighting, testPainter };",
         ].join("\n"),
       }
     });
@@ -44,8 +44,8 @@ test("the actual lamp head and a bounded patch of pavement brighten in both nigh
     await page.addScriptTag({ content: script.outputFiles[0]?.text ?? "" });
     for (const era of ["modern", "roman"]) for (const software of [false, true]) {
       const result = await page.evaluate(({ era, software }: { era: string; software: boolean }) => {
-        const { canalMetropolis, metropolisScene, streetLampPools, cityLighting, testPainter } = window.lampTest;
-        const design = canalMetropolis(1);
+        const { amsterdamGrid, metropolisScene, streetLampPools, cityLighting, testPainter } = window.lampTest;
+        const design = amsterdamGrid(1, { layout: "metropolis" });
         design.cityArchitecture = era;
         const city = metropolisScene(design), lamp = city.streetPaths.lamps.at(-1);
         if (!lamp) throw new Error("the scene has no lamp");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { composeStreetNetwork, streetNetwork } from "./street-network.ts";
 import { createStreetRouter } from "./street-paths.ts";
@@ -43,7 +43,7 @@ function trajectory(points: Point3[], mode = "drive") {
 
 test("every generated bay clears buildings, road lanes, crosswalks, other cars and their turning bodies", () => {
   for (const build of [metropolisScene, neighborhoodScene]) {
-    const city = build(canalMetropolis(3)), network = city.streetPaths, scale = must(city.residentScale);
+    const city = build(amsterdamGrid(3, { layout: "metropolis" })), network = city.streetPaths, scale = must(city.residentScale);
     const bays = [...network.parking.values()], footprint = (s: StreetParkingBay) => corners(s.at, s.heading, s.length, s.width);
     assert.ok(bays.length >= 6, "enough space for several residents even in the pilot");
     const roads = network.road.edges.map(e => strip(e, 1.19 * scale));
@@ -71,8 +71,8 @@ test("every generated bay clears buildings, road lanes, crosswalks, other cars a
 
 test("multiple drivers reach separate bays at a shared office and resume from the exact parked positions", () => {
   for (const build of [metropolisScene, neighborhoodScene]) {
-    const city = build(canalMetropolis(3)), router = createStreetRouter(city);
-    const occupied = new Set<string>(), home = "home-alder", work = "lockside-works";
+    const city = build(amsterdamGrid(3, { layout: "metropolis" })), router = createStreetRouter(city);
+    const occupied = new Set<string>(), home = "home-de-vries", work = "zeedijk-press";
     function select(siteId: string, vehicleId: string): StreetParkingBay {
       const slot = router.parking(siteId, vehicleId, occupied);
       assert.ok(slot && !occupied.has(slot.id));
@@ -166,7 +166,7 @@ test("an oblique custom street supplies its own bays and nested regions preserve
 
 test("bicycle bays are grouped into shared off-street multi-bike racks with one continuous pad and evenly spaced hoops", () => {
   for (const build of [metropolisScene, neighborhoodScene]) {
-    const city = build(canalMetropolis(3)), network = city.streetPaths, scale = must(city.residentScale);
+    const city = build(amsterdamGrid(3, { layout: "metropolis" })), network = city.streetPaths, scale = must(city.residentScale);
     const bikes = [...network.parking.values()].filter(s => s.kind === "bicycle");
     assert.ok(bikes.length >= 3, "off-street multi-bike rack stalls are available");
     const carriageways: Point2[][] = [];

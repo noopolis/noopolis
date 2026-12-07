@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { beforeAll, describe, test } from "vitest";
-import { canalMetropolis, registryWorld } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid, registryWorld } from "../../../../simulation/catalog/index.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { emptyWorkspace, cityHome } from "@noopolis/model";
@@ -26,7 +26,7 @@ function must<T>(value: T | null | undefined, what = "value"): T {
 type Spot = [number, number];
 
 function smallTown(): Society {
-  const project = canalMetropolis(11);
+  const project = amsterdamGrid(8, { layout: "metropolis" });
   const homes = new Map<string | null, string>();
   for (const t of project.teams) {
     if (t.groupType === "Household" && !homes.has(t.parentId)) homes.set(t.parentId, t.id);
@@ -44,8 +44,9 @@ function smallTown(): Society {
     if (network.rooms) network.rooms = network.rooms.filter(room => (room.members ?? []).every(id => occupied.has(id)));
   const ids = new Set([project.id, ...project.teams.map(t => t.id), ...project.people.map(p => p.id)]);
   project.relations = project.relations.filter(r => ids.has(r.from) && ids.has(r.to));
-  project.name = "Canal neighborhoods";
+  project.name = "Amsterdam neighborhoods";
   project.sceneRenderer = "city";
+  project.worldLayout = "city";
   return project;
 }
 
@@ -123,8 +124,8 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
     return () => launched.close();
   }, 75000);
   for (const variant of ["town", "metropolis", "phone"] as const) test(variant, { timeout: 75000 }, async t => {
-    const mobile = variant === "phone", project = mobile ? registryWorld("society/european-summit-district") : variant === "metropolis" ? canalMetropolis(50) : smallTown();
-    if (variant === "metropolis") assert.equal(project.people.length, 200);
+    const mobile = variant === "phone", project = mobile ? registryWorld("society/european-summit-district") : variant === "metropolis" ? amsterdamGrid(20, { layout: "metropolis" }) : smallTown();
+    if (variant === "metropolis") assert.equal(project.people.length, 63);
     const city = project.sceneRenderer === "city" ? neighborhoodScene(project) : metropolisScene(project);
     const page = await must(browser).newPage({ viewport: mobile ? { width: 390, height: 760 } : { width: 1380, height: 860 },
       hasTouch: mobile, deviceScaleFactor: 1, offline: true, reducedMotion: "reduce" });

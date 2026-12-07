@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse, stringify } from "yaml";
-import { canalMetropolis, canalWard } from "../catalog/index.ts";
+import { amsterdamGrid, berlinGrid } from "../catalog/index.ts";
 import { daylightState, forecastState, type SimWorld, type Society } from "@noopolis/model";
 import { openingDaylight, sampleDaylight } from "@noopolis/model";
 import { engineModule, sessionInput, type SessionInput } from "../live/index.ts";
@@ -28,7 +28,7 @@ const observations = (input: SessionInput, count = input.settings.ticks) => {
 const daylight = (variables: Record<string, number>) => must(sampleDaylight(variables), "daylight");
 
 test("a generated city's first complete day uses the native clock, all lighting phases and evolving weather", () => {
-  const town: Society = canalMetropolis(1), input = inputFor(town), samples = observations(input);
+  const town: Society = amsterdamGrid(1, { layout: "metropolis" }), input = inputFor(town), samples = observations(input);
   assert.equal(samples.length, 17280);
   assert.deepEqual(input.settings.capabilities, ["weather", "daylight"]);
   assert.deepEqual([...new Set(samples.map(s => daylight(s.variables).phase))], ["day", "dusk", "night", "dawn"]);
@@ -46,13 +46,13 @@ test("a generated city's first complete day uses the native clock, all lighting 
   assert.ok(new Set(skies.map(s => s.cloud)).size > 10 && new Set(skies.map(s => s.temperature)).size > 10, "the sky and the air change through the day");
   assert.ok(skies.every(s => s.rain >= 0 && s.rain <= 1 && s.wet >= 0 && s.wet <= 1 && s.direction >= 0 && s.direction < 360));
   assert.deepEqual(observations(input).map(s => s.variables), samples.map(s => s.variables));
-  const neighborhood = inputFor(canalWard(1));
+  const neighborhood = inputFor(amsterdamGrid(1));
   assert.deepEqual(neighborhood.settings.environment, input.settings.environment);
   assert.equal(neighborhood.settings.ticks, 17280);
 });
 
 test("city lighting and a seeded forecast can be added or removed independently and survive reopening", () => {
-  const city: Society = canalMetropolis(1), read = (p: Society): SimWorld => parse(inputFor(p).world);
+  const city: Society = berlinGrid(1), read = (p: Society): SimWorld => parse(inputFor(p).world);
   configureWeather(city, { mode: "weighted", chance: 36, interval: 2 });
   const input = inputFor(city);
   const skies = (i: SessionInput) => observations(i, 35).map(s => s.variables.weather_front);
@@ -77,7 +77,7 @@ test("city lighting and a seeded forecast can be added or removed independently 
 });
 
 test("a supplied world keeps its own duration, clock and forecast, including an explicit absence of weather", () => {
-  const source: Society = canalWard(1);
+  const source: Society = amsterdamGrid(1);
   source.liveSession = { ticks: 4, startMinute: 510 };
   const actor = must(source.people[0]).id;
   const native: SimWorld = { simfile_version: "0.2", name: "native", spawnfile: "./Spawnfile",
@@ -113,12 +113,12 @@ test("a city without agents exports a working standalone Simfile and determinist
 
 test("a design's opening daylight, known before its session compiles, is its first frame's", () => {
   for (const startMinute of [60, 330, 400, 720, 1100, undefined]) {
-    const town: Society = canalMetropolis(1);
+    const town: Society = berlinGrid(1);
     if (startMinute !== undefined) town.liveSession = { ...town.liveSession, startMinute };
     const [first] = observations(inputFor(town), 1);
     assert.deepEqual(openingDaylight(town), daylight(must(first, "first sample").variables), "start " + startMinute);
   }
-  const dark: Society = canalMetropolis(1);
+  const dark: Society = berlinGrid(1);
   configureDaylight(dark, false);
   assert.equal(openingDaylight(dark), undefined, "no daylight package, nothing to light by");
 });

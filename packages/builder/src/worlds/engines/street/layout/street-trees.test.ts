@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { authoredPublicServices, sceneArchitecture } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
-import { canalMetropolis, canalWard, presets, projectFromTemplate } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid, presets, projectFromTemplate } from "../../../../simulation/catalog/index.ts";
 import { cityLayout } from "../../../shared/layout/city-layout.ts";
 import { metropolisLayout } from "../../../shared/layout/metropolis-layout.ts";
 import { streetMesh } from "./city-blocks.ts";
@@ -95,18 +95,18 @@ function checkMetropolis(label: string, project: Society, roman = false): number
 }
 
 test("neighborhood block and park trees stay clear of all sidewalks, crossings, and buildings", () => {
-  const ward = canalWard(50);
-  const parkWard: Society = { ...canalWard(12), cityLandscape: "park" };
+  const city = amsterdamGrid(20);
+  const parkCity: Society = { ...amsterdamGrid(12), cityLandscape: "park" };
   const newsroom = presets.find((p) => p.id === "preset-local-newsroom");
   assert.ok(newsroom, "preset-local-newsroom exists");
-  checkNeighborhood("Canal Ward (canal)", ward);
-  checkNeighborhood("Canal Ward (greenway)", parkWard);
+  checkNeighborhood("Amsterdam grid (canal)", city);
+  checkNeighborhood("Amsterdam grid (greenway)", parkCity);
   checkNeighborhood("Local newsroom", projectFromTemplate(newsroom, "Local newsroom"));
 });
 
 test("metropolis block and plaza trees stay clear of all sidewalks, crossings, and buildings", () => {
-  const metro = canalMetropolis();
-  const romanMetro: Society = { ...canalMetropolis(), layoutFamily: "roman" };
+  const metro = amsterdamGrid(20, { layout: "metropolis" });
+  const romanMetro: Society = { ...amsterdamGrid(20, { layout: "metropolis" }), layoutFamily: "roman" };
   checkMetropolis("Metropolis (modern)", metro, false);
   checkMetropolis("Metropolis (roman)", romanMetro, true);
 });

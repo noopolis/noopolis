@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "vitest";
 import { unzipSync } from "fflate";
 import { parse } from "yaml";
-import { canalMetropolis } from "../catalog/index.ts";
+import { berlinGrid } from "../catalog/index.ts";
 import { emptyWorkspace, type Society } from "@noopolis/model";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
@@ -12,7 +12,7 @@ const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("the offline city editor saves daylight and weather independently and downloads the edited world", {
   skip: !driver, timeout: 25000,
 }, async t => {
-  const project: Society = canalMetropolis(1);
+  const project: Society = berlinGrid(1);
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true, reducedMotion: "reduce", acceptDownloads: true });

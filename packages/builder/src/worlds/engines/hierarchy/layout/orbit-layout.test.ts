@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { canalWard, wardAssembly } from "../../../../simulation/catalog/index.ts";
+import { amsterdamAssembly, amsterdamGrid } from "../../../../simulation/catalog/index.ts";
 import { teamFields, floorPoint, homeOrbit, projectOrbit } from "@noopolis/model";
 import { landmarkKind, orbitScope } from "@noopolis/model";
 import { orbitLayout, labelPriority, placeLabels } from "./orbit-layout.ts";
@@ -11,23 +11,23 @@ const must = <T>(value: T | undefined): T => {
 };
 
 test("the assembly opens on its five actual panels and reveals a district roster one level down", () => {
-  const s = wardAssembly(),
+  const s = amsterdamAssembly(),
     overview = orbitScope(s);
   assert.deepEqual(
     overview.nodes.map((n) => n.id),
     s.teams.map((t) => t.id),
   );
-  assert.equal(must(overview.nodes[0]).count, 200);
-  assert.ok(overview.nodes.slice(1).every((n) => n.type === "team" && n.count === 40));
-  const branch = orbitScope(s, "reedbank");
+  assert.equal(must(overview.nodes[0]).count, s.people.length);
+  assert.ok(overview.nodes.slice(1).every((n) => n.type === "team" && (n.count ?? 0) >= 12));
+  const branch = orbitScope(s, "centrum");
   assert.deepEqual(
     branch.trail.map((n) => n.id),
-    [s.rootGroupId, "reedbank"],
+    [s.rootGroupId, "centrum"],
   );
   const people = branch.nodes.filter((n) => n.type === "person");
   assert.deepEqual(
     people.map((n) => n.node),
-    s.people.filter((p) => p.teamIds.includes("reedbank")),
+    s.people.filter((p) => p.teamIds.includes("centrum")),
   );
   for (const [w, h] of [
     [310, 220],
@@ -49,22 +49,23 @@ test("the assembly opens on its five actual panels and reveals a district roster
 });
 
 test("societies, parent companies, schools, workplaces, families and people have distinct forms", () => {
-  const s = canalWard(),
+  const s = amsterdamGrid(),
     get = (id: string) => must(s.teams.find((n) => n.id === id));
   assert.equal(must(orbitScope(s).nodes[0]).type, "society");
-  assert.equal(landmarkKind(s, get("lockside")), "district");
-  assert.equal(landmarkKind(s, get("lockside-school")), "school");
-  assert.equal(landmarkKind(s, { ...get("lockside-school"), mapSymbol: undefined }), "office", "a name never makes a school");
-  assert.equal(landmarkKind(s, get("lockside-works")), "office");
-  assert.equal(landmarkKind(s, get("home-alder")), "house");
+  assert.equal(landmarkKind(s, get("de-wallen")), "district");
+  assert.equal(landmarkKind(s, get("jordaan-school")), "school");
+  assert.equal(landmarkKind(s, { ...get("jordaan-school"), mapSymbol: undefined }), "office", "a name never makes a school");
+  assert.equal(landmarkKind(s, get("zeedijk-press")), "office");
+  assert.equal(landmarkKind(s, get("home-de-vries")), "house");
   assert.equal(landmarkKind(s, must(s.people[0])), "person");
-  assert.equal(landmarkKind(s, { ...get("civic-life"), groupType: "Organization" }), "campus");
-  assert.equal(orbitScope(s, "lockside-works").nodes.length, 23);
+  assert.equal(landmarkKind(s, { ...get("de-wallen"), groupType: "Organization" }), "campus");
+  assert.equal(orbitScope(s, "zeedijk-press").nodes.length, s.people.filter((p) => p.teamIds.includes("zeedijk-press")).length + 1);
 });
 
 test("a small organization shows shared people once and a large direct roster opens as a group", () => {
-  const small = wardAssembly(1),
+  const small = amsterdamAssembly(1),
     second = { ...teamFields("other", "Other", small.rootGroupId), groupType: "Team" };
+  small.people = small.people.slice(0, 2);
   small.teams.push(second);
   const first = must(small.people[0]);
   first.teamIds.push("other");
@@ -72,9 +73,9 @@ test("a small organization shows shared people once and a large direct roster op
   assert.equal(view.nodes.filter((n) => n.type === "person").length, 2);
   assert.deepEqual(
     view.links.filter((l) => l.to === first.id).map((l) => l.from),
-    ["lockside", "other"],
+    ["de-wallen", "other"],
   );
-  const s = wardAssembly();
+  const s = amsterdamAssembly();
   const root = must(s.rootGroupId);
   s.people.forEach((p) => (p.teamIds = [root]));
   s.teams = s.teams.slice(0, 1);
@@ -82,7 +83,7 @@ test("a small organization shows shared people once and a large direct roster op
     orbitScope(s).nodes.map((n) => n.type),
     ["office", "members"],
   );
-  assert.equal(orbitScope(s, root, true).nodes.length, 201);
+  assert.equal(orbitScope(s, root, true).nodes.length, s.people.length + 1);
 });
 
 test("the home camera fits the floor, and labels give the clearer location priority", () => {

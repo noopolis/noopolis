@@ -4,7 +4,7 @@ import { parse } from "yaml";
 import { buildingLayout } from "../../../shared/layout/building-layout.ts";
 import { buildingFloor } from "../../../shared/layout/building-floor.ts";
 import { anchorsOnly } from "../../../shared/three/city-mesh.ts";
-import { canalMetropolis, registryWorld, blankProject } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid, registryWorld, blankProject } from "../../../../simulation/catalog/index.ts";
 import { buildingLocator } from "../../../shared/layout/live-anchors.ts";
 import { streetContext } from "./street-paths-context.ts";
 import { engineModule, sessionInput, frameTransition } from "../../../../simulation/live/index.ts";
@@ -22,13 +22,13 @@ const height = (at: readonly number[]): number => must(at[1]);
 const gap = (a: readonly number[], b: readonly number[]): number => Math.hypot(...a.slice(0, 3).map((x, i) => x - must(b[i])));
 
 function workshop() {
-  const project = blankProject("Canal Print Works", "organization", "building");
+  const project = blankProject("Zeedijk Print Works", "organization", "building");
   const rooms = ["dispatch", "ink", "binding", "press", "proofs", "store", "upstairs"];
   for (const id of rooms) {
     project.teams.push({ ...teamFields(id, id, project.rootGroupId), groupType: "Team" });
     if (id !== "upstairs") project.people.push({
       id: "host-" + id, name: id + " host", teamIds: [id], role: "Print operator",
-      story: "Runs the " + id + " room at Canal Print Works.", goal: "Prepare the next print run.",
+      story: "Runs the " + id + " room at Zeedijk Print Works.", goal: "Prepare the next print run.",
       instructions: "", traits: [], tools: [], trips: [],
     });
   }
@@ -135,11 +135,11 @@ test("office walkers stop on the approach while opposing traffic clears the shar
 });
 
 test("two apartment residents can swap floors through a single switchback stairwell", () => {
-  const project = canalMetropolis(3);
+  const project = amsterdamGrid(3, { layout: "metropolis" });
   for (const person of project.people) person.trips = [];
   const trips: [string, string, string][] = [
-    ["relay-001", "home-alder", "home-anvil"],
-    ["orbit-006", "home-anvil", "home-alder"],
+    ["pieter-de-vries", "home-de-vries", "home-jansen"],
+    ["wim-jansen", "home-jansen", "home-de-vries"],
   ];
   for (const [id, from, to] of trips) must(must(project.people.find(p => p.id === id)).trips).push({
     id: "visit", from, to, mode: "Walk", departure: "08:00", minutes: 15, channels: [],

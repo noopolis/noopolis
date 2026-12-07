@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalWard, registryWorld } from "../../../simulation/catalog/index.ts";
+import { amsterdamGrid, amsterdamJordaan, registryWorld } from "../../../simulation/catalog/index.ts";
 import { cityLayout, floorPlan } from "./city-layout.ts";
 import { interiorMesh } from "./city-interiors.ts";
 import { anchorsOnly } from "./city-solids.ts";
@@ -22,10 +22,10 @@ const planOf = (place: CityPlace): FloorPlan => place.plan as FloorPlan;
 test("orgSpecialtyRoom assigns ops room to technical/production orgs and reception to client-facing orgs", () => {
   assert.deepEqual(orgSpecialtyRoom("press", "Print works"), { type: "ops", name: "Ops room" });
   assert.deepEqual(orgSpecialtyRoom("workshop", "Repair Works"), { type: "ops", name: "Ops room" });
-  assert.deepEqual(orgSpecialtyRoom("depot", "Canal Depot"), { type: "ops", name: "Ops room" });
+  assert.deepEqual(orgSpecialtyRoom("depot", "GVB Dispatch"), { type: "ops", name: "Ops room" });
   assert.deepEqual(orgSpecialtyRoom("office", "Copy desk"), { type: "reception", name: "Reception" });
-  assert.deepEqual(orgSpecialtyRoom("market", "Canal Market"), { type: "reception", name: "Reception" });
-  assert.deepEqual(orgSpecialtyRoom("library", "Ward Library"), { type: "reception", name: "Reception" });
+  assert.deepEqual(orgSpecialtyRoom("market", "Noordermarkt"), { type: "reception", name: "Reception" });
+  assert.deepEqual(orgSpecialtyRoom("library", "Plantage Library"), { type: "reception", name: "Reception" });
 });
 
 test("multi-agent orgs get meeting, breakroom and specialty rooms while single-agent orgs skip meeting room", () => {
@@ -43,16 +43,16 @@ test("multi-agent orgs get meeting, breakroom and specialty rooms while single-a
     ["office", "breakroom", "ops"],
   );
 
-  const ward = canalWard();
-  const wardLayout = cityLayout(ward);
-  const locksideWorks = must(wardLayout.places.get("lockside-works"));
-  const floor0Types = planOf(locksideWorks).floors[0]?.map((r) => r.type) ?? [];
+  const city = amsterdamGrid(20);
+  const cityGrid = cityLayout(city);
+  const zeedijkPress = must(cityGrid.places.get("zeedijk-press"));
+  const floor0Types = planOf(zeedijkPress).floors[0]?.map((r) => r.type) ?? [];
   assert.ok(floor0Types.includes("meeting"), "multi-agent org gets a meeting room");
   assert.ok(floor0Types.includes("breakroom"), "multi-agent org gets a break room");
   assert.ok(floor0Types.includes("ops"), "press org gets an ops room");
 
-  const market = [...wardLayout.places.values()].find((p) => p.kind === "office" && p.use === "market");
-  assert.ok(market, "canal ward includes a market org");
+  const market = [...cityGrid.places.values()].find((p) => p.kind === "office" && p.use === "market");
+  assert.ok(market, "Amsterdam grid includes a market org");
   const marketTypes = planOf(market).floors[0]?.map((r) => r.type) ?? [];
   assert.ok(marketTypes.includes("meeting"));
   assert.ok(marketTypes.includes("breakroom"));
@@ -81,9 +81,9 @@ test("every specialized org room type renders 3D solids and preserves anchorsOnl
   }
   assert.equal(furnishOrgRoom(citySolids(), "office", 0, 0, -3.15), false);
 
-  const ward = canalWard(3);
-  const layout = cityLayout(ward);
-  const office = must(layout.places.get("lockside-works"));
+  const slice = amsterdamJordaan({ layout: "city" });
+  const layout = cityLayout(slice);
+  const office = must(layout.places.get("brouwersgracht-fietsen"));
   const rendered = interiorMesh(office as unknown as InteriorPlace, 0);
   const anchors = interiorMesh(office as unknown as InteriorPlace, 0, false, anchorsOnly);
   assert.ok(rendered.mesh.faces.length > 100);
@@ -96,7 +96,7 @@ test("every specialized org room type renders 3D solids and preserves anchorsOnl
 });
 
 test("floorPlan keeps desk counts equal to member count even with specialized rooms", () => {
-  const people = canalWard(3).people.slice(0, 3);
+  const people = amsterdamGrid(3).people.slice(0, 3);
   const plan = floorPlan({ kind: "office", use: "office", name: "Civic Bureau", members: people }, []);
   assert.equal(plan.desks, 3);
   assert.equal(plan.floors.length, 1);

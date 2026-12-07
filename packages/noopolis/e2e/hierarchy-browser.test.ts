@@ -28,7 +28,7 @@ test(
   async (t) => {
     const folder = await mkdtemp(path.join(tmpdir(), "noopolis-canvas-"));
     t.onTestFinished(() => rm(folder, { recursive: true, force: true }));
-    const s = projectFromTemplate(presets.find((p: { id: string }) => p.id === "preset-ward-assembly")) as Society;
+    const s = projectFromTemplate(presets.find((p: { id: string }) => p.id === "preset-amsterdam-assembly")) as Society;
     s.sceneRenderer = "hierarchy";
     await writeFile(path.join(folder, "noopolis.json"), JSON.stringify({ format: FORMAT, society: s }));
     const { server, url } = await startNoopolis({ folder });
@@ -48,10 +48,10 @@ test(
     ] as const) {
       await page.setViewportSize({ width, height });
       await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
-      const panels = page.locator('[data-frame="ward-assembly"] [data-frame]');
+      const panels = page.locator('[data-frame="amsterdam-assembly"] [data-frame]');
       assert.equal(await panels.count(), 5);
       assert.ok(parseInt(await page.locator("[data-zoom]").innerText()) >= 85);
-      const rootTitle = page.locator('[data-frame="ward-assembly"] > .group-head .group-title b');
+      const rootTitle = page.locator('[data-frame="amsterdam-assembly"] > .group-head .group-title b');
       assert.ok(await rootTitle.evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth + 1));
       assert.ok(
         await panels.evaluateAll((els: HTMLElement[]) =>
@@ -66,15 +66,16 @@ test(
               b.top >= view.top &&
               b.bottom <= view.bottom &&
               title.scrollWidth <= title.clientWidth + 1 &&
-              el.querySelector(".group-summary span")?.textContent === "40 agents"
+              /^\d+ agents$/.test(el.querySelector(".group-summary span")?.textContent ?? "")
             );
           }),
         ),
       );
     }
-    await page.getByRole("button", { name: "Open Lockside panel", exact: true }).click();
-    assert.equal(await page.locator(".actor").count(), 40);
-    await page.getByRole("button", { name: "Back to Canal Ward Assembly", exact: true }).click();
+    const deWallenCount = s.people.filter((p) => p.teamIds?.includes("de-wallen")).length;
+    await page.getByRole("button", { name: "Open De Wallen", exact: true }).click();
+    assert.equal(await page.locator(".actor").count(), deWallenCount);
+    await page.getByRole("button", { name: "Back to Amsterdam Civic Assembly", exact: true }).click();
     assert.equal(await page.locator(".group-summary").count(), 5);
     await page.getByRole("button", { name: "World", exact: true }).click();
     const models = page.locator("[data-orbit-id]"),
@@ -107,7 +108,7 @@ test(
     await page.keyboard.up("Meta");
     assert.equal(await cam.getAttribute("data-mode"), "pan");
     const rotated = await bounds(page);
-    const span = (view: Record<string, Box>) => (view.reedbank?.x ?? NaN) - (view["ward-assembly"]?.x ?? NaN);
+    const span = (view: Record<string, Box>) => (view.centrum?.x ?? NaN) - (view["amsterdam-assembly"]?.x ?? NaN);
     assert.ok(Math.abs(span(rotated) - span(panned)) > 15);
     await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
     const restored = await bounds(page);
@@ -118,7 +119,7 @@ test(
     await pan.click();
     assert.equal(await cam.getAttribute("data-mode"), "pan");
     await orbit.click();
-    const target = restored.reedbank;
+    const target = restored.centrum;
     assert.ok(target);
     await page.mouse.move(target.x + target.w / 2, target.y + target.h / 2);
     const settle = () =>
@@ -127,8 +128,8 @@ test(
       await page.mouse.wheel(0, -120);
       await settle();
     }
-    assert.equal(await page.locator(".orbit-path [aria-current]").innerText(), "Reedbank panel");
-    const ids = new Set(s.people.filter((p) => p.teamIds?.includes("reedbank")).map((p) => p.id));
+    assert.equal(await page.locator(".orbit-path [aria-current]").innerText(), "Centrum & Dam panel");
+    const ids = new Set(s.people.filter((p) => p.teamIds?.includes("centrum")).map((p) => p.id));
     for (const id of await page
       .locator(".orbit-hit.is-person canvas")
       .evaluateAll((els: HTMLElement[]) => els.map((el) => el.dataset.robot ?? "")))
@@ -140,8 +141,8 @@ test(
     }
     assert.equal(await models.count(), 6);
     assert.equal(await page.locator(".orbit-hit.is-person").count(), 0);
-    await page.locator('[data-orbit-id="reedbank"]').press("Enter");
-    assert.equal(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.orbitId), "reedbank");
+    await page.locator('[data-orbit-id="centrum"]').press("Enter");
+    assert.equal(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.orbitId), "centrum");
     await page.evaluate(() => {
       location.hash = "#2d";
     });

@@ -31,7 +31,8 @@ async function capture(page: Page, name: string): Promise<void> {
 }
 
 test("the outline shows the skin, behavior and contents, and selects, renames, switches and removes with undo", options, async (t) => {
-  const page = await open(t, registryDocument("society/canal-metropolis"));
+  const project = registryDocument("skin/metropolis");
+  const page = await open(t, project);
   const world = page.locator('.orbit-pane[data-skin="metropolis"][data-live-tick="0"]');
   await world.waitFor();
   await capture(page, "outline-before");
@@ -42,24 +43,27 @@ test("the outline shows the skin, behavior and contents, and selects, renames, s
   assert.equal(await outline.getByLabel("Skin", { exact: true }).inputValue(), "metropolis");
   const section = (kind: string) => outline.locator('[data-section="' + kind + '"]');
   const count = (kind: string) => section(kind).locator(".outline-count").innerText();
-  assert.deepEqual(await Promise.all(["organization", "household", "agent", "place", "transport"].map(count)), ["24", "50", "200", "5", "2"]);
-  await outline.getByRole("img", { name: "Canal Metropolis in the Metropolis skin" }).waitFor();
+  const orgCount = project.teams.filter((team) => team.groupType === "Organization").length;
+  assert.deepEqual(await Promise.all(["organization", "household", "agent", "place"].map(count)), [
+    String(orgCount), "8", String(project.people.length), String(project.outdoorPlaces?.length ?? 0),
+  ]);
+  await outline.getByRole("img", { name: project.name + " in the Metropolis skin" }).waitFor();
   await capture(page, "outline-open");
 
   // Select: the organization opens in the inspector and its row is marked.
   const row = (name: string) => section("organization").getByRole("button", { name: new RegExp("^" + name), exact: false }).first();
-  await row("The Canal Ledger").click();
-  await page.locator("#inspector").getByText("The Canal Ledger").first().waitFor();
-  assert.equal(await row("The Canal Ledger").getAttribute("aria-current"), "true");
+  await row("Torstraße Schule").click();
+  await page.locator("#inspector").getByText("Torstraße Schule").first().waitFor();
+  assert.equal(await row("Torstraße Schule").getAttribute("aria-current"), "true");
 
   // Rename in place: trips that named it follow the new name.
-  await outline.getByRole("button", { name: "Rename The Canal Ledger" }).click();
-  const field = outline.getByLabel("New name for The Canal Ledger");
-  await field.fill("Canal Ledger Press");
+  await outline.getByRole("button", { name: "Rename Torstraße Schule" }).click();
+  const field = outline.getByLabel("New name for Torstraße Schule");
+  await field.fill("Torstraße Akademie");
   await field.press("Enter");
-  await row("Canal Ledger Press").waitFor();
+  await row("Torstraße Akademie").waitFor();
   const renamed = await saved(page);
-  assert.equal(renamed.teams.find((team) => team.id === "lockside-works")?.name, "Canal Ledger Press");
+  assert.equal(renamed.teams.find((team) => team.id === "torstrasse-schule")?.name, "Torstraße Akademie");
 
   // Switch skin and behavior inline.
   await outline.getByLabel("Skin", { exact: true }).selectOption("roman-empire");
@@ -75,24 +79,25 @@ test("the outline shows the skin, behavior and contents, and selects, renames, s
 
   // Remove after an in-panel confirmation that says what happens to the people working there, then undo.
   const heading = page.locator('[data-pane="world"] .canvas-heading + p, [data-pane="world"] header p').first();
-  await outline.getByRole("button", { name: "Remove Canal Ledger Press" }).click();
-  const confirm = outline.getByRole("group", { name: "Remove Canal Ledger Press" });
+  const beforeBuildings = Number((await heading.innerText()).match(/(\d+) buildings/)?.[1] ?? 0);
+  await outline.getByRole("button", { name: "Remove Torstraße Akademie" }).click();
+  const confirm = outline.getByRole("group", { name: "Remove Torstraße Akademie" });
   assert.match(await confirm.innerText(), /residents who work there keep their homes and lose this workplace/);
   await capture(page, "outline-remove-confirm");
   await confirm.getByRole("button", { name: "Remove organization" }).click();
-  await outline.getByRole("status").getByText("Removed Canal Ledger Press.").waitFor();
-  assert.equal(await row("Canal Ledger Press").count(), 0);
-  assert.equal(await count("organization"), "23");
+  await outline.getByRole("status").getByText("Removed Torstraße Akademie.").waitFor();
+  assert.equal(await row("Torstraße Akademie").count(), 0);
+  assert.equal(await count("organization"), String(orgCount - 1));
   const without = await saved(page);
-  assert.equal(without.teams.some((team) => team.id === "lockside-works"), false);
-  assert.equal(without.people.some((person) => person.teamIds.includes("lockside-works")), false);
+  assert.equal(without.teams.some((team) => team.id === "torstrasse-schule"), false);
+  assert.equal(without.people.some((person) => person.teamIds.includes("torstrasse-schule")), false);
   await page.locator('.orbit-pane[data-skin="roman-empire"][data-live-tick="0"]').waitFor();
-  assert.match(await heading.innerText(), /38 buildings/, "the live world drops the building");
+  assert.match(await heading.innerText(), new RegExp(`${beforeBuildings - 1} buildings`), "the live world drops the building");
   await capture(page, "outline-removed");
   await outline.getByRole("button", { name: "Undo" }).click();
-  await outline.getByText("Canal Ledger Press is back in the simulation.").waitFor();
-  await row("Canal Ledger Press").waitFor();
-  assert.equal(await count("organization"), "24");
+  await outline.getByText("Torstraße Akademie is back in the simulation.").waitFor();
+  await row("Torstraße Akademie").waitFor();
+  assert.equal(await count("organization"), String(orgCount));
   assert.deepEqual(await saved(page), dressed);
-  assert.match(await heading.innerText(), /39 buildings/);
+  assert.match(await heading.innerText(), new RegExp(`${beforeBuildings} buildings`));
 });

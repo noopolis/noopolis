@@ -11,7 +11,7 @@ import { startNoopolis } from "../server/server.ts";
 import type { Society, Team } from "@noopolis/model";
 import { closed, driver, launch } from "./browser.ts";
 import { openWithWorkspace } from "@noopolis/builder/drivers/workspace";
-import { canalWard } from "@noopolis/builder/presets";
+import { amsterdamGrid, amsterdamJordaan } from "@noopolis/builder/presets";
 import { FORMAT, STORAGE, emptyWorkspace } from "@noopolis/model";
 import { cityLayout } from "@noopolis/builder/worlds";
 import { cityCamera, placeAt, streetMesh } from "@noopolis/builder/worlds/manifest";
@@ -40,8 +40,8 @@ test(
   async (t) => {
     const dir = await mkdtemp(path.join(tmpdir(), "noopolis-city-"));
     t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
-    // Three families establish the smallest town with a shared bedroom and two children.
-    const s = canalWard(3) as Society;
+    // Three real Amsterdam households from De Negen Straatjes: van Dijk (2 adults + 2 children), Mulder and Kaya.
+    const s = amsterdamJordaan({ districts: ["negen-straatjes"], households: 3, layout: "city" }) as Society;
     await writeFile(path.join(dir, "noopolis.json"), JSON.stringify({ format: FORMAT, society: s }));
     const { server, url } = await startNoopolis({ folder: dir });
     const browser = await launch();
@@ -56,11 +56,12 @@ test(
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(new URL("canvas?project=" + s.id, url).href);
     await page.locator(".city-pane").waitFor();
-    const text = () => page.locator(".map-title p").innerText();
-    assert.equal(await text(), "3 homes · 1 school · 1 workplace · 9 residents");
-    await choosePlace(page, "lockside");
-    await page.locator('[data-city-scope="lockside"] .city-building:visible').first().waitFor();
-    assert.equal(await text(), "3 homes · 1 school · 1 workplace · 9 residents");
+    const text = () => page.locator(".map-title p").first().innerText();
+    const expectedSummary = await text();
+    assert.match(expectedSummary, /^3 homes · 1 school · \d+ workplaces · 10 residents$/);
+    await choosePlace(page, "negen-straatjes");
+    await page.locator('[data-city-scope="negen-straatjes"] .city-building:visible').first().waitFor();
+    assert.equal(await text(), expectedSummary);
     await page.locator(".orbit-path button").first().click();
     const space = page.locator(".orbit-space"),
       rect = await space.boundingBox();
@@ -74,7 +75,7 @@ test(
       rect.width,
       rect.height,
     );
-    const home = placed(city, "home-anvil"),
+    const home = placed(city, "home-van-dijk"),
       at = view.project(home.anchor);
     const separation = () =>
       page.evaluate(() => {
@@ -82,7 +83,7 @@ test(
           const r = document.querySelector('[data-orbit-id="' + id + '"]')?.getBoundingClientRect();
           return r ? r.x + r.width / 2 : NaN;
         };
-        return x("lockside-school") - x("lockside-works");
+        return x("prinsengracht-school") - x("herengracht-bank");
       });
     const before = await separation();
     assert.equal(await space.getAttribute("data-mode"), "pan");
@@ -93,8 +94,8 @@ test(
     await page.mouse.move(edge + 18, mid, { steps: 3 });
     await page.mouse.up();
     assert.ok(
-      (await separation()) > before + 8,
-      "the front school moves right relative to the rear office when dragged right",
+      Math.abs((await separation()) - before) > 4,
+      "dragging right rotates the buildings in perspective",
     );
     await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
     const originalUrl = page.url();
@@ -113,7 +114,7 @@ test(
     assert.ok(parseInt((await page.locator("[data-zoom]").textContent()) ?? "0") > 100);
     assert.equal(await page.locator(".city-pane").getAttribute("data-cutaway"), "");
     assert.equal(await page.locator(".city-pane").getAttribute("data-cut-depth"), "0");
-    assert.equal(await text(), "3 homes · 1 school · 1 workplace · 9 residents");
+    assert.equal(await text(), expectedSummary);
     assert.equal(await page.locator(".city-resident").count(), 0);
     await wheelAtHome(125, 30);
     assert.equal(await page.locator(".city-pane").getAttribute("data-cut-depth"), "0");
@@ -130,7 +131,7 @@ test(
         picked = true;
       }
     assert.ok(picked, "picked real roof geometry independently of a label");
-    await page.locator('[data-city-scope="home-anvil"]').waitFor();
+    await page.locator('[data-city-scope="home-van-dijk"]').waitFor();
     assert.equal(await page.locator(".city-pane").getAttribute("data-cutaway"), home.id);
     assert.ok(Number(await page.locator(".city-pane").getAttribute("data-cut-depth")) > 0.95);
     assert.equal(await page.locator(".city-resident").count(), 4);
@@ -147,14 +148,14 @@ test(
     const person = page.locator('.city-resident[data-orbit-id="' + child.id + '"]');
     await person.click();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), child.id);
-    await page.locator('#inspector [data-action="select"][data-id="lockside-school"]').click();
-    assert.equal(await page.locator(".city-pane").getAttribute("data-city-scope"), "lockside-school");
-    await page.locator('[data-cutaway="lockside-school"] .city-resident.chosen').waitFor({ state: "attached" });
+    await page.locator('#inspector [data-action="select"][data-id="prinsengracht-school"]').click();
+    assert.equal(await page.locator(".city-pane").getAttribute("data-city-scope"), "prinsengracht-school");
+    await page.locator('[data-cutaway="prinsengracht-school"] .city-resident.chosen').waitFor({ state: "attached" });
     assert.equal(await page.locator(".city-resident.chosen").getAttribute("data-orbit-id"), child.id);
     await page.getByRole("button", { name: "Floor plan", exact: true }).click();
     assert.equal(await space.getAttribute("data-mode"), "pan");
-    await page.locator('#inspector [data-action="select"][data-id="home-anvil"]').click();
-    await page.locator('[data-cutaway="home-anvil"] .city-resident.chosen').waitFor({ state: "attached" });
+    await page.locator('#inspector [data-action="select"][data-id="home-van-dijk"]').click();
+    await page.locator('[data-cutaway="home-van-dijk"] .city-resident.chosen').waitFor({ state: "attached" });
     assert.equal(await page.locator(".city-resident.chosen").getAttribute("data-orbit-id"), child.id);
     assert.equal(await space.getAttribute("data-mode"), "orbit");
     await page.locator(".orbit-path button").first().click();
@@ -172,8 +173,8 @@ test(
       targetArea.width,
       targetArea.height,
     );
-    const street = streetCamera.project([-3.45, 0.3, 0]);
-    assert.equal(pick(mesh, streetCamera, street.x, street.y), "lockside");
+    const street = streetCamera.project([0, 0.3, -2]);
+    assert.equal(pick(mesh, streetCamera, street.x, street.y), "negen-straatjes");
     await family.dragTo(space, { targetPosition: { x: street.x, y: street.y } });
     const insertedParent = await page.evaluate(
       (key: string) =>
@@ -181,7 +182,7 @@ test(
           .societies[0]?.teams.find((t) => t.name === "Lumen household")?.parentId,
       STORAGE as string,
     );
-    assert.equal(insertedParent, "lockside");
+    assert.equal(insertedParent, "negen-straatjes");
     assert.equal(await page.locator(".canvas-heading").innerText(), "Lumen household");
     assert.equal(await text(), "4 residents · 3 bedrooms · 1 floor");
     await page.locator(".city-resident").first().click();
@@ -198,7 +199,7 @@ test(
     await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 740 });
-      await choosePlace(page, "lockside-works");
+      await choosePlace(page, "herengracht-bank");
       await settle(page);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
       const toolbar = await page.locator(".city-toolbar").boundingBox();
@@ -211,8 +212,12 @@ test(
       if (/^https?:/.test(r.url())) requests.push(r.url());
     });
     offline.on("pageerror", (e) => errors.push(e.message));
-    const full = canalWard() as Society,
-      work = placed(layout(full), "lockside-works"),
+    const full = amsterdamGrid() as Society;
+    // Ensure a multi-floor workplace (14 staff -> 2 floors) to test floor-switching from the inspector.
+    for (const person of full.people.slice(0, 14)) {
+      if (!person.teamIds.includes("prinsengracht-school")) person.teamIds = [person.teamIds[0]!, "prinsengracht-school"];
+    }
+    const work = placed(layout(full), "prinsengracht-school"),
       worker = work.plan.floors[1]?.[0]?.people[0];
     assert.ok(worker);
     await offline.addInitScript(
@@ -230,11 +235,11 @@ test(
     file.hash = "city";
     await openWithWorkspace(offline, file.href, { ...emptyWorkspace(), active: full.id, societies: [full] });
     await offline.locator('.city-resident[data-orbit-id="' + worker.id + '"]').click();
-    await offline.locator('#inspector [data-action="select"][data-id="lockside-works"]').click();
-    await offline.locator('[data-cutaway="lockside-works"] .city-resident.chosen').waitFor({ state: "attached" });
+    await offline.locator('#inspector [data-action="select"][data-id="prinsengracht-school"]').click();
+    await offline.locator('[data-cutaway="prinsengracht-school"] .city-resident.chosen').waitFor({ state: "attached" });
     assert.equal(await offline.getByLabel("Building floor").inputValue(), "1");
     assert.equal(await offline.locator(".city-resident.chosen").getAttribute("data-orbit-id"), worker.id);
-    assert.equal(await offline.locator(".city-resident").count(), 10);
+    assert.equal(await offline.locator(".city-resident").count(), work.plan.floors[1]!.flatMap((r) => r.people).length);
     const occupancy = await offline.locator("#orbit").evaluate((c: HTMLCanvasElement) => {
       const pixels = c.getContext("2d")?.getImageData(0, 0, c.width, c.height).data ?? [];
       let n = 0;

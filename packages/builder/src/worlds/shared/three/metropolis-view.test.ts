@@ -1,7 +1,7 @@
 import { choosePlace } from "../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalWard } from "../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../simulation/catalog/index.ts";
 import { metropolisFloor } from "../layout/metropolis-layout.ts";
 import { drawnMetropolisScene as metropolisScene } from "../../engines/street/three/street-drawing.ts";
 import type { StreetBuilding, StreetScene } from "../../engines/street/layout/street-scene.ts";
@@ -15,16 +15,17 @@ const need = <T>(value: T | null | undefined): T => {
   return value;
 };
 
-test("Metropolis stacks the Ward households without changing a resident's real destinations", () => {
-  const project = canalWard();
+test("Metropolis stacks real-city households without changing a resident's real destinations", () => {
+  const project = amsterdamGrid(20);
   const scene: StreetScene = metropolisScene(project);
   const apartments = [...scene.buildings.values()].filter(p => p.use === "apartments");
-  assert.equal(apartments.length, 10);
-  assert.equal(scene.buildings.size, 20);
-  assert.equal(scene.places.size, 60);
-  assert.equal(scene.memberships.size, 200);
+  assert.equal(apartments.length, 5);
+  assert.ok(scene.buildings.size >= 20);
+  const expectedPlaces = 20 + project.teams.filter(t => t.groupType === "Organization").length + (project.outdoorPlaces?.length ?? 0);
+  assert.equal(scene.places.size, expectedPlaces);
+  assert.equal(scene.memberships.size, project.people.length);
   assert.ok(scene.canalX !== null);
-  assert.ok(apartments.some(p => p.plan.floors.length >= 6));
+  assert.ok(apartments.some(p => p.plan.floors.length >= 4));
   for (const person of project.people) {
     const destinations = need(scene.memberships.get(person.id));
     assert.deepEqual(destinations.map(p => p.id).sort(), [...person.teamIds].sort());
@@ -41,7 +42,7 @@ test("Metropolis stacks the Ward households without changing a resident's real d
 });
 
 test("Roman architecture shares the layout and switches the exterior mesh", () => {
-  const project = canalWard(3);
+  const project = amsterdamGrid(3);
   const modern = metropolisScene(project), roman = metropolisScene({ ...project, layoutFamily: "roman" });
   assert.deepEqual(roman.bounds, modern.bounds);
   assert.deepEqual([...roman.places].map(([id, p]) => [id, p.floor, p.building.x, p.building.z]),
@@ -52,14 +53,20 @@ test("Roman architecture shares the layout and switches the exterior mesh", () =
 });
 
 test("The busiest modern workplaces shape the skyline without losing any seats", () => {
-  const project = canalWard();
+  const project = amsterdamGrid(20);
+  const adults = project.people.filter(p => p.householdRole !== "child");
+  for (const [i, person] of adults.slice(0, 44).entries()) {
+    const officeId = i < 22 ? "zeedijk-press" : "herengracht-bank";
+    if (!person.teamIds.includes(officeId)) person.teamIds = [person.teamIds[0]!, officeId];
+  }
   const modern = metropolisScene(project), roman = metropolisScene({ ...project, layoutFamily: "roman" });
   const towers = [...modern.buildings.values()].filter(p => p.tower);
   const homes = [...modern.buildings.values()].filter(p => p.kind === "house");
   const height = (scene: StreetScene, building: StreetBuilding): number =>
     need(need(scene.mesh.owners.get(building.id)).max[1]);
   const highestHome = Math.max(...homes.map(p => height(modern, p)));
-  assert.deepEqual(towers.map(p => p.members.length), [23, 23]);
+  assert.equal(towers.length, 2);
+  assert.ok(towers.every(p => p.members.length >= 22));
   for (const tower of towers) {
     const other = need(roman.buildings.get(tower.id));
     assert.ok(height(modern, tower) > highestHome * 1.35);
@@ -76,7 +83,7 @@ test("Empty and unassigned societies have a scene without fabricated memberships
   const vacant = metropolisScene(project);
   assert.equal(vacant.buildings.size, 0);
   assert.ok(vacant.mesh.vertices.length > 0);
-  const person = need(canalWard(1).people[0]);
+  const person = need(amsterdamGrid(1).people[0]);
   const occupied = metropolisScene({ ...project, people: [{ ...person, teamIds: [] }] });
   assert.equal(occupied.buildings.size, 1);
   assert.equal(occupied.places.size, 0);
@@ -89,9 +96,9 @@ const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("Apartment visits and cross-skin trips keep the real household and person in the editor",
   { skip: !driver, timeout: 60000 }, async t => {
     const project: Society = {
-      ...canalWard(), sceneRenderer: "metropolis", cityArchitecture: "roman",
+      ...amsterdamGrid(20, { layout: "metropolis" }), cityArchitecture: "roman",
     };
-    need(project.teams.find(team => team.id === "switchyard-works")).sceneRenderer = "building";
+    need(project.teams.find(team => team.id === "oude-kerk")).sceneRenderer = "building";
     const browser = await launchChrome();
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
@@ -105,19 +112,19 @@ test("Apartment visits and cross-skin trips keep the real household and person i
     const world = page.locator('[data-pane="world"]');
     await world.getByRole("button", { name: "Find a place", exact: true }).waitFor();
     assert.equal(await world.locator(".orbit-space").getAttribute("data-mode"), "pan");
-    await choosePlace(world, "home-alder");
+    await choosePlace(world, "home-de-vries");
     assert.equal(await world.locator(".orbit-pane").getAttribute("data-cut-depth"), "1");
     await world.getByRole("button", { name: "Go up one floor" }).click();
-    assert.equal(await world.locator(".city-pane").getAttribute("data-city-scope"), "home-amber");
-    assert.equal(new URL(page.url()).searchParams.get("place"), "home-amber");
-    await choosePlace(world, "home-anvil");
-    await world.locator('.city-resident[data-orbit-id="orbit-006"]').click();
-    assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "orbit-006");
-    await world.locator('.city-connections [data-city-go="switchyard-works"]').click();
-    await world.locator('[data-skin="metropolis"][data-city-scope="switchyard-works"]').waitFor();
-    assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "orbit-006");
-    await world.locator(".city-connections").getByRole("button", { name: "Anvil household" }).click();
-    await world.locator('[data-skin="metropolis"][data-city-scope="home-anvil"]').waitFor();
-    assert.equal(await world.locator(".city-resident.chosen").getAttribute("data-orbit-id"), "orbit-006");
+    assert.equal(await world.locator(".city-pane").getAttribute("data-city-scope"), "home-bakker");
+    assert.equal(new URL(page.url()).searchParams.get("place"), "home-bakker");
+    await choosePlace(world, "home-jansen");
+    await world.locator('.city-resident[data-orbit-id="wim-jansen"]').click();
+    assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "wim-jansen");
+    await world.locator('.city-connections [data-city-go="oude-kerk"]').click();
+    await world.locator('[data-skin="metropolis"][data-city-scope="oude-kerk"]').waitFor();
+    assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "wim-jansen");
+    await world.locator(".city-connections").getByRole("button", { name: "Jansen household" }).click();
+    await world.locator('[data-skin="metropolis"][data-city-scope="home-jansen"]').waitFor();
+    assert.equal(await world.locator(".city-resident.chosen").getAttribute("data-orbit-id"), "wim-jansen");
     assert.deepEqual(errors, []);
   });

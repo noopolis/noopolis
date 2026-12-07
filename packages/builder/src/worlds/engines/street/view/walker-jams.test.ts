@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
-import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
 import { steppedBridge } from "../layout/street-footbridge.ts";
 import { verifyClearance } from "../../../../../scripts/verify-clearance.mjs";
 import { parseWorldSource, streetWorldPackage, type SimWorld } from "@noopolis/model";
@@ -65,7 +65,9 @@ function walkways(input: SessionInput): (at: number[]) => number {
 }
 
 test("evening crowds at single-file canal bridges clear by themselves, on walkable ground", () => {
-  const input = singleFileBridges(sessionInput(projectFiles(canalMetropolis())));
+  const project = amsterdamGrid(20, { layout: "metropolis" });
+  project.liveSession = { ...project.liveSession, startMinute: 479 };
+  const input = singleFileBridges(sessionInput(projectFiles(project)));
   const run = createSession(input), still = new Map<string, Stand>(), offWalkway = walkways(input);
   let farthest: { gap: number; id?: string; tick?: number; at?: number[] } = { gap: 0 };
   let longest: { ticks: number } = { ticks: 0 };

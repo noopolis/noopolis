@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { parse, stringify } from "yaml";
 import type { ProjectFiles, Society } from "@noopolis/model";
 import { nativeWorldFiles } from "@noopolis/model/folder";
-import { canalMetropolis } from "../catalog/index.ts";
+import { berlinGrid } from "../catalog/index.ts";
 import { configureDaylight, configureWeather } from "../world/index.ts";
 import { projectFiles } from "./io.ts";
 
-const city = (people?: number): Society => canalMetropolis(people);
+const city = (households?: number): Society => berlinGrid(households);
 function text(files: ProjectFiles, name: string): string {
   const value = files[name];
   assert.ok(typeof value === "string", "Expected the text file " + name);
@@ -23,7 +23,7 @@ async function open(files: ProjectFiles): Promise<Society> {
   return target;
 }
 
-test("reopening the 200-agent pedestrian city preserves its compact source and route comments", async () => {
+test("reopening the full Berlin grid city preserves its compact source and route comments", async () => {
   const files = projectFiles(city()), generated = text(files, "preview/Simfile");
   // A city this large may only fit the cap as flow YAML, one line per entry, where a comment would end the entry.
   const flow = generated.startsWith("{");

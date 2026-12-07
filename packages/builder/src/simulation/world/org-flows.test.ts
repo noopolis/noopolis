@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { validateSociety, teamFields, type Person, type Society } from "@noopolis/model";
-import { blankProject, canalWard } from "../catalog/index.ts";
+import { amsterdamGrid, blankProject } from "../catalog/index.ts";
 import { projectFiles } from "../export/index.ts";
 import { sessionInput } from "../live/index.ts";
 import { applyOrgFlows, findOrganizations, planOrgFlows } from "./org-flows.ts";
@@ -39,7 +39,9 @@ function twoOrgNewsroom(): Society {
 }
 
 test("single-organization societies produce no inter-organization flows", () => {
-  const oneOrg = canalWard(1);
+  const oneOrg = twoOrgNewsroom();
+  oneOrg.teams = oneOrg.teams.filter((t) => t.id !== "press");
+  oneOrg.people = oneOrg.people.filter((p) => p.teamIds.includes("desk"));
   assert.equal(findOrganizations(oneOrg).length, 1);
   assert.deepEqual(planOrgFlows(oneOrg), []);
   const applied = applyOrgFlows(structuredClone(oneOrg));
@@ -47,12 +49,17 @@ test("single-organization societies produce no inter-organization flows", () => 
 });
 
 test("multi-organization societies plan meetings, client visits and deliveries across distinct orgs", () => {
-  const ward = canalWard();
-  const orgs = findOrganizations(ward);
-  assert.equal(orgs.length, 5);
+  const city = amsterdamGrid(20);
+  // Keep plain two-trip workdays so every adult is eligible for inter-org flows.
+  for (const p of city.people) {
+    const out = p.trips?.find((t) => t.id === "out"), back = p.trips?.find((t) => t.id === "back");
+    if (out && back) p.trips = [out, back];
+  }
+  const orgs = findOrganizations(city);
+  assert.ok(orgs.length >= 5);
 
-  const flows = planOrgFlows(ward);
-  assert.ok(flows.length >= 10, "plans multiple inter-org flows across 5 organizations");
+  const flows = planOrgFlows(city);
+  assert.ok(flows.length >= 10, "plans multiple inter-org flows across organizations");
   const kinds = new Set(flows.map((flow) => flow.kind));
   assert.ok(kinds.has("meeting"), "includes cross-org meetings");
   assert.ok(kinds.has("client-visit"), "includes client visits");
@@ -64,8 +71,12 @@ test("multi-organization societies plan meetings, client visits and deliveries a
 });
 
 test("world activities orgVisits toggle adds cross-org trips and cleanly restores when disabled", () => {
-  const ward = canalWard();
-  const withFlows = applyWorldActivities(ward, { orgVisits: true });
+  const city = amsterdamGrid(20);
+  for (const p of city.people) {
+    const out = p.trips?.find((t) => t.id === "out"), back = p.trips?.find((t) => t.id === "back");
+    if (out && back) p.trips = [out, back];
+  }
+  const withFlows = applyWorldActivities(city, { orgVisits: true });
   validateSociety(withFlows);
   assert.equal(readWorldActivities(withFlows).orgVisits, true);
 
@@ -77,7 +88,7 @@ test("world activities orgVisits toggle adds cross-org trips and cleanly restore
 
   const restored = applyWorldActivities(withFlows, { orgVisits: false });
   assert.equal(readWorldActivities(restored).orgVisits, false);
-  assert.deepEqual(restored.people, ward.people);
+  assert.deepEqual(restored.people, city.people);
 });
 
 test("cross-org visits execute end-to-end in the live Simfile engine and emit arrival events", async () => {

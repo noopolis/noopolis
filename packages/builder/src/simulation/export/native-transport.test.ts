@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parse, stringify } from "yaml";
-import { canalMetropolis, blankProject, projectFromTemplate, presets } from "../catalog/index.ts";
+import { berlinGrid, blankProject, projectFromTemplate, presets } from "../catalog/index.ts";
 import { test, type TestContext } from "vitest";
 import { FORMAT, authoredTransportModes, configurePublicTransport, readPublicTransport, type ProjectFiles, type Society } from "@noopolis/model";
 import { readSource } from "@noopolis/model/folder";
@@ -36,7 +36,7 @@ async function projectFolder(t: TestContext, project: Society) {
 }
 
 test("a downloaded city stays editable when reopened, while a hand-edited native timetable stays authoritative", async t => {
-  const city: Society = canalMetropolis(1);
+  const city: Society = berlinGrid(1);
   city.liveSession = { ...city.liveSession, publicTransport: { buses: { count: 2 } } };
   const { folder, world, worldPath } = await projectFolder(t, city);
   const loaded = await reopen(folder);

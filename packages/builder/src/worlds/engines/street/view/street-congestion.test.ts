@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
 import { liveChecks, projectFiles } from "../../../../simulation/export/index.ts";
 import { sessionInput, frameTransition } from "../../../../simulation/live/index.ts";
 import type { FrameVehicle, LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
@@ -30,8 +30,32 @@ const pose = (at: number[] | undefined): Pose => {
   return [found(x), found(y), found(z), found(heading)];
 };
 
-test("Canal rush hour clears the junction and every driver's car reaches its assigned school or work bay", async () => {
-  const project = canalMetropolis(50), files = projectFiles(project);
+function rushHourCity(bicycles = true) {
+  const project = amsterdamGrid(20, { layout: "metropolis" });
+  const drivenHomes = new Set<string>();
+  for (const person of project.people) {
+    const first = person.trips?.[0];
+    const home = person.teamIds[0] ?? "";
+    if (!first || person.householdRole === "child") {
+      if (!bicycles) for (const trip of person.trips ?? []) if (trip.mode === "Bicycle" || trip.mode === "Car") trip.mode = "Walk";
+      continue;
+    }
+    if (drivenHomes.size < 10 && !drivenHomes.has(home)) {
+      first.mode = "Car";
+      first.departure = "08:00";
+      drivenHomes.add(home);
+    } else if (!bicycles) {
+      for (const trip of person.trips ?? []) if (trip.mode === "Bicycle" || trip.mode === "Car") trip.mode = "Walk";
+    } else if (first.mode === "Car") {
+      first.mode = "Bicycle";
+    }
+  }
+  project.liveSession = { ...project.liveSession, startMinute: 479.75 };
+  return project;
+}
+
+test("Amsterdam rush hour clears the junction and every driver's car reaches its assigned school or work bay", async () => {
+  const project = rushHourCity(), files = projectFiles(project);
   const module = found(liveChecks(String(found(files["live-session.json"])))["preview/engine.mjs"]);
   const { createSession, sessionInput } = (await import("data:text/javascript;base64," + Buffer.from(module).toString("base64"))) as Engine;
   const input = sessionInput(files), { bodies, routes } = parseWorldSource(input.world, input.worldFiles) as unknown as WorldFile, session = createSession(input);
@@ -39,7 +63,7 @@ test("Canal rush hour clears the junction and every driver's car reaches its ass
   const plan = found(input.privateVehicles), owners = plan.parked.filter(v => v.mode === "car");
   assert.equal(owners.length, 10);
   assert.ok(plan.parked.length > owners.length, "bicycles also join the private fleet");
-  assert.equal(project.people.length, 200);
+  assert.equal(project.people.length, 63);
   const trips = new Map(owners.map(owner => [owner.id, plan.moves.find(m => m.id === owner.id && m.from === owner.place)]));
   const delayed = new Set<string>(), moved = new Set<string>();
   const sizeOf = (car: FrameVehicle): Size => found(bodies[car.id]).size;
@@ -78,7 +102,7 @@ test("Canal rush hour clears the junction and every driver's car reaches its ass
 });
 
 test("the offline city shows a real queue, then ten parked cars at their morning destinations", { skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 45000 }, async t => {
-  const project = canalMetropolis(50);
+  const project = rushHourCity(false);
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1360, height: 820 }, reducedMotion: "reduce" });
@@ -105,7 +129,7 @@ test("the offline city shows a real queue, then ten parked cars at their morning
   const artifacts = process.env.NOOPOLIS_LIVE_ARTIFACTS;
   if (artifacts) {
     await mkdir(artifacts, { recursive: true });
-    await page.screenshot({ path: path.join(artifacts, "canal-morning-queue.png") });
+    await page.screenshot({ path: path.join(artifacts, "amsterdam-morning-queue.png") });
   }
   // The queue showed in animated playback. The rest of the morning plays without in-between frames: each one is
   // a full software GL draw on a runner without a GPU, and they delay every step behind them.
@@ -126,6 +150,6 @@ test("the offline city shows a real queue, then ten parked cars at their morning
   assert.equal(await pane.getAttribute("data-live-cars-waiting"), "0");
   assert.equal(await pane.getAttribute("data-live-cars-driving"), "0");
   assert.equal(await page.locator(".live-fleet li[data-vehicle-state='parked']").count(), 10);
-  if (artifacts) await page.screenshot({ path: path.join(artifacts, "canal-morning-parked.png") });
+  if (artifacts) await page.screenshot({ path: path.join(artifacts, "amsterdam-morning-parked.png") });
   assert.deepEqual(errors, []);
 });

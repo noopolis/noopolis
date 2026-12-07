@@ -11,7 +11,7 @@ import { parse } from "yaml";
 import { compileProject, emptyWorkspace, FORMAT, type Society } from "@noopolis/model";
 import { openWithWorkspace } from "@noopolis/builder/drivers/workspace";
 import { liveSessionFiles } from "@noopolis/builder/live";
-import { canalWard } from "@noopolis/builder/presets";
+import { amsterdamGrid } from "@noopolis/builder/presets";
 import { BUILDER_ROOT, startNoopolis } from "../server/server.ts";
 import { closed, driver, launch } from "./browser.ts";
 
@@ -47,7 +47,7 @@ function serveStaticOnPort(port: number): Promise<{ origin: string; close(): Pro
 test("Live run floating panel opens over a live world in local mode, saves model edits, and is absent on the website build", { skip: !driver, timeout: 90_000 }, async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-live-run-e2e-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
-  const society = canalWard(3) as Society;
+  const society = amsterdamGrid(3) as Society;
   const firstAgent = society.people[0];
   assert.ok(firstAgent, "society has at least one agent");
   const compiled = compileProject(society, liveSessionFiles);

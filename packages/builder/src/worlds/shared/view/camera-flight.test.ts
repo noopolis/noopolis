@@ -2,7 +2,7 @@ import { choosePlace, openPlaceFinder } from "../../../../scripts/place-finder-d
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { framingPose } from "./camera-flight.ts";
-import { canalWard } from "../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../simulation/catalog/index.ts";
 import { sceneCamera as cityCamera, moveCamera } from "../layout/scene-camera.ts";
 import { emptyWorkspace } from "@noopolis/model";
 import { launchChrome } from "../../../../scripts/chrome-driver.ts";
@@ -44,7 +44,7 @@ test("district and house clicks ease on the same split-view canvas and hand back
     const browser = await launchChrome();
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1500, height: 940 } });
-    const s = canalWard(12), errors: string[] = [];
+    const s = amsterdamGrid(12), errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     const url = new URL("../../../../dist/offline.html", import.meta.url);
     url.search = new URLSearchParams({ page: "canvas", project: s.id }).toString();
@@ -62,13 +62,13 @@ test("district and house clicks ease on the same split-view canvas and hand back
     await city.evaluate(c => { window.originalCityCanvas = c; });
     const clickNode = (id: string) => world.locator('[data-orbit-id="' + id + '"]').evaluate(button => { if (button instanceof HTMLElement) button.click(); });
     const overview = await zoom();
-    await clickNode("reedbank");
+    await clickNode("centrum");
     const start = await zoom();
     await page.clock.runFor(256);
     const middle = await zoom();
     assert.equal(start, overview);
     assert.ok(middle > start, JSON.stringify([start, middle]));
-    await clickNode("home-brook");
+    await clickNode("home-visser");
     const redirected = await zoom();
     await page.clock.runFor(192);
     assert.ok(await zoom() > redirected);
@@ -76,7 +76,7 @@ test("district and house clicks ease on the same split-view canvas and hand back
     const interrupted = await zoom();
     await page.clock.runFor(1000);
     assert.equal(await zoom(), interrupted);
-    await choosePlace(world, "lockside");
+    await choosePlace(world, "de-wallen");
     await page.clock.runFor(80);
     const finder = await openPlaceFinder(world);
     const held = await zoom();
@@ -84,10 +84,10 @@ test("district and house clicks ease on the same split-view canvas and hand back
     await finder.getByRole("combobox").press("Escape");
     assert.equal(await zoom(), held);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await choosePlace(world, "home-cable");
+    await choosePlace(world, "home-bakker");
     assert.ok(await zoom() > middle);
-    assert.equal(await world.locator(".city-pane").getAttribute("data-cutaway"), "home-cable");
-    assert.equal(new URL(page.url()).searchParams.get("place"), "home-cable");
+    assert.equal(await world.locator(".city-pane").getAttribute("data-cutaway"), "home-bakker");
+    assert.equal(new URL(page.url()).searchParams.get("place"), "home-bakker");
     assert.ok(await city.evaluate(c => c === window.originalCityCanvas));
     assert.deepEqual(errors, []);
   });

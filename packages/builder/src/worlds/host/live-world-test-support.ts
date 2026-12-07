@@ -32,24 +32,34 @@ import { renderWorldPane } from "../../workbench/world-pane/index.ts";
 import {mountScene} from "../manifest.ts";
 import { initialView } from "../../workbench/shared/index.ts";
 import {drawIcons} from "../../ui/index.ts";
-import {canalMetropolis,canalWard} from "../../simulation/catalog/canal-ward.ts";
+import {amsterdamGrid} from "../../simulation/catalog/city-slices.ts";
 import roman from "../../../../registry/societies/roman-empire/project.json";
 import {summitWorld} from "../../simulation/summit/summit-worlds.ts";
 
+const trackingCity = () => {
+  const design = amsterdamGrid(3, { layout: "metropolis" });
+  const driver = design.people[0], rider = design.people.find((p) => p.teamIds[0] === "home-bakker");
+  for (const [p, mode] of [[driver, "Car"], [rider, "Bus"]]) {
+    if (!p?.trips?.length) continue;
+    for (const trip of p.trips) if (trip.id === "out" || trip.id === "back") { trip.mode = mode; if (trip.id === "out") trip.departure = "07:30"; }
+  }
+  return design;
+};
+
 const designs = {
-  city: () => canalWard(3),
-  "small-canal": () => canalMetropolis(1),
-  "tracking-canal": () => canalMetropolis(3),
-  "canal-city": () => canalMetropolis(),
+  city: () => amsterdamGrid(3),
+  "small-city": () => amsterdamGrid(1, { layout: "metropolis" }),
+  "tracking-city": () => trackingCity(),
+  "full-city": () => amsterdamGrid(20, { layout: "metropolis" }),
   metropolis: () => {
-    const design = canalWard(2);
-    design.people[0].teamIds.push("home-amber");
-    return { ...design, sceneRenderer: "metropolis" };
+    const design = amsterdamGrid(2, { layout: "metropolis" });
+    design.people[0].teamIds.push("home-bakker");
+    return design;
   },
   "roman-empire": () => structuredClone(roman.society),
-  building: () => ({ ...canalWard(3), sceneRenderer: "building" }),
+  building: () => ({ ...amsterdamGrid(3), sceneRenderer: "building", worldLayout: "building" }),
   summit: () => summitWorld("G7"),
-  hierarchy: () => ({ ...canalWard(3), sceneRenderer: "hierarchy" }),
+  hierarchy: () => ({ ...amsterdamGrid(3), sceneRenderer: "hierarchy", worldLayout: "hierarchy" }),
 };
 window.mountWorld = (kind) => {
   const project = designs[kind](), ui = initialView(project);

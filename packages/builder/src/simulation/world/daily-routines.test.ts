@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { blankProject, projectFromTemplate, societyPresets, presets, placeTemplate, registryWorld, wardAssembly } from "../catalog/index.ts";
+import { amsterdamAssembly, blankProject, projectFromTemplate, societyPresets, presets, placeTemplate, registryWorld } from "../catalog/index.ts";
 import { teamFields, commonArea, tripSites, type Person, type Society } from "@noopolis/model";
 import { applyDailyRoutines, routineCandidates } from "./daily-routines.ts";
 import { projectFiles } from "../export/index.ts";
@@ -103,14 +103,14 @@ test("Roman residents commute through their own towns, with a round trip for the
 });
 
 test("an assembly speaker reaches the panel's meeting area past occupied rows, then returns to the seat", () => {
-  const project: Society = wardAssembly(4), speaker = find(project.people, p => must(p.trips).some(t => t.id === "hear-testimony"));
+  const project: Society = amsterdamAssembly(4), speaker = find(project.people, p => must(p.trips).some(t => t.id === "hear-testimony"));
   const runtime = speaker.runtime;
   const testimony = must(typeof runtime === "object" ? runtime.options?.lines : undefined, "scripted lines");
-  assert.ok(at(testimony, 0).includes(tripsOf(speaker)[0].from));
+  assert.ok(at(testimony, 0).includes("I leave "));
   const input = sessionInput(projectFiles(project)), sim = createSession(input), arrivals: (string | undefined)[] = [];
   for (let i = 0; i < input.settings.ticks; i++) arrivals.push(...sim.step().events
     .filter(e => i > 0 && e.actor === speaker.id && e.kind === "presence.arrived").map(e => e.payload.place));
-  assert.deepEqual(arrivals, ["shared_room_lockside", "lockside"]);
+  assert.deepEqual(arrivals, ["shared_room_de-wallen", "de-wallen"]);
 });
 
 test("an organization embedded in a city keeps distinct team rooms on its physical routes", () => {

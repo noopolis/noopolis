@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis } from "../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../simulation/catalog/index.ts";
 import { floorInWorld } from "./city-floors.ts";
 import { anchorsOnly } from "../three/city-mesh.ts";
 import { indoorEdges, pedestrianGraph } from "../../engines/street/layout/indoor-navigation.ts";
@@ -83,8 +83,8 @@ function trace(project: Society, render: typeof metropolisScene, id: string, fro
 }
 
 test("an upstairs resident walks down to the street, and another climbs two floors to get home", () => {
-  const project = canalMetropolis(3);
-  const down = trace(project, metropolisScene, "spindle-003", "home-amber", "lockside-works");
+  const project = amsterdamGrid(3, { layout: "metropolis" });
+  const down = trace(project, metropolisScene, "marco-bakker", "home-bakker", "cafe-t-mandje");
   assert.ok(down.start.seated && down.end.seated);
   assert.ok(down.poses.some(p => p.inside?.id === down.end.siteId && p.surface === "aisle"));
   assert.deepEqual(down.start.indoor(down.start, down.start)(.5).at, down.start.at);
@@ -96,23 +96,23 @@ test("an upstairs resident walks down to the street, and another climbs two floo
   assert.ok(onStairs.some(p => distance(p.at, mid) < .12), "the floor change occurs over the drawn staircase");
   assert.ok(down.poses.some(p => distance(p.at, down.start.door) < .02));
   assert.ok(down.poses.some(p => distance(p.at, down.end.door) < .02));
-  const up = trace(project, metropolisScene, "orbit-006", "lockside-works", "home-anvil");
+  const up = trace(project, metropolisScene, "wim-jansen", "oude-kerk", "home-jansen");
   assert.deepEqual(sequence(up.poses.filter(p => p.inside?.id === up.end.siteId).map(p => must(p.inside).floor)), [0, 1, 2]);
-  const neighborhood = trace(project, neighborhoodScene, "spindle-003", "home-amber", "lockside-works");
+  const neighborhood = trace(project, neighborhoodScene, "marco-bakker", "home-bakker", "cafe-t-mandje");
   assert.ok(neighborhood.poses.some(p => p.surface === "doorway"));
 });
 
-test("visits between apartments stay inside, and a newsroom's departments connect through their actual doors", () => {
-  const project = canalMetropolis(3);
-  const visit = trace(project, metropolisScene, "spindle-003", "home-amber", "home-anvil");
+test("visits between apartments stay inside, and a workplace's departments connect through their actual doors", () => {
+  const project = amsterdamGrid(3, { layout: "metropolis" });
+  const visit = trace(project, metropolisScene, "marco-bakker", "home-bakker", "home-jansen");
   assert.ok(visit.poses.every(p => p.inside?.id === visit.start.siteId));
   assert.deepEqual(sequence(visit.poses.map(p => must(p.inside).floor)), [1, 2]);
-  const office = must(project.teams.find(team => team.id === "lockside-works"));
+  const office = must(project.teams.find(team => team.id === "oude-kerk"));
   office.sceneRenderer = "building";
   for (const id of ["reporting", "editing"]) project.teams.push({ id, name: id, parentId: office.id, groupType: "Team" } as Team);
   for (const p of project.people) if (p.teamIds.includes(office.id))
-    p.teamIds = [must(p.teamIds[0]), p.id === "spindle-003" ? "editing" : "reporting"];
-  const meeting = trace(project, metropolisScene, "spindle-003", "editing", "reporting");
+    p.teamIds = [must(p.teamIds[0]), p.id === "fatima-bakker" ? "editing" : "reporting"];
+  const meeting = trace(project, metropolisScene, "fatima-bakker", "editing", "reporting");
   assert.ok(meeting.poses.every(p => p.inside?.id === office.id && p.inside.floor === 0));
   const floor = must(meeting.floors.get(office.id + "/0"));
   assert.equal(floor.passages.length, 2);
@@ -121,14 +121,14 @@ test("visits between apartments stay inside, and a newsroom's departments connec
 });
 
 test("a student entering a classroom from the street keeps clear of every other desk on the way", () => {
-  const project = canalMetropolis(), city = metropolisScene(project);
+  const project = amsterdamGrid(20, { layout: "metropolis" }), city = metropolisScene(project);
   const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
   const clearOf = ([px = 0, , pz = 0]: number[], [ax = 0, , az = 0]: number[], [bx = 0, , bz = 0]: number[]): number => {
     const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
     return Math.hypot(px - ax - t * dx, pz - az - t * dz);
   };
-  const students = project.people.filter(p => p.teamIds?.includes("lockside-school"));
-  const seats = students.map(p => ({ id: p.id, spot: locate("lockside-school", p.id) as unknown as Spot })).filter(s => s.spot.seated);
+  const students = project.people.filter(p => p.teamIds?.includes("prinsengracht-school"));
+  const seats = students.map(p => ({ id: p.id, spot: locate("prinsengracht-school", p.id) as unknown as Spot })).filter(s => s.spot.seated);
   assert.ok(seats.length >= 8, "the school seats its students");
   const tight: string[] = [];
   for (const { id, spot } of seats) {

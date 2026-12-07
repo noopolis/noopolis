@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalWard } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
 import { cityLayout } from "../../../shared/layout/city-layout.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
 import { streetMesh } from "./city-blocks.ts";
@@ -144,7 +144,7 @@ test("framedDoor differentiates residential, commercial, and roman entries withi
 });
 
 test("streetMesh buildings keep intact shells and entrances with upgraded facade openings", () => {
-  const city = cityLayout(canalWard(1));
+  const city = cityLayout(amsterdamGrid(1));
   const mesh = streetMesh(city);
   for (const place of city.places.values()) {
     const b = place as typeof place & {

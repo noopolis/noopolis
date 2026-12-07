@@ -54,7 +54,7 @@ async function launch(t: TestContext): Promise<Browser> {
 }
 
 test("home and library pass axe", options, async (t) => {
-  const page = await open(t, await launch(t), registryDocument("society/canal-metropolis"), "home");
+  const page = await open(t, await launch(t), registryDocument("society/amsterdam-jordaan"), "home");
   await page.getByRole("heading", { name: "Welcome to Noopolis" }).waitFor();
   assert.deepEqual(await violations(page), []);
   await page.goto(app.href + "?page=library");
@@ -63,7 +63,7 @@ test("home and library pass axe", options, async (t) => {
 });
 
 test("the world, its trends, Add dock, outline and session panels, and the canvas pass axe", options, async (t) => {
-  const page = await open(t, await launch(t), registryDocument("society/canal-metropolis"));
+  const page = await open(t, await launch(t), registryDocument("society/amsterdam-jordaan"));
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick="0"]').waitFor();
   await page.getByRole("button", { name: "Trends" }).click();
   assert.deepEqual(await violations(page), [], "world with trends");
@@ -105,7 +105,7 @@ test("the government section, rulebook and law history pass axe", options, async
 });
 
 test("light mode applies cleanly and passes axe on world, home and library", options, async (t) => {
-  const page = await open(t, await launch(t), registryDocument("society/canal-metropolis"));
+  const page = await open(t, await launch(t), registryDocument("society/amsterdam-jordaan"));
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick="0"]').waitFor();
   await page.evaluate(() => {
     localStorage.setItem("noopolis:theme", "light");

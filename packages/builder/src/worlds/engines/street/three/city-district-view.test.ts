@@ -7,7 +7,7 @@ import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import type { CameraPose, SceneCamera, Vec3 } from "../../../shared/layout/scene-camera.ts";
 import type { Backend } from "../../../shared/view/painter-test-support.ts";
-import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
 import { drawnMetropolisScene as metropolisScene } from "./street-drawing.ts";
 import { cityHome } from "@noopolis/model";
 import { createDistrictView } from "./city-district-view.ts";
@@ -99,8 +99,8 @@ test("the hover floor preserves courtyards, separate islands and the unselected 
   assert.ok(!covered(line,-7,1));
 });
 
-test("five Canal neighborhoods fit the desktop street view without their pitched letters colliding", () => {
-  const city=metropolisScene(canalMetropolis(50)), view=createDistrictView(city.districtFootprints);
+test("five Amsterdam neighborhoods fit the desktop street view without their pitched letters colliding", () => {
+  const city=metropolisScene(amsterdamGrid(20, { layout: "metropolis" })), view=createDistrictView(city.districtFootprints);
   const sizes: [number, number][]=[[700,550],[900,550],[1050,700],[355,475]];
   for (const [w,h] of sizes) {
     const cam=cityCamera(city.frame || city.bounds,city.height,{...cityHome,zoom:1,orbitPan:{x:0,y:0}},w,h);

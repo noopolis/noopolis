@@ -60,16 +60,16 @@ test("City skin on the Amsterdam layout draws modern art: a layout never forces 
 
 test("a blueprint sets layout and skin in one edit and keeps everything else", () => {
   const s = world("city");
-  const ward = { ...teamFields("canal-ward-6", "Canal Ward 6"), mapSymbol: "district", behavior: "behavior/modern-city" };
-  s.teams.push(ward, { ...teamFields("home-6", "Home 6", ward.id), groupType: "Household" });
-  applyBlueprint(s, ward, "roman-empire");
-  assert.deepEqual([ward.worldLayout, ward.sceneRenderer, ward.blueprint, ward.behavior],
+  const district = { ...teamFields("jordaan-6", "Jordaan 6"), mapSymbol: "district", behavior: "behavior/modern-city" };
+  s.teams.push(district, { ...teamFields("home-6", "Home 6", district.id), groupType: "Household" });
+  applyBlueprint(s, district, "roman-empire");
+  assert.deepEqual([district.worldLayout, district.sceneRenderer, district.blueprint, district.behavior],
     ["roman-empire", "roman-empire", "roman-empire", "behavior/modern-city"], "a behavior of its own is kept");
-  assert.equal(resolvedLayout(s, ward), "roman-empire");
+  assert.equal(resolvedLayout(s, district), "roman-empire");
   assert.equal(resolvedSkin(s, s.teams[1]), "roman-empire");
-  setSkin(s, ward, "city");
-  assert.equal(ward.blueprint, undefined, "a changed axis no longer carries the preset's name");
-  assert.equal(ward.worldLayout, "roman-empire");
+  setSkin(s, district, "city");
+  assert.equal(district.blueprint, undefined, "a changed axis no longer carries the preset's name");
+  assert.equal(district.worldLayout, "roman-empire");
   applyBlueprint(s, s, "roman-empire");
   assert.equal(s.behavior, "behavior/historical-rome", "the preset's behavior fills an empty one");
   assert.throws(() => applyBlueprint(s, s, "atlantis"), /preset/);

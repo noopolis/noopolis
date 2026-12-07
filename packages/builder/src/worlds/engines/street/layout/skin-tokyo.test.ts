@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { rendererRegistry } from "@noopolis/model";
-import { registryWorld } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
 import { skins } from "../../../contract/index.ts";
 import type { StreetDressing } from "./street-dressing.ts";
@@ -55,8 +55,8 @@ test("subway entrance label and accent colour come from skin transport dressing,
 });
 
 test("tokyo skin paints distinct Japanese facades, kanban signs, chochin lanterns and street palette without shifting layout", () => {
-  const project = registryWorld("society/canal-ward");
-  assert.ok(project, "canal-ward fixture loads");
+  const project = amsterdamGrid(20);
+  assert.ok(project, "Amsterdam grid fixture loads");
 
   const city = neighborhoodScene(project, true, false, baseDressing);
   const tokyo = neighborhoodScene(project, true, false, tokyoDressing);

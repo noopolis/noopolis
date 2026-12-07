@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { sessionInput } from "../../../../simulation/live/index.ts";
@@ -14,7 +14,11 @@ import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("World identifies the same car in its parking space, on the road and at work", { skip: !driver, timeout: 30000 }, async t => {
-  const project = canalMetropolis(3), input = sessionInput(projectFiles(project)), native = parse(input.world);
+  const project = amsterdamGrid(3, { layout: "metropolis" });
+  for (const [i, person] of project.people.entries()) {
+    for (const trip of person.trips ?? []) trip.mode = i === 0 ? "Car" : "Walk";
+  }
+  const input = sessionInput(projectFiles(project)), native = parse(input.world);
   const original = must(must(input.privateVehicles).parked[0]), body = native.bodies[original.id];
   const label = (id: string): string => (input.places[id] as { label: string }).label;
   const name = must(project.people.find(p => p.id === original.driver)).name;

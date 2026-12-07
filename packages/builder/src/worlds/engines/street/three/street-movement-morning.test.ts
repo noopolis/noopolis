@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
-import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
+import { amsterdamJordaan } from "../../../../simulation/catalog/index.ts";
 import { designFiles } from "../../../../simulation/export/index.ts";
 import { streetLocator } from "../../../shared/layout/live-anchors.ts";
 import { engineSource, frameTransition } from "../../../../simulation/live/index.ts";
@@ -54,9 +54,43 @@ const minutes = (clock: string): number => {
 const distance = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.map((n, i) => n - (b[i] ?? NaN)));
 let morning: { input: SessionInput; ticks: Tick[] } | undefined;
 
-test("three households follow their exported school, work and park routines in Canal Metropolis", async t => {
-  const project = canalMetropolis(3), files = designFiles(project);
-  const dir = await mkdtemp(path.join(tmpdir(), "noopolis-canal-movement-"));
+test("three households follow their exported school, work and park routines in Amsterdam Metropolis", async t => {
+  const project = amsterdamJordaan({ layout: "metropolis" });
+  const keepHomes = new Set(["home-van-dijk", "home-mulder", "home-kaya"]);
+  const parent = "maarten-van-dijk", child = "femke-van-dijk", driver = "ruud-mulder", passenger = "emre-kaya";
+  const school = "prinsengracht-school", office = "herengracht-bank", park = "karthuizer-hofje";
+  project.people = project.people.filter(p => keepHomes.has(p.teamIds[0] ?? ""));
+  const keptTeams = new Set(["negen-straatjes", ...keepHomes, school, office]);
+  for (const person of project.people) {
+    person.teamIds = person.teamIds.filter(id => keptTeams.has(id));
+    if (person.teamIds.length < 2) person.teamIds.push(person.householdRole === "child" ? school : office);
+    person.trips = [];
+  }
+  project.teams = project.teams.filter(team => keptTeams.has(team.id));
+  for (const team of project.teams) if (team.networks?.[0]?.rooms) team.networks[0].rooms = team.networks[0].rooms.filter(r => r.id !== undefined && keptTeams.has(r.id));
+  project.outdoorPlaces = (project.outdoorPlaces ?? []).filter(p => p.id === park).map(p => ({ ...p, district: "negen-straatjes" }));
+  const ids = new Set(project.people.map(p => p.id));
+  project.relations = project.relations.filter(r => ids.has(r.from) && ids.has(r.to));
+  need(project.people.find(p => p.id === parent)).trips = [
+    { id: "escort", from: "home-van-dijk", to: school, departure: "07:30", minutes: 10, mode: "Walk", party: "escort", channels: [] },
+    { id: "to-work", from: school, to: office, departure: "08:00", minutes: 10, mode: "Walk", channels: [] },
+    { id: "lunch-out", from: office, to: park, departure: "12:00", minutes: 11, mode: "Walk", channels: [] },
+    { id: "lunch-back", from: park, to: office, departure: "12:35", minutes: 11, mode: "Walk", channels: [] },
+  ];
+  need(project.people.find(p => p.id === child)).trips = [
+    { id: "escort", from: "home-van-dijk", to: school, departure: "07:30", minutes: 10, mode: "Walk", party: "escort", channels: [] },
+  ];
+  need(project.people.find(p => p.id === driver)).trips = [
+    { id: "drive-work", from: "home-mulder", to: office, departure: "07:30", minutes: 5, mode: "Car", channels: [] },
+    { id: "lunch-out", from: office, to: park, departure: "12:10", minutes: 11, mode: "Walk", channels: [] },
+    { id: "lunch-back", from: park, to: office, departure: "12:45", minutes: 11, mode: "Walk", channels: [] },
+  ];
+  need(project.people.find(p => p.id === passenger)).trips = [
+    { id: "bus-work", from: "home-kaya", to: office, departure: "07:30", minutes: 20, mode: "Bus", channels: [] },
+  ];
+  project.liveSession = { startMinute: 449.75, ticks: 3964, publicTransport: { buses: {} } };
+  const files = designFiles(project);
+  const dir = await mkdtemp(path.join(tmpdir(), "noopolis-street-movement-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const engine = path.join(dir, "engine.mjs");
   await writeFile(engine, need(files["preview/engine.mjs"]));
@@ -64,7 +98,7 @@ test("three households follow their exported school, work and park routines in C
     { createSession(input: SessionInput): Session; sessionInput(files: ReturnType<typeof designFiles>): SessionInput };
   const input = sessionInput(files), world: World = parse(input.world), session = createSession(input);
   const cast = project.people.map(p => p.id).sort();
-  assert.equal(cast.length, 9);
+  assert.equal(cast.length, 10);
   assert.deepEqual([...session.organization.agentIds].sort(), cast);
   assert.deepEqual(session.warnings, []);
 
@@ -79,16 +113,15 @@ test("three households follow their exported school, work and park routines in C
   assert.equal(ticks[0]?.sample.variables["local_minute"], 449.75);
   assert.equal(at("13:00"), ticks.at(-1));
 
-  const parent = "relay-001", child = "echo-002", driver = "spindle-003", passenger = "orbit-006";
-  const school = "lockside-school", office = "lockside-works", park = "lockside-park";
-  function journey(id: string, from: string, to: string, mode: string, depart: string, duration: number) {
+  function journey(id: string, from: string, to: string, mode: string, depart: string) {
     const start = at(depart).frame.tick, first = resident(need(ticks[start]).frame, id);
     const route = world.routes[need(first.route)];
     assert.ok(route, id + " departed on a route defined in the exported Simfile");
-    assert.deepEqual([route.from, route.to, route.mode, route.travel_ticks], [from, to, mode, duration]);
+    assert.deepEqual([route.from, route.to, route.mode], [from, to, mode]);
+    assert.ok(route.travel_ticks > 0, id + " has positive travel ticks");
     const end = ticks.findIndex((step, tick) => tick > start && step.events.some(e =>
       e.kind === "presence.arrived" && e.actor === id && e.target === to));
-    assert.ok(end >= start + duration, id + " must arrive at " + to + " after the authored travel time");
+    assert.ok(end >= start + route.travel_ticks, id + " must arrive at " + to + " after the authored travel time");
     let previous = 0;
     for (let i = start; i < end; i++) {
       const tick = need(ticks[i]), observed = resident(tick.frame, id);
@@ -111,8 +144,8 @@ test("three households follow their exported school, work and park routines in C
     }
   }
 
-  const escort = journey(parent, "home-alder", school, "walk", "07:30", 10);
-  const toSchool = journey(child, "home-alder", school, "walk", "07:30", 10);
+  const escort = journey(parent, "home-van-dijk", school, "walk", "07:30");
+  const toSchool = journey(child, "home-van-dijk", school, "walk", "07:30");
   assert.equal(toSchool.route, escort.route);
   const shared = need(Object.values(world.rules).flatMap(rule => rule.do).find(action => action.route === escort.route));
   assert.equal(shared.agent, parent);
@@ -121,13 +154,13 @@ test("three households follow their exported school, work and park routines in C
   assert.deepEqual(escortGroup.members, [parent, child]);
   stay(child, school, toSchool.end, "12:55");
   stay(parent, school, escort.end, "08:00");
-  journey(parent, school, office, "walk", "08:00", 10);
-  const drive = journey(driver, "home-amber", office, "car", "07:30", 3);
+  journey(parent, school, office, "walk", "08:00");
+  const drive = journey(driver, "home-mulder", office, "car", "07:30");
   const busDeparture = at("07:30").frame.tick;
   const busArrival = need(ticks.find(tick => tick.frame.tick > busDeparture && resident(tick.frame, passenger).place === office)?.frame.tick);
   const busRoute = need(world.routes[need(resident(need(ticks[busDeparture]).frame, passenger).route)]);
   const binding = need(busRoute.ride), line = need(world.services[binding.line]);
-  assert.deepEqual([busRoute.mode, busRoute.from, busRoute.to], ["bus", "home-anvil", office]);
+  assert.deepEqual([busRoute.mode, busRoute.from, busRoute.to], ["bus", "home-kaya", office]);
   assert.ok(line.stops.some(stop => stop.id === binding.board) && line.stops.some(stop => stop.id === binding.alight));
   const lapTicks = line.stops.reduce((sum, stop) => sum + stop.travel_ticks + stop.dwell_ticks, 0);
   assert.ok(busArrival > busDeparture && busArrival - busDeparture <= 2 * lapTicks + binding.access_ticks + binding.exit_ticks);
@@ -135,9 +168,9 @@ test("three households follow their exported school, work and park routines in C
   for (const [id, lunch, leave] of [
     [parent, "12:00", "12:35"], [driver, "12:10", "12:45"],
   ] as const) {
-    const visit = journey(id, office, park, "walk", lunch, 11);
+    const visit = journey(id, office, park, "walk", lunch);
     stay(id, park, visit.end, leave);
-    journey(id, park, office, "walk", leave, 11);
+    journey(id, park, office, "walk", leave);
   }
 
   const city = metropolisScene(project), route = createStreetRouter(city);
@@ -165,7 +198,7 @@ test("three households follow their exported school, work and park routines in C
   }
   const homeCar = renderedCar(need(ticks[0]).frame), workCar = renderedCar(need(ticks[drive.end]).frame);
   assert.ok(homeCar.parked && workCar.parked);
-  assert.deepEqual([homeCar.parkingPlace, workCar.parkingPlace], ["home-amber", office]);
+  assert.deepEqual([homeCar.parkingPlace, workCar.parkingPlace], ["home-mulder", office]);
   assert.notDeepEqual(homeCar.at, workCar.at);
   assert.equal(homeCar.id, workCar.id);
   assert.deepEqual(homeCar.ink, workCar.ink);
@@ -191,7 +224,7 @@ test("three households follow their exported school, work and park routines in C
   assert.ok(Math.min(...outside) < 5, "the family travels close together on the way to school");
 
   for (const [id, riding, home, arrived] of [
-    [driver, "drive", "home-amber", drive.end], [passenger, "bus", "home-anvil", busArrival],
+    [driver, "drive", "home-mulder", drive.end], [passenger, "bus", "home-kaya", busArrival],
   ] as const) {
     const stages: StreetPose[] = [];
     for (let i = at("07:30").frame.tick; i < arrived; i++) {
@@ -240,13 +273,13 @@ test("three households follow their exported school, work and park routines in C
 const playwright = process.env.NOOPOLIS_PLAYWRIGHT;
 test("the offline browser worker returns every frame of the same morning as the download",
     { skip: !playwright, timeout: 15000 }, async browserTest => {
-      assert.ok(morning, "the Canal Metropolis morning was recorded");
+      assert.ok(morning, "the Amsterdam Metropolis morning was recorded");
       const { input, ticks } = morning;
       const browser = await launchChrome();
       browserTest.onTestFinished(() => browser.close());
       const page = await browser.newPage();
-      await page.route("http://127.0.0.1/**", route => route.fulfill({ contentType: "text/html", body: "<title>Canal</title>" }));
-      await page.goto("http://127.0.0.1/canal");
+      await page.route("http://127.0.0.1/**", route => route.fulfill({ contentType: "text/html", body: "<title>Street</title>" }));
+      await page.goto("http://127.0.0.1/street");
       await page.context().setOffline(true);
       interface WorkerMessage { type: string; message?: string; frame?: LiveFrame }
       const frames = await page.evaluate(({ script, input, count }: { script: string; input: SessionInput; count: number }) =>

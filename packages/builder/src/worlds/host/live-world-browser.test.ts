@@ -49,11 +49,11 @@ const storm = { cloud: 0.9, rain: 0.9, wet: 0.9, sun: 0.1, wind: 0.8, direction:
 const fair = { cloud: 0.15, rain: 0, wet: 0, sun: 1, wind: 0.2, direction: 200 };
 
 test("a recorded city day lights the same streets and windows through dusk and a rainy night", options, async t => {
-  const [{ canalMetropolis }, { projectFiles }, { engineModule }] = await Promise.all([
+  const [{ amsterdamGrid }, { projectFiles }, { engineModule }] = await Promise.all([
     import("../../simulation/catalog/index.ts"), import("../../simulation/export/index.ts"), import("../../simulation/live/index.ts"),
   ]);
   const { createSession, sessionInput } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
-  const design = canalMetropolis(1);
+  const design = amsterdamGrid(1, { layout: "metropolis" });
   design.liveWeather = { mode: "scripted", pattern: ["sun", "rain"], interval: 8 };
   const input = sessionInput(projectFiles(design)), session = createSession(input);
   const frames = Array.from({ length: input.settings.ticks }, () => session.step().frame);
@@ -62,7 +62,7 @@ test("a recorded city day lights the same streets and windows through dusk and a
   const night = frames.find(f => f.daylight?.phase === "night" && (f.weather?.rain ?? 0) > .8 && (f.weather?.wet ?? 0) > .65);
   assert.ok(day && dusk && night);
   const page = await open(t);
-  await page.evaluate(() => window.mountWorld("small-canal"));
+  await page.evaluate(() => window.mountWorld("small-city"));
   const readings: { luminance: number; litWindows: number; phase: string | undefined }[] = [];
   for (const sample of [day, dusk, night]) {
     await frame(page, sample);
@@ -86,16 +86,16 @@ test("a recorded city day lights the same streets and windows through dusk and a
       return { luminance: total / opaque, litWindows, phase: original.closest<HTMLElement>(".orbit-pane")?.dataset["dayPhase"] };
     }));
     assert.equal(await page.locator(".orbit-pane").getAttribute("data-live-buses"), "1");
-    await keep(page, "canal-" + sample.daylight?.phase);
+    await keep(page, "city-" + sample.daylight?.phase);
   }
   assert.deepEqual(readings.map(r => r.phase), ["day", "dusk", "night"]);
   const [lit, dim, dark] = [must(readings[0]), must(readings[1]), must(readings[2])];
   assert.ok(lit.luminance > dim.luminance && dim.luminance > dark.luminance);
   assert.ok(dark.luminance < .7 * lit.luminance && dark.litWindows > 20, JSON.stringify(readings));
   const narrow = await open(t, { width: 390, height: 640 }, 2);
-  await narrow.evaluate(() => window.mountWorld("small-canal"));
+  await narrow.evaluate(() => window.mountWorld("small-city"));
   await frame(narrow, night);
-  await keep(narrow, "canal-night-narrow");
+  await keep(narrow, "city-night-narrow");
   assert.equal((await read(narrow)).tick, String(night.tick));
   await frame(page, null);
   assert.equal(await page.locator(".orbit-pane").getAttribute("data-day-phase"), null);
@@ -147,9 +147,9 @@ test("an opened home hides the seat of an agent who left and keeps the rain outs
   const page = await open(t);
   await page.evaluate(() => window.mountWorld("city"));
   const home = await page.evaluate(() => {
-    const person = window.world.project.people.find((p) => p.teamIds.includes("home-anvil"));
-    const other = window.world.project.teams.find((g) => g.groupType === "Household" && g.id !== "home-anvil")?.id;
-    window.world.graph.focus("home-anvil");
+    const person = window.world.project.people.find((p) => p.teamIds.includes("home-bakker"));
+    const other = window.world.project.teams.find((g) => g.groupType === "Household" && g.id !== "home-bakker")?.id;
+    window.world.graph.focus("home-bakker");
     return { person: person?.id, other };
   });
   await page.waitForFunction(() => window.readWorld().cutaway && window.readWorld().seats.length > 0);
@@ -157,19 +157,19 @@ test("an opened home hides the seat of an agent who left and keeps the rain outs
   assert.ok(baseline.seats.includes(home.person));
   const furnished = await mesh(page);
   await keep(page, "city-home-baseline");
-  await frame(page, { tick: 1, loop: 0, agents: [{ id: home.person, place: "home-anvil" }], weather: storm });
+  await frame(page, { tick: 1, loop: 0, agents: [{ id: home.person, place: "home-bakker" }], weather: storm });
   const seated = await read(page);
   assert.ok(seated.seats.includes(home.person), "an agent at its own seat keeps the static figure");
   assert.equal(seated.agents, 0);
   const rainy = await mesh(page);
   assert.notEqual(rainy, furnished, "rain outside the open home shares its depth-tested canvas");
   assert.equal(seated.layer, false);
-  await frame(page, { tick: 1, agents: [{ id: home.person, place: "home-anvil" }] });
+  await frame(page, { tick: 1, agents: [{ id: home.person, place: "home-bakker" }] });
   assert.equal(await mesh(page), furnished, "a seated agent keeps the original furnished room");
-  await frame(page, { tick: 1, agents: [{ id: home.person, place: "home-anvil" }], weather: storm });
+  await frame(page, { tick: 1, agents: [{ id: home.person, place: "home-bakker" }], weather: storm });
   assert.equal(await mesh(page), rainy);
   await keep(page, "city-home-seated-storm");
-  await frame(page, { tick: 2, loop: 0, agents: [{ id: home.person, from: "home-anvil", to: home.other, progress: 0.07, bend: 0.3 }], weather: storm });
+  await frame(page, { tick: 2, loop: 0, agents: [{ id: home.person, from: "home-bakker", to: home.other, progress: 0.07, bend: 0.3 }], weather: storm });
   const away = await read(page);
   assert.ok(!away.seats.includes(home.person), "the seat label goes with the agent");
   assert.deepEqual(away.seats, baseline.seats.filter((id) => id !== home.person));
@@ -185,15 +185,16 @@ test("a resident with two apartments appears only on the occupied floor", option
   const page = await open(t);
   const design = await page.evaluate(() => window.mountWorld("metropolis"));
   const id = must(design.people[0]).id;
-  await frame(page, { tick: 0, agents: [{ id, place: "home-alder" }] });
-  await page.evaluate(() => window.world.graph.focus("home-alder"));
+  await frame(page, { tick: 0, agents: [{ id, place: "home-de-vries" }] });
+  await page.evaluate(() => window.world.graph.focus("home-de-vries"));
   const seat = page.locator('.city-resident[data-orbit-id="' + id + '"]');
   await seat.waitFor({ state: "visible" });
-  await page.evaluate(() => window.world.graph.focus("home-amber"));
-  await page.locator('.city-resident[data-orbit-id="' + must(design.people[2]).id + '"]').waitFor({ state: "attached" });
+  await page.evaluate(() => window.world.graph.focus("home-bakker"));
+  const bakkerResident = must(design.people.find((p) => p.id !== id && p.teamIds.includes("home-bakker")));
+  await page.locator('.city-resident[data-orbit-id="' + bakkerResident.id + '"]').waitFor({ state: "attached" });
   assert.equal(await seat.isVisible(), false);
   const unoccupied = await mesh(page);
-  await frame(page, { tick: 1, agents: [{ id, place: "home-amber" }] });
+  await frame(page, { tick: 1, agents: [{ id, place: "home-bakker" }] });
   await seat.waitFor({ state: "visible" });
   assert.notEqual(await mesh(page), unoccupied);
 });
@@ -236,7 +237,7 @@ test("buildings, summits and the graph draw live agents without a second viewer"
 
 test("a rainy city keeps its weather during orbit, resize, pause and return to the original view", options, async t => {
   const page = await open(t, { width: 1280, height: 800 });
-  await page.evaluate(() => window.mountWorld("canal-city"));
+  await page.evaluate(() => window.mountWorld("full-city"));
   const daylight = { minute: 1200, light: .13, phase: "dusk" };
   const base = { tick: 12, agents: [], daylight };
   await frame(page, base);
@@ -271,12 +272,17 @@ test("a rainy city keeps its weather during orbit, resize, pause and return to t
 });
 
 test("the camera follows a real commute from indoors onto a bus, and can follow the bus or car separately", options, async t => {
-  const [{ openPlaceFinder }, { canalMetropolis }, { projectFiles }, { engineModule }] = await Promise.all([
+  const [{ openPlaceFinder }, { amsterdamGrid }, { projectFiles }, { engineModule }] = await Promise.all([
     import("../../../scripts/place-finder-driver.ts"), import("../../simulation/catalog/index.ts"), import("../../simulation/export/index.ts"), import("../../simulation/live/index.ts"),
   ]);
   const { createSession, sessionInput } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
-  const design = canalMetropolis(3), session = createSession(sessionInput(projectFiles(design)));
-  const day = Array.from({ length: 18 }, () => session.step().frame);
+  const design = amsterdamGrid(3, { layout: "metropolis" });
+  const driverPerson = design.people[0], busPerson = design.people.find((p) => p.teamIds[0] === "home-bakker");
+  for (const [p, mode] of [[driverPerson, "Car"], [busPerson, "Bus"]] as const) {
+    for (const t of p?.trips ?? []) if (t.id === "out" || t.id === "back") { t.mode = mode; if (t.id === "out") t.departure = "07:30"; }
+  }
+  const session = createSession(sessionInput(projectFiles(design)));
+  const day = Array.from({ length: 120 }, () => session.step().frame);
   const first = must(day[0]);
   const trip = must(day.find(f => f.agents.some(a => a.stage === "riding" && a.mode === "bus")));
   const rider = must(trip.agents.find(a => a.stage === "riding" && a.mode === "bus"));
@@ -285,7 +291,7 @@ test("the camera follows a real commute from indoors onto a bus, and can follow 
   const bus = must(trip.vehicles?.find(v => v.id === rider.vehicleId));
   const carAt = (f: LiveFrame, id: string): number[] => must(must(f.vehicles?.find(v => v.id === id)).at);
   const page = await open(t);
-  await page.evaluate(() => window.mountWorld("tracking-canal"));
+  await page.evaluate(() => window.mountWorld("tracking-city"));
   const pane = page.locator(".street-pane"), space = pane.locator(".orbit-space");
   const position = () => page.evaluate(() => window.world.ui.cityAnchor);
   const ground = (at: number[] | undefined): (number | undefined)[] => [at?.[0], at?.[2]];
@@ -310,7 +316,7 @@ test("the camera follows a real commute from indoors onto a bus, and can follow 
   assert.notDeepEqual(ground(sleeping), ground(awake), "the resident has moved to their mattress");
   assert.ok(await pane.getByRole("button", { name: "Inspect " + person.name, exact: true }).isVisible());
   await keep(page, "follow-agent-in-bed");
-  const neighbor = { ...night, agents: night.agents.map(a => a.id === person.id ? { ...a, place: "home-alder" } : a) };
+  const neighbor = { ...night, agents: night.agents.map(a => a.id === person.id ? { ...a, place: "home-de-vries" } : a) };
   await frame(page, neighbor);
   assert.notDeepEqual(ground(await position()), ground(sleeping), "a neighbor in the same building has a separate home");
   await frame(page, first);

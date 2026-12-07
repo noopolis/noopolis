@@ -3,8 +3,8 @@ import type { LiveFrame } from "../../simulation/live/index.ts";
 import { buildLiveStateSnapshot } from "./live-snapshot.ts";
 
 const project = {
-  id: "canal-ward",
-  name: "Canal Ward",
+  id: "amsterdam-jordaan",
+  name: "Jordaan, Amsterdam",
   people: [
     { id: "p-anna", name: "Anna" },
     { id: "p-bram", name: "Bram" },
@@ -64,7 +64,7 @@ describe("buildLiveStateSnapshot", () => {
 
     const parsed = JSON.parse(JSON.stringify(snapshot)) as typeof snapshot;
 
-    expect(parsed.project).toEqual({ id: "canal-ward", name: "Canal Ward" });
+    expect(parsed.project).toEqual({ id: "amsterdam-jordaan", name: "Jordaan, Amsterdam" });
     expect(parsed.clock).toEqual({ tick: 42, time: "08:15", speed: 2, running: true });
     expect(parsed.focus).toEqual({ following: "bus-1", selected: "p-anna" });
 

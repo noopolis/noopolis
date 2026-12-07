@@ -8,7 +8,7 @@ import type { TestContext } from "vitest";
 import type { Page } from "playwright-core";
 import { parse, stringify } from "yaml";
 import type { PublicTransport, Society } from "@noopolis/model";
-import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
@@ -41,8 +41,8 @@ const options = (mode?: string): PublicTransport => mode === "bus" ? { buses:{co
 const close = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.slice(0,3).map((v,i) => v-(b[i] ?? NaN))) < .001;
 
 function fixture(mode?: string) {
-  const project = canalMetropolis(2), home = need(project.teams.find(t => t.id === "home-alder")).name;
-  const office = need(project.teams.find(t => t.id === "lockside-works")).name;
+  const project = amsterdamGrid(2, { layout: "metropolis" }), home = need(project.teams.find(t => t.id === "home-de-vries")).name;
+  const office = need(project.teams.find(t => t.id === "zeedijk-press")).name;
   project.liveSession = { ...project.liveSession, publicTransport:options(mode), startMinute:479.5, ticks:48, weather:false, daylight:false };
   for (const actor of project.people) actor.trips = [];
   need(project.people[0]).trips = [{ id:"to-work", from:home, to:office, departure:"08:00", minutes:30, mode:mode || "bus", channels:[] }];
@@ -77,7 +77,7 @@ test("stations, tracks and waiting riders occupy the actual signed terminal, inc
     assert.ok(pose.onboard && close(need(pose.at),need(bodies[index]).at));
     assert.equal(pose.mode,mode);
     const waiting=streetPose({...agent,stage:"waiting",moving:true},locate,router,rider);
-    const board=need(router.transitJourney(mode,"home-alder","lockside-works",{line:agent.service,board:agent.board,alight:agent.alight})).board;
+    const board=need(router.transitJourney(mode,"home-de-vries","zeedijk-press",{line:agent.service,board:agent.board,alight:agent.alight})).board;
     assert.ok(close(need(waiting.at),board.walk));
     assert.equal(waiting.surface,mode==="bus" ? "bus-stop" : "platform");
     delete need(project.liveSession).publicTransport;
@@ -175,7 +175,7 @@ test("at a focused station the physical service can be inspected at rest, depart
       const distant=need(frames.find(f=>f.vehicles?.some(v=>v.id===body.id && !close(v.at,body.at))));
       const away=await page.evaluate<number,[Frame,Frame]>(([a,b])=>window.street.changed(a,b),[first,distant]);
       assert.ok(away>90,kind+" changes the actual city pixels when it departs");
-      const returned=need(frames.find(f=>f.vehicles?.some(v=>v.id===body.id && v.lap && Number.isFinite(v.layoverUntil))));
+      const returned=need(frames.find(f=>f.vehicles?.some(v=>v.id===body.id && v.lap && Number.isFinite(v.layoverUntil) && !v.passengers.length)));
       const quiet=(f: Frame): Frame=>({...f,agents:[],weather:null,daylight:null});
       const held=await page.evaluate<number,[Frame,Frame]>(([a,b])=>window.street.changed(a,b),[quiet(first),quiet(returned)]);
       assert.equal(held,0,"An empty terminal at the same recorded layover restores its exact pixels");
@@ -186,19 +186,24 @@ test("at a focused station the physical service can be inspected at rest, depart
   }
 });
 
-test("finding the train station in Canal Metropolis brings its waiting riders into view", {
+test("finding the train station in Amsterdam Metropolis brings its waiting riders into view", {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 45000,
 }, async t => {
-  const project = canalMetropolis(50);
-  // Four riders from the recorded 08:25 morning at the Lockside terminal.
-  // A fixed frame keeps a change to the timetable independent of the camera.
-  const riders: [string, string, string, number][] = [
-    ["coil-010", "home-arbor", "lockside-school", 2], ["flux-167", "home-opal", "lockside-works", 2],
-    ["luma-005", "home-amber", "lockside-school", 8], ["luma-018", "home-ash", "lockside-school", 8],
-  ];
-  const crowd = { tick: 13, agents: riders.map(([id, from, to, departedAt]) => ({ id, from, to, departedAt, stage: "waiting", stageProgress: 0,
-    mode: "train", service: "rail-line/canal-metropolis", board: "rail/0/-0.26", alight: "rail/0/0.26",
-    progress: 1 / 3, at: [-7.28, .169, 12.02, 1.5707963268] })) };
+  const project = amsterdamGrid(20, { layout: "metropolis" });
+  const city = metropolisScene(project);
+  const railLine = need(city.streetRouter?.railLines[0]);
+  const [boardStop, alightStop] = railLine.stops;
+  const board = need(boardStop), alight = need(alightStop);
+  const riders = project.people.slice(0, 4).map((p, i) => {
+    const spot = need(city.streetRouter?.waitingPlace("train", board, i));
+    return {
+      id: p.id, from: need(p.teamIds[0]), to: need(p.teamIds[1]), departedAt: 2 + i,
+      stage: "waiting", stageProgress: 0, mode: "train", service: railLine.id,
+      board: board.id, alight: alight.id, progress: 1 / 3,
+      at: [spot.at[0], spot.at[1], spot.at[2], Math.PI / 2],
+    };
+  });
+  const crowd = { tick: 13, agents: riders };
   const open = await transitBrowser(t);
   for (const mobile of [false, true]) {
     const page = await open(mobile);

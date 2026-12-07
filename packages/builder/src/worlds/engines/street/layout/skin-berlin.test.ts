@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { dressedArchitecture, emptySociety, registrySkinCatalog, rendererRegistry, setSkin, teamFields } from "@noopolis/model";
 import registryIndex from "../../../../../../registry/registry.json" with { type: "json" };
-import { canalWard } from "../../../../simulation/catalog/canal-ward.ts";
+import { berlinGrid } from "../../../../simulation/catalog/index.ts";
 import { neighborhoodScene } from "./street-models.ts";
 import { streetSceneModel } from "./street-paths-context.ts";
 import type { StreetDressing } from "./street-dressing.ts";
@@ -47,7 +47,7 @@ test("berlin skin resolves cleanly in rendererRegistry and registrySkinCatalog",
 });
 
 test("berlin skin paints Altbau cornices, mansard roofs, striped awnings and BVG accents without altering layout bounds or default city", () => {
-  const project = canalWard();
+  const project = berlinGrid(20, { layout: "city" });
   const baseScene = neighborhoodScene(project, false, false, plainDressing);
   const berlinScene = neighborhoodScene(project, false, false, berlinDressing);
 

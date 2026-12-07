@@ -71,7 +71,7 @@ test("the resolved table lists each present class's fitting modes, timed cells w
 });
 
 test("a navigation graph names its classes in its walk sections; any other section is a road", () => {
-  const links = [[0, 1, "walk/canal-ward/alley/1,2/3,4"], [1, 2, "walk/sidewalk/0,0/1,1"], [2, 3, "street/1/2"], [3, 4]];
+  const links = [[0, 1, "walk/jordaan/alley/1,2/3,4"], [1, 2, "walk/sidewalk/0,0/1,1"], [2, 3, "street/1/2"], [3, 4]];
   assert.deepEqual(navigationCorridorClasses({ links }), ["alley", "sidewalk", "road"]);
   assert.deepEqual(navigationCorridorClasses(undefined), []);
 });

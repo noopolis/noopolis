@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Person, Society } from "@noopolis/model";
-import { canalMetropolis, blankProject, registryWorld } from "../catalog/index.ts";
+import { amsterdamGrid, blankProject, registryWorld } from "../catalog/index.ts";
 import { sessionInput, type SimSample } from "../live/index.ts";
 import { projectFiles } from "../export/index.ts";
 import { expandStreetLayoutForBuses, sizeWorldDraft } from "./world-builder.ts";
@@ -14,10 +14,10 @@ const { createSession } = await loadEngine();
 // The modes a person may take between their first two memberships.
 const tripModes = (project: Society, person: Person) => createWorldTripModes(project)(at(person.teamIds, 0), at(person.teamIds, 1), person.id);
 function smallCity(): Society {
-  const project = canalMetropolis(2), actors = project.people.slice(0, 3);
+  const project = amsterdamGrid(2, { layout: "metropolis" }), actors = project.people.slice(0, 3);
   for (const person of project.people) person.trips = [];
-  for (const [i, person] of actors.entries()) person.trips = [{ id: "work", from: "home-alder", to: "lockside-works",
-    departure: "08:00", minutes: 30, mode: at(["Bus", "Train", "Car"], i), channels: ["Town news"] }];
+  for (const [i, person] of actors.entries()) person.trips = [{ id: "work", from: "home-de-vries", to: "warmoesstraat-care",
+    departure: "07:00", minutes: 30, mode: at(["Bus", "Train", "Car"], i), channels: ["Town news"] }];
   return project;
 }
 
@@ -45,7 +45,7 @@ test("composed travel settings create real paths, bays, transit vehicles and sta
   assert.ok(Object.values(must(drive.clearance)).some(car => car.body && must(world.bodies)[car.body] && car.access.via.length && car.exit.via.length));
   const run = createSession(input), frames: SimSample[] = [];
   for (let i = 0; i < 40; i++) frames.push(run.step().sample);
-  assert.ok(next.people.slice(0, 3).every(person => must(at(frames, -1).occupancy["lockside-works"]).includes(person.id)));
+  assert.ok(next.people.slice(0, 3).every(person => must(at(frames, -1).occupancy["warmoesstraat-care"]).includes(person.id)));
   assert.deepEqual(new Set(frames.flatMap(sample => sample.transit.filter(t => t.stage === "riding").map(t => t.mode))), new Set(["bus", "tram"]));
   const walking = applyWorldTransport(next, { modes: ["walk"], buses: { enabled: false }, rail: { mode: null } });
   assert.deepEqual(tripsOf(at(walking.people, 2))[0], { ...tripsOf(at(project.people, 2))[0], mode: "Walk" });
@@ -65,7 +65,7 @@ test("the historical period, actual waterways, and connected parking determine w
   assert.equal(find(read.modes, m => m.id === "boat").available, true);
   assert.deepEqual(tripModes(rome, traveler), ["Walk", "Horse", "Cart", "Boat"]);
   assert.throws(() => applyWorldTransport(rome, { buses: { enabled: true } }), /contemporary/);
-  const port: Society = canalMetropolis(9); port.behavior = "behavior/historical-rome"; delete must(port.liveSession).publicTransport;
+  const port: Society = amsterdamGrid(9, { layout: "metropolis" }); port.behavior = "behavior/historical-rome"; delete must(port.liveSession).publicTransport;
   const rider = at(port.people, 0), options = tripModes(port, rider);
   assert.ok(options.includes("Boat"));
   port.cityLandscape = "park";
@@ -103,12 +103,12 @@ test("applying a historical world's travel choices maps a bicycle to a horse and
   const run = createSession(input);
   let sample: SimSample | undefined;
   for (let i = 0; i < 40; i++) sample = run.step().sample;
-  const arrived = must(must(sample).occupancy["lockside-works"]);
+  const arrived = must(must(sample).occupancy["warmoesstraat-care"]);
   assert.ok(converted.people.slice(0, 4).every(p => arrived.includes(p.id)));
 });
 
 test("expanding the street layout increases bus bay capacity cleanly", () => {
-  const project = canalMetropolis(4);
+  const project = amsterdamGrid(4, { layout: "metropolis" });
   const info = populationInfo(project);
   const before = readWorldTransport(project, { capacity: true });
   assert.equal(before.buses.max, 2);

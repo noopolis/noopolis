@@ -10,7 +10,7 @@ import { readAgentSettings } from "../../workbench/shared/index.ts";
 import { designFiles } from "./io.ts";
 import { validateSociety } from "@noopolis/model";
 import type { ProjectFiles, Society } from "@noopolis/model";
-import { projectFromTemplate, projectTemplates, templateType, wardAssembly } from "../catalog/index.ts";
+import { amsterdamAssembly, projectFromTemplate, projectTemplates, templateType } from "../catalog/index.ts";
 
 const exec = promisify(execFile);
 
@@ -35,8 +35,23 @@ function text(files: Readonly<ProjectFiles>, name: string): string {
 }
 const manifest = (files: Readonly<ProjectFiles>, name: string): Manifest => parse(text(files, name)) as Manifest;
 
-test("the assembly is one editable organization with 200 agents and five native team sources", () => {
-  const preset = must(projectTemplates({ societies: [], favourites: [] }).find((p) => p.id === "preset-ward-assembly"));
+// Expands the five Amsterdam district panels past Spawnfile's 128-agent single-project limit so multi-unit splitting is exercised.
+function largeAssembly(): Society {
+  const base = amsterdamAssembly();
+  const people: Society["people"] = [];
+  for (const panel of base.teams.slice(1)) {
+    const members = base.people.filter((p) => p.teamIds.includes(panel.id));
+    for (let copy = 0; copy < 3; copy++) {
+      for (const member of members) {
+        people.push(copy === 0 ? structuredClone(member) : { ...structuredClone(member), id: `${member.id}-${copy + 1}`, name: `${member.name} ${copy + 1}` });
+      }
+    }
+  }
+  return { ...base, people, relations: [] };
+}
+
+test("the assembly is one editable organization with 63 Amsterdam speakers and splits cleanly past the 128-agent limit", () => {
+  const preset = must(projectTemplates({ societies: [], favourites: [] }).find((p) => p.id === "preset-amsterdam-assembly"));
   assert.equal(templateType(preset), "organization");
   const project = projectFromTemplate(preset);
   const edit = new FormData();
@@ -47,29 +62,34 @@ test("the assembly is one editable organization with 200 agents and five native 
   validateSociety(project);
   const files = designFiles(project);
   const { units } = JSON.parse(text(files, "rehearsal.json")) as Rehearsal;
-  assert.deepEqual(units.map((u) => u.speakers.length), [40, 40, 40, 40, 40]);
-  assert.equal(new Set(units.flatMap((u) => u.speakers)).size, 200);
+  assert.equal(units.length, 1);
+  assert.equal(new Set(units.flatMap((u) => u.speakers)).size, project.people.length);
   const root = manifest(files, "Spawnfile");
   assert.equal(root.adapters["scripted-voice"], "./harness/adapter.mjs");
-  for (const { source, speakers } of units) {
-    const team = manifest(files, source + "/Spawnfile");
-    assert.ok(root.members.some((m) => m.ref === "./" + source && m.id === team.name));
-    assert.deepEqual(team.members.map((m) => m.id).sort(), speakers);
-  }
-  const voice = parse(text(files, "agents/relay-001/Spawnfile")) as { runtime: { options: { lines: string[] } } };
+  const voice = parse(text(files, "agents/" + speaker.id + "/Spawnfile")) as { runtime: { options: { lines: string[] } } };
   assert.deepEqual(voice.runtime.options.lines, ["I checked the sign.", "Please move it to the crossing."]);
   assert.notDeepEqual(voice.runtime, preset.people[0]?.runtime);
   assert.deepEqual((JSON.parse(text(files, "noopolis.json")) as { society: unknown }).society, project);
+
+  const largeFiles = designFiles(largeAssembly());
+  const large = JSON.parse(text(largeFiles, "rehearsal.json")) as Rehearsal;
+  assert.equal(large.units.length, 5);
+  const largeRoot = manifest(largeFiles, "Spawnfile");
+  for (const { source, speakers } of large.units) {
+    const team = manifest(largeFiles, source + "/Spawnfile");
+    assert.ok(largeRoot.members.some((m) => m.ref === "./" + source && m.id === team.name));
+    assert.deepEqual(team.members.map((m) => m.id).sort(), speakers);
+  }
 });
 
 test("a shared speaker has one script and mixed runtime exports retain the adapter", () => {
-  const project = wardAssembly();
+  const project = largeAssembly();
   const agent = must(project.people[0]);
-  agent.teamIds.push("foundry");
+  agent.teamIds.push("plantage");
   const files = designFiles(project);
   const units = (JSON.parse(text(files, "rehearsal.json")) as Rehearsal).units;
   assert.equal(units.filter((u) => u.speakers.includes(agent.id)).length, 2);
-  assert.equal(new Set(units.flatMap((u) => u.speakers)).size, 200);
+  assert.equal(new Set(units.flatMap((u) => u.speakers)).size, project.people.length);
   agent.runtime = "picoclaw";
   const mixed = designFiles(project);
   assert.ok(mixed["harness/adapter.mjs"]);
@@ -78,18 +98,18 @@ test("a shared speaker has one script and mixed runtime exports retain the adapt
 });
 
 test("speaking lines preserve literal text and invalid scripts fail in the editor and runtime", async () => {
-  const files = designFiles(wardAssembly(1));
+  const files = designFiles(amsterdamAssembly(1));
   for (const name of ["adapter.mjs", "voice.mjs", "rehearse.mjs"])
     assert.equal(files[name === "rehearse.mjs" ? name : "harness/" + name],
       await readFile(new URL("../../../../noopolis/exports/" + name, import.meta.url), "utf8"));
   // Run the harness the export ships, not the CLI's source copy.
   const { checkLines, speak } = await import("data:text/javascript," + encodeURIComponent(text(files, "harness/voice.mjs"))) as
     { checkLines(lines: unknown): void; speak(script: { speaker: string; lines: string[] }): unknown };
-  const script = { speaker: "echo-002", lines: ['Say "hello" & read `date` literally.'] };
+  const script = { speaker: "anneke-de-vries", lines: ['Say "hello" & read `date` literally.'] };
   assert.deepEqual(speak(script), [{ round: 1, speaker: script.speaker, text: script.lines[0] }]);
   for (const lines of [undefined, [], [null], [" "], ["two\nlines"]]) {
     assert.throws(() => checkLines(lines));
-    const project = wardAssembly(1);
+    const project = amsterdamAssembly(1);
     Object.assign(voiceOf(project), { lines });
     assert.throws(() => validateSociety(project));
   }
@@ -97,9 +117,10 @@ test("speaking lines preserve literal text and invalid scripts fail in the edito
 
 test("the public CLI compiles and executes edited lines and a failed rebuild keeps the previous cast",
   { skip: !process.env.SPAWNFILE_BIN, timeout: 90_000 }, async (t) => {
-    const dir = await mkdtemp(path.join(tmpdir(), "ward-rehearsal-"));
+    const dir = await mkdtemp(path.join(tmpdir(), "amsterdam-rehearsal-"));
     t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
-    const project = wardAssembly(1);
+    const project = amsterdamAssembly(1);
+    project.people = project.people.slice(0, 2);
     const edited = "The Saturday sign needs a larger arrow.";
     voiceOf(project).lines = [edited];
     for (const [name, body] of Object.entries(designFiles(project))) {
@@ -109,6 +130,7 @@ test("the public CLI compiles and executes edited lines and a failed rebuild kee
     }
     // Exercise overlapping native projects without launching a large cast.
     const agent = must(project.people[0]).id;
+    const second = must(project.people[1]).id;
     const units = [{ source: ".", speakers: project.people.map((p) => p.id) },
       { source: "agents/" + agent, speakers: [agent] }];
     await writeFile(path.join(dir, "rehearsal.json"), JSON.stringify({ units }));
@@ -116,12 +138,12 @@ test("the public CLI compiles and executes edited lines and a failed rebuild kee
     await invoke("compile");
     const { stdout } = await invoke("run");
     const rows = stdout.trimEnd().split("\n").map((row) => JSON.parse(row) as { round: number; speaker: string; text: string });
-    assert.deepEqual(rows.map((r) => [r.round, r.speaker]), [[1, "echo-002"], [1, agent], [2, "echo-002"]]);
+    assert.deepEqual(rows.map((r) => [r.round, r.speaker]), [[1, second], [1, agent], [2, second]]);
     assert.equal(rows[1]?.text, edited);
     const pointer = path.join(dir, ".rehearsal", "current");
     const build = await readFile(pointer, "utf8");
     const compiled = path.join(dir, ".rehearsal", build, "1", "runtimes", "scripted-voice", "agents", agent);
-    assert.match(await readFile(path.join(compiled, "workspace", "AGENTS.md"), "utf8"), /Relay-001/u);
+    assert.match(await readFile(path.join(compiled, "workspace", "AGENTS.md"), "utf8"), new RegExp(must(project.people[0]).name, "u"));
     await writeFile(path.join(dir, "agents", agent, "Spawnfile"), "invalid source\n");
     await assert.rejects(invoke("compile"));
     assert.equal(await readFile(pointer, "utf8"), build);

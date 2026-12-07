@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { applyBlueprint, resolvedArtSet, resolvedLayout, resolvedSkin, sceneLayout, validateSociety, type Society } from "@noopolis/model";
-import { canalWard } from "../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../simulation/catalog/index.ts";
 import { applyWorldEdit, saveGroup, type TeamEdit, type WorldEdit } from "./world-edit.ts";
 
 const ids = (s: Society): string[][] =>
@@ -10,9 +10,9 @@ const custom = (edit: Partial<WorldEdit>): WorldEdit => ({ blueprint: "", layout
 const group = (id: string, parentId: string | null): TeamEdit =>
   ({ id, name: id, description: "", parentId, color: "blue", mode: "swarm", dynamics: "", leadId: null });
 
-test("applying Amsterdam to Canal Ward 6 and Canal Ward 50 sets layout and skin together and keeps every resident and place", () => {
-  for (const households of [6, 50]) {
-    const s = canalWard(households);
+test("applying Amsterdam to small and full grid cities sets layout and skin together and keeps every resident and place", () => {
+  for (const households of [6, 20]) {
+    const s = amsterdamGrid(households);
     s.behavior = "behavior/modern-city";
     const before = ids(s), people = structuredClone(s.people);
     applyBlueprint(s, s, "amsterdam");
@@ -25,7 +25,7 @@ test("applying Amsterdam to Canal Ward 6 and Canal Ward 50 sets layout and skin 
 });
 
 test("the world fields edit one axis at a time: City skin on the Amsterdam layout keeps modern art", () => {
-  const s = canalWard(6);
+  const s = amsterdamGrid(6);
   applyWorldEdit(s, s, custom({ blueprint: "amsterdam" }));
   applyWorldEdit(s, s, custom({ layout: "amsterdam", skin: "city" }));
   assert.deepEqual([sceneLayout(s), resolvedSkin(s), resolvedArtSet(s)], ["amsterdam", "city", "modern"]);
@@ -37,17 +37,18 @@ test("the world fields edit one axis at a time: City skin on the Amsterdam layou
 });
 
 test("a new group keeps the layout chosen in its form", () => {
-  const s = canalWard(2);
+  const s = amsterdamGrid(2);
   const created = saveGroup(s, group("quay", null), null, custom({ layout: "amsterdam", skin: "berlin" }));
   assert.equal(s.teams.at(-1), created);
   assert.deepEqual([created.worldLayout, created.sceneRenderer, resolvedLayout(s, created), resolvedArtSet(s, created)],
     ["amsterdam", "berlin", "amsterdam", "berlin"]);
-  const preset = saveGroup(s, group("ward-6", null), null, custom({ blueprint: "amsterdam" }));
+  const preset = saveGroup(s, group("quarter-6", null), null, custom({ blueprint: "amsterdam" }));
   assert.deepEqual([preset.worldLayout, preset.sceneRenderer, preset.blueprint], ["amsterdam", "amsterdam", "amsterdam"]);
 });
 
 test("clearing a district override in the form clears it, and clearing the group's own layout does too", () => {
-  const s = canalWard(2);
+  const s = amsterdamGrid(2);
+  delete s.districts;
   const district = saveGroup(s, { ...group("north", null), mapSymbol: "district" }, null,
     custom({ layout: "amsterdam", district: { layout: "metropolis", skin: "tokyo", behavior: "behavior/historical-rome" } }));
   assert.deepEqual(s.districts, [{ id: "north", layout: "metropolis", skin: "tokyo", behavior: "behavior/historical-rome" }]);
@@ -60,7 +61,7 @@ test("clearing a district override in the form clears it, and clearing the group
 });
 
 test("the society form lays a real-city world onto one of its areas, or back onto the whole map, and keeps a drawn one", () => {
-  const s = canalWard(6);
+  const s = amsterdamGrid(6);
   applyWorldEdit(s, s, custom({ blueprint: "amsterdam", mapArea: "jordaan" }));
   assert.deepEqual(s.mapArea, { area: "jordaan" });
   validateSociety(s);

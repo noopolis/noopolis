@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis, canalWard, registryWorld } from "../../../simulation/catalog/index.ts";
+import { amsterdamGrid, registryWorld } from "../../../simulation/catalog/index.ts";
 import { floorInWorld } from "./city-floors.ts";
 import { anchorsOnly, materialRgb } from "../three/city-mesh.ts";
 import { detailedRobotParts } from "../three/robot-body.ts";
@@ -87,11 +87,15 @@ function verifyBeds(building: CutawayPlace, index: number, people: { id: string 
 }
 
 test("adult, shared and child berths match actual pillows, including in stacked apartments", () => {
-  const project = canalWard(2);
+  const project = amsterdamGrid(2);
+  // Keep home-bakker partnered (shared bed) and home-de-vries unpartnered (individual beds) to cover both cases.
+  project.relations = project.relations.filter(
+    r => !(r.type === "Is partnered with" && (r.from === "pieter-de-vries" || r.to === "pieter-de-vries")),
+  );
   for (const scene of [neighborhoodScene(project, false, false), metropolisScene(project, false, false)]) {
-    const [alder, amber] = ["home-alder", "home-amber"].map(id => homeOf(scene, id)) as [Home, Home];
-    const homes = [alder, amber];
-    if (alder.building === amber.building) assert.notEqual(alder.floor, amber.floor);
+    const [deVries, bakker] = ["home-de-vries", "home-bakker"].map(id => homeOf(scene, id)) as [Home, Home];
+    const homes = [deVries, bakker];
+    if (deVries.building === bakker.building) assert.notEqual(deVries.floor, bakker.floor);
     for (const home of homes) {
       const { floor, onBed } = verifyBeds(home.building, home.floor, home.members);
       for (const child of home.members.filter(p => p.householdRole === "child")) {
@@ -99,9 +103,9 @@ test("adult, shared and child berths match actual pillows, including in stacked 
         assert.ok(bed && bed.scale <= floor.sy * .77);
       }
       const sharing = [...onBed.values()].filter(berths => berths.length === 2);
-      assert.equal(sharing.length, home.id === "home-amber" ? 1 : 0);
+      assert.equal(sharing.length, home.id === "home-bakker" ? 1 : 0);
     }
-    const office = homeOf(scene, "lockside-works");
+    const office = homeOf(scene, "zeedijk-press");
     assert.deepEqual(floorInWorld(office.building, office.floor, anchorsOnly).beds, []);
   }
 });
@@ -128,10 +132,10 @@ test("Ostia keeps its workers downstairs by day and its own beds upstairs, inclu
 });
 
 test("an occupied bedside leaves the apartment stair and every bedroom doorway clear", () => {
-  const project = canalMetropolis(50), context = streetContext(project)();
+  const project = amsterdamGrid(20, { layout: "metropolis" }), context = streetContext(project)();
   if (!context) throw new Error("No street scene");
   const { city, locate } = context;
-  for (const name of ["home-iris", "home-brook"]) {
+  for (const name of ["home-bakker", "home-van-dijk"]) {
     const building: { unitSites: readonly { id: string; members: readonly Person[] }[] } | undefined = city.places.get(name)?.building;
     if (!building) throw new Error("No place " + name);
     const resident = new Map(building.unitSites.flatMap(site => site.members.map((p): [string, Placed] => [p.id, placed(locate(site.id, p.id))])));
