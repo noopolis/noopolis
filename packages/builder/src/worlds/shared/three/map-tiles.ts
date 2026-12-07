@@ -64,6 +64,8 @@ export interface TileSource {
   readonly width: number;
   readonly depth: number;
   readonly levels: readonly TileLevel[];
+  // Floats per ground vertex (7 on flat maps, 10 with per-vertex normals on DEM terrain maps).
+  readonly groundFloats?: number;
   // One step of the work every tile needs (indexing the map), true once there is none left. Steps run in the
   // frame's time slice before any tile is built.
   prepare?(): boolean;
@@ -77,6 +79,7 @@ export class MapTile {
   readonly flats: number;
   readonly facades: number;
   readonly ground: number;
+  readonly groundFloats: number;
   // Where each ground layer starts, in vertices, then where the last ends.
   readonly layers: readonly number[];
   readonly spans: ReadonlyMap<number, TileSpan> | null;
@@ -87,6 +90,7 @@ export class MapTile {
     this.data = data;
     this.flats = data.flats.length / 6;
     this.facades = (data.facades?.length ?? 0) / facadeFloats;
+    this.groundFloats = groundFloats;
     this.ground = (data.ground?.length ?? 0) / groundFloats;
     this.layers = this.ground ? data.layers ?? [0, this.ground] : [];
     this.spans = data.spans?.size ? data.spans : null;
@@ -232,7 +236,7 @@ export class MapTiles {
       }
       const level = Math.floor(key / LEVEL), place = key % LEVEL, { columns } = this.grids[level]!;
       const column = place % columns, row = Math.floor(place / columns);
-      const began = this.now(), tile = new MapTile(level, column, row, this.source.levels[level]!.build(column, row));
+      const began = this.now(), tile = new MapTile(level, column, row, this.source.levels[level]!.build(column, row), 10, this.source.groundFloats ?? 7);
       this.worst = Math.max(this.worst, this.now() - began);
       this.builds++;
       made++;

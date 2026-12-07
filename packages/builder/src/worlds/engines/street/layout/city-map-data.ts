@@ -10,7 +10,8 @@ import type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
 import { settleBuildings } from "./city-map-settle.ts";
 import { applySettled, type CityMapFiles, type SettledMap } from "./city-map-settled.ts";
 import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import { createTerrainField } from "./city-map-terrain.ts";
+import { findCityById } from "./city-registry.ts";
+import { createTerrainField, type TerrainPlateauSpec } from "./city-map-terrain.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
@@ -44,6 +45,8 @@ export interface CityMap {
   hasTerrain: boolean;
   maxGroundOffset: number;
   groundOffset(x: number, z: number): number;
+  groundNormal(x: number, z: number): readonly [number, number, number];
+  terrainPlateaus: readonly TerrainPlateauSpec[];
 }
 
 // Loads a city's map, then decodes it a few milliseconds a task, so none is a long task and laying out finds it
@@ -247,7 +250,17 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
   yield;
   const runs = decodeRuns;
   const bounds: MapBox = [file.bounds[0] ?? 0, file.bounds[1] ?? 0, file.bounds[2] ?? 0, file.bounds[3] ?? 0];
-  const terrain = createTerrainField(bounds, file.terrain);
+  const cityMeta = findCityById(id);
+  const plateaus: TerrainPlateauSpec[] = (cityMeta?.definition.terrain?.plateaus ?? []).map((p) => {
+    const ring = p.ring.map((ll) => cityMeta!.projection.point(ll));
+    return {
+      ring,
+      box: boxOf(ring),
+      elevation: p.elevationM / CITY_UNIT,
+      cliffWidth: (p.cliffWidthM ?? 6) / CITY_UNIT,
+    };
+  });
+  const terrain = createTerrainField(bounds, file.terrain, plateaus);
   const map = {
     city: id,
     attribution: file.attribution,
@@ -270,6 +283,8 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
     hasTerrain: { value: terrain.hasTerrain, enumerable: false },
     maxGroundOffset: { value: terrain.maxOffset, enumerable: false },
     groundOffset: { value: terrain.offsetAt, enumerable: false },
+    groundNormal: { value: terrain.normalAt, enumerable: false },
+    terrainPlateaus: { value: terrain.plateaus, enumerable: false },
   });
   return map as CityMap;
 }

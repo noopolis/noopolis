@@ -25,6 +25,7 @@ const PARK = new Set(["grass", "garden", "trees", "flowerbed", "pitch", "playgro
 /** What a ground tile draws, by index into the map. */
 export interface GroundParts {
   outline: boolean;
+  terrainBox?: readonly [number, number, number, number];
   water: readonly number[];
   cover: readonly number[];
   ways: readonly number[];
@@ -134,8 +135,11 @@ function pits(sink: GroundSink, map: CityMap, which: readonly number[], coverAt:
 
 /** The ground of one tile. */
 export function drawGround(map: CityMap, detail: DetailIndex, parts: GroundParts, coverAt: CoverAt): { ground: Float32Array; layers: number[] } {
-  const sink = new GroundSink(LAYERS), palette = groundPalette(map.city), elev = cityRailElevation(map);
-  if (parts.outline) {
+  const sink = new GroundSink(LAYERS, 1 << 14, map.hasTerrain ? map.groundNormal : undefined);
+  const palette = groundPalette(map.city), elev = cityRailElevation(map);
+  if (parts.terrainBox) {
+    drawTerrainLand(sink, Layer.land, map, parts.terrainBox, palette.land);
+  } else if (parts.outline) {
     if (map.hasTerrain) drawTerrainLand(sink, Layer.land, map, map.bounds, palette.land);
     else sink.polygon(Layer.land, [map.outline], GROUND_Y, palette.land.color, surfaceOf(palette.land.surface));
   }

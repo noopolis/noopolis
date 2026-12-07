@@ -11,6 +11,8 @@ import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 
 export const groundFloats = 7;
 export const groundLayout = [["position", 3], ["color", 3], ["surface", 1]] as const;
+export const terrainGroundFloats = 10;
+export const terrainGroundLayout = [["position", 3], ["color", 3], ["surface", 1], ["normal", 3]] as const;
 
 // What a surface is made of. The order is the shader's.
 export const Surface = {
@@ -25,14 +27,14 @@ export function surfaceOf(surface: SurfaceId, angle = 0): number {
   return surface + Math.min(0.999, turn);
 }
 
-export const groundVertexShader = `precision highp float;
+const buildGroundVertex = (withNormals: boolean): string => `precision highp float;
 in vec3 position;
 in vec3 color;
-in float surface;
+in float surface;${withNormals ? "\nin vec3 normal;" : ""}
 uniform mat4 projectionMatrix;
 uniform mat4 modelMatrix;
 out vec3 albedo;
-out vec3 world;
+out vec3 world;${withNormals ? "\nout vec3 vNormal;" : ""}
 flat out float code;
 flat out vec2 grain;
 ${skyVertexChunk(true)}
@@ -42,17 +44,20 @@ void main(){
   float angle=fract(surface)*3.14159265;
   grain=vec2(cos(angle),sin(angle));
   albedo=color;
-  world=position;
+  world=position;${withNormals ? "\n  vNormal=normal;" : ""}
   skyVertex(position);
   sunVertex(position);
   gl_Position=projectionMatrix*modelMatrix*vec4(position,1.);
 }`;
 
+export const groundVertexShader = buildGroundVertex(false);
+export const groundTerrainVertexShader = buildGroundVertex(true);
+
 // Sizes in units (2.4 m), drawn somewhat over life size so they read from the street view: clinker 40 x 20 cm,
 // sidewalk tiles 43 cm, setts 26 cm, kerb stones a metre.
-export const groundFragmentShader = `precision highp float;
+const buildGroundFragment = (withNormals: boolean): string => `precision highp float;
 in vec3 albedo;
-in vec3 world;
+in vec3 world;${withNormals ? "\nin vec3 vNormal;" : ""}
 flat in float code;
 flat in vec2 grain;
 uniform vec3 daylightGain;
@@ -204,9 +209,7 @@ void main(){
     c*=.85+.3*fine;
   }
   float shadowVis=1.;
-  vec3 rawN=cross(dFdx(world),dFdy(world));
-  float lenN=length(rawN);
-  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);
+${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal/lenN:vec3(0.,1.,0.);" : "  vec3 rawN=cross(dFdx(world),dFdy(world));\n  float lenN=length(rawN);\n  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);"}
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);
   vec2 lamp=lightAt(world);
   if(code>.5&&code<1.5){
@@ -220,3 +223,6 @@ void main(){
   lit+=c*lampLight(lamp)*nightGlow;
   fragColor=vec4(skyTint(lit),1.);
 }`;
+
+export const groundFragmentShader = buildGroundFragment(false);
+export const groundTerrainFragmentShader = buildGroundFragment(true);

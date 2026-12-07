@@ -17,6 +17,7 @@ import type { CityMap } from "../layout/city-map-data.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { mapBuildingIndex } from "../layout/city-map-visit.ts";
 import type { Backdrop } from "../../../shared/three/city-mesh.ts";
+import { terrainGroundFloats } from "../../../shared/three/ground-shader.ts";
 import type { TileData, TileSpan, TileSource } from "../../../shared/three/map-tiles.ts";
 import { drawBuildings, type BuildingOptions } from "./city-backdrop-buildings.ts";
 import { drawBlocks } from "./city-backdrop-blocks.ts";
@@ -48,6 +49,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const facadeMode = cityStreetscape(map.city)?.buildingDressing === "classical-masonry" ? 1 : 0;
   const tiles: TileSource = {
     left: index.left, near: index.near, width: index.width, depth: index.depth,
+    ...(map.hasTerrain && { groundFloats: terrainGroundFloats }),
     prepare: () => index.prepare(),
     levels: [
       {

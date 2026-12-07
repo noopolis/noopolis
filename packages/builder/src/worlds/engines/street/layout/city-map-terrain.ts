@@ -1,27 +1,87 @@
-// Optional bilinear DEM terrain heightfield for real-city maps (layout layer, no three.js).
+// Optional smooth DEM terrain heightfield for real-city maps (layout layer, no three.js).
+// Supports Catmull-Rom bicubic interpolation over the baked elevation grid, data-declared flat-topped
+// rock plateaus and steep cliffs (city.json `terrain.plateaus`), and smooth surface normals.
 // Flat cities omit `terrain` from map.json and use FLAT_TERRAIN (zero allocation, zero cost).
 import { decodeTerrain } from "./city-map-format.ts";
 import type { MapBox } from "./city-map-buildings.ts";
 import type { Point2 } from "./street-path-types.ts";
 
+export interface TerrainPlateauSpec {
+  readonly ring: readonly Point2[];
+  readonly box: MapBox;
+  readonly elevation: number;
+  readonly cliffWidth: number;
+}
+
 export interface TerrainField {
   readonly hasTerrain: boolean;
   readonly maxOffset: number;
+  readonly plateaus: readonly TerrainPlateauSpec[];
   offsetAt(x: number, z: number): number;
+  normalAt(x: number, z: number): readonly [number, number, number];
   ringRange(ring: readonly Point2[]): { min: number; max: number; mean: number };
 }
+
+const UP: readonly [number, number, number] = [0, 1, 0];
 
 export const FLAT_TERRAIN: TerrainField = {
   hasTerrain: false,
   maxOffset: 0,
+  plateaus: [],
   offsetAt: () => 0,
+  normalAt: () => UP,
   ringRange: () => ({ min: 0, max: 0, mean: 0 }),
 };
 
-/** Creates a fast O(1) bilinear terrain lookup over `bounds` [left, right, near, far] from encoded decimetres. */
+// Monotone-clamped Catmull-Rom 1D cubic interpolation so DEM grid cells blend smoothly without creases or overshoot.
+function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
+  const t2 = t * t, t3 = t2 * t;
+  const raw = 0.5 * (
+    (2 * p1)
+    + (-p0 + p2) * t
+    + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2
+    + (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+  );
+  const lo = Math.min(p1, p2), hi = Math.max(p1, p2);
+  return raw < lo ? lo : raw > hi ? hi : raw;
+}
+
+function pointInRing(x: number, z: number, ring: readonly Point2[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[i]!, [xj, zj] = ring[j]!;
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function distToRing(x: number, z: number, ring: readonly Point2[]): number {
+  let minD2 = Infinity;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, az] = ring[j]!, [bx, bz] = ring[i]!;
+    const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz;
+    const t = len2 > 1e-12 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2)) : 0;
+    const px = ax + dx * t - x, pz = az + dz * t - z;
+    const d2 = px * px + pz * pz;
+    if (d2 < minD2) minD2 = d2;
+  }
+  return Math.sqrt(minD2);
+}
+
+/** Signed distance to a closed polygon ring: <= 0 inside, > 0 outside. */
+export function signedDistanceToRing(x: number, z: number, ring: readonly Point2[]): number {
+  const d = distToRing(x, z, ring);
+  return pointInRing(x, z, ring) ? -d : d;
+}
+
+/**
+ * Creates a smooth terrain lookup over `bounds` [left, right, near, far] from encoded decimetres,
+ * optionally shaped by data-declared flat-topped rock plateaus and cliffs.
+ */
 export function createTerrainField(
   bounds: MapBox,
   terrain: { cols: number; rows: number; heights: readonly number[] } | undefined,
+  plateaus: readonly TerrainPlateauSpec[] = [],
 ): TerrainField {
   if (!terrain || terrain.cols < 2 || terrain.rows < 2 || terrain.heights.length < terrain.cols * terrain.rows) {
     return FLAT_TERRAIN;
@@ -32,20 +92,52 @@ export function createTerrainField(
   for (let i = 0; i < values.length; i++) {
     if (values[i]! > maxOffset) maxOffset = values[i]!;
   }
+  for (const p of plateaus) {
+    if (p.elevation > maxOffset) maxOffset = p.elevation;
+  }
   const [left, right, near, far] = bounds;
   const invW = right > left ? (cols - 1) / (right - left) : 0;
   const invD = far > near ? (rows - 1) / (far - near) : 0;
   const maxC = cols - 1, maxR = rows - 1;
+  const clampC = (c: number): number => (c < 0 ? 0 : c > maxC ? maxC : c);
+  const clampR = (r: number): number => (r < 0 ? 0 : r > maxR ? maxR : r);
+  const grid = (c: number, r: number): number => values[clampR(r) * cols + clampC(c)]!;
 
-  const offsetAt = (x: number, z: number): number => {
+  const sampleDem = (x: number, z: number): number => {
     const fx = Math.max(0, Math.min(maxC, (x - left) * invW));
     const fz = Math.max(0, Math.min(maxR, (z - near) * invD));
-    const c0 = Math.min(maxC - 1, Math.floor(fx)), r0 = Math.min(maxR - 1, Math.floor(fz));
-    const dc = fx - c0, dr = fz - r0;
-    const row0 = r0 * cols + c0, row1 = row0 + cols;
-    const h00 = values[row0]!, h10 = values[row0 + 1]!;
-    const h01 = values[row1]!, h11 = values[row1 + 1]!;
-    return (h00 * (1 - dc) + h10 * dc) * (1 - dr) + (h01 * (1 - dc) + h11 * dc) * dr;
+    const c1 = Math.min(maxC - 1, Math.floor(fx)), r1 = Math.min(maxR - 1, Math.floor(fz));
+    const dc = fx - c1, dr = fz - r1;
+    const row = (r: number): number => catmullRom(grid(c1 - 1, r), grid(c1, r), grid(c1 + 1, r), grid(c1 + 2, r), dc);
+    return catmullRom(row(r1 - 1), row(r1), row(r1 + 1), row(r1 + 2), dr);
+  };
+
+  const offsetAt = (x: number, z: number): number => {
+    let h = sampleDem(x, z);
+    for (const p of plateaus) {
+      const pad = p.cliffWidth;
+      if (x < p.box[0] - pad || x > p.box[1] + pad || z < p.box[2] - pad || z > p.box[3] + pad) continue;
+      const sd = signedDistanceToRing(x, z, p.ring);
+      if (sd >= pad) continue;
+      // Gently flatten inside the plateau rim while keeping a whisper of natural rock relief; drop smoothly across cliffWidth.
+      const target = p.elevation + (h - p.elevation) * 0.08;
+      if (sd <= 0) {
+        h = target;
+      } else {
+        const u = 1 - sd / pad;
+        const t = u * u * (3 - 2 * u);
+        h = h + (target - h) * t;
+      }
+    }
+    return h;
+  };
+
+  const eps = 0.75;
+  const normalAt = (x: number, z: number): readonly [number, number, number] => {
+    const dhdx = (offsetAt(x + eps, z) - offsetAt(x - eps, z)) / (2 * eps);
+    const dhdz = (offsetAt(x, z + eps) - offsetAt(x, z - eps)) / (2 * eps);
+    const invLen = 1 / Math.hypot(-dhdx, 1, -dhdz);
+    return [-dhdx * invLen, invLen, -dhdz * invLen];
   };
 
   const ringRange = (ring: readonly Point2[]): { min: number; max: number; mean: number } => {
@@ -60,7 +152,7 @@ export function createTerrainField(
     return { min, max, mean: sum / ring.length };
   };
 
-  return { hasTerrain: true, maxOffset, offsetAt, ringRange };
+  return { hasTerrain: true, maxOffset, plateaus, offsetAt, normalAt, ringRange };
 }
 
 /** Subdivides a 2D polyline so no segment exceeds `maxStep` scene units, allowing ways to hug sloped terrain. */
@@ -110,7 +202,7 @@ export function subdivideTriangle(
   }
 }
 
-/** Smoothly arches a bridge deck between the ground offsets at its two ends (with gentle Roman arch crown). */
+/** Smoothly arches a bridge deck between the ground offsets at its two ends (with gentle arch crown). */
 export function bridgeOffset(
   a: Point2,
   b: Point2,
