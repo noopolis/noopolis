@@ -321,7 +321,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       programs.clear();
       pendingUse.length = 0;
       shadowPrepared = false;
-      for (const material of [materials.model(false, "solid"), materials.ground(), materials.groundTerrain(), materials.facade(), ...sky.materials(), ...sun.materials()]) {
+      for (const material of [materials.model(false, "solid"), materials.ground(), materials.groundTerrain(), materials.facade(),
+        ...sky.materials(), ...sun.materials(), ...looks.warmMaterials(renderLook(), materials)]) {
         const probe = fresh(new Mesh(empty, material));
         programs.add(probe);
         pendingUse.push(probe);
@@ -366,17 +367,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       light?.texture.dispose();
       light = null;
       idle.clear();
-      bodies.dispose();
-      dots.dispose();
-      weather.dispose();
-      sky.dispose();
-      sun.dispose();
-      looks.dispose();
-      materials.dispose();
-      programs.clear();
-      useBatch.clear();
-      pendingUse.length = 0;
-      empty.dispose();
+      for (const part of [bodies, dots, weather, sky, sun, looks, materials, empty]) part.dispose();
+      programs.clear(); useBatch.clear(); pendingUse.length = 0;
       surface.dispose(scene);
     },
   };

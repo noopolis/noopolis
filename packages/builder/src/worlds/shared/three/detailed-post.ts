@@ -125,7 +125,7 @@ export class DetailedPostPass {
     const hh = this.aoRT.height;
 
     const aoFade = 1 - smoothstep(260, 560, across);
-    const aoStrength = 0.62 * aoFade;
+    const aoStrength = 0.50 * aoFade;
     if (aoStrength > 0.015) {
       const radWorld = Math.max(0.45, Math.min(3.2, across * 0.016));
       const au = this.aoMat.uniforms;
@@ -148,11 +148,12 @@ export class DetailedPostPass {
     }
 
     const bu = this.brightMat.uniforms;
+    const bloomTop = this.bloomRT[0]!;
     bu["tSrc"]!.value = this.sceneRT.texture;
-    bu["uTx"]!.value = [0.5 / hw, 0.5 / hh];
+    bu["uTx"]!.value = [0.5 / bloomTop.width, 0.5 / bloomTop.height];
     bu["uLo"]!.value = 0.98 - 0.22 * nightGlow;
     bu["uHi"]!.value = 1.85 - 0.50 * nightGlow;
-    this.drawPass(this.brightMat, this.bloomRT[0]!);
+    this.drawPass(this.brightMat, bloomTop);
     for (let i = 1; i < this.bloomRT.length; i++) {
       const prev = this.bloomRT[i - 1]!;
       this.downMat.uniforms["tSrc"]!.value = prev.texture;
@@ -174,12 +175,17 @@ export class DetailedPostPass {
     tu["uSrcTx"]!.value = [1 / this.width, 1 / this.height];
     tu["uAO"]!.value = aoStrength;
     tu["uBloom"]!.value = 0.14 + 0.24 * nightGlow;
-    tu["uExposure"]!.value = 0.88 + 0.09 * nightGlow;
-    tu["uVig"]!.value = 0.11 + 0.08 * nightGlow;
+    tu["uExposure"]!.value = 0.96 + 0.10 * nightGlow;
+    tu["uVig"]!.value = 0.09 + 0.08 * nightGlow;
     this.renderer.setRenderTarget(null);
     this.renderer.clear(true, true, true);
     this.fsMesh.material = this.toneMat;
     this.renderer.render(this.fsScene, this.fsCam);
+  }
+
+  /** Materials used by the post-process passes, for async shader compilation during mount. */
+  materials(): readonly RawShaderMaterial[] {
+    return [this.aoMat, this.aoBlurMat, this.brightMat, this.downMat, this.upMat, this.toneMat];
   }
 
   dispose(): void {
@@ -217,8 +223,10 @@ export class DetailedPostPass {
       minFilter: LinearFilter,
       magFilter: LinearFilter,
     });
-    const hw = Math.max(2, w >> 1);
-    const hh = Math.max(2, h >> 1);
+    const hw = Math.max(2, Math.min(w >> 1, 960));
+    const hh = Math.max(2, Math.min(h >> 1, 600));
+    const qw = Math.max(2, w >> 2);
+    const qh = Math.max(2, h >> 2);
     const makeRt = (tw: number, th: number): WebGLRenderTarget => new WebGLRenderTarget(tw, th, {
       type: this.colorType,
       depthBuffer: false,
@@ -229,9 +237,9 @@ export class DetailedPostPass {
     this.aoRT = makeRt(hw, hh);
     this.aoRT2 = makeRt(hw, hh);
     this.bloomRT = [
-      makeRt(hw, hh),
-      makeRt(Math.max(2, hw >> 1), Math.max(2, hh >> 1)),
-      makeRt(Math.max(2, hw >> 2), Math.max(2, hh >> 2)),
+      makeRt(qw, qh),
+      makeRt(Math.max(2, qw >> 1), Math.max(2, qh >> 1)),
+      makeRt(Math.max(2, qw >> 2), Math.max(2, qh >> 2)),
     ];
   }
 

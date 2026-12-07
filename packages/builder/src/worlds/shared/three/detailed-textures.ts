@@ -1,12 +1,13 @@
 // Procedural material texture arrays generated once on the GPU for the detailed look:
-//   albedo (rgb tonal modulation centered at 0.5 -> 1.0x, plus height in alpha during generation)
+//   albedo (rgb tonal modulation centered at 0.5 -> 1.0x, plus height in alpha for normal derivation)
 //   normal (rg tangent normal xy*0.5+0.5, b roughness, a micro-cavity occlusion)
 // Six general architectural layers (cobble, ashlar stone, brick, plaster, paving slabs, grass) enrich any skin
-// without overriding its colour identity. Generated lazily and disposed with the renderer.
+// without overriding its colour identity. Rendered directly into WebGLArrayRenderTargets on the GPU (zero readPixels
+// stalls), generated lazily and disposed with the renderer.
 import {
-  DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, OrthographicCamera, PlaneGeometry,
-  RepeatWrapping, RGBAFormat, Scene, ShaderMaterial, UnsignedByteType, WebGLRenderTarget,
-  type WebGLRenderer,
+  GLSL3, LinearFilter, LinearMipmapLinearFilter, Mesh, OrthographicCamera, PlaneGeometry,
+  RawShaderMaterial, RepeatWrapping, RGBAFormat, Scene, UnsignedByteType, WebGLArrayRenderTarget,
+  type DataArrayTexture, type WebGLRenderer,
 } from "three";
 
 export const DETAIL_TEX_SIZE = 256;
@@ -18,14 +19,18 @@ export interface DetailedTextures {
   dispose(): void;
 }
 
-const VERTEX_SHADER = `varying vec2 vUv;
+const VERTEX_SHADER = `precision highp float;
+in vec3 position;
+in vec2 uv;
+out vec2 vUv;
 void main() {
   vUv = uv;
   gl_Position = vec4(position.xy, 0.0, 1.0);
 }`;
 
 const COMMON_GLSL = `precision highp float;
-varying vec2 vUv;
+in vec2 vUv;
+out vec4 fragColor;
 float h21(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -141,13 +146,13 @@ void main() {
     m = tint * (0.84 + 0.32 * fine);
     h = fine * 0.48 + n2 * 0.26 + clump * 0.26;
   }
-  gl_FragColor = vec4(clamp(m * 0.5, 0.0, 1.0), clamp(h, 0.0, 1.0));
+  fragColor = vec4(clamp(m * 0.5, 0.0, 1.0), clamp(h, 0.0, 1.0));
 }`;
 
 const NORMAL_FRAGMENT = `${COMMON_GLSL}
 uniform int uLayer;
-uniform sampler2D uSrc;
-float heightAt(vec2 uv) { return texture2D(uSrc, uv).a; }
+uniform highp sampler2DArray uSrc;
+float heightAt(vec2 uv) { return texture(uSrc, vec3(uv, float(uLayer))).a; }
 void main() {
   float e = 1.0 / ${DETAIL_TEX_SIZE}.0;
   float hl = heightAt(vUv - vec2(e, 0.0));
@@ -165,21 +170,23 @@ void main() {
   else { st = 2.2; rough = 0.94; }
   vec3 n = normalize(vec3((hl - hr) * st, (hd - hu) * st, 1.0));
   float ao = clamp(0.74 + (hc - (hl + hr + hd + hu) * 0.25) * 1.45 + hc * 0.30, 0.0, 1.0);
-  gl_FragColor = vec4(n.xy * 0.5 + 0.5, rough, ao);
+  fragColor = vec4(n.xy * 0.5 + 0.5, rough, ao);
 }`;
 
-function makeArrayTexture(data: Uint8Array, renderer: WebGLRenderer): DataArrayTexture {
-  const tex = new DataArrayTexture(data, DETAIL_TEX_SIZE, DETAIL_TEX_SIZE, DETAIL_TEX_LAYERS);
-  tex.format = RGBAFormat;
-  tex.type = UnsignedByteType;
-  tex.wrapS = RepeatWrapping;
-  tex.wrapT = RepeatWrapping;
-  tex.magFilter = LinearFilter;
-  tex.minFilter = LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-  tex.needsUpdate = true;
-  return tex;
+function makeArrayTarget(renderer: WebGLRenderer): WebGLArrayRenderTarget {
+  const rt = new WebGLArrayRenderTarget(DETAIL_TEX_SIZE, DETAIL_TEX_SIZE, DETAIL_TEX_LAYERS, {
+    format: RGBAFormat,
+    type: UnsignedByteType,
+    depthBuffer: false,
+    stencilBuffer: false,
+    wrapS: RepeatWrapping,
+    wrapT: RepeatWrapping,
+    magFilter: LinearFilter,
+    minFilter: LinearMipmapLinearFilter,
+    generateMipmaps: true,
+  });
+  rt.texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return rt;
 }
 
 /** Synthesises the detailed look's procedural albedo/normal/roughness/cavity texture arrays on the GPU once. */
@@ -187,16 +194,18 @@ export function generateDetailedTextures(renderer: WebGLRenderer): DetailedTextu
   const scene = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const geometry = new PlaneGeometry(2, 2);
-  const gen = new ShaderMaterial({
+  const gen = new RawShaderMaterial({
     vertexShader: VERTEX_SHADER,
     fragmentShader: ALBEDO_FRAGMENT,
+    glslVersion: GLSL3,
     uniforms: { uLayer: { value: 0 } },
     depthTest: false,
     depthWrite: false,
   });
-  const nrm = new ShaderMaterial({
+  const nrm = new RawShaderMaterial({
     vertexShader: VERTEX_SHADER,
     fragmentShader: NORMAL_FRAGMENT,
+    glslVersion: GLSL3,
     uniforms: { uLayer: { value: 0 }, uSrc: { value: null } },
     depthTest: false,
     depthWrite: false,
@@ -205,54 +214,46 @@ export function generateDetailedTextures(renderer: WebGLRenderer): DetailedTextu
   quad.frustumCulled = false;
   scene.add(quad);
 
-  const opts = { depthBuffer: false, stencilBuffer: false, wrapS: RepeatWrapping, wrapT: RepeatWrapping };
-  const rtA = new WebGLRenderTarget(DETAIL_TEX_SIZE, DETAIL_TEX_SIZE, opts);
-  const rtB = new WebGLRenderTarget(DETAIL_TEX_SIZE, DETAIL_TEX_SIZE, opts);
-  const stride = DETAIL_TEX_SIZE * DETAIL_TEX_SIZE * 4;
-  const albData = new Uint8Array(stride * DETAIL_TEX_LAYERS);
-  const nrmData = new Uint8Array(stride * DETAIL_TEX_LAYERS);
-  const scratch = new Uint8Array(stride);
+  const albRT = makeArrayTarget(renderer);
+  const nrmRT = makeArrayTarget(renderer);
 
   const prevTarget = renderer.getRenderTarget();
   const prevScissor = renderer.getScissorTest();
   renderer.setScissorTest(false);
 
   try {
+    albRT.texture.mipmapsAutoUpdate = false;
+    quad.material = gen;
     for (let i = 0; i < DETAIL_TEX_LAYERS; i++) {
+      albRT.texture.mipmapsAutoUpdate = i === DETAIL_TEX_LAYERS - 1;
       gen.uniforms["uLayer"]!.value = i;
-      quad.material = gen;
-      renderer.setRenderTarget(rtA);
+      renderer.setRenderTarget(albRT, i);
       renderer.render(scene, camera);
-      renderer.readRenderTargetPixels(rtA, 0, 0, DETAIL_TEX_SIZE, DETAIL_TEX_SIZE, scratch);
-      for (let p = 3; p < scratch.length; p += 4) scratch[p] = 255;
-      albData.set(scratch, i * stride);
+    }
 
+    nrmRT.texture.mipmapsAutoUpdate = false;
+    nrm.uniforms["uSrc"]!.value = albRT.texture;
+    quad.material = nrm;
+    for (let i = 0; i < DETAIL_TEX_LAYERS; i++) {
+      nrmRT.texture.mipmapsAutoUpdate = i === DETAIL_TEX_LAYERS - 1;
       nrm.uniforms["uLayer"]!.value = i;
-      nrm.uniforms["uSrc"]!.value = rtA.texture;
-      quad.material = nrm;
-      renderer.setRenderTarget(rtB);
+      renderer.setRenderTarget(nrmRT, i);
       renderer.render(scene, camera);
-      renderer.readRenderTargetPixels(rtB, 0, 0, DETAIL_TEX_SIZE, DETAIL_TEX_SIZE, scratch);
-      nrmData.set(scratch, i * stride);
     }
   } finally {
     renderer.setRenderTarget(prevTarget);
     renderer.setScissorTest(prevScissor);
-    rtA.dispose();
-    rtB.dispose();
     gen.dispose();
     nrm.dispose();
     geometry.dispose();
   }
 
-  const albedo = makeArrayTexture(albData, renderer);
-  const normal = makeArrayTexture(nrmData, renderer);
   return {
-    albedo,
-    normal,
+    albedo: albRT.texture,
+    normal: nrmRT.texture,
     dispose() {
-      albedo.dispose();
-      normal.dispose();
+      albRT.dispose();
+      nrmRT.dispose();
     },
   };
 }

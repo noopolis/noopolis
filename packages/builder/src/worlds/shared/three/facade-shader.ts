@@ -245,7 +245,7 @@ void main(){
     base*=mix(1.,contact,obs);
   }
   if(obs>.01&&shows&&!door&&pane>.01){
-    glass=interiorWindow(base,dayGlass,warm,N,wFrame,seed,col,k,bay,h,style,x,y,lo,hi,hw,f,lit,redLit,tint,shadowVis,obs);
+    glass=interiorWindow(base,dayGlass,warm,N,wFrame,seed,col,k,bay,h,style,x,y,lo,hi,hw,f,lit,redLit,classical,tint,shadowVis,obs);
   }` : ""}
   vec3 detail=base;
   if(house)detail=mix(detail,trim,span(up,roof-.14,roof+1.,wy)*fine);

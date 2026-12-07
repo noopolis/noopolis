@@ -1,12 +1,13 @@
 // Coordinates optional render looks ("current", "detailed", "pixel") inside SceneRenderer.
 // All GPU resources for detailed and pixel looks are allocated lazily on first use, so the default "current" look
 // allocates nothing extra, compiles no extra shaders, and renders directly to the canvas.
-import type { WebGLRenderer } from "three";
+import type { Material, WebGLRenderer } from "three";
 import type { RenderLook } from "../../contract/look.ts";
 import type { AxisView } from "./axis-camera.ts";
 import { DetailedPostPass } from "./detailed-post.ts";
 import { generateDetailedTextures, type DetailedTextures } from "./detailed-textures.ts";
 import { PixelPostPass, type SnappedPixelView } from "./pixel-post.ts";
+import type { SceneMaterials } from "./scene-material.ts";
 
 export interface LookFrameState {
   readonly look: RenderLook;
@@ -21,6 +22,19 @@ export class LookPipeline {
 
   constructor(renderer: WebGLRenderer) {
     this.renderer = renderer;
+  }
+
+  /** Returns look-specific materials for async shader warm-up when a non-current look is active at mount. */
+  warmMaterials(look: RenderLook, materials: SceneMaterials): readonly Material[] {
+    if (look === "detailed") {
+      this.detailed ??= new DetailedPostPass(this.renderer);
+      return [materials.ground(true), materials.groundTerrain(true), materials.facade(false, true), ...this.detailed.materials()];
+    }
+    if (look === "pixel") {
+      this.pixel ??= new PixelPostPass(this.renderer);
+      return this.pixel.materials();
+    }
+    return [];
   }
 
   /** Lazily generates procedural texture arrays only when the detailed look is active. */
@@ -52,7 +66,7 @@ export class LookPipeline {
     if (state.look === "detailed") {
       this.detailed?.finish(view.w, view.h, view.scale, reach, nightGlow);
     } else if (state.look === "pixel" && state.snapped) {
-      this.pixel?.finish(view, state.snapped, reach);
+      this.pixel?.finish(view, state.snapped, reach, nightGlow);
     }
   }
 
