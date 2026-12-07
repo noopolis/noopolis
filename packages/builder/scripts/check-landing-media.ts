@@ -98,7 +98,7 @@ function percentile95(values: number[]): number {
 
 async function visibleCrossingProgress(frames: readonly TrafficFrame[]): Promise<number> {
   const { berlinSociety } = await import("../src/simulation/catalog/index.ts");
-  const { cityMapLayout } = await import("../src/worlds/engines/street/layout/city-map-layout.ts");
+  const { cityMapLayout } = await import("../src/worlds/contract/index.ts");
   const crossings = cityMapLayout(berlinSociety()).streetPaths?.walkways?.filter(section => section.surface === "crossing") ?? [];
   const ranges = new Map<string, { first: number; last: number; min: number; max: number }>();
   for (const { frame, items } of frames) for (const actor of items) {

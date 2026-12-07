@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { rendererRegistry } from "@noopolis/model";
 import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { skins } from "../../../contract/index.ts";
+import { skins } from "../../../contract/skins.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import { neighborhoodScene } from "./street-models.ts";
 import { furnishPlacedStop } from "./street-transit-furniture.ts";

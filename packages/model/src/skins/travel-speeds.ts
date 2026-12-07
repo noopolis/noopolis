@@ -3,7 +3,10 @@
 // a person is ~1.0 world unit tall (~1.75 m), a car is 2.44 world units long (~4.3 m),
 // and a bus is 4.32 world units long (~7.6 m).
 import { travelModeId } from "../project/world-transport-modes.ts";
-import type { TransportKindId } from "./transport-kinds.ts";
+
+// Named here so transport kinds can read speeds without a cycle back into this file.
+export const transportKindIds = ["walk", "bicycle", "car", "horse", "cart", "boat", "bus", "train", "tram", "subway", "ferry"] as const;
+export type TransportKindId = (typeof transportKindIds)[number];
 
 // Real-world meters per 3D world unit at residentScale = 1.
 export const METERS_PER_WORLD_UNIT = 1.75;

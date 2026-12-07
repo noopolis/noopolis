@@ -36,6 +36,9 @@ export {
   type MentionResolver,
 } from "./feed-mentions.ts";
 export { FeedText, type FeedTextProps } from "./FeedText.tsx";
+export { timeText, weatherText } from "./live-clock.ts";
+export { enrichLiveFrame, installLiveObserve, recordLiveFrame, type LivePovInput } from "./live-observe.ts";
+export type { ActResult, FrameReply, WorkerMessage } from "./live-reply.ts";
 export {
   formatSimClock,
   getSessionStats,

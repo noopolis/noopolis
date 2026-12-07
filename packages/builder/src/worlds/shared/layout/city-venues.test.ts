@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { BUILDING_USES, placePurpose, teamFields, validateSociety } from "@noopolis/model";
 import { blankProject } from "../../../simulation/catalog/index.ts";
-import { DIRECT_BUILDING_KINDS, placeCityBuilding } from "../../../simulation/world/world-population-facilities.ts";
+import { DIRECT_BUILDING_KINDS, placeCityBuilding } from "../../../simulation/world/index.ts";
 import { streetMesh } from "../../engines/street/layout/city-blocks.ts";
 import { streetLettering } from "../../engines/street/three/street-drawing.ts";
 import { interiorMesh } from "./city-interiors.ts";

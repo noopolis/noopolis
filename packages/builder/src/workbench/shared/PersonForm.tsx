@@ -2,8 +2,7 @@
 import * as React from "react";
 import { isHousehold, portraitOf, promptPreview, suggestCallSign, traitsOf, uid, type Person, type Society, type Team } from "@noopolis/model";
 import { robotFaces } from "../../ui/index.ts";
-import { Field, FormDialog, Icon, SegmentedTabs, SelectField, type Choices, type TabOption } from "../../ui/components.ts";
-import { ToggleSwitch } from "../../ui/Switch.tsx";
+import { Field, FormDialog, Icon, SegmentedTabs, SelectField, ToggleSwitch, type Choices, type TabOption } from "../../ui/components.ts";
 import { householdRole } from "../../worlds/contract/index.ts";
 import { memorySettings, readAgentSettings, runtimeName, runtimes } from "./agent-settings.ts";
 import { openDialog } from "./dialog.tsx";

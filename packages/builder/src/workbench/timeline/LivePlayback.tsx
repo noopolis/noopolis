@@ -11,8 +11,7 @@ import { SessionActivitySidebar, type SessionActivitySavedState } from "./Sessio
 import { TimelineDrawer } from "./TimelineDrawer.tsx";
 import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { defaultPlaybackSpeed, stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
-import { afterLayers, trackLayer, worldsSettled } from "../shared/index.ts";
-import { enrichLiveFrame, recordLiveFrame } from "../inspector/agent-pov.ts";
+import { afterLayers, enrichLiveFrame, recordLiveFrame, trackLayer, worldsSettled } from "../shared/index.ts";
 import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 

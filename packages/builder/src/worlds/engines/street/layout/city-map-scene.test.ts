@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamSociety } from "../../../../simulation/catalog/amsterdam-society.ts";
+import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
 import { cityMap } from "./city-map-data.ts";
 import { ringArea } from "./city-map-plane.ts";
 import { cityMapScene } from "./city-map-scene.ts";

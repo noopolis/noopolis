@@ -3,7 +3,9 @@
 // Prior art: GTFS route types, and Cities: Skylines' split of vehicle AI from vehicle asset.
 import { z } from "zod";
 import { travelModeId } from "../project/world-transport-modes.ts";
-import { modeSpeedUnitsPerMinute } from "./travel-speeds.ts";
+import { modeSpeedUnitsPerMinute, transportKindIds, type TransportKindId } from "./travel-speeds.ts";
+
+export { transportKindIds, type TransportKindId };
 
 export const transportNetworks = ["road", "rail", "water", "air", "foot"] as const;
 export const transportServices = ["line", "on-demand", "private"] as const;
@@ -32,8 +34,6 @@ const kind = (network: TransportKind["network"], service: TransportKind["service
   Object.freeze({ network, service });
 
 // Today's transit, mapped onto kinds. Simulation behavior is unchanged; this only names what exists.
-export const transportKindIds = ["walk", "bicycle", "car", "horse", "cart", "boat", "bus", "train", "tram", "subway", "ferry"] as const;
-export type TransportKindId = (typeof transportKindIds)[number];
 export const transportKinds: Readonly<Record<TransportKindId, TransportKind>> = Object.freeze({
   walk: kind("foot", "private"),
   bicycle: kind("road", "private"),
