@@ -54,7 +54,7 @@ export function worldPreview(project: Society, pose: PreviewPose, width: number,
     return null;
   }
   const scene = build(project, false, false);
-  const camera = sceneCamera(scene.bounds, drawnHeight?.(scene.height) ?? scene.height, pose, width, height, !!pose.cityPlan, pose.cityAnchor);
+  const camera = sceneCamera(scene.frame || scene.bounds, drawnHeight?.(scene.height) ?? scene.height, pose, width, height, !!pose.cityPlan, pose.cityAnchor);
   const [l = 0, r = 0, b = 0, t = 0] = scene.bounds;
   const flat = (points: Point[]): Flat[] => points.map((p) => camera.project(p)).map(({ x, y }) => ({ x, y }));
   const shapes: { depth: number; shape: PreviewShape }[] = [];
