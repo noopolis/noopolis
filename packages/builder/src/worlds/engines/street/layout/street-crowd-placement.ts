@@ -101,7 +101,7 @@ function samplePolyline(
 }
 
 /**
- * Places visible unrecorded travelling crowd members and outdoor resting crowd members on demand
+ * Places visible unrecorded travelling crowd members and the resting crowd of an opened floor on demand
  * from the run seed and immutable crowd counts. Returns the number of emitted walkers.
  */
 export function placeVisibleCrowd(input: VisibleCrowdInput): number {
@@ -228,7 +228,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
     }
   };
 
-  for (const area of index.outdoorPlaces) placeArea(area);
+  // People staying on open squares gather in groups (street-square-life.ts); only an opened floor is scattered here.
   if (openCutaway && !index.outdoorPlaces.some((a) => a.id === openCutaway.id)) placeArea(openCutaway);
 
   return placed;
