@@ -34,6 +34,7 @@ const ENTRY_POINTS = [
   "^scripts/(build-registry|verify)\\.ts$",
   "(^|/)[^/]+\\.config\\.(js|mjs|cjs|ts)$",
   "^website/src/content\\.config\\.ts$",
+  "^website/src/(data|scripts)/[^/]+\\.ts$",
   TEST,
 ];
 // Copied into an exported project, where these siblings exist.

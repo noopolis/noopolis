@@ -1,10 +1,12 @@
-// Serve and copy the static builder build so the site root can mount it.
-import { cp, readFile } from "node:fs/promises";
+// Serve and copy the static builder build under /builder/, and emit static redirects for old root builder links.
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
+
+export const BUILDER_BASE = "/builder/";
 
 export const builderDist = path.join(
   path.dirname(createRequire(import.meta.url).resolve("@noopolis/builder/package.json")),
@@ -16,7 +18,7 @@ function requireBuild(): void {
     throw Error("Build the builder first: pnpm --filter @noopolis/builder build");
 }
 
-/** The builder's head tags and mount points with asset URLs rooted at the site. */
+/** The builder's head tags and mount points with asset URLs rooted at /builder/. */
 export async function builderPage(): Promise<{ head: string; body: string }> {
   requireBuild();
   const html = await readFile(path.join(builderDist, "index.html"), "utf8");
@@ -25,15 +27,93 @@ export async function builderPage(): Promise<{ head: string; body: string }> {
     if (inner === undefined) throw Error("The builder index.html has no " + tag + ".");
     return inner;
   };
-  const rooted = (text: string) => text.replaceAll('"./', '"/');
+  const rooted = (text: string) => text.replaceAll('"./', '"' + BUILDER_BASE);
   const head = part("head")
     .replace(/<meta charset[^>]*>|<meta name="viewport"[^>]*>|<title>[\s\S]*?<\/title>/g, "")
     .trim();
   return { head: rooted(head), body: rooted(part("body").trim()) };
 }
 
-const mime: Record<string, string> = { ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp",
-  ".woff2": "font/woff2", ".svg": "image/svg+xml", ".html": "text/html", ".txt": "text/plain" };
+/** The hashed DM Sans variable font URL inside /builder/assets/ so the landing page shares one cached font. */
+export async function builderFontHref(): Promise<string | null> {
+  requireBuild();
+  const html = await readFile(path.join(builderDist, "index.html"), "utf8");
+  const match = html.match(/href="\.\/(assets\/dm-sans-[^"]+\.woff2)"/);
+  return match?.[1] ? BUILDER_BASE + match[1] : null;
+}
+
+// Legacy root builder routes mapped to their new destination under /builder/.
+const LEGACY_REDIRECTS: readonly { from: string; to: string }[] = [
+  { from: "canvas/index.html", to: "/builder/canvas/" },
+  { from: "canvas.html", to: "/builder/canvas/" },
+  { from: "agents/index.html", to: "/builder/agents/" },
+  { from: "agents.html", to: "/builder/agents/" },
+  { from: "people/index.html", to: "/builder/agents/" },
+  { from: "people.html", to: "/builder/agents/" },
+  { from: "library/index.html", to: "/builder/library/" },
+  { from: "library.html", to: "/builder/library/" },
+  { from: "marketplace/index.html", to: "/builder/library/" },
+  { from: "marketplace.html", to: "/builder/library/" },
+  { from: "bulletin/index.html", to: "/builder/bulletin/" },
+  { from: "about/index.html", to: "/builder/about/" },
+  { from: "offline.html", to: "/builder/offline.html" },
+];
+
+const DEV_LEGACY_PATHS: Readonly<Record<string, string>> = {
+  "/canvas": "/builder/canvas/",
+  "/canvas/": "/builder/canvas/",
+  "/canvas.html": "/builder/canvas/",
+  "/agents": "/builder/agents/",
+  "/agents/": "/builder/agents/",
+  "/agents.html": "/builder/agents/",
+  "/people": "/builder/agents/",
+  "/people/": "/builder/agents/",
+  "/people.html": "/builder/agents/",
+  "/library": "/builder/library/",
+  "/library/": "/builder/library/",
+  "/library.html": "/builder/library/",
+  "/marketplace": "/builder/library/",
+  "/marketplace/": "/builder/library/",
+  "/marketplace.html": "/builder/library/",
+  "/bulletin": "/builder/bulletin/",
+  "/bulletin/": "/builder/bulletin/",
+  "/about": "/builder/about/",
+  "/about/": "/builder/about/",
+  "/offline.html": "/builder/offline.html",
+};
+
+function redirectHtml(target: string): string {
+  return [
+    "<!doctype html>",
+    '<html lang="en">',
+    "<head>",
+    '<meta charset="utf-8">',
+    `<meta http-equiv="refresh" content="0;url=${target}">`,
+    `<link rel="canonical" href="${target}">`,
+    "<title>Redirecting to Noopolis</title>",
+    `<script>location.replace(${JSON.stringify(target)}+location.search+location.hash)</script>`,
+    "</head>",
+    '<body style="background:#121318;color:#f2f3f6;font-family:system-ui,sans-serif;padding:24px">',
+    `<p>Moved to <a href="${target}" style="color:#88aef8">${target}</a>.</p>`,
+    "</body>",
+    "</html>",
+    "",
+  ].join("\n");
+}
+
+const mime: Record<string, string> = {
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".webm": "video/webm",
+  ".mp4": "video/mp4",
+  ".woff2": "font/woff2",
+  ".svg": "image/svg+xml",
+  ".html": "text/html",
+  ".txt": "text/plain",
+};
 
 export function builderAssets(): AstroIntegration {
   return {
@@ -41,9 +121,25 @@ export function builderAssets(): AstroIntegration {
     hooks: {
       "astro:server:setup": ({ server }) => {
         server.middlewares.use(async (req, res, next) => {
-          const name = decodeURIComponent((req.url ?? "").split("?")[0] ?? "").replace(/^\/+/, "");
-          if (!name || name.startsWith("docs") || name.startsWith("blog")) return next();
-          const file = path.join(builderDist, name);
+          const rawUrl = req.url ?? "";
+          const [rawPath = "", query = ""] = rawUrl.split("?");
+          const decodedPath = decodeURIComponent(rawPath);
+          const legacyTarget = DEV_LEGACY_PATHS[decodedPath];
+          if (legacyTarget) {
+            res.statusCode = 302;
+            res.setHeader("Location", legacyTarget + (query ? "?" + query : ""));
+            res.end();
+            return;
+          }
+          if (!decodedPath.startsWith(BUILDER_BASE)) return next();
+          const rel = decodedPath.slice(BUILDER_BASE.length).replace(/^\/+/, "");
+          if (!rel) return next();
+          const candidate = path.join(builderDist, rel);
+          const file = existsSync(candidate) && candidate.endsWith("/")
+            ? path.join(candidate, "index.html")
+            : existsSync(path.join(candidate, "index.html"))
+              ? path.join(candidate, "index.html")
+              : candidate;
           const type = mime[path.extname(file)];
           if (!file.startsWith(builderDist + path.sep) || !type) return next();
           const body = await readFile(file).catch(() => null);
@@ -52,15 +148,22 @@ export function builderAssets(): AstroIntegration {
           res.end(body);
         });
       },
-      // The builder's own pages and data sit beside the Astro output. Astro renders the root page.
+      // Copy the builder build under dist/builder/ and emit static redirects for old root builder links.
       "astro:build:done": async ({ dir }) => {
         requireBuild();
         const out = fileURLToPath(dir);
-        await cp(builderDist, out, {
+        const builderOut = path.join(out, "builder");
+        await mkdir(builderOut, { recursive: true });
+        await cp(builderDist, builderOut, {
           recursive: true,
           force: false,
           filter: (source) => path.relative(builderDist, source) !== "index.html",
         });
+        for (const entry of LEGACY_REDIRECTS) {
+          const targetFile = path.join(out, entry.from);
+          await mkdir(path.dirname(targetFile), { recursive: true });
+          await writeFile(targetFile, redirectHtml(entry.to), "utf8");
+        }
       },
     },
   };
