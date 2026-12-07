@@ -9,7 +9,7 @@ import { emptySociety, STORAGE, teamFields, sceneBranch, type Society } from "@n
 import { must } from "../shared/layout/layout-test-support.ts";
 import { options, open, signPoint } from "./skin-browser-test-support.ts";
 import { gridSociety } from "../../simulation/catalog/index.ts";
-import { summitNeighborhood } from "../../simulation/catalog/summit-neighborhood-test-support.ts";
+import { summitNeighborhood } from "../../simulation/catalog/index.ts";
 import { cityLayout } from "../shared/layout/city-layout.ts";
 import { drawnMetropolisScene as metropolisScene } from "../engines/street/three/street-drawing.ts";
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";

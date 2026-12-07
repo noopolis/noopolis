@@ -5,7 +5,7 @@ import { buildingLayout } from "../../../shared/layout/building-layout.ts";
 import { buildingFloor } from "../../../shared/layout/building-floor.ts";
 import { anchorsOnly } from "../../../shared/three/city-mesh.ts";
 import { gridSociety, blankProject } from "../../../../simulation/catalog/index.ts";
-import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
+import { summitNeighborhood } from "../../../../simulation/catalog/index.ts";
 import { buildingLocator } from "../../../shared/layout/live-anchors.ts";
 import { streetContext } from "./street-paths-context.ts";
 import { engineModule, sessionInput, frameTransition } from "../../../../simulation/live/index.ts";

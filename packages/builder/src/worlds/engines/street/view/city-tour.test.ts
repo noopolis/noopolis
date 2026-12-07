@@ -2,7 +2,7 @@ import { openIntervene } from "../../../../../scripts/world-toolbox-driver.ts";
 import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "vitest";
-import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
+import { summitNeighborhood } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace } from "@noopolis/model";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";

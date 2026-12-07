@@ -34,3 +34,4 @@ export * from "./saved-street-settings.ts";
 export * from "./skin-example.ts";
 export * from "./templates.ts";
 export type { LibraryItem, OrganizationExample, PlacementFocus, ProjectLibrary, RegistrySource, Template } from "./catalog-types.ts";
+export { summitNeighborhood } from "./summit-neighborhood-test-support.ts";
