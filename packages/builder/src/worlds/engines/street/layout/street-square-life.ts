@@ -127,24 +127,28 @@ function squareSlots(area: CrowdPlaceArea, seed: string, scale: number, blocked?
   return ranked;
 }
 
+// One spot per patch, center patches first, then the leftovers. The old farthest-point pass was quadratic and
+// froze a large square the first time it was drawn.
 function spreadSlots(slots: readonly Slot[], area: CrowdPlaceArea): Slot[] {
-  const left = slots.map(slot => ({ slot, d: Math.hypot(slot.x - area.x, slot.z - area.z) }));
-  left.sort((a, b) => a.d - b.d);
-  const chosen: Slot[] = [];
-  const first = left.shift();
-  if (!first) return [];
-  chosen.push(first.slot);
-  while (left.length) {
-    let best = 0, bestScore = -Infinity;
-    for (let i = 0; i < left.length; i++) {
-      let near = Infinity;
-      for (const c of chosen) near = Math.min(near, Math.hypot(left[i]!.slot.x - c.x, left[i]!.slot.z - c.z));
-      const score = near - left[i]!.d * 0.2;
-      if (score > bestScore) { bestScore = score; best = i; }
-    }
-    chosen.push(left.splice(best, 1)[0]!.slot);
+  if (slots.length < 2) return [...slots];
+  const cell = 2.4;
+  const buckets = new Map<string, { gx: number; gz: number; list: Slot[] }>();
+  for (const slot of slots) {
+    const gx = Math.round((slot.x - area.x) / cell), gz = Math.round((slot.z - area.z) / cell);
+    const key = gx + "," + gz;
+    const found = buckets.get(key);
+    if (found) found.list.push(slot);
+    else buckets.set(key, { gx, gz, list: [slot] });
   }
-  return chosen;
+  const cells = [...buckets.values()].sort((a, b) => a.gx * a.gx + a.gz * a.gz - (b.gx * b.gx + b.gz * b.gz) || a.gx - b.gx || a.gz - b.gz);
+  for (const patch of cells) patch.list.sort((a, b) => a.x - b.x || a.z - b.z);
+  const out: Slot[] = [];
+  const rounds = Math.max(...cells.map(patch => patch.list.length));
+  for (let round = 0; round < rounds; round++) for (const patch of cells) {
+    const slot = patch.list[round];
+    if (slot) out.push(slot);
+  }
+  return out;
 }
 
 function offRoad(x: number, z: number, area: CrowdPlaceArea, blocked?: (x: number, z: number) => boolean): [number, number] {
