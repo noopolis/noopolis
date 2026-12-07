@@ -14,6 +14,7 @@ import { defaultPlaybackSpeed, stepIntervalMs, targetTickForTime, weatherTiming 
 import { afterLayers, trackLayer, worldsSettled } from "../shared/index.ts";
 import { enrichLiveFrame, recordLiveFrame } from "../inspector/agent-pov.ts";
 import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
+import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 
 // The world the dock draws into.
 export interface LiveView { setLiveFrame(frame: object | null, animate?: boolean): void }
@@ -94,17 +95,25 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const roads = React.useRef<{ edits: FrameRoadEdits; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], preview: null });
   const panelRef = React.useRef<HTMLElement | null>(null);
   const [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
-  const [running, setRunning] = React.useState(() => !reducedMotion());
+  const [running, setRunning] = React.useState(() => !captureMode() && !reducedMotion());
   const runningRef = React.useRef(running), autoPausedByEdit = React.useRef(false);
   runningRef.current = running;
+  const commandRef = React.useRef<(type: "step" | "loop" | "restart") => void>(() => {});
   React.useEffect(() => {
     const onPlayback = (event: Event): void => {
       const action = event instanceof CustomEvent ? (event.detail as { action?: string } | null)?.action : undefined;
       if (action === "pause-for-edit" && runningRef.current) { autoPausedByEdit.current = true; setRunning(false); }
       else if (action === "resume-from-edit" && autoPausedByEdit.current) { autoPausedByEdit.current = false; setRunning(true); }
     };
+    const onCaptureStep = (): void => {
+      if (!runningRef.current && worker.current && !busy.current) commandRef.current("step");
+    };
     window.addEventListener("noopolis:live-playback", onPlayback);
-    return () => window.removeEventListener("noopolis:live-playback", onPlayback);
+    if (captureMode()) window.addEventListener("noopolis:capture-step", onCaptureStep);
+    return () => {
+      window.removeEventListener("noopolis:live-playback", onPlayback);
+      window.removeEventListener("noopolis:capture-step", onCaptureStep);
+    };
   }, []);
   const [visible, setVisible] = React.useState(() => !document.hidden);
   React.useEffect(() => {
@@ -297,12 +306,14 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     raf = requestAnimationFrame(paint);
     return () => cancelAnimationFrame(raf);
   }, [target, output, running, stepMs, handle, visible]);
+  useCaptureFrames(target, running, output?.frame, previousFrame.current, stepMs, show);
   function command(type: "step" | "loop" | "restart"): void {
     if (busy.current || !worker.current) return;
     pending(true);
     stepSentAt.current = type === "step" ? performance.now() : 0;
     worker.current.postMessage({ type });
   }
+  commandRef.current = command;
   function seekToMinute(targetMinute: number): void {
     if (!worker.current || !prepared?.input || !output) return;
     if (busy.current) { pendingSeek.current = targetMinute; return; }

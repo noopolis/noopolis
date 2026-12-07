@@ -34,6 +34,10 @@ export interface LandingShot {
   readonly targetTime: string;
   // Real live playback speed multiplier (simulated seconds per real second).
   readonly speed: number;
+  // Minutes of sun/lighting change across the clip while simulation stays near real time.
+  readonly lightingSweepMinutes: number;
+  // When true the camera pose does not move along the path (close-up clips).
+  readonly lockedCamera?: boolean;
   readonly settleTicks: number;
   readonly durationSec: number;
   readonly fps: number;
@@ -49,6 +53,8 @@ export interface LandingShot {
   readonly expectVehicle?: boolean;
   // Whether this clip is the busy intersection simulation showcase requiring rail/tram + cars.
   readonly expectIntersectionTraffic?: boolean;
+  // Locked platform shot: a full-length train should enter and leave the frame.
+  readonly expectTrainStation?: boolean;
   // Optional CRF overrides so every clip stays cleanly at or under 1.5 MB.
   readonly av1Crf?: number;
   readonly h264Crf?: number;
@@ -56,7 +62,6 @@ export interface LandingShot {
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-const easeInOutSine = (t: number): number => 0.5 - 0.5 * Math.cos(Math.PI * clamp01(t));
 
 function lerpAngle(a: number, b: number, t: number): number {
   const diff = Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -75,13 +80,13 @@ function catmullRom(p0: number, p1: number, p2: number, p3: number, u: number): 
 }
 
 /** Evaluates a smooth drone camera pose along a shot's keyframe path at normalized time rawT in [0, 1]. */
-export function sampleCameraPath(keyframes: readonly CameraKeyframe[], rawT: number): CameraSample {
+function splinePose(keyframes: readonly CameraKeyframe[], rawT: number): CameraSample {
   if (!keyframes.length) throw Error("Camera path requires at least one keyframe.");
   const first = keyframes[0]!;
   if (keyframes.length === 1) {
     return { anchor: [...first.anchor], yaw: first.yaw, tilt: first.tilt, zoom: first.zoom };
   }
-  const eased = easeInOutSine(rawT);
+  const eased = clamp01(rawT);
   const last = keyframes[keyframes.length - 1]!;
   if (eased <= first.t) return { anchor: [...first.anchor], yaw: first.yaw, tilt: first.tilt, zoom: first.zoom };
   if (eased >= last.t) return { anchor: [...last.anchor], yaw: last.yaw, tilt: last.tilt, zoom: last.zoom };
@@ -118,12 +123,39 @@ export function sampleCameraPath(keyframes: readonly CameraKeyframe[], rawT: num
   };
 }
 
+// A distance lookup keeps each output frame moving at a steady world-space speed.
+export function cameraPath(keyframes: readonly CameraKeyframe[]): (t: number) => CameraSample {
+  const count = 512;
+  const distances = [0];
+  let prev = splinePose(keyframes, 0).anchor;
+  for (let i = 1; i <= count; i++) {
+    const next = splinePose(keyframes, i / count).anchor;
+    distances.push(distances[i - 1]! + Math.hypot(next[0] - prev[0], next[1] - prev[1], next[2] - prev[2]));
+    prev = next;
+  }
+  return (t) => {
+    if (t <= 0 || t >= 1 || distances[count] === 0) return splinePose(keyframes, t);
+    const target = t * distances[count]!;
+    let low = 0, high = count;
+    while (high - low > 1) {
+      const mid = (low + high) >>> 1;
+      if (distances[mid]! < target) low = mid;
+      else high = mid;
+    }
+    const fraction = (target - distances[low]!) / (distances[high]! - distances[low]!);
+    return splinePose(keyframes, (low + fraction) / count);
+  };
+}
+
+export const sampleCameraPath = (keyframes: readonly CameraKeyframe[], t: number): CameraSample => cameraPath(keyframes)(t);
+
 /** Total Euclidean distance travelled by the camera anchor across the path in world units. */
 export function cameraPathDistance(keyframes: readonly CameraKeyframe[], samples = 64): number {
+  const sample = cameraPath(keyframes);
   let total = 0;
-  let prev = sampleCameraPath(keyframes, 0).anchor;
+  let prev = sample(0).anchor;
   for (let i = 1; i <= samples; i++) {
-    const cur = sampleCameraPath(keyframes, i / samples).anchor;
+    const cur = sample(i / samples).anchor;
     total += Math.hypot(cur[0] - prev[0], cur[1] - prev[1], cur[2] - prev[2]);
     prev = cur;
   }
@@ -141,9 +173,10 @@ export const LANDING_SHOTS: readonly LandingShot[] = [
     caption: "Aerial pass from the Fernsehturm across the Spree onto Museum Island and Berliner Dom as golden hour turns to dusk.",
     seed: 42,
     targetTime: "15:24",
-    speed: 480,
+    speed: 2,
+    lightingSweepMinutes: 55,
     settleTicks: 4,
-    durationSec: 7.5,
+    durationSec: 9,
     fps: 24,
     weather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0, day: 315 },
     keyframes: [
@@ -167,11 +200,12 @@ export const LANDING_SHOTS: readonly LandingShot[] = [
     caption: "Golden-hour fly-over along Amsterdam's canal ring as a dusk rainstorm rolls in over Westerkerk.",
     seed: 42,
     targetTime: "16:08",
-    speed: 480,
+    speed: 2,
+    lightingSweepMinutes: 50,
     settleTicks: 6,
-    durationSec: 7.5,
+    durationSec: 9,
     fps: 24,
-    weather: { mode: "scripted", pattern: ["rain", "cloud", "sun", "sun", "rain", "rain"], interval: 240, chance: 100, day: 25 },
+    weather: { mode: "scripted", pattern: ["rain", "sun"], interval: 669, chance: 100, day: 25 },
     keyframes: [
       { t: 0, anchor: [-238, 6, 215], yaw: 0.24, tilt: 0.30, zoom: 12.5 },
       { t: 0.5, anchor: [-258, 7, 72], yaw: 0.04, tilt: 0.28, zoom: 14.5 },
@@ -193,9 +227,10 @@ export const LANDING_SHOTS: readonly LandingShot[] = [
     caption: "Fly-over from the Louvre courtyard and glass pyramid west along the Seine to the Eiffel Tower lighting up at dusk.",
     seed: 42,
     targetTime: "16:12",
-    speed: 420,
+    speed: 2,
+    lightingSweepMinutes: 58,
     settleTicks: 4,
-    durationSec: 7.5,
+    durationSec: 10,
     fps: 24,
     weather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0, day: 345 },
     keyframes: [
@@ -219,11 +254,12 @@ export const LANDING_SHOTS: readonly LandingShot[] = [
     caption: "Clearing afternoon rain along the Arno from Ponte Vecchio past Palazzo Vecchio to Brunelleschi's Duomo at golden hour.",
     seed: 42,
     targetTime: "15:55",
-    speed: 480,
+    speed: 2,
+    lightingSweepMinutes: 52,
     settleTicks: 4,
-    durationSec: 7.5,
+    durationSec: 9,
     fps: 24,
-    weather: { mode: "scripted", pattern: ["cloud", "sun", "sun", "sun", "rain", "rain"], interval: 240, chance: 40, day: 315 },
+    weather: { mode: "scripted", pattern: ["rain", "sun"], interval: 650, chance: 40, day: 315 },
     keyframes: [
       { t: 0, anchor: [-98, 5, 80], yaw: -0.34, tilt: 0.30, zoom: 17.0 },
       { t: 0.5, anchor: [6, 14, 12], yaw: -0.24, tilt: 0.28, zoom: 13.5 },
@@ -245,9 +281,10 @@ export const LANDING_SHOTS: readonly LandingShot[] = [
     caption: "Golden-hour glide over the Forum Romanum and Via Sacra rising onto the Flavian Amphitheatre.",
     seed: 42,
     targetTime: "15:52",
-    speed: 480,
+    speed: 2,
+    lightingSweepMinutes: 50,
     settleTicks: 4,
-    durationSec: 7.5,
+    durationSec: 9,
     fps: 24,
     weather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0, day: 315 },
     keyframes: [
@@ -271,9 +308,10 @@ export const LANDING_SHOTS: readonly LandingShot[] = [
     caption: "Dawn fly-over across the Athenian Agora climbing past the Propylaia to the Parthenon atop the Acropolis.",
     seed: 42,
     targetTime: "07:14",
-    speed: 480,
+    speed: 2,
+    lightingSweepMinutes: 42,
     settleTicks: 4,
-    durationSec: 7.5,
+    durationSec: 9,
     fps: 24,
     weather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0, day: 345 },
     keyframes: [
@@ -297,9 +335,10 @@ export const LANDING_SHOTS: readonly LandingShot[] = [
     caption: "Low morning-rush pass over Alexanderplatz where S-Bahn trains, MetroTrams, buses, cars and pedestrians cross.",
     seed: 42,
     targetTime: "08:20",
-    speed: 200,
+    speed: 2,
+    lightingSweepMinutes: 18,
     settleTicks: 4,
-    durationSec: 7.5,
+    durationSec: 9,
     fps: 24,
     weather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0, day: 345 },
     keyframes: [
@@ -308,6 +347,62 @@ export const LANDING_SHOTS: readonly LandingShot[] = [
     ],
     expectLightChange: true,
     minWorldTravel: 105,
+    expectVehicle: true,
+    expectIntersectionTraffic: true,
+    av1Crf: 42,
+    h264Crf: 29,
+  },
+  {
+    id: "berlin-hauptbahnhof-platform",
+    city: "berlin",
+    kind: "video",
+    shotType: "street",
+    title: "Berlin",
+    location: "Hauptbahnhof Stadtbahn platforms",
+    caption: "Low platform view as S-Bahn trains arrive, dwell and depart under the Hauptbahnhof roof.",
+    seed: 42,
+    targetTime: "08:01",
+    speed: 3,
+    lightingSweepMinutes: 6,
+    lockedCamera: true,
+    settleTicks: 5,
+    durationSec: 22,
+    fps: 24,
+    weather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0, day: 100 },
+    keyframes: [
+      { t: 0, anchor: [-820, 5, -310], yaw: -0.78, tilt: 0.26, zoom: 65 },
+      { t: 1, anchor: [-820, 5, -310], yaw: -0.78, tilt: 0.26, zoom: 65 },
+    ],
+    expectLightChange: false,
+    minWorldTravel: 0,
+    expectVehicle: true,
+    expectTrainStation: true,
+    av1Crf: 42,
+    h264Crf: 29,
+  },
+  {
+    id: "berlin-alexanderplatz-crossing",
+    city: "berlin",
+    kind: "video",
+    shotType: "street",
+    title: "Berlin",
+    location: "Alexanderplatz crossing",
+    caption: "Street-level morning rush near Alexanderplatz with trams, buses, cars and pedestrians passing the camera.",
+    seed: 42,
+    targetTime: "08:20",
+    speed: 2,
+    lightingSweepMinutes: 10,
+    lockedCamera: true,
+    settleTicks: 5,
+    durationSec: 14,
+    fps: 24,
+    weather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0, day: 100 },
+    keyframes: [
+      { t: 0, anchor: [172, 0.65, -48], yaw: -0.45, tilt: 0.24, zoom: 66 },
+      { t: 1, anchor: [172, 0.65, -48], yaw: -0.45, tilt: 0.24, zoom: 66 },
+    ],
+    expectLightChange: false,
+    minWorldTravel: 0,
     expectVehicle: true,
     expectIntersectionTraffic: true,
     av1Crf: 42,

@@ -1,12 +1,9 @@
 // Repeatable headless capture and encoding script for the landing page slideshow.
 // Usage:
 //   node --conditions=noopolis-source packages/builder/scripts/capture-landing-media.ts [--scout] [--shot=<id>] [--scratch=<dir>]
-import { execFile } from "node:child_process";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import type { Page } from "playwright-core";
 import { emptyWorkspace, type Society } from "@noopolis/model";
 import {
@@ -17,28 +14,30 @@ import {
   parisSociety,
   romeSociety,
 } from "../src/simulation/catalog/index.ts";
-import { encodeStillAvifAndWebp, waitFrames } from "./capture-helpers.ts";
+import { encodeStillAvifAndWebp } from "./capture-helpers.ts";
 import { launchChrome } from "./chrome-driver.ts";
 import {
   LANDING_SHOTS,
+  cameraPath,
   sampleCameraPath,
   type CameraSample,
   type LandingCityId,
   type LandingShot,
 } from "./landing-shots.ts";
+import { buildContactSheet, buildMotionStrip, type ContactQuintet } from "./landing-contact-sheet.ts";
+import { encodeFlyover } from "./landing-video.ts";
 import { serveDist } from "./static-site-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
-const execFileAsync = promisify(execFile);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../../..");
 const defaultOutDir = path.join(repoRoot, "website/public/landing");
-const defaultScratchDir = path.join(os.tmpdir(), "noopolis-landing-capture");
+const defaultScratchDir = path.join(repoRoot, ".local/landing-capture");
 const CAPTURE_PORT = 55961;
 const WIDTH = 1920;
 const HEIGHT = 1080;
-const MAX_VIDEO_BYTES = 1_500_000;
-const STREET_TICK_MS = 5000;
+const MOTION_STRIP_SHOT = "paris-eiffel";
+const MOTION_STRIP_FRAMES = 8;
 
 const CAPTURE_CSS = `
 html[data-capture-clean] .topbar,
@@ -120,25 +119,17 @@ async function applyCameraPose(page: Page, pose: CameraSample): Promise<void> {
   }, pose);
 }
 
-async function waitTilesSettled(page: Page, maxFrames = 60): Promise<void> {
-  for (let i = 0; i < maxFrames; i++) {
-    const pending = await page.evaluate(() => {
-      const val = document.querySelector<HTMLElement>(".orbit-pane")?.dataset["mapTilesPending"];
-      return val === undefined ? 0 : Number(val);
-    });
-    if (pending === 0 && i >= 2) break;
-    await waitFrames(page, 2);
-  }
+async function waitTilesSettled(page: Page): Promise<void> {
+  await page.waitForFunction(() => document.querySelector(".orbit-pane")?.getAttribute("data-map-tiles-pending") === "0");
 }
 
 async function prewarmFlightPath(page: Page, shot: LandingShot): Promise<void> {
-  const steps = 8;
+  const steps = shot.lockedCamera ? 0 : 8;
+  const sample = cameraPath(shot.keyframes);
   for (let i = steps; i >= 0; i--) {
-    await applyCameraPose(page, sampleCameraPath(shot.keyframes, i / steps));
-    await waitTilesSettled(page, 25);
+    await applyCameraPose(page, sample(steps ? i / steps : 0));
+    await waitTilesSettled(page);
   }
-  await applyCameraPose(page, sampleCameraPath(shot.keyframes, 0));
-  await waitTilesSettled(page, 30);
 }
 
 async function setCleanChrome(page: Page, clean: boolean): Promise<void> {
@@ -148,16 +139,7 @@ async function setCleanChrome(page: Page, clean: boolean): Promise<void> {
   }, clean);
 }
 
-async function setLivePlaybackRunning(page: Page, running: boolean): Promise<void> {
-  await page.evaluate((on) => {
-    window.dispatchEvent(new CustomEvent("noopolis:live-playback", {
-      detail: { action: on ? "resume-from-edit" : "pause-for-edit" },
-    }));
-  }, running);
-}
-
 async function seekClockToTime(page: Page, targetTime: string): Promise<void> {
-  await setLivePlaybackRunning(page, false);
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 30000 }).catch(() => {});
   await setCleanChrome(page, false);
   const activityBtn = page.getByRole("button", { name: "Show session activity" });
@@ -183,7 +165,6 @@ async function seekClockToTime(page: Page, targetTime: string): Promise<void> {
   );
   await activityBtn.click();
   await setCleanChrome(page, true);
-  await setLivePlaybackRunning(page, true);
 }
 
 async function openShotPage(page: Page, origin: string, shot: LandingShot): Promise<void> {
@@ -212,40 +193,40 @@ async function openShotPage(page: Page, origin: string, shot: LandingShot): Prom
     { key: viewKey, value: JSON.stringify(viewState) },
   );
 
-  const url = `${origin}canvas/?project=${encodeURIComponent(project.id)}&quality=high#world`;
+  const url = `${origin}canvas/?project=${encodeURIComponent(project.id)}&quality=high&capture=landing#world`;
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 60000 });
-  await page.locator(".load-progress").waitFor({ state: "detached", timeout: 60000 }).catch(() => {});
-  await setLivePlaybackRunning(page, false);
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 60000 });
 
   await page.addStyleTag({ content: CAPTURE_CSS });
   await seekClockToTime(page, shot.targetTime);
-  await setLivePlaybackRunning(page, false);
 
   await prewarmFlightPath(page, shot);
-  await setLivePlaybackRunning(page, true);
 
-  const arrivedTick = await page.evaluate(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"] ?? 0));
-  await page.waitForFunction(
-    (minTick) => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"] ?? 0) >= minTick,
-    arrivedTick + shot.settleTicks,
-    { timeout: 60000, polling: 100 },
-  );
-  await waitFrames(page, 12);
+  for (let i = 0; i < shot.settleTicks; i++) await captureSimulationStep(page);
 }
 
-async function advanceVirtualFrame(page: Page, frameMs: number, speed: number): Promise<void> {
-  const stepMs = STREET_TICK_MS / Math.max(1, speed);
-  const subStep = Math.max(3, Math.min(frameMs, stepMs * 0.85));
-  let remaining = frameMs;
-  while (remaining > 0.25) {
-    const chunk = Math.min(remaining, subStep);
-    await page.clock.runFor(Math.max(1, Math.round(chunk)));
-    await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
-    remaining -= chunk;
-  }
-  await page.clock.runFor(1);
+
+function parseClockMinutes(hhmm: string): number {
+  const [h = 0, m = 0] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+
+const readyTick = (page: Page) => page.locator("[data-capture-ready-tick]");
+
+async function captureSimulationStep(page: Page): Promise<void> {
+  const prior = Number(await readyTick(page).getAttribute("data-capture-ready-tick"));
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("noopolis:capture-step")));
+  await page.waitForFunction(
+    (tick) => Number(document.querySelector<HTMLElement>("[data-capture-ready-tick]")?.dataset["captureReadyTick"]) === tick,
+    prior + 1,
+    { timeout: 90000, polling: 20 },
+  );
+}
+
+async function paintCaptureFrame(page: Page, fraction: number, minute: number): Promise<void> {
+  await page.evaluate((detail) => window.dispatchEvent(new CustomEvent("noopolis:capture-frame", { detail })), { fraction, minute });
+  await waitTilesSettled(page);
 }
 
 async function readPageStats(page: Page): Promise<Record<string, string | undefined>> {
@@ -267,130 +248,18 @@ async function readPageStats(page: Page): Promise<Record<string, string | undefi
   });
 }
 
-async function encodeFlyover(
-  framesDir: string,
-  outDir: string,
-  shot: LandingShot,
-): Promise<{ webmBytes: number; mp4Bytes: number }> {
-  const webmPath = path.join(outDir, `${shot.id}.webm`);
-  const mp4Path = path.join(outDir, `${shot.id}.mp4`);
-  const pattern = path.join(framesDir, "frame-%04d.png");
-
-  let av1Crf = shot.av1Crf ?? 40;
-  for (let attempt = 0; attempt < 6; attempt++) {
-    await execFileAsync("ffmpeg", [
-      "-y", "-framerate", String(shot.fps), "-i", pattern, "-pix_fmt", "yuv420p",
-      "-c:v", "libsvtav1", "-crf", String(av1Crf), "-preset", "6", "-g", String(shot.fps * 2), "-an", webmPath,
-    ]);
-    if ((await stat(webmPath)).size <= MAX_VIDEO_BYTES) break;
-    av1Crf += 4;
-  }
-
-  let h264Crf = shot.h264Crf ?? 28;
-  for (let attempt = 0; attempt < 6; attempt++) {
-    await execFileAsync("ffmpeg", [
-      "-y", "-framerate", String(shot.fps), "-i", pattern, "-pix_fmt", "yuv420p",
-      "-c:v", "libx264", "-profile:v", "high", "-level", "4.1", "-crf", String(h264Crf),
-      "-preset", "slow", "-g", String(shot.fps * 2), "-movflags", "+faststart", "-an", mp4Path,
-    ]);
-    if ((await stat(mp4Path)).size <= MAX_VIDEO_BYTES) break;
-    h264Crf += 2;
-  }
-
-  const [webmStat, mp4Stat] = await Promise.all([stat(webmPath), stat(mp4Path)]);
-  return { webmBytes: webmStat.size, mp4Bytes: mp4Stat.size };
-}
-
-function addMinutesToTime(hhmm: string, deltaMin: number): string {
-  const [h = 8, m = 0] = hhmm.split(":").map(Number);
-  const total = (((h * 60 + m + Math.round(deltaMin)) % 1440) + 1440) % 1440;
-  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
-}
-
-async function buildContactSheet(triplets: readonly { id: string; frames: readonly [string, string, string] }[], outPng: string): Promise<void> {
-  if (!triplets.length) return;
-  const labels = ["0%", "50%", "100%"] as const;
-  const rowsHtml: string[] = [];
-  for (const t of triplets) {
-    const cells: string[] = [];
-    for (let c = 0; c < 3; c++) {
-      const b64 = (await readFile(t.frames[c]!)).toString("base64");
-      cells.push(`<figure class="cell"><img src="data:image/png;base64,${b64}" /><figcaption>${t.id} &middot; ${labels[c]}</figcaption></figure>`);
-    }
-    rowsHtml.push(`<div class="row">${cells.join("")}</div>`);
-  }
-  const cellW = 600, cellH = 338, gap = 8, pad = 12;
-  const totalW = pad * 2 + cellW * 3 + gap * 2;
-  const totalH = pad * 2 + triplets.length * (cellH + 24) + Math.max(0, triplets.length - 1) * gap;
-  const html = `<!doctype html><html><head><meta charset="utf-8"><style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #121318; color: #f2f3f6; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: ${pad}px; width: ${totalW}px; }
-    .row { display: grid; grid-template-columns: repeat(3, ${cellW}px); gap: ${gap}px; margin-bottom: ${gap}px; }
-    .row:last-child { margin-bottom: 0; }
-    .cell { background: #1a1c24; border-radius: 4px; overflow: hidden; }
-    .cell img { display: block; width: ${cellW}px; height: ${cellH}px; object-fit: cover; }
-    .cell figcaption { height: 24px; line-height: 24px; padding: 0 8px; font-size: 13px; font-weight: 600; color: #e5e7ef; }
-  </style></head><body>${rowsHtml.join("")}</body></html>`;
-
-  const browser = await launchChrome();
-  try {
-    const page = await browser.newPage({ viewport: { width: totalW, height: totalH }, deviceScaleFactor: 1 });
-    await page.setContent(html, { waitUntil: "load" });
-    await page.screenshot({ path: outPng, type: "png", fullPage: true });
-  } finally {
-    await browser.close();
-  }
-}
-
 async function captureShot(
   origin: string,
   shot: LandingShot,
   opts: { scout: boolean; outDir: string; scratchDir: string },
-): Promise<{ report: Record<string, unknown>; triplet?: { id: string; frames: readonly [string, string, string] } }> {
+): Promise<{ report: Record<string, unknown>; quintet?: ContactQuintet; motionStrip?: readonly string[] }> {
   const browser = await launchChrome();
   try {
     const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
-    await page.clock.install();
+
     await openShotPage(page, origin, shot);
 
     const startStats = await readPageStats(page);
-
-    if (opts.scout) {
-      const scoutDir = path.join(opts.scratchDir, "scout");
-      await mkdir(scoutDir, { recursive: true });
-      const p0 = path.join(scoutDir, `${shot.id}-000.png`);
-      const p50 = path.join(scoutDir, `${shot.id}-050.png`);
-      const p100 = path.join(scoutDir, `${shot.id}-100.png`);
-
-      await applyCameraPose(page, sampleCameraPath(shot.keyframes, 0));
-      await waitTilesSettled(page, 20);
-      await page.screenshot({ path: p0, type: "png" });
-
-      const totalSimMin = (shot.durationSec * shot.speed) / 60;
-      const captureAt = async (frac: number, outPng: string) => {
-        await seekClockToTime(page, addMinutesToTime(shot.targetTime, totalSimMin * frac));
-        const baseTick = await page.evaluate(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"] ?? 0));
-        await page.waitForFunction(
-          (minTick) => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"] ?? 0) >= minTick,
-          baseTick + 3,
-          { timeout: 30000, polling: 100 },
-        ).catch(() => {});
-        await setLivePlaybackRunning(page, false);
-        await applyCameraPose(page, sampleCameraPath(shot.keyframes, frac));
-        await waitTilesSettled(page, 20);
-        await waitFrames(page, 8);
-        const st = await readPageStats(page);
-        await page.screenshot({ path: outPng, type: "png" });
-        return st;
-      };
-      const midStats = await captureAt(0.5, p50);
-      const endStats = await captureAt(1, p100);
-      console.log(`[scout] ${shot.id}:`, { start: startStats, mid: midStats, end: endStats });
-      return {
-        report: { id: shot.id, start: startStats, mid: midStats, end: endStats, frames: [p0, p50, p100] },
-        triplet: { id: shot.id, frames: [p0, p50, p100] },
-      };
-    }
 
     await mkdir(opts.outDir, { recursive: true });
     const framesDir = path.join(opts.scratchDir, "frames", shot.id);
@@ -398,39 +267,77 @@ async function captureShot(
     await mkdir(framesDir, { recursive: true });
 
     const totalFrames = Math.round(shot.durationSec * shot.fps);
-    const frameMs = 1000 / shot.fps;
-    const now = await page.evaluate(() => Date.now() + 1000);
-    await page.clock.pauseAt(now);
-    await applyCameraPose(page, sampleCameraPath(shot.keyframes, 0));
+    const startLightMin = parseClockMinutes(shot.targetTime);
+    const motionStripDir = path.join(opts.scratchDir, "motion-strip");
+    const motionStrip: string[] = [];
+    if (shot.id === MOTION_STRIP_SHOT) await mkdir(motionStripDir, { recursive: true });
 
-    for (let i = 0; i < totalFrames; i++) {
-      const t = totalFrames > 1 ? i / (totalFrames - 1) : 0;
-      if (i > 0) {
-        await advanceVirtualFrame(page, frameMs, shot.speed);
-        await applyCameraPose(page, sampleCameraPath(shot.keyframes, t));
-        await page.clock.runFor(1);
+    const stepMs = Number(await readyTick(page).getAttribute("data-capture-step-ms"));
+    if (!(stepMs > 0)) throw Error("Capture simulation tick interval is unavailable.");
+    const cdp = await page.context().newCDPSession(page);
+    const frameIndices = opts.scout ? [0, 0.25, 0.5, 0.75, 1].map(t => Math.round(t * (totalFrames - 1)))
+      : Array.from({ length: totalFrames }, (_, index) => index);
+    const sample = cameraPath(shot.keyframes);
+    let sampledTick = 0;
+    const traffic = [];
+    for (const i of frameIndices) {
+      if (!opts.scout && i % (shot.fps * 2) === 0) console.log(shot.id, i, "/", totalFrames);
+      const t = i / (totalFrames - 1);
+      const tick = i * 1000 / (shot.fps * stepMs);
+      while (sampledTick < Math.ceil(tick)) {
+        await captureSimulationStep(page);
+        sampledTick++;
       }
-      await page.screenshot({ path: path.join(framesDir, `frame-${String(i).padStart(4, "0")}.png`), type: "png" });
+      if (!shot.lockedCamera || i === 0) await applyCameraPose(page, sample(t));
+      await paintCaptureFrame(page, tick - sampledTick + 1, startLightMin + t * shot.lightingSweepMinutes);
+      const framePath = path.join(framesDir, `frame-${String(i).padStart(4, "0")}.png`);
+      const { data } = await cdp.send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true });
+      await writeFile(framePath, Buffer.from(data, "base64"));
+      if (shot.lockedCamera) {
+        const items = await page.evaluate(() => {
+          const detail = { items: [] as { id: string; mode: string; x: number; y: number }[] };
+          window.dispatchEvent(new CustomEvent("noopolis:capture-traffic", { detail }));
+          return detail.items;
+        });
+        traffic.push({ frame: i, items });
+      }
+      if (!opts.scout && shot.id === MOTION_STRIP_SHOT && i < MOTION_STRIP_FRAMES) {
+        const stripPath = path.join(motionStripDir, `frame-${String(i).padStart(2, "0")}.png`);
+        await copyFile(framePath, stripPath);
+        motionStrip.push(stripPath);
+      }
     }
     const endStats = await readPageStats(page);
+    if (traffic.length) await writeFile(path.join(opts.scratchDir, `${shot.id}-traffic.json`), JSON.stringify(traffic));
 
+    if (opts.scout) {
+      console.log("[scout]", shot.id, { stepMs, start: startStats, end: endStats });
+      const p = frameIndices.map(i => path.join(framesDir, `frame-${String(i).padStart(4, "0")}.png`));
+      return { report: { id: shot.id }, quintet: { id: shot.id, frames: [p[0]!, p[1]!, p[2]!, p[3]!, p[4]!] } };
+    }
     const posterSizes = await encodeStillAvifAndWebp(path.join(framesDir, "frame-0000.png"), opts.outDir, shot.id);
     const videoSizes = await encodeFlyover(framesDir, opts.outDir, shot);
 
-    const previewDir = path.join(opts.scratchDir, "triplets");
+    const previewDir = path.join(opts.scratchDir, "quintets");
     await mkdir(previewDir, { recursive: true });
+    const pick = (frac: number): string => path.join(framesDir, `frame-${String(Math.min(totalFrames - 1, Math.round(frac * (totalFrames - 1)))).padStart(4, "0")}.png`);
     const t0 = path.join(previewDir, `${shot.id}-000.png`);
+    const t25 = path.join(previewDir, `${shot.id}-025.png`);
     const t50 = path.join(previewDir, `${shot.id}-050.png`);
+    const t75 = path.join(previewDir, `${shot.id}-075.png`);
     const t100 = path.join(previewDir, `${shot.id}-100.png`);
-    await execFileAsync("cp", [path.join(framesDir, "frame-0000.png"), t0]);
-    await execFileAsync("cp", [path.join(framesDir, `frame-${String(Math.floor(totalFrames / 2)).padStart(4, "0")}.png`), t50]);
-    await execFileAsync("cp", [path.join(framesDir, `frame-${String(totalFrames - 1).padStart(4, "0")}.png`), t100]);
+    await copyFile(pick(0), t0);
+    await copyFile(pick(0.25), t25);
+    await copyFile(pick(0.5), t50);
+    await copyFile(pick(0.75), t75);
+    await copyFile(pick(1), t100);
 
     await rm(framesDir, { recursive: true, force: true });
     console.log(`[video] ${shot.id}:`, { start: startStats, end: endStats }, { ...posterSizes, ...videoSizes });
     return {
       report: { id: shot.id, kind: shot.kind, start: startStats, end: endStats, ...posterSizes, ...videoSizes },
-      triplet: { id: shot.id, frames: [t0, t50, t100] },
+      quintet: { id: shot.id, frames: [t0, t25, t50, t75, t100] },
+      ...(motionStrip.length ? { motionStrip } : {}),
     };
   } finally {
     await browser.close();
@@ -447,14 +354,19 @@ async function main(): Promise<void> {
   const shots = shotIds ? LANDING_SHOTS.filter((s) => shotIds.has(s.id)) : LANDING_SHOTS;
   if (!shots.length) throw Error(`Unknown shot: ${shotFilter}`);
 
-  const site = await serveDist(CAPTURE_PORT);
+  const port = Number(args.find(a => a.startsWith("--port="))?.slice(7) ?? CAPTURE_PORT);
+  if (!Number.isInteger(port) || port < 55961 || port > 55965) throw Error("Use a landing capture port (55961 to 55965).");
+  const site = await serveDist(port);
   const results: Record<string, unknown>[] = [];
-  const triplets: { id: string; frames: readonly [string, string, string] }[] = [];
+  const quintets: ContactQuintet[] = [];
+  let motionStripPaths: string[] = [];
   try {
     for (const shot of shots) {
-      const { report, triplet } = await captureShot(site.origin, shot, { scout, outDir: defaultOutDir, scratchDir });
+      console.log("Opening", shot.id);
+      const { report, quintet, motionStrip } = await captureShot(site.origin, shot, { scout, outDir: defaultOutDir, scratchDir });
       results.push(report);
-      if (triplet) triplets.push(triplet);
+      if (quintet) quintets.push(quintet);
+      if (motionStrip?.length) motionStripPaths = [...motionStrip];
     }
   } finally {
     await site.close();
@@ -462,8 +374,13 @@ async function main(): Promise<void> {
 
   await mkdir(scratchDir, { recursive: true });
   const sheetPath = path.join(scratchDir, scout ? "scout-contact-sheet.png" : "contact-sheet.png");
-  await buildContactSheet(triplets, sheetPath);
+  await buildContactSheet(quintets, sheetPath);
   console.log("Wrote contact sheet:", sheetPath);
+  if (motionStripPaths.length) {
+    const stripPath = path.join(scratchDir, "motion-strip.png");
+    await buildMotionStrip(motionStripPaths, stripPath);
+    console.log("Wrote motion strip:", stripPath);
+  }
 
   if (!scout) {
     const reportPath = path.join(scratchDir, "media-report.json");

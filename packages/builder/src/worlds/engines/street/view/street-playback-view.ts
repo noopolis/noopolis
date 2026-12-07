@@ -150,6 +150,20 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     if (hoveredAgent) { hoveredAgent = null; if (ui.showVitals) labels?.(districts.reserved, true); }
   }, { signal: hoverAbort.signal });
 
+  if (new URLSearchParams(location.search).get("capture") === "landing") {
+    window.addEventListener("noopolis:capture-traffic", (event) => {
+      if (!(event instanceof CustomEvent) || !camera) return;
+      const view = camera;
+      const items = traffic.flatMap((item) => {
+        if (item.underground || item.parked) return [];
+        const { x, y } = view.project(item.at);
+        if (x < 0 || y < 0 || x >= view.w || y >= view.h) return [];
+        return [{ id: item.id, mode: item.mode, x, y }];
+      });
+      (event.detail as { items: typeof items }).items = items;
+    }, { signal: hoverAbort.signal });
+  }
+
   function paint(changedCamera = false): void {
     if (!camera) return;
     live.prepare(cut);
