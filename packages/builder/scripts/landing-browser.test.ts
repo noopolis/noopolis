@@ -114,6 +114,31 @@ test(
       `Landing transfer before first clip was ${preVideoBytes} bytes (limit 307200): ${JSON.stringify(preVideoResources)}`,
     );
 
+    // Verify dominant hero wordmark and OSM credit moved off the hero video into the page footer.
+    const layoutCheck = await page.evaluate(() => {
+      const wordmark = document.querySelector<HTMLElement>(".hero-wordmark");
+      const stage = document.querySelector<HTMLElement>(".stage");
+      const footer = document.querySelector<HTMLElement>(".page-footer");
+      const osmInHero = document.querySelector(".landing .osm-credit");
+      const wordmarkStyle = wordmark ? getComputedStyle(wordmark) : null;
+      return {
+        wordmarkText: wordmark?.textContent?.trim() ?? "",
+        wordmarkFontPx: wordmarkStyle ? parseFloat(wordmarkStyle.fontSize) : 0,
+        footerText: footer?.textContent?.trim() ?? "",
+        osmInHero: Boolean(osmInHero),
+        stageBottom: stage ? stage.getBoundingClientRect().bottom : 0,
+        footerTop: footer ? footer.getBoundingClientRect().top : 0,
+      };
+    });
+    assert.equal(layoutCheck.wordmarkText, "NOOPOLIS");
+    assert.ok(layoutCheck.wordmarkFontPx >= 72, `Expected dominant hero wordmark >= 72px, got ${layoutCheck.wordmarkFontPx}px`);
+    assert.equal(layoutCheck.osmInHero, false, "OSM attribution must not sit over the hero video");
+    assert.match(layoutCheck.footerText, /Map data .* OpenStreetMap contributors/);
+    assert.ok(
+      layoutCheck.footerTop >= layoutCheck.stageBottom - 1,
+      `Footer top (${layoutCheck.footerTop}) must sit below stage bottom (${layoutCheck.stageBottom})`,
+    );
+
     // Wait for slideshow videos to attach and confirm only active + next clips mount.
     await page.locator(".slide.is-active video").waitFor({ state: "attached", timeout: 10000 });
     const mountedVideos = await page.locator("video").count();
