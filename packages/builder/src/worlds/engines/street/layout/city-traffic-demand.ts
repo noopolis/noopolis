@@ -32,7 +32,7 @@ function commercialTargets(world: DemandWorld): string[] {
   const homes = new Set(Object.values(world.presence ?? {}));
   const mapWork = Object.keys(places).filter((id) => id.startsWith("map-work-") && typeof places[id]?.at === "number").sort();
   const mapGate = Object.keys(places).filter((id) => id.startsWith("map-gate-") && typeof places[id]?.at === "number").sort();
-  if (mapWork.length >= 6) {
+  if (mapWork.length >= 4) {
     // Mix a few named venues (observer anchors so real fleet park/reclaim events record naturally
     // without exceeding adaptive recorded-agent caps) with baked commercial destinations.
     const namedVenues = Object.keys(places)
@@ -250,11 +250,11 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       .sort();
     const rushHomes = Object.keys(world.places)
       .filter((id) => (id.startsWith("map-home-") || id.startsWith("map-gate-")) && typeof world.places![id]?.at === "number")
-      .sort()
-      .slice(0, 16)
-      .filter((id) => ensureHomeCurb(id));
+      .sort().slice(0, 16).filter((id) => ensureHomeCurb(id));
     const rushOrigins = rushHomes.length >= 2 ? rushHomes : parkingIds;
-    const rushDests = (bakedWork.length >= 4 ? bakedWork : commercial).filter((id) => !rushOrigins.includes(id));
+    const rushDests = rushHomes.length >= 2
+      ? (bakedWork.length >= 4 ? bakedWork : commercial).filter((id) => !rushOrigins.includes(id))
+      : [...parkingIds];
     const rushCount = Math.max(110, Math.min(420, Math.round(1150 * profile.carShare)));
     if (rushOrigins.length >= 2 && rushDests.length >= 2) {
       carveFromCrowd(rushCount);
@@ -266,7 +266,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
         start: "origin",
         anchors: { origin: [...rushOrigins], stop1: rushDests.slice(0, 12), stop2: rushDests.slice(0, 12) },
         goals: [
-          { at: "origin", not_before: shiftRange(456, 484, startMinute) },
+          { at: "origin", not_before: shiftRange(460, 488, startMinute) },
           { at: "stop1", by: shiftRange(484, 512, startMinute), early: "20m", stay: { uniform: ["12m", "28m"] }, late: "25m", give_up: "2h" },
           { at: "stop2", by: shiftRange(514, 548, startMinute), early: "20m", stay: { uniform: ["2h", "4h"] }, late: "30m", give_up: "2h" },
           { at: "origin", not_before: shiftRange(960, 1050, startMinute), by: shiftRange(1060, 1140, startMinute), late: "30m", give_up: "2h" },
