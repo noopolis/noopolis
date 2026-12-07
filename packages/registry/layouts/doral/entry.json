@@ -1,0 +1,15 @@
+{
+  "kind": "layout",
+  "slug": "doral",
+  "name": "Trump National Doral, Miami",
+  "description": "The real map of Trump National Doral and surrounding Doral, Florida from OpenStreetMap: the resort clubhouse and ballrooms, villa lodges, Blue Monster golf courses, NW 36th St and the Palmetto Expressway.",
+  "version": "0.1.0",
+  "order": 29,
+  "tags": [
+    "street",
+    "resort",
+    "summit",
+    "map"
+  ],
+  "engine": "street"
+}

@@ -1,0 +1,64 @@
+{
+  "kind": "skin",
+  "slug": "doral",
+  "name": "Miami Doral",
+  "description": "Sunlit Florida Mediterranean stucco villas, terracotta barrel-tile roofs, emerald championship golf fairways and palm-lined avenues.",
+  "version": "0.1.0",
+  "order": 40,
+  "tags": [
+    "street",
+    "modern",
+    "resort",
+    "summit"
+  ],
+  "look": {
+    "engine": "street",
+    "artSet": "doral"
+  },
+  "picker": {
+    "tab": "Miami Doral",
+    "icon": "globe"
+  },
+  "preview": "society/g20-world",
+  "vocabulary": {
+    "district": "sector",
+    "neighborhood": "zone",
+    "canal": "waterway",
+    "bicycle": "bicycle",
+    "boat": "launch",
+    "tram": "shuttle"
+  },
+  "transport": {
+    "walk": { "name": "Walk" },
+    "bicycle": { "name": "Bicycle" },
+    "car": { "name": "Motorcade" },
+    "bus": { "name": "Doral Trolley" }
+  },
+  "networks": {},
+  "corridorArt": {
+    "alley": { "color": "#c9c2b6", "surface": "stone-paving" },
+    "quay": { "color": "#d6cfc2", "surface": "stone-paving" },
+    "shared-street": { "color": "#7b7d80", "surface": "asphalt" },
+    "bike-path": { "color": "#7d858c" },
+    "bike-bridge": { "color": "#a8a49c", "surface": "stone-paving" },
+    "tram-street": { "color": "#585a60", "surface": "asphalt" },
+    "ring-road": { "color": "#4c4e54", "surface": "asphalt" },
+    "waterway": { "color": "#2e7e99", "surface": "canal" }
+  },
+  "places": {
+    "city-hall": { "name": "City Hall", "model": "clock-tower-hall" },
+    "police-station": { "name": "Security Post", "model": "police-station" },
+    "plaza": { "name": "Plaza", "model": "town-square" }
+  },
+  "characters": {
+    "roles": {
+      "civilian": { "outfit": "plain" },
+      "police": { "outfit": "police-uniform" },
+      "government": { "outfit": "suit" }
+    },
+    "places": {
+      "police-station": "police-uniform",
+      "city-hall": "suit"
+    }
+  }
+}

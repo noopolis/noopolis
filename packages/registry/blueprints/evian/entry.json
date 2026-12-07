@@ -1,0 +1,17 @@
+{
+  "kind": "blueprint",
+  "slug": "evian",
+  "name": "Évian-les-Bains",
+  "description": "Évian-les-Bains on Lake Geneva with Belle Epoque palaces on the hillside above the Palais Lumière and ferry pier.",
+  "version": "0.1.0",
+  "order": 46,
+  "tags": [
+    "street",
+    "lake",
+    "european",
+    "summit"
+  ],
+  "layout": "layout/evian",
+  "skin": "skin/evian",
+  "behavior": "behavior/modern-city"
+}

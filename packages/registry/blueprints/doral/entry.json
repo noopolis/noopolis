@@ -1,0 +1,16 @@
+{
+  "kind": "blueprint",
+  "slug": "doral",
+  "name": "Trump National Doral, Miami",
+  "description": "Trump National Doral and surrounding Doral, Florida with resort ballrooms, Blue Monster golf fairways and NW 36th St.",
+  "version": "0.1.0",
+  "order": 47,
+  "tags": [
+    "street",
+    "resort",
+    "summit"
+  ],
+  "layout": "layout/doral",
+  "skin": "skin/doral",
+  "behavior": "behavior/modern-city"
+}
