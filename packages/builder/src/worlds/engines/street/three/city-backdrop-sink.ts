@@ -38,7 +38,9 @@ class Floats {
   // Room for n more floats: the array to write and where to start.
   room(n: number): [Float32Array, number] {
     if (this.size + n > this.data.length) {
-      const grown = new Float32Array(this.data.length * 2);
+      let capacity = this.data.length * 2;
+      while (this.size + n > capacity) capacity *= 2;
+      const grown = new Float32Array(capacity);
       grown.set(this.data);
       this.data = grown;
     }
@@ -138,6 +140,12 @@ export class BackdropSink extends Floats {
     d[i + 3] = Math.min(1, r * light);
     d[i + 4] = Math.min(1, g * light);
     d[i + 5] = Math.min(1, b * light);
+  }
+
+  // Vertices already in this sink's six floats (a landmark's cached triangles), copied in whole.
+  append(vertices: Float32Array): void {
+    const [d, i] = this.room(vertices.length);
+    d.set(vertices, i);
   }
 
   triangle(a: Point3, b: Point3, c: Point3, color: Rgb, light = 1): void {
