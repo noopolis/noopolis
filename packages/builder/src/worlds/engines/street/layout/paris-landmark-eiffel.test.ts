@@ -153,6 +153,8 @@ test("Tour Eiffel lift capacity holds at 12 riders per ride so a 13th rider wait
   }
   const probeInput = sessionInput(compileProject(project, liveSessionFiles));
   const probeWorld = parseWorldSource(probeInput.world, probeInput.worldFiles) as unknown as {
+    clock: { sim_per_tick?: string };
+    services?: Record<string, { stops: { dwell_ticks: number; travel_ticks: number }[] }>;
     routes: Record<string, { from: string; to: string; ride?: { access_ticks: number } }>;
   };
   const accessByFrom = new Map<string, number>();
@@ -170,9 +172,11 @@ test("Tour Eiffel lift capacity holds at 12 riders per ride so a 13th rider wait
   assert.equal(visitors.length, EIFFEL_LIFT_CAPACITY + 1, "13 visitors travel to Tour Eiffel");
   const visitorIds = new Set(visitors.map((p) => p.id));
   const maxAccess = Math.max(...visitors.map((p) => accessByFrom.get(p.teamIds[0]!)!));
-  const cycleTicks = 44;
-  // Align arrivals into [+13, +24] of the 44-tick away phase (cab leaves at +2, next boards at +44).
-  const targetTick = Math.ceil((maxAccess + 20) / cycleTicks) * cycleTicks + 24;
+  const liftStops = probeWorld.services?.["lift/tour-eiffel/tower-lift"]?.stops ?? [];
+  const cycleTicks = liftStops.reduce((sum, stop) => sum + stop.dwell_ticks + stop.travel_ticks, 0);
+  const ticksPerMinute = 60 / (tickMinutes(probeWorld.clock) * 60);
+  // Shift each household so its compiled walk ends in the same away half of one lap.
+  const targetTick = Math.ceil((maxAccess + 20) / cycleTicks) * cycleTicks + Math.floor(cycleTicks / 2);
   const fmt = (m: number) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
   project.liveSession = { ...project.liveSession, startMinute: 540 };
   for (const person of project.people) {
@@ -180,7 +184,7 @@ test("Tour Eiffel lift capacity holds at 12 riders per ride so a 13th rider wait
       person.trips = [];
       continue;
     }
-    const depMin = 540 + Math.floor((targetTick - accessByFrom.get(person.teamIds[0]!)!) / 12);
+    const depMin = 540 + Math.floor((targetTick - accessByFrom.get(person.teamIds[0]!)!) / ticksPerMinute);
     person.trips = [{ id: "visit-" + person.id, from: person.teamIds[0]!, to: "tour-eiffel", departure: fmt(depMin), mode: "Walk", minutes: 25, channels: ["Neighborhood noticeboard"] }];
   }
   const session = createSession(sessionInput(compileProject(project, liveSessionFiles)));

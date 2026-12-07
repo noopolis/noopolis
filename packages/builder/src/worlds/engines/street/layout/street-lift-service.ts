@@ -105,6 +105,8 @@ function ensureLiftService(
   const serviceId = liftServiceId(lift.building, lift.id);
   const bodyId = liftBodyId(lift.building, lift.id);
   const poseOf = (at: readonly number[]): number[] => [r4(at[0] ?? 0), r4(at[1] ?? 0), r4(at[2] ?? 0), 0];
+  // A coarse city tick samples a hop once, at halfway. Reach the deck before that sample.
+  const hop = (from: number[], to: number[]): number[][] => [[0, ...from], [0.4, ...to], [1, ...to]];
   world.services ??= {};
   if (!world.services[serviceId]) {
     if (lift.stops && lift.stops.length > 2) {
@@ -117,7 +119,7 @@ function ensureLiftService(
           id: liftStopId(stop.floor),
           dwell_ticks: DEFAULT_DWELL_TICKS,
           travel_ticks: spanTicks,
-          path: [[0, ...poseOf(stop.at)], [1, ...poseOf(next.at)]],
+          path: hop(poseOf(stop.at), poseOf(next.at)),
         };
       });
       world.services[serviceId] = { mode: "lift", ...(lift.capacity !== undefined && { capacity: lift.capacity }), stops };
@@ -131,8 +133,8 @@ function ensureLiftService(
         mode: "lift",
         ...(lift.capacity !== undefined && { capacity: lift.capacity }),
         stops: [
-          { id: liftStopId(lowFloor), dwell_ticks: DEFAULT_DWELL_TICKS, travel_ticks: travelTicks, path: [[0, ...lowPose], [1, ...highPose]] },
-          { id: liftStopId(highFloor), dwell_ticks: DEFAULT_DWELL_TICKS, travel_ticks: travelTicks, path: [[0, ...highPose], [1, ...lowPose]] },
+          { id: liftStopId(lowFloor), dwell_ticks: DEFAULT_DWELL_TICKS, travel_ticks: travelTicks, path: hop(lowPose, highPose) },
+          { id: liftStopId(highFloor), dwell_ticks: DEFAULT_DWELL_TICKS, travel_ticks: travelTicks, path: hop(highPose, lowPose) },
         ],
       };
     }
