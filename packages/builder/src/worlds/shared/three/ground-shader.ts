@@ -5,6 +5,7 @@
 // seven floats: position, colour, and surface (its code plus the laying angle over pi as the fraction). Plain
 // strings and numbers: no three.js import.
 
+import { groundDetailChunk } from "./ground-detail-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
@@ -55,7 +56,8 @@ export const groundTerrainVertexShader = buildGroundVertex(true);
 
 // Sizes in units (2.4 m), drawn somewhat over life size so they read from the street view: clinker 40 x 20 cm,
 // sidewalk tiles 43 cm, setts 26 cm, kerb stones a metre.
-const buildGroundFragment = (withNormals: boolean): string => `precision highp float;
+function buildGroundFragmentShader(withNormals: boolean, detailed: boolean): string {
+  return `precision highp float;
 in vec3 albedo;
 in vec3 world;${withNormals ? "\nin vec3 vNormal;" : ""}
 flat in float code;
@@ -68,6 +70,7 @@ out vec4 fragColor;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
 ${sunFragmentChunk()}
+${detailed ? groundDetailChunk : ""}
 float hash(vec2 p){
   uvec2 q=uvec2(ivec2(floor(p))+ivec2(1<<20));
   uint h=q.x*1597334677u^q.y*3812015801u;
@@ -101,11 +104,7 @@ vec3 herring(vec2 p,float w){
 }
 // How a pattern of cells this big fades into its average as the pixel grows.
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
-// What the water at p mirrors of the lamp heads and red windows on its banks. Still water would show each light at
-// one spot, nearer the viewer than its foot by its height times the cotangent of the view's tilt; ripples tip the
-// water up to RIPPLE either way, so the light runs out into a streak along the view, dimmer toward its ends, and the
-// bands of ripples across the view break it into glints. The samples lie evenly along the streak, so its pieces
-// meet; ripples finer than a pixel average out into a fainter, whole streak.
+// What the water at p mirrors of the lamp heads and accent windows on its banks.
 const float RIPPLE=.38;
 vec2 mirrored(vec2 p,float px){
   vec2 side=vec2(-viewAway.y,viewAway.x);
@@ -209,9 +208,16 @@ void main(){
   }else if(code<15.5){
     c*=.85+.3*fine;
   }
+  ${detailed ? `float obs=1.-smoothstep(.08,.30,px);
+  vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
+  c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
   float shadowVis=1.;
 ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal/lenN:vec3(0.,1.,0.);" : "  vec3 rawN=cross(dFdx(world),dFdy(world));\n  float lenN=length(rawN);\n  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);"}
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);
+  ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5)&&sunShadowParams.x>=-0.5){
+    float relief=1.+dot(surfN-vec3(0.,1.,0.),sunDir)*1.15*shadowVis*(1.-nightGlow);
+    lit*=clamp(relief,.72,1.28);
+  }` : ""}
   vec2 lamp=lightAt(world);
   if(code>.5&&code<1.5){
     lit=waterSunReflection(lit,waveDx,waveDz,viewAway,viewTilt,shadowVis);
@@ -222,8 +228,23 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     }
   }
   lit+=c*lampLight(lamp)*nightGlow;
+  ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5))lit+=groundSheen(normalize(groundN+(surfN-vec3(0.,1.,0.))),surfRough,shadowVis,lamp,obs);` : ""}
   fragColor=vec4(skyTint(lit),1.);
 }`;
+}
 
-export const groundFragmentShader = buildGroundFragment(false);
-export const groundTerrainFragmentShader = buildGroundFragment(true);
+export const groundFragmentShader = buildGroundFragmentShader(false, false);
+export const groundTerrainFragmentShader = buildGroundFragmentShader(true, false);
+export const groundDetailedFragmentShader = buildGroundFragmentShader(false, true);
+export const groundTerrainDetailedFragmentShader = buildGroundFragmentShader(true, true);
+
+/** Reverses each ground layer's triangles so the first surface to take a pixel is the top layer. */
+export function topFirstGround(ground: Float32Array, layers: readonly number[], stride = groundFloats): Float32Array {
+  const out = new Float32Array(ground.length), triangle = 3 * stride;
+  for (let i = 0; i + 1 < layers.length; i++) {
+    const from = layers[i]! * stride, to = layers[i + 1]! * stride;
+    for (let at = from, back = to - triangle; at < to; at += triangle, back -= triangle)
+      for (let k = 0; k < triangle; k++) out[back + k] = ground[at + k]!;
+  }
+  return out;
+}
