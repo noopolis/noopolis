@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "vitest";
-import { insideRing } from "@noopolis/model";
+import { insideRing, validateSociety } from "@noopolis/model";
 import { cityMapFiles } from "#city-maps";
+import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { cityMap } from "./city-map-data.ts";
+import { cityMapScene } from "./city-map-scene.ts";
 import { cityById } from "./city-registry.ts";
 import { buildCityRoadTrafficPlan } from "./city-map-traffic.ts";
 import { stopClearanceIndex } from "./city-stop-clearance.ts";
+import { collectCityStopObstacles } from "./city-traffic-clearance.ts";
+import { stopObstaclesHash, unpackBakedTraffic } from "./city-traffic-codec.ts";
 import { cityDriveSide, resolveCityTrafficProfile } from "./city-traffic-config.ts";
 
 describe("city-map-traffic", () => {
@@ -14,12 +18,21 @@ describe("city-map-traffic", () => {
     it(`extracts a strongly connected road network, parking, signals and crossings for ${cityId}`, () => {
       const map = cityMap(cityId);
       const city = cityById(cityId);
+      const project = validateSociety(registryDocument(`society/${cityId}`));
+      const scene = cityMapScene(project);
+      const stops = collectCityStopObstacles(scene);
+      const scale = scene.residentScale ?? 0.7;
       const baked = cityMapFiles(cityId)?.traffic;
       assert.ok(baked, `${cityId} has baked traffic.json`);
       assert.equal(baked.buildings, map.buildings.length);
       assert.equal(baked.ways, map.ways.length);
+      assert.equal(
+        baked.stopHash,
+        stopObstaclesHash(stops),
+        `${cityId} baked traffic.json stopHash matches current stops (re-run city-traffic-bake.ts if stale)`,
+      );
       const t0 = performance.now();
-      const plan = buildCityRoadTrafficPlan(map, city, undefined);
+      const plan = buildCityRoadTrafficPlan(map, city, undefined, [], stops, scale);
       const elapsedMs = performance.now() - t0;
       assert.ok(plan, `${cityId} produces a road traffic plan`);
       assert.strictEqual(plan.links, baked.links, `${cityId} reuses baked traffic.json directly`);
@@ -87,6 +100,26 @@ describe("city-map-traffic", () => {
     assert.doesNotMatch(configSource, /\b(amsterdam|berlin|paris|tokyo|florence)\b/i);
     assert.doesNotMatch(trafficSource, /city\.id\s*[!=]==\s*["'](amsterdam|berlin|paris|tokyo|florence)["']/);
     assert.doesNotMatch(streetLiveSource, /mapCity\s*[!=]==\s*["'](amsterdam|berlin|paris|tokyo|florence)["']/);
+  });
+
+  it("detects a stale baked stopHash and re-filters instead of blindly reusing baked links", () => {
+    const map = cityMap("paris");
+    const project = validateSociety(registryDocument("society/paris"));
+    const scene = cityMapScene(project);
+    const stops = collectCityStopObstacles(scene);
+    const scale = scene.residentScale ?? 0.7;
+    const baked = cityMapFiles("paris")?.traffic;
+    const profile = resolveCityTrafficProfile("paris");
+    assert.ok(baked && profile);
+    assert.ok(stops.boxes.length > 0, "paris has real transit stop obstacles");
+    const fresh = unpackBakedTraffic(baked, map, "paris", profile, stops, scale);
+    assert.ok(fresh);
+    assert.strictEqual(fresh.links, baked.links, "matching stopHash reuses baked links without re-filtering");
+    const stale = { ...baked, stopHash: "00000000" };
+    assert.notEqual(stale.stopHash, stopObstaclesHash(stops));
+    const filtered = unpackBakedTraffic(stale, map, "paris", profile, stops, scale);
+    assert.ok(filtered);
+    assert.notStrictEqual(filtered.links, stale.links, "mismatched stopHash does not take the fast unchanged-links path");
   });
 
   it("omits road traffic when behavior forbids cars", () => {
