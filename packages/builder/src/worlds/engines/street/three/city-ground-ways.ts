@@ -176,12 +176,15 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
       const x = (a[0] + b[0]) / 2 - (dz / length) * reach, z = (a[1] + b[1]) / 2 + (dx / length) * reach;
       return !detail.nearQuay(x, z, 0.9);
     };
+    const walkY = palette.raisedSidewalks ? SIDEWALK_Y + 0.085 : SIDEWALK_Y;
+    const kerbW = palette.raisedSidewalks ? KERB_WIDTH * 1.85 : KERB_WIDTH;
+    const kerbY = walkY + (palette.raisedSidewalks ? 0.004 : 0);
     if (tapered) {
-      variableRibbon(sink, Layer.sidewalk, tapered.points, tapered.halfs, () => SIDEWALK_WIDTH / 2, (h) => side * (h + SIDEWALK_WIDTH / 2), SIDEWALK_Y, palette.sidewalk, keep, map, bridge);
-      variableRibbon(sink, Layer.kerb, tapered.points, tapered.halfs, () => KERB_WIDTH / 2, (h) => side * (h + KERB_WIDTH / 2), SIDEWALK_Y, palette.kerb, keep, map, bridge);
+      variableRibbon(sink, Layer.sidewalk, tapered.points, tapered.halfs, () => SIDEWALK_WIDTH / 2, (h) => side * (h + SIDEWALK_WIDTH / 2), walkY, palette.sidewalk, keep, map, bridge);
+      variableRibbon(sink, Layer.kerb, tapered.points, tapered.halfs, () => kerbW / 2, (h) => side * (h + kerbW / 2), kerbY, palette.kerb, keep, map, bridge);
     } else {
-      ribbon(sink, Layer.sidewalk, line, SIDEWALK_WIDTH / 2, side * (half + SIDEWALK_WIDTH / 2), SIDEWALK_Y, palette.sidewalk, keep, map, bridge);
-      ribbon(sink, Layer.kerb, line, KERB_WIDTH / 2, side * (half + KERB_WIDTH / 2), SIDEWALK_Y, palette.kerb, keep, map, bridge);
+      ribbon(sink, Layer.sidewalk, line, SIDEWALK_WIDTH / 2, side * (half + SIDEWALK_WIDTH / 2), walkY, palette.sidewalk, keep, map, bridge);
+      ribbon(sink, Layer.kerb, line, kerbW / 2, side * (half + kerbW / 2), kerbY, palette.kerb, keep, map, bridge);
     }
   });
 }

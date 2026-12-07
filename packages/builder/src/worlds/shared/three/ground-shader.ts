@@ -18,7 +18,7 @@ export const terrainGroundLayout = [["position", 3], ["color", 3], ["surface", 1
 // What a surface is made of. The order is the shader's.
 export const Surface = {
   plain: 0, water: 1, grass: 2, bed: 3, woods: 4, gravel: 5, setts: 6, clinker: 7, asphalt: 8, cycle: 9, tiles: 10,
-  kerb: 11, coping: 12, planks: 13, slabs: 14, pit: 15, paint: 16, steel: 17,
+  kerb: 11, coping: 12, planks: 13, slabs: 14, pit: 15, paint: 16, steel: 17, basalt: 18, ashlar: 19,
 } as const;
 export type SurfaceId = (typeof Surface)[keyof typeof Surface];
 
@@ -101,6 +101,20 @@ vec3 herring(vec2 p,float w){
   else{l=f;size=vec2(1,2);id=c+.5;}
   vec2 e=min(l,size-l);
   return vec3(id,min(e.x,e.y)*w);
+}
+// Irregular polygonal stone paving (Voronoi basoli): cell id and distance to nearest stone edge.
+vec3 basoli(vec2 p,float s){
+  vec2 q=p/s,g=floor(q),f=fract(q);
+  float d1=8.,d2=8.;vec2 id=g;
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+    vec2 b=vec2(float(i),float(j)),cell=g+b;
+    vec2 jitter=.16+.68*vec2(hash(cell*1.31+4.1),hash(cell*2.17+9.7));
+    vec2 r=b+jitter-f;
+    float d=dot(r,r);
+    if(d<d1){d2=d1;d1=d;id=cell;}
+    else if(d<d2){d2=d;}
+  }
+  return vec3(id,(sqrt(d2)-sqrt(d1))*.5*s);
 }
 // How a pattern of cells this big fades into its average as the pixel grows.
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
@@ -207,6 +221,20 @@ void main(){
     c*=1.-.3*joint(min(e.x,e.y),.005,px)*sharp(.15,px);
   }else if(code<15.5){
     c*=.85+.3*fine;
+  }else if(code>17.5&&code<18.5){
+    // Polygonal volcanic basalt paving (basoli) with individual stone tone and sand-filled joints.
+    vec3 b=basoli(p,.32);
+    float tone=hash(b.xy+13.),tint=hash(b.xy*1.9+31.);
+    float s1=sharp(.32,px);
+    c*=mix(vec3(.96,.98,1.03),vec3(1.04,1.01,.96),tint*s1);
+    c*=.80+.34*tone*s1+.06*n+.05*(fine-.5);
+    c*=1.-.56*joint(b.z,.017,px)*sharp(.26,px);
+  }else if(code>18.5){
+    // Large rectangular stone ashlar flagstones (travertine fora and civic plazas).
+    vec3 b=bond(u,.42,1.65);
+    float tone=hash(b.xy+29.);
+    c*=.90+.16*tone*sharp(.42,px)+.04*n+.03*(fine-.5);
+    c*=1.-.36*joint(b.z,.012,px)*sharp(.28,px);
   }
   ${detailed ? `float obs=1.-smoothstep(.08,.30,px);
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;

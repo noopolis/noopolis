@@ -113,9 +113,16 @@ function zebra(sink: BackdropSink, ground: GroundSink, index: DetailIndex, at: P
   const profile = wayProfile(index.ways[road.line]!), [dx, dz] = road.along, [cx, cz] = road.foot;
   if (cityPalette(index.map.city).crossingStyle === "stepping-stones") {
     const lift = index.map.hasTerrain ? terrainLayerLift(Layer.main) : 0;
-    for (let v = -profile.half + 0.45; v <= profile.half - 0.35; v += 0.65) {
+    const stoneColor = d.style === "classical" ? rgb("#8a857e") : d.kerb;
+    // Raised oval/chamfered Roman stepping stones (pondera) spaced with cart-wheel ruts between them.
+    const usable = Math.max(0.6, profile.half * 2 - 0.7);
+    const stones = Math.max(2, Math.min(4, Math.round(usable / 0.85)));
+    for (let k = 0; k < stones; k++) {
+      const v = stones === 1 ? 0 : -usable * 0.42 + (usable * 0.84 * k) / (stones - 1);
       const sx = cx - dz * v, sz = cz + dx * v;
-      block(sink, sx, WAY_Y + lift + index.map.groundOffset(sx, sz), sz, 0.36, 0.12, 0.24, d.kerb, road.yaw);
+      const sy = WAY_Y + lift + index.map.groundOffset(sx, sz);
+      block(sink, sx, sy, sz, 0.44, 0.14, 0.28, stoneColor, road.yaw);
+      block(sink, sx, sy + 0.14, sz, 0.36, 0.03, 0.22, d.kerb, road.yaw);
     }
     return;
   }

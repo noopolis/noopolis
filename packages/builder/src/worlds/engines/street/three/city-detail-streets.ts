@@ -151,12 +151,13 @@ function clivusSteps(sink: BackdropSink, index: DetailIndex, way: MapWay, line: 
 
 // The upright face of each kerb, from the carriageway up to the sidewalk, in runs that stop where the kerb crosses
 // another carriageway (a side street's mouth) and where the ground left the sidewalk out over a quay.
-function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: WayProfile, line: Line, segments: readonly number[], kerbFace: Rgb): void {
+function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: WayProfile, line: Line, segments: readonly number[], kerbFace: Rgb, raised = false): void {
   const { half, y } = profile;
   const across = (x: number, z: number): boolean => {
     const road = index.nearestRoad(x, z, 4, n);
     return !!road && road.distance < wayProfile(index.ways[road.line]!).half - 0.02;
   };
+  const topY = raised ? SIDEWALK_Y + 0.09 : SIDEWALK_Y;
   [1, -1].forEach((side, k) => {
     if (!profile.kerbs[k]) return;
     const [edge] = ribbonEdges(line.points, 0, side * half), [outer] = ribbonEdges(line.points, 0, side * (half + 0.9));
@@ -174,7 +175,7 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
         if (!open && from >= 0) {
           const p0 = lerp2(a, b, from / count), p1 = lerp2(a, b, j / count);
           const dh = index.map.hasTerrain ? index.map.groundOffset((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2) + terrainLayerLift(Layer.sidewalk) : 0;
-          edgeFace(sink, [p0, p1], 0, y + dh, SIDEWALK_Y + dh, kerbFace);
+          edgeFace(sink, [p0, p1], 0, y + dh, topY + dh, kerbFace);
           from = -1;
         }
       }
@@ -191,7 +192,7 @@ export function drawDetailWays(sink: BackdropSink, ground: GroundSink, index: De
     if (way.kind === "steps") { clivusSteps(sink, index, way, line, segments, pal.detail.kerb); continue; }
     if (!DRIVABLE.has(way.kind)) continue;
     if (!noPaint) markings(ground, index, n, way, profile, line, segments, pal.ground.paint, paintElev);
-    kerbFaces(sink, index, n, profile, line, segments, pal.detail.kerbFace);
+    kerbFaces(sink, index, n, profile, line, segments, pal.detail.kerbFace, !!pal.ground.raisedSidewalks);
   }
 }
 
