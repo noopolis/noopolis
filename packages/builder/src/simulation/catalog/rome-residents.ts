@@ -1,0 +1,139 @@
+// Sixteen AD 320 Roman households and forty-eight named inhabitants across all strata of imperial society:
+// senators, magistrates, clients, shopkeepers, artisans, bankers, priests, vigiles, freedmen, slaves,
+// and nocturnal annona carters (following Lex Iulia Municipalis and Martial's Roman hourly rhythm).
+
+// S: senator/magistrate, C: client, M: merchant/artisan, P: priest, V: vigiles, F: freedman/slave, N: nocturnal carter.
+export type Stratum = "S" | "C" | "M" | "P" | "V" | "F" | "N";
+
+export interface RomanResident {
+  id?: string;
+  name: string;
+  stratum: Stratum;
+  role: string;
+  place: string;
+  mode: "Walk" | "Horse" | "Cart" | "Boat";
+  trait: string;
+  civicRole: "consul" | "senator" | "praetor" | "aedile" | "vigil" | "civis";
+  patronHome?: string;
+  fountain?: string;
+  baths?: boolean;
+  shift?: [string, string];
+}
+
+export interface RomanHousehold {
+  id: string;
+  name: string;
+  district: string;
+  address: string;
+  kind: "domus" | "insula";
+  members: RomanResident[];
+}
+
+export const romeHouseholds: readonly RomanHousehold[] = [
+  // --- Forum Romanum & Capitoline (Regio VIII) ---
+  { id: "domus-valerii", name: "Domus of the Valerii", district: "forum-capitoline", address: "Via Lata 12", kind: "domus", members: [
+    { id: "toga-08", name: "Quintus Valerius Proculus", stratum: "S", role: "Senator", place: "rome-curia", mode: "Horse", trait: "Methodical", civicRole: "senator", baths: true },
+    { name: "Valeria Severina", stratum: "S", role: "Patroness", place: "rome-forum", mode: "Horse", trait: "Observant", civicRole: "civis", baths: true, shift: ["08:30", "12:30"] },
+    { id: "tessera-01", name: "Tiro Valerius (Freedman)", stratum: "F", role: "Archivist", place: "rome-workplace", mode: "Walk", trait: "Methodical", civicRole: "civis", fountain: "forum-boarium" },
+  ] },
+  { id: "domus-ceionii", name: "Domus of the Ceionii", district: "forum-capitoline", address: "Clivus Capitolinus 8", kind: "domus", members: [
+    { id: "iudex-09", name: "Gaius Ceionius Rufius", stratum: "S", role: "Praetor", place: "rome-basilica", mode: "Horse", trait: "Patient", civicRole: "praetor", baths: true },
+    { id: "flamen-10", name: "Publius Ceionius Albinus", stratum: "P", role: "Flamen of Saturn", place: "rome-temple", mode: "Walk", trait: "Patient", civicRole: "civis", baths: true },
+    { name: "Dama (Household Slave)", stratum: "F", role: "Water-bearer & Steward", place: "rome-workplace", mode: "Walk", trait: "Practical", civicRole: "civis", fountain: "subura-lacus" },
+  ] },
+  { id: "insula-iugaria", name: "Insula Vici Iugarii", district: "forum-capitoline", address: "Vicus Iugarius 24", kind: "insula", members: [
+    { id: "curator-07", name: "Marcus Fabius Curator", stratum: "S", role: "Aedile of the Forum", place: "rome-forum", mode: "Walk", trait: "Observant", civicRole: "aedile", baths: true },
+    { name: "Lucius Gellius", stratum: "M", role: "Argentarius (Banker)", place: "basilica-aemilia", mode: "Walk", trait: "Methodical", civicRole: "civis", baths: true },
+    { name: "Gellia Prima", stratum: "C", role: "Scribe's Client", place: "basilica-ulpia", mode: "Walk", trait: "Curious", civicRole: "civis", patronHome: "domus-valerii" },
+  ] },
+  { id: "domus-pontificum", name: "House of the Capitoline Priests", district: "forum-capitoline", address: "Via Lata 28", kind: "domus", members: [
+    { name: "Titus Postumius Festus", stratum: "P", role: "Pontifex", place: "temple-jupiter", mode: "Walk", trait: "Patient", civicRole: "civis", baths: true },
+    { name: "Postumia Sabina", stratum: "P", role: "Temple Attendant", place: "temple-jupiter", mode: "Walk", trait: "Observant", civicRole: "civis" },
+    { name: "Syrus (Temple Slave)", stratum: "F", role: "Sacrificial Attendant", place: "rome-temple", mode: "Walk", trait: "Practical", civicRole: "civis", fountain: "subura-lacus" },
+  ] },
+
+  // --- Subura & Velia (Regio IV) ---
+  { id: "insula-argileti", name: "Insula Argileti", district: "subura", address: "Argiletum 15", kind: "insula", members: [
+    { name: "Decimus Octavius Pistor", stratum: "M", role: "Master Baker", place: "subura-pistrinum", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["05:00", "14:00"] },
+    { name: "Octavia Secunda", stratum: "M", role: "Market Vendor", place: "subura-macellum", mode: "Walk", trait: "Sociable", civicRole: "civis", fountain: "subura-lacus" },
+    { name: "Philo (Freedman Clerk)", stratum: "C", role: "Client & Copyist", place: "basilica-maxentius", mode: "Walk", trait: "Curious", civicRole: "civis", patronHome: "domus-valerii", baths: true },
+  ] },
+  { id: "insula-suburana", name: "Insula Clivi Suburani", district: "subura", address: "Clivus Suburanus 31", kind: "insula", members: [
+    { name: "Aulus Caecilius Fullo", stratum: "M", role: "Fuller", place: "subura-fullonica", mode: "Walk", trait: "Practical", civicRole: "civis", baths: true },
+    { name: "Caecilia Tertia", stratum: "M", role: "Wool Weaver", place: "subura-fullonica", mode: "Walk", trait: "Patient", civicRole: "civis", fountain: "subura-lacus" },
+    { name: "Gnaeus Petronius", stratum: "C", role: "Morning Client", place: "rome-basilica", mode: "Walk", trait: "Sociable", civicRole: "civis", patronHome: "domus-ceionii", baths: true },
+  ] },
+  { id: "insula-patricia", name: "Insula Vici Patricii", district: "subura", address: "Vicus Patricius 19", kind: "insula", members: [
+    { name: "Sextus Rufrius", stratum: "V", role: "Centurion of Vigiles", place: "vigiles-subura", mode: "Walk", trait: "Observant", civicRole: "vigil" },
+    { name: "Numerius Vibius", stratum: "V", role: "Siphonarius (Vigiles)", place: "vigiles-subura", mode: "Walk", trait: "Practical", civicRole: "vigil" },
+    { name: "Vibia Marcella", stratum: "M", role: "Thermopolium Keeper", place: "subura-macellum", mode: "Walk", trait: "Sociable", civicRole: "civis", fountain: "subura-lacus" },
+  ] },
+  { id: "insula-sandaliaria", name: "Insula Vici Sandaliarii", district: "subura", address: "Vicus Sandaliarius 9", kind: "insula", members: [
+    { name: "Marcus Atilius", stratum: "M", role: "Bookseller & Scribe", place: "basilica-ulpia", mode: "Walk", trait: "Curious", civicRole: "civis", baths: true },
+    { name: "Atilia Paula", stratum: "C", role: "Petition Writer", place: "basilica-maxentius", mode: "Walk", trait: "Methodical", civicRole: "civis", patronHome: "domus-ceionii" },
+    { name: "Hermes (Freedman)", stratum: "N", role: "Night Flour Carter", place: "subura-pistrinum", mode: "Cart", trait: "Practical", civicRole: "civis" },
+  ] },
+
+  // --- Colosseum & Oppian (Regio III) ---
+  { id: "domus-aurelii", name: "Domus of the Aurelii", district: "colosseum-oppian", address: "Via Labicana 14", kind: "domus", members: [
+    { name: "Lucius Aurelius Symmachus", stratum: "S", role: "Consul Suffectus", place: "rome-curia", mode: "Horse", trait: "Methodical", civicRole: "consul", baths: true },
+    { name: "Aurelia Flavia", stratum: "S", role: "Matrona", place: "temple-venus-roma", mode: "Horse", trait: "Patient", civicRole: "civis", baths: true, shift: ["08:30", "12:30"] },
+    { name: "Chrestus (Household Slave)", stratum: "F", role: "Litter-bearer & Runner", place: "rome-thermae", mode: "Walk", trait: "Practical", civicRole: "civis", fountain: "colosseum-plaza" },
+  ] },
+  { id: "insula-oppia", name: "Insula Collis Oppii", district: "colosseum-oppian", address: "Clivus Suburanus 52", kind: "insula", members: [
+    { id: "balneator-12", name: "Tiberius Claudius Balneator", stratum: "M", role: "Bath Superintendent", place: "rome-thermae", mode: "Walk", trait: "Sociable", civicRole: "civis", shift: ["09:30", "19:00"] },
+    { name: "Claudia Crispina", stratum: "M", role: "Perfumer & Oil Seller", place: "rome-thermae", mode: "Walk", trait: "Inventive", civicRole: "civis", shift: ["10:00", "19:00"] },
+    { name: "Onesimus (Freedman)", stratum: "F", role: "Aqueduct Inspector", place: "colosseum-plaza", mode: "Walk", trait: "Observant", civicRole: "civis", fountain: "colosseum-plaza" },
+  ] },
+  { id: "insula-ludi", name: "Insula Ludi Magni", district: "colosseum-oppian", address: "Via Labicana 27", kind: "insula", members: [
+    { id: "lanista-11", name: "Gaius Cassius Lanista", stratum: "M", role: "Games Master", place: "rome-amphitheater", mode: "Walk", trait: "Practical", civicRole: "civis", baths: true },
+    { name: "Spurius Mettius", stratum: "M", role: "Armourer", place: "ludus-magnus", mode: "Walk", trait: "Inventive", civicRole: "civis", baths: true },
+    { name: "Thrax (Freedman Trainer)", stratum: "F", role: "Palaestra Trainer", place: "ludus-magnus", mode: "Walk", trait: "Patient", civicRole: "civis", fountain: "colosseum-plaza" },
+  ] },
+  { id: "domus-caelia", name: "Domus of the Anicii", district: "colosseum-oppian", address: "Clivus Scauri 11", kind: "domus", members: [
+    { name: "Sextus Anicius Paulinus", stratum: "S", role: "Senator", place: "basilica-maxentius", mode: "Horse", trait: "Methodical", civicRole: "senator", baths: true },
+    { name: "Anicia Juliana", stratum: "P", role: "Priestess of Roma", place: "temple-venus-roma", mode: "Walk", trait: "Curious", civicRole: "civis" },
+    { name: "Stichus (Domestic Slave)", stratum: "F", role: "Kitchen Provisioner", place: "subura-macellum", mode: "Walk", trait: "Practical", civicRole: "civis", fountain: "colosseum-plaza" },
+  ] },
+
+  // --- Palatine, Circus Maximus & Tiber (Regiones X & XI) ---
+  { id: "domus-palatina", name: "Domus of the Palatine Clerks", district: "palatine-circus", address: "Via Nova 6", kind: "domus", members: [
+    { name: "Flavius Optatus", stratum: "S", role: "Imperial Secretary", place: "palatine-palace", mode: "Walk", trait: "Methodical", civicRole: "senator", baths: true },
+    { name: "Flavia Helena", stratum: "S", role: "Palace Archivist", place: "palatine-palace", mode: "Walk", trait: "Observant", civicRole: "civis", baths: true },
+    { name: "Crescens (Freedman)", stratum: "C", role: "Imperial Messenger", place: "rome-curia", mode: "Walk", trait: "Sociable", civicRole: "civis", patronHome: "domus-aurelii" },
+  ] },
+  { id: "insula-tusca", name: "Insula Vici Tusci", district: "palatine-circus", address: "Vicus Tuscus 18", kind: "insula", members: [
+    { name: "Quintus Pompeius", stratum: "M", role: "Chariot Faction Steward", place: "circus-maximus", mode: "Walk", trait: "Playful", civicRole: "civis", baths: true },
+    { name: "Pompeia Livia", stratum: "M", role: "Silk & Spice Merchant", place: "forum-boarium", mode: "Walk", trait: "Sociable", civicRole: "civis", fountain: "forum-boarium" },
+    { name: "Publius Roscius", stratum: "M", role: "Pantomime Actor", place: "theatre-marcellus", mode: "Walk", trait: "Playful", civicRole: "civis", shift: ["11:00", "18:30"] },
+  ] },
+  { id: "insula-boaria", name: "Insula Fori Boarii", district: "palatine-circus", address: "Via Ostiensis 10", kind: "insula", members: [
+    { name: "Gaius Cornelius Horrearius", stratum: "M", role: "Annona Grain Steward", place: "portus-horrea", mode: "Walk", trait: "Methodical", civicRole: "civis", shift: ["06:00", "15:00"] },
+    { name: "Marcus Licinius Nauta", stratum: "M", role: "Tiber Bargeman", place: "portus-horrea", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["06:00", "15:30"] },
+    { name: "Aulus Plautius", stratum: "N", role: "Night Grain Carter", place: "portus-horrea", mode: "Cart", trait: "Practical", civicRole: "civis" },
+  ] },
+  { id: "insula-transtiberina", name: "Insula Transtiberina", district: "palatine-circus", address: "Via Transtiberina 22", kind: "insula", members: [
+    { name: "Lucius Sergius", stratum: "V", role: "Vigiles Night Watchman", place: "vigiles-subura", mode: "Walk", trait: "Observant", civicRole: "vigil" },
+    { name: "Sergia Valeria", stratum: "M", role: "Potter & Lampmaker", place: "forum-boarium", mode: "Walk", trait: "Inventive", civicRole: "civis", fountain: "forum-boarium" },
+    { name: "Eros (Freedman)", stratum: "C", role: "Tiber Bridge Client", place: "theatre-marcellus", mode: "Walk", trait: "Curious", civicRole: "civis", patronHome: "domus-aurelii", baths: true },
+  ] },
+];
+
+export const romeExtendedFamilies: readonly [string, string, string][] = [
+  ["domus-valerii", "domus-aurelii", "Quintus Valerius Proculus and Lucius Aurelius Symmachus are senatorial allies who dine together at cena."],
+  ["domus-ceionii", "domus-caelia", "Gaius Ceionius Rufius and Sextus Anicius Paulinus hear appeals together in the basilicas."],
+  ["insula-argileti", "insula-boaria", "Decimus Octavius Pistor draws his nightly grain sacks from Gaius Cornelius Horrearius at the Tiber granaries."],
+  ["insula-patricia", "insula-transtiberina", "Sextus Rufrius and Lucius Sergius share the night fire watch across the Subura and Tiber bridges."],
+  ["insula-suburana", "insula-iugaria", "Aulus Caecilius Fullo cleans the ceremonial togas of the Forum magistrates."],
+];
+
+export const romeInterests: Readonly<Record<string, [hobby: string, goal: string]>> = {
+  Methodical: ["checking bronze inscriptions in the Tabularium", "keep exact accounts of grain and coin"],
+  Patient: ["debating philosophy under the porticoes of Trajan's Forum", "settle a neighbour's boundary dispute fairly"],
+  Curious: ["reading Greek scrolls in the Ulpian Library", "learn the latest dispatches from the provinces"],
+  Sociable: ["lingering in the caldarium at the Baths of Trajan", "host friends for an evening cena"],
+  Observant: ["watching the water level at the Meta Sudans and Tiber quays", "report any daytime cart violating the Lex Iulia"],
+  Practical: ["mending amphorae and oil lamps before dusk", "keep the cisterns and buckets ready for fire watch"],
+  Inventive: ["mixing lime mortar and brick dust for cistern seals", "craft finer bronze lamps for the Subura market"],
+  Playful: ["cheering the Green faction at the Circus Maximus", "catch the afternoon pantomime at the Theatre of Marcellus"],
+};

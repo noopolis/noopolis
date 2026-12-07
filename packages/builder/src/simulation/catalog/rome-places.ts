@@ -1,0 +1,128 @@
+// Imperial Rome (AD 320) four Augustan regiones and twenty-five anchored places, as world-agnostic data:
+// each place names its regio, building use and multi-function Roman affordances (courts, Senate, temples,
+// public fountains/lacus, baths, spectacles, markets, vigiles watch, horrea) and never coordinates.
+import { minuteOf, type PlaceAffordance } from "@noopolis/model";
+
+export interface RomeDistrict { id: string; name: string; streets: string; description: string }
+export interface RomePlace {
+  id: string;
+  name: string;
+  district: string;
+  use: string;
+  outdoor?: true;
+  description: string;
+  affordances: PlaceAffordance[];
+}
+
+export const romeDistricts: readonly RomeDistrict[] = [
+  { id: "forum-capitoline", name: "Forum Romanum & Capitoline", streets: "Via Sacra, Vicus Iugarius, Clivus Capitolinus and Via Lata",
+    description: "Regio VIII: the political, legal and religious heart of the Empire, from the Senate and law courts to the Imperial Fora and Temple of Jupiter." },
+  { id: "subura", name: "Subura & Velia", streets: "Argiletum, Clivus Suburanus, Vicus Patricius and Vicus Sandaliarius",
+    description: "Regio IV: dense brick insulae, street-front tabernae, bakeries, fulleries, neighbourhood fountains and the colossal Basilica of Maxentius." },
+  { id: "colosseum-oppian", name: "Colosseum & Oppian", streets: "Via Labicana, Via Triumphalis and Clivus Scauri",
+    description: "Regio III: the Flavian Amphitheatre, Ludus Magnus, Temple of Venus and Roma, Baths of Trajan and the Arcus Neroniani aqueduct." },
+  { id: "palatine-circus", name: "Palatine, Circus Maximus & Tiber", streets: "Vicus Tuscus, Via Nova, Via Circensis, Pons Fabricius and Pons Aemilius",
+    description: "Regiones X and XI: the Palatine imperial palaces, Circus Maximus, Theatre of Marcellus, Forum Boarium river port and Tiber Island." },
+];
+
+const hours = (open: string, close: string): [number, number] => [minuteOf(open), minuteOf(close)];
+type Hours = readonly [string, string];
+const offer = (kind: string, satisfies: string[], [open, close]: Hours, apparatus?: string): PlaceAffordance =>
+  ({ kind, satisfies, hours: hours(open, close), ...(apparatus && { apparatus }) });
+const work = (open: Hours, apparatus: string): PlaceAffordance => offer("work", ["work"], open, apparatus);
+
+const morningCivic: Hours = ["06:30", "14:00"];
+const marketDay: Hours = ["06:00", "18:00"];
+const bathHours: Hours = ["12:00", "19:30"];
+const templeHours: Hours = ["06:00", "19:00"];
+
+export const romePlaces: readonly RomePlace[] = [
+  // Regio VIII: Forum Romanum & Capitoline
+  { id: "rome-curia", name: "Curia Julia", district: "forum-capitoline", use: "city-hall",
+    description: "The Diocletianic brick Senate house on the Forum Romanum where senators debate decrees and imperial rescripts.",
+    affordances: [work(morningCivic, "governance"), offer("adjudicate", ["adjudicate", "errands"], morningCivic, "governance")] },
+  { id: "rome-basilica", name: "Basilica Julia", district: "forum-capitoline", use: "courthouse",
+    description: "The five-aisled marble basilica housing the Centumviri courts, advocates, scribes and morning litigants.",
+    affordances: [work(morningCivic, "repressive"), offer("adjudicate", ["adjudicate", "errands", "social"], morningCivic, "repressive")] },
+  { id: "rome-temple", name: "Temple of Saturn", district: "forum-capitoline", use: "temple",
+    description: "The Ionic temple on the Clivus Capitolinus whose vaulted podium houses the Aerarium state treasury.",
+    affordances: [offer("worship", ["worship"], templeHours, "ideological"), work(templeHours, "ideological"),
+      offer("errands", ["errands"], ["07:00", "14:00"], "governance")] },
+  { id: "rome-workplace", name: "Tabularium", district: "forum-capitoline", use: "archive",
+    description: "The arcaded state records hall on the Capitoline slope preserving bronze law tablets, census rolls and land surveys.",
+    affordances: [work(["07:00", "15:00"], "governance"), offer("errands", ["errands"], ["07:30", "14:30"], "governance")] },
+  { id: "temple-jupiter", name: "Temple of Jupiter Optimus Maximus", district: "forum-capitoline", use: "temple",
+    description: "The supreme hexastyle marble temple crowning the Capitoline summit, tended by pontifices and augurs.",
+    affordances: [offer("worship", ["worship", "social"], templeHours, "ideological"), work(templeHours, "ideological")] },
+  { id: "basilica-ulpia", name: "Basilica Ulpia", district: "forum-capitoline", use: "courthouse",
+    description: "The grand marble basilica of Trajan's Forum with twin law apses and the Greek and Latin Ulpian libraries beside Trajan's Column.",
+    affordances: [work(["07:00", "15:00"], "repressive"), offer("adjudicate", ["adjudicate", "errands"], ["08:00", "14:00"], "repressive"),
+      offer("teach", ["teach", "leisure"], ["09:00", "17:00"], "ideological")] },
+  { id: "basilica-aemilia", name: "Basilica Aemilia", district: "forum-capitoline", use: "bank",
+    description: "The polychrome marble basilica and Tabernae Novae portico where argentarii change coin and settle contracts.",
+    affordances: [work(["07:00", "15:30"], "economic"), offer("bank", ["bank", "errands", "shopping"], ["07:30", "15:00"], "economic")] },
+  { id: "rome-forum", name: "Forum Romanum", district: "forum-capitoline", use: "plaza", outdoor: true,
+    description: "The travertine civic heart of Rome ringed by rostra, temples and colonnades where citizens gather from dawn to dusk.",
+    affordances: [offer("social", ["social", "leisure"], ["06:00", "21:00"]), offer("errands", ["errands", "shopping"], ["07:00", "16:00"])] },
+  { id: "forum-trajan", name: "Forum of Trajan", district: "forum-capitoline", use: "plaza", outdoor: true,
+    description: "The paved imperial square framed by porticoes and Trajan's Markets where patrons, scribes and rhetors confer.",
+    affordances: [offer("social", ["social", "leisure"], ["06:00", "20:30"]), offer("shopping", ["shopping", "errands"], ["07:30", "17:00"])] },
+  // Regio IV: Subura & Velia
+  { id: "basilica-maxentius", name: "Basilica of Maxentius & Constantine", district: "subura", use: "courthouse",
+    description: "The colossal vaulted brick-and-marble basilica on the Velia where the Urban Prefect hears petitions beneath Constantine's colossus.",
+    affordances: [work(["07:30", "15:00"], "governance"), offer("adjudicate", ["adjudicate", "errands"], ["08:00", "14:30"], "governance")] },
+  { id: "vigiles-subura", name: "Statio Vigilum Subura", district: "subura", use: "fire-station",
+    description: "Fire-watch barrack and cistern post of the Vigiles Urbani patrolling the Subura's timber-framed insulae after dusk.",
+    affordances: [work(["00:00", "24:00"], "repressive"), offer("enforce", ["enforce", "errands"], ["00:00", "24:00"], "repressive")] },
+  { id: "subura-macellum", name: "Macellum Suburae", district: "subura", use: "market",
+    description: "The busy courtyard provision market of the Subura selling bread, olive oil, fish, herbs and wine amphorae.",
+    affordances: [offer("store_goods", ["store_goods", "shopping"], marketDay, "economic"),
+      offer("eating", ["eating", "hunger", "social"], ["06:30", "20:00"], "economic"), work(["05:30", "19:00"], "economic")] },
+  { id: "subura-fullonica", name: "Fullonica Clivi Suburani", district: "subura", use: "textiles",
+    description: "A Subura fuller's workshop scouring and pressing woollen togas and tunics in stone vats fed by aqueduct water.",
+    affordances: [work(["06:30", "17:30"], "economic"), offer("shopping", ["shopping", "errands"], ["07:30", "17:00"], "economic")] },
+  { id: "subura-pistrinum", name: "Pistrinum Argileti", district: "subura", use: "workshop",
+    description: "An Argiletum bakery milling grain before dawn and baking round loaves for Subura insula households.",
+    affordances: [work(["04:30", "15:30"], "economic"), offer("eating", ["eating", "hunger", "shopping"], ["06:00", "16:00"], "economic")] },
+  { id: "subura-lacus", name: "Compitum Suburae (Public Fountain)", district: "subura", use: "plaza", outdoor: true,
+    description: "A Subura neighbourhood crossroads and stone lacus fountain fed by the Aqua Marcia where residents draw daily water.",
+    affordances: [offer("errands", ["errands", "care"], ["05:30", "21:00"]), offer("social", ["social"], ["06:00", "21:00"])] },
+  // Regio III: Colosseum & Oppian
+  { id: "rome-amphitheater", name: "Flavian Amphitheatre (Colosseum)", district: "colosseum-oppian", use: "stadium",
+    description: "The four-storey travertine amphitheatre hosting munera, venationes and imperial spectacles for fifty thousand spectators.",
+    affordances: [work(["07:00", "19:00"], "ideological"), offer("leisure", ["leisure", "social"], ["10:00", "18:30"], "ideological")] },
+  { id: "rome-thermae", name: "Baths of Trajan", district: "colosseum-oppian", use: "baths",
+    description: "The monumental Oppian imperial baths with palaestrae, natatio pool, frigidarium, tepidarium, domed caldarium and libraries.",
+    affordances: [work(["10:00", "20:00"], "economic"), offer("leisure", ["leisure", "social", "care"], bathHours, "economic")] },
+  { id: "ludus-magnus", name: "Ludus Magnus", district: "colosseum-oppian", use: "workshop",
+    description: "The imperial gladiatorial training school and armoury beside the Colosseum, linked to the arena hypogeum.",
+    affordances: [work(["06:30", "17:00"], "ideological"), offer("errands", ["errands"], ["08:00", "16:00"], "ideological")] },
+  { id: "temple-venus-roma", name: "Temple of Venus and Roma", district: "colosseum-oppian", use: "temple",
+    description: "Rome's largest double-apsed temple overlooking the Colosseum valley, newly restored with coffered vaults.",
+    affordances: [offer("worship", ["worship", "social"], templeHours, "ideological"), work(templeHours, "ideological")] },
+  { id: "colosseum-plaza", name: "Area Colossei & Meta Sudans", district: "colosseum-oppian", use: "plaza", outdoor: true,
+    description: "The travertine esplanade around the Arch of Constantine and the conical Meta Sudans fountain fed by the Arcus Neroniani.",
+    affordances: [offer("social", ["social", "leisure"], ["06:00", "21:00"]), offer("errands", ["errands", "care"], ["06:00", "21:00"])] },
+  // Regiones X & XI: Palatine, Circus Maximus & Tiber
+  { id: "palatine-palace", name: "Palatine Imperial Palace", district: "palatine-circus", use: "city-hall",
+    description: "Domus Flavia and Domus Augustana atop the Palatine: imperial chancery, Aula Regia and terraced gardens over the Circus.",
+    affordances: [work(["07:00", "16:00"], "governance"), offer("errands", ["errands"], ["07:30", "14:00"], "governance")] },
+  { id: "circus-maximus", name: "Circus Maximus", district: "palatine-circus", use: "stadium",
+    description: "The vast chariot-racing stadium in the Vallis Murcia where Greens, Blues, Reds and Whites race around the spina.",
+    affordances: [work(["07:00", "18:30"], "ideological"), offer("leisure", ["leisure", "social"], ["10:00", "18:00"], "ideological")] },
+  { id: "theatre-marcellus", name: "Theatre of Marcellus", district: "palatine-circus", use: "theater",
+    description: "The semicircular travertine theatre beside the Tiber hosting afternoon pantomimes, comedies and choral recitations.",
+    affordances: [work(["09:00", "19:00"], "ideological"), offer("leisure", ["leisure", "social"], ["13:00", "18:30"], "ideological")] },
+  { id: "portus-horrea", name: "Horrea Portus Tiberini", district: "palatine-circus", use: "granary",
+    description: "Brick riverfront granaries storing African and Egyptian grain from Ostia barges for Rome's annona dole.",
+    affordances: [work(["04:30", "21:30"], "economic"), offer("store_goods", ["store_goods", "errands"], ["06:00", "17:00"], "economic")] },
+  { id: "forum-boarium", name: "Forum Boarium & River Fountain", district: "palatine-circus", use: "plaza", outdoor: true,
+    description: "The riverside cattle market, marble temples of Hercules and Portunus, river quays and public lacus fountain by Pons Aemilius.",
+    affordances: [offer("shopping", ["shopping", "social"], ["06:00", "19:00"]), offer("errands", ["errands", "care"], ["05:30", "21:00"])] },
+];
+
+export function romePlace(id: string): RomePlace {
+  const place = romePlaces.find((candidate) => candidate.id === id);
+  if (!place) throw Error("Imperial Rome has no place " + id + ".");
+  return place;
+}
