@@ -1,0 +1,19 @@
+{
+  "kind": "behavior",
+  "slug": "classical-athens",
+  "name": "Classical Athens (400 BC)",
+  "description": "Athenian movement as it was around 400 BC: nearly everyone walks the Panathenaic Way and deme lanes, with horses for cavalrymen and ox carts carrying clay, marble and grain.",
+  "version": "0.1.0",
+  "order": 22,
+  "tags": [
+    "historical",
+    "classical"
+  ],
+  "settings": {
+    "travelModes": [
+      "walk",
+      "horse",
+      "cart"
+    ]
+  }
+}

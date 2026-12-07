@@ -1,0 +1,212 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "extent",
+      "properties": { "role": "extent", "name": "Classical Athens (c. 400 BC)" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [23.7155, 37.9675],
+          [23.732, 37.9675],
+          [23.732, 37.98],
+          [23.7155, 37.98],
+          [23.7155, 37.9675]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "agora",
+      "properties": { "role": "district", "name": "The Agora" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [23.7204, 37.9735],
+          [23.7254, 37.9735],
+          [23.7254, 37.9772],
+          [23.7204, 37.9772],
+          [23.7204, 37.9735]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "acropolis-kydathenaion",
+      "properties": { "role": "district", "name": "Acropolis & Kydathenaion" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [23.7244, 37.9692],
+          [23.7312, 37.9692],
+          [23.7312, 37.9766],
+          [23.7244, 37.9766],
+          [23.7244, 37.9692]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "pnyx-melite",
+      "properties": { "role": "district", "name": "Pnyx, Areopagus & Melite" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [23.7166, 37.9684],
+          [23.7244, 37.9684],
+          [23.7244, 37.974],
+          [23.7166, 37.974],
+          [23.7166, 37.9684]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kerameikos",
+      "properties": { "role": "district", "name": "Kerameikos & Dipylon" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [23.7168, 37.9756],
+          [23.7242, 37.9756],
+          [23.7242, 37.9794],
+          [23.7168, 37.9794],
+          [23.7168, 37.9756]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "acropolis-rock",
+      "properties": { "role": "landmark", "name": "Acropolis" },
+      "geometry": { "type": "Point", "coordinates": [23.7263, 37.9715] }
+    },
+    {
+      "type": "Feature",
+      "id": "parthenon",
+      "properties": { "role": "landmark", "name": "Parthenon" },
+      "geometry": { "type": "Point", "coordinates": [23.7267, 37.97145] }
+    },
+    {
+      "type": "Feature",
+      "id": "erechtheion",
+      "properties": { "role": "landmark", "name": "Erechtheion" },
+      "geometry": { "type": "Point", "coordinates": [23.7265, 37.97205] }
+    },
+    {
+      "type": "Feature",
+      "id": "propylaia",
+      "properties": { "role": "landmark", "name": "Propylaia" },
+      "geometry": { "type": "Point", "coordinates": [23.7252, 37.9717] }
+    },
+    {
+      "type": "Feature",
+      "id": "hephaisteion",
+      "properties": { "role": "landmark", "name": "Temple of Hephaistos" },
+      "geometry": { "type": "Point", "coordinates": [23.7214, 37.9756] }
+    },
+    {
+      "type": "Feature",
+      "id": "tholos",
+      "properties": { "role": "landmark", "name": "Tholos" },
+      "geometry": { "type": "Point", "coordinates": [23.722, 37.9748] }
+    },
+    {
+      "type": "Feature",
+      "id": "new-bouleuterion",
+      "properties": { "role": "landmark", "name": "New Bouleuterion" },
+      "geometry": { "type": "Point", "coordinates": [23.7219, 37.97512] }
+    },
+    {
+      "type": "Feature",
+      "id": "stoa-poikile",
+      "properties": { "role": "landmark", "name": "Stoa Poikile" },
+      "geometry": { "type": "Point", "coordinates": [23.7228, 37.9764] }
+    },
+    {
+      "type": "Feature",
+      "id": "stoa-zeus",
+      "properties": { "role": "landmark", "name": "Stoa of Zeus Eleutherios" },
+      "geometry": { "type": "Point", "coordinates": [23.7221, 37.97562] }
+    },
+    {
+      "type": "Feature",
+      "id": "royal-stoa",
+      "properties": { "role": "landmark", "name": "Royal Stoa" },
+      "geometry": { "type": "Point", "coordinates": [23.7221, 37.97605] }
+    },
+    {
+      "type": "Feature",
+      "id": "south-stoa-i",
+      "properties": { "role": "landmark", "name": "South Stoa I" },
+      "geometry": { "type": "Point", "coordinates": [23.72315, 37.97415] }
+    },
+    {
+      "type": "Feature",
+      "id": "enneakrounos",
+      "properties": { "role": "landmark", "name": "Southeast Fountain House" },
+      "geometry": { "type": "Point", "coordinates": [23.72395, 37.9742] }
+    },
+    {
+      "type": "Feature",
+      "id": "pnyx",
+      "properties": { "role": "landmark", "name": "Pnyx Assembly" },
+      "geometry": { "type": "Point", "coordinates": [23.7194, 37.97165] }
+    },
+    {
+      "type": "Feature",
+      "id": "areopagus",
+      "properties": { "role": "landmark", "name": "Areopagus" },
+      "geometry": { "type": "Point", "coordinates": [23.7234, 37.9724] }
+    },
+    {
+      "type": "Feature",
+      "id": "dipylon-gate",
+      "properties": { "role": "landmark", "name": "Dipylon Gate" },
+      "geometry": { "type": "Point", "coordinates": [23.719, 37.9786] }
+    },
+    {
+      "type": "Feature",
+      "id": "sacred-gate",
+      "properties": { "role": "landmark", "name": "Sacred Gate" },
+      "geometry": { "type": "Point", "coordinates": [23.7186, 37.97815] }
+    },
+    {
+      "type": "Feature",
+      "id": "pompeion",
+      "properties": { "role": "landmark", "name": "Pompeion" },
+      "geometry": { "type": "Point", "coordinates": [23.71925, 37.9782] }
+    },
+    {
+      "type": "Feature",
+      "id": "theatre-dionysos",
+      "properties": { "role": "landmark", "name": "Theatre of Dionysos" },
+      "geometry": { "type": "Point", "coordinates": [23.72775, 37.97035] }
+    },
+    {
+      "type": "Feature",
+      "id": "odeion-pericles",
+      "properties": { "role": "landmark", "name": "Odeion of Pericles" },
+      "geometry": { "type": "Point", "coordinates": [23.7286, 37.9704] }
+    },
+    {
+      "type": "Feature",
+      "id": "palaistra",
+      "properties": { "role": "landmark", "name": "City Palaistra" },
+      "geometry": { "type": "Point", "coordinates": [23.7204, 37.9775] }
+    },
+    {
+      "type": "Feature",
+      "id": "mouseion-hill",
+      "properties": { "role": "landmark", "name": "Mouseion Hill" },
+      "geometry": { "type": "Point", "coordinates": [23.7212, 37.9688] }
+    },
+    {
+      "type": "Feature",
+      "id": "nymphs-hill",
+      "properties": { "role": "landmark", "name": "Hill of the Nymphs" },
+      "geometry": { "type": "Point", "coordinates": [23.7181, 37.9733] }
+    }
+  ]
+}

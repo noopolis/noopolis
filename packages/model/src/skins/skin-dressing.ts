@@ -39,11 +39,18 @@ export type NetworkSurface = (typeof networkSurfaces)[number];
 
 // How a skin draws a network: rail dressed as water is a canal along the same track, and a road can be laid
 // in stone. `drawAs` says what the network passes for, `surface` what it is painted in.
+const hexColor = z.string().regex(/^#[0-9a-f]{6}$/, "Write a colour as #rrggbb.");
+
 export const networkDressingSchema = z.strictObject({
   drawAs: z.enum(transportNetworks).optional(),
   surface: z.enum(networkSurfaces).optional(),
+  color: hexColor.optional(),
 });
 export type NetworkDressing = z.infer<typeof networkDressingSchema>;
+
+// Generic grid-lot architectural house styles a skin can select without naming a city in shared engine code.
+export const houseTypes = ["classical-courtyard"] as const;
+export type HouseType = (typeof houseTypes)[number];
 
 // How a skin paints one corridor class: a paving colour and optionally a network surface. Looks only: routing and
 // behavior never read it, so the same quay is cobbles in one skin and asphalt in another with identical trips.
@@ -55,8 +62,8 @@ export type CorridorArt = z.infer<typeof corridorArtSchema>;
 
 // The street furniture an engine can draw, by kind. A skin picks one style per kind.
 export const furnitureStyles = {
-  // The light along a footway.
-  lamp: ["lamp-post", "torch"],
+  // The light along a footway: modern lamp-post, timber torch, or fluted stone classical brazier.
+  lamp: ["lamp-post", "torch", "brazier"],
   // A signed stop beside a road or track.
   stop: ["sign-post", "milestone"],
   // A line's terminal: a canopy with a name board.
@@ -89,6 +96,9 @@ export const placeModels = [
   // Rome.
   "curia", "basilica", "statio-urbana", "vigiles-station", "valetudinarium", "cursus-statio", "pediment-temple",
   "theatrum", "amphitheatrum", "thermae", "argentaria", "pinacotheca", "bibliotheca", "tabularium", "forum",
+  // Classical Greece.
+  "bouleuterion", "dikasterion", "toxotai-post", "krene-station", "asklepieion", "kerykeion", "doric-temple",
+  "theatron", "stadion", "palaistra", "argyrokopeion", "pinakotheke", "gymnasion-hall", "metroon", "agora",
 ] as const;
 export type PlaceModel = (typeof placeModels)[number];
 

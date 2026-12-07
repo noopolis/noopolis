@@ -1,0 +1,255 @@
+// Classical Athens civic, assembly, fortification, theatre, gymnasion & landscape landmarks (c. 400 BC)
+// seated directly onto the real Copernicus DEM terrain:
+// - Pnyx Assembly (Period II c. 404/403 BC): curved retaining wall & auditorium carved directly into the Pnyx hillside
+// - Areopagus rocky council outcrop & stone benches on the real Areopagus crag
+// - Dipylon Gate, Sacred Gate & Pompeion in Kerameikos
+// - Theatre of Dionysos (Classical timber-benched phase rising up the Acropolis south slope) & Odeion of Pericles
+// - City Palaistra (peristyle wrestling court) & Attic limestone hill crests (Mouseion, Hill of the Nymphs)
+import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import { cap, polygon, prism, pyramid } from "./amsterdam-landmark-kit.ts";
+import {
+  colonnadeRow, crepidoma, frameOf, landmarkElevation, local2, localRect, m2u,
+  pedimentRoof, precinctOliveTree, scaleRing,
+} from "./athens-landmark-kit.ts";
+import { groundYAt } from "./city-landscape.ts";
+import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { ATHENS_LOOK } from "./skin-athens-landmarks.ts";
+import type { Point2 } from "./street-path-types.ts";
+
+export const PNYX_TOP = m2u(8.5);
+export const AREOPAGUS_TOP = m2u(4.5);
+export const GATE_TOP = m2u(12.5);
+export const THEATRE_TOP = m2u(13.0);
+export const ODEION_TOP = m2u(15.5);
+export const PALAISTRA_TOP = m2u(9.0);
+export const HILL_TOP = m2u(3.6);
+
+/**
+ * The Pnyx (Period II c. 404/403 BC): auditorium carved directly into the real DEM Pnyx hillside.
+ * Determines downhill (Agora-facing) vs uphill (rock-cut scarp) orientation directly from the terrain
+ * slope so the curved Period II ashlar retaining wall holds the lower bowl, concentric stepped seating
+ * tiers rise seamlessly up the hillside bedrock, and the rock-cut scarp, monumental speaker's bema and
+ * Altar of Zeus Agoraios sit embedded in the upper hill.
+ */
+export function drawPnyx(m: CitySolids, map: CityMap, b: MapBuilding): number {
+  const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
+  // Measure real DEM slope along +-v so uphillDir always points INTO the rising Pnyx hill.
+  const posPt = local2(f, 0, f.wid * 0.38), negPt = local2(f, 0, -f.wid * 0.38);
+  const posY = groundYAt(map, posPt[0], posPt[1]), negY = groundYAt(map, negPt[0], negPt[1]);
+  const uphill: 1 | -1 = posY >= negY ? 1 : -1;
+  const downhill = -uphill;
+  const lowY = Math.min(posY, negY);
+  const highY = Math.max(posY, negY);
+  const bowlFloorY = lowY + Math.max(m2u(2.0), (highY - lowY) * 0.35);
+
+  // 1. Monumental curved Period II ashlar retaining wall gripping the downhill (Agora-facing) hillside arc.
+  const arcSteps = 12;
+  const arcPts: Point2[] = [];
+  for (let i = 0; i < arcSteps; i++) {
+    const frac = i / (arcSteps - 1);
+    const a = -Math.PI * 0.88 + frac * Math.PI * 0.76; // semicircle on negative sin side
+    const s = Math.cos(a) * f.len * 0.44;
+    const t = Math.sin(a) * f.wid * 0.42 * uphill; // points toward downhill (-uphill)
+    const [wx, wz] = local2(f, s, t);
+    arcPts.push([wx, wz]);
+    const gHere = groundYAt(map, wx, wz);
+    const footY = gHere - m2u(2.8);
+    const wallTop = bowlFloorY + m2u(0.65);
+    const tangentYaw = f.yaw + a * uphill + Math.PI / 2;
+    m.box(wx, footY, wz, f.len * 0.115, Math.max(m2u(2.2), wallTop - footY), m2u(2.6), L.limestone, tangentYaw);
+    m.box(wx, wallTop, wz, f.len * 0.115, m2u(0.45), m2u(2.8), L.limestoneDark, tangentYaw);
+  }
+  // Curved retained gravel assembly terrace floor inside the semicircular wall.
+  const floorPoly: Point2[] = [...arcPts, local2(f, f.len * 0.42, uphill * f.wid * 0.2), local2(f, -f.len * 0.42, uphill * f.wid * 0.2)];
+  cap(m, floorPoly, bowlFloorY + 0.04, L.sand, 0.98);
+
+  // 2. Concentric curved auditorium seating tiers (koilon) carved into the rising hillside slope.
+  const tiers = 7;
+  const tierRiseTotal = Math.max(m2u(4.5), highY - bowlFloorY + m2u(1.4));
+  const peakY = bowlFloorY + tierRiseTotal;
+  for (let ti = 0; ti < tiers; ti++) {
+    const frac = ti / (tiers - 1);
+    const rS = f.len * (0.2 + frac * 0.22);
+    const rT = f.wid * (0.12 + frac * 0.24);
+    const tierY = bowlFloorY + m2u(0.45) + frac * tierRiseTotal;
+    const segs = 9;
+    for (let k = 0; k < segs; k++) {
+      const a = -Math.PI * 0.8 + (k / (segs - 1)) * Math.PI * 0.6;
+      const s = Math.cos(a) * rS;
+      const t = (downhill * f.wid * 0.08) + uphill * (Math.abs(Math.sin(a)) * rT);
+      const [tx, tz] = local2(f, s, t);
+      const stepFoot = Math.min(bowlFloorY, groundYAt(map, tx, tz) - m2u(1.2));
+      const yaw = f.yaw + (a + Math.PI / 2) * uphill;
+      m.box(tx, stepFoot, tz, (rS * 1.9) / segs + m2u(0.5), tierY - stepFoot, m2u(2.2), ti % 2 === 0 ? L.limestone : L.marbleShade, yaw);
+    }
+  }
+
+  // 3. Rock-cut vertical scarp face carved into the upper Pnyx bedrock crest (+uphill).
+  const [sx, sz] = local2(f, 0, uphill * f.wid * 0.36);
+  const scarpFoot = Math.min(bowlFloorY, groundYAt(map, sx, sz) - m2u(1.8));
+  const scarpTop = peakY + m2u(2.4);
+  for (const angleSign of [-1, 1] as const) {
+    const [wx, wz] = local2(f, angleSign * f.len * 0.19, uphill * f.wid * 0.34);
+    m.box(wx, scarpFoot, wz, f.len * 0.42, scarpTop - scarpFoot, m2u(3.2), L.rockMid, f.yaw - angleSign * 0.24 * uphill);
+  }
+
+  // 4. Monumental rock-cut marble Speaker's Bema (3-stepped platform) & Altar of Zeus Agoraios.
+  const [bx, bz] = local2(f, 0, uphill * f.wid * 0.25);
+  const bemaBase = Math.max(bowlFloorY + m2u(1.2), groundYAt(map, bx, bz) - m2u(0.5));
+  m.box(bx, scarpFoot, bz, m2u(10.0), (bemaBase - scarpFoot) + m2u(1.2), m2u(6.8), L.marbleShade, f.yaw);
+  m.box(bx, bemaBase + m2u(1.2), bz, m2u(7.4), m2u(1.1), m2u(5.0), L.marble, f.yaw);
+  m.box(bx, bemaBase + m2u(2.3), bz, m2u(4.8), m2u(1.1), m2u(3.4), L.marble, f.yaw);
+  const [ax, az] = local2(f, 0, uphill * f.wid * 0.38);
+  m.box(ax, bemaBase + m2u(0.8), az, m2u(5.2), m2u(1.8), m2u(3.6), L.marble, f.yaw);
+
+  // 5. Twin downhill entry staircases climbing from the Agora slope through the Period II retaining wall.
+  for (const side of [-1, 1] as const) {
+    const [ex, ez] = local2(f, side * f.len * 0.22, downhill * f.wid * 0.38);
+    const stairFoot = groundYAt(map, ex, ez) - m2u(1.6);
+    for (let st = 0; st < 4; st++) {
+      const [px, pz] = local2(f, side * f.len * 0.22, downhill * (f.wid * 0.44 - st * m2u(2.0)));
+      const h = (bowlFloorY - stairFoot) * ((st + 1) / 4);
+      m.box(px, stairFoot, pz, m2u(4.2), Math.max(m2u(1.0), h), m2u(2.1), L.limestoneDark, f.yaw);
+    }
+  }
+  return Math.max(scarpTop, bemaBase + m2u(3.6));
+}
+
+/** Areopagus Hill: limestone council crest, rock-cut stairs & stone benches crowning the real DEM Areopagus crag. */
+export function drawAreopagus(m: CitySolids, map: CityMap, b: MapBuilding): number {
+  const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
+  const { baseY, skirtY } = landmarkElevation(map, b);
+  const crest = scaleRing(outer, 0.54);
+  prism(m, crest, skirtY, baseY + m2u(2.2), L.rockMid, L.rockLight);
+  const topY = baseY + m2u(2.2);
+  for (const side of [-1, 1] as const) {
+    const [bx, bz] = local2(f, side * m2u(7.5), 0);
+    m.box(bx, topY, bz, m2u(2.2), m2u(0.95), m2u(12.0), L.marbleShade, f.yaw);
+  }
+  const [ax, az] = local2(f, 0, -m2u(5));
+  m.box(ax, topY, az, m2u(3.0), m2u(1.3), m2u(2.4), L.marble, f.yaw);
+  for (let i = 0; i < 6; i++) {
+    const [rx, rz] = local2(f, f.len * 0.24 + i * m2u(1.9), f.wid * 0.16);
+    const gy = groundYAt(map, rx, rz);
+    m.box(rx, gy - m2u(1.0), rz, m2u(2.4), Math.max(m2u(1.4), topY - gy + m2u(0.5) - i * m2u(0.5)), m2u(4.5), L.limestoneDark, f.yaw);
+  }
+  return topY + m2u(1.8);
+}
+
+/** Dipylon Gate: monumental double-courtyard twin-towered fortress gate of the Themistoclean Wall. */
+export function drawDipylonGate(m: CitySolids, map: CityMap, b: MapBuilding): number {
+  const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
+  const { baseY: y0, skirtY } = landmarkElevation(map, b);
+  const wallH = m2u(8.6), towerH = m2u(11.6);
+  for (const side of [-1, 1] as const) {
+    const sideWall = localRect(f, -f.len * 0.45, f.len * 0.45, side * f.wid * 0.3, side * f.wid * 0.48);
+    prism(m, sideWall, skirtY, y0 + wallH, L.limestone, L.limestoneDark);
+  }
+  for (const end of [-1, 1] as const) {
+    for (const side of [-1, 1] as const) {
+      const [tx, tz] = local2(f, end * f.len * 0.36, side * f.wid * 0.36);
+      m.box(tx, skirtY, tz, m2u(8.2), (y0 - skirtY) + towerH, m2u(8.2), L.limestone, f.yaw);
+      m.box(tx, y0 + towerH, tz, m2u(8.8), m2u(0.7), m2u(8.8), L.limestoneDark, f.yaw);
+    }
+    const [gx, gz] = local2(f, end * f.len * 0.36, 0);
+    m.box(gx, skirtY, gz, m2u(2.4), (y0 - skirtY) + m2u(5.2), m2u(1.8), L.limestoneDark, f.yaw);
+    m.box(gx, y0 + m2u(5.2), gz, m2u(3.2), m2u(3.4), f.wid * 0.56, L.limestone, f.yaw);
+  }
+  return y0 + towerH + m2u(0.8);
+}
+
+/** Sacred Gate: twin ashlar fortress towers straddling the Sacred Way and Eridanos stream. */
+export function drawSacredGate(m: CitySolids, map: CityMap, b: MapBuilding): number {
+  const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
+  const { baseY: y0, skirtY } = landmarkElevation(map, b);
+  const towerH = m2u(10.2);
+  for (const side of [-1, 1] as const) {
+    const [tx, tz] = local2(f, 0, side * f.wid * 0.34);
+    m.box(tx, skirtY, tz, m2u(7.4), (y0 - skirtY) + towerH, m2u(6.4), L.limestone, f.yaw);
+    m.box(tx, y0 + towerH, tz, m2u(7.9), m2u(0.6), m2u(6.9), L.limestoneDark, f.yaw);
+  }
+  m.box(f.cx, y0 + m2u(4.8), f.cz, m2u(4.2), m2u(3.2), f.wid * 0.55, L.limestone, f.yaw);
+  return y0 + towerH + m2u(0.6);
+}
+
+/** Pompeion (c. 400 BC) & City Palaistra: peristyle colonnaded courtyard halls with ribbed terracotta roofs. */
+export function drawPeristyleHall(m: CitySolids, map: CityMap, b: MapBuilding, sandCourt: boolean): number {
+  const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
+  const { baseY: y0, skirtY } = landmarkElevation(map, b);
+  const styleY = crepidoma(m, outer, y0, m2u(0.6), 2, L.limestone, m2u(0.35), skirtY);
+  const wallH = m2u(5.2);
+  const courtW = f.len * 0.56, courtD = f.wid * 0.54;
+  const courtRing = localRect(f, -courtW / 2, courtW / 2, -courtD / 2, courtD / 2);
+  cap(m, courtRing, styleY + 0.04, sandCourt ? L.sand : L.marbleShade, 1.0);
+  const strips: readonly [number, number, number, number][] = [
+    [-f.len / 2, f.len / 2, -f.wid / 2, -courtD / 2 - m2u(1.8)],
+    [-f.len / 2, f.len / 2, courtD / 2 + m2u(1.8), f.wid / 2],
+    [-f.len / 2, -courtW / 2 - m2u(1.8), -courtD / 2 - m2u(1.8), courtD / 2 + m2u(1.8)],
+    [courtW / 2 + m2u(1.8), f.len / 2, -courtD / 2 - m2u(1.8), courtD / 2 + m2u(1.8)],
+  ];
+  for (const [s0, s1, t0, t1] of strips) {
+    const wing = localRect(f, s0, s1, t0, t1);
+    prism(m, wing, styleY, styleY + wallH, L.plaster, L.terracotta);
+    pedimentRoof(m, wing, styleY + wallH, m2u(1.35), L.terracotta, L.plaster, {
+      acroteria: false, sculptures: false, tympanumColor: L.plaster, ribColor: L.terracottaRib,
+      eaveOverhang: m2u(0.35), gableOverhang: m2u(0.2),
+    });
+  }
+  const cs = courtW / 2 + m2u(0.9), ct = courtD / 2 + m2u(0.9);
+  colonnadeRow(m, local2(f, -cs, -ct), local2(f, cs, -ct), 7, styleY, wallH - m2u(0.2), m2u(0.28), "doric", L.marble);
+  colonnadeRow(m, local2(f, -cs, ct), local2(f, cs, ct), 7, styleY, wallH - m2u(0.2), m2u(0.28), "doric", L.marble);
+  colonnadeRow(m, local2(f, -cs, -ct), local2(f, -cs, ct), 6, styleY, wallH - m2u(0.2), m2u(0.28), "doric", L.marble);
+  colonnadeRow(m, local2(f, cs, -ct), local2(f, cs, ct), 6, styleY, wallH - m2u(0.2), m2u(0.28), "doric", L.marble);
+  return styleY + wallH + m2u(1.8);
+}
+
+/** Theatre of Dionysos (Classical c. 400 BC phase): rectilinear/trapezoidal timber-benched koilon rising up the Acropolis south slope. */
+export function drawTheatreDionysos(m: CitySolids, map: CityMap, b: MapBuilding): number {
+  const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
+  const [ox, oz] = local2(f, 0, f.wid * 0.16);
+  const orchY = groundYAt(map, ox, oz);
+  const orch = polygon(ox, oz, m2u(10.5), 16);
+  prism(m, orch, orchY - m2u(1.5), orchY + m2u(0.4), L.limestone, L.sand);
+  m.box(ox, orchY + m2u(0.4), oz, m2u(1.8), m2u(1.2), m2u(1.8), L.marble, f.yaw);
+  const tiers = 7;
+  let peakY = orchY + m2u(11.5);
+  for (let i = 0; i < tiers; i++) {
+    const frac = i / (tiers - 1);
+    const span = f.len * (0.44 + frac * 0.42);
+    const [tx, tz] = local2(f, 0, -f.wid * 0.04 - frac * f.wid * 0.38);
+    const gHere = groundYAt(map, tx, tz);
+    const topTier = Math.max(orchY + m2u(1.1) + frac * m2u(9.4), gHere + m2u(1.0));
+    const foot = Math.min(orchY, gHere - m2u(1.5));
+    m.box(tx, foot, tz, span, topTier - foot, f.wid * 0.068, i % 2 === 0 ? L.timber : L.limestone, f.yaw);
+    if (topTier > peakY) peakY = topTier;
+  }
+  const [sx, sz] = local2(f, 0, f.wid * 0.38);
+  const skeneFoot = groundYAt(map, sx, sz) - m2u(1.5);
+  m.box(sx, skeneFoot, sz, m2u(22), (orchY - skeneFoot) + m2u(5.2), m2u(6.4), L.limestone, f.yaw);
+  m.box(sx, orchY + m2u(5.2), sz, m2u(23), m2u(0.8), m2u(7.0), L.terracotta, f.yaw);
+  return peakY;
+}
+
+/** Odeion of Pericles (c. 440 BC): square hypostyle music hall crowned by a sweeping pyramidal timber-and-tile roof. */
+export function drawOdeion(m: CitySolids, map: CityMap, b: MapBuilding): number {
+  const L = ATHENS_LOOK, outer = b.rings[0] ?? [];
+  const { baseY, skirtY } = landmarkElevation(map, b);
+  const styleY = crepidoma(m, outer, baseY, m2u(0.8), 2, L.limestone, m2u(0.4), skirtY);
+  const wallH = m2u(6.4);
+  prism(m, outer, styleY, styleY + wallH, L.limestone, L.limestone);
+  const apex = styleY + wallH + m2u(6.8);
+  pyramid(m, scaleRing(outer, 1.05), styleY + wallH, apex, L.terracotta);
+  return apex;
+}
+
+/** Natural limestone rock crest & olive grove crowning the real DEM Mouseion (Philopappos) and Hill of the Nymphs. */
+export function drawAtticHill(m: CitySolids, map: CityMap, b: MapBuilding): number {
+  const L = ATHENS_LOOK, outer = b.rings[0] ?? [];
+  const { baseY, skirtY } = landmarkElevation(map, b);
+  const crest = scaleRing(outer, 0.38);
+  const topY = baseY + m2u(2.0);
+  prism(m, crest, skirtY, topY, L.rockMid, L.rockLight);
+  const pts: Point2[] = [b.centre, [b.centre[0] + 4, b.centre[1] - 3], [b.centre[0] - 4, b.centre[1] + 2]];
+  for (const [tx, tz] of pts) precinctOliveTree(m, tx, Math.max(topY, groundYAt(map, tx, tz)), tz, 1.05);
+  return topY + m2u(2.4);
+}

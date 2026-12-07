@@ -1,0 +1,16 @@
+{
+  "kind": "blueprint",
+  "slug": "athens",
+  "name": "Classical Athens (400 BC)",
+  "description": "Classical Athens around 400 BC: Pentelic marble temples on the Acropolis, the Agora stoas, Pnyx assembly, Kerameikos potters and pastas courtyard houses.",
+  "version": "0.1.0",
+  "order": 45,
+  "tags": [
+    "street",
+    "historical",
+    "classical"
+  ],
+  "layout": "layout/athens",
+  "skin": "skin/athens",
+  "behavior": "behavior/classical-athens"
+}

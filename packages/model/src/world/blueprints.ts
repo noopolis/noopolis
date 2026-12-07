@@ -20,6 +20,7 @@ export const blueprintRules: readonly BlueprintRule[] = Object.freeze([
   { id: "berlin", layout: "berlin", skin: "berlin", behavior: "behavior/modern-city" },
   { id: "tokyo", layout: "tokyo", skin: "tokyo", behavior: "behavior/tokyo-transit" },
   { id: "rome", layout: "rome", skin: "rome", behavior: "behavior/historical-rome" },
+  { id: "athens", layout: "athens", skin: "athens", behavior: "behavior/classical-athens" },
   { id: "metropolis", layout: "metropolis", skin: "metropolis" },
   { id: "roman-empire", layout: "roman-empire", skin: "roman-empire", behavior: "behavior/historical-rome" },
 ] satisfies BlueprintRule[]);
