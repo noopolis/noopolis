@@ -70,6 +70,7 @@ export interface GroundPalette {
   sidewalk: Look; kerb: Look; footway: Look; parkPath: Look; steps: Look; cycle: Look;
   clinker: Look; service: Look; pedestrian: Look; asphalt: Look; busway: Look; deck: Look;
   tramBed: Look; ballast: Look; pit: Look; paint: Look; steel: Look; groove: Look;
+  raisedSidewalks?: boolean;
 }
 
 export const AMSTERDAM_GROUND: GroundPalette = {
@@ -254,10 +255,13 @@ const PALETTES: Readonly<Record<string, GroundPalette>> = {
 const derivedGround = new Map<string, GroundPalette>();
 
 function buildGroundPalette(g: CityPaletteConfig["ground"], ancient: boolean): GroundPalette {
-  const road = g.roadSurface === "gravel" ? Surface.gravel : g.roadSurface === "setts" ? Surface.setts : g.roadSurface === "asphalt" ? Surface.asphalt : ancient ? Surface.setts : Surface.asphalt;
-  const square = g.squareSurface === "gravel" ? Surface.gravel : g.squareSurface === "setts" ? Surface.setts : g.squareSurface === "slabs" ? Surface.slabs : ancient ? Surface.slabs : Surface.setts;
+  const road = g.roadSurface === "basalt" ? Surface.basalt : g.roadSurface === "gravel" ? Surface.gravel
+    : g.roadSurface === "setts" ? Surface.setts : g.roadSurface === "asphalt" ? Surface.asphalt : ancient ? Surface.setts : Surface.asphalt;
+  const square = g.squareSurface === "ashlar" ? Surface.ashlar : g.squareSurface === "gravel" ? Surface.gravel
+    : g.squareSurface === "setts" ? Surface.setts : g.squareSurface === "slabs" ? Surface.slabs : ancient ? Surface.slabs : Surface.setts;
   const foot = ancient ? Surface.gravel : Surface.tiles;
   const walk = ancient ? (g.squareSurface === "gravel" ? Surface.gravel : Surface.slabs) : Surface.tiles;
+  const minorRoad = g.roadSurface === "basalt" ? Surface.basalt : g.roadSurface === "gravel" ? Surface.gravel : Surface.setts;
   return {
     land: look(g.land, Surface.plain),
     water: look(g.water, Surface.water),
@@ -274,7 +278,7 @@ function buildGroundPalette(g: CityPaletteConfig["ground"], ancient: boolean): G
       pitch: look(g.cover.pitch, Surface.grass),
       platform: look(g.cover.platform, Surface.slabs),
       pier: look(g.cover.pier, Surface.planks),
-      bridge: look(g.cover.bridge, Surface.setts),
+      bridge: look(g.cover.bridge, minorRoad),
       construction: look(g.cover.construction, Surface.gravel),
     },
     sidewalk: look(g.sidewalk, walk),
@@ -283,18 +287,19 @@ function buildGroundPalette(g: CityPaletteConfig["ground"], ancient: boolean): G
     parkPath: look(g.parkPath, Surface.gravel),
     steps: look(g.steps, Surface.slabs),
     cycle: look(g.cycle, ancient ? Surface.gravel : Surface.cycle),
-    clinker: look(g.clinker, g.roadSurface === "gravel" ? Surface.gravel : Surface.setts),
-    service: look(g.service, g.roadSurface === "gravel" ? Surface.gravel : Surface.setts),
-    pedestrian: look(g.pedestrian, g.roadSurface === "gravel" ? Surface.gravel : Surface.setts),
+    clinker: look(g.clinker, minorRoad),
+    service: look(g.service, ancient ? Surface.gravel : Surface.setts),
+    pedestrian: look(g.pedestrian, g.squareSurface === "ashlar" ? Surface.ashlar : g.roadSurface === "gravel" ? Surface.gravel : Surface.setts),
     asphalt: look(g.asphalt, road),
     busway: look(g.busway, road),
-    deck: look(g.deck, Surface.setts),
+    deck: look(g.deck, minorRoad),
     tramBed: look(g.tramBed, Surface.slabs),
     ballast: look(g.ballast, Surface.gravel),
     pit: look(g.pit, Surface.pit),
-    paint: look(g.paint, ancient ? (g.roadSurface === "gravel" ? Surface.gravel : Surface.setts) : Surface.paint),
+    paint: look(g.paint, ancient ? minorRoad : Surface.paint),
     steel: STEEL,
     groove: GROOVE,
+    ...(g.roadSurface === "basalt" && { raisedSidewalks: true }),
   };
 }
 

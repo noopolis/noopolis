@@ -125,9 +125,9 @@ const cityGroundPaletteSchema = z.strictObject({
   sidewalk: hexColor, kerb: hexColor, footway: hexColor, parkPath: hexColor, steps: hexColor, cycle: hexColor,
   clinker: hexColor, service: hexColor, pedestrian: hexColor, asphalt: hexColor, busway: hexColor, deck: hexColor,
   tramBed: hexColor, ballast: hexColor, pit: hexColor, paint: hexColor,
-  // Optional surface overrides for cities whose squares or carriageways are beaten earth/gravel rather than stone slabs/setts.
-  squareSurface: z.enum(["slabs", "setts", "gravel"]).optional(),
-  roadSurface: z.enum(["asphalt", "setts", "gravel"]).optional(),
+  // Optional surface overrides for cities whose squares or carriageways use beaten earth, polygonal basalt or ashlar flagstones.
+  squareSurface: z.enum(["slabs", "setts", "gravel", "ashlar"]).optional(),
+  roadSurface: z.enum(["asphalt", "setts", "gravel", "basalt"]).optional(),
 });
 const cityDetailPaletteSchema = z.strictObject({
   style: z.enum(["amsterdam", "tokyo", "classical"]),
