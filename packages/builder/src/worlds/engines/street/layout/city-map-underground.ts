@@ -11,7 +11,7 @@ import { GROUND_Y, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import type { StreetBuilding, StreetRoom } from "./street-scene.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import type { Point2 } from "./street-path-types.ts";
-import { buildUndergroundFixtures, UNDERGROUND_PLATFORM_RISE } from "./underground-station-fixtures.ts";
+import { buildUndergroundFixtures, stationMezzanineBox, UNDERGROUND_PLATFORM_RISE } from "./underground-station-fixtures.ts";
 import { buildUndergroundShell } from "./underground-station-shell.ts";
 
 export const UNDERGROUND_PREFIX = "underground/";
@@ -114,6 +114,7 @@ export function buildUndergroundStationVisit(
       };
     }),
     mezzanineY: GROUND_Y - metres(station.mezzanineDepthMetres) + 0.04,
+    mezzanineBox: stationMezzanineBox(station),
     entrances: station.entrances.map((e) => e.at),
   };
 

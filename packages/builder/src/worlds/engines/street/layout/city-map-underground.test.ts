@@ -94,8 +94,8 @@ describe("Underground metro station cutaway and track alignment", () => {
         assert.ok(res, `level ${level} yaw ${yaw} opened`);
         assert.ok(res.layers.length === 3, "reuses standard [open, front, roof] cutaway layers");
         assert.ok(res.mesh.faces.length > 80, `level ${level} has station fixtures and earth walls`);
-        assert.ok(res.groundCut?.cavity.faces.length, "3/4 cutaway provides stencil cavity");
-        assert.ok(res.groundCut?.cap.faces.length, "3/4 cutaway preserves intact far-side street cap");
+        assert.equal(res.groundCut?.cavity.faces.length, 1, "3/4 cutaway stamps clean single ground-plane stencil opening");
+        assert.equal(res.contours.length, 0, "underground cutaway avoids wireframe cage contours across the open pit");
       }
     }
 

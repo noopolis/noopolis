@@ -50,6 +50,8 @@ export interface UndergroundCutSpec {
   }[];
   /** Mezzanine floor elevation in scene units for placing circulating riders. */
   readonly mezzanineY: number;
+  /** World-space centre, span and yaw of the mezzanine concourse slab for circulating riders. */
+  readonly mezzanineBox?: { readonly center: Point2; readonly spanU: number; readonly spanV: number; readonly yaw: number } | undefined;
   /** Street-level entrance positions in world [x, z] units. */
   readonly entrances: readonly Point2[];
 }

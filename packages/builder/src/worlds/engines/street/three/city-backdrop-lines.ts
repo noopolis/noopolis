@@ -8,6 +8,7 @@ import { bridgeOffset, subdivideLine } from "../layout/city-map-terrain.ts";
 import { amsterdamElmColor } from "../layout/skin-amsterdam.ts";
 import { parisPlaneTreeColor } from "../layout/skin-paris.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { TileSpan } from "../../../shared/three/map-tiles.ts";
 import { hashOf, rgb, wallLight, type BackdropSink } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
 
@@ -92,11 +93,19 @@ function parapet(sink: BackdropSink, line: readonly Point2[], offset: number, co
 const CROWN_SIDES = 6;
 
 // A tree: Amsterdam elms, Florence plane trees and cypresses, Paris planes, or Tokyo zelkova/ginkgo; `which` picks the ones drawn.
-export function drawTrees(sink: BackdropSink, trees: readonly Point2[], which: readonly number[], city = "amsterdam", map?: CityMap): void {
+export function drawTrees(
+  sink: BackdropSink,
+  trees: readonly Point2[],
+  which: readonly number[],
+  city = "amsterdam",
+  map?: CityMap,
+  spans?: Map<number, TileSpan>,
+): void {
   const florence = city === "florence", pal = cityPalette(city);
   const custom = pal.customWallRoof || city === "tokyo";
   const trunkColor = custom ? pal.trunk : TRUNK;
   for (const index of which) {
+    const from = spans ? sink.floats / 6 : 0;
     const [x, z] = trees[index]!;
     const groundY = GROUND_Y + (map?.hasTerrain ? map.groundOffset(x, z) : 0);
     const seed = hashOf(index + 7919), size = 0.85 + (seed % 31) / 100, turn = (seed >>> 8) % 360 * Math.PI / 180;
@@ -135,5 +144,6 @@ export function drawTrees(sink: BackdropSink, trees: readonly Point2[], which: r
       sink.triangle(wide[j]!, narrow[i]!, narrow[j]!, crown, light * 1.04);
       sink.triangle(narrow[i]!, narrow[j]!, [x, top, z], crown, 1.12);
     }
+    if (spans) spans.set(-(index + 1), [from, sink.floats / 6, 0, 0]);
   }
 }

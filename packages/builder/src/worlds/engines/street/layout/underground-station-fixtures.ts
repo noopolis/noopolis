@@ -1,11 +1,10 @@
 // Pure layout fixtures for every level of a baked underground rapid-transit station:
 // - Platform halls at exact real position, yaw, length, width and depth (small & large profiles)
 // - Raised concrete platforms with tactile edge strips, tiled walls, structural columns, benches,
-//   bins, illuminated station nameboards & line badges, and stairs/escalators
+//   bins, illuminated station nameboards & line badges
 // - Real trackbeds aligned with stationLineTracks() (sleepers, 1,435 mm standard-gauge rails,
 //   third rail, concrete tunnel portals with red/green signals)
-// - Mezzanine / ticket hall with terrazzo paving, escalators/stairs from street entrances and to
-//   platforms, ticket machines & validators (or turnstile gate banks), info kiosk and ceiling lights.
+// - Mezzanine / ticket hall delegated to underground-station-mezzanine.ts.
 import { CITY_UNIT } from "@noopolis/model";
 import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
 import type { FloorFixtures } from "../../../shared/layout/place-frame.ts";
@@ -13,96 +12,35 @@ import { GROUND_Y } from "./city-map-levels.ts";
 import type { DecodedStationPlatform, DecodedUndergroundStation } from "./city-transit-format.ts";
 import { platformRailY, stationLineTracks } from "./city-transit-underground-track.ts";
 import type { Point2 } from "./street-path-types.ts";
+import {
+  drawUndergroundMezzanine,
+  footprintLocalBounds,
+  stationLocalTransform,
+  type StationLocalTransform,
+} from "./underground-station-mezzanine.ts";
+
+export { stationMezzanineBox } from "./underground-station-mezzanine.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 const HALF_GAUGE = 1.435 / 2 / CITY_UNIT;
 // Real metro platform floor sits ~0.96 m above rail head.
 export const UNDERGROUND_PLATFORM_RISE = metres(0.96);
 
-const GRANITE = "#d6d2c8";
-const GRANITE_SIDE = "#939088";
-const TERRAZZO = "#ccc8be";
-const TERRAZZO_BAND = "#b8b3a8";
-const SLAB_EDGE = "#585c62";
+const GRANITE = "#dad6cc";
+const GRANITE_SIDE = "#9a978f";
+const PIT_SLAB = "#3f3630";
 const TRACK_BED = "#2e2d2b";
-const SLEEPER = "#66625c";
-const RAIL_STEEL = "#c4c9cd";
-const THIRD_RAIL = "#d9b134";
-const PORTAL_CONCRETE = "#696d72";
-const PORTAL_VOID = "#14161a";
-const COLUMN_STEEL = "#49545c";
-const SAFETY_WHITE = "#eceae0";
-const SAFETY_YELLOW = "#e2bd3a";
-const ESCALATOR_BODY = "#5c646b";
-const ESCALATOR_STEP = "#8b9299";
-const GLASS_RAIL = "#7da0b2";
-const TICKET_YELLOW = "#e6bc24";
+const SLEEPER = "#726e68";
+const RAIL_STEEL = "#cfd4d8";
+const THIRD_RAIL = "#dfb738";
+const PORTAL_CONCRETE = "#787d84";
+const PORTAL_VOID = "#181b20";
+const COLUMN_STEEL = "#525e66";
+const SAFETY_WHITE = "#f0eee4";
+const SAFETY_YELLOW = "#e6c03c";
 const TICKET_DARK = "#2c3138";
-const VALIDATOR_RED = "#c44536";
-const GATE_BODY = "#737b82";
-const GATE_LIGHT = "#4ad470";
-const INFO_BOOTH = "#294c70";
-const BENCH_WOOD = "#a67e56";
-const LIGHT_STRIP = "#f4eedc";
+const BENCH_WOOD = "#b0865c";
 const SIGN_TEXT = "#f2f6fa";
-
-interface LocalTransform {
-  readonly cos: number;
-  readonly sin: number;
-  readonly cx: number;
-  readonly cz: number;
-  readonly yaw: number;
-  toLocal(x: number, z: number): [number, number];
-  relYaw(worldYaw: number): number;
-}
-
-function localTransform(station: DecodedUndergroundStation): LocalTransform {
-  const [cx, cz] = station.center;
-  const cos = Math.cos(station.yaw), sin = Math.sin(station.yaw);
-  return {
-    cos, sin, cx, cz, yaw: station.yaw,
-    toLocal(x: number, z: number): [number, number] {
-      const dx = x - cx, dz = z - cz;
-      return [cos * dx + sin * dz, -sin * dx + cos * dz];
-    },
-    relYaw: (worldYaw: number): number => worldYaw - station.yaw,
-  };
-}
-
-/** Draws a diagonal flight of stairs or escalators connecting two elevations in plan coordinates. */
-function drawEscalatorFlight(
-  m: CitySolids,
-  ax: number, az: number, ay: number,
-  bx: number, bz: number, by: number,
-  width: number,
-  isEscalator: boolean,
-): void {
-  const dx = bx - ax, dz = bz - az, run = Math.hypot(dx, dz);
-  if (run < 0.2) return;
-  const yaw = Math.atan2(dz, dx);
-  const steps = Math.max(5, Math.min(12, Math.round(run * 2.2)));
-  const stepLen = run / steps;
-  const nx = -dz / run, nz = dx / run;
-  for (let i = 0; i < steps; i++) {
-    const t = (i + 0.5) / steps;
-    const sx = ax + dx * t, sz = az + dz * t;
-    const sy = ay + (by - ay) * t;
-    const treadH = Math.max(0.10, Math.abs(by - ay) / steps + 0.08);
-    m.box(sx, sy - treadH * 0.5, sz, stepLen * 1.08, treadH, width, i % 2 ? ESCALATOR_STEP : ESCALATOR_BODY, yaw);
-  }
-  // Side balustrades following the slope.
-  const railColor = isEscalator ? GLASS_RAIL : COLUMN_STEEL;
-  for (const side of [-1, 1]) {
-    const segs = 4;
-    for (let s = 0; s < segs; s++) {
-      const t = (s + 0.5) / segs;
-      const rx = ax + dx * t + nx * side * (width / 2 + 0.05);
-      const rz = az + dz * t + nz * side * (width / 2 + 0.05);
-      const ry = ay + (by - ay) * t + 0.14;
-      m.box(rx, ry, rz, run / segs + 0.08, 0.44, 0.07, railColor, yaw);
-    }
-  }
-}
 
 /** Draws a real trackbed (ballast/concrete trough, sleepers, standard-gauge rails, third rail, tunnel portals). */
 function drawTrackSegment(
@@ -146,16 +84,13 @@ function drawTrackSegment(
     const px = end === 0 ? aLocal[0] : bLocal[0];
     const pz = end === 0 ? aLocal[1] : bLocal[1];
     const inDir = end === 0 ? 1 : -1;
-    // Left and right portal piers + lintel headwall.
     for (const side of [-1, 1]) {
       m.box(px + nx * side * (portalW * 0.44), y - 0.08, pz + nz * side * (portalW * 0.44), 0.72, portalH, 0.44, PORTAL_CONCRETE, yaw);
     }
     m.box(px, y + portalH - 0.52, pz, 0.78, 0.52, portalW + 0.2, PORTAL_CONCRETE, yaw);
-    // Dark tunnel bore backing behind the portal opening.
     const backX = px - (dx / len) * inDir * 0.34;
     const backZ = pz - (dz / len) * inDir * 0.34;
     m.box(backX, y - 0.06, backZ, 0.12, portalH - 0.46, portalW - 0.6, PORTAL_VOID, yaw);
-    // Block signal light on the portal pier facing into the platform.
     const sigX = px + (dx / len) * inDir * 0.40 + nx * (portalW * 0.44);
     const sigZ = pz + (dz / len) * inDir * 0.40 + nz * (portalW * 0.44);
     m.box(sigX, y + 0.92, sigZ, 0.10, 0.28, 0.12, TICKET_DARK, yaw);
@@ -169,7 +104,7 @@ function drawPlatformHall(
   m: CitySolids,
   station: DecodedUndergroundStation,
   plat: DecodedStationPlatform,
-  tr: LocalTransform,
+  tr: StationLocalTransform,
   baseY: number,
   labels: FloorFixtures["labels"],
   withLabel: boolean,
@@ -199,19 +134,17 @@ function drawPlatformHall(
     m.box(lx + nx * tacOff, platTop + 0.01, lz + nz * tacOff, len - 0.2, 0.02, 0.09, SAFETY_YELLOW, yaw);
   }
 
-  // Central spine of steel structural columns, backlit station nameboards, benches and ceiling light beams.
+  // Central spine of steel structural columns, backlit station nameboards, benches and bins.
   const colCount = Math.max(4, Math.floor(len / metres(13)));
   for (let i = 0; i < colCount; i++) {
     const along = -len * 0.42 + (i / Math.max(1, colCount - 1)) * (len * 0.84);
     const cx = lx + ux * along, cz = lz + uz * along;
     m.box(cx, platTop, cz, 0.22, hallH, 0.22, COLUMN_STEEL, yaw);
-    // Illuminated overhead line-colour fascia & station sign hanging between alternating columns.
     if (i % 2 === 0) {
       m.box(cx, platTop + hallH - 0.56, cz, 2.2, 0.32, 0.16, accent, yaw);
       m.box(cx, platTop + hallH - 0.52, cz, 1.55, 0.14, 0.19, illuminated(SIGN_TEXT, true), yaw);
       m.box(cx + ux * 1.15, platTop + hallH - 0.56, cz + uz * 1.15, 0.42, 0.32, 0.18, illuminated(plat.colour, true), yaw);
     }
-    // Benches & bins between columns.
     if (i + 1 < colCount && i % 2 === 1) {
       const midAlong = along + (len * 0.42) / Math.max(1, colCount - 1);
       const bx = lx + ux * midAlong, bz = lz + uz * midAlong;
@@ -220,121 +153,22 @@ function drawPlatformHall(
     }
   }
 
-  // Continuous overhead illuminated ceiling strip lights along the platform canopy spine.
-  m.box(lx, platTop + hallH - 0.08, lz, len * 0.90, 0.07, 0.28, illuminated(LIGHT_STRIP), yaw);
-
-  // Tiled back wall along the outer side of the trackbed so the hall reads in Grenander/metro tile colour.
+  // Tiled back wall along the outer side of the trackbed (away from any sibling platform of the same line).
+  const sibling = station.platforms.find((other) => other.id !== plat.id && other.lineId === plat.lineId);
+  let wallSide = -1;
+  if (sibling) {
+    const [sx, sz] = tr.toLocal(sibling.center[0], sibling.center[1]);
+    if ((sx - lx) * nx + (sz - lz) * nz < 0) wallSide = 1;
+  }
   const wallDist = metres(plat.trackOffsetMetres + plat.carWidthMetres * 0.72);
-  const wx = lx - nx * wallDist, wz = lz - nz * wallDist;
+  const wx = lx + nx * wallSide * wallDist, wz = lz + nz * wallSide * wallDist;
   m.box(wx, platBot, wz, len + 2.0, hallH + 0.5, 0.18, tile, yaw);
-  m.box(wx + nx * 0.12, platTop + 0.95, wz + nz * 0.12, len * 0.85, 0.16, 0.05, plat.colour, yaw);
+  m.box(wx - nx * wallSide * 0.12, platTop + 0.95, wz - nz * wallSide * 0.12, len * 0.85, 0.16, 0.05, plat.colour, yaw);
 
   if (withLabel) {
-    const profileTag = plat.profile === "small" ? "Kleinprofil" : "Großprofil";
+    const profileTag = plat.profile === "small" ? "Small profile" : "Large profile";
     labels.push({ name: `${plat.lineRef} · ${profileTag} (-${plat.depthMetres.toFixed(1)} m)`, at: [lx, platTop + 1.9, lz] });
   }
-}
-
-/** Draws the mezzanine / ticket hall concourse, escalators, ticket machines/validators or turnstiles, and info booth. */
-function drawMezzanine(
-  m: CitySolids,
-  station: DecodedUndergroundStation,
-  tr: LocalTransform,
-  baseY: number,
-  cutOverDeep: boolean,
-  labels: FloorFixtures["labels"],
-): void {
-  const mezY = GROUND_Y - metres(station.mezzanineDepthMetres) - baseY;
-  const ceilingH = metres(station.mezzanineDepthMetres) - 0.22;
-  const accent = station.signAccent ?? "#005aa0";
-  // Measure local excavation span.
-  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
-  for (const [x, z] of station.footprint) {
-    const [u, v] = tr.toLocal(x, z);
-    if (u < minU) minU = u; if (u > maxU) maxU = u;
-    if (v < minV) minV = v; if (v > maxV) maxV = v;
-  }
-  const spanU = maxU - minU - 1.2, spanV = maxV - minV - 1.2;
-  const cx = (minU + maxU) / 2, cz = (minV + maxV) / 2;
-
-  // On deep platform cutaways, recess the mezzanine slab to the back-half gallery so platforms & trains
-  // below stay completely unobstructed while still showing the full ticket hall, stairs and escalators above!
-  const slabV = cutOverDeep ? spanV * 0.34 : spanV * 0.72;
-  const slabZ = cutOverDeep ? minV + 1.0 + slabV / 2 : cz;
-  const slabU = cutOverDeep ? spanU * 0.78 : spanU * 0.84;
-
-  // Structural concrete slab cross-section + bright terrazzo concourse paving.
-  m.box(cx, mezY - 0.18, slabZ, slabU, 0.16, slabV, SLAB_EDGE);
-  m.box(cx, mezY - 0.02, slabZ, slabU - 0.12, 0.05, slabV - 0.12, TERRAZZO);
-  m.box(cx, mezY + 0.03, slabZ, slabU * 0.88, 0.015, 0.85, TERRAZZO_BAND);
-
-  // Structural columns & illuminated overhead concourse lighting strips.
-  const cols = 5;
-  for (let i = 0; i < cols; i++) {
-    const px = cx - slabU * 0.38 + (i / (cols - 1)) * (slabU * 0.76);
-    m.box(px, mezY + 0.03, slabZ - slabV * 0.34, 0.24, ceilingH, 0.24, COLUMN_STEEL);
-    m.box(px, mezY + 0.03, slabZ + slabV * 0.34, 0.24, ceilingH, 0.24, COLUMN_STEEL);
-  }
-  m.box(cx, mezY + ceilingH - 0.08, slabZ, slabU * 0.78, 0.06, 0.28, illuminated(LIGHT_STRIP));
-
-  // Station information kiosk booth with illuminated header band.
-  const boothX = cx - slabU * 0.14, boothZ = slabZ - slabV * 0.12;
-  m.box(boothX, mezY + 0.03, boothZ, 2.8, 0.92, 1.45, INFO_BOOTH);
-  m.box(boothX, mezY + 0.95, boothZ, 2.9, 0.08, 1.55, GRANITE);
-  m.box(boothX, mezY + 1.03, boothZ, 2.5, 0.52, 1.25, GLASS_RAIL);
-  m.box(boothX, mezY + 1.55, boothZ, 2.95, 0.24, 1.60, accent);
-  m.box(boothX, mezY + 1.60, boothZ + 0.82, 2.0, 0.12, 0.04, illuminated(SIGN_TEXT, true));
-
-  // Ticket machines & validators (proof-of-payment) OR turnstile gate row (gated networks).
-  const rowX = cx + slabU * 0.12, rowZ = slabZ - slabV * 0.08;
-  if (station.hasTurnstiles) {
-    for (let i = -3; i <= 3; i++) {
-      m.box(rowX + i * 0.68, mezY + 0.03, rowZ, 0.20, 0.56, 0.72, GATE_BODY);
-      m.box(rowX + i * 0.68, mezY + 0.59, rowZ + 0.34, 0.14, 0.06, 0.06, illuminated(GATE_LIGHT, true));
-    }
-  } else {
-    for (let i = 0; i < 4; i++) {
-      const mx = rowX + (i - 1.5) * 0.86;
-      m.box(mx, mezY + 0.03, rowZ - 0.45, 0.46, 0.96, 0.34, TICKET_YELLOW);
-      m.box(mx, mezY + 0.56, rowZ - 0.27, 0.32, 0.24, 0.03, illuminated("#dcecf8"));
-      m.box(mx, mezY + 0.03, rowZ + 0.55, 0.14, 0.58, 0.14, VALIDATOR_RED);
-      m.box(mx, mezY + 0.61, rowZ + 0.55, 0.18, 0.16, 0.18, TICKET_YELLOW);
-    }
-  }
-
-  // Line-colour wayfinding gantry hanging over the mezzanine stairhead.
-  const uniqueLines = [...new Map(station.platforms.map((p) => [p.lineId, p])).values()];
-  m.box(cx, mezY + 1.38, slabZ + slabV * 0.28, 3.8, 0.32, 0.14, accent);
-  uniqueLines.forEach((p, idx) => {
-    const bx = cx - 1.1 + idx * 1.1;
-    m.box(bx, mezY + 1.42, slabZ + slabV * 0.36, 0.62, 0.22, 0.05, illuminated(p.colour, true));
-  });
-
-  // Escalators & stairs descending from street entrances into the mezzanine.
-  const streetY = GROUND_Y - baseY;
-  for (const ent of station.entrances) {
-    const [ex, ez] = tr.toLocal(ent.at[0], ent.at[1]);
-    if (ex < minU - 2 || ex > maxU + 2 || ez < minV - 2 || ez > maxV + 2) continue;
-    const landX = Math.max(cx - slabU * 0.42, Math.min(cx + slabU * 0.42, ex));
-    const landZ = Math.max(slabZ - slabV * 0.36, Math.min(slabZ + slabV * 0.36, ez));
-    const run = Math.hypot(landX - ex, landZ - ez);
-    const sx = run > 1.2 ? ex : landX + Math.cos(tr.relYaw(ent.yaw)) * 3.2;
-    const sz = run > 1.2 ? ez : landZ + Math.sin(tr.relYaw(ent.yaw)) * 3.2;
-    drawEscalatorFlight(m, sx, sz, streetY, landX, landZ, mezY + 0.04, 1.1, false);
-  }
-
-  // Escalator banks descending from the mezzanine edge down to each platform below!
-  for (const p of station.platforms) {
-    if (p.depthMetres <= station.mezzanineDepthMetres + 1.8) continue;
-    const [px, pz] = tr.toLocal(p.center[0], p.center[1]);
-    const pTop = platformRailY(p.depthMetres) + UNDERGROUND_PLATFORM_RISE - baseY;
-    const topX = Math.max(cx - slabU * 0.40, Math.min(cx + slabU * 0.40, px));
-    const topZ = slabZ + slabV * 0.42;
-    const botX = px, botZ = Math.max(topZ + 2.6, Math.min(pz, topZ + 8.5));
-    drawEscalatorFlight(m, topX, topZ, mezY + 0.02, botX, botZ, pTop, 1.35, true);
-  }
-
-  labels.push({ name: `Ticket Hall (-${station.mezzanineDepthMetres.toFixed(1)} m)`, at: [boothX, mezY + 2.0, boothZ] });
 }
 
 /** Builds `FloorFixtures[]` for every cutaway level of a baked underground station (bottom-up). */
@@ -342,12 +176,13 @@ export function buildUndergroundFixtures(
   station: DecodedUndergroundStation,
   linePointsById: ReadonlyMap<string, readonly Point2[]>,
 ): FloorFixtures[] {
-  const tr = localTransform(station);
+  const tr = stationLocalTransform(station);
   const drawnLines = new Set(station.platforms.map((p) => p.lineId));
   const tracksByLine = new Map(
     [...drawnLines].map((lineId) => [lineId, stationLineTracks(station, lineId, linePointsById.get(lineId))]),
   );
 
+  const fp = footprintLocalBounds(station, tr);
   return station.levels.map((level) => {
     const m = citySolids();
     const labels: FloorFixtures["labels"] = [];
@@ -356,9 +191,13 @@ export function buildUndergroundFixtures(
 
     // Draw all platforms at or shallower than this cutaway level so deeper cuts reveal the stacked multi-level section.
     const drawnTrackLines = new Set<string>();
+    const labeledLines = new Set<string>();
+    let deepestRailY = baseY;
     for (const plat of station.platforms) {
       if (plat.depthMetres > maxVisibleDepth) continue;
-      const isPrimary = level.platformIds.includes(plat.id);
+      deepestRailY = Math.min(deepestRailY, platformRailY(plat.depthMetres));
+      const isPrimary = level.platformIds.includes(plat.id) && !labeledLines.has(plat.lineId);
+      if (isPrimary) labeledLines.add(plat.lineId);
       drawPlatformHall(m, station, plat, tr, baseY, labels, isPrimary);
       if (!drawnTrackLines.has(plat.lineId)) {
         drawnTrackLines.add(plat.lineId);
@@ -379,8 +218,12 @@ export function buildUndergroundFixtures(
       }
     }
 
+    // Horizontal earth/concrete section floor at this level's cut depth so stepping through levels slices deeper layer by layer.
+    const cutFloorY = deepestRailY - 0.24 - baseY;
+    m.box((fp.minU + fp.maxU) / 2, cutFloorY, (fp.minV + fp.maxV) / 2, fp.maxU - fp.minU - 0.6, 0.16, fp.maxV - fp.minV - 0.6, PIT_SLAB);
+
     // Mezzanine / ticket hall sits above the platforms: full on the mezzanine level, stepped back on deeper platform levels.
-    drawMezzanine(m, station, tr, baseY, level.kind !== "mezzanine", labels);
+    drawUndergroundMezzanine(m, station, tr, baseY, level.kind !== "mezzanine", maxVisibleDepth, UNDERGROUND_PLATFORM_RISE, labels);
 
     return { faces: m.faces, labels };
   });
