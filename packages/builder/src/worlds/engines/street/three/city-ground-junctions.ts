@@ -104,6 +104,12 @@ function drawOuterCorner(
   }
 }
 
+// Whether an arm's kerb line can run in to the middle beside the next street, `turn` round from it: not past a kerb
+// that runs straight on across (a through street's far side), nor past a street closer beside it than a right angle.
+function opensBeside(turn: number, through: boolean): boolean {
+  return turn < Math.PI - 0.15 && (turn >= Math.PI / 2 || !through);
+}
+
 // The junction's own carriageway between its drivable arms, each out to its mouth, under the ribbons that meet there:
 // where a ribbon is tapered or set back at the junction, this keeps the road whole. Beside a street traffic does not
 // drive (a pedestrian street) the road stops at the others' kerb lines, as their ribbons do.
@@ -121,10 +127,27 @@ function drawCoreFill(sink: GroundSink, at: Point2, arms: readonly JunctionArm[]
     const { heading: [hx, hz], effectiveHalf: half } = arms[i]!, [cw, ccw] = core.sides[i]!;
     return [[at[0] + hx * cw + hz * half, at[1] + hz * cw - hx * half], [at[0] + hx * ccw - hz * half, at[1] + hz * ccw + hx * half]];
   };
+  // Where an arm's kerb line passes the junction's middle, and how far round from one arm the next lies.
+  const turn = (from: number, to: number): number => ((to - from) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) || 2 * Math.PI;
+  const foot = (i: number, side: number): Point2 => {
+    const { heading: [hx, hz], effectiveHalf: half } = arms[i]!;
+    return [at[0] - hz * half * side, at[1] + hx * half * side];
+  };
+  const through = arms.some((p, j) => arms.some((q, k) => k > j && Math.abs(turn(p.angle, q.angle) - Math.PI) < 0.25));
   for (let i = 0; i < n; i++) {
     const a = arms[i]!, b = arms[(i + 1) % n]!, [right, left] = mouth(i), corner = core.corners[i];
     if (!a.profile.drivable) continue;
-    fan(right, left);
+    // Out along each kerb line to the mouth, where the ribbon starts: a side whose return ends short of it runs on straight.
+    const { heading: [hx, hz] } = a, reach = core.mouths[i]!, [cw, ccw] = core.sides[i]!;
+    const farRight: Point2 = [right[0] + hx * (reach - cw), right[1] + hz * (reach - cw)];
+    const farLeft: Point2 = [left[0] + hx * (reach - ccw), left[1] + hz * (reach - ccw)];
+    fan(right, farRight);
+    fan(farRight, farLeft);
+    fan(farLeft, left);
+    // In by each kerb line to where it passes the middle, where the next street opens beside it.
+    const prev = arms[(i + n - 1) % n]!;
+    if (opensBeside(turn(prev.angle, a.angle), through)) fan(foot(i, -1), right);
+    if (opensBeside(turn(a.angle, b.angle), through)) fan(left, foot(i, 1));
     if (!b.profile.drivable) continue;
     const edge = [left, ...(corner ? (corner.fillet ? filletArc(corner.fillet, FILLET_STEPS) : [corner.corner]) : []), mouth((i + 1) % n)[0]];
     for (let k = 0; k + 1 < edge.length; k++) fan(edge[k]!, edge[k + 1]!);
