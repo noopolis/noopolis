@@ -281,11 +281,11 @@ export const LANDING_SHOTS: readonly LandingShot[] = [
     seed: 42,
     targetTime: "08:19",
     speed: 2,
-    lightingSweepMinutes: 10,
+    lightingSweepMinutes: 7.9,
     lockedCamera: true,
     captureFov: 60,
     settleTicks: 4,
-    durationSec: 24,
+    durationSec: 19,
     fps: 24,
     weather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0, day: 100 },
     keyframes: [

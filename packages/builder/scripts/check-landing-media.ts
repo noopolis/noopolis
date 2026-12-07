@@ -96,6 +96,35 @@ function percentile95(values: number[]): number {
   return values.sort((a, b) => a - b)[Math.floor(values.length * 0.95)] ?? 0;
 }
 
+async function visibleCrossingProgress(frames: readonly TrafficFrame[]): Promise<number> {
+  const { berlinSociety } = await import("../src/simulation/catalog/index.ts");
+  const { cityMapLayout } = await import("../src/worlds/engines/street/layout/city-map-layout.ts");
+  const crossings = cityMapLayout(berlinSociety()).streetPaths?.walkways?.filter(section => section.surface === "crossing") ?? [];
+  const ranges = new Map<string, { first: number; last: number; min: number; max: number }>();
+  for (const { frame, items } of frames) for (const actor of items) {
+    if (actor.mode !== "walk") continue;
+    const [x = 0, , z = 0] = actor.at;
+    for (const crossing of crossings) {
+      const [a, b] = crossing.points;
+      if (!a || !b) continue;
+      const dx = b[0] - a[0], dz = b[2] - a[2];
+      const progress = ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz);
+      if (!(progress > 0.05 && progress < 0.95) ||
+        Math.hypot(a[0] + progress * dx - x, a[2] + progress * dz - z) > crossing.halfWidth) continue;
+      const key = actor.id + "/" + crossing.id;
+      const known = ranges.get(key);
+      if (!known) ranges.set(key, { first: frame, last: frame, min: progress, max: progress });
+      else {
+        known.last = frame;
+        known.min = Math.min(known.min, progress);
+        known.max = Math.max(known.max, progress);
+      }
+    }
+  }
+  return Math.max(0, ...[...ranges.values()].filter(range => range.last - range.first >= 12)
+    .map(range => range.max - range.min));
+}
+
 async function checkTraffic(shot: LandingShot): Promise<string> {
   const frames = JSON.parse(await readFile(path.join(scratch, `${shot.id}-traffic.json`), "utf8")) as TrafficFrame[];
   check(frames.length === Math.round(shot.durationSec * shot.fps) && frames.every((frame, i) => frame.frame === i),
@@ -151,11 +180,12 @@ async function checkTraffic(shot: LandingShot): Promise<string> {
   const roadCoverage = coverage(["drive", "van", "taxi", "bus"]);
   check(!shot.expectTrainStation || trainCoverage >= MIN_TRAIN_COVERAGE, shot.id,
     `no train entered, stopped, exited and covered 15% of the frame while stopped (best ${(trainCoverage * 100).toFixed(1)}%)`);
-  const busy = vehicles >= 3 && walkers > 0 && tramCoverage >= MIN_TRAM_COVERAGE && roadCoverage >= MIN_ROAD_VEHICLE_COVERAGE;
+  const crossing = shot.expectIntersectionTraffic ? await visibleCrossingProgress(frames) : 0;
+  const busy = vehicles >= 3 && crossing >= 0.65 && tramCoverage >= MIN_TRAM_COVERAGE && roadCoverage >= MIN_ROAD_VEHICLE_COVERAGE;
   check(!shot.expectIntersectionTraffic || busy, shot.id,
-    "expected three passing vehicles and visible pedestrians, with at least 1.5% tram and 0.8% road vehicle coverage");
+    "expected three passing vehicles, visible crossing progress, at least 1.5% tram and 0.8% road vehicle coverage");
   const size = shot.expectTrainStation ? `station coverage ${(trainCoverage * 100).toFixed(1)}%`
-    : `tram/road coverage ${(tramCoverage * 100).toFixed(1)}/${(roadCoverage * 100).toFixed(1)}%`;
+    : `tram/road coverage ${(tramCoverage * 100).toFixed(1)}/${(roadCoverage * 100).toFixed(1)}%, crossing progress ${(crossing * 100).toFixed(0)}%`;
   return `walk/vehicle p95 ${pace.map(n => n.toFixed(1)).join("/")}px/frame, walkers ${walkers}, vehicles ${vehicles}, ${size}`;
 
 }

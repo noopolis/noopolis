@@ -81,7 +81,7 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     shotLabel: "Street pass",
     city: "Berlin",
     location: "Spandauer Straße",
-    holdMs: 24_000,
+    holdMs: 19_000,
     alt: "Street-level morning traffic on Spandauer Straße near Alexanderplatz with trams, buses, cars and crossing pedestrians.",
   },
 ];
