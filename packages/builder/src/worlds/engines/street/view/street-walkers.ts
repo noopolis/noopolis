@@ -149,6 +149,19 @@ function hashId(text: string): number {
   return h >>> 0;
 }
 
+function sceneCrowdIndex(city: StreetScene, outdoor: readonly CrowdPlaceArea[], groupCycle: readonly GroupColorKey[], groupBands?: readonly CrowdGroupBand[]): CrowdWalkIndex {
+  const activity = city.mapCity
+    ? [...outdoor.map(area => [area.x, area.y, area.z]), ...Array.from(city.transit?.hubs?.values() ?? [], hub => hub.at)]
+    : [];
+  return buildCrowdWalkIndex(city.streetPaths?.walk.edges ?? [], outdoor, groupCycle, groupBands, activity);
+}
+
+/** The crowd walk index this view draws street crowds from, for audits that must match what is drawn. */
+export function streetCrowdIndex(city: StreetScene, project: Society): CrowdWalkIndex {
+  const { groupCycle, groupBands } = populationVisuals(project);
+  return sceneCrowdIndex(city, outdoorAreas(city), groupCycle, groupBands);
+}
+
 export function createStreetWalkers(city: StreetScene, project: Society): StreetWalkers {
   const namedGroups = projectWalkerGroups(project);
   const { seed, groupCycle, groupBands } = populationVisuals(project);
@@ -175,13 +188,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
     if (!needStreets) {
       return { polylines: [], totalWeight: 0, outdoorPlaces: outdoor, groupCycle, ...(groupBands ? { groupBands } : {}) };
     }
-    const activity = city.mapCity
-      ? [
-        ...outdoor.map(area => [area.x, area.y, area.z]),
-        ...Array.from(city.transit?.hubs?.values() ?? [], hub => hub.at),
-      ]
-      : [];
-    crowdIndex = buildCrowdWalkIndex(city.streetPaths?.walk.edges ?? [], outdoor, groupCycle, groupBands, activity);
+    crowdIndex = sceneCrowdIndex(city, outdoor, groupCycle, groupBands);
     return crowdIndex;
   };
 
