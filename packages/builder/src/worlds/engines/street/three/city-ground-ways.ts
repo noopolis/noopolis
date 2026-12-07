@@ -16,12 +16,10 @@ import { backdropWayWidth, ribbonEdges } from "./city-backdrop-lines.ts";
 import type { GroundSink } from "./city-backdrop-sink.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { inside, lineOf, type DetailIndex } from "./city-detail-index.ts";
-import { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y, wayProfile, type WayProfile } from "./city-detail-streets.ts";
+import { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y, wayProfile } from "./city-detail-streets.ts";
 import { AMSTERDAM_GROUND, Layer, type GroundPalette, type Look } from "./city-ground-layers.ts";
-import {
-  drawSmoothJunctions, taperedLine, variableRibbonEdges, wayAdjustmentsOf,
-  type JunctionArm, type WayAdjustment,
-} from "./city-ground-junctions.ts";
+import { drawSmoothJunctions, type JunctionArm } from "./city-ground-junctions.ts";
+import { taperedLine, variableRibbonEdges, wayAdjustmentsOf, type WayAdjustment } from "./city-ground-tapers.ts";
 
 const carriageLook = (palette: GroundPalette): Partial<Record<MapWay["kind"], Look>> => ({
   main: palette.asphalt, busway: palette.busway, street: palette.clinker, service: palette.service, pedestrian: palette.pedestrian,
@@ -46,12 +44,12 @@ const carriage = (way: MapWay): boolean => !(way.flags & WAY_TUNNEL) && way.poin
 const carriageLayer = (way: MapWay): number => way.kind === "main" || way.kind === "busway" ? Layer.main : Layer.minor;
 
 /** Every point where two or more carriageways meet, with their arms in order of angle. */
-export function junctionsOf(ways: readonly MapWay[], palette: GroundPalette = AMSTERDAM_GROUND, cityId?: string): Junction[] {
-  return finishSteps(junctionsInSteps(ways, palette, cityId));
+export function junctionsOf(ways: readonly MapWay[], palette: GroundPalette = AMSTERDAM_GROUND, cityId?: string, coverAt?: CoverAt): Junction[] {
+  return finishSteps(junctionsInSteps(ways, palette, cityId, coverAt));
 }
 
 // The same, pausing every few hundred ways.
-export function* junctionsInSteps(ways: readonly MapWay[], palette: GroundPalette = AMSTERDAM_GROUND, cityId?: string): WorkSteps<Junction[]> {
+export function* junctionsInSteps(ways: readonly MapWay[], palette: GroundPalette = AMSTERDAM_GROUND, cityId?: string, coverAt?: CoverAt): WorkSteps<Junction[]> {
   const { mergeTaperRatio } = cityRoadNorms(cityId);
   const adjustments = wayAdjustmentsOf(ways, mergeTaperRatio);
   const nodes = new Map<string, { at: Point2; ways: Set<MapWay>; arms: Arm[] }>(), looks = carriageLook(palette);
@@ -63,14 +61,15 @@ export function* junctionsInSteps(ways: readonly MapWay[], palette: GroundPalett
     points.forEach((at, i) => {
       const key = Math.round(at[0] * 10) + "," + Math.round(at[1] * 10);
       let node = nodes.get(key);
-      if (!node) nodes.set(key, (node = { at, ways: new Set(), arms: [] }));
-      node.ways.add(way);
       const endAdj = i === 0 ? adj?.start : i === points.length - 1 ? adj?.end : undefined;
       const effectiveHalf = endAdj?.targetHalf ?? profile.half;
       for (const [to, forward] of [[points[i + 1], true], [points[i - 1], false]] as const) {
         if (!to) continue;
+        if (way.kind === "pedestrian" && coverAt && OPEN.has(coverAt((at[0] + to[0]) / 2, (at[1] + to[1]) / 2)?.kind ?? "parking")) continue;
         const dx = to[0] - at[0], dz = to[1] - at[1], length = Math.hypot(dx, dz);
         if (length < 1e-6) continue;
+        if (!node) nodes.set(key, (node = { at, ways: new Set(), arms: [] }));
+        node.ways.add(way);
         const [left, right] = profile.kerbs;
         node.arms.push({ heading: [dx / length, dz / length], angle: Math.atan2(dz, dx), profile, effectiveHalf, segLen: length,
           ccw: forward ? left : right, cw: forward ? right : left, mapped: profile.mapped, layer, look });
@@ -129,7 +128,8 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
   if (line.length < 2) return;
   const bridge = !!(way.flags & WAY_BRIDGE);
   const open = (a: Point2, b: Point2): boolean => way.kind !== "pedestrian" || !OPEN.has(coverAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)?.kind ?? "parking");
-  const tapered = !map?.hasTerrain ? taperedLine(line, half, adj) : null;
+  const baseLine = map?.hasTerrain ? subdivideLine(line, 6) : line;
+  const tapered = taperedLine(baseLine, half, adj);
   if (bridge) {
     if (tapered) {
       const deckExtra = Math.max(0, backdropWayWidth(way.kind) / 2 - half);
