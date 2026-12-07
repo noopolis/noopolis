@@ -1,0 +1,174 @@
+{
+  "kind": "skin",
+  "slug": "pompeii",
+  "name": "Pompeii (AD 79)",
+  "description": "Campanian lime plaster, Pompeian red and ochre facades, Vesuvian basalt streets with stepping stones and cart ruts, terracotta tegulae roofs, public fountains and warm oil-lamp light.",
+  "version": "0.1.0",
+  "order": 37,
+  "tags": [
+    "street",
+    "historical",
+    "ancient"
+  ],
+  "look": {
+    "engine": "street",
+    "artSet": "roman"
+  },
+  "picker": {
+    "tab": "Pompeii",
+    "icon": "compass"
+  },
+  "preview": "society/pompeii",
+  "vocabulary": {
+    "district": "regio",
+    "car": "cart",
+    "bicycle": "horse",
+    "textiles": "fullery"
+  },
+  "transport": {
+    "walk": {
+      "name": "Walk"
+    },
+    "horse": {
+      "name": "Horse",
+      "model": "horse"
+    },
+    "cart": {
+      "name": "Plaustrum cart",
+      "model": "cart"
+    },
+    "car": {
+      "name": "Plaustrum cart",
+      "model": "cart"
+    },
+    "bicycle": {
+      "name": "Horse",
+      "model": "horse"
+    },
+    "bus": {
+      "name": "Raeda carriage",
+      "model": "carriage"
+    },
+    "tram": {
+      "name": "Ox wagon",
+      "model": "ox-wagon"
+    },
+    "train": {
+      "name": "Ox wagon",
+      "model": "ox-wagon"
+    },
+    "boat": {
+      "name": "Sarno barge",
+      "model": "sailboat"
+    }
+  },
+  "networks": {
+    "road": {
+      "surface": "stone-paving"
+    },
+    "foot": {
+      "surface": "packed-earth"
+    },
+    "rail": {
+      "drawAs": "road",
+      "surface": "cart-ruts"
+    }
+  },
+  "furniture": {
+    "lamp": "torch",
+    "stop": "milestone",
+    "station": "portico",
+    "crossing": "stepping-stones"
+  },
+  "places": {
+    "city-hall": {
+      "name": "Curia",
+      "model": "curia"
+    },
+    "courthouse": {
+      "name": "Basilica",
+      "model": "basilica"
+    },
+    "police-station": {
+      "name": "Statio",
+      "model": "statio-urbana"
+    },
+    "fire-station": {
+      "name": "Vigiles post",
+      "model": "vigiles-station"
+    },
+    "hospital": {
+      "name": "Valetudinarium",
+      "model": "valetudinarium"
+    },
+    "post-office": {
+      "name": "Mansio",
+      "model": "cursus-statio"
+    },
+    "temple": {
+      "name": "Templum",
+      "model": "pediment-temple"
+    },
+    "theater": {
+      "name": "Theatrum",
+      "model": "theatrum"
+    },
+    "stadium": {
+      "name": "Amphitheatrum",
+      "model": "amphitheatrum"
+    },
+    "baths": {
+      "name": "Thermae",
+      "model": "thermae"
+    },
+    "bank": {
+      "name": "Argentaria",
+      "model": "argentaria"
+    },
+    "museum": {
+      "name": "Porticus",
+      "model": "pinacotheca"
+    },
+    "library": {
+      "name": "Bibliotheca",
+      "model": "bibliotheca"
+    },
+    "archive": {
+      "name": "Tabularium",
+      "model": "tabularium"
+    },
+    "plaza": {
+      "name": "Forum",
+      "model": "forum"
+    }
+  },
+  "characters": {
+    "roles": {
+      "civilian": {
+        "outfit": "tunic"
+      },
+      "police": {
+        "outfit": "vigiles-kit"
+      },
+      "government": {
+        "outfit": "toga-praetexta"
+      },
+      "judge": {
+        "outfit": "magistrate-toga"
+      }
+    },
+    "places": {
+      "city-hall": "toga-praetexta",
+      "courthouse": "magistrate-toga",
+      "temple": "toga",
+      "baths": "tunic",
+      "stadium": "worker-cloak"
+    },
+    "variety": [
+      "tunic",
+      "stola-palla",
+      "worker-cloak",
+      "toga"
+    ]
+  }
+}

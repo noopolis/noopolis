@@ -1,0 +1,20 @@
+{
+  "kind": "society",
+  "slug": "pompeii",
+  "name": "Pompeii (AD 79)",
+  "description": "55 residents in 18 households across Regiones I, II, VI, VII, VIII and IX on the eve of autumn AD 79. Follow decuriones, bakers, fullers, thermopolium keepers, priests, gladiators and enslaved stewards from dawn salutatio to evening cena.",
+  "version": "0.1.0",
+  "order": 8,
+  "tags": [
+    "city",
+    "historical",
+    "ancient"
+  ],
+  "skin": "skin/pompeii",
+  "layout": "layout/pompeii",
+  "behavior": "behavior/pompeii-ad79",
+  "population": "population/pompeii-ad79",
+  "world": {
+    "generator": "pompeii"
+  }
+}

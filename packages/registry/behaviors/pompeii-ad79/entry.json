@@ -1,0 +1,48 @@
+{
+  "kind": "behavior",
+  "slug": "pompeii-ad79",
+  "name": "Pompeii AD 79",
+  "description": "Ancient Pompeian urban movement: pedestrians rule the Forum and stepped lanes, supply carts and ox-wagons follow attested one-way streets and avoid blocked civic squares, and daily life follows Roman daylight hours.",
+  "version": "0.1.0",
+  "order": 21,
+  "tags": [
+    "historical",
+    "ancient"
+  ],
+  "settings": {
+    "travelModes": [
+      "walk",
+      "cart",
+      "horse"
+    ],
+    "modeShare": {
+      "walk": 0.78,
+      "cart": 0.16,
+      "horse": 0.06
+    },
+    "speedKmh": {
+      "cart": 8,
+      "horse": 14,
+      "car": 8,
+      "bicycle": 14
+    },
+    "corridors": {
+      "alley": {
+        "walk": "priority",
+        "cart": "oneway",
+        "car": "oneway"
+      },
+      "shared-street": {
+        "walk": "priority",
+        "cart": "oneway",
+        "car": "oneway"
+      },
+      "ring-road": {
+        "walk": "allow",
+        "cart": "allow",
+        "horse": "allow",
+        "car": "allow"
+      }
+    }
+  }
+}

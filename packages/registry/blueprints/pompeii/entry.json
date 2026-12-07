@@ -1,0 +1,16 @@
+{
+  "kind": "blueprint",
+  "slug": "pompeii",
+  "name": "Pompeii (AD 79)",
+  "description": "Pompeii as it stood in AD 79: basalt streets, raised sidewalks, stepping stones, ochre and red stucco, atrium domus and Roman daily circulation.",
+  "version": "0.1.0",
+  "order": 41,
+  "tags": [
+    "street",
+    "historical",
+    "ancient"
+  ],
+  "layout": "layout/pompeii",
+  "skin": "skin/pompeii",
+  "behavior": "behavior/pompeii-ad79"
+}

@@ -27,7 +27,8 @@ test("rates scale with the tick, so every tick length draws the same climate", (
 
 test("the seasonal curves pass near every monthly table", () => {
   const athensClimate = climatePreset("athens")!;
-  for (const table of [amsterdamClimate.temperature, florenceClimate.temperature, athensClimate.temperature, temperateClimate.humidity]) {
+  const pompeiiClimate = climatePreset("pompeii")!;
+  for (const table of [amsterdamClimate.temperature, florenceClimate.temperature, athensClimate.temperature, pompeiiClimate.temperature, temperateClimate.humidity]) {
     const curve = seasonalCurve(table);
     table.forEach((value, m) => assert.ok(Math.abs(seasonalValue(curve, [15, 45, 74, 105, 135, 166, 196, 227, 258, 288, 319, 349][m] ?? 0) - value) < 2.2));
   }

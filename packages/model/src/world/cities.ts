@@ -106,6 +106,10 @@ const streetscapeSchema = z.strictObject({
   guardrails: z.boolean().optional(),
   bicycleClusters: z.boolean().optional(),
   noRoadPaint: z.boolean().optional(),
+  wheelRuts: z.boolean().optional(),
+  streetFountains: z.boolean().optional(),
+  shopCounters: z.boolean().optional(),
+  electionNotices: z.boolean().optional(),
   viaductShops: z.array(viaductShopSchema).optional(),
 });
 export type CityStreetscape = z.infer<typeof streetscapeSchema>;
