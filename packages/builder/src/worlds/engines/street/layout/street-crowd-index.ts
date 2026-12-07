@@ -50,6 +50,8 @@ export interface CrowdWalkIndex {
   readonly outdoorPlaces: readonly CrowdPlaceArea[];
   readonly groupCycle: readonly GroupColorKey[];
   readonly groupBands?: readonly CrowdGroupBand[] | undefined;
+  /** The polyline each walk edge belongs to, by `walkPairKey` of its ends. */
+  readonly edgePolylines?: ReadonlyMap<string, number> | undefined;
 }
 
 export interface CorridorBounds {
@@ -64,8 +66,14 @@ export interface CorridorBounds {
 const DEFAULT_GROUP_CYCLE: readonly GroupColorKey[] = ["coral", "coral", "gold", "green", "blue"];
 const SKIP_CROWD_SURFACES = new Set(["crossing", "entrance", "doorway"]);
 
-const ptKey = (p: readonly [number, number, number]): string =>
-  `${Math.round(p[0] * 100)},${Math.round(p[2] * 100)}`;
+const xzKey = (x: number, z: number): string => `${Math.round(x * 100)},${Math.round(z * 100)}`;
+const ptKey = (p: readonly [number, number, number]): string => xzKey(p[0], p[2]);
+const pairOf = (a: string, b: string): string => a < b ? a + "|" + b : b + "|" + a;
+
+/** The key of the walk edge between two ground points, in either direction. */
+export function walkPairKey(ax: number, az: number, bx: number, bz: number): string {
+  return pairOf(xzKey(ax, az), xzKey(bx, bz));
+}
 
 interface ChainEdge {
   aKey: string;
@@ -111,7 +119,7 @@ export function buildCrowdWalkIndex(
     if (edge.length < 1e-4 || edge.transfer || (edge.surface && SKIP_CROWD_SURFACES.has(edge.surface))) continue;
     const ak = ptKey(edge.from), bk = ptKey(edge.to);
     if (ak === bk) continue;
-    const pair = ak < bk ? ak + "|" + bk : bk + "|" + ak;
+    const pair = pairOf(ak, bk);
     if (seen.has(pair)) continue;
     seen.add(pair);
     const idx = unique.length;
@@ -135,7 +143,8 @@ export function buildCrowdWalkIndex(
     for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) busy.add(`${cx + dx}/${cz + dz}`);
   }
 
-  const pushPolyline = (pts: (readonly [number, number, number])[], halfWidth: number): void => {
+  const edgePolylines = new Map<string, number>();
+  const pushPolyline = (pts: (readonly [number, number, number])[], halfWidth: number, pairs: readonly string[]): void => {
     if (pts.length < 2) return;
     const points = new Float32Array(pts.length * 3);
     const cumLen = new Float32Array(pts.length);
@@ -159,6 +168,7 @@ export function buildCrowdWalkIndex(
     const midX = Math.floor((minX + maxX) / (2 * cellSize)), midZ = Math.floor((minZ + maxZ) / (2 * cellSize));
     const nearDestination = busy.has(`${midX}/${midZ}`);
     const weight = dist * (nearDestination ? 2.8 : 1) * (activity.length && halfWidth >= 0.55 ? 1.4 : 1);
+    for (const pair of pairs) edgePolylines.set(pair, polylines.length);
     polylines.push({ index: polylines.length, points, cumLen, length: dist, weight, halfWidth, minX, maxX, minZ, maxZ });
     totalWeight += weight;
   };
@@ -167,6 +177,7 @@ export function buildCrowdWalkIndex(
     const first = unique[startEdgeIdx]!;
     first.used = true;
     const pts: (readonly [number, number, number])[] = startAtA ? [first.a, first.b] : [first.b, first.a];
+    const pairs = [pairOf(first.aKey, first.bKey)];
     let curKey = startAtA ? first.bKey : first.aKey;
     while (true) {
       const nextList = adj.get(curKey);
@@ -175,6 +186,7 @@ export function buildCrowdWalkIndex(
       if (nextIdx === undefined) break;
       const next = unique[nextIdx]!;
       next.used = true;
+      pairs.push(pairOf(next.aKey, next.bKey));
       if (next.aKey === curKey) {
         pts.push(next.b);
         curKey = next.bKey;
@@ -183,7 +195,7 @@ export function buildCrowdWalkIndex(
         curKey = next.aKey;
       }
     }
-    pushPolyline(pts, first.halfWidth);
+    pushPolyline(pts, first.halfWidth, pairs);
   };
 
   // Trace open chains from junctions (degree != 2) first, then remaining closed loops.
@@ -205,6 +217,7 @@ export function buildCrowdWalkIndex(
     outdoorPlaces,
     groupCycle: groupCycle.length ? groupCycle : DEFAULT_GROUP_CYCLE,
     ...(groupBands?.length ? { groupBands } : {}),
+    edgePolylines,
   };
 }
 
