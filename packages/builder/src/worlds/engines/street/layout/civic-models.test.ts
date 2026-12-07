@@ -26,12 +26,12 @@ test("each street skin gives every civic kind a distinct model, real-city skins 
     assert.ok(skin, id + " skin exists");
     return skin;
   });
-  const cityModels = modelsOf(families[0]!), romanModels = modelsOf(families[2]!);
-  // Real-city skins inherit their art-set family's generic civic models for grid worlds.
+  // Real-city skins inherit a family's generic civic models for grid worlds: Rome's for a Roman skin, else City's, or
+  // Metropolis's towers for a modern one (New York, which took the Dense Metropolis Grid's place).
   for (const skin of streetSkins) {
     if (!families.includes(skin)) {
-      const expected = skin.artSet === "roman" ? romanModels : cityModels;
-      assert.deepEqual(modelsOf(skin), expected, skin.id + " inherits its family civic models");
+      const allowed = families.filter((f) => f.artSet === skin.artSet || (skin.artSet !== "roman" && f.id === "city"));
+      assert.ok(allowed.some((f) => modelsOf(f).every((model, i) => model === modelsOf(skin)[i])), skin.id + " inherits its family civic models");
     }
   }
   for (const skin of families) {
