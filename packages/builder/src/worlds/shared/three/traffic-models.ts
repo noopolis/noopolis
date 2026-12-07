@@ -1,13 +1,13 @@
 import { cityMesh, illuminated, materialRgb } from "./city-mesh.ts";
 import type { CityMesh, MeshSink, Posture } from "./city-mesh.ts";
 import type { Point } from "../layout/scene-camera.ts";
-import type { RobotHardware } from "../layout/robot-hardware.ts";
 import type { BodyTraffic, RobotBody, SeatedRider } from "./robot-body-render.ts";
 import { robotSeatHeight } from "../layout/robot-measures.ts";
 import { walkStepFromDistance } from "../layout/walk-gait.ts";
+import { isBodyActivity } from "../layout/robot-body-motion.ts";
 import { simpleSleepingRobot } from "./robot-body-sleep.ts";
 import { drawTourGuideFlag, finishTintedMesh, instanceEnamel } from "./robot-body-geometry.ts";
-import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
+import { robotEnamel, robotHardware, type RobotHardware } from "../layout/robot-hardware.ts";
 import type { RoadVehicleStyle, TransportKindId, VehicleModel } from "@noopolis/model";
 import { chrome, cream, glass, horse, plank, profile, strip, timber, tyres, wheel, type Pair } from "./vehicle-parts.ts";
 import { carriage, oxWagon } from "./period-vehicles.ts";
@@ -46,6 +46,7 @@ export interface TrafficPose {
   child?: boolean | undefined;
   guide?: boolean | undefined;
   posture?: string | undefined;
+  activity?: string | undefined; // what a walker staying put visibly does: talking, listening, browsing
   offstage?: boolean | undefined;
   moving?: boolean | undefined;
   stride?: number | undefined;
@@ -353,6 +354,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
         ? pose.posture : "standing";
       body = { id: poseId, hardware, posture, ...(pose.guide && { guide: true }),
+        ...(posture === "standing" && !pose.moving && isBodyActivity(pose.activity) && { activity: pose.activity }),
         idle: posture !== "standing" || (!pose.moving && !pose.stride) || pose.stage === "waiting" || pose.footFlow === "waiting" };
     }
     else if (saddle && !pose.parked) {

@@ -9,7 +9,16 @@ import { walkArmSwing, walkFootLift, walkLegSwing, walkStepBob } from "../layout
 // Model-space breathing, wrist and sleep motion of a robot body (robotMotionPoint in canvas2d, on the GPU).
 export const robotMotionShader = `
 vec3 robotMotionPoint(vec3 p, vec3 motion) {
-  if (motion.x == 0. && motion.y == 0.) return p;
+  if (motion.x == 0. && motion.y == 0. && motion.z >= 0.) return p;
+  if (motion.z < 0.) {
+    float ribs = clamp((p.y - .48) / .23, 0., 1.);
+    float arm = step(.228, abs(p.z)) * step(.36, p.y) * clamp((.6 - p.y) / .05, 0., 1.);
+    if (arm == 0.) return vec3(p.x + motion.x * ribs * .28, p.y + motion.x * ribs, p.z);
+    float angle = arm * 1.2 * (p.z > 0. ? -motion.z : motion.y);
+    vec2 d = p.xy - vec2(.02, .6);
+    float c = cos(angle), s = sin(angle);
+    return vec3(.02 + d.x * c - d.y * s, .6 + d.x * s + d.y * c, p.z);
+  }
   if (motion.z > .5) {
     float ribs = clamp(1. - abs(p.x + .025) / .30, 0., 1.) * clamp(p.y / .23, 0., 1.);
     p.y += motion.x * ribs;
