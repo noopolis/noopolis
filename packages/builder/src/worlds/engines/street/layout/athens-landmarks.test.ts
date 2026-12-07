@@ -4,8 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
 import { footprintGrid } from "../../../shared/layout/footprint-plan.ts";
-import { frameOf } from "./athens-landmark-kit.ts";
-import { groundYAt } from "./city-landscape.ts";
+import { frameOf, groundYAt } from "./athens-landmark-kit.ts";
 import { homeFinish } from "./city-home-finishes.ts";
 import { homePlan, typologyOf } from "./city-map-homes.ts";
 import { cityMap } from "./city-map-data.ts";
@@ -18,7 +17,7 @@ import { ATHENS_LOOK } from "./skin-athens-landmarks.ts";
 test("all Classical Athens bespoke landmarks build valid exteriors and interior plans", () => {
   const city = cityById("athens");
   const map = cityMap("athens");
-  assert.ok(map.terrain, "Athens map carries baked Copernicus DEM terrain");
+  assert.ok(map.hasTerrain, "Athens map carries baked Copernicus DEM terrain");
   const entries = Object.entries(city.definition.landmarks);
   assert.ok(entries.length >= 20);
 

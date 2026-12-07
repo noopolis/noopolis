@@ -21,7 +21,7 @@ test("each street skin gives every civic kind a distinct model, real-city skins 
   const modelsOf = (skin: (typeof streetSkins)[number]) => civicPlaceKindIds.map((kind) => skin.places[kind]?.model);
   for (const skin of streetSkins)
     assert.equal(new Set(modelsOf(skin)).size, civicPlaceKindIds.length, skin.id + " gives every kind its own model");
-  const families = ["city", "metropolis", "roman-empire"].map((id) => {
+  const families = ["city", "metropolis", "roman-empire", "athens"].map((id) => {
     const skin = byId.get(id);
     assert.ok(skin, id + " skin exists");
     return skin;

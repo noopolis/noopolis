@@ -6,7 +6,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { cityProjection, parseCityAreas, parseCityDefinition, projectAreas } from "@noopolis/model";
 import {
   BARRIER_KINDS, BUILDING_USES, CITY_MAP_VERSION, CITY_UNIT, COVER_KINDS, FURNITURE_KINDS, MAP_QUANTUM,
-  ROOF_SHAPES, WAY_BRIDGE, WAY_KINDS, encodeRun, encodeTerrainGrid, type CityMapFile, type CoverKind, type FurnitureKind,
+  ROOF_SHAPES, WAY_BRIDGE, WAY_KINDS, encodeRun, encodeTerrain, type CityMapFile, type CoverKind, type FurnitureKind,
 } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { ringArea } from "../src/worlds/shared/layout/footprint-geometry.ts";
 import type { Point2 } from "../src/worlds/engines/street/layout/street-path-types.ts";
@@ -354,7 +354,8 @@ for (const item of furniture) fKind.push(FURNITURE_KINDS.indexOf(item.kind));
 encodeRun(furniture.map((f) => f.at), fPts);
 for (const bar of barriers) { barKind.push(BARRIER_KINDS.indexOf(bar.kind)); encodeRun(bar.points, barPts); }
 encodeRun(extent, outlinePts);
-const bounds = boxOfRing(extent).map((v) => Math.round(v * MAP_QUANTUM) / MAP_QUANTUM);
+const rawBounds = boxOfRing(extent).map((v) => Math.round(v * MAP_QUANTUM) / MAP_QUANTUM);
+const bounds: [number, number, number, number] = [rawBounds[0]!, rawBounds[1]!, rawBounds[2]!, rawBounds[3]!];
 
 const demRaw = JSON.parse(await readFile(new URL("./athens-copernicus-dem.json", import.meta.url), "utf8")) as {
   bounds: [number, number, number, number];
@@ -363,6 +364,26 @@ const demRaw = JSON.parse(await readFile(new URL("./athens-copernicus-dem.json",
   baseMeters: number;
   heightsDm: number[];
 };
+
+// Resample Copernicus DEM grid cleanly onto exact map `bounds` [left, right, near, far] for shared CityMapFile.terrain.
+const [bl, br, bn, bf] = bounds;
+const [dl, dr, dn, df] = demRaw.bounds;
+const resampledDm: number[] = [];
+for (let r = 0; r < demRaw.rows; r++) {
+  const z = bn + (bf - bn) * (r / Math.max(1, demRaw.rows - 1));
+  const fz = Math.max(0, Math.min(demRaw.rows - 1, ((z - dn) / (df - dn)) * (demRaw.rows - 1)));
+  const r0 = Math.min(demRaw.rows - 2, Math.floor(fz)), tr = fz - r0;
+  for (let c = 0; c < demRaw.cols; c++) {
+    const x = bl + (br - bl) * (c / Math.max(1, demRaw.cols - 1));
+    const fx = Math.max(0, Math.min(demRaw.cols - 1, ((x - dl) / (dr - dl)) * (demRaw.cols - 1)));
+    const c0 = Math.min(demRaw.cols - 2, Math.floor(fx)), tc = fx - c0;
+    const i0 = r0 * demRaw.cols + c0, i1 = i0 + demRaw.cols;
+    const h00 = demRaw.heightsDm[i0] ?? 0, h10 = demRaw.heightsDm[i0 + 1] ?? 0;
+    const h01 = demRaw.heightsDm[i1] ?? 0, h11 = demRaw.heightsDm[i1 + 1] ?? 0;
+    const val = (h00 * (1 - tc) + h10 * tc) * (1 - tr) + (h01 * (1 - tc) + h11 * tc) * tr;
+    resampledDm.push(Math.round(val));
+  }
+}
 
 const file: CityMapFile = {
   version: CITY_MAP_VERSION,
@@ -373,13 +394,7 @@ const file: CityMapFile = {
   ways: { kind: wayKind, flags: wayFlags, layer: wayLayer, name: wayName, width: wayWidth, lanes: wayLanes, points: wayPts },
   rails: { kind: [], flags: [], points: [] }, trees: treePts, stops: { kind: [], name: [], points: [] },
   furniture: { kind: fKind, points: fPts }, barriers: { kind: barKind, points: barPts },
-  terrain: {
-    bounds: demRaw.bounds,
-    cols: demRaw.cols,
-    rows: demRaw.rows,
-    baseMeters: demRaw.baseMeters,
-    heights: encodeTerrainGrid(demRaw.heightsDm),
-  },
+  terrain: encodeTerrain(demRaw.cols, demRaw.rows, resampledDm),
 };
 
 const outPath = new URL("map.json", dir), json = JSON.stringify(file);

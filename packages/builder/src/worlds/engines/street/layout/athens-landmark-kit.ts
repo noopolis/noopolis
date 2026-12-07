@@ -5,7 +5,6 @@
 import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
 import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
 import { band, cap, edgesOf, facing, lathe, onEdge, polygon, prism, walls } from "./amsterdam-landmark-kit.ts";
-import { terrainSpanOfRing } from "./city-landscape.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
@@ -54,13 +53,22 @@ export function expandRing(ring: readonly Point2[], extra: number): Point2[] {
   return scaleRing(ring, scale);
 }
 
+/** World-space ground Y at (x, z) on a real-city map (GROUND_Y + optional DEM terrain offset). */
+export const groundYAt = (map: CityMap, x: number, z: number): number => GROUND_Y + map.groundOffset(x, z);
+
 /** Terrain-aware base elevation (`baseY`) and downhill foundation skirt floor (`skirtY`) for a landmark. */
 export function landmarkElevation(map: CityMap, b: MapBuilding): { baseY: number; skirtY: number; maxY: number } {
   const outer = b.rings[0] ?? [];
-  const span = terrainSpanOfRing(map.terrain, outer, b.centre);
-  const baseY = GROUND_Y + span.centre + b.base;
-  const skirtY = GROUND_Y + span.min - (map.terrain ? m2u(1.4) : 0);
-  return { baseY, skirtY, maxY: GROUND_Y + span.max };
+  const centre = map.groundOffset(b.centre[0], b.centre[1]);
+  let min = centre, max = centre;
+  for (const [x, z] of outer) {
+    const h = map.groundOffset(x, z);
+    if (h < min) min = h;
+    if (h > max) max = h;
+  }
+  const baseY = GROUND_Y + centre + b.base;
+  const skirtY = GROUND_Y + min - (map.hasTerrain ? m2u(1.4) : 0);
+  return { baseY, skirtY, maxY: GROUND_Y + max };
 }
 
 /** Tapered Doric column with echinus capital and square abacus. */

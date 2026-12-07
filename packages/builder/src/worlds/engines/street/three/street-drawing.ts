@@ -4,7 +4,7 @@ import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { drawSignLine } from "../../../shared/three/city-sign-type.ts";
 import { floatParkName, mountRoofName } from "../../../shared/three/city-signs.ts";
 import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/model";
-import type { CharacterDressing, FurnitureDressing, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
+import type { CharacterDressing, FurnitureDressing, HouseType, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
 import { skins } from "../../../contract/skins.ts";
 import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
 import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
@@ -74,6 +74,7 @@ export interface StreetSkin {
   furniture?: Readonly<FurnitureDressing>;
   places?: Readonly<PlaceDressings>;
   characters?: Readonly<CharacterDressing> | undefined;
+  houseType?: HouseType | undefined;
   transport?: Readonly<Partial<Record<TransportKindId, Readonly<TransportDressing>>>>;
 }
 
@@ -99,6 +100,7 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
   function* inSteps(project: Society, furniture?: boolean, includeDistricts?: boolean): WorkSteps<DrawnStreetScene> {
     const inventory = new Set<string>();
     const dressing: StreetDressing = { ...streetLettering, networks: skin.networks ?? {}, furniture: skin.furniture, places: skin.places, architecture,
+      ...(skin.houseType && { houseType: skin.houseType }),
       inventory, lineName, lineColor, roofName: (solids, place) => { mountRoofName(solids, place, architecture); } };
     const teams = new Map(project.teams.map(team => [team.id, team]));
     const districtArt = new Map<string, StreetDressing>();
@@ -116,6 +118,7 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
       const art = part.artSet;
       const local: StreetDressing = {
         ...dressing, architecture: art, places: part.places, furniture: part.furniture, networks: part.networks ?? {},
+        ...(part.houseType && { houseType: part.houseType }),
         roofName: (solids, place) => { mountRoofName(solids, place, art); },
       };
       districtArt.set(part.id, local);

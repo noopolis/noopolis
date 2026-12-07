@@ -159,7 +159,7 @@ function buildCityPalette(cityId: string, config: CityPaletteConfig): CityBackdr
     ...(config.roofs.pitchAreaLimit !== undefined && { roofPitchAreaLimit: config.roofs.pitchAreaLimit }),
     gableUnknownHouses: true,
     signatureRedWindows: false,
-    ...(config.lampStyle === "torch" && { lamp: classicalStreetTorch }),
+    ...(config.lampStyle && { lamp: classicalStreetTorch }),
     ...(config.crossingStyle && { crossingStyle: config.crossingStyle }),
     detail: {
       style: d.style,

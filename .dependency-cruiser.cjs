@@ -45,7 +45,7 @@ const PRODUCTION = ["^packages/model/src/", "^packages/builder/src/", "^packages
 const WORLDS = `${SRC}worlds/`;
 // The one-time OpenStreetMap bake reads and writes the city map format (scripts/city-map-bake.ts, docs/cities.md),
 // and the city verifier (scripts/city-verify-checks.ts) measures what the layout makes of it.
-const MAP_BAKE = "^packages/builder/scripts/city-(map-bake[^/]*|map-settle|transit-bake|transit-bake-core|transit-bake-core\\.test|transit-timetables|transit-timetable-types|traffic-bake|verify-checks)\\.ts$";
+const MAP_BAKE = "^packages/builder/scripts/city-(map-bake[^/]*|map-settle|map-generate-[a-z0-9-]+|map-blocks-[a-z0-9-]+|transit-bake|transit-bake-core|transit-bake-core\\.test|transit-timetables|transit-timetable-types|traffic-bake|verify-checks)\\.ts$";
 const WORLD_ENTRIES = `${WORLDS}(contract/index\\.ts|manifest\\.ts)$`;
 const LAYOUT = `${WORLDS}(engines/[^/]+|shared)/layout/`;
 // Meshes and three.js renderers: an engine's three/ folder and the pieces two engines share in shared/three/.

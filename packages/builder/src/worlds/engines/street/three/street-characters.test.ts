@@ -8,13 +8,14 @@ import { drawnStreetModel } from "./street-drawing.ts";
 
 const streetSkins = skins.all.filter((skin) => skin.engine === "street");
 const roman: ReadonlySet<OutfitId> = new Set(["tunic", "toga", "toga-praetexta", "magistrate-toga", "stola-palla", "worker-cloak", "vigiles-kit"]);
+const greek: ReadonlySet<OutfitId> = new Set(["chiton", "himation", "archon-himation", "dikastes-cloak", "peplos", "exomis", "scythian-archer"]);
 
 test("every street skin dresses every civic role", () => {
   assert.ok(streetSkins.length >= 3);
   for (const skin of streetSkins)
     for (const role of characterRoleIds)
       assert.ok(skin.characters?.roles[role]?.outfit, skin.id + " dresses the " + role + " role");
-  assert.ok(outfitIds.every((id) => id === "plain" || ["casual", "police-uniform", "suit", "judge-robe"].includes(id) || roman.has(id)));
+  assert.ok(outfitIds.every((id) => id === "plain" || ["casual", "police-uniform", "suit", "judge-robe"].includes(id) || roman.has(id) || greek.has(id)));
 });
 
 test("modern skins keep today's bare robots for civilians", () => {

@@ -105,6 +105,29 @@ function slopePalette(skin: CompiledRoofSkin, use: string): readonly Rgb[] {
   return skin.berlinerSlope;
 }
 
+const dynamicRoofSkins = new Map<string, CompiledRoofSkin>();
+
+function roofSkinFor(city: City): CompiledRoofSkin {
+  const pal = city.definition.palette;
+  if (pal) {
+    const cached = dynamicRoofSkins.get(city.id);
+    if (cached) return cached;
+    const compiled = compileSkin({
+      berlinerSlope: pal.roofs.pitched,
+      berlinerDeck: pal.roofs.flat,
+      flat: pal.roofs.flat,
+      church: pal.roofs.temple ?? pal.roofs.pitched,
+      civicPitched: pal.roofs.pitched,
+      dormerWall: pal.walls.plaster[0]!,
+      dormerCap: pal.roofs.pitched[0]!,
+      dormerGlass: pal.detail.wood,
+    });
+    dynamicRoofSkins.set(city.id, compiled);
+    return compiled;
+  }
+  return ROOF_SKINS[city.definition.skin] ?? ROOF_SKINS["berlin"]!;
+}
+
 /** Resolves a building's roof style and colours from `city.json` and skin palettes, or undefined for legacy cities. */
 export function resolveDataDrivenRoof(
   cityId: string,
@@ -117,7 +140,7 @@ export function resolveDataDrivenRoof(
 ): DataDrivenRoof | undefined {
   const city = cityWithRoofs(cityId);
   if (!city) return undefined;
-  const skin = ROOF_SKINS[city.definition.skin] ?? ROOF_SKINS["berlin"]!;
+  const skin = roofSkinFor(city);
   if (building.use === "houseboat") return { kind: "flat", roof: pick(skin.flat, seed >>> 5) };
   const height = top - floor;
   const style = resolveStyle(city, building, outline);

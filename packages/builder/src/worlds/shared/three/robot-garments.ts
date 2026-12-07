@@ -45,11 +45,20 @@ const cuts: Readonly<Record<OutfitId, Cut>> = {
   "stola-palla": { top: "#b5644e", skirt: "#b5644e", hem: .06, belt: "#d9b260", mantle: "#d8b993", mantleHem: .42, sandals: true },
   "worker-cloak": { top: "#9b8a6a", skirt: "#9b8a6a", hem: .27, belt: leather, mantle: "#6f5a43", mantleHem: .3, sandals: true },
   "vigiles-kit": { top: "#9e3b2f", skirt: "#9e3b2f", hem: .27, belt: leather, sandals: true, bucket: true },
+  chiton: { top: "#d9c8a5", skirt: "#d9c8a5", hem: .24, belt: leather, sandals: true },
+  himation: { top: linen, skirt: "#e8dec8", hem: .09, toga: "#f1e8d3", sandals: true },
+  "archon-himation": { top: linen, skirt: "#ebe2ce", hem: .08, toga: "#f5efe0", border: "#3d5e87", sandals: true },
+  "dikastes-cloak": { top: "#d6c5a3", long: true, skirt: "#e6dbc4", hem: .08, toga: "#efe6d0", border: "#9c3c2f", sandals: true },
+  peplos: { top: "#c46b4b", skirt: "#c46b4b", hem: .06, belt: "#d6ae5a", mantle: "#dfc49a", mantleHem: .44, sandals: true },
+  exomis: { top: "#9c8767", skirt: "#9c8767", hem: .28, belt: leather, mantle: "#735f47", mantleHem: .34, sandals: true },
+  "scythian-archer": { top: "#a94433", long: true, trousers: "#8c5c3e", belt: leather, badge: "#d9b45a" },
 };
 
 // The headwear of an outfit, drawn with the helmet so it turns with the head: a cap or a laurel wreath.
 export type Headwear = "cap" | "wreath";
-const headwear: Partial<Record<OutfitId, Headwear>> = { "police-uniform": "cap", "toga-praetexta": "wreath" };
+const headwear: Partial<Record<OutfitId, Headwear>> = {
+  "police-uniform": "cap", "toga-praetexta": "wreath", "archon-himation": "wreath",
+};
 export const outfitHeadwear = (outfit: OutfitId | undefined): Headwear | undefined => outfit && headwear[outfit];
 
 const quad = (mesh: MeshSink, points: Point[], paint: Material, light = 1): void => mesh.face(points, paint, light);

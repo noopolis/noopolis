@@ -16,7 +16,7 @@ test("every engine folder is in the manifest, under the id registry skins name",
 test("the street, building and hierarchy skins map onto their three engines", () => {
   const byEngine = Object.fromEntries(engineIds.map((id) => [id, skins.all.filter((skin) => skin.engine === id).map((skin) => skin.id).sort()]));
   assert.deepEqual(byEngine, {
-    street: ["amsterdam", "berlin", "city", "florence", "metropolis", "paris", "roman-empire", "rome", "tokyo"],
+    street: ["amsterdam", "athens", "berlin", "city", "florence", "metropolis", "paris", "roman-empire", "rome", "tokyo"],
     building: ["building", "mind", "summit"],
     hierarchy: ["hierarchy"],
   });
