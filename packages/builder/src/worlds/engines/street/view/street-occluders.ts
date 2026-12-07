@@ -49,8 +49,11 @@ export function occludingBuildings(
   focus: BackdropFocus | null | undefined,
   openedId?: string | null,
 ): StreetOccluders {
-  if (!focus || (focus.ring.length < 3 && !focus.agent)) return emptyOccluders;
-  const { hull: floor, middle } = floorFocusHull(focus.ring, focus.floor, view);
+  const subRegions = focus?.regions?.filter((r) => r.ring.length >= 3);
+  if (!focus || (!subRegions?.length && focus.ring.length < 3 && !focus.agent)) return emptyOccluders;
+  const targets = subRegions?.length
+    ? subRegions.map((r) => ({ floor: r.floor, ...floorFocusHull(r.ring, r.floor, view) }))
+    : focus.ring.length >= 3 ? [{ floor: focus.floor, ...floorFocusHull(focus.ring, focus.floor, view) }] : [];
   const spans: Span[] = [];
   const ids = new Set<string>();
   for (const building of buildings.values()) {
@@ -59,7 +62,7 @@ export function occludingBuildings(
     if (end <= first || height <= 0) continue;
     const low = base, high = base + height;
     const ring = footprintOf(building);
-    const blocksFloor = floor.length >= 3 && prismOccludesFloor(floor, focus.floor, middle, [building.x, building.z], low, high, ring, view);
+    const blocksFloor = targets.some((t) => prismOccludesFloor(t.hull, t.floor, t.middle, [building.x, building.z], low, high, ring, view));
     const blocksAgent = !!focus.agent && rayOccludesPrism(focus.agent, low, high, ring, view, 1.8);
     if (!blocksFloor && !blocksAgent) continue;
     spans.push([first, end]);

@@ -10,12 +10,14 @@ import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { cutawayBuilder } from "../../../shared/three/city-cutaway.ts";
 import { asMesh } from "../../../shared/three/city-mesh.ts";
 import { cityMap } from "./city-map-data.ts";
+import { cityMapScene } from "./city-map-scene.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
 import { buildUndergroundStationVisit, undergroundStationId, undergroundStationsOf } from "./city-map-underground.ts";
 import { cityTransit } from "./city-transit-data.ts";
 import type { CityTransitFile } from "./city-transit-format.ts";
 import { platformRailY, stationLineTracks } from "./city-transit-underground-track.ts";
+import { describeScope } from "../view/street-scope-view.ts";
 import { isVisibleUndergroundVehicle, undergroundStationRiders } from "../view/street-underground-riders.ts";
 
 interface ServiceDef {
@@ -198,5 +200,67 @@ describe("Underground metro station cutaway and track alignment", () => {
     );
     assert.ok(riders.some((r) => Math.abs((r.at?.[1] ?? 0) - u5Plat.surfaceY) < 0.01), "riders stand on U5 platform surface");
     assert.ok(riders.some((r) => Math.abs((r.at?.[1] ?? 0) - under.mezzanineY) < 0.01), "riders walk on mezzanine floor");
+
+    // Stepping to Ticket Hall (-4.0 m) hides deeper platform riders while keeping Ticket Hall riders visible.
+    const mezOnly = undergroundStationRiders(
+      under,
+      [],
+      [{ service: "line-u5", passengers: ["a", "b", "c"], at: [u5Plat.center[0], u5Plat.railY, u5Plat.center[1]] }],
+      0.7,
+      120,
+      4.8,
+    );
+    assert.ok(!mezOnly.some((r) => Math.abs((r.at?.[1] ?? 0) - u5Plat.surfaceY) < 0.01), "U5 riders hidden on Ticket Hall cut");
+    assert.ok(mezOnly.some((r) => Math.abs((r.at?.[1] ?? 0) - under.mezzanineY) < 0.01), "mezzanine riders stay visible");
+  });
+
+  it("exposes all 4 stacked levels, lit earth strata, live card counts and closed-street OSM entrances H..Q", () => {
+    assert.ok(station);
+    const { building, shell } = buildUndergroundStationVisit(map, station);
+    assert.equal(building.plan.floors.length, 4, "4 distinct levels: U5, U8, U2, Ticket Hall");
+    assert.deepEqual(building.frame?.levelNames, [
+      "U5 Platform (-12.5 m)",
+      "U8 Platform (-8.5 m)",
+      "U2 Platform (-5.5 m)",
+      "Ticket Hall (-4.0 m)",
+    ]);
+
+    // Lit earth strata shell has no flat-black void faces (all faces stay well above black; earth walls average > 0.45).
+    const lums = shell.faces.map((f) => {
+      const [r, g, b] = f.paint.rgb;
+      return 0.299 * r + 0.587 * g + 0.114 * b;
+    });
+    const minShellLum = Math.min(...lums);
+    const meanShellLum = lums.reduce((a, b) => a + b, 0) / lums.length;
+    assert.ok(minShellLum > 0.20, `earth shell has no flat-black faces (min luminance ${minShellLum.toFixed(3)} > 0.20)`);
+    assert.ok(meanShellLum > 0.45, `earth strata faces stay clearly lit (mean luminance ${meanShellLum.toFixed(3)} > 0.45)`);
+
+    // Stepping to Ticket Hall clips the earth shell shallower than the full U5 cut and clears SVG perimeter overlay.
+    const cut = cutawayBuilder(asMesh(shell));
+    const u5Cut = cut(building, 0, 1, -0.65, false)!;
+    const mezCut = cut(building, 3, 1, -0.65, false)!;
+    assert.equal(u5Cut.perimeter.length, 0, "underground cutaway uses 3D rim curb instead of SVG perimeter overlay");
+    const minYOf = (faces: typeof u5Cut.mesh.faces) => Math.min(...faces.flatMap((f) => f.points.map((p) => p[1] ?? 0)));
+    assert.ok(minYOf(mezCut.mesh.faces) > minYOf(u5Cut.mesh.faces) + 2.0, "Ticket Hall cut stays shallower than full U5 cut");
+
+    // Card subtitle matches the 4 levels and reports actual rider count instead of "No agents here".
+    const scope = describeScope({
+      target: building,
+      projectName: "Berlin",
+      districtBuildings: [],
+      classic: false,
+      stationPeople: 28,
+    });
+    assert.equal(scope.subtitle, "Underground station (U2, U8, U5) · 4 levels · 28 riders");
+
+    // Closed street scene renders all 9 mapped entrances (H..Q) at their exact OSM spots.
+    const scene = cityMapScene(validateSociety(berlinSociety()), true, true);
+    for (const ent of station.entrances) {
+      const key = `@station/subway/${ent.id}`;
+      const reg = scene.transit?.stations.get(key);
+      assert.ok(reg, `closed street registers entrance ${ent.ref ?? ent.id}`);
+      assert.ok(Math.hypot(reg.walk[0] - ent.at[0], reg.walk[2] - ent.at[1]) < 0.01, `entrance ${ent.ref} sits at exact OSM spot`);
+      assert.ok((scene.mesh.owners.get(key)?.faces.length ?? 0) > 10, `entrance ${ent.ref} has drawn 3D stairwell structure`);
+    }
   });
 });

@@ -1,33 +1,63 @@
 // Pure layout solids for an underground station's earth cross-section shell, subsurface utilities,
 // ventilation plant chamber and street-level entrance stairwells.
 // Tagged with the station id so city-cutaway.ts peels the camera-facing earth walls away while keeping
-// the back/side earth section, utility conduits and concrete slabs visible around the open station.
+// the far earth section, strata bands, utility conduits and concrete slabs visible around the open station.
 import { CITY_UNIT } from "@noopolis/model";
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
+import { citySolids, illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
+import type { Point } from "../../../shared/layout/scene-camera.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import type { DecodedStationEntrance, DecodedUndergroundStation } from "./city-transit-format.ts";
 
-// Earth cross-section strata and concrete palette in the Noopolis architectural look.
-const SOIL_TOP = "#7a6650";
-const SOIL_MID = "#6b5440";
-const SOIL_DEEP = "#564538";
-const SOIL_BASE = "#3f3630";
-const SLAB_CONCRETE = "#9da1a6";
-const SLAB_DARK = "#70757c";
-const PIPE_IRON = "#6b747d";
-const PIPE_CONDUIT = "#c8823c";
-const PIPE_WATER = "#4886b0";
-const PIPE_VALVE = "#c84638";
-const VENT_RECESS = "#5d4c3b";
-const VENT_RING = "#484f56";
-const VENT_BLADE = "#8a939c";
-const RAIL_SAFETY = "#ddb640";
-const STAIR_STEP = "#868b91";
-const STAIR_WELL = "#2c3138";
-const RAILING = "#3c434a";
+// Lit earth cross-section strata and concrete palette in the existing Noopolis architectural look.
+const SUBBASE_SAND = "#dcd0b4";
+const SOIL_TOP = "#d0b384";
+const SEAM_SAND = "#e4d2ae";
+const SOIL_MID = "#b58b60";
+const SEAM_GRAVEL = "#8f6d4d";
+const SOIL_DEEP = "#9d7652";
+const SEAM_SILT = "#c6a47c";
+const SOIL_BASE = "#856548";
+const PIT_FLOOR = "#9c876e";
+const SLAB_CONCRETE = "#cac6bc";
+const SLAB_BAND = "#ada99f";
+const PIPE_IRON = "#76808a";
+const PIPE_CONDUIT = "#cf8a42";
+const PIPE_WATER = "#4f90bc";
+const PIPE_VALVE = "#ce4d3e";
+const VENT_RECESS = "#7a6856";
+const VENT_RING = "#535b63";
+const VENT_BLADE = "#9aa3ac";
+const RAIL_SAFETY = "#e2bc46";
+const STAIR_STEP = "#969ba1";
+const STAIR_WELL = "#3b4148";
+const RAILING = "#424a52";
 const SIGN_FACE = "#eef4fa";
 
 const metres = (m: number): number => m / CITY_UNIT;
+
+/** Draws an oriented box with bright, even architectural section-face lighting (no dark 0.68 side faces). */
+function strataBox(
+  m: CitySolids,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  color: Material,
+  yaw: number,
+): void {
+  const hw = w / 2, hd = d / 2;
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const pt = (lx: number, ly: number, lz: number): Point => [x + c * lx - s * lz, ly, z + s * lx + c * lz];
+  const b0 = pt(-hw, y, -hd), b1 = pt(hw, y, -hd), b2 = pt(hw, y, hd), b3 = pt(-hw, y, hd);
+  const t0 = pt(-hw, y + h, -hd), t1 = pt(hw, y + h, -hd), t2 = pt(hw, y + h, hd), t3 = pt(-hw, y + h, hd);
+  m.face([t0, t1, t2, t3], color, 1.0);
+  m.face([b3, b2, t2, t3], color, 0.96);
+  m.face([b0, b1, t1, t0], color, 0.94);
+  m.face([b0, b3, t3, t0], color, 0.92);
+  m.face([b1, b2, t2, t1], color, 0.92);
+}
 
 /** Local-to-world helper aligned with the station's excavation yaw. */
 function stationTransform(station: DecodedUndergroundStation) {
@@ -50,47 +80,50 @@ function stationTransform(station: DecodedUndergroundStation) {
 }
 
 /** Draws a street-level metro entrance stairwell at its exact mapped OSM coordinate. */
-function drawStreetEntrance(
+export function drawStreetEntrance(
   m: CitySolids,
   ent: DecodedStationEntrance,
   accent: string,
+  tagId?: string,
 ): void {
+  if (tagId) m.tag(tagId);
   const [x, z] = ent.at;
   const yaw = ent.yaw;
   const ux = Math.cos(yaw), uz = Math.sin(yaw);
   const vx = -uz, vz = ux;
   const pt = (u: number, v: number): [number, number] => [x + ux * u + vx * v, z + uz * u + vz * v];
-  const len = 2.8, wid = 1.45;
+  const len = 3.2, wid = 1.65;
   // Granite street surround and recessed stairwell mouth with descending steps.
-  m.box(x, GROUND_Y, z, len + 0.36, 0.08, wid + 0.36, "#aba69b", yaw);
-  m.box(x, GROUND_Y + 0.02, z, len, 0.06, wid, STAIR_WELL, yaw);
+  m.box(x, GROUND_Y, z, len + 0.48, 0.12, wid + 0.48, "#d0cac0", yaw);
+  m.box(x, GROUND_Y + 0.04, z, len, 0.08, wid, STAIR_WELL, yaw);
   for (let i = 0; i < 6; i++) {
     const u = -len * 0.38 + i * (len * 0.14);
     const [sx, sz] = pt(u, 0);
-    m.box(sx, GROUND_Y + 0.03 - i * 0.04, sz, 0.28, 0.06, wid - 0.16, i % 2 ? STAIR_STEP : "#5c6066", yaw);
+    m.box(sx, GROUND_Y + 0.05 - i * 0.04, sz, 0.30, 0.06, wid - 0.16, i % 2 ? STAIR_STEP : "#696e75", yaw);
   }
   // Perimeter dark steel railings along three sides (back + left + right; front open to street).
-  const [bx, bz] = pt(len / 2 + 0.08, 0);
-  m.box(bx, GROUND_Y + 0.08, bz, 0.08, 0.48, wid + 0.18, RAILING, yaw);
+  const [bx, bz] = pt(len / 2 + 0.10, 0);
+  m.box(bx, GROUND_Y + 0.12, bz, 0.10, 0.62, wid + 0.24, RAILING, yaw);
   for (const side of [-1, 1]) {
-    const [sx, sz] = pt(0, side * (wid / 2 + 0.08));
-    m.box(sx, GROUND_Y + 0.08, sz, len + 0.16, 0.48, 0.08, RAILING, yaw);
+    const [sx, sz] = pt(0, side * (wid / 2 + 0.10));
+    m.box(sx, GROUND_Y + 0.12, sz, len + 0.22, 0.62, 0.10, RAILING, yaw);
   }
   // Iconic illuminated sign gantry at the stairwell threshold.
   for (const side of [-1, 1]) {
-    const [px, pz] = pt(-len * 0.36, side * (wid / 2 + 0.08));
-    m.box(px, GROUND_Y + 0.08, pz, 0.09, 1.52, 0.09, RAILING, yaw);
+    const [px, pz] = pt(-len * 0.36, side * (wid / 2 + 0.10));
+    m.box(px, GROUND_Y + 0.12, pz, 0.11, 1.92, 0.11, RAILING, yaw);
   }
   const [gx, gz] = pt(-len * 0.36, 0);
-  m.box(gx, GROUND_Y + 1.36, gz, 0.14, 0.34, wid + 0.28, accent, yaw);
-  m.box(gx, GROUND_Y + 1.44, gz, 0.16, 0.18, wid * 0.56, illuminated(SIGN_FACE, true), yaw);
-  // Step-free lift glass kiosk next to wheelchair-accessible entrances.
+  m.box(gx, GROUND_Y + 1.66, gz, 0.22, 0.48, wid + 0.44, accent, yaw);
+  m.box(gx, GROUND_Y + 1.78, gz, 0.24, 0.24, wid * 0.64, illuminated(SIGN_FACE, true), yaw);
+  // Step-free lift glass pavilion beside wheelchair-accessible entrances.
   if (ent.wheelchair) {
-    const [lx, lz] = pt(0.2, wid / 2 + 0.92);
-    m.box(lx, GROUND_Y + 0.04, lz, 1.05, 1.42, 1.05, "#7c99a8", yaw);
-    m.box(lx, GROUND_Y + 1.46, lz, 1.12, 0.10, 1.12, RAILING, yaw);
-    m.box(lx, GROUND_Y + 1.18, lz, 1.08, 0.14, 1.08, accent, yaw);
+    const [lx, lz] = pt(0.25, wid / 2 + 1.12);
+    m.box(lx, GROUND_Y + 0.06, lz, 1.28, 1.78, 1.28, "#94b8c8", yaw);
+    m.box(lx, GROUND_Y + 1.84, lz, 1.36, 0.12, 1.36, RAILING, yaw);
+    m.box(lx, GROUND_Y + 1.50, lz, 1.32, 0.18, 1.32, accent, yaw);
   }
+  if (tagId) m.tag(null);
 }
 
 /** Draws recessed utility conduits and a ventilation plant chamber inside an earth retaining wall. */
@@ -103,56 +136,58 @@ function drawEarthUtilities(
   inwardZ: number,
   floorY: number,
   mezY: number,
+  wallThick: number,
 ): void {
   const [wx, wz] = wallCenter;
   const ux = Math.cos(wallYaw), uz = Math.sin(wallYaw);
-  const at = (along: number, inset: number): [number, number] => [wx + ux * along + inwardX * inset, wz + uz * along + inwardZ * inset];
+  const inset0 = wallThick * 0.5;
+  const at = (along: number, inset: number): [number, number] => [
+    wx + ux * along + inwardX * (inset0 + inset),
+    wz + uz * along + inwardZ * (inset0 + inset),
+  ];
 
   // Utility pipe ducts running horizontally just below the street slab (water mains, power conduits & sewer pipes).
-  const pipeY = GROUND_Y - metres(1.3);
-  const [px0, pz0] = at(-wallLen * 0.22, 0.26);
-  m.box(px0, pipeY - 0.14, pz0, wallLen * 0.34, 0.28, 0.28, PIPE_WATER, wallYaw);
-  m.box(px0, pipeY - 0.52, pz0, wallLen * 0.34, 0.22, 0.24, PIPE_CONDUIT, wallYaw);
-  m.box(px0, pipeY - 0.84, pz0, wallLen * 0.34, 0.20, 0.24, PIPE_IRON, wallYaw);
+  const pipeY = GROUND_Y - metres(1.25);
+  const [px0, pz0] = at(-wallLen * 0.22, 0.14);
+  m.box(px0, pipeY - 0.14, pz0, wallLen * 0.34, 0.26, 0.26, PIPE_WATER, wallYaw);
+  m.box(px0, pipeY - 0.48, pz0, wallLen * 0.34, 0.20, 0.22, PIPE_CONDUIT, wallYaw);
+  m.box(px0, pipeY - 0.78, pz0, wallLen * 0.34, 0.18, 0.22, PIPE_IRON, wallYaw);
   for (let p = 0; p < 4; p++) {
-    const [jx, jz] = at(-wallLen * 0.36 + p * (wallLen * 0.09), 0.30);
-    m.box(jx, pipeY - 0.16, jz, 0.16, 0.34, 0.34, SLAB_CONCRETE, wallYaw);
+    const [jx, jz] = at(-wallLen * 0.36 + p * (wallLen * 0.09), 0.16);
+    m.box(jx, pipeY - 0.16, jz, 0.16, 0.32, 0.32, SLAB_CONCRETE, wallYaw);
   }
 
   // Recessed ventilation & mechanical plant room below the mezzanine on the earth face.
   const chamberW = Math.min(8.5, wallLen * 0.24);
-  const chamberH = Math.min(2.1, Math.max(1.2, mezY - floorY - 0.8));
+  const chamberH = Math.min(2.0, Math.max(1.2, mezY - floorY - 0.8));
   const chamberY = floorY + 0.55;
-  const [rx, rz] = at(-wallLen * 0.24, 0.16);
-  m.box(rx, chamberY, rz, chamberW + 0.3, chamberH + 0.25, 0.16, SLAB_DARK, wallYaw);
-  m.box(rx + inwardX * 0.12, chamberY + 0.10, rz + inwardZ * 0.12, chamberW, chamberH, 0.20, VENT_RECESS, wallYaw);
-  // Warm interior work lamps lighting the plant chamber.
+  const [rx, rz] = at(-wallLen * 0.24, 0.08);
+  m.box(rx, chamberY, rz, chamberW + 0.3, chamberH + 0.25, 0.16, SLAB_BAND, wallYaw);
+  m.box(rx + inwardX * 0.10, chamberY + 0.10, rz + inwardZ * 0.10, chamberW, chamberH, 0.18, VENT_RECESS, wallYaw);
   for (const off of [-chamberW * 0.28, chamberW * 0.22]) {
-    const [lx, lz] = at(-wallLen * 0.24 + off, 0.34);
+    const [lx, lz] = at(-wallLen * 0.24 + off, 0.22);
     m.box(lx, chamberY + chamberH - 0.18, lz, 0.42, 0.10, 0.12, illuminated("#f2c87a"), wallYaw);
   }
-  // Twin circular/octagonal tunnel exhaust fans on the right side of the plant room.
   for (const fanOff of [chamberW * 0.08, chamberW * 0.32]) {
-    const [fx, fz] = at(-wallLen * 0.24 + fanOff, 0.30);
+    const [fx, fz] = at(-wallLen * 0.24 + fanOff, 0.18);
     const fanSize = Math.min(1.25, chamberH * 0.66);
     m.box(fx, chamberY + 0.24, fz, fanSize, fanSize, 0.16, VENT_RING, wallYaw);
     m.box(fx + inwardX * 0.08, chamberY + 0.34, fz + inwardZ * 0.08, fanSize * 0.78, fanSize * 0.78, 0.08, VENT_BLADE, wallYaw);
     m.box(fx + inwardX * 0.12, chamberY + 0.24 + fanSize * 0.42, fz + inwardZ * 0.12, fanSize * 0.22, fanSize * 0.22, 0.10, SLAB_CONCRETE, wallYaw);
   }
-  // Vertical standpipes and safety railing on the left side of the plant room.
   for (const pipeOff of [-chamberW * 0.36, -chamberW * 0.22]) {
-    const [px, pz] = at(-wallLen * 0.24 + pipeOff, 0.30);
+    const [px, pz] = at(-wallLen * 0.24 + pipeOff, 0.18);
     m.box(px, chamberY + 0.12, pz, 0.18, chamberH - 0.16, 0.18, PIPE_WATER, wallYaw);
     m.box(px + inwardX * 0.12, chamberY + chamberH * 0.46, pz + inwardZ * 0.12, 0.30, 0.30, 0.08, PIPE_VALVE, wallYaw);
   }
-  const [gx, gz] = at(-wallLen * 0.24, 0.40);
+  const [gx, gz] = at(-wallLen * 0.24, 0.26);
   m.box(gx, chamberY + 0.56, gz, chamberW * 0.92, 0.06, 0.06, RAIL_SAFETY, wallYaw);
 }
 
 /**
- * Builds the tagged earth cross-section shell + surface street entrances for an underground station.
+ * Builds the tagged earth cross-section shell for an underground station.
  * `city-cutaway.ts` splits this shell along the station's camera-facing walls so the near earth walls
- * fade open while the far earth section, concrete slabs, utilities and street entrances remain visible.
+ * fade open while the far earth section, geological strata bands, utilities and concrete level trims remain visible.
  */
 export function buildUndergroundShell(station: DecodedUndergroundStation, id: string): CitySolids {
   const m = citySolids();
@@ -161,38 +196,47 @@ export function buildUndergroundShell(station: DecodedUndergroundStation, id: st
   const bottomY = GROUND_Y - metres(station.depthMetres);
   const mezY = GROUND_Y - metres(station.mezzanineDepthMetres);
   const totalH = GROUND_Y - bottomY;
-  const strata = [
-    { from: bottomY, h: totalH * 0.26, color: SOIL_BASE },
-    { from: bottomY + totalH * 0.26, h: totalH * 0.26, color: SOIL_DEEP },
-    { from: bottomY + totalH * 0.52, h: totalH * 0.26, color: SOIL_MID },
-    { from: bottomY + totalH * 0.78, h: totalH * 0.22 - 0.14, color: SOIL_TOP },
+  const subH = Math.min(0.32, totalH * 0.08);
+  const earthTop = GROUND_Y - 0.16 - subH;
+  const earthH = Math.max(0.4, earthTop - bottomY);
+
+  // Warm geological strata bands with contrasting sand/gravel seams, lit cleanly like building section faces.
+  const strata: readonly { from: number; h: number; color: string }[] = [
+    { from: bottomY, h: earthH * 0.24, color: SOIL_BASE },
+    { from: bottomY + earthH * 0.24, h: earthH * 0.04, color: SEAM_SILT },
+    { from: bottomY + earthH * 0.28, h: earthH * 0.23, color: SOIL_DEEP },
+    { from: bottomY + earthH * 0.51, h: earthH * 0.04, color: SEAM_GRAVEL },
+    { from: bottomY + earthH * 0.55, h: earthH * 0.21, color: SOIL_MID },
+    { from: bottomY + earthH * 0.76, h: earthH * 0.04, color: SEAM_SAND },
+    { from: bottomY + earthH * 0.80, h: earthH * 0.20, color: SOIL_TOP },
+    { from: earthTop, h: subH, color: SUBBASE_SAND },
   ];
 
-  // Four outer earth retaining walls around the station footprint (thin outer faces that city-cutaway peels cleanly).
-  const wallThick = 0.55;
+  // Four outer earth retaining walls around the station footprint (thin enough to stay inside the rim, thick enough for section depth).
+  const wallThick = 0.85;
   const walls: { center: [number, number]; len: number; yaw: number; inX: number; inZ: number }[] = [
-    { center: t.toWorld(0, t.minV), len: t.spanU, yaw: station.yaw, inX: -t.sin, inZ: t.cos },
-    { center: t.toWorld(0, t.maxV), len: t.spanU, yaw: station.yaw, inX: t.sin, inZ: -t.cos },
-    { center: t.toWorld(t.minU, 0), len: t.spanV, yaw: station.yaw + Math.PI / 2, inX: t.cos, inZ: t.sin },
-    { center: t.toWorld(t.maxU, 0), len: t.spanV, yaw: station.yaw + Math.PI / 2, inX: -t.cos, inZ: -t.sin },
+    { center: t.toWorld(0, t.minV), len: t.spanU + wallThick, yaw: station.yaw, inX: -t.sin, inZ: t.cos },
+    { center: t.toWorld(0, t.maxV), len: t.spanU + wallThick, yaw: station.yaw, inX: t.sin, inZ: -t.cos },
+    { center: t.toWorld(t.minU, 0), len: t.spanV + wallThick, yaw: station.yaw + Math.PI / 2, inX: t.cos, inZ: t.sin },
+    { center: t.toWorld(t.maxU, 0), len: t.spanV + wallThick, yaw: station.yaw + Math.PI / 2, inX: -t.cos, inZ: -t.sin },
   ];
   for (const w of walls) {
     for (const s of strata) {
-      m.box(w.center[0], s.from, w.center[1], w.len, s.h, wallThick, s.color, w.yaw);
+      strataBox(m, w.center[0], s.from, w.center[1], w.len, s.h, wallThick, s.color, w.yaw);
     }
-    // Street-level concrete rim slab capping each earth retaining wall.
-    m.box(w.center[0], GROUND_Y - 0.14, w.center[1], w.len + 0.1, 0.16, wallThick + 0.12, SLAB_CONCRETE, w.yaw);
-    // Mezzanine-level concrete floor edge band along the earth section.
-    m.box(w.center[0], mezY - 0.14, w.center[1], w.len + 0.06, 0.16, wallThick + 0.08, SLAB_DARK, w.yaw);
-    drawEarthUtilities(m, w.center, w.yaw, w.len, w.inX, w.inZ, bottomY, mezY);
+    // Street-level concrete rim curb capping each earth retaining wall.
+    strataBox(m, w.center[0], GROUND_Y - 0.16, w.center[1], w.len + 0.12, 0.18, wallThick + 0.14, SLAB_CONCRETE, w.yaw);
+    // Thin horizontal concrete floor-datum trims embedded in the retaining walls at each station level.
+    for (const lvl of station.levels) {
+      const ly = GROUND_Y - metres(lvl.depthMetres);
+      if (ly <= bottomY + 0.2 || ly >= GROUND_Y - 0.3) continue;
+      strataBox(m, w.center[0], ly - 0.10, w.center[1], w.len + 0.04, 0.11, wallThick + 0.08, SLAB_BAND, w.yaw);
+    }
+    drawEarthUtilities(m, w.center, w.yaw, w.len, w.inX, w.inZ, bottomY, mezY, wallThick);
   }
 
-  // Deep concrete foundation slab closing the bottom of the excavation pit cleanly (zero void leaks).
-  m.box(t.cx, bottomY - 0.18, t.cz, t.spanU + 0.4, 0.22, t.spanV + 0.4, SOIL_BASE, station.yaw);
-
-  // Mapped OSM street-level entrances on top of the station.
-  const accent = station.signAccent ?? "#005aa0";
-  for (const ent of station.entrances) drawStreetEntrance(m, ent, accent);
+  // Lit compacted-earth foundation slab closing the bottom of the excavation pit cleanly.
+  strataBox(m, t.cx, bottomY - 0.22, t.cz, t.spanU + 0.6, 0.24, t.spanV + 0.6, PIT_FLOOR, station.yaw);
 
   return m;
 }

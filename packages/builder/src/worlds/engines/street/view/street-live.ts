@@ -2,7 +2,8 @@ import { streetLocator } from "../../../shared/layout/live-anchors.ts";
 import { housePhase, type HousePhase } from "../../../shared/layout/house-routines.ts";
 import type { Anchor, ResolveSite } from "../../../shared/layout/live-anchor-types.ts";
 import { footFlowState } from "../../../shared/view/street-foot-flow.ts";
-import { sceneArchitecture, type Society } from "@noopolis/model";
+import { CITY_UNIT, sceneArchitecture, type Society } from "@noopolis/model";
+import type { UndergroundCutSpec } from "../../../shared/layout/place-frame.ts";
 import { smooth } from "../../../contract/live-frame.ts";
 import { liveLayer, type LiveLayer } from "../../../shared/view/live-layer.ts";
 import { createWalkGaitTracker } from "../../../shared/layout/walk-gait.ts";
@@ -74,6 +75,7 @@ export interface StreetLive {
   readonly vehicleTraffic: readonly TrafficPose[];
   atmosphere(camera: SceneCamera): Atmosphere;
   network(overlay: StreetCut | undefined, show: boolean | undefined): StreetCut | undefined;
+  stationOccupancy(underground: UndergroundCutSpec, maxDepthMetres?: number): number;
   traffic(overlay: StreetCut | undefined, camera: SceneCamera, selectedId?: string | null): DrawnTraffic;
   prepare(overlay: StreetCut | undefined): void;
   paint(overlay: StreetCut | undefined): void;
@@ -306,9 +308,15 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const section: StreetCut = next || { id: "@walkways", first: 0, end: 0, layers: [] };
       return { ...section, layers: [...section.layers, { mesh: paths, alpha: 1 }] };
     },
+    stationOccupancy(underground, maxDepthMetres) {
+      return undergroundStationRiders(underground, poses, vehicleTraffic, scale, layer.frame?.renderTick ?? 0, maxDepthMetres).length;
+    },
     traffic(overlay, camera, selectedId) {
       const floor = overlay?.inside?.index;
       const openUnderground = overlay && (overlay.amount ?? 0) > .35 ? overlay.underground : undefined;
+      const maxDepthMetres = openUnderground && overlay?.inside?.base !== undefined
+        ? (openUnderground.surfaceY - overlay.inside.base) * CITY_UNIT + 0.8
+        : undefined;
       const interior = overlay && (overlay.amount ?? 0) > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
         insideOf(p).id === overlay.id && (insideOf(p).floor === floor || p["surface"] === "lift")) : [];
       const renderTick = layer.frame?.renderTick ?? 0;
@@ -322,12 +330,12 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         }, visibleGroundBounds(camera, ROAD_Y, 16), renderTick, scale, architecture)
         : vehicleTraffic;
       const stationRiders = openUnderground
-        ? undergroundStationRiders(openUnderground, poses, vehicleTraffic, scale, renderTick)
+        ? undergroundStationRiders(openUnderground, poses, vehicleTraffic, scale, renderTick, maxDepthMetres)
         : [];
       // When an underground station cutaway is open, reveal underground trains inside its tunnel envelope so
       // they draw with open cabins and seated riders directly on their baked tracks.
       const frameVehicles = openUnderground
-        ? baseVehicles.map(v => isVisibleUndergroundVehicle(v, openUnderground) ? { ...v, underground: false } : v)
+        ? baseVehicles.map(v => isVisibleUndergroundVehicle(v, openUnderground, maxDepthMetres) ? { ...v, underground: false } : v)
         : baseVehicles;
       const prepared = walkers.prepare({
         camera,

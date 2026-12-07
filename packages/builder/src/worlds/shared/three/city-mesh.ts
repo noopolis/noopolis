@@ -44,10 +44,12 @@ export interface Backdrop {
   // Facade shader style mode (0 = default, 1 = classical Roman brick/stucco masonry with ground tabernae).
   readonly facadeMode?: number;
 }
-// The open floor of a building in the cutaway: its footprint (x, z), the floor's height, and optionally a focused agent point.
+// The open floor of a building in the cutaway: its footprint (x, z), the floor's height, optional sub-regions for
+// multi-hall underground cutaways, and optionally a focused agent point.
 export interface BackdropFocus {
   ring: readonly (readonly [number, number])[];
   floor: number;
+  regions?: readonly { readonly ring: readonly (readonly [number, number])[]; readonly floor: number }[] | undefined;
   agent?: readonly [number, number, number] | undefined;
 }
 

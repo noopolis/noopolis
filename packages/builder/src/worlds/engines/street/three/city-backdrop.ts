@@ -93,12 +93,21 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       if (id.startsWith(UNDERGROUND_PREFIX)) {
         const station = findUndergroundStation(map.city, { stationId: id });
         if (!station) return [];
-        const hidden: number[] = [];
+        const hidden = new Set<number>();
         for (let i = 0; i < map.trees.length; i++) {
           const t = map.trees[i]!;
-          if (inFootprint(t, [station.footprint])) hidden.push(-(i + 1));
+          if (inFootprint(t, [station.footprint])) hidden.add(-(i + 1));
         }
-        return hidden;
+        // Lift surface buildings standing directly over the excavated pit (just as an opened building hides its own shell)
+        // so they neither block the pit nor linger as floating wireframe cages across the open station.
+        for (const b of map.buildings) {
+          if (b.hidden || b.outline) continue;
+          const whole = b.partOf !== undefined ? map.buildings[b.partOf] : b;
+          if (!whole || !inFootprint(whole.centre, [station.footprint])) continue;
+          hidden.add(whole.index);
+          for (const part of whole.parts ?? []) hidden.add(part);
+        }
+        return [...hidden];
       }
       const building = index.building(mapBuildingIndex(id) ?? -1);
       return building ? [building.index, ...building.parts ?? []] : [];

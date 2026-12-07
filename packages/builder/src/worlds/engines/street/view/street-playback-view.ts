@@ -1,5 +1,6 @@
 import { streetLive, type TrackedPose, type TrackEntry } from "./street-live.ts";
 import type { Society } from "@noopolis/model";
+import type { UndergroundCutSpec } from "../../../shared/layout/place-frame.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { LiveFrame } from "../../../contract/world-engine.ts";
 import type { LiveAgentVitals } from "../../../contract/live-frame.ts";
@@ -40,6 +41,7 @@ export interface StreetPlayback {
   agentPose(id: string): StreetPose | undefined;
   trackingPose(entry: TrackEntry): TrackedPose | undefined;
   vehicles(): ReadonlyMap<string, TrafficPose>;
+  stationOccupancy(underground: UndergroundCutSpec, maxDepthMetres?: number): number;
   readonly vitals: Readonly<Record<string, LiveAgentVitals>> | undefined;
   readonly sentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
   readonly hoveredAgent: string | null;
@@ -231,6 +233,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     agentPose: live.agentPose,
     trackingPose: entry => live.trackingPose(entry),
     vehicles: () => live.vehicles,
+    stationOccupancy: live.stationOccupancy,
     get vitals() { return live.vitals; },
     get sentiments() { return live.sentiments; },
     get hoveredAgent() { return hoveredAgent; },

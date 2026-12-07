@@ -41,6 +41,7 @@ export interface UndergroundCutSpec {
   readonly platforms: readonly {
     readonly id: string;
     readonly lineId: string;
+    readonly depthMetres: number;
     readonly center: Point2;
     readonly yaw: number;
     readonly length: number;

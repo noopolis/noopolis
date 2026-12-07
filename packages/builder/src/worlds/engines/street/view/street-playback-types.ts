@@ -9,7 +9,7 @@ export interface StreetCutLayer extends MeshLayer { floor?: number }
 // or only the walkways and road closures a street edit adds.
 export interface StreetCut extends PaintOverlay {
   amount?: number;
-  inside?: { index: number };
+  inside?: { index: number; base?: number };
   underground?: UndergroundCutSpec | undefined;
   layers: StreetCutLayer[];
 }

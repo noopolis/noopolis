@@ -5513,7 +5513,7 @@
           "name": "U5 Platform (-12.5 m)",
           "kind": "platform",
           "depthMetres": 12.5,
-          "ceilingMetres": 9,
+          "ceilingMetres": 8.9,
           "platformIds": [
             "u5-north",
             "u5-south"
@@ -5524,20 +5524,28 @@
           "name": "U8 Platform (-8.5 m)",
           "kind": "platform",
           "depthMetres": 8.5,
-          "ceilingMetres": 4.9,
+          "ceilingMetres": 5.8,
           "platformIds": [
             "u8"
           ]
         },
         {
           "index": 2,
-          "name": "Ticket Hall & U2 (-4.0 m)",
-          "kind": "mezzanine",
-          "depthMetres": 4,
-          "ceilingMetres": 0,
+          "name": "U2 Platform (-5.5 m)",
+          "kind": "platform",
+          "depthMetres": 5.5,
+          "ceilingMetres": 4.3,
           "platformIds": [
             "u2"
           ]
+        },
+        {
+          "index": 3,
+          "name": "Ticket Hall (-4.0 m)",
+          "kind": "mezzanine",
+          "depthMetres": 4,
+          "ceilingMetres": 0,
+          "platformIds": []
         }
       ]
     }

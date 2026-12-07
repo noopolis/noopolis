@@ -21,6 +21,7 @@ import { resolveCityTransit } from "./city-transit-hubs.ts";
 import { viaductProfile } from "./city-transit-elevation.ts";
 import { PLATFORM_OVER_TRACK, RAIL_Y, TRACK_Y, WALK_Y } from "./city-map-levels.ts";
 import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-format.ts";
+import { drawStreetEntrance } from "./underground-station-shell.ts";
 
 // A physical stop a line serves, with the sign or platform the furniture stands at.
 type Physical = { id: string; walk: Point3; ride: Point3 };
@@ -120,15 +121,34 @@ export function* furnishTransitInSteps<C extends TransitCity>(
       }
     }
     yield;
+    const bakedStations = realNetwork.stations ?? [];
+    const bakedEntrances = bakedStations.flatMap((s) => s.entrances.map((e) => e.at));
+    const nearBakedEntrance = (at: Point2): boolean =>
+      bakedEntrances.some((p) => Math.hypot(p[0] - at[0], p[1] - at[1]) <= 6);
     const clusters = placedReal?.stops ?? [];
     for (let i = 0; i < clusters.length; i++) {
       if (i > 0 && i % 3 === 0) yield;
       const cluster = clusters[i]!;
       const { placement } = cluster;
+      // Avoid double-drawing generic subway entrance boxes on top of mapped underground station entrances.
+      if (cluster.mode === "subway" && nearBakedEntrance(placement.ride)) continue;
       const walk: Point3 = [placement.walkAt[0], WALK_Y, placement.walkAt[1]];
       const ride: Point3 = [placement.ride[0], cluster.mode === "tram" ? RAIL_Y : WALK_Y, placement.ride[1]];
       const anchors = furnishPlacedStop(city.mesh, placement.center, placement.facing, walk, ride, cluster.mode, placement.form, scale, cluster.key, dressing);
       stations.set(cluster.key, { ...anchors, name: cluster.name, mode: cluster.mode, terminal: cluster.terminal, id: cluster.key, stop: cluster.stopId, line: cluster.lineId });
+    }
+    // Draw every mapped street-level entrance of baked underground stations at its exact OSM coordinate so
+    // entrances are visible in the closed street view and clicking any entrance opens the underground cutaway.
+    for (const station of bakedStations) {
+      const accent = station.signAccent ?? "#005aa0";
+      for (const ent of station.entrances) {
+        const key = `@station/subway/${ent.id}`;
+        drawStreetEntrance(city.mesh, ent, accent, key);
+        const walk: Point3 = [ent.at[0], WALK_Y, ent.at[1]];
+        const at: Point3 = [ent.at[0], WALK_Y + 1.5, ent.at[1]];
+        const label = ent.ref ? `${station.name} (${ent.ref})` : station.name;
+        stations.set(key, { at, walk, ride: walk, name: label, mode: "subway", terminal: true, id: key, stop: ent.id, line: `underground-${station.id}` });
+      }
     }
     return city;
   }
