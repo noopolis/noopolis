@@ -20,7 +20,7 @@ import { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y, wayProfile } from "./city-detai
 import { AMSTERDAM_GROUND, Layer, type GroundPalette, type Look } from "./city-ground-layers.ts";
 import { drawSmoothJunctions, type JunctionArm } from "./city-ground-junctions.ts";
 import type { JunctionCores } from "./city-junction-cores.ts";
-import { drawnPoints, isCarriageway } from "./city-way-drawn.ts";
+import { drawnPoints, isCarriageway } from "../layout/city-way-drawn.ts";
 import { taperedLine, variableRibbonEdges, wayAdjustmentsInSteps, wayAdjustmentsOf, type WayAdjustment } from "./city-ground-tapers.ts";
 
 const carriageLook = (palette: GroundPalette): Partial<Record<MapWay["kind"], Look>> => ({

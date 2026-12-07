@@ -1,9 +1,10 @@
 // The line a tram track is drawn along: its mapped points with each bend rounded (city-way-drawn.ts), where two
 // tracks meet end to end each drawing half of the curve between them, and where a track branches off another at a
-// switch, its first stretch curving out of the through track's heading. Its bed, rails and overhead line read it.
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import type { MapRail } from "../layout/city-map-data.ts";
-import { WAY_BRIDGE, WAY_TUNNEL } from "../layout/city-map-format.ts";
+// switch, its first stretch curving out of the through track's heading. Its bed, rails and overhead line read it, and
+// the trams that ride it (city-tram-track.ts).
+import type { Point2 } from "./street-path-types.ts";
+import type { MapRail } from "./city-map-data.ts";
+import { WAY_BRIDGE, WAY_TUNNEL } from "./city-map-format.ts";
 import { bend, bendArc, deduped, pointKey, roundBends } from "./city-way-drawn.ts";
 
 // How far along its branch a switch's curve runs, at most, and the share of the branch's first piece it may take.

@@ -4,7 +4,7 @@ import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import type { MapWay } from "../layout/city-map-data.ts";
 import { wayProfile } from "./city-detail-streets.ts";
-import { drawnPoints, isCarriageway } from "./city-way-drawn.ts";
+import { drawnPoints, isCarriageway } from "../layout/city-way-drawn.ts";
 
 export interface EndAdjustment {
   targetHalf?: number;

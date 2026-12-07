@@ -1,9 +1,9 @@
 // The line a carriageway is drawn along: its mapped points with each bend rounded into a curve, so its kerbs, sidewalks
 // and paint run smoothly round it. A point another carriageway shares (a junction) and a bridge stay as mapped, so
 // junction arms, decks and parapets keep their places. Ground, kerb faces and paint all read this one line.
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import type { MapWay } from "../layout/city-map-data.ts";
-import { WAY_BRIDGE, WAY_TUNNEL } from "../layout/city-map-format.ts";
+import type { Point2 } from "./street-path-types.ts";
+import type { MapWay } from "./city-map-data.ts";
+import { WAY_BRIDGE, WAY_TUNNEL } from "./city-map-format.ts";
 
 const CARRIAGE_KINDS = new Set<MapWay["kind"]>(["main", "busway", "street", "service", "pedestrian"]);
 // The longest stretch of each side of a bend its arc takes, the share of a piece two arcs may take from it, the

@@ -3,7 +3,7 @@
 // or crossing with a piece that no other piece runs straight on from.
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
-import { drawnRailPoints, isTramTrack } from "./city-rail-drawn.ts";
+import { drawnRailPoints, isTramTrack } from "../layout/city-rail-drawn.ts";
 
 const keyOf = ([x, z]: Point2): string => `${Math.round(x * 500)},${Math.round(z * 500)}`;
 

@@ -6,7 +6,7 @@ import type { CityMap, MapWay } from "../layout/city-map-data.ts";
 import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 import type { GroundLine, WayWidths } from "./city-detail-index.ts";
 import { wayProfile } from "./city-detail-streets.ts";
-import { drawnPoints } from "./city-way-drawn.ts";
+import { drawnPoints } from "../layout/city-way-drawn.ts";
 import { taperedLine, wayAdjustmentsOf, type WayAdjustment } from "./city-ground-tapers.ts";
 
 interface Taper { points: Point2[]; halfs: number[] }

@@ -6,8 +6,8 @@ import { WAY_TUNNEL } from "../layout/city-map-format.ts";
 import type { CityMap, MapBarrier, MapBox, MapCover, MapFurniture, MapRail, MapWay } from "../layout/city-map-data.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { JunctionCores } from "./city-junction-cores.ts";
-import { drawnRailPoints } from "./city-rail-drawn.ts";
-import { drawnPoints } from "./city-way-drawn.ts";
+import { drawnRailPoints } from "../layout/city-rail-drawn.ts";
+import { drawnPoints } from "../layout/city-way-drawn.ts";
 import { wayHalfWidth } from "../layout/city-map-way-width.ts";
 
 export const TILE = 48;
