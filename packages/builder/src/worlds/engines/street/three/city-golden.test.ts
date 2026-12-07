@@ -54,9 +54,10 @@ const GOLDEN: Record<string, string | number> = {
   // Streets bend in curves, tapers ease in enough pieces with kerbs on them and sidewalks keeping to the building line,
   // and each junction's road is filled. Tram tracks curve through their bends, joins and switches. Bridge walls stop
   // inside decks and ashore and run round bridge areas over the water; lane paint keeps off tram beds. Each junction's
-  // road runs out along both kerb lines to the mouth and in to the middle beside an opening street.
-  tileVertices: 4987221,
-  tileHash: "792cff4fb8ad6007",
+  // road runs out along both kerb lines to the mouth and in to the middle, with a pedestrian street's own ground under
+  // it; a bridge's walls end where they come ashore.
+  tileVertices: 4980345,
+  tileHash: "c8afa4814cc110e6",
   sheds: "8cb1c379efa199e8",
   // Every map building's typology (homeType on main, the city's first matching typology now).
   typologies: "9dfb441f85e6afc0",
