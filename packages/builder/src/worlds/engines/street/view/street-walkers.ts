@@ -200,9 +200,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         guide = false,
         child = false,
       ): void => {
-        const screenX = ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
+        const perspective = camera.perspective && camera.project([x, y, z]);
+        const screenX = perspective?.x ?? ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
         if (screenX < -margin || screenX > w + margin) return;
-        const screenY = oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
+        const screenY = perspective?.y ?? oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
         if (screenY < -margin || screenY > h + margin) return;
         drawnWalkers++;
         if (dotAlpha > 0) {

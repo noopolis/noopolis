@@ -7,7 +7,7 @@ import { describe, it } from "vitest";
 import { cityHome, compileProject, validateSociety } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
 import { engineModule, liveSessionFiles, recordedTick, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
-import { sceneCamera } from "../../../shared/layout/scene-camera.ts";
+import { eyeCamera, sceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { countRecordedCohortWalkers } from "./street-live.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
@@ -58,6 +58,16 @@ describe("street walkers LOD and crowd assembly", () => {
     const elapsed = performance.now() - start;
     assert.ok(res.drawnDots > 3000, `expected >3000 dots in overview (got ${res.drawnDots})`);
     assert.ok(elapsed < 25, `5,000-dot assembly took ${elapsed.toFixed(2)} ms`);
+  });
+
+  it("culls walkers behind an eye-level camera", () => {
+    const camera = eyeCamera([0, 2, 2], 0, 0, 50, 1440, 900);
+    const result = walkers.prepare({
+      camera, walkers: [{ id: "in-front", at: [0, 0, -6] }, { id: "behind", at: [0, 0, 6] }],
+      crowd: undefined, recordedCohortMoving: 0, renderTick: 0, overlay: undefined, selectedId: null,
+    });
+    assert.equal(result.drawnWalkers, 1);
+    assert.deepEqual(result.robots.map((pose) => pose.id), ["in-front"]);
   });
 
   it("draws more than the old 5,000-person cap when the crowd fills the overview", () => {
