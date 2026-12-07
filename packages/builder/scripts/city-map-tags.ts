@@ -52,7 +52,9 @@ export function heights(t: Tags, use: BuildingUse, areaUnits = 0, hasCourtyard =
 export const underground = (t: Tags): boolean =>
   (t["location"] === "underground" && !((metres(t["building:levels"]) ?? 0) > 0)) || (Number.parseInt(t["layer"] ?? "0", 10) || 0) < 0;
 export const skipBuilding = (t: Tags): boolean => underground(t) || t["man_made"] === "stele" || t["memorial"] === "stele";
-export const isWater = (t: Tags): boolean => t["natural"] === "water" || t["waterway"] === "riverbank" || t["landuse"] === "basin";
+export const isWater = (t: Tags): boolean =>
+  t["natural"] === "water" || t["waterway"] === "riverbank" || t["landuse"] === "basin" ||
+  t["golf"] === "water_hazard" || t["golf"] === "lateral_water_hazard";
 export function coverKind(t: Tags): CoverKind | null {
   if (t["building"] || isWater(t)) return null;
   if (t["man_made"] === "bridge") return "bridge";
@@ -60,19 +62,21 @@ export function coverKind(t: Tags): CoverKind | null {
   if ((t["railway"] === "platform" || t["public_transport"] === "platform") && !underground(t)) return "platform";
   if (t["place"] === "square" || t["area:highway"] || (t["highway"] === "pedestrian" && t["area"] === "yes")) return "square";
   if (t["amenity"] === "parking" && (t["parking"] ?? "surface") === "surface") return "parking";
-  if (t["leisure"] === "playground") return "playground";
+  if (t["leisure"] === "playground" || t["golf"] === "bunker") return "playground";
   if (t["leisure"] === "pitch") return "pitch";
   if (t["landuse"] === "flowerbed" || t["man_made"] === "planter") return "flowerbed";
   if (t["landuse"] === "forest" || ["wood", "scrub", "shrubbery"].includes(t["natural"] ?? "")) return "trees";
-  if (t["leisure"] === "garden") return "garden";
-  if (["park", "dog_park"].includes(t["leisure"] ?? "") || ["grass", "meadow", "village_green", "recreation_ground"].includes(t["landuse"] ?? "") ||
+  if (t["leisure"] === "garden" || ["green", "tee"].includes(t["golf"] ?? "")) return "garden";
+  if (["park", "dog_park", "golf_course"].includes(t["leisure"] ?? "") ||
+    ["fairway", "rough", "driving_range"].includes(t["golf"] ?? "") ||
+    ["grass", "meadow", "village_green", "recreation_ground"].includes(t["landuse"] ?? "") ||
     t["natural"] === "grassland") return "grass";
   if (t["landuse"] === "construction") return "construction";
   return null;
 }
 export function wayKind(t: Tags): WayKind | null {
   const h = t["highway"] ?? "";
-  if (/^(trunk|primary|secondary|tertiary)(_link)?$/.test(h)) return "main";
+  if (/^(motorway|trunk|primary|secondary|tertiary)(_link)?$/.test(h)) return "main";
   if (["residential", "unclassified", "living_street"].includes(h)) return "street";
   if (h === "service") return ["driveway", "parking_aisle", "emergency_access"].includes(t["service"] ?? "") ? null : "service";
   if (h === "pedestrian") return "pedestrian";
