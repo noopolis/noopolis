@@ -267,7 +267,8 @@ A planner-using member takes the journey whose door-to-door time, divided by the
 is least. Every member of a cohort shares its few home and work places and its weights, so one weight set sends a
 whole cohort down one mode. The real-city presets therefore keep two taste classes (a *latent class* mode choice
 model) in their `planning` category: most planner users weigh a tram as a metro and a bus a tenth less, while a
-quarter keep to trams and buses (`surface-planner`: no stairs, a view, step-free boarding). The planner also adds
+quarter keep to trams and buses (`surface-planner`: no stairs, a view, step-free boarding), weighing a metro or
+rail ride no better than a walk. The planner also adds
 a perception error of up to three minutes per answer (`errorMinutes`), so near ties split between modes as in a
 random utility model.
 

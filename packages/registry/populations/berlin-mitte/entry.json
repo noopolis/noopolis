@@ -18,7 +18,7 @@
         "pick": "one",
         "values": [
           { "id": "route-planner", "label": "Uses BVG planner", "share": 0.15, "usePlanner": true },
-          { "id": "surface-planner", "label": "Uses BVG planner, keeps to trams and buses", "share": 0.05, "usePlanner": true, "modes": { "tram": 2.6, "bus": 2.5 } },
+          { "id": "surface-planner", "label": "Uses BVG planner, keeps to trams and buses", "share": 0.05, "usePlanner": true, "modes": { "tram": 2.6, "bus": 2.5, "subway": 1, "train": 1 } },
           { "id": "local-habit", "label": "Goes by local habit", "share": 0.8, "usePlanner": false }
         ]
       },

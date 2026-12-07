@@ -3757,7 +3757,9 @@
                 "share": 0.055,
                 "modes": {
                   "tram": 2.6,
-                  "bus": 2.5
+                  "bus": 2.5,
+                  "subway": 1,
+                  "train": 1
                 },
                 "usePlanner": true
               },
@@ -4687,7 +4689,9 @@
                 "share": 0.05,
                 "modes": {
                   "tram": 2.6,
-                  "bus": 2.5
+                  "bus": 2.5,
+                  "subway": 1,
+                  "train": 1
                 },
                 "usePlanner": true
               },
@@ -5648,7 +5652,9 @@
                 "share": 0.05,
                 "modes": {
                   "tram": 2.6,
-                  "bus": 2.5
+                  "bus": 2.5,
+                  "subway": 1,
+                  "train": 1
                 },
                 "usePlanner": true
               },
@@ -6592,7 +6598,9 @@
                 "share": 0.05,
                 "modes": {
                   "tram": 2.6,
-                  "bus": 2.5
+                  "bus": 2.5,
+                  "subway": 1,
+                  "train": 1
                 },
                 "usePlanner": true
               },
@@ -7496,7 +7504,9 @@
                 "share": 0.062,
                 "modes": {
                   "tram": 2.6,
-                  "bus": 2.5
+                  "bus": 2.5,
+                  "subway": 1,
+                  "train": 1
                 },
                 "usePlanner": true
               },
