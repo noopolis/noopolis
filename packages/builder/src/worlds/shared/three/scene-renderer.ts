@@ -21,7 +21,9 @@ import type { LightMap, MapTile } from "./map-tiles.ts";
 import { SceneMaterials, type ModelPass } from "./scene-material.ts";
 import { VertexRanges, type VertexLayout } from "./vertex-ranges.ts";
 import { facadeLayout } from "./facade-shader.ts";
-import { groundFloats, groundLayout, terrainGroundFloats, terrainGroundLayout } from "./ground-shader.ts";
+import { groundLayout, terrainGroundFloats, terrainGroundLayout, topFirstGround } from "./ground-shader.ts";
+import { renderLook } from "../../contract/look.ts";
+import { LookPipeline } from "./look-pipeline.ts";
 import { noteFrame } from "./quality.ts";
 
 export interface SceneRenderer {
@@ -57,6 +59,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   // The frame's order is the draw order.
   renderer.sortObjects = false;
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer);
+  const looks = new LookPipeline(renderer);
   const materials = new SceneMaterials({ ...sky.uniforms, ...sun.uniforms });
   const bodies = new BodyDraws(), dots = new DotDraws(), weather = new AtmosphereDraws();
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
@@ -65,20 +68,21 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const tileIds = new WeakMap<MapTile, number>();
   let nextTileId = 1;
   let light: { map: LightMap; texture: DataTexture; rows: number } | null = null;
-  const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [], casters: ShadowCaster[] = [];
+  const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [], sharp: Object3D[] = [], casters: ShadowCaster[] = [];
   // Empty meshes, one per program, from warm() until use().
   const programs = new Scene(), useBatch = new Scene(), empty = new BufferGeometry();
   const pendingUse: Mesh[] = [];
-  let usedMeshes = 0, usedLines = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false;
+  let usedMeshes = 0, usedLines = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false;
 
   const identity = new Matrix4(), lifted = new Matrix4();
-  function emit(geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
+  function emitTo(target: Object3D[], geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
     const object = line ? (lines[usedLines++] ??= fresh(new LineSegments())) : (meshes[usedMeshes++] ??= fresh(new Mesh()));
     object.geometry = geometry;
     object.material = material;
     object.matrix.copy(place);
-    list.push(object);
+    target.push(object);
   }
+  const emit = (geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void => emitTo(list, geometry, material, line, place);
   function whole(vertices: Vertices): BufferGeometry {
     return model(vertices).range(0, vertices.length / 6);
   }
@@ -105,7 +109,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       };
       const isTerrain = tile.groundFloats === terrainGroundFloats;
       tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout),
-        data.ground && load(topFirst(data.ground, tile.layers, tile.groundFloats), isTerrain ? terrainGroundLayout : groundLayout)]));
+        data.ground && load(topFirstGround(data.ground, tile.layers, tile.groundFloats), isTerrain ? terrainGroundLayout : groundLayout)]));
       if (held) uploadedTiles = true;
     }
     if (held && !tilesDrawn.has(tile)) {
@@ -128,7 +132,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   // The ground of every tile in view, a layer at a time: flat maps use stencil top-layer-first, while hilly terrain
   // maps use depth testing so hills properly occlude valleys and streets behind them.
   function backdropGround(draws: readonly TileDraw[], hasTerrain = false): void {
-    const material = hasTerrain ? materials.groundTerrain() : materials.ground();
+    const material = hasTerrain ? materials.groundTerrain(detailedLook) : materials.ground(detailedLook);
     const layers = Math.max(0, ...draws.map(({ tile }) => tile.layers.length - 1));
     for (let layer = layers - 1; layer >= 0; layer--)
       for (const { tile } of draws) {
@@ -155,7 +159,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   }
   // Backdrop tiles around their holes, solid, or (`ghost`) only the spans given, faint.
   function backdropTiles(draws: readonly TileDraw[], ghost = false): void {
-    const flat = ghost ? materials.ghost() : materials.model(false, "solid"), wall = materials.facade(ghost);
+    const flat = ghost ? materials.ghost() : materials.model(false, "solid"), wall = materials.facade(ghost, detailedLook);
     for (const { tile, flats, facades } of draws) {
       const held = tileRanges(tile);
       if (!held) continue;
@@ -176,15 +180,15 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   // The hovered district's wash blends over the ground, its line and every title draw solid; each title
   // in its own frame.
   const titleFrame = new Matrix4(), titleFrames: Matrix4[] = [];
-  function districts({ highlight, titles }: DistrictDraw): void {
+  function districts({ highlight, titles }: DistrictDraw, titlesTarget: Object3D[]): void {
     if (highlight) {
       emit(whole(highlight.wash), materials.wash(highlight.alpha));
       emit(whole(highlight.line), materials.model(false, "solid"));
     }
     titles.forEach((title, i) => {
       const place = (titleFrames[i] ??= titleFrame.clone()).fromArray(title.matrix);
-      emit(whole(title.letters), materials.model(false, "solid"), false, place);
-      if (title.accent) emit(whole(title.accent), materials.model(false, "solid"), false, place);
+      emitTo(titlesTarget, whole(title.letters), materials.model(false, "solid"), false, place);
+      if (title.accent) emitTo(titlesTarget, whole(title.accent), materials.model(false, "solid"), false, place);
     });
   }
   // A model's ranges; an array keeps the layout it was first drawn with.
@@ -232,17 +236,20 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     paint(frame) {
       if (!surface.resize(frame.view.w, frame.view.h, frame.ratio)) return;
       noteFrame();
+      const look = renderLook(), isPixel = look === "pixel";
+      detailedLook = look === "detailed";
+      materials.detailWith(looks.texturesFor(look));
       camera.set(frame.view, frame.reach);
       const [fx, fy, fz] = frame.view.front, flat = Math.hypot(fx, fz) || 1;
-      materials.begin(frame.lighting, [-fx / flat, -fz / flat], Math.atan2(fy, Math.hypot(fx, fz)));
+      materials.begin(frame.lighting, [-fx / flat, -fz / flat], Math.atan2(fy, Math.hypot(fx, fz)), frame.view.front);
       sky.prepare(frame.atmosphere?.sky, frame.view);
       bodies.begin();
       drawn.clear();
       tilesDrawn.clear();
-      list.length = usedMeshes = usedLines = 0;
+      list.length = sharp.length = usedMeshes = usedLines = 0;
       casters.length = 0;
       uploadedTiles = false;
-      castTraffic = sun.wantsTrafficCasters(frame.view, frame.lighting.sun);
+      castTraffic = sun.wantsTrafficCasters(frame.view, frame.lighting.sun, isPixel);
       let tileSig = 0;
       nightLight(frame.backdrop?.light);
       if (frame.groundCut?.cavity.length) {
@@ -261,16 +268,16 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         }
       }
       if (frame.base) layer(frame.base);
-      if (frame.districts) districts(frame.districts);
+      if (frame.districts) districts(frame.districts, isPixel ? sharp : list);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       if (frame.dots && frame.dots.count > 0) {
         const dotMesh = dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting);
-        if (dotMesh) list.push(dotMesh);
+        if (dotMesh) (isPixel ? sharp : list).push(dotMesh);
       }
       for (const section of frame.layers) layer(section);
       const casterSig = `${tileSig}:${casters.length}:${frame.base?.spans.length ?? 0}:${frame.layers.length}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
-      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow);
+      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel);
       const ghosts = frame.backdrop?.ghosts;
       if (ghosts) {
         towardViewer(frame.view, GHOST_LIFT, lifted);
@@ -282,10 +289,18 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
+      const state = looks.beginScene(look, frame.view, frame.ratio);
+      if (state.snapped) camera.set(state.snapped.view, frame.reach);
       scene.clear();
       if (list.length) scene.add(...list);
-      renderer.clear();
       renderer.render(scene, camera);
+      looks.finishScene(state, frame.view, frame.reach, frame.lighting.glow);
+      if (sharp.length) {
+        camera.set(frame.view, frame.reach);
+        scene.clear();
+        scene.add(...sharp);
+        renderer.render(scene, camera);
+      }
       // Models no frame has drawn for a while give their buffers back; a later frame uploads them again.
       // A short grace keeps a hover or a cutaway that toggles a model from uploading it every time.
       for (const [vertices, ranges] of models) {
@@ -356,6 +371,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       weather.dispose();
       sky.dispose();
       sun.dispose();
+      looks.dispose();
       materials.dispose();
       programs.clear();
       useBatch.clear();
@@ -364,18 +380,6 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       surface.dispose(scene);
     },
   };
-}
-
-// Ground vertices with each layer's triangles in reverse, so the first to take a pixel is the one painted last.
-function topFirst(ground: Float32Array, layers: readonly number[], stride = groundFloats): Float32Array {
-  const out = new Float32Array(ground.length), triangle = 3 * stride;
-  for (let i = 0; i + 1 < layers.length; i++) {
-    const from = layers[i]! * stride, to = layers[i + 1]! * stride;
-    // Float by float: a view per triangle would allocate hundreds of thousands of them on a big tile.
-    for (let at = from, back = to - triangle; at < to; at += triangle, back -= triangle)
-      for (let k = 0; k < triangle; k++) out[back + k] = ground[at + k]!;
-  }
-  return out;
 }
 
 // Texels of the night light uploaded a frame (about 1 MB).

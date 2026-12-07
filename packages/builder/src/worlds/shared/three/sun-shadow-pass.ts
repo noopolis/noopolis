@@ -144,8 +144,8 @@ export class SunShadowPass {
   }
 
   /** Whether close-up moving bodies (robots, vehicles) should be collected as shadow casters for this view. */
-  wantsTrafficCasters(view: AxisView, sun: SunLight | undefined): boolean {
-    if (!sun || sun.shadowStrength <= 0.01) return false;
+  wantsTrafficCasters(view: AxisView, sun: SunLight | undefined, fastShadow = false): boolean {
+    if (fastShadow || !sun || sun.shadowStrength <= 0.01) return false;
     const tier = qualityProfile().shadows;
     return tier === "full" && view.w / Math.max(view.scale, 0.01) <= TRAFFIC_SHADOW_MAX_ACROSS;
   }
@@ -156,7 +156,7 @@ export class SunShadowPass {
   }
 
   /** Updates sun uniforms and renders the view-fitted depth shadow map when shadows are active. */
-  render(sun: SunLight | undefined, view: AxisView, reach: number, casters: readonly ShadowCaster[], casterSig: string, defer = false): void {
+  render(sun: SunLight | undefined, view: AxisView, reach: number, casters: readonly ShadowCaster[], casterSig: string, defer = false, fastShadow = false): void {
     const u = this.uniforms;
     this.deferred = false;
     if (!sun) {
@@ -174,7 +174,9 @@ export class SunShadowPass {
     copy3(u.sunSkyTint.value, sun.skyTint);
 
     const tier = qualityProfile().shadows;
-    const size = shadowSize(tier);
+    const rawSize = shadowSize(tier);
+    const across = view.w / Math.max(view.scale, 0.01);
+    const size = fastShadow ? (across > 180 ? 0 : Math.min(rawSize, 512)) : rawSize;
     if (!size || sun.shadowStrength <= 0.01 || !casters.length) {
       u.sunShadowParams.value[0] = 0;
       u.sunShadowMap.value = this.empty;
@@ -189,10 +191,10 @@ export class SunShadowPass {
       return;
     }
     this.ensureTarget(size);
-    const { bias, key: viewKey } = this.fitLightMatrix(view, reach, sun.shadowDirection, size);
+    const { bias, key: viewKey } = this.fitLightMatrix(view, reach, sun.shadowDirection, size, fastShadow);
     u.sunShadowParams.value[0] = 1;
     u.sunShadowParams.value[1] = 1 / size;
-    u.sunShadowParams.value[2] = tier === "full" ? 1 : 0;
+    u.sunShadowParams.value[2] = !fastShadow && tier === "full" ? 1 : 0;
     u.sunShadowParams.value[3] = bias;
     u.sunShadowMap.value = this.depthTexture!;
 
@@ -270,7 +272,7 @@ export class SunShadowPass {
   }
 
   // Fits a square, texel-snapped orthographic frustum tightly around what is in view, extended up-sun for tall casters.
-  private fitLightMatrix(view: AxisView, reach: number, shadowDir: Vec3, mapSize: number): { bias: number; key: string } {
+  private fitLightMatrix(view: AxisView, reach: number, shadowDir: Vec3, mapSize: number, coarseSnap = false): { bias: number; key: string } {
     const lx = shadowDir[0], ly = Math.max(0.11, shadowDir[1]), lz = shadowDir[2];
     const invLen = 1 / Math.hypot(lx, ly, lz);
     const Lx = lx * invLen, Ly = ly * invLen, Lz = lz * invLen;
@@ -305,10 +307,13 @@ export class SunShadowPass {
       }
     }
 
-    const span = Math.max(12, Math.max(maxR - minR, maxU - minU) * SHADOW_MARGIN);
+    const margin = coarseSnap ? 1.24 : SHADOW_MARGIN;
+    const rawSpan = Math.max(12, Math.max(maxR - minR, maxU - minU) * margin);
+    const span = coarseSnap ? Math.ceil(rawSpan / 8) * 8 : rawSpan;
     const texel = span / mapSize;
-    const cx = Math.round(((minR + maxR) * 0.5) / texel) * texel;
-    const cy = Math.round(((minU + maxU) * 0.5) / texel) * texel;
+    const snapStep = coarseSnap ? texel * 16 : texel;
+    const cx = Math.round(((minR + maxR) * 0.5) / snapStep) * snapStep;
+    const cy = Math.round(((minU + maxU) * 0.5) / snapStep) * snapStep;
 
     // Extend near plane toward sun so tall buildings up-sun still cast shadows into the viewport.
     const upSunExtend = Math.min(reach, ceiling / Ly + 36);
