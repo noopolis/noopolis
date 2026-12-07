@@ -7,7 +7,7 @@ import { availableProjectName, portableItems, projectFromTemplate, projectTempla
 import { hasLocalLauncher, restoreFolder } from "../simulation/export/index.ts";
 import { installWorldPackage, removeTransportPackage } from "../simulation/world/index.ts";
 import { togglePalette } from "../workbench/editor/index.ts";
-import { chooseWardPreset, showStarter } from "../workbench/home/index.ts";
+import { showStarter } from "../workbench/home/index.ts";
 import { changeAccess, createEditing, editSimulation, openRepoResourceForm } from "../workbench/inspector/index.ts";
 import { catalogAction, presetAction, saveAgent, useLibraryItem, type UseOptions } from "../workbench/library/index.ts";
 import { openUrl, type CanvasView, type InspectorTab } from "../workbench/shared/index.ts";
@@ -239,7 +239,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         if (!preset) throw Error("Choose a project preset.");
         const create = (template: typeof preset): void =>
           openNew(projectFromTemplate(template, availableProjectName(session.data, template.name)));
-        if (!chooseWardPreset(preset, create)) create(preset);
+        create(preset);
         break;
       }
       case "group-palette":

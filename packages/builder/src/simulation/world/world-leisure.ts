@@ -87,15 +87,14 @@ export function familyDinners(households: Residents[], venues: LeisureVenues, di
   });
 }
 
-// Retired residents home by early afternoon stroll the mall together, household by household.
+// Residents home by early afternoon stroll the mall together, household by household.
 export function mallAfternoons(households: Residents[], venues: LeisureVenues): void {
   const mall = venues.mall;
   if (!mall) return;
   households.forEach((household, i) => {
     // Small waves across the afternoon keep the mall doors from filling both ways at once.
     const { home, members } = household, address = homeOf(household), leave = 810 + (i % 8) * 20;
-    const strollers = members.filter(person => person.householdRole !== "child" && person.role === "Community volunteer" &&
-      atHomeBy(person, address, leave));
+    const strollers = members.filter(person => person.householdRole !== "child" && atHomeBy(person, address, leave));
     for (const person of strollers) person.trips = [...(person.trips || []),
       walk("to-mall", address, mall, clock(leave), 20, home.id + "-mall"),
       walk("home-from-mall", mall, address, clock(leave + 90), 20, home.id + "-mall")];

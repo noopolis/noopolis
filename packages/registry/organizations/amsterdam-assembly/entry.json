@@ -1,0 +1,16 @@
+{
+  "kind": "organization",
+  "slug": "amsterdam-assembly",
+  "name": "Amsterdam Civic Assembly",
+  "description": "63 scripted Amsterdam residents rehearse a public hearing on the Magere Brug restoration.",
+  "version": "0.1.0",
+  "order": 40,
+  "tags": [
+    "civic",
+    "assembly",
+    "amsterdam"
+  ],
+  "skin": "skin/building",
+  "layout": "layout/building",
+  "source": "source"
+}

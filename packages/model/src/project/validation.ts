@@ -77,7 +77,6 @@ export function validateSociety(input: unknown): Society {
         (session.streetTraffic !== undefined && typeof session.streetTraffic !== "boolean") ||
         (session.weather !== undefined && typeof session.weather !== "boolean") ||
         (session.daylight !== undefined && typeof session.daylight !== "boolean") ||
-        (session.canalRoutines !== undefined && typeof session.canalRoutines !== "boolean") ||
         (session.roadChanges !== undefined && (!Array.isArray(session.roadChanges) || !session.roadChanges.every((change) => validRoadChange(change)))) ||
         (session.chance !== undefined && (!Number.isFinite(session.chance) || Number(session.chance) < 0 || Number(session.chance) > 100)) ||
         (session.ticks !== undefined && (!Number.isSafeInteger(session.ticks) || Number(session.ticks) < 1 || Number(session.ticks) > 100000)) ||

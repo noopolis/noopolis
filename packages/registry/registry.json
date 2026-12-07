@@ -103,44 +103,45 @@
     },
     {
       "kind": "society",
-      "slug": "canal-ward",
-      "name": "Canal Ward",
-      "description": "200 residents in 50 families. Follow family ties, commutes, schools and workplaces in a canal town.",
+      "slug": "amsterdam-jordaan",
+      "name": "Jordaan, Amsterdam",
+      "description": "25 residents in 8 households across the Jordaan and De Negen Straatjes. Follow commutes, school runs, market errands and evenings along the Amsterdam canals.",
       "version": "0.1.0",
       "order": 10,
       "tags": [
         "city",
-        "procedural"
+        "canal",
+        "european",
+        "neighborhood"
       ],
-      "skin": "skin/city",
+      "skin": "skin/amsterdam",
+      "behavior": "behavior/amsterdam-cycle",
+      "layout": "layout/amsterdam",
       "world": {
-        "generator": "canal-ward",
-        "params": {
-          "households": 50,
-          "civic": true,
-          "government": true
-        }
+        "generator": "amsterdam-jordaan"
       }
     },
     {
       "kind": "society",
-      "slug": "canal-metropolis",
-      "name": "Canal Metropolis",
-      "description": "Follow 200 residents on school runs, bus journeys and park breaks in Canal Ward.",
+      "slug": "berlin-spandauer-vorstadt",
+      "name": "Spandauer Vorstadt, Berlin",
+      "description": "24 residents in 8 households across Alt-Berlin and Spandauer Vorstadt, with the Berlin-Mitte District Council seated in Rotes Rathaus.",
       "version": "0.1.0",
       "order": 20,
       "tags": [
         "city",
-        "procedural",
-        "transit"
+        "european",
+        "berlin",
+        "neighborhood",
+        "civic"
       ],
-      "skin": "skin/metropolis",
-      "layout": "layout/metropolis",
+      "skin": "skin/berlin",
+      "behavior": "behavior/modern-city",
+      "layout": "layout/berlin",
       "world": {
-        "generator": "canal-metropolis",
+        "generator": "berlin-spandauer-vorstadt",
         "params": {
-          "households": 50,
-          "civic": true
+          "government": true
         }
       }
     },
@@ -524,14 +525,15 @@
     },
     {
       "kind": "organization",
-      "slug": "ward-assembly",
-      "name": "Canal Ward Assembly",
-      "description": "200 scripted residents rehearse a public hearing on the East Footbridge closure.",
+      "slug": "amsterdam-assembly",
+      "name": "Amsterdam Civic Assembly",
+      "description": "63 scripted Amsterdam residents rehearse a public hearing on the Magere Brug restoration.",
       "version": "0.1.0",
       "order": 40,
       "tags": [
         "civic",
-        "assembly"
+        "assembly",
+        "amsterdam"
       ],
       "skin": "skin/building",
       "layout": "layout/building",
@@ -977,7 +979,7 @@
         "tab": "City",
         "icon": "home"
       },
-      "preview": "society/canal-ward",
+      "preview": "society/amsterdam-jordaan",
       "vocabulary": {},
       "transport": {
         "walk": {
@@ -1292,7 +1294,7 @@
         "tab": "Berlin",
         "icon": "home"
       },
-      "preview": "society/canal-ward",
+      "preview": "society/berlin",
       "vocabulary": {
         "district": "Kiez",
         "neighborhood": "Kiez",
@@ -1999,7 +2001,7 @@
         "tab": "Metropolis",
         "icon": "org"
       },
-      "preview": "society/canal-metropolis",
+      "preview": "society/berlin-spandauer-vorstadt",
       "vocabulary": {},
       "transport": {
         "walk": {
@@ -2483,7 +2485,7 @@
         "tab": "Building",
         "icon": "org"
       },
-      "preview": "organization/ward-assembly",
+      "preview": "organization/amsterdam-assembly",
       "vocabulary": {
         "team": "office"
       },
