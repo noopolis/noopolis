@@ -1,0 +1,2186 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "id": "berlin-alexanderplatz",
+    "name": "Alexanderplatz, Berlin",
+    "projectType": "society",
+    "description": "18 residents in 6 households across Alexanderplatz, Fernsehturm, Rotes Rathaus, St. Marienkirche, Marx-Engels-Forum, Lustgarten and Berliner Dom. Follow BVG trams, S-Bahn, U-Bahn and daily walks along the Spree.",
+    "sceneRenderer": "berlin",
+    "worldLayout": "berlin",
+    "behavior": "behavior/modern-city",
+    "population": "population/berlin-alexanderplatz",
+    "mapArea": {
+      "area": "alexanderplatz",
+      "crop": true
+    },
+    "liveSession": {
+      "speed": 60,
+      "publicTransport": {
+        "lines": [
+          {
+            "id": "s3",
+            "name": "S3 Stadtbahn",
+            "ref": "S3",
+            "mode": "train",
+            "colour": "#055A99",
+            "operator": "S-Bahn Berlin",
+            "headway": {
+              "peak": 10,
+              "offPeak": 10,
+              "night": 20
+            },
+            "dwellSeconds": 25,
+            "hours": {
+              "from": "04:30",
+              "to": "01:30"
+            },
+            "speedKmh": 40,
+            "vehicleModel": "sbahn-br481",
+            "capacity": 400
+          },
+          {
+            "id": "s5",
+            "name": "S5 Stadtbahn",
+            "ref": "S5",
+            "mode": "train",
+            "colour": "#F25721",
+            "operator": "S-Bahn Berlin",
+            "headway": {
+              "peak": 10,
+              "offPeak": 10,
+              "night": 20
+            },
+            "dwellSeconds": 25,
+            "hours": {
+              "from": "04:30",
+              "to": "01:30"
+            },
+            "speedKmh": 40,
+            "vehicleModel": "sbahn-br481",
+            "capacity": 400
+          },
+          {
+            "id": "s7",
+            "name": "S7 Stadtbahn",
+            "ref": "S7",
+            "mode": "train",
+            "colour": "#8070B7",
+            "operator": "S-Bahn Berlin",
+            "headway": {
+              "peak": 10,
+              "offPeak": 10,
+              "night": 20
+            },
+            "dwellSeconds": 25,
+            "hours": {
+              "from": "04:30",
+              "to": "01:30"
+            },
+            "speedKmh": 40,
+            "vehicleModel": "sbahn-br481",
+            "capacity": 400
+          },
+          {
+            "id": "s9",
+            "name": "S9 Stadtbahn",
+            "ref": "S9",
+            "mode": "train",
+            "colour": "#9A3052",
+            "operator": "S-Bahn Berlin",
+            "headway": {
+              "peak": 20,
+              "offPeak": 20,
+              "night": 20
+            },
+            "dwellSeconds": 25,
+            "hours": {
+              "from": "04:30",
+              "to": "01:30"
+            },
+            "speedKmh": 40,
+            "vehicleModel": "sbahn-br481",
+            "capacity": 400
+          },
+          {
+            "id": "u2",
+            "name": "U2 Mitte",
+            "ref": "U2",
+            "mode": "subway",
+            "colour": "#DA421E",
+            "operator": "BVG",
+            "headway": {
+              "peak": 4,
+              "offPeak": 5,
+              "night": 15
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "04:30",
+              "to": "01:00"
+            },
+            "speedKmh": 32,
+            "vehicleModel": "yellow-tram",
+            "capacity": 320,
+            "underground": true
+          },
+          {
+            "id": "u5",
+            "name": "U5 Unter den Linden",
+            "ref": "U5",
+            "mode": "subway",
+            "colour": "#7E5330",
+            "operator": "BVG",
+            "headway": {
+              "peak": 5,
+              "offPeak": 5,
+              "night": 15
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "04:30",
+              "to": "01:00"
+            },
+            "speedKmh": 34,
+            "vehicleModel": "yellow-tram",
+            "capacity": 350,
+            "underground": true
+          },
+          {
+            "id": "u8",
+            "name": "U8 Alexanderplatz",
+            "ref": "U8",
+            "mode": "subway",
+            "colour": "#224F86",
+            "operator": "BVG",
+            "headway": {
+              "peak": 5,
+              "offPeak": 5,
+              "night": 15
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "04:30",
+              "to": "01:00"
+            },
+            "speedKmh": 32,
+            "vehicleModel": "yellow-tram",
+            "capacity": 320,
+            "underground": true
+          },
+          {
+            "id": "m1",
+            "name": "MetroTram M1",
+            "ref": "M1",
+            "mode": "tram",
+            "colour": "#BE1414",
+            "operator": "BVG",
+            "headway": {
+              "peak": 5,
+              "offPeak": 10,
+              "night": 30
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "00:00",
+              "to": "23:59"
+            },
+            "speedKmh": 18,
+            "vehicleModel": "yellow-tram",
+            "capacity": 180
+          },
+          {
+            "id": "m4",
+            "name": "MetroTram M4",
+            "ref": "M4",
+            "mode": "tram",
+            "colour": "#BE1414",
+            "operator": "BVG",
+            "headway": {
+              "peak": 5,
+              "offPeak": 5,
+              "night": 30
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "00:00",
+              "to": "23:59"
+            },
+            "speedKmh": 18,
+            "vehicleModel": "yellow-tram",
+            "capacity": 180
+          },
+          {
+            "id": "m5",
+            "name": "MetroTram M5",
+            "ref": "M5",
+            "mode": "tram",
+            "colour": "#BE1414",
+            "operator": "BVG",
+            "headway": {
+              "peak": 10,
+              "offPeak": 10,
+              "night": 30
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "00:00",
+              "to": "23:59"
+            },
+            "speedKmh": 18,
+            "vehicleModel": "yellow-tram",
+            "capacity": 180
+          },
+          {
+            "id": "bus-100",
+            "name": "Bus 100",
+            "ref": "100",
+            "mode": "bus",
+            "colour": "#95276E",
+            "operator": "BVG",
+            "headway": {
+              "peak": 5,
+              "offPeak": 7.5
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "05:00",
+              "to": "00:30"
+            },
+            "speedKmh": 16,
+            "vehicleModel": "double-decker-bus",
+            "capacity": 90
+          },
+          {
+            "id": "bus-200",
+            "name": "Bus 200",
+            "ref": "200",
+            "mode": "bus",
+            "colour": "#95276E",
+            "operator": "BVG",
+            "headway": {
+              "peak": 7.5,
+              "offPeak": 10
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "05:00",
+              "to": "00:30"
+            },
+            "speedKmh": 16,
+            "vehicleModel": "double-decker-bus",
+            "capacity": 90
+          }
+        ]
+      }
+    },
+    "liveWeather": {
+      "mode": "climate",
+      "preset": "berlin"
+    },
+    "polities": [
+      {
+        "id": "land-berlin",
+        "name": "Land Berlin"
+      }
+    ],
+    "districts": [
+      {
+        "id": "alt-berlin",
+        "name": "Alt-Berlin & Alexanderplatz",
+        "polityId": "land-berlin"
+      },
+      {
+        "id": "museumsinsel",
+        "name": "Lustgarten & Berliner Dom",
+        "polityId": "land-berlin"
+      }
+    ],
+    "teams": [
+      {
+        "id": "alt-berlin",
+        "name": "Alt-Berlin & Alexanderplatz",
+        "parentId": null,
+        "color": "blue",
+        "description": "The civic core around Alexanderplatz, the Fernsehturm, St. Marienkirche, Neptunbrunnen and Rotes Rathaus. Homes along Karl-Liebknecht-Straße, Dircksenstraße, Rosenstraße and Klosterstraße.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Neighbors share the streets, bridges and squares between Alexanderplatz and the Spree.",
+        "groupType": "Circle",
+        "localRoomServers": true,
+        "networks": [
+          {
+            "id": "kiez-wire",
+            "name": "Kiez wire",
+            "provider": "moltnet",
+            "server": {
+              "mode": "managed",
+              "listen": {
+                "bind": "127.0.0.1",
+                "port": 18885
+              },
+              "auth": {
+                "mode": "open",
+                "public_read": false
+              },
+              "store": {
+                "kind": "memory"
+              },
+              "human_ingress": false,
+              "direct_messages": false
+            },
+            "rooms": [
+              {
+                "id": "rotes-rathaus",
+                "members": [
+                  "rotes-rathaus"
+                ],
+                "visibility": "private",
+                "write_policy": "members"
+              },
+              {
+                "id": "fernsehturm",
+                "members": [
+                  "fernsehturm"
+                ],
+                "visibility": "private",
+                "write_policy": "members"
+              },
+              {
+                "id": "marienkirche",
+                "members": [
+                  "marienkirche"
+                ],
+                "visibility": "private",
+                "write_policy": "members"
+              },
+              {
+                "id": "spandauer-baeckerei",
+                "members": [
+                  "spandauer-baeckerei"
+                ],
+                "visibility": "private",
+                "write_policy": "members"
+              },
+              {
+                "id": "dircksen-buchhandlung",
+                "members": [
+                  "dircksen-buchhandlung"
+                ],
+                "visibility": "private",
+                "write_policy": "members"
+              },
+              {
+                "id": "klosterstrasse-schule",
+                "members": [
+                  "klosterstrasse-schule"
+                ],
+                "visibility": "private",
+                "write_policy": "members"
+              },
+              {
+                "id": "home-fischer",
+                "members": [
+                  "home-fischer"
+                ],
+                "visibility": "private",
+                "write_policy": "members"
+              },
+              {
+                "id": "home-schaefer",
+                "members": [
+                  "home-schaefer"
+                ],
+                "visibility": "private",
+                "write_policy": "members"
+              },
+              {
+                "id": "home-weber",
+                "members": [
+                  "home-weber"
+                ],
+                "visibility": "private",
+                "write_policy": "members"
+              },
+              {
+                "id": "home-hartmann",
+                "members": [
+                  "home-hartmann"
+                ],
+                "visibility": "private",
+                "write_policy": "members"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "museumsinsel",
+        "name": "Lustgarten & Berliner Dom",
+        "parentId": null,
+        "color": "blue",
+        "description": "The Spree bank, Lustgarten, Berliner Dom and Altes Museum across the river from Alt-Berlin. Homes along Burgstraße and Anna-Louisa-Karsch-Straße.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Neighbors share the streets, bridges and squares between Alexanderplatz and the Spree.",
+        "groupType": "Circle",
+        "localRoomServers": true,
+        "networks": [
+          {
+            "id": "kiez-wire",
+            "name": "Kiez wire",
+            "provider": "moltnet",
+            "server": {
+              "mode": "managed",
+              "listen": {
+                "bind": "127.0.0.1",
+                "port": 18885
+              },
+              "auth": {
+                "mode": "open",
+                "public_read": false
+              },
+              "store": {
+                "kind": "memory"
+              },
+              "human_ingress": false,
+              "direct_messages": false
+            },
+            "rooms": [
+              {
+                "id": "berliner-dom",
+                "members": [
+                  "berliner-dom"
+                ],
+                "visibility": "private",
+                "write_policy": "members"
+              },
+              {
+                "id": "altes-museum",
+                "members": [
+                  "altes-museum"
+                ],
+                "visibility": "private",
+                "write_policy": "members"
+              },
+              {
+                "id": "home-neumann",
+                "members": [
+                  "home-neumann"
+                ],
+                "visibility": "private",
+                "write_policy": "members"
+              },
+              {
+                "id": "home-kowalski",
+                "members": [
+                  "home-kowalski"
+                ],
+                "visibility": "private",
+                "write_policy": "members"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "rotes-rathaus",
+        "name": "Rotes Rathaus",
+        "parentId": "alt-berlin",
+        "color": "coral",
+        "description": "The red clinker-brick city hall overlooking Neptunbrunnen where municipal permits are issued and council sessions meet.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Colleagues share what they saw and coordinate the day’s work.",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "city-hall",
+        "cityDistrict": "alt-berlin",
+        "affordances": [
+          {
+            "kind": "work",
+            "satisfies": [
+              "work"
+            ],
+            "hours": [
+              480,
+              1080
+            ],
+            "apparatus": "governance"
+          },
+          {
+            "kind": "errands",
+            "satisfies": [
+              "errands"
+            ],
+            "hours": [
+              540,
+              1020
+            ],
+            "apparatus": "governance"
+          },
+          {
+            "kind": "adjudicate",
+            "satisfies": [
+              "adjudicate",
+              "errands"
+            ],
+            "hours": [
+              540,
+              1020
+            ],
+            "apparatus": "governance"
+          }
+        ]
+      },
+      {
+        "id": "fernsehturm",
+        "name": "Berliner Fernsehturm",
+        "parentId": "alt-berlin",
+        "color": "coral",
+        "description": "The 368 m television tower on Alexanderplatz with its folded-roof base pavilion, 203 m observation deck and 207 m rotating Sphere cafe.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Colleagues share what they saw and coordinate the day’s work.",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "cafe",
+        "cityDistrict": "alt-berlin",
+        "affordances": [
+          {
+            "kind": "eating",
+            "satisfies": [
+              "eating",
+              "hunger",
+              "social"
+            ],
+            "hours": [
+              540,
+              1380
+            ],
+            "apparatus": "economic"
+          },
+          {
+            "kind": "leisure",
+            "satisfies": [
+              "leisure",
+              "social"
+            ],
+            "hours": [
+              540,
+              1410
+            ],
+            "apparatus": "economic"
+          },
+          {
+            "kind": "work",
+            "satisfies": [
+              "work"
+            ],
+            "hours": [
+              510,
+              1410
+            ],
+            "apparatus": "economic"
+          }
+        ]
+      },
+      {
+        "id": "marienkirche",
+        "name": "St. Marienkirche",
+        "parentId": "alt-berlin",
+        "color": "coral",
+        "description": "The medieval brick hall church beside the Fernsehturm and Rathausforum with quiet pews and evening vespers.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Colleagues share what they saw and coordinate the day’s work.",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "temple",
+        "cityDistrict": "alt-berlin",
+        "affordances": [
+          {
+            "kind": "worship",
+            "satisfies": [
+              "worship"
+            ],
+            "hours": [
+              480,
+              1200
+            ],
+            "apparatus": "ideological"
+          },
+          {
+            "kind": "social",
+            "satisfies": [
+              "social",
+              "leisure"
+            ],
+            "hours": [
+              540,
+              1260
+            ],
+            "apparatus": "ideological"
+          },
+          {
+            "kind": "work",
+            "satisfies": [
+              "work"
+            ],
+            "hours": [
+              480,
+              1200
+            ],
+            "apparatus": "ideological"
+          }
+        ]
+      },
+      {
+        "id": "spandauer-baeckerei",
+        "name": "Spandauer Straße Bäckerei",
+        "parentId": "alt-berlin",
+        "color": "coral",
+        "description": "A neighborhood bakery and coffee counter at Spandauer Straße 4 serving warm rolls and afternoon cake near Marienkirche.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Colleagues share what they saw and coordinate the day’s work.",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "cafe",
+        "cityDistrict": "alt-berlin",
+        "affordances": [
+          {
+            "kind": "eating",
+            "satisfies": [
+              "eating",
+              "hunger",
+              "social"
+            ],
+            "hours": [
+              390,
+              1200
+            ],
+            "apparatus": "economic"
+          },
+          {
+            "kind": "social",
+            "satisfies": [
+              "social",
+              "leisure"
+            ],
+            "hours": [
+              420,
+              1200
+            ],
+            "apparatus": "economic"
+          },
+          {
+            "kind": "work",
+            "satisfies": [
+              "work"
+            ],
+            "hours": [
+              330,
+              1170
+            ],
+            "apparatus": "economic"
+          }
+        ]
+      },
+      {
+        "id": "dircksen-buchhandlung",
+        "name": "Dircksenstraße Buchhandlung",
+        "parentId": "alt-berlin",
+        "color": "coral",
+        "description": "A street-level bookshop and market corner at Dircksenstraße 40 beneath the Stadtbahn arches.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Colleagues share what they saw and coordinate the day’s work.",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "market",
+        "cityDistrict": "alt-berlin",
+        "affordances": [
+          {
+            "kind": "shopping",
+            "satisfies": [
+              "shopping",
+              "store_goods",
+              "errands"
+            ],
+            "hours": [
+              510,
+              1200
+            ],
+            "apparatus": "economic"
+          },
+          {
+            "kind": "work",
+            "satisfies": [
+              "work"
+            ],
+            "hours": [
+              480,
+              1200
+            ],
+            "apparatus": "economic"
+          }
+        ]
+      },
+      {
+        "id": "klosterstrasse-schule",
+        "name": "Klosterstraße Schule",
+        "parentId": "alt-berlin",
+        "color": "green",
+        "description": "The neighborhood school at Klosterstraße 12 serving families between Alexanderplatz and the Spree.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Pupils and teachers share questions and plan the school day.",
+        "groupType": "Organization",
+        "mapSymbol": "school",
+        "cityDistrict": "alt-berlin",
+        "affordances": [
+          {
+            "kind": "teach",
+            "satisfies": [
+              "school",
+              "teach",
+              "social"
+            ],
+            "hours": [
+              480,
+              960
+            ],
+            "apparatus": "ideological"
+          },
+          {
+            "kind": "work",
+            "satisfies": [
+              "work"
+            ],
+            "hours": [
+              450,
+              1020
+            ],
+            "apparatus": "ideological"
+          }
+        ]
+      },
+      {
+        "id": "berliner-dom",
+        "name": "Berliner Dom",
+        "parentId": "museumsinsel",
+        "color": "coral",
+        "description": "The domed cathedral by the Spree for worship, organ recitals and choir rehearsals.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Colleagues share what they saw and coordinate the day’s work.",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "temple",
+        "cityDistrict": "museumsinsel",
+        "affordances": [
+          {
+            "kind": "worship",
+            "satisfies": [
+              "worship"
+            ],
+            "hours": [
+              540,
+              1200
+            ],
+            "apparatus": "ideological"
+          },
+          {
+            "kind": "social",
+            "satisfies": [
+              "social",
+              "leisure"
+            ],
+            "hours": [
+              540,
+              1260
+            ],
+            "apparatus": "ideological"
+          },
+          {
+            "kind": "work",
+            "satisfies": [
+              "work"
+            ],
+            "hours": [
+              480,
+              1260
+            ],
+            "apparatus": "ideological"
+          }
+        ]
+      },
+      {
+        "id": "altes-museum",
+        "name": "Altes Museum",
+        "parentId": "museumsinsel",
+        "color": "coral",
+        "description": "Schinkel’s colonnaded stoa and rotunda facing Lustgarten with classical antiquities and study rooms.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Colleagues share what they saw and coordinate the day’s work.",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "museum",
+        "cityDistrict": "museumsinsel",
+        "affordances": [
+          {
+            "kind": "leisure",
+            "satisfies": [
+              "leisure",
+              "teach",
+              "social"
+            ],
+            "hours": [
+              600,
+              1080
+            ],
+            "apparatus": "ideological"
+          },
+          {
+            "kind": "work",
+            "satisfies": [
+              "work"
+            ],
+            "hours": [
+              540,
+              1110
+            ],
+            "apparatus": "ideological"
+          }
+        ]
+      },
+      {
+        "id": "home-fischer",
+        "name": "Fischer household",
+        "parentId": "alt-berlin",
+        "color": "gold",
+        "description": "A family of 3 at Karl-Liebknecht-Straße 7.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Family members compare their plans and decide together what to pass on.",
+        "groupType": "Household"
+      },
+      {
+        "id": "home-schaefer",
+        "name": "Schäfer household",
+        "parentId": "alt-berlin",
+        "color": "gold",
+        "description": "A family of 3 at Dircksenstraße 45.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Family members compare their plans and decide together what to pass on.",
+        "groupType": "Household"
+      },
+      {
+        "id": "home-weber",
+        "name": "Weber household",
+        "parentId": "alt-berlin",
+        "color": "gold",
+        "description": "A family of 3 at Rosenstraße 6.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Family members compare their plans and decide together what to pass on.",
+        "groupType": "Household"
+      },
+      {
+        "id": "home-hartmann",
+        "name": "Hartmann household",
+        "parentId": "alt-berlin",
+        "color": "gold",
+        "description": "A family of 3 at Klosterstraße 12.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Family members compare their plans and decide together what to pass on.",
+        "groupType": "Household"
+      },
+      {
+        "id": "home-neumann",
+        "name": "Neumann household",
+        "parentId": "museumsinsel",
+        "color": "gold",
+        "description": "A family of 3 at Burgstraße 27.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Family members compare their plans and decide together what to pass on.",
+        "groupType": "Household"
+      },
+      {
+        "id": "home-kowalski",
+        "name": "Kowalski household",
+        "parentId": "museumsinsel",
+        "color": "gold",
+        "description": "A family of 3 at Anna-Louisa-Karsch-Straße 4.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Family members compare their plans and decide together what to pass on.",
+        "groupType": "Household"
+      }
+    ],
+    "people": [
+      {
+        "id": "christian-fischer",
+        "name": "Christian Fischer",
+        "role": "Council clerk",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-fischer",
+          "rotes-rathaus"
+        ],
+        "tools": [],
+        "traits": [
+          "Methodical",
+          "Prefers walking"
+        ],
+        "story": "Christian Fischer lives with the Fischer household at Karl-Liebknecht-Straße 7 and spends the day at Rotes Rathaus.",
+        "goal": "This week, coordinate daily routines around Rotes Rathaus and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Rotes Rathaus room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-fischer",
+            "to": "rotes-rathaus",
+            "departure": "07:45",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "lunch",
+            "from": "rotes-rathaus",
+            "to": "marx-engels-forum",
+            "departure": "12:30",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back-from-lunch",
+            "from": "marx-engels-forum",
+            "to": "rotes-rathaus",
+            "departure": "13:15",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "rotes-rathaus",
+            "to": "home-fischer",
+            "departure": "16:45",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "birgit-fischer",
+        "name": "Birgit Fischer",
+        "role": "Museum curator",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-fischer",
+          "altes-museum"
+        ],
+        "tools": [],
+        "traits": [
+          "Patient",
+          "Transit commuter"
+        ],
+        "story": "Birgit Fischer lives with the Fischer household at Karl-Liebknecht-Straße 7 and spends the day at Altes Museum.",
+        "goal": "This week, coordinate daily routines around Altes Museum and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Altes Museum room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-fischer",
+            "to": "altes-museum",
+            "departure": "08:30",
+            "mode": "Tram",
+            "minutes": 12,
+            "channels": [
+              "BVG tram board"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "altes-museum",
+            "to": "home-fischer",
+            "departure": "17:30",
+            "mode": "Tram",
+            "minutes": 12,
+            "channels": [
+              "BVG tram board"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "max-fischer",
+        "name": "Max Fischer",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "home-fischer",
+          "klosterstrasse-schule"
+        ],
+        "tools": [],
+        "traits": [
+          "Curious",
+          "Never drives"
+        ],
+        "story": "Max Fischer lives with the Fischer household at Karl-Liebknecht-Straße 7 and spends the day at Klosterstraße Schule.",
+        "goal": "This week, coordinate daily routines around Klosterstraße Schule and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Klosterstraße Schule room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-fischer",
+            "to": "klosterstrasse-schule",
+            "departure": "08:00",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "klosterstrasse-schule",
+            "to": "home-fischer",
+            "departure": "15:30",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "markus-schafer",
+        "name": "Markus Schäfer",
+        "role": "Tower host",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-schaefer",
+          "fernsehturm"
+        ],
+        "tools": [],
+        "traits": [
+          "Sociable",
+          "Prefers walking"
+        ],
+        "story": "Markus Schäfer lives with the Schäfer household at Dircksenstraße 45 and spends the day at Berliner Fernsehturm.",
+        "goal": "This week, coordinate daily routines around Berliner Fernsehturm and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Berliner Fernsehturm room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-schaefer",
+            "to": "fernsehturm",
+            "departure": "08:30",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "lunch",
+            "from": "fernsehturm",
+            "to": "marx-engels-forum",
+            "departure": "12:30",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back-from-lunch",
+            "from": "marx-engels-forum",
+            "to": "fernsehturm",
+            "departure": "13:15",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "fernsehturm",
+            "to": "home-schaefer",
+            "departure": "17:30",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "anja-schafer",
+        "name": "Anja Schäfer",
+        "role": "Teacher",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-schaefer",
+          "klosterstrasse-schule"
+        ],
+        "tools": [],
+        "traits": [
+          "Patient",
+          "Transit commuter"
+        ],
+        "story": "Anja Schäfer lives with the Schäfer household at Dircksenstraße 45 and spends the day at Klosterstraße Schule.",
+        "goal": "This week, coordinate daily routines around Klosterstraße Schule and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Klosterstraße Schule room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-schaefer",
+            "to": "klosterstrasse-schule",
+            "departure": "07:45",
+            "mode": "Tram",
+            "minutes": 12,
+            "channels": [
+              "BVG tram board"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "klosterstrasse-schule",
+            "to": "home-schaefer",
+            "departure": "16:30",
+            "mode": "Tram",
+            "minutes": 12,
+            "channels": [
+              "BVG tram board"
+            ]
+          },
+          {
+            "id": "evening-out",
+            "from": "home-schaefer",
+            "to": "fernsehturm",
+            "departure": "19:30",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ],
+            "party": "home-schaefer-evening"
+          },
+          {
+            "id": "evening-home",
+            "from": "fernsehturm",
+            "to": "home-schaefer",
+            "departure": "21:15",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ],
+            "party": "home-schaefer-evening"
+          }
+        ]
+      },
+      {
+        "id": "lea-schafer",
+        "name": "Lea Schäfer",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "home-schaefer",
+          "klosterstrasse-schule"
+        ],
+        "tools": [],
+        "traits": [
+          "Observant",
+          "Never drives"
+        ],
+        "story": "Lea Schäfer lives with the Schäfer household at Dircksenstraße 45 and spends the day at Klosterstraße Schule.",
+        "goal": "This week, coordinate daily routines around Klosterstraße Schule and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Klosterstraße Schule room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-schaefer",
+            "to": "klosterstrasse-schule",
+            "departure": "08:05",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "klosterstrasse-schule",
+            "to": "home-schaefer",
+            "departure": "15:40",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "thomas-weber",
+        "name": "Thomas Weber",
+        "role": "Baker",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-weber",
+          "spandauer-baeckerei"
+        ],
+        "tools": [],
+        "traits": [
+          "Practical",
+          "Prefers walking"
+        ],
+        "story": "Thomas Weber lives with the Weber household at Rosenstraße 6 and spends the day at Spandauer Straße Bäckerei.",
+        "goal": "This week, coordinate daily routines around Spandauer Straße Bäckerei and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Spandauer Straße Bäckerei room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-weber",
+            "to": "spandauer-baeckerei",
+            "departure": "06:00",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "lunch",
+            "from": "spandauer-baeckerei",
+            "to": "marx-engels-forum",
+            "departure": "12:30",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back-from-lunch",
+            "from": "marx-engels-forum",
+            "to": "spandauer-baeckerei",
+            "departure": "13:15",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "spandauer-baeckerei",
+            "to": "home-weber",
+            "departure": "14:30",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "nina-weber",
+        "name": "Nina Weber",
+        "role": "Bookseller",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-weber",
+          "dircksen-buchhandlung"
+        ],
+        "tools": [],
+        "traits": [
+          "Curious",
+          "Never drives"
+        ],
+        "story": "Nina Weber lives with the Weber household at Rosenstraße 6 and spends the day at Dircksenstraße Buchhandlung.",
+        "goal": "This week, coordinate daily routines around Dircksenstraße Buchhandlung and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Dircksenstraße Buchhandlung room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-weber",
+            "to": "dircksen-buchhandlung",
+            "departure": "08:30",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "dircksen-buchhandlung",
+            "to": "home-weber",
+            "departure": "17:45",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "emma-weber",
+        "name": "Emma Weber",
+        "role": "Church volunteer",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-weber",
+          "marienkirche"
+        ],
+        "tools": [],
+        "traits": [
+          "Patient",
+          "Never drives"
+        ],
+        "story": "Emma Weber lives with the Weber household at Rosenstraße 6 and spends the day at St. Marienkirche.",
+        "goal": "This week, coordinate daily routines around St. Marienkirche and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your St. Marienkirche room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-weber",
+            "to": "marienkirche",
+            "departure": "09:30",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "marienkirche",
+            "to": "home-weber",
+            "departure": "12:30",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "afternoon-out",
+            "from": "home-weber",
+            "to": "lustgarten",
+            "departure": "14:30",
+            "mode": "Walk",
+            "minutes": 12,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "afternoon-home",
+            "from": "lustgarten",
+            "to": "home-weber",
+            "departure": "16:15",
+            "mode": "Walk",
+            "minutes": 12,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "daniel-hartmann",
+        "name": "Daniel Hartmann",
+        "role": "City archivist",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-hartmann",
+          "rotes-rathaus"
+        ],
+        "tools": [],
+        "traits": [
+          "Methodical",
+          "Prefers walking"
+        ],
+        "story": "Daniel Hartmann lives with the Hartmann household at Klosterstraße 12 and spends the day at Rotes Rathaus.",
+        "goal": "This week, coordinate daily routines around Rotes Rathaus and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Rotes Rathaus room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-hartmann",
+            "to": "rotes-rathaus",
+            "departure": "08:00",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "lunch",
+            "from": "rotes-rathaus",
+            "to": "marx-engels-forum",
+            "departure": "12:30",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back-from-lunch",
+            "from": "marx-engels-forum",
+            "to": "rotes-rathaus",
+            "departure": "13:15",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "rotes-rathaus",
+            "to": "home-hartmann",
+            "departure": "17:00",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "evening-out",
+            "from": "home-hartmann",
+            "to": "spandauer-baeckerei",
+            "departure": "19:30",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ],
+            "party": "home-hartmann-evening"
+          },
+          {
+            "id": "evening-home",
+            "from": "spandauer-baeckerei",
+            "to": "home-hartmann",
+            "departure": "21:15",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ],
+            "party": "home-hartmann-evening"
+          }
+        ]
+      },
+      {
+        "id": "lisa-hartmann",
+        "name": "Lisa Hartmann",
+        "role": "Sphere cafe cook",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-hartmann",
+          "fernsehturm"
+        ],
+        "tools": [],
+        "traits": [
+          "Sociable",
+          "Transit commuter"
+        ],
+        "story": "Lisa Hartmann lives with the Hartmann household at Klosterstraße 12 and spends the day at Berliner Fernsehturm.",
+        "goal": "This week, coordinate daily routines around Berliner Fernsehturm and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Berliner Fernsehturm room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-hartmann",
+            "to": "fernsehturm",
+            "departure": "09:00",
+            "mode": "Tram",
+            "minutes": 12,
+            "channels": [
+              "BVG tram board"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "fernsehturm",
+            "to": "home-hartmann",
+            "departure": "18:00",
+            "mode": "Tram",
+            "minutes": 12,
+            "channels": [
+              "BVG tram board"
+            ]
+          },
+          {
+            "id": "evening-out",
+            "from": "home-hartmann",
+            "to": "spandauer-baeckerei",
+            "departure": "19:30",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ],
+            "party": "home-hartmann-evening"
+          },
+          {
+            "id": "evening-home",
+            "from": "spandauer-baeckerei",
+            "to": "home-hartmann",
+            "departure": "21:15",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ],
+            "party": "home-hartmann-evening"
+          }
+        ]
+      },
+      {
+        "id": "noah-hartmann",
+        "name": "Noah Hartmann",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "home-hartmann",
+          "klosterstrasse-schule"
+        ],
+        "tools": [],
+        "traits": [
+          "Playful",
+          "Never drives"
+        ],
+        "story": "Noah Hartmann lives with the Hartmann household at Klosterstraße 12 and spends the day at Klosterstraße Schule.",
+        "goal": "This week, coordinate daily routines around Klosterstraße Schule and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Klosterstraße Schule room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-hartmann",
+            "to": "klosterstrasse-schule",
+            "departure": "08:00",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "klosterstrasse-schule",
+            "to": "home-hartmann",
+            "departure": "15:30",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "oliver-neumann",
+        "name": "Oliver Neumann",
+        "role": "Organist",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-neumann",
+          "berliner-dom"
+        ],
+        "tools": [],
+        "traits": [
+          "Patient",
+          "Prefers walking"
+        ],
+        "story": "Oliver Neumann lives with the Neumann household at Burgstraße 27 and spends the day at Berliner Dom.",
+        "goal": "This week, coordinate daily routines around Berliner Dom and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Berliner Dom room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-neumann",
+            "to": "berliner-dom",
+            "departure": "08:30",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "lunch",
+            "from": "berliner-dom",
+            "to": "lustgarten",
+            "departure": "12:30",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back-from-lunch",
+            "from": "lustgarten",
+            "to": "berliner-dom",
+            "departure": "13:15",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "berliner-dom",
+            "to": "home-neumann",
+            "departure": "17:00",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "petra-neumann",
+        "name": "Petra Neumann",
+        "role": "Gallery educator",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-neumann",
+          "altes-museum"
+        ],
+        "tools": [],
+        "traits": [
+          "Curious",
+          "Never drives"
+        ],
+        "story": "Petra Neumann lives with the Neumann household at Burgstraße 27 and spends the day at Altes Museum.",
+        "goal": "This week, coordinate daily routines around Altes Museum and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Altes Museum room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-neumann",
+            "to": "altes-museum",
+            "departure": "09:00",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "altes-museum",
+            "to": "home-neumann",
+            "departure": "17:30",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "felix-neumann",
+        "name": "Felix Neumann",
+        "role": "History student",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-neumann",
+          "altes-museum"
+        ],
+        "tools": [],
+        "traits": [
+          "Observant",
+          "Transit commuter"
+        ],
+        "story": "Felix Neumann lives with the Neumann household at Burgstraße 27 and spends the day at Altes Museum.",
+        "goal": "This week, coordinate daily routines around Altes Museum and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Altes Museum room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-neumann",
+            "to": "altes-museum",
+            "departure": "09:30",
+            "mode": "Tram",
+            "minutes": 12,
+            "channels": [
+              "BVG tram board"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "altes-museum",
+            "to": "home-neumann",
+            "departure": "17:00",
+            "mode": "Tram",
+            "minutes": 12,
+            "channels": [
+              "BVG tram board"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "marek-kowalski",
+        "name": "Marek Kowalski",
+        "role": "Cathedral verger",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-kowalski",
+          "berliner-dom"
+        ],
+        "tools": [],
+        "traits": [
+          "Patient",
+          "Prefers walking"
+        ],
+        "story": "Marek Kowalski lives with the Kowalski household at Anna-Louisa-Karsch-Straße 4 and spends the day at Berliner Dom.",
+        "goal": "This week, coordinate daily routines around Berliner Dom and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Berliner Dom room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-kowalski",
+            "to": "berliner-dom",
+            "departure": "08:00",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "lunch",
+            "from": "berliner-dom",
+            "to": "lustgarten",
+            "departure": "12:30",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back-from-lunch",
+            "from": "lustgarten",
+            "to": "berliner-dom",
+            "departure": "13:15",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "berliner-dom",
+            "to": "home-kowalski",
+            "departure": "16:30",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ]
+          },
+          {
+            "id": "evening-out",
+            "from": "home-kowalski",
+            "to": "spandauer-baeckerei",
+            "departure": "19:30",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ],
+            "party": "home-kowalski-evening"
+          },
+          {
+            "id": "evening-home",
+            "from": "spandauer-baeckerei",
+            "to": "home-kowalski",
+            "departure": "21:15",
+            "mode": "Walk",
+            "minutes": 10,
+            "channels": [
+              "Kiez noticeboard"
+            ],
+            "party": "home-kowalski-evening"
+          }
+        ]
+      },
+      {
+        "id": "anna-kowalski",
+        "name": "Anna Kowalski",
+        "role": "Cafe host",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-kowalski",
+          "spandauer-baeckerei"
+        ],
+        "tools": [],
+        "traits": [
+          "Sociable",
+          "Transit commuter"
+        ],
+        "story": "Anna Kowalski lives with the Kowalski household at Anna-Louisa-Karsch-Straße 4 and spends the day at Spandauer Straße Bäckerei.",
+        "goal": "This week, coordinate daily routines around Spandauer Straße Bäckerei and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Spandauer Straße Bäckerei room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-kowalski",
+            "to": "spandauer-baeckerei",
+            "departure": "07:30",
+            "mode": "Bus",
+            "minutes": 12,
+            "channels": [
+              "BVG stop display"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "spandauer-baeckerei",
+            "to": "home-kowalski",
+            "departure": "16:15",
+            "mode": "Bus",
+            "minutes": 12,
+            "channels": [
+              "BVG stop display"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "maja-kowalski",
+        "name": "Maja Kowalski",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "home-kowalski",
+          "klosterstrasse-schule"
+        ],
+        "tools": [],
+        "traits": [
+          "Inventive",
+          "Transit commuter"
+        ],
+        "story": "Maja Kowalski lives with the Kowalski household at Anna-Louisa-Karsch-Straße 4 and spends the day at Klosterstraße Schule.",
+        "goal": "This week, coordinate daily routines around Klosterstraße Schule and meet neighbors along the Spree.",
+        "instructions": "Use your household room for family matters and your Klosterstraße Schule room for daytime matters.",
+        "runtime": {
+          "name": "picoclaw"
+        },
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-kowalski",
+            "to": "klosterstrasse-schule",
+            "departure": "07:50",
+            "mode": "Tram",
+            "minutes": 12,
+            "channels": [
+              "BVG tram board"
+            ]
+          },
+          {
+            "id": "back",
+            "from": "klosterstrasse-schule",
+            "to": "home-kowalski",
+            "departure": "15:30",
+            "mode": "Tram",
+            "minutes": 12,
+            "channels": [
+              "BVG tram board"
+            ]
+          }
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "id": "tie-christian-fischer-birgit-fischer",
+        "from": "christian-fischer",
+        "to": "birgit-fischer",
+        "type": "Is partnered with",
+        "note": "Members of the Fischer household at Karl-Liebknecht-Straße 7."
+      },
+      {
+        "id": "tie-christian-fischer-max-fischer",
+        "from": "christian-fischer",
+        "to": "max-fischer",
+        "type": "Cares for",
+        "note": "Members of the Fischer household at Karl-Liebknecht-Straße 7."
+      },
+      {
+        "id": "tie-markus-schafer-anja-schafer",
+        "from": "markus-schafer",
+        "to": "anja-schafer",
+        "type": "Is partnered with",
+        "note": "Members of the Schäfer household at Dircksenstraße 45."
+      },
+      {
+        "id": "tie-markus-schafer-lea-schafer",
+        "from": "markus-schafer",
+        "to": "lea-schafer",
+        "type": "Cares for",
+        "note": "Members of the Schäfer household at Dircksenstraße 45."
+      },
+      {
+        "id": "tie-thomas-weber-nina-weber",
+        "from": "thomas-weber",
+        "to": "nina-weber",
+        "type": "Is partnered with",
+        "note": "Members of the Weber household at Rosenstraße 6."
+      },
+      {
+        "id": "tie-thomas-weber-emma-weber",
+        "from": "thomas-weber",
+        "to": "emma-weber",
+        "type": "Is family of",
+        "note": "Members of the Weber household at Rosenstraße 6."
+      },
+      {
+        "id": "tie-daniel-hartmann-lisa-hartmann",
+        "from": "daniel-hartmann",
+        "to": "lisa-hartmann",
+        "type": "Is partnered with",
+        "note": "Members of the Hartmann household at Klosterstraße 12."
+      },
+      {
+        "id": "tie-daniel-hartmann-noah-hartmann",
+        "from": "daniel-hartmann",
+        "to": "noah-hartmann",
+        "type": "Cares for",
+        "note": "Members of the Hartmann household at Klosterstraße 12."
+      },
+      {
+        "id": "tie-oliver-neumann-petra-neumann",
+        "from": "oliver-neumann",
+        "to": "petra-neumann",
+        "type": "Is partnered with",
+        "note": "Members of the Neumann household at Burgstraße 27."
+      },
+      {
+        "id": "tie-oliver-neumann-felix-neumann",
+        "from": "oliver-neumann",
+        "to": "felix-neumann",
+        "type": "Is family of",
+        "note": "Members of the Neumann household at Burgstraße 27."
+      },
+      {
+        "id": "tie-marek-kowalski-anna-kowalski",
+        "from": "marek-kowalski",
+        "to": "anna-kowalski",
+        "type": "Is partnered with",
+        "note": "Members of the Kowalski household at Anna-Louisa-Karsch-Straße 4."
+      },
+      {
+        "id": "tie-marek-kowalski-maja-kowalski",
+        "from": "marek-kowalski",
+        "to": "maja-kowalski",
+        "type": "Cares for",
+        "note": "Members of the Kowalski household at Anna-Louisa-Karsch-Straße 4."
+      },
+      {
+        "id": "work-christian-fischer-daniel-hartmann",
+        "from": "christian-fischer",
+        "to": "daniel-hartmann",
+        "type": "Works with",
+        "note": "Colleagues at Rotes Rathaus."
+      },
+      {
+        "id": "work-birgit-fischer-petra-neumann",
+        "from": "birgit-fischer",
+        "to": "petra-neumann",
+        "type": "Works with",
+        "note": "Colleagues at Altes Museum."
+      },
+      {
+        "id": "work-petra-neumann-felix-neumann",
+        "from": "petra-neumann",
+        "to": "felix-neumann",
+        "type": "Works with",
+        "note": "Colleagues at Altes Museum."
+      },
+      {
+        "id": "work-markus-schafer-lisa-hartmann",
+        "from": "markus-schafer",
+        "to": "lisa-hartmann",
+        "type": "Works with",
+        "note": "Colleagues at Berliner Fernsehturm."
+      },
+      {
+        "id": "work-thomas-weber-anna-kowalski",
+        "from": "thomas-weber",
+        "to": "anna-kowalski",
+        "type": "Works with",
+        "note": "Colleagues at Spandauer Straße Bäckerei."
+      },
+      {
+        "id": "work-oliver-neumann-marek-kowalski",
+        "from": "oliver-neumann",
+        "to": "marek-kowalski",
+        "type": "Works with",
+        "note": "Colleagues at Berliner Dom."
+      },
+      {
+        "id": "family-christian-fischer-daniel-hartmann",
+        "from": "christian-fischer",
+        "to": "daniel-hartmann",
+        "type": "Is extended family of",
+        "note": "Cousins who walk past Neptunbrunnen together after council meetings."
+      }
+    ],
+    "outdoorPlaces": [
+      {
+        "id": "marx-engels-forum",
+        "name": "Marx-Engels-Forum",
+        "kind": "park",
+        "district": "alt-berlin",
+        "affordances": [
+          {
+            "kind": "social",
+            "satisfies": [
+              "social",
+              "leisure"
+            ],
+            "hours": [
+              0,
+              1440
+            ]
+          },
+          {
+            "kind": "rest",
+            "satisfies": [
+              "energy",
+              "leisure"
+            ],
+            "hours": [
+              360,
+              1320
+            ]
+          }
+        ]
+      },
+      {
+        "id": "lustgarten",
+        "name": "Lustgarten",
+        "kind": "park",
+        "district": "museumsinsel",
+        "affordances": [
+          {
+            "kind": "social",
+            "satisfies": [
+              "social",
+              "leisure"
+            ],
+            "hours": [
+              0,
+              1440
+            ]
+          },
+          {
+            "kind": "rest",
+            "satisfies": [
+              "energy",
+              "leisure"
+            ],
+            "hours": [
+              360,
+              1380
+            ]
+          }
+        ]
+      }
+    ],
+    "prompt": "# Alexanderplatz, Berlin\n\nA cropped piece of central Berlin from Alexanderplatz and the Fernsehturm past St. Marienkirche, Neptunbrunnen and Rotes Rathaus across the Spree to Lustgarten and Berliner Dom. Residents belong to a household and a daytime place.\n"
+  }
+}
