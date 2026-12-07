@@ -507,6 +507,8 @@
     "maxDepots": 2,
     "signalCycleTicks": 16,
     "signalOpenTicks": 8,
+    "kerbRadiusM": 5.5,
+    "mergeTaperRatio": 5.0,
     "vehicles": {
       "carForm": "kei",
       "carPalette": ["#d4d8dd", "#9ea6b0", "#3a404a", "#c6ccd4", "#6d7885", "#e2e4e8", "#505a68", "#8e9aa6"],

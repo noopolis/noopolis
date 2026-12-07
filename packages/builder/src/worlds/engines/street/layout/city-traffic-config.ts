@@ -1,9 +1,17 @@
 // City road traffic profiles: mode shares, urban speeds, lane side, fleet counts and signal timing
 // read from each city's city.json and behavior preset. Pure data, never skin-dependent.
 import type { BehaviorSettings } from "@noopolis/model";
+import { CITY_UNIT } from "./city-map-format.ts";
 import { cityById, cityIds } from "./city-registry.ts";
 
 export type DriveSide = "left" | "right";
+
+export interface CityRoadNorms {
+  /** Local urban kerb fillet radius in scene units (from city.json `kerbRadiusM`). */
+  readonly kerbRadiusU: number;
+  /** Longitudinal taper length per unit of lateral width/lane shift. */
+  readonly mergeTaperRatio: number;
+}
 
 export interface CityTrafficProfile {
   readonly cityId: string;
@@ -79,4 +87,16 @@ export function resolveCityTrafficProfile(cityId: string, behavior?: BehaviorSet
 export function cityDriveSide(cityId: string | undefined): DriveSide {
   if (!cityId) return "right";
   return cityTrafficConfig(cityId)?.driveSide ?? "right";
+}
+
+const DEFAULT_KERB_RADIUS_M = 4.5;
+const DEFAULT_MERGE_TAPER_RATIO = 4.5;
+
+/** Local road geometry norms (kerb radius and merge taper ratio) from city.json. */
+export function cityRoadNorms(cityId: string | undefined): CityRoadNorms {
+  const cfg = cityId ? cityTrafficConfig(cityId) : undefined;
+  return {
+    kerbRadiusU: (cfg?.kerbRadiusM ?? DEFAULT_KERB_RADIUS_M) / CITY_UNIT,
+    mergeTaperRatio: cfg?.mergeTaperRatio ?? DEFAULT_MERGE_TAPER_RATIO,
+  };
 }

@@ -234,6 +234,8 @@ const cityTrafficSchema = z.strictObject({
   maxDepots: z.number().int().min(0).optional(),
   signalCycleTicks: z.number().int().min(4).optional(),
   signalOpenTicks: z.number().int().min(1).optional(),
+  kerbRadiusM: z.number().min(1).max(15).optional(),
+  mergeTaperRatio: z.number().min(1.5).max(12).optional(),
   vehicles: roadVehicleStyleSchema.optional(),
 });
 export type CityTrafficConfig = z.infer<typeof cityTrafficSchema>;
