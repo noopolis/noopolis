@@ -7,7 +7,7 @@ import { metropolisScene as metropolis, neighborhoodScene as neighborhood } from
 import { romanEmpireScene as romanEmpire } from "../engines/street/layout/roman-empire-scene.ts";
 import {
   adoptStreetLayoutPart as adoptPart, loadStreetData as loadData, offlineStreetData as offlineData,
-  provideStreetData as provideData, streetContext as context, streetDataReady as dataReady,
+  provideStreetData as provideData, streetContext as context, streetDataReady as dataReady, streetOnMap as onMap,
   streetLayoutHeavy as layoutHeavy, streetLayoutParts as layoutParts, streetSceneModel as sceneModel,
 } from "../engines/street/layout/street-paths-context.ts";
 import type { StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter } from "../engines/street/layout/street-paths-context.ts";
@@ -57,6 +57,8 @@ export const loadStreetData: (project: Society) => Promise<void> = loadData;
 export const offlineStreetData: (project: Society) => { city: string; text: string } | null = offlineData;
 export const provideStreetData: (city: string, text: string) => void = provideData;
 export const streetDataReady: (project: Society) => boolean = dataReady;
+// A real-map world: its road traffic brings a crowd, so the live figures keep room for the crowd line.
+export const streetOnMap: (project: Society) => boolean = onMap;
 // A real-map layout is worked out on a worker in parts the page keeps (after loadStreetData on both sides).
 export const streetLayoutHeavy: (project: Society) => boolean = layoutHeavy;
 export const streetLayoutParts: (project: Society) => Iterable<StreetLayoutPart> = layoutParts;
