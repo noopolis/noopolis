@@ -32,6 +32,9 @@ export interface TileItems {
   // The tile's own square, without the overhang: what stands in it (a junction's kerb returns) is drawn by it alone.
   square: MapBox;
 }
+/** A carriageway's half-width along it, as its ground is drawn. */
+export interface WayWidths { halfAt(way: MapWay, x: number, z: number): number }
+
 export interface NearestSegment { line: number; segment: number; distance: number; foot: Point2; along: Point2 }
 
 const emptyItems = (box: MapBox, square: MapBox = box): TileItems =>
@@ -99,6 +102,9 @@ export class DetailIndex {
   private readonly tiles = new Map<number, TileItems>();
   // The junctions' cores (city-junction-cores.ts), handed over by whoever found the junctions; none until then.
   junctionCores: JunctionCores = new JunctionCores();
+  // The ground's own carriageway widths where it tapers them (city-ground-widths.ts), handed over with the cores.
+  private widths: WayWidths | null = null;
+  private readonly halfs = new Map<number, readonly number[] | null>();
 
   // Files every line and item into its tile at once, or (`inSteps`) in the steps `filing()` hands out.
   constructor(map: CityMap, inSteps = false) {
@@ -258,6 +264,28 @@ export class DetailIndex {
     return this.nearestIn(this.roads, this.wayLines, x, z, reach, skip);
   }
 
+  set wayWidths(widths: WayWidths | null) {
+    this.widths = widths;
+    this.halfs.clear();
+  }
+
+  /** How far a way's ground reaches from its middle near a point. */
+  groundHalf(line: number, x: number, z: number): number {
+    const way = this.ways[line]!;
+    return this.widths ? this.widths.halfAt(way, x, z) : wayHalfWidth(way);
+  }
+
+  /** The same at each point of a way's line, or null where its ground keeps one width all along. */
+  groundHalfs(line: number): readonly number[] | null {
+    let halfs = this.halfs.get(line);
+    if (halfs === undefined) {
+      const base = wayHalfWidth(this.ways[line]!), found = this.widths ? this.wayLines[line]!.points.map(([x, z]) => this.groundHalf(line, x, z)) : null;
+      halfs = found?.some((h) => Math.abs(h - base) > 1e-3) ? found : null;
+      this.halfs.set(line, halfs);
+    }
+    return halfs;
+  }
+
   // Whether a point lies on a carriageway, more than `margin` inside its kerbs.
   onCarriageway(x: number, z: number, margin: number): boolean {
     this.indexRoads();
@@ -268,7 +296,7 @@ export class DetailIndex {
           const points = this.wayLines[line]!.points, a = points[segment]!, b = points[segment + 1]!;
           const dx = b[0] - a[0], dz = b[1] - a[1], length2 = dx * dx + dz * dz || 1;
           const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / length2));
-          if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < wayHalfWidth(this.ways[line]!) - margin) return true;
+          if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < this.groundHalf(line, x, z) - margin) return true;
         }
     return false;
   }

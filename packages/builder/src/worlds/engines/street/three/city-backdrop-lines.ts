@@ -18,9 +18,10 @@ const TRUNK = rgb("#3b3029");
 const FLORENCE_BROAD = ["#4f6e3f", "#5a7745", "#456238", "#637d4a"].map(rgb);
 const FLORENCE_CYPRESS = ["#2d4732", "#355038", "#263e2b"].map(rgb);
 
-// Left and right edges of a ribbon of half width `half` around a line, shifted `offset` to the left, with mitred
-// joins (bevel-limited) and, unless closed, ends pushed out by `cap`.
-export function ribbonEdges(line: readonly Point2[], half: number, offset = 0, closed = false, cap = 0): [Point2[], Point2[]] {
+// Left and right edges of a ribbon of half width `half` around a line, shifted `offset` to the left (one shift, or one
+// per point of a line with no repeated points), with mitred joins (bevel-limited) and, unless closed, ends pushed out
+// by `cap`.
+export function ribbonEdges(line: readonly Point2[], half: number, offset: number | readonly number[] = 0, closed = false, cap = 0): [Point2[], Point2[]] {
   const points = line.filter((p, i) => i === 0 || p[0] !== line[i - 1]![0] || p[1] !== line[i - 1]![1]);
   if (closed && points.length > 2 && points[0]![0] === points.at(-1)![0] && points[0]![1] === points.at(-1)![1]) points.pop();
   const n = points.length, left: Point2[] = [], right: Point2[] = [];
@@ -46,8 +47,9 @@ export function ribbonEdges(line: readonly Point2[], half: number, offset = 0, c
       px += sign * ref[1] * cap;
       pz -= sign * ref[0] * cap;
     }
-    left.push([px + mx * (offset + half) * scale, pz + mz * (offset + half) * scale]);
-    right.push([px + mx * (offset - half) * scale, pz + mz * (offset - half) * scale]);
+    const shift = typeof offset === "number" ? offset : offset[i]!;
+    left.push([px + mx * (shift + half) * scale, pz + mz * (shift + half) * scale]);
+    right.push([px + mx * (shift - half) * scale, pz + mz * (shift - half) * scale]);
   }
   if (closed) {
     left.push(left[0]!);
