@@ -118,30 +118,30 @@ export const BERLIN_TIMETABLES: readonly CityLineTimetable[] = [
     headway: { peak: 10, offPeak: 10, night: 20 }, dwellSeconds: 25, hours: { from: "04:30", to: "01:30" },
     speedKmh: 38, capacity: 400, vehicleModel: "sbahn-br481",
   },
-  // BVG U-Bahn (underground rapid transit)
+  // BVG U-Bahn (underground rapid transit: U2 Kleinprofil 2.30 m, U5/U6/U8 Großprofil 2.65 m)
   {
     osmRoutes: ["subway"], ref: "U2", id: "u2", name: "U2 Mitte", mode: "subway",
     colour: "#DA421E", operator: "BVG", underground: true,
     headway: { peak: 4, offPeak: 5, night: 15 }, dwellSeconds: 20, hours: { from: "04:30", to: "01:00" },
-    speedKmh: 32, capacity: 320, vehicleModel: "yellow-tram",
+    speedKmh: 32, capacity: 320, vehicleModel: "metro-small",
   },
   {
     osmRoutes: ["subway"], ref: "U5", id: "u5", name: "U5 Unter den Linden", mode: "subway",
     colour: "#7E5330", operator: "BVG", underground: true,
     headway: { peak: 5, offPeak: 5, night: 15 }, dwellSeconds: 20, hours: { from: "04:30", to: "01:00" },
-    speedKmh: 34, capacity: 350, vehicleModel: "yellow-tram",
+    speedKmh: 34, capacity: 350, vehicleModel: "metro-large",
   },
   {
     osmRoutes: ["subway"], ref: "U6", id: "u6", name: "U6 Friedrichstrasse", mode: "subway",
     colour: "#8C6DAB", operator: "BVG", underground: true,
     headway: { peak: 4, offPeak: 5, night: 15 }, dwellSeconds: 20, hours: { from: "04:30", to: "01:00" },
-    speedKmh: 32, capacity: 320, vehicleModel: "yellow-tram",
+    speedKmh: 32, capacity: 320, vehicleModel: "metro-large",
   },
   {
     osmRoutes: ["subway"], ref: "U8", id: "u8", name: "U8 Alexanderplatz", mode: "subway",
     colour: "#224F86", operator: "BVG", underground: true,
     headway: { peak: 5, offPeak: 5, night: 15 }, dwellSeconds: 20, hours: { from: "04:30", to: "01:00" },
-    speedKmh: 32, capacity: 320, vehicleModel: "yellow-tram",
+    speedKmh: 32, capacity: 320, vehicleModel: "metro-large",
   },
   // BVG MetroTram (surface Flexity Berlin yellow trams)
   {

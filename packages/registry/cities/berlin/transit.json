@@ -1919,7 +1919,7 @@
       },
       "speedKmh": 32,
       "capacity": 320,
-      "vehicleModel": "yellow-tram"
+      "vehicleModel": "metro-small"
     },
     {
       "id": "u5",
@@ -2150,7 +2150,7 @@
       },
       "speedKmh": 34,
       "capacity": 350,
-      "vehicleModel": "yellow-tram"
+      "vehicleModel": "metro-large"
     },
     {
       "id": "u6",
@@ -2285,7 +2285,7 @@
       },
       "speedKmh": 32,
       "capacity": 320,
-      "vehicleModel": "yellow-tram"
+      "vehicleModel": "metro-large"
     },
     {
       "id": "u8",
@@ -2486,7 +2486,7 @@
       },
       "speedKmh": 32,
       "capacity": 320,
-      "vehicleModel": "yellow-tram"
+      "vehicleModel": "metro-large"
     },
     {
       "id": "m1",

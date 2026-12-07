@@ -307,7 +307,7 @@
           "to": "01:00"
         },
         "speedKmh": 32,
-        "vehicleModel": "yellow-tram",
+        "vehicleModel": "metro-small",
         "capacity": 320,
         "underground": true
       },
@@ -329,7 +329,7 @@
           "to": "01:00"
         },
         "speedKmh": 34,
-        "vehicleModel": "yellow-tram",
+        "vehicleModel": "metro-large",
         "capacity": 350,
         "underground": true
       },
@@ -351,7 +351,7 @@
           "to": "01:00"
         },
         "speedKmh": 32,
-        "vehicleModel": "yellow-tram",
+        "vehicleModel": "metro-large",
         "capacity": 320,
         "underground": true
       },
@@ -373,7 +373,7 @@
           "to": "01:00"
         },
         "speedKmh": 32,
-        "vehicleModel": "yellow-tram",
+        "vehicleModel": "metro-large",
         "capacity": 320,
         "underground": true
       },
