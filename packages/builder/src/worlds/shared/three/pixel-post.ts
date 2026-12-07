@@ -1,10 +1,11 @@
 // Low-resolution pixel-art pipeline for the pixel look:
-//   1. Snaps the orthographic AxisView origin to whole logical texels (PIXEL_SIZE CSS px) into a padded low-res RT,
-//      eliminating sub-pixel polygon crawl as the camera pans.
-//   2. Runs depth-edge silhouette accent, world-locked 4x4 Bayer ordered dithering, and perceptual 36-colour palette
-//      matching at low resolution (1/9 to 1/36 the pixel count of the canvas).
+//   1. Chooses a zoom-adaptive integer logical pixel size (2 CSS px at wide/mid zoom for legibility, 3 CSS px
+//      closer in for bold isometric diorama sprites) and snaps the orthographic AxisView origin to whole texels
+//      into a padded low-res RT, eliminating sub-pixel polygon crawl as the camera pans.
+//   2. Runs depth-based outer silhouette ink, convex ridge highlights, concave crease shading, and zoom/time-aware
+//      hue-shifted tonal ramp quantization with restrained world-locked 4x4 Bayer dithering at low resolution.
 //   3. Blits the quantized low-res target to the canvas with exact nearest sampling and writes gl_FragDepth so
-//      full-resolution 3D signs/titles and walker dots composite sharply on top with exact depth occlusion.
+//      full-resolution 3D signs/titles and distant walker dots composite sharply on top with exact depth occlusion.
 import {
   AlwaysDepth, BufferGeometry, DepthStencilFormat, DepthTexture, Float32BufferAttribute, GLSL3,
   Mesh, NearestFilter, NoBlending, OrthographicCamera, RawShaderMaterial, Scene, UnsignedByteType,
@@ -14,9 +15,16 @@ import {
 import type { AxisView } from "./axis-camera.ts";
 
 export const PIXEL_SIZE = 3;
+export const PIXEL_SIZE_MID = 2;
+
+/** Picks an integer CSS pixel size per logical art pixel so landmarks and crowds stay legible at every zoom. */
+export function pixelSizeForScale(scale: number): number {
+  return scale < 13 ? PIXEL_SIZE_MID : PIXEL_SIZE;
+}
 
 export interface SnappedPixelView {
   readonly view: AxisView;
+  readonly pixelSize: number;
   readonly lowW: number;
   readonly lowH: number;
   readonly errX: number;
@@ -26,7 +34,7 @@ export interface SnappedPixelView {
 }
 
 /** Computes a texel-snapped padded AxisView so panning never causes edge or dither crawl. */
-export function snapPixelView(view: AxisView, pixelSize = PIXEL_SIZE): SnappedPixelView {
+export function snapPixelView(view: AxisView, pixelSize = pixelSizeForScale(view.scale)): SnappedPixelView {
   const lowW = Math.max(4, Math.ceil(view.w / pixelSize) + 2);
   const lowH = Math.max(4, Math.ceil(view.h / pixelSize) + 2);
   const snapX = Math.round(view.ox / pixelSize);
@@ -41,6 +49,7 @@ export function snapPixelView(view: AxisView, pixelSize = PIXEL_SIZE): SnappedPi
       w: lowW * pixelSize,
       h: lowH * pixelSize,
     },
+    pixelSize,
     lowW,
     lowH,
     errX: view.ox - snapOx,
@@ -59,37 +68,20 @@ void main() {
   gl_Position = vec4(position.xy, 0.0, 1.0);
 }`;
 
-// 36-colour curated palette balancing muted architectural stonework, warm brick/terracotta, slate/water blues,
-// sage/olive foliage, neutral asphalt/concrete, deep twilight shadows and warm night-window/lamp golds.
-const PIXEL_PALETTE_GLSL = `
-const int PALETTE_SIZE = 36;
-const vec3 PALETTE[PALETTE_SIZE] = vec3[PALETTE_SIZE](
-  vec3(0.082, 0.106, 0.165), vec3(0.114, 0.133, 0.176), vec3(0.153, 0.196, 0.275), vec3(0.200, 0.247, 0.314),
-  vec3(0.259, 0.337, 0.412), vec3(0.361, 0.467, 0.522), vec3(0.490, 0.612, 0.651), vec3(0.647, 0.745, 0.761),
-  vec3(0.788, 0.859, 0.863), vec3(0.231, 0.412, 0.596), vec3(0.384, 0.580, 0.741),
-  vec3(0.220, 0.239, 0.259), vec3(0.345, 0.376, 0.400), vec3(0.498, 0.529, 0.549), vec3(0.663, 0.690, 0.702),
-  vec3(0.812, 0.827, 0.824),
-  vec3(0.290, 0.247, 0.220), vec3(0.431, 0.361, 0.306), vec3(0.580, 0.490, 0.404), vec3(0.741, 0.643, 0.533),
-  vec3(0.859, 0.776, 0.651), vec3(0.937, 0.894, 0.800),
-  vec3(0.322, 0.153, 0.141), vec3(0.490, 0.227, 0.184), vec3(0.659, 0.325, 0.231), vec3(0.800, 0.451, 0.302),
-  vec3(0.890, 0.616, 0.392), vec3(0.851, 0.282, 0.329),
-  vec3(0.949, 0.773, 0.420), vec3(0.980, 0.890, 0.620), vec3(1.000, 0.957, 0.820),
-  vec3(0.145, 0.220, 0.161), vec3(0.235, 0.349, 0.220), vec3(0.353, 0.478, 0.278), vec3(0.502, 0.620, 0.345),
-  vec3(0.663, 0.741, 0.459)
-);`;
-
-// Runs at low resolution (lowW x lowH): depth-edge silhouette + world-locked Bayer4 dithering + palette lookup.
+// Runs at low resolution (lowW x lowH): depth silhouette + ridge highlights + zoom/time-aware hue-shifted
+// pixel-art ramp quantization with restrained world-locked Bayer 4x4 dithering.
 const PIXEL_QUANTIZE_FS = `precision highp float;
 uniform sampler2D tColor;
 uniform highp sampler2D tDepth;
 uniform vec2 uLowSize;
 uniform vec2 uDitherOrigin;
 uniform float uEdgeWeight;
-uniform float uDepthStep;
+uniform float uReach;
+uniform float uNightGlow;
+uniform float uToneSteps;
+uniform float uHueSteps;
 in vec2 vUv;
 out vec4 fragColor;
-
-${PIXEL_PALETTE_GLSL}
 
 float bayer4(ivec2 p) {
   int x = ((p.x % 4) + 4) % 4;
@@ -113,39 +105,93 @@ float bayer4(ivec2 p) {
   return 5.0 / 16.0;
 }
 
-vec3 nearestPalette(vec3 c) {
-  vec3 best = PALETTE[0];
-  float bestD = 1e9;
-  for (int i = 0; i < PALETTE_SIZE; i++) {
-    vec3 p = PALETTE[i];
-    vec3 d = c - p;
-    float rm = 0.5 * (c.r + p.r);
-    float dist = (2.0 + rm) * d.r * d.r + 4.0 * d.g * d.g + (3.0 - rm) * d.b * d.b;
-    if (dist < bestD) { bestD = dist; best = p; }
-  }
-  return best;
+vec3 rgbToHsv(vec3 c) {
+  vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+  vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+  vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+  float d = q.x - min(q.w, q.y);
+  float e = 1.0e-5;
+  return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+
+vec3 hsvToRgb(vec3 c) {
+  vec3 p = abs(fract(c.xxx + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+  return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
 }
 
 void main() {
   vec4 sampleCol = texture(tColor, vUv);
   if (sampleCol.a < 0.01) { fragColor = vec4(0.0); return; }
-  vec3 col = sampleCol.rgb;
+  vec3 col = clamp(sampleCol.rgb, 0.0, 1.0);
+  float lum = dot(col, vec3(0.299, 0.587, 0.114));
   float d = texture(tDepth, vUv).r;
+
+  // Depth-derived architectural linework: dark outer silhouettes, bright sunlit roof/cornice ridges,
+  // and subtle concave corner occlusion. Masked off bright night windows and lamps so lights stay crisp.
   if (uEdgeWeight > 0.01 && d < 0.9999) {
     vec2 tx = 1.0 / uLowSize;
     float dL = texture(tDepth, vUv - vec2(tx.x, 0.0)).r;
     float dR = texture(tDepth, vUv + vec2(tx.x, 0.0)).r;
     float dU = texture(tDepth, vUv + vec2(0.0, tx.y)).r;
     float dD = texture(tDepth, vUv - vec2(0.0, tx.y)).r;
-    float farDelta = max(max(dL, dR), max(dU, dD)) - d;
-    float edge = smoothstep(uDepthStep, uDepthStep * 2.5, farDelta);
-    col *= 1.0 - 0.24 * edge * uEdgeWeight;
+    float zScale = max(2.0 * uReach, 1.0);
+    float farUnits = (max(max(dL, dR), max(dU, dD)) - d) * zScale;
+    float silEdge = smoothstep(0.42, 1.20, farUnits) * uEdgeWeight;
+
+    float maxDiff = max(max(abs(dL - d), abs(dR - d)), max(abs(dU - d), abs(dD - d))) * zScale;
+    float isInner = 1.0 - smoothstep(0.55, 1.25, maxDiff);
+    float curvH = (0.5 * (dL + dR) - d) * zScale;
+    float curvV = (0.5 * (dU + dD) - d) * zScale;
+    float convex = smoothstep(0.045, 0.18, max(curvH, curvV)) * isInner * uEdgeWeight;
+    float concave = smoothstep(0.045, 0.18, max(-curvH, -curvV)) * isInner * uEdgeWeight;
+
+    float emissive = smoothstep(0.62, 0.92, lum) * uNightGlow;
+    float darkFactor = (0.34 * silEdge + 0.14 * concave) * (1.0 - 0.85 * emissive);
+    col *= 1.0 - darkFactor;
+    // Tint convex ridge lift by the surface's own colour so roofs and cornices pop without pale sparkles on foliage.
+    vec3 rimTint = col * 0.26 + vec3(0.025, 0.024, 0.020);
+    col += rimTint * convex * (1.0 - 0.65 * uNightGlow);
+    col = clamp(col, 0.0, 1.0);
   }
-  // Convert bottom-up fragCoord to top-down logical texel coordinate so Bayer phase locks to world origin.
+
+  // Slight pixel-art crispness and colour punch before ramp quantization.
+  float luma = dot(col, vec3(0.299, 0.587, 0.114));
+  col = clamp(mix(vec3(luma), col, mix(1.16, 1.10, uNightGlow)), 0.0, 1.0);
+  vec3 hsv = rgbToHsv(col);
+
+  // World-locked 4x4 Bayer phase for clean, restrained gradient transitions without roof static.
   ivec2 texelTopDown = ivec2(int(floor(gl_FragCoord.x)), int(uLowSize.y) - 1 - int(floor(gl_FragCoord.y)));
   float b = bayer4(texelTopDown - ivec2(uDitherOrigin)) - 0.5;
-  vec3 dithered = clamp(col + vec3(b * 0.072), 0.0, 1.0);
-  fragColor = vec4(nearestPalette(dithered), sampleCol.a);
+
+  // Perceptual gamma-spaced value quantization keeps deep night shadows rich instead of milky grey.
+  float gammaV = mix(0.88, 0.78, uNightGlow);
+  float vCurve = pow(max(hsv.z, 0.0), gammaV);
+  float vDith = clamp(vCurve + b * (0.10 / uToneSteps), 0.0, 1.0);
+  float vQ = pow(floor(vDith * uToneSteps + 0.5) / uToneSteps, 1.0 / gammaV);
+  // Keep very dark night shadows deep navy rather than snapping to flat black.
+  vQ = max(vQ, mix(0.03, 0.024, uNightGlow));
+
+  // Saturation snaps into crisp pixel-art chroma tiers with a soft low-chroma stone tier so travertine,
+  // marble, and limestone stay warm neutral instead of jumping to saturated cream.
+  float sQ = 0.0;
+  float hQ = hsv.x;
+  if (hsv.y > 0.045) {
+    float sDith = clamp(hsv.y + b * 0.018, 0.0, 1.0);
+    sQ = hsv.y < 0.13 ? 0.08 : clamp(floor(sDith * 5.0 + 0.5) / 5.0, 0.16, 0.96);
+    hQ = fract(floor(hsv.x * uHueSteps + 0.5) / uHueSteps);
+  }
+
+  vec3 qRgb = hsvToRgb(vec3(hQ, sQ, vQ));
+
+  // Classic pixel-art hue shift: warm sunlit highlights and cool slate/indigo shadows.
+  float hiMask = smoothstep(0.58, 0.92, vQ) * (1.0 - 0.5 * uNightGlow);
+  float loMask = 1.0 - smoothstep(0.08, 0.42, vQ);
+  vec3 warmShift = vec3(1.035, 1.008, 0.945);
+  vec3 coolShift = mix(vec3(0.90, 0.95, 1.08), vec3(0.78, 0.87, 1.16), uNightGlow);
+  qRgb *= mix(vec3(1.0), warmShift, hiMask);
+  qRgb *= mix(vec3(1.0), coolShift, loMask * 0.75);
+
+  fragColor = vec4(clamp(qRgb, 0.0, 1.0), sampleCol.a);
 }`;
 
 // Lightweight full-resolution nearest blit with sub-texel pan compensation and depth write for sharp overlays.
@@ -202,7 +248,10 @@ export class PixelPostPass {
         uLowSize: { value: [1, 1] },
         uDitherOrigin: { value: [0, 0] },
         uEdgeWeight: { value: 0 },
-        uDepthStep: { value: 0.01 },
+        uReach: { value: 100 },
+        uNightGlow: { value: 0 },
+        uToneSteps: { value: 10 },
+        uHueSteps: { value: 20 },
       },
       depthTest: false,
       depthWrite: false,
@@ -219,7 +268,7 @@ export class PixelPostPass {
         uCssSize: { value: [1, 1] },
         uLowSize: { value: [1, 1] },
         uSnapErr: { value: [0, 0] },
-        uPixelSize: { value: PIXEL_SIZE },
+        uPixelSize: { value: PIXEL_SIZE_MID },
       },
       depthTest: true,
       depthWrite: true,
@@ -232,9 +281,14 @@ export class PixelPostPass {
     this.fsScene.add(this.fsMesh);
   }
 
+  /** Materials used by the pixel passes, for async shader compilation during mount. */
+  materials(): readonly RawShaderMaterial[] {
+    return [this.quantMat, this.blitMat];
+  }
+
   /** Resizes the low-res target if needed, binds it, clears colour/depth/stencil, and returns the snapped view. */
   begin(view: AxisView): SnappedPixelView {
-    const snapped = snapPixelView(view, PIXEL_SIZE);
+    const snapped = snapPixelView(view, pixelSizeForScale(view.scale));
     if (snapped.lowW !== this.lowW || snapped.lowH !== this.lowH || !this.lowRT) {
       this.resize(snapped.lowW, snapped.lowH);
     }
@@ -244,15 +298,19 @@ export class PixelPostPass {
   }
 
   /** Quantizes at low resolution, then nearest-blits to the canvas with depth write for crisp overlays. */
-  finish(view: AxisView, snapped: SnappedPixelView, reach: number): void {
+  finish(view: AxisView, snapped: SnappedPixelView, reach: number, nightGlow: number): void {
     if (!this.lowRT || !this.quantRT || !this.depthTex) return;
+    const zoomMix = smoothstep(5.0, 15.0, view.scale);
     const qu = this.quantMat.uniforms;
     qu["tColor"]!.value = this.lowRT.texture;
     qu["tDepth"]!.value = this.depthTex;
     qu["uLowSize"]!.value = [snapped.lowW, snapped.lowH];
     qu["uDitherOrigin"]!.value = [snapped.ditherOriginX, snapped.ditherOriginY];
-    qu["uEdgeWeight"]!.value = smoothstep(4.5, 13.0, view.scale);
-    qu["uDepthStep"]!.value = 2.4 / Math.max(2 * reach, 1);
+    qu["uEdgeWeight"]!.value = 0.32 + 0.68 * smoothstep(2.5, 11.0, view.scale);
+    qu["uReach"]!.value = Math.max(reach, 1);
+    qu["uNightGlow"]!.value = nightGlow;
+    qu["uToneSteps"]!.value = 12 - 3 * zoomMix;
+    qu["uHueSteps"]!.value = 24 - 6 * zoomMix;
     this.fsMesh.material = this.quantMat;
     this.renderer.setRenderTarget(this.quantRT);
     this.renderer.render(this.fsScene, this.fsCam);
@@ -263,7 +321,7 @@ export class PixelPostPass {
     bu["uCssSize"]!.value = [view.w, view.h];
     bu["uLowSize"]!.value = [snapped.lowW, snapped.lowH];
     bu["uSnapErr"]!.value = [snapped.errX, snapped.errY];
-    bu["uPixelSize"]!.value = PIXEL_SIZE;
+    bu["uPixelSize"]!.value = snapped.pixelSize;
     this.fsMesh.material = this.blitMat;
     this.renderer.setRenderTarget(null);
     this.renderer.clear(true, true, true);

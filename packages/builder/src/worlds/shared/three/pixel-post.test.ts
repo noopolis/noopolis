@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { AxisView } from "./axis-camera.ts";
-import { PIXEL_SIZE, snapPixelView } from "./pixel-post.ts";
+import { PIXEL_SIZE, PIXEL_SIZE_MID, pixelSizeForScale, snapPixelView } from "./pixel-post.ts";
 
 const baseView = (ox: number, oy: number): AxisView => ({
   right: [1, 0, 0],
@@ -43,4 +43,15 @@ test("snapPixelView locks world coordinates and Bayer phase to the texel grid ac
   const delta = projC - projA;
   assert.equal(delta, Math.round(delta));
   assert.equal(((c.ditherOriginX - a.ditherOriginX) % 4 + 4) % 4, ((Math.round(delta) % 4) + 4) % 4);
+});
+
+test("pixelSizeForScale keeps wide and mid zooms legible at 2px and switches to 3px close up", () => {
+  assert.equal(pixelSizeForScale(4), PIXEL_SIZE_MID);
+  assert.equal(pixelSizeForScale(10), PIXEL_SIZE_MID);
+  assert.equal(pixelSizeForScale(13), PIXEL_SIZE);
+  assert.equal(pixelSizeForScale(24), PIXEL_SIZE);
+  const mid = snapPixelView({ ...baseView(640, 400), scale: 9 });
+  assert.equal(mid.pixelSize, PIXEL_SIZE_MID);
+  const close = snapPixelView({ ...baseView(640, 400), scale: 18 });
+  assert.equal(close.pixelSize, PIXEL_SIZE);
 });

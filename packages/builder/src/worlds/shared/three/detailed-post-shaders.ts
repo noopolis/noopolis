@@ -199,10 +199,15 @@ void main() {
   if (uAO > 0.01) {
     float ao = texture(tAO, vUv).r;
     float lum = dot(raw, vec3(0.299, 0.587, 0.114));
-    lin *= mix(1.0, ao, uAO * (1.0 - smoothstep(0.85, 1.8, lum) * 0.85));
+    float shadowGuard = 0.35 + 0.65 * smoothstep(0.06, 0.26, lum);
+    lin *= mix(1.0, ao, uAO * shadowGuard * (1.0 - smoothstep(0.85, 1.8, lum) * 0.85));
   }
   lin += toLinear(bloom);
-  vec3 mapped = clamp(ACES_OUT * acesFit(ACES_IN * (lin * uExposure / 0.6)), 0.0, 1.0);
+  vec3 exposed = lin * (uExposure / 0.6);
+  vec3 aces = clamp(ACES_OUT * acesFit(ACES_IN * exposed), 0.0, 1.0);
+  // Soft toe preserve keeps dark brick and timber readable instead of crushing near black.
+  vec3 softToe = exposed / (exposed + vec3(0.85));
+  vec3 mapped = mix(softToe, aces, 0.78);
   vec2 q = vUv - 0.5;
   mapped *= 1.0 - uVig * smoothstep(0.32, 0.90, length(q * vec2(1.0, 0.82)));
   vec3 srgb = toSRGB(mapped);

@@ -63,12 +63,12 @@ vec3 interiorWindow(
   vec3 wallBase, vec3 dayGlass, vec3 warm, vec3 N, mat3 frame,
   float seed, float col, float k, float bay, float h, float style,
   float x, float y, float lo, float hi, float hw, float f,
-  bool lit, bool redLit, vec3 tint, float shadowVis, float obs
+  bool lit, bool redLit, bool classical, vec3 tint, float shadowVis, float obs
 ) {
   vec2 q = vec2(x, y - (lo + hi) * 0.5);
   vec2 hf = max(vec2(hw - f, (hi - lo) * 0.5 - f), vec2(0.03));
   vec3 vt = vec3(dot(viewFront, frame[0]), dot(viewFront, frame[1]), max(dot(viewFront, N), 0.15));
-  float recess = style > 6.5 ? 0.025 : 0.095;
+  float recess = classical ? 0.14 : (style > 6.5 ? 0.025 : 0.095);
   vec2 pin = q - (vt.xy / vt.z) * recess;
   if (abs(pin.x) > hf.x || abs(pin.y) > hf.y) {
     // Window jamb / sill / lintel reveal.
@@ -131,24 +131,27 @@ vec3 interiorWindow(
     ? rc * roomTint * litPower
     : rc * (0.04 + 0.12 / (1.0 + 0.8 * max(-hp.z, 0.0))) + vec3(0.01, 0.014, 0.024);
 
-  // Soft curtains along upper residential window edges.
-  if (h3 < 0.44 && !ground && style < 3.5) {
+  // Soft curtains along upper residential window edges (modern facades only).
+  if (!classical && h3 < 0.44 && !ground && style < 3.5) {
     float cur = smoothstep(0.52, 0.62, abs(pin.x) / hf.x + 0.05 * sin(pin.x * 42.0));
     vec3 cc = mix(vec3(0.64, 0.18, 0.14), vec3(0.86, 0.78, 0.62), step(0.22, h3));
     vec3 curLit = (lit || redLit) ? cc * roomTint * 0.72 : cc * (0.08 + 0.18 * (1.0 - nightGlow));
     nightRoom = mix(nightRoom, curLit * (0.85 + 0.15 * sin(pin.x * 42.0)), cur);
   }
 
-  // Daytime room depth + subtle Fresnel sky reflection on glass.
-  vec3 dayRoom = rc * (0.14 + 0.32 / (1.0 + 0.75 * max(-hp.z, 0.0)));
-  float ndv = clamp(dot(N, viewFront), 0.0, 1.0);
-  float fresnel = 0.10 + 0.34 * pow(1.0 - ndv, 3.0);
-  vec3 skyRefl = mix(dayGlass, sunSkyTint * 0.95 + vec3(0.08), 0.55);
-  vec3 dayPane = mix(dayRoom, skyRefl, fresnel);
-  if (sunShadowParams.x >= -0.5 && shadowVis > 0.05) {
-    vec3 H = normalize(viewFront + sunDir);
-    float spec = pow(max(dot(N, H), 0.0), 28.0) * shadowVis * (1.0 - nightGlow);
-    dayPane += sunColor * spec * 0.45;
+  // Daytime room depth + subtle Fresnel sky reflection on glass (classical openings stay unglazed and shadowed).
+  vec3 dayRoom = rc * (classical ? (0.09 + 0.22 / (1.0 + 0.9 * max(-hp.z, 0.0))) : (0.14 + 0.32 / (1.0 + 0.75 * max(-hp.z, 0.0))));
+  vec3 dayPane = dayRoom;
+  if (!classical) {
+    float ndv = clamp(dot(N, viewFront), 0.0, 1.0);
+    float fresnel = 0.10 + 0.34 * pow(1.0 - ndv, 3.0);
+    vec3 skyRefl = mix(dayGlass, sunSkyTint * 0.95 + vec3(0.08), 0.55);
+    dayPane = mix(dayRoom, skyRefl, fresnel);
+    if (sunShadowParams.x >= -0.5 && shadowVis > 0.05) {
+      vec3 H = normalize(viewFront + sunDir);
+      float spec = pow(max(dot(N, H), 0.0), 28.0) * shadowVis * (1.0 - nightGlow);
+      dayPane += sunColor * spec * 0.45;
+    }
   }
 
   vec3 paneCol = mix(dayPane, nightRoom, (lit || redLit) ? nightGlow : nightGlow * 0.65);
