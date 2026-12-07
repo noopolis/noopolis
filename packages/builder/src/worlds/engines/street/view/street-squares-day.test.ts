@@ -1,6 +1,6 @@
-// Through a whole day nobody on Dam Square stands frozen: everyone the session reports staying there, named people
+// Through a whole day nobody on a busy square stands frozen: everyone the session reports staying there, named people
 // and counted crowd alike, moves, turns or visibly gestures within a few sim minutes, unless the pose states a reason
-// to wait. The day comes from the real Amsterdam session, sampled once a sim minute; the people are the ones the street
+// to wait. The day comes from the real session, sampled once a sim minute; the people are the ones the street
 // view draws, at every tick in between.
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
@@ -17,7 +17,11 @@ import { createStreetWalkers } from "./street-walkers.ts";
 const { createSession } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as
   { createSession(input: SessionInput): LiveSession };
 
-const SQUARE = "dam-square";
+// Dam Square in Amsterdam, and Marx-Engels-Forum beside the Fernsehturm in the Alexanderplatz preset.
+const SQUARES = [
+  { ref: "society/amsterdam", square: "dam-square", busy: 60 },
+  { ref: "society/berlin-alexanderplatz", square: "marx-engels-forum", busy: 10 },
+] as const;
 // Ticks are five sim seconds: a person may stand still at most five sim minutes.
 const MAX_STILL_TICKS = 60;
 // What a viewer at street zoom can see: a step, a turn or a gesture.
@@ -26,13 +30,13 @@ const MOVED = 0.25, TURNED = 0.26, GESTURE = 0.3;
 interface Watch { x: number; z: number; heading: number; since: number; seen: number }
 
 describe("people staying on a busy square", () => {
-  it("never stand frozen on Dam Square through a day", () => {
-    const project = validateSociety(registryDocument("society/amsterdam"));
+  it.each(SQUARES)("never stand frozen on $square through a day", ({ ref, square: SQUARE, busy }) => {
+    const project = validateSociety(registryDocument(ref));
     const city = cityMapScene(project, false, false);
     const dam = city.buildings.get(SQUARE);
-    assert.ok(dam?.kind === "park", "Dam Square is an open square in the Amsterdam scene");
+    assert.ok(dam?.kind === "park", `${SQUARE} is an open square in the scene`);
     const input = prepareSession(project).input;
-    assert.ok(input, "Amsterdam compiles");
+    assert.ok(input, `${ref} compiles`);
     const session = createSession(input);
     assert.ok(session.seekCoarse, "the session samples a day coarsely");
 
@@ -44,7 +48,7 @@ describe("people staying on a busy square", () => {
     }, 12);
     assert.ok(minutes.length > 1000, `a day of minute samples (${minutes.length})`);
     const busiest = Math.max(...minutes.map(m => m.crowd + m.named.length));
-    assert.ok(busiest >= 10, `Dam Square gets busy (${busiest} at most)`);
+    assert.ok(busiest >= busy, `${SQUARE} gets busy (${busiest} at most)`);
 
     const scale = city.residentScale ?? 1, at = dam.stay ?? dam.entrance;
     const pivot: [number, number, number] = [dam.x, at[1] ?? 0.33, dam.z];
@@ -86,7 +90,7 @@ describe("people staying on a busy square", () => {
         for (const id of watch.keys()) if (!present.has(id)) watch.delete(id);
       }
     }
-    assert.ok(drawn > 10_000, `the square was drawn busy through the day (${drawn} people-ticks)`);
+    assert.ok(drawn > busy * 1000, `the square was drawn busy through the day (${drawn} people-ticks)`);
     const worst = [...frozen].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, ticks]) => `${id} ${ticks} ticks`);
     assert.equal(frozen.size, 0, `people stood frozen for over five sim minutes: ${frozen.size} (${worst.join(", ")})`);
   }, 600_000);
