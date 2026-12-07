@@ -178,7 +178,12 @@ describe("Alexanderplatz, Berlin cropped preset", () => {
     for (const mode of ["train", "subway", "tram", "bus"]) {
       assert.ok(transit.lines.some((l) => l.mode === mode), `runs ${mode}`);
     }
+    for (const uLine of ["u2", "u5", "u8"]) {
+      assert.ok(transit.lines.some((l) => l.id === uLine), `runs underground line ${uLine}`);
+    }
     assert.ok(transit.lines.some((l) => l.stops.some((s) => s.edge)), "clipped lines carry edge entry/exit portals");
+    const uAlex = transit.stations?.find((s) => s.id === "alexanderplatz");
+    assert.ok(uAlex && uAlex.entrances.length >= 4, "U Alexanderplatz underground station and street entrances included");
 
     const files = compileProject(project, liveSessionFiles);
     const rawSession = Object.entries(files).find(([name]) => name.endsWith("live-session.json"))?.[1];
