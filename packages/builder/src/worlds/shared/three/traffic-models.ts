@@ -27,11 +27,7 @@ import {
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
 export type TrafficMode = "walk" | "drive" | "van" | "taxi" | "signal" | "cycle" | "bus" | "rail" | "train" | "tram" | "subway" | "ferry" | "horse" | "cart" | "boat";
 // A walker is a robot; every other body is a vehicle model a skin or transit line may choose.
-<<<<<<< HEAD
-export type DrawnModel = VehicleModel | "sbahn-br481" | "at-minibus" | "ratp-bus" | "ratp-metro" | TokyoTrainModel | "van" | "taxi" | "signal-green" | "signal-amber" | "signal-red" | "robot";
-=======
-export type DrawnModel = VehicleModel | "sbahn-br481" | "metro-small" | "metro-large" | "at-minibus" | "ratp-bus" | "ratp-metro" | TokyoTrainModel | "robot";
->>>>>>> 4a4e1090 (feat(transit): align underground trains to station depths and add small/large metro models)
+export type DrawnModel = VehicleModel | "sbahn-br481" | "metro-small" | "metro-large" | "at-minibus" | "ratp-bus" | "ratp-metro" | TokyoTrainModel | "van" | "taxi" | "signal-green" | "signal-amber" | "signal-red" | "robot";
 // The vehicle model each transport kind is drawn as, from the skin's dressing.
 export type VehicleModels = Readonly<Partial<Record<TransportKindId, VehicleModel>>>;
 // What one traffic body is drawn from: the mode it serves, the model it is drawn as and the finish.
@@ -268,15 +264,9 @@ const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> =
   bus, tram: railcar, train: railcar, bicycle: cycle, robot, cart, boat: (m) => { boat(m, false); }, sailboat: (m) => { boat(m, true); }, carriage,
   "at-bus": (m) => { atBus(m); }, "at-minibus": (m) => { atMinibus(m); }, "sirio-tram": (m) => { sirioTram(m); },
   "ox-wagon": (m, { mode }) => { oxWagon(m, mode === "train" || mode === "rail"); },
-<<<<<<< HEAD
   "double-decker-bus": (m) => { doubleDeckerBus(m); }, "yellow-tram": (m) => { yellowTram(m); },
-  "sbahn-br481": (m) => { sbahnCar(m); }, "ratp-bus": (m) => { ratpBus(m); }, "ratp-metro": (m) => { ratpMetro(m); },
-=======
-  "double-decker-bus": (m) => { doubleDeckerBus(m); },
-  "yellow-tram": (m) => { yellowTram(m); },
   "sbahn-br481": (m) => { sbahnCar(m); }, "metro-small": (m) => { smallProfileMetro(m); }, "metro-large": (m) => { largeProfileMetro(m); },
   "ratp-bus": (m) => { ratpBus(m); }, "ratp-metro": (m) => { ratpMetro(m); },
->>>>>>> 4a4e1090 (feat(transit): align underground trains to station depths and add small/large metro models)
   "jr-e235": (m) => { jrCommuterCar(m, "jr-e235"); }, "jr-e233": (m) => { jrCommuterCar(m, "jr-e233"); },
   "jr-e233-kt": (m) => { jrCommuterCar(m, "jr-e233-kt"); }, "jr-e231-sobu": (m) => { jrCommuterCar(m, "jr-e231-sobu"); },
   horse(m: MeshSink, style: Style): void { horse(m, 0); if (!style.bare) robot(m, style, -.10, .93, true); } };

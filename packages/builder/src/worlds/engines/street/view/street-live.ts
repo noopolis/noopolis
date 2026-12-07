@@ -37,11 +37,8 @@ import { crowdPlaces } from "./street-crowd-places.ts";
 import { sceneryTraffic } from "./street-scenery-trains.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 import { appendLiftCabs, insideOf, isCar, isVehicle, streetSunContext, syncAbsentSeats, waitingAgent, type ServiceBody } from "./street-live-helpers.ts";
-<<<<<<< HEAD
 import { createIdlePreparer } from "./street-idle-prepare.ts";
-=======
 import { isVisibleUndergroundVehicle, undergroundStationRiders } from "./street-underground-riders.ts";
->>>>>>> de8aa4a1 (feat(street): integrate underground station cutaway, stencil ground cut, live trains and tests)
 
 // What follows an agent or a vehicle: its pose, or an anchor when the live frame has not placed it.
 export type TrackedPose = StreetPose | TrafficPose | Anchor;
