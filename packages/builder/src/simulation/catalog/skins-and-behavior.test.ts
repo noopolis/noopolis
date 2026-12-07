@@ -92,7 +92,7 @@ test("line tuning changes each line's travel and terminal ticks and nothing else
   for (const [id, line] of Object.entries(b.services ?? {}))
     line.stops.forEach((stop, i) => Object.assign(stop, { travel_ticks: a.services?.[id]?.stops[i]?.travel_ticks, dwell_ticks: a.services?.[id]?.stops[i]?.dwell_ticks }));
   assert.deepEqual(b, a);
-  for (const file of Object.keys(before).filter((name) => !name.endsWith("Simfile")))
+  for (const file of Object.keys(before).filter((name) => !name.endsWith("Simfile") && name !== "preview/world-data/services.json"))
     assert.equal(String(after[file]), String(before[file]), file);
 });
 

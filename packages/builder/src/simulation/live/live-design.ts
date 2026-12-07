@@ -1,4 +1,4 @@
-import { civicDecisions, installCivicVariables, projectBehavior, readPublicTransport, tripSites, simfileAgentIds, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock,
+import { civicDecisions, installCivicVariables, parseProjectWorld, projectBehavior, readPublicTransport, tripSites, simfileAgentIds, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock,
   installRoadChanges, navigationCorridorClasses, prefixSidecarFiles, resolvedCorridorTable, roadSections, streetWorldPackage, upgradeSimfileSource } from "@noopolis/model";
 import type { ProjectFiles, PublicTransport, Society } from "@noopolis/model";
 import { parse } from "yaml";
@@ -54,7 +54,9 @@ function weighDecisions(decisions: LiveDecision[], chance: number): void {
 export function liveSessionFiles(project: Society, projectFiles: Readonly<ProjectFiles>): Record<string, string> {
   const authoredSimfile = typeof projectFiles.Simfile === "string" ? upgradeSimfileSource(projectFiles.Simfile) : undefined;
   const source = authoredSimfile || simulationSource(project);
-  const world = parse(source) as LiveWorld;
+  const world = (authoredSimfile
+    ? parseProjectWorld({ ...projectFiles, Simfile: authoredSimfile }, "Simfile").world
+    : parse(source)) as LiveWorld;
   const worldOnly = !project.people.length;
   const authored = Boolean(world.places || world.presence || world.routes);
   const path = worldOnly || (authored && authoredSimfile) ? "Simfile" : "preview/Simfile";
