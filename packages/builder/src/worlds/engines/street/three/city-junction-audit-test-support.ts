@@ -15,6 +15,7 @@ import { LAYERS, Layer, groundPalette } from "./city-ground-layers.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { coverLookup, drawGroundWays, drawJunctions, junctionsOf, type Arm } from "./city-ground-ways.ts";
 import { GroundWidths } from "./city-ground-widths.ts";
+import { bridgeAndTrackCounts } from "./city-junction-audit-bridges-test-support.ts";
 import { kerbKinks } from "./city-junction-audit-kerbs-test-support.ts";
 import { tramKinks } from "./city-junction-audit-trams-test-support.ts";
 import { filletArc, insideRing, junctionCores, type JunctionCore, type JunctionCores } from "./city-junction-cores.ts";
@@ -41,6 +42,9 @@ export interface JunctionAudit {
     kerbKinks: number;
     tramKinks: number;
     tramSwitchKinks: number;
+    parapetsInDecks: number;
+    bridgeRimsOpen: number;
+    linesOnTracks: number;
   };
   // A few places of each kind, for looking at.
   readonly examples: Record<string, Point2[]>;
@@ -164,7 +168,7 @@ export function auditCityJunctions(city: string): JunctionAudit {
   const counts = {
     roadGaps: 0, kerbReturnBreaks: 0, kerbFacesAcrossCorner: 0, kerbReturnFaceGaps: 0, markingsInJunction: 0, cycleLanesInJunction: 0,
     crosswalksInJunction: 0, crosswalksOffRoad: 0, crosswalksSkewed: 0, crosswalksMissing: 0, stopLinesInJunction: 0, stopLinesOffRoad: 0,
-    kerbKinks: 0, tramKinks: 0, tramSwitchKinks: 0,
+    kerbKinks: 0, tramKinks: 0, tramSwitchKinks: 0, parapetsInDecks: 0, bridgeRimsOpen: 0, linesOnTracks: 0,
   };
   const examples: Record<string, Point2[]> = {};
   const note = (kind: keyof typeof counts, at: Point2): void => {
@@ -178,6 +182,10 @@ export function auditCityJunctions(city: string): JunctionAudit {
   const trams = tramKinks(map, 10);
   for (const p of trams.kinks) note("tramKinks", p);
   for (const p of trams.switches) note("tramSwitchKinks", p);
+  const bridges = bridgeAndTrackCounts(map, markings);
+  for (const p of bridges.parapetsInDecks) note("parapetsInDecks", p);
+  for (const p of bridges.bridgeRimsOpen) note("bridgeRimsOpen", p);
+  for (const p of bridges.linesOnTracks) note("linesOnTracks", p);
 
   const raised = !!palette.raisedSidewalks, kerbW = raised ? KERB_WIDTH * 1.85 : KERB_WIDTH;
   let corners = 0;
