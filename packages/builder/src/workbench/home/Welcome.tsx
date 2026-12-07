@@ -8,6 +8,7 @@ import { count } from "../../ui/index.ts";
 import { Action, Icon } from "../../ui/components.ts";
 import { blueprints, skins } from "../../worlds/contract/index.ts";
 import { SkinPreview, type ViewState } from "../shared/index.ts";
+import { OpenFolder } from "./OpenFolder.tsx";
 import { StarterOption } from "./StarterOption.tsx";
 
 // Creates a blank project: its name, kind and world (a world preset, which sets layout and skin, or a skin alone).
@@ -214,24 +215,28 @@ function StarterPresets({ data, type }: { data: LibraryWorkspace; type: ProjectK
 
 export function Welcome({ data, ui, onCreate }: { data: LibraryWorkspace; ui: ViewState; onCreate: CreateProject }): React.JSX.Element {
   const type = isProjectKind(ui.start) ? ui.start : null;
-  const choosing = type || ui.start === "presets";
+  const openingFolder = ui.start === "folder";
+  const choosing = type || ui.start === "presets" || openingFolder;
   const starterType = isProjectKind(ui.starterType) ? ui.starterType : "society";
+  const starterTitle = type ? "New " + type : openingFolder ? "Open a folder" : "Choose a preset";
   return (
     <section className="viewport welcome-canvas" aria-label="Welcome canvas">
       <div id="starter-content" className={"welcome-center" + (choosing ? " choosing" : "")}>
         {choosing ? (
           <section
-            className={"starter-card" + (type ? "" : " preset-chooser")}
+            className={"starter-card" + (type || openingFolder ? "" : " preset-chooser")}
             aria-labelledby="starter-title"
           >
             <header>
               <h1 id="starter-title" tabIndex={-1}>
-                {type ? "New " + type : "Choose a preset"}
+                {starterTitle}
               </h1>
               <Action action="starter" id="welcome" label="Close chooser" icon="x" only />
             </header>
             {type ? (
               <BlankForm key={type} kind={type} onCreate={onCreate} />
+            ) : openingFolder ? (
+              <OpenFolder ui={ui} />
             ) : (
               <StarterPresets data={data} type={starterType} />
             )}
