@@ -2,8 +2,10 @@
 // the session input the builder prepares, and the frames the scene draws.
 import type { CompiledCrowdGroup, WeatherReading, ResolvedCorridorTable, RoadChange, TransitLineSpec } from "@noopolis/model";
 import type {
-  LiveAgentSentiment, LiveAgentVitals, LiveEconomySummary, SessionTransitHubMeta, SessionTransitLineMeta,
+  FlowSample, LinkLoadSample, LiveAgentSentiment, LiveAgentVitals, LiveCrowdSample, LiveEconomySummary,
+  LiveFidelity, LiveSeekState, SessionTransitHubMeta, SessionTransitLineMeta,
 } from "../../worlds/contract/index.ts";
+export type { FlowSample, LinkLoadSample, LiveFidelity, LiveSeekState };
 
 // x, y, z and heading.
 export type Pose = number[];
@@ -77,17 +79,16 @@ export interface FrameVehicle extends Journey {
   lap?: number | undefined;
 }
 
-export interface CrowdSample {
-  at: Record<string, number>;
-  travelling: number;
-  groups?: number | undefined;
-}
+export type CrowdSample = LiveCrowdSample;
 
 export interface LiveFrame {
   tick: number;
   loop: number;
   agents: FrameAgent[];
   crowd?: CrowdSample | undefined;
+  flows?: FlowSample | undefined;
+  fidelity?: LiveFidelity | undefined;
+  seeking?: LiveSeekState | undefined;
   weather?: LiveWeather | undefined;
   physicalWalk?: true;
   roadSections?: string[];
@@ -132,9 +133,11 @@ export interface SimBody extends FrameVehicle { size?: number[] }
 export interface SimSample {
   tick: number;
   sim_time: number;
+  fidelity?: LiveFidelity;
   variables: Record<string, number>;
   occupancy: Record<string, string[]>;
   crowd?: CrowdSample;
+  flows?: FlowSample;
   transit: SimTrip[];
   bodies?: SimBody[];
   closedSections?: string[];
@@ -161,11 +164,21 @@ export interface SimEvent {
   payload: EventPayload;
 }
 
+export interface BrowserWorldSeekResult {
+  tick: number;
+  stepped: number;
+  fidelity: LiveFidelity;
+  currentFidelity: LiveFidelity;
+  sample: SimSample;
+  samples?: SimSample[];
+  events: SimEvent[];
+}
 export interface BrowserWorld {
   readonly tick: number;
   readonly done: boolean;
   readonly warnings: string[];
   step(actions: unknown[]): { sample: SimSample; events: SimEvent[]; actResults: unknown[] };
+  seek?(targetTick: number, options?: { fidelity?: LiveFidelity; handoff?: boolean; sampleEvery?: number; onSample?: (sample: SimSample) => void }): BrowserWorldSeekResult;
   finish(): SimEvent[];
   scheduleNavigation(changes: RoadChange[]): string[];
 }

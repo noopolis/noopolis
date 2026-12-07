@@ -35,6 +35,7 @@ export { worldPreview, type PreviewPose, type PreviewShape, type PreviewTone, ty
 export { behaviors } from "./behaviors.ts";
 export { populations } from "./populations.ts";
 export { blueprints, layouts } from "./layouts.ts";
+export * from "./live-flows.ts";
 export * from "./live-frame.ts";
 export * from "./live-sentiment.ts";
 export { finishSteps, inOneStep, type Steps, type WorkSteps } from "./steps.ts";

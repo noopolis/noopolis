@@ -3,7 +3,7 @@ import type { RoadChange } from "@noopolis/model";
 import { parse } from "yaml";
 import { trackPrivateVehicles, vehicleDeclarations } from "./live-fleet.ts";
 import type { FleetWorld } from "./live-fleet.ts";
-import type { BrowserEngines, BrowserOrganization, EventPayload, FootObservation, FrameAgent, FrameVehicle, LiveFrame, LiveWeather,
+import type { BrowserEngines, BrowserOrganization, EventPayload, FootObservation, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveWeather,
   SessionInput, SimEvent, SimSample, SimTrip } from "./live-types.ts";
 
 function footObservation({ at, footPlacement, awaitingEntry, awaitingPlace, trail, trailTimes, navigation, footStage, footProgress, footSegments }: EventPayload | SimTrip): FootObservation | undefined {
@@ -29,6 +29,8 @@ export interface LiveStep {
 }
 export interface LiveSession {
   step(loop?: number): LiveStep;
+  seekCoarse?(targetTick: number, loop?: number, onSample?: (step: LiveStep) => void, sampleEvery?: number): LiveStep;
+  readonly supportsCoarseSeek: boolean;
   warnings: string[];
   organization: BrowserOrganization | null;
   readonly tick: number;
@@ -56,11 +58,14 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
   const plan = input.privateVehicles === undefined ? vehicleDeclarations(parse(source) as FleetWorld) : input.privateVehicles;
   const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking);
   let observed: Record<string, number | undefined> = {};
-  function step(loop = 0): LiveStep {
-    const { actions, messages } = organization?.step(world.tick, observed) || { actions: [], messages: [] };
-    const { sample, events, actResults } = world.step(actions);
-    observed = Object.fromEntries(input.publicVariables.map(key => [key, sample.variables[key]]));
-    if (world.done) events.push(...world.finish());
+  function buildStep(
+    sample: SimSample,
+    events: SimEvent[],
+    actions: unknown[],
+    messages: unknown[],
+    actResults: unknown[],
+    loop: number,
+  ): LiveStep {
     const agents: FrameAgent[] = [];
     const departing = new Set(events.filter(event => event.kind === "presence.left").map(event => event.actor));
     const arrivals = new Map<string | undefined, EventPayload>(), transfers = new Map<string | undefined, EventPayload>();
@@ -126,16 +131,41 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
           ...sample.crowd,
           groups: activeGroups.size + Math.round(Math.max(0, sample.crowd.travelling - recordedCohortMoving) * crowdGroupRate),
         }
-        : sample.crowd)
+        : { ...sample.crowd })
       : undefined;
-    const frame: LiveFrame = { tick: sample.tick, loop, agents, ...(crowd && { crowd }), weather: frameWeather(sample.variables),
+    const frame: LiveFrame = { tick: sample.tick, loop, agents, ...(crowd && { crowd }),
+      ...(sample.flows && { flows: sample.flows }), ...(sample.fidelity && { fidelity: sample.fidelity }),
+      weather: frameWeather(sample.variables),
       ...(input.physicalWalk && { physicalWalk: true }),
       ...(input.roadSections?.length && { roadSections: input.roadSections, closedRoads: sample.closedSections ?? [] }),
       ...(daylight && { daylight, simTime: sample.sim_time }),
       ...(vehicles.length ? { vehicles } : {}), ...(trafficDistance !== undefined && Number.isFinite(trafficDistance) ? { trafficDistance } : {}) };
     return { frame, sample, events, actions, messages, actResults, done: world.done };
   }
-  return { step, warnings: [...settings.warnings, ...world.warnings], organization,
+  function step(loop = 0): LiveStep {
+    const { actions, messages } = organization?.step(world.tick, observed) || { actions: [], messages: [] };
+    const { sample, events, actResults } = world.step(actions);
+    observed = Object.fromEntries(input.publicVariables.map(key => [key, sample.variables[key]]));
+    if (world.done) events.push(...world.finish());
+    return buildStep(sample, events, actions, messages, actResults, loop);
+  }
+  const supportsCoarseSeek = typeof world.seek === "function";
+  const seekCoarse = supportsCoarseSeek
+    ? (targetTick: number, loop = 0, onSample?: (step: LiveStep) => void, sampleEvery?: number): LiveStep => {
+      const clamped = Math.min(settings.ticks, Math.max(world.tick, Math.floor(targetTick)));
+      const res = world.seek!(clamped, {
+        fidelity: "coarse",
+        handoff: true,
+        ...(sampleEvery ? { sampleEvery } : {}),
+        ...(onSample ? { onSample: (mid) => onSample(buildStep(mid, [], [], [], [], loop)) } : {}),
+      });
+      observed = Object.fromEntries(input.publicVariables.map(key => [key, res.sample.variables[key]]));
+      if (world.done) res.events.push(...world.finish());
+      return buildStep(res.sample, res.events, [], [], [], loop);
+    }
+    : undefined;
+  return { step, ...(seekCoarse ? { seekCoarse } : {}), supportsCoarseSeek,
+    warnings: [...settings.warnings, ...world.warnings], organization,
     get tick() { return world.tick; }, get done() { return world.done; },
     scheduleNavigation: changes => world.scheduleNavigation(changes) };
 }
@@ -155,7 +185,8 @@ export type WorkerCommand =
   | { type: "record"; input: SessionInput; roadChanges?: RoadChange[] }
   | { type: "open"; input: SessionInput }
   | { type: "road"; id: string; closed: boolean }
-  | { type: "seek"; tick: number; restart?: boolean }
+  | { type: "seek"; tick: number; restart?: boolean; fidelity?: LiveFidelity; targetMinute?: number }
+  | { type: "cancel-seek" }
   | { type: "restart" | "loop" | "step" };
 export interface WorkerPort {
   onmessage: ((event: { data: WorkerCommand }) => void) | null;
@@ -166,7 +197,7 @@ export interface WorkerPort {
 export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): void {
   port.__noopolisSeek = true;
   let session: LiveSession | undefined, input: SessionInput | undefined, nextPass: LiveSession | null = null, loop = 0, edits: RoadChange[] = [];
-  let seekId = 0;
+  let seekId = 0, lastSeekResult: LiveStep | null = null;
   function fresh(source: SessionInput | undefined, changes: RoadChange[]): LiveSession {
     if (!source) throw Error("Open a live simulation first.");
     const take = openLiveSession(source, engines);
@@ -205,6 +236,16 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
         edits = mergeRoadChanges(edits, [change]);
         port.postMessage({ type: "road-changed", change, closedRoads, nextPass: target !== live });
         return;
+      } else if (data.type === "cancel-seek") {
+        seekId++;
+        const live = current();
+        const settled = lastSeekResult ?? live.step(loop);
+        lastSeekResult = null;
+        const { frame, sample, events, messages, actResults, done } = settled;
+        port.postMessage({ type: "frame", frame: { ...frame, fidelity: "full" }, simTime: sample.sim_time,
+          localMinute: frame.daylight?.minute ?? sample.variables.local_minute,
+          events: events.filter((event) => event.kind !== "clock.sync"), messages, actResults, done, warnings: live.warnings, sought: true });
+        return;
       } else if (data.type === "seek") {
         const mySeek = ++seekId;
         const target = Math.max(0, Math.floor(data.tick));
@@ -214,27 +255,47 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
           loop = 0;
         }
         const live = current();
+        const startTick = live.tick;
+        const seekFidelity: LiveFidelity = data.fidelity ?? "coarse";
         const postFrame = (res: LiveStep): void => {
+          lastSeekResult = null;
           const { frame, sample, events, messages, actResults, done } = res;
           port.postMessage({ type: "frame", frame, simTime: sample.sim_time, localMinute: frame.daylight?.minute ?? sample.variables.local_minute, events: events.filter((event) => event.kind !== "clock.sync"),
             messages, actResults, done, warnings: live.warnings, sought: true });
         };
+        const span = Math.max(1, target - startTick);
+        let fromMinute: number | undefined;
         const runChunk = (): void => {
           if (mySeek !== seekId) return;
           try {
             const sliceEnd = Date.now() + 60;
-            let result = live.step(loop);
-            while (result.frame.tick < target && !result.done && Date.now() < sliceEnd) {
+            let result: LiveStep;
+            if (live.seekCoarse && seekFidelity === "coarse") {
+              const stepSpan = Math.min(target + 1, live.tick + Math.max(24, Math.ceil(span / 8)));
+              result = live.seekCoarse(stepSpan, loop, undefined, Math.max(1, Math.floor((stepSpan - live.tick) / 2)));
+            } else {
               result = live.step(loop);
+              while (result.frame.tick < target && !result.done && Date.now() < sliceEnd) {
+                result = live.step(loop);
+              }
             }
+            lastSeekResult = result;
+            const localMinute = result.frame.daylight?.minute ?? result.sample.variables.local_minute;
+            fromMinute ??= localMinute;
             if (result.frame.tick >= target || result.done) {
               postFrame(result);
             } else {
-              const localMinute = result.frame.daylight?.minute ?? result.sample.variables.local_minute;
-              port.postMessage({ type: "seek-progress", tick: result.frame.tick, targetTick: target, localMinute });
+              const progress = Math.max(0, Math.min(1, (result.frame.tick - startTick) / span));
+              const seeking = { fromTick: startTick, toTick: target, currentTick: result.frame.tick, progress,
+                ...(fromMinute !== undefined ? { fromMinute } : {}),
+                ...(data.targetMinute !== undefined ? { toMinute: data.targetMinute } : {}) };
+              port.postMessage({ type: "seek-progress", tick: result.frame.tick, targetTick: target, localMinute,
+                frame: { ...result.frame, fidelity: seekFidelity, seeking },
+                events: result.events.filter((event) => event.kind !== "clock.sync") });
               setTimeout(runChunk, 0);
             }
           } catch (error) {
+            lastSeekResult = null;
             port.postMessage({ type: "error", message: error instanceof Error ? error.message : String(error) });
           }
         };

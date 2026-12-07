@@ -1,0 +1,127 @@
+// Flow, per-link load, temporal fidelity, and coarse-jump progress normalization for live frames.
+
+export type LiveFidelity = "full" | "coarse" | "summary";
+
+export interface LinkLoadSample {
+  link: string;
+  corridor: string;
+  from: number;
+  to: number;
+  load: number;
+  capacity: number;
+  byProfile: Record<string, number>;
+}
+
+export interface FlowSample {
+  byProfile: Record<string, number>;
+  byCorridor: Record<string, number>;
+  byLink?: Record<string, LinkLoadSample> | undefined;
+}
+
+export interface LiveSeekState {
+  fromTick: number;
+  toTick: number;
+  currentTick: number;
+  progress: number;
+  fromMinute?: number | undefined;
+  toMinute?: number | undefined;
+}
+
+export interface LiveCrowdSample {
+  at: Record<string, number>;
+  travelling: number;
+  groups?: number | undefined;
+  byCohort?: Record<string, number> | undefined;
+  byProfile?: Record<string, number> | undefined;
+  byCorridor?: Record<string, number> | undefined;
+}
+
+const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const text = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
+
+export function normalizeCountsMap(raw: unknown): Record<string, number> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, number> = {};
+  let any = false;
+  for (const [key, value] of Object.entries(raw)) {
+    if (!num(value) || value < 0) continue;
+    out[key] = value;
+    any = true;
+  }
+  return any ? out : undefined;
+}
+
+export function normalizeLinkLoads(raw: unknown): Record<string, LinkLoadSample> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, LinkLoadSample> = {};
+  let any = false;
+  for (const [key, value] of Object.entries(raw)) {
+    if (!value || typeof value !== "object") continue;
+    const rec = value as Readonly<Record<string, unknown>>;
+    const corridor = text(rec["corridor"]);
+    const link = text(rec["link"]) ?? key;
+    if (!corridor || !num(rec["from"]) || !num(rec["to"]) || !num(rec["load"]) || !num(rec["capacity"])) continue;
+    out[key] = {
+      link,
+      corridor,
+      from: rec["from"],
+      to: rec["to"],
+      load: Math.max(0, rec["load"]),
+      capacity: Math.max(1, rec["capacity"]),
+      byProfile: normalizeCountsMap(rec["byProfile"]) ?? {},
+    };
+    any = true;
+  }
+  return any ? out : undefined;
+}
+
+const normalizedFlowsCache = new WeakMap<object, FlowSample | undefined>();
+
+export function normalizeFlows(raw: unknown): FlowSample | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  if (normalizedFlowsCache.has(raw)) return normalizedFlowsCache.get(raw);
+  const rec = raw as Readonly<Record<string, unknown>>;
+  const byProfile = normalizeCountsMap(rec["byProfile"]) ?? {};
+  const byCorridor = normalizeCountsMap(rec["byCorridor"]) ?? {};
+  const byLink = normalizeLinkLoads(rec["byLink"]);
+  const hasAny = Object.keys(byProfile).length > 0 || Object.keys(byCorridor).length > 0 || byLink !== undefined;
+  const result: FlowSample | undefined = hasAny ? { byProfile, byCorridor, ...(byLink ? { byLink } : {}) } : undefined;
+  normalizedFlowsCache.set(raw, result);
+  return result;
+}
+
+export function normalizeFidelity(raw: unknown): LiveFidelity | undefined {
+  return raw === "full" || raw === "coarse" || raw === "summary" ? raw : undefined;
+}
+
+export function normalizeCrowdSample(raw: unknown): LiveCrowdSample | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const rec = raw as Readonly<Record<string, unknown>>;
+  const atRaw = rec["at"];
+  if (!num(rec["travelling"]) || !atRaw || typeof atRaw !== "object" || Array.isArray(atRaw)) return undefined;
+  const byCohort = normalizeCountsMap(rec["byCohort"]);
+  const byProfile = normalizeCountsMap(rec["byProfile"]);
+  const byCorridor = normalizeCountsMap(rec["byCorridor"]);
+  return {
+    at: Object.fromEntries(Object.entries(atRaw).filter((entry): entry is [string, number] => num(entry[1]))),
+    travelling: rec["travelling"],
+    ...(num(rec["groups"]) ? { groups: Math.max(0, Math.round(rec["groups"])) } : {}),
+    ...(byCohort ? { byCohort } : {}),
+    ...(byProfile ? { byProfile } : {}),
+    ...(byCorridor ? { byCorridor } : {}),
+  };
+}
+
+export function normalizeSeekState(raw: unknown): LiveSeekState | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const rec = raw as Readonly<Record<string, unknown>>;
+  if (!num(rec["fromTick"]) || !num(rec["toTick"]) || !num(rec["currentTick"]) || !num(rec["progress"])) return undefined;
+  return {
+    fromTick: rec["fromTick"],
+    toTick: rec["toTick"],
+    currentTick: rec["currentTick"],
+    progress: Math.max(0, Math.min(1, rec["progress"])),
+    ...(num(rec["fromMinute"]) ? { fromMinute: rec["fromMinute"] } : {}),
+    ...(num(rec["toMinute"]) ? { toMinute: rec["toMinute"] } : {}),
+  };
+}
