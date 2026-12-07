@@ -19,6 +19,7 @@ export interface FrameReply {
   actResults: ActResult[];
   done: boolean;
   warnings: string[];
+  supportsCoarseSeek?: boolean;
   sought?: boolean;
 }
 // Everything the worker posts back: frames, road edits, recording chunks and failures.
