@@ -31,7 +31,7 @@ describe("real-city road junctions, merges and vehicle paths", () => {
       expect(audit.surface.unfilletedInnerCorners, `${id} unfilletedInnerCorners`).toBeLessThanOrEqual(150);
       expect(audit.surface.outerMitreSpikes, `${id} outerMitreSpikes`).toBeLessThanOrEqual(5);
       expect(audit.surface.untaperedWidthSteps, `${id} untaperedWidthSteps`).toBeLessThanOrEqual(12);
-      expect(audit.surface.protrudingOverlaps, `${id} protrudingOverlaps`).toBeLessThanOrEqual(10);
+      expect(audit.surface.protrudingOverlaps, `${id} protrudingOverlaps`).toBe(0);
 
       // (b) Vehicle path smoothness, lane keeping and kerb clearance.
       expect(audit.vehicles.headingJumps, `${id} headingJumps`).toBeLessThanOrEqual(30);

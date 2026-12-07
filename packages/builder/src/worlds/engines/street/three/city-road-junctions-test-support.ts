@@ -118,6 +118,24 @@ interface AuditArm {
   readonly segLen: number;
   readonly name: string;
   readonly way: MapWay;
+  /** The way's direction a few units out (where the probe past a through street's kerb stands). */
+  readonly onward: number;
+}
+
+// How far out an arm's onward direction is read: past the widest kerb a probe stands beyond.
+const ONWARD = 3;
+
+// The direction from a way's point `i` to where it has run ONWARD units along, stepping by `step`.
+function onwardAngle(pts: readonly Point2[], i: number, step: 1 | -1): number {
+  const at = pts[i]!;
+  let left = ONWARD, p = at;
+  for (let k = i + step; k >= 0 && k < pts.length; k += step) {
+    const q = pts[k]!, d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (d >= left) { p = [p[0] + ((q[0] - p[0]) * left) / d, p[1] + ((q[1] - p[1]) * left) / d]; break; }
+    left -= d;
+    p = q;
+  }
+  return Math.atan2(p[1] - at[1], p[0] - at[0]);
 }
 
 interface AuditNode {
@@ -139,14 +157,15 @@ function collectDrivableNodes(map: CityMap): AuditNode[] {
       let node = nodes.get(key);
       if (!node) nodes.set(key, (node = { key, at, ways: new Set(), arms: [] }));
       node.ways.add(way);
-      for (const to of [pts[i + 1], pts[i - 1]]) {
+      for (const step of [1, -1] as const) {
+        const to = pts[i + step];
         if (!to) continue;
         const dx = to[0] - at[0], dz = to[1] - at[1], segLen = Math.hypot(dx, dz);
         if (segLen < 1e-4) continue;
         node.arms.push({
           heading: [dx / segLen, dz / segLen], angle: Math.atan2(dz, dx),
           half: profile.half, lanes: profile.lanes, oneway: profile.oneway,
-          segLen, name: way.name ?? way.kind, way,
+          segLen, name: way.name ?? way.kind, way, onward: onwardAngle(pts, i, step),
         });
       }
     }
@@ -258,7 +277,7 @@ export function auditCityRoads(cityId: string): CityRoadAudit {
   const { kerbRadiusU } = cityRoadNorms(cityId);
 
   const detail = new DetailIndex(map);
-  const palette = groundPalette(cityId);
+  const palette = groundPalette(cityId), deckOffRoad: GroundPalette = { ...palette, deck: { ...palette.deck, color: OFF_ROAD } };
   const coverAt = coverLookup(map.cover);
   const sink = new GroundSink(LAYERS, 1 << 18);
   const junctions = junctionsOf(map.ways, palette, cityId, coverAt);
@@ -359,14 +378,17 @@ export function auditCityRoads(cityId: string): CityRoadAudit {
         }
       }
 
-      // 3. Protruding butt-end overlap past far kerb of through-street (verified locally on node's ways).
-      if (arms.length >= 3 && Math.abs(gap - Math.PI) < 0.25) {
-        const thruHalf = Math.max(a.half, b.half);
+      // 3. Protruding butt-end overlap past far kerb of through-street (verified locally on node's ways). A through
+      // street runs straight on a few units out too (not one that turns away just past the node), as wide as the
+      // widest arm along it, and its bridge deck is not road.
+      const onwardGap = ((b.onward - a.onward) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+      if (arms.length >= 3 && Math.abs(gap - Math.PI) < 0.25 && Math.abs(onwardGap - Math.PI) < 0.25) {
+        const thruHalf = Math.max(...arms.filter((o) => Math.abs(Math.sin(o.angle - a.angle)) < 0.25).map((o) => o.half));
         for (const sign of [1, -1]) {
           const nx = -a.heading[1] * sign, nz = a.heading[0] * sign;
           if (arms.some((o) => o !== a && o !== b && (o.heading[0] * nx + o.heading[1] * nz) > 0.15)) continue;
           const cx = at[0] + nx * (thruHalf + 0.24), cz = at[1] + nz * (thruHalf + 0.24);
-          if (roadGrid.contains(cx, cz) && localNodeContains(node, junc, detail, coverAt, palette, map, cx, cz)) {
+          if (roadGrid.contains(cx, cz) && localNodeContains(node, junc, detail, coverAt, deckOffRoad, map, cx, cz)) {
             protrudingOverlaps++;
             recordSpot(at, label, 5, "protruding-butt-overlap", true);
           }
