@@ -2,7 +2,7 @@
 // Pure layout geometry (no three.js, no DOM).
 import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import type { CityMap, MapBox, MapBuilding, MapRings } from "./city-map-data.ts";
-import { WAY_TUNNEL } from "./city-map-format.ts";
+import { WAY_BRIDGE, WAY_TUNNEL } from "./city-map-format.ts";
 import { pointInRing, projectOnSegment } from "./city-map-plane.ts";
 import { DRIVABLE_WAYS, RAIL_BALLAST_HALF, TRAM_BED_HALF, wayHalfWidth } from "./city-map-way-width.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -331,7 +331,7 @@ export class StopClearanceIndex {
     this.heavyRailReady = true;
     const pad = RAIL_BALLAST_HALF + STOP_RAIL_CLEARANCE + 0.5;
     for (const r of this.map.rails) {
-      if ((r.flags & WAY_TUNNEL) || r.kind !== "rail" || r.points.length < 2) continue;
+      if ((r.flags & (WAY_TUNNEL | WAY_BRIDGE)) || r.kind !== "rail" || r.points.length < 2) continue;
       for (let i = 0; i + 1 < r.points.length; i++) {
         const a = r.points[i]!, b = r.points[i + 1]!;
         for (let cx = Math.floor((Math.min(a[0], b[0]) - pad) / CELL), x1 = Math.floor((Math.max(a[0], b[0]) + pad) / CELL); cx <= x1; cx++)
