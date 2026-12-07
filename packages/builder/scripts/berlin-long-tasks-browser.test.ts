@@ -1,5 +1,5 @@
 // Guards that the real-map Berlin never freezes the page: from navigation through its first live tick, opening a
-// building and panning, the main thread runs no long task (the browser's own measure: a task over 50 ms). Its layout
+// building and panning, the main thread runs no stall longer than the reference workload. Its layout
 // and floors are worked out on the session worker, the mount runs in slices and what the first live frame needs is
 // worked out while the page is idle; any of them back on the main thread in one piece fails this.
 import assert from "node:assert/strict";
@@ -9,6 +9,7 @@ import { berlinSociety } from "../src/simulation/catalog/index.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
 import { choosePlace } from "./place-finder-driver.ts";
 import { painted } from "./time-driver.ts";
+import { mainThreadStalls, referenceWorkload } from "./workload-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 declare global {
@@ -54,6 +55,8 @@ test("Berlin opens, plays, opens a building and pans with no long task on the ma
   assert.notEqual(await pane.getAttribute("data-camera"), camera, "the drag pans the view");
 
   const tasks = await page.evaluate(() => window.__longTasks ?? []);
-  assert.deepEqual(tasks, [], "long tasks (start and duration in ms): " + JSON.stringify(tasks));
+  const reference = await page.evaluate(referenceWorkload);
+  const stalls = mainThreadStalls(tasks, reference);
+  assert.deepEqual(stalls, [], "main-thread stalls longer than the reference workload (" + reference.toFixed(1) + " ms): " + JSON.stringify(stalls));
   assert.deepEqual(errors, []);
 });

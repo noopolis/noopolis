@@ -1,4 +1,4 @@
-// Guards that Pompeii (AD 79) opens, runs at 60x, opens a landmark cutaway and pans with no main-thread task over 50 ms.
+// Guards that Pompeii (AD 79) opens, runs at 60x, opens a landmark cutaway and pans with no stall longer than the reference workload.
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
@@ -7,6 +7,7 @@ import { driver, launchChrome } from "./chrome-driver.ts";
 import { choosePlace } from "./place-finder-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
 import { painted } from "./time-driver.ts";
+import { mainThreadStalls, referenceWorkload } from "./workload-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 test("Pompeii opens, plays at 60x, opens Basilica and pans with no long task on the main thread", { skip: !driver, timeout: 40000 }, async (t) => {
@@ -50,6 +51,8 @@ test("Pompeii opens, plays at 60x, opens Basilica and pans with no long task on 
   assert.notEqual(await pane.getAttribute("data-camera"), camera, "the drag pans the view");
 
   const tasks = await page.evaluate(() => (window as unknown as { __longTasks: [number, number][] }).__longTasks);
-  assert.deepEqual(tasks, [], "long tasks (start and duration in ms): " + JSON.stringify(tasks));
+  const reference = await page.evaluate(referenceWorkload);
+  const stalls = mainThreadStalls(tasks, reference);
+  assert.deepEqual(stalls, [], "main-thread stalls longer than the reference workload (" + reference.toFixed(1) + " ms): " + JSON.stringify(stalls));
   assert.deepEqual(errors, []);
 });

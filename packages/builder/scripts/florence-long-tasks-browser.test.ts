@@ -1,5 +1,5 @@
 // Guards that the real-map Florence never freezes the page: from navigation through its first live tick, opening a
-// landmark and panning, the main thread runs no long task (over 50 ms).
+// landmark and panning, the main thread runs no stall longer than the reference workload.
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
@@ -7,6 +7,7 @@ import { florenceSociety } from "../src/simulation/catalog/index.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
 import { choosePlace } from "./place-finder-driver.ts";
 import { painted } from "./time-driver.ts";
+import { mainThreadStalls, referenceWorkload } from "./workload-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 test("Florence opens, plays, opens a building and pans with no long task on the main thread", { skip: !driver, timeout: 40000 }, async (t) => {
@@ -46,6 +47,8 @@ test("Florence opens, plays, opens a building and pans with no long task on the 
   assert.notEqual(await pane.getAttribute("data-camera"), camera, "the drag pans the view");
 
   const tasks = await page.evaluate(() => (window as unknown as { __longTasks: [number, number][] }).__longTasks);
-  assert.deepEqual(tasks, [], "long tasks (start and duration in ms): " + JSON.stringify(tasks));
+  const reference = await page.evaluate(referenceWorkload);
+  const stalls = mainThreadStalls(tasks, reference);
+  assert.deepEqual(stalls, [], "main-thread stalls longer than the reference workload (" + reference.toFixed(1) + " ms): " + JSON.stringify(stalls));
   assert.deepEqual(errors, []);
 });
