@@ -282,6 +282,8 @@ export const cityDefinitionSchema = z.strictObject({
     // Cars drive the streets between every place's door (a summit's motorcades), not only the bus circuit.
     drive: z.boolean().optional(),
     lines: z.array(transitLineSpecSchema).optional(),
+    // Where people from beyond the map enter it: a named stop the crowd's population groups can start or end at.
+    portals: z.array(z.strictObject({ id: slug, name: z.string().min(1), stop: z.string().min(1) })).optional(),
     trains: z.strictObject({
       from: latLon, to: latLon, count: z.number().int().positive(), headway: z.number().positive(),
       terminus: z.boolean().optional(),

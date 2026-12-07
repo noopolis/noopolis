@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { CITY_UNIT, MAX_WORLD_UTF8_BYTES, compileProject, parseProjectWorld, utf8ByteLength, validateSociety } from "@noopolis/model";
-import { amsterdamSociety, berlinSociety, parisSociety, tokyoSociety } from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety } from "../../../../simulation/catalog/index.ts";
 import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
 import { streetContext } from "./street-paths-context.ts";
 
@@ -329,3 +329,24 @@ test("Tokyo crowd and residents ride real JR and subway lines across 08:00 rush 
   assert.ok(linesRidden.size >= 7, `Tokyo should have riders across >= 7 lines (saw ${linesRidden.size}: ${[...linesRidden].join(", ")})`);
   assert.ok(crowdBoardings > 0 && at800CrowdRiders >= 10 && at800Lines.size >= 4, `Tokyo crowd at 08:00: ${at800CrowdRiders} riders across ${at800Lines.size} lines`);
 }, 120_000);
+
+test("people from beyond Florence's map enter at its real stops, never by car, and ride the trams by 08:00", () => {
+  const files = compileProject(validateSociety(florenceSociety()), liveSessionFiles);
+  const world = parseProjectWorld(files, "preview/Simfile").world;
+  for (const portal of ["map-portal-smn-rail", "map-portal-careggi", "map-portal-novoli"]) {
+    assert.equal(typeof world.places?.[portal]?.at, "number", `${portal} is bound to a walk node`);
+  }
+  const fromPortals = Object.entries(world.cohorts ?? {}).filter(([, cohort]) =>
+    Object.values(cohort.anchors ?? {}).flat().some((place) => String(place).startsWith("map-portal-")));
+  assert.ok(fromPortals.length > 0, "corridor cohorts anchor at the portals");
+  for (const [id, cohort] of fromPortals) assert.notEqual(cohort.policy, "driver-policy", `${id} arrived by train, not by car`);
+  const input = sessionInput(files);
+  const run = createSession(input);
+  const minutesPerTick = input.minutesPerTick ?? 1;
+  let riders = 0;
+  for (let tick = 1; tick <= Math.round((480 - input.settings.startMinute) / minutesPerTick); tick++) {
+    riders = 0;
+    for (const body of run.step().sample.bodies ?? []) if (body.mode === "tram") riders += body.passengers?.length ?? 0;
+  }
+  assert.ok(riders > 0, `Florence trams carry riders at 08:00 (${riders})`);
+});

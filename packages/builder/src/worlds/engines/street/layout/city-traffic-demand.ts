@@ -189,6 +189,8 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       if (driverCount >= count) continue;
       const startRaw = cohort.anchors[startKey]!;
       const startPlaces = Array.isArray(startRaw) ? startRaw : Object.keys(startRaw);
+      // People who enter at a portal came on the line that serves it, not by car.
+      if (startPlaces.every((pid) => pid.startsWith("map-portal-"))) continue;
       const curbHomes = startPlaces.filter((pid) => ensureHomeCurb(pid));
       const driverStarts = curbHomes.length ? curbHomes : parkingIds;
       if (!driverStarts.length) continue;
