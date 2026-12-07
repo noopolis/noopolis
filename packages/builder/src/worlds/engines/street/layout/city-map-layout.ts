@@ -320,7 +320,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
   const gateLift = map.hasTerrain ? map.groundOffset(gateCurb.at[0], gateCurb.at[1]) + 0.06 : 0;
   const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], WALK_Y + gateLift, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };
   const network = mapNetwork({
-    id: project.id, ways, rideWays, doors, stops, gate, walkPins, roadPins, ...(trams && { track: trams.track }),
+    id: project.id, ways, rideWays, doors, stops, gate, walkPins, roadPins, map, ...(trams && { track: trams.track }),
     ...(map.hasTerrain && { elevAt: map.groundOffset }),
   });
   return {
