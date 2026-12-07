@@ -4,7 +4,7 @@ import type { LiveAgentVitals } from "../../contract/live-frame.ts";
 import type { Bounds4 } from "../layout/indoor-walk.ts";
 import type { Point, SceneCamera } from "../layout/scene-camera.ts";
 import { iconNode } from "./icon-node.ts";
-import { placeLabel, type Occupied } from "./scene-labels.ts";
+import { measureLabels, placeLabel, type Occupied } from "./scene-labels.ts";
 
 export const citySymbols: Readonly<Record<string, string>> = { house: "home", school: "book", office: "org", park: "park" };
 
@@ -200,8 +200,7 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
     });
     const distance = (n: { x: number; y: number }): number => Math.hypot(n.x - w / 2, n.y - h / 2);
     at.sort((a, b) => b.priority - a.priority || distance(a) - distance(b));
-    for (const n of at) {
-      const el = n.el;
+    const shown = at.filter((n) => {
       const sign = useSigns && n.sign;
       // A landmark name waits until the city is close enough to read it among the places.
       const reveal = n.type === "landmark" ? mode !== "districts" && u.zoom >= 2.4
@@ -210,14 +209,16 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       const suppressedByVitals = Boolean(u.showVitals && n.type === "person" && inside);
       // A live agent away from this seat is drawn where it is now.
       const absent = suppressedByVitals || (n.type === "person" && !n.relocated && (n.bedOnly || (n.id !== undefined && away?.has(n.id))));
-      if (absent || n.occluded || !reveal || n.x < 2 || n.y < 2 || n.x > w - 2 || n.y > h - 2) {
-        if (!el.hidden) el.hidden = true;
-        continue;
-      }
+      const show = !absent && !n.occluded && reveal && n.x >= 2 && n.y >= 2 && n.x <= w - 2 && n.y <= h - 2;
+      if (!show && !n.el.hidden) n.el.hidden = true;
+      return show;
+    });
+    measureLabels(shown.map((n) => n.el), camera);
+    for (const n of shown) {
       // Pointer selection belongs to the lettering in the mesh. Its keyboard
       // button appears on focus and leaves nearby district labels free.
       focusOnly.length = 0;
-      placeLabel(el, n, camera, sign ? focusOnly : accepted, {
+      placeLabel(n.el, n, camera, useSigns && n.sign ? focusOnly : accepted, {
         person: n.type === "person",
         room: n.type === "room",
         anchor: n.type === "room" ? 0 : 0.82,

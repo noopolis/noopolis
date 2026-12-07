@@ -107,6 +107,17 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
   const cut = cutawayBuilder(street),
     outlines = cityWallContours(space);
   const labels = space.querySelector<HTMLElement>(".orbit-nodes");
+  // A big floor builds a slice a frame (cutawayBuilder's ready): the cut drawn last stays until it is in.
+  let last: ReturnType<typeof opened> | null = null, again = 0, waiting = false, drawnAt = 0;
+  const drawAgain = (): void => {
+    if (again) return;
+    again = requestAnimationFrame((time) => {
+      again = 0;
+      if (!waiting || signal.aborted) return;
+      if (drawnAt >= time) drawAgain(); else draw();
+    });
+  };
+  signal.addEventListener("abort", () => cancelAnimationFrame(again), { once: true });
   let place: StreetBuilding | null | undefined, lift: { anchor: number[]; y: number; from: number; height: number; levels?: readonly number[]; ceilings?: readonly number[] } | null | undefined;
   const pane = space.parentElement;
   if (!pane) throw new Error("The street view sits outside a world pane");
@@ -169,11 +180,23 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
     nav.sync(target?.id ?? "", level, amount ? target?.plan.floors.length || 0 : 0, visible, false, target?.frame?.levelNames);
     const showClose = !!onClose && !!target && visible;
     if (closeButton.hidden === showClose) closeButton.hidden = !showClose;
-    if (!target || !amount) {
+    drawnAt = performance.now();
+    const low = Math.floor(nav.position), count = target?.plan.floors.length ?? 0;
+    waiting = !!target && !!amount && !cut.ready(target, [low, Math.round(nav.position), ...(nav.position > low ? [low + 1] : [])]
+      .filter((i) => i >= 0 && i < count), state.yaw, state.cityPlan);
+    if (waiting) drawAgain();
+    if (!target || !amount || (waiting && last?.id !== target.id)) {
       outlines(camera, []);
       if (labels) labels.style.opacity = "1";
-      return null;
+      return last = null;
     }
+    if (!waiting || !last) last = opened(target, amount, agent);
+    outlines(camera, last.walls);
+    if (labels) labels.style.opacity = String(nav.labelOpacity);
+    return last;
+  }
+  // The open building's floors at the navigation's position, blended between two while it moves.
+  function opened(target: StreetBuilding, amount: number, agent: readonly [number, number, number] | undefined) {
     const read = (i: number): ReadFloor => {
       const floor = cut(target, i, amount, state.yaw, state.cityPlan);
       if (!floor) throw new Error("No floor " + i + " in " + target.id);
@@ -181,11 +204,10 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
     };
     const blend = floorSection<CutLayer, ReadFloor>(nav.position, read),
       closest = read(Math.round(nav.position));
-    outlines(camera, blend.walls);
-    if (labels) labels.style.opacity = String(nav.labelOpacity);
     const focusFloor = closest.inside.base;
     return {
       ...closest,
+      walls: blend.walls,
       layers: blend.layers,
       stairs: blend.stairs,
       ...(target.frame?.underground && { underground: target.frame.underground }),

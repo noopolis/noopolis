@@ -129,6 +129,12 @@ function turned(floor: WorldFloor, frame: PlaceFrame): WorldFloor {
   };
 }
 
+// The same floor in steps, a room a step: a view opens a big floor (a hall of eighty studios) over a few frames.
+export function* floorInWorldInSteps(place: CutawayPlace, index: number): WorkSteps<FullWorldFloor> {
+  const floor = yield* floorInPlanInSteps(place, index, undefined), world = floor.frame ? turned(floor, floor.frame) : floor;
+  return { ...world, robotBodies: world.robotBodies ?? [] };
+}
+
 export function floorInWorld(place: CutawayPlace, index: number): FullWorldFloor;
 export function floorInWorld(place: CutawayPlace, index: number, mesh: MeshSink | undefined): WorldFloor;
 export function floorInWorld(place: CutawayPlace, index: number, mesh?: MeshSink): WorldFloor {
