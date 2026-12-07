@@ -4,7 +4,9 @@ import { parse } from "yaml";
 import { trackPrivateVehicles, vehicleDeclarations } from "./live-fleet.ts";
 import type { FleetWorld } from "./live-fleet.ts";
 import type { BrowserEngines, BrowserOrganization, EventPayload, FootObservation, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveWeather,
-  SessionInput, SimEvent, SimSample, SimTrip } from "./live-types.ts";
+  SessionInput, SimEvent, SimSample, SimTrip, WorkerPort } from "./live-types.ts";
+
+export type { WorkerCommand, WorkerPort } from "./live-types.ts";
 
 function footObservation({ at, footPlacement, awaitingEntry, awaitingPlace, trail, trailTimes, navigation, footStage, footProgress, footSegments }: EventPayload | SimTrip): FootObservation | undefined {
   if (footPlacement || (!at && !awaitingEntry && !awaitingPlace && !footSegments?.length)) return undefined;
@@ -30,6 +32,7 @@ export interface LiveStep {
 export interface LiveSession {
   step(loop?: number): LiveStep;
   seekCoarse?(targetTick: number, loop?: number, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff?: boolean): LiveStep;
+  readonly wasmCoreActive: boolean;
   readonly supportsCoarseSeek: boolean;
   warnings: string[];
   organization: BrowserOrganization | null;
@@ -39,9 +42,9 @@ export interface LiveSession {
 }
 
 // Both clocks advance once per step. The scene only receives observations.
-export function openLiveSession(input: SessionInput, engines: BrowserEngines): LiveSession {
+export function openLiveSession(input: SessionInput, engines: BrowserEngines, wasmCore = true): LiveSession {
   const { world: source, worldFiles, manifests, seed, settings } = input;
-  const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, ...(worldFiles && { files: worldFiles }) });
+  const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, wasmCore, ...(worldFiles && { files: worldFiles }) });
   const organization = settings.worldOnly ? null : engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
   const actors = new Set(organization?.agentIds);
   const cohortIds = new Set(input.cohortIds ?? []);
@@ -205,6 +208,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
     : undefined;
   return { step, ...(seekCoarse ? { seekCoarse } : {}), supportsCoarseSeek,
     warnings: [...settings.warnings, ...world.warnings], organization,
+    get wasmCoreActive() { return world.wasmCoreActive ?? false; },
     get tick() { return world.tick; }, get done() { return world.done; },
     scheduleNavigation: changes => world.scheduleNavigation(changes) };
 }
@@ -217,20 +221,6 @@ export function recordedTick({ frame, sample, events, actions, messages, actResu
     return vehicle;
   });
   return JSON.stringify({ sample, events, actions, messages, actResults, ...(vehicles?.length && { vehicles }) }) + "\n";
-}
-
-// The commands the page sends the engine worker.
-export type WorkerCommand =
-  | { type: "record"; input: SessionInput; roadChanges?: RoadChange[] }
-  | { type: "open"; input: SessionInput }
-  | { type: "road"; id: string; closed: boolean }
-  | { type: "seek"; tick: number; restart?: boolean; fidelity?: LiveFidelity; targetMinute?: number }
-  | { type: "cancel-seek" }
-  | { type: "restart" | "loop" | "step" };
-export interface WorkerPort {
-  onmessage: ((event: { data: WorkerCommand }) => void) | null;
-  postMessage(message: unknown): void;
-  __noopolisSeek?: boolean | "v2";
 }
 
 export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): void {
@@ -269,6 +259,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
       done,
       warnings: live.warnings,
       supportsCoarseSeek: live.supportsCoarseSeek,
+      wasmCoreActive: live.wasmCoreActive,
       ...(extra?.sought && { sought: true }),
     });
   };

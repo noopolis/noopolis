@@ -17,24 +17,31 @@ if (!simfileDir || !spawnfileDir || dirs.length !== 2) throw Error("Pass the pat
 function browserPackage(name: string, folder: string) {
   const dir = path.resolve(folder);
   const pkg = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as PackageManifest;
-  const entry = pkg.exports?.["./browser"];
-  const target = typeof entry === "string" ? entry : entry?.import || entry?.default;
-  if (pkg.name !== name || typeof target !== "string") throw Error(name + " needs a built ./browser public export.");
+  if (pkg.name !== name) throw Error("Expected a built " + name + " package.");
+  function publicEntry(subpath: string): string {
+    const entry = pkg.exports?.[subpath];
+    const target = typeof entry === "string" ? entry : entry?.import || entry?.default;
+    if (typeof target !== "string") throw Error(name + " needs a built " + subpath + " public export.");
+    return path.resolve(dir, target);
+  }
   const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
-  return { name, version: pkg.version, commit, entry: path.resolve(dir, target), dir };
+  return { name, version: pkg.version, commit, publicEntry, dir };
 }
 const simfile = browserPackage("simfile", simfileDir), spawnfile = browserPackage("spawnfile", spawnfileDir);
 const packages = [simfile, spawnfile];
 const result = await build({
   absWorkingDir: root,
   stdin: { contents: [
-    "import { createBrowserWorld } from " + JSON.stringify(simfile.entry) + ";",
-    "import { createBrowserOrganization } from " + JSON.stringify(spawnfile.entry) + ";",
+    // The exported module runs in Node, and the offline editor runs the same code in a worker.
+    // Register the embedded binary for synchronous startup in both environments.
+    "import " + JSON.stringify(simfile.publicEntry("./wasm")) + ";",
+    "import { createBrowserWorld } from " + JSON.stringify(simfile.publicEntry("./browser")) + ";",
+    "import { createBrowserOrganization } from " + JSON.stringify(spawnfile.publicEntry("./browser")) + ";",
     'import { openLiveSession, attachLiveWorker } from "./src/simulation/live/live-runtime.ts";',
     'export { sessionInput, referencedWorldFiles } from "./src/simulation/live/live-input.ts";',
     'export { recordedTick } from "./src/simulation/live/live-runtime.ts";',
     "const engines = { createBrowserWorld, createBrowserOrganization };",
-    "export const createSession = (input) => openLiveSession(input, engines);",
+    "export const createSession = (input, wasmCore) => openLiveSession(input, engines, wasmCore);",
     'if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope) attachLiveWorker(self, engines);',
   ].join("\n"), resolveDir: root, sourcefile: "noopolis-browser-entry.js" },
   bundle: true, minify: true, legalComments: "eof", format: "iife", globalName: "NoopolisPreview", platform: "browser", target: "es2022", write: false, metafile: true,
