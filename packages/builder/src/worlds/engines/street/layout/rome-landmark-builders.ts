@@ -38,8 +38,8 @@ const COLOSSEUM: MapLandmark = {
     const { axis, width } = axisOf(b);
     return {
       floors: [renamed(own, { office: "Editor's Office", meeting: "Imperial Pulvinar", reception: "Porta Triumphalis" })],
-      spare: cycle([["meeting", "Senatorial Podium"], ["passage", "Vaulted Ambulatory"], ["storage", "Hypogeum Machinery"],
-        ["reception", "Vomitorium Entry"], ["meeting", "Cavea Gallery"]]),
+      spare: cycle([["meeting", "Cavea Gallery"], ["passage", "Vaulted Ambulatory"], ["storage", "Hypogeum Machinery"],
+        ["reception", "Vomitorium Entry"], ["meeting", "Equites Seating"]]),
       storeys: 1, eave: 12, axis, hall: { width: Math.min(22, width * 0.45), through: b.centre },
       finish: ROME_TRAVERTINE_LOOK.finish, what: "Amphitheatrum Flavium (Colosseum), four-storey travertine amphitheatre",
       fixtures: arenaFixtures,
@@ -67,9 +67,9 @@ const CURIA_JULIA: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [renamed(own, { office: "Senate Chamber", "spare-office": "Secretarium Senatus", meeting: "Senatorial Benches",
+      floors: [renamed(own, { office: "Senate Chamber", "spare-office": "Secretarium Senatus", meeting: "Consul's Tribune",
         reception: "Bronze Portal Vestibule", council: "Senate Chamber" })],
-      spare: cycle([["meeting", "Senatorial Benches"], ["archive", "Acta Senatus Rolls"], ["reception", "Altar of Victory"]]),
+      spare: cycle([["archive", "Acta Senatus Rolls"], ["passage", "Chalcidicum Portico"], ["storage", "Curia Treasury"]]),
       storeys: 1, eave: 9, axis, hall: { width: Math.min(8, width * 0.55), through: b.centre },
       finish: ROME_BRICK_LOOK.finish, what: "Curia Julia, Diocletianic brick hall of the Roman Senate",
       fixtures: curiaFixtures,
@@ -82,7 +82,7 @@ const BASILICA_JULIA: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [renamed(own, { office: "Centumviri Court", meeting: "Praetor's Tribunal", reception: "Forum Portico" })],
+      floors: [renamed(own, { office: "Centumviri Court", meeting: "Tribunal Hall", reception: "Forum Portico" })],
       spare: cycle([["meeting", "Court of the Centumviri"], ["archive", "Legal Tablets"], ["passage", "Marble Ambulatory"],
         ["shop-floor", "Scribes' Portico"]]),
       storeys: 1, eave: 9, axis, hall: { width: Math.min(14, width * 0.46), through: b.centre },
