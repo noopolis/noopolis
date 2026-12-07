@@ -344,7 +344,7 @@ export function createStreetTrafficHeatmap(
       lastFrame = frame;
       lastWalkers = walkers;
       lastVehicles = vehicles;
-      const isCoarse = Boolean(frame?.seeking || frame?.fidelity === "coarse");
+      const isCoarse = frame?.fidelity === "coarse" || (frame?.fidelity !== "full" && Boolean(frame?.seeking));
       if (isCoarse) {
         jumpPhase = "coarse";
         pane.dataset["trafficJump"] = "coarse";
