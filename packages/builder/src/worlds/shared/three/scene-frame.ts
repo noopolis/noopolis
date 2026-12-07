@@ -113,6 +113,13 @@ export interface BackdropDraw {
   facadeMode?: number;
 }
 
+// Stencil mask cutting a hole in the map's ground for an underground cutaway: `cavity` opens the hole
+// (stencil = 1), `cap` restores any intact street slab overhanging the far side of the cut (stencil = 0).
+export interface GroundCut {
+  cavity: Vertices;
+  cap?: Vertices | null | undefined;
+}
+
 export interface SceneFrame {
   view: AxisView;
   // The L1 radius around the origin that holds everything drawn; it sets the depth range.
@@ -122,6 +129,7 @@ export interface SceneFrame {
   lighting: SceneLighting;
   // The real map around the scene, drawn solid before everything else, and its tiles whose buffers can go.
   backdrop: BackdropDraw | null;
+  groundCut?: GroundCut | null | undefined;
   base: LayerDraw | null;
   districts: DistrictDraw | null;
   traffic: readonly BodyBatch[];

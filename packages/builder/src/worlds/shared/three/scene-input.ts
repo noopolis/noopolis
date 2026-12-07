@@ -36,6 +36,7 @@ export interface Overlay {
   ghostSpans?: readonly (readonly [number, number])[] | undefined;
   ghostIds?: ReadonlySet<string> | undefined;
   focus?: BackdropFocus | null | undefined;
+  groundCut?: { cavity: SceneMesh; cap?: SceneMesh | null | undefined } | null | undefined;
 }
 
 // Street district names and the hovered district's outline, as the street's district view prepares them.

@@ -245,6 +245,10 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       castTraffic = sun.wantsTrafficCasters(frame.view, frame.lighting.sun);
       let tileSig = 0;
       nightLight(frame.backdrop?.light);
+      if (frame.groundCut?.cavity.length) {
+        emit(whole(frame.groundCut.cavity), materials.stencilMask(1));
+        if (frame.groundCut.cap?.length) emit(whole(frame.groundCut.cap), materials.stencilMask(0));
+      }
       if (frame.backdrop) {
         materials.setFacadeMode(frame.backdrop.facadeMode ?? 0);
         for (const tile of frame.backdrop.released) dropTile(tile);

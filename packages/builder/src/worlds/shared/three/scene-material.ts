@@ -4,8 +4,9 @@
 // (ground-shader.ts). Every lit surface reads the map's baked night light (light-chunks.ts). Draw order is
 // the frame's order, so every material is opaque to three.js and blends through CustomBlending.
 import {
-  AlwaysDepth, CustomBlending, DoubleSide, EqualDepth, FrontSide, GLSL3, LessEqualDepth, NoBlending, NotEqualStencilFunc, OneFactor,
-  OneMinusSrcAlphaFactor, RawShaderMaterial, ReplaceStencilOp, SrcAlphaFactor, type Texture,
+  AlwaysDepth, AlwaysStencilFunc, CustomBlending, DoubleSide, EqualDepth, FrontSide, GLSL3, KeepStencilOp, LessEqualDepth,
+  NoBlending, NotEqualStencilFunc, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, ReplaceStencilOp, SrcAlphaFactor,
+  type Texture,
 } from "three";
 import { facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import { groundFragmentShader, groundTerrainFragmentShader, groundTerrainVertexShader, groundVertexShader } from "./ground-shader.ts";
@@ -107,13 +108,28 @@ export class SceneMaterials {
     }));
   }
 
-  // Terrain ground for hilly maps: smooth interpolated per-vertex normals and depth testing so hills occlude cleanly.
+  // Terrain ground for hilly maps: smooth interpolated per-vertex normals and depth testing so hills occlude cleanly,
+  // while respecting any ground-cutaway stencil mask (ref 1) stamped ahead of it.
   groundTerrain(): RawShaderMaterial {
     return this.cached("ground-terrain", () => new RawShaderMaterial({
       vertexShader: groundTerrainVertexShader, fragmentShader: groundTerrainFragmentShader, glslVersion: GLSL3,
       uniforms: { daylightGain: this.gain, nightGlow: this.glow, ...this.sky },
       side: DoubleSide, depthFunc: LessEqualDepth, depthWrite: true, transparent: false, blending: NoBlending,
+      stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilRef: 1,
+      stencilFail: KeepStencilOp, stencilZFail: KeepStencilOp, stencilZPass: KeepStencilOp,
     }));
+  }
+
+  // Stamps a ground-cutaway mask into the stencil buffer before backdropGround draws (1 = open hole, 0 = intact street).
+  stencilMask(ref: 0 | 1): RawShaderMaterial {
+    return this.cached("stencil/" + ref, () => {
+      const m = this.create({ colorWrite: false, depthWrite: false, depthFunc: AlwaysDepth });
+      m.stencilWrite = true;
+      m.stencilFunc = AlwaysStencilFunc;
+      m.stencilRef = ref;
+      m.stencilZPass = ReplaceStencilOp;
+      return m;
+    });
   }
 
   setFacadeMode(mode: number): void {

@@ -1,6 +1,7 @@
 import { plainDressing, word } from "../../../contract/dressing.ts";
 import type { WorldDressing } from "../../../contract/world-engine.ts";
 import { HUB_STOP } from "./street-transit-hub.ts";
+import { undergroundStationId, undergroundStationsOf } from "./city-map-underground.ts";
 import { vehicleDescription, vehicleNames, type VehicleNames, type VehicleState } from "./vehicle-inspection.ts";
 
 export type PlaceType = "region" | "neighborhood" | "building" | "park" | "transit" | "agent" | "vehicle";
@@ -34,6 +35,7 @@ interface Building {
 interface Station { id: string; name: string; at: readonly [number, number, number]; mode: string; terminal?: boolean; stop?: string }
 interface Site { kind: string; id?: string; name?: string; building?: { id: string; x: number; z: number; district?: string } }
 export interface IndexedCity {
+  mapCity?: string;
   districts: ReadonlyMap<string, Area>;
   regions?: ReadonlyMap<string, Region>;
   districtFootprints?: ReadonlyMap<string, Footprint>;
@@ -150,6 +152,24 @@ export function createPlaceIndex(city: IndexedCity, project: IndexedProject, veh
     add({ id: stop.id, name: stop.name, type: "transit", kind, x, z, mode: stop.mode,
       ...(stop.terminal === undefined ? {} : { terminal: stop.terminal }),
       detail: detail(names.kind(stop.mode) + " " + role, districtAt(areas, x, z) || (stop.stop === HUB_STOP && nearestArea(areas, x, z))) });
+  }
+
+  if (city.mapCity) {
+    for (const station of undergroundStationsOf(city.mapCity)) {
+      const [x, z] = station.center;
+      const lines = [...new Set(station.platforms.map((p) => p.lineRef))].join(", ");
+      add({
+        id: undergroundStationId(station.id),
+        name: station.name,
+        type: "transit",
+        kind: "station",
+        mode: "subway",
+        terminal: true,
+        x,
+        z,
+        detail: detail("Underground station", lines, districtAt(areas, x, z)),
+      });
+    }
   }
 
   for (const person of project.people) {
