@@ -1,23 +1,27 @@
-// Every AD 320 Imperial Rome landmark builder draws non-empty geometry onto its baked footprint,
-// produces a valid interior plan where declared, and both roman-domus and roman-insula home
-// typologies lay out rooms and resolve interior finishes.
+// Every AD 320 Imperial Rome landmark builder draws non-empty geometry onto its baked footprint on real terrain,
+// produces a valid non-duplicated interior plan where declared, and all 16 anchored households resolve to their
+// exact courtyard domus or brick insula typologies and room programs.
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { CITY_UNIT } from "@noopolis/model";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
+import { romanHouseRoom } from "../../../shared/layout/roman-interiors.ts";
 import { homeFinish } from "./city-home-finishes.ts";
 import { landmarkBuilders } from "./city-landmark-builders.ts";
 import { cityMap } from "./city-map-data.ts";
 import { typologyOf } from "./city-map-homes.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { cityById } from "./city-registry.ts";
-import { romeSociety } from "../../../../simulation/catalog/index.ts";
+import { romeHouseholds, romeSociety } from "../../../../simulation/catalog/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
+import { COLOSSEUM_TOP } from "./rome-landmark-arena.ts";
 
-test("all 16 AD 320 Rome landmarks draw valid geometry and interiors", () => {
+test("all 16 AD 320 Rome landmarks draw valid geometry, terrain elevation and non-duplicate interiors", () => {
   const city = cityById("rome");
   const map = cityMap("rome");
   const entries = Object.entries(city.definition.landmarks);
   assert.equal(entries.length, 16);
+  assert.ok(Math.abs(COLOSSEUM_TOP * CITY_UNIT - 48.5) < 0.05, "Colosseum height matches published 48.5 m");
 
   for (const [areaId, builderKey] of entries) {
     const area = city.areas.find((a) => a.id === areaId && a.role === "landmark");
@@ -29,17 +33,57 @@ test("all 16 AD 320 Rome landmarks draw valid geometry and interiors", () => {
 
     const mesh = citySolids();
     const top = builder.draw(mesh, map, building);
-    assert.ok(Number.isFinite(top) && top > 2, `${areaId} top=${top}`);
+    assert.ok(Number.isFinite(top) && top > building.base + 2, `${areaId} top=${top} base=${building.base}`);
     assert.ok(mesh.vertexCount > 36, `${areaId} vertexCount=${mesh.vertexCount}`);
     if (builder.plan) {
       const plan = builder.plan(map, building, [[{ name: "Hall", type: "office", people: [] }]]);
       assert.ok(plan.floors.length >= 1, `${areaId} floors`);
       assert.ok(plan.floors.every((f) => f.length >= 1), `${areaId} rooms`);
+      const fixtures = plan.fixtures({
+        x: building.centre[0], z: building.centre[1], yaw: Math.atan2(plan.axis[1], plan.axis[0]),
+        rings: [[[-4, -4], [4, -4], [4, 4], [-4, 4]]],
+        levels: [...(plan.levels ?? [building.base, building.base + plan.eave])],
+        layout: { scale: 1 / CITY_UNIT, room: [4, 4], rows: 2, hall: [-1, 1], hallRun: [-4, 4], stairX: 0 },
+      });
+      const fixtureLabels = new Set(fixtures.flatMap((ff) => (ff.labels ?? []).map((l) => l.name)));
+      for (const floor of plan.floors) {
+        for (const r of floor) {
+          assert.equal(fixtureLabels.has(r.name), false, `${areaId} duplicates room and fixture label "${r.name}"`);
+        }
+      }
     }
   }
 });
 
-test("Roman domus and insula typologies match baked homes and produce multi-room plans", () => {
+test("Rome map carries Copernicus DEM relief across the seven hills and valleys with elevated building bases", () => {
+  const city = cityById("rome");
+  const map = cityMap("rome");
+  assert.equal(map.hasTerrain, true, "Rome map has terrain grid");
+  assert.ok(map.maxGroundOffset * CITY_UNIT >= 35, "Rome relief >= 35 m");
+  const elevAt = (lat: number, lon: number): number => {
+    const [x, z] = city.projection.project(lat, lon);
+    return map.groundOffset(x, z) * CITY_UNIT;
+  };
+  const forum = elevAt(41.8924, 12.4854);
+  const tiber = elevAt(41.8895, 12.4785);
+  assert.ok(tiber < 2, `Tiber datum ${tiber.toFixed(1)} m`);
+  assert.ok(forum < 8, `Forum valley ${forum.toFixed(1)} m`);
+  for (const [hill, lat, lon] of [
+    ["Capitoline", 41.8931, 12.4827],
+    ["Palatine", 41.8892, 12.4875],
+    ["Oppian", 41.8935, 12.4962],
+    ["Caelian", 41.8858, 12.4945],
+    ["Aventine", 41.8835, 12.4810],
+    ["Quirinal", 41.8978, 12.4865],
+  ] as const) {
+    const h = elevAt(lat, lon);
+    assert.ok(h - forum >= 20, `${hill} (${h.toFixed(1)} m) rises at least 20 m above Forum (${forum.toFixed(1)} m)`);
+  }
+  const elevated = map.buildings.filter((b) => b.base > 0.05).length;
+  assert.ok(elevated > map.buildings.length * 0.9, `expected > 90% of buildings with non-zero baseM, got ${elevated}/${map.buildings.length}`);
+});
+
+test("all 16 Roman households resolve to their exact domus or insula typology and interiors", () => {
   const city = cityById("rome");
   const map = cityMap("rome");
   const homes = map.buildings.filter((b) => b.use === "house" && !b.outline && !b.hidden);
@@ -57,12 +101,37 @@ test("Roman domus and insula typologies match baked homes and produce multi-room
   const layout = cityMapLayout(project);
   const homeSites = layout.placed.filter((p) => p.site.place.kind === "house");
   assert.equal(homeSites.length, 16);
-  let dressed = 0;
-  for (const placed of homeSites) {
-    assert.ok(placed.footprint, placed.site.place.id + " footprint");
-    const floors = placed.footprint.floors();
-    assert.ok(floors.length >= 1 && floors[0]!.length >= 1, placed.site.place.id + " rooms");
-    if (placed.finish) dressed++;
+  const byId = new Map(homeSites.map((p) => [p.site.place.id, p]));
+  for (const hh of romeHouseholds) {
+    const placed = byId.get(hh.id);
+    assert.ok(placed, `missing placed home for ${hh.id}`);
+    assert.ok(placed.finish, `${hh.id} must have an interior finish`);
+    assert.ok(placed.footprint, `${hh.id} footprint`);
+    const b = placed.site.building;
+    assert.ok(b, `${hh.id} must resolve to a baked building`);
+    const typ = typologyOf(city, b);
+    const allRooms = placed.footprint.floors().flat().map((r) => r.name);
+    if (hh.kind === "domus") {
+      assert.equal(typ?.id, "roman-domus", `${hh.id} (${b.name}) must resolve to roman-domus, got ${typ?.id}`);
+      assert.ok(b.rings.length > 1, `${hh.id} (${b.name}) must have a courtyard ring`);
+      assert.ok(allRooms.includes("Atrium"), `${hh.id} must have an Atrium`);
+      assert.ok(allRooms.includes("Tablinum"), `${hh.id} must have a Tablinum`);
+      assert.ok(allRooms.includes("Triclinium"), `${hh.id} must have a Triclinium`);
+      for (const forbidden of ["Taberna", "Horreum", "Weaving room"]) {
+        assert.equal(allRooms.includes(forbidden), false, `${hh.id} must not be dressed with ${forbidden}`);
+      }
+      // Verify rendered Roman room labels keep Atrium/Tablinum/Triclinium/Culina instead of falling back to Weaving room.
+      const dummy = citySolids();
+      for (const r of placed.footprint.floors()[0] ?? []) {
+        const rendered = romanHouseRoom(dummy, r, 0, 0);
+        assert.notEqual(rendered.label, "Weaving room", `${hh.id} room ${r.name} must not render as Weaving room`);
+        assert.notEqual(rendered.label, "Hearth and hand mill", `${hh.id} room ${r.name} must not render as Hearth and hand mill`);
+      }
+    } else {
+      assert.equal(typ?.id, "roman-insula", `${hh.id} (${b.name}) must resolve to roman-insula, got ${typ?.id}`);
+      assert.ok((b.top - b.base) * CITY_UNIT >= 15, `${hh.id} insula must be at least 15 m tall`);
+      assert.ok(allRooms.includes("Taberna"), `${hh.id} insula must have ground Taberna`);
+      assert.ok(allRooms.includes("Cenaculum"), `${hh.id} insula must have upper Cenaculum`);
+    }
   }
-  assert.ok(dressed >= 10, `expected >= 10 dressed Roman homes, got ${dressed}`);
 });

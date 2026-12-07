@@ -4,7 +4,7 @@
 import { citySolids, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
 import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
-import { lathe } from "./amsterdam-landmark-kit.ts";
+import { lathe } from "./city-landmark-kit.ts";
 import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_TRAVERTINE_LOOK } from "./skin-rome-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 
