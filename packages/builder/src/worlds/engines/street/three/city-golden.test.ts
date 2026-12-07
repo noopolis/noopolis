@@ -39,12 +39,14 @@ const GOLDEN: Record<string, string | number> = {
   sceneFaces: 23258,
   scene: "28bcfd0684f62d4e",
   trains: "57c84a2de0f0ab15",
-  // Two-sided sidewalk routing, mapped crossings, and traffic sidecars.
-  sessionBytes: 1072455,
-  session: "1af85ba11a73d7e3",
+  // Two-sided sidewalk routing, mapped crossings, and traffic sidecars. Updated for common areas in a workplace
+  // gathering in its meeting room (the Oude Kerk's Chapter house) rather than its first room.
+  sessionBytes: 1072456,
+  session: "9bc2ca528d400edd",
   tiles: 920,
-  tileVertices: 4564911,
-  tileHash: "671e4e03ade88255",
+  // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles.
+  tileVertices: 4597353,
+  tileHash: "4732538fcec60357",
   sheds: "8cb1c379efa199e8",
   // Every map building's typology (homeType on main, the city's first matching typology now).
   typologies: "9dfb441f85e6afc0",
