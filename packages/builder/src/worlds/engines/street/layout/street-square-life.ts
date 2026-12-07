@@ -51,7 +51,7 @@ export function carriagewayBlock(roads: readonly { points: readonly (readonly nu
 }
 
 // What a person on the square visibly does. The robot body animates each one (robot-body-motion.ts).
-export type SquareActivity = "talking" | "listening" | "browsing" | "walking";
+export type SquareActivity = "talking" | "listening" | "browsing" | "walking" | "sitting";
 
 export interface SquarePose {
   readonly id: string;
@@ -308,7 +308,7 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
       // Alone: look around the square, turning slowly from side to side.
       const sweep = Math.sin(TAU * (renderTick / (9 + 6 * liveNoise(seed, plan.id, "sweep")) + plan.angle));
       return { id: plan.id, x, y: yHere, z, heading: plan.angle + Math.PI + 1.1 * sweep, moving: false, stride: 0,
-        activity: "browsing", groupSize: 1 };
+        activity: onSeat ? "sitting" : "browsing", groupSize: 1 };
     }
     // Together: one member talks at a time and the others turn to them.
     const order = [...members].sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -317,12 +317,12 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
     const talker = order[Math.floor((renderTick + liveNoise(seed, area.id, knot, "talk") * turn) / turn) % order.length]!;
     const middle = Math.atan2(center.z - z, center.x - x);
     if (talker.id === plan.id) {
-      return { id: plan.id, x, y: yHere, z, heading: middle, moving: false, stride: 0, activity: "talking", groupSize: members.length };
+      return { id: plan.id, x, y: yHere, z, heading: middle, moving: false, stride: 0, activity: onSeat ? "sitting" : "talking", groupSize: members.length };
     }
     const [tx, tz] = spots.get(talker.id) ?? [center.x, center.z];
     // Listeners turn halfway from the middle of the gathering toward whoever talks.
     const toward = Math.atan2(tz - z, tx - x), lean = Math.atan2(Math.sin(toward - middle), Math.cos(toward - middle));
-    return { id: plan.id, x, y: yHere, z, heading: middle + lean * 0.6, moving: false, stride: 0, activity: "listening",
+    return { id: plan.id, x, y: yHere, z, heading: middle + lean * 0.6, moving: false, stride: 0, activity: onSeat ? "sitting" : "listening",
       groupSize: members.length };
   });
 }

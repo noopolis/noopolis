@@ -87,7 +87,7 @@ function populationVisuals(project: Society): { seed: string; groupCycle: GroupC
 function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
   const areas: CrowdPlaceArea[] = [];
   for (const building of city.buildings.values()) {
-    if (building.kind !== "park") continue;
+    if (building.kind !== "park" && building.use !== "stadium") continue;
     const y = building.stay?.[1] ?? building.entrance[1] ?? 0.33;
     const halfW = Math.max(2, building.shell.width * 0.42), halfD = Math.max(2, building.shell.depth * 0.42);
     const seats = (city.bleachers ?? []).filter((seat) => Math.abs(seat.x - building.x) <= halfW + 8 && Math.abs(seat.z - building.z) <= halfD + 8);
@@ -256,6 +256,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
               ...(child && { child: true }),
               ...(guide && { guide: true }),
               ...(activity && { activity }),
+              ...(activity === "sitting" && { posture: "seated" }),
               ...(robotAlpha < 1 && { alpha: robotAlpha }),
             });
           }

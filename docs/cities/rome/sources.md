@@ -40,7 +40,7 @@ AD 320 is the standard benchmark date used by major reconstructions of ancient R
 
 | Feature | Published Dimensions (m) | Status / Basis |
 |---|---|---|
-| **Colosseum (Flavian Amphitheatre)** | 189 x 156 oval, 48.5 m tall; arena 83 x 48 | Extant structure & survey; 80 arches per tier across Tuscan, Ionic and Corinthian arcades, Corinthian attic with pilasters, bronze *clipei*, 240 corbels and *velarium* mast sockets, sloped marble *cavea* with *praecinctiones*, arena floor and brick/tuff *hypogeum* walls |
+| **Colosseum (Flavian Amphitheatre)** | Platner 188 x 156 m, facade 48.50 m; arena 86 x 54 m. Seats not above 45,000, standing about 5,000 (Platner, BC 1894, 312-324). Podium about 4 m (Parco archeologico del Colosseo). World History Encyclopedia: about 189 x 156 m, arena about 87.5 x 54.8 m, about 50,000 spectators | Extant structure and Platner survey; 80 arches (76 numbered public entrances); Tuscan, Ionic and Corinthian arcades; attic; stepped cavea (primum about 20 rows, secundum about 16); arena floor and hypogeum |
 | **Circus Maximus** | ~600 x 140 overall, track ~550 x 80, spina ~335 m | Excavated hemicycle, Forma Urbis fragments, Pleiades/Lanciani alignment |
 | **Curia Julia** | 27 x 18 footprint, ~21 m tall | Extant Diocletianic brick hall in the Forum Romanum |
 | **Basilica Julia** | ~101 x 49 footprint, ~22 m tall | Excavated podium & pier grid along the south side of the Forum |
