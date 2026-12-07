@@ -169,7 +169,10 @@ function drawInnerFillet(
   if (a.ccw && b.cw) {
     const midPt = arc[STEPS >> 1]!;
     if (a.mapped || b.mapped || !detail.nearQuay(midPt[0], midPt[1], 0.9)) {
-      const band = (layer: number, bandW: number, part: Look): void => {
+      const walkY = palette.raisedSidewalks ? SIDEWALK_Y + 0.085 : SIDEWALK_Y;
+      const kerbW = palette.raisedSidewalks ? KERB_WIDTH * 1.85 : KERB_WIDTH;
+      const kerbY = walkY + (palette.raisedSidewalks ? 0.004 : 0);
+      const band = (layer: number, bandW: number, height: number, part: Look): void => {
         const innerR = Math.max(0.02, r - bandW);
         const surf = surfaceOf(part.surface, a.angle);
         for (let k = 0; k < STEPS; k++) {
@@ -177,11 +180,11 @@ function drawInnerFillet(
           const out0 = arc[k]!, out1 = arc[k + 1]!;
           const in0: Point2 = [ox + Math.cos(a0) * innerR, oz + Math.sin(a0) * innerR];
           const in1: Point2 = [ox + Math.cos(a1) * innerR, oz + Math.sin(a1) * innerR];
-          sink.quad(layer, p3(out0, SIDEWALK_Y, layer), p3(out1, SIDEWALK_Y, layer), p3(in1, SIDEWALK_Y, layer), p3(in0, SIDEWALK_Y, layer), part.color, surf);
+          sink.quad(layer, p3(out0, height, layer), p3(out1, height, layer), p3(in1, height, layer), p3(in0, height, layer), part.color, surf);
         }
       };
-      band(Layer.sidewalk, SIDEWALK_WIDTH, palette.sidewalk);
-      band(Layer.kerb, KERB_WIDTH, palette.kerb);
+      band(Layer.sidewalk, SIDEWALK_WIDTH, walkY, palette.sidewalk);
+      band(Layer.kerb, kerbW, kerbY, palette.kerb);
     }
   }
 }
@@ -211,8 +214,11 @@ export function drawSmoothJunctions(
           const { tip } = outerMitre(at, a, b, SIDEWALK_WIDTH);
           const probe = tip ?? at;
           if (a.mapped || b.mapped || !detail.nearQuay(probe[0], probe[1], 0.9)) {
-            drawOuterCorner(sink, at, a, b, gap, Layer.sidewalk, SIDEWALK_WIDTH, SIDEWALK_Y, palette.sidewalk, terrain, map);
-            drawOuterCorner(sink, at, a, b, gap, Layer.kerb, KERB_WIDTH, SIDEWALK_Y, palette.kerb, terrain, map);
+            const walkY = palette.raisedSidewalks ? SIDEWALK_Y + 0.085 : SIDEWALK_Y;
+            const kerbW = palette.raisedSidewalks ? KERB_WIDTH * 1.85 : KERB_WIDTH;
+            const kerbY = walkY + (palette.raisedSidewalks ? 0.004 : 0);
+            drawOuterCorner(sink, at, a, b, gap, Layer.sidewalk, SIDEWALK_WIDTH, walkY, palette.sidewalk, terrain, map);
+            drawOuterCorner(sink, at, a, b, gap, Layer.kerb, kerbW, kerbY, palette.kerb, terrain, map);
           }
         }
         drawOuterCorner(sink, at, a, b, gap, top.layer, 0, y, top.look, terrain, map);
