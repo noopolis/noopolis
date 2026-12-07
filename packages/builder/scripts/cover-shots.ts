@@ -1,0 +1,259 @@
+// Repeatable cover shot definitions for every registry preset (societies, organizations, teams and worlds).
+import type { CaptureCamera } from "./capture-helpers.ts";
+
+export interface CoverShot {
+  readonly id: string;
+  readonly ref: string;
+  readonly seed?: number;
+  readonly targetTime?: string;
+  readonly speed?: number;
+  readonly settleTicks?: number;
+  readonly waitLiveTick?: boolean;
+  readonly camera?: CaptureCamera;
+}
+
+export const COVER_SHOTS: readonly CoverShot[] = [
+  // Real city societies: iconic landmark, people and vehicles.
+  {
+    id: "society-amsterdam",
+    ref: "society/amsterdam",
+    seed: 42,
+    targetTime: "09:32",
+    speed: 3,
+    settleTicks: 9,
+    camera: { anchor: [-185, 0, -45], yaw: 0.9, tilt: 0.30, zoom: 16 },
+  },
+  {
+    id: "society-berlin",
+    ref: "society/berlin",
+    seed: 42,
+    targetTime: "08:11",
+    speed: 24,
+    settleTicks: 4,
+    camera: { anchor: [275, 0, -80], yaw: -0.58, tilt: 0.16, zoom: 7.4 },
+  },
+  {
+    id: "society-florence",
+    ref: "society/florence",
+    seed: 42,
+    targetTime: "10:15",
+    speed: 20,
+    settleTicks: 3,
+    camera: { anchor: [16, 0, -156], yaw: -0.68, tilt: 0.28, zoom: 11.5 },
+  },
+  {
+    id: "society-paris",
+    ref: "society/paris",
+    seed: 42,
+    targetTime: "09:42",
+    speed: 2,
+    settleTicks: 14,
+    camera: { anchor: [-1635, 0, -210], yaw: 0.68, tilt: 0.14, zoom: 11.2 },
+  },
+  {
+    id: "society-tokyo",
+    ref: "society/tokyo",
+    seed: 42,
+    targetTime: "08:30",
+    speed: 12,
+    settleTicks: 4,
+    camera: { anchor: [-43, 0, 3], yaw: 0.95, tilt: 0.22, zoom: 10.5 },
+  },
+  {
+    id: "society-athens",
+    ref: "society/athens",
+    seed: 42,
+    targetTime: "08:14",
+    speed: 20,
+    settleTicks: 4,
+    camera: { anchor: [110, 22, 118], yaw: -0.65, tilt: 0.25, zoom: 7.5 },
+  },
+  {
+    id: "society-berlin-alexanderplatz",
+    ref: "society/berlin-alexanderplatz",
+    seed: 42,
+    targetTime: "08:12",
+    speed: 20,
+    settleTicks: 4,
+    camera: { anchor: [240, 0, -68], yaw: 0.35, tilt: 0.18, zoom: 5.2 },
+  },
+  {
+    id: "society-pompeii",
+    ref: "society/pompeii",
+    seed: 42,
+    targetTime: "08:30",
+    speed: 20,
+    settleTicks: 4,
+    camera: { anchor: [-136, 0, 52], yaw: -0.58, tilt: 0.28, zoom: 12.5 },
+  },
+  {
+    id: "society-rome",
+    ref: "society/rome",
+    seed: 42,
+    targetTime: "08:20",
+    speed: 20,
+    settleTicks: 4,
+    camera: { anchor: [232, 0, 102], yaw: -0.65, tilt: 0.26, zoom: 11.5 },
+  },
+
+  // Non-map societies: summit halls and grid neighborhoods.
+  {
+    id: "society-g7-world",
+    ref: "society/g7-world",
+    seed: 42,
+    camera: { zoom: 1.25 },
+  },
+  {
+    id: "society-g20-world",
+    ref: "society/g20-world",
+    seed: 42,
+    camera: { zoom: 1.35 },
+  },
+  {
+    id: "society-european-summit-district",
+    ref: "society/european-summit-district",
+    seed: 42,
+    targetTime: "09:15",
+    speed: 12,
+    settleTicks: 3,
+    camera: { zoom: 1.45, tilt: 0.42 },
+  },
+  {
+    id: "society-evening-edition",
+    ref: "society/evening-edition",
+    seed: 42,
+    targetTime: "09:15",
+    speed: 12,
+    settleTicks: 3,
+    camera: { zoom: 1.6, tilt: 0.42 },
+  },
+  {
+    id: "society-common-ground",
+    ref: "society/common-ground",
+    seed: 42,
+    targetTime: "09:15",
+    speed: 12,
+    settleTicks: 3,
+    camera: { zoom: 1.55, tilt: 0.42 },
+  },
+  {
+    id: "society-city-grid",
+    ref: "society/city-grid",
+    seed: 42,
+    targetTime: "09:00",
+    speed: 12,
+    settleTicks: 3,
+    camera: { zoom: 1.65, tilt: 0.36 },
+  },
+  {
+    id: "society-metropolis-grid",
+    ref: "society/metropolis-grid",
+    seed: 42,
+    targetTime: "09:00",
+    speed: 12,
+    settleTicks: 3,
+    camera: { zoom: 1.7, tilt: 0.34 },
+  },
+
+  // Organizations: their building, hall or street workplace.
+  {
+    id: "society-amsterdam-assembly",
+    ref: "organization/amsterdam-assembly",
+    seed: 42,
+    camera: { zoom: 1.25 },
+  },
+  {
+    id: "society-press-shift",
+    ref: "organization/press-shift",
+    seed: 42,
+    camera: { zoom: 1.55, tilt: 0.4 },
+  },
+  {
+    id: "society-evian-newsroom",
+    ref: "organization/evian-newsroom",
+    seed: 42,
+    camera: { zoom: 1.45 },
+  },
+  {
+    id: "preset-clank-and-slop",
+    ref: "organization/clank-and-slop",
+    seed: 42,
+    camera: { zoom: 1.35 },
+  },
+  {
+    id: "preset-local-newsroom",
+    ref: "organization/local-newsroom",
+    seed: 42,
+    camera: { zoom: 1.35 },
+  },
+  {
+    id: "preset-product-studio",
+    ref: "organization/product-studio",
+    seed: 42,
+    camera: { zoom: 1.35 },
+  },
+
+  // Teams, households and minds: their rooms, home or inner council in the world view.
+  {
+    id: "preset-news-desk",
+    ref: "team/news-desk",
+    seed: 42,
+    camera: { zoom: 1.45 },
+  },
+  {
+    id: "preset-field-reporting",
+    ref: "team/field-reporting",
+    seed: 42,
+    camera: { zoom: 1.45 },
+  },
+  {
+    id: "preset-development",
+    ref: "team/development",
+    seed: 42,
+    camera: { zoom: 1.45 },
+  },
+  {
+    id: "preset-design-research",
+    ref: "team/design-research",
+    seed: 42,
+    camera: { zoom: 1.45 },
+  },
+  {
+    id: "preset-quill-household",
+    ref: "team/quill-household",
+    seed: 42,
+    camera: { zoom: 1.8, tilt: 0.42 },
+  },
+  {
+    id: "preset-moss-household",
+    ref: "team/moss-household",
+    seed: 42,
+    camera: { zoom: 1.8, tilt: 0.42 },
+  },
+  {
+    id: "preset-lumen-household",
+    ref: "team/lumen-household",
+    seed: 42,
+    camera: { zoom: 1.8, tilt: 0.42 },
+  },
+  {
+    id: "preset-luna-mind",
+    ref: "team/luna-mind",
+    seed: 42,
+    camera: { zoom: 1.3 },
+  },
+  {
+    id: "preset-selene-mind",
+    ref: "team/selene-mind",
+    seed: 42,
+    camera: { zoom: 1.3 },
+  },
+
+  // Standalone world skin whose view differs from its preview organization's default skin.
+  {
+    id: "skin-hierarchy",
+    ref: "skin/hierarchy",
+    seed: 42,
+    camera: { zoom: 0.8 },
+  },
+];
