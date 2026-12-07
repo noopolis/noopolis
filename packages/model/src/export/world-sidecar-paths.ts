@@ -54,7 +54,7 @@ export function worldDirectoryPrefix(worldPath: string): string {
 export function referencedWorldFiles(source: string): string[] {
   let doc: unknown;
   try {
-    doc = parse(source, { maxAliasCount: 50 });
+    doc = parse(source);
   } catch {
     return [];
   }

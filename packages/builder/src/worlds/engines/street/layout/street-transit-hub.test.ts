@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parse } from "yaml";
+import { parseWorldSource } from "@noopolis/model";
 import { canalMetropolis, canalWard } from "../../../../simulation/catalog/index.ts";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import type { FrameVehicle, LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
@@ -81,7 +81,7 @@ test("every bus can move straight between the bay and its own stall without touc
 });
 
 test("the terminal joins the bus circuit as a one-way loop, and its driveway keeps the city's street names", () => {
-  const project = canalMetropolis(12), city = metropolisScene(project), world = parse(sessionInput(projectFiles(project)).world) as WorldData;
+  const project = canalMetropolis(12), city = metropolisScene(project), input = sessionInput(projectFiles(project)), world = parseWorldSource(input.world, input.worldFiles) as unknown as WorldData;
   const roads = city.streetPaths.roads.map(r => r.id).filter(id => !id.startsWith("walk/"));
   assert.deepEqual(roads.filter(id => id.startsWith("terminal/")), ["terminal/1", "terminal/2", "terminal/3"]);
   const plain = metropolisScene({ ...project, liveSession: { ...project.liveSession, publicTransport: { rail: { mode: "train" } } } });
@@ -104,7 +104,7 @@ test("outside service hours every bus parks in its own stall, and riders use the
   // Outside service hours (23:30), every bus sits parked in its own depot stall.
   const night = canalMetropolis(12);
   night.liveSession = { ...night.liveSession, startMinute: 23 * 60 + 30 };
-  const nightInput = sessionInput(projectFiles(night)), nightWorld = parse(nightInput.world) as WorldData;
+  const nightInput = sessionInput(projectFiles(night)), nightWorld = parseWorldSource(nightInput.world, nightInput.worldFiles) as unknown as WorldData;
   const nightBuses = Object.entries(nightWorld.bodies).filter(([, b]) => b.service?.line?.startsWith("bus"));
   assert.ok(nightBuses.length >= 2, "the fleet has depot buses");
   const nightRun = createSession(nightInput);

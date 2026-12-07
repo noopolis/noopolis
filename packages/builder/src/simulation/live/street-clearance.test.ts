@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parse } from "yaml";
+import { parseProjectWorld } from "@noopolis/model";
 import { canalMetropolis, registryWorld } from "../catalog/index.ts";
 import { liveSessionFiles } from "./live-design.ts";
 import { romanEmpireScene, metropolisScene } from "../../worlds/contract/index.ts";
@@ -32,11 +32,13 @@ test("the 200-resident preset fits all private trips in the public browser sourc
   const files = liveSessionFiles(project, {});
   const session = JSON.parse(String(files["live-session.json"])) as ClearanceSettings & { world: string };
   const source = String(files[session.world]);
-  const native = parse(source) as TestWorld;
+  const native = parseProjectWorld(files, session.world).world;
   installStreetClearance(project, native, session);
-  const carRoutes = Object.values(native.routes).filter(route => route.mode === "car");
-  const bikeRoutes = Object.values(native.routes).filter(route => route.mode === "bicycle");
-  const privateBodies = Object.entries(native.bodies ?? {}).filter(([, body]) => !body.service);
+  const routes = Object.values((native.routes ?? {}) as Record<string, TestRoute>);
+  const bodies = Object.entries((native.bodies ?? {}) as Record<string, TestBody>);
+  const carRoutes = routes.filter(route => route.mode === "car");
+  const bikeRoutes = routes.filter(route => route.mode === "bicycle");
+  const privateBodies = bodies.filter(([, body]) => !body.service);
   assert.equal(privateBodies.filter(([id]) => id.startsWith("car:")).length, 10);
   assert.ok(privateBodies.filter(([id]) => id.startsWith("bicycle:")).length > 0);
   assert.equal(carRoutes.length, 20);

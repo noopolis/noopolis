@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parse, stringify } from "yaml";
-import type { PublicTransport, Society } from "@noopolis/model";
+import { stringify } from "yaml";
+import { parseWorldSource, type PublicTransport, type Society } from "@noopolis/model";
 import { verifyClearance } from "../../../../../scripts/verify-clearance.mjs";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
@@ -50,7 +50,7 @@ const partialCity = (value: { streetPaths: ReturnType<typeof streetNetwork>; res
 // The installer fills a world file it is handed; these tests read it back through the shape above.
 type Installable = Parameters<typeof installTransitServices>[0];
 type Streets = ReturnType<Parameters<typeof installTransitServices>[2]>;
-const worldOf = (input: SessionInput): World => parse(input.world);
+const worldOf = (input: SessionInput): World => parseWorldSource(input.world, input.worldFiles) as unknown as World;
 const routerOf = (project: Society): StreetRoute => need(streetContext(project)()).router;
 
 function smallCity(publicTransport: PublicTransport): Society {
@@ -252,7 +252,8 @@ test("the 200-resident neighborhood with physical rail and all passenger approac
   assert.ok(Buffer.byteLength(input.world) <= 1024 * 1024);
   const rail = Object.values(world.routes).filter(route => route.mode === "train");
   assert.ok(rail.length > 50 && rail.every(route => (route.ride?.access?.via?.length ?? 0) > 1));
-  assert.match(input.world, /dwell_ticks"?:/);
-  assert.match(input.world, /travel_ticks"?:/);
+  const allWorldText = [input.world, ...Object.values(input.worldFiles ?? {})].join("\n");
+  assert.match(allWorldText, /dwell_ticks"?:/);
+  assert.match(allWorldText, /travel_ticks"?:/);
   assert.equal(runCity(input, 1)[0]?.agents.length, 200);
 });

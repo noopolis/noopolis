@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parse } from "yaml";
-import { compileProject, validateSociety } from "@noopolis/model";
+import { compileProject, parseWorldSource, validateSociety } from "@noopolis/model";
 import { parisSociety } from "../../../../simulation/catalog/index.ts";
 import { engineModule, liveSessionFiles, sessionInput } from "../../../../simulation/live/index.ts";
 import type { LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
@@ -90,7 +89,7 @@ test("a walking visit to the Arc de Triomphe climbs the stairs to the rooftop te
   }
   const files = compileProject(project, liveSessionFiles);
   const input = sessionInput(files);
-  const world = parse(input.world) as NavWorld & {
+  const world = parseWorldSource(input.world, input.worldFiles) as unknown as NavWorld & {
     routes: Record<string, { to: string; travel_ticks: number; ride?: unknown }>;
   };
   const route = Object.values(world.routes).find((r) => r.to === "arc-de-triomphe");

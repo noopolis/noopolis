@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parse } from "yaml";
-import { compileProject, tickMinutes, validateSociety } from "@noopolis/model";
+import { compileProject, parseWorldSource, tickMinutes, validateSociety } from "@noopolis/model";
 import { berlinSociety } from "../../../../simulation/catalog/index.ts";
 import { engineModule, liveSessionFiles, sessionInput } from "../../../../simulation/live/index.ts";
 import type { LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
@@ -107,7 +106,7 @@ test("a trip to the Fernsehturm cafe rides the vertical lift service and takes i
   }
   const files = compileProject(project, liveSessionFiles);
   const input = sessionInput(files);
-  const world = parse(input.world) as NavWorld & {
+  const world = parseWorldSource(input.world, input.worldFiles) as unknown as NavWorld & {
     clock: { sim_per_tick?: string };
     services?: Record<string, { mode: string; capacity?: number; stops: { id: string; travel_ticks: number }[] }>;
     routes: Record<string, { to: string; travel_ticks: number; ride?: { line: string; board: string; alight: string; access_ticks: number; exit_ticks: number } }>;
@@ -177,7 +176,8 @@ test("lift capacity holds at 12 riders per ride so a 13th rider waits in the lob
       ? [{ ...templateTrip, id: "probe-" + person.id, from: person.teamIds[0]!, to: "fernsehturm", mode: "Walk", departure: "09:00", party: undefined }]
       : [];
   }
-  const probeWorld = parse(sessionInput(compileProject(project, liveSessionFiles)).world) as {
+  const probeInput = sessionInput(compileProject(project, liveSessionFiles));
+  const probeWorld = parseWorldSource(probeInput.world, probeInput.worldFiles) as unknown as {
     routes: Record<string, { from: string; to: string; ride?: { access_ticks: number } }>;
   };
   const accessByFrom = new Map<string, number>();

@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parse } from "yaml";
 import {
-  MAX_WORLD_UTF8_BYTES, applyBlueprint, sceneLayout, setSkin, streetWorldSource, teamFields, utf8ByteLength,
+  MAX_WORLD_UTF8_BYTES, applyBlueprint, parseProjectWorld, sceneLayout, setSkin, streetWorldSource, teamFields, utf8ByteLength,
   type SimWorld, type Society,
 } from "@noopolis/model";
 import { canalWard, registryDocument } from "../../../../simulation/catalog/index.ts";
@@ -50,7 +49,7 @@ function compileWorld(project: Society): { source: string; world: CompiledWorld 
   const source = must(files[session.world]);
   assert.ok(utf8ByteLength(source) <= MAX_WORLD_UTF8_BYTES, "compiled Simfile fits within 1 MB UTF-8 cap");
   assert.deepEqual(session.warnings, []);
-  return { source, world: parse(source) as CompiledWorld };
+  return { source, world: parseProjectWorld(files, session.world).world as unknown as CompiledWorld };
 }
 
 function parcel({ id, x, z, side, entrance, shell: { width, depth, base, height } }: StreetBuilding) {
@@ -167,6 +166,6 @@ test("registry skin/amsterdam preview compiles cleanly under the 1 MB UTF-8 cap 
   const session = JSON.parse(must(files["live-session.json"])) as { world: string };
   const source = must(files[session.world]);
   assert.ok(utf8ByteLength(source) <= MAX_WORLD_UTF8_BYTES);
-  const parsed = parse(source) as CompiledWorld;
+  const parsed = parseProjectWorld(files, session.world).world as unknown as CompiledWorld;
   assert.ok(parsed.navigation.links.some(([, , section]) => section?.startsWith("walk/alley/")));
 });

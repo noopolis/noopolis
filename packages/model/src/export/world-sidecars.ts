@@ -195,6 +195,11 @@ export function collectWorldSidecars(
   return sidecars;
 }
 
+/** Parses a Simfile YAML source string together with its `./...`-keyed sidecars map. */
+export function parseWorldSource(source: string, sidecars?: Readonly<Record<string, string>>): SimWorld {
+  return parseProjectWorld({ Simfile: source, ...prefixSidecarFiles("Simfile", sidecars ?? {}) }, "Simfile").world;
+}
+
 /**
  * Parses `files[worldPath]` and resolves any `data` sidecars beside it, enforcing Simfile 0.2
  * `data` rules: version gating, strict schema, distinct paths, inline+sidecar exclusivity,
@@ -221,7 +226,7 @@ export function parseProjectWorld(
   }
 
   const cachedMain = writtenWorld(source);
-  const mainWorld = cachedMain ? cloneNormalized(cachedMain) : (parse(source, { maxAliasCount: 50 }) as SimWorld);
+  const mainWorld = cachedMain ? cloneNormalized(cachedMain) : (parse(source) as SimWorld);
   if (!isRecord(mainWorld) || mainWorld.data === undefined) {
     return { world: mainWorld, sidecars: {} };
   }

@@ -4,8 +4,7 @@
 // drawn above ground.
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
-import { parse } from "yaml";
-import { compileProject, MAX_WORLD_UTF8_BYTES, utf8ByteLength, validateSociety, type Society } from "@noopolis/model";
+import { compileProject, MAX_WORLD_UTF8_BYTES, parseProjectWorld, utf8ByteLength, validateSociety, type Society } from "@noopolis/model";
 import {
   amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety,
 } from "../../../../simulation/catalog/index.ts";
@@ -200,7 +199,7 @@ describe("All five cities: drawn rail vehicles rest on real surfaces and undergr
       const simBytes = utf8ByteLength(simText);
       assert.ok(simBytes > 0 && simBytes <= MAX_WORLD_UTF8_BYTES, `${cityId}: Simfile ${simBytes} bytes exceeds ${MAX_WORLD_UTF8_BYTES}`);
 
-      const world = parse(simText) as { services?: Record<string, ServiceDef> };
+      const world = parseProjectWorld(files, files[simPath] ? simPath : session.world).world as { services?: Record<string, ServiceDef> };
       const map = cityMap(cityId);
       const scene = cityMapScene(project, true, true);
       const backdrop = cityBackdrop(map, scene.mapSkip ?? new Set());

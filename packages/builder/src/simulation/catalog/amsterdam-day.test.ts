@@ -3,7 +3,7 @@
 // or by a colleague beside their seat, stops making progress and never arrives.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parse } from "yaml";
+import { parseWorldSource } from "@noopolis/model";
 import { engineModule, prepareSession } from "../live/index.ts";
 import type { LiveSession, SessionInput } from "../live/index.ts";
 import { amsterdamSociety } from "./amsterdam-society.ts";
@@ -16,11 +16,11 @@ function must<T>(value: T | null | undefined, label: string): T {
   return value;
 }
 
-interface Services { services: Record<string, { stops: { travel_ticks: number; dwell_ticks: number }[] }> }
+interface Services { services?: Record<string, { stops: { travel_ticks: number; dwell_ticks: number }[] }> }
 
 test("an Amsterdam day: every trip arrives, and none stands still for long but to wait for a vehicle on its way", { timeout: 900_000 }, async () => {
   const input = must(prepareSession(amsterdamSociety()).input, "a session input");
-  const { services }: Services = parse(input.world);
+  const { services = {} } = parseWorldSource(input.world, input.worldFiles) as Services;
   // A rider waits at most a lap and a half of the line: the vehicle is always on its way round.
   const lap = new Map(Object.entries(services).map(([id, line]) => [id, line.stops.reduce((sum, s) => sum + s.travel_ticks + s.dwell_ticks, 0)]));
   // The bundled browser engine, loaded from its module text the way the worker runs it.

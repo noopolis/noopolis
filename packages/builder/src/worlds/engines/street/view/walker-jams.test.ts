@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parse } from "yaml";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { steppedBridge } from "../layout/street-footbridge.ts";
 import { verifyClearance } from "../../../../../scripts/verify-clearance.mjs";
-import { streetWorldSource, type SimWorld } from "@noopolis/model";
+import { parseWorldSource, streetWorldPackage, type SimWorld } from "@noopolis/model";
 import type { LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
 
 interface Session { step(): { frame: LiveFrame; sample: Parameters<typeof verifyClearance>[0] } }
@@ -16,27 +15,28 @@ const { createSession } = (await import("data:text/javascript;base64," + Buffer.
 type Point = [number, number, number];
 // The walking graph of the world file: its nodes, the links between them and the sections that admit one direction at a time.
 interface Navigation { nodes: Record<string, Point>; links: [string, string, string | undefined][]; single_file?: string[] }
-const navigationOf = (source: string): Navigation => parse(source).navigation;
+const navigationOf = (input: SessionInput): Navigation => parseWorldSource(input.world, input.worldFiles).navigation as unknown as Navigation;
 // Where a walker stood, how long it has stood there and since when.
 interface Stand { key: string; ticks: number; id: string; from: number }
 
 // Bridge steps that admit one direction at a time once turned both canal bridges into
 // evening gridlocks. Restore that rule and the walkers must still sort themselves out.
 function singleFileBridges(input: SessionInput): SessionInput {
-  const navigation = navigationOf(input.world), single = new Set(navigation.single_file || []);
+  const navigation = navigationOf(input), single = new Set(navigation.single_file || []);
   for (const [a, b, section] of navigation.links) {
     const from = navigation.nodes[a], to = navigation.nodes[b];
     if (section?.includes("walk/bridge/") && from && to && steppedBridge(from, to)) single.add(section);
   }
   // The world is close to the engine's source size limit; write it the way the editor does.
-  const world: SimWorld = parse(input.world);
+  const world: SimWorld = parseWorldSource(input.world, input.worldFiles);
   if (world.navigation) world.navigation["single_file"] = [...single].sort();
-  return { ...input, world: streetWorldSource(world) };
+  const pkg = streetWorldPackage(world);
+  return { ...input, world: pkg.source, ...(Object.keys(pkg.files).length > 0 ? { worldFiles: pkg.files } : {}) };
 }
 
 // Walking links, bucketed by area, to tell whether a walker stands on walkable ground.
 function walkways(input: SessionInput): (at: number[]) => number {
-  const navigation = navigationOf(input.world), cells = new Map<string, [Point, Point][]>(), unit = 4;
+  const navigation = navigationOf(input), cells = new Map<string, [Point, Point][]>(), unit = 4;
   for (const [a, b, section] of navigation.links) {
     if (section && !section.startsWith("walk/")) continue;
     const p = navigation.nodes[a], q = navigation.nodes[b];

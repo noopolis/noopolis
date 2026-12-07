@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";
-import { metersPerWorldUnit, validateSociety, type Society } from "@noopolis/model";
+import { metersPerWorldUnit, parseWorldSource, validateSociety, type Society } from "@noopolis/model";
 import { canalMetropolis, canalWard, registryWorld } from "../../simulation/catalog/index.ts";
 import { projectFiles, liveChecks } from "../../simulation/export/index.ts";
 import { frameTransition, sessionInput } from "../../simulation/live/index.ts";
@@ -72,7 +72,7 @@ test("street worlds calibrate Walk, Bicycle, Bus, Tram/Train, and Car speeds to 
   const measure = (project: Society, sceneBuilder: typeof metropolisScene) => {
     const input = sessionInput(projectFiles(project));
     const tickSec = (input.minutesPerTick ?? 0) * 60;
-    const world = parse(input.world) as ParsedWorld;
+    const world = parseWorldSource(input.world, input.worldFiles) as ParsedWorld;
     const city = sceneBuilder(project);
     const router = createStreetRouter(city);
     const mPerUnit = metersPerWorldUnit(city.residentScale);
@@ -150,7 +150,7 @@ test("active Canal Ward buses depart promptly and interpolate smoothly frame-by-
   const project = canalWard(5);
   const files = projectFiles(project);
   const input = sessionInput(files);
-  const world = parse(input.world) as { services?: Record<string, { mode: string; terminal?: string; stops: { id: string; dwell_ticks: number }[] }> };
+  const world = parseWorldSource(input.world, input.worldFiles) as { services?: Record<string, { mode: string; terminal?: string; stops: { id: string; dwell_ticks: number }[] }> };
   const busLine = Object.values(world.services ?? {}).find((s) => s.mode === "bus");
   assert.ok(busLine, "Canal Ward has a bus service");
   const terminal = busLine.stops.find((s) => s.id === busLine.terminal);

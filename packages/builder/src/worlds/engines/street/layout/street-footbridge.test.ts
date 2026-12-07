@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parse } from "yaml";
+import { parseWorldSource } from "@noopolis/model";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { citySurfaceIndex } from "../../../shared/layout/city-surfaces.ts";
 import { sessionInput } from "../../../../simulation/live/index.ts";
@@ -18,7 +18,8 @@ test("the painted steps at each canal bank are two-way walks the Simfile does no
     const city = scene(project), bridge = city.streetPaths.walk.edges.filter((e: PathEdge) => e.surface === "bridge");
     const approaches = bridge.filter((e: PathEdge) => steppedBridge(e.from, e.to));
     assert.ok(approaches.length >= 2);
-    const { navigation } = parse(sessionInput(projectFiles(project)).world);
+    const input = sessionInput(projectFiles(project));
+    const navigation = parseWorldSource(input.world, input.worldFiles).navigation as { single_file?: string[] } | undefined;
     const top = citySurfaceIndex(city.bounds, city.mesh.faces, (face: MeshFace) => !!face.pavement);
     for (const edge of approaches) {
       const [a, b] = edge.from[1] < edge.to[1] ? [edge.from, edge.to] : [edge.to, edge.from];
@@ -31,7 +32,7 @@ test("the painted steps at each canal bank are two-way walks the Simfile does no
         levels.add(y);
       }
       assert.equal(levels.size, count + 1);
-      assert.ok(!(navigation.single_file || []).includes(edge.section), "people pass each other on bridge steps");
+      assert.ok(!edge.section || !(navigation?.single_file || []).includes(edge.section), "people pass each other on bridge steps");
     }
   }
 });
