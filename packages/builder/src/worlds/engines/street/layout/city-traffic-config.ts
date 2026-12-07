@@ -57,7 +57,7 @@ const cityTrafficConfig = (cityId: string) =>
   cityIds().includes(cityId) ? cityById(cityId).definition.traffic : undefined;
 
 /** Resolves a city's road traffic profile from its city.json configuration and behavior settings. Returns null when cars are disallowed. */
-export function resolveCityTrafficProfile(cityId: string, behavior?: BehaviorSettings): CityTrafficProfile | null {
+export function resolveCityTrafficProfile(cityId: string, behavior?: BehaviorSettings, areaRatio?: number): CityTrafficProfile | null {
   if (behavior?.travelModes && !behavior.travelModes.includes("car")) return null;
   const cfg = cityTrafficConfig(cityId);
   const driveSide = cfg?.driveSide ?? FALLBACK_TRAFFIC.driveSide;
@@ -67,17 +67,20 @@ export function resolveCityTrafficProfile(cityId: string, behavior?: BehaviorSet
   const speedKmh = behavior?.speedKmh?.car !== undefined
     ? Math.max(10, Math.min(60, behavior.speedKmh.car))
     : (cfg?.speedKmh ?? FALLBACK_TRAFFIC.speedKmh);
+  const scale = areaRatio !== undefined && areaRatio < 0.99 ? Math.sqrt(Math.max(0.02, areaRatio)) : 1;
+  const scaled = (value: number, floor: number): number =>
+    scale < 1 ? Math.max(floor, Math.round(value * scale)) : value;
   return {
     cityId,
     carShare,
     speedKmh,
     walkSpeedMs: cfg?.walkSpeedMs ?? FALLBACK_TRAFFIC.walkSpeedMs,
     driveSide,
-    vanCount: cfg?.vanCount ?? FALLBACK_TRAFFIC.vanCount,
-    taxiCount: cfg?.taxiCount ?? FALLBACK_TRAFFIC.taxiCount,
-    maxParkingPlaces: cfg?.maxParkingPlaces ?? FALLBACK_TRAFFIC.maxParkingPlaces,
-    maxTaxiRanks: cfg?.maxTaxiRanks ?? FALLBACK_TRAFFIC.maxTaxiRanks,
-    maxDepots: cfg?.maxDepots ?? FALLBACK_TRAFFIC.maxDepots,
+    vanCount: scaled(cfg?.vanCount ?? FALLBACK_TRAFFIC.vanCount, 4),
+    taxiCount: scaled(cfg?.taxiCount ?? FALLBACK_TRAFFIC.taxiCount, 4),
+    maxParkingPlaces: scaled(cfg?.maxParkingPlaces ?? FALLBACK_TRAFFIC.maxParkingPlaces, 3),
+    maxTaxiRanks: scaled(cfg?.maxTaxiRanks ?? FALLBACK_TRAFFIC.maxTaxiRanks, 1),
+    maxDepots: scaled(cfg?.maxDepots ?? FALLBACK_TRAFFIC.maxDepots, 1),
     signalCycleTicks: cfg?.signalCycleTicks ?? FALLBACK_TRAFFIC.signalCycleTicks,
     signalOpenTicks: cfg?.signalOpenTicks ?? FALLBACK_TRAFFIC.signalOpenTicks,
   };

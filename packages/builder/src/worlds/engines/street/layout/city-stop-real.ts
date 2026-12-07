@@ -124,6 +124,7 @@ export function* resolveRealTransitStopsInSteps(
     const mode: "bus" | "tram" | "subway" = isSubwayEntrance ? "subway" : (line.mode as "bus" | "tram");
     for (let i = 0; i < line.stops.length; i++) {
       const stop = line.stops[i]!;
+      if (stop.edge) continue;
       const ridePoint = mode === "subway" ? stop.entrance : stop.at;
       if (!ridePoint) continue;
       const hubId = line.hubIds[i]!;

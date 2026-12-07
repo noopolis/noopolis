@@ -5,8 +5,10 @@ import type { RailService } from "@noopolis/model";
 import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import { sampledPath, StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
 import type { CityMap } from "./city-map-data.ts";
+import { croppedMapInfo } from "./city-map-crop.ts";
 import { CITY_UNIT, WAY_SIDING, WAY_TUNNEL } from "./city-map-format.ts";
 import { TRACK_Y } from "./city-map-levels.ts";
+import { ringArea } from "./city-map-plane.ts";
 import { simplifyRuns } from "./city-map-simplify.ts";
 import { grandStation } from "./city-map-station.ts";
 import { cityById } from "./city-registry.ts";
@@ -57,16 +59,37 @@ export function* passingTrainsInSteps(map: CityMap): WorkSteps<SceneryTrain[]> {
   }
   yield;
   const ends = [...track.nodes.values()].filter((node) => node.out.size === 1).map((node) => node.at);
-  const station = map.buildings.find(grandStation)?.centre;
-  if (config.terminus) return terminusTrains(map, track, ends, fromPt, toPt, count, config.headway, rotations);
-  const west = ends.filter((p) => along(p) < fromD).sort((a, b) => along(a) - along(b));
-  const east = ends.filter((p) => along(p) > toD).sort((a, b) => along(b) - along(a));
+  const cropped = Boolean(croppedMapInfo(map));
+  const croppedStation = (): readonly [number, number] | undefined => {
+    let best: { centre: readonly [number, number]; area: number } | undefined;
+    for (const b of map.buildings) {
+      if (b.hidden || b.use !== "station" || b.partOf !== undefined) continue;
+      const area = ringArea(b.rings[0] ?? []);
+      if (!best || area > best.area) best = { centre: b.centre, area };
+    }
+    if (best) return best.centre;
+    const plat = map.cover.find((c) => c.kind === "platform");
+    return plat ? [(plat.box[0] + plat.box[1]) / 2, (plat.box[2] + plat.box[3]) / 2] as const : undefined;
+  };
+  const station = map.buildings.find(grandStation)?.centre ?? (cropped ? croppedStation() : undefined);
+  if (config.terminus && !cropped) return terminusTrains(map, track, ends, fromPt, toPt, count, config.headway, rotations);
+  let startCutoff = fromD, endCutoff = toD, minPath = 300;
+  if (cropped && ends.length >= 2) {
+    const coords = ends.map(along);
+    const minA = Math.min(...coords), maxA = Math.max(...coords), railSpan = maxA - minA;
+    const edgeBand = Math.max(12, railSpan * 0.18);
+    startCutoff = Math.max(fromD, minA + edgeBand);
+    endCutoff = Math.min(toD, maxA - edgeBand);
+    minPath = Math.min(300, Math.max(60, railSpan * 0.55));
+  }
+  const west = ends.filter((p) => along(p) < startCutoff).sort((a, b) => along(a) - along(b));
+  const east = ends.filter((p) => along(p) > endCutoff).sort((a, b) => along(b) - along(a));
   const trains: SceneryTrain[] = [], used = new Set<Point3>();
   for (const from of west) for (const to of east) {
     if (trains.length >= count || used.has(from) || used.has(to)) continue;
     const legs = track.paths(from).to(to);
     const path = legs ? elevatedTrainPath(map, legs) : null;
-    if (!path || path.length < 300) continue;
+    if (!path || path.length < minPath) continue;
     used.add(from);
     used.add(to);
     const n = trains.length;

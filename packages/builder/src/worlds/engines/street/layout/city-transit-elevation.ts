@@ -2,6 +2,8 @@
 // (city-transit-lower.ts, street-transit-world.ts) and the view's drawn viaducts, tracks, platforms and sheds.
 // Pure layout geometry (no three.js, no DOM).
 import { cityMap, type CityMap, type MapCover } from "./city-map-data.ts";
+import { croppedMapInfo } from "./city-map-crop.ts";
+import { croppedRailElevation } from "./city-transit-crop.ts";
 import { WAY_BRIDGE } from "./city-map-format.ts";
 import { landmarkTrackDeck, landmarkTrackElevation, mapLandmark } from "./city-map-landmarks.ts";
 import { GROUND_Y, METRO_VIADUCT_Y, PLATFORM_OVER_TRACK, TRACK_Y, VIADUCT_DECK_THICK, VIADUCT_TRACK_Y } from "./city-map-levels.ts";
@@ -295,7 +297,10 @@ function buildRailElevation(map: CityMap): RailElevationModel {
 /** Cached unified rail elevation model for a city map (pure layout geometry). */
 export function cityRailElevation(map: CityMap): RailElevationModel {
   let model = modelCache.get(map);
-  if (!model) modelCache.set(map, (model = buildRailElevation(map)));
+  if (!model) {
+    const crop = croppedMapInfo(map);
+    modelCache.set(map, (model = crop ? croppedRailElevation(crop, cityRailElevation(crop.parentMap)) : buildRailElevation(map)));
+  }
   return model;
 }
 

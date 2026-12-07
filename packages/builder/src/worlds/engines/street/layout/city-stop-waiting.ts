@@ -1,6 +1,7 @@
+import type { MapArea } from "@noopolis/model";
 import { sampledPath } from "../../../shared/layout/street-paths-graph.ts";
 import type { WaitingSlot } from "../../../shared/layout/street-waiting-space.ts";
-import { cityMap } from "./city-map-data.ts";
+import { cityMapFor } from "./city-map-crop.ts";
 import { stopClearanceIndex } from "./city-stop-clearance.ts";
 import type { Point3, StreetStop } from "./street-path-types.ts";
 
@@ -18,8 +19,9 @@ export function realMapWaitingSpace(
   stop: StreetStop,
   scale: number,
   shelterAt?: Point3,
+  mapArea?: MapArea,
 ): (index: number) => WaitingSlot | undefined {
-  const index = stopClearanceIndex(cityMap(mapCity));
+  const index = stopClearanceIndex(cityMapFor(mapCity, mapArea));
   const root = stop.walk;
   const dx = stop.ride[0] - root[0], dz = stop.ride[2] - root[2];
   const dist = Math.hypot(dx, dz);

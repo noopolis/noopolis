@@ -4,7 +4,8 @@ import { drawIcons, minimapTones } from "../../../../ui/index.ts";
 import { onPreferencesChange, readPreferences, updatePreferences } from "../../../contract/preferences.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { iconNode } from "../../../shared/view/icon-node.ts";
-import { cityMap, cityMapLoaded } from "../layout/city-map-data.ts";
+import { cityMapFor, mapAreaCropKey } from "../layout/city-map-crop.ts";
+import { cityMapLoaded } from "../layout/city-map-data.ts";
 import { cameraViewQuad, minimapProjection } from "../layout/street-minimap-geometry.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { bakeMinimapSteps, MINIMAP_H, MINIMAP_SCALE, MINIMAP_W, paintMinimapOverlay } from "./street-minimap-paint.ts";
@@ -35,7 +36,8 @@ export function mountStreetMinimap(
 ): StreetMinimap | null {
   const cityId = city.mapCity;
   if (!cityId || !cityMapLoaded(cityId)) return null;
-  const map = cityMap(cityId);
+  const map = cityMapFor(cityId, city.mapArea);
+  const cropKey = mapAreaCropKey(city.mapArea);
   const proj = minimapProjection(map.bounds, MINIMAP_W, MINIMAP_H, 8);
   if (!proj) return null;
 
@@ -127,7 +129,7 @@ export function mountStreetMinimap(
     if (disposed || !visible || baking) return;
     const theme = activeTheme();
     if (bakedTheme === theme) { root.hidden = false; drawOverlay(); return; }
-    const cacheKey = `${cityId}:${theme}:${districtKey}`;
+    const cacheKey = `${cityId}:${cropKey}:${theme}:${districtKey}`;
     const cached = baseCache.get(cacheKey);
     if (cached) { finishBake(cached, theme); return; }
 

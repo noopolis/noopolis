@@ -99,7 +99,7 @@ export function transitNetwork(city: RouterCity, search: Search, physicalSite: (
       const shelter = [...(city.transit?.stations.values() ?? [])]
         .find((s) => Math.hypot(s.walk[0] - stop.walk[0], s.walk[2] - stop.walk[2]) < 0.05)?.at;
       const space = city.mapCity
-        ? realMapWaitingSpace(city.mapCity, stop, city.residentScale || 1, shelter)
+        ? realMapWaitingSpace(city.mapCity, stop, city.residentScale || 1, shelter, city.mapArea)
         : waitingSpace(city, stop, signs);
       // The curb queue walks along a sampled path, which carries a heading too.
       const curb = space ? null : curbQueue(stop, network.walk, signed, city.residentScale || 1) as TransitSeat[];

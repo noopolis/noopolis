@@ -162,6 +162,8 @@ export interface DecodedTransitStop {
   at: [number, number];
   entrance?: [number, number] | undefined;
   dwellSeconds?: number | undefined;
+  /** True for synthetic boundary portals added when clipping a line to a cropped map area. */
+  edge?: boolean | undefined;
 }
 
 export interface DecodedTransitEntrance {

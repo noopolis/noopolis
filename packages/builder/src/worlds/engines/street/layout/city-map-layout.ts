@@ -9,13 +9,14 @@ import { footprintGrid, lazyFootprint, type FootprintGrid, type FootprintPlan, t
 import { isBuildingLayout, type InteriorFinish } from "../../../shared/layout/interior-types.ts";
 import { homeFinish } from "./city-home-finishes.ts";
 import { homePlan } from "./city-map-homes.ts";
-import { cityMap, type CityMap, type MapBuilding, type MapWay } from "./city-map-data.ts";
+import { cityMapFor } from "./city-map-crop.ts";
+import type { CityMap, MapBuilding, MapWay } from "./city-map-data.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { GROUND_Y, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./city-map-network.ts";
 import { eaveOf } from "./city-map-places.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
-import { insidePoint, nearestOnRing, ringArea, ringCentre } from "./city-map-plane.ts";
+import { insidePoint, nearestOnRing, pointInRing, ringArea, ringCentre } from "./city-map-plane.ts";
 import { spareRoom } from "./city-map-rooms.ts";
 import { mainNetwork, simplifiedWays, strongNetwork } from "./city-map-simplify.ts";
 import { mapSites, stopGroups, type MapSite } from "./city-map-sites.ts";
@@ -89,7 +90,7 @@ const keptFor = (project: Society): typeof kept =>
 export function projectMap(project: Society): { city: City; map: CityMap } {
   const city = cityOfProject(project);
   if (!city) throw Error(project.id + " is not laid out on a real city.");
-  return { city, map: cityMap(city.id) };
+  return { city, map: cityMapFor(city.id, project.mapArea) };
 }
 function laidOut(project: Society): NonNullable<typeof kept> {
   const known = keptFor(project);
@@ -267,7 +268,8 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     doors.push({ id: place.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(stay && { stay: [stay[0], WALK_Y + stayLift, stay[1]] as Point3 }) });
   }
 
-  const { transport } = city.definition, arrival = city.arrival;
+  const { transport } = city.definition;
+  const arrival = project.mapArea?.crop && !pointInRing(city.arrival, map.outline) ? insidePoint(map.outline) : city.arrival;
   const realTransit = resolveCityTransit(project);
   let trams: ReturnType<typeof tramLine> = null;
   let stops: MapStopPin[] = [];

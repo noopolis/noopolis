@@ -5,6 +5,7 @@ import type { BehaviorSettings } from "@noopolis/model";
 import { cityMapFiles } from "#city-maps";
 import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
 import type { CityMap } from "./city-map-data.ts";
+import { croppedMapInfo } from "./city-map-crop.ts";
 import { WAY_BRIDGE, WAY_CYCLE_LANE, WAY_ONEWAY, WAY_TUNNEL } from "./city-map-format.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
 import { CYCLE_LANE_WIDTH, wayHalfWidth } from "./city-map-way-width.ts";
@@ -130,7 +131,7 @@ export function buildCityRoadTrafficPlan(
   map: CityMap, city: City, behavior: BehaviorSettings | undefined,
   societyAnchorPoints: readonly Point2[] = [], stops: CityStopObstacles = EMPTY_STOP_OBSTACLES, scale = 0.72,
 ): CityRoadTrafficPlan | null {
-  const profile = resolveCityTrafficProfile(city.id, behavior);
+  const profile = resolveCityTrafficProfile(city.id, behavior, croppedMapInfo(map)?.areaRatio);
   if (!profile) return null;
   const cacheKey = `${profile.carShare}|${profile.speedKmh}|${societyAnchorPoints.length}|${stops.boxes.length}|${stops.waits.length}|${Math.round(scale * 100)}`;
   let byKey = planCache.get(map);
@@ -147,7 +148,7 @@ export function computeCityRoadTrafficPlan(
   map: CityMap, city: City, behavior: BehaviorSettings | undefined,
   societyAnchorPoints: readonly Point2[] = [], stops: CityStopObstacles = EMPTY_STOP_OBSTACLES, scale = 0.72,
 ): CityRoadTrafficPlan | null {
-  const profile = resolveCityTrafficProfile(city.id, behavior);
+  const profile = resolveCityTrafficProfile(city.id, behavior, croppedMapInfo(map)?.areaRatio);
   if (!profile) return null;
 
   // Filter drivable ways to swept-lane-clear directed edges and take the largest strongly connected component.

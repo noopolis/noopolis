@@ -6,7 +6,7 @@ import { createStreetRouter } from "./street-paths.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import { frontageObstacles, furnishPlacedStop, furnishStop, furnishTrack } from "./street-transit-furniture.ts";
 import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
-import { cityMap } from "./city-map-data.ts";
+import { cityMapFor } from "./city-map-crop.ts";
 import { stopClearanceIndexInSteps, type PlacedStopBox, type StopForm } from "./city-stop-clearance.ts";
 import { placeStopOnMap, type PlacedStop } from "./city-stop-placement.ts";
 import { resolveRealTransitStopsInSteps, type RealTransitPlacement } from "./city-stop-real.ts";
@@ -26,7 +26,7 @@ import { drawStreetEntrance } from "./underground-station-shell.ts";
 // A physical stop a line serves, with the sign or platform the furniture stands at.
 type Physical = { id: string; walk: Point3; ride: Point3 };
 type Visit = { id: string; physical: Physical };
-export type TransitCity = RouterCity & Partial<Pick<StreetScene, "regions" | "streetRouter" | "mapCity">>;
+export type TransitCity = RouterCity & Partial<Pick<StreetScene, "regions" | "streetRouter" | "mapCity" | "mapArea">>;
 
 const rail = (mode: string | undefined): boolean =>
   mode === "train" || mode === "tram" || mode === "rail" || mode === "subway";
@@ -68,11 +68,12 @@ export function* furnishTransitInSteps<C extends TransitCity>(
   if (realNetwork?.lines.length) {
     if (network) { city.streetRouter = createStreetRouter(city); yield; }
     const scale = city.residentScale ?? 1;
-    const map = city.mapCity ? cityMap(city.mapCity) : undefined;
+    const map = city.mapCity ? cityMapFor(city.mapCity, city.mapArea) : undefined;
     const placedReal = preResolvedReal ?? (map ? yield* resolveRealTransitStopsInSteps(map, realNetwork, scale) : undefined);
     const lines = new Map<string, SessionTransitLineMeta>();
     const hubs = new Map<string, SessionTransitHubMeta>();
     const stopPoses = new Map<string, Map<string, Point3>>();
+    const edgeStops = new Map<string, Set<string>>();
     transit.lines = lines;
     transit.hubs = hubs;
     transit.stopPoses = stopPoses;
@@ -99,27 +100,32 @@ export function* furnishTransitInSteps<C extends TransitCity>(
         const trackY = viaduct?.heightAt(at);
         return trackY !== undefined && trackY > TRACK_Y + 0.5 ? trackY + PLATFORM_OVER_TRACK : WALK_Y;
       };
+      const edgeIds = new Set<string>();
       for (let i = 0; i < line.stops.length; i++) {
         const stop = line.stops[i]!;
+        if (stop.edge) edgeIds.add(stop.id);
         const pose: Point3 = placedLinePoses?.get(stop.id) ?? [stop.at[0], stopYAt(stop.at), stop.at[1]];
         labels.set(stop.id, stop.name);
         poses.set(stop.id, pose);
         if (i > 0 && i < line.stops.length - 1) {
           const revId = `${stop.id}-r`;
+          if (stop.edge) edgeIds.add(revId);
           labels.set(revId, stop.name);
           poses.set(revId, placedLinePoses?.get(revId) ?? pose);
         }
       }
+      if (edgeIds.size) edgeStops.set(serviceId, edgeIds);
       names.set(serviceId, labels);
       stopPoses.set(serviceId, poses);
       // Heavy rail and ferry terminals have mapped platforms/quays rather than street shelters; keep their finder entry.
-      const terminal = line.stops[0];
+      const terminal = line.stops.find((s) => !s.edge) ?? line.stops[0];
       if (terminal && !line.underground && (!placedReal || (line.mode !== "bus" && line.mode !== "tram"))) {
         const at: Point3 = [terminal.at[0], stopYAt(terminal.at), terminal.at[1]];
         const key = `@station/${line.mode}/${serviceId}`;
         stations.set(key, { at, walk: at, ride: at, name: terminal.name, mode: line.mode, terminal: true, id: key, stop: terminal.id, line: serviceId });
       }
     }
+    if (edgeStops.size) transit.edgeStops = edgeStops;
     yield;
     const bakedStations = realNetwork.stations ?? [];
     const bakedEntrances = bakedStations.flatMap((s) => s.entrances.map((e) => e.at));
@@ -220,7 +226,7 @@ export function* furnishTransitInSteps<C extends TransitCity>(
       if (selected || mode === "bus") managed.add(mode);
     }
   }
-  const map = city.mapCity ? cityMap(city.mapCity) : undefined;
+  const map = city.mapCity ? cityMapFor(city.mapCity, city.mapArea) : undefined;
   const sortedStops = [...stops.values()].sort((a, b) => Number(b.main) - Number(a.main));
   const needsSolve = !!map && sortedStops.some((s) => !prePlacedLegacy?.[s.physical.id]);
   if (map && needsSolve) { yield; yield* stopClearanceIndexInSteps(map); yield; }

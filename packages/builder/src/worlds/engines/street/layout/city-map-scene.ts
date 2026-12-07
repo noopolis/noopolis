@@ -88,7 +88,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
   yield;
   const city: StreetScene = {
     id: project.id, mesh, bounds: map.bounds, height: 12, attribution: map.attribution, scenery, landmarks, residentScale: RESIDENT_SCALE, buildings, places: siteOf, memberships,
-    districts: streetDistricts, streetPaths, mapCity: map.city, mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),
+    districts: streetDistricts, streetPaths, mapCity: map.city, ...(project.mapArea?.crop && { mapArea: project.mapArea }), mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),
     ...(map.hasTerrain && { terrainHeight: (x: number, z: number) => GROUND_Y + map.groundOffset(x, z) }),
     publicTransport: project.liveSession?.publicTransport, authoredServices: authoredPublicServices(project),
   };

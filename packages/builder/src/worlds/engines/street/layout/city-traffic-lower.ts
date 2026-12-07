@@ -3,7 +3,7 @@
 import {
   worldUnitsPerMeter, type BehaviorSettings, type SimCohort, type SimMovementProfile, type SimOpening, type Society,
 } from "@noopolis/model";
-import { cityMap } from "./city-map-data.ts";
+import { cityMapFor } from "./city-map-crop.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
 import { buildCityRoadTrafficPlan, mainRoadComponent, type TrafficPlace } from "./city-map-traffic.ts";
 import { cityOfProject } from "./city-registry.ts";
@@ -161,7 +161,7 @@ export function installCityRoadTraffic(
   const nav = world.navigation;
   if (!nav?.nodes?.length || !nav.links?.length) return false;
 
-  const map = cityMap(city.id);
+  const map = cityMapFor(city.id, project.mapArea);
   const existingWalkNodes = largestWalkNodes(nav.links, nav.nodes.length);
   if (!existingWalkNodes.length) return false;
 

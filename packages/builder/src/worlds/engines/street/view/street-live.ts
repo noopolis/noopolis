@@ -12,7 +12,8 @@ import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { CityLight } from "../../../shared/layout/city-lighting.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
-import { cityMap, cityMapLoaded } from "../layout/city-map-data.ts";
+import { cityMapFor } from "../layout/city-map-crop.ts";
+import { cityMapLoaded } from "../layout/city-map-data.ts";
 import { GROUND_Y, ROAD_Y, WALK_Y } from "../layout/city-map-levels.ts";
 import {
   appendRoadTrafficPoses, buildSessionRoadTraffic, type SessionTrafficInput, type ViewRoadTraffic,
@@ -216,7 +217,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
             ...(pose.mode !== undefined && { mode: pose.mode }) });
       }
       walkGait.prune(byId);
-      const terrainMap = city.mapCity && cityMapLoaded(city.mapCity) ? cityMap(city.mapCity) : undefined;
+      const terrainMap = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
       if (terrainMap?.hasTerrain) {
         for (const p of poses) {
           if (p.offstage || p.inside || !p.at) continue;
@@ -232,15 +233,17 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         !(publicMode(p.mode) && (city.transit?.explicit || managed.has(p.mode) || (p.mode === "rail" && nativeRail))));
       visibleWalkers = visible.filter(p => !p.mode || p.mode === "walk");
       const visibleRides = visible.filter(p => p.mode && p.mode !== "walk");
-      const serviceBodies = Array.from(vehicles.values(), (body): TrafficPose => {
-        const stops = city.transit?.names.get(body.service);
-        const meta = city.transit?.lines?.get(body.service);
-        return { ...body, vehicleId: body.id, stopName: body.stop === undefined ? undefined : stops?.get(body.stop),
-          nextStopName: body.nextStop === undefined ? undefined : stops?.get(body.nextStop),
-          ...(meta?.vehicleModel ? { vehicleModel: meta.vehicleModel } : {}),
-          ...(meta?.underground || (body.at[1] ?? GROUND_Y) < GROUND_Y - 0.5 ? { underground: true } : {}),
-          at: body.at.slice(0, 3), heading: body.at[3], scale };
-      });
+      const serviceBodies = Array.from(vehicles.values())
+        .filter((body) => !(body.stop !== undefined && city.transit?.edgeStops?.get(body.service)?.has(body.stop)))
+        .map((body): TrafficPose => {
+          const stops = city.transit?.names.get(body.service);
+          const meta = city.transit?.lines?.get(body.service);
+          return { ...body, vehicleId: body.id, stopName: body.stop === undefined ? undefined : stops?.get(body.stop),
+            nextStopName: body.nextStop === undefined ? undefined : stops?.get(body.nextStop),
+            ...(meta?.vehicleModel ? { vehicleModel: meta.vehicleModel } : {}),
+            ...(meta?.underground || (body.at[1] ?? GROUND_Y) < GROUND_Y - 0.5 ? { underground: true } : {}),
+            at: body.at.slice(0, 3), heading: body.at[3], scale };
+        });
       const ambient = !nativeRail && city.transit?.odometer !== false ? streetServices(router, layer.frame?.trafficDistance, scale) : [];
       // Scenery trains keep their tracks' timetables by the clock alone.
       const scenery = sceneryTraffic(city.scenery ?? [], layer.frame?.renderTick ?? 0, city.trainSets, scale);
