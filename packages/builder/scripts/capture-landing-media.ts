@@ -1,13 +1,14 @@
 // Repeatable headless capture and encoding script for the landing page slideshow.
 // Usage:
-//   node --conditions=noopolis-source packages/builder/scripts/capture-landing-media.ts [--scout] [--shot=<id>] [--measure-webp]
+//   node --conditions=noopolis-source packages/builder/scripts/capture-landing-media.ts [--scout] [--shot=<id>] [--scratch=<dir>]
 import { execFile } from "node:child_process";
-import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { Page } from "playwright-core";
-import type { Society } from "@noopolis/model";
+import { emptyWorkspace, type Society } from "@noopolis/model";
 import {
   amsterdamSociety,
   athensSociety,
@@ -16,19 +17,75 @@ import {
   parisSociety,
   romeSociety,
 } from "../src/simulation/catalog/index.ts";
-import { encodeStillAvifAndWebp, openWorldForCapture, readCaptureStats } from "./capture-helpers.ts";
+import { encodeStillAvifAndWebp, waitFrames } from "./capture-helpers.ts";
 import { launchChrome } from "./chrome-driver.ts";
-import { LANDING_SHOTS, type LandingCityId, type LandingShot } from "./landing-shots.ts";
+import {
+  LANDING_SHOTS,
+  sampleCameraPath,
+  type CameraSample,
+  type LandingCityId,
+  type LandingShot,
+} from "./landing-shots.ts";
 import { serveDist } from "./static-site-driver.ts";
+import { openWithWorkspace } from "./workspace-driver.ts";
 
 const execFileAsync = promisify(execFile);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../../..");
 const defaultOutDir = path.join(repoRoot, "website/public/landing");
-const defaultScratchDir = ".local/landing";
+const defaultScratchDir = path.join(os.tmpdir(), "noopolis-landing-capture");
 const CAPTURE_PORT = 55961;
 const WIDTH = 1920;
 const HEIGHT = 1080;
+const MAX_VIDEO_BYTES = 1_500_000;
+const STREET_TICK_MS = 5000;
+
+const CAPTURE_CSS = `
+html[data-capture-clean] .topbar,
+html[data-capture-clean] .rail,
+html[data-capture-clean] .workspace-sidebar,
+html[data-capture-clean] .outline-panel,
+html[data-capture-clean] .inspector,
+html[data-capture-clean] .world-hud,
+html[data-capture-clean] .view-dock,
+html[data-capture-clean] .stage-tools,
+html[data-capture-clean] .stage-bottom,
+html[data-capture-clean] .add-wrap,
+html[data-capture-clean] .orbit-nodes,
+html[data-capture-clean] .orbit-pages,
+html[data-capture-clean] .city-minimap,
+html[data-capture-clean] .map-credit,
+html[data-capture-clean] .load-progress,
+html[data-capture-clean] .city-route-warning,
+html[data-capture-clean] .street-tooltip,
+html[data-capture-clean] .traffic-jump-banner,
+html[data-capture-clean] .traffic-legend-card,
+html[data-capture-clean] .traffic-hotspots-layer,
+html[data-capture-clean] #toast,
+html[data-capture-clean] #dialog {
+  display: none !important;
+  visibility: hidden !important;
+}
+html[data-capture-clean] .live-mount {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+html[data-capture-clean] .shell,
+html[data-capture-clean] .map-panel,
+html[data-capture-clean] .map-stage,
+html[data-capture-clean] .orbit-pane,
+html[data-capture-clean] .orbit-space {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+}
+`;
 
 function societyForCity(city: LandingCityId, shot: LandingShot): Society {
   const builders: Record<LandingCityId, () => Society> = {
@@ -45,149 +102,294 @@ function societyForCity(city: LandingCityId, shot: LandingShot): Society {
     seed: shot.seed,
     speed: shot.speed,
   };
-  project.liveWeather = { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0 };
+  project.liveWeather = { ...shot.weather };
   return project;
 }
 
-async function startPanDrag(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const space = document.querySelector<HTMLElement>(".orbit-space");
-    if (!space) return;
-    const cx = window.innerWidth / 2, cy = window.innerHeight / 2;
-    const ev = (type: string, x: number, y: number): PointerEvent =>
-      new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: "mouse", button: 0, buttons: 1, clientX: x, clientY: y });
-    space.dispatchEvent(ev("pointerdown", cx, cy));
-    window.dispatchEvent(ev("pointermove", cx + 5, cy));
-    window.dispatchEvent(ev("pointermove", cx, cy));
-  });
+async function applyCameraPose(page: Page, pose: CameraSample): Promise<void> {
+  await page.evaluate((p) => {
+    window.dispatchEvent(new CustomEvent("noopolis:camera-pose", {
+      detail: {
+        cityAnchor: [...p.anchor],
+        yaw: p.yaw,
+        tilt: p.tilt,
+        zoom: p.zoom,
+        orbitPan: { x: 0, y: 0 },
+      },
+    }));
+  }, pose);
 }
 
-async function movePanDrag(page: Page, totalDx: number, totalDy: number, done = false): Promise<void> {
-  await page.evaluate(
-    ({ xOff, yOff, up }) => {
-      const cx = window.innerWidth / 2, cy = window.innerHeight / 2;
-      window.dispatchEvent(
-        new PointerEvent(up ? "pointerup" : "pointermove", {
-          bubbles: true, cancelable: true, pointerId: 7, pointerType: "mouse",
-          button: 0, buttons: up ? 0 : 1, clientX: cx + xOff, clientY: cy + yOff,
-        }),
-      );
+async function waitTilesSettled(page: Page, maxFrames = 60): Promise<void> {
+  for (let i = 0; i < maxFrames; i++) {
+    const pending = await page.evaluate(() => {
+      const val = document.querySelector<HTMLElement>(".orbit-pane")?.dataset["mapTilesPending"];
+      return val === undefined ? 0 : Number(val);
+    });
+    if (pending === 0 && i >= 2) break;
+    await waitFrames(page, 2);
+  }
+}
+
+async function prewarmFlightPath(page: Page, shot: LandingShot): Promise<void> {
+  const steps = 8;
+  for (let i = steps; i >= 0; i--) {
+    await applyCameraPose(page, sampleCameraPath(shot.keyframes, i / steps));
+    await waitTilesSettled(page, 25);
+  }
+  await applyCameraPose(page, sampleCameraPath(shot.keyframes, 0));
+  await waitTilesSettled(page, 30);
+}
+
+async function setCleanChrome(page: Page, clean: boolean): Promise<void> {
+  await page.evaluate((on) => {
+    if (on) document.documentElement.setAttribute("data-capture-clean", "1");
+    else document.documentElement.removeAttribute("data-capture-clean");
+  }, clean);
+}
+
+async function setLivePlaybackRunning(page: Page, running: boolean): Promise<void> {
+  await page.evaluate((on) => {
+    window.dispatchEvent(new CustomEvent("noopolis:live-playback", {
+      detail: { action: on ? "resume-from-edit" : "pause-for-edit" },
+    }));
+  }, running);
+}
+
+async function seekClockToTime(page: Page, targetTime: string): Promise<void> {
+  await setLivePlaybackRunning(page, false);
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 30000 }).catch(() => {});
+  await setCleanChrome(page, false);
+  const activityBtn = page.getByRole("button", { name: "Show session activity" });
+  await activityBtn.click();
+  const timeInput = page.locator(".activity-time-input");
+  await timeInput.waitFor({ timeout: 15000 });
+  await timeInput.fill(targetTime);
+  await page.locator(".activity-jump-btn").click();
+  const [th = 8, tm = 0] = targetTime.split(":").map(Number);
+  const targetMinutes = th * 60 + tm;
+  await page.waitForFunction(
+    (wantMin) => {
+      const dock = document.querySelector<HTMLElement>(".live-dock");
+      if (dock?.getAttribute("aria-busy") !== "false") return false;
+      const match = /(\d{2}):(\d{2})/.exec(dock.querySelector(".live-time")?.textContent ?? "");
+      if (!match) return false;
+      const curMin = Number(match[1]) * 60 + Number(match[2]);
+      const diff = Math.min(Math.abs(curMin - wantMin), 1440 - Math.abs(curMin - wantMin));
+      return diff <= 12;
     },
-    { xOff: totalDx, yOff: totalDy, up: done },
+    targetMinutes,
+    { timeout: 120000, polling: 150 },
   );
+  await activityBtn.click();
+  await setCleanChrome(page, true);
+  await setLivePlaybackRunning(page, true);
 }
 
 async function openShotPage(page: Page, origin: string, shot: LandingShot): Promise<void> {
   const project = societyForCity(shot.city, shot);
-  await openWorldForCapture(page, origin, project, {
-    camera: { anchor: shot.anchor, yaw: shot.yaw, tilt: shot.tilt, zoom: shot.zoom },
-    targetTime: shot.targetTime,
-    settleTicks: shot.settleTicks,
-    waitRenderFrames: 45,
-    waitLiveTick: true,
+  const startPose = sampleCameraPath(shot.keyframes, 0);
+  const viewKey = "noopolis.view.v2." + project.id;
+  const viewState = {
+    view: "3d",
+    cityVersion: 2,
+    canvasLayout: 2,
+    focus: project.id,
+    selected: project.rootGroupId || project.id,
+    cityAnchor: [...startPose.anchor],
+    yaw: startPose.yaw,
+    tilt: startPose.tilt,
+    zoom: startPose.zoom,
+    orbitPan: { x: 0, y: 0 },
+    outline: false,
+    inspectorOpen: false,
+    cityTourSeen: true,
+  };
+  await page.addInitScript(
+    ({ key, value }) => {
+      sessionStorage.setItem(key, value);
+    },
+    { key: viewKey, value: JSON.stringify(viewState) },
+  );
+
+  const url = `${origin}canvas/?project=${encodeURIComponent(project.id)}&quality=high#world`;
+  await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
+  await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 60000 });
+  await page.locator(".load-progress").waitFor({ state: "detached", timeout: 60000 }).catch(() => {});
+  await setLivePlaybackRunning(page, false);
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 60000 });
+
+  await page.addStyleTag({ content: CAPTURE_CSS });
+  await seekClockToTime(page, shot.targetTime);
+  await setLivePlaybackRunning(page, false);
+
+  await prewarmFlightPath(page, shot);
+  await setLivePlaybackRunning(page, true);
+
+  const arrivedTick = await page.evaluate(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"] ?? 0));
+  await page.waitForFunction(
+    (minTick) => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"] ?? 0) >= minTick,
+    arrivedTick + shot.settleTicks,
+    { timeout: 60000, polling: 100 },
+  );
+  await waitFrames(page, 12);
+}
+
+async function advanceVirtualFrame(page: Page, frameMs: number, speed: number): Promise<void> {
+  const stepMs = STREET_TICK_MS / Math.max(1, speed);
+  const subStep = Math.max(3, Math.min(frameMs, stepMs * 0.85));
+  let remaining = frameMs;
+  while (remaining > 0.25) {
+    const chunk = Math.min(remaining, subStep);
+    await page.clock.runFor(Math.max(1, Math.round(chunk)));
+    await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
+    remaining -= chunk;
+  }
+  await page.clock.runFor(1);
+}
+
+async function readPageStats(page: Page): Promise<Record<string, string | undefined>> {
+  return page.evaluate(() => {
+    const pane = document.querySelector<HTMLElement>(".orbit-pane");
+    const dock = document.querySelector<HTMLElement>(".live-dock");
+    return {
+      time: dock?.querySelector(".live-time")?.textContent?.trim(),
+      sky: dock?.querySelector(".live-sky")?.textContent?.trim(),
+      tick: pane?.dataset["liveTick"],
+      walkers: pane?.dataset["drawnWalkers"],
+      vehicles: pane?.dataset["liveVehicles"],
+      driving: pane?.dataset["liveCarsDriving"],
+      trams: pane?.dataset["liveTrams"],
+      trains: pane?.dataset["liveTrains"],
+      buses: pane?.dataset["liveBuses"],
+      tilesPending: pane?.dataset["mapTilesPending"],
+    };
   });
 }
 
-async function encodeSeamlessLoop(
+async function encodeFlyover(
   framesDir: string,
   outDir: string,
   shot: LandingShot,
-  measureWebp: boolean,
-): Promise<{ webmBytes: number; mp4Bytes: number; animatedWebpBytes?: number }> {
+): Promise<{ webmBytes: number; mp4Bytes: number }> {
   const webmPath = path.join(outDir, `${shot.id}.webm`);
   const mp4Path = path.join(outDir, `${shot.id}.mp4`);
   const pattern = path.join(framesDir, "frame-%04d.png");
-  const dur = shot.durationSec;
-  const ov = shot.overlapSec;
-  // Crossfade the final overlapSec tail into the opening overlapSec head for a seamless loop.
-  const loopFilter = [
-    `[0:v]split[main][tail]`,
-    `[main]trim=start=0:duration=${dur},setpts=PTS-STARTPTS[base]`,
-    `[tail]trim=start=${dur}:duration=${ov},setpts=PTS-STARTPTS[wrap]`,
-    `[base]split[head][rest]`,
-    `[head]trim=start=0:duration=${ov},setpts=PTS-STARTPTS[h0]`,
-    `[rest]trim=start=${ov}:duration=${dur - ov},setpts=PTS-STARTPTS[r0]`,
-    `[wrap][h0]blend=all_expr='A*(1-T/${ov})+B*(T/${ov})'[blended]`,
-    `[blended][r0]concat=n=2:v=1:a=0,format=yuv420p[out]`,
-  ].join(";");
 
-  // Encode AV1 WebM, automatically stepping CRF slightly if needed to keep under 1.5 MB.
-  let av1Crf = shot.av1Crf ?? 38;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  let av1Crf = shot.av1Crf ?? 40;
+  for (let attempt = 0; attempt < 6; attempt++) {
     await execFileAsync("ffmpeg", [
-      "-y",
-      "-framerate", String(shot.fps),
-      "-i", pattern,
-      "-filter_complex", loopFilter,
-      "-map", "[out]",
-      "-c:v", "libsvtav1",
-      "-crf", String(av1Crf),
-      "-preset", "6",
-      "-g", String(shot.fps * 2),
-      "-an",
-      webmPath,
+      "-y", "-framerate", String(shot.fps), "-i", pattern, "-pix_fmt", "yuv420p",
+      "-c:v", "libsvtav1", "-crf", String(av1Crf), "-preset", "6", "-g", String(shot.fps * 2), "-an", webmPath,
     ]);
-    const size = (await stat(webmPath)).size;
-    if (size <= 1_500_000) break;
-    av1Crf += 5;
+    if ((await stat(webmPath)).size <= MAX_VIDEO_BYTES) break;
+    av1Crf += 4;
   }
 
-  // Encode H.264 MP4 fallback, keeping under 1.5 MB.
-  let h264Crf = shot.h264Crf ?? 27;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  let h264Crf = shot.h264Crf ?? 28;
+  for (let attempt = 0; attempt < 6; attempt++) {
     await execFileAsync("ffmpeg", [
-      "-y",
-      "-framerate", String(shot.fps),
-      "-i", pattern,
-      "-filter_complex", loopFilter,
-      "-map", "[out]",
-      "-c:v", "libx264",
-      "-profile:v", "high",
-      "-level", "4.1",
-      "-crf", String(h264Crf),
-      "-preset", "slow",
-      "-g", String(shot.fps * 2),
-      "-movflags", "+faststart",
-      "-an",
-      mp4Path,
+      "-y", "-framerate", String(shot.fps), "-i", pattern, "-pix_fmt", "yuv420p",
+      "-c:v", "libx264", "-profile:v", "high", "-level", "4.1", "-crf", String(h264Crf),
+      "-preset", "slow", "-g", String(shot.fps * 2), "-movflags", "+faststart", "-an", mp4Path,
     ]);
-    const size = (await stat(mp4Path)).size;
-    if (size <= 1_500_000) break;
-    h264Crf += 3;
+    if ((await stat(mp4Path)).size <= MAX_VIDEO_BYTES) break;
+    h264Crf += 2;
   }
 
   const [webmStat, mp4Stat] = await Promise.all([stat(webmPath), stat(mp4Path)]);
-  let animatedWebpBytes: number | undefined;
-  if (measureWebp) {
-    const animPath = path.join(defaultScratchDir, `${shot.id}-animated-test.webp`);
-    await mkdir(defaultScratchDir, { recursive: true });
-    const count = Math.round(shot.durationSec * shot.fps);
-    const frameArgs = Array.from({ length: count }, (_, i) => path.join(framesDir, `frame-${String(i).padStart(4, "0")}.png`));
-    await execFileAsync("img2webp", ["-loop", "0", "-d", String(Math.round(1000 / shot.fps)), "-lossy", "-q", "72", "-m", "2", ...frameArgs, "-o", animPath]);
-    animatedWebpBytes = (await stat(animPath)).size;
+  return { webmBytes: webmStat.size, mp4Bytes: mp4Stat.size };
+}
+
+function addMinutesToTime(hhmm: string, deltaMin: number): string {
+  const [h = 8, m = 0] = hhmm.split(":").map(Number);
+  const total = (((h * 60 + m + Math.round(deltaMin)) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+async function buildContactSheet(triplets: readonly { id: string; frames: readonly [string, string, string] }[], outPng: string): Promise<void> {
+  if (!triplets.length) return;
+  const labels = ["0%", "50%", "100%"] as const;
+  const rowsHtml: string[] = [];
+  for (const t of triplets) {
+    const cells: string[] = [];
+    for (let c = 0; c < 3; c++) {
+      const b64 = (await readFile(t.frames[c]!)).toString("base64");
+      cells.push(`<figure class="cell"><img src="data:image/png;base64,${b64}" /><figcaption>${t.id} &middot; ${labels[c]}</figcaption></figure>`);
+    }
+    rowsHtml.push(`<div class="row">${cells.join("")}</div>`);
   }
-  return { webmBytes: webmStat.size, mp4Bytes: mp4Stat.size, ...(animatedWebpBytes !== undefined ? { animatedWebpBytes } : {}) };
+  const cellW = 600, cellH = 338, gap = 8, pad = 12;
+  const totalW = pad * 2 + cellW * 3 + gap * 2;
+  const totalH = pad * 2 + triplets.length * (cellH + 24) + Math.max(0, triplets.length - 1) * gap;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #121318; color: #f2f3f6; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: ${pad}px; width: ${totalW}px; }
+    .row { display: grid; grid-template-columns: repeat(3, ${cellW}px); gap: ${gap}px; margin-bottom: ${gap}px; }
+    .row:last-child { margin-bottom: 0; }
+    .cell { background: #1a1c24; border-radius: 4px; overflow: hidden; }
+    .cell img { display: block; width: ${cellW}px; height: ${cellH}px; object-fit: cover; }
+    .cell figcaption { height: 24px; line-height: 24px; padding: 0 8px; font-size: 13px; font-weight: 600; color: #e5e7ef; }
+  </style></head><body>${rowsHtml.join("")}</body></html>`;
+
+  const browser = await launchChrome();
+  try {
+    const page = await browser.newPage({ viewport: { width: totalW, height: totalH }, deviceScaleFactor: 1 });
+    await page.setContent(html, { waitUntil: "load" });
+    await page.screenshot({ path: outPng, type: "png", fullPage: true });
+  } finally {
+    await browser.close();
+  }
 }
 
 async function captureShot(
   origin: string,
   shot: LandingShot,
-  opts: { scout: boolean; outDir: string; scratchDir: string; measureWebp: boolean },
-): Promise<Record<string, unknown>> {
+  opts: { scout: boolean; outDir: string; scratchDir: string },
+): Promise<{ report: Record<string, unknown>; triplet?: { id: string; frames: readonly [string, string, string] } }> {
   const browser = await launchChrome();
   try {
     const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
     await page.clock.install();
     await openShotPage(page, origin, shot);
-    const stats = await readCaptureStats(page);
+
+    const startStats = await readPageStats(page);
 
     if (opts.scout) {
       const scoutDir = path.join(opts.scratchDir, "scout");
       await mkdir(scoutDir, { recursive: true });
-      const pngPath = path.join(scoutDir, `${shot.id}.png`);
-      await page.screenshot({ path: pngPath, type: "png" });
-      console.log(`[scout] ${shot.id}:`, stats, "->", pngPath);
-      return { id: shot.id, stats, pngPath };
+      const p0 = path.join(scoutDir, `${shot.id}-000.png`);
+      const p50 = path.join(scoutDir, `${shot.id}-050.png`);
+      const p100 = path.join(scoutDir, `${shot.id}-100.png`);
+
+      await applyCameraPose(page, sampleCameraPath(shot.keyframes, 0));
+      await waitTilesSettled(page, 20);
+      await page.screenshot({ path: p0, type: "png" });
+
+      const totalSimMin = (shot.durationSec * shot.speed) / 60;
+      const captureAt = async (frac: number, outPng: string) => {
+        await seekClockToTime(page, addMinutesToTime(shot.targetTime, totalSimMin * frac));
+        const baseTick = await page.evaluate(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"] ?? 0));
+        await page.waitForFunction(
+          (minTick) => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"] ?? 0) >= minTick,
+          baseTick + 3,
+          { timeout: 30000, polling: 100 },
+        ).catch(() => {});
+        await setLivePlaybackRunning(page, false);
+        await applyCameraPose(page, sampleCameraPath(shot.keyframes, frac));
+        await waitTilesSettled(page, 20);
+        await waitFrames(page, 8);
+        const st = await readPageStats(page);
+        await page.screenshot({ path: outPng, type: "png" });
+        return st;
+      };
+      const midStats = await captureAt(0.5, p50);
+      const endStats = await captureAt(1, p100);
+      console.log(`[scout] ${shot.id}:`, { start: startStats, mid: midStats, end: endStats });
+      return {
+        report: { id: shot.id, start: startStats, mid: midStats, end: endStats, frames: [p0, p50, p100] },
+        triplet: { id: shot.id, frames: [p0, p50, p100] },
+      };
     }
 
     await mkdir(opts.outDir, { recursive: true });
@@ -195,50 +397,41 @@ async function captureShot(
     await rm(framesDir, { recursive: true, force: true });
     await mkdir(framesDir, { recursive: true });
 
-    if (shot.kind === "still") {
-      const pngPath = path.join(framesDir, "still.png");
-      await page.screenshot({ path: pngPath, type: "png" });
-      const stillSizes = await encodeStillAvifAndWebp(pngPath, opts.outDir, shot.id);
-      await rm(framesDir, { recursive: true, force: true });
-      console.log(`[still] ${shot.id}:`, stats, stillSizes);
-      return { id: shot.id, kind: "still", stats, ...stillSizes };
-    }
-
-    const totalFrames = Math.round((shot.durationSec + shot.overlapSec) * shot.fps);
+    const totalFrames = Math.round(shot.durationSec * shot.fps);
     const frameMs = 1000 / shot.fps;
-    const [rx, ry] = shot.panRadius;
-    const offsetAt = (frameIndex: number): [number, number] => {
-      const phase = (2 * Math.PI * (frameIndex / shot.fps)) / shot.durationSec;
-      return [rx * (1 - Math.cos(phase)), ry * Math.sin(phase)];
-    };
-
-    // Pause Playwright's virtual clock to capture exact 24 fps frames on a periodic closed camera path
-    // so architecture aligns pixel-for-pixel across the loop seam with zero ghosting.
     const now = await page.evaluate(() => Date.now() + 1000);
     await page.clock.pauseAt(now);
-    await startPanDrag(page);
+    await applyCameraPose(page, sampleCameraPath(shot.keyframes, 0));
 
     for (let i = 0; i < totalFrames; i++) {
+      const t = totalFrames > 1 ? i / (totalFrames - 1) : 0;
       if (i > 0) {
-        const [ox, oy] = offsetAt(i);
-        await movePanDrag(page, ox, oy);
-        await page.clock.runFor(Math.round(frameMs));
-        await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 10000 }).catch(() => {});
+        await advanceVirtualFrame(page, frameMs, shot.speed);
+        await applyCameraPose(page, sampleCameraPath(shot.keyframes, t));
         await page.clock.runFor(1);
       }
-      const framePath = path.join(framesDir, `frame-${String(i).padStart(4, "0")}.png`);
-      await page.screenshot({ path: framePath, type: "png" });
+      await page.screenshot({ path: path.join(framesDir, `frame-${String(i).padStart(4, "0")}.png`), type: "png" });
     }
-    const [lastX, lastY] = offsetAt(totalFrames - 1);
-    await movePanDrag(page, lastX, lastY, true);
-    const endTick = await page.evaluate(() => document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"]);
+    const endStats = await readPageStats(page);
 
-    const posterSource = path.join(framesDir, "frame-0000.png");
-    const posterSizes = await encodeStillAvifAndWebp(posterSource, opts.outDir, shot.id);
-    const videoSizes = await encodeSeamlessLoop(framesDir, opts.outDir, shot, opts.measureWebp);
+    const posterSizes = await encodeStillAvifAndWebp(path.join(framesDir, "frame-0000.png"), opts.outDir, shot.id);
+    const videoSizes = await encodeFlyover(framesDir, opts.outDir, shot);
+
+    const previewDir = path.join(opts.scratchDir, "triplets");
+    await mkdir(previewDir, { recursive: true });
+    const t0 = path.join(previewDir, `${shot.id}-000.png`);
+    const t50 = path.join(previewDir, `${shot.id}-050.png`);
+    const t100 = path.join(previewDir, `${shot.id}-100.png`);
+    await execFileAsync("cp", [path.join(framesDir, "frame-0000.png"), t0]);
+    await execFileAsync("cp", [path.join(framesDir, `frame-${String(Math.floor(totalFrames / 2)).padStart(4, "0")}.png`), t50]);
+    await execFileAsync("cp", [path.join(framesDir, `frame-${String(totalFrames - 1).padStart(4, "0")}.png`), t100]);
+
     await rm(framesDir, { recursive: true, force: true });
-    console.log(`[video] ${shot.id}:`, { ...stats, endTick }, { ...posterSizes, ...videoSizes });
-    return { id: shot.id, kind: "video", stats: { ...stats, endTick }, ...posterSizes, ...videoSizes };
+    console.log(`[video] ${shot.id}:`, { start: startStats, end: endStats }, { ...posterSizes, ...videoSizes });
+    return {
+      report: { id: shot.id, kind: shot.kind, start: startStats, end: endStats, ...posterSizes, ...videoSizes },
+      triplet: { id: shot.id, frames: [t0, t50, t100] },
+    };
   } finally {
     await browser.close();
   }
@@ -247,31 +440,33 @@ async function captureShot(
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const scout = args.includes("--scout");
-  const measureWebp = args.includes("--measure-webp");
   const shotFilter = args.find((a) => a.startsWith("--shot="))?.slice("--shot=".length);
-  const shots = shotFilter ? LANDING_SHOTS.filter((s) => s.id === shotFilter) : LANDING_SHOTS;
+  const scratchArg = args.find((a) => a.startsWith("--scratch="))?.slice("--scratch=".length);
+  const scratchDir = scratchArg ? path.resolve(scratchArg) : defaultScratchDir;
+  const shotIds = shotFilter ? new Set(shotFilter.split(",").map((s) => s.trim()).filter(Boolean)) : null;
+  const shots = shotIds ? LANDING_SHOTS.filter((s) => shotIds.has(s.id)) : LANDING_SHOTS;
   if (!shots.length) throw Error(`Unknown shot: ${shotFilter}`);
 
   const site = await serveDist(CAPTURE_PORT);
   const results: Record<string, unknown>[] = [];
+  const triplets: { id: string; frames: readonly [string, string, string] }[] = [];
   try {
-    for (let i = 0; i < shots.length; i++) {
-      const shot = shots[i]!;
-      const res = await captureShot(site.origin, shot, {
-        scout,
-        outDir: defaultOutDir,
-        scratchDir: defaultScratchDir,
-        measureWebp: measureWebp && i === 0,
-      });
-      results.push(res);
+    for (const shot of shots) {
+      const { report, triplet } = await captureShot(site.origin, shot, { scout, outDir: defaultOutDir, scratchDir });
+      results.push(report);
+      if (triplet) triplets.push(triplet);
     }
   } finally {
     await site.close();
   }
 
+  await mkdir(scratchDir, { recursive: true });
+  const sheetPath = path.join(scratchDir, scout ? "scout-contact-sheet.png" : "contact-sheet.png");
+  await buildContactSheet(triplets, sheetPath);
+  console.log("Wrote contact sheet:", sheetPath);
+
   if (!scout) {
-    await mkdir(defaultScratchDir, { recursive: true });
-    const reportPath = path.join(defaultScratchDir, "media-report.json");
+    const reportPath = path.join(scratchDir, "media-report.json");
     await writeFile(reportPath, JSON.stringify(results, null, 2) + "\n", "utf8");
     console.log("Wrote media report:", reportPath);
   }

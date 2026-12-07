@@ -1,7 +1,7 @@
-// Acceptance check for the encoded landing page clips and stills.
-// Verifies file budgets, codecs, camera scale, figure height (>= 14 px, >= 20 people)
-// and moving vehicle length (>= 60 px for Berlin, Amsterdam, Paris) directly on the
-// first, middle and last 1080p frames decoded from each encoded WebM clip.
+// Acceptance check for the encoded landing page clips and posters.
+// Verifies <= 1.5 MB file budgets, 1080p codecs, real camera travel across each city
+// (world path + frame-0 vs last-frame aligned scene displacement), visible mean brightness
+// change across solar/weather arcs, and busy intersection traffic (rail/tram + multiple cars + pedestrians).
 // Usage:
 //   node --conditions=noopolis-source packages/builder/scripts/check-landing-media.ts
 import { execFile } from "node:child_process";
@@ -20,33 +20,60 @@ import {
 import { RESIDENT_SCALE } from "../src/worlds/engines/street/layout/city-map-levels.ts";
 import { cityMapScene } from "../src/worlds/engines/street/layout/city-map-scene.ts";
 import { sceneCamera } from "../src/worlds/shared/layout/scene-camera.ts";
-import { LANDING_SHOTS, type LandingCityId, type LandingShot } from "./landing-shots.ts";
+import {
+  cameraPathDistance,
+  LANDING_SHOTS,
+  sampleCameraPath,
+  type LandingCityId,
+  type LandingShot,
+} from "./landing-shots.ts";
 
 const execFileAsync = promisify(execFile);
 const mediaDir = path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.."), "website/public/landing");
-const WIDTH = 1920, HEIGHT = 1080, MIN_PEOPLE = 20, MIN_PERSON_PX = 14, MIN_VEHICLE_PX = 60;
-const MAX_VIDEO_BYTES = 2_000_000, TARGET_VIDEO_BYTES = 1_500_000;
-const TRAM_MODEL_LEN = 4.04, BUS_MODEL_LEN = 3.4;
+const WIDTH = 1920;
+const HEIGHT = 1080;
+const MAX_VIDEO_BYTES = 1_500_000;
+const MIN_WORLD_TRAVEL = 100;
+const MIN_ALIGNED_SCENE_MAD = 12.0;
+const MIN_LUMA_SWING = 8.0;
+const MIN_INTERSECTION_RAIL_PX = 60;
+const MIN_INTERSECTION_VEHICLES = 3;
+const MIN_INTERSECTION_PEOPLE = 15;
+const MIN_PERSON_PX = 10;
 
 interface ProbeJson {
   streams?: { codec_type?: string; codec_name?: string; width?: number; height?: number; nb_read_frames?: string }[];
   format?: { duration?: string };
 }
-interface Blob { x0: number; y0: number; x1: number; y1: number; w: number; h: number; len: number; area: number }
-interface FrameCheck {
+
+interface Blob {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  w: number;
+  h: number;
+  len: number;
+  area: number;
+}
+
+interface TrafficWindow {
   label: "first" | "middle" | "last";
   frameIndex: number;
   panDx: number;
   panDy: number;
-  peopleCount: number;
-  medianPersonHeightPx: number;
   maxVehicleLenPx: number;
   vehicleCount: number;
+  peopleCount: number;
 }
 
 const cityBuilders: Record<LandingCityId, () => ReturnType<typeof berlinSociety>> = {
-  berlin: berlinSociety, amsterdam: amsterdamSociety, paris: parisSociety,
-  florence: florenceSociety, rome: romeSociety, athens: athensSociety,
+  berlin: berlinSociety,
+  amsterdam: amsterdamSociety,
+  paris: parisSociety,
+  florence: florenceSociety,
+  rome: romeSociety,
+  athens: athensSociety,
 };
 
 async function ffprobeVideo(filePath: string) {
@@ -82,11 +109,63 @@ async function decodeFramesRgb(filePath: string, indices: readonly number[]): Pr
   return out;
 }
 
+function meanLuma(frame: Uint8Array): number {
+  let sum = 0;
+  let count = 0;
+  for (let y = 0; y < HEIGHT; y += 4) {
+    const row = y * WIDTH;
+    for (let x = 0; x < WIDTH; x += 4) {
+      const i = (row + x) * 3;
+      sum += 0.299 * frame[i]! + 0.587 * frame[i + 1]! + 0.114 * frame[i + 2]!;
+      count++;
+    }
+  }
+  return sum / Math.max(1, count);
+}
+
+// Minimum RGB Mean Absolute Difference between frame A and B across small pan shifts,
+// normalized for global brightness shifts so pure lighting changes cannot spoof camera travel.
+function minAlignedSceneMad(a: Uint8Array, b: Uint8Array): number {
+  const meanA = meanLuma(a), meanB = meanLuma(b);
+  const gain = meanA > 5 && meanB > 5 ? meanA / meanB : 1;
+  const evalMad = (dx: number, dy: number, step: number): number => {
+    let total = 0;
+    let samples = 0;
+    for (let y = 64; y < HEIGHT - 64; y += step) {
+      for (let x = 64; x < WIDTH - 64; x += step) {
+        const i1 = (y * WIDTH + x) * 3;
+        const i2 = ((y + dy) * WIDTH + (x + dx)) * 3;
+        total +=
+          Math.abs(a[i1]! - Math.min(255, b[i2]! * gain)) +
+          Math.abs(a[i1 + 1]! - Math.min(255, b[i2 + 1]! * gain)) +
+          Math.abs(a[i1 + 2]! - Math.min(255, b[i2 + 2]! * gain));
+        samples += 3;
+      }
+    }
+    return total / Math.max(1, samples);
+  };
+  let bestDx = 0, bestDy = 0, bestMad = Infinity;
+  for (let dy = -32; dy <= 32; dy += 8) {
+    for (let dx = -48; dx <= 48; dx += 8) {
+      const m = evalMad(dx, dy, 24);
+      if (m < bestMad) { bestMad = m; bestDx = dx; bestDy = dy; }
+    }
+  }
+  const cDx = bestDx, cDy = bestDy;
+  for (let dy = cDy - 6; dy <= cDy + 6; dy += 2) {
+    for (let dx = cDx - 6; dx <= cDx + 6; dx += 2) {
+      const m = evalMad(dx, dy, 12);
+      if (m < bestMad) bestMad = m;
+    }
+  }
+  return bestMad;
+}
+
 function estimatePanShift(a: Uint8Array, b: Uint8Array): { dx: number; dy: number } {
   const evalSad = (dx: number, dy: number, step: number): number => {
     let total = 0;
-    for (let y = 48; y < HEIGHT - 48; y += step) {
-      for (let x = 48; x < WIDTH - 48; x += step) {
+    for (let y = 64; y < HEIGHT - 64; y += step) {
+      for (let x = 64; x < WIDTH - 64; x += step) {
         const i1 = (y * WIDTH + x) * 3, i2 = ((y + dy) * WIDTH + (x + dx)) * 3;
         total += Math.abs(a[i1]! - b[i2]!) + Math.abs(a[i1 + 1]! - b[i2 + 1]!) + Math.abs(a[i1 + 2]! - b[i2 + 2]!);
       }
@@ -94,16 +173,16 @@ function estimatePanShift(a: Uint8Array, b: Uint8Array): { dx: number; dy: numbe
     return total;
   };
   let bestDx = 0, bestDy = 0, bestCost = Infinity;
-  for (let dy = -16; dy <= 16; dy += 2) {
-    for (let dx = -36; dx <= 36; dx += 2) {
-      const c = evalSad(dx, dy, 16);
+  for (let dy = -36; dy <= 36; dy += 4) {
+    for (let dx = -56; dx <= 56; dx += 4) {
+      const c = evalSad(dx, dy, 20);
       if (c < bestCost) { bestCost = c; bestDx = dx; bestDy = dy; }
     }
   }
   const cDx = bestDx, cDy = bestDy;
-  for (let dy = cDy - 2; dy <= cDy + 2; dy++) {
-    for (let dx = cDx - 2; dx <= cDx + 2; dx++) {
-      const c = evalSad(dx, dy, 6);
+  for (let dy = cDy - 4; dy <= cDy + 4; dy++) {
+    for (let dx = cDx - 4; dx <= cDx + 4; dx++) {
+      const c = evalSad(dx, dy, 8);
       if (c < bestCost) { bestCost = c; bestDx = dx; bestDy = dy; }
     }
   }
@@ -181,147 +260,140 @@ function minDiff5x5(a: Uint8Array, b: Uint8Array, x: number, y: number, dx: numb
   return best;
 }
 
-function localRingContrast(frame: Uint8Array, x: number, y: number, r: number): { contrast: number; ringSpread: number; pavementRing: boolean } {
-  const offs: readonly (readonly [number, number])[] = [[-r, 0], [r, 0], [0, -r], [0, r], [-r, -r], [r, -r], [-r, r], [r, r]];
-  let sR = 0, sG = 0, sB = 0, minR = 255, maxR = 0, minG = 255, maxG = 0, minB = 255, maxB = 0;
-  for (const [ox, oy] of offs) {
-    const idx = ((y + oy) * WIDTH + (x + ox)) * 3;
-    const pr = frame[idx]!, pg = frame[idx + 1]!, pb = frame[idx + 2]!;
-    sR += pr; sG += pg; sB += pb;
-    if (pr < minR) minR = pr; if (pr > maxR) maxR = pr;
-    if (pg < minG) minG = pg; if (pg > maxG) maxG = pg;
-    if (pb < minB) minB = pb; if (pb > maxB) maxB = pb;
-  }
-  const c = (y * WIDTH + x) * 3;
-  const avgR = sR / 8, avgG = sG / 8, avgB = sB / 8;
-  const pavementRing = avgG >= 52 && avgB >= 46 && !(avgG < 82 && avgR - avgB > 22);
-  return {
-    ringSpread: Math.max(maxR - minR, maxG - minG, maxB - minB),
-    contrast: Math.max(Math.abs(frame[c]! - avgR), Math.abs(frame[c + 1]! - avgG), Math.abs(frame[c + 2]! - avgB)),
-    pavementRing,
-  };
-}
-
-function analyzeFrameWindow(
+function analyzeIntersectionTraffic(
   label: "first" | "middle" | "last",
   frameIndex: number,
-  frameForPeople: Uint8Array,
   motionA: Uint8Array,
   motionB: Uint8Array,
   expectedRobotPx: number,
-): FrameCheck {
+): TrafficWindow {
   const { dx, dy } = estimatePanShift(motionA, motionB);
   const s = 2, gw = WIDTH / s, gh = HEIGHT / s;
   const motionMask = new Uint8Array(gw * gh);
-  const robotMask = new Uint8Array(gw * gh);
-  const ringR = Math.max(12, Math.round(expectedRobotPx * 0.85));
-  const padG = Math.ceil((ringR + 4) / s);
+  const padG = Math.ceil(64 / s);
 
   for (let gy = padG; gy < gh - padG; gy++) {
     const y = gy * s;
     for (let gx = padG; gx < gw - padG; gx++) {
       const x = gx * s;
       if (minDiff5x5(motionA, motionB, x, y, dx, dy) >= 34) motionMask[gy * gw + gx] = 1;
-      const i1 = (y * WIDTH + x) * 3;
-      const r = frameForPeople[i1]!, g = frameForPeople[i1 + 1]!, b = frameForPeople[i1 + 2]!;
-      const chroma = Math.max(r, g, b) - Math.min(r, g, b);
-      const vividRobot =
-        (b >= 110 && b - r >= 22 && b - g >= 10 && chroma >= 34) ||
-        (g >= 110 && b >= 110 && b - r >= 26 && chroma >= 34) ||
-        (r >= 130 && b >= 100 && r - g >= 28 && b - g >= 16) ||
-        (r >= 175 && g >= 145 && b <= 92 && r - b >= 88);
-      if (vividRobot) {
-        robotMask[gy * gw + gx] = 1;
-      } else {
-        const { contrast, ringSpread, pavementRing } = localRingContrast(frameForPeople, x, y, ringR);
-        if (pavementRing && ringSpread <= 28 && contrast >= 30) robotMask[gy * gw + gx] = 1;
-      }
     }
   }
 
   const cleanMotion = morphMask(morphMask(motionMask, gw, gh, 1, true), gw, gh, 2, false);
-  const vehicleBlobs = findComponents(cleanMotion, gw, gh, s, 450)
-    .filter((b) => b.len >= MIN_VEHICLE_PX && Math.min(b.w, b.h) >= 16);
+  const vehicleBlobs = findComponents(cleanMotion, gw, gh, s, 260)
+    .filter((b) => b.len >= 22 && Math.min(b.w, b.h) >= 10 && b.area < 45000);
   const maxVehicleLenPx = vehicleBlobs.reduce((m, b) => Math.max(m, b.len), 0);
 
-  const rawFigs = findComponents(morphMask(robotMask, gw, gh, 1, false), gw, gh, s, 48);
-  const peopleHeights: number[] = [];
-  for (const b of rawFigs) {
-    if (b.h < MIN_PERSON_PX || b.h > expectedRobotPx * 3.5 || b.area > 18000) continue;
-    if (b.w >= 8 && b.w <= 34 && b.h <= expectedRobotPx * 2.1 && b.w <= b.h * 1.45) {
-      const est = Math.max(1, Math.min(4, Math.round(b.w / Math.max(10, expectedRobotPx * 0.6))));
-      for (let k = 0; k < est; k++) peopleHeights.push(b.h);
-    } else if (b.w > 34 && b.h <= expectedRobotPx * 3.2) {
-      let hits = 0;
-      const gx0 = Math.max(0, Math.floor(b.x0 / s)), gx1 = Math.min(gw - 1, Math.ceil(b.x1 / s));
-      const gy0 = Math.max(0, Math.floor(b.y0 / s)), gy1 = Math.min(gh - 1, Math.ceil(b.y1 / s));
-      for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) if (robotMask[gy * gw + gx]) hits++;
-      const est = Math.min(250, Math.floor((hits * s * s) / Math.max(95, expectedRobotPx * expectedRobotPx * 0.36)));
-      for (let k = 0; k < est; k++) peopleHeights.push(Math.round(expectedRobotPx));
-    }
-  }
-  peopleHeights.sort((x, y) => x - y);
-  const medianPersonHeightPx = peopleHeights.length ? peopleHeights[Math.floor(peopleHeights.length / 2)]! : 0;
+  const walkerBlobs = findComponents(motionMask, gw, gh, s, 28)
+    .filter((b) => b.h >= MIN_PERSON_PX && b.h <= expectedRobotPx * 3.5 && b.w <= expectedRobotPx * 3.0);
+
   return {
-    label, frameIndex, panDx: dx, panDy: dy,
-    peopleCount: peopleHeights.length, medianPersonHeightPx,
-    maxVehicleLenPx: Math.round(maxVehicleLenPx), vehicleCount: vehicleBlobs.length,
+    label,
+    frameIndex,
+    panDx: dx,
+    panDy: dy,
+    maxVehicleLenPx: Math.round(maxVehicleLenPx),
+    vehicleCount: vehicleBlobs.length,
+    peopleCount: walkerBlobs.length,
   };
 }
 
-function cameraMetrics(shot: LandingShot): { robotPx: number; busPx: number; tramPx: number } {
+function midRobotPx(shot: LandingShot): number {
   const scene = cityMapScene(cityBuilders[shot.city](), false, false);
-  const cam = sceneCamera(scene.bounds, scene.height, { yaw: shot.yaw, tilt: shot.tilt, zoom: shot.zoom, orbitPan: { x: 0, y: 0 } }, WIDTH, HEIGHT);
-  return {
-    robotPx: 1.2 * RESIDENT_SCALE * cam.scale * Math.cos(shot.tilt),
-    busPx: BUS_MODEL_LEN * RESIDENT_SCALE * cam.scale,
-    tramPx: TRAM_MODEL_LEN * RESIDENT_SCALE * cam.scale,
-  };
+  const mid = sampleCameraPath(shot.keyframes, 0.5);
+  const cam = sceneCamera(scene.bounds, scene.height, { yaw: mid.yaw, tilt: mid.tilt, zoom: mid.zoom, orbitPan: { x: 0, y: 0 } }, WIDTH, HEIGHT);
+  return 1.2 * RESIDENT_SCALE * cam.scale * Math.cos(mid.tilt);
 }
 
 async function main(): Promise<void> {
-  const aerialCount = LANDING_SHOTS.filter((s) => s.kind === "video" && s.shotType === "aerial").length;
   const failures: string[] = [];
-  if (aerialCount > 1) failures.push(`Too many aerial clips: ${aerialCount} (max 1)`);
 
   for (const shot of LANDING_SHOTS) {
-    const [avifStat, webpStat] = await Promise.all([stat(path.join(mediaDir, `${shot.id}.avif`)), stat(path.join(mediaDir, `${shot.id}.webp`))]);
-    const cam = cameraMetrics(shot);
+    const [avifStat, webpStat] = await Promise.all([
+      stat(path.join(mediaDir, `${shot.id}.avif`)),
+      stat(path.join(mediaDir, `${shot.id}.webp`)),
+    ]);
     if (shot.kind === "still") {
-      console.log(`[still] ${shot.id.padEnd(24)} avif=${(avifStat.size / 1024).toFixed(1)}KB webp=${(webpStat.size / 1024).toFixed(1)}KB robotPx=${cam.robotPx.toFixed(1)}px`);
+      console.log(`[still] ${shot.id.padEnd(24)} avif=${(avifStat.size / 1024).toFixed(1)}KB webp=${(webpStat.size / 1024).toFixed(1)}KB`);
       continue;
     }
 
-    const webmPath = path.join(mediaDir, `${shot.id}.webm`), mp4Path = path.join(mediaDir, `${shot.id}.mp4`);
-    const [webmStat, mp4Stat, webmInfo, mp4Info] = await Promise.all([stat(webmPath), stat(mp4Path), ffprobeVideo(webmPath), ffprobeVideo(mp4Path)]);
-    if (webmStat.size > MAX_VIDEO_BYTES) failures.push(`${shot.id}.webm exceeds 2 MB (${webmStat.size} B)`);
-    if (mp4Stat.size > MAX_VIDEO_BYTES) failures.push(`${shot.id}.mp4 exceeds 2 MB (${mp4Stat.size} B)`);
-    if (webmInfo.width !== WIDTH || webmInfo.height !== HEIGHT || mp4Info.width !== WIDTH || mp4Info.height !== HEIGHT) failures.push(`${shot.id} not 1080p`);
+    const webmPath = path.join(mediaDir, `${shot.id}.webm`);
+    const mp4Path = path.join(mediaDir, `${shot.id}.mp4`);
+    const [webmStat, mp4Stat, webmInfo, mp4Info] = await Promise.all([
+      stat(webmPath),
+      stat(mp4Path),
+      ffprobeVideo(webmPath),
+      ffprobeVideo(mp4Path),
+    ]);
+
+    if (webmStat.size > MAX_VIDEO_BYTES) failures.push(`${shot.id}.webm exceeds 1.5 MB (${webmStat.size} B)`);
+    if (mp4Stat.size > MAX_VIDEO_BYTES) failures.push(`${shot.id}.mp4 exceeds 1.5 MB (${mp4Stat.size} B)`);
+    if (webmInfo.width !== WIDTH || webmInfo.height !== HEIGHT || mp4Info.width !== WIDTH || mp4Info.height !== HEIGHT) {
+      failures.push(`${shot.id} not 1080p`);
+    }
     if (webmInfo.audioStreams !== 0 || mp4Info.audioStreams !== 0) failures.push(`${shot.id} has audio stream`);
-    if (webmInfo.durationSec < 5.9 || webmInfo.durationSec > 8.1) failures.push(`${shot.id}.webm duration ${webmInfo.durationSec}s`);
-    if (shot.shotType !== "aerial" && cam.robotPx < MIN_PERSON_PX) failures.push(`${shot.id} robotPx=${cam.robotPx.toFixed(1)} < ${MIN_PERSON_PX}px`);
+    if (webmInfo.durationSec < 5.9 || webmInfo.durationSec > 8.6) failures.push(`${shot.id}.webm duration ${webmInfo.durationSec}s`);
 
-    const total = Math.max(48, webmInfo.frameCount), step = 18, seamEnd = Math.ceil(shot.overlapSec * shot.fps) + 2;
-    const first = 0, mid = Math.floor(total / 2), last = total - 1;
-    const frames = await decodeFramesRgb(webmPath, [first, seamEnd, seamEnd + step, mid, mid + step, last - step, last]);
-    const checks: FrameCheck[] = [
-      analyzeFrameWindow("first", first, frames.get(first)!, frames.get(seamEnd)!, frames.get(seamEnd + step)!, cam.robotPx),
-      analyzeFrameWindow("middle", mid, frames.get(mid)!, frames.get(mid)!, frames.get(mid + step)!, cam.robotPx),
-      analyzeFrameWindow("last", last, frames.get(last)!, frames.get(last)!, frames.get(last - step)!, cam.robotPx),
-    ];
-
-    const maxVeh = Math.max(...checks.map((c) => c.maxVehicleLenPx));
-    if (shot.shotType !== "aerial") {
-      for (const c of checks) {
-        if (c.peopleCount < MIN_PEOPLE) failures.push(`${shot.id} ${c.label} (#${c.frameIndex}): ${c.peopleCount} people >=${MIN_PERSON_PX}px (need >=${MIN_PEOPLE})`);
-      }
-      if (shot.expectVehicle && maxVeh < MIN_VEHICLE_PX) failures.push(`${shot.id}: max moving vehicle ${maxVeh}px < ${MIN_VEHICLE_PX}px`);
+    const worldTravel = cameraPathDistance(shot.keyframes);
+    const minTravel = Math.max(MIN_WORLD_TRAVEL, shot.minWorldTravel);
+    if (worldTravel < minTravel) {
+      failures.push(`${shot.id} camera travel ${worldTravel.toFixed(1)}u < ${minTravel}u`);
     }
 
-    const budget = webmStat.size <= TARGET_VIDEO_BYTES && mp4Stat.size <= TARGET_VIDEO_BYTES ? "OK" : "OVER-1.5MB";
-    console.log(`[video] ${shot.id.padEnd(24)} webm=${(webmStat.size / 1e6).toFixed(2)}MB mp4=${(mp4Stat.size / 1e6).toFixed(2)}MB (${budget}) robotPx=${cam.robotPx.toFixed(1)}px busPx=${cam.busPx.toFixed(0)}px tramPx=${cam.tramPx.toFixed(0)}px`);
-    for (const c of checks) {
-      console.log(`        ${c.label.padEnd(6)} (#${String(c.frameIndex).padStart(3)}) pan=(${c.panDx},${c.panDy}) people>=${MIN_PERSON_PX}px: ${String(c.peopleCount).padStart(3)} (med ${c.medianPersonHeightPx}px) maxMovingVehicle: ${String(c.maxVehicleLenPx).padStart(3)}px (blobs=${c.vehicleCount})`);
+    const total = Math.max(48, webmInfo.frameCount);
+    const f0 = 0;
+    const f25 = Math.floor(total * 0.25);
+    const f50 = Math.floor(total * 0.5);
+    const f75 = Math.floor(total * 0.75);
+    const f100 = total - 1;
+    const step = 10;
+    const indices = [f0, f25, f50, f75, f100];
+    if (shot.expectIntersectionTraffic) {
+      indices.push(f0 + step, f50 + step, Math.max(0, f100 - step));
+    }
+    const frames = await decodeFramesRgb(webmPath, indices);
+
+    const alignedMad = minAlignedSceneMad(frames.get(f0)!, frames.get(f100)!);
+    if (alignedMad < MIN_ALIGNED_SCENE_MAD) {
+      failures.push(`${shot.id} frame 0 vs last aligned scene MAD=${alignedMad.toFixed(1)} < ${MIN_ALIGNED_SCENE_MAD} (looks like pan in place)`);
+    }
+
+    const lumas = [f0, f25, f50, f75, f100].map((idx) => meanLuma(frames.get(idx)!));
+    const lumaSwing = Math.max(...lumas) - Math.min(...lumas);
+    if (shot.expectLightChange && lumaSwing < MIN_LUMA_SWING) {
+      failures.push(`${shot.id} mean luma swing=${lumaSwing.toFixed(1)} < ${MIN_LUMA_SWING} (sun/light not visibly changing)`);
+    }
+
+    console.log(
+      `[video] ${shot.id.padEnd(24)} webm=${(webmStat.size / 1e6).toFixed(2)}MB mp4=${(mp4Stat.size / 1e6).toFixed(2)}MB ` +
+      `travel=${worldTravel.toFixed(0)}u sceneMAD=${alignedMad.toFixed(1)} ` +
+      `luma=${lumas[0]!.toFixed(0)}->${lumas[2]!.toFixed(0)}->${lumas[4]!.toFixed(0)} (swing=${lumaSwing.toFixed(1)})`,
+    );
+
+    if (shot.expectIntersectionTraffic) {
+      const robotPx = midRobotPx(shot);
+      const windows: TrafficWindow[] = [
+        analyzeIntersectionTraffic("first", f0, frames.get(f0)!, frames.get(f0 + step)!, robotPx),
+        analyzeIntersectionTraffic("middle", f50, frames.get(f50)!, frames.get(f50 + step)!, robotPx),
+        analyzeIntersectionTraffic("last", f100, frames.get(f100 - step)!, frames.get(f100)!, robotPx),
+      ];
+      const maxRailPx = Math.max(...windows.map((w) => w.maxVehicleLenPx));
+      const maxVehicles = Math.max(...windows.map((w) => w.vehicleCount));
+      const maxPeople = Math.max(...windows.map((w) => w.peopleCount));
+      for (const w of windows) {
+        console.log(`        ${w.label.padEnd(6)} (#${String(w.frameIndex).padStart(3)}) pan=(${w.panDx},${w.panDy}) maxVeh=${w.maxVehicleLenPx}px vehicles=${w.vehicleCount} movingPeople=${w.peopleCount}`);
+      }
+      if (maxRailPx < MIN_INTERSECTION_RAIL_PX) {
+        failures.push(`${shot.id} intersection max train/tram length ${maxRailPx}px < ${MIN_INTERSECTION_RAIL_PX}px`);
+      }
+      if (maxVehicles < MIN_INTERSECTION_VEHICLES) {
+        failures.push(`${shot.id} intersection max simultaneous moving vehicles ${maxVehicles} < ${MIN_INTERSECTION_VEHICLES}`);
+      }
+      if (maxPeople < MIN_INTERSECTION_PEOPLE) {
+        failures.push(`${shot.id} intersection moving pedestrians ${maxPeople} < ${MIN_INTERSECTION_PEOPLE}`);
+      }
     }
   }
 
