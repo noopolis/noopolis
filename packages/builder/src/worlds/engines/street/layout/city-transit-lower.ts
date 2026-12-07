@@ -14,6 +14,7 @@ import { traceTramCircuitOnRails } from "./city-tram-track.ts";
 import { alignSegmentToUndergroundStations, undergroundLineElevation } from "./city-transit-underground-track.ts";
 import type { Point2 } from "./street-path-types.ts";
 import { transitSize, type TransitMode } from "./street-transit-fleet.ts";
+import { walkReach } from "../../../shared/layout/walk-reach.ts";
 
 export type { SessionTransitHubMeta, SessionTransitLineMeta };
 
@@ -66,37 +67,6 @@ function segmentLength(points: readonly Point2[]): number {
     len += Math.hypot(points[i]![0] - points[i - 1]![0], points[i]![1] - points[i - 1]![1]);
   }
   return len;
-}
-
-function largestWalkComponent(links: readonly unknown[][]): number[] {
-  const adj = new Map<number, number[]>();
-  const add = (a: number, b: number): void => {
-    const list = adj.get(a);
-    if (list) list.push(b); else adj.set(a, [b]);
-  };
-  for (const link of links) {
-    const [from, to, section] = link;
-    if (typeof from !== "number" || typeof to !== "number") continue;
-    if (typeof section !== "string" || !section.startsWith("walk/")) continue;
-    add(from, to);
-    add(to, from);
-  }
-  const visited = new Set<number>();
-  let best: number[] = [];
-  for (const start of adj.keys()) {
-    if (visited.has(start)) continue;
-    const comp: number[] = [], queue = [start];
-    visited.add(start);
-    for (let i = 0; i < queue.length; i++) {
-      const node = queue[i]!;
-      comp.push(node);
-      for (const next of adj.get(node) ?? []) {
-        if (!visited.has(next)) { visited.add(next); queue.push(next); }
-      }
-    }
-    if (comp.length > best.length) best = comp;
-  }
-  return best;
 }
 
 function nearestWalkNode(
@@ -156,7 +126,8 @@ export function installCityTransitLines(
   if (!network || !network.lines.length) return false;
   const navNodes = Array.isArray(world.navigation?.nodes) ? (world.navigation.nodes as number[][]) : undefined;
   const navLinks = world.navigation?.links;
-  const walkComponent = navNodes?.length && navLinks?.length ? largestWalkComponent(navLinks) : [];
+  const ferries = network.lines.filter((line) => line.mode === "ferry").map((line) => line.stops.map((stop) => stop.at));
+  const walkComponent = navNodes?.length && navLinks?.length ? walkReach(navNodes, navLinks, ferries) : [];
 
   world.places ??= {};
   world.services ??= {};

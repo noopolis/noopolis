@@ -62,9 +62,9 @@ export function simplifiedWays(map: CityMap, tolerance = .12): MapWay[] {
   return ways;
 }
 
-/** The ways (by index) of the largest connected network among those `accept` admits: a door or stop pinned to
- *  one of them reaches every other. */
-export function mainNetwork(ways: readonly MapWay[], accept: (way: MapWay) => boolean): Set<number> {
+/** The ways (by index) of the largest connected network among those `accept` admits, plus any substantial bank
+ *  connected by ferry terminals (`extraSeeds`) so cross-water transit corridors keep walkable streets on both shores. */
+export function mainNetwork(ways: readonly MapWay[], accept: (way: MapWay) => boolean, extraSeeds: readonly Point2[] = []): Set<number> {
   const admitted = ways.flatMap((way, i) => accept(way) ? [i] : []);
   const ids = new Map<number | string, number>();
   const idOf = (p: Point2): number => {
@@ -100,10 +100,28 @@ export function mainNetwork(ways: readonly MapWay[], accept: (way: MapWay) => bo
     const sz = (sizes[root] = sizes[root]! + pts.length);
     if (sz > bestSize) { bestSize = sz; bestRoot = root; }
   }
+  const keptRoots = new Set<number>();
+  if (bestRoot >= 0) keptRoots.add(bestRoot);
+  if (extraSeeds.length) {
+    for (const seed of extraSeeds) {
+      let nearRoot = -1, nearD2 = 80 * 80;
+      for (let idx = 0; idx < admitted.length; idx++) {
+        const first = wayIds[idx]![0];
+        if (first === undefined) continue;
+        const root = find(first);
+        if (sizes[root]! < 20) continue;
+        for (const p of ways[admitted[idx]!]!.points) {
+          const d2 = (p[0] - seed[0]) ** 2 + (p[1] - seed[1]) ** 2;
+          if (d2 < nearD2) { nearD2 = d2; nearRoot = root; }
+        }
+      }
+      if (nearRoot >= 0) keptRoots.add(nearRoot);
+    }
+  }
   const out = new Set<number>();
   for (let idx = 0; idx < admitted.length; idx++) {
     const first = wayIds[idx]![0];
-    if (first !== undefined && find(first) === bestRoot) out.add(admitted[idx]!);
+    if (first !== undefined && keptRoots.has(find(first))) out.add(admitted[idx]!);
   }
   return out;
 }

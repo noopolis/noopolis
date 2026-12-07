@@ -4,7 +4,7 @@ import {
   CITY_UNIT, compilePopulation, isHousehold, projectPopulation, resolvePlaceAffordances, worldUnitsPerMeter,
   type PopulationPlace, type Society,
 } from "@noopolis/model";
-import { bakedPopulationPlaces, populations, type BakedPopulationPlace } from "../../worlds/contract/index.ts";
+import { bakedPopulationPlaces, ferryPiers, populations, walkReach, type BakedPopulationPlace } from "../../worlds/contract/index.ts";
 import type { LiveWorld } from "./live-routines.ts";
 import type { LiveStreets, LiveStreetsReader } from "./live-streets.ts";
 import type { SessionSettings } from "./live-types.ts";
@@ -36,42 +36,6 @@ function societyPlaces(project: Society): PopulationPlace[] {
     });
   }
   return out;
-}
-
-function largestWalkComponent(links: readonly unknown[][], nodeCount: number): number[] {
-  const adjacency: number[][] = Array.from({ length: nodeCount }, () => []);
-  const touched: number[] = [];
-  const hasEdge = new Uint8Array(nodeCount);
-  for (const link of links) {
-    const [from, to, section] = link;
-    if (typeof from !== "number" || typeof to !== "number") continue;
-    if (from < 0 || from >= nodeCount || to < 0 || to >= nodeCount) continue;
-    if (typeof section !== "string" || !section.startsWith("walk/")) continue;
-    adjacency[from]!.push(to);
-    adjacency[to]!.push(from);
-    if (!hasEdge[from]) { hasEdge[from] = 1; touched.push(from); }
-    if (!hasEdge[to]) { hasEdge[to] = 1; touched.push(to); }
-  }
-  const visited = new Uint8Array(nodeCount);
-  const queue = new Int32Array(touched.length);
-  let best: number[] = [];
-  for (const start of touched) {
-    if (visited[start]) continue;
-    let head = 0, tail = 0;
-    queue[tail++] = start;
-    visited[start] = 1;
-    while (head < tail) {
-      const node = queue[head++]!;
-      for (const next of adjacency[node]!) {
-        if (!visited[next]) {
-          visited[next] = 1;
-          queue[tail++] = next;
-        }
-      }
-    }
-    if (tail > best.length) best = Array.from(queue.subarray(0, tail));
-  }
-  return best;
 }
 
 function observerPoints(world: LiveWorld): [number, number][] {
@@ -109,7 +73,7 @@ function bindPlaceWalkNodes(
   const nodes = nav && Array.isArray(nav.nodes) ? (nav.nodes as number[][]) : undefined;
   const links = nav?.links;
   if (!nodes?.length || !links?.length || !streets) return;
-  const component = largestWalkComponent(links, nodes.length);
+  const component = walkReach(nodes, links, ferryPiers(world.services));
   if (!component.length) return;
   const used = new Set<number>();
   for (const place of Object.values(world.places ?? {})) {

@@ -6,6 +6,7 @@ import {
   tickMinutes, tripPlace, tripSites, worldUnitsPerMeter,
   type Person, type SimActor, type SimPolicy, type Society, type Trip,
 } from "@noopolis/model";
+import { ferryPiers, walkReach } from "../../worlds/contract/index.ts";
 import { installGroupRestGuards } from "./live-group-guards.ts";
 import { resolveNamedTravelGroups } from "./live-groups.ts";
 import type { LiveWorld } from "./live-routines.ts";
@@ -87,43 +88,12 @@ export function prepareGoalWorld(
   return { startMinute, ticks: Math.max(30, Math.ceil(1440 / step)) };
 }
 
-function largestWalkComponent(links: readonly unknown[][]): number[] {
-  const adjacency = new Map<number, number[]>();
-  const add = (a: number, b: number): void => {
-    const list = adjacency.get(a);
-    if (list) list.push(b); else adjacency.set(a, [b]);
-  };
-  for (const link of links) {
-    const [from, to, section] = link;
-    if (typeof from !== "number" || typeof to !== "number") continue;
-    if (typeof section !== "string" || !section.startsWith("walk/")) continue;
-    add(from, to);
-    add(to, from);
-  }
-  const visited = new Set<number>();
-  let best: number[] = [];
-  for (const start of adjacency.keys()) {
-    if (visited.has(start)) continue;
-    const comp: number[] = [], queue = [start];
-    visited.add(start);
-    for (let i = 0; i < queue.length; i++) {
-      const node = queue[i]!;
-      comp.push(node);
-      for (const next of adjacency.get(node) ?? []) {
-        if (!visited.has(next)) { visited.add(next); queue.push(next); }
-      }
-    }
-    if (comp.length > best.length) best = comp;
-  }
-  return best;
-}
-
 function bindAllPlaceWalkNodes(world: LiveWorld, session: SessionSettings, streets: LiveStreets | undefined): void {
   const nav = world.navigation;
   const nodes = nav && Array.isArray(nav.nodes) ? (nav.nodes as number[][]) : undefined;
   const links = nav?.links;
   if (!nodes?.length || !links?.length || !streets) return;
-  const component = largestWalkComponent(links);
+  const component = walkReach(nodes, links, ferryPiers(world.services));
   if (!component.length) return;
   const used = new Set<number>();
   for (const place of Object.values(world.places ?? {})) {
