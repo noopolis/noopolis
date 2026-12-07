@@ -107,16 +107,19 @@ export function* wayAdjustmentsInSteps(ways: readonly MapWay[], mergeTaperRatio 
       continue;
     }
 
-    // 2. Multi-arm junctions: detect collinear through-pair for width tapers and oblique butt-end trimming.
-    let bestDot = -0.90;
+    // 2. Multi-arm junctions: detect collinear through-pair for width tapers and oblique butt-end trimming. Of two
+    // pairs nearly as straight, the street carries on in the one whose widths match best.
+    let best = Infinity;
     let thruA: NodeArm | undefined;
     let thruB: NodeArm | undefined;
     for (let i = 0; i < arms.length; i++) {
       for (let j = i + 1; j < arms.length; j++) {
         const a = arms[i]!, b = arms[j]!;
         const dot = a.heading[0] * b.heading[0] + a.heading[1] * b.heading[1];
-        if (dot < bestDot) {
-          bestDot = dot;
+        if (dot >= -0.90) continue;
+        const score = dot + (0.1 * Math.abs(a.half - b.half)) / Math.max(a.half, b.half);
+        if (score < best) {
+          best = score;
           thruA = a;
           thruB = b;
         }
