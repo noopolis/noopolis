@@ -129,6 +129,14 @@ export interface SimRoute {
   [key: string]: unknown;
 }
 export interface SimRule { do?: { route?: string | undefined; [key: string]: unknown }[] | undefined; [key: string]: unknown }
+export interface SimOuting {
+  id: string;
+  share: number;
+  at: string;
+  spread_minutes: number;
+  stay_minutes: number;
+  from?: "start" | "away";
+}
 export interface SimNavigation {
   links?: unknown[][];
   changes?: unknown[];
@@ -136,6 +144,8 @@ export interface SimNavigation {
   foot_detail?: "adaptive" | "full";
   detail_radius?: number;
   trip_detail?: "crowd" | "everyone";
+  flow_groups?: boolean;
+  outings?: SimOuting[];
   [key: string]: unknown;
 }
 export const SIM_DATA_SECTIONS = ["places", "navigation", "routes", "services", "bodies"] as const;

@@ -1,7 +1,7 @@
 // Lowering of resolved Noopolis population rules, groups and categories to Simfile 0.2 cohorts.
 // Traits stay in Noopolis (decision 7): Simfile receives only genre-neutral instruments, access sets,
 // policies, cohorts, numeric parameters, anchors and goals (decisions 6 & 8).
-import type { SimAccessSet, SimCohort, SimCohortGroupSize, SimInstrument, SimPolicy } from "../project/simfile.ts";
+import type { SimAccessSet, SimCohort, SimCohortGroupSize, SimInstrument, SimOuting, SimPolicy } from "../project/simfile.ts";
 import { drawMemberTraitsPrepared, prepareTraitCategories, type DrawnMemberTraits } from "./draws.ts";
 import {
   formatDurationMinutes,
@@ -16,7 +16,7 @@ import {
   type PopulationPlace,
 } from "./lower.ts";
 import { resolvePopulationGroups, type ResolvedLeafGroup } from "./merge.ts";
-import type { PopulationActivity, PopulationSettings, TravelGroupKind, TravelGroupShare } from "./schema.ts";
+import type { PopulationActivity, PopulationOuting, PopulationSettings, TravelGroupKind, TravelGroupShare } from "./schema.ts";
 import { validatePopulation } from "./validate.ts";
 
 export type { PopulationPlace } from "./lower.ts";
@@ -52,9 +52,17 @@ export interface CompiledPopulation {
   crowdGroups?: CompiledCrowdGroup[];
   footDetail: "adaptive" | "full";
   flowGroups: boolean;
+  /** Simfile `navigation.outings`: the daily rhythm beyond each cohort's own goals. */
+  outings: SimOuting[];
   memberCount: number;
   usedPlaces: string[];
 }
+
+// A home-and-work pair's outing, as Simfile reads it: cohorts start the day at home and go to work.
+const lowerOuting = (outing: PopulationOuting): SimOuting => ({
+  id: outing.id, share: outing.share, at: outing.at, spread_minutes: outing.spreadMinutes, stay_minutes: outing.stayMinutes,
+  ...(outing.from === "work" ? { from: "away" as const } : {}),
+});
 
 interface Bucket {
   slug: string;
@@ -153,7 +161,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
   const leaves = resolvePopulationGroups(settings);
   const places = options.places;
   if (!leaves.length || !places.length) {
-    return { instruments: {}, access: {}, policies: {}, cohorts: {}, footDetail: settings.footDetail ?? "adaptive", flowGroups: settings.flowGroups === true, memberCount: 0, usedPlaces: [] };
+    return { instruments: {}, access: {}, policies: {}, cohorts: {}, footDetail: settings.footDetail ?? "adaptive", flowGroups: settings.flowGroups === true, outings: [], memberCount: 0, usedPlaces: [] };
   }
   const seed = (options.seed ?? settings.seed ?? "population").trim();
   const startMinute = options.startMinute ?? 0;
@@ -372,6 +380,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
     ...(crowdGroups.length ? { crowdGroups: crowdGroups.sort((a, b) => (a.cohort < b.cohort ? -1 : a.cohort > b.cohort ? 1 : 0)) } : {}),
     footDetail: settings.footDetail ?? "adaptive",
     flowGroups: settings.flowGroups === true,
+    outings: (settings.outings ?? []).map(lowerOuting),
     memberCount,
     usedPlaces: [...usedPlaces].sort(),
   };

@@ -283,6 +283,7 @@ export function installPopulationCohorts(
   if (world.navigation) {
     world.navigation.foot_detail = compiled.footDetail;
     if (compiled.flowGroups || Object.keys(compiled.cohorts).length > 0) world.navigation.flow_groups = true;
+    if (compiled.outings.length && world.navigation.flow_groups) world.navigation.outings = compiled.outings;
     const spacing = typeof world.navigation["foot_spacing"] === "number" ? world.navigation["foot_spacing"] : 0;
     if (compiled.footDetail === "adaptive" && spacing > 0 && world.navigation.detail_radius === undefined) {
       world.navigation.detail_radius = round3(spacing * 3);
