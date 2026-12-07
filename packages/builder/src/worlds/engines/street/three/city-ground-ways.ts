@@ -214,7 +214,9 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
     const kerbW = palette.raisedSidewalks ? KERB_WIDTH * 1.85 : KERB_WIDTH;
     const kerbY = walkY + (palette.raisedSidewalks ? 0.004 : 0);
     if (tapered) {
-      variableRibbon(sink, Layer.sidewalk, tapered.points, tapered.halfs, () => SIDEWALK_WIDTH / 2, (h) => side * (h + SIDEWALK_WIDTH / 2), walkY, palette.sidewalk, keep, map, bridge);
+      // Where the street narrows the sidewalk widens, so its outer edge keeps to the building line.
+      const outer = (h: number): number => Math.max(h, half) + SIDEWALK_WIDTH;
+      variableRibbon(sink, Layer.sidewalk, tapered.points, tapered.halfs, (h) => (outer(h) - h) / 2, (h) => side * (outer(h) + h) / 2, walkY, palette.sidewalk, keep, map, bridge);
       variableRibbon(sink, Layer.kerb, tapered.points, tapered.halfs, () => kerbW / 2, (h) => side * (h + kerbW / 2), kerbY, palette.kerb, keep, map, bridge);
     } else {
       ribbon(sink, Layer.sidewalk, line, SIDEWALK_WIDTH / 2, side * (half + SIDEWALK_WIDTH / 2), walkY, palette.sidewalk, keep, map, bridge);
