@@ -56,6 +56,24 @@ describe("city-transit-bake-core", () => {
     expect(cleanStopName("Tokyo Station", CITY_TRANSIT_OPTIONS["tokyo"])).toBe("Tokyo");
   });
 
+  it("applies city-specific stop-name cleanup only from per-city options", () => {
+    expect(cleanStopName("Amsterdam, Dam")).toBe("Amsterdam, Dam");
+    expect(cleanStopName("Amsterdam, Dam", CITY_TRANSIT_OPTIONS["amsterdam"])).toBe("Dam");
+
+    expect(cleanStopName("Berlin Oranienburger Str. (tief)")).toBe("Berlin Oranienburger Str. (tief)");
+    expect(cleanStopName("Berlin Oranienburger Str. (tief)", CITY_TRANSIT_OPTIONS["berlin"])).toBe("Oranienburger straße");
+    expect(cleanStopName("S+U Alexanderplatz/Memhardstraße", CITY_TRANSIT_OPTIONS["berlin"])).toBe("S+U Alexanderplatz");
+    expect(cleanStopName("Hauptbahnhof (Invalidenstraße)", CITY_TRANSIT_OPTIONS["berlin"])).toBe("Hauptbahnhof");
+
+    expect(cleanStopName("Châtelet (RER)")).toBe("Châtelet (RER)");
+    expect(cleanStopName("Châtelet (RER)", CITY_TRANSIT_OPTIONS["paris"])).toBe("Châtelet");
+    expect(cleanStopName("Paris Austerlitz")).toBe("Paris Austerlitz");
+    expect(cleanStopName("Paris Austerlitz", CITY_TRANSIT_OPTIONS["paris"])).toBe("Gare d'Austerlitz");
+
+    expect(cleanStopName("Tokyo 〈JR〉")).toBe("Tokyo 〈JR〉");
+    expect(cleanStopName("Tokyo 〈JR〉 Station", CITY_TRANSIT_OPTIONS["tokyo"])).toBe("Tokyo");
+  });
+
   it("reads the romanized-name tag from per-city options instead of hardcoding name:ja-Latn", () => {
     const emptyMap = new Map<string, string>();
     const jaTags = { name: "東京", "name:ja-Latn": "Tokyo" };
