@@ -12,11 +12,19 @@ import bundled from "./wiring-support.cjs";
 import * as nativeChecks from "./native.mjs";
 
 /**
+ * @typedef {{ simfile_version?: string, clock?: unknown, access?: Record<string, unknown>,
+ *   actors?: Record<string, unknown>, world?: { grants?: unknown },
+ *   places?: Record<string, unknown>, presence?: Record<string, string>,
+ *   routes?: Record<string, { from: string, to: string, travel_ticks: number }>,
+ *   spawnfile?: string }} ParsedWorld
  * @typedef {{ parse: typeof import("yaml").parse, effectiveConnections: typeof import("../src/core/access.js").effectiveConnections,
  *   simfileAgentIds: (world: { actors?: Record<string, unknown>, world?: Record<string, unknown> }) => string[],
  *   upgradeSimfileWorld: <T extends Record<string, unknown>>(world: T) => T,
  *   simulationSource: typeof import("../src/core/project-config.js").simulationSource,
- *   teamDirectory: typeof import("../src/core/project-config.js").teamDirectory }} Support
+ *   teamDirectory: typeof import("../src/core/project-config.js").teamDirectory,
+ *   parseProjectWorld: (files: Readonly<Record<string, unknown>>, worldPath?: string) => { world: ParsedWorld, sidecars: Record<string, string> },
+ *   referencedWorldFiles: (source: string) => string[],
+ *   worldDirectoryPrefix: (worldPath: string) => string }} Support
  * @typedef {{ id: string, mode?: string, leadId?: string, parentId?: string | null, networks?: unknown[] }} Group
  * @typedef {{ id: string, ref: string }} Member
  */
@@ -24,7 +32,7 @@ const support = /** @type {Support} */ (bundled);
 const { native } = /** @type {typeof import("./native-checks.mjs")} */ (nativeChecks);
 
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
-const { parse, effectiveConnections, simfileAgentIds, upgradeSimfileWorld, simulationSource, teamDirectory } = support;
+const { parse, effectiveConnections, simfileAgentIds, upgradeSimfileWorld, simulationSource, teamDirectory, parseProjectWorld, referencedWorldFiles, worldDirectoryPrefix } = support;
 const { society } = JSON.parse(readFileSync(path.join(root, "noopolis.json"), "utf8"));
 const groups = society.rootGroupId ? society.teams : [society, ...society.teams];
 /** @param {Group} group */
@@ -194,15 +202,32 @@ function linkedAgents(base, ref) {
   return agents;
 }
 
+/** @param {string} name */
+function readWorld(name) {
+  const file = inside(root, name);
+  const source = readFileSync(file, "utf8");
+  /** @type {Record<string, string>} */
+  const files = { [name]: source };
+  const prefix = worldDirectoryPrefix(name);
+  const base = path.dirname(file);
+  for (const ref of referencedWorldFiles(source)) {
+    files[prefix + ref.slice(2)] = readFileSync(inside(base, ref), "utf8");
+  }
+  return parseProjectWorld(files, name).world;
+}
+
 for (const name of worldFiles) test(name + " binds its clock and world grants to the intended organization", () => {
-  const world = readYaml(root, name);
-  const design = upgradeSimfileWorld(parse(society.worldFiles?.[name] ?? simulationSource(society)));
+  const world = readWorld(name);
+  const designFiles = society.worldFiles?.[name] !== undefined
+    ? society.worldFiles
+    : { [name]: simulationSource(society) };
+  const design = upgradeSimfileWorld(parseProjectWorld(designFiles, name).world);
   assert.equal(world.simfile_version, "0.2", "Simfile version");
   assert.equal(world.world?.grants, undefined, "Legacy world.grants present");
   assert.deepEqual(world.clock, design.clock, "Simulation clock");
   assert.deepEqual(world.access || {}, design.access || {}, "World access sets changed");
   assert.deepEqual(world.actors || {}, design.actors || {}, "World actors changed");
-  for (const key of ["places", "presence", "routes"])
+  for (const key of /** @type {const} */ (["places", "presence", "routes"]))
     assert.deepEqual(world[key] || {}, design[key] || {}, "World " + key + " changed");
   const places = new Set(Object.keys(world.places || {}));
   for (const [id, route] of Object.entries(world.routes || {})) {

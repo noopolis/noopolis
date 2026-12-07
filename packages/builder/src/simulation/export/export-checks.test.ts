@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -10,6 +11,8 @@ import { parse, stringify } from "yaml";
 import { registryWorld, bulletinFiles, canalMetropolis, wardAssembly } from "../catalog/index.ts";
 import type { ProjectFiles, Society } from "@noopolis/model";
 import { designFiles } from "./io.ts";
+
+const sha256Hex = (value: string): string => createHash("sha256").update(value).digest("hex");
 
 interface RunError { code?: number; stdout: string; message: string }
 interface Design { society: Society }
@@ -114,6 +117,79 @@ test("a downloaded city's structural checks verify its authored simulation clock
   world.clock.sim_per_tick = "1m";
   await writeFile(path.join(folder, "Simfile"), stringify(world));
   await assert.rejects(run(folder), failsAt("Simulation clock"));
+});
+
+test("exported project checks resolve data.places and data.routes sidecars and catch sidecar tampering or drift", async (t) => {
+  const project: Society = registryWorld("society/evening-edition");
+  const placesJson = JSON.stringify({
+    newsroom: { label: "Newsroom" },
+    archive: { label: "Archive" },
+  }) + "\n";
+  const routesJson = JSON.stringify({
+    hallway: { from: "newsroom", to: "archive", travel_ticks: 2 },
+  }) + "\n";
+  const simfile = [
+    'simfile_version: "0.2"',
+    `name: ${project.id}`,
+    "spawnfile: ./Spawnfile",
+    "clock:",
+    `  seed: ${project.id}`,
+    "  tick: 1s",
+    "data:",
+    "  places:",
+    "    path: ./data/places.json",
+    `    sha256: ${sha256Hex(placesJson)}`,
+    "  routes:",
+    "    path: ./routes.json",
+    `    sha256: ${sha256Hex(routesJson)}`,
+    "presence:",
+    "  mara: newsroom",
+    "",
+  ].join("\n");
+  project.worldFiles = {
+    Simfile: simfile,
+    "data/places.json": placesJson,
+    "routes.json": routesJson,
+  };
+  const files = designFiles(project);
+  const dir = await extract(t, files);
+  const passed = await run(dir);
+  assert.match(passed.stdout, /# fail 0/);
+
+  // Tampering a sidecar byte fails sha256 verification inside checks/project.test.mjs.
+  await writeFile(path.join(dir, "data/places.json"), placesJson.replace("Newsroom", "Hacked"));
+  await assert.rejects(run(dir), failsAt("sha256 mismatch"));
+
+  // Updating both sidecar and Simfile hash on disk (drifting from noopolis.json) fails World places changed.
+  const driftedPlaces = placesJson.replace("Newsroom", "Drifted");
+  await writeFile(path.join(dir, "data/places.json"), driftedPlaces);
+  await writeFile(path.join(dir, "Simfile"), simfile.replace(sha256Hex(placesJson), sha256Hex(driftedPlaces)));
+  await assert.rejects(run(dir), failsAt("World places changed"));
+});
+
+test("exported play-session.mjs ignores hostile dotfile sidecar refs like ./.env instead of reading them", async (t) => {
+  const files = designFiles(canalMetropolis(1));
+  const dir = await extract(t, files);
+  const digest = sha256Hex("{}");
+  const hostileSimfile = [
+    'simfile_version: "0.2"',
+    "name: hostile-play",
+    "spawnfile: ../Spawnfile",
+    "clock: { seed: s, tick: 1s }",
+    "data:",
+    `  places: { path: ./.env, sha256: ${digest} }`,
+    "",
+  ].join("\n");
+  await writeFile(path.join(dir, "preview", "Simfile"), hostileSimfile);
+  // preview/.env does not exist: if play-session.mjs tried to read it, Node would throw ENOENT
+  // instead of reaching sessionInput's Invalid world sidecar path rejection.
+  await assert.rejects(
+    execute(process.execPath, ["preview/play.mjs"], { cwd: dir, timeout: 20_000 }),
+    (error: unknown) => {
+      const msg = error instanceof Error ? error.message + ((error as { stderr?: string }).stderr ?? "") : String(error);
+      return /Invalid world sidecar path \.\/\.env/.test(msg) && !msg.includes("ENOENT");
+    },
+  );
 });
 
 test("Native mode checks the bulletin's actual compile report and catches a broken rule scope",
