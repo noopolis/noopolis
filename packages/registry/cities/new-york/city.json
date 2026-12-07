@@ -46,6 +46,7 @@
     "snfl-library": { "building": "Stavros Niarchos Foundation Library" },
     "bryant-park": { "cover": "Bryant Park" },
     "times-square-plaza": { "cover": "Times Square" },
+    "duffy-square": { "cover": "Duffy Square" },
     "tudor-city-greens": { "cover": "Tudor City Greens - North Park" },
     "herald-square": { "cover": "Herald Square" }
   },
@@ -184,7 +185,8 @@
     "rockefeller": "new-york/rockefeller",
     "nyt-building": "new-york/nyt-building",
     "one-times-square": "new-york/one-times-square",
-    "grand-central": "new-york/grand-central"
+    "grand-central": "new-york/grand-central",
+    "tkts": "new-york/tkts"
   },
   "transport": {
     "tram": false,
@@ -406,6 +408,9 @@
         "uses": ["house", "shop"],
         "frontReach": 7.5
       }
+    ],
+    "screens": [
+      { "covers": ["Times Square", "Duffy Square"], "reach": 16, "rise": 16 }
     ],
     "accent": [1.0, 0.84, 0.42],
     "streetLight": {

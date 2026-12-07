@@ -127,6 +127,28 @@
         "polityId": "nyc"
       }
     ],
+    "outdoorPlaces": [
+      {
+        "id": "times-square-plaza",
+        "name": "Times Square",
+        "kind": "park",
+        "district": "times-square",
+        "affordances": [
+          { "kind": "social", "satisfies": ["social", "leisure"], "hours": [0, 1440] },
+          { "kind": "leisure", "satisfies": ["leisure", "social"], "hours": [0, 1440] }
+        ]
+      },
+      {
+        "id": "duffy-square",
+        "name": "Duffy Square and the TKTS steps",
+        "kind": "park",
+        "district": "times-square",
+        "affordances": [
+          { "kind": "social", "satisfies": ["social", "leisure"], "hours": [0, 1440] },
+          { "kind": "leisure", "satisfies": ["leisure", "social"], "hours": [0, 1440] }
+        ]
+      }
+    ],
     "teams": [
       {
         "id": "times-square",
