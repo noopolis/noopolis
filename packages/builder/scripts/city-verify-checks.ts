@@ -183,7 +183,7 @@ function look(city: City, check: Add, human: Human): void {
 function landmarks(city: City, map: CityMap, check: Add, human: Human): void {
   for (const [area, builder] of Object.entries(city.definition.landmarks)) {
     const feature = city.areas.find((a) => a.id === area && a.role === "landmark");
-    const building = feature && map.buildings.find((b) => b.name === feature.name && mapLandmark(map, b));
+    const building = feature && map.buildings.find((b) => (b.name ?? feature.name) === feature.name && mapLandmark(map, b));
     const near = building && Math.hypot(building.centre[0] - feature.at[0], building.centre[1] - feature.at[1]) < 40;
     check("Landmarks", area + " resolves to its builder and its mapped building", !!landmarkBuilders[builder] && !!near,
       builder + (feature ? " on " + feature.name : ", no area"));
