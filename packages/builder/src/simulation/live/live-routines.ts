@@ -246,7 +246,11 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
     world.rules[key] = { fire: "once", when: { variable: key, above: 0.5 }, do: [move] };
     decisions.push({ id: key, agent: leader.id, tick, choices: decisionChoices({ type: "set", variable: key, value: 1 }, 100) });
   }
-  Object.assign(world, { places, presence, routes });
+  Object.assign(world, {
+    places: { ...world.places, ...places },
+    presence: { ...world.presence, ...presence },
+    routes: { ...world.routes, ...routes },
+  });
   world[PARTY_ROUTES_SYMBOL] = partyRoutes;
   if (Object.keys(namedGroups.groups).length) {
     world.groups = { ...world.groups, ...namedGroups.groups };

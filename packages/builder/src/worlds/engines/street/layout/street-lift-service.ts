@@ -220,12 +220,11 @@ export function bindLiftRoute(ctx: LiftRouteContext): boolean {
   const probeFrom = place(route.from, riderList[0]!), probeTo = place(route.to, riderList[0]!);
   const sameBuilding = !!(probeFrom?.inside && probeFrom.inside.id === probeTo?.inside?.id);
   const probeSame = sameBuilding ? indoorEdges(probeFrom, probeTo) : [];
-  const probeFromLegs = sameBuilding ? [] : indoorEdges(probeFrom);
   const probeToLegs = sameBuilding ? [] : indoorEdges(undefined, probeTo);
   const sameIdx = probeSame.findIndex(l => l.lift);
-  const fromIdx = probeFromLegs.findIndex(l => l.lift);
   const toIdx = probeToLegs.findIndex(l => l.lift);
-  const liftLeg = sameIdx >= 0 ? probeSame[sameIdx] : fromIdx >= 0 ? probeFromLegs[fromIdx] : toIdx >= 0 ? probeToLegs[toIdx] : undefined;
+  // A ride is the lift that reaches the destination. Leaving a tower on foot must not turn the next visit into a lift ride.
+  const liftLeg = sameIdx >= 0 ? probeSame[sameIdx] : toIdx >= 0 ? probeToLegs[toIdx] : undefined;
   if (!liftLeg?.lift) return false;
 
   const lift = liftLeg.lift;
@@ -249,13 +248,6 @@ export function bindLiftRoute(ctx: LiftRouteContext): boolean {
       const after = idx >= 0 ? legs.slice(idx + 1) : [];
       access = joinSegment(graph, navigation, undefined, before, []);
       exit = joinSegment(graph, navigation, undefined, [], after);
-    } else if (fromIdx >= 0) {
-      const fLegs = indoorEdges(from), idx = fLegs.findIndex(l => l.lift);
-      const tLegs = indoorEdges(undefined, to);
-      const before = idx >= 0 ? withLobbySlot(fLegs.slice(0, idx), slot, streetScale) : [];
-      const afterLift = idx >= 0 ? fLegs.slice(idx + 1) : fLegs;
-      access = joinSegment(graph, navigation, undefined, before, []);
-      exit = joinSegment(graph, navigation, outdoorVia, afterLift, tLegs);
     } else {
       const fLegs = indoorEdges(from), tLegs = indoorEdges(undefined, to), idx = tLegs.findIndex(l => l.lift);
       const beforeLift = idx >= 0 ? withLobbySlot(tLegs.slice(0, idx), slot, streetScale) : tLegs;
