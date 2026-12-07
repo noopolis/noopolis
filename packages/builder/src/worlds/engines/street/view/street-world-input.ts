@@ -1,4 +1,4 @@
-import type { Society } from "@noopolis/model";
+import { clampTilt, type Society } from "@noopolis/model";
 import type { WorldPoint } from "../../../contract/world-engine.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { levelHeightAt } from "../../../shared/layout/vertical-links.ts";
@@ -179,6 +179,33 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): { zoom(delta: num
       live.districtAt(x, y) || (camera && placeAt(mesh, camera, x, y, overlay));
     return { hit, target: d.getTarget(), site: d.getSite(), district: d.getDistrict() };
   }, signal);
+
+  window.addEventListener("noopolis:camera-pose", (event) => {
+    if (!(event instanceof CustomEvent) || !event.detail || typeof event.detail !== "object") return;
+    const pose = event.detail as {
+      cityAnchor?: readonly number[] | null;
+      yaw?: number;
+      tilt?: number;
+      zoom?: number;
+      orbitPan?: { x?: number; y?: number };
+    };
+    d.getTour()?.stop();
+    follow.stop();
+    flight.cancel();
+    if (pose.cityAnchor === null) ui.cityAnchor = null;
+    else if (Array.isArray(pose.cityAnchor) && pose.cityAnchor.length >= 3 && pose.cityAnchor.every((n) => typeof n === "number" && Number.isFinite(n))) {
+      ui.cityAnchor = [pose.cityAnchor[0]!, pose.cityAnchor[1]!, pose.cityAnchor[2]!];
+    }
+    if (typeof pose.yaw === "number" && Number.isFinite(pose.yaw)) ui.yaw = pose.yaw;
+    if (typeof pose.tilt === "number" && Number.isFinite(pose.tilt)) ui.tilt = Math.max(0.14, clampTilt(pose.tilt));
+    if (typeof pose.zoom === "number" && Number.isFinite(pose.zoom) && pose.zoom > 0) ui.zoom = pose.zoom;
+    if (pose.orbitPan && typeof pose.orbitPan.x === "number" && typeof pose.orbitPan.y === "number") {
+      ui.orbitPan = { x: pose.orbitPan.x, y: pose.orbitPan.y };
+    } else if (pose.cityAnchor !== undefined) {
+      ui.orbitPan = { ...still };
+    }
+    d.draw();
+  }, { signal });
 
   return { zoom, syncTools };
 }

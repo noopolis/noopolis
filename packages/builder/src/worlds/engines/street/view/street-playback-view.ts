@@ -213,6 +213,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     if (mapTiles) {
       const held = String(mapTiles.resident);
       if (pane.dataset.mapTiles !== held) pane.dataset.mapTiles = held;
+      const pending = String(mapTiles.pending);
+      if (pane.dataset.mapTilesPending !== pending) pane.dataset.mapTilesPending = pending;
       if (mapTiles.pending) queue();
     }
     live.paint(cut);
