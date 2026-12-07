@@ -44,3 +44,36 @@ describe("tram paths on the drawn tracks", () => {
     }, 300_000);
   }
 });
+
+/** The share of a run's length that lies on the other run's rails, sampled every half unit. */
+function sharedShare(run: readonly Point2[][], other: readonly Point2[][]): number {
+  let shared = 0, total = 0;
+  for (const seg of run) {
+    for (let i = 0; i + 1 < seg.length; i++) {
+      const a = seg[i]!, b = seg[i + 1]!, n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5));
+      for (let k = 0; k < n; k++) {
+        const p: Point2 = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
+        total++;
+        if (other.some((s) => s.some((q, j) => j + 1 < s.length && projectOnSegment(p, q, s[j + 1]!).distance < 0.3))) shared++;
+      }
+    }
+  }
+  return shared / Math.max(1, total);
+}
+
+// Trams keep to the right-hand track of a double track: two trams of a line meeting head-on on one track block each
+// other until one backs a whole stop away. Leidsestraat's interlaced track and the unconnected Centraal approach are
+// the only stretches Amsterdam's lines share.
+it("each direction of a double-tracked tram line runs on its own track", () => {
+  for (const [city, lines] of [["amsterdam", ["tram-2", "tram-5", "tram-12", "tram-17"]], ["florence", ["t1", "t2"]]] as const) {
+    const map = cityMap(city), transit = cityTransit(city);
+    for (const id of lines) {
+      const line = transit?.lines.find((l) => l.id === id);
+      expect(line, `${city} ${id} is baked`).toBeDefined();
+      const circuit = traceTramCircuitOnRails(map, line!.points, line!.stops);
+      expect(circuit, `${city} ${id} traces on the rails`).not.toBeNull();
+      const share = sharedShare(circuit!.reverse, circuit!.forward);
+      expect(share, `${city} ${id}: ${Math.round(share * 100)} % of the return run shares the outbound track`).toBeLessThanOrEqual(0.2);
+    }
+  }
+}, 120_000);
