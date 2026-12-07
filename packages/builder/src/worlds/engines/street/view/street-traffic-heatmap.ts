@@ -46,25 +46,60 @@ function vehicleStroke(ratio: number, palette: TrafficHeatmapPalette): { core: s
   return { core: palette.vehiclesLow, glow: palette.vehiclesGlow };
 }
 
-function projectOffsetPolyline(pts: readonly Point3[], camera: SceneCamera, offsetPx: number, out: [number, number][]): void {
-  out.length = 0;
-  const proj: [number, number][] = pts.map((pt) => {
-    const p = camera.project(pt);
-    return [p.x, p.y];
-  });
-  const n = proj.length;
-  for (let i = 0; i < n; i++) {
-    const cur = proj[i]!, prev = proj[Math.max(0, i - 1)]!, next = proj[Math.min(n - 1, i + 1)]!;
-    const dx = next[0] - prev[0], dy = next[1] - prev[1], len = Math.hypot(dx, dy);
-    out.push(len < 1e-4 ? [cur[0], cur[1]] : [cur[0] + (-dy / len) * offsetPx, cur[1] + (dx / len) * offsetPx]);
-  }
+interface PolylineScratch {
+  px: Float32Array;
+  py: Float32Array;
+  ox: Float32Array;
+  oy: Float32Array;
 }
 
-function tracePath(ctx: CanvasRenderingContext2D, pts: readonly [number, number][]): void {
-  if (pts.length < 2) return;
+function createPolylineScratch(initial = 64): PolylineScratch {
+  return {
+    px: new Float32Array(initial),
+    py: new Float32Array(initial),
+    ox: new Float32Array(initial),
+    oy: new Float32Array(initial),
+  };
+}
+
+function projectOffsetPolyline(pts: readonly Point3[], camera: SceneCamera, offsetPx: number, scratch: PolylineScratch): number {
+  const n = pts.length;
+  if (n > scratch.px.length) {
+    let nextCap = scratch.px.length;
+    while (nextCap < n) nextCap *= 2;
+    scratch.px = new Float32Array(nextCap);
+    scratch.py = new Float32Array(nextCap);
+    scratch.ox = new Float32Array(nextCap);
+    scratch.oy = new Float32Array(nextCap);
+  }
+  const { px, py, ox, oy } = scratch;
+  for (let i = 0; i < n; i++) {
+    const p = camera.project(pts[i]!);
+    px[i] = p.x;
+    py[i] = p.y;
+  }
+  for (let i = 0; i < n; i++) {
+    const pi = i > 0 ? i - 1 : 0;
+    const ni = i + 1 < n ? i + 1 : n - 1;
+    const dx = px[ni]! - px[pi]!;
+    const dy = py[ni]! - py[pi]!;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-4) {
+      ox[i] = px[i]!;
+      oy[i] = py[i]!;
+    } else {
+      ox[i] = px[i]! + (-dy / len) * offsetPx;
+      oy[i] = py[i]! + (dx / len) * offsetPx;
+    }
+  }
+  return n;
+}
+
+function tracePath(ctx: CanvasRenderingContext2D, ox: Float32Array, oy: Float32Array, count: number): void {
+  if (count < 2) return;
   ctx.beginPath();
-  ctx.moveTo(pts[0]![0], pts[0]![1]);
-  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i]![0], pts[i]![1]);
+  ctx.moveTo(ox[0]!, oy[0]!);
+  for (let i = 1; i < count; i++) ctx.lineTo(ox[i]!, oy[i]!);
   ctx.stroke();
 }
 
@@ -90,6 +125,7 @@ export function createStreetTrafficHeatmap(
     ui.trafficFilter = filter;
     chrome.syncFilter(filter);
     onUiChange();
+    dirty = true;
     repaint();
   });
 
@@ -98,12 +134,15 @@ export function createStreetTrafficHeatmap(
   let latestLoad: TrafficLoadSnapshot | null = null;
   let lastCamera: SceneCamera | undefined;
   let lastRatio = 1;
+  let lastRenderTick = 0;
   let jumpPhase: "full" | "coarse" | "handoff" = "full";
   let handoffStart = 0;
   let animRaf = 0;
-  let lastPulseDraw = 0;
+  let dirty = true;
+  let lastCameraSig = "";
+  let lastTheme = "";
   let disposed = false;
-  const scratch: [number, number][] = [];
+  const scratch = createPolylineScratch();
 
   function ensureIndex(): TrafficCorridorIndex {
     if (!index) {
@@ -130,23 +169,23 @@ export function createStreetTrafficHeatmap(
     return ui.showTraffic ? 0.94 : 0;
   }
 
-  function schedulePulseLoop(): void {
-    if (animRaf || disposed) return;
+  function scheduleHandoffLoop(): void {
+    if (animRaf || disposed || jumpPhase !== "handoff") return;
     const step = (now: number): void => {
       animRaf = 0;
       if (disposed) return;
-      const alpha = currentAlpha(now);
-      const needsAnim = jumpPhase === "handoff" || (alpha > 0.01 && (latestLoad?.corridors.some((c) => c.transitActive) ?? false));
-      if (jumpPhase === "handoff" || now - lastPulseDraw >= 50) {
-        repaint(now);
-        lastPulseDraw = now;
-      }
-      if (needsAnim) animRaf = requestAnimationFrame(step);
+      dirty = true;
+      repaint(now);
+      if (jumpPhase === "handoff") animRaf = requestAnimationFrame(step);
     };
     animRaf = requestAnimationFrame(step);
   }
 
   function repaint(now = performance.now()): void {
+    const theme = readTheme() === "light" ? "light" : "dark";
+    if (!dirty && jumpPhase !== "handoff" && theme === lastTheme) return;
+    dirty = false;
+    lastTheme = theme;
     const t0 = performance.now();
     const alpha = currentAlpha(now);
     const visible = alpha > 0.01 && !!lastCamera;
@@ -173,13 +212,13 @@ export function createStreetTrafficHeatmap(
     const load = latestLoad;
     if (!load) { ctx.restore(); chrome.hideHotspots(); return; }
 
-    const palette = trafficHeatmapTones[readTheme() === "light" ? "light" : "dark"];
+    const palette = trafficHeatmapTones[theme];
     const filter: TrafficFilter = ui.trafficFilter ?? "all";
     const peopleAlpha = alpha * (filter === "vehicles" ? 0.1 : 1);
     const vehAlpha = alpha * (filter === "people" ? 0.1 : 1);
     const zoomScale = Math.max(0.65, Math.min(1.8, Math.sqrt(Math.max(0.4, camera.scale / 2.2))));
     const offset = RIBBON_OFFSET_PX * zoomScale;
-    const dashOffset = -((now * 0.032) % 44);
+    const dashOffset = -((lastRenderTick * 4) % 44);
 
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -190,17 +229,17 @@ export function createStreetTrafficHeatmap(
         const style = peopleStroke(item.peopleRatio, palette);
         const coreW = (3.4 + Math.min(5.2, item.peopleRatio * 4.8)) * zoomScale;
         for (const poly of item.corridor.polylines) {
-          projectOffsetPolyline(poly, camera, offset, scratch);
-          if (scratch.length < 2) continue;
+          const count = projectOffsetPolyline(poly, camera, offset, scratch);
+          if (count < 2) continue;
           ctx.globalAlpha = peopleAlpha * 0.52;
           ctx.strokeStyle = style.glow;
           ctx.lineWidth = coreW * 2.6;
-          tracePath(ctx, scratch);
+          tracePath(ctx, scratch.ox, scratch.oy, count);
 
           ctx.globalAlpha = peopleAlpha * 0.96;
           ctx.strokeStyle = style.core;
           ctx.lineWidth = coreW;
-          tracePath(ctx, scratch);
+          tracePath(ctx, scratch.ox, scratch.oy, count);
         }
       }
     }
@@ -211,17 +250,17 @@ export function createStreetTrafficHeatmap(
         const style = vehicleStroke(item.vehicleRatio, palette);
         const coreW = (3.4 + Math.min(4.8, item.vehicleRatio * 4.2)) * zoomScale;
         for (const poly of item.corridor.polylines) {
-          projectOffsetPolyline(poly, camera, -offset, scratch);
-          if (scratch.length < 2) continue;
+          const count = projectOffsetPolyline(poly, camera, -offset, scratch);
+          if (count < 2) continue;
           ctx.globalAlpha = vehAlpha * 0.52;
           ctx.strokeStyle = style.glow;
           ctx.lineWidth = coreW * 2.6;
-          tracePath(ctx, scratch);
+          tracePath(ctx, scratch.ox, scratch.oy, count);
 
           ctx.globalAlpha = vehAlpha * 0.96;
           ctx.strokeStyle = style.core;
           ctx.lineWidth = coreW;
-          tracePath(ctx, scratch);
+          tracePath(ctx, scratch.ox, scratch.oy, count);
 
           if (item.transitActive) {
             ctx.save();
@@ -230,7 +269,7 @@ export function createStreetTrafficHeatmap(
             ctx.lineWidth = Math.max(1.8, coreW * 0.48);
             ctx.setLineDash([10, 12]);
             ctx.lineDashOffset = dashOffset;
-            tracePath(ctx, scratch);
+            tracePath(ctx, scratch.ox, scratch.oy, count);
             ctx.restore();
           }
         }
@@ -269,12 +308,14 @@ export function createStreetTrafficHeatmap(
         jumpPhase = "coarse";
         pane.dataset["trafficJump"] = "coarse";
         chrome.setCoarseState(frame, "coarse");
+        dirty = true;
       } else if (jumpPhase === "coarse") {
         jumpPhase = "handoff";
         handoffStart = performance.now();
         pane.dataset["trafficJump"] = "handoff";
         chrome.setCoarseState(frame, "handoff");
-        schedulePulseLoop();
+        dirty = true;
+        scheduleHandoffLoop();
       }
 
       if (!ui.showTraffic && jumpPhase === "full") {
@@ -282,24 +323,31 @@ export function createStreetTrafficHeatmap(
         return;
       }
 
+      lastRenderTick = frame?.renderTick ?? frame?.tick ?? lastRenderTick;
       const idx = ensureIndex();
       latestLoad = aggregateTrafficLoads(
         idx,
         { flows: frame?.flows, crowd: frame?.crowd, walkers, vehicles },
         smooth ?? undefined,
       );
+      dirty = true;
       pane.dataset["trafficCorridors"] = String(latestLoad.corridors.length);
       chrome.setTotals(latestLoad);
-      if (latestLoad.corridors.some((c) => c.transitActive)) schedulePulseLoop();
     },
     draw(camera, pixelRatio) {
+      const sig = `${camera.w},${camera.h},${camera.scale.toFixed(4)},${camera.ox.toFixed(2)},${camera.oy.toFixed(2)},${camera.right[0].toFixed(4)},${camera.right[2].toFixed(4)},${camera.down[1].toFixed(4)},${pixelRatio}`;
+      if (sig !== lastCameraSig) {
+        lastCameraSig = sig;
+        dirty = true;
+      }
       lastCamera = camera;
       lastRatio = pixelRatio;
       repaint();
     },
     syncUi() {
       chrome.syncFilter(ui.trafficFilter ?? "all");
-      if (ui.showTraffic) schedulePulseLoop();
+      dirty = true;
+      if (jumpPhase === "handoff") scheduleHandoffLoop();
       repaint();
     },
     dispose() {

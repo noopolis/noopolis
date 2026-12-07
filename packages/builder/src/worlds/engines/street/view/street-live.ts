@@ -2,26 +2,24 @@ import { streetLocator } from "../../../shared/layout/live-anchors.ts";
 import { housePhase, type HousePhase } from "../../../shared/layout/house-routines.ts";
 import type { Anchor, ResolveSite } from "../../../shared/layout/live-anchor-types.ts";
 import { footFlowState } from "../../../shared/view/street-foot-flow.ts";
-import { DEFAULT_CLIMATE_DAY, sceneArchitecture, sceneLayout, type Society } from "@noopolis/model";
+import { sceneArchitecture, type Society } from "@noopolis/model";
 import { smooth } from "../../../contract/live-frame.ts";
 import { liveLayer, type LiveLayer } from "../../../shared/view/live-layer.ts";
 import { createWalkGaitTracker } from "../../../shared/layout/walk-gait.ts";
 import { atSeat } from "../../../shared/layout/live-pose.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import type { CityLight, SunContext } from "../../../shared/layout/city-lighting.ts";
-import { cityById, cityOfProject } from "../layout/city-registry.ts";
+import type { CityLight } from "../../../shared/layout/city-lighting.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
-import { cityMesh, type CityMesh } from "../../../shared/three/city-mesh.ts";
-import { liftCabSolids } from "../../../shared/layout/vertical-links.ts";
+import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
 import type { DotDraw } from "../../../shared/three/scene-frame.ts";
-import type { LiveAgent, LiveAgentVitals, NormalizedLiveFrame } from "../../../contract/live-frame.ts";
+import type { LiveAgentVitals, NormalizedLiveFrame } from "../../../contract/live-frame.ts";
 import { createSentimentTracker, deriveFrameSentiments, type LiveAgentSentiment } from "../../../contract/live-sentiment.ts";
 import { createStreetRouter } from "../layout/street-paths.ts";
-import { streetPose, streetServices, walkwayMesh, type CohortDoor, type PoseFields, type RecordedPlaces, type StreetPose } from "../three/street-movement.ts";
-import { streetFleet, type FleetCar } from "../layout/street-vehicles.ts";
+import { streetPose, streetServices, walkwayMesh, type CohortDoor, type RecordedPlaces, type StreetPose } from "../three/street-movement.ts";
+import { streetFleet } from "../layout/street-vehicles.ts";
 import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
-import { waitingRiders, type WaitingAgent } from "../layout/street-platform-crowd.ts";
+import { waitingRiders } from "../layout/street-platform-crowd.ts";
 import { trafficInstances, type TrafficInstance, type TrafficPose } from "../../../shared/three/traffic-models.ts";
 import { createCityWeather, type WeatherStreams } from "../../../shared/layout/city-weather.ts";
 import { streetWeatherSurface, streetWeatherSurfaceInSteps } from "../../../shared/three/city-weather-surface.ts";
@@ -31,25 +29,7 @@ import type { StreetCut } from "./street-playback-types.ts";
 import { crowdPlaces } from "./street-crowd-places.ts";
 import { sceneryTraffic } from "./street-scenery-trains.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
-
-// A vehicle body of the live frame: a car with its driver, or a bus, tram or train on its service.
-interface LiveVehicle { id: string; mode: string; service?: string; offstage?: boolean; at?: number[]; stop?: string; nextStop?: string; [field: string]: unknown }
-type ServiceBody = LiveVehicle & { service: string; at: number[] };
-// The part of a live agent the platform crowd counts (it takes fields without undefined).
-const waitingAgent = (agent: LiveAgent): WaitingAgent => ({ id: agent.id, ...(agent.stage !== undefined && { stage: agent.stage }),
-  ...(agent.service !== undefined && { service: agent.service }), ...(agent.board !== undefined && { board: agent.board }),
-  ...(agent.departedAt !== undefined && { departedAt: agent.departedAt }) });
-const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object";
-const isVehicle = (value: unknown): value is LiveVehicle => isRecord(value) && typeof value["id"] === "string" && typeof value["mode"] === "string";
-const isCar = (value: LiveVehicle): value is FleetCar => typeof value["driver"] === "string";
-
-// The building and floor an agent stands in, when it is indoors.
-function insideOf(pose: PoseFields): { id?: string; floor?: number } {
-  const inside = pose.inside;
-  if (!isRecord(inside)) return {};
-  const { id, floor } = inside;
-  return { ...(typeof id === "string" && { id }), ...(typeof floor === "number" && { floor }) };
-}
+import { appendLiftCabs, insideOf, isCar, isVehicle, streetSunContext, syncAbsentSeats, waitingAgent, type ServiceBody } from "./street-live-helpers.ts";
 
 // What follows an agent or a vehicle: its pose, or an anchor when the live frame has not placed it.
 export type TrackedPose = StreetPose | TrafficPose | Anchor;
@@ -89,19 +69,6 @@ export interface StreetLive {
   prepare(overlay: StreetCut | undefined): void;
   paint(overlay: StreetCut | undefined): void;
   dispose(): void;
-}
-
-function streetSunContext(project: Society, mapCity?: string): SunContext {
-  const city = (mapCity ? cityById(mapCity) : undefined) ?? cityOfProject(project);
-  const rawDay = project.liveWeather?.day;
-  const day = (typeof rawDay === "number" && Number.isFinite(rawDay) ? rawDay : DEFAULT_CLIMATE_DAY) + 1;
-  if (city) {
-    const [lat, lon] = city.definition.map.origin;
-    const { timeZone } = city.definition;
-    return { lat, lon, dayOfYear: day, ...(timeZone ? { timeZone } : {}) };
-  }
-  if (sceneLayout(project) === "roman-empire") return { lat: 41.9028, lon: 12.4964, dayOfYear: day, timeZone: "Europe/Rome" };
-  return { lat: 52.3731, lon: 4.8929, dayOfYear: day, timeZone: "Europe/Amsterdam" };
 }
 
 // The street engine keeps its own camera and scene. This adapter says where its places are,
@@ -340,28 +307,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       return air;
     },
     network(overlay, show) {
-      let next = overlay;
-      if (next && (next.amount ?? 0) > .5 && next.id) {
-        const cabsHere = [...liftBodies.values()].filter(b => parseLiftService(b.service)?.building === next!.id && b.at.length >= 3);
-        const riders = poses.filter(p => !p.offstage && p["surface"] === "lift" && insideOf(p).id === next!.id && p.at?.length === 3);
-        if (cabsHere.length || riders.length) {
-          const cabs = cityMesh();
-          const building = city.buildings.get(next.id);
-          const yaw = building?.frame?.yaw ?? 0;
-          const seen: number[] = [];
-          for (const cab of cabsHere) {
-            seen.push(cab.at[1] ?? 0);
-            liftCabSolids(cabs, [cab.at[0] ?? 0, cab.at[1] ?? 0, cab.at[2] ?? 0], scale, yaw);
-          }
-          for (const rider of riders) {
-            const at = rider.at!;
-            if (seen.some((y) => Math.abs(y - (at[1] ?? 0)) < 1.2)) continue;
-            seen.push(at[1] ?? 0);
-            liftCabSolids(cabs, [at[0] ?? 0, at[1] ?? 0, at[2] ?? 0], rider.scale ?? scale, yaw);
-          }
-          next = { ...next, layers: [...next.layers, { mesh: cabs, alpha: 1 }] };
-        }
-      }
+      const next = appendLiftCabs(overlay, liftBodies, poses, city, scale);
       if (!show) return next;
       paths ??= walkwayMesh(router);
       const section: StreetCut = next || { id: "@walkways", first: 0, end: 0, layers: [] };
@@ -393,30 +339,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       };
     },
     // An agent who left this floor must also disappear from its furnished seats.
-    prepare(overlay) {
-      if (!overlay) return;
-      function absent(mesh: CityMesh, floor: number): Set<string> | undefined {
-        if (!layer.frame || !mesh.figures.size) return;
-        const previous = seats.get(mesh), hidden: string[] = [];
-        for (const id of mesh.figures.keys()) {
-          const pose = byId.get(id), inside = pose && insideOf(pose);
-          if (pose && inside && (!atSeat(pose) || inside.id !== overlay?.id || inside.floor !== floor)) hidden.push(id);
-        }
-        if (previous && hidden.length === previous.size && hidden.every(id => previous.has(id))) return previous;
-        const next = new Set(hidden);
-        seats.set(mesh, next);
-        return next;
-      }
-      for (const part of overlay.layers) if (part.floor !== undefined) {
-        const hidden = absent(part.mesh, part.floor);
-        if (hidden) part.hidden = hidden;
-        else delete part.hidden;
-        if (part.floor === overlay.inside?.index) {
-          if (hidden) overlay.hidden = hidden;
-          else delete overlay.hidden;
-        }
-      }
-    },
+    prepare(overlay) { syncAbsentSeats(overlay, layer.frame, byId, seats); },
     paint(overlay) {
       if (!layer.frame) return;
       const open = overlay ? smooth(0.35, 0.8, overlay.amount || 0) : 0;
