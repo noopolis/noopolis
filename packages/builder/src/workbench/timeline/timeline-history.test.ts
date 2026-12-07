@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { describe, test } from "vitest";
+import type { LiveFrame } from "../../simulation/live/index.ts";
+import {
+  bucketAtMinute,
+  classifyPeopleCounts,
+  classifyVehicleCounts,
+  nearestEventAt,
+  TimelineHistory,
+} from "./timeline-history.ts";
+
+describe("timeline-history", () => {
+  test("classifies people from forwarded flows.byProfile when present", () => {
+    const frame: LiveFrame = {
+      tick: 10,
+      loop: 0,
+      agents: [],
+      flows: {
+        byProfile: { walker: 120, bike: 65, tram: 40, car: 15 },
+        byCorridor: { damrak: 240 },
+      },
+    };
+    const counts = classifyPeopleCounts(frame);
+    assert.deepEqual(counts, { walk: 120, bike: 65, transit: 40, car: 15, total: 240, hasProfileSplit: true });
+  });
+
+  test("falls back to live agents + crowd totals when byProfile is absent", () => {
+    const frame: LiveFrame = {
+      tick: 10,
+      loop: 0,
+      agents: [
+        { id: "a1", from: "p1", to: "p2", mode: "walk" },
+        { id: "a2", from: "p1", to: "p2", mode: "cycle" },
+        { id: "a3", from: "p1", to: "p2", mode: "drive" },
+        { id: "a4", from: "p1", to: "p2", service: "line-1", stage: "riding" },
+      ],
+      crowd: { at: { p1: 50 }, travelling: 20 },
+      vehicles: [
+        { id: "tram-1", service: "line-1", mode: "tram", passengers: ["c.1", "c.2"] },
+        { id: "car-1", mode: "car", driver: "a3", from: "p1", to: "p2" },
+        { id: "car-2", mode: "car", driver: "a5", parking: "slot-1" },
+      ],
+    };
+    const people = classifyPeopleCounts(frame);
+    assert.equal(people.hasProfileSplit, false);
+    assert.equal(people.total, 24);
+    assert.equal(people.bike, 1);
+    assert.equal(people.car, 1);
+    assert.equal(people.transit, 3);
+    assert.equal(people.walk, 19);
+
+    const vehicles = classifyVehicleCounts(frame);
+    assert.deepEqual(vehicles, { transit: 1, cars: 1, total: 2 });
+  });
+
+  test("tracks full vs coarse fidelity spans, weather, and events across a day", () => {
+    const history = new TimelineHistory();
+    history.record(
+      { tick: 0, loop: 0, agents: [], fidelity: "full", weather: { cloud: 0.2, rain: 0, wind: 0.1, sun: 0.9, wet: 0, direction: 0 } },
+      480,
+      [],
+      undefined,
+    );
+    history.record(
+      { tick: 120, loop: 0, agents: [], fidelity: "coarse", weather: { cloud: 0.8, rain: 0.6, wind: 0.4, sun: 0.2, wet: 0.7, direction: 0 } },
+      600,
+      [{ kind: "navigation.closed", target: "damrak", payload: {} }],
+      undefined,
+    );
+    const snap = history.record(
+      { tick: 240, loop: 0, agents: [], fidelity: "full", weather: { cloud: 0.3, rain: 0, wind: 0.2, sun: 0.8, wet: 0.1, direction: 0 } },
+      720,
+      [],
+      undefined,
+    );
+
+    assert.equal(snap.spans.length, 3);
+    assert.equal(snap.spans[0]?.level, "full");
+    assert.equal(snap.spans[1]?.level, "coarse");
+    assert.equal(snap.spans[2]?.level, "full");
+    assert.equal(snap.hasWeather, true);
+    assert.ok(snap.events.some((e) => e.title.includes("damrak")));
+    assert.ok(snap.events.some((e) => e.title === "Rain starts"));
+    assert.equal(bucketAtMinute(snap, 602)?.fidelity, "coarse");
+    assert.ok(nearestEventAt(snap, 600));
+  });
+});

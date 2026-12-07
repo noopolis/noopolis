@@ -1,7 +1,8 @@
 // What the live dock reads from the world worker: its replies, the session input of a design, the
 // activity log lines of a frame and the clock and sky captions.
 import { readPublicTransport, type RoadChange, type Society } from "@noopolis/model";
-import { prepareLoadedSession, type LiveFrame, type LiveWeather, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
+import { saveDownload } from "../../simulation/export/index.ts";
+import { openWorldWorker, prepareLoadedSession, type LiveFrame, type LiveWeather, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
 import { createMentionResolver, feedText, isMentionPart, type FeedPart } from "../shared/index.ts";
 
 export interface WorkerMessage { from: string; text: string; status: string; reason?: string }
@@ -23,7 +24,7 @@ export interface FrameReply {
 // Everything the worker posts back: frames, road edits, recording chunks and failures.
 export type WorkerReply =
   | FrameReply
-  | { type: "seek-progress"; tick: number; targetTick: number; localMinute: number | undefined }
+  | { type: "seek-progress"; tick: number; targetTick: number; localMinute: number | undefined; frame?: LiveFrame & { localMinute?: number }; events?: SimEvent[] }
   | { type: "road-changed"; change: RoadChange; closedRoads: string[]; nextPass: boolean }
   | { type: "road-error"; id: string; message: string }
   | { type: "error"; message: string }
@@ -141,4 +142,25 @@ export function applySessionEdits(project: Society, next: Society): boolean {
     if (current && updated.trips && JSON.stringify(updated.trips) !== JSON.stringify(current.trips)) current.trips = updated.trips;
   }
   return placesChanged || transportChanged;
+}
+
+export function startSessionRecording(
+  projectId: string,
+  input: SessionInput | undefined,
+  roadChanges: readonly RoadChange[],
+  onError: (message: string) => void,
+  onDone: () => void,
+): Worker {
+  const runner = openWorldWorker(), chunks: string[] = [];
+  const finish = (): void => { runner.terminate(); onDone(); };
+  runner.onmessage = (event) => {
+    const data = replyOf(event);
+    if (data.type === "chunk") { chunks.push(data.chunk); return; }
+    if (data.type === "complete") saveDownload(projectId + "-session.jsonl", new Blob(chunks), "application/x-ndjson");
+    else if ("message" in data) onError(data.message);
+    finish();
+  };
+  runner.onerror = (e) => { onError(e.message || "The recording could not finish."); finish(); };
+  runner.postMessage({ type: "record", input, roadChanges });
+  return runner;
 }
