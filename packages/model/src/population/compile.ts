@@ -51,6 +51,7 @@ export interface CompiledPopulation {
   cohorts: Record<string, SimCohort>;
   crowdGroups?: CompiledCrowdGroup[];
   footDetail: "adaptive" | "full";
+  flowGroups: boolean;
   memberCount: number;
   usedPlaces: string[];
 }
@@ -152,7 +153,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
   const leaves = resolvePopulationGroups(settings);
   const places = options.places;
   if (!leaves.length || !places.length) {
-    return { instruments: {}, access: {}, policies: {}, cohorts: {}, footDetail: settings.footDetail ?? "adaptive", memberCount: 0, usedPlaces: [] };
+    return { instruments: {}, access: {}, policies: {}, cohorts: {}, footDetail: settings.footDetail ?? "adaptive", flowGroups: settings.flowGroups === true, memberCount: 0, usedPlaces: [] };
   }
   const seed = (options.seed ?? settings.seed ?? "population").trim();
   const startMinute = options.startMinute ?? 0;
@@ -370,6 +371,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
     cohorts: sortRecord(cohorts),
     ...(crowdGroups.length ? { crowdGroups: crowdGroups.sort((a, b) => (a.cohort < b.cohort ? -1 : a.cohort > b.cohort ? 1 : 0)) } : {}),
     footDetail: settings.footDetail ?? "adaptive",
+    flowGroups: settings.flowGroups === true,
     memberCount,
     usedPlaces: [...usedPlaces].sort(),
   };

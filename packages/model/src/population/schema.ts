@@ -246,6 +246,8 @@ export const populationSettingsSchema = z.strictObject({
   scale: z.number().finite().positive().optional(),
   planner: routePlannerSpecSchema.optional(),
   footDetail: z.enum(["adaptive", "full"]).optional(),
+  /** Move unsensed people as link counts. The camera does not change the run. */
+  flowGroups: z.boolean().optional(),
   categories: z.array(traitCategorySchema).optional(),
   groups: z.array(populationGroupSchema).optional(),
   visitors: z.array(visitorStreamSchema).optional(),
