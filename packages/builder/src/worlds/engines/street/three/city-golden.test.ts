@@ -38,8 +38,10 @@ const GOLDEN: Record<string, string | number> = {
   sceneFaces: 23256,
   scene: "5527157baa8db076",
   trains: "57c84a2de0f0ab15",
-  sessionBytes: 1086124,
-  session: "0b1ddb122989a6e8",
+  // Updated when spatial sections moved to Simfile data sidecars: the session text shrinks, the run is unchanged
+  // (sidecar and inline worlds give the same 08:00 state hash).
+  sessionBytes: 796406,
+  session: "d239114dc516df32",
   tiles: 920,
   tileVertices: 4564023,
   tileHash: "f02053f26783ec94",
