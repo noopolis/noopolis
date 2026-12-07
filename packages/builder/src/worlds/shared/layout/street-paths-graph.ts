@@ -107,6 +107,7 @@ export class StreetGraph {
     };
     for (let node = next(); node; node = next()) {
       for (const [to, edge] of node.out) {
+        if (canonical === "walk" && edge.transfer === "boarding") continue;
         if (canonical && edge.modes && !edge.modes.includes(canonical)) continue;
         if (mode === "boat" && edge.bridgeClearance !== undefined) {
           const reverse = this.directed ? undefined : to.out.get(node)?.bridgeClearance;

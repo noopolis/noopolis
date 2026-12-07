@@ -51,7 +51,7 @@ export function simplifyRuns(runs: readonly (readonly Point2[])[], tolerance = .
 }
 
 /** The map's ways, simplified between the points they share. */
-export function simplifiedWays(map: CityMap, tolerance = .35): MapWay[] {
+export function simplifiedWays(map: CityMap, tolerance = .12): MapWay[] {
   const byTolerance = cache.get(map) ?? new Map<number, MapWay[]>();
   cache.set(map, byTolerance);
   const cached = byTolerance.get(tolerance);

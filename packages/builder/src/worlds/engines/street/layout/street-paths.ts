@@ -126,10 +126,10 @@ export function createStreetRouter(city: RouterCity): StreetRoute {
     if (!network || !a || !b || !mode || start === end) return null;
     if (mode === "walk") {
       if (!network.walk.directed && start > end) {
-        const back = from(network.walk, b.walk).to(a.walk);
+        const back = from(network.walk, b.walk, "walk").to(a.walk);
         return back && sampledPath(feet(back.slice().reverse().map((e) => ({ ...e, from: e.to, to: e.from }))));
       }
-      const legs = from(network.walk, a.walk).to(b.walk);
+      const legs = from(network.walk, a.walk, "walk").to(b.walk);
       return legs && sampledPath(feet(legs));
     }
     const leave = from(network.walk, a.walk);
