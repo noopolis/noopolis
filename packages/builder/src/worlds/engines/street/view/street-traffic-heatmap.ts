@@ -182,16 +182,14 @@ export function createStreetTrafficHeatmap(
       pane.dataset["trafficCorridors"] = "0";
       return;
     }
-    if (layers.traffic || layers.transit) {
-      const idx = ensureIndex();
-      latestLoad = aggregateTrafficLoads(
-        idx,
-        { flows: lastFrame?.flows, crowd: lastFrame?.crowd, walkers: lastWalkers, vehicles: lastVehicles },
-        smooth ?? undefined,
-      );
-      pane.dataset["trafficCorridors"] = String(latestLoad.corridors.length);
-      chrome.setTotals(latestLoad);
-    }
+    const idx = ensureIndex();
+    latestLoad = aggregateTrafficLoads(
+      idx,
+      { flows: lastFrame?.flows, crowd: lastFrame?.crowd, walkers: lastWalkers, vehicles: lastVehicles },
+      smooth ?? undefined,
+    );
+    pane.dataset["trafficCorridors"] = String(latestLoad.corridors.length);
+    chrome.setTotals(latestLoad);
     if (layers.transit) {
       latestTransit = aggregateTransitLoads(ensureSceneIndex(), latestLoad, {
         agents: lastFrame?.agents,
@@ -205,6 +203,7 @@ export function createStreetTrafficHeatmap(
         crowd: lastFrame?.crowd,
         agents: lastFrame?.agents,
         walkers: lastWalkers,
+        trafficLoad: latestLoad,
       });
       chrome.setActivityTotals(latestActivity);
     }

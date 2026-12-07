@@ -162,7 +162,72 @@ export function drawTransitLayer(
   }
 }
 
-/** Draws the Activity heatmap layer: smooth radial density glows at homes, workplaces, squares, and venues. */
+const FIELD_SCALE = 4;
+const activityFieldCache = new WeakMap<CanvasRenderingContext2D, { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }>();
+const paletteLutCache = new WeakMap<TrafficHeatmapPalette, Uint8ClampedArray>();
+
+function parseHexRgb(hex: string): [number, number, number] {
+  const clean = hex.trim().replace(/^#/, "");
+  if (clean.length === 6) {
+    return [
+      parseInt(clean.slice(0, 2), 16) || 0,
+      parseInt(clean.slice(2, 4), 16) || 0,
+      parseInt(clean.slice(4, 6), 16) || 0,
+    ];
+  }
+  return [230, 180, 108];
+}
+
+function lerp(a: number, b: number, t: number): number {
+  return Math.round(a + (b - a) * t);
+}
+
+function getActivityLut(palette: TrafficHeatmapPalette): Uint8ClampedArray {
+  const cached = paletteLutCache.get(palette);
+  if (cached) return cached;
+  const low = parseHexRgb(palette.peopleLow);
+  const mid = parseHexRgb(palette.peopleMid);
+  const high = parseHexRgb(palette.peopleHigh);
+  const peak: [number, number, number] = [255, 244, 214];
+  const lut = new Uint8ClampedArray(256 * 4);
+  for (let i = 0; i < 256; i++) {
+    const o = i * 4;
+    if (i < 12) continue;
+    const t = (i - 12) / 243;
+    let r: number, g: number, b: number, a: number;
+    if (t < 0.34) {
+      const k = t / 0.34;
+      r = low[0]; g = low[1]; b = low[2];
+      a = lerp(42, 152, k);
+    } else if (t < 0.68) {
+      const k = (t - 0.34) / 0.34;
+      r = lerp(low[0], mid[0], k);
+      g = lerp(low[1], mid[1], k);
+      b = lerp(low[2], mid[2], k);
+      a = lerp(152, 206, k);
+    } else if (t < 0.9) {
+      const k = (t - 0.68) / 0.22;
+      r = lerp(mid[0], high[0], k);
+      g = lerp(mid[1], high[1], k);
+      b = lerp(mid[2], high[2], k);
+      a = lerp(206, 232, k);
+    } else {
+      const k = (t - 0.9) / 0.1;
+      r = lerp(high[0], peak[0], k);
+      g = lerp(high[1], peak[1], k);
+      b = lerp(high[2], peak[2], k);
+      a = lerp(232, 245, k);
+    }
+    lut[o] = r;
+    lut[o + 1] = g;
+    lut[o + 2] = b;
+    lut[o + 3] = a;
+  }
+  paletteLutCache.set(palette, lut);
+  return lut;
+}
+
+/** Draws the Activity heatmap layer as a continuous, colorized density field across places, squares, and busy streets. */
 export function drawActivityLayer(
   ctx: CanvasRenderingContext2D,
   activity: ActivityLoadSnapshot,
@@ -171,28 +236,66 @@ export function drawActivityLayer(
   zoomScale: number,
   alpha: number,
 ): void {
-  const unitPx = Math.max(0.8, camera.scale * 0.85);
+  if (!activity.points.length) return;
+  let field = activityFieldCache.get(ctx);
+  if (!field) {
+    const canvas = document.createElement("canvas");
+    const fieldCtx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!fieldCtx) return;
+    field = { canvas, ctx: fieldCtx };
+    activityFieldCache.set(ctx, field);
+  }
+  const fw = Math.max(1, Math.ceil(camera.w / FIELD_SCALE));
+  const fh = Math.max(1, Math.ceil(camera.h / FIELD_SCALE));
+  if (field.canvas.width !== fw || field.canvas.height !== fh) {
+    field.canvas.width = fw;
+    field.canvas.height = fh;
+  }
+
+  const fctx = field.ctx;
+  fctx.setTransform(1, 0, 0, 1, 0, 0);
+  fctx.clearRect(0, 0, fw, fh);
+
+  const unitPx = Math.max(1.2, camera.scale * 1.15);
   for (const pt of activity.points) {
     const p = camera.project(pt.at);
-    const r = Math.max(18 * zoomScale, Math.min(92 * zoomScale, pt.radius * unitPx * (0.75 + pt.intensity * 0.9)));
-    if (p.x < -r || p.x > camera.w + r || p.y < -r || p.y > camera.h + r) continue;
-    const coreColor = pt.intensity >= 0.7 ? palette.peopleHigh
-      : pt.intensity >= 0.38 ? palette.peopleMid
-      : palette.peopleLow;
-    const midColor = pt.intensity >= 0.7 ? palette.peopleGlowHigh
-      : pt.intensity >= 0.38 ? palette.peopleGlowMid
-      : palette.peopleGlowLow;
-    const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-    grad.addColorStop(0, coreColor);
-    grad.addColorStop(0.42, midColor);
+    const cssR = Math.max(38 * zoomScale, Math.min(115 * zoomScale, (28 + pt.radius * unitPx) * (0.72 + pt.intensity * 0.78)));
+    if (p.x < -cssR || p.x > camera.w + cssR || p.y < -cssR || p.y > camera.h + cssR) continue;
+    const fx = p.x / FIELD_SCALE;
+    const fy = p.y / FIELD_SCALE;
+    const fr = Math.max(6, cssR / FIELD_SCALE);
+    const weight = Math.min(0.88, 0.24 + pt.intensity * 0.56);
+    const grad = fctx.createRadialGradient(fx, fy, 0, fx, fy, fr);
+    grad.addColorStop(0, palette.peopleHigh);
+    grad.addColorStop(0.55, palette.peopleGlowHigh);
     grad.addColorStop(1, "transparent");
-
-    ctx.save();
-    ctx.globalAlpha = alpha * (0.36 + pt.intensity * 0.44);
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    fctx.globalAlpha = weight;
+    fctx.fillStyle = grad;
+    fctx.beginPath();
+    fctx.arc(fx, fy, fr, 0, Math.PI * 2);
+    fctx.fill();
   }
+
+  const img = fctx.getImageData(0, 0, fw, fh);
+  const data = img.data;
+  const lut = getActivityLut(palette);
+  for (let i = 0; i < data.length; i += 4) {
+    const density = data[i + 3] ?? 0;
+    if (density < 12) {
+      data[i + 3] = 0;
+      continue;
+    }
+    const o = density * 4;
+    data[i] = lut[o]!;
+    data[i + 1] = lut[o + 1]!;
+    data[i + 2] = lut[o + 2]!;
+    data[i + 3] = lut[o + 3]!;
+  }
+  fctx.putImageData(img, 0, 0);
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.globalAlpha = alpha * 0.92;
+  ctx.drawImage(field.canvas, 0, 0, camera.w, camera.h);
+  ctx.restore();
 }
