@@ -183,9 +183,10 @@ export function auditCityJunctions(city: string): JunctionAudit {
       const mid = filletArc(fillet, 2)[1]!;
       corners++;
       // The kerb band and the sidewalk behind it run round the return, and the road fills the corner up to it.
-      const onKerb = filletArc(fillet, 6, fillet.r - kerbW / 2).slice(1, -1);
-      const onWalk = filletArc(fillet, 6, fillet.r - (SIDEWALK_WIDTH + kerbW) / 2).slice(1, -1);
-      const onRoad = filletArc(fillet, 6, fillet.r + 0.05).slice(1, -1);
+      // Where another street's carriageway runs over the return, the return ends there.
+      const free = (radius: number, steps: number): Point2[] =>
+        filletArc(fillet, steps, radius).slice(1, -1).filter(([x, z]) => !detail.onCarriageway(x, z, 0.05) && !cores.onRoad(x, z, core));
+      const onKerb = free(fillet.r - kerbW / 2, 6), onWalk = free(fillet.r - (SIDEWALK_WIDTH + kerbW) / 2, 6), onRoad = free(fillet.r + 0.05, 6);
       if (onKerb.some(([x, z]) => !kerb.has(x, z) || road.has(x, z)) || onWalk.some(([x, z]) => !walk.has(x, z) || road.has(x, z))
         || onRoad.some(([x, z]) => !road.has(x, z))) note("kerbReturnBreaks", mid);
       // No straight kerb face stands between the sharp corner and the tangent points.
@@ -204,8 +205,7 @@ export function auditCityJunctions(city: string): JunctionAudit {
       });
       if (cut) note("kerbFacesAcrossCorner", corner.corner);
       // An upright kerb face runs round the whole return.
-      const arc = filletArc(fillet, 8).slice(1, -1);
-      if (arc.some((p) => { for (const [fa, fb] of facesNear(p)) if (segmentDistance(p, fa, fb) < 0.03) return false; return true; }))
+      if (free(fillet.r, 8).some((p) => { for (const [fa, fb] of facesNear(p)) if (segmentDistance(p, fa, fb) < 0.03) return false; return true; }))
         note("kerbReturnFaceGaps", mid);
     });
   }
