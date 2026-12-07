@@ -1,0 +1,241 @@
+// The core of each junction where three or more carriageway arms meet: the sharp-cornered area between the arms'
+// mouths, each mouth standing where that arm's kerb return ends and the plain street begins. One model for every
+// city, shared by everything drawn at a junction: the kerb-return fillets, the lane paint and cycle lanes that stop
+// at the mouths, the kerb faces that hand over to the curved return, and the crossings and stop lines set just
+// outside. Pure geometry, no map data.
+import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+
+/** What the core needs of an arm: its heading away from the junction, carriageway half-width, the length of its
+ *  first segment, and whether it has a sidewalk on its counter-clockwise and clockwise sides. */
+export interface CoreArm {
+  readonly heading: Point2;
+  readonly angle: number;
+  readonly effectiveHalf: number;
+  readonly segLen: number;
+  readonly ccw: boolean;
+  readonly cw: boolean;
+}
+
+/** The kerb return rounding the corner between two arms: a circle of radius r about `centre` from the tangent
+ *  point on arm a (`tanA` along it) to the one on arm b. */
+export interface CornerFillet { centre: Point2; r: number; angA: number; dAng: number; tanA: number; tanB: number }
+
+/** The inner corner between an arm and the next counter-clockwise: where their kerb lines cross (`ta` along a,
+ *  `tb` along b) and its fillet, if one fits. */
+export interface InnerCorner { corner: Point2; ta: number; tb: number; fillet: CornerFillet | null }
+
+export interface JunctionCore<A extends CoreArm = CoreArm> {
+  readonly at: Point2;
+  readonly arms: readonly A[];
+  // Along each arm, where its mouth stands: the larger of its two sides'.
+  readonly mouths: readonly number[];
+  // The inner corner between arm i and arm i + 1 (null where the gap is straight or turns outward).
+  readonly corners: readonly (InnerCorner | null)[];
+  readonly ring: readonly Point2[];
+  readonly box: readonly [number, number, number, number];
+}
+
+// Gaps between arms (radians): below STRAIGHT an inner corner, within STRAIGHT_SPREAD of a half turn the far kerb of
+// a through street.
+const STRAIGHT = Math.PI - 0.15, STRAIGHT_SPREAD = 0.35;
+
+const gapOf = (a: CoreArm, b: CoreArm): number => {
+  let gap = b.angle - a.angle;
+  if (gap <= 0) gap += 2 * Math.PI;
+  return gap;
+};
+
+/** The inner corner between arm a and arm b (b next counter-clockwise) and the fillet of radius up to the city's
+ *  kerb radius that rounds it, fitted to the arms' lengths. */
+export function innerCorner(at: Point2, a: CoreArm, b: CoreArm, gap: number, kerbRadiusU: number): InnerCorner | null {
+  const ha = a.effectiveHalf, hb = b.effectiveHalf;
+  const det = a.heading[0] * b.heading[1] - a.heading[1] * b.heading[0];
+  if (det <= 0.15) return null;
+  const pax = at[0] - a.heading[1] * ha, paz = at[1] + a.heading[0] * ha;
+  const pbx = at[0] + b.heading[1] * hb, pbz = at[1] - b.heading[0] * hb;
+  const rx = pbx - pax, rz = pbz - paz;
+  const ta = (rx * b.heading[1] - rz * b.heading[0]) / det;
+  const tb = (rx * a.heading[1] - rz * a.heading[0]) / det;
+  if (ta < -0.05 || tb < -0.05) return null;
+  const cx = pax + a.heading[0] * ta, cz = paz + a.heading[1] * ta;
+  const corner: Point2 = [cx, cz];
+  const availA = Math.max(0, a.segLen * 0.72 - Math.max(0, ta));
+  const availB = Math.max(0, b.segLen * 0.72 - Math.max(0, tb));
+  const halfGap = gap / 2;
+  const localR = Math.min(kerbRadiusU, Math.max(1.15, 0.55 * (ha + hb)));
+  const r = Math.min(localR, Math.min(availA, availB) * Math.tan(halfGap));
+  const spandrel = r * (1 / Math.sin(halfGap) - 1);
+  if (r < 0.22 || spandrel < 0.08) return { corner, ta, tb, fillet: null };
+  let bx = a.heading[0] + b.heading[0], bz = a.heading[1] + b.heading[1];
+  const bl = Math.hypot(bx, bz) || 1;
+  bx /= bl; bz /= bl;
+  const toCentre = r / Math.sin(halfGap), dTan = r / Math.tan(halfGap);
+  const ox = cx + bx * toCentre, oz = cz + bz * toCentre;
+  const tax = cx + a.heading[0] * dTan, taz = cz + a.heading[1] * dTan;
+  const tbx = cx + b.heading[0] * dTan, tbz = cz + b.heading[1] * dTan;
+  const angA = Math.atan2(taz - oz, tax - ox), angB = Math.atan2(tbz - oz, tbx - ox);
+  const dAng = Math.atan2(Math.sin(angB - angA), Math.cos(angB - angA));
+  return { corner, ta, tb, fillet: { centre: [ox, oz], r, angA, dAng, tanA: ta + dTan, tanB: tb + dTan } };
+}
+
+/** Points along a fillet's arc at a radius (its own by default), from arm a's side to arm b's. */
+export function filletArc(fillet: CornerFillet, steps: number, radius = fillet.r): Point2[] {
+  const { centre: [ox, oz], angA, dAng } = fillet, arc: Point2[] = [];
+  for (let k = 0; k <= steps; k++) {
+    const angle = angA + (dAng * k) / steps;
+    arc.push([ox + Math.cos(angle) * radius, oz + Math.sin(angle) * radius]);
+  }
+  return arc;
+}
+
+/** The core of a junction of three or more arms (sorted by angle), or null for fewer. */
+export function junctionCore<A extends CoreArm>(at: Point2, arms: readonly A[], kerbRadiusU: number): JunctionCore<A> | null {
+  const n = arms.length;
+  if (n < 3) return null;
+  let maxHalf = 0;
+  for (const arm of arms) maxHalf = Math.max(maxHalf, arm.effectiveHalf);
+  // A sharp merge's kerb lines cross far out; past this a mouth stops growing.
+  const cap = 2.5 * maxHalf + kerbRadiusU;
+  const ccwSide = new Array<number>(n).fill(0), cwSide = new Array<number>(n).fill(0);
+  const straight = new Array<boolean>(n).fill(false), corners: (InnerCorner | null)[] = new Array<InnerCorner | null>(n).fill(null);
+  const limit = (arm: CoreArm, t: number): number => Math.max(0, Math.min(t, cap, arm.segLen));
+  for (let i = 0; i < n; i++) {
+    const a = arms[i]!, j = (i + 1) % n, b = arms[j]!, gap = gapOf(a, b);
+    if (gap < STRAIGHT) {
+      const corner = innerCorner(at, a, b, gap, kerbRadiusU);
+      if (!corner) continue;
+      corners[i] = corner;
+      ccwSide[i] = limit(a, corner.fillet ? corner.fillet.tanA : corner.ta);
+      cwSide[j] = limit(b, corner.fillet ? corner.fillet.tanB : corner.tb);
+    } else if (gap <= Math.PI + STRAIGHT_SPREAD) {
+      straight[i] = true;
+    }
+  }
+  const mouths = arms.map((arm, i) => {
+    const mouth = Math.max(ccwSide[i]!, cwSide[i]!);
+    if (mouth > 0) return mouth;
+    let other = 0;
+    arms.forEach((o, k) => { if (k !== i) other = Math.max(other, o.effectiveHalf); });
+    return Math.min(other, arm.segLen);
+  });
+  // A through street's far kerb runs straight across: both arms' sides there take their mouths.
+  for (let i = 0; i < n; i++) {
+    if (!straight[i]) continue;
+    const j = (i + 1) % n;
+    ccwSide[i] = mouths[i]!;
+    cwSide[j] = mouths[j]!;
+  }
+  const ring: Point2[] = [];
+  for (let i = 0; i < n; i++) {
+    const { heading: [hx, hz], effectiveHalf: half } = arms[i]!;
+    const cw = cwSide[i]!, ccw = ccwSide[i]!;
+    ring.push([at[0] + hx * cw + hz * half, at[1] + hz * cw - hx * half]);
+    ring.push([at[0] + hx * ccw - hz * half, at[1] + hz * ccw + hx * half]);
+    const corner = corners[i];
+    if (corner) ring.push(corner.corner);
+  }
+  let l = Infinity, r = -Infinity, near = Infinity, far = -Infinity;
+  for (const [x, z] of ring) {
+    l = Math.min(l, x); r = Math.max(r, x); near = Math.min(near, z); far = Math.max(far, z);
+  }
+  return { at, arms, mouths, corners, ring, box: [l, r, near, far] };
+}
+
+/** Whether a point lies inside a ring (even-odd rule). */
+export function insideRing(ring: readonly Point2[], x: number, z: number): boolean {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]!, b = ring[j]!;
+    if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit;
+  }
+  return hit;
+}
+
+// The fractions along p0-p1 where it crosses a ring's edges.
+function crossings(ring: readonly Point2[], p0: Point2, p1: Point2, into: number[]): void {
+  const dx = p1[0] - p0[0], dz = p1[1] - p0[1];
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[j]!, b = ring[i]!, ex = b[0] - a[0], ez = b[1] - a[1];
+    const det = dx * ez - dz * ex;
+    if (Math.abs(det) < 1e-12) continue;
+    const wx = a[0] - p0[0], wz = a[1] - p0[1];
+    const t = (wx * ez - wz * ex) / det, u = (wx * dz - wz * dx) / det;
+    if (t > 0 && t < 1 && u >= 0 && u <= 1) into.push(t);
+  }
+}
+
+const CELL = 16;
+const cellKey = (i: number, j: number): number => (i + 50_000) * 100_003 + j + 50_000;
+
+/** Every junction core of a map, found by place. */
+export class JunctionCores<A extends CoreArm = CoreArm> {
+  readonly all: readonly JunctionCore<A>[];
+  private readonly cells = new Map<number, JunctionCore<A>[]>();
+
+  constructor(cores: readonly JunctionCore<A>[] = []) {
+    this.all = cores;
+    for (const core of cores) {
+      const [l, r, n, f] = core.box;
+      for (let i = Math.floor(l / CELL); i <= Math.floor(r / CELL); i++)
+        for (let j = Math.floor(n / CELL); j <= Math.floor(f / CELL); j++) {
+          const key = cellKey(i, j), list = this.cells.get(key);
+          if (list) list.push(core);
+          else this.cells.set(key, [core]);
+        }
+    }
+  }
+
+  /** The cores whose boxes meet a box. */
+  near(l: number, r: number, n: number, f: number): JunctionCore<A>[] {
+    if (!this.cells.size) return [];
+    const found = new Set<JunctionCore<A>>();
+    for (let i = Math.floor(l / CELL); i <= Math.floor(r / CELL); i++)
+      for (let j = Math.floor(n / CELL); j <= Math.floor(f / CELL); j++)
+        for (const core of this.cells.get(cellKey(i, j)) ?? []) {
+          const [cl, cr, cn, cf] = core.box;
+          if (cl <= r && cr >= l && cn <= f && cf >= n) found.add(core);
+        }
+    return [...found];
+  }
+
+  /** The core a point stands in, if any. */
+  coreAt(x: number, z: number): JunctionCore<A> | undefined {
+    return this.near(x, x, z, z).find((core) => insideRing(core.ring, x, z));
+  }
+
+  /** The stretches of p0-p1, as fractions, that lie outside every core. */
+  outside(p0: Point2, p1: Point2): [number, number][] {
+    const cores = this.near(Math.min(p0[0], p1[0]), Math.max(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[1], p1[1]));
+    if (!cores.length) return [[0, 1]];
+    const cuts = [0, 1];
+    for (const core of cores) crossings(core.ring, p0, p1, cuts);
+    cuts.sort((a, b) => a - b);
+    const out: [number, number][] = [];
+    for (let k = 0; k + 1 < cuts.length; k++) {
+      const t0 = cuts[k]!, t1 = cuts[k + 1]!;
+      if (t1 - t0 < 1e-6) continue;
+      const tm = (t0 + t1) / 2, x = p0[0] + (p1[0] - p0[0]) * tm, z = p0[1] + (p1[1] - p0[1]) * tm;
+      if (cores.some((core) => insideRing(core.ring, x, z))) continue;
+      const last = out.at(-1);
+      if (last && Math.abs(last[1] - t0) < 1e-9) last[1] = t1;
+      else out.push([t0, t1]);
+    }
+    return out;
+  }
+
+  /** The cores whose junction point lies in a box (a tile's own square), so each is drawn once. */
+  centredIn(l: number, r: number, n: number, f: number): JunctionCore<A>[] {
+    return this.near(l, r, n, f).filter(({ at: [x, z] }) => x >= l && x < r && z >= n && z < f);
+  }
+}
+
+/** The cores of a list of junctions. */
+export function junctionCores<A extends CoreArm>(junctions: readonly { readonly at: Point2; readonly arms: readonly A[] }[],
+  kerbRadiusU: number): JunctionCores<A> {
+  const cores: JunctionCore<A>[] = [];
+  for (const { at, arms } of junctions) {
+    const core = junctionCore(at, arms, kerbRadiusU);
+    if (core) cores.push(core);
+  }
+  return new JunctionCores(cores);
+}
