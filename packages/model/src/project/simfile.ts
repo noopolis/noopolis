@@ -245,7 +245,11 @@ function lowerRecord(
 
 /** Upgrades a parsed 0.1 Simfile (or any world still holding `grants`) to Simfile 0.2. */
 export function upgradeSimfileWorld(world: SimWorld): SimWorld {
-  if (!isRecord(world) || (world.simfile_version !== "0.1" && !hasLegacyGrants(world))) return world;
+  if (!isRecord(world)) return world;
+  if (world.simfile_version === "0.1" && world.data !== undefined) {
+    throw Error('data is a 0.2 key; this file declares simfile_version "0.1" (run simfile migrate).');
+  }
+  if (world.simfile_version !== "0.1" && !hasLegacyGrants(world)) return world;
   return lowerRecord(world) as SimWorld;
 }
 
@@ -308,6 +312,9 @@ export function upgradeSimfileSource(source: string): string {
   if (doc.errors.length > 0 || !isMap(doc.contents)) return source;
   const raw: unknown = doc.toJS();
   if (!isRecord(raw)) return source;
+  if (raw.simfile_version === "0.1" && raw.data !== undefined) {
+    throw Error('data is a 0.2 key; this file declares simfile_version "0.1" (run simfile migrate).');
+  }
   const legacyGrants = hasLegacyGrants(raw);
   if (raw.simfile_version === CURRENT_SIMFILE_VERSION && !legacyGrants) return source;
   if (raw.simfile_version !== "0.1" && !legacyGrants) return source;
