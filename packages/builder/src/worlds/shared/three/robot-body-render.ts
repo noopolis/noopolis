@@ -1,5 +1,5 @@
 import { detailedRobotParts } from "./robot-body.ts";
-import { robotBodyMotion } from "../layout/robot-body-motion.ts";
+import { robotBodyMotion, type BodyActivity } from "../layout/robot-body-motion.ts";
 import type { CityMesh, Posture } from "./city-mesh.ts";
 import type { Point, SceneCamera } from "../layout/scene-camera.ts";
 import type { RobotHardware } from "../layout/robot-hardware.ts";
@@ -10,6 +10,8 @@ export interface RobotBody {
   hardware: RobotHardware;
   posture: Posture;
   idle?: boolean | undefined;
+  // A standing body's visible activity while it stays put.
+  activity?: BodyActivity | undefined;
   at?: Point | undefined;
   scale?: number | undefined;
   heading?: number | undefined;
@@ -152,7 +154,7 @@ function bodyParts<K>({ body, item, idle, id, at, scale }: Candidate<K>, tick: n
   const turn = body.heading === undefined && item.turn ? item.turn : [Math.cos(heading), Math.sin(heading)];
   const step = body.posture === "standing" ? item.step || 0 : 0;
   const ink = body.ink ?? item.ink ?? [];
-  const motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick) : null;
+  const motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick, body.activity) : null;
   const gaze = motion?.headYaw ? [Math.cos(heading + motion.headYaw), Math.sin(heading + motion.headYaw)] : turn;
   return detailedRobotParts(body.hardware, body.posture, outfits?.get(id), Boolean(body.guide)).map((mesh, i): BodyPart =>
     ({ mesh, id, at, scale, turn: i && i < 5 ? gaze : turn, step, ink, deformation: motion?.deformation }));
