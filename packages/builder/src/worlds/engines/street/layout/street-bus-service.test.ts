@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parse, stringify } from "yaml";
+import { stringify } from "yaml";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { liveChecks, projectFiles } from "../../../../simulation/export/index.ts";
 import { sessionInput, liveSessionFiles } from "../../../../simulation/live/index.ts";
-import { emptySociety, teamFields } from "@noopolis/model";
+import { emptySociety, parseProjectWorld, parseWorldSource, teamFields } from "@noopolis/model";
 import { normalizeLiveFrame } from "../../../contract/live-frame.ts";
 import { streetPose } from "../three/street-movement.ts";
 import type { StreetLocate } from "../three/street-movement.ts";
@@ -44,7 +44,7 @@ test("each section joins the next lane at its marked stop, including the lap sea
     project.sceneRenderer = skin;
     project.worldLayout = skin;
     const city = scene(project), router = createStreetRouter(city);
-    const input = sessionInput(projectFiles(project)), world: World = parse(input.world);
+    const input = sessionInput(projectFiles(project)), world = parseWorldSource(input.world, input.worldFiles) as unknown as World;
     const loop = need(router.busLines[0]), line = need(world.services[loop.id]);
     const trip = need(router("home-alder", "lockside-works", "Bus"));
     assert.ok(trip.legs.filter(l => l.mode === "bus").every(l => l.rideId === loop.id));
@@ -67,7 +67,8 @@ test("each section joins the next lane at its marked stop, including the lap sea
       }
     }
     project.worldFiles = { Simfile: stringify({ ...world, spawnfile: "./Spawnfile" }) };
-    const reopened: World = parse(sessionInput(projectFiles(project)).world);
+    const reopenedInput = sessionInput(projectFiles(project));
+    const reopened = parseWorldSource(reopenedInput.world, reopenedInput.worldFiles) as unknown as World;
     assert.deepEqual(reopened.services, world.services);
     assert.deepEqual(reopened.bodies, world.bodies);
   }
@@ -94,7 +95,8 @@ test("disconnected street circuits and Roman streets do not share a bus", () => 
     composeStreetNetwork(region, city.streetPaths, "part" + i, ([x,y,z]) => [x + i * 140,y,z]);
     if (i === 2) {
       project.sceneRenderer = "city";
-      const world = parse(need(liveSessionFiles(project, {}).Simfile));
+      const generated = liveSessionFiles(project, {});
+      const world = parseProjectWorld(generated, "Simfile").world;
       assert.equal(world.services, undefined);
       assert.deepEqual(createStreetRouter(city).busLines, []);
     }
@@ -112,13 +114,16 @@ test("disconnected street circuits and Roman streets do not share a bus", () => 
 test("an authored service name retains its bodies and binds only to matching physical stop endpoints", () => {
   const project = canalMetropolis(3);
   delete need(project.liveSession).publicTransport;
-  const world: World = parse(sessionInput(projectFiles(project)).world);
+  const input = sessionInput(projectFiles(project)), world = parseWorldSource(input.world, input.worldFiles) as unknown as World;
   const [generated, line] = need(Object.entries(world.services)[0]), id = "Local 12";
   world.spawnfile = "./Spawnfile";
   world.services = { [id]: line };
   for (const body of Object.values(world.bodies)) if (body.service) body.service.line = id;
   for (const route of Object.values(world.routes)) delete route.ride;
-  const compile = (): World => parse(need(liveSessionFiles(project, { Simfile: stringify(world) }).Simfile));
+  const compile = (): World => {
+    const out = liveSessionFiles(project, { Simfile: stringify(world) });
+    return parseProjectWorld(out, "Simfile").world as unknown as World;
+  };
   const rebound = compile(), rides = Object.values(rebound.routes).filter(r => r.mode === "bus");
   assert.deepEqual(rebound.bodies, world.bodies);
   assert.deepEqual(rebound.services, world.services);

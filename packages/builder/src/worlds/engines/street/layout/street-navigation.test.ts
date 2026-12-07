@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parse } from "yaml";
 import { canalMetropolis, registryWorld } from "../../../../simulation/catalog/index.ts";
 import { liveSessionFiles, installStreetClearance } from "../../../../simulation/live/index.ts";
 import { installStreetNavigation } from "./street-navigation.ts";
 import { streetContext } from "./street-paths-context.ts";
 import type { LiveStreets, LiveStreetsReader } from "../../../../simulation/live/index.ts";
 import { composeStreetNetwork, streetNetwork } from "./street-network.ts";
-import type { Society } from "@noopolis/model";
+import { parseProjectWorld, type Society } from "@noopolis/model";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { type Clearance, type Compiled, type NavWorld, type Navigation, type PathRow, type Stop, type Waypoint } from "./navigation-test-support.ts";
 import type { NavigationWorld } from "./street-transit-navigation.ts";
@@ -27,7 +26,7 @@ const installable = (world: NavWorld | object): NavigationWorld => world as unkn
 function compile(project: Society): Compiled {
   const files = liveSessionFiles(project, {}), session = JSON.parse(must(files["live-session.json"]));
   const source = must(files[session.world]);
-  const world: NavWorld = parse(source);
+  const world = parseProjectWorld(files, session.world).world as unknown as NavWorld;
   return { world, session, bytes: Buffer.byteLength(source) };
 }
 

@@ -2,13 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { parse } from "yaml";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { liveChecks, projectFiles } from "../../../../simulation/export/index.ts";
 import { sessionInput, frameTransition } from "../../../../simulation/live/index.ts";
 import type { FrameVehicle, LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
 import { footprintsClear } from "../../../../../scripts/verify-clearance.mjs";
-import { emptyWorkspace } from "@noopolis/model";
+import { emptyWorkspace, parseWorldSource } from "@noopolis/model";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
@@ -35,7 +34,7 @@ test("Canal rush hour clears the junction and every driver's car reaches its ass
   const project = canalMetropolis(50), files = projectFiles(project);
   const module = found(liveChecks(String(found(files["live-session.json"])))["preview/engine.mjs"]);
   const { createSession, sessionInput } = (await import("data:text/javascript;base64," + Buffer.from(module).toString("base64"))) as Engine;
-  const input = sessionInput(files), { bodies, routes }: WorldFile = parse(input.world), session = createSession(input);
+  const input = sessionInput(files), { bodies, routes } = parseWorldSource(input.world, input.worldFiles) as unknown as WorldFile, session = createSession(input);
   assert.deepEqual(input.bodySizes, Object.fromEntries(Object.entries(bodies).map(([id, spec]) => [id, spec.size])));
   const plan = found(input.privateVehicles), owners = plan.parked.filter(v => v.mode === "car");
   assert.equal(owners.length, 10);

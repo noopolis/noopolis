@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parse } from "yaml";
 import { canalMetropolis, registryWorld } from "../../../../simulation/catalog/index.ts";
 import { pedestrianGraph, platformWalk } from "./indoor-navigation.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
@@ -11,7 +10,7 @@ import type { LiveStreets, LiveStreetsReader } from "../../../../simulation/live
 import { transitWaitingPlaces } from "./street-platform-crowd.ts";
 import { moveAgents } from "../../../shared/layout/street-walk-routes.ts";
 import type { WalkWorld } from "../../../shared/layout/street-walk-routes.ts";
-import { MAX_WORLD_UTF8_BYTES, type Society } from "@noopolis/model";
+import { MAX_WORLD_UTF8_BYTES, parseProjectWorld, type Society } from "@noopolis/model";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { type Compiled, type NavRoute, type NavWorld, type Navigation, type Ride, type Waypoint } from "./navigation-test-support.ts";
 import type { NavigationWorld } from "./street-transit-navigation.ts";
@@ -32,7 +31,7 @@ const walkable = (world: NavWorld): WalkWorld => world as unknown as WalkWorld;
 function exportWorld(project: Society): Compiled {
   const files = liveSessionFiles(project, {});
   const session = JSON.parse(must(files["live-session.json"])), source = must(files[session.world]);
-  const world: NavWorld = parse(source);
+  const world = parseProjectWorld(files, session.world).world as unknown as NavWorld;
   return { world, session, bytes: Buffer.byteLength(source) };
 }
 
