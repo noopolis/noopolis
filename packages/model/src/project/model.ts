@@ -169,15 +169,25 @@ export function demo(): Society {
   return society;
 }
 
+/** Old society preset slugs remapped to their real-place replacements so saved workspaces and CLI links keep working. */
+export const legacySocietySlugs: Readonly<Record<string, string>> = Object.freeze({
+  "metropolis-grid": "new-york",
+  "evening-edition": "new-york-times-square",
+  "city-grid": "berlin-zehlendorf",
+  "common-ground": "amsterdam-ndsm",
+});
+
 export function prepareExample(s: Society): void {
-  if (s.id !== "common-ground" || s.name !== "Common Ground") return;
+  const isLegacyCommonGround = s.id === "common-ground" && s.name === "Common Ground";
+  const isNdsm = s.id === "amsterdam-ndsm" && s.name === "NDSM Wharf, Amsterdam";
+  if (!isLegacyCommonGround && !isNdsm) return;
   const sample = demo();
   for (const p of s.people) {
     const match = sample.people.find((v) => v.id === p.id && v.name === p.name && v.story === p.story);
     if (!match) continue;
     p.portrait ??= match.portrait;
     p.traits ??= match.traits;
-    if (match.trips) p.trips ??= match.trips;
+    if (isLegacyCommonGround && match.trips) p.trips ??= match.trips;
   }
 }
 

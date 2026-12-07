@@ -31,21 +31,21 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   assert.match(fresh, /Welcome to Noopolis/);
   assert.doesNotMatch(fresh, /aria-label="(?:Canvas|Project canvas)"/);
   assert.doesNotMatch(fresh, /aria-label="Agents"/);
-  assert.doesNotMatch(fresh, /Evening edition|data-frame=|data-node=|data-action="export"/i);
+  assert.doesNotMatch(fresh, /Times Square, New York|data-frame=|data-node=|data-action="export"/i);
   assert.match(fresh, /No saved projects yet/);
-  const saved = { ...registryWorld("society/evening-edition"), name: "Evening edition 2" };
+  const saved = { ...registryWorld("society/new-york-times-square"), name: "Times Square, New York 2" };
   data.societies.push(saved);
   data.active = saved.id;
   const home = render();
   const [sidebar = "", canvas = ""] = home.split('<section class="viewport welcome-canvas"');
   assert.equal((home.match(/<aside\b/g) || []).length, 1);
   assert.match(sidebar, /aria-label="Workspace">[\s\S]+Projects<\/span>[\s\S]+Library<\/span>[\s\S]+Your projects/);
-  assert.match(sidebar, /Evening edition 2/);
+  assert.match(sidebar, /Times Square, New York 2/);
   assert.doesNotMatch(sidebar, /Welcome to Noopolis/);
   assert.match(canvas, /Welcome to Noopolis/);
   assert.match(canvas, /Welcome to Noopolis<\/h1>[\s\S]+Design teams and cities of AI agents visually[\s\S]+class="welcome-tools"/);
   assert.ok(sidebar.includes('data-action="delete-project" data-id="' + saved.id + '"'));
-  assert.doesNotMatch(canvas, /Evening edition|data-frame=|data-node=|class="cast-strip"/i);
+  assert.doesNotMatch(canvas, /Times Square, New York|data-frame=|data-node=|class="cast-strip"/i);
   for (const kind of ["society", "organization", "presets", "saved"])
     assert.ok(canvas.includes('data-action="starter" data-id="' + kind + '"'));
   for (const kind of ["society", "organization", "team"]) {
@@ -85,7 +85,7 @@ test("welcome links preserve the editor and saved projects are searchable with t
   assert.equal(await page.getByRole("link", { name: "About", exact: true }).getAttribute("aria-current"), "page");
   await page.getByRole("link", { name: "Projects", exact: true }).click();
   await page.waitForURL(home);
-  const saved = registryWorld("society/evening-edition"), other = { ...structuredClone(saved), id: "second-edition", name: "Second edition" };
+  const saved = registryWorld("society/new-york-times-square"), other = { ...structuredClone(saved), id: "second-edition", name: "Second edition" };
   const data = { ...emptyWorkspace(), societies: [saved, other], active: saved.id };
   await page.evaluate(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [STORAGE, data] as const);
   await page.reload();

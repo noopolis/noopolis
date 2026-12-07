@@ -22,7 +22,7 @@ import {
 import type { LibraryItem } from "./catalog-types.ts";
 
 export interface PresetTransitLineSummary {
-  readonly mode: "train" | "subway" | "tram" | "bus";
+  readonly mode: "train" | "subway" | "tram" | "bus" | "ferry";
   readonly count: number;
   readonly label: string;
 }
@@ -45,7 +45,7 @@ export interface PresetStats {
   readonly text: string;
 }
 
-const STANDALONE_SKIN_COVERS = new Set(["hierarchy"]);
+const STANDALONE_SKIN_COVERS = new Set(["hierarchy", "city", "metropolis"]);
 
 function templateIdForEntry(entry: RegistryEntry): string | undefined {
   if (entry.kind === "society") return "society-" + entry.slug;
@@ -90,9 +90,10 @@ const fmt = (n: number): string => n.toLocaleString("en-US");
 const counted = (n: number, singular: string, plural = singular + "s"): string =>
   `${fmt(n)} ${n === 1 ? singular : plural}`;
 
-function labelForTransitMode(mode: "train" | "subway" | "tram" | "bus", lines: readonly CityTransitLine[]): string {
+function labelForTransitMode(mode: "train" | "subway" | "tram" | "bus" | "ferry", lines: readonly CityTransitLine[]): string {
   if (mode === "tram") return "tram line";
   if (mode === "bus") return "bus line";
+  if (mode === "ferry") return "ferry line";
   if (mode === "subway") {
     if (lines.some((l) => /^U\d/i.test(l.ref ?? ""))) return "U-Bahn line";
     if (lines.some((l) => /\bmetro\b/i.test(l.name))) return "Metro line";
@@ -105,15 +106,15 @@ function labelForTransitMode(mode: "train" | "subway" | "tram" | "bus", lines: r
 }
 
 function summarizeTransitLines(lines: readonly CityTransitLine[]): PresetTransitLineSummary[] {
-  const byMode = new Map<"train" | "subway" | "tram" | "bus", CityTransitLine[]>();
+  const byMode = new Map<"train" | "subway" | "tram" | "bus" | "ferry", CityTransitLine[]>();
   for (const line of lines) {
     const mode = line.mode;
-    if (mode !== "train" && mode !== "subway" && mode !== "tram" && mode !== "bus") continue;
+    if (mode !== "train" && mode !== "subway" && mode !== "tram" && mode !== "bus" && mode !== "ferry") continue;
     const list = byMode.get(mode) ?? [];
     list.push(line);
     byMode.set(mode, list);
   }
-  const order: readonly ("train" | "subway" | "tram" | "bus")[] = ["train", "subway", "tram", "bus"];
+  const order: readonly ("train" | "subway" | "tram" | "bus" | "ferry")[] = ["train", "subway", "tram", "bus", "ferry"];
   const summaries: PresetTransitLineSummary[] = [];
   for (const mode of order) {
     const list = byMode.get(mode);

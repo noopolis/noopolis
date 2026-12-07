@@ -51,7 +51,7 @@ function failsAt(label: string) {
 }
 
 test("An extracted project enforces the designed MCP permissions against a local tool server", async (t) => {
-  const project: Society = registryWorld("society/evening-edition");
+  const project: Society = registryWorld("society/new-york-times-square");
   const desk = project.teams.find((g) => g.id === "news-desk");
   assert.ok(desk);
   desk.toolsets = [{ id: "press", name: "Press", connections: [{
@@ -120,7 +120,7 @@ test("a downloaded city's structural checks verify its authored simulation clock
 });
 
 test("exported project checks resolve data.places and data.routes sidecars and catch sidecar tampering or drift", async (t) => {
-  const project: Society = registryWorld("society/evening-edition");
+  const project: Society = registryWorld("society/new-york-times-square");
   const placesJson = JSON.stringify({
     newsroom: { label: "Newsroom" },
     archive: { label: "Archive" },

@@ -1,0 +1,192 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "id": "new-york-times-square",
+    "name": "Times Square, New York",
+    "projectType": "society",
+    "description": "The evening newsroom inside the New York Times Building on Eighth Avenue and its neighbouring Port Authority transit cooperative across Times Square.",
+    "sceneRenderer": "new-york",
+    "worldLayout": "new-york",
+    "behavior": "behavior/modern-city",
+    "population": "population/new-york-times-square",
+    "mapArea": {
+      "area": "times-square",
+      "crop": true
+    },
+    "liveWeather": {
+      "mode": "climate",
+      "preset": "new-york"
+    },
+    "liveSession": {
+      "speed": 60,
+      "startMinute": 525,
+      "publicTransport": {
+        "lines": [
+          {
+            "id": "mta-1",
+            "name": "1 Broadway-Seventh Ave",
+            "ref": "1",
+            "mode": "subway",
+            "colour": "#D82233",
+            "operator": "MTA",
+            "headway": { "peak": 4, "offPeak": 6, "night": 15 },
+            "dwellSeconds": 20,
+            "hours": { "from": "00:00", "to": "23:59" },
+            "speedKmh": 34,
+            "vehicleModel": "train",
+            "capacity": 420,
+            "underground": true
+          },
+          {
+            "id": "mta-a",
+            "name": "A Eighth Ave Express",
+            "ref": "A",
+            "mode": "subway",
+            "colour": "#0062CF",
+            "operator": "MTA",
+            "headway": { "peak": 5, "offPeak": 8, "night": 15 },
+            "dwellSeconds": 20,
+            "hours": { "from": "00:00", "to": "23:59" },
+            "speedKmh": 38,
+            "vehicleModel": "train",
+            "capacity": 450,
+            "underground": true
+          },
+          {
+            "id": "mta-e",
+            "name": "E Eighth Ave Local",
+            "ref": "E",
+            "mode": "subway",
+            "colour": "#0062CF",
+            "operator": "MTA",
+            "headway": { "peak": 5, "offPeak": 8, "night": 15 },
+            "dwellSeconds": 20,
+            "hours": { "from": "00:00", "to": "23:59" },
+            "speedKmh": 34,
+            "vehicleModel": "train",
+            "capacity": 420,
+            "underground": true
+          },
+          {
+            "id": "mta-q",
+            "name": "Q Broadway Express",
+            "ref": "Q",
+            "mode": "subway",
+            "colour": "#F6BC26",
+            "operator": "MTA",
+            "headway": { "peak": 5, "offPeak": 8, "night": 15 },
+            "dwellSeconds": 20,
+            "hours": { "from": "00:00", "to": "23:59" },
+            "speedKmh": 36,
+            "vehicleModel": "train",
+            "capacity": 420,
+            "underground": true
+          },
+          {
+            "id": "mta-7",
+            "name": "7 Flushing Local",
+            "ref": "7",
+            "mode": "subway",
+            "colour": "#9A38A1",
+            "operator": "MTA",
+            "headway": { "peak": 3, "offPeak": 5, "night": 12 },
+            "dwellSeconds": 20,
+            "hours": { "from": "00:00", "to": "23:59" },
+            "speedKmh": 34,
+            "vehicleModel": "train",
+            "capacity": 420,
+            "underground": true
+          },
+          {
+            "id": "bus-m42",
+            "name": "M42 42nd St Crosstown",
+            "ref": "M42",
+            "mode": "bus",
+            "colour": "#0039A6",
+            "operator": "MTA",
+            "headway": { "peak": 5, "offPeak": 8, "night": 20 },
+            "dwellSeconds": 20,
+            "hours": { "from": "00:00", "to": "23:59" },
+            "speedKmh": 14,
+            "vehicleModel": "bus",
+            "capacity": 80
+          }
+        ]
+      }
+    },
+    "polities": [
+      {
+        "id": "nyc",
+        "name": "City of New York"
+      }
+    ],
+    "districts": [
+      {
+        "id": "times-square",
+        "name": "Times Square & Eighth Avenue",
+        "polityId": "nyc"
+      }
+    ],
+    "teams": [
+      {
+        "id": "times-square",
+        "name": "Times Square & Eighth Avenue",
+        "parentId": null,
+        "color": "coral",
+        "description": "Eighth Avenue and Times Square from 39th to 47th Street, anchored by the New York Times Building and Port Authority Bus Terminal.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Reporters, commuters and route planners share Eighth Avenue and the Times Square subway complex.",
+        "groupType": "Circle",
+        "mapSymbol": "district"
+      },
+      {
+        "id": "transit",
+        "name": "Port Authority Transit Cooperative",
+        "parentId": "times-square",
+        "color": "blue",
+        "description": "Evening bus and subway route dispatch operating from Port Authority Bus Terminal across from the New York Times Building on Eighth Avenue.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Planners monitor the evening press bulletin and adjust Eighth Avenue and 42nd Street bus bays.",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "depot",
+        "cityDistrict": "times-square"
+      }
+    ],
+    "people": [
+      {
+        "id": "dial",
+        "name": "Dial-6",
+        "role": "Route planner",
+        "teamIds": [
+          "transit"
+        ],
+        "traits": [
+          "Methodical"
+        ],
+        "story": "Dial-6 keeps the evening timetable for the Port Authority transit cooperative on Eighth Avenue.",
+        "goal": "Find out which stops along 42nd Street and Eighth Avenue the proposed route changes would affect.",
+        "instructions": "Check the newsroom source before revising a route brief.",
+        "tools": []
+      }
+    ],
+    "relations": [],
+    "follows": [
+      {
+        "id": "press",
+        "remote_base_url": "http://127.0.0.1:48161",
+        "remote_network_id": "press-wire",
+        "rooms": [
+          "bulletin"
+        ],
+        "visibility": "private"
+      }
+    ],
+    "worldFiles": {
+      "board/Simfile": "simfile_version: \"0.2\"\nname: bus-stop-bulletin\nspawnfile: ../Spawnfile\nclock:\n  seed: evening-edition\n  tick: 1s\nworld:\n  id: district\nactors:\n  dial:\n    policy: agent\n    entity: entity:dial\n    senses:\n      - sense:stop-board\n",
+      "reader/follows.yaml": "follows:\n  - id: press\n    remote_base_url: http://127.0.0.1:48161\n    remote_network_id: press-wire\n    rooms:\n      - bulletin\n    visibility: private\n"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "kind": "society",
+  "slug": "berlin-zehlendorf",
+  "name": "Zehlendorf, Berlin",
+  "description": "57 residents in 20 detached-house households across leafy Berlin-Zehlendorf around S-Bahnhof Mexikoplatz, Waldsee, Beerenstraße and Schlachtensee. Follow school runs, gardens, high-street errands and BVG transit.",
+  "version": "0.1.0",
+  "order": 8,
+  "tags": [
+    "city",
+    "european",
+    "suburb",
+    "berlin"
+  ],
+  "skin": "skin/berlin",
+  "layout": "layout/berlin-zehlendorf",
+  "behavior": "behavior/modern-city",
+  "population": "population/berlin-zehlendorf",
+  "world": {
+    "generator": "berlin-zehlendorf"
+  }
+}

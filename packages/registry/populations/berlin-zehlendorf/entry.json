@@ -1,0 +1,85 @@
+{
+  "kind": "population",
+  "slug": "berlin-zehlendorf",
+  "name": "Zehlendorf & Mexikoplatz, Berlin",
+  "description": "1,200 statistical inhabitants across leafy Zehlendorf around Mexikoplatz and Waldsee: villa households, schoolchildren, cyclists, S1 commuters and high-street shoppers (1 in 10).",
+  "version": "0.1.0",
+  "order": 12,
+  "tags": ["city", "berlin", "suburb"],
+  "settings": {
+    "seed": "berlin-zehlendorf",
+    "scale": 10,
+    "footDetail": "adaptive",
+    "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 0 },
+    "categories": [
+      {
+        "id": "planning",
+        "label": "Trip planning",
+        "pick": "one",
+        "values": [
+          { "id": "route-planner", "label": "Uses BVG planner", "share": 0.25, "usePlanner": true },
+          { "id": "local-habit", "label": "Goes by local habit", "share": 0.75, "usePlanner": false }
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "residents",
+        "label": "Zehlendorf villa households",
+        "size": { "count": 900 },
+        "home": { "affordance": "home", "weightBy": "even" },
+        "walkSpeed": { "mean": 1.35, "sd": 0.14 },
+        "marginMinutes": { "from": 3, "to": 8 },
+        "learn": 0.5,
+        "replan": true,
+        "modes": { "walk": 1.1, "bicycle": 1.6, "train": 2.3, "bus": 1.7, "car": 1.1 }
+      },
+      {
+        "id": "commuters",
+        "label": "Mexikoplatz S1 commuters",
+        "parent": "residents",
+        "size": { "share": 0.45 },
+        "work": { "affordance": "work", "kinds": ["office", "depot", "press", "clinic", "workshop"] },
+        "routine": {
+          "activities": [
+            { "id": "work", "need": "work", "at": "work", "start": { "from": "07:30", "to": "09:00" }, "stay": { "from": 450, "to": 510 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 14, "error": 4 } },
+            { "id": "home", "need": "home", "at": "home", "start": "18:00", "notBefore": { "from": "16:30", "to": "18:00" }, "stay": 0 }
+          ]
+        }
+      },
+      {
+        "id": "local-life",
+        "label": "High-street shoppers and walkers",
+        "parent": "residents",
+        "size": { "share": 0.55 },
+        "travelGroups": [
+          { "id": "couples", "kind": "couple", "share": 0.26, "size": 2, "cohesion": 3.5, "split": "on_capacity", "rejoin": "at_destination" }
+        ],
+        "routine": {
+          "activities": [
+            { "id": "morning-errand", "need": "shopping", "at": { "affordance": ["shopping", "eating", "social"] }, "start": { "from": "08:00", "to": "10:30" }, "stay": { "from": 60, "to": 120 }, "lateMinutes": 15 },
+            { "id": "afternoon-walk", "need": "leisure", "at": { "affordance": ["leisure", "social", "worship"] }, "start": { "from": "13:30", "to": "16:00" }, "stay": { "from": 75, "to": 120 }, "lateMinutes": 15 },
+            { "id": "home", "need": "home", "at": "home", "start": "18:15", "notBefore": { "from": "16:45", "to": "18:15" }, "stay": 0 }
+          ]
+        }
+      },
+      {
+        "id": "visitors",
+        "label": "Waldsee and Mexikoplatz visitors",
+        "size": { "count": 300 },
+        "home": { "affordance": "work", "kinds": ["depot"] },
+        "walkSpeed": { "mean": 1.24, "sd": 0.12 },
+        "marginMinutes": { "from": 3, "to": 7 },
+        "learn": 0.4,
+        "replan": true,
+        "modes": { "walk": 1.1, "train": 2.2, "bus": 1.6 },
+        "routine": {
+          "activities": [
+            { "id": "morning-visit", "need": "leisure", "at": { "affordance": ["leisure", "eating", "shopping"] }, "start": { "from": "09:00", "to": "11:30" }, "stay": { "from": 90, "to": 140 }, "lateMinutes": 20 },
+            { "id": "depart", "need": "home", "at": "home", "start": "18:30", "notBefore": { "from": "17:00", "to": "18:30" }, "stay": 0 }
+          ]
+        }
+      }
+    ]
+  }
+}

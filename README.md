@@ -203,7 +203,7 @@ Choose **Add node**, press **N**, or use the plus on a group to open the searcha
 Each copy has editable people, leadership and relationships.
 
 Choose **Use a preset**, then a real city (**Amsterdam**, **Berlin**, **Florence**, **Paris**, **Tokyo** or **Imperial Rome (AD 320)**)
-or a neutral grid (**Open City Grid** or **Dense Metropolis Grid**), for a society with real streets,
+or a real neighbourhood (**Midtown Manhattan**, **Times Square**, **Zehlendorf** or the **NDSM Wharf**), for a society with real streets,
 schools, workplaces and public transit. Each resident belongs to a family and a
 school or workplace. Both memberships have private Moltnet rooms.
 **Export** downloads the nested Spawnfiles, Simfile and editable design.

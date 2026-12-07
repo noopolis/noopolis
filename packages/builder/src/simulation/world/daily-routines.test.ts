@@ -122,10 +122,14 @@ test("an assembly speaker reaches the panel's meeting area past occupied rows, t
 });
 
 test("an organization embedded in a city keeps distinct team rooms on its physical routes", () => {
-  const project = preset("society-evening-edition");
+  const project = preset("society-new-york-times-square");
   const input = sessionInput(projectFiles(project)), session = createSession(input);
   assert.ok(find(project.teams, t => t.id === "local-newsroom").sceneRenderer === "building");
-  const visits = Array.from({ length: 12 }, () => session.step());
+  // Times Square opens at 08:45; the editor leaves the news desk for the field desk soon after 09:00.
+  const visits: ReturnType<typeof session.step>[] = [];
+  const arrived = (row: ReturnType<typeof session.step>) =>
+    row.events.some(e => e.kind === "presence.arrived" && e.actor === "mara" && e.payload.place === "field-reporting");
+  while (visits.length < 600 && !visits.some(arrived)) visits.push(session.step());
   assert.ok(visits.some(row => row.sample.transit.some(a => a.agent === "mara" && (a.trail?.length ?? 0) > 1)));
-  assert.ok(visits.some(row => row.events.some(e => e.kind === "presence.arrived" && e.actor === "mara" && e.payload.place === "field-reporting")));
+  assert.ok(visits.some(arrived));
 });

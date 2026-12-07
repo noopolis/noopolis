@@ -1,0 +1,68 @@
+{
+  "kind": "population",
+  "slug": "amsterdam-ndsm",
+  "name": "NDSM Wharf, Amsterdam",
+  "description": "1,100 statistical inhabitants across NDSM Wharf in Amsterdam-Noord and the IJ ferry crossing to Centraal: makers, studio workers, cyclists and free GVB ferry commuters (1 in 10).",
+  "version": "0.1.0",
+  "order": 13,
+  "tags": ["city", "amsterdam", "waterfront"],
+  "settings": {
+    "seed": "amsterdam-ndsm",
+    "scale": 10,
+    "footDetail": "adaptive",
+    "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 0 },
+    "categories": [
+      {
+        "id": "planning",
+        "label": "Trip planning",
+        "pick": "one",
+        "values": [
+          { "id": "route-planner", "label": "Checks GVB ferry times", "share": 0.35, "usePlanner": true },
+          { "id": "local-habit", "label": "Rides by habit", "share": 0.65, "usePlanner": false }
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "ferry-commuters",
+        "label": "IJ ferry and Noord studio commuters",
+        "size": { "count": 650 },
+        "home": { "affordance": "work", "kinds": ["office", "depot", "workshop"] },
+        "walkSpeed": { "mean": 1.38, "sd": 0.13 },
+        "marginMinutes": { "from": 3, "to": 8 },
+        "learn": 0.6,
+        "replan": true,
+        "modes": { "walk": 1.1, "bicycle": 2.0, "ferry": 2.4, "bus": 1.5 },
+        "work": { "affordance": "work", "kinds": ["office", "workshop", "cafe"] },
+        "routine": {
+          "activities": [
+            { "id": "work", "need": "work", "at": "work", "start": { "from": "08:00", "to": "09:45" }, "stay": { "from": 450, "to": 510 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 16, "error": 4 } },
+            { "id": "depart", "need": "home", "at": "home", "start": "18:15", "notBefore": { "from": "16:45", "to": "18:15" }, "stay": 0 }
+          ]
+        }
+      },
+      {
+        "id": "wharf-visitors",
+        "label": "NDSM cyclists and waterfront visitors",
+        "size": { "count": 450 },
+        "home": { "affordance": "work", "kinds": ["office", "depot", "cafe"] },
+        "walkSpeed": { "mean": 1.24, "sd": 0.12 },
+        "marginMinutes": { "from": 2, "to": 6 },
+        "learn": 0.35,
+        "replan": true,
+        "modes": { "walk": 1.2, "bicycle": 1.8, "ferry": 2.2, "bus": 1.4 },
+        "travelGroups": [
+          { "id": "couples", "kind": "couple", "share": 0.3, "size": 2, "cohesion": 3.5, "split": "on_capacity", "rejoin": "at_destination" },
+          { "id": "friends", "kind": "friends", "share": 0.2, "size": { "from": 2, "to": 4 }, "cohesion": 4, "split": "on_capacity", "rejoin": "at_destination" }
+        ],
+        "routine": {
+          "activities": [
+            { "id": "morning-wharf", "need": "social", "at": { "affordance": ["work", "eating", "social", "leisure"] }, "start": { "from": "08:30", "to": "11:30" }, "stay": { "from": 75, "to": 120 }, "lateMinutes": 20 },
+            { "id": "afternoon-waterfront", "need": "leisure", "at": { "affordance": ["eating", "social", "leisure"] }, "start": { "from": "13:30", "to": "16:30" }, "stay": { "from": 75, "to": 120 }, "lateMinutes": 20 },
+            { "id": "depart", "need": "home", "at": "home", "start": "19:00", "notBefore": { "from": "17:30", "to": "19:00" }, "stay": 0 }
+          ]
+        }
+      }
+    ]
+  }
+}

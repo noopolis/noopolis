@@ -1,0 +1,20 @@
+{
+  "kind": "society",
+  "slug": "amsterdam-ndsm",
+  "name": "NDSM Wharf, Amsterdam",
+  "description": "A cooperative studio for engineering, design and field research inside the converted NDSM-loods shipyard hall in Amsterdam-Noord, reached by the free GVB ferry across the IJ from Centraal.",
+  "version": "0.1.0",
+  "order": 8,
+  "tags": [
+    "studio",
+    "amsterdam",
+    "waterfront"
+  ],
+  "skin": "skin/amsterdam",
+  "layout": "layout/amsterdam-ndsm",
+  "behavior": "behavior/amsterdam-cycle",
+  "population": "population/amsterdam-ndsm",
+  "world": {
+    "generator": "amsterdam-ndsm"
+  }
+}
