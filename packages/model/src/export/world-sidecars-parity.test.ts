@@ -358,7 +358,7 @@ test("parseProjectWorld matches expected verdict on all shared sidecar parity ve
 
 test(
   "parseProjectWorld and simfile CLI agree on all shared valid and invalid sidecar vectors",
-  { skip: !process.env.SIMFILE_BIN },
+  { skip: !process.env.SIMFILE_BIN, timeout: 60_000 },
   async (t: TestContext) => {
     const simfileBin = process.env.SIMFILE_BIN!;
     const root = await mkdtemp(path.join(tmpdir(), "noopolis-sidecar-parity-"));
@@ -386,5 +386,4 @@ test(
       assert.equal(modelOk, cliOk, `parity mismatch on "${vector.name}"`);
     }
   },
-  60_000,
 );
