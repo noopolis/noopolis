@@ -4,6 +4,7 @@
 // offsets into the city's driving lane, and queues smoothly at live red signals with zero jump.
 import { ROAD_Y } from "./city-map-levels.ts";
 import type { SessionTrafficRoadMeta } from "./city-traffic-lower.ts";
+import { buildSmoothedLaneCurve, sampleSmoothedLaneCurve } from "./street-road-curves.ts";
 
 export type RoadDriveSide = "left" | "right";
 export type RoadSignalPhase = "green" | "amber" | "red";
@@ -23,6 +24,7 @@ export interface ViewRoadRoute {
   readonly index: number;
   readonly points: Float32Array;
   readonly cumLen: Float32Array;
+  readonly headings?: Float32Array | undefined;
   readonly length: number;
   readonly minX: number;
   readonly maxX: number;
@@ -87,23 +89,34 @@ export function laneOffsetXZ(heading: number, driveSide: RoadDriveSide, scale: n
   return [-Math.sin(heading) * offset, Math.cos(heading) * offset];
 }
 
-/** Chains the session's directed road links into continuous directed road routes with signal stops. */
-export function buildRoadRoutes(road: SessionTrafficRoadMeta | undefined): { routes: ViewRoadRoute[]; totalLength: number } {
+/** Chains the session's directed road links into continuous C1-smoothed lane routes with signal stops. */
+export function buildRoadRoutes(
+  road: SessionTrafficRoadMeta | undefined,
+  driveSide: RoadDriveSide = "right",
+  scale = 0.7,
+): { routes: ViewRoadRoute[]; totalLength: number } {
   if (!road || !road.nodes || !road.links) return { routes: [], totalLength: 0 };
   const rawNodes = road.nodes.split(",").map(Number);
   const rawLinks = road.links.split(",").map(Number);
+  const rawOffsets = road.offsets ? road.offsets.split(",").map(Number) : undefined;
   if (rawNodes.length < 4 || rawLinks.length < 2) return { routes: [], totalLength: 0 };
   const nodeCount = Math.floor(rawNodes.length / 2);
   const edgeCount = Math.floor(rawLinks.length / 2);
+  const defaultOff = 0.56 * scale;
+  const kerbRadiusU = road.kerbRadiusU ?? 1.875;
+  const mergeTaperRatio = road.mergeTaperRatio ?? 4.5;
   const outEdges: number[][] = Array.from({ length: nodeCount }, () => []);
   const inDeg = new Int32Array(nodeCount);
   const edgeFrom = new Int32Array(edgeCount);
   const edgeTo = new Int32Array(edgeCount);
+  const edgeOff = new Float32Array(edgeCount);
   for (let e = 0; e < edgeCount; e++) {
     const f = rawLinks[e * 2]!, t = rawLinks[e * 2 + 1]!;
     if (f < 0 || f >= nodeCount || t < 0 || t >= nodeCount || f === t) continue;
     edgeFrom[e] = f;
     edgeTo[e] = t;
+    const o = rawOffsets?.[e];
+    edgeOff[e] = o !== undefined && Number.isFinite(o) ? o : defaultOff;
     outEdges[f]!.push(e);
     inDeg[t]!++;
   }
@@ -112,37 +125,37 @@ export function buildRoadRoutes(road: SessionTrafficRoadMeta | undefined): { rou
   const routes: ViewRoadRoute[] = [];
   let totalLength = 0;
 
-  const pushRoute = (nodeSeq: readonly number[]): void => {
+  const pushRoute = (nodeSeq: readonly number[], edgeSeq: readonly number[]): void => {
     if (nodeSeq.length < 2) return;
-    const points = new Float32Array(nodeSeq.length * 2);
-    const cumLen = new Float32Array(nodeSeq.length);
+    const coords: [number, number][] = nodeSeq.map((n) => [rawNodes[n * 2]!, rawNodes[n * 2 + 1]!]);
+    const offsets = edgeSeq.map((e) => edgeOff[e]!);
+    const curve = buildSmoothedLaneCurve(coords, offsets, driveSide, kerbRadiusU, mergeTaperRatio);
+    if (!curve || curve.length < 4) return;
     const stops: RouteSignalStop[] = [];
-    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, dist = 0;
     for (let i = 0; i < nodeSeq.length; i++) {
-      const n = nodeSeq[i]!;
-      const x = rawNodes[n * 2]!, z = rawNodes[n * 2 + 1]!;
-      points[i * 2] = x;
-      points[i * 2 + 1] = z;
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (z < minZ) minZ = z;
-      if (z > maxZ) maxZ = z;
-      if (i > 0) {
-        const px = points[(i - 1) * 2]!, pz = points[(i - 1) * 2 + 1]!;
-        dist += Math.hypot(x - px, z - pz);
-      }
-      cumLen[i] = dist;
-      const sigIdx = road.signalNodes?.[n];
+      const sigIdx = road.signalNodes?.[nodeSeq[i]!];
+      const dist = curve.nodeDist[i] ?? 0;
       if (sigIdx !== undefined && dist > 2.5) stops.push({ dist, signalIdx: sigIdx });
     }
-    if (dist < 4) return;
-    routes.push({ index: routes.length, points, cumLen, length: dist, minX, maxX, minZ, maxZ, signals: stops });
-    totalLength += dist;
+    routes.push({
+      index: routes.length,
+      points: curve.points,
+      cumLen: curve.cumLen,
+      headings: curve.headings,
+      length: curve.length,
+      minX: curve.minX,
+      maxX: curve.maxX,
+      minZ: curve.minZ,
+      maxZ: curve.maxZ,
+      signals: stops,
+    });
+    totalLength += curve.length;
   };
 
   const traceEdge = (startEdge: number): void => {
     used[startEdge] = 1;
     const seq = [edgeFrom[startEdge]!, edgeTo[startEdge]!];
+    const edges = [startEdge];
     const visitedNodes = new Set<number>(seq);
     let prevNode = seq[0]!, curNode = seq[1]!;
     for (let hop = 0; hop < 80; hop++) {
@@ -150,7 +163,7 @@ export function buildRoadRoutes(road: SessionTrafficRoadMeta | undefined): { rou
       const px = rawNodes[prevNode * 2]!, pz = rawNodes[prevNode * 2 + 1]!;
       const cx = rawNodes[curNode * 2]!, cz = rawNodes[curNode * 2 + 1]!;
       const h1 = Math.atan2(cz - pz, cx - px);
-      let bestEdge = -1, bestDot = -0.35;
+      let bestEdge = -1, bestDot = -0.25;
       for (const e of outs) {
         if (used[e]) continue;
         const nxt = edgeTo[e]!;
@@ -163,12 +176,13 @@ export function buildRoadRoutes(road: SessionTrafficRoadMeta | undefined): { rou
       const nxt = edgeTo[bestEdge]!;
       used[bestEdge] = 1;
       seq.push(nxt);
+      edges.push(bestEdge);
       if (visitedNodes.has(nxt)) break;
       visitedNodes.add(nxt);
       prevNode = curNode;
       curNode = nxt;
     }
-    pushRoute(seq);
+    pushRoute(seq, edges);
   };
 
   // Trace from junctions/terminals first so long arterial chains form cleanly, then remaining loops.
@@ -229,13 +243,16 @@ export function signalControlledDistance(
   return { dist: rawPos, waiting: false };
 }
 
-/** Samples world XZ position and forward heading along a directed road route with lane offset. */
+/** Samples world XZ position and C1-smooth heading along a directed road route. */
 export function sampleRoadRoute(
   route: ViewRoadRoute,
   distance: number,
   driveSide: RoadDriveSide,
   scale: number,
 ): [x: number, y: number, z: number, heading: number] {
+  if (route.headings && route.headings.length === route.cumLen.length) {
+    return sampleSmoothedLaneCurve(route.points, route.cumLen, route.headings, distance);
+  }
   const { points, cumLen } = route;
   let lo = 0, hi = cumLen.length - 2;
   while (lo < hi) {

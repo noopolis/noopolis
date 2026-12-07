@@ -5,8 +5,9 @@ import type { BehaviorSettings } from "@noopolis/model";
 import { cityMapFiles } from "#city-maps";
 import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
 import type { CityMap } from "./city-map-data.ts";
-import { WAY_BRIDGE, WAY_ONEWAY, WAY_TUNNEL } from "./city-map-format.ts";
+import { WAY_BRIDGE, WAY_CYCLE_LANE, WAY_ONEWAY, WAY_TUNNEL } from "./city-map-format.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
+import { CYCLE_LANE_WIDTH, wayHalfWidth } from "./city-map-way-width.ts";
 import { lineIndex } from "./city-map-plane.ts";
 import { Pins, WayIndex } from "./city-map-network.ts";
 import { keepJoiningEdges, prunedGraph } from "./city-map-prune.ts";
@@ -14,7 +15,7 @@ import { simplifiedWays, strongNetwork } from "./city-map-simplify.ts";
 import type { City } from "./city-registry.ts";
 import { resolveCityTrafficProfile, type DriveSide } from "./city-traffic-config.ts";
 import {
-  chordOnCarriageway, EMPTY_STOP_OBSTACLES, mainRoadComponent, polePointClear, sweptLaneClearDirs, type CityStopObstacles,
+  chordNearCenterline, EMPTY_STOP_OBSTACLES, mainRoadComponent, polePointClear, sweptLaneClearDirs, type CityStopObstacles,
 } from "./city-traffic-clearance.ts";
 import {
   unpackBakedTraffic, type CityRoadTrafficPlan, type TrafficCrossingSpec,
@@ -58,13 +59,17 @@ function simplifyRoadGraph(
     const outs = outAdj[i]!, ins = inAdj[i]!;
     let a = -1, b = -1, twoWay = false;
     if (ins.length === 1 && outs.length === 1 && ins[0]!.from !== outs[0]!.to) {
-      if (ins[0]!.oneway !== outs[0]!.oneway || !sameClasses(ins[0]!.classes, outs[0]!.classes)) continue;
+      if (ins[0]!.oneway !== outs[0]!.oneway || ins[0]!.lanes !== outs[0]!.lanes
+        || Math.abs((ins[0]!.half ?? 1.05) - (outs[0]!.half ?? 1.05)) > 0.12
+        || !sameClasses(ins[0]!.classes, outs[0]!.classes)) continue;
       a = ins[0]!.from;
       b = outs[0]!.to;
     } else if (ins.length === 2 && outs.length === 2) {
       const n0 = outs[0]!.to, n1 = outs[1]!.to;
       if (n0 === n1 || !ins.some((e) => e.from === n0) || !ins.some((e) => e.from === n1)) continue;
-      if (outs[0]!.oneway !== outs[1]!.oneway || !sameClasses(outs[0]!.classes, outs[1]!.classes)) continue;
+      if (outs[0]!.oneway !== outs[1]!.oneway || outs[0]!.lanes !== outs[1]!.lanes
+        || Math.abs((outs[0]!.half ?? 1.05) - (outs[1]!.half ?? 1.05)) > 0.12
+        || !sameClasses(outs[0]!.classes, outs[1]!.classes)) continue;
       a = n0;
       b = n1;
       twoWay = true;
@@ -76,10 +81,12 @@ function simplifyRoadGraph(
     const dx = pb[0] - pa[0], dz = pb[2] - pa[2], len = Math.hypot(dx, dz);
     if (len < 1e-4 || len > 115) continue;
     const perp = Math.abs((n.at[0] - pa[0]) * dz - (n.at[2] - pa[2]) * dx) / len;
-    if (perp > 2.0) continue;
+    const half = outs[0]!.half ?? 1.05;
+    const maxDrift = Math.min(0.42, Math.max(0.20, half * 0.26));
+    if (perp > maxDrift) continue;
     const ck = `${ptKey(pa)}|${ptKey(pb)}|${twoWay ? 1 : 0}`;
     if (failedChords.has(ck)) continue;
-    if (!chordOnCarriageway(map, pa[0], pa[2], pb[0], pb[2])) { failedChords.add(ck); continue; }
+    if (!chordNearCenterline(map, pa[0], pa[2], pb[0], pb[2], maxDrift + 0.04)) { failedChords.add(ck); continue; }
     const [fwdOk, revOk] = sweptLaneClearDirs(map, stops, pa[0], pa[2], pb[0], pb[2], twoWay, driveSide, scale, 0.5);
     if (!fwdOk || (twoWay && !revOk)) { failedChords.add(ck); continue; }
     drop[i] = 1;
@@ -144,7 +151,7 @@ export function computeCityRoadTrafficPlan(
   if (!profile) return null;
 
   // Filter drivable ways to swept-lane-clear directed edges and take the largest strongly connected component.
-  const ways = simplifiedWays(map, 0.25);
+  const ways = simplifiedWays(map, 0.22);
   const strong = strongNetwork(ways, (way) => CAR_ROAD_KINDS.has(way.kind) && !(way.flags & WAY_TUNNEL));
   if (!strong.size) return null;
 
@@ -192,10 +199,13 @@ export function computeCityRoadTrafficPlan(
   );
 
   const fullRoad = new StreetGraph(true);
-  const edgeMeta = new Map<string, { classes: string[]; lanes: number; oneway: boolean; bridge: boolean }>();
+  const edgeMeta = new Map<string, { classes: string[]; lanes: number; oneway: boolean; bridge: boolean; half: number }>();
   for (const w of clearWaySet) {
     const way = ways[w]!, oneway = Boolean(way.flags & WAY_ONEWAY), bridge = Boolean(way.flags & WAY_BRIDGE);
     const lanes = Math.max(1, way.lanes || (oneway ? 1 : way.kind === "main" ? 2 : 1));
+    const rawHalf = wayHalfWidth(way);
+    const cycle = (way.flags & WAY_CYCLE_LANE) && rawHalf * 2 > 2 * CYCLE_LANE_WIDTH + 0.8 ? CYCLE_LANE_WIDTH : 0;
+    const half = Math.round(Math.max(0.45, rawHalf - cycle) * 100) / 100;
     const secId = `${way.kind === "main" ? "rm" : "r"}/${w}`;
     const pts = pins.points(w, way.points);
     let origIdx = 0;
@@ -208,8 +218,8 @@ export function computeCityRoadTrafficPlan(
       if (a[0] === b[0] && a[2] === b[2]) continue;
       const mid: Point2 = [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2];
       const classes = tramIndex.near(mid, 1.6) ? ["r", "s", "t"] : ["r"];
-      if (fwd) { fullRoad.link(a, b, way.kind, secId); edgeMeta.set(ptKey(a) + "|" + ptKey(b), { classes, lanes, oneway: !rev, bridge }); }
-      if (rev) { fullRoad.link(b, a, way.kind, secId); edgeMeta.set(ptKey(b) + "|" + ptKey(a), { classes, lanes, oneway: !fwd, bridge }); }
+      if (fwd) { fullRoad.link(a, b, way.kind, secId); edgeMeta.set(ptKey(a) + "|" + ptKey(b), { classes, lanes, oneway, bridge, half }); }
+      if (rev) { fullRoad.link(b, a, way.kind, secId); edgeMeta.set(ptKey(b) + "|" + ptKey(a), { classes, lanes, oneway, bridge, half }); }
     }
   }
 
@@ -254,7 +264,11 @@ export function computeCityRoadTrafficPlan(
   }
   const pushClear = (item: { from: number; to: number; edge: (typeof pruned.edges)[number] }): void => {
     const meta = edgeMeta.get(ptKey(item.edge.from) + "|" + ptKey(item.edge.to));
-    rawLinks.push({ from: item.from, to: item.to, section: item.edge.section ?? `r/${item.from}-${item.to}`, classes: meta?.classes ?? ["r"], lanes: meta?.lanes ?? 1, oneway: meta?.oneway ?? false });
+    rawLinks.push({
+      from: item.from, to: item.to, section: item.edge.section ?? `r/${item.from}-${item.to}`,
+      classes: meta?.classes ?? ["r"], lanes: meta?.lanes ?? 1, oneway: meta?.oneway ?? false,
+      ...(meta?.half !== undefined ? { half: meta.half } : {}),
+    });
   };
   for (const item of edgeByDir.values()) {
     const pairKey = item.from < item.to ? `${item.from}:${item.to}` : `${item.to}:${item.from}`;

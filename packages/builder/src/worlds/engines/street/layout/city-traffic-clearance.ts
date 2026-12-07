@@ -314,6 +314,19 @@ export function chordOnCarriageway(map: CityMap, ax: number, az: number, bx: num
   return true;
 }
 
+/** True when every 0.5-unit sample along `(ax, az) -> (bx, bz)` stays close to the road centreline (`dist <= maxOffset`). */
+export function chordNearCenterline(map: CityMap, ax: number, az: number, bx: number, bz: number, maxOffset = 0.35): boolean {
+  const clearance = stopClearanceIndex(map);
+  const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
+  const steps = Math.max(2, Math.ceil(len / 0.5));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const hit = clearance.nearestRoad(ax + dx * t, az + dz * t);
+    if (!hit || hit.dist > Math.min(hit.half * 0.5, maxOffset)) return false;
+  }
+  return true;
+}
+
 /**
  * Checks a parked vehicle box centered at `(x, z)` with `heading` against ground buildings,
  * placed transit stops, waiting riders, water polygons, and both tram and heavy rail tracks.

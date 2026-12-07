@@ -1,3 +1,4 @@
+import { sampleSmoothedRoadTrail } from "../../worlds/contract/index.ts";
 import { blendAtmosphere } from "./live-atmosphere.ts";
 import type { FootObservation, FrameAgent, FrameVehicle, Journey, LiveFrame, Pose } from "./live-types.ts";
 
@@ -20,10 +21,16 @@ function mixPose(a: Pose, b: Pose, amount: number): Pose {
     at(a, 3) + Math.atan2(Math.sin(difference), Math.cos(difference)) * amount];
 }
 
-// Simfile records a walker's corners at the times they were reached.
-function footSample(part: FootObservation, time: number): { at: Pose | undefined; footMoving?: boolean } {
+const ROAD_VEHICLE_MODES = new Set(["car", "drive", "van", "taxi"]);
+
+// Simfile records a walker's or road vehicle's corners at the times they were reached.
+// Road vehicles smooth multi-segment corners with tangent turning arcs so they never crab or snap.
+function footSample(part: FootObservation, time: number, mode?: string): { at: Pose | undefined; footMoving?: boolean } {
   const { trail, trailTimes: times } = part;
   if (!nonEmpty(trail) || !times || times.length !== trail.length) return { at: part.at };
+  if (mode && ROAD_VEHICLE_MODES.has(mode) && trail.length >= 3) {
+    return { at: sampleSmoothedRoadTrail(trail, times, time), footMoving: time >= at(times, 0) && time < at(times, times.length - 1) };
+  }
   if (time < at(times, 0)) return { at: trail[0], footMoving: false };
   let hi = times.length - 1, lo = 0;
   if (time >= at(times, hi)) return { at: trail[hi], footMoving: false };
@@ -57,7 +64,7 @@ function walkerAt(picture: FrameAgent, next: FrameAgent, amount: number): FrameA
   }
   if (!interval.at || picture.stage === "riding")
     return picture.at ? { ...picture, at: undefined, footStage: undefined, navigation: undefined } : picture;
-  return { ...picture, ...footSample(interval, amount), awaitingEntry: interval.awaitingEntry, navigation: interval.navigation };
+  return { ...picture, ...footSample(interval, amount, next.mode ?? picture.mode), awaitingEntry: interval.awaitingEntry, navigation: interval.navigation };
 }
 
 interface Track<T extends Journey> { pose?: T; end?: number; motion?: number[] | undefined; hold?: T }

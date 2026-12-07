@@ -27,6 +27,7 @@ import {
   appendRoadTrafficPoses as appendRoadTraffic,
   buildSessionRoadTraffic as buildRoadTraffic,
 } from "../engines/street/layout/street-traffic-placement.ts";
+import { sampleSmoothedTrail as smoothRoadTrail } from "../engines/street/layout/street-road-trail.ts";
 import { cityDriveSide } from "../engines/street/layout/city-traffic-config.ts";
 import { transitCapacity as capacity } from "../engines/street/layout/street-transit-capacity.ts";
 import type { TransitCapacity } from "../engines/street/layout/street-transit-capacity.ts";
@@ -68,6 +69,7 @@ export const installCityTransit: typeof installCityTransitLines = installCityTra
 export const installCityTraffic: typeof installCityRoadTraffic = installCityRoadTraffic;
 export const buildSessionRoadTraffic: typeof buildRoadTraffic = buildRoadTraffic;
 export const appendRoadTrafficPoses: typeof appendRoadTraffic = appendRoadTraffic;
+export const sampleSmoothedRoadTrail: typeof smoothRoadTrail = smoothRoadTrail;
 export const driveSideForCity: typeof cityDriveSide = cityDriveSide;
 export const plottedLandGrounded: (city: PlottedCity) => boolean = landGrounded;
 export const installPedestrianNavigation: typeof pedestrians = pedestrians;
