@@ -31,8 +31,8 @@ const GOLDEN: Record<string, string | number> = {
   decoded: "6983dd8213171415",
   // Updated for two-sided sidewalks, OSM crossing links, shared-street lanes,
   // 0.12 walk-way simplification tolerance, and corrected OSM left/right kerb sign.
-  // The packed layout also includes an empty station entrance map for Amsterdam.
-  layoutParts: "497c7902a3d1fe28",
+  // The packed layout also includes an empty station entrance map for Amsterdam, and open places their standing spots.
+  layoutParts: "ea7a93212ddea053",
   finishes: "e9cc0c6ae6a375e1",
   floors: "375d943862a87099",
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
@@ -41,11 +41,11 @@ const GOLDEN: Record<string, string | number> = {
   scene: "28bcfd0684f62d4e",
   trains: "57c84a2de0f0ab15",
   // The 20,000-person preset uses workplace meeting rooms and reuses the Rembrandtplein interchange as a population gateway.
-  // Errand drivers never take an open square as their home curb.
+  // Errand drivers never take an open square as their home curb, and its visitors stand on spots around its middle.
   // Car links carry class r, so the compiled session is larger.
   // Lines run their peak-headway fleets and a quarter of planners keep to trams and buses.
-  sessionBytes: 1106455,
-  session: "58f5f169a006696d",
+  sessionBytes: 1110123,
+  session: "64340c69a87e09b8",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
