@@ -482,6 +482,41 @@
       }
     },
     {
+      "kind": "society",
+      "slug": "city-grid",
+      "name": "Open City Grid",
+      "description": "20 households across four generic quarters on the open City street grid.",
+      "version": "0.1.0",
+      "order": 85,
+      "tags": [
+        "city",
+        "grid"
+      ],
+      "skin": "skin/city",
+      "layout": "layout/city",
+      "world": {
+        "generator": "city-grid"
+      }
+    },
+    {
+      "kind": "society",
+      "slug": "metropolis-grid",
+      "name": "Dense Metropolis Grid",
+      "description": "20 households across four generic quarters with civic buildings and transit on the Metropolis street grid.",
+      "version": "0.1.0",
+      "order": 90,
+      "tags": [
+        "city",
+        "grid",
+        "civic"
+      ],
+      "skin": "skin/metropolis",
+      "layout": "layout/metropolis",
+      "world": {
+        "generator": "metropolis-grid"
+      }
+    },
+    {
       "kind": "organization",
       "slug": "clank-and-slop",
       "name": "Clank & Slop",
@@ -526,8 +561,8 @@
     {
       "kind": "organization",
       "slug": "amsterdam-assembly",
-      "name": "Amsterdam Civic Assembly",
-      "description": "63 scripted Amsterdam residents rehearse a public hearing on the Magere Brug restoration.",
+      "name": "Stopera Public Hearing",
+      "description": "38 adult Amsterdam residents and municipal staff hold a public consultation at the Stopera on the Magere Brug restoration.",
       "version": "0.1.0",
       "order": 40,
       "tags": [
@@ -537,7 +572,9 @@
       ],
       "skin": "skin/building",
       "layout": "layout/building",
-      "source": "source"
+      "world": {
+        "generator": "amsterdam-assembly"
+      }
     },
     {
       "kind": "organization",
@@ -979,7 +1016,7 @@
         "tab": "City",
         "icon": "home"
       },
-      "preview": "society/amsterdam-jordaan",
+      "preview": "society/city-grid",
       "vocabulary": {},
       "transport": {
         "walk": {
@@ -2001,7 +2038,7 @@
         "tab": "Metropolis",
         "icon": "org"
       },
-      "preview": "society/berlin-spandauer-vorstadt",
+      "preview": "society/metropolis-grid",
       "vocabulary": {},
       "transport": {
         "walk": {

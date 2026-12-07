@@ -1,8 +1,8 @@
 {
   "kind": "organization",
   "slug": "amsterdam-assembly",
-  "name": "Amsterdam Civic Assembly",
-  "description": "63 scripted Amsterdam residents rehearse a public hearing on the Magere Brug restoration.",
+  "name": "Stopera Public Hearing",
+  "description": "38 adult Amsterdam residents and municipal staff hold a public consultation at the Stopera on the Magere Brug restoration.",
   "version": "0.1.0",
   "order": 40,
   "tags": [
@@ -12,5 +12,7 @@
   ],
   "skin": "skin/building",
   "layout": "layout/building",
-  "source": "source"
+  "world": {
+    "generator": "amsterdam-assembly"
+  }
 }
