@@ -50,8 +50,9 @@ const round4 = (v: number): number => Math.round(v * 10000) / 10000;
 /**
  * Seconds from the street to a metro or rail platform (and back): a concourse of about 60 m walked
  * at 1.34 m/s and one level of about 6 m climbed on stairs at 0.3 m/s vertical (Fruin's stair
- * speeds), so a change between two such lines at one hub costs a real minute or two. Tram, bus and
- * ferry stops sit at the kerb or pier.
+ * speeds). Tram, bus and ferry stops sit at the kerb or pier. A planner charges a ride's access and
+ * exit at every change of line as well, so the walk is charged once, on boarding: a change between two
+ * lines then costs one platform-to-platform walk, where charging both ends would make it two.
  */
 export const STATION_ACCESS_SECONDS = Math.round(60 / 1.34 + 6 / 0.3);
 /**
@@ -317,7 +318,7 @@ export function installCityTransitLines(
           world.routes![`r-${line.id}-${dir}${a}-${b}`] = {
             from: fromEntry.hubId, to: toEntry.hubId, mode: line.mode, direction: "one_way",
             travel_ticks: Math.max(1, ticks),
-            ride: { line: serviceId, board: fromEntry.stopId, alight: toEntry.stopId, access_ticks: platformTicks, exit_ticks: platformTicks },
+            ride: { line: serviceId, board: fromEntry.stopId, alight: toEntry.stopId, access_ticks: platformTicks, exit_ticks: 0 },
           };
         }
       }

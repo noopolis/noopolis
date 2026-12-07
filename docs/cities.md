@@ -92,7 +92,7 @@ Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
   vehicle model and capacity) synced from `transit.json` and lowered to ridable Simfile 0.2 services with real stops,
   timetables and transfers (timetables and sources live in `docs/cities/<id>/transit.md`). Each line runs the vehicles
   its peak headway needs, up to four (`MAX_LINE_FLEET`, Simfile's clearance cost), since the route planner's timetable
-  is the vehicles themselves; metro and rail rides add a minute each way between street and platform
+  is the vehicles themselves; metro and rail rides add a minute between street and platform on boarding, so a change of line costs one such walk, not two
   (`STATION_ACCESS_SECONDS`), tram, bus and ferry stops none.
   `city-mode-share.test.ts` holds each city's boardings by mode to its operators' published shares. Cities not yet converted
   fall back to `tram` (joining mapped tram stops nearest each district) and `bus` (nearest mapped stop on a drivable
