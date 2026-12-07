@@ -7,7 +7,7 @@
 // Design Research Atelier, Critique Gallery) arranged around the courtyard on floor 1, library & archive above.
 import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
 import { inFootprint, keyhole, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { toPlan, type FloorFixtures, type PlaceFrame } from "../../../shared/layout/place-frame.ts";
 import {
   band, cap, centreOf, edgesOf, facing, lathe, onEdge, opening, pilaster, walls, type Edge,
 } from "./amsterdam-landmark-kit.ts";
@@ -15,9 +15,9 @@ import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
+import { roomFor, spareProgram, type RoomName } from "./landmark-program.ts";
 import { PALAZZO_STROZZI_LOOK as L } from "./skin-florence-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
-import type { StreetRoom } from "./street-scene.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 const FLOOR_Y = 0.136;
@@ -28,6 +28,8 @@ const NOBILE_TOP = metres(19.8);
 const UPPER_TOP = metres(29.0);
 const CORNICE_TOP = metres(31.2);
 const ROOF_PEAK = metres(33.2);
+// The loggia's width beside the Cortile, in units.
+const LOGGIA = metres(4.4);
 
 // Dresses one exterior facade of Palazzo Strozzi: panca di via bench, bossed rustication,
 // centered arched portal, two tiers of arched bifore windows, wrought-iron corner lanterns,
@@ -84,7 +86,7 @@ function dressStrozziFacade(m: CitySolids, e: Edge, seed: number): void {
         y: metres(4.4),
         width: Math.min(0.88, cell * 0.38),
         height: metres(2.2),
-        head: "flat",
+        head: "square",
         glass: illuminated(L.glass, false),
         frame: L.stoneDark,
       });
@@ -140,7 +142,7 @@ function dressCortile(m: CitySolids, holes: readonly (readonly Point2[])[]): voi
         opening(m, flipped, { at, y: 0.12, width: w, height: GROUND_TOP - 1.1, head: "round", glass: "#262320", frame: L.trim });
         // Piano nobile and upper courtyard studio windows overlooking the Cortile.
         opening(m, flipped, { at, y: GROUND_TOP + 0.65, width: w * 0.72, height: 1.85, head: "round", glass: illuminated(L.glass, true), frame: L.trim, mullions: 1 });
-        opening(m, flipped, { at, y: NOBILE_TOP + 0.6, width: w * 0.68, height: 1.65, head: "flat", glass: illuminated(L.glass, i % 2 === 0), frame: L.trim, mullions: 1 });
+        opening(m, flipped, { at, y: NOBILE_TOP + 0.6, width: w * 0.68, height: 1.65, head: "square", glass: illuminated(L.glass, i % 2 === 0), frame: L.trim, mullions: 1 });
       }
     }
   }
@@ -182,104 +184,124 @@ export function drawPalazzoStrozzi(m: CitySolids, _map: CityMap, b: MapBuilding)
   return ROOF_PEAK;
 }
 
-// Inside Palazzo Strozzi: pietra serena arcaded Cortile on floor 0, Piano Nobile design & engineering
-// studio loggia with critique pin-up boards and prototyping benches on floor 1, drafting library on floor 2.
-function palazzoStrozziFixtures(frame: PlaceFrame): FloorFixtures[] {
-  const { layout } = frame;
-  const [z0, z1] = layout.hall;
-  const mid = (z0 + z1) / 2;
-  const [x0, x1] = layout.hallRun;
-  const cx = (x0 + x1) / 2;
+// Inside Palazzo Strozzi the hall is the loggia along the Cortile's long side, so the rooms fill the four wings round
+// the open courtyard. Floor 0 paves the Cortile in pietra serena under its arcade with the cafe's tables and sets stone
+// benches along the loggia; the piano nobile hangs the loggia with critique pin-up boards over a parapet on the void;
+// the top floor shelves its library along it. Fixtures are in the plan frame about its origin; `court` is the
+// courtyard ring in the world.
+function palazzoStrozziFixtures(frame: PlaceFrame, court: readonly Point2[]): FloorFixtures[] {
+  const ring = court.map((p): Point2 => {
+    const [x, , z] = toPlan(frame, [p[0], 0, p[1]]);
+    return [x - frame.x, z - frame.z];
+  });
+  const [h0, h1] = frame.layout.hall, [r0, r1] = frame.layout.hallRun;
+  const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
+  const [c0, c1, d0, d1] = ring.length ? [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] : [-2, 2, h0 - 3, h0];
+  const cx = (c0 + c1) / 2, cz = (d0 + d1) / 2;
   const inside = (x: number, z: number): boolean => inFootprint([x, z], frame.rings);
+  // The loggia's wall: the side of the hall away from the Cortile.
+  const wall = Math.abs(h0 - cz) > Math.abs(h1 - cz) ? h0 : h1, inward = wall === h0 ? 1 : -1;
+  const loggia = (step: number, each: (x: number) => void): void => {
+    for (let x = r0 + step * 0.6; x < r1 - step * 0.5; x += step) each(x);
+  };
+  const perimeter = (step: number, inset: number, each: (x: number, z: number) => void): void => {
+    for (let x = c0 + inset; x <= c1 - inset + 1e-6; x += (c1 - c0 - 2 * inset) / Math.max(1, Math.round((c1 - c0 - 2 * inset) / step)))
+      for (const z of [d0 + inset, d1 - inset]) each(x, z);
+    for (let z = d0 + inset + step; z < d1 - inset - step * 0.5; z += step) for (const x of [c0 + inset, c1 - inset]) each(x, z);
+  };
+  const parapet = (m: CitySolids): void => {
+    for (const [a, b] of ring.map((p, i) => [p, ring[(i + 1) % ring.length]!] as const)) {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len > 0.1) m.box((a[0] + b[0]) / 2, FLOOR_Y, (a[1] + b[1]) / 2, len, 0.62, 0.12, L.trim, Math.atan2(b[1] - a[1], b[0] - a[0]));
+    }
+  };
 
-  // Floor 0: Cortile stone paving, pietra serena loggia colonnade columns and carved courtyard stone benches.
+  // Floor 0: the Cortile paved in grey pietra serena squares, its arcade of columns, the cafe's tables under the sky,
+  // and stone benches (panche) along the loggia.
   const f0 = citySolids();
-  for (let x = x0 + 0.8; x < x1 - 0.6; x += 2.2) {
-    for (const z of [z0 + 0.22, z1 - 0.22]) {
-      if (inside(x, z)) {
-        lathe(f0, x, z, [[0.24, FLOOR_Y], [0.16, FLOOR_Y + 0.22], [0.14, FLOOR_Y + 2.1], [0.24, FLOOR_Y + 2.3]], 8, L.trim);
-      }
-    }
+  for (let x = c0; x < c1 - 0.05; x += 1.2) for (let z = d0, k = 0; z < d1 - 0.05; z += 1.2, k++) {
+    const xb = Math.min(c1, x + 1.18), zb = Math.min(d1, z + 1.18);
+    f0.face([[x, FLOOR_Y, z], [xb, FLOOR_Y, z], [xb, FLOOR_Y, zb], [x, FLOOR_Y, zb]], (k + Math.round(Math.abs(x - c0) / 1.2)) % 2 ? L.slabs[0]! : L.slabs[2]!);
   }
-  for (const dx of [-1.8, 1.8]) {
-    if (inside(cx + dx, mid)) {
-      f0.box(cx + dx, FLOOR_Y, mid, 1.35, 0.34, 0.44, L.trim);
-      f0.box(cx + dx, FLOOR_Y + 0.34, mid, 1.42, 0.06, 0.48, L.marble);
-    }
+  perimeter(1.5, 0.3, (x, z) => {
+    lathe(f0, x, z, [[0.2, FLOOR_Y], [0.2, FLOOR_Y + 0.2], [0.13, FLOOR_Y + 0.26], [0.11, FLOOR_Y + 2.4], [0.2, FLOOR_Y + 2.62]], 8, L.trim);
+  });
+  for (const [dx, dz] of [[-0.25, -0.22], [0.25, 0.22], [0.25, -0.22], [-0.25, 0.22]] as const) {
+    const tx = cx + dx * (c1 - c0), tz = cz + dz * (d1 - d0);
+    lathe(f0, tx, tz, [[0.06, FLOOR_Y], [0.06, FLOOR_Y + 0.5], [0.34, FLOOR_Y + 0.5], [0.34, FLOOR_Y + 0.56], [0, FLOOR_Y + 0.56]], 10, L.marble);
+    for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) f0.box(tx + Math.cos(a) * 0.55, FLOOR_Y, tz + Math.sin(a) * 0.55, 0.3, 0.34, 0.3, L.shutter, a);
   }
+  loggia(2.6, (x) => {
+    if (!inside(x, wall + inward * 0.3)) return;
+    f0.box(x, FLOOR_Y, wall + inward * 0.3, 1.5, 0.3, 0.4, L.stoneDark);
+    f0.box(x, FLOOR_Y + 0.3, wall + inward * 0.3, 1.56, 0.06, 0.46, L.trim);
+  });
 
-  // Floor 1: Piano Nobile Studios - long oak studio critique tables, pin-up prototype boards & drafting easels.
+  // Floor 1: the piano nobile's loggia hung with critique pin-up boards, a parapet round the Cortile's void.
   const f1 = citySolids();
-  for (const dx of [-2.8, 0, 2.8]) {
-    if (inside(cx + dx, mid)) {
-      f1.box(cx + dx, FLOOR_Y, mid, 1.75, 0.48, 0.92, L.timber);
-      f1.box(cx + dx, FLOOR_Y + 0.48, mid, 1.82, 0.06, 0.98, L.marble);
-      // Pin-up sketch cards / UI prototype boards resting on the studio table.
-      f1.box(cx + dx - 0.35, FLOOR_Y + 0.54, mid, 0.46, 0.03, 0.32, "#f3ebd8");
-      f1.box(cx + dx + 0.32, FLOOR_Y + 0.54, mid, 0.42, 0.03, 0.3, "#c4d6cc");
-    }
-  }
-  // Vertical design critique pin-up panels flanking the gallery spine.
-  for (let x = x0 + 1.4; x < x1 - 1.2; x += 3.0) {
-    if (inside(x, z0 + 0.16)) {
-      f1.box(x, FLOOR_Y, z0 + 0.16, 1.35, 1.25, 0.08, L.timber);
-      f1.box(x, FLOOR_Y + 0.22, z0 + 0.21, 1.15, 0.86, 0.03, L.plaster);
-    }
-  }
+  parapet(f1);
+  loggia(1.8, (x) => {
+    if (!inside(x, wall + inward * 0.1)) return;
+    f1.box(x, FLOOR_Y, wall + inward * 0.1, 1.4, 1.3, 0.08, L.timber);
+    f1.box(x, FLOOR_Y + 0.28, wall + inward * 0.15, 1.2, 0.86, 0.04, (Math.round(x) & 1) ? L.plaster : "#c4d6cc");
+  });
 
-  // Floor 2: Upper studio library shelving and calm research reading tables.
+  // Floor 2: the library's shelves along the loggia.
   const f2 = citySolids();
-  for (const dx of [-2.2, 2.2]) {
-    if (inside(cx + dx, mid)) {
-      f2.box(cx + dx, FLOOR_Y, mid, 1.5, 0.48, 0.85, L.timber);
-      f2.box(cx + dx, FLOOR_Y + 0.48, mid, 1.56, 0.06, 0.9, L.plaster);
-    }
-  }
+  parapet(f2);
+  loggia(1.6, (x) => {
+    if (inside(x, wall + inward * 0.2)) f2.box(x, FLOOR_Y, wall + inward * 0.2, 1.4, 1.7, 0.3, L.timber);
+  });
 
+  const mid = (h0 + h1) / 2;
   return [
-    { faces: f0.faces, labels: [{ name: "Cortile di Palazzo Strozzi", at: [cx, 0.7, mid] }] },
+    { faces: f0.faces, labels: [{ name: "Cortile di Palazzo Strozzi", at: [cx, 0.7, cz] }] },
     { faces: f1.faces, labels: [{ name: "Piano Nobile Studios", at: [cx, 0.8, mid] }] },
     { faces: f2.faces, labels: [{ name: "Upper Atelier & Library", at: [cx, 0.7, mid] }] },
   ];
 }
 
-const STROZZI_SPARE: readonly (readonly (readonly [string, string])[])[] = [
-  [["reception", "Androne Entrance"], ["ops", "Prototype Workshop"], ["cafe", "Cortile Espresso Bar"], ["storage", "Model Store"]],
-  [["office", "Development Studio"], ["meeting", "Design Research Atelier"], ["meeting", "Critique Gallery"], ["breakroom", "Loggia Lounge"]],
-  [["archive", "Research Library"], ["meeting", "Sprint Planning Room"], ["office", "Drafting Studio"], ["archive", "Studio Archive"]],
+const STROZZI_SPARE: readonly (readonly RoomName[])[] = [
+  [["office", "Prototype Workshop"], ["storage", "Model Store"], ["meeting", "Exhibition Room"]],
+  [["office", "Prototype Studio"], ["meeting", "Critique Gallery"], ["office", "Engineering Wing"]],
+  [["office", "Drafting Studio"], ["archive", "Studio Archive"], ["meeting", "Sprint Planning Room"]],
 ];
 
-const cycle = (names: readonly (readonly [string, string])[]) => (_floor: number, slot: number): StreetRoom =>
-  room(...names[slot % names.length]!);
 
-const STUDIO_NAMES = ["Development Studio", "Design Research Atelier", "Prototype Studio", "Engineering Wing"];
+const STUDIO_NAMES: readonly (readonly [RegExp, string])[] = [
+  [/develop|engineer/i, "Development Studio"], [/design|research/i, "Design Research Atelier"], [/proto/i, "Prototype Studio"],
+];
 
 export const PALAZZO_STROZZI: MapLandmark = {
   top: PALAZZO_STROZZI_TOP,
   noRoofName: true,
   draw: drawPalazzoStrozzi,
   plan(_map, b, own) {
-    const { u, lo, hi } = orientedBox(b.rings[0] ?? []);
-    const width = Math.max(4, hi[1] - lo[1]);
+    // The hall is the loggia along the Cortile's long side, running the palazzo's length beside the courtyard.
+    const court = b.rings[1] ?? [];
+    const box = court.length ? orientedBox(court) : orientedBox(b.rings[0] ?? []);
+    const width = LOGGIA;
+    const centre = court.length ? centreOf(court) : b.centre, edge = court.length ? (box.hi[1] - box.lo[1]) / 2 + width / 2 : 0;
+    const through: Point2 = [centre[0] - box.u[1] * edge, centre[1] + box.u[0] * edge];
     const populated = own
       .flat()
       .filter((r) => r.people.length > 0)
-      .map((r, i) => ({ ...r, name: STUDIO_NAMES[i % STUDIO_NAMES.length]! }));
+      .map((r, i) => ({ ...r, name: roomFor(r, STUDIO_NAMES, i) }));
     const studios = populated.length ? populated : [room("office", "Development Studio", 2), room("meeting", "Design Research Atelier", 2)];
     return {
       floors: [
-        [room("reception", "Androne Entrance"), room("ops", "Prototype Workshop"), room("cafe", "Cortile Espresso Bar")],
+        [room("reception", "Androne Entrance"), room("office", "Prototype Workshop"), room("cafe", "Cortile Espresso Bar")],
         [...studios, room("meeting", "Critique Gallery", 2)],
         [room("archive", "Research Library"), room("meeting", "Sprint Planning Room"), room("breakroom", "Loggia Lounge")],
       ],
-      spare: (floor, slot) => cycle(STROZZI_SPARE[Math.min(floor, 2)]!)(floor, slot),
+      spare: spareProgram(STROZZI_SPARE),
       storeys: 3,
       eave: UPPER_TOP,
-      axis: u,
-      hall: { width: Math.min(6.4, width * 0.34), through: b.centre },
+      axis: box.u,
+      hall: { width, through },
       finish: L.finish,
       what: "Palazzo Strozzi: High Renaissance courtyard palazzo housing studios around the Cortile",
-      fixtures: palazzoStrozziFixtures,
+      fixtures: (frame) => palazzoStrozziFixtures(frame, court),
     };
   },
 };

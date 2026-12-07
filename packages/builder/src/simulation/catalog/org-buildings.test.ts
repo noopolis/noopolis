@@ -28,7 +28,7 @@ const ORG_CASES: readonly OrgExpectation[] = [
     placeId: "amsterdam-assembly",
     buildingName: "Nationale Opera en Ballet",
     expectedRooms: ["Amstelfoyer", "Raadzaal (Council Chamber)", "Committee Room Amstel", "Press Gallery"],
-    expectedFixtures: ["Amstelfoyer", "Raadzaal (Council Chamber)", "Public Lectern"],
+    expectedFixtures: ["Amstelfoyer", "Public Hearing Circle", "Public Lectern"],
   },
   {
     ref: "organization/clank-and-slop",
@@ -78,7 +78,7 @@ const WORK_TEAM_CASES: readonly OrgExpectation[] = [
     city: "florence",
     placeId: "design-research",
     buildingName: "Palazzo Strozzi",
-    expectedRooms: ["Androne Entrance", "Development Studio", "Critique Gallery"],
+    expectedRooms: ["Androne Entrance", "Design Research Atelier", "Critique Gallery"],
     expectedFixtures: ["Cortile di Palazzo Strozzi", "Piano Nobile Studios"],
   },
   {
@@ -94,7 +94,7 @@ const WORK_TEAM_CASES: readonly OrgExpectation[] = [
     city: "paris",
     placeId: "field-reporting",
     buildingName: "Groupe Le Monde",
-    expectedRooms: ["Parvis Press Lobby", "La Redaction (News Desk)", "Editorial Conference Bridge"],
+    expectedRooms: ["Parvis Press Lobby", "Desk Terrain (Field Reporting)", "Editorial Conference Bridge"],
     expectedFixtures: ["Parvis & Reception", "La Redaction (News Desk)"],
   },
 ];

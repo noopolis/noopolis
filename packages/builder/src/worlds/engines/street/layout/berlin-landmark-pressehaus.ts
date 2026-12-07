@@ -13,9 +13,9 @@ import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
+import { roomFor, spareProgram, type RoomName } from "./landmark-program.ts";
 import { BERLIN_PALETTE as P, PRESSEHAUS_FINISH } from "./skin-berlin-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
-import type { StreetRoom } from "./street-scene.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 const FLOOR_Y = 0.136;
@@ -126,7 +126,7 @@ export function drawPressehaus(m: CitySolids, _map: CityMap, b: MapBuilding): nu
             y: sy + 0.24,
             width: Math.min(1.6, (e.length / litBays) * 0.65),
             height: stepY - 0.34,
-            head: "flat",
+            head: "square",
             glass: illuminated(CURTAIN_GLASS, (k + s) % 2 === 0),
             frame: ALUMINUM_SHADE,
           });
@@ -142,7 +142,7 @@ export function drawPressehaus(m: CitySolids, _map: CityMap, b: MapBuilding): nu
           y: 0.14,
           width: Math.min(2.4, (e.length / doors) * 0.68),
           height: podiumY - 0.45,
-          head: "flat",
+          head: "square",
           glass: illuminated(CURTAIN_GLASS, i % 2 === 0),
           frame: P.steelDark,
           mullions: 1,
@@ -167,62 +167,61 @@ export function drawPressehaus(m: CitySolids, _map: CityMap, b: MapBuilding): nu
   return CROWN_TOP;
 }
 
-// Inside Haus des Berliner Verlags: Pressecafe on floor 0, open-plan Redaktionssaal (Central Newsroom)
-// with horseshoe editor's desk and illuminated wire ticker on floor 1, layout light tables & archive on floor 2.
+// Inside Haus des Berliner Verlags the hall along the slab is the open floor: on the ground floor the Pressecafe's
+// round tables and Willi Neubert's tile frieze, on the first floor the Redaktionssaal, an open newsroom of desk pods
+// either side of the walk with the chief editor's horseshoe desk and the wire screens at its middle, and above it the
+// layout light tables and the archive's cabinets. Furniture is at the building's interior scale (`k` units a metre).
 function pressehausFixtures(frame: PlaceFrame): FloorFixtures[] {
-  const { layout } = frame;
+  const { layout } = frame, k = layout.scale;
   const [z0, z1] = layout.hall;
-  const mid = (z0 + z1) / 2;
+  const mid = (z0 + z1) / 2, half = (z1 - z0) / 2;
   const [x0, x1] = layout.hallRun;
   const cx = (x0 + x1) / 2;
-  const spanX = Math.max(2, x1 - x0);
   const inside = (x: number, z: number): boolean => inFootprint([x, z], frame.rings);
+  // Rows either side of the walk down the middle, and the steps along them.
+  const rows = [mid - half * 0.55, mid + half * 0.55];
+  const along = (step: number, each: (x: number) => void): void => {
+    for (let x = x0 + step * 0.75; x < x1 - step * 0.6; x += step) each(x);
+  };
 
-  // Floor 0: Pressecafe terrazzo tiles, round cafe tables & colorful Willi Neubert lobby mural strip.
+  // Floor 0: the Pressecafe's round tables and stools, and the frieze along its wall.
   const f0 = citySolids();
-  for (let x = x0 + 0.6; x < x1 - 0.6; x += 2.6) {
-    if (inside(x, mid)) {
-      f0.box(x, FLOOR_Y, mid, 0.24, 0.46, 0.24, P.steelDark);
-      f0.oval(x, FLOOR_Y + 0.48, mid, 0.68, 0.68, P.marble, 12);
+  along(2.4 * k * 1.6, (x) => {
+    for (const z of rows) if (inside(x, z)) {
+      f0.box(x, FLOOR_Y, z, 0.12 * k, 0.72 * k, 0.12 * k, P.steelDark);
+      f0.oval(x, FLOOR_Y + 0.72 * k, z, 0.45 * k, 0.45 * k, P.marble, 12);
+      for (const a of [0, Math.PI]) f0.box(x + Math.cos(a) * 0.75 * k, FLOOR_Y, z, 0.38 * k, 0.45 * k, 0.38 * k, P.crimson);
     }
-  }
-  // Miniature Willi Neubert mural band along one lobby wall.
-  for (let i = 0; i < 6; i++) {
-    const mx = cx - 2.5 + i * 1.0;
-    const mz = z0 + 0.14;
-    if (inside(mx, mz)) {
-      f0.box(mx, FLOOR_Y + 0.45, mz, 0.88, 0.72, 0.08, MURAL_TILES[i % MURAL_TILES.length]!);
-    }
-  }
+  });
+  for (let i = 0, x = x0 + 0.4; x < x1 - 0.4; i++, x += 1.1 * k * 2)
+    if (inside(x, z0 + 0.06)) f0.box(x, FLOOR_Y + 0.9 * k, z0 + 0.06, 2.1 * k, 1.3 * k, 0.05, MURAL_TILES[i % MURAL_TILES.length]!);
 
-  // Floor 1: Redaktionssaal (Main Newsroom) - central editor's horseshoe desk, wire ticker & reporter pods.
+  // Floor 1: the Redaktionssaal. Pods of four desks with screens, the horseshoe desk and the wire wall at the middle.
   const f1 = citySolids();
+  along(3.6 * k, (x) => {
+    if (Math.abs(x - cx) < 3.2 * k) return;
+    for (const z of rows) if (inside(x, z)) deskPod(f1, x, z, k);
+  });
   if (inside(cx, mid)) {
-    const deskLen = Math.min(4.2, spanX * 0.28);
-    f1.box(cx, FLOOR_Y, mid, deskLen, 0.48, 1.15, P.oak);
-    f1.box(cx, FLOOR_Y + 0.48, mid, deskLen + 0.1, 0.06, 1.22, P.marble);
-    // Glowing editorial wire ticker screen facing the reporter pods.
-    f1.box(cx, FLOOR_Y + 0.54, mid - 0.36, deskLen * 0.78, 0.44, 0.08, P.steelDark);
-    f1.box(cx, FLOOR_Y + 0.58, mid - 0.31, deskLen * 0.72, 0.32, 0.03, illuminated("#6aa8c8", true));
-  }
-  for (const side of [-1, 1]) {
-    const px = cx + side * Math.min(4.8, spanX * 0.24);
-    if (inside(px, mid)) {
-      f1.box(px, FLOOR_Y, mid, 2.1, 0.46, 1.0, P.steel);
-      f1.box(px, FLOOR_Y + 0.46, mid, 2.16, 0.06, 1.06, "#ebe8df");
-      f1.box(px - 0.55, FLOOR_Y + 0.52, mid, 0.42, 0.28, 0.08, P.steelDark);
-      f1.box(px + 0.55, FLOOR_Y + 0.52, mid, 0.42, 0.28, 0.08, P.steelDark);
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * (0.15 + 0.7 * i / 6), r = 1.5 * k;
+      f1.box(cx + Math.cos(a) * r, FLOOR_Y, mid + Math.sin(a) * r - 0.4 * k, 0.9 * k, 0.74 * k, 0.7 * k, P.oak, Math.PI / 2 - a);
+    }
+    for (let i = -1; i <= 1; i++) {
+      f1.box(cx + i * 1.05 * k, FLOOR_Y + 1.1 * k, z0 + 0.08, 1 * k, 0.6 * k, 0.05, P.steelDark);
+      f1.box(cx + i * 1.05 * k, FLOOR_Y + 1.14 * k, z0 + 0.11, 0.9 * k, 0.5 * k, 0.02, illuminated("#6aa8c8", true));
     }
   }
 
-  // Floor 2: Layout & Typesetting light tables and Pressearchiv metal filing cabinets.
+  // Floor 2: the layout room's light tables down the middle and the archive's cabinets along the walls.
   const f2 = citySolids();
-  for (let x = x0 + 1.8; x < x1 - 1.8; x += 3.2) {
+  along(2.2 * k * 1.4, (x) => {
     if (inside(x, mid)) {
-      f2.box(x, FLOOR_Y, mid, 1.7, 0.5, 0.95, P.steelDark);
-      f2.box(x, FLOOR_Y + 0.5, mid, 1.56, 0.05, 0.82, illuminated("#e9f0f4", true));
+      f2.box(x, FLOOR_Y, mid, 1.6 * k, 0.86 * k, 0.9 * k, P.steelDark);
+      f2.box(x, FLOOR_Y + 0.86 * k, mid, 1.5 * k, 0.04, 0.8 * k, illuminated("#e9f0f4", true));
     }
-  }
+    for (const z of [z0 + 0.25 * k, z1 - 0.25 * k]) if (inside(x, z)) f2.box(x, FLOOR_Y, z, 1.8 * k, 1.9 * k, 0.45 * k, P.steel);
+  });
 
   return [
     { faces: f0.faces, labels: [{ name: "Pressecafe", at: [cx, 0.7, mid] }] },
@@ -231,20 +230,27 @@ function pressehausFixtures(frame: PlaceFrame): FloorFixtures[] {
   ];
 }
 
-const PRESSEHAUS_SPARE: readonly (readonly (readonly [string, string])[])[] = [
-  [["cafe", "Pressecafe"], ["reception", "Press Reception"], ["ops", "Print Staging Bay"], ["office", "Wire Dispatch"]],
-  [["office", "Redaktion (Newsroom)"], ["meeting", "Konferenzraum"], ["office", "Schlussredaktion (Copy Desk)"], ["office", "Reporter Beat Desk"]],
-  [["ops", "Satz & Umbruch (Layout)"], ["archive", "Pressearchiv (Morgue)"], ["meeting", "Fact-Check Desk"], ["breakroom", "Late-Edition Lounge"]],
+// Four desks face to face with their screens and chairs, about (x, z).
+function deskPod(m: CitySolids, x: number, z: number, k: number): void {
+  for (const [dx, dz] of [[-0.75, -0.4], [0.75, -0.4], [-0.75, 0.4], [0.75, 0.4]] as const) {
+    const px = x + dx * k, pz = z + dz * k, out = Math.sign(dz);
+    m.box(px, FLOOR_Y, pz, 1.4 * k, 0.72 * k, 0.75 * k, "#ebe8df");
+    m.box(px, FLOOR_Y + 0.72 * k, pz - out * 0.18 * k, 0.55 * k, 0.36 * k, 0.04 * k, P.steelDark);
+    m.box(px, FLOOR_Y, pz + out * 0.65 * k, 0.5 * k, 0.48 * k, 0.5 * k, P.slate);
+  }
+}
+
+const PRESSEHAUS_SPARE: readonly (readonly RoomName[])[] = [
+  [["office", "Wire Dispatch"], ["ops", "Print Staging Bay"], ["storage", "Paper Store"]],
+  [["office", "Reporter Beat Desk"], ["office", "Schlussredaktion (Copy Desk)"], ["meeting", "Fact-Check Desk"], ["office", "Feuilleton Desk"],
+    ["office", "Sports Desk"]],
+  [["ops", "Satz & Umbruch (Layout)"], ["archive", "Pressearchiv (Morgue)"], ["office", "Photo Desk"], ["meeting", "Night Desk Huddle"]],
 ];
 
-const cycle = (names: readonly (readonly [string, string])[]) => (_floor: number, slot: number): StreetRoom =>
-  room(...names[slot % names.length]!);
 
-const DESK_NAMES = [
-  "Editorial Desk (Redaktion)",
-  "Reporting Pool (Beats)",
-  "Review & Fact-Check Desk",
-  "Layout & Staging Desk",
+const DESK_NAMES: readonly (readonly [RegExp, string])[] = [
+  [/edit|chief|desk/i, "Editorial Desk (Redaktion)"], [/report|beat/i, "Reporting Pool (Beats)"],
+  [/review|fact|check/i, "Review & Fact-Check Desk"], [/layout|compos|design/i, "Layout & Staging Desk"],
 ];
 
 export const PRESSEHAUS: MapLandmark = {
@@ -261,7 +267,7 @@ export const PRESSEHAUS: MapLandmark = {
     const populated = own
       .flat()
       .filter((r) => r.people.length > 0)
-      .map((r, i) => ({ ...r, name: DESK_NAMES[i % DESK_NAMES.length]! }));
+      .map((r, i) => ({ ...r, name: roomFor(r, DESK_NAMES, i) }));
     const mainStaff = populated.length ? populated : [room("office", "Redaktion (Newsroom)", 2)];
     return {
       floors: [
@@ -269,7 +275,7 @@ export const PRESSEHAUS: MapLandmark = {
         [...mainStaff, room("meeting", "Konferenzraum (Editorial Conference)", 2)],
         [room("ops", "Satz & Umbruch (Layout Studio)"), room("archive", "Pressearchiv (Morgue)"), room("breakroom", "Late-Edition Lounge")],
       ],
-      spare: (floor, slot) => cycle(PRESSEHAUS_SPARE[Math.min(floor, 2)]!)(floor, slot),
+      spare: spareProgram(PRESSEHAUS_SPARE),
       storeys: 3,
       eave: metres(14),
       axis: u,

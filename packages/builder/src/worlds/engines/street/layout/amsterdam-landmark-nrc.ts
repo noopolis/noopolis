@@ -12,9 +12,9 @@ import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
+import { spareProgram, type RoomName } from "./landmark-program.ts";
 import { NRC_LOOK as L } from "./skin-amsterdam-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
-import type { StreetRoom } from "./street-scene.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 const FLOOR_Y = 0.136;
@@ -63,7 +63,7 @@ export function drawNrcGebouw(m: CitySolids, _map: CityMap, b: MapBuilding): num
           y: wy,
           width: Math.min(1.85, (e.length / bays) * 0.84),
           height: h,
-          head: "flat",
+          head: "square",
           glass: illuminated(L.glass, (i + f) % 2 === 0),
           frame: L.lead,
           mullions: 1,
@@ -89,7 +89,7 @@ export function drawNrcGebouw(m: CitySolids, _map: CityMap, b: MapBuilding): num
         y: mainEave + 0.22,
         width: Math.min(1.5, (e.length / bays) * 0.68),
         height: atticTop - mainEave - 0.45,
-        head: "flat",
+        head: "square",
         glass: illuminated(L.glass, i % 3 === 0),
         frame: L.lead,
       });
@@ -158,14 +158,12 @@ function nrcFixtures(frame: PlaceFrame): FloorFixtures[] {
   ];
 }
 
-const NRC_SPARE: readonly (readonly (readonly [string, string])[])[] = [
-  [["reception", "Rokin Press Lobby"], ["cafe", "Het Groene Paleis"], ["office", "Dispatch Counter"]],
-  [["office", "Morning Copy Desk"], ["meeting", "Editorial Conference"], ["archive", "Corrections Archive"]],
-  [["archive", "Newsroom Library"], ["breakroom", "Night Desk Lounge"], ["office", "Layout Desk"]],
+const NRC_SPARE: readonly (readonly RoomName[])[] = [
+  [["office", "Dispatch Counter"], ["storage", "Paper Store"]],
+  [["office", "Editorial Desk"], ["archive", "Corrections Archive"], ["office", "Photo Desk"]],
+  [["office", "Layout Desk"], ["meeting", "Night Desk Huddle"]],
 ];
 
-const cycle = (names: readonly (readonly [string, string])[]) => (_floor: number, slot: number): StreetRoom =>
-  room(...names[slot % names.length]!);
 
 export const NRC_GEBOUW: MapLandmark = {
   top: NRC_TOP,
@@ -185,7 +183,7 @@ export const NRC_GEBOUW: MapLandmark = {
         [...(staffRooms.length ? staffRooms : [room("office", "Morning Copy Desk", 2)]), room("meeting", "Editorial Conference")],
         [room("archive", "Newsroom Library"), room("breakroom", "Night Desk Lounge")],
       ],
-      spare: (floor, slot) => cycle(NRC_SPARE[Math.min(floor, 2)]!)(floor, slot),
+      spare: spareProgram(NRC_SPARE),
       storeys: 3,
       eave: metres(16.8),
       axis,

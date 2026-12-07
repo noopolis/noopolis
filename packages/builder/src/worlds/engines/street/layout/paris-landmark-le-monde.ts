@@ -11,9 +11,9 @@ import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
+import { roomFor, spareProgram, type RoomName } from "./landmark-program.ts";
 import { LE_MONDE_LOOK as L } from "./skin-paris-landmarks.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
-import type { StreetRoom } from "./street-scene.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 const FLOOR_Y = 0.136;
@@ -244,16 +244,19 @@ function leMondeFixtures(frame: PlaceFrame): FloorFixtures[] {
   ];
 }
 
-const LE_MONDE_SPARE: readonly (readonly (readonly [string, string])[])[] = [
-  [["reception", "Parvis Press Lobby"], ["ops", "Studio Bulletin (Radio Booth)"], ["cafe", "Newsroom Cafe"], ["storage", "Camera & Gear Room"]],
-  [["office", "La Redaction (News Desk)"], ["office", "Desk Terrain (Field Reporting)"], ["meeting", "Fact-Check Desk"], ["office", "Photo Desk"]],
-  [["meeting", "Editorial Conference Bridge"], ["archive", "Mediatheque (Print Archive)"], ["breakroom", "Terrace Lounge"], ["office", "Special Investigations"]],
+const LE_MONDE_SPARE: readonly (readonly RoomName[])[] = [
+  [["ops", "Studio Bulletin (Radio Booth)"], ["storage", "Camera & Gear Room"], ["meeting", "Visitors' Briefing Room"]],
+  [["office", "Desk Terrain (Field Reporting)"], ["meeting", "Fact-Check Desk"], ["office", "Photo Desk"], ["office", "Web Desk"],
+    ["office", "International Desk"], ["office", "Economy Desk"]],
+  [["office", "Special Investigations"], ["meeting", "Editorial Conference Bridge"], ["archive", "Mediatheque (Print Archive)"],
+    ["office", "Opinion Desk"]],
 ];
 
-const cycle = (names: readonly (readonly [string, string])[]) => (_floor: number, slot: number): StreetRoom =>
-  room(...names[slot % names.length]!);
 
-const NEWSROOM_NAMES = ["La Redaction (News Desk)", "Desk Terrain (Field Reporting)", "Fact-Check & Verification", "Photojournalism Bay"];
+const NEWSROOM_NAMES: readonly (readonly [RegExp, string])[] = [
+  [/news|edit|desk/i, "La Redaction (News Desk)"], [/field|report/i, "Desk Terrain (Field Reporting)"],
+  [/fact|verif/i, "Fact-Check & Verification"], [/photo/i, "Photojournalism Bay"],
+];
 
 export const GROUPE_LE_MONDE: MapLandmark = {
   top: LE_MONDE_TOP,
@@ -265,7 +268,7 @@ export const GROUPE_LE_MONDE: MapLandmark = {
     const populated = own
       .flat()
       .filter((r) => r.people.length > 0)
-      .map((r, i) => ({ ...r, name: NEWSROOM_NAMES[i % NEWSROOM_NAMES.length]! }));
+      .map((r, i) => ({ ...r, name: roomFor(r, NEWSROOM_NAMES, i) }));
     const desks = populated.length
       ? populated
       : [room("office", "La Redaction (News Desk)", 2), room("office", "Desk Terrain (Field Reporting)", 2)];
@@ -275,7 +278,7 @@ export const GROUPE_LE_MONDE: MapLandmark = {
         [...desks, room("meeting", "Fact-Check Desk")],
         [room("meeting", "Editorial Conference Bridge", 2), room("archive", "Mediatheque (Print Archive)"), room("breakroom", "Terrace Lounge")],
       ],
-      spare: (floor, slot) => cycle(LE_MONDE_SPARE[Math.min(floor, 2)]!)(floor, slot),
+      spare: spareProgram(LE_MONDE_SPARE),
       storeys: 3,
       eave: DECK_Y,
       axis: u,
