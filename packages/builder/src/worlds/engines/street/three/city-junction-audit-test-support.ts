@@ -16,6 +16,7 @@ import { cityPalette } from "./city-palettes.ts";
 import { coverLookup, drawGroundWays, drawJunctions, junctionsOf, type Arm } from "./city-ground-ways.ts";
 import { GroundWidths } from "./city-ground-widths.ts";
 import { kerbKinks } from "./city-junction-audit-kerbs-test-support.ts";
+import { tramKinks } from "./city-junction-audit-trams-test-support.ts";
 import { filletArc, insideRing, junctionCores, type JunctionCore, type JunctionCores } from "./city-junction-cores.ts";
 
 export interface JunctionAudit {
@@ -38,6 +39,8 @@ export interface JunctionAudit {
     stopLinesInJunction: number;
     stopLinesOffRoad: number;
     kerbKinks: number;
+    tramKinks: number;
+    tramSwitchKinks: number;
   };
   // A few places of each kind, for looking at.
   readonly examples: Record<string, Point2[]>;
@@ -161,7 +164,7 @@ export function auditCityJunctions(city: string): JunctionAudit {
   const counts = {
     roadGaps: 0, kerbReturnBreaks: 0, kerbFacesAcrossCorner: 0, kerbReturnFaceGaps: 0, markingsInJunction: 0, cycleLanesInJunction: 0,
     crosswalksInJunction: 0, crosswalksOffRoad: 0, crosswalksSkewed: 0, crosswalksMissing: 0, stopLinesInJunction: 0, stopLinesOffRoad: 0,
-    kerbKinks: 0,
+    kerbKinks: 0, tramKinks: 0, tramSwitchKinks: 0,
   };
   const examples: Record<string, Point2[]> = {};
   const note = (kind: keyof typeof counts, at: Point2): void => {
@@ -172,6 +175,9 @@ export function auditCityJunctions(city: string): JunctionAudit {
 
   // Kerbs run smoothly along each street: no joint turns more than 10 degrees.
   for (const p of kerbKinks(faces, cores, 10)) note("kerbKinks", p);
+  const trams = tramKinks(map, 10);
+  for (const p of trams.kinks) note("tramKinks", p);
+  for (const p of trams.switches) note("tramSwitchKinks", p);
 
   const raised = !!palette.raisedSidewalks, kerbW = raised ? KERB_WIDTH * 1.85 : KERB_WIDTH;
   let corners = 0;

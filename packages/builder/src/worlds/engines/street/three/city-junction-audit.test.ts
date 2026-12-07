@@ -16,16 +16,21 @@ type City = "amsterdam" | "berlin" | "paris" | "florence" | "tokyo" | "rome";
 // crosswalksMissing: a mapped crossing with no room between two junctions' mouths is left out, not painted inside one.
 // kerbKinks: kerbs that turn more than 10 degrees from one face to the next: the outer kerb of a street bending at a
 //   junction (only the inner corner gets a return), steep tapers at bridge heads and splits, and short mapped zigzags.
+// tramKinks, tramSwitchKinks: track fans where several switches and crossings stand within a few metres, too close
+//   for each branch's curve, and tracks meeting a bridge's, which stay as mapped.
 const CAPS: Record<City, Partial<Record<Count, number>>> = {
-  amsterdam: { kerbReturnBreaks: 41, kerbFacesAcrossCorner: 10, cycleLanesInJunction: 9, crosswalksInJunction: 2,
-    crosswalksOffRoad: 3, crosswalksSkewed: 5, crosswalksMissing: 67, stopLinesInJunction: 2, kerbKinks: 75 },
+  amsterdam: { kerbReturnBreaks: 40, kerbFacesAcrossCorner: 10, cycleLanesInJunction: 9, crosswalksInJunction: 2,
+    crosswalksOffRoad: 3, crosswalksSkewed: 5, crosswalksMissing: 67, stopLinesInJunction: 2, kerbKinks: 75,
+    tramKinks: 62, tramSwitchKinks: 32 },
   berlin: { roadGaps: 5, kerbReturnBreaks: 18, cycleLanesInJunction: 14, crosswalksInJunction: 1,
-    crosswalksOffRoad: 5, crosswalksSkewed: 9, crosswalksMissing: 43, kerbKinks: 147 },
+    crosswalksOffRoad: 5, crosswalksSkewed: 9, crosswalksMissing: 43, kerbKinks: 147, tramKinks: 13,
+    tramSwitchKinks: 12 },
   paris: { roadGaps: 23, kerbReturnBreaks: 45, kerbFacesAcrossCorner: 4, cycleLanesInJunction: 14,
     crosswalksInJunction: 1, crosswalksOffRoad: 11, crosswalksSkewed: 12, crosswalksMissing: 83, stopLinesOffRoad: 2,
     kerbKinks: 165 },
   florence: { roadGaps: 5, kerbReturnBreaks: 7, kerbFacesAcrossCorner: 1, cycleLanesInJunction: 1,
-    crosswalksOffRoad: 5, crosswalksSkewed: 2, crosswalksMissing: 77, stopLinesOffRoad: 1, kerbKinks: 51 },
+    crosswalksOffRoad: 5, crosswalksSkewed: 2, crosswalksMissing: 77, stopLinesOffRoad: 1, kerbKinks: 51,
+    tramSwitchKinks: 2 },
   tokyo: { roadGaps: 7, kerbReturnBreaks: 171, kerbFacesAcrossCorner: 40, kerbReturnFaceGaps: 2,
     cycleLanesInJunction: 8, crosswalksInJunction: 3, crosswalksOffRoad: 10, crosswalksSkewed: 5,
     crosswalksMissing: 88, stopLinesInJunction: 1, kerbKinks: 54 },
