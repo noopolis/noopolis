@@ -66,7 +66,8 @@ export function skippedBuilding(building: MapBuilding, skip: ReadonlySet<number>
 }
 
 function wallColor(building: MapBuilding, seed: number, city = "amsterdam", size = 0): Rgb {
-  if (cityStreetscape(city)?.buildingDressing) return cityPalette(city).wallColor(building, seed);
+  const pal = cityPalette(city);
+  if (cityStreetscape(city)?.buildingDressing || pal.customWallRoof) return pal.wallColor(building, seed);
   const { use, year } = building;
   if (city === "florence") {
     if (use === "church") return pick(FLORENCE_CHURCH, seed);
@@ -178,23 +179,20 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
     };
   }
   const spire = part && POINTED.has(building.roof) ? spireOf(outer, top, floor, size) : undefined;
-  const streetscape = cityStreetscape(city), dressed = !!streetscape?.buildingDressing;
-  const florence = city === "florence", paris = city === "paris";
+  const streetscape = cityStreetscape(city), dressed = !!streetscape?.buildingDressing, pal = cityPalette(city);
+  const florence = city === "florence", paris = city === "paris", custom = !!pal.customWallRoof;
   const ridged = part ? RIDGED.has(building.roof)
-    : florence
-      ? (building.use === "house" || building.use === "shop" || building.use === "civic") && building.roof !== "flat" && size < 400
-      : paris
-        ? building.use === "house" && building.roof === "gabled" && size < GABLE_AREA
-        : dressed
-          ? zakkyoPitchedRoof(city, building) && size < GABLE_AREA
-          : building.use === "house" && (building.roof === "unknown" || building.roof === "gabled") && size < GABLE_AREA;
-  const gable = ridged && building.rings.length === 1 ? gableOf(outer, top, floor, part, (florence || dressed) && !part) : undefined;
+    : custom || florence ? (building.use === "house" || building.use === "shop" || building.use === "civic") && building.roof !== "flat" && size < (pal.roofPitchAreaLimit ?? 400)
+    : paris ? building.use === "house" && building.roof === "gabled" && size < GABLE_AREA
+    : dressed ? zakkyoPitchedRoof(city, building) && size < GABLE_AREA
+    : building.use === "house" && (building.roof === "unknown" || building.roof === "gabled") && size < GABLE_AREA;
+  const gable = ridged && building.rings.length === 1 ? gableOf(outer, top, floor, part, (florence || dressed || !!pal.lowPitchRoofs) && !part) : undefined;
   return {
     building, floor, top, ...(gable && { gable }), ...(spire && { spire }), wall: wallColor(outline, seed, city, size),
     style: streetscape?.modernFacades ? modernFacadeStyle(city, outline) : facadeStyle(outline),
     seed, area: size, group: part ? outline.index : -1,
     roof: boat ? pick(BOAT_ROOF, seed)
-      : dressed ? cityPalette(city).roofColor(building, seed, !!(gable || spire))
+      : (dressed || custom) ? pal.roofColor(building, seed, !!(gable || spire))
         : florence ? (gable || spire ? pick(FLORENCE_TERRACOTTA, seed >>> 5) : pick(FLORENCE_ROOF_FLAT, seed >>> 5))
           : paris ? (spire || building.use === "church" || building.use === "civic" || (gable && building.roof === "gabled")
             ? pick(PARIS_SLATES, seed >>> 5) : pick(PARIS_ZINC, seed >>> 5))

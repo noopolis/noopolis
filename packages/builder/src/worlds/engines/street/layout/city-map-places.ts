@@ -11,6 +11,7 @@ import { amsterdamBrick } from "./skin-amsterdam.ts";
 import { florenceIntonaco, florenceTerracotta, FLORENCE_PIETRA_FORTE, FLORENCE_PIETRA_SERENA } from "./skin-florence.ts";
 import { parisLimestone } from "./skin-paris.ts";
 import { streetscapePlaceLook } from "./city-streetscape.ts";
+import { cityPlaceLook } from "./city-place-looks.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 const stone = "#d6cbb6", slate = "#3b3f45", door = "#2a3a30";
@@ -24,10 +25,11 @@ function gable(b: MapBuilding, city = "amsterdam"): number | null {
     const { lo, hi } = orientedBox(outer);
     return Math.min(1.15, (hi[1] - lo[1]) * .32);
   }
-  const limit = city === "florence" ? 400 : 140;
+  const placeLook = cityPlaceLook(city);
+  const limit = placeLook?.pitchAreaLimit ?? (city === "florence" ? 400 : 140);
   if (!((b.use === "house" || b.use === "shop") && b.roof !== "flat" && ringArea(outer) < limit && b.top > 2)) return null;
   const { lo, hi } = orientedBox(outer);
-  return city === "florence" ? Math.min(1.35, (hi[1] - lo[1]) * .22) : Math.min(2.2, (hi[1] - lo[1]) * .55);
+  return (placeLook?.lowPitch || city === "florence") ? Math.min(1.35, (hi[1] - lo[1]) * .22) : Math.min(2.2, (hi[1] - lo[1]) * .55);
 }
 
 /** The height of a map building's walls: its top, less the gable a small house wears. */
@@ -48,7 +50,9 @@ export function drawMapBuilding(m: CitySolids, b: MapBuilding, wall: Material, r
   }
   // The eave plate closes the footprint under the roof, which stands on the footprint alone.
   for (const [a, c, d] of earClip(outer)) m.face([[a[0], eave, a[1]], [c[0], eave, c[1]], [d[0], eave, d[1]]], wall);
-  drawRidgeRoof(m, b.rings, ridgeOver(outer, eave, rise), wall, roof, city === "florence" ? FLORENCE_PIETRA_SERENA : stone);
+  const placeLook = cityPlaceLook(city);
+  const trim = placeLook ? placeLook.colors(b, b.index).trim : city === "florence" ? FLORENCE_PIETRA_SERENA : stone;
+  drawRidgeRoof(m, b.rings, ridgeOver(outer, eave, rise), wall, roof, trim);
 }
 
 /** A place's building, or its parts, tagged with the place id, with windows on the storeys at `levels` (its floors)
@@ -56,13 +60,16 @@ export function drawMapBuilding(m: CitySolids, b: MapBuilding, wall: Material, r
 export function drawPlaceBuilding(m: CitySolids, map: CityMap, b: MapBuilding, id: string, levels?: readonly number[], door?: Point2): number {
   const seed = parcelSeed(id), florence = map.city === "florence", paris = map.city === "paris";
   const streetscapeLook = streetscapePlaceLook(map.city, b, seed);
+  const customLook = cityPlaceLook(map.city)?.colors(b, seed);
   const wall = streetscapeLook ? streetscapeLook.wall
+    : customLook ? customLook.wall
     : florence
       ? (b.use === "church" ? "#cfc9b8" : b.use === "civic" ? FLORENCE_PIETRA_FORTE[seed % FLORENCE_PIETRA_FORTE.length]! : florenceIntonaco(seed))
       : paris
         ? (b.use === "church" ? "#dac8b4" : b.use === "civic" ? "#d4c5ab" : parisLimestone(seed))
         : (b.use === "church" ? "#5b3a32" : b.use === "civic" ? "#c9bca3" : amsterdamBrick(seed));
   const roof = streetscapeLook ? streetscapeLook.roof
+    : customLook ? customLook.roof
     : florence ? florenceTerracotta(seed)
       : paris ? (b.use === "church" || b.use === "civic" ? "#4c5259" : "#677280")
         : (b.use === "church" ? "#3f4a4c" : slate);

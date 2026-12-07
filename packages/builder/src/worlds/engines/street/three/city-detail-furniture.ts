@@ -41,7 +41,9 @@ function nearestWay(index: DetailIndex, at: Point2, reach: number, drivable: boo
 
 function lantern(sink: BackdropSink, [x, z]: Point2, city: string): void {
   const solids = citySolids(), base: [number, number, number] = [x, WALK_Y, z];
-  if (city === "florence") florenceLantern(solids, { id: "", base, center: base, emission: base, radius: 0 }, LANTERN_SCALE, 1, 0);
+  const customLamp = cityPalette(city).lamp;
+  if (customLamp) customLamp(solids, base, LANTERN_SCALE);
+  else if (city === "florence") florenceLantern(solids, { id: "", base, center: base, emission: base, radius: 0 }, LANTERN_SCALE, 1, 0);
   else if (city === "paris") parisLantern(solids, { id: "", base, center: base, emission: base, radius: 0 }, LANTERN_SCALE, 1, 0);
   else if (city === "berlin") drawBerlinGasLantern(solids, base, LANTERN_SCALE);
   else if (city === "tokyo") tokyoLampPost(solids, base, 0.72, 1, 0);
@@ -103,11 +105,17 @@ function bikeRack(sink: BackdropSink, [x, z]: Point2, yaw: number, seed: number,
   appendFaces(sink, solids.faces);
 }
 
-// Zebra stripes across the nearest road at a crossing point.
-function zebra(ground: GroundSink, index: DetailIndex, at: Point2, d: DetailPalette): void {
+// Zebra stripes across the nearest road, or raised stone stepping-stones for historical skins.
+function zebra(sink: BackdropSink, ground: GroundSink, index: DetailIndex, at: Point2, d: DetailPalette): void {
   const road = nearestWay(index, at, 2.2, true);
   if (!road) return;
   const profile = wayProfile(index.ways[road.line]!), [dx, dz] = road.along, [cx, cz] = road.foot;
+  if (cityPalette(index.map.city).crossingStyle === "stepping-stones") {
+    for (let v = -profile.half + 0.45; v <= profile.half - 0.35; v += 0.65) {
+      block(sink, cx - dz * v, WAY_Y, cz + dx * v, 0.36, 0.12, 0.24, d.kerb, road.yaw);
+    }
+    return;
+  }
   const paintLook = groundPalette(index.map.city).paint, paint = surfaceOf(paintLook.surface);
   const halfLen = d.style === "tokyo" ? 0.85 : 0.55;
   for (let v = -profile.half + 0.16; v <= profile.half - 0.12; v += 0.4) {
@@ -169,7 +177,7 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
       bollard(sink, item.at[0], item.at[1], city, d);
       return;
     case "crossing":
-      zebra(ground, index, item.at, d);
+      zebra(sink, ground, index, item.at, d);
       return;
     case "signals":
       signals(sink, ground, index, item.at, seed, d);
@@ -213,9 +221,9 @@ function barrier(sink: BackdropSink, index: DetailIndex, n: number, segments: re
 // The stone coping on the bank side of a canal's edge, its wall face down to the water, and bollards where configured.
 function quay(sink: BackdropSink, index: DetailIndex, n: number, segments: readonly number[], d: DetailPalette): void {
   const line: Line = index.quayLines[n]!, water = index.quayWater[n]!, city = index.map.city;
-  const florence = city === "florence", paris = city === "paris", berlin = city === "berlin", tokyo = d.style === "tokyo";
-  const coping = tokyo ? d.coping : florence ? FLORENCE_COPING : paris ? PARIS_COPING : berlin ? BERLIN_COPING : COPING;
-  const quayWall = tokyo ? d.quayWall : florence ? FLORENCE_QUAY_WALL : paris ? PARIS_QUAY_WALL : berlin ? BERLIN_QUAY_WALL : QUAY_WALL;
+  const florence = city === "florence", paris = city === "paris", berlin = city === "berlin", themed = d.style === "tokyo" || d.style === "classical";
+  const coping = themed ? d.coping : florence ? FLORENCE_COPING : paris ? PARIS_COPING : berlin ? BERLIN_COPING : COPING;
+  const quayWall = themed ? d.quayWall : florence ? FLORENCE_QUAY_WALL : paris ? PARIS_QUAY_WALL : berlin ? BERLIN_QUAY_WALL : QUAY_WALL;
   const [left, right] = ribbonEdges(line.points, 0.09, -water * 0.09), edge = water > 0 ? left : right;
   for (const i of segments) {
     stripPiece(sink, left, right, i, 0, 1, COPING_Y, coping);

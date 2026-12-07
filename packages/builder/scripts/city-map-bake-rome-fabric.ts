@@ -7,7 +7,7 @@ import type { CityProjection } from "@noopolis/model";
 import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
 import { CITY_UNIT, type FurnitureKind } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { pointInPolygon, type P } from "./city-map-geometry.ts";
-import { courtyardRings, metres, rectRing, type RawBuilding, type RawCover, type RawWay } from "./rome-map-monuments.ts";
+import { courtyardRings, metres, rectRing, type RawBuilding, type RawCover, type RawWay } from "./city-map-bake-rome-monuments.ts";
 
 interface Zone {
   id: string;

@@ -1,10 +1,13 @@
 // Per-city colour palettes for the real-map backdrop (ground surfaces, buildings, trees, bridge parapets and street
 // furniture). Amsterdam keeps its exact calibrated palette; Tokyo uses colours sampled from Wikimedia Commons
 // reference photographs (docs/cities/tokyo/colours.md).
+import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import { amsterdamElmColor } from "../layout/skin-amsterdam.ts";
+import { ROME_CYPRESS, ROME_PINE, romeRoofHex, romeStreetTorch, romeWallHex } from "../layout/skin-rome.ts";
+import type { Point3 } from "../layout/street-path-types.ts";
 import { rgb, type Rgb } from "./city-backdrop-sink.ts";
-import { AMSTERDAM_GROUND, TOKYO_GROUND, type GroundPalette, type Look } from "./city-ground-layers.ts";
+import { AMSTERDAM_GROUND, ROME_GROUND, TOKYO_GROUND, type GroundPalette, type Look } from "./city-ground-layers.ts";
 import { zakkyoRoofColor, zakkyoWallColor } from "./city-backdrop-zakkyo.ts";
 
 export type GroundLook = Look;
@@ -13,7 +16,7 @@ const palette = (...hexes: string[]): Rgb[] => hexes.map(rgb);
 const pick = (colors: readonly Rgb[], seed: number): Rgb => colors[seed % colors.length]!;
 
 export interface DetailPalette {
-  style: "amsterdam" | "tokyo";
+  style: "amsterdam" | "tokyo" | "classical";
   bollard: Rgb;
   bollardCap: Rgb;
   wood: Rgb;
@@ -42,10 +45,17 @@ export interface CityBackdropPalette {
   parapet: Rgb;
   trunk: Rgb;
   treeColor: (seed: number) => Rgb;
+  cypressColor?: (seed: number) => Rgb;
+  treeStyle?: "broad" | "mediterranean";
   wallColor: (building: MapBuilding, seed: number) => Rgb;
   roofColor: (building: MapBuilding, seed: number, pitched: boolean) => Rgb;
+  customWallRoof?: boolean;
+  lowPitchRoofs?: boolean;
+  roofPitchAreaLimit?: number;
   gableUnknownHouses: boolean;
   signatureRedWindows: boolean;
+  lamp?: (solids: CitySolids, base: Point3, scale: number) => void;
+  crossingStyle?: "zebra" | "stepping-stones";
   detail: DetailPalette;
 }
 
@@ -119,9 +129,41 @@ const TOKYO_PALETTE: CityBackdropPalette = {
   },
 };
 
+const ROME_PINE_RGB = palette(...ROME_PINE);
+const ROME_CYPRESS_RGB = palette(...ROME_CYPRESS);
+
+const ROME_PALETTE: CityBackdropPalette = {
+  ground: ROME_GROUND,
+  parapet: rgb("#d4c7ae"),
+  trunk: rgb("#544332"),
+  treeColor: (seed) => pick(ROME_PINE_RGB, seed),
+  cypressColor: (seed) => pick(ROME_CYPRESS_RGB, seed),
+  treeStyle: "mediterranean",
+  wallColor: (building, seed) => rgb(romeWallHex(building, seed)),
+  roofColor: (building, seed, pitched) => rgb(romeRoofHex(building, seed, pitched)),
+  customWallRoof: true,
+  lowPitchRoofs: true,
+  roofPitchAreaLimit: 360,
+  gableUnknownHouses: true,
+  signatureRedWindows: false,
+  lamp: romeStreetTorch,
+  crossingStyle: "stepping-stones",
+  detail: {
+    style: "classical",
+    bollard: rgb("#cfc1a6"), bollardCap: rgb("#e2d7c2"), wood: rgb("#7c583c"), iron: rgb("#5c4a38"),
+    bin: rgb("#b87050"), binLid: rgb("#9e5c40"), hoop: rgb("#cfc1a6"),
+    signalPole: rgb("#5c4a38"), signalHead: rgb("#42362c"),
+    fence: rgb("#8a7d6c"), railing: rgb("#cfc1a6"), wall: rgb("#bc7050"), wallCap: rgb("#dfd4be"),
+    kerb: rgb("#dfd5c0"), kerbFace: rgb("#c2b59c"), coping: rgb("#d6cab2"), quayWall: rgb("#8e8373"),
+    quayBollards: false,
+    platform: rgb("#d8cdb8"), platformSide: rgb("#c4b8a0"), tactile: rgb("#d4a442"),
+  },
+};
+
 const PALETTES: Readonly<Record<string, CityBackdropPalette>> = {
   amsterdam: AMSTERDAM_PALETTE,
   tokyo: TOKYO_PALETTE,
+  rome: ROME_PALETTE,
 };
 
 /** The backdrop palette for a city id (defaults to Amsterdam so generic tests stay unchanged). */

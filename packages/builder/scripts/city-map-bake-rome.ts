@@ -9,8 +9,8 @@ import {
 } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { signedArea, type P } from "./city-map-geometry.ts";
 import { settle } from "./city-map-settle.ts";
-import { buildFurniture, buildTrees, buildUrbanFabric } from "./rome-map-fabric.ts";
-import { buildCovers, buildMonuments, buildTiber, buildWays } from "./rome-map-monuments.ts";
+import { buildFurniture, buildTrees, buildUrbanFabric } from "./city-map-bake-rome-fabric.ts";
+import { buildCovers, buildMonuments, buildTiber, buildWays } from "./city-map-bake-rome-monuments.ts";
 
 const ATTRIBUTION = "Imperial Rome AD 320: Forma Urbis Romae, Lanciani, Pleiades, DARMC & LTUR";
 
