@@ -173,7 +173,7 @@ export function auditCityJunctions(city: string): JunctionAudit {
     let gap = false;
     for (let x = l + 0.125; x < r && !gap; x += 0.25)
       for (let z = n + 0.125; z < f && !gap; z += 0.25)
-        if (insideRing(core.ring, x, z) && !road.has(x, z) && ringDistance(core.ring, [x, z]) > 0.08) gap = true;
+        if (insideRing(core.road, x, z) && !road.has(x, z) && ringDistance(core.road, [x, z]) > 0.08) gap = true;
     if (gap) note("roadGaps", core.at);
 
     core.corners.forEach((corner, i) => {
@@ -227,7 +227,8 @@ export function auditCityJunctions(city: string): JunctionAudit {
   const stepping = cityPalette(city).crossingStyle === "stepping-stones";
   let crossings = 0, stopLines = 0;
   const check = (item: MapFurniture, kind: "crosswalks" | "stopLines"): void => {
-    const near = detail.nearestRoad(item.at[0], item.at[1], 4);
+    // As far as the drawing looks for its road.
+    const near = detail.nearestRoad(item.at[0], item.at[1], kind === "crosswalks" ? 2.2 : 3);
     if (!near) return;
     const items = emptyItems([0, 0, 0, 0]);
     items.furniture = [item];
