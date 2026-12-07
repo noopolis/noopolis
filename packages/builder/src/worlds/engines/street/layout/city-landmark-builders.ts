@@ -7,6 +7,8 @@ import { tokyoLandmarks } from "./tokyo-landmark-builders.ts";
 import { romeLandmarks } from "./rome-landmark-builders.ts";
 import { athensLandmarks } from "./athens-landmark-builders.ts";
 import { pompeiiLandmarks } from "./pompeii-landmark-builders.ts";
+import { evianLandmarks } from "./evian-landmark-builders.ts";
+import { doralLandmarks } from "./doral-landmark-builders.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 
 export const landmarkBuilders: Readonly<Record<string, MapLandmark>> = {
@@ -18,4 +20,6 @@ export const landmarkBuilders: Readonly<Record<string, MapLandmark>> = {
   ...romeLandmarks,
   ...athensLandmarks,
   ...pompeiiLandmarks,
+  ...evianLandmarks,
+  ...doralLandmarks,
 };
