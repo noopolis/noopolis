@@ -25,12 +25,21 @@ const city = parseCityDefinition(JSON.parse(await readFile(new URL("city.json", 
 const areas = parseCityAreas(JSON.parse(await readFile(new URL("areas.geo.json", folder), "utf8")));
 const raw = new URL(`../../../.local/osm/${id}/`, import.meta.url);
 const target = new URL("map.json", folder);
-const { project: projectLatLon } = cityProjection(city.map.origin);
+const proj = cityProjection(city.map.origin);
+const { project: projectLatLon } = proj;
 
 const elements = new Map<string, Element>();
 for (const file of (await readdir(raw)).filter((name) => name.endsWith(".json")))
-  for (const element of (JSON.parse(await readFile(new URL(file, raw), "utf8")) as { elements: Element[] }).elements)
-    elements.set(element.type + element.id, element);
+  for (const element of (JSON.parse(await readFile(new URL(file, raw), "utf8")) as { elements: Element[] }).elements) {
+    const key = element.type + element.id;
+    const prev = elements.get(key);
+    if (prev && element.type === "relation" && prev.members?.length && element.members?.length) {
+      const prevGeom = prev.members.filter((m) => m.geometry?.length).length;
+      const nextGeom = element.members.filter((m) => m.geometry?.length).length;
+      if (prevGeom > nextGeom) continue;
+    }
+    elements.set(key, element);
+  }
 const all = [...elements.values()];
 
 const project = (g: LatLon): P => projectLatLon(g.lat, g.lon);
@@ -370,6 +379,12 @@ for (const e of all) {
     file.barriers.kind.push(kind);
     encodeRun(run, file.barriers.points);
   }
+}
+
+if (city.terrain) {
+  const { bakeDemTerrain } = await import("./city-map-dem.ts");
+  const [b0, b1, b2, b3] = file.bounds;
+  file.terrain = await bakeDemTerrain(id, proj, [b0!, b1!, b2!, b3!], file.water.rings);
 }
 
 const json = JSON.stringify(file);

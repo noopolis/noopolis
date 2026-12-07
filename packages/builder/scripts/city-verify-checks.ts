@@ -103,12 +103,16 @@ function mapChecks(id: string, city: City, check: Add): void {
   const overlapping = overlaps(map);
   check("Map", "no overlapping buildings (zero overlaps)", overlapping.length === 0, overlapping.slice(0, 3).join("; ") || "0 overlaps");
   const kinds = new Set(map.ways.map((way) => way.kind));
-  const neededWays = historical ? ["main", "street", "footway"] : ["main", "street", "footway", "cycleway"];
-  check("Map", historical ? "roads, footways and squares" : "roads, footways, cycleways and squares",
+  const needsCycleway = !historical && (city.definition.transport.tram || !!city.definition.transport.trains);
+  const neededWays = needsCycleway ? ["main", "street", "footway", "cycleway"] : ["main", "street", "footway"];
+  check("Map", needsCycleway ? "roads, footways, cycleways and squares" : "roads, footways and squares",
     neededWays.every((kind) => kinds.has(kind as never)) && map.cover.some((cover) => cover.kind === "square"), [...kinds].join(", "));
   check("Map", "water and land cover", map.water.length > 0 && map.cover.length > 0 && map.trees.length > 0,
     map.water.length + " water, " + map.cover.length + " cover, " + map.trees.length + " trees");
-  if (!historical) check("Map", "rail and tram tracks and stops", map.rails.length > 0 && map.stops.length > 0, map.rails.length + " rails, " + map.stops.length + " stops");
+  const needsRail = !historical && (city.definition.transport.tram || !!city.definition.transport.trains);
+  if (needsRail) check("Map", "rail and tram tracks and stops", map.rails.length > 0 && map.stops.length > 0, map.rails.length + " rails, " + map.stops.length + " stops");
+  else if (!historical && (city.definition.transport.bus || city.definition.transport.lines?.length))
+    check("Map", "transit stops mapped", map.stops.length > 0, map.stops.length + " stops");
   const outline = map.outline, named = city.areas.filter((area) => area.role === "district" || area.role === "neighbourhood");
   check("Map", "every district named and inside the map", named.length > 0 && named.every((area) => area.name && insideRing(area.at, outline)),
     named.map((area) => area.name).join(", "));
@@ -184,7 +188,7 @@ function landmarks(city: City, map: CityMap, check: Add, human: Human): void {
     check("Landmarks", area + " resolves to its builder and its mapped building", !!landmarkBuilders[builder] && !!near,
       builder + (feature ? " on " + feature.name : ", no area"));
   }
-  if (city.definition.era !== "ancient") {
+  if (city.definition.era !== "ancient" && city.definition.transport.trains) {
     check("Landmarks", "a main station with platforms", map.buildings.some(grandStation) && map.cover.some((cover) => cover.kind === "platform"));
   }
   human("Landmarks", "each landmark outside and inside at real dimensions against freely licensed references");
