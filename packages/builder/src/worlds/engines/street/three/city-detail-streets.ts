@@ -208,6 +208,8 @@ function kerbReturns(sink: BackdropSink, index: DetailIndex, items: TileItems, k
       const y = Math.min(a.profile.y, b.profile.y);
       for (let k = 0; k < FILLET_STEPS; k++) {
         const p = lerp2(arc[k]!, arc[k + 1]!, 0.5);
+        // A return ends where another street's carriageway runs over it.
+        if (index.onCarriageway(p[0], p[1], 0.05) || index.junctionCores.onRoad(p[0], p[1], core)) continue;
         const dh = index.map.hasTerrain ? index.map.groundOffset(p[0], p[1]) + terrainLayerLift(Layer.sidewalk) : 0;
         edgeFace(sink, arc, k, y + dh, topY + dh, kerbFace);
       }

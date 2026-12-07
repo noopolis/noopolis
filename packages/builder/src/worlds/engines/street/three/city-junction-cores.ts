@@ -251,6 +251,18 @@ export class JunctionCores<A extends CoreArm = CoreArm> {
     return this.near(x, x, z, z).some((core) => insideRing(core.ring, x, z));
   }
 
+  /** Whether a point lies on a junction's carriageway, its corners rounded by their kerb returns (`except` aside). */
+  onRoad(x: number, z: number, except?: JunctionCore<A>): boolean {
+    return this.near(x, x, z, z).some((core) => core !== except && (insideRing(core.road, x, z) || core.corners.some((corner, i) => {
+      const fillet = corner?.fillet;
+      if (!fillet || Math.hypot(x - fillet.centre[0], z - fillet.centre[1]) < fillet.r + 0.02) return false;
+      // What the return cuts off the sharp corner is carriageway.
+      const a = core.arms[i]!, b = core.arms[(i + 1) % core.arms.length]!, [ax, az] = a.heading, [bx, bz] = b.heading, [cx, cz] = core.at;
+      return insideRing([[cx + ax * fillet.tanA - az * a.effectiveHalf, cz + az * fillet.tanA + ax * a.effectiveHalf], corner.corner,
+        [cx + bx * fillet.tanB + bz * b.effectiveHalf, cz + bz * fillet.tanB - bx * b.effectiveHalf]], x, z);
+    })));
+  }
+
   /** The stretches of p0-p1, as fractions, that lie outside every core (or, with `returns`, every kerb return's zone). */
   outside(p0: Point2, p1: Point2, returns = false): [number, number][] {
     const near = this.near(Math.min(p0[0], p1[0]), Math.max(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[1], p1[1]));

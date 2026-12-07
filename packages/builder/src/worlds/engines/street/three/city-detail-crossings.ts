@@ -71,7 +71,8 @@ export function crossingFrame(index: DetailIndex, at: Point2, halfLen: number): 
     // The arm's street runs on under the moved crossing, clear of the next junction; the crossing sits square on it.
     const under = index.nearestRoad(at[0], at[1], arm.effectiveHalf), dot = under ? under.along[0] * along[0] + under.along[1] * along[1] : 0;
     if (!under || Math.abs(dot) < 0.97) return null;
-    const moved: CrossingFrame = { centre: under.foot, along: dot > 0 ? under.along : [-under.along[0], -under.along[1]], half: arm.effectiveHalf,
+    const half = Math.min(arm.effectiveHalf, wayProfile(index.ways[under.line]!).half);
+    const moved: CrossingFrame = { centre: under.foot, along: dot > 0 ? under.along : [-under.along[0], -under.along[1]], half,
       paint: profile.paint, oneway: arm.profile.oneway, halfLen: length, arm: { core: touched, index: k } };
     if (!corners(moved).some(([x, z]) => cores.inside(x, z))) return moved;
   }
