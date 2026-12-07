@@ -21,8 +21,9 @@ export const drawsLandmark = (building: MapBuilding, whole: MapBuilding): boolea
 // Each landmark's triangles, built once per map: a tile built again finds them ready.
 const built = new WeakMap<MapBuilding, Float32Array>();
 
-/** Draws a landmark's model into the backdrop sink. */
-export function drawLandmark(sink: BackdropSink, map: CityMap, whole: MapBuilding): void {
+// A landmark's triangles, built the first time anything asks and kept (drawing one runs its whole builder: ten milliseconds
+// for the Berliner Dom's six thousand faces, more in a cold page).
+function landmarkTriangles(map: CityMap, whole: MapBuilding): Float32Array {
   let triangles = built.get(whole);
   if (!triangles) {
     const m = citySolids(), out: number[] = [];
@@ -35,6 +36,28 @@ export function drawLandmark(sink: BackdropSink, map: CityMap, whole: MapBuildin
     }
     built.set(whole, triangles = new Float32Array(out));
   }
+  return triangles;
+}
+
+/** One step of building the models of the map's landmarks before a tile asks for them, so the tile that holds one never
+ *  spends its own turn on it (a cutaway opening a landmark builds that tile in the frame it opens). True when none is left. */
+export function warmLandmarks(map: CityMap): () => boolean {
+  const wholes = map.buildings.filter((b) => b.partOf === undefined && mapLandmark(map, b));
+  let next = 0;
+  return () => {
+    while (next < wholes.length) {
+      const whole = wholes[next++]!;
+      if (built.has(whole)) continue;
+      landmarkTriangles(map, whole);
+      break;
+    }
+    return next >= wholes.length;
+  };
+}
+
+/** Draws a landmark's model into the backdrop sink. */
+export function drawLandmark(sink: BackdropSink, map: CityMap, whole: MapBuilding): void {
+  const triangles = landmarkTriangles(map, whole);
   for (let i = 0; i < triangles.length; i += 18) {
     const corner = (k: number): Point3 => [triangles[i + k]!, triangles[i + k + 1]!, triangles[i + k + 2]!];
     sink.triangle(corner(0), corner(6), corner(12), [triangles[i + 3]!, triangles[i + 4]!, triangles[i + 5]!]);
