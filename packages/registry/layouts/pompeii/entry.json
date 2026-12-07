@@ -1,0 +1,14 @@
+{
+  "kind": "layout",
+  "slug": "pompeii",
+  "name": "Pompeii (AD 79)",
+  "description": "The walled Campanian city of Pompeii as it stood in AD 79: PBMP regiones and insulae, basalt streets with one-way cart circulation, stepping stones, Forum, baths, theatres, Amphitheatre and pre-eruption Vesuvius.",
+  "version": "0.1.0",
+  "order": 26,
+  "tags": [
+    "street",
+    "historical",
+    "map"
+  ],
+  "engine": "street"
+}

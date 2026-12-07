@@ -1,0 +1,414 @@
+{
+  "format": "noopolis.city.v1",
+  "id": "pompeii",
+  "name": "Pompeii (AD 79)",
+  "layout": "pompeii",
+  "skin": "pompeii",
+  "behavior": "pompeii-ad79",
+  "climate": "pompeii",
+  "era": "ancient",
+  "timeZone": "Europe/Rome",
+  "map": {
+    "origin": [
+      40.75095,
+      14.4886
+    ],
+    "fetch": [
+      [
+        40.747,
+        14.4795,
+        40.7555,
+        14.497
+      ]
+    ],
+    "clip": "extent",
+    "maxBytes": 2200000
+  },
+  "arrival": [
+    40.74855,
+    14.48325
+  ],
+  "numbering": [
+    40.74942,
+    14.48476
+  ],
+  "quarters": [
+    [
+      40.7498,
+      14.4852
+    ],
+    [
+      40.7518,
+      14.484
+    ],
+    [
+      40.7487,
+      14.4876
+    ],
+    [
+      40.7501,
+      14.4902
+    ],
+    [
+      40.7511,
+      14.494
+    ],
+    [
+      40.7515,
+      14.4882
+    ]
+  ],
+  "labels": {
+    "aliases": {},
+    "skip": "^(Property|Strada|Fabbricato)\\b"
+  },
+  "anchors": {
+    "forum-pompeii": {
+      "cover": "Forum of Pompeii"
+    },
+    "temple-of-jupiter": {
+      "building": "Temple of Jupiter"
+    },
+    "basilica": {
+      "building": "Basilica of Pompeii"
+    },
+    "temple-of-apollo": {
+      "building": "Temple of Apollo"
+    },
+    "building-of-eumachia": {
+      "building": "Building of Eumachia"
+    },
+    "macellum": {
+      "building": "Macellum"
+    },
+    "curia": {
+      "building": "Curia of Pompeii"
+    },
+    "stabian-baths": {
+      "building": "Stabian Baths"
+    },
+    "forum-baths": {
+      "building": "Forum Baths"
+    },
+    "amphitheatre": {
+      "building": "Amphitheatre of Pompeii"
+    },
+    "palaestra-grande": {
+      "building": "Palaestra Grande"
+    },
+    "large-theatre": {
+      "building": "Large Theatre"
+    },
+    "odeon": {
+      "building": "Odeon"
+    },
+    "quadriporticus": {
+      "building": "Quadriporticus of the Theatres"
+    },
+    "temple-of-isis": {
+      "building": "Temple of Isis"
+    },
+    "house-of-the-faun": {
+      "building": "House of the Faun"
+    },
+    "house-of-the-vettii": {
+      "building": "House of the Vettii"
+    },
+    "house-of-the-menander": {
+      "building": "House of the Menander"
+    },
+    "castellum-aquae": {
+      "building": "Castellum Aquae"
+    },
+    "bakery-modestus": {
+      "building": "Bakery of Modestus"
+    },
+    "fullonica-stephanus": {
+      "building": "Fullonica of Stephanus"
+    },
+    "thermopolium-placidus": {
+      "building": "Thermopolium of Vetutius Placidus"
+    },
+    "caupona-asellina": {
+      "building": "Caupona of Asellina"
+    },
+    "triangular-forum": {
+      "cover": "Triangular Forum"
+    },
+    "foro-boario-vineyard": {
+      "cover": "Foro Boario Vineyard"
+    }
+  },
+  "typologies": [
+    {
+      "id": "peristyle-domus",
+      "program": "atrium-domus",
+      "roof": "hipped",
+      "what": "A Pompeian aristocratic domus with atrium, impluvium, tablinum and peristyle garden",
+      "when": {
+        "minArea": 520,
+        "uses": [
+          "house"
+        ]
+      }
+    },
+    {
+      "id": "atrium-domus",
+      "program": "atrium-domus",
+      "roof": "hipped",
+      "what": "A Pompeian atrium house with fauces, impluvium court, triclinium and cubicula",
+      "when": {
+        "minArea": 150,
+        "uses": [
+          "house"
+        ]
+      }
+    },
+    {
+      "id": "taberna-house",
+      "program": "insula",
+      "roof": "gabled",
+      "what": "A Pompeian shop-house with street taberna counter and upper cenaculum",
+      "when": {
+        "uses": [
+          "house",
+          "shop",
+          "works"
+        ]
+      }
+    }
+  ],
+  "roofs": {
+    "byUse": {
+      "house": "hipped",
+      "shop": "gabled",
+      "works": "gabled",
+      "church": "gabled",
+      "civic": "hipped"
+    },
+    "typologyUses": [
+      "house",
+      "shop"
+    ]
+  },
+  "streetscape": {
+    "buildingDressing": "classical-masonry",
+    "commercialDistricts": [
+      "regio-i",
+      "regio-vii",
+      "regio-ix"
+    ],
+    "backstreetDistricts": [
+      "regio-vi",
+      "regio-viii",
+      "regio-ii"
+    ],
+    "noRoadPaint": true,
+    "wheelRuts": true,
+    "streetFountains": true,
+    "shopCounters": true,
+    "electionNotices": true
+  },
+  "terrain": {
+    "style": {
+      "baseColor": "#96926a",
+      "midColor": "#8b8761",
+      "rockColor": "#766a58",
+      "cliffSlope": 0.34
+    }
+  },
+  "palette": {
+    "ground": {
+      "land": "#96926a",
+      "water": "#4a7d7b",
+      "quayShadow": "#2f5755",
+      "coping": "#cfc5b1",
+      "cover": {
+        "square": "#cfc5b1",
+        "parking": "#9b8d78",
+        "grass": "#5c7742",
+        "garden": "#4d6938",
+        "trees": "#3f5c3a",
+        "flowerbed": "#6b523b",
+        "playground": "#cfb98f",
+        "pitch": "#5c7742",
+        "platform": "#cfc5b1",
+        "pier": "#8a7357",
+        "bridge": "#9b8d78",
+        "construction": "#b5a68c"
+      },
+      "sidewalk": "#b4a894",
+      "kerb": "#cec3ae",
+      "footway": "#aba08a",
+      "parkPath": "#b6a992",
+      "steps": "#cfc5b1",
+      "cycle": "#8c7f6c",
+      "clinker": "#5c5a60",
+      "service": "#666268",
+      "pedestrian": "#c4b9a4",
+      "asphalt": "#58565d",
+      "busway": "#58565d",
+      "deck": "#9b8d78",
+      "tramBed": "#7a7268",
+      "ballast": "#857b6c",
+      "pit": "#594735",
+      "paint": "#363338",
+      "squareSurface": "ashlar",
+      "roadSurface": "basalt"
+    },
+    "parapet": "#9e907a",
+    "trunk": "#4c3a2b",
+    "trees": [
+      "#5c7742",
+      "#4d6938",
+      "#3f5c3a",
+      "#647a46"
+    ],
+    "cypress": [
+      "#2d4430",
+      "#354e36",
+      "#283d2b"
+    ],
+    "treeStyle": "mediterranean",
+    "walls": {
+      "brick": [
+        "#b27358",
+        "#c49d72",
+        "#a84a38",
+        "#b66a4c"
+      ],
+      "plaster": [
+        "#dfd3ba",
+        "#d5c5a6",
+        "#d8b272",
+        "#cca05c",
+        "#c9b898",
+        "#b86e52",
+        "#a84a38"
+      ],
+      "stone": [
+        "#cfc5b1",
+        "#beb39d",
+        "#9e907a",
+        "#8a7d69"
+      ],
+      "marble": [
+        "#e6dfd0",
+        "#d8d0be",
+        "#cfc5b1"
+      ],
+      "ruin": [
+        "#9e907a",
+        "#8a7d69",
+        "#a89b84"
+      ],
+      "trim": "#cfc5b1"
+    },
+    "roofs": {
+      "pitched": [
+        "#a85d3c",
+        "#995338",
+        "#b56b46",
+        "#8c4c34"
+      ],
+      "flat": [
+        "#9e553b",
+        "#924d36",
+        "#a85e42"
+      ],
+      "temple": [
+        "#a85d3c",
+        "#b56b46",
+        "#995338"
+      ],
+      "lowPitch": true,
+      "pitchAreaLimit": 450
+    },
+    "lampStyle": "brazier",
+    "crossingStyle": "stepping-stones",
+    "detail": {
+      "style": "classical",
+      "bollard": "#7d705d",
+      "bollardCap": "#9e907a",
+      "wood": "#8a6242",
+      "iron": "#5c4a36",
+      "bin": "#9e907a",
+      "binLid": "#7d705d",
+      "hoop": "#9e907a",
+      "signalPole": "#7d705d",
+      "signalHead": "#5c4a36",
+      "fence": "#7d6245",
+      "railing": "#9e907a",
+      "wall": "#9e907a",
+      "wallCap": "#cfc5b1",
+      "kerb": "#cec3ae",
+      "kerbFace": "#8f8574",
+      "coping": "#cfc5b1",
+      "quayWall": "#8a7d69",
+      "quayBollards": false,
+      "platform": "#cfc5b1",
+      "platformSide": "#9e907a",
+      "tactile": "#b8ae9c"
+    }
+  },
+  "landmarks": {
+    "temple-of-jupiter": "pompeii/temple-of-jupiter",
+    "basilica": "pompeii/basilica",
+    "temple-of-apollo": "pompeii/temple-of-apollo",
+    "eumachia": "pompeii/eumachia",
+    "macellum": "pompeii/macellum",
+    "curia": "pompeii/curia",
+    "stabian-baths": "pompeii/stabian-baths",
+    "forum-baths": "pompeii/forum-baths",
+    "amphitheatre": "pompeii/amphitheatre",
+    "palaestra-grande": "pompeii/palaestra-grande",
+    "large-theatre": "pompeii/large-theatre",
+    "odeon": "pompeii/odeon",
+    "quadriporticus": "pompeii/quadriporticus",
+    "temple-of-isis": "pompeii/temple-of-isis",
+    "house-of-the-faun": "pompeii/house-of-the-faun",
+    "castellum-aquae": "pompeii/castellum-aquae",
+    "bakery-modestus": "pompeii/bakery-modestus",
+    "fullonica-stephanus": "pompeii/fullonica-stephanus",
+    "thermopolium-placidus": "pompeii/thermopolium-placidus",
+    "porta-marina": "pompeii/city-gate",
+    "porta-ercolano": "pompeii/city-gate",
+    "porta-vesuvio": "pompeii/city-gate",
+    "porta-nola": "pompeii/city-gate",
+    "porta-sarno": "pompeii/city-gate",
+    "porta-nocera": "pompeii/city-gate",
+    "porta-stabia": "pompeii/city-gate"
+  },
+  "transport": {
+    "tram": false,
+    "bus": false
+  },
+  "night": {
+    "windows": [
+      {
+        "streets": [
+          "Via dell'Abbondanza",
+          "Via Stabiana",
+          "Via Nola",
+          "Via della Fortuna",
+          "Via Consolare"
+        ],
+        "uses": [
+          "shop",
+          "house",
+          "works"
+        ]
+      }
+    ],
+    "accent": [
+      244,
+      183,
+      89
+    ],
+    "streetLight": {
+      "avenueSpacing": 14,
+      "alleySpacing": 22,
+      "lampReach": 3
+    }
+  }
+}
