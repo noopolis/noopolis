@@ -7,7 +7,7 @@ import {
   WAY_BRIDGE, WAY_CYCLE_LANE, WAY_ONEWAY, WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT, type WayKind,
 } from "../layout/city-map-format.ts";
 import type { MapWay } from "../layout/city-map-data.ts";
-import { CYCLE_LANE_WIDTH, SIDEWALK_WIDTH, wayHalfWidth } from "../layout/city-map-way-width.ts";
+import { CYCLE_LANE_WIDTH, SIDEWALK_WIDTH, wayHalfWidth, waySidewalkKerbs } from "../layout/city-map-way-width.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
@@ -53,9 +53,7 @@ export function wayProfile(way: MapWay): WayProfile {
   const cycle = drivable && flags & WAY_CYCLE_LANE ? CYCLE_LANE_WIDTH : 0;
   const half = wayHalfWidth(way), width = half * 2;
   const sides = flags & (WAY_SIDEWALK_LEFT | WAY_SIDEWALK_RIGHT), base = bridge ? BRIDGE_Y : WAY_Y;
-  const kerbs: readonly [boolean, boolean] = !drivable || bridge ? [false, false]
-    : sides ? [!!(flags & WAY_SIDEWALK_LEFT), !!(flags & WAY_SIDEWALK_RIGHT)]
-    : kind === "main" || kind === "street" ? [true, true] : [false, false];
+  const kerbs = waySidewalkKerbs(way);
   return { half, y: base + SURFACE + SURFACE_STEP * LIFT[kind], paint: base + PAINT_Y, kerbs, mapped: !!sides,
     cycle: width > 2 * cycle + 0.8 ? cycle : 0, lanes, oneway, drivable };
 }

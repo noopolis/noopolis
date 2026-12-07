@@ -2,7 +2,7 @@
 // and map-aware transit stop clearance placement so layout and rendering stay in exact agreement.
 import { CITY_UNIT } from "@noopolis/model";
 import type { MapWay } from "./city-map-data.ts";
-import { WAY_BRIDGE, WAY_CYCLE_LANE, WAY_ONEWAY, type WayKind } from "./city-map-format.ts";
+import { WAY_BRIDGE, WAY_CYCLE_LANE, WAY_ONEWAY, WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT, type WayKind } from "./city-map-format.ts";
 
 /** Road kinds that carry motor traffic (buses, cars, service vehicles). */
 export const DRIVABLE_WAYS: ReadonlySet<string> = new Set(["main", "street", "service", "busway"]);
@@ -37,4 +37,13 @@ export function wayHalfWidth(way: MapWay): number {
   width = Math.max(0.6, Math.min(7, width));
   if (bridge) width = Math.min(width, DECK_WIDTHS[kind] - 0.3);
   return width / 2;
+}
+
+/** Whether a mapped way draws sidewalks on its left (`side = +1`) and right (`side = -1`) edges. */
+export function waySidewalkKerbs(way: MapWay): readonly [boolean, boolean] {
+  const { kind, flags } = way;
+  if (!DRIVABLE_WAYS.has(kind) || (flags & WAY_BRIDGE)) return [false, false];
+  const sides = flags & (WAY_SIDEWALK_LEFT | WAY_SIDEWALK_RIGHT);
+  if (sides) return [!!(flags & WAY_SIDEWALK_LEFT), !!(flags & WAY_SIDEWALK_RIGHT)];
+  return kind === "main" || kind === "street" ? [true, true] : [false, false];
 }

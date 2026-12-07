@@ -2,12 +2,13 @@
 // every door and stop. Walkers keep only the ways that join two of those (the network the simulation carries);
 // the full map is drawn by the view either way.
 import { StreetGraph, type StreetNode } from "../../../shared/layout/street-paths-graph.ts";
-import type { MapWay } from "./city-map-data.ts";
+import type { CityMap, MapWay } from "./city-map-data.ts";
 import { WAY_BRIDGE, WAY_ONEWAY, WAY_PASSAGE, WAY_TUNNEL } from "./city-map-format.ts";
 import { RAIL_Y, ROAD_Y, WALK_Y } from "./city-map-levels.ts";
 import { bridgeOffset, subdivideLine } from "./city-map-terrain.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
 import { keepCircuit, keepJoiningEdges, prunedGraph } from "./city-map-prune.ts";
+import { buildSidewalkNetwork, type KeptWalkRun, type PinTarget } from "./city-map-sidewalks.ts";
 import { streetNetwork } from "./street-network.ts";
 import type { Point2, Point3, RoadSection, StreetNetwork, StreetPort, StreetStop } from "./street-path-types.ts";
 
@@ -106,16 +107,18 @@ export interface MapNetworkInput {
   walkPins: [way: number, segment: number, t: number, at: Point2][];
   roadPins: [way: number, segment: number, t: number, at: Point2][];
   track?: StreetGraph;
+  map?: CityMap;
   // Optional terrain ground offset lookup (units above flat datum); omitted on flat maps.
   elevAt?: (x: number, z: number) => number;
 }
 
-export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, roadPins, track, elevAt }: MapNetworkInput): StreetNetwork {
+export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, roadPins, track, map, elevAt }: MapNetworkInput): StreetNetwork {
   const walkAt = new Pins(), roadAt = new Pins();
   for (const [w, s, t, p] of walkPins) walkAt.add(w, s, t, p);
   for (const [w, s, t, p] of roadPins) roadAt.add(w, s, t, p);
   const terrain = !!elevAt;
   const walkY = (p: Point2): number => WALK_Y + (elevAt ? elevAt(p[0], p[1]) + 0.06 : 0);
+  const walkPointAt = (p: Point2): Point3 => at(p, walkY(p));
   const roadY = (p: Point2): number => ROAD_Y + (elevAt ? elevAt(p[0], p[1]) + 0.08 : 0);
   const wayLift = (way: MapWay, points: readonly Point2[], idx: number, baseY: number): number => {
     const p = points[idx]!;
@@ -142,20 +145,15 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
   }), at(gate.curb, walkY(gate.curb))];
   const kept = keepJoiningEdges(full, terminals);
 
-  // Walk sections: each run of kept edges along one way.
-  const walk = new StreetGraph(false, ["walk"]), walkways: RoadSection[] = [];
+  // Walk sections: each run of kept edges along one way, projected onto drawn sidewalks.
+  const keptRuns: KeptWalkRun[] = [];
   ways.forEach((way, w) => {
     if (!walkKinds.has(way.kind) || way.flags & WAY_TUNNEL) return;
     const pinned = walkAt.points(w, way.points);
     const points = terrain ? subdivideLine(pinned, 10) : pinned, surface = walkSurface(way);
-    let run: Point3[] = [];
+    let run: Point2[] = [];
     const close = (): void => {
-      if (run.length > 1) {
-        const section = "walk/" + surface + "/" + key([run[0]![0], run[0]![2]]) + "/" + key([run.at(-1)![0], run.at(-1)![2]]);
-        for (let i = 1; i < run.length; i++) walk.link(run[i - 1]!, run[i]!, surface, section);
-        walkways.push({ id: section, label: (way.name ? way.name + " · " : "") + surfaceLabel[surface], kind: "walkway", surface,
-          points: run, halfWidth: surface === "sidewalk" || surface === "pavement" ? .46 : .38 });
-      }
+      if (run.length > 1) keptRuns.push({ way, wayIndex: w, surface, points: run });
       run = [];
     };
     for (let i = 1; i < points.length; i++) {
@@ -169,11 +167,41 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
     }
     close();
   });
+
+  const pinTargets: PinTarget[] = [
+    ...doors.map((door): PinTarget => ({ curb: door.curb, toward: [door.door[0], door.door[2]] })),
+    ...stops.map((stop): PinTarget => ({ curb: stop.curb ?? stop.walk, toward: stop.walk })),
+    { curb: gate.curb, toward: [gate.door[0], gate.door[2]] },
+  ];
+  const sidewalk = buildSidewalkNetwork(keptRuns, ways, pinTargets, map);
+
+  const walk = new StreetGraph(false, ["walk"]), walkways: RoadSection[] = [];
+  for (const corridor of sidewalk.corridors) {
+    const { way, surface, points, halfWidth } = corridor;
+    if (points.length < 2) continue;
+    const section = "walk/" + surface + "/" + key(points[0]!) + "/" + key(points.at(-1)!);
+    const path = points.map(walkPointAt);
+    for (let i = 1; i < path.length; i++) walk.link(path[i - 1]!, path[i]!, surface, section);
+    walkways.push({
+      id: section,
+      label: (way.name ? way.name + " · " : "") + surfaceLabel[surface],
+      kind: "walkway",
+      surface,
+      points: path,
+      halfWidth,
+    });
+  }
+  for (const [a, b] of sidewalk.crossings) {
+    const section = "walk/crossing/" + key(a) + "/" + key(b);
+    walk.link(walkPointAt(a), walkPointAt(b), "crossing", section);
+    walkways.push({ id: section, label: "Crossing", kind: "walkway", surface: "crossing", points: [walkPointAt(a), walkPointAt(b)], halfWidth: 0.7 });
+  }
+
   const ports = new Map<string, StreetPort>();
+  const gateCurb = walkPointAt(sidewalk.resolvePin(gate.curb, [gate.door[0], gate.door[2]]));
   for (const door of [...doors, gate]) {
-    const curb = at(door.curb, walkY(door.curb));
-    const mid2: Point2 = [(curb[0] + door.door[0]) / 2, (curb[2] + door.door[2]) / 2];
-    const approach: Point3 = [mid2[0], (curb[1] + door.door[1]) / 2, mid2[1]];
+    const curb = door === gate ? gateCurb : walkPointAt(sidewalk.resolvePin(door.curb, [door.door[0], door.door[2]]));
+    const approach: Point3 = [(curb[0] + door.door[0]) / 2, (curb[1] + door.door[1]) / 2, (curb[2] + door.door[2]) / 2];
     if (door !== gate) {
       walk.link(curb, approach, "entrance", "walk/entrance/" + door.id);
       walk.link(approach, door.door, "doorway", "walk/doorway/" + door.id);
@@ -242,9 +270,9 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
 
   const stopRows: Record<"bus" | "rail" | "boat", StreetStop[]> = { bus: [], rail: [], boat: [] };
   for (const stop of stops) {
-    const walkPoint = at(stop.walk, walkY(stop.walk)), ride = rideOf(stop);
+    const walkPoint = walkPointAt(stop.curb ? stop.walk : sidewalk.resolvePin(stop.walk, stop.walk)), ride = rideOf(stop);
     if (stop.curb) {
-      const curbPoint = at(stop.curb, walkY(stop.curb));
+      const curbPoint = walkPointAt(sidewalk.resolvePin(stop.curb, stop.walk));
       if (Math.hypot(walkPoint[0] - curbPoint[0], walkPoint[2] - curbPoint[2]) > 0.02) {
         walk.link(curbPoint, walkPoint, "sidewalk", "walk/sidewalk/" + stop.id);
       }
@@ -253,7 +281,7 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
     stopRows[stop.mode].push({ id: stop.id, walk: walkPoint, ride });
   }
   const network = streetNetwork({ walk, road: drives, roads: roads.filter((section) => admitted.has(section.id)), ports, stops: stopRows,
-    gate: at(gate.curb, walkY(gate.curb)), ...(track && { track }) });
+    gate: gateCurb, ...(track && { track }) });
   network.bike = cycles;
   // No parking bays: the compiled world cannot spell out every bicycle's course on real streets under 1 MB, so
   // vehicles travel between doors without a parked body.
