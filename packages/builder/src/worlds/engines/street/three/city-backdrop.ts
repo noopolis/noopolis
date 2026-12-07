@@ -23,6 +23,7 @@ import { terrainGroundFloats } from "../../../shared/three/ground-shader.ts";
 import type { TileData, TileSpan, TileSource } from "../../../shared/three/map-tiles.ts";
 import { drawBuildings, type BuildingOptions } from "./city-backdrop-buildings.ts";
 import { drawClassicalNearDetails } from "./city-backdrop-ancient.ts";
+import { warmLandmarks } from "./city-backdrop-landmarks.ts";
 import { drawBlocks } from "./city-backdrop-blocks.ts";
 import { backdropGhosts, ghostLines } from "./city-backdrop-ghosts.ts";
 import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts";
@@ -67,6 +68,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     left: index.left, near: index.near, width: index.width, depth: index.depth,
     ...(map.hasTerrain && { groundFloats: terrainGroundFloats }),
     prepare: () => index.prepare(),
+    idle: warmLandmarks(map),
     levels: [
       {
         size: GROUND_TILE, from: 0, floor: GROUND_Y, ceiling: groundCeiling,

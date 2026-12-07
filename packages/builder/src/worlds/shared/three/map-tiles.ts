@@ -69,6 +69,9 @@ export interface TileSource {
   // One step of the work every tile needs (indexing the map), true once there is none left. Steps run in the
   // frame's time slice before any tile is built.
   prepare?(): boolean;
+  // One step of work a later tile would otherwise do inside its own build, true once there is none left. Steps run in the
+  // frames that have no tile to build.
+  idle?(): boolean;
 }
 
 // One built tile. Its arrays go to the renderer once (`take`); it keeps their sizes and the building spans.
@@ -168,6 +171,7 @@ export class MapTiles {
   // Levels another stands in for are never dropped: they are what the map falls back on.
   private readonly pinned: Set<number>;
   private ready: boolean;
+  private warmed = false;
   private frameNumber = 0;
   private total = 0;
   private waiting = 0;
@@ -260,6 +264,13 @@ export class MapTiles {
       this.resident.set(key, { tile, used: frame });
       this.total += tile.vertices;
       full = this.evict(frame, released);
+    }
+    // With every tile in view built, the source takes a step of what its tiles will want next.
+    if (!made && !this.waiting && this.source.idle && !this.warmed) {
+      const began = this.now();
+      this.warmed = this.source.idle.call(this.source);
+      this.worst = Math.max(this.worst, this.now() - began);
+      if (!this.warmed) this.waiting++;
     }
     // Tiles built this frame draw from the next, when the tiles they stand with are known.
     this.waiting += made;
