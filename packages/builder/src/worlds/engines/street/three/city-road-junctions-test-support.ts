@@ -160,6 +160,9 @@ function collectDrivableNodes(map: CityMap): AuditNode[] {
   return out;
 }
 
+// (Exact in the sink's 32-bit floats, and no palette's colour.)
+const OFF_ROAD = [0.125, 0.375, 0.625] as const;
+
 // Renders only a single node's own ways and junction into a tiny sink to eliminate parallel-road false positives.
 function localNodeContains(
   node: AuditNode,
@@ -175,12 +178,16 @@ function localNodeContains(
   const sink = new GroundSink(LAYERS, 256);
   const ways = [...node.ways];
   drawGroundWays(sink, detail, ways, coverAt, palette, map);
-  if (junction) drawJunctions(sink, detail, [junction], palette, map);
+  // A street traffic does not drive (a pedestrian street) keeps its own ground in the junction: marked, so it is not
+  // taken for road.
+  if (junction) drawJunctions(sink, detail, [{ at: junction.at, arms: junction.arms.map((arm) =>
+    arm.profile.drivable ? arm : { ...arm, look: { ...arm.look, color: OFF_ROAD } }) }], palette, map);
   const { ground, layers } = sink.result();
   const s0 = excludeBridgeDeck ? layers[Layer.main]! : layers[Layer.minor]!;
   const s1 = layers[Layer.lane + 1]!;
   for (let v = s0; v + 2 < s1; v += 3) {
     const o0 = v * groundFloats, o1 = (v + 1) * groundFloats, o2 = (v + 2) * groundFloats;
+    if (ground[o0 + 3] === OFF_ROAD[0] && ground[o0 + 4] === OFF_ROAD[1] && ground[o0 + 5] === OFF_ROAD[2]) continue;
     if (inTri(x, z, ground[o0]!, ground[o0 + 2]!, ground[o1]!, ground[o1 + 2]!, ground[o2]!, ground[o2 + 2]!)) return true;
   }
   return false;
