@@ -1,6 +1,7 @@
 // The fictional grid neighborhood the "European summit neighborhood" preset held before it became the real
 // Évian-les-Bains, frozen as it composed on 7 December 2026: a lakeside district with a hospital, an airport, a
-// summit venue holding the G7 delegations, and three households. Tests use it as a small mixed grid world.
+// summit venue holding the G7 delegations, and three households. Tests use it as a small mixed grid world. The venue
+// chooses the summit layout itself: a skin is looks only and no longer brings its namesake layout along.
 import type { Society } from "@noopolis/model";
 
 const world: Society = {
@@ -10,7 +11,7 @@ const world: Society = {
   description: "A fictional European neighborhood hosts a G7 meeting. Its residents share households and workplaces.",
   teams: [
     {"id": "lakeside", "name": "Lakeside neighborhood", "sceneRenderer": "city", "parentId": null, "color": "green", "description": "", "mode": "swarm", "leadId": null, "dynamics": "", "groupType": "Circle", "mapSymbol": "district"},
-    {"id": "summit-venue", "name": "G7 summit venue", "sceneRenderer": "summit", "parentId": "lakeside", "color": "gold", "description": "", "mode": "swarm", "leadId": null, "dynamics": "", "groupType": "Organization", "mapSymbol": "office", "buildingUse": "summit"},
+    {"id": "summit-venue", "name": "G7 summit venue", "sceneRenderer": "summit", "worldLayout": "summit", "parentId": "lakeside", "color": "gold", "description": "", "mode": "swarm", "leadId": null, "dynamics": "", "groupType": "Organization", "mapSymbol": "office", "buildingUse": "summit"},
     {"id": "hospital", "name": "Lakeside Hospital", "sceneRenderer": "building", "parentId": "lakeside", "color": "green", "description": "", "mode": "swarm", "leadId": null, "dynamics": "", "groupType": "Organization", "mapSymbol": "office", "buildingUse": "hospital"},
     {"id": "airport", "name": "Regional Airport", "sceneRenderer": "building", "parentId": "lakeside", "color": "blue", "description": "", "mode": "swarm", "leadId": null, "dynamics": "", "groupType": "Organization", "mapSymbol": "office", "buildingUse": "airport"},
     {"id": "clinical-team", "name": "Clinical team", "parentId": "hospital", "color": "green", "description": "", "mode": "swarm", "leadId": null, "dynamics": "", "groupType": "Team"},
