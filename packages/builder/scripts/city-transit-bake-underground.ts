@@ -1,6 +1,6 @@
 // Generic OpenStreetMap underground rapid-transit station baker.
 // Measures real platform geometry, entrance coordinates and excavation bounds from OSM ways/nodes
-// and baked transit lines so any city with a metro (Berlin, Paris, Tokyo, ...) can declare stations as data.
+// and baked transit lines so any city with a metro can declare stations as data.
 import {
   CITY_UNIT, MAP_QUANTUM, decodeRuns,
   type BakedStationEntrance, type BakedStationLevel, type BakedStationPlatform,

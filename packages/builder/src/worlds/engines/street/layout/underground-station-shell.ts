@@ -8,22 +8,23 @@ import { GROUND_Y } from "./city-map-levels.ts";
 import type { DecodedStationEntrance, DecodedUndergroundStation } from "./city-transit-format.ts";
 
 // Earth cross-section strata and concrete palette in the Noopolis architectural look.
-const SOIL_TOP = "#4f4438";
-const SOIL_MID = "#42372d";
-const SOIL_DEEP = "#342b23";
-const SOIL_BASE = "#28211b";
-const SLAB_CONCRETE = "#6f7378";
-const SLAB_DARK = "#505459";
-const PIPE_IRON = "#3e464d";
-const PIPE_CONDUIT = "#9c6230";
-const PIPE_WATER = "#9c4836";
-const VENT_RECESS = "#4c3b29";
-const VENT_RING = "#363b40";
-const VENT_BLADE = "#585f66";
-const RAIL_SAFETY = "#c9a43c";
-const STAIR_STEP = "#707479";
-const STAIR_WELL = "#22262b";
-const RAILING = "#343b40";
+const SOIL_TOP = "#7a6650";
+const SOIL_MID = "#6b5440";
+const SOIL_DEEP = "#564538";
+const SOIL_BASE = "#3f3630";
+const SLAB_CONCRETE = "#9da1a6";
+const SLAB_DARK = "#70757c";
+const PIPE_IRON = "#6b747d";
+const PIPE_CONDUIT = "#c8823c";
+const PIPE_WATER = "#4886b0";
+const PIPE_VALVE = "#c84638";
+const VENT_RECESS = "#5d4c3b";
+const VENT_RING = "#484f56";
+const VENT_BLADE = "#8a939c";
+const RAIL_SAFETY = "#ddb640";
+const STAIR_STEP = "#868b91";
+const STAIR_WELL = "#2c3138";
+const RAILING = "#3c434a";
 const SIGN_FACE = "#eef4fa";
 
 const metres = (m: number): number => m / CITY_UNIT;
@@ -107,16 +108,16 @@ function drawEarthUtilities(
   const ux = Math.cos(wallYaw), uz = Math.sin(wallYaw);
   const at = (along: number, inset: number): [number, number] => [wx + ux * along + inwardX * inset, wz + uz * along + inwardZ * inset];
 
-  // Utility pipe ducts running horizontally just below the street slab (water mains & power cables).
+  // Utility pipe ducts running horizontally just below the street slab (water mains, power conduits & sewer pipes).
   const pipeY = GROUND_Y - metres(1.3);
-  for (let p = 0; p < 3; p++) {
-    const [px, pz] = at(-wallLen * 0.24 + p * 1.4, 0.28);
-    m.box(px, pipeY - 0.18, pz, 0.42, 0.42, 0.42, PIPE_IRON, wallYaw);
+  const [px0, pz0] = at(-wallLen * 0.22, 0.26);
+  m.box(px0, pipeY - 0.14, pz0, wallLen * 0.34, 0.28, 0.28, PIPE_WATER, wallYaw);
+  m.box(px0, pipeY - 0.52, pz0, wallLen * 0.34, 0.22, 0.24, PIPE_CONDUIT, wallYaw);
+  m.box(px0, pipeY - 0.84, pz0, wallLen * 0.34, 0.20, 0.24, PIPE_IRON, wallYaw);
+  for (let p = 0; p < 4; p++) {
+    const [jx, jz] = at(-wallLen * 0.36 + p * (wallLen * 0.09), 0.30);
+    m.box(jx, pipeY - 0.16, jz, 0.16, 0.34, 0.34, SLAB_CONCRETE, wallYaw);
   }
-  const cableY = GROUND_Y - metres(2.5);
-  const [cx, cz] = at(-wallLen * 0.22, 0.22);
-  m.box(cx, cableY, cz, wallLen * 0.28, 0.14, 0.18, PIPE_CONDUIT, wallYaw);
-  m.box(cx, cableY - 0.20, cz, wallLen * 0.28, 0.10, 0.18, PIPE_IRON, wallYaw);
 
   // Recessed ventilation & mechanical plant room below the mezzanine on the earth face.
   const chamberW = Math.min(8.5, wallLen * 0.24);
@@ -142,7 +143,7 @@ function drawEarthUtilities(
   for (const pipeOff of [-chamberW * 0.36, -chamberW * 0.22]) {
     const [px, pz] = at(-wallLen * 0.24 + pipeOff, 0.30);
     m.box(px, chamberY + 0.12, pz, 0.18, chamberH - 0.16, 0.18, PIPE_WATER, wallYaw);
-    m.box(px + inwardX * 0.12, chamberY + chamberH * 0.46, pz + inwardZ * 0.12, 0.30, 0.30, 0.08, "#b53c30", wallYaw);
+    m.box(px + inwardX * 0.12, chamberY + chamberH * 0.46, pz + inwardZ * 0.12, 0.30, 0.30, 0.08, PIPE_VALVE, wallYaw);
   }
   const [gx, gz] = at(-wallLen * 0.24, 0.40);
   m.box(gx, chamberY + 0.56, gz, chamberW * 0.92, 0.06, 0.06, RAIL_SAFETY, wallYaw);

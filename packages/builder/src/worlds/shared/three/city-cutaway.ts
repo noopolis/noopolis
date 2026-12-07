@@ -61,45 +61,16 @@ interface Section {
   inside: FullWorldFloor;
 }
 
-// Builds the 3D stencil cavity and far-side intact-street cap for an underground cutaway.
-function undergroundGroundCut(frame: PlaceFrame, toward: Point2 | null): { cavity: CityMesh; cap: CityMesh } {
+// Builds the 2D ground-plane stencil opening for an underground cutaway so backdropGround skips the exact
+// excavation rim without leaking stencil masks under adjacent buildings.
+function undergroundGroundCut(frame: PlaceFrame): { cavity: CityMesh; cap: CityMesh } {
   const spec = frame.underground!;
   const ring = frame.rings[0] ?? [];
   const cavity = cityMesh(), cap = cityMesh();
   if (ring.length < 3) return { cavity, cap };
   const topY = spec.surfaceY + 0.08;
-  const botY = spec.surfaceY - spec.depth - 0.25;
-  const world = (p: Point2, y: number): Point3 => toWorld(frame, fromOrigin(frame, p, y));
-  const topPts = ring.map((p) => world(p, topY));
-  const botPts = ring.map((p) => world(p, botY));
+  const topPts = ring.map((p) => toWorld(frame, fromOrigin(frame, p, topY)));
   cavity.face(topPts, "#000000");
-  cavity.face([...botPts].reverse(), "#000000");
-  for (let i = 0; i < ring.length; i++) {
-    const j = (i + 1) % ring.length;
-    cavity.face([botPts[i]!, botPts[j]!, topPts[j]!, topPts[i]!], "#000000");
-  }
-  // Keep a narrow intact street overhang along the far edge (away from the camera) in 3/4 views.
-  if (toward) {
-    const [tx, tz] = toward;
-    const dots = topPts.map((p) => (p[0] ?? 0) * tx + (p[2] ?? 0) * tz);
-    const minD = Math.min(...dots), maxD = Math.max(...dots);
-    const cutD = minD + (maxD - minD) * 0.16;
-    const clipped: Point3[] = [];
-    for (let i = 0; i < topPts.length; i++) {
-      const a = topPts[i]!, b = topPts[(i + 1) % topPts.length]!;
-      const da = dots[i]!, db = dots[(i + 1) % topPts.length]!;
-      if (da <= cutD) clipped.push(a);
-      if ((da < cutD && db > cutD) || (da > cutD && db < cutD)) {
-        const t = (cutD - da) / (db - da);
-        clipped.push([
-          (a[0] ?? 0) + ((b[0] ?? 0) - (a[0] ?? 0)) * t,
-          topY,
-          (a[2] ?? 0) + ((b[2] ?? 0) - (a[2] ?? 0)) * t,
-        ]);
-      }
-    }
-    if (clipped.length >= 3) cap.face(clipped, "#000000");
-  }
   return { cavity, cap };
 }
 
@@ -179,7 +150,10 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
     halfD = shell.depth / 2,
     sill = base + 0.12 * floor.sy;
   const underground = frame?.underground;
-  const walls = frame ? footprintWalls(frame, sill, underground ? underground.surfaceY : Math.min(ceiling, base + WALL_CAP), floor.partitions, toward)
+  const walls = frame
+    ? underground
+      ? { perimeter: (frame.rings[0] ?? []).map((p) => toWorld(frame, fromOrigin(frame, p, underground.surfaceY + 0.04))), contours: [] }
+      : footprintWalls(frame, sill, Math.min(ceiling, base + WALL_CAP), floor.partitions, toward)
     : floorWalls(x, z, shell.width, shell.depth, sill, ceiling, floor.partitions, frontX, frontZ);
   for (const face of owner.faces) {
     if (frame && underground) {
@@ -244,7 +218,7 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
   }
   for (const f of floor.faces) open.surface(f.points, f.paint, f.owner, f.figure);
   open.robotBodies.push(...floor.robotBodies);
-  const groundCut = frame?.underground ? undergroundGroundCut(frame, toward) : undefined;
+  const groundCut = frame?.underground ? undergroundGroundCut(frame) : undefined;
   return {
     mesh: open,
     front,

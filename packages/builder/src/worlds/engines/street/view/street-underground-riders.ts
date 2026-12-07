@@ -107,11 +107,14 @@ export function undergroundStationRiders(
 
   // 2. Mezzanine / ticket hall riders walking between entrance stairs, ticket machines and platform escalators.
   if (mezzanineAgents.length || activeFactor > 0) {
-    const mezCount = Math.max(mezzanineAgents.length, activeFactor > 0 ? 5 + activeFactor * 2 : 0);
+    const mezCount = Math.max(mezzanineAgents.length, activeFactor > 0 ? 6 + activeFactor * 2 : 0);
+    const box = underground.mezzanineBox;
     const p0 = underground.platforms[0];
-    const cx = underground.platforms.reduce((s, p) => s + p.center[0], 0) / Math.max(1, underground.platforms.length);
-    const cz = underground.platforms.reduce((s, p) => s + p.center[1], 0) / Math.max(1, underground.platforms.length);
-    const yaw = p0?.yaw ?? 0;
+    const cx = box ? box.center[0] : underground.platforms.reduce((s, p) => s + p.center[0], 0) / Math.max(1, underground.platforms.length);
+    const cz = box ? box.center[1] : underground.platforms.reduce((s, p) => s + p.center[1], 0) / Math.max(1, underground.platforms.length);
+    const yaw = box ? box.yaw : (p0?.yaw ?? 0);
+    const runU = box ? box.spanU * 0.72 : 24;
+    const runV = box ? box.spanV * 0.62 : 8;
     const ux = Math.cos(yaw), uz = Math.sin(yaw);
     const nx = -uz, nz = ux;
     const phase = renderTick * 0.045;
@@ -120,8 +123,8 @@ export function undergroundStationRiders(
       const seed = (i + 1) * 17.3;
       const loop = (phase + hash01(seed) * 10) % 2;
       const t = loop <= 1 ? loop : 2 - loop;
-      const u = (t - 0.5) * 26 + (hash01(seed + 3) - 0.5) * 4;
-      const v = -8 + (hash01(seed + 7) - 0.5) * 8;
+      const u = (t - 0.5) * runU;
+      const v = (hash01(seed + 7) - 0.5) * runV;
       const dir = loop <= 1 ? 1 : -1;
       const x = cx + ux * u + nx * v;
       const z = cz + uz * u + nz * v;
