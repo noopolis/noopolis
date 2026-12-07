@@ -31,7 +31,8 @@ const GOLDEN: Record<string, string | number> = {
   decoded: "6983dd8213171415",
   // Updated for two-sided sidewalks, OSM crossing links, shared-street lanes,
   // 0.12 walk-way simplification tolerance, and corrected OSM left/right kerb sign.
-  layoutParts: "e2864d6ecc2656a5",
+  // The packed layout also includes an empty station entrance map for Amsterdam.
+  layoutParts: "497c7902a3d1fe28",
   finishes: "e9cc0c6ae6a375e1",
   floors: "375d943862a87099",
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
