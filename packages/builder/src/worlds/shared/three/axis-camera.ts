@@ -19,6 +19,36 @@ export function axisMatrix(view: AxisView, reach: number, target = new Matrix4()
   );
 }
 
+// Perspective-matched far-horizon projection anchored to `view` at the viewport centre: at steep top-down angles
+// it collapses cleanly to `axisMatrix` (zero seam near the city), while at low horizon-facing angles it applies
+// true perspective foreshortening so distant mountains and plains at real 10 km distances subtend their true angles.
+export function horizonMatrix(view: AxisView, reach: number, target = new Matrix4()): Matrix4 {
+  const tilt = Math.asin(Math.max(0, Math.min(1, view.front[1])));
+  const blendT = Math.max(0, Math.min(1, (0.46 - tilt) / 0.22));
+  const persp = blendT * blendT * (3 - 2 * blendT);
+  if (persp <= 1e-4) return axisMatrix(view, reach, target);
+  const { right: r, down: d, front: f, scale, ox, oy, w, h } = view;
+  // Anchor plane: world point on y = 0 that projects to screen centre (w/2, h/2).
+  const c = r[0], s = -r[2], st = f[1];
+  const u0 = (w / 2 - ox) / scale;
+  const v0 = Math.abs(st) > 1e-6 ? ((h / 2 - oy) / scale) / st : 0;
+  const px = u0 * c + v0 * s, pz = -u0 * s + v0 * c;
+  const z0 = -(px * f[0] + pz * f[2]);
+  const dist = Math.max(210, h / (2 * scale * 0.34));
+  const invD = persp / dist;
+  const zNear = -0.82 / invD, zFar = Math.max(reach, 4000);
+  const aZ = (2 + invD * (zFar + zNear)) / (zFar - zNear);
+  const bZ = (1 + invD * zFar) - aZ * zFar;
+  const ax = (2 * scale) / w, ay = (-2 * scale) / h;
+  const tx = (2 * ox) / w - 1, ty = 1 - (2 * oy) / h;
+  return target.set(
+    r[0] * ax, r[1] * ax, r[2] * ax, tx,
+    d[0] * ay, d[1] * ay, d[2] * ay, ty,
+    -f[0] * aZ, -f[1] * aZ, -f[2] * aZ, -z0 * aZ + bZ,
+    -f[0] * invD, -f[1] * invD, -f[2] * invD, 1 - z0 * invD,
+  );
+}
+
 // A shift of `distance` units toward the viewer. The view is parallel, so every point draws on the same pixel, only
 // nearer: a drawing laid exactly over another (a contour on the wall or ground it outlines) wins the depth test there
 // instead of fighting it pixel by pixel.
@@ -34,6 +64,12 @@ export class AxisCamera extends Camera {
   set(view: AxisView, reach: number): void {
     this.size = { width: view.w, height: view.h };
     axisMatrix(view, reach, this.projectionMatrix);
+    this.projectionMatrixInverse.copy(this.projectionMatrix).invert();
+  }
+
+  setHorizon(view: AxisView, reach: number): void {
+    this.size = { width: view.w, height: view.h };
+    horizonMatrix(view, reach, this.projectionMatrix);
     this.projectionMatrixInverse.copy(this.projectionMatrix).invert();
   }
 

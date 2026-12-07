@@ -82,6 +82,16 @@ export interface CityMapFile {
   horizon?: CityHorizonFile;
 }
 
+export interface CityHorizonFeaturesFile {
+  // Extra-mural road polylines: [widthDm, x0, z0, x1, z1, ...] in scene units (tenths for width, rounded ints for coords).
+  roads: number[][];
+  // Agricultural field parcels: flat 6-tuples [cx, cz, w, d, yawCentiRad, cropKind] (0=vineyard, 1=orchard, 2=grain, 3=olive).
+  parcels: number[];
+  // Far 3D items: flat 7-tuples [x, z, wDm, dDm, hDm, yawCentiRad, kind]
+  // (0=villa, 1=peristyle, 2=tomb, 3=port/horrea, 4=barge, 5=vine-row, 6=olive-tree, 7=cypress).
+  items: number[];
+}
+
 export interface CityHorizonFile {
   bounds: readonly number[];
   cols: number;
@@ -90,6 +100,8 @@ export interface CityHorizonFile {
   heights: number[];
   // RLE pairs [value, count, ...]: 0=plain, 1=sea, 2=river, 3=foothill/vineyard, 4=forest/scrub, 5=rock/ash, 6=cliff.
   biomes: number[];
+  // Optional rural/suburban countryside features (roads, centuriated parcels, villas, tombs, port, orchards).
+  features?: CityHorizonFeaturesFile;
 }
 
 /** Delta-codes row-major elevation heights (decimetres above datum) into a compact terrain payload. */
