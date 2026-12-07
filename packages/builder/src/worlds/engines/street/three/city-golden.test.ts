@@ -40,8 +40,8 @@ const GOLDEN: Record<string, string | number> = {
   trains: "57c84a2de0f0ab15",
   // Updated for tram courses traced on the drawn rails, Simfile 0.2 road traffic (profiles, signals, crossings,
   // parking, vans, taxis) and named residents' first wakes staggered off tick 0.
-  sessionBytes: 0,
-  session: "PENDING",
+  sessionBytes: 953918,
+  session: "cf6c57fd0f7df3da",
   tiles: 920,
   tileVertices: 4564023,
   tileHash: "f02053f26783ec94",
