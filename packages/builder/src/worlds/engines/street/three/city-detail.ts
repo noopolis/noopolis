@@ -33,7 +33,9 @@ export function cityDetail(
       return ways.length + rails.length + barriers.length + quays.length + furniture.length + platforms.length ? box : null;
     },
     build(column, row) {
-      const detail = index(), items = detail.items(column, row), sink = new BackdropSink(1 << 16), ground = new GroundSink(LAYERS);
+      const detail = index(), items = detail.items(column, row), sink = new BackdropSink(1 << 16);
+      // The paint joins the ground's layers, so on a hilly map it carries the ground's normals too (10 floats).
+      const ground = new GroundSink(LAYERS, 1 << 14, detail.map.hasTerrain ? detail.map.groundNormal : undefined);
       drawDetailRails(sink, detail, items);
       drawDetailWays(sink, ground, detail, items);
       drawDetailFurniture(sink, ground, detail, items);
