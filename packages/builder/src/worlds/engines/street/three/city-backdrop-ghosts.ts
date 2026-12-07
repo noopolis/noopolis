@@ -20,10 +20,15 @@ const heights = (building: MapBuilding): [number, number] => [GROUND_Y + buildin
 
 /** The drawn buildings in front of an open floor or focused agent, and the outlines whose blocks stand for them from afar. */
 export function backdropGhosts(index: BackdropIndex, focus: BackdropFocus, view: AxisView, opened: ReadonlySet<number>): number[] {
-  const { ring, agent } = focus;
-  if (ring.length < 3 && !agent) return [];
-  const { hull: floor, middle } = floorFocusHull(ring, focus.floor, view, STOREY);
-  const seed: readonly (readonly [number, number])[] = ring.length ? ring : agent ? [[agent[0], agent[2]]] : [];
+  const { ring, regions, agent } = focus;
+  const subRegions = regions?.filter((r) => r.ring.length >= 3);
+  if (!subRegions?.length && ring.length < 3 && !agent) return [];
+  const targets = subRegions?.length
+    ? subRegions.map((r) => ({ floor: r.floor, ...floorFocusHull(r.ring, r.floor, view, STOREY) }))
+    : ring.length >= 3 ? [{ floor: focus.floor, ...floorFocusHull(ring, focus.floor, view, STOREY) }] : [];
+  const seed: readonly (readonly [number, number])[] = subRegions?.length
+    ? subRegions.flatMap((r) => r.ring)
+    : ring.length ? ring : agent ? [[agent[0], agent[2]]] : [];
   const box = seed.reduce((b, [x, z]) => [Math.min(b[0], x), Math.max(b[1], x), Math.min(b[2], z), Math.max(b[3], z)] as const,
     [Infinity, -Infinity, Infinity, -Infinity] as const);
   const reach = ghostReach(index.top, focus.floor, view, REACH);
@@ -31,7 +36,7 @@ export function backdropGhosts(index: BackdropIndex, focus: BackdropFocus, view:
   for (const building of index.housesIn([box[0] - reach, box[1] + reach, box[2] - reach, box[3] + reach])) {
     if (opened.has(building.index)) continue;
     const [low, high] = heights(building), outer = building.rings[0] ?? [];
-    const blocksFloor = floor.length >= 3 && prismOccludesFloor(floor, focus.floor, middle, building.centre, low, high, outer, view);
+    const blocksFloor = targets.some((t) => prismOccludesFloor(t.hull, t.floor, t.middle, building.centre, low, high, outer, view));
     const blocksAgent = !!agent && rayOccludesPrism(agent, low, high, outer, view, 1.8);
     if (!blocksFloor && !blocksAgent) continue;
     found.add(building.index);

@@ -47,7 +47,8 @@ export function backdropPainter(): BackdropPainter {
       const inside = opened ? backdrop.buildingsOf(opened) : [];
       // Panning moves no building in front of another: ask again only when the turn, zoom, open floor or focused agent moves.
       const agentKey = focus?.agent ? [Math.round(focus.agent[0] * 2), Math.round(focus.agent[1] * 2), Math.round(focus.agent[2] * 2)] : [];
-      const ask = focus && backdrop.ghosts ? [...view.right, ...view.down, view.scale, focus.floor, ...focus.ring.flat(), ...agentKey, ...inside].join(",") : "";
+      const regionKey = focus?.regions?.length ? focus.regions.flatMap((r) => [Math.round(r.floor * 10), ...r.ring.flat().map((n) => Math.round(n * 10))]) : [];
+      const ask = focus && backdrop.ghosts ? [...view.right, ...view.down, view.scale, focus.floor, ...focus.ring.flat(), ...regionKey, ...agentKey, ...inside].join(",") : "";
       if (ask !== askedKey) {
         askedKey = ask;
         asked = focus && backdrop.ghosts ? backdrop.ghosts(focus, view, inside) : [];

@@ -1,3 +1,4 @@
+import { CITY_UNIT } from "@noopolis/model";
 import { cutawayAmount, cutawayBuilder, type CutawayOwners } from "../../../shared/three/city-cutaway.ts";
 import { floorNavigation } from "../../../shared/view/floor-navigation.ts";
 import { floorSection } from "../../../shared/layout/floor-architecture.ts";
@@ -51,6 +52,16 @@ export function insideCutaway(
 // along a canal) draw as ghosts so it shows.
 // How far the cut must be open before the buildings in front of it turn to ghosts.
 const GHOSTS_FROM = .5;
+function rectRing(cx: number, cz: number, yaw: number, halfU: number, halfV: number): readonly (readonly [number, number])[] {
+  const ux = Math.cos(yaw), uz = Math.sin(yaw), vx = -uz, vz = ux;
+  return [
+    [cx - ux * halfU - vx * halfV, cz - uz * halfU - vz * halfV],
+    [cx + ux * halfU - vx * halfV, cz + uz * halfU - vz * halfV],
+    [cx + ux * halfU + vx * halfV, cz + uz * halfU + vz * halfV],
+    [cx - ux * halfU + vx * halfV, cz - uz * halfU + vz * halfV],
+  ];
+}
+
 function focusOf(target: StreetBuilding, floor: number, agent?: readonly [number, number, number]): BackdropFocus | null {
   const frame = target.frame;
   if (!frame && !agent) return null;
@@ -62,7 +73,21 @@ function focusOf(target: StreetBuilding, floor: number, agent?: readonly [number
       [target.x + target.shell.width / 2, target.z + target.shell.depth / 2] as const,
       [target.x - target.shell.width / 2, target.z + target.shell.depth / 2] as const,
     ];
-  return { ring, floor, ...(agent ? { agent } : {}) };
+  const under = frame?.underground;
+  if (!under) return { ring, floor, ...(agent ? { agent } : {}) };
+  // For underground cutaways, ghost only buildings genuinely occluding the active visible platforms and concourse
+  // rather than everything overlapping empty corners of the outer excavation rectangle.
+  const activeDepthMetres = Math.max(0, (under.surfaceY - floor) * CITY_UNIT);
+  const regions: { ring: readonly (readonly [number, number])[]; floor: number }[] = [];
+  for (const p of under.platforms) {
+    if (p.depthMetres > activeDepthMetres + 0.8) continue;
+    regions.push({ ring: rectRing(p.center[0], p.center[1], p.yaw, p.length * 0.48, p.width * 0.5), floor: p.surfaceY });
+  }
+  if (under.mezzanineBox) {
+    const mb = under.mezzanineBox;
+    regions.push({ ring: rectRing(mb.center[0], mb.center[1], mb.yaw, mb.spanU * 0.48, mb.spanV * 0.48), floor: under.mezzanineY });
+  }
+  return { ring, floor, ...(regions.length ? { regions } : {}), ...(agent ? { agent } : {}) };
 }
 
 // One floor of the cutaway as the blend reads it: its layers and its numbered stairs.
@@ -158,7 +183,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
       closest = read(Math.round(nav.position));
     outlines(camera, blend.walls);
     if (labels) labels.style.opacity = String(nav.labelOpacity);
-    const focusFloor = target.frame?.underground ? target.frame.underground.surfaceY - 0.1 : closest.inside.base;
+    const focusFloor = closest.inside.base;
     return {
       ...closest,
       layers: blend.layers,

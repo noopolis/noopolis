@@ -168,19 +168,19 @@ function buildLevels(
   const sorted = [...platforms].sort((a, b) => b.depthMetres - a.depthMetres);
   const bands: { depth: number; platforms: BakedStationPlatform[] }[] = [];
   for (const p of sorted) {
-    // Shallow platforms within 2 m of the mezzanine sit on the mezzanine cutaway level so they show together.
-    if (p.depthMetres <= mezzanineDepthMetres + 2.0) continue;
+    // Only platforms co-planar with the mezzanine (within 0.5 m) share the mezzanine cutaway level.
+    if (p.depthMetres <= mezzanineDepthMetres + 0.5) continue;
     const hit = bands.find((b) => Math.abs(b.depth - p.depthMetres) <= 1.5);
     if (hit) hit.platforms.push(p);
     else bands.push({ depth: p.depthMetres, platforms: [p] });
   }
-  const shallowPlatforms = platforms.filter((p) => p.depthMetres <= mezzanineDepthMetres + 2.0);
+  const shallowPlatforms = platforms.filter((p) => p.depthMetres <= mezzanineDepthMetres + 0.5);
   const levels: BakedStationLevel[] = [];
   for (let i = 0; i < bands.length; i++) {
     const band = bands[i]!;
     const refs = [...new Set(band.platforms.map((p) => p.lineRef))].join(" / ");
     const nextDepth = i + 1 < bands.length ? bands[i + 1]!.depth : mezzanineDepthMetres;
-    const ceilingMetres = round1(Math.max(nextDepth + 0.5, band.depth - 3.6));
+    const ceilingMetres = round1(Math.max(nextDepth + 0.3, band.depth - 3.6));
     levels.push({
       index: i,
       name: `${refs} Platform (-${band.depth.toFixed(1)} m)`,

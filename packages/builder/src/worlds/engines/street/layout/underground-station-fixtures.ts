@@ -1,5 +1,6 @@
 // Pure layout fixtures for every level of a baked underground rapid-transit station:
 // - Platform halls at exact real position, yaw, length, width and depth (small & large profiles)
+// - Structural concrete decks, under-deck piers, glazed lift shafts and inter-platform transfers
 // - Raised concrete platforms with tactile edge strips, tiled walls, structural columns, benches,
 //   bins, illuminated station nameboards & line badges
 // - Real trackbeds aligned with stationLineTracks() (sleepers, 1,435 mm standard-gauge rails,
@@ -18,6 +19,11 @@ import {
   stationLocalTransform,
   type StationLocalTransform,
 } from "./underground-station-mezzanine.ts";
+import {
+  drawMappedLiftShafts,
+  drawPlatformSubstructure,
+  drawPlatformTransfers,
+} from "./underground-station-structure.ts";
 
 export { stationMezzanineBox } from "./underground-station-mezzanine.ts";
 
@@ -27,19 +33,20 @@ const HALF_GAUGE = 1.435 / 2 / CITY_UNIT;
 export const UNDERGROUND_PLATFORM_RISE = metres(0.96);
 
 const GRANITE = "#dad6cc";
-const GRANITE_SIDE = "#9a978f";
-const PIT_SLAB = "#3f3630";
-const TRACK_BED = "#2e2d2b";
-const SLEEPER = "#726e68";
-const RAIL_STEEL = "#cfd4d8";
-const THIRD_RAIL = "#dfb738";
-const PORTAL_CONCRETE = "#787d84";
-const PORTAL_VOID = "#181b20";
-const COLUMN_STEEL = "#525e66";
+const GRANITE_SIDE = "#a6a29a";
+const PIT_EARTH = "#94816c";
+const FOUNDATION_MAT = "#b5afa4";
+const TRACK_BED = "#464542";
+const SLEEPER = "#807c76";
+const RAIL_STEEL = "#d4d9dd";
+const THIRD_RAIL = "#e2bc40";
+const PORTAL_CONCRETE = "#8e939a";
+const PORTAL_VOID = "#282c32";
+const COLUMN_STEEL = "#4e5a63";
 const SAFETY_WHITE = "#f0eee4";
 const SAFETY_YELLOW = "#e6c03c";
-const TICKET_DARK = "#2c3138";
-const BENCH_WOOD = "#b0865c";
+const TICKET_DARK = "#363c44";
+const BENCH_WOOD = "#b58b60";
 const SIGN_TEXT = "#f2f6fa";
 
 /** Draws a real trackbed (ballast/concrete trough, sleepers, standard-gauge rails, third rail, tunnel portals). */
@@ -162,12 +169,11 @@ function drawPlatformHall(
   }
   const wallDist = metres(plat.trackOffsetMetres + plat.carWidthMetres * 0.72);
   const wx = lx + nx * wallSide * wallDist, wz = lz + nz * wallSide * wallDist;
-  m.box(wx, platBot, wz, len + 2.0, hallH + 0.5, 0.18, tile, yaw);
+  m.box(wx, platBot, wz, len + 2.0, hallH + 0.35, 0.20, tile, yaw);
   m.box(wx - nx * wallSide * 0.12, platTop + 0.95, wz - nz * wallSide * 0.12, len * 0.85, 0.16, 0.05, plat.colour, yaw);
 
   if (withLabel) {
-    const profileTag = plat.profile === "small" ? "Small profile" : "Large profile";
-    labels.push({ name: `${plat.lineRef} · ${profileTag} (-${plat.depthMetres.toFixed(1)} m)`, at: [lx, platTop + 1.9, lz] });
+    labels.push({ name: `${plat.lineRef} (-${plat.depthMetres.toFixed(1)} m)`, at: [lx, platTop + 1.85, lz] });
   }
 }
 
@@ -187,18 +193,44 @@ export function buildUndergroundFixtures(
     const m = citySolids();
     const labels: FloorFixtures["labels"] = [];
     const baseY = GROUND_Y - metres(level.depthMetres);
-    const maxVisibleDepth = level.depthMetres + 1.8;
+    const maxVisibleDepth = level.depthMetres + 0.8;
 
-    // Draw all platforms at or shallower than this cutaway level so deeper cuts reveal the stacked multi-level section.
+    // Visible platforms at or shallower than this cutaway level (empty on a pure mezzanine level).
+    const visiblePlatforms = station.platforms.filter((p) => p.depthMetres <= maxVisibleDepth);
+    let deepestRailY = baseY;
+    for (const plat of visiblePlatforms) {
+      deepestRailY = Math.min(deepestRailY, platformRailY(plat.depthMetres));
+    }
+    const cutFloorY = deepestRailY - 0.36 - baseY;
+
+    // Lit compacted-earth cut floor at this level's depth so stepping through levels reveals deeper layers cleanly.
+    m.box(
+      (fp.minU + fp.maxU) / 2,
+      cutFloorY - 0.16,
+      (fp.minV + fp.maxV) / 2,
+      fp.maxU - fp.minU - 0.4,
+      0.16,
+      fp.maxV - fp.minV - 0.4,
+      PIT_EARTH,
+    );
+
     const drawnTrackLines = new Set<string>();
     const labeledLines = new Set<string>();
-    let deepestRailY = baseY;
-    for (const plat of station.platforms) {
-      if (plat.depthMetres > maxVisibleDepth) continue;
-      deepestRailY = Math.min(deepestRailY, platformRailY(plat.depthMetres));
-      const isPrimary = level.platformIds.includes(plat.id) && !labeledLines.has(plat.lineId);
-      if (isPrimary) labeledLines.add(plat.lineId);
-      drawPlatformHall(m, station, plat, tr, baseY, labels, isPrimary);
+    for (const plat of visiblePlatforms) {
+      const deeperPlatforms = visiblePlatforms.filter((other) => other.depthMetres > plat.depthMetres + 1.5);
+      drawPlatformSubstructure(m, plat, tr, baseY, cutFloorY, deeperPlatforms);
+      const isDeepestHall = Math.abs(platformRailY(plat.depthMetres) - deepestRailY) < 0.2;
+      if (isDeepestHall) {
+        const [lx, lz] = tr.toLocal(plat.center[0], plat.center[1]);
+        const yaw = tr.relYaw(plat.yaw);
+        const hallW = metres(plat.trackOffsetMetres + plat.carWidthMetres * 0.72) * 2;
+        m.box(lx, cutFloorY - 0.02, lz, metres(plat.lengthMetres) + 2.0, 0.06, hallW + 0.6, FOUNDATION_MAT, yaw);
+      }
+
+      const showLabel = !labeledLines.has(plat.lineId);
+      if (showLabel) labeledLines.add(plat.lineId);
+      drawPlatformHall(m, station, plat, tr, baseY, labels, showLabel);
+
       if (!drawnTrackLines.has(plat.lineId)) {
         drawnTrackLines.add(plat.lineId);
         const info = tracksByLine.get(plat.lineId);
@@ -218,12 +250,34 @@ export function buildUndergroundFixtures(
       }
     }
 
-    // Horizontal earth/concrete section floor at this level's cut depth so stepping through levels slices deeper layer by layer.
-    const cutFloorY = deepestRailY - 0.24 - baseY;
-    m.box((fp.minU + fp.maxU) / 2, cutFloorY, (fp.minV + fp.maxV) / 2, fp.maxU - fp.minU - 0.6, 0.16, fp.maxV - fp.minV - 0.6, PIT_SLAB);
+    // Direct inter-platform transfer escalators, stairs and bridges between stacked platform levels.
+    drawPlatformTransfers(m, visiblePlatforms, tr, baseY, cutFloorY, UNDERGROUND_PLATFORM_RISE);
 
-    // Mezzanine / ticket hall sits above the platforms: full on the mezzanine level, stepped back on deeper platform levels.
-    drawUndergroundMezzanine(m, station, tr, baseY, level.kind !== "mezzanine", maxVisibleDepth, UNDERGROUND_PLATFORM_RISE, labels);
+    // Mezzanine / ticket hall sits at its real -4.0 m depth with its real central footprint and under-slab columns.
+    const mezRect = drawUndergroundMezzanine(
+      m,
+      station,
+      tr,
+      baseY,
+      cutFloorY,
+      level.kind !== "mezzanine",
+      visiblePlatforms,
+      UNDERGROUND_PLATFORM_RISE,
+      labels,
+    );
+
+    // Glazed vertical lift shafts at mapped wheelchair-accessible entrances connecting street -> Ticket Hall -> platforms.
+    drawMappedLiftShafts(
+      m,
+      station,
+      tr,
+      baseY,
+      cutFloorY,
+      [mezRect.cx, mezRect.cz],
+      [mezRect.spanU, mezRect.spanV],
+      visiblePlatforms,
+      UNDERGROUND_PLATFORM_RISE,
+    );
 
     return { faces: m.faces, labels };
   });

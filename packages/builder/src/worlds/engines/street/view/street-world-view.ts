@@ -98,7 +98,13 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   let tour: CityTour | null | undefined, tourEvents: AbortController | undefined, reframing = false;
   const tip = streetTooltip(space, signal, project, live.vehicleAt, (x, y) => live.editingStreet || live.districtAt(x, y) || target || !camera
     ? "" : placeTip(city, visits, camera, x, y, overlay), dressing);
-  live.onPaint(tip.refresh);
+  live.onPaint(() => {
+    tip.refresh();
+    if (target?.frame?.underground && subtitle) {
+      const next = describeScope({ target, projectName: project.name, districtBuildings: [], classic, stationPeople: live.stationOccupancy(target.frame.underground) }).subtitle;
+      if (subtitle.textContent !== next) subtitle.textContent = next;
+    }
+  });
   signal.addEventListener("abort", () => tourEvents?.abort(), { once: true });
   // The home view frames the neighborhoods; a transit hub widens the ground beyond them.
   const homeBounds: Bounds4 = city.frame || city.bounds;
@@ -130,7 +136,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     scopeHeight = target ? target.shell.base + target.shell.height + 1.8 : city.height;
     const districtBuildings = [...buildings.values()].filter(p => !area || parents(p.district).some(d => d.id === area.id));
     const text = describeScope({ mark, room, site, target, district, projectName: project.name, districtBuildings, classic,
-      districtWord: word(dressing, "district", "neighborhood") });
+      districtWord: word(dressing, "district", "neighborhood"),
+      ...(target?.frame?.underground && { stationPeople: live.stationOccupancy(target.frame.underground) }) });
     showScope({ heading, subtitle, space, breadcrumb, planToggle }, text, !target && !district && !mark, [{ id: project.id, name: project.name },
       ...(district ? parents(district.id).filter(d => target || d.id !== district?.id) : []),
       ...(room && site ? [site] : [])], target && target.kind !== "park" ? "Floor plan" : "Street plan");

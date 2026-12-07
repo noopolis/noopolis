@@ -105,6 +105,7 @@ export function buildUndergroundStationVisit(
       return {
         id: p.id,
         lineId: p.lineId,
+        depthMetres: p.depthMetres,
         center: p.center,
         yaw: p.yaw,
         length: metres(p.lengthMetres),

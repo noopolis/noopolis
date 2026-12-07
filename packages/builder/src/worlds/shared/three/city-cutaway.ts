@@ -152,21 +152,24 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
   const underground = frame?.underground;
   const walls = frame
     ? underground
-      ? { perimeter: (frame.rings[0] ?? []).map((p) => toWorld(frame, fromOrigin(frame, p, underground.surfaceY + 0.04))), contours: [] }
+      ? { perimeter: [], contours: [] }
       : footprintWalls(frame, sill, Math.min(ceiling, base + WALL_CAP), floor.partitions, toward)
     : floorWalls(x, z, shell.width, shell.depth, sill, ceiling, floor.partitions, frontX, frontZ);
+  const cutBottom = base - 0.55;
   for (const face of owner.faces) {
     if (frame && underground) {
-      // Underground station shell: keep street-level entrances intact, peel camera-facing earth walls down to sill,
-      // and preserve far earth cross-section walls, utilities and concrete slabs up to street level.
+      // Underground station shell: clip earth walls cleanly at this level's cut depth, peel camera-facing earth walls
+      // down to the cut floor, and keep far earth strata walls, utilities and concrete trims visible up to street level.
       const minY = Math.min(...face.points.map((p) => coord(p, 1)));
       if (minY >= underground.surfaceY - 0.08) {
         open.surface(face.points, face.paint, place.id);
         continue;
       }
-      const at = placing(frame, face.points);
+      const [, clipped] = splitAt(face.points, cutBottom);
+      if (clipped.length < 3) continue;
+      const at = placing(frame, clipped);
       if (at.kind === "flat") {
-        open.surface(face.points, face.paint, place.id);
+        open.surface(clipped, face.paint, place.id);
         continue;
       }
       const near = !!toward && (
@@ -174,11 +177,11 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
         (at.kind === "protruding" && facesToward(frame, at.center, toward, 0))
       );
       if (near) {
-        const [lower, upper] = splitAt(face.points, sill);
+        const [lower, upper] = splitAt(clipped, sill);
         if (lower.length >= 3) open.surface(lower, face.paint, place.id);
         if (upper.length >= 3) front.surface(upper, face.paint, place.id);
       } else {
-        open.surface(face.points, face.paint, place.id);
+        open.surface(clipped, face.paint, place.id);
       }
       continue;
     }

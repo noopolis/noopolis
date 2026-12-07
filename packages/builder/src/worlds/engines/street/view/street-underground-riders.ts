@@ -8,6 +8,7 @@ import type { StreetPose } from "../three/street-movement.ts";
 export function isVisibleUndergroundVehicle(
   item: { service?: unknown; at?: readonly number[] | undefined; underground?: boolean | undefined },
   underground: UndergroundCutSpec | undefined,
+  maxDepthMetres?: number,
 ): boolean {
   if (!underground || !item.underground || !item.at || item.at.length < 3) return false;
   const svc = typeof item.service === "string" ? item.service : "";
@@ -16,6 +17,7 @@ export function isVisibleUndergroundVehicle(
   const vx = item.at[0] ?? 0, vz = item.at[2] ?? 0;
   for (const p of underground.platforms) {
     if (p.lineId !== lineId) continue;
+    if (maxDepthMetres !== undefined && p.depthMetres > maxDepthMetres) continue;
     const dx = vx - p.center[0], dz = vz - p.center[1];
     const ux = Math.cos(p.yaw), uz = Math.sin(p.yaw);
     const along = Math.abs(dx * ux + dz * uz);
@@ -43,6 +45,7 @@ export function undergroundStationRiders(
   vehicles: readonly TrafficPose[],
   scale: number,
   renderTick: number,
+  maxDepthMetres?: number,
 ): TrafficPose[] {
   const out: TrafficPose[] = [];
   const lineSet = new Set(underground.lineIds.map((id) => `line-${id}`));
@@ -80,6 +83,7 @@ export function undergroundStationRiders(
   // 1. Platform waiting riders (real waiting agents first, plus live transit commuters matching active service load).
   for (let pi = 0; pi < underground.platforms.length; pi++) {
     const p = underground.platforms[pi]!;
+    if (maxDepthMetres !== undefined && p.depthMetres > maxDepthMetres) continue;
     const ux = Math.cos(p.yaw), uz = Math.sin(p.yaw);
     const nx = -uz, nz = ux;
     const queued = byPlatform.get(p.id) ?? [];
