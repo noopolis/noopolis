@@ -11,8 +11,9 @@ import { drawWindows } from "./city-map-windows.ts";
 import { amsterdamBrick } from "./skin-amsterdam.ts";
 import { florenceIntonaco, florenceTerracotta, FLORENCE_PIETRA_FORTE, FLORENCE_PIETRA_SERENA } from "./skin-florence.ts";
 import { parisLimestone } from "./skin-paris.ts";
-import { streetscapePlaceLook } from "./city-streetscape.ts";
+import { streetscapePlaceLook, cityStreetscape } from "./city-streetscape.ts";
 import { cityPlaceLook } from "./city-place-looks.ts";
+import { drawAncientPlaceBuilding } from "./ancient-urban-kit.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 const stone = "#d6cbb6", slate = "#3b3f45", door = "#2a3a30";
@@ -87,6 +88,10 @@ export function drawPlaceBuilding(m: CitySolids, map: CityMap, b: MapBuilding, i
     : florence ? florenceTerracotta(seed)
       : paris ? (b.use === "church" || b.use === "civic" ? "#4c5259" : "#677280")
         : (b.use === "church" ? "#3f4a4c" : slate);
+  if (cityStreetscape(map.city)?.buildingDressing === "classical-masonry") {
+    const trim = customLook?.trim ?? "#d8ccb6";
+    return drawAncientPlaceBuilding(m, map, b, id, wall, roof, trim, seed, levels, door);
+  }
   const lift = map.hasTerrain ? GROUND_Y : 0;
   let top = b.top + lift;
   m.tag(id);

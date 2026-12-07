@@ -1,25 +1,20 @@
 // Imperial Rome (AD 320) imperial complex landmarks: Palatine Imperial Palace (Domus Flavia, Domus Augustana &
 // Stadium of Domitian), Baths of Trajan (Thermae Traiani), and the Arcus Neroniani (Aqua Claudia aqueduct branch).
 import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
+import { ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-building-kit.ts";
 import {
-  band, cap, edgesOf, landmarkBaseY, landmarkFrame, lathe, opening, pilaster, prism, retainingPlinth, ridgeRoof, walls,
-  type LandmarkFrame,
+  band, cap, edgesOf, landmarkBaseY, landmarkFrame, lathe, opening, pilaster, prism, retainingPlinth, walls,
 } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK } from "./skin-rome-landmarks.ts";
-import type { Point2 } from "./street-path-types.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 
 export const PALATINE_TOP = metres(30);
 export const BATHS_TRAJAN_TOP = metres(34);
 export const AQUEDUCT_TOP = metres(19);
-
-function subRect(f: LandmarkFrame, u0: number, u1: number, v0: number, v1: number): Point2[] {
-  return [f.at(u0, v0), f.at(u1, v0), f.at(u1, v1), f.at(u0, v1)];
-}
 
 /** Palatine Imperial Palace: Domus Flavia (Aula Regia), Domus Augustana peristyle & curved Circus facade, Stadium of Domitian. */
 export function drawPalatinePalace(m: CitySolids, map: CityMap, b: MapBuilding): number {
@@ -36,7 +31,9 @@ export function drawPalatinePalace(m: CitySolids, map: CityMap, b: MapBuilding):
   }
   const aula = subRect(f, -f.halfU * 0.92, -f.halfU * 0.25, -f.halfV * 0.88, -f.halfV * 0.12);
   prism(m, aula, terrace, aulaH, L.brick, L.brick);
-  ridgeRoof(m, aula, aulaH, metres(3.2), L.roof, M.marble, M.gold);
+  ancientPedimentRoof(m, aula, aulaH, metres(3.2), {
+    roof: L.roof, rib: L.roofRib, gable: M.marble, tympanum: L.stone, gold: M.gold, acroteria: true,
+  });
   const court = subRect(f, -f.halfU * 0.88, -f.halfU * 0.22, -f.halfV * 0.04, f.halfV * 0.82);
   prism(m, court, terrace, wingH, L.brick, L.roof);
   const garden = subRect(f, -f.halfU * 0.72, -f.halfU * 0.36, f.halfV * 0.12, f.halfV * 0.66);
@@ -51,11 +48,7 @@ export function drawPalatinePalace(m: CitySolids, map: CityMap, b: MapBuilding):
   const [ex, ez] = f.at(f.halfU * 0.82, 0);
   m.box(ex, terrace, ez, metres(14), metres(16), metres(30), M.marble, f.yaw);
   m.box(ex, terrace + metres(16), ez, metres(15), metres(1.5), metres(32), L.roof, f.yaw);
-  for (let i = 0; i < 14; i++) {
-    const su = -f.halfU * 0.85 + (f.halfU * 1.7 * i) / 13;
-    const [cx, cz] = f.at(su, f.halfV * 0.9);
-    m.box(cx, terrace, cz, metres(1.2), metres(11.5), metres(1.2), M.marble, f.yaw);
-  }
+  ancientColumnRow(m, f.at(-f.halfU * 0.85, f.halfV * 0.9), f.at(f.halfU * 0.85, f.halfV * 0.9), 14, terrace, metres(11.5), metres(0.58), "corinthian", M.marble, M.trim, f.yaw);
   return y0 + PALATINE_TOP;
 }
 
@@ -76,9 +69,12 @@ export function drawBathsOfTrajan(m: CitySolids, map: CityMap, b: MapBuilding): 
   }
   const natatio = subRect(f, -f.halfU * 0.36, f.halfU * 0.36, -f.halfV * 0.86, -f.halfV * 0.42);
   cap(m, natatio, baseH + metres(0.15), L.water, 1.0);
+  ancientColumnRow(m, f.at(-f.halfU * 0.4, -f.halfV * 0.88), f.at(f.halfU * 0.4, -f.halfV * 0.88), 10, baseH, metres(6.8), metres(0.42), "corinthian", M.marble, M.trim, f.yaw);
   const frig = subRect(f, -f.halfU * 0.44, f.halfU * 0.44, -f.halfV * 0.24, f.halfV * 0.24);
   walls(m, frig, baseH, frigH, M.marble);
-  ridgeRoof(m, frig, frigH, metres(4.2), L.roof, M.marble, M.marble);
+  ancientPedimentRoof(m, frig, frigH, metres(4.2), {
+    roof: L.roof, rib: L.roofRib, gable: M.marble, tympanum: L.stone,
+  });
   const [dx, dz] = f.at(0, f.halfV * 0.58), dr = Math.min(f.halfU * 0.24, metres(21));
   lathe(m, dx, dz, [[dr, baseH], [dr, domeBase + metres(5.0)], [dr * 0.88, domeBase + metres(9.5)], [dr * 0.55, domeBase + metres(13.2)], [metres(3.2), domeBase + metres(14.8)]], 16, L.brick);
   lathe(m, dx, dz, [[metres(3.2), domeBase + metres(14.8)], [0, domeBase + metres(14.8)]], 12, L.dark);
