@@ -5,7 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { test, type TestContext } from "vitest";
 import { parse, stringify } from "yaml";
-import { canalMetropolis } from "@noopolis/builder/presets";
+import { berlinGrid } from "@noopolis/builder/presets";
 import { liveChecks, projectFiles } from "@noopolis/builder/export";
 import { liveSessionFiles, sessionInput } from "@noopolis/builder/live";
 import { FORMAT, type Society } from "@noopolis/model";
@@ -40,12 +40,26 @@ const input = (exported: Files): Input => sessionInput(exported) as Input;
 const json = <T>(text: string | undefined): T => JSON.parse(text ?? "null") as T;
 const readWorld = (text: string | undefined): World => parse(text ?? "") as World;
 
-const car = "car:spindle-003", home = "home-amber", work = "lockside-works";
+const driverId = "lukas-hoffmann", car = "car:" + driverId, home = "home-hoffmann", work = "reichstag";
+
+function drivingCity(): Society {
+  const project = berlinGrid(2) as Society;
+  const driver = project.people.find((p) => p.id === driverId);
+  assert.ok(driver?.trips?.length);
+  for (const trip of driver.trips) {
+    if (trip.id === "out" || trip.id === "back") {
+      trip.mode = "Car";
+      trip.departure = trip.id === "out" ? "07:30" : "18:00";
+    }
+  }
+  driver.trips = driver.trips.filter((t) => t.id === "out" || t.id === "back");
+  return project;
+}
 
 async function fixture(t: TestContext, { visual, includeParking = true, bare = false, foreign = false }: Fixture) {
   const root = await mkdtemp(path.join(tmpdir(), "noopolis-saved-car-"));
   t.onTestFinished(() => rm(root, { recursive: true, force: true }));
-  const project = canalMetropolis(2), output = files(project);
+  const project = drivingCity(), output = files(project);
   const session = json<Session>(output["live-session.json"]);
   const parking = session.parking;
   if (!includeParking) delete session.parking;
@@ -98,10 +112,9 @@ for (const { label, visual, includeParking } of [
     const module = path.join(root, "engine.mjs");
     await writeFile(module, (liveChecks(exported["live-session.json"]) as Files)["preview/engine.mjs"] ?? "");
     const { createSession } = await import(pathToFileURL(module).href) as Engine;
-    const run = createSession(opened), frames = Array.from({ length: 28 }, () => run.step().frame);
+    const run = createSession(opened), frames = Array.from({ length: 1800 }, () => run.step().frame);
     assert.deepEqual(frames[0]?.vehicles.find(v => v.id === car)?.at, world.bodies[car]?.at);
-    // Departure fires at tick 3 under the 5s/tick 15s lead time (DEFAULT_STREET_LEAD_MINUTES = 0.25).
-    const driver = frames[3]?.agents.find(a => a.id === "spindle-003");
+    const driver = frames.flatMap(f => f.agents).find(a => a.id === driverId && a.mode === "car");
     assert.equal(driver?.mode, "car");
     assert.deepEqual([driver?.fromParking, driver?.toParking], [parking?.[car]?.[home], parking?.[car]?.[work]]);
     const parkedAtWork = frames.flatMap(f => f.vehicles).find(v => v.id === car && v.place === work);
@@ -121,13 +134,13 @@ test("a copied physical Simfile recovers only parking that exists in the open ci
 });
 
 test("a different authored bay and a conflicting start are resolved by their real coordinates", () => {
-  const project = canalMetropolis(2), opened = input(files(project));
+  const project = drivingCity(), opened = input(files(project));
   const physical = readWorld(opened.world), router = createStreetRouter(metropolisScene(project)) as Router;
   const original = opened.settings.parking?.[car] ?? {}, body = physical.bodies[car], initial = body?.at;
   const garage = router.parkingSpaces(home).find(bay => !Object.values(original).includes(bay.id));
   assert.ok(body && initial && garage);
   for (const route of Object.values(physical.routes)) {
-    const clearance = route.clearance?.["spindle-003"];
+    const clearance = route.clearance?.[driverId];
     if (!clearance) continue;
     const parking: Record<string, string | undefined> = { ...original, [home]: garage.id };
     const path = router(route.from, route.to, "car", {

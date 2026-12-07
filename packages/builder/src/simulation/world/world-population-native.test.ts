@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis, registryWorld } from "../catalog/index.ts";
+import { amsterdamAssembly, berlinGrid, registryWorld } from "../catalog/index.ts";
 import { cityLayout } from "../../worlds/contract/index.ts";
 import { designFiles, projectFiles } from "../export/index.ts";
 import { sessionInput } from "../live/index.ts";
@@ -54,22 +54,22 @@ test("new inhabitants of Rome and Ostia join local houses and workplaces in the 
   for (const p of additions) assert.ok(frame.agents.some(observed => observed.id === p.id && observed.place === p.teamIds[0]));
 });
 
-test("the original 200-agent Canal can grow past 50 houses and still open in the bundled browser engine", () => {
-  const original: Society = canalMetropolis(), expanded = resizeWorldPopulation(original, { houses: 51, agents: 204 });
+test("a real-city grid can grow its houses and residents and still open in the bundled browser engine", () => {
+  const original: Society = berlinGrid(20), beforeHomes = original.teams.filter((t) => t.groupType === "Household").length;
+  const expanded = resizeWorldPopulation(original, { houses: beforeHomes + 2, agents: original.people.length + 4 });
   assert.deepEqual(expanded.people.slice(0, original.people.length), original.people);
   assert.deepEqual(expanded.teams.slice(0, original.teams.length), original.teams);
   const input = sessionInput(projectFiles(expanded));
   assert.ok(Buffer.byteLength(input.world) <= 1024 * 1024);
   const frame = createSession(input).step().frame;
-  assert.equal(frame.agents.length, 204);
+  assert.equal(frame.agents.length, original.people.length + 4);
   const residents = expanded.people.slice(original.people.length);
   assert.ok(residents.some(p => p.teamIds.includes("population-home-1")));
   assert.ok(residents.every(p => frame.agents.some(agent => agent.id === p.id && agent.place === p.teamIds[0])));
 });
 
 test("extra staff in a scripted organization keep its downloadable rehearsal fully runnable", async () => {
-  const { wardAssembly } = await import("../catalog/index.ts");
-  const base: Society = wardAssembly(1);
+  const base: Society = amsterdamAssembly(1);
   const extended = resizeWorldPopulation(base, { agents: base.people.length + 1, routines: false });
   const newcomer = at(extended.people, -1), files = projectFiles(extended), runtime = must(newcomer.runtime);
   assert.ok(typeof runtime === "object");

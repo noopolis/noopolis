@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync } from "fflate";
-import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace } from "@noopolis/model";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { idleFor, painted } from "../../../../../scripts/time-driver.ts";
@@ -15,13 +15,14 @@ import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 // One row of the recorded session: the bodies and variables of a sample.
 interface Sample { bodies: { id: string; passengers: unknown[]; lap: number }[]; variables: Record<string, number> }
 test("the offline editor keeps an older city's empty bus on the street across dusk, pause and restart", { skip: !driver, timeout: 30000 }, async t => {
-  const project = canalMetropolis(1);
+  const project = amsterdamGrid(1, { layout: "metropolis" });
   assert.ok(project.liveSession);
   const session = { ...project.liveSession, startMinute: 1125, ticks: 22 };
   delete session.publicTransport;
   project.liveSession = session;
   project.liveWeather = { mode: "scripted", pattern: ["sun", "rain"], interval: 3 };
-  for (const person of project.people) person.trips = [{ id: "evening-bus", from: "home-alder", to: "lockside-works",
+  for (const person of project.people) person.trips = [];
+  for (const person of project.people.slice(0, 2)) person.trips = [{ id: "evening-bus", from: "home-de-vries", to: "zeedijk-press",
     departure: "18:50", minutes: 15, mode: "Bus", channels: [] }];
   const browser = await launch();
   t.onTestFinished(() => browser.close());

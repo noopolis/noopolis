@@ -8,7 +8,7 @@ import { test, type TestContext } from "vitest";
 import { promisify } from "node:util";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { parse, stringify } from "yaml";
-import { registryWorld, bulletinFiles, canalMetropolis, wardAssembly } from "../catalog/index.ts";
+import { amsterdamAssembly, berlinGrid, bulletinFiles, registryWorld } from "../catalog/index.ts";
 import type { ProjectFiles, Society } from "@noopolis/model";
 import { designFiles } from "./io.ts";
 
@@ -103,14 +103,14 @@ test("A matching design and manifest still fail if the room or the world grant h
 });
 
 test("An organization download works without a world or installed runtime", async (t) => {
-  const dir = await extract(t, designFiles(wardAssembly(1)));
+  const dir = await extract(t, designFiles(amsterdamAssembly(1)));
   const result = await run(dir);
   assert.match(result.stdout, /# fail 0/);
   assert.doesNotMatch(result.stdout, /binds its clock/);
 });
 
 test("a downloaded city's structural checks verify its authored simulation clock", async t => {
-  const files = designFiles(canalMetropolis(1)), folder = await extract(t, files);
+  const files = designFiles(berlinGrid(1)), folder = await extract(t, files);
   assert.match((await run(folder)).stdout, /# fail 0/);
   const world = parse(text(files, "Simfile")) as { clock: { sim_per_tick: string } };
   assert.equal(world.clock.sim_per_tick, "5s");

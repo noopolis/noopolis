@@ -30,7 +30,7 @@ function sign(text: string, options?: SignLayout) {
 test("lettering preserves case, real kerning, accents and a whole-line native fallback", () => {
   assert.ok(measureSign("AV") < measureSign("AA") - .08);
   assert.ok(measureSign("A V") > measureSign("AV") + .2);
-  assert.notEqual(measureSign("Canal Ward"), measureSign("CANAL WARD"));
+  assert.notEqual(measureSign("Amsterdam"), measureSign("AMSTERDAM"));
   assert.deepEqual(sign("École").mesh.vertices, sign("E\u0301cole").mesh.vertices);
   for (const text of ["São Paulo", "Łódź", "G7", "Bäckerei", "Málaga", "Société 3"])
     assert.ok(measureSign(text) > 0);
@@ -105,7 +105,7 @@ test("every bundled glyph makes finite, nondegenerate convex caps and bounded mi
     }
   }
   assert.ok(maxTriangles < 400, String(maxTriangles));
-  assert.ok(sign("Canal Ward").mesh.vertices.length/18 < 1000);
+  assert.ok(sign("Amsterdam").mesh.vertices.length/18 < 1000);
 });
 
 test("a curved dimensional roof sign draws its bright face, shaded returns and an open counter in offline Chrome",

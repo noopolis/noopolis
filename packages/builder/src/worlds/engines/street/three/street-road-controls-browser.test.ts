@@ -34,15 +34,15 @@ import "../../../../../styles/main.css";
 import { renderWorldPane } from "../../../../workbench/world-pane/index.ts";
 import {mountScene} from "../../../manifest.ts";
 import { initialView } from "../../../../workbench/shared/index.ts";
-import {canalMetropolis} from "../../../../simulation/catalog/canal-ward.ts";
+import {amsterdamGrid} from "../../../../simulation/catalog/city-slices.ts";
 import {drawnMetropolisScene as metropolisScene} from "./street-drawing.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import {streetFaceDepth} from "./street-vehicle-picking.ts";
 
-const p = canalMetropolis(2), city = metropolisScene(p), ui = initialView(p);
+const p = amsterdamGrid(2, { layout: "metropolis" }), city = metropolisScene(p), ui = initialView(p);
 const physical = city.streetPaths.roads;
 const [north, south, west] = physical;
-const entrance = city.streetPaths.walkways.find(s => s.label === "Lockside apartments · entrance");
+const entrance = city.streetPaths.walkways.find(s => s.label === "De Wallen apartments · entrance");
 const panel = document.querySelector(".map-panel");
 renderWorldPane(panel, p, ui.focus);
 const canvas = panel.querySelector("#orbit"), space = canvas.parentElement;
@@ -90,7 +90,7 @@ window.pilot = {
     const [door, curb] = entrance.points;
     const at = within(entrance, .8 / Math.hypot(curb[0] - door[0], curb[2] - door[2]));
     const view = camera(), { x, y, depth } = view.project(at);
-    const building = city.places.get("home-alder").building;
+    const building = city.places.get("home-de-vries").building;
     const covered = city.mesh.owners.get(building.id).faces.some(face => streetFaceDepth(face, view, x, y) > depth + 1);
     return { point: canvasPoint(at), covered };
   },
@@ -250,7 +250,7 @@ describe.skipIf(!driver)("direct street tools preview and toggle the physical ro
     await plan();
     await hover(entrance); await click(await at(entrance.id)); await ack([entrance.id]);
     assert.deepEqual((await intents()).at(-1), { id: entrance.id, closed: true, fromCanvas: true });
-    assert.ok(String(await status.textContent()).includes("Lockside apartments · entrance is closed."));
+    assert.ok(String(await status.textContent()).includes("De Wallen apartments · entrance is closed."));
     await click(await at(entrance.id)); await ack([]);
     assert.deepEqual((await intents()).at(-1), { id: entrance.id, closed: false, fromCanvas: true });
     await activate(walk); await plan();

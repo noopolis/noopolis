@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { isHousehold } from "@noopolis/model";
-import { canalMetropolis, canalWard } from "../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../simulation/catalog/index.ts";
 import { applyWorldActivities, neighborVisits, type Residents } from "../../../simulation/world/index.ts";
 import { streetContext } from "../../engines/street/layout/street-paths-context.ts";
 import { streetLocator } from "./live-anchors.ts";
@@ -31,13 +31,13 @@ test("housePhase maps local minutes to sleep, kitchen, living and day windows", 
 });
 
 test("residents sleep in assigned beds at night and gather in kitchen and living room by time of day", () => {
-  const project = canalWard(2);
+  const project = amsterdamGrid(2);
   const context = streetContext(project)();
-  assert.ok(context, "street context builds for Canal Ward");
+  assert.ok(context, "street context builds for Amsterdam grid");
   const { city } = context;
   const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
 
-  for (const homeId of ["home-alder", "home-amber"]) {
+  for (const homeId of ["home-de-vries", "home-bakker"]) {
     const site = city.places.get(homeId);
     assert.ok(site, "site exists: " + homeId);
     const floor = floorInWorld(site.building, site.floor, anchorsOnly);
@@ -112,11 +112,11 @@ test("trafficInstances preserves sleeping, seated and working postures for indoo
 });
 
 test("neighborVisits schedules extended-family and neighbor visits that walk back home", () => {
-  const project = canalMetropolis();
+  const project = amsterdamGrid(20, { layout: "metropolis", venues: true });
   const visits = project.people.flatMap(person =>
     (person.trips || []).filter(trip => trip.id === "visit-neighbor").map(trip => ({ person, trip })),
   );
-  assert.ok(visits.length >= 2, "Canal Metropolis schedules neighbor or extended-family visits");
+  assert.ok(visits.length >= 2, "Amsterdam metropolis schedules neighbor or extended-family visits");
   for (const { person, trip } of visits) {
     const trips = person.trips ?? [];
     const index = trips.indexOf(trip);
@@ -134,11 +134,11 @@ test("neighborVisits schedules extended-family and neighbor visits that walk bac
     "disabling activities removes generated neighbor visits",
   );
 
-  // Direct unit check on extended family tie in Canal Ward.
-  const ward = structuredClone(canalWard(4));
-  const homesMap = new Map(ward.teams.filter(isHousehold).map((home): [string, Residents] => [home.id, { home, members: [] }]));
-  for (const person of ward.people) homesMap.get(person.teamIds[0] ?? "")?.members.push(person);
-  neighborVisits([...homesMap.values()], ward.relations);
-  const wardVisits = ward.people.flatMap(p => (p.trips || []).filter(t => t.id === "visit-neighbor"));
-  assert.ok(wardVisits.length >= 1, "neighborVisits honors extended-family ties in Canal Ward");
+  // Direct unit check on extended family tie in Amsterdam grid.
+  const slice = structuredClone(amsterdamGrid(4));
+  const homesMap = new Map(slice.teams.filter(isHousehold).map((home): [string, Residents] => [home.id, { home, members: [] }]));
+  for (const person of slice.people) homesMap.get(person.teamIds[0] ?? "")?.members.push(person);
+  neighborVisits([...homesMap.values()], slice.relations);
+  const sliceVisits = slice.people.flatMap(p => (p.trips || []).filter(t => t.id === "visit-neighbor"));
+  assert.ok(sliceVisits.length >= 1, "neighborVisits honors extended-family ties in Amsterdam grid");
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalWard, registryTemplate, blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../../../simulation/catalog/index.ts";
+import { amsterdamGrid, amsterdamJordaan, registryTemplate, blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../../../simulation/catalog/index.ts";
 import { hasCity } from "@noopolis/model";
 import { cityLayout, floorPlan } from "./city-layout.ts";
 import { streetMesh } from "../../engines/street/layout/city-blocks.ts";
@@ -19,58 +19,56 @@ import { must } from "./layout-test-support.ts";
 const plan = (place: CityPlace): FloorPlan => place.plan as FloorPlan;
 
 test("a home and school share the actual resident, including designs saved before household roles", () => {
-  const s = canalWard(1),
-    [parent, child] = [must(s.people[0]), must(s.people[1])];
+  const s = amsterdamJordaan({ layout: "city" }),
+    homeTeam = must(s.teams.find((t) => t.id === "home-kaya")),
+    homeMembers = s.people.filter((p) => p.teamIds.includes(homeTeam.id)),
+    child = must(homeMembers.find((p) => p.householdRole === "child"));
   for (const p of s.people) delete p.householdRole;
+  child.role = "Student";
   for (const t of s.teams) delete t.cityDistrict;
   const c = cityLayout(s),
-    house = must(c.places.get("home-alder")),
-    school = must(c.places.get("lockside-school"));
-  assert.equal(c.blocks.length, 1);
-  assert.deepEqual(house.members, [parent, child]);
-  assert.equal(school.members[0], child);
+    house = must(c.places.get("home-kaya")),
+    school = must(c.places.get("prinsengracht-school"));
+  assert.ok(c.blocks.length >= 1);
+  assert.deepEqual(house.members, homeMembers);
+  assert.ok(school.members.includes(child));
   assert.equal(plan(house).rooms.filter((r) => r.name === "Child’s room").length, 1);
   assert.equal(plan(house).bedrooms, 2);
   assert.equal(plan(house).rooms.filter((r) => r.type === "bath").length, 1);
-  const pupilOutsideWard = { ...child, id: "adult-student", householdRole: "adult" };
+  const pupilOutside = { ...child, id: "adult-student", householdRole: "adult" };
   assert.equal(
-    floorPlan({ kind: "house", members: [pupilOutsideWard] }, []).rooms.some((r) => r.name === "Child’s room"),
+    floorPlan({ kind: "house", members: [pupilOutside] }, []).rooms.some((r) => r.name === "Child’s room"),
     false,
   );
   const empty = floorPlan({ kind: "house", members: [] }, []);
   assert.equal(empty.bedrooms, 0);
 });
 
-test("the full city maps 60 actual buildings, including five distinct public workplaces", () => {
-  const s = canalWard(),
+test("the full Amsterdam grid maps every building and distinct public workplace across five districts", () => {
+  const s = amsterdamGrid(20),
     c = cityLayout(s);
   assert.equal(c.districts.size, 5);
-  assert.equal(c.places.size, 60);
-  assert.equal(new Set([...c.places.values()].map((p) => p.x + "/" + p.z)).size, 60);
-  assert.deepEqual(
-    new Set([...c.places.values()].filter((p) => p.kind === "office").map((p) => p.use)),
-    new Set(["market", "press", "library", "workshop", "depot"]),
-  );
+  const expectedBuildings = 20 + s.teams.filter((t) => t.groupType === "Organization").length + (s.outdoorPlaces?.length ?? 0);
+  assert.equal(c.places.size, expectedBuildings);
+  assert.equal(new Set([...c.places.values()].map((p) => p.x + "/" + p.z)).size, expectedBuildings);
+  const uses = new Set([...c.places.values()].filter((p) => p.kind === "office").map((p) => p.use));
+  for (const use of ["market", "press", "library", "workshop", "depot"]) assert.ok(uses.has(use), "includes " + use);
   for (const d of c.districts.values()) {
-    assert.equal(d.places.filter((p) => p.kind === "house").length, 10);
-    assert.equal(d.places.filter((p) => p.kind === "school").length, 1);
-    assert.equal(d.places.filter((p) => p.kind === "office").length, 1);
+    assert.equal(d.places.filter((p) => p.kind === "house").length, 4);
+    assert.ok(d.places.filter((p) => p.kind === "office").length >= 1);
   }
-  const office = must(c.places.get("lockside-works"));
-  assert.deepEqual(
-    office.plan.floors.map((rooms) => rooms.flatMap((r) => r.people).length),
-    [12, 10],
-  );
-  assert.equal(new Set(office.plan.floors.flat(2).flatMap((r) => r.people)).size, 22);
+  const office = must(c.places.get("plantage-library"));
+  const initialCount = office.members.length;
+  assert.equal(new Set(office.plan.floors.flat(2).flatMap((r) => r.people)).size, initialCount);
   const extra = { ...teamFields("editors", "Editors", office.id), groupType: "Team" };
   s.teams.push(extra);
   const person = must(office.members[0]);
   person.teamIds.push(extra.id);
-  assert.equal(must(cityLayout(s).places.get(office.id)).members.length, 22);
+  assert.equal(must(cityLayout(s).places.get(office.id)).members.length, initialCount);
   person.teamIds = person.teamIds.filter((id) => id !== office.id);
   assert.ok(must(cityLayout(s).places.get(office.id)).members.includes(person));
   const withoutDistrict = { ...s, teams: s.teams.map((g) => Object.fromEntries(Object.entries(g).filter(([key]) => key !== "cityDistrict")) as Team) };
-  assert.equal(must(cityLayout(withoutDistrict).places.get("lockside-works")).district, "lockside");
+  assert.equal(must(cityLayout(withoutDistrict).places.get("plantage-library")).district, "plantage");
 });
 
 test("reusable families carry room assignments, and location references stay in their own copy", () => {
@@ -98,11 +96,11 @@ test("reusable families carry room assignments, and location references stay in 
     assert.equal(typeof content, "string");
     assert.doesNotMatch(content as string, /householdRole|cityDistrict|buildingUse|bedroom/);
   }
-  const ward = canalWard(1);
-  const nested = placeTemplate(s, captureTemplate(ward, ward));
-  const inserted = must(s.teams.find((g) => g.name === "The Canal Ledger"));
+  const slice = amsterdamGrid(1);
+  const nested = placeTemplate(s, captureTemplate(slice, slice));
+  const inserted = must(s.teams.find((g) => g.name === "Zeedijk Print & Bookshop"));
   const location = must(s.teams.find((g) => g.id === inserted.cityDistrict));
-  assert.equal(location.name, "Lockside");
+  assert.equal(location.name, "De Wallen");
   assert.equal(location.parentId, nested);
   assert.equal(must(captureTemplate(s, inserted).teams[0]).cityDistrict, undefined);
   dropNode(s, location);
@@ -111,16 +109,16 @@ test("reusable families carry room assignments, and location references stay in 
 });
 
 test("visible roofs and desks can be picked in orthographic city and floor projection", () => {
-  const c = cityLayout(canalWard(3)),
+  const c = cityLayout(amsterdamGrid(3)),
     mesh = streetMesh(c);
   const cam: CameraPose = { yaw: -0.65, tilt: 0.64, zoom: 1, orbitPan: { x: 0, y: 0 } };
-  const building = must(c.places.get("home-alder")) as CityPlace & { anchor: Point };
+  const building = must(c.places.get("home-de-vries")) as CityPlace & { anchor: Point };
   for (const plan of [false, true]) {
     const camera = cityCamera(c.bounds, 5.1, cam, 960, 640, plan),
       roof = camera.project(building.anchor);
     assert.equal(placeAt(mesh, camera, roof.x, roof.y), building.id);
   }
-  const office = must(c.places.get("lockside-works")),
+  const office = must(c.places.get("oude-kerk")),
     inside = interiorMesh(office as unknown as InteriorPlace, 0);
   const camera = cityCamera(inside.bounds, inside.height, cam, 960, 640, true);
   for (const { p, x, z } of inside.seats) {

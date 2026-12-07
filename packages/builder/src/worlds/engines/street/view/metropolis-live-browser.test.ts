@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { test } from "vitest";
-import { canalWard } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace, type Person, type Society } from "@noopolis/model";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
@@ -12,14 +12,21 @@ import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 
-test("a Canal Metropolis resident is visible in the apartment, on the commute and at work", {
+test("a metropolis resident is visible in the apartment, on the commute and at work", {
   skip: !driver, timeout: 35000,
 }, async t => {
-  const project: Society = { ...canalWard(1), sceneRenderer: "metropolis" };
-  // Keep the weather layer clear so painted pixels can reveal a duplicate avatar.
-  project.liveSession = { ...project.liveSession, weather: false };
-  const [worker, student] = [must(project.people[0]), must(project.people[1])];
+  const project: Society = amsterdamGrid(1, { layout: "metropolis" });
+  // Keep one resident commuting while another stays home, and keep weather clear so pixels reveal any duplicate avatar.
+  const [worker, , student] = [must(project.people[0]), must(project.people[1]), must(project.people[2])];
+  project.people = [worker, student];
   const [home, workplace] = [must(worker.teamIds[0]), must(worker.teamIds[1])];
+  const keptTeams = new Set(["de-wallen", home, workplace, must(student.teamIds[1])]);
+  project.teams = project.teams.filter(team => keptTeams.has(team.id));
+  for (const team of project.teams) if (team.networks?.[0]?.rooms) team.networks[0].rooms = team.networks[0].rooms.filter(r => r.id !== undefined && keptTeams.has(r.id));
+  project.relations = project.relations.filter(r => [worker.id, student.id].includes(r.from) && [worker.id, student.id].includes(r.to));
+  worker.trips = [{ id: "commute", from: home, to: workplace, departure: "08:00", minutes: 5, mode: "Walk", channels: [] }];
+  student.trips = [];
+  project.liveSession = { ...project.liveSession, startMinute: 479.75, weather: false };
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 } });
@@ -86,11 +93,11 @@ test("the city preset opens from Welcome, shows walkable paths and sleeps when h
   await page.clock.install();
   await page.goto(new URL("../../../../../dist/offline.html", import.meta.url).href);
   await page.getByRole("button", { name: "Use a preset", exact: true }).click();
-  await page.getByRole("button", { name: /Canal Metropolis/ }).click();
-  const city = page.locator('.orbit-pane[data-skin="metropolis"]');
+  await page.getByRole("button", { name: /Jordaan, Amsterdam/ }).click();
+  const city = page.locator('.orbit-pane[data-skin="amsterdam"]');
   const dock = page.locator(".live-dock");
   await page.waitForFunction(() => document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"] === "0");
-  assert.match(String(await city.locator(".live-world-status").textContent()), /200 agents in place/);
+  assert.match(String(await city.locator(".live-world-status").textContent()), /25 agents in place/);
   const screenshot = () => city.locator("#orbit").screenshot();
   const before = await screenshot();
   const layers = city.getByRole("button", { name: "Map layers", exact: true });
@@ -101,9 +108,9 @@ test("the city preset opens from Welcome, shows walkable paths and sleeps when h
   await layers.click();
   assert.notDeepEqual(await screenshot(), before);
   const directory = process.env.NOOPOLIS_LIVE_ARTIFACTS;
-  if (directory) { await mkdir(directory, { recursive: true }); await page.screenshot({ path: path.join(directory, "canal-walkways.png") }); }
-  await choosePlace(city, "lockside-park");
-  await city.getByLabel("Lockside Park paths and benches").waitFor();
+  if (directory) { await mkdir(directory, { recursive: true }); await page.screenshot({ path: path.join(directory, "amsterdam-walkways.png") }); }
+  await choosePlace(city, "karthuizer-hofje");
+  await city.getByLabel("Karthuizer Hofje paths and benches").waitFor();
   assert.equal(await city.getByRole("button", { name: "Street plan", exact: true }).count(), 1);
   await page.getByRole("button", { name: "Play live simulation" }).click();
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= 1);

@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { homeOrbit, isometric, orbitScope } from "@noopolis/model";
-import { wardAssembly } from "../../../../simulation/catalog/index.ts";
+import { amsterdamAssembly } from "../../../../simulation/catalog/index.ts";
 import { orbitLayout } from "../layout/orbit-layout.ts";
 import { orbitFrame } from "./orbit-frame.ts";
 
 test("a frame boxes every drawn node around its floor point and lays the grid under the links", () => {
-  const s = wardAssembly(), w = 1000, h = 600;
+  const s = amsterdamAssembly(), w = 1000, h = 600;
   for (const camera of [homeOrbit, isometric]) {
-    const scene = orbitScope(s), pose = { ...camera, zoom: 1, orbitPan: { x: 0, y: 0 }, selected: "reedbank" };
+    const scene = orbitScope(s), pose = { ...camera, zoom: 1, orbitPan: { x: 0, y: 0 }, selected: "centrum" };
     const layout = orbitLayout(scene, w, h, 0, camera), frame = orbitFrame(pose, scene, layout, w, h);
     assert.equal(frame.drawn.length, layout.points.length);
     assert.equal(frame.shadows.length, frame.drawn.length);

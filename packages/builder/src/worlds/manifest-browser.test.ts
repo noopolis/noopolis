@@ -11,9 +11,9 @@ const options = { skip: !driver, timeout: 90000 };
 
 // One project per engine, each in a skin that engine draws.
 const fixtures: Record<EngineId, { skin: string; design: string }> = {
-  street: { skin: "city", design: "canalWard(3)" },
-  building: { skin: "building", design: '({ ...canalWard(3), sceneRenderer: "building" })' },
-  hierarchy: { skin: "hierarchy", design: '({ ...canalWard(3), sceneRenderer: "hierarchy" })' },
+  street: { skin: "city", design: "amsterdamGrid(3)" },
+  building: { skin: "building", design: '({ ...amsterdamGrid(3), sceneRenderer: "building", worldLayout: "building" })' },
+  hierarchy: { skin: "hierarchy", design: '({ ...amsterdamGrid(3), sceneRenderer: "hierarchy", worldLayout: "hierarchy" })' },
 };
 
 const harness = `
@@ -22,7 +22,7 @@ import { renderWorldPane } from "../workbench/world-pane/index.ts";
 import { initialView } from "../workbench/shared/index.ts";
 import { drawIcons } from "../ui/index.ts";
 import { skins } from "./contract/skins.ts";
-import { canalWard } from "../simulation/catalog/canal-ward.ts";
+import { amsterdamGrid } from "../simulation/catalog/city-slices.ts";
 import { worldEngines } from "./manifest.ts";
 import { dressingOf } from "./contract/dressing.ts";
 import { runWorldContractTests } from "./contract/world-contract.ts";
@@ -46,10 +46,10 @@ interface Session { step(): { frame: Record<string, unknown> } }
 interface Engine { createSession(input: unknown): Session; sessionInput(files: unknown): { settings: unknown } }
 
 async function framesFor(id: EngineId, ticks: number): Promise<Record<string, unknown>[]> {
-  const [{ canalWard }, { projectFiles }, { engineModule }] = await Promise.all([
+  const [{ amsterdamGrid }, { projectFiles }, { engineModule }] = await Promise.all([
     import("../simulation/catalog/index.ts"), import("../simulation/export/index.ts"), import("../simulation/live/index.ts"),
   ]);
-  const design = id === "street" ? canalWard(3) : { ...canalWard(3), sceneRenderer: id };
+  const design = id === "street" ? amsterdamGrid(3) : { ...amsterdamGrid(3), sceneRenderer: id, worldLayout: id };
   const { createSession, sessionInput }: Engine = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
   const session = createSession(sessionInput(projectFiles(design)));
   return Array.from({ length: ticks }, () => session.step().frame);

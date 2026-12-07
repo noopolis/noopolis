@@ -57,7 +57,7 @@ test("modern-city is today's default behavior: every registry project compiles b
 });
 
 test("a project's own settings override its preset, field by field", () => {
-  const project = validateSociety(registryDocument("society/canal-ward"));
+  const project = validateSociety(registryDocument("skin/city"));
   const preset = compile({ ...project, behavior: "behavior/historical-rome" });
   const own = compile({ ...withBehavior(project, { transport: { bus: { speed: 12, dwell: 15 } } }), behavior: "behavior/historical-rome" });
   const buses = (files: ProjectFiles) => Object.values(world(files).services ?? {}).filter((line) => line.mode === "bus");
@@ -68,7 +68,7 @@ test("a project's own settings override its preset, field by field", () => {
 });
 
 test("line tuning changes each line's travel and terminal ticks and nothing else", () => {
-  const project = validateSociety(registryDocument("society/canal-ward"));
+  const project = validateSociety(registryDocument("skin/city"));
   const tuning = { speed: 6, dwell: 45 };
   const before = compile(project), after = compile(withBehavior(project, { transport: { bus: tuning, train: tuning, tram: tuning } }));
   const a = world(before), b = world(after);
@@ -97,7 +97,7 @@ test("line tuning changes each line's travel and terminal ticks and nothing else
 });
 
 test("a fleet sets the buses a line starts with, and travel modes swap trips to their equivalents", () => {
-  const project = validateSociety(registryDocument("society/canal-ward"));
+  const project = validateSociety(registryDocument("skin/city"));
   const buses = (w: World) => Object.values(w.bodies ?? {}).filter((body) => body.service?.line?.startsWith("bus-line/")).length;
   const rail = (w: World) => Object.entries(w.services ?? {}).filter(([id]) => id.startsWith("rail-line/"));
   const before = world(compile(project)), after = world(compile(withBehavior(project, { transport: { bus: { fleet: 1 } } })));

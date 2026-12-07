@@ -1,6 +1,6 @@
-// The registry's governments: the Senate of Rome in the Curia and the Canal Ward Council in its city hall. Each
-// compiles its roles and rulebook tool to Spawnfile and its laws to Simfile, and its agenda plays in the
-// deterministic browser run as world.act events. Canal Metropolis, built from the same ward, stays without one.
+// The registry's governments: the Senate of Rome in the Curia and the Berlin-Mitte District Council in Rotes Rathaus.
+// Each compiles its roles and rulebook tool to Spawnfile and its laws to Simfile, and its agenda plays in the
+// deterministic browser run as world.act events. Jordaan, Amsterdam stays without one.
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
@@ -50,16 +50,16 @@ test("the Senate of Rome sits in the Curia and plays its agenda as Simfile acts"
   assert.deepEqual(await playedLaws(rome, 48), [[12, "grain-dole", 1], [30, "light-scale", 1], [48, "carts-at-night", 2]]);
 });
 
-test("the Canal Ward Council sits in City Hall; Canal Metropolis has no government", { timeout: 120_000 }, async () => {
-  const ward = validateSociety(registryWorld("society/canal-ward"));
-  const civics = must(ward.civics, "civics");
-  assert.equal(civics.government?.seat, "ward-hall");
-  const mayor = must(ward.people.find((p) => p.civicRole === "mayor"), "a mayor");
-  assert.ok(mayor.teamIds.includes("ward-hall"));
-  assert.equal(ward.people.filter((p) => p.civicRole === "police" && p.teamIds.includes("ward-police")).length, 1);
-  assert.deepEqual(civics.rulebook.rules.map((r) => r.id), ["lock-mooring", "quiet-hours", "towpath-cycling"]);
-  assert.deepEqual(await playedLaws(ward, 48), [[24, "towpath-litter", 1], [48, "mooring-report", 1]]);
-  const metropolis = registryWorld("society/canal-metropolis");
-  assert.equal(metropolis.civics, undefined);
-  assert.ok(metropolis.people.every((p) => p.civicRole === undefined));
+test("the Berlin-Mitte District Council sits in Rotes Rathaus; Jordaan has no government", { timeout: 120_000 }, async () => {
+  const mitte = validateSociety(registryWorld("society/berlin-spandauer-vorstadt"));
+  const civics = must(mitte.civics, "civics");
+  assert.equal(civics.government?.seat, "rotes-rathaus");
+  const mayor = must(mitte.people.find((p) => p.civicRole === "mayor"), "a mayor");
+  assert.ok(mayor.teamIds.includes("rotes-rathaus"));
+  assert.equal(mitte.people.filter((p) => p.civicRole === "police" && p.teamIds.includes("mitte-police")).length, 1);
+  assert.deepEqual(civics.rulebook.rules.map((r) => r.id), ["hinterhof-quiet-hours", "cycle-lane-clearance", "spaeti-terrace-hours"]);
+  assert.deepEqual(await playedLaws(mitte, 48), [[24, "spree-bank-litter", 1], [48, "cycle-lane-report", 1]]);
+  const jordaan = registryWorld("society/amsterdam-jordaan");
+  assert.equal(jordaan.civics, undefined);
+  assert.ok(jordaan.people.every((p) => p.civicRole === undefined));
 });

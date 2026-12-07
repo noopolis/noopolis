@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { openPlaceFinder } from "../../../../../scripts/place-finder-driver.ts";
-import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
@@ -9,11 +9,14 @@ import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 test("the finder takes a map pin, a typed name and a resident to their real places", { skip: !driver, timeout: 35000 }, async t => {
   const browser = await launch();
   t.onTestFinished(() => browser.close());
-  const project = canalMetropolis(50);
+  const project = amsterdamGrid(20, { layout: "metropolis" });
   const page = await browser.newPage({ viewport: { width: 1320, height: 840 }, reducedMotion: "reduce", offline: true });
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
-  const url = new URL("../../../../../dist/offline.html?page=canvas&project=canal-metropolis#world", import.meta.url);
+  const url = new URL("../../../../../dist/offline.html", import.meta.url);
+  url.searchParams.set("page", "canvas");
+  url.searchParams.set("project", project.id);
+  url.hash = "world";
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const city = page.locator(".city-pane");
   await page.locator('.city-pane[data-live-tick="0"]').waitFor();
@@ -38,7 +41,7 @@ test("the finder takes a map pin, a typed name and a resident to their real plac
 
   finder = await openPlaceFinder(city);
   await filters.getByRole("button", { name: "Transit" }).click();
-  await search.fill("lockside train station");
+  await search.fill("de wallen train station");
   const train = finder.getByRole("option", { name: "Train station", exact: true });
   assert.equal(await finder.getByRole("option").count(), 1);
   const trainId = await train.getAttribute("data-place-id");
@@ -74,7 +77,7 @@ test("canceling the phone finder preserves the Library preview, its camera and l
   await finder.getByRole("button", { name: "Clear filters" }).tap();
   await finder.getByRole("button", { name: "Zoom map in" }).tap();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-  await input.fill("Lockside");
+  await input.fill("Alt-Berlin");
   await input.press("Escape");
   assert.ok(await preview.isVisible());
   assert.equal(await finder.isVisible(), false);

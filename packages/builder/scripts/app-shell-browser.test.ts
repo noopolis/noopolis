@@ -21,7 +21,7 @@ const paintBudget = 1000;
 const homeScriptBudget = 1_750_000;
 // The longest main-thread task while a heavy world loads, in runs of a fixed reference workload timed in the same
 // page, so the budget means the same on a fast Mac, a throttled CPU and a slow CI runner. Measured on an M-series Mac
-// at 1x and at a 4x CPU throttle with software WebGL: compiling Canal Metropolis's session on the main thread took one
+// at 1x and at a 4x CPU throttle with software WebGL: compiling a city's session on the main thread took one
 // task of 35 to 51 runs (850 to 950 ms at 1x, 3.5 to 6 s at 4x); on the worker, with the engine mounting in slices, the
 // longest task is 3.5 to 7.6 runs (the app's first render or one step of the mount).
 const longTaskBudget = 16;
@@ -91,7 +91,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
 
   test("a heavy world reaches its live frame with no main-thread task near the old session compile", async () => {
     const { registryDocument } = await import("../src/simulation/catalog/index.ts");
-    const society = validateSociety(registryDocument("society/canal-metropolis"));
+    const society = validateSociety(registryDocument("society/amsterdam-jordaan"));
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {
       await page.addInitScript(() => {

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
-import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
 import { metropolisScene } from "../layout/street-models.ts";
 import { finderGeometry, finderProjection, mapPath, type FinderCity } from "../layout/street-finder-geometry.ts";
 import type { PlaceEntry } from "../layout/street-place-index.ts";
@@ -35,7 +35,7 @@ function checkGeometry(city: StreetScene): void {
 }
 
 test("the fitted street atlas uses actual starter footprints and installed track",()=>{
-  const city=metropolisScene(canalMetropolis(2)); checkGeometry(city);
+  const city=metropolisScene(amsterdamGrid(2, { layout: "metropolis" })); checkGeometry(city);
   assert.equal(finderProjection(city.bounds,0,350),null);
   const sizes: [number, number][]=[[310,190],[730,280],[500,540]];
   for (const [w,h] of sizes) {
@@ -50,8 +50,8 @@ test("the fitted street atlas uses actual starter footprints and installed track
   }
 });
 
-test("the 200-agent atlas preserves the real canal, each neighborhood and each station corridor",()=>{
-  const city=metropolisScene(canalMetropolis(50));checkGeometry(city);
+test("the full Amsterdam atlas preserves the real canal, each neighborhood and each station corridor",()=>{
+  const city=metropolisScene(amsterdamGrid(20, { layout: "metropolis" }));checkGeometry(city);
   const g=finderGeometry(finderOf(city)), x=city.canalX,half=(city.canalWidth ?? 0)/2,[,,n=0,f=0]=city.bounds;
   assert.ok(x !== null && x !== undefined);
   assert.equal(g.water,mapPath([[x-half,n],[x+half,n],[x+half,f],[x-half,f]],true));
@@ -65,7 +65,7 @@ test("the 200-agent atlas preserves the real canal, each neighborhood and each s
 });
 
 test("finderGeometry caches by scene identity and invalidates when mesh faces grow", () => {
-  const city = metropolisScene(canalMetropolis(2));
+  const city = metropolisScene(amsterdamGrid(2, { layout: "metropolis" }));
   const first = finderGeometry(finderOf(city));
   const second = finderGeometry(finderOf(city));
   assert.strictEqual(second, first, "repeated calls reuse cached atlas geometry");
@@ -78,9 +78,9 @@ const driver=process.env.NOOPOLIS_PLAYWRIGHT;
 test("the atlas picks physical areas and terminals, follows a live agent and can be resized, panned and disposed",{skip:!driver},async t=>{
   const {build}=await import("esbuild");
   const {outputFiles}=await build({stdin:{resolveDir:fileURLToPath(new URL(".",import.meta.url)),contents:`
-    import {canalMetropolis} from '../../../../simulation/catalog/canal-ward.ts';import {metropolisScene} from '../layout/street-models.ts';
+    import {amsterdamGrid} from '../../../../simulation/catalog/city-slices.ts';import {metropolisScene} from '../layout/street-models.ts';
     import {createFinderMap} from './street-finder-map.ts';import {createPlaceIndex} from '../layout/street-place-index.ts';
-    const project=canalMetropolis(2),city=metropolisScene(project), {entries}=createPlaceIndex(city,project);
+    const project=amsterdamGrid(2, { layout: "metropolis" }),city=metropolisScene(project), {entries}=createPlaceIndex(city,project);
     const host=document.querySelector('main');window.pose=undefined;window.picks=[];window.previews=[];
     const api=createFinderMap(host,city,entries,{onPick:id=>picks.push(id),onPreview:id=>previews.push(id),getAgentPosition:id=>window.pose});
     window.atlasMap={api,entries};`},bundle:true,format:"iife",write:false});
@@ -107,20 +107,22 @@ test("the atlas picks physical areas and terminals, follows a live agent and can
     assert.equal(await page.evaluate(()=>picks.at(-1)),station);
     assert.equal(await page.evaluate(()=>previews.at(-1)),station);
   }
-  await page.evaluate(()=>atlasMap.api.update({type:"neighborhood",matches:atlasMap.entries.filter(e=>e.type==="neighborhood"),activeId:"lockside"}));
-  assert.equal(await atlas.locator('.atlas-selected-outline').getAttribute('d'),await atlas.locator('path[data-finder-place="lockside"]').getAttribute('d'));
-  const anchor=await actual('[data-finder-place="lockside"]:is(path)');
+  await page.evaluate(()=>atlasMap.api.update({type:"neighborhood",matches:atlasMap.entries.filter(e=>e.type==="neighborhood"),activeId:"de-wallen"}));
+  assert.equal(await atlas.locator('.atlas-selected-outline').getAttribute('d'),await atlas.locator('path[data-finder-place="de-wallen"]').getAttribute('d'));
+  const anchor=await atlas.locator('[data-finder-place="de-wallen"]:is(path)').evaluate((node): [number, number] => {
+    const r=node.getBoundingClientRect(); return [r.x+r.width*0.25,r.y+r.height*0.25];
+  });
   await page.mouse.click(...anchor);
-  assert.equal(await page.evaluate(()=>picks.at(-1)),"lockside");
+  assert.equal(await page.evaluate(()=>picks.at(-1)),"de-wallen");
   await page.evaluate(()=>atlasMap.api.update({type:"building",matches:atlasMap.entries.filter(e=>e.type==="building")}));
-  await page.mouse.click(...await actual('.atlas-building[data-finder-place="lockside-school"]'));
-  assert.equal(await page.evaluate(()=>picks.at(-1)),"lockside-school");
+  await page.mouse.click(...await actual('.atlas-building[data-finder-place="zeedijk-press"]'));
+  assert.equal(await page.evaluate(()=>picks.at(-1)),"zeedijk-press");
   const initial=await ground.getAttribute("transform");
   await page.getByRole("button",{name:"Zoom map in"}).click();
   const zoomed=await ground.getAttribute("transform");assert.notEqual(zoomed,initial);
   await page.mouse.move(220,180);await page.mouse.down();await page.mouse.move(248,187,{steps:3});await page.mouse.up();
   assert.notEqual(await ground.getAttribute("transform"),zoomed);
-  assert.equal(await page.evaluate(()=>picks.at(-1)),"lockside-school");
+  assert.equal(await page.evaluate(()=>picks.at(-1)),"zeedijk-press");
   await page.getByRole("button",{name:"Fit entire map"}).click();assert.equal(await ground.getAttribute("transform"),initial);
   await page.evaluate(()=>{
     const e=atlasMap.entries.find(e=>e.type==="agent");

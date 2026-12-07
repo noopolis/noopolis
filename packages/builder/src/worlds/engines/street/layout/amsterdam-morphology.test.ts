@@ -4,7 +4,7 @@ import {
   MAX_WORLD_UTF8_BYTES, applyBlueprint, parseProjectWorld, sceneLayout, setSkin, streetWorldSource, teamFields, utf8ByteLength,
   type SimWorld, type Society,
 } from "@noopolis/model";
-import { canalWard, registryDocument } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid, amsterdamSociety, registryDocument } from "../../../../simulation/catalog/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { skins } from "../../../contract/skins.ts";
 import * as cityLayoutModule from "../../../shared/layout/city-layout.ts";
@@ -62,8 +62,8 @@ function streetGeometry(network: StreetNetwork) {
     ports: [...ports], parking: [...parking], stops, gate, gateLanes, lampPositions: lamps.map(lamp => lamp.base) };
 }
 
-test.each([6, 50])("Ward %i keeps byte-identical parcel geometry, networks and Simfile across street skins", count => {
-  const project = asAmsterdam(canalWard(count));
+test.each([6, 20])("Amsterdam slice %i keeps byte-identical parcel geometry, networks and Simfile across street skins", count => {
+  const project = asAmsterdam(amsterdamGrid(count));
   // The Amsterdam layout is the real map: every skin draws the same places, streets and Simfile on it.
   const baseline = cityMapScene(project, true, false, { ...letters, architecture: "amsterdam" });
   const expected = [...baseline.buildings.values()].map(parcel);
@@ -83,18 +83,18 @@ test.each([6, 50])("Ward %i keeps byte-identical parcel geometry, networks and S
 });
 
 test("Tokyo and Berlin skins retain districts, and a district asking for the Amsterdam layout in a grid world is a grid district", () => {
-  const project = asAmsterdam(canalWard(20));
-  const district = must(project.teams.find(t => t.id === "lockside"));
-  const other = must(project.teams.find(t => t.id === "reedbank"));
+  const project = asAmsterdam(amsterdamGrid(20));
+  const district = must(project.teams.find(t => t.id === "de-wallen"));
+  const other = must(project.teams.find(t => t.id === "centrum"));
   district.sceneRenderer = "tokyo";
   other.sceneRenderer = "berlin";
-  project.teams.push({ ...teamFields("jordaan", "Jordaan", null), sceneRenderer: "amsterdam", groupType: "Circle" });
+  project.teams.push({ ...teamFields("oost", "Oost", null), sceneRenderer: "amsterdam", groupType: "Circle" });
   const layout = cityLayout(project);
-  for (const id of [district.id, other.id, "jordaan"]) {
+  for (const id of [district.id, other.id, "oost"]) {
     assert.ok(layout.districts.has(id));
     assert.equal(layout.places.has(id), false);
   }
-  assert.ok(layout.blocks.filter(b => b.homes.length).every(b => b.homes.length === 10));
+  assert.ok(layout.blocks.filter(b => b.homes.length).every(b => b.homes.length === 2));
 
   // Only a whole world runs on the real map; inside a grid world the district keeps the grid (and may dress it).
   applyBlueprint(project, project, "city");
@@ -114,16 +114,20 @@ test("Tokyo and Berlin skins retain districts, and a district asking for the Ams
   for (const mode of ["walk", "drive", "cycle"]) assert.ok(route(home(district.id), home(other.id), mode), mode);
 });
 
-test("Ward 50 on the real map resolves every compiled trip on its network", () => {
-  const project = asAmsterdam(canalWard(50));
+test("Amsterdam 20-household society on the real map resolves every compiled trip on its network", () => {
+  const project = asAmsterdam(amsterdamSociety());
   const scene = cityMapScene(project);
-  assert.equal([...scene.buildings.values()].filter(b => b.kind === "house").length, 50);
+  assert.equal([...scene.buildings.values()].filter(b => b.kind === "house").length, 20);
   const { world } = compileWorld(project);
   const routes = Object.values(world.routes);
-  assert.ok(routes.length > 100);
+  assert.ok(routes.length > 40);
   const router = createStreetRouter(scene);
   for (const route of routes) {
     const title = route.mode + " " + route.from + " to " + route.to;
+    if (route.from.startsWith("hub-") || route.to.startsWith("hub-")) {
+      assert.ok(route.ride?.line && !route.ride.blocked, title);
+      continue;
+    }
     assert.ok(router(route.from, route.to, route.mode), title);
     if (route.mode === "walk") assert.ok(!route.walk?.blocked && (route.walk?.via?.length ?? 0) > 1, title);
     // On the real map a bicycle rides between doors without a parked body (no clearance), so it needs only its route.

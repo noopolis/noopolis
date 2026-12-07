@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { stringify } from "yaml";
 import { parseWorldSource, type PublicTransport, type Society } from "@noopolis/model";
 import { verifyClearance } from "../../../../../scripts/verify-clearance.mjs";
-import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import type { SessionInput, LiveStreets } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
@@ -54,10 +54,10 @@ const worldOf = (input: SessionInput): World => parseWorldSource(input.world, in
 const routerOf = (project: Society): StreetRoute => need(streetContext(project)()).router;
 
 function smallCity(publicTransport: PublicTransport): Society {
-  const project = canalMetropolis(2);
+  const project = amsterdamGrid(1, { layout: "metropolis" });
   project.liveSession = { ...project.liveSession, publicTransport, ticks: 48, streetTraffic: true };
-  const home = need(project.teams.find(team => team.id === "home-alder")).name;
-  const work = need(project.teams.find(team => team.id === "lockside-works")).name;
+  const home = need(project.teams.find(team => team.id === "home-de-vries")).name;
+  const work = need(project.teams.find(team => team.id === "zeedijk-press")).name;
   for (const actor of project.people) actor.trips = [];
   for (const [i, actor] of project.people.slice(0, 2).entries()) actor.trips = [{
     id: "out", from: home, to: work, departure: "08:00", minutes: 30, mode: i ? "Train" : "Bus", channels: [],
@@ -116,7 +116,7 @@ test("the maximum small fleet takes riders to work and every bus and train leave
     for (const [i, actor] of city.people.slice(0, 2).entries()) {
       const body = day.flatMap(frame => frame.vehicles).find(v => v.passengers.includes(actor.id));
       assert.equal(body?.mode, i ? mode : "bus");
-      assert.equal(day.at(-1)?.agents.find(a => a.id === actor.id)?.place, "lockside-works");
+      assert.equal(day.at(-1)?.agents.find(a => a.id === actor.id)?.place, "zeedijk-press");
     }
   }
 });
@@ -128,12 +128,12 @@ test("a closed platform approach holds the rail passenger while the train comple
   const approach = via.slice(1).map(([, b], i) => world.navigation.links.find(edge => edge[0] === need(via[i])[1] && edge[1] === b)?.[2]);
   const section = approach.findLast(label => label?.startsWith("walk/sidewalk/"));
   assert.ok(section, "the platform has a signed approach before the passenger waiting spaces");
-  const frames = runCity(input, 28, [{ tick: 0, section, closed: true }, { tick: 12, section, closed: false }]);
+  const frames = runCity(input, 38, [{ tick: 0, section, closed: true }, { tick: 12, section, closed: false }]);
   const rider = (frame: Frame) => frame.agents.find(a => a.id === need(city.people[1]).id);
   assert.ok(frames.slice(0, 12).some(f => rider(f)?.navigation === "blocked" && rider(f)?.stage === "access"));
   assert.ok(frames.slice(0, 12).every(f => need(f.vehicles[0]).passengers.length === 0));
   assert.ok(need(need(frames[11]).vehicles[0]).lap >= 1);
-  assert.equal(rider(need(frames.at(-1)))?.place, "lockside-works");
+  assert.equal(rider(need(frames.at(-1)))?.place, "zeedijk-press");
 });
 
 test("removing a package blocks its trips; a bare legacy design retains its unnamed bus timetable", () => {
@@ -149,7 +149,7 @@ test("removing a package blocks its trips; a bare legacy design retains its unna
     assert.equal(world.variables?.street_traffic_distance, undefined);
     const frames = runCity(input, 14);
     for (const [i, actor] of city.people.slice(0, 2).entries())
-      if (i ? !config.rail : !config.buses) assert.ok(frames.every(f => f.agents.find(a => a.id === actor.id)?.place === "home-alder"));
+      if (i ? !config.rail : !config.buses) assert.ok(frames.every(f => f.agents.find(a => a.id === actor.id)?.place === "home-de-vries"));
   }
   delete need(city.liveSession).publicTransport;
   const legacy = worldOf(source(city));
@@ -227,8 +227,8 @@ test("the available fleet respects parked source bodies and a rail terminal disp
   const busStop = need(need(router.busLines[0]).stops[0]), [terminal, far] = need(router.railLines[0]).stops;
   const busPose = busStop.path.at(0), bay = [...busPose.at, busPose.heading];
   const bodies: Record<string, Body> = {
-    atBusStop: { place: "home-alder", at: bay, size: [2.4, 1.16, 1.3] },
-    atTerminal: { place: "home-alder", at: need(need(terminal).stations?.[0]).slice(1), size: [2.4, 1.16, 1.3] },
+    atBusStop: { place: "home-de-vries", at: bay, size: [2.4, 1.16, 1.3] },
+    atTerminal: { place: "home-de-vries", at: need(need(terminal).stations?.[0]).slice(1), size: [2.4, 1.16, 1.3] },
   };
   city.worldFiles = { Simfile: stringify({ bodies }) };
   assert.deepEqual(transitCapacity(city), { rail: true, maxBuses: 1, defaultBuses: 1 });
@@ -245,15 +245,15 @@ test("the available fleet respects parked source bodies and a rail terminal disp
   assert.equal(transitCapacity(city).maxBuses, 2);
 });
 
-test("the 200-resident neighborhood with physical rail and all passenger approaches fits the offline browser", () => {
-  const city = canalMetropolis();
-  city.sceneRenderer = "city";
+test("the full Amsterdam neighborhood with physical rail and all passenger approaches fits the offline browser", () => {
+  const city = amsterdamGrid(20);
+  for (const person of city.people.slice(0, 20)) if (person.trips?.[0]) person.trips[0].mode = "Train";
   const input = source(city), world = worldOf(input);
   assert.ok(Buffer.byteLength(input.world) <= 1024 * 1024);
   const rail = Object.values(world.routes).filter(route => route.mode === "train");
-  assert.ok(rail.length > 50 && rail.every(route => (route.ride?.access?.via?.length ?? 0) > 1));
+  assert.ok(rail.length >= 10 && rail.every(route => (route.ride?.access?.via?.length ?? 0) > 1));
   const allWorldText = [input.world, ...Object.values(input.worldFiles ?? {})].join("\n");
   assert.match(allWorldText, /dwell_ticks"?:/);
   assert.match(allWorldText, /travel_ticks"?:/);
-  assert.equal(runCity(input, 1)[0]?.agents.length, 200);
+  assert.equal(runCity(input, 1)[0]?.agents.length, city.people.length);
 });

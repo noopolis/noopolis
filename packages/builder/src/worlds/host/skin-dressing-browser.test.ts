@@ -28,13 +28,17 @@ async function inventory(pane: Locator): Promise<{ dressing: string[]; places: s
   return { dressing, places, vehicles };
 }
 
-test("Roman Empire dropped on Canal Metropolis re-dresses the same layout in Roman art and words", options, async (t) => {
-  const project = registryDocument("society/canal-metropolis");
+test("Roman Empire dropped on a Metropolis city re-dresses the same layout in Roman art and words", options, async (t) => {
+  const project = registryDocument("skin/metropolis");
+  // Give one resident a car trip so parked cars are on the streets from the first observed frame.
+  for (const trip of project.people[0]?.trips ?? []) {
+    if (trip.id === "out" || trip.id === "back") trip.mode = "Car";
+  }
   const page = await open(t, project);
   const modern = page.locator('.orbit-pane[data-skin="metropolis"]');
   await modern.waitFor();
   assert.equal(await modern.getAttribute("data-art-set"), "modern");
-  // Buses, the train and parked cars are on the streets from the first observed frame.
+  // Buses, rail and parked cars are on the streets from the first observed frame.
   await page.locator('.orbit-pane[data-skin="metropolis"][data-live-vehicle-models*="bus:bus"][data-live-vehicle-models*="drive:car"]').waitFor();
   const before = await inventory(modern);
   assert.ok(before.dressing.includes("rail:ballast") && before.dressing.includes("station:shelter"), before.dressing.join(" "));
@@ -44,8 +48,8 @@ test("Roman Empire dropped on Canal Metropolis re-dresses the same layout in Rom
   await page.locator('[data-skin-item="roman-empire"]').click();
   const roman = page.locator('.orbit-pane[data-skin="roman-empire"][data-art-set="roman"][data-world-layout="metropolis"]');
   await roman.waitFor();
-  await page.getByText("Roman Empire applied to Canal Metropolis.").waitFor();
-  await roman.getByLabel(/Canal Metropolis city map\. Choose a province to explore/).waitFor();
+  await page.getByText(`Roman Empire applied to ${project.name}.`).waitFor();
+  await roman.getByLabel(new RegExp(`${project.name} city map\\. Choose a province to explore`)).waitFor();
 
   // Every vehicle on the same paths is now a Roman model, and every network and piece of furniture is Roman stone.
   await page.locator('.orbit-pane[data-skin="roman-empire"][data-live-vehicle-models*="bus:carriage"]').waitFor();
@@ -60,8 +64,8 @@ test("Roman Empire dropped on Canal Metropolis re-dresses the same layout in Rom
   assert.ok(after.vehicles.some(([mode, model]) => mode === "drive" && model === "cart"));
 
   const finder = await openPlaceFinder(roman);
-  const lockside = finder.getByRole("option", { name: "Lockside", exact: true });
-  assert.match(String(await lockside.getAttribute("aria-description")), /^Province/);
+  const altBerlin = finder.getByRole("option", { name: "Alt-Berlin & Alexanderplatz", exact: true });
+  assert.match(String(await altBerlin.getAttribute("aria-description")), /^Province/);
 
   const saved = await page.evaluate((key: string): Society => JSON.parse(localStorage.getItem(key) ?? "null").societies[0], STORAGE);
   assert.equal(saved.sceneRenderer, "roman-empire");

@@ -120,13 +120,31 @@ test(
   },
 );
 
+const fiveFloorAssembly = (): Society => {
+  const s = projectFromTemplate(presets.find((p) => p.id === "preset-amsterdam-assembly"));
+  const panels = s.teams.slice(1), teams = [s.teams[0]!], people: Society["people"] = [];
+  for (const panel of panels) {
+    const members = s.people.filter((p) => p.teamIds.includes(panel.id));
+    for (let k = 1; k <= 5; k++) {
+      const id = `${panel.id}-${k}`;
+      teams.push({ ...panel, id, name: `${panel.name} ${k}` });
+      for (const [m, base] of members.slice(0, 4).entries()) {
+        const person = { ...base, id: `${id}-m${m + 1}`, name: `${base.name} ${k}`, teamIds: [id] };
+        delete person.trips;
+        people.push(person);
+      }
+    }
+  }
+  return { ...s, teams, people, relations: [] };
+};
+
 test(
   "assembly stairs, floor controls and keyboard can reverse an ongoing cut on one canvas",
   { skip: !driver, timeout: 30000 },
   async (t) => {
     const browser = await launch();
     t.onTestFinished(() => browser.close());
-    const s = projectFromTemplate(presets.find((p) => p.id === "preset-ward-assembly"));
+    const s = fiveFloorAssembly();
     const { page, failures } = await openProject(browser, s, { clock: true });
     const pane = page.locator(".building-pane"),
       stairs = page.getByRole("button", { name: "Take stairs down" });
@@ -229,12 +247,12 @@ test(
 );
 
 test(
-  "all 200 assembly seats are accessible on the office floors, including offline mobile",
+  "all assembly seats are accessible on the office floors, including offline mobile",
   { skip: !driver, timeout: 60000 },
   async (t) => {
     const browser = await launch();
     t.onTestFinished(() => browser.close());
-    const s = projectFromTemplate(presets.find((p) => p.id === "preset-ward-assembly"));
+    const s = fiveFloorAssembly();
     const { page, failures } = await openProject(browser, s, { width: 390, software: true }),
       b = buildingLayout(s);
     const chooser = page.getByLabel("Building floor"),
@@ -248,7 +266,7 @@ test(
       assert.deepEqual(new Set(ids), new Set(floor.flatMap((r) => r.people.map((p) => p.id))));
       ids.forEach((id) => all.add(id));
     }
-    assert.equal(all.size, 200);
+    assert.equal(all.size, s.people.length);
     const room = b.floors[0]?.at(-1), member = room?.people[0];
     assert.ok(room && member);
     await page.getByLabel("Find a room").selectOption(room.key);

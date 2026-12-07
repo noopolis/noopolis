@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis } from "../../../simulation/catalog/index.ts";
+import { amsterdamJordaan } from "../../../simulation/catalog/index.ts";
 import { cityMesh } from "./city-mesh.ts";
 import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
 import { placeAt } from "../view/scene-picking.ts";
@@ -71,10 +71,10 @@ test("park lettering floats above the trees and the real glyphs can be picked at
 });
 
 test("cities use authored building and park names and signs move with a settlement", () => {
-  const project = canalMetropolis(1);
-  need(project.teams.find(t => t.id === "lockside-works")).name = "Río & Co.";
+  const project = amsterdamJordaan({ layout: "metropolis" });
+  need(project.teams.find(t => t.id === "herengracht-bank")).name = "Río & Co.";
   const city: StreetScene = metropolisScene(project);
-  const press = need(city.buildings.get("lockside-works"));
+  const press = need(city.buildings.get("herengracht-bank"));
   assert.equal(need(press.roofSign).name, "Río & Co.");
   for (const scene of [city, neighborhoodScene(project)]) for (const b of scene.buildings.values()) {
     const sign = need(b.kind === "park" ? b.parkSign : b.roofSign);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis, registryWorld } from "../../../../simulation/catalog/index.ts";
+import { amsterdamGrid, registryWorld } from "../../../../simulation/catalog/index.ts";
 import { cityLayout } from "../../../shared/layout/city-layout.ts";
 import { romanEmpireScene } from "./roman-empire-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
@@ -70,9 +70,9 @@ test("courtyards wind opposite their blocks, diagonal touches stay separate, and
 });
 
 test("both street skins enclose only their own houses and workplaces, leave canal water open, and clear their actual roofs", () => {
-  const skins: [typeof metropolisScene, number][] = [[metropolisScene, 11], [neighborhoodScene, 50]];
+  const skins: [typeof metropolisScene, number][] = [[metropolisScene, 12], [neighborhoodScene, 20]];
   for (const [make, count] of skins) {
-    const project = canalMetropolis(count), city = make(project), shapes = must(city.districtFootprints);
+    const project = amsterdamGrid(count, { layout: "metropolis" }), city = make(project), shapes = must(city.districtFootprints);
     assert.ok([...shapes.values()].some((shape: { loops: Point2[][] }) => shape.loops.filter(loop => area(loop) > 0).length > 1));
     assert.equal(districtFootprints(city as FootprintCity), shapes);
     const canal = must(city.canalX ?? city.channelX);

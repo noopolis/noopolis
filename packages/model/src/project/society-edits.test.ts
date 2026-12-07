@@ -99,9 +99,9 @@ test("renaming a group carries the trips that name it, and refuses a name anothe
   assert.throws(() => renameNode(s, "works", "market"), /Another place is already called market/);
   assert.throws(() => renameNode(s, "works", " "), /Give it a name/);
   renameNode(s, "ann", "Ann Reed");
-  renameNode(s, "ward", "Canal Ward");
+  renameNode(s, "ward", "Jordaan");
   assert.equal(s.people[0]?.name, "Ann Reed");
-  assert.equal(s.name, "Canal Ward");
+  assert.equal(s.name, "Jordaan");
 });
 
 test("the outline groups organizations with their teams and members, and counts everything else", () => {

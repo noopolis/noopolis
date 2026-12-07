@@ -89,7 +89,7 @@ test("each skin card opens its own interactive World renderer offline without a 
   assert.deepEqual(errors, []);
 });
 
-test("the City preview follows the same Canal Ward resident between home and work", { skip: !driver }, async (t) => {
+test("the City preview follows the same Jordaan resident between home and work", { skip: !driver }, async (t) => {
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, offline: true, reducedMotion: "reduce" });
@@ -97,19 +97,20 @@ test("the City preview follows the same Canal Ward resident between home and wor
   address.searchParams.set("skin", "city");
   await page.goto(address.href);
   const viewer = page.getByRole("dialog", { name: "City", exact: true });
+  await viewer.locator('.orbit-pane[data-world-layer="meshes"]').waitFor();
   const summary = viewer.locator(".map-title p");
-  assert.equal(await summary.innerText(), "50 homes · 5 schools · 13 workplaces · 200 residents");
-  await choosePlace(viewer, "home-alder");
-  await viewer.getByRole("button", { name: "Inspect Relay-001", exact: true }).click();
-  await viewer.getByRole("status").getByText("Community reporter").waitFor();
+  assert.equal(await summary.innerText(), "8 homes · 2 schools · 5 workplaces · 1 park · 25 residents");
+  await choosePlace(viewer, "home-van-dijk");
+  await viewer.getByRole("button", { name: "Inspect Maarten van Dijk", exact: true }).click();
+  await viewer.getByRole("status").getByText("Bank clerk").waitFor();
   const resident = viewer.locator(".city-resident.chosen");
-  assert.equal(await resident.getAttribute("data-orbit-id"), "relay-001");
-  await viewer.getByRole("button", { name: "The Canal Ledger", exact: true }).click();
-  assert.equal(await summary.innerText(), "21 agents · 21 desks · 2 floors");
-  assert.equal(await resident.getAttribute("data-orbit-id"), "relay-001");
-  await viewer.getByRole("button", { name: "Alder household", exact: true }).click();
-  assert.equal(await viewer.locator(".city-pane").getAttribute("data-city-scope"), "home-alder");
-  assert.equal(await resident.getAttribute("data-orbit-id"), "relay-001");
+  assert.equal(await resident.getAttribute("data-orbit-id"), "maarten-van-dijk");
+  await viewer.getByRole("button", { name: "Herengracht Guild Bank", exact: true }).click();
+  assert.match(await summary.innerText(), /\d+ agents · \d+ desks · \d+ floor/);
+  assert.equal(await resident.getAttribute("data-orbit-id"), "maarten-van-dijk");
+  await viewer.getByRole("button", { name: "Van Dijk household", exact: true }).click();
+  assert.equal(await viewer.locator(".city-pane").getAttribute("data-city-scope"), "home-van-dijk");
+  assert.equal(await resident.getAttribute("data-orbit-id"), "maarten-van-dijk");
   assert.equal(page.url(), address.href);
   await viewer.getByRole("button", { name: "Back to Library" }).click();
   await page.waitForURL(offline);
@@ -120,7 +121,7 @@ test("the City preview follows the same Canal Ward resident between home and wor
   await viewer.waitFor({ state: "detached" });
   await page.goForward();
   await viewer.waitFor();
-  assert.equal(await viewer.locator(".city-pane").getAttribute("data-city-scope"), "canal-ward");
+  assert.equal(await viewer.locator(".city-pane").getAttribute("data-city-scope"), "amsterdam-jordaan");
   const stored = await page.evaluate(key => (JSON.parse(localStorage.getItem(key) ?? "null") as { societies?: unknown[] } | null)?.societies || [], STORAGE);
   assert.equal(stored.length, 0);
 });

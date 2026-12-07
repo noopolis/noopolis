@@ -8,7 +8,7 @@ import type { Locator } from "playwright-core";
 import { emptySociety, STORAGE, teamFields, sceneBranch, type Society } from "@noopolis/model";
 import { must } from "../shared/layout/layout-test-support.ts";
 import { options, open, signPoint } from "./skin-browser-test-support.ts";
-import { registryWorld, canalMetropolis } from "../../simulation/catalog/index.ts";
+import { amsterdamGrid, registryWorld } from "../../simulation/catalog/index.ts";
 import { cityLayout } from "../shared/layout/city-layout.ts";
 import { drawnMetropolisScene as metropolisScene } from "../engines/street/three/street-drawing.ts";
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
@@ -18,7 +18,7 @@ test("architecture previews and saves independently of the Metropolis layout", o
   await page.getByRole("button", { name: "New society", exact: true }).click();
   await page.getByLabel("Society name").fill("Courtyard city");
   await page.getByLabel("Visual skin").selectOption("metropolis");
-  const image = page.getByRole("img", { name: "Metropolis preview of Canal Metropolis" });
+  const image = page.getByRole("img", { name: "Metropolis preview of Spandauer Vorstadt, Berlin" });
   await image.waitFor();
   const before = await image.getAttribute("src");
   await page.getByLabel("City architecture").selectOption("roman");
@@ -222,7 +222,7 @@ test("new projects, the skin palette and settings edit the saved design offline"
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Edit organization", exact: true }).click();
   assert.equal(await page.getByLabel("Visual skin").inputValue(), "city");
-  await page.getByRole("dialog").getByRole("img", { name: "City preview of Canal Ward" }).waitFor();
+  await page.getByRole("dialog").getByRole("img", { name: "City preview of Jordaan, Amsterdam" }).waitFor();
   await page.getByLabel("Visual skin").selectOption("hierarchy");
   await page.getByRole("dialog").getByRole("img", { name: "Hierarchy preview of Local newsroom" }).waitFor();
   assert.equal(new URL(must(await page.getByRole("dialog").getByRole("link", { name: "Preview Hierarchy skin in a new tab" }).getAttribute("href"))).searchParams.get("skin"), "hierarchy");
@@ -306,7 +306,8 @@ test("a delegation reveals its own commission and lets you inspect an adviser", 
 });
 
 test("roof and park lettering can be found in the world, by keyboard and on the phone street plan", options, async t => {
-  const project = canalMetropolis(1), id = "lockside-works", name = "East Canal Gazette";
+  const project = amsterdamGrid(1, { layout: "metropolis" }), id = "zeedijk-press", name = "Zeedijk Press Gazette";
+  project.outdoorPlaces = [{ id: "de-wallen-park", name: "De Wallen Park", district: "de-wallen", kind: "park" }];
   must(project.teams.find(t => t.id === id)).name = name;
   const city = metropolisScene(project), sign = must(city.buildings.get(id)).roofSign;
   assert.equal(sign?.name, name);
@@ -316,15 +317,15 @@ test("roof and park lettering can be found in the world, by keyboard and on the 
   const appearance = (el: Locator) => el.evaluate((n: Element) => [getComputedStyle(n).opacity, getComputedStyle(n).pointerEvents]);
   await roof.waitFor();
   assert.deepEqual(await appearance(roof), ["0", "none"]);
-  const park = button("Open Lockside Park");
+  const park = button("Open De Wallen Park");
   assert.deepEqual(await appearance(park), ["0", "none"]);
   const space = pane.locator(".orbit-space"), bounds = must(await space.boundingBox());
   const camera = cityCamera(city.bounds, city.height, { yaw: -.65, tilt: .64, zoom: 1, orbitPan: {x:0,y:0} }, bounds.width, bounds.height);
-  const parkBuilding = must([...city.buildings.values()].find(b => b.name === "Lockside Park"));
+  const parkBuilding = must([...city.buildings.values()].find(b => b.name === "De Wallen Park"));
   const letter = must(city.mesh.faces[must(parkBuilding.parkSign).firstFace]);
   const parkAt = camera.project([0,1,2].map(axis => letter.points.reduce((sum, p) => sum + (p[axis] ?? 0), 0) / letter.points.length));
   await page.mouse.move(parkAt.x + bounds.x, parkAt.y + bounds.y);
-  await pane.locator(".city-tip").filter({ hasText: "Lockside Park" }).waitFor();
+  await pane.locator(".city-tip").filter({ hasText: "De Wallen Park" }).waitFor();
   await page.mouse.click(parkAt.x + bounds.x, parkAt.y + bounds.y);
   await page.locator('[data-city-scope="' + parkBuilding.id + '"]').waitFor();
   await fit.click();

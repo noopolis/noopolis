@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";
 import { metersPerWorldUnit, parseWorldSource, validateSociety, type Society } from "@noopolis/model";
-import { canalMetropolis, canalWard, registryWorld } from "../../simulation/catalog/index.ts";
+import { amsterdamGrid, registryWorld } from "../../simulation/catalog/index.ts";
 import { projectFiles, liveChecks } from "../../simulation/export/index.ts";
 import { frameTransition, sessionInput } from "../../simulation/live/index.ts";
 import { metropolisScene, neighborhoodScene } from "../../worlds/engines/street/layout/street-models.ts";
@@ -107,17 +107,21 @@ test("street worlds calibrate Walk, Bicycle, Bus, Tram/Train, and Car speeds to 
     return { avgMps, serviceMps };
   };
 
-  const metro = measure(canalMetropolis(10), metropolisScene);
+  const metroProject = amsterdamGrid(10, { layout: "metropolis" });
+  for (const trip of metroProject.people[0]?.trips ?? []) {
+    if (trip.id === "out" || trip.id === "back") trip.mode = "Car";
+  }
+  const metro = measure(metroProject, metropolisScene);
   assert.ok(metro.avgMps("walk") >= 1.2 && metro.avgMps("walk") <= 1.6, `walk m/s=${metro.avgMps("walk")}`);
   assert.ok(metro.avgMps("bicycle") >= 4.2 && metro.avgMps("bicycle") <= 5.4, `bicycle m/s=${metro.avgMps("bicycle")}`);
   assert.ok(metro.avgMps("car") >= 10.0 && metro.avgMps("car") <= 14.5, `car m/s=${metro.avgMps("car")}`);
   assert.ok(metro.serviceMps("bus") >= 7.5 && metro.serviceMps("bus") <= 11.5, `bus m/s=${metro.serviceMps("bus")}`);
 
-  const ward = measure(canalWard(10), neighborhoodScene);
-  assert.ok(ward.avgMps("walk") >= 1.2 && ward.avgMps("walk") <= 1.6, `ward walk m/s=${ward.avgMps("walk")}`);
-  assert.ok(ward.avgMps("bicycle") >= 4.2 && ward.avgMps("bicycle") <= 5.4, `ward bicycle m/s=${ward.avgMps("bicycle")}`);
-  assert.ok(ward.serviceMps("bus") >= 7.5 && ward.serviceMps("bus") <= 11.5, `ward bus m/s=${ward.serviceMps("bus")}`);
-  assert.ok(ward.serviceMps("train") >= 7.5 && ward.serviceMps("train") <= 12.5, `ward train m/s=${ward.serviceMps("train")}`);
+  const city = measure(amsterdamGrid(10), neighborhoodScene);
+  assert.ok(city.avgMps("walk") >= 1.2 && city.avgMps("walk") <= 1.6, `city walk m/s=${city.avgMps("walk")}`);
+  assert.ok(city.avgMps("bicycle") >= 4.2 && city.avgMps("bicycle") <= 5.4, `city bicycle m/s=${city.avgMps("bicycle")}`);
+  assert.ok(city.serviceMps("bus") >= 7.5 && city.serviceMps("bus") <= 11.5, `city bus m/s=${city.serviceMps("bus")}`);
+  assert.ok(city.serviceMps("train") >= 7.5 && city.serviceMps("train") <= 12.5, `city train m/s=${city.serviceMps("train")}`);
 });
 
 test("rain time scales to 1.0s/s at 1x real time and stays bounded at high playback speeds", () => {
@@ -146,13 +150,13 @@ test("cloud time matches real time at 1x, scales smoothly below 1x, and caps at 
   assert.ok(timing300.cloudSecPerTick * 60 <= 6 && timing300.cloudSecPerTick * 60 > 5);
 });
 
-test("active Canal Ward buses depart promptly and interpolate smoothly frame-by-frame at 1x real time", async () => {
-  const project = canalWard(5);
+test("active city buses depart promptly and interpolate smoothly frame-by-frame at 1x real time", async () => {
+  const project = amsterdamGrid(5);
   const files = projectFiles(project);
   const input = sessionInput(files);
   const world = parseWorldSource(input.world, input.worldFiles) as { services?: Record<string, { mode: string; terminal?: string; stops: { id: string; dwell_ticks: number }[] }> };
   const busLine = Object.values(world.services ?? {}).find((s) => s.mode === "bus");
-  assert.ok(busLine, "Canal Ward has a bus service");
+  assert.ok(busLine, "city has a bus service");
   const terminal = busLine.stops.find((s) => s.id === busLine.terminal);
   assert.ok(terminal && terminal.dwell_ticks <= 6, `terminal dwell_ticks should be short at 1x, got ${terminal?.dwell_ticks}`);
 
@@ -211,7 +215,7 @@ test("parseTimeInput parses valid 24-hour HH:MM strings and rejects invalid inpu
 });
 
 test("targetTickForTime handles forward jumps, wrap-around restarts, and clamping across 5s, 15s, and 1m cadences", () => {
-  // 5s ticks (Canal Ward: 24h starting at 07:00 = 420m, 17,280 ticks).
+  // 5s ticks (grid city: 24h starting at 07:00 = 420m, 17,280 ticks).
   assert.deepEqual(
     targetTickForTime({
       targetMinute: 23 * 60,

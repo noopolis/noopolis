@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis } from "../catalog/index.ts";
+import { amsterdamGrid } from "../catalog/index.ts";
 import { cityLayout } from "../../worlds/contract/index.ts";
 import { isOpen, minuteOf, PLACE_NEEDS, placePurpose, type Person, type Society } from "@noopolis/model";
 
@@ -21,8 +21,8 @@ function visitsByPlace(project: Society) {
   return { places, visits };
 }
 
-test("every Canal Metropolis place declares what it is for, its hours, and has people who use it", () => {
-  const project = canalMetropolis();
+test("every real-city grid place declares what it is for, its hours, and has people who use it", () => {
+  const project = amsterdamGrid(20, { layout: "metropolis", venues: true });
   const { places, visits } = visitsByPlace(project);
   assert.ok(places.some(place => place.use === "mall") && places.filter(place => place.use === "restaurant").length === 5);
   for (const place of places) {
