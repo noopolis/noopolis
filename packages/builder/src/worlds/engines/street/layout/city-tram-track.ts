@@ -2,19 +2,20 @@
 // with `kind === "tram"` and non-tunnel flags) so trams stay squarely on the drawn steel rails
 // through straight streets, curves, junctions and turnouts in every city. Pure layout geometry.
 import type { CityMap } from "./city-map-data.ts";
-import { WAY_TUNNEL } from "./city-map-format.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
+import { drawnRailPoints, isTramTrack } from "./city-rail-drawn.ts";
 import type { DecodedTransitStop } from "./city-transit-format.ts";
 import { sliceLineSegments } from "./city-transit-hubs.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-// Vertex merge (< map quantization 0.1u) joins shared OSM nodes while keeping parallel tracks (~1.3u apart) separate.
-const VERTEX_MERGE = 0.08;
+// Vertex merge: tracks share a node at exactly the same point (a mapped node, or the middle of the curve two tracks
+// meet end to end), while two branches curving out of one switch run only centimetres apart at first.
+const VERTEX_MERGE = 0.005;
 // T-junction split distance when one rail polyline's endpoint meets another rail segment's interior (turnouts/switches).
 const SPLIT_REACH = 0.25;
 const GRID_CELL = 4;
-// Simplification tolerance (~7 cm, under a quarter of half-gauge) keeps straight runs compact and every curve on the rails.
-const TRAM_SIMPLIFY_TOL = 0.03;
+// Simplification tolerance (under a centimetre) drops only points in line, so the path keeps every point of the drawn curve.
+const TRAM_SIMPLIFY_TOL = 0.005;
 
 interface RailEdge { readonly u: number; readonly v: number; readonly len: number }
 interface AdjEdge { readonly to: number; readonly len: number }
@@ -38,7 +39,8 @@ const pushCell = <T>(map: Map<number, T[]>, key: number, value: T): void => {
 };
 
 function buildTramTrackGraph(map: CityMap): TramTrackGraph {
-  const rails = map.rails.filter((r) => r.kind === "tram" && !(r.flags & WAY_TUNNEL) && r.points.length >= 2);
+  // The lines the tracks are drawn along (city-rail-drawn.ts), so trams ride the drawn rails through every curve.
+  const rails = map.rails.filter(isTramTrack).map((r) => ({ points: drawnRailPoints(map.rails, r) }));
   const verts: Point2[] = [], adj: AdjEdge[][] = [], edges: RailEdge[] = [];
   const vertGrid = new Map<number, number[]>(), edgeGrid = new Map<number, number[]>(), edgeKeys = new Set<string>();
 

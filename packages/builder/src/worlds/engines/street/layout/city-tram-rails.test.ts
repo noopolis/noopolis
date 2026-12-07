@@ -10,8 +10,8 @@ import {
   type LiveFrame, type LiveSession, type SessionInput,
 } from "../../../../simulation/live/index.ts";
 import { cityMap } from "./city-map-data.ts";
-import { WAY_TUNNEL } from "./city-map-format.ts";
 import { lineIndex } from "./city-map-plane.ts";
+import { drawnRailPoints, isTramTrack } from "./city-rail-drawn.ts";
 import { cityTransit } from "./city-transit-data.ts";
 
 interface EngineExports {
@@ -38,9 +38,10 @@ const TRAM_CITIES: readonly [string, () => Society][] = [
 
 function drawnTramIndex(cityId: string) {
   const map = cityMap(cityId);
-  const rails = map.rails.filter((r) => r.kind === "tram" && !(r.flags & WAY_TUNNEL) && r.points.length >= 2);
+  // The lines the tracks are drawn along, curves and all (city-rail-drawn.ts).
+  const rails = map.rails.filter(isTramTrack);
   assert.ok(rails.length > 0, `${cityId} has drawn surface tram rails`);
-  return lineIndex(rails.map((r) => r.points));
+  return lineIndex(rails.map((r) => [...drawnRailPoints(map.rails, r)]));
 }
 
 function seekSession(
