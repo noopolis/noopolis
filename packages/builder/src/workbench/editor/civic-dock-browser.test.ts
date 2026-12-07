@@ -6,7 +6,7 @@ import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
 test("the Add dock offers every civic place in the skin's names and models, and adds one to the world", { skip: !driver, timeout: 60000 }, async (t) => {
-  const society = validateSociety(registryDocument("society/roman-empire"));
+  const society = validateSociety(registryDocument("society/rome"));
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce", offline: true });

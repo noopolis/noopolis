@@ -4,7 +4,7 @@ import {
   MAX_WORLD_UTF8_BYTES, applyBlueprint, parseProjectWorld, sceneLayout, setSkin, streetWorldSource, teamFields, utf8ByteLength,
   type SimWorld, type Society,
 } from "@noopolis/model";
-import { amsterdamSociety, registryDocument, sliceCitySociety } from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety, registryDocument } from "../../../../simulation/catalog/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { skins } from "../../../contract/skins.ts";
 import * as cityLayoutModule from "../../../shared/layout/city-layout.ts";
@@ -62,8 +62,8 @@ function streetGeometry(network: StreetNetwork) {
     ports: [...ports], parking: [...parking], stops, gate, gateLanes, lampPositions: lamps.map(lamp => lamp.base) };
 }
 
-test.each([6, 20])("Amsterdam slice %i keeps byte-identical parcel geometry, networks and Simfile across street skins", count => {
-  const project = asAmsterdam(sliceCitySociety(amsterdamSociety(), { households: count }));
+test("Amsterdam keeps byte-identical parcel geometry, networks and Simfile across street skins", () => {
+  const project = asAmsterdam(amsterdamSociety());
   // The Amsterdam layout is the real map: every skin draws the same places, streets and Simfile on it.
   const baseline = cityMapScene(project, true, false, { ...letters, architecture: "amsterdam" });
   const expected = [...baseline.buildings.values()].map(parcel);
@@ -83,7 +83,7 @@ test.each([6, 20])("Amsterdam slice %i keeps byte-identical parcel geometry, net
 });
 
 test("Tokyo and Berlin skins retain districts, and a district asking for the Amsterdam layout in a grid world is a grid district", () => {
-  const project = asAmsterdam(sliceCitySociety(amsterdamSociety(), { households: 20 }));
+  const project = asAmsterdam(amsterdamSociety());
   const district = must(project.teams.find(t => t.id === "de-wallen"));
   const other = must(project.teams.find(t => t.id === "centrum"));
   district.sceneRenderer = "tokyo";

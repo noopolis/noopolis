@@ -8,7 +8,7 @@ import path from "node:path";
 import { test, type TestContext } from "vitest";
 import type { Page } from "playwright-core";
 import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
-import { registryDocument, registryWorld } from "../../simulation/catalog/index.ts";
+import { gridSociety, registryWorld } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { painted, playToTick } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
@@ -119,13 +119,14 @@ test("clicking agent and place mentions in the live feed and POV timeline follow
 });
 
 test("clicking an agent mention in law history works during recorded session replay", options, async (t) => {
-  const rome = validateSociety(registryDocument("society/roman-empire"));
-  assert.ok(rome.civics);
-  rome.civics.agenda = [{
+  const city = validateSociety(gridSociety(5, { layout: "metropolis", government: true }));
+  city.liveSession = { ...city.liveSession, ticks: 24 };
+  assert.ok(city.civics);
+  city.civics.agenda = [{
     kind: "enact",
     id: "enact-water-fountains",
     tick: 2,
-    by: "toga-08",
+    by: "nora-lin",
     rule: {
       id: "water-fountains",
       title: "Water for the fountains",
@@ -136,7 +137,7 @@ test("clicking an agent mention in law history works during recorded session rep
       orElse: "a fine of a hundred denarii",
     },
   }];
-  const page = await openWorld(t, rome);
+  const page = await openWorld(t, city);
 
   await stepToTick(page, 3);
 
@@ -145,7 +146,7 @@ test("clicking an agent mention in law history works during recorded session rep
   await page.getByRole("button", { name: "Show session activity" }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download session" }).click();
-  const file = path.join(dir, "rome-session.jsonl");
+  const file = path.join(dir, "city-session.jsonl");
   await (await download).saveAs(file);
 
   await page.getByRole("button", { name: "Show law history" }).click();
@@ -154,9 +155,9 @@ test("clicking an agent mention in law history works during recorded session rep
   await lawRegion.getByLabel("Replay tick").fill("2");
   const lawHistory = lawRegion.getByRole("list", { name: "Law history" });
   assert.deepEqual(await axeViolations(page, ".law-history"), [], "law history replay mentions pass axe");
-  await lawHistory.getByRole("button", { name: "Follow TOGA-08" }).click();
+  await lawHistory.getByRole("button", { name: "Follow Nora Lin" }).click();
 
-  await page.locator('.orbit-pane[data-following="toga-08"]').waitFor();
-  await page.locator('#inspector[data-entity="toga-08"]').waitFor();
-  await page.getByRole("button", { name: "Following TOGA-08", exact: true }).waitFor();
+  await page.locator('.orbit-pane[data-following="nora-lin"]').waitFor();
+  await page.locator('#inspector[data-entity="nora-lin"]').waitFor();
+  await page.getByRole("button", { name: "Following Nora Lin", exact: true }).waitFor();
 });

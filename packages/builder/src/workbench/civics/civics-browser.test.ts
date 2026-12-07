@@ -46,10 +46,10 @@ async function government(page: Page) {
 }
 
 test("the outline edits roles, ranks, permissions and holders, and rules in the ADICO grammar", options, async (t) => {
-  const page = await open(t, registryDocument("society/roman-empire"));
+  const page = await open(t, registryDocument("society/rome"));
   const section = await government(page);
   assert.match(await section.innerText(), /Senate of Rome · seated in Curia Julia/);
-  assert.match(await section.innerText(), /5 roles · 12 agents with a role · 4 rules · 3 agenda items/);
+  assert.match(await section.innerText(), /6 roles · 48 agents with a role · 4 rules · 3 agenda items/);
   await capture(page, "outline-government");
 
   await section.getByRole("button", { name: "Roles" }).click();
@@ -62,7 +62,7 @@ test("the outline edits roles, ranks, permissions and holders, and rules in the 
   await role.getByLabel("Reports to").selectOption("consul");
   await role.getByLabel("Dressed as").selectOption("government");
   await role.getByLabel("Report violations").check();
-  await dialog.getByLabel("Role of FLAMEN-10").selectOption({ label: "Tribune" });
+  await dialog.getByLabel("Role of Publius Ceionius Albinus").selectOption({ label: "Tribune" });
   await capture(page, "role-editor");
   await dialog.getByRole("button", { name: "Save roles" }).click();
   await dialog.waitFor({ state: "hidden" });
@@ -101,7 +101,8 @@ test("the outline edits roles, ranks, permissions and holders, and rules in the 
 });
 
 test("a senator enacts a scheduled law: it shows in the history, the rulebook in force and the replay", options, async (t) => {
-  const rome = registryDocument("society/roman-empire");
+  const rome = registryDocument("society/rome");
+  rome.liveSession = { ...rome.liveSession, ticks: 24 };
   if (rome.civics) rome.civics.agenda = [];
   const page = await open(t, rome, true);
   await page.locator('.orbit-pane[data-live-tick="0"]').waitFor();
@@ -114,9 +115,9 @@ test("a senator enacts a scheduled law: it shows in the history, the rulebook in
   await dialog.getByLabel("Aim (the action)").fill("draw water from the aqueducts for private baths");
   await dialog.getByLabel("Or else (the sanction)").fill("a fine of a hundred denarii");
   await dialog.getByLabel("At tick").first().fill("2");
-  await dialog.getByLabel("Made by").first().selectOption({ label: "TOGA-08" });
+  await dialog.getByLabel("Made by").first().selectOption({ label: "Quintus Valerius Proculus" });
   await dialog.getByRole("button", { name: "Schedule enactment" }).click();
-  await dialog.getByText("Tick 2 · TOGA-08 enacts Water for the fountains (v1)").waitFor();
+  await dialog.getByText("Tick 2 · Quintus Valerius Proculus enacts Water for the fountains (v1)").waitFor();
   await dialog.getByRole("button", { name: "Save rulebook" }).click();
   await dialog.waitFor({ state: "hidden" });
   assert.deepEqual((await saved(page)).civics?.agenda.map((c) => [c.kind, c.id, c.tick, c.by]),
@@ -129,7 +130,7 @@ test("a senator enacts a scheduled law: it shows in the history, the rulebook in
   const panel = page.getByRole("region", { name: "Law history" });
   const history = panel.getByRole("list", { name: "Law history" });
   await history.locator('[data-change="enact-water-for-the-fountains"]').waitFor();
-  assert.match(await history.innerText(), /^2\s*TOGA-08 enacted Water for the fountains \(v1\)$/);
+  assert.match(await history.innerText(), /^2\s*Quintus Valerius Proculus enacted Water for the fountains \(v1\)$/);
   const inForce = panel.getByRole("list", { name: "Rulebook in force" });
   assert.match(await inForce.locator('[data-rule="water-for-the-fountains"]').innerText(),
     /Everyone must not draw water from the aqueducts for private baths, or else a fine of a hundred denarii\./);
@@ -138,7 +139,7 @@ test("a senator enacts a scheduled law: it shows in the history, the rulebook in
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-law-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   await page.getByRole("button", { name: "Show session activity" }).click();
-  await page.getByRole("list").filter({ hasText: "TOGA-08 enacted Water for the fountains" }).first().waitFor();
+  await page.getByRole("list").filter({ hasText: "Quintus Valerius Proculus enacted Water for the fountains" }).first().waitFor();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download session" }).click();
   const file = path.join(dir, "rome-session.jsonl");

@@ -29,7 +29,7 @@ test("the actual lamp head and a bounded patch of pavement brighten in both nigh
       bundle: true, write: false, format: "iife", platform: "browser", stdin: {
         resolveDir: fileURLToPath(new URL(".", import.meta.url)),
         contents: [
-          'import {gridSociety} from "../../../../simulation/catalog/city-slices.ts";',
+          'import {gridSociety} from "../../../../simulation/catalog/grid-sample.ts";',
           'import {drawnMetropolisScene as metropolisScene} from "../three/street-drawing.ts";',
           'import { streetLampPools } from "./street-lights.ts";',
           'import {cityLighting} from "../../../shared/layout/city-lighting.ts";',

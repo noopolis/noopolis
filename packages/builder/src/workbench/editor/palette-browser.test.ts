@@ -60,7 +60,7 @@ test("the Add dock and world HUD fit long names at laptop sizes and show rendere
     await page.getByRole("tab", { name: "Skins" }).click();
     assert.deepEqual(await crowding(page), [], viewport.width + " skins");
     // Applying a skin says so in a message that clears the docks along the bottom of the world.
-    await page.locator('.palette-entry[data-skin-item="roman-empire"]').click();
+    await page.locator('.palette-entry[data-skin-item="rome"]').click();
     await page.locator("#toast.show").waitFor();
     assert.deepEqual(await page.evaluate(() => {
       const toast = document.querySelector("#toast")?.getBoundingClientRect();

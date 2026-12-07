@@ -66,14 +66,14 @@ test("the outline shows the skin, behavior and contents, and selects, renames, s
   assert.equal(renamed.teams.find((team) => team.id === "north-school")?.name, "North Academy");
 
   // Switch skin and behavior inline.
-  await outline.getByLabel("Skin", { exact: true }).selectOption("roman-empire");
-  await page.locator('.orbit-pane[data-skin="roman-empire"][data-art-set="roman"]').waitFor();
-  await outline.getByText("Roman Empire art over the Metropolis layout.").waitFor();
+  await outline.getByLabel("Skin", { exact: true }).selectOption("rome");
+  await page.locator('.orbit-pane[data-skin="rome"][data-art-set="roman"]').waitFor();
+  await outline.getByText("Imperial Rome (AD 320) art over the Metropolis layout.").waitFor();
   await outline.getByLabel("Behavior", { exact: true }).selectOption("behavior/historical-rome");
   await page.locator('.project-outline[data-behavior="behavior/historical-rome"]').waitFor();
   await outline.locator(".outline-rules").getByText("Travel by walk, horse, cart and boat.").waitFor();
   const dressed = await saved(page);
-  assert.equal(dressed.sceneRenderer, "roman-empire");
+  assert.equal(dressed.sceneRenderer, "rome");
   assert.equal(dressed.worldLayout, "metropolis");
   assert.equal(dressed.behavior, "behavior/historical-rome");
 
@@ -91,7 +91,7 @@ test("the outline shows the skin, behavior and contents, and selects, renames, s
   const without = await saved(page);
   assert.equal(without.teams.some((team) => team.id === "north-school"), false);
   assert.equal(without.people.some((person) => person.teamIds.includes("north-school")), false);
-  await page.locator('.orbit-pane[data-skin="roman-empire"][data-live-tick="0"]').waitFor();
+  await page.locator('.orbit-pane[data-skin="rome"][data-live-tick="0"]').waitFor();
   assert.match(await heading.innerText(), new RegExp(`${beforeBuildings - 1} buildings`), "the live world drops the building");
   await capture(page, "outline-removed");
   await outline.getByRole("button", { name: "Undo" }).click();

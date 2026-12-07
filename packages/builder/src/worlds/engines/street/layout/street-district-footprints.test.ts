@@ -3,8 +3,6 @@ import { test } from "vitest";
 import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { cityLayout } from "../../../shared/layout/city-layout.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
-import { sceneSubtree } from "@noopolis/model";
-import type { Team } from "@noopolis/model";
 import { districtFootprints } from "./street-district-footprints.ts";
 import type { FootprintCity } from "./street-district-footprints.ts";
 import { districtParcelGeometry } from "./street-district-loops.ts";

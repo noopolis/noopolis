@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { gridSociety, registryWorld } from "../../../../simulation/catalog/index.ts";
-import { liveSessionFiles, installStreetClearance } from "../../../../simulation/live/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { installStreetNavigation } from "./street-navigation.ts";
 import { streetContext } from "./street-paths-context.ts";
 import type { LiveStreets, LiveStreetsReader } from "../../../../simulation/live/index.ts";

@@ -22,7 +22,7 @@ import { renderWorldPane } from "../workbench/world-pane/index.ts";
 import { initialView } from "../workbench/shared/index.ts";
 import { drawIcons } from "../ui/index.ts";
 import { skins } from "./contract/skins.ts";
-import { gridSociety } from "../simulation/catalog/city-slices.ts";
+import { gridSociety } from "../simulation/catalog/grid-sample.ts";
 import { worldEngines } from "./manifest.ts";
 import { dressingOf } from "./contract/dressing.ts";
 import { runWorldContractTests } from "./contract/world-contract.ts";

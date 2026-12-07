@@ -120,8 +120,8 @@ function romanTownFixture(): Society {
     { ...teamFields("ostia-workplace", "Harbor Granary", "ostia"), groupType: "Organization", mapSymbol: "office", buildingUse: "granary" },
   );
   s.people.push(
-    { id: "anchora-03", name: "ANCHORA-03", role: "Port clerk", instructions: "", teamIds: ["ostia-household", "ostia-workplace"], householdRole: "adult", traits: [], tools: [] },
-    { id: "modius-04", name: "MODIUS-04", role: "Grain steward", instructions: "", teamIds: ["ostia-household", "ostia-workplace"], householdRole: "adult", traits: [], tools: [] },
+    { id: "anchora-03", name: "ANCHORA-03", role: "Port clerk", story: "", goal: "", instructions: "", teamIds: ["ostia-household", "ostia-workplace"], householdRole: "adult", traits: [], tools: [] },
+    { id: "modius-04", name: "MODIUS-04", role: "Grain steward", story: "", goal: "", instructions: "", teamIds: ["ostia-household", "ostia-workplace"], householdRole: "adult", traits: [], tools: [] },
   );
   return s;
 }
