@@ -18,10 +18,15 @@ export function referenceWorkload(): number {
 // How long a test may wait for a mark that must arrive within `runs` of the reference workload.
 export const budgetTimeout = (runs: number, referenceMs: number): number => Math.max(1, Math.ceil(runs * referenceMs));
 
-// The browser reports every task over 50ms, including a short slice the OS paused while other
-// Chromes ran. Measured beside a 30.5ms reference, that pause showed up as one 62ms task.
-// A freeze is a task longer than two reference runs plus the browser's own 50ms.
+// Quiet M-series baseline for this same seven-run median. Measured when the driver was added:
+// about 22 ms idle, about 90 ms at a 4x CPU throttle. This host was not idle while the stall
+// limit was revised (load averages 17.7, 30.2, 38.2; nine Node medians from 52.7 ms to 63.2 ms),
+// so those samples are not the quiet constant.
+export const QUIET_REFERENCE_MS = 22;
+
+// A long task is anything over 50 ms of wall time. On a quiet machine the limit stays 50 ms.
+// When the measured reference is slower than that baseline, the limit scales with the slowdown.
 export function mainThreadStalls(tasks: readonly (readonly [number, number])[], referenceMs: number): [number, number][] {
-  const limit = referenceMs * 2 + 50;
+  const limit = 50 * Math.max(1, referenceMs / QUIET_REFERENCE_MS);
   return tasks.filter((task) => task[1] > limit).map((task) => [task[0], task[1]]);
 }
