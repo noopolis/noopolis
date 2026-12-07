@@ -2,7 +2,8 @@ import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { summitWorld } from "../../../../simulation/summit/index.ts";
-import { registryTemplate, projectFromTemplate, registryWorld } from "../../../../simulation/catalog/index.ts";
+import { registryTemplate, projectFromTemplate } from "../../../../simulation/catalog/index.ts";
+import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { emptyWorkspace, type Society } from "@noopolis/model";
 import type { Browser } from "playwright-core";
 import { buildingLayout } from "../../../shared/layout/building-layout.ts";
@@ -203,7 +204,7 @@ test(
   async (t) => {
     const browser = await launch();
     t.onTestFinished(() => browser.close());
-    const project = registryWorld("society/european-summit-district");
+    const project = summitNeighborhood();
     const team = project.teams.find((g) => g.parentId === "summit-venue");
     assert.ok(team);
     project.teams.push({

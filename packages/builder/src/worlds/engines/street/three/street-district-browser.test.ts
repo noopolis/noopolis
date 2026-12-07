@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { beforeAll, describe, test } from "vitest";
-import { gridSociety, registryWorld } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { emptyWorkspace, cityHome } from "@noopolis/model";
@@ -124,7 +125,7 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
     return () => launched.close();
   }, 75000);
   for (const variant of ["town", "metropolis", "phone"] as const) test(variant, { timeout: 75000 }, async t => {
-    const mobile = variant === "phone", project = mobile ? registryWorld("society/european-summit-district") : variant === "metropolis" ? gridSociety(20, { layout: "metropolis" }) : smallTown();
+    const mobile = variant === "phone", project = mobile ? summitNeighborhood() : variant === "metropolis" ? gridSociety(20, { layout: "metropolis" }) : smallTown();
     if (variant === "metropolis") assert.equal(project.people.length, 63);
     const city = project.sceneRenderer === "city" ? neighborhoodScene(project) : metropolisScene(project);
     const page = await must(browser).newPage({ viewport: mobile ? { width: 390, height: 760 } : { width: 1380, height: 860 },

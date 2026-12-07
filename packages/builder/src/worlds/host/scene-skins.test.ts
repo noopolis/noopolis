@@ -2,6 +2,7 @@ import { skins } from "../contract/skins.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { blankProject, projectFromTemplate, reusableProjects, captureTemplate, placeTemplate, registryWorld } from "../../simulation/catalog/index.ts";
+import { summitNeighborhood } from "../../simulation/catalog/summit-neighborhood-test-support.ts";
 import {
   resolvedArtSet, resolvedSkin, sceneBranch, sceneKind, sceneLayout, setSkin, teamFields, validTrip, validateSociety, type Society, type Team,
 } from "@noopolis/model";
@@ -70,7 +71,7 @@ test("project defaults and explicit skins survive reuse inside a larger world", 
 
 test("a whole saved society composes as a group and carries its nested places to an independent copy", () => {
   const outer = blankProject("World", "society", "city"),
-    inner = registryWorld("society/european-summit-district");
+    inner = summitNeighborhood();
   outer.cityLandscape = "canal";
   const [preset] = reusableProjects({ societies: [outer, inner], favourites: [] }, outer.id);
   const id = placeTemplate(outer, preset);
@@ -85,7 +86,7 @@ test("a whole saved society composes as a group and carries its nested places to
 });
 
 test("the neighborhood, its employers and its homes use the same people and their actual trips", () => {
-  const world = registryWorld("society/european-summit-district");
+  const world = summitNeighborhood();
   const neighborhood = sceneBranch(world, "lakeside");
   const town = cityLayout(neighborhood);
   assert.deepEqual(

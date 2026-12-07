@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
-import { amsterdamSociety, registryWorld } from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { choosePlace, openPlaceFinder } from "../../../../../scripts/place-finder-driver.ts";
 import { painted, wheelUntil } from "../../../../../scripts/time-driver.ts";
@@ -13,7 +14,7 @@ test("zooming to the closest level on a place keeps data-cutaway empty; click, E
   options, async (t) => {
     const browser = await launch();
     t.onTestFinished(() => browser.close());
-    const project = registryWorld("society/european-summit-district");
+    const project = summitNeighborhood();
     const page = await browser.newPage({ viewport: { width: 1360, height: 860 }, reducedMotion: "reduce", offline: true });
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -128,7 +129,7 @@ test("following an agent indoors opens their building cutaway automatically and 
   options, async (t) => {
     const browser = await launch();
     t.onTestFinished(() => browser.close());
-    const project = registryWorld("society/european-summit-district");
+    const project = summitNeighborhood();
     const page = await browser.newPage({ viewport: { width: 1360, height: 860 }, reducedMotion: "reduce", offline: true });
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

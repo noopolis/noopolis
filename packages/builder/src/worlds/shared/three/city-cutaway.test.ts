@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { gridSociety, registryWorld } from "../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../simulation/catalog/index.ts";
+import { summitNeighborhood } from "../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { sceneBranch } from "@noopolis/model";
 import { cityLayout } from "../layout/city-layout.ts";
 import { streetMesh } from "../../engines/street/layout/city-blocks.ts";
@@ -91,7 +92,7 @@ test("zoom removes the roof, preserves the far wall and traces the near wall and
 });
 
 test("the street uses the summit's saved rooms and seats on each floor", () => {
-  const project = registryWorld("society/european-summit-district");
+  const project = summitNeighborhood();
   const team = need(project.teams.find((g) => g.parentId === "summit-venue"), "a summit team");
   project.teams.push({ ...team, id: "observers", name: "Observer delegation" });
   const guest = need(project.people.find((p) => p.teamIds.includes(team.id)), "a guest");
@@ -119,7 +120,7 @@ test("the street uses the summit's saved rooms and seats on each floor", () => {
 });
 
 test("a building with a hierarchy view opens onto its team and staff in the city", () => {
-  const project = registryWorld("society/european-summit-district");
+  const project = summitNeighborhood();
   need(project.teams.find((g) => g.id === "airport"), "the airport").sceneRenderer = "hierarchy";
   const city = cityLayout(sceneBranch(project, "lakeside"));
   const cut = cutawayBuilder(streetMesh(city));
