@@ -3,12 +3,21 @@
 import type { NormalizedLiveFrame } from "../../../contract/live-frame.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { TrafficFilter } from "../../../shared/view/map-layers-picker.ts";
+import type { ActivityLoadSnapshot, TransitLoadSnapshot } from "../layout/street-heatmap-layers.ts";
 import type { TrafficHotspot, TrafficLoadSnapshot } from "../layout/street-traffic-loads.ts";
+
+export interface HeatmapLegendLayers {
+  readonly traffic: boolean;
+  readonly transit: boolean;
+  readonly activity: boolean;
+}
 
 export interface TrafficHeatmapChrome {
   setCoarseState(frame: NormalizedLiveFrame | null | undefined, phase: "full" | "coarse" | "handoff"): void;
-  setLegendVisible(visible: boolean): void;
+  setLegendVisible(layers: HeatmapLegendLayers): void;
   setTotals(load: TrafficLoadSnapshot): void;
+  setTransitTotals(transit: TransitLoadSnapshot): void;
+  setActivityTotals(activity: ActivityLoadSnapshot): void;
   syncFilter(filter: TrafficFilter): void;
   paintHotspots(hotspots: readonly TrafficHotspot[], camera: SceneCamera, alpha: number): void;
   hideHotspots(): void;
@@ -137,8 +146,11 @@ export function createTrafficHeatmapChrome(
   pane.append(jumpBanner);
 
   const legendCard = makeEl("aside", "traffic-legend-card");
-  legendCard.setAttribute("aria-label", "Traffic flow legend");
+  legendCard.setAttribute("aria-label", "Map heatmap legend");
   legendCard.hidden = true;
+
+  const trafficSection = makeEl("div", "traffic-lg-section");
+  trafficSection.dataset["legendSection"] = "traffic";
   const lgTop = makeEl("div", "traffic-lg-top");
   const lgTabs = makeEl("div", "traffic-lg-tabs");
   const tabBtns = (["all", "people", "vehicles"] as const).map((mode) => {
@@ -169,8 +181,44 @@ export function createTrafficHeatmapChrome(
   const symHotspot = makeEl("div", "traffic-lg-sym");
   symHotspot.append(makeEl("span", "traffic-ring-sym"), makeEl("span", "", "Delay / congestion hotspot"));
   lgSymbols.append(symPulse, symHotspot);
+  trafficSection.append(lgTop, lgPeopleRow, lgVehRow, lgSymbols);
 
-  legendCard.append(lgTop, lgPeopleRow, lgVehRow, lgSymbols);
+  const transitSection = makeEl("div", "traffic-lg-section");
+  transitSection.dataset["legendSection"] = "transit";
+  transitSection.hidden = true;
+  const trTop = makeEl("div", "traffic-lg-top");
+  const trCount = makeEl("span", "traffic-lg-count", "0 riders");
+  trTop.append(makeEl("span", "traffic-lg-title", "Transit load"), trCount);
+  const trRow = makeEl("div", "traffic-lg-row");
+  const trHead = makeEl("div", "traffic-lg-row-head");
+  trHead.append(makeEl("span", "", "Light"), makeEl("span", "", "Heavy"));
+  trRow.append(trHead, makeEl("div", "traffic-ramp traffic-ramp-transit"));
+  const trSymbols = makeEl("div", "traffic-lg-symbols");
+  const trLineSym = makeEl("div", "traffic-lg-sym");
+  trLineSym.append(makeEl("span", "traffic-dash-line"), makeEl("span", "", "Line rider load"));
+  const trStopSym = makeEl("div", "traffic-lg-sym");
+  trStopSym.append(makeEl("span", "traffic-stop-sym"), makeEl("span", "", "Stop & hub load"));
+  trSymbols.append(trLineSym, trStopSym);
+  transitSection.append(trTop, trRow, trSymbols);
+
+  const activitySection = makeEl("div", "traffic-lg-section");
+  activitySection.dataset["legendSection"] = "activity";
+  activitySection.hidden = true;
+  const actTop = makeEl("div", "traffic-lg-top");
+  const actCount = makeEl("span", "traffic-lg-count", "0 people");
+  actTop.append(makeEl("span", "traffic-lg-title", "Activity density"), actCount);
+  const actRow = makeEl("div", "traffic-lg-row");
+  const actHead = makeEl("div", "traffic-lg-row-head");
+  actHead.append(makeEl("span", "", "Sparse"), makeEl("span", "", "Dense"));
+  actRow.append(actHead, makeEl("div", "traffic-ramp traffic-ramp-activity"));
+  const actBreakdown = makeEl("div", "traffic-lg-breakdown", "Homes 0 · Work 0 · Squares 0 · Venues 0");
+  const actSymbols = makeEl("div", "traffic-lg-symbols");
+  const actSym = makeEl("div", "traffic-lg-sym");
+  actSym.append(makeEl("span", "traffic-activity-sym"), makeEl("span", "", "Resident & crowd presence"));
+  actSymbols.append(actSym);
+  activitySection.append(actTop, actRow, actBreakdown, actSymbols);
+
+  legendCard.append(trafficSection, transitSection, activitySection);
   pane.append(legendCard);
 
   return {
@@ -198,12 +246,22 @@ export function createTrafficHeatmapChrome(
         jbStop.hidden = true;
       }
     },
-    setLegendVisible(visible) {
-      legendCard.hidden = !visible;
+    setLegendVisible(layers) {
+      trafficSection.hidden = !layers.traffic;
+      transitSection.hidden = !layers.transit;
+      activitySection.hidden = !layers.activity;
+      legendCard.hidden = !(layers.traffic || layers.transit || layers.activity);
     },
     setTotals(load) {
       lgPeopleCount.textContent = `${load.totalPeople} moving`;
       lgVehCount.textContent = `${load.totalVehicles} active`;
+    },
+    setTransitTotals(transit) {
+      trCount.textContent = `${transit.totalRiders} riders · ${transit.activeVehicles} veh`;
+    },
+    setActivityTotals(activity) {
+      actCount.textContent = `${activity.totalPeople} people`;
+      actBreakdown.textContent = `Homes ${activity.atHomes} · Work ${activity.atWork} · Squares ${activity.atSquares} · Venues ${activity.atVenues}`;
     },
     syncFilter(filter) {
       for (const item of tabBtns) item.btn.classList.toggle("is-active", item.mode === filter);

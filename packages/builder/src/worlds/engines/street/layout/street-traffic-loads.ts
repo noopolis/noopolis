@@ -58,6 +58,9 @@ export interface TrafficVehicleSample {
   readonly waiting?: unknown;
   readonly navigation?: unknown;
   readonly underground?: unknown;
+  readonly passengers?: readonly unknown[] | undefined;
+  readonly stop?: unknown;
+  readonly nextStop?: unknown;
 }
 
 export interface TrafficCorridorIndex {

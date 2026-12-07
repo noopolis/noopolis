@@ -1,0 +1,130 @@
+// Headless browser test for Transit and Activity heatmap toggles in the Map layers picker,
+// including non-empty overlay pixels, legends, persistence across live/paused states, and jump behavior.
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import type { Page } from "playwright-core";
+import { emptyWorkspace } from "@noopolis/model";
+import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { driver, launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { painted } from "../../../../../scripts/time-driver.ts";
+import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
+
+const appUrl = new URL("../../../../../dist/offline.html", import.meta.url);
+
+async function nonEmptyOverlayPixels(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>(".traffic-heatmap-canvas");
+    if (!canvas || canvas.hidden || canvas.width === 0 || canvas.height === 0) return 0;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return 0;
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let count = 0;
+    for (let i = 3; i < data.length; i += 16) {
+      if ((data[i] ?? 0) > 8) count++;
+    }
+    return count;
+  });
+}
+
+test("amsterdam: Transit and Activity heatmaps toggle on/off, paint pixels, and hold through a jump", {
+  skip: !driver,
+  timeout: 180_000,
+}, async (t) => {
+  const browser = await launchChrome();
+  t.onTestFinished(() => browser.close());
+  const project = amsterdamSociety();
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, offline: true });
+  await page.emulateMedia({ colorScheme: "dark" });
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  t.onTestFinished(async () => { await page.close(); assert.deepEqual(errors, []); });
+
+  const url = new URL(appUrl);
+  url.searchParams.set("page", "canvas");
+  url.searchParams.set("project", project.id);
+  url.searchParams.set("quality", "high");
+  url.hash = "world";
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
+
+  const pane = page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]');
+  await pane.waitFor({ timeout: 60_000 });
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ timeout: 60_000 });
+  await painted(page);
+
+  const layersTrigger = page.getByRole("button", { name: "Map layers", exact: true });
+  const transitToggle = page.getByRole("button", { name: "Show transit heatmap", exact: true });
+  const activityToggle = page.getByRole("button", { name: "Show activity heatmap", exact: true });
+
+  // Initially no heatmap overlay is shown.
+  assert.equal(await pane.getAttribute("data-show-transit"), "false");
+  assert.equal(await pane.getAttribute("data-show-activity"), "false");
+  assert.equal(await nonEmptyOverlayPixels(page), 0);
+
+  // 1. Toggle Transit ON and verify data attribute, legend, and non-empty overlay pixels.
+  await layersTrigger.click();
+  await transitToggle.waitFor({ state: "visible" });
+  await transitToggle.click();
+  await layersTrigger.click();
+  await page.locator('.orbit-pane[data-show-transit="true"]').waitFor();
+  await painted(page);
+
+  assert.equal(await pane.getAttribute("data-heatmap-layers"), "transit");
+  assert.equal(await page.locator('[data-legend-section="transit"]').isVisible(), true);
+  assert.equal(await page.locator('[data-legend-section="activity"]').isVisible(), false);
+  const transitPixels = await nonEmptyOverlayPixels(page);
+  assert.ok(transitPixels > 50, `expected non-empty Transit heatmap pixels, got ${transitPixels}`);
+
+  // 2. Toggle Transit OFF and verify overlay disappears.
+  await layersTrigger.click();
+  await transitToggle.click();
+  await layersTrigger.click();
+  await page.locator('.orbit-pane[data-show-transit="false"]').waitFor();
+  await painted(page);
+  assert.equal(await page.locator(".traffic-heatmap-canvas").isVisible(), false);
+  assert.equal(await nonEmptyOverlayPixels(page), 0);
+
+  // 3. Toggle Activity ON and verify data attribute, legend, and non-empty overlay pixels.
+  await layersTrigger.click();
+  await activityToggle.click();
+  await layersTrigger.click();
+  await page.locator('.orbit-pane[data-show-activity="true"]').waitFor();
+  await painted(page);
+
+  assert.equal(await pane.getAttribute("data-heatmap-layers"), "activity");
+  assert.equal(await page.locator('[data-legend-section="activity"]').isVisible(), true);
+  assert.equal(await page.locator('[data-legend-section="transit"]').isVisible(), false);
+  const activityPixels = await nonEmptyOverlayPixels(page);
+  assert.ok(activityPixels > 50, `expected non-empty Activity heatmap pixels, got ${activityPixels}`);
+
+  // 4. Trigger a jump while Activity is enabled: the jump must show Activity (not override with Traffic) and keep it on after.
+  await page.getByRole("button", { name: "Expand timeline", exact: true }).click();
+  await page.locator(".timeline-drawer").waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "12:30", exact: true }).click();
+  await page.locator('.orbit-pane[data-traffic-jump="coarse"]').waitFor({ timeout: 20_000 });
+  await painted(page);
+
+  assert.equal(await pane.getAttribute("data-heatmap-layers"), "activity");
+  assert.equal(await page.locator('[data-legend-section="activity"]').isVisible(), true);
+  assert.equal(await page.locator('[data-legend-section="traffic"]').isVisible(), false);
+  const jumpPixels = await nonEmptyOverlayPixels(page);
+  assert.ok(jumpPixels > 50, `expected non-empty Activity pixels during jump, got ${jumpPixels}`);
+
+  // Stop jump and verify Activity remains on until switched off.
+  await page.locator(".traffic-jb-stop").click();
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 30_000 });
+  await page.waitForFunction(() => !document.querySelector<HTMLElement>(".orbit-pane")?.dataset["trafficJump"], undefined, { timeout: 10_000 });
+  await painted(page);
+
+  assert.equal(await pane.getAttribute("data-show-activity"), "true");
+  assert.equal(await pane.getAttribute("data-heatmap-layers"), "activity");
+  assert.ok(await nonEmptyOverlayPixels(page) > 50, "Activity layer must stay on after jump completes");
+
+  // Turn Activity OFF and verify overlay disappears.
+  await layersTrigger.click();
+  await activityToggle.click();
+  await layersTrigger.click();
+  await page.locator('.orbit-pane[data-show-activity="false"]').waitFor();
+  await painted(page);
+  assert.equal(await page.locator(".traffic-heatmap-canvas").isVisible(), false);
+  assert.equal(await nonEmptyOverlayPixels(page), 0);
+});
