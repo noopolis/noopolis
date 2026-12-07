@@ -12,7 +12,7 @@ A Noopolis project exports to the formats the rest of the stack runs:
 - [Spawnfile](https://spawnfile.com) sources for the agents and teams.
 - A [Simfile](https://simfile.org) world for trips, weather, transport and replay.
 
-The builder on the [home page](/) is the same static build the CLI serves.
+The [builder](/builder/) is the same static build the CLI serves.
 Sample worlds run in the page through the bundled Simfile and Spawnfile
 browser engines. Nothing is sent to a server.
 

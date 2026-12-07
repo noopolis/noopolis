@@ -3,7 +3,7 @@ import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import { builderAssets } from "./scripts/builder-assets.ts";
 
-// Fully static: no server adapter. The builder runs in the browser at /.
+// Fully static: no server adapter. The landing page lives at / and the builder runs in the browser at /builder/.
 export default defineConfig({
   output: "static",
   integrations: [
@@ -27,7 +27,7 @@ export default defineConfig({
           ],
         },
         { label: "Blog", link: "/blog/" },
-        { label: "Open the builder", link: "/" },
+        { label: "Open the builder", link: "/builder/" },
       ],
     }),
   ],

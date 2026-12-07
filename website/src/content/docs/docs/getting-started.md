@@ -5,7 +5,7 @@ description: Open the builder, start from a preset and save to a folder.
 
 ## In the browser
 
-Open the [builder](/). Choose **New society**, **New organization**,
+Open the [builder](/builder/). Choose **New society**, **New organization**,
 **Use a preset** or **Open saved**. Projects are saved in this browser.
 
 Choose **Play the newsroom** to follow two agents through a morning shift.

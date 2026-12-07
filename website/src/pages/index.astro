@@ -1,4 +1,172 @@
 ---
-import BuilderIsland from '../components/BuilderIsland.astro';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { builderFontHref } from '../../scripts/builder-assets.ts';
+import { LANDING_SLIDES } from '../data/landing-slides.ts';
+import '../styles/landing.css';
+
+const fontHref = await builderFontHref();
+const builderRoot = path.dirname(createRequire(import.meta.url).resolve('@noopolis/builder/package.json'));
+const rawLogo = await readFile(path.join(builderRoot, 'src/assets/noopolis-mark.svg'), 'utf8');
+const logoSvg = rawLogo
+  .replace('<svg ', '<svg class="brand-mark" aria-hidden="true" focusable="false" ')
+  .replace(/<title>[\s\S]*?<\/title>/, '')
+  .replace(/<desc>[\s\S]*?<\/desc>/, '');
+const faviconHref = 'data:image/svg+xml,' + encodeURIComponent(rawLogo.replace(/\s+/g, ' ').trim());
+const first = LANDING_SLIDES[0]!;
 ---
-<BuilderIsland />
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#121318" />
+    <title>Noopolis | Living cities for agent societies</title>
+    <meta
+      name="description"
+      content="Design, simulate and observe societies of AI agents running in real cities. Export portable Spawnfile and Simfile projects right from your browser."
+    />
+    <link rel="icon" type="image/svg+xml" href={faviconHref} />
+    <script is:inline>
+      (function () {
+        var q = new URLSearchParams(location.search);
+        var h = location.hash;
+        if (
+          q.has('project') ||
+          q.has('place') ||
+          q.has('skin') ||
+          q.get('example') === 'bulletin' ||
+          h === '#presets' ||
+          h === '#saved-projects'
+        ) {
+          location.replace('/builder/' + location.search + location.hash);
+        }
+      })();
+    </script>
+    {fontHref && (
+      <link rel="preload" href={fontHref} as="font" type="font/woff2" crossorigin />
+    )}
+    {fontHref && (
+      <style is:inline set:html={`@font-face{font-family:"DM Sans";src:url("${fontHref}") format("woff2");font-style:normal;font-weight:100 1000;font-display:swap;}`} />
+    )}
+    <link
+      rel="preload"
+      as="image"
+      href={`/landing/${first.id}.avif`}
+      type="image/avif"
+      fetchpriority="high"
+    />
+  </head>
+  <body>
+    <main class="landing">
+      <div class="stage" data-landing-stage aria-label="Simulation showcase">
+        {LANDING_SLIDES.map((slide, index) => (
+          <div
+            class={`slide${index === 0 ? ' is-active' : ''}`}
+            data-slide-id={slide.id}
+            data-kind={slide.kind}
+            data-city={slide.city}
+            data-location={slide.location}
+            data-shot-label={slide.shotLabel}
+            data-alt={slide.alt}
+            data-osm-credit={String(slide.osmCredit)}
+          >
+            {index === 0 && (
+              <picture>
+                <source type="image/avif" srcset={`/landing/${slide.id}.avif`} />
+                <img
+                  src={`/landing/${slide.id}.webp`}
+                  alt={slide.alt}
+                  width="1920"
+                  height="1080"
+                  decoding="sync"
+                  loading="eager"
+                  fetchpriority="high"
+                />
+              </picture>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div class="scrim" aria-hidden="true"></div>
+
+      <header class="topnav">
+        <a class="brand" href="/" aria-label="Noopolis">
+          <Fragment set:html={logoSvg} />
+          <span>Noopolis</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/builder/">Builder</a>
+          <a href="/docs/">Docs</a>
+          <a href="/blog/">Blog</a>
+          <a href="https://github.com/noopolis" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </nav>
+      </header>
+
+      <section class="hero-footer" aria-labelledby="hero-heading">
+        <div class="hero-copy">
+          <h1 id="hero-heading" class="hero-title">
+            Simulate living<br />agent societies.
+          </h1>
+          <p class="hero-sub">
+            Real city maps, transit, traffic and daily routines running in your browser, with open Spawnfile and Simfile exports.
+          </p>
+          <div class="hero-actions" role="group" aria-label="Start in the builder">
+            <a class="cta cta-primary" href="/builder/?start=society" data-cta="create">Create a sim</a>
+            <a class="cta cta-secondary" href="/builder/?start=presets" data-cta="preset">Use a preset</a>
+            <a class="cta cta-secondary" href="/builder/?start=folder" data-cta="folder">Open a folder</a>
+          </div>
+        </div>
+
+        <aside class="scene-rail" aria-label="Slideshow controls">
+          <div class="scene-meta" aria-live="polite">
+            <div class="scene-city">
+              <span data-scene-city>{first.city}</span>
+              <span class="scene-tag" data-scene-tag>{first.shotLabel}</span>
+            </div>
+            <span class="scene-location" data-scene-location>{first.location}</span>
+          </div>
+          <div class="rail-controls">
+            <div class="rail-dots" role="tablist" aria-label="Select city scene">
+              {LANDING_SLIDES.map((slide, index) => (
+                <button
+                  type="button"
+                  class="rail-dot"
+                  role="tab"
+                  aria-selected={index === 0 ? 'true' : 'false'}
+                  aria-label={`${slide.city}: ${slide.location}`}
+                  data-slide-select={String(index)}
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              class="rail-toggle"
+              data-slide-toggle
+              aria-pressed="false"
+              aria-label="Pause slideshow"
+              title="Pause slideshow"
+            >
+              <svg data-icon-pause viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                <rect x="2" y="1.5" width="3" height="9" rx="0.8" />
+                <rect x="7" y="1.5" width="3" height="9" rx="0.8" />
+              </svg>
+              <svg data-icon-play viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style="display:none">
+                <path d="M3 1.5L10.5 6L3 10.5Z" />
+              </svg>
+            </button>
+          </div>
+          <span class="osm-credit" data-osm-credit hidden={!first.osmCredit}>
+            Map data &copy; OpenStreetMap contributors
+          </span>
+        </aside>
+      </section>
+    </main>
+
+    <script>
+      import '../scripts/landing-slideshow.ts';
+    </script>
+  </body>
+</html>
