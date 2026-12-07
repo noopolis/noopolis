@@ -116,7 +116,8 @@ describe("Florence real public transport", () => {
     assert.deepEqual(run.warnings, []);
   });
 
-  it("Florence crowd rides both tramvia and Autolinee Toscane buses during 07:45-08:00 rush hour", () => {
+  // Which modes it rides, after the morning ramp, is city-mode-share.test.ts.
+  it("Florence crowd rides Autolinee Toscane lines during 07:45-08:00 rush hour", () => {
     const copy = structuredClone(florenceSociety());
     copy.liveSession = { ...copy.liveSession, startMinute: 465 };
     const files = compileProject(validateSociety(copy), liveSessionFiles);
@@ -151,7 +152,6 @@ describe("Florence real public transport", () => {
       }
     }
 
-    assert.ok(modesRidden.has("tram"), `expected tram riders (saw ${[...modesRidden].join(", ")})`);
     assert.ok(modesRidden.has("bus"), `expected bus riders (saw ${[...modesRidden].join(", ")})`);
     assert.ok(linesRidden.size >= 5, `expected riders across >= 5 lines (saw ${[...linesRidden].join(", ")})`);
     assert.ok(crowdBoardings > 0 && at800CrowdRiders > 0, `expected crowd riders at 08:00 (got ${at800CrowdRiders})`);

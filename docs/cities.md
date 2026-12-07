@@ -90,7 +90,10 @@ Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
   `areas.geo.json` is the mapped name the builder is found by.
 - `transport`: `lines` lists the city's real baked public transport lines (mode, name, colour, headway by time of day,
   vehicle model and capacity) synced from `transit.json` and lowered to ridable Simfile 0.2 services with real stops,
-  timetables and transfers (timetables and sources live in `docs/cities/<id>/transit.md`). Cities not yet converted
+  timetables and transfers (timetables and sources live in `docs/cities/<id>/transit.md`). Each line runs as many
+  vehicles as its peak headway needs, since the route planner's timetable is the vehicles themselves; metro and rail
+  rides add a minute each way between street and platform (`STATION_ACCESS_SECONDS`), tram, bus and ferry stops none.
+  `city-mode-share.test.ts` holds each city's boardings by mode to its operators' published shares. Cities not yet converted
   fall back to `tram` (joining mapped tram stops nearest each district) and `bus` (nearest mapped stop on a drivable
   street). `trains` run ambient scenery trains through the main station on the real tracks, from the track ends west of
   `from`'s longitude to those east of `to`'s, `count` at a time, each `headway` seconds apart, their services in
