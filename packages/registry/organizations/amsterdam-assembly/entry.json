@@ -10,8 +10,8 @@
     "assembly",
     "amsterdam"
   ],
-  "skin": "skin/building",
-  "layout": "layout/building",
+  "skin": "skin/amsterdam",
+  "layout": "layout/amsterdam",
   "world": {
     "generator": "amsterdam-assembly"
   }

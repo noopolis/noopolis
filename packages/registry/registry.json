@@ -400,8 +400,8 @@
       "tags": [
         "newsroom"
       ],
-      "skin": "skin/building",
-      "layout": "layout/building",
+      "skin": "skin/berlin",
+      "layout": "layout/berlin",
       "source": "source"
     },
     {
@@ -414,8 +414,8 @@
       "tags": [
         "newsroom"
       ],
-      "skin": "skin/building",
-      "layout": "layout/building",
+      "skin": "skin/paris",
+      "layout": "layout/paris",
       "source": "source"
     },
     {
@@ -428,8 +428,8 @@
       "tags": [
         "studio"
       ],
-      "skin": "skin/building",
-      "layout": "layout/building",
+      "skin": "skin/florence",
+      "layout": "layout/florence",
       "source": "source"
     },
     {
@@ -444,8 +444,8 @@
         "assembly",
         "amsterdam"
       ],
-      "skin": "skin/building",
-      "layout": "layout/building",
+      "skin": "skin/amsterdam",
+      "layout": "layout/amsterdam",
       "world": {
         "generator": "amsterdam-assembly"
       }
@@ -461,7 +461,8 @@
         "newsroom",
         "city"
       ],
-      "skin": "skin/city",
+      "skin": "skin/amsterdam",
+      "layout": "layout/amsterdam",
       "world": {
         "file": "project.json"
       }
@@ -495,8 +496,8 @@
       "tags": [
         "newsroom"
       ],
-      "skin": "skin/building",
-      "layout": "layout/building",
+      "skin": "skin/paris",
+      "layout": "layout/paris",
       "subteam": {
         "of": "organization/local-newsroom",
         "id": "news-desk"
@@ -512,8 +513,8 @@
       "tags": [
         "newsroom"
       ],
-      "skin": "skin/building",
-      "layout": "layout/building",
+      "skin": "skin/paris",
+      "layout": "layout/paris",
       "subteam": {
         "of": "organization/local-newsroom",
         "id": "field-reporting"
@@ -529,8 +530,8 @@
       "tags": [
         "studio"
       ],
-      "skin": "skin/building",
-      "layout": "layout/building",
+      "skin": "skin/florence",
+      "layout": "layout/florence",
       "subteam": {
         "of": "organization/product-studio",
         "id": "development"
@@ -546,8 +547,8 @@
       "tags": [
         "studio"
       ],
-      "skin": "skin/building",
-      "layout": "layout/building",
+      "skin": "skin/florence",
+      "layout": "layout/florence",
       "subteam": {
         "of": "organization/product-studio",
         "id": "design-research"
@@ -563,7 +564,8 @@
       "tags": [
         "household"
       ],
-      "skin": "skin/city",
+      "skin": "skin/amsterdam",
+      "layout": "layout/amsterdam",
       "world": {
         "file": "project.json"
       }
@@ -578,7 +580,8 @@
       "tags": [
         "household"
       ],
-      "skin": "skin/city",
+      "skin": "skin/florence",
+      "layout": "layout/florence",
       "world": {
         "file": "project.json"
       }
@@ -593,7 +596,8 @@
       "tags": [
         "household"
       ],
-      "skin": "skin/city",
+      "skin": "skin/berlin",
+      "layout": "layout/berlin",
       "world": {
         "file": "project.json"
       }

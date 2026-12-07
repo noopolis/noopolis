@@ -175,9 +175,11 @@ export function presetStats(project: Society, kind?: string): PresetStats {
   }
 
   const places = isStreet ? cityLayout(project).places.size : 0;
-  const building = isBuilding ? buildingLayout(project) : undefined;
+  const orgOrTeamRooms = isBuilding || (!isMind && households === 0 && (resolvedKind === "organization" || resolvedKind === "team"));
+  const building = orgOrTeamRooms ? buildingLayout(project) : undefined;
   const rooms = building ? building.rooms.length : 0;
   const floors = building ? building.floors.length : 0;
+  const cityLabel = isStreet && cityInfo ? skin?.name : undefined;
 
   const parts: string[] = [];
 
@@ -204,15 +206,17 @@ export function presetStats(project: Society, kind?: string): PresetStats {
       if (subteams > 0) parts.push(counted(subteams, "group"));
       if (floors > 1) parts.push(counted(floors, "floor"));
       if (skin?.name) parts.push(skin.name);
-    } else if (isBuilding) {
+    } else if (isBuilding || (places === 1 && rooms > 0)) {
       if (rooms > 0) {
         parts.push(floors > 1 ? `${counted(rooms, "room")} on ${counted(floors, "floor")}` : counted(rooms, "office room"));
       }
       if (subteams > 0 && subteams !== rooms) parts.push(counted(subteams, "team"));
       if (roles > 0) parts.push(counted(roles, "role"));
+      if (cityLabel) parts.push(cityLabel);
     } else {
       if (places > 0) parts.push(counted(places, "place"));
       if (roles > 0) parts.push(counted(roles, "role"));
+      if (cityLabel) parts.push(cityLabel);
     }
   } else {
     // Team or family
@@ -224,10 +228,12 @@ export function presetStats(project: Society, kind?: string): PresetStats {
       if (residents > 0) parts.push(counted(residents, "member"));
       parts.push(counted(households, "household"));
       if (roles > 0) parts.push(counted(roles, "role"));
+      if (cityLabel) parts.push(cityLabel);
     } else {
       if (residents > 0) parts.push(counted(residents, "member"));
       if (rooms > 0) parts.push(counted(rooms, "office room"));
       if (roles > 0) parts.push(counted(roles, "role"));
+      if (cityLabel) parts.push(cityLabel);
     }
   }
 

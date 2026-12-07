@@ -72,7 +72,7 @@ test("saved summit societies have real delegation rooms even after renaming", ()
 });
 
 test("one building fits every member and nested department, including a shared employee", () => {
-  const s = projectFromTemplate(registryTemplate("organization/amsterdam-assembly"));
+  const s = { ...projectFromTemplate(registryTemplate("organization/amsterdam-assembly")), sceneRenderer: "building", worldLayout: "building" };
   assert.equal(sceneKind(s), "building");
   must(s.people[0]).teamIds.push(must(must(s.people.at(-1)).teamIds[0]));
   const b = buildingLayout(s);

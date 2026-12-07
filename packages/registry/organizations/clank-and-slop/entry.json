@@ -8,7 +8,7 @@
   "tags": [
     "newsroom"
   ],
-  "skin": "skin/building",
-  "layout": "layout/building",
+  "skin": "skin/berlin",
+  "layout": "layout/berlin",
   "source": "source"
 }

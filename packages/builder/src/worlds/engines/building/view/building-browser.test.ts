@@ -122,7 +122,7 @@ test(
 );
 
 const fiveFloorAssembly = (): Society => {
-  const s = projectFromTemplate(registryTemplate("organization/amsterdam-assembly"));
+  const s = { ...projectFromTemplate(registryTemplate("organization/amsterdam-assembly")), sceneRenderer: "building", worldLayout: "building" };
   const panels = s.teams.slice(1, 6), teams = [s.teams[0]!], people: Society["people"] = [];
   for (const panel of panels) {
     const members = s.people.filter((p) => p.teamIds.includes(panel.id));
