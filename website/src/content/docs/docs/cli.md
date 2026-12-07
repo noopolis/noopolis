@@ -26,7 +26,7 @@ noopolis create <kind> <name> [dir]
 ```
 
 - `kind` is `society`, `organization`, `team` or `skin`.
-- `name` is a registry name such as `canal-ward`, `local-newsroom` or `roman-empire`.
+- `name` is a registry name such as `amsterdam-jordaan`, `local-newsroom` or `roman-empire`.
 - `dir` defaults to `./<name>` and must be empty or missing.
 
 The command resolves the registry package, gives the project a fresh

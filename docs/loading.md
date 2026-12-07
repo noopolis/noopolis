@@ -30,7 +30,7 @@ The dock's loading line shows the first unfinished layer and how many started la
 ## Nothing moves
 
 The layers fill in; they never move what is already on screen. `scripts/loading-stability-browser.test.ts`
-guards it for Canal Metropolis and Roman Empire.
+guards it for Jordaan, Amsterdam and Roman Empire.
 
 - The shell paints the real chrome: the view picker and project actions with their labels, the world card's
   lines and the playback dock where the app draws them. A local fallback font sized to DM Sans (preloaded)
@@ -73,12 +73,12 @@ the first observed frame, "longest" the longest main-thread task after the chrom
 |---|---|---|---|---|---|
 | Home, before | 192 | 166 | | | 2.85 MB |
 | Home, after | 32 | 16 | | | 1.48 MB |
-| Canal Metropolis, before | 1300 | 1271 | 1239 | 1633 | |
-| Canal Metropolis, after | 32 | 17 | 305 (layout 160) | 1456 | |
+| 200-agent metropolis, before | 1300 | 1271 | 1239 | 1633 | |
+| 200-agent metropolis, after | 32 | 17 | 305 (layout 160) | 1456 | |
 | G20 world, before | 324 | 274 | 234 | 452 | |
 | G20 world, after | 32 | 16 | 159 | 317 | |
 
-| Slower conditions, Canal Metropolis | First paint | World | Live |
+| Slower conditions, 200-agent metropolis | First paint | World | Live |
 |---|---|---|---|
 | 10 Mbit/s, before | 3792 | 3678 | 4052 |
 | 10 Mbit/s, after | 340 | 2448 (layout 1563) | 3742 |
@@ -96,19 +96,19 @@ The machine was shared with other builds, so each figure is the median of runs t
 
 | Static site | Layout | Meshes | Live | Longest task | Layout shift |
 |---|---|---|---|---|---|
-| Canal Metropolis, before | 159 | 333 | 1459 | 808 | 0.004 |
-| Canal Metropolis, after | 167 | 321 | 1494 | 154 | 0 |
-| Canal Metropolis 4x CPU, before | 603 | 1211 | 5146 | 3370 | 0.004 |
-| Canal Metropolis 4x CPU, after | 685 | 1241 | 2542 | 523 | 0 |
-| Canal Metropolis second visit, before | 115 | 238 | 1321 | 785 | 0.004 |
-| Canal Metropolis second visit, after | 109 | 276 | 607 | 163 | 0 |
+| 200-agent metropolis, before | 159 | 333 | 1459 | 808 | 0.004 |
+| 200-agent metropolis, after | 167 | 321 | 1494 | 154 | 0 |
+| 200-agent metropolis 4x CPU, before | 603 | 1211 | 5146 | 3370 | 0.004 |
+| 200-agent metropolis 4x CPU, after | 685 | 1241 | 2542 | 523 | 0 |
+| 200-agent metropolis second visit, before | 115 | 238 | 1321 | 785 | 0.004 |
+| 200-agent metropolis second visit, after | 109 | 276 | 607 | 163 | 0 |
 | Roman Empire, before | 134 | 190 | 385 | 91 | 0.004 |
 | Roman Empire, after | 141 | 212 | 402 | 97 | 0 |
 | Roman Empire 4x CPU, before | 740 | 1033 | 1716 | 555 | 0.004 |
 | Roman Empire 4x CPU, after | 590 | 911 | 1263 | 434 | 0 |
 | G20 world, before / after | | 163 / 168 | 311 / 301 | 91 / 93 | 0.002 / 0 |
 
-Per change, Canal Metropolis:
+Per change, 200-agent metropolis:
 
 - Session input on a worker: the 0.8 s main-thread task is gone (longest 808 to 154 ms; at 4x 3370 to 523 ms,
   live 5146 to 2542 ms, since the worker is not throttled with the page).
@@ -128,7 +128,7 @@ session code. The split site loads it as its own file on project pages only.
 GitHub's 4-core runner (software WebGL) measured a 799 ms task where the Mac measured 150: the street engine's
 mount, one task. It now runs in slices (`runInSlices` in `workbench/shared`, the engine's `mountInSteps`), and the
 Library's society templates, which generated every registry world as the entry chunk evaluated, build on first use.
-Worst main-thread task over five Canal Metropolis loads (`.local/` script), median and range:
+Worst main-thread task over five 200-agent metropolis loads (`.local/` script), median and range:
 
 | Headless Chrome on an M-series Mac | Before | After |
 |---|---|---|
@@ -157,7 +157,7 @@ median of three to five fresh visits (`.local/` scripts, not committed):
 - One layout per design and thread (`cityMapLayout`): the preview, the view and any other scene on the page
   share it (the fifth pass moved it to the worker).
 - The session compiles once the layout is in, while the meshes mount; the worker no longer parses back the world
-  it just wrote. Canal Metropolis plays sooner too (515 to 366 ms).
+  it just wrote. The 200-agent metropolis plays sooner too (515 to 366 ms).
 - Each live tick works out its vitals once for the frame and the points of view.
 
 ### Amsterdam on the worker (fifth pass)

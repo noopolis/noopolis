@@ -304,7 +304,7 @@ Each slice lands as its own PR with its tests beside the code.
 4. **Reactions and mode choice.** Traits, presets, population rules, the logit with seeded picks, clothing,
    terraces, tram ridership, the AGENTS.md weather section. Tests: fixed seed gives fixed picks; a year of
    Amsterdam matches `modeShare` within sampling noise; wet days raise tram share; a fair-weather cyclist who read a
-   wrong forecast cycles into rain. *Done when* Canal Ward's tram ridership visibly follows the weather in a replay.
+   wrong forecast cycles into rain. *Done when* Amsterdam's tram ridership visibly follows the weather in a replay.
 5. **Settings UI.** The add-on installs and removes; a Weather section on person and world pages with presets,
    details on click, override badges. Tests: headless browser tests for install, preset change, override and
    reset; the section is absent when uninstalled. *Done when* an author sets up the Amsterdam preset and overrides

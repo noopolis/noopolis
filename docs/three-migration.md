@@ -171,15 +171,15 @@ surface (benches, trees, awnings, walls) to find clear standing room.
 
 | Live session in Node (median of 7 fresh processes, M5 Pro) | before | after |
 |---|---|---|
-| Canal Ward: time | 326 ms | 261 ms (-20%) |
-| Canal Ward: heap growth / RSS growth | 126 MB / 100 MB | 81 MB / 50 MB |
-| Canal Metropolis: time | 817 ms | 811 ms |
-| Canal Metropolis: heap growth / RSS growth | 248 MB / 223 MB | 176 MB / 157 MB |
+| 200-agent city grid: time | 326 ms | 261 ms (-20%) |
+| 200-agent city grid: heap growth / RSS growth | 126 MB / 100 MB | 81 MB / 50 MB |
+| 200-agent metropolis grid: time | 817 ms | 811 ms |
+| 200-agent metropolis grid: heap growth / RSS growth | 248 MB / 223 MB | 176 MB / 157 MB |
 | CLI bundle (`packages/noopolis/dist`), raw / gzip -9 | 1,190,815 / 630,890 B | 1,126,446 / 598,859 B |
 
-- Time is `liveSessionFiles` alone, measured inside `compileProject`. Canal
-  Metropolis spends most of it writing YAML and routing, so the saved vertex
-  buffers barely move its time; memory falls in both.
+- Time is `liveSessionFiles` alone, measured inside `compileProject`. The
+  200-agent metropolis spends most of it writing YAML and routing, so the saved
+  vertex buffers barely move its time; memory falls in both.
 
 ## What remains
 
