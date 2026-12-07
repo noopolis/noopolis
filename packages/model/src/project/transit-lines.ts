@@ -95,7 +95,9 @@ export function migratePublicTransport(input: LegacyPublicTransport | undefined)
 /**
  * Derives mode preference weights for a resident's goal_seeker policy from their traits and
  * explicit `travelPreferences`. Higher weight makes a mode more attractive relative to walk (1.0);
- * 0 forbids a mode.
+ * 0 forbids a mode. A tram weighs as a metro (stated-preference studies find no rail bonus between
+ * them once frequency and stops are equal) and a bus a tenth less, so the network, not the weight,
+ * decides which line a trip takes.
  */
 export function personModePreferences(
   person: { traits?: readonly string[] | undefined; travelPreferences?: Readonly<Record<string, number>> | undefined },
@@ -106,8 +108,8 @@ export function personModePreferences(
     walk: 1,
     train: 2.3,
     subway: 2.2,
-    tram: 1.9,
-    bus: 1.7,
+    tram: 2.2,
+    bus: 1.98,
     ferry: 1.5,
     bicycle: 0,
     car: 0,
@@ -128,8 +130,8 @@ export function personModePreferences(
     if (trait.includes("transit") || trait.includes("rail") || trait.includes("commuter")) {
       defaults.train = 2.6;
       defaults.subway = 2.5;
-      defaults.tram = 2.2;
-      defaults.bus = 2.0;
+      defaults.tram = 2.5;
+      defaults.bus = 2.25;
     }
     if (trait.includes("walker") || trait.includes("prefers walking")) {
       defaults.walk = 1.6;

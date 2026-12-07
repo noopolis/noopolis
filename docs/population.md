@@ -261,6 +261,16 @@ preset data, never fetched at run time. Each baked file records source, year, li
   traders through Ostia and festival crowds on feast days. Routines follow the Roman day: morning salutatio,
   business to midday, baths in the afternoon, dinner at dusk; modes from `historical-rome`.
 
+## Mode choice
+
+A planner-using member takes the journey whose door-to-door time, divided by the weight of its first ridden mode,
+is least. Every member of a cohort shares its few home and work places and its weights, so one weight set sends a
+whole cohort down one mode. The real-city presets therefore keep two taste classes (a *latent class* mode choice
+model) in their `planning` category: most planner users weigh a tram as a metro and a bus a tenth less, while a
+quarter keep to trams and buses (`surface-planner`: no stairs, a view, step-free boarding). The planner also adds
+a perception error of up to three minutes per answer (`errorMinutes`), so near ties split between modes as in a
+random utility model.
+
 ## Weather as one category
 
 When the weather add-on is installed it contributes a `weather` category whose values are its presets

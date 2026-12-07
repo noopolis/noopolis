@@ -10,14 +10,15 @@
     "seed": "florence-centro",
     "scale": 1.75,
     "footDetail": "adaptive",
-    "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 0 },
+    "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 3 },
     "categories": [
       {
         "id": "planning",
         "label": "Trip planning",
         "pick": "one",
         "values": [
-          { "id": "route-planner", "label": "Uses route planner", "share": 0.2, "usePlanner": true },
+          { "id": "route-planner", "label": "Uses route planner", "share": 0.15, "usePlanner": true },
+          { "id": "surface-planner", "label": "Uses route planner, keeps to trams and buses", "share": 0.05, "usePlanner": true, "modes": { "tram": 2.6, "bus": 2.5 } },
           { "id": "local-habit", "label": "Goes by local habit", "share": 0.8, "usePlanner": false }
         ]
       },
@@ -71,7 +72,7 @@
         "marginMinutes": { "from": 3, "to": 8 },
         "learn": 0.5,
         "replan": true,
-        "modes": { "walk": 1, "tram": 1.6, "bus": 1.6, "train": 2.0 }
+        "modes": { "walk": 1, "tram": 2.0, "bus": 1.8, "train": 2.0 }
       },
       {
         "id": "oltrarno-artisans",
@@ -164,7 +165,7 @@
         "marginMinutes": { "from": 3, "to": 7 },
         "learn": 0.6,
         "replan": true,
-        "traits": { "planning": { "route-planner": 0.5, "local-habit": 0.5 } },
+        "traits": { "planning": { "route-planner": 0.375, "surface-planner": 0.125, "local-habit": 0.5 } },
         "modes": { "walk": 1, "tram": 2.4, "bus": 2.6, "train": 2.4 }
       },
       {
@@ -205,8 +206,8 @@
         "marginMinutes": { "from": 2, "to": 6 },
         "learn": 0.3,
         "replan": true,
-        "traits": { "planning": { "route-planner": 0.25, "local-habit": 0.75 } },
-        "modes": { "walk": 1, "tram": 1.6, "bus": 1.3, "train": 2.0 }
+        "traits": { "planning": { "route-planner": 0.188, "surface-planner": 0.062, "local-habit": 0.75 } },
+        "modes": { "walk": 1, "tram": 2.0, "bus": 1.8, "train": 2.0 }
       },
       {
         "id": "cultural-visitors",
@@ -232,7 +233,7 @@
         "parent": "tourists",
         "size": { "share": 0.15 },
         "work": { "affordance": "leisure", "kinds": ["museum", "temple"] },
-        "traits": { "planning": { "route-planner": 1, "local-habit": 0 } },
+        "traits": { "planning": { "route-planner": 0.75, "surface-planner": 0.25, "local-habit": 0 } },
         "travelGroups": [
           { "id": "tour", "kind": "tour", "share": 1, "size": { "from": 10, "to": 30 }, "cohesion": 8, "split": "on_capacity", "rejoin": "at_destination", "guide": true }
         ],
