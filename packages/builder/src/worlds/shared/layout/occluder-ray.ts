@@ -160,8 +160,18 @@ export function prismScreenHull(
 }
 
 /**
+ * The prism's screen hull, worked out the first time it is asked for and kept: an open storey of many rooms asks of
+ * every building in reach once per room, and sorting a big building's outline each time is what stalled the page.
+ */
+export function prismHullOnce(ring: readonly ReadonlyPoint2[], low: number, high: number, view: AxisView): () => readonly ScreenPoint2[] {
+  let hull: readonly ScreenPoint2[] | undefined;
+  return () => (hull ??= prismScreenHull(ring, low, high, view));
+}
+
+/**
  * Whether a vertical building prism (`ring`, `[low, high]`, centroid `centre`) stands in front of
  * an open cutaway floor (`floorHull` at height `focusFloor`, reference nearness `middle`) and overlaps it.
+ * A caller testing one prism against several floors passes its `prismHullOnce` as `hull`.
  */
 export function prismOccludesFloor(
   floorHull: readonly ScreenPoint2[],
@@ -172,12 +182,13 @@ export function prismOccludesFloor(
   high: number,
   ring: readonly ReadonlyPoint2[],
   view: AxisView,
+  hull: () => readonly ScreenPoint2[] = prismHullOnce(ring, low, high, view),
 ): boolean {
   if (floorHull.length < 3 || ring.length < 3 || high <= focusFloor) return false;
   const { front } = view;
   const nearCentre = centre[0] * front[0] + focusFloor * front[1] + centre[1] * front[2];
   if (nearCentre <= middle) return false;
-  return hullsOverlap(floorHull, prismScreenHull(ring, low, high, view));
+  return hullsOverlap(floorHull, hull());
 }
 
 export function floorFocusHull(ring: readonly ReadonlyPoint2[], floor: number, view: AxisView, storey = DEFAULT_STOREY): {
