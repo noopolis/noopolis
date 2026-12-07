@@ -9046,7 +9046,7 @@
       "kind": "population",
       "slug": "pompeii-ad79",
       "name": "Pompeii AD 79",
-      "description": "3,600 Pompeians across the six excavated regiones: morning bakers, fullers and taberna keepers, Forum decuriones and merchants, afternoon bathers at the Stabian and Forum thermae, household water carriers and Amphitheatre crowds (1 in 6 inside the walls).",
+      "description": "3,600 Pompeians across the six excavated regiones living by the Roman hourly rhythm: dawn salutatio at patron domus and fountain water runs, staggered shop openings, morning Forum courts and Macellum trade, afternoon thermae and Amphitheatre crowds, and evening cena (1 in 6 inside the walls).",
       "version": "0.1.0",
       "order": 6,
       "tags": [
@@ -9090,27 +9090,37 @@
             "pick": "some",
             "values": [
               {
+                "id": "forum-business",
+                "label": "Forum courts and politics",
+                "share": 0.36,
+                "likes": {
+                  "adjudicate": 0.9,
+                  "errands": 0.7
+                }
+              },
+              {
                 "id": "bather",
                 "label": "Afternoon bath regular",
-                "share": 0.45,
+                "share": 0.46,
                 "likes": {
                   "leisure": 1,
+                  "care": 0.8,
                   "social": 0.7
                 }
               },
               {
                 "id": "market",
                 "label": "Macellum and thermopolium regular",
-                "share": 0.4,
+                "share": 0.42,
                 "likes": {
                   "eating": 0.9,
-                  "shopping": 0.8
+                  "shopping": 0.9
                 }
               },
               {
                 "id": "devout",
                 "label": "Temple offerings",
-                "share": 0.28,
+                "share": 0.3,
                 "likes": {
                   "worship": 1.2
                 }
@@ -9123,87 +9133,84 @@
             "id": "townsfolk",
             "label": "Pompeian townsfolk",
             "size": {
-              "count": 3000
+              "count": 3600
             },
             "home": {
               "affordance": "home",
               "weightBy": "even"
             },
             "walkSpeed": {
-              "mean": 1.24,
+              "mean": 1.22,
               "sd": 0.14
             },
             "marginMinutes": {
               "from": 3,
               "to": 8
             },
-            "learn": 0.5,
+            "learn": 0.4,
             "modes": {
-              "walk": 1,
-              "cart": 0.25,
-              "horse": 0.15
+              "walk": 1
             },
-            "replan": true
+            "replan": false
           },
           {
             "id": "artisans-and-tabernae",
-            "label": "Bakers, fullers and taberna keepers",
+            "label": "Bakers, fullers and taberna keepers (staggered shop opening and mid-morning Macellum supply runs)",
             "parent": "townsfolk",
             "size": {
-              "share": 0.34
+              "share": 0.3
             },
             "home": {
               "affordance": "home",
               "districts": [
                 "regio-i",
                 "regio-vii",
-                "regio-ix"
+                "regio-ix",
+                "regio-ii"
               ]
             },
             "work": {
               "affordance": "work",
               "kinds": [
                 "workshop",
-                "market"
+                "market",
+                "museum"
               ]
             },
             "routine": {
               "activities": [
                 {
-                  "id": "dawn-workshop",
+                  "id": "open-tabernae",
                   "need": "work",
                   "at": "work",
                   "start": {
-                    "from": "06:00",
-                    "to": "07:00"
+                    "from": "06:25",
+                    "to": "08:10"
                   },
                   "stay": {
-                    "from": 150,
-                    "to": 210
+                    "from": 50,
+                    "to": 85
                   },
-                  "earlyMinutes": 15,
-                  "lateMinutes": 10,
-                  "takes": {
-                    "about": 14,
-                    "error": 4
-                  }
+                  "earlyMinutes": 10,
+                  "lateMinutes": 15
                 },
                 {
-                  "id": "midmorning-supply-run",
+                  "id": "morning-supply-run",
                   "need": "shopping",
                   "at": {
                     "affordance": [
+                      "store_goods",
                       "shopping",
-                      "work"
+                      "errands"
                     ]
                   },
                   "start": {
-                    "from": "09:15",
-                    "to": "11:15"
+                    "from": "07:35",
+                    "to": "09:20"
                   },
                   "stay": {
-                    "from": 35,
-                    "to": 65
+                    "from": 40,
+                    "to": 75
                   },
                   "lateMinutes": 15
                 },
@@ -9217,7 +9224,7 @@
                     ]
                   },
                   "start": {
-                    "from": "12:15",
+                    "from": "12:00",
                     "to": "13:30"
                   },
                   "stay": {
@@ -9236,7 +9243,7 @@
                     ]
                   },
                   "start": {
-                    "from": "14:45",
+                    "from": "14:30",
                     "to": "16:00"
                   },
                   "stay": {
@@ -9261,17 +9268,18 @@
           },
           {
             "id": "forum-and-magistrates",
-            "label": "Decuriones, patrons and Forum clerks",
+            "label": "Decuriones, patrons and clients (dawn salutatio at patron domus, then Forum courts and Basilica)",
             "parent": "townsfolk",
             "size": {
-              "share": 0.22
+              "share": 0.24
             },
             "home": {
               "affordance": "home",
               "districts": [
                 "regio-vi",
                 "regio-vii",
-                "regio-viii"
+                "regio-viii",
+                "regio-i"
               ]
             },
             "work": {
@@ -9286,23 +9294,61 @@
             "routine": {
               "activities": [
                 {
-                  "id": "morning-forum",
-                  "need": "work",
-                  "at": "work",
+                  "id": "salutatio-domus",
+                  "need": "social",
+                  "at": {
+                    "affordance": [
+                      "salutatio"
+                    ]
+                  },
                   "start": {
-                    "from": "07:30",
-                    "to": "08:45"
+                    "from": "06:20",
+                    "to": "07:15"
                   },
                   "stay": {
-                    "from": 240,
-                    "to": 300
+                    "from": 20,
+                    "to": 45
                   },
-                  "earlyMinutes": 15,
-                  "lateMinutes": 10,
-                  "takes": {
-                    "about": 15,
-                    "error": 4
-                  }
+                  "lateMinutes": 15
+                },
+                {
+                  "id": "morning-forum",
+                  "need": "work",
+                  "at": {
+                    "affordance": [
+                      "adjudicate"
+                    ]
+                  },
+                  "start": {
+                    "from": "07:20",
+                    "to": "08:50"
+                  },
+                  "stay": {
+                    "from": 90,
+                    "to": 140
+                  },
+                  "earlyMinutes": 10,
+                  "lateMinutes": 15
+                },
+                {
+                  "id": "midmorning-civic-errands",
+                  "need": "shopping",
+                  "at": {
+                    "affordance": [
+                      "shopping",
+                      "social",
+                      "errands"
+                    ]
+                  },
+                  "start": {
+                    "from": "08:45",
+                    "to": "10:15"
+                  },
+                  "stay": {
+                    "from": 60,
+                    "to": 105
+                  },
+                  "lateMinutes": 15
                 },
                 {
                   "id": "afternoon-thermae",
@@ -9353,10 +9399,10 @@
           },
           {
             "id": "household-staff",
-            "label": "Freedmen, stewards and water carriers",
+            "label": "Freedmen, stewards and water carriers (dawn fountain water runs and staggered morning market errands)",
             "parent": "townsfolk",
             "size": {
-              "share": 0.24
+              "share": 0.26
             },
             "work": {
               "affordance": "work",
@@ -9369,42 +9415,61 @@
             "routine": {
               "activities": [
                 {
-                  "id": "morning-water-and-market",
+                  "id": "dawn-fountain-water",
+                  "need": "care",
+                  "at": {
+                    "affordance": [
+                      "care",
+                      "errands"
+                    ]
+                  },
+                  "start": {
+                    "from": "06:20",
+                    "to": "07:20"
+                  },
+                  "stay": {
+                    "from": 15,
+                    "to": 30
+                  },
+                  "lateMinutes": 10
+                },
+                {
+                  "id": "morning-market-errands",
                   "need": "shopping",
                   "at": {
                     "affordance": [
                       "shopping",
-                      "work",
+                      "store_goods",
                       "eating"
                     ]
                   },
                   "start": {
-                    "from": "06:15",
-                    "to": "08:00"
+                    "from": "07:20",
+                    "to": "08:45"
                   },
                   "stay": {
-                    "from": 90,
-                    "to": 135
+                    "from": 35,
+                    "to": 60
                   },
                   "lateMinutes": 15
                 },
                 {
-                  "id": "midmorning-fountain-errands",
-                  "need": "shopping",
+                  "id": "midmorning-fountain-run",
+                  "need": "care",
                   "at": {
                     "affordance": [
-                      "shopping",
-                      "eating",
-                      "social"
+                      "care",
+                      "errands",
+                      "shopping"
                     ]
                   },
                   "start": {
-                    "from": "09:00",
-                    "to": "11:30"
+                    "from": "08:30",
+                    "to": "10:00"
                   },
                   "stay": {
-                    "from": 45,
-                    "to": 75
+                    "from": 30,
+                    "to": 55
                   },
                   "lateMinutes": 15
                 },
@@ -9417,8 +9482,8 @@
                     "to": "14:30"
                   },
                   "stay": {
-                    "from": 180,
-                    "to": 240
+                    "from": 150,
+                    "to": 210
                   },
                   "lateMinutes": 15
                 },
@@ -9438,7 +9503,7 @@
           },
           {
             "id": "spectators-and-citizens",
-            "label": "Citizens, bathers and Amphitheatre crowds",
+            "label": "Citizens, temple devotees, bathers and Amphitheatre crowds",
             "parent": "townsfolk",
             "size": {
               "share": 0.2
@@ -9446,22 +9511,41 @@
             "routine": {
               "activities": [
                 {
-                  "id": "morning-forum-and-temples",
-                  "need": "social",
+                  "id": "morning-temple-rites",
+                  "need": "worship",
                   "at": {
                     "affordance": [
-                      "social",
                       "worship",
-                      "shopping"
+                      "social"
                     ]
                   },
                   "start": {
-                    "from": "08:45",
-                    "to": "11:30"
+                    "from": "06:40",
+                    "to": "08:25"
                   },
                   "stay": {
-                    "from": 75,
-                    "to": 120
+                    "from": 40,
+                    "to": 70
+                  },
+                  "lateMinutes": 15
+                },
+                {
+                  "id": "morning-forum-and-market",
+                  "need": "shopping",
+                  "at": {
+                    "affordance": [
+                      "shopping",
+                      "adjudicate",
+                      "eating"
+                    ]
+                  },
+                  "start": {
+                    "from": "07:50",
+                    "to": "09:40"
+                  },
+                  "stay": {
+                    "from": 60,
+                    "to": 100
                   },
                   "lateMinutes": 20
                 },
@@ -9476,8 +9560,8 @@
                     ]
                   },
                   "start": {
-                    "from": "15:00",
-                    "to": "16:30"
+                    "from": "14:30",
+                    "to": "16:15"
                   },
                   "stay": {
                     "from": 105,
@@ -9524,88 +9608,6 @@
                 "rejoin": "at_destination"
               }
             ]
-          },
-          {
-            "id": "campanian-visitors",
-            "label": "Campanian traders and visitors",
-            "size": {
-              "count": 600
-            },
-            "home": {
-              "affordance": "work",
-              "kinds": [
-                "market"
-              ]
-            },
-            "routine": {
-              "activities": [
-                {
-                  "id": "macellum-trade",
-                  "need": "shopping",
-                  "at": {
-                    "affordance": [
-                      "shopping",
-                      "social",
-                      "eating"
-                    ]
-                  },
-                  "start": {
-                    "from": "08:30",
-                    "to": "11:30"
-                  },
-                  "stay": {
-                    "from": 105,
-                    "to": 165
-                  },
-                  "lateMinutes": 20
-                },
-                {
-                  "id": "afternoon-spectacle",
-                  "need": "leisure",
-                  "at": {
-                    "affordance": [
-                      "leisure",
-                      "social"
-                    ]
-                  },
-                  "start": {
-                    "from": "14:30",
-                    "to": "16:00"
-                  },
-                  "stay": {
-                    "from": 105,
-                    "to": 150
-                  },
-                  "lateMinutes": 20
-                },
-                {
-                  "id": "depart-gate",
-                  "need": "home",
-                  "at": "home",
-                  "start": "18:30",
-                  "stay": 0,
-                  "notBefore": {
-                    "from": "17:30",
-                    "to": "19:00"
-                  }
-                }
-              ]
-            },
-            "walkSpeed": {
-              "mean": 1.2,
-              "sd": 0.12
-            },
-            "marginMinutes": {
-              "from": 3,
-              "to": 8
-            },
-            "learn": 0.35,
-            "modes": {
-              "walk": 1,
-              "cart": 0.9,
-              "horse": 0.5
-            },
-            "replan": true
           }
         ]
       }
