@@ -11,6 +11,8 @@ import { blankWall, facadeStyle, facadeWall, type FacadeWall } from "./city-back
 import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { drawNeonSigns } from "./city-backdrop-neon.ts";
+import { screenWalls } from "./city-backdrop-screens.ts";
+import type { ScreenFront } from "../layout/city-map-screens.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { drawPlatformRoof, resolveDataDrivenRoof, type PlatformRoof } from "./city-backdrop-roofs.ts";
 import { drawZakkyoBuildingDetails, modernFacadeStyle, zakkyoPitchedRoof, type ExposedEdge } from "./city-backdrop-zakkyo.ts";
@@ -211,7 +213,7 @@ export interface BuildingOptions {
 
 // Where the walls go, and the outline edges (by building index) whose ground floor glows red. `spans`, when given,
 // records each drawn building's vertices by its index: roof from, roof to, walls from, walls to.
-export interface WallSinks { facades: FacadeSink; red: ReadonlyMap<number, ReadonlySet<number>>; spans?: Map<number, TileSpan> }
+export interface WallSinks { facades: FacadeSink; red: ReadonlyMap<number, ReadonlySet<number>>; screens?: ReadonlyMap<number, ScreenFront>; spans?: Map<number, TileSpan> }
 
 /** Draws `owned`, cutting party walls against them and the `around` buildings next to them (drawn elsewhere). A great
  *  landmark of the `map` draws as its own model in the tile of its first part. */
@@ -242,7 +244,7 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
   for (const s of drawn) {
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
     const exposed = dressing === "zakkyo" ? [] as ExposedEdge[] : undefined;
-    const covered = walls(walled, s, party, signatureRed, exposed);
+    const covered = walls(walled, s, party, signatureRed, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
     roof(sink, s, covered);
     if (classical) drawClassicalBuildingDetails(sink, s);
@@ -260,7 +262,7 @@ export function shellPaint(building: MapBuilding, city = "amsterdam"): [wall: st
 }
 
 function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, signatureRed: boolean,
-  exposedEdges?: ExposedEdge[]): Uint8Array | undefined {
+  exposedEdges?: ExposedEdge[], screen?: (a: Point2, b: Point2, edge: number) => void): Uint8Array | undefined {
   const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100;
   const fronts = red.get(shell.building.index), reds = signatureRed ? fronts : undefined;
   const tallest = (neighbour: Shell, at: Point2): number => heightAt(neighbour, at[0], at[1]);
@@ -305,6 +307,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
       }
       if (coveredOuter && ri === 0 && covered >= 0.5) coveredOuter[i] = 1;
       if (exposed && ri === 0) {
+        screen?.(a, b, i);
         if (exposedEdges) exposedEdges.push({ index: i, a, b, length });
         else if (!signatureRed && fronts?.has(i)) drawNeonSigns(sink, a, b, shell.floor, shell.top, shell.building.index * 31 + i);
       }

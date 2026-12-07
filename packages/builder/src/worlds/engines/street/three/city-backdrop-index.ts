@@ -9,6 +9,7 @@ import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import type { LightMap, TileBox } from "../../../shared/three/map-tiles.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { nightWindowFrontsInSteps } from "../layout/city-map-night-windows.ts";
+import { screenFrontsInSteps, type ScreenFront } from "../layout/city-map-screens.ts";
 import { DetailIndex } from "./city-detail-index.ts";
 import { skippedBuilding } from "./city-backdrop-buildings.ts";
 import { blockRings } from "./city-backdrop-blocks.ts";
@@ -68,6 +69,7 @@ export class BackdropIndex {
   // Each block's rings (outer and courtyard holes), by building index.
   readonly blockRings = new Map<number, Point2[][]>();
   red: ReadonlyMap<number, ReadonlySet<number>> = new Map();
+  screens: ReadonlyMap<number, ScreenFront> = new Map();
   detail: DetailIndex | null = null;
   light: LightMap | null = null;
   private readonly covers = new Map<string, MapCover[]>();
@@ -234,6 +236,7 @@ export class BackdropIndex {
     }
     yield;
     this.red = yield* nightWindowFrontsInSteps(map);
+    this.screens = yield* screenFrontsInSteps(map);
     yield;
     const detail = new DetailIndex(map, true);
     detail.junctionCores = junctionCores(junctions, cityRoadNorms(map.city).kerbRadiusU);
