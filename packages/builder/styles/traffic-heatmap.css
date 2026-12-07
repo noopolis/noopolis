@@ -132,10 +132,10 @@
 .traffic-jb-stop[hidden] { display: none !important; }
 .traffic-jb-stop:hover { background: var(--surface-hover); }
 
-/* Floating top-right Flow layers legend & filter card (Mock 2A) */
+/* Floating top-right heatmap legend & filter card */
 .traffic-legend-card {
   position: absolute;
-  top: 244px;
+  top: 64px;
   right: 16px;
   z-index: 15;
   display: flex;
@@ -150,13 +150,20 @@
   backdrop-filter: blur(14px);
   color: var(--ink-strong);
 }
-.orbit-pane:not(:has(.city-minimap:not([hidden]))) .traffic-legend-card {
-  top: 64px;
-}
 .shell.inspect-open[data-page="map"] .map-stage .traffic-legend-card {
   right: calc(var(--inspect-width, clamp(320px, 26vw, 372px)) + var(--space-3) + 16px);
 }
 .traffic-legend-card[hidden] { display: none !important; }
+.traffic-lg-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.traffic-lg-section[hidden] { display: none !important; }
+.traffic-lg-section + .traffic-lg-section:not([hidden]) {
+  padding-top: 8px;
+  border-top: 1px solid var(--line-subtle);
+}
 
 .traffic-lg-top {
   display: flex;
@@ -240,4 +247,38 @@
   height: 10px;
   border-radius: 50%;
   border: 2px solid var(--tl-coral);
+}
+.traffic-stop-sym {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--tl-blue);
+  background: var(--tl-transit-fill);
+}
+.traffic-activity-sym {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--tl-coral) 0%, var(--tl-amber) 55%, transparent 100%);
+}
+.traffic-ramp-transit {
+  background: linear-gradient(90deg, var(--tl-cyan) 0%, var(--tl-blue) 45%, var(--tl-violet) 78%, var(--ink-strong) 100%);
+}
+.traffic-ramp-activity {
+  background: linear-gradient(90deg, var(--tl-live) 0%, var(--tl-amber) 55%, var(--tl-coral) 100%);
+}
+.traffic-lg-breakdown {
+  font-size: 10px;
+  color: var(--ink-dim);
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+@container orbit-stage (max-width: 620px) {
+  .traffic-legend-card {
+    top: auto;
+    bottom: 118px;
+    right: 8px;
+    width: 212px;
+    padding: 7px 9px;
+  }
 }

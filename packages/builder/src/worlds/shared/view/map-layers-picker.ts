@@ -8,6 +8,8 @@ export type TrafficFilter = "all" | "people" | "vehicles";
 export interface MapLayersUi {
   showTraffic?: boolean | undefined;
   trafficFilter?: TrafficFilter | undefined;
+  showTransit?: boolean | undefined;
+  showActivity?: boolean | undefined;
   showWalkways?: boolean | undefined;
   showVitals?: boolean | undefined;
   showSentiments?: boolean | undefined;
@@ -32,6 +34,8 @@ export function mountMapLayersPicker(
   ui: MapLayersUi,
   callbacks: {
     onTrafficChange(): void;
+    onTransitChange(): void;
+    onActivityChange(): void;
     onWalkwaysChange(): void;
     onVitalsChange(): void;
     onSentimentsChange(): void;
@@ -50,7 +54,7 @@ export function mountMapLayersPicker(
   trigger.setAttribute("aria-label", "Map layers");
   trigger.setAttribute("aria-expanded", "false");
   trigger.setAttribute("aria-haspopup", "true");
-  trigger.title = "Toggle traffic heatmap, walkways, vitals and moods";
+  trigger.title = "Toggle traffic, transit, activity, walkways, vitals and moods";
 
   const countPill = makeText("span", "", "map-layers-count");
   trigger.append(iconNode("layers"), makeText("span", "Layers"), countPill);
@@ -132,6 +136,34 @@ export function mountMapLayersPicker(
   });
   list.append(filterRow);
 
+  const transitBtn = buildItem({
+    icon: "train",
+    title: "Transit",
+    subtitle: "Trams, buses, trains & metro load",
+    ariaLabel: "Show transit heatmap",
+    dataKey: "transitToggle",
+    pressed: !!ui.showTransit,
+    onClick: () => {
+      ui.showTransit = !ui.showTransit;
+      sync();
+      callbacks.onTransitChange();
+    },
+  });
+
+  const activityBtn = buildItem({
+    icon: "people",
+    title: "Activity",
+    subtitle: "Homes, workplaces, squares & venues",
+    ariaLabel: "Show activity heatmap",
+    dataKey: "activityToggle",
+    pressed: !!ui.showActivity,
+    onClick: () => {
+      ui.showActivity = !ui.showActivity;
+      sync();
+      callbacks.onActivityChange();
+    },
+  });
+
   const walkwaysBtn = buildItem({
     icon: "walkway",
     title: "Walkways",
@@ -189,12 +221,16 @@ export function mountMapLayersPicker(
 
   function sync(): void {
     const trafficOn = !!ui.showTraffic;
+    const transitOn = !!ui.showTransit;
+    const activityOn = !!ui.showActivity;
     const walkwaysOn = !!ui.showWalkways;
     const vitalsOn = !!ui.showVitals;
     const moodsOn = ui.showSentiments !== false;
     const filter: TrafficFilter = ui.trafficFilter ?? "all";
 
     trafficBtn.setAttribute("aria-pressed", String(trafficOn));
+    transitBtn.setAttribute("aria-pressed", String(transitOn));
+    activityBtn.setAttribute("aria-pressed", String(activityOn));
     walkwaysBtn.setAttribute("aria-pressed", String(walkwaysOn));
     vitalsBtn.setAttribute("aria-pressed", String(vitalsOn));
     moodsBtn.setAttribute("aria-pressed", String(moodsOn));
@@ -203,11 +239,14 @@ export function mountMapLayersPicker(
       item.button.setAttribute("aria-pressed", String(item.mode === filter));
     }
 
-    const activeCount = Number(trafficOn) + Number(walkwaysOn) + Number(vitalsOn) + Number(moodsOn);
+    const activeCount = Number(trafficOn) + Number(transitOn) + Number(activityOn)
+      + Number(walkwaysOn) + Number(vitalsOn) + Number(moodsOn);
     countPill.textContent = String(activeCount);
     countPill.hidden = activeCount === 0;
-    trigger.dataset["hasTraffic"] = String(trafficOn);
+    trigger.dataset["hasTraffic"] = String(trafficOn || transitOn || activityOn);
     pane.dataset["showTraffic"] = String(trafficOn);
+    pane.dataset["showTransit"] = String(transitOn);
+    pane.dataset["showActivity"] = String(activityOn);
     pane.dataset["trafficFilter"] = filter;
     pane.dataset["showVitals"] = String(vitalsOn);
     pane.dataset["showSentiments"] = String(moodsOn);

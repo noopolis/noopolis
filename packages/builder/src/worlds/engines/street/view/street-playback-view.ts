@@ -30,6 +30,8 @@ import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 export interface PlaybackUi extends DistrictUi {
   showTraffic?: boolean | undefined;
   trafficFilter?: TrafficFilter | undefined;
+  showTransit?: boolean | undefined;
+  showActivity?: boolean | undefined;
   showWalkways?: boolean | undefined;
   showVitals?: boolean | undefined;
   showSentiments?: boolean | undefined;
@@ -89,17 +91,20 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   const wrongPlace = (): never => { throw Error("The street playback needs its world pane"); };
   const pane: HTMLElement = canvas.closest<HTMLElement>(".orbit-pane") ?? wrongPlace();
   const panel: HTMLElement = pane.closest<HTMLElement>(".map-panel") ?? wrongPlace();
+  const syncHeatmapLayer = (): void => {
+    heatmap.observe(live.frame, live.visibleWalkers, live.vehicleTraffic);
+    heatmap.syncUi();
+    paint();
+  };
   const layersPicker = mountMapLayersPicker(pane, ui, {
-    onTrafficChange: () => {
-      heatmap.observe(live.frame, live.visibleWalkers, live.vehicleTraffic);
-      heatmap.syncUi();
-      paint();
-    },
+    onTrafficChange: syncHeatmapLayer,
+    onTransitChange: syncHeatmapLayer,
+    onActivityChange: syncHeatmapLayer,
     onWalkwaysChange: () => paint(),
     onVitalsChange: () => paint(true),
     onSentimentsChange: () => paint(true),
   });
-  const heatmap = createStreetTrafficHeatmap(canvas, city.streetPaths, ui, () => layersPicker.sync());
+  const heatmap = createStreetTrafficHeatmap(canvas, city, ui, () => layersPicker.sync());
   const warning = document.createElement("output");
   warning.className = "city-route-warning";
   warning.hidden = true;

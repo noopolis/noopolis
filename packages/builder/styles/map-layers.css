@@ -45,16 +45,25 @@
 
 .map-layers-popover {
   position: absolute;
-  left: 0;
-  top: calc(100% + 8px);
+  left: calc(100% + 12px);
+  bottom: 0;
+  top: auto;
   z-index: 30;
-  width: 248px;
+  width: 256px;
   padding: 8px;
   border: 1px solid var(--tl-panel-line);
   border-radius: var(--radius-md);
   background: var(--tl-panel-bg);
   box-shadow: var(--glass-shadow);
   backdrop-filter: blur(16px) saturate(1.15);
+}
+@container orbit-stage (max-width: 620px) {
+  .map-layers-popover {
+    left: 0;
+    top: calc(100% + 8px);
+    bottom: auto;
+    width: 244px;
+  }
 }
 .map-layers-popover[hidden] { display: none !important; }
 
@@ -96,10 +105,16 @@
   background: var(--brand-fill);
   color: var(--brand-ink);
 }
-.world-hud .view-layers .map-layer-item[data-traffic-toggle][aria-pressed="true"] {
+.world-hud .view-layers .map-layer-item[data-traffic-toggle][aria-pressed="true"],
+.world-hud .view-layers .map-layer-item[data-activity-toggle][aria-pressed="true"] {
   border-color: var(--tl-amber-line);
   background: var(--tl-amber-soft);
   color: var(--tl-amber);
+}
+.world-hud .view-layers .map-layer-item[data-transit-toggle][aria-pressed="true"] {
+  border-color: var(--brand-line);
+  background: var(--brand-fill);
+  color: var(--brand-ink);
 }
 
 .map-layer-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
@@ -127,7 +142,8 @@
 }
 .map-layer-item[aria-pressed="true"] .map-layer-switch { background: var(--brand-line); border-color: var(--brand-line); }
 .map-layer-item[aria-pressed="true"] .map-layer-switch::after { transform: translateX(11px); background: var(--ink-strong); }
-.map-layer-item[data-traffic-toggle][aria-pressed="true"] .map-layer-switch { background: var(--tl-amber); border-color: var(--tl-amber); }
+.map-layer-item[data-traffic-toggle][aria-pressed="true"] .map-layer-switch,
+.map-layer-item[data-activity-toggle][aria-pressed="true"] .map-layer-switch { background: var(--tl-amber); border-color: var(--tl-amber); }
 
 .map-layers-traffic-filter {
   display: grid;
