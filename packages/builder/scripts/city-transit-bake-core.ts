@@ -13,6 +13,7 @@ import {
 } from "./city-transit-split.ts";
 import type { CityLineTimetable, CityTransitBakeOptions } from "./city-transit-timetable-types.ts";
 import { dist, traceRelationPath, type RawElement, type RawStop } from "./city-transit-trace.ts";
+import { bakeUndergroundStations } from "./city-transit-bake-underground.ts";
 
 const snap = (v: number): number => Math.round(v * MAP_QUANTUM) / MAP_QUANTUM;
 const quant = (p: P): [number, number] => [snap(p[0]), snap(p[1])];
@@ -313,6 +314,9 @@ export function bakeCityTransit({
 
   const lines = timetables.map(bakeLine).filter((line): line is BakedTransitLine => line !== null);
   const entrances = entranceMode === "hub" ? matchHubEntrances(lines, subwayEntrances, options) : [];
+  const stations = options.undergroundStations?.length
+    ? bakeUndergroundStations({ specs: options.undergroundStations, lines, elements, projectLatLon, within })
+    : [];
   return {
     version: CITY_TRANSIT_VERSION,
     attribution: MAP_ATTRIBUTION,
@@ -321,5 +325,6 @@ export function bakeCityTransit({
     origin: [origin[0], origin[1]],
     lines,
     ...(entrances.length ? { entrances } : {}),
+    ...(stations.length ? { stations } : {}),
   };
 }

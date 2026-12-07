@@ -2846,8 +2846,8 @@
           "id": "spandauer-strasse-marienkirche",
           "name": "Spandauer Straße/Marienkirche",
           "at": [
-            199.2,
-            -77.8
+            199,
+            -77.7
           ]
         },
         {
@@ -2923,10 +2923,10 @@
         18,
         -58,
         47,
-        -998,
-        824,
-        -58,
-        41,
+        -1000,
+        825,
+        -56,
+        40,
         -44,
         14,
         -41,
@@ -2998,8 +2998,8 @@
           "id": "spandauer-strasse-marienkirche",
           "name": "Spandauer Straße/Marienkirche",
           "at": [
-            199.2,
-            -77.8
+            199,
+            -77.7
           ]
         },
         {
@@ -3149,10 +3149,10 @@
         18,
         -58,
         47,
-        -998,
-        824,
-        -58,
-        41,
+        -1000,
+        825,
+        -56,
+        40,
         -44,
         14,
         -41,
@@ -3416,7 +3416,7 @@
         }
       ],
       "path": [
-        67,
+        66,
         6290,
         -2963,
         -160,
@@ -3494,15 +3494,13 @@
         -212,
         30,
         -611,
-        93,
-        -78,
-        15,
-        -85,
-        28,
-        -161,
-        69,
-        -755,
-        342,
+        94,
+        -134,
+        33,
+        -120,
+        48,
+        -825,
+        372,
         -179,
         86,
         -108,
@@ -3624,7 +3622,7 @@
         }
       ],
       "path": [
-        36,
+        37,
         -11243,
         -2263,
         203,
@@ -3675,10 +3673,12 @@
         -114,
         590,
         -267,
-        191,
-        -63,
-        210,
-        -46,
+        122,
+        -40,
+        127,
+        -34,
+        152,
+        -35,
         137,
         -24,
         22,
@@ -4983,6 +4983,563 @@
       "speedKmh": 16,
       "capacity": 75,
       "vehicleModel": "double-decker-bus"
+    }
+  ],
+  "entrances": [
+    {
+      "id": "entrance-alexanderplatz",
+      "name": "Alexanderplatz",
+      "mode": "subway",
+      "at": [
+        423.5,
+        -140.1
+      ],
+      "label": "Alexanderplatz"
+    },
+    {
+      "id": "entrance-alexanderplatz-2",
+      "name": "Alexanderplatz",
+      "mode": "subway",
+      "at": [
+        435.8,
+        -110
+      ],
+      "label": "Alexanderplatz"
+    },
+    {
+      "id": "entrance-brandenburger-tor",
+      "name": "Brandenburger Tor",
+      "mode": "train",
+      "at": [
+        -499.4,
+        109
+      ],
+      "label": "S+U Brandenburger Tor"
+    },
+    {
+      "id": "entrance-brandenburger-tor-2",
+      "name": "Brandenburger Tor",
+      "mode": "train",
+      "at": [
+        -503,
+        88.7
+      ],
+      "label": "S+U Brandenburger Tor"
+    },
+    {
+      "id": "entrance-friedrichstrasse",
+      "name": "Friedrichstraße",
+      "mode": "train",
+      "at": [
+        -299.8,
+        -58.4
+      ],
+      "label": "S+U Friedrichstraße"
+    },
+    {
+      "id": "entrance-friedrichstrasse-2",
+      "name": "Friedrichstraße",
+      "mode": "train",
+      "at": [
+        -360.7,
+        -52
+      ],
+      "label": "Friedrichstraße"
+    },
+    {
+      "id": "entrance-potsdamer-platz",
+      "name": "Potsdamer Platz",
+      "mode": "train",
+      "at": [
+        -598.6,
+        447.7
+      ],
+      "label": "S+U Potsdamer Platz"
+    },
+    {
+      "id": "entrance-potsdamer-platz-2",
+      "name": "Potsdamer Platz",
+      "mode": "train",
+      "at": [
+        -588.5,
+        425.8
+      ]
+    },
+    {
+      "id": "entrance-nordbahnhof",
+      "name": "Nordbahnhof",
+      "mode": "train",
+      "at": [
+        -312.2,
+        -657.8
+      ],
+      "label": "Nordbahnhof"
+    },
+    {
+      "id": "entrance-oranienburger-strasse",
+      "name": "Oranienburger Straße",
+      "mode": "train",
+      "at": [
+        -158.7,
+        -304.1
+      ],
+      "label": "Oranienburger Straße"
+    },
+    {
+      "id": "entrance-stadtmitte",
+      "name": "Stadtmitte",
+      "mode": "subway",
+      "at": [
+        -237.4,
+        351.5
+      ],
+      "label": "F"
+    },
+    {
+      "id": "entrance-unter-den-linden",
+      "name": "Unter den Linden",
+      "mode": "subway",
+      "at": [
+        -272.9,
+        75.1
+      ],
+      "label": "Unter den Linden"
+    },
+    {
+      "id": "entrance-anton-wilhelm-amo-strasse",
+      "name": "Anton-Wilhelm-Amo-Straße",
+      "mode": "subway",
+      "at": [
+        -395.9,
+        325.1
+      ],
+      "label": "Anton-Wilhelm-Amo-Straße"
+    },
+    {
+      "id": "entrance-bundestag",
+      "name": "Bundestag",
+      "mode": "subway",
+      "at": [
+        -705,
+        -96.3
+      ],
+      "label": "Bundestag"
+    },
+    {
+      "id": "entrance-hauptbahnhof",
+      "name": "Hauptbahnhof",
+      "mode": "subway",
+      "at": [
+        -798.9,
+        -329.5
+      ],
+      "label": "Hauptbahnhof"
+    },
+    {
+      "id": "entrance-hausvogteiplatz",
+      "name": "Hausvogteiplatz",
+      "mode": "subway",
+      "at": [
+        -41.1,
+        251.2
+      ]
+    },
+    {
+      "id": "entrance-heinrich-heine-strasse",
+      "name": "Heinrich-Heine-Straße",
+      "mode": "subway",
+      "at": [
+        508,
+        356.3
+      ],
+      "label": "Heinrich-Heine-Straße"
+    },
+    {
+      "id": "entrance-jannowitzbrucke",
+      "name": "Jannowitzbrücke",
+      "mode": "subway",
+      "at": [
+        573.5,
+        107.2
+      ],
+      "label": "Jannowitzbrücke"
+    },
+    {
+      "id": "entrance-klosterstrasse",
+      "name": "Klosterstraße",
+      "mode": "subway",
+      "at": [
+        389.1,
+        26.5
+      ],
+      "label": "Klosterstraße"
+    },
+    {
+      "id": "entrance-markisches-museum",
+      "name": "Märkisches Museum",
+      "mode": "subway",
+      "at": [
+        355.2,
+        281.2
+      ]
+    },
+    {
+      "id": "entrance-museumsinsel",
+      "name": "Museumsinsel",
+      "mode": "subway",
+      "at": [
+        -10.3,
+        31.9
+      ],
+      "label": "Museumsinsel"
+    },
+    {
+      "id": "entrance-naturkundemuseum",
+      "name": "Naturkundemuseum",
+      "mode": "subway",
+      "at": [
+        -439.4,
+        -570.4
+      ],
+      "label": "Naturkundemuseum"
+    },
+    {
+      "id": "entrance-oranienburger-tor",
+      "name": "Oranienburger Tor",
+      "mode": "subway",
+      "at": [
+        -308.3,
+        -342.2
+      ],
+      "label": "Oranienburger Tor"
+    },
+    {
+      "id": "entrance-rosa-luxemburg-platz",
+      "name": "Rosa-Luxemburg-Platz",
+      "mode": "subway",
+      "at": [
+        356.7,
+        -388.3
+      ],
+      "label": "Rosa-Luxemburg-Platz"
+    },
+    {
+      "id": "entrance-rosenthaler-platz",
+      "name": "Rosenthaler Platz",
+      "mode": "subway",
+      "at": [
+        90.9,
+        -531.1
+      ],
+      "label": "Rosenthaler Platz"
+    },
+    {
+      "id": "entrance-rotes-rathaus",
+      "name": "Rotes Rathaus",
+      "mode": "subway",
+      "at": [
+        257.5,
+        -6.4
+      ],
+      "label": "Rotes Rathaus"
+    },
+    {
+      "id": "entrance-schillingstrasse",
+      "name": "Schillingstraße",
+      "mode": "subway",
+      "at": [
+        607.3,
+        -124.2
+      ],
+      "label": "Schillingstraße"
+    },
+    {
+      "id": "entrance-schwartzkopffstrasse",
+      "name": "Schwartzkopffstraße",
+      "mode": "subway",
+      "at": [
+        -585.5,
+        -762.4
+      ],
+      "label": "Schwartzkopffstraße"
+    },
+    {
+      "id": "entrance-senefelderplatz",
+      "name": "Senefelderplatz",
+      "mode": "subway",
+      "at": [
+        405.2,
+        -610.6
+      ],
+      "label": "Senefelderplatz"
+    },
+    {
+      "id": "entrance-spittelmarkt",
+      "name": "Spittelmarkt",
+      "mode": "subway",
+      "at": [
+        117.6,
+        335.3
+      ],
+      "label": "Spittelmarkt"
+    },
+    {
+      "id": "entrance-weinmeisterstrasse",
+      "name": "Weinmeisterstraße",
+      "mode": "subway",
+      "at": [
+        157.8,
+        -335.1
+      ],
+      "label": "Weinmeisterstraße"
+    }
+  ],
+  "stations": [
+    {
+      "id": "alexanderplatz",
+      "hubId": "hub-alexanderplatz",
+      "name": "U Alexanderplatz",
+      "center": [
+        428.4,
+        -130.6
+      ],
+      "yaw": -0.5847,
+      "footprint": [
+        [
+          414.1,
+          -82.9
+        ],
+        [
+          478,
+          -125.2
+        ],
+        [
+          442.8,
+          -178.3
+        ],
+        [
+          378.9,
+          -136
+        ]
+      ],
+      "depthMetres": 13.5,
+      "mezzanineDepthMetres": 4,
+      "hasTurnstiles": false,
+      "signAccent": "#005aa0",
+      "signLabel": "U",
+      "entrances": [
+        {
+          "id": "alexanderplatz-ent-h",
+          "ref": "H",
+          "name": "Alexanderplatz",
+          "at": [
+            391.3,
+            -86.5
+          ],
+          "yaw": -0.849
+        },
+        {
+          "id": "alexanderplatz-ent-j",
+          "ref": "J",
+          "name": "Alexanderplatz",
+          "at": [
+            411.6,
+            -98.3
+          ],
+          "yaw": -1.043
+        },
+        {
+          "id": "alexanderplatz-ent-k",
+          "ref": "K",
+          "name": "Alexanderplatz",
+          "at": [
+            380.4,
+            -136.3
+          ],
+          "yaw": 0.0909
+        },
+        {
+          "id": "alexanderplatz-ent-l",
+          "ref": "L",
+          "name": "Alexanderplatz",
+          "at": [
+            387.8,
+            -142.9
+          ],
+          "yaw": 0.2532
+        },
+        {
+          "id": "alexanderplatz-ent-m",
+          "ref": "M",
+          "name": "Alexanderplatz",
+          "at": [
+            423.5,
+            -140.1
+          ],
+          "yaw": 0.8316,
+          "wheelchair": true
+        },
+        {
+          "id": "alexanderplatz-ent-n",
+          "ref": "N",
+          "name": "Alexanderplatz",
+          "at": [
+            435.8,
+            -110
+          ],
+          "yaw": -1.782,
+          "wheelchair": true
+        },
+        {
+          "id": "alexanderplatz-ent-o",
+          "ref": "O",
+          "name": "Alexanderplatz",
+          "at": [
+            422.9,
+            -168.1
+          ],
+          "yaw": 1.3476
+        },
+        {
+          "id": "alexanderplatz-ent-p",
+          "ref": "P",
+          "name": "Alexanderplatz",
+          "at": [
+            466.3,
+            -103.3
+          ],
+          "yaw": -2.4617
+        },
+        {
+          "id": "alexanderplatz-ent-q",
+          "ref": "Q",
+          "name": "Alexanderplatz",
+          "at": [
+            470.7,
+            -160.7
+          ],
+          "yaw": 2.5108
+        }
+      ],
+      "platforms": [
+        {
+          "id": "u2",
+          "lineId": "u2",
+          "lineRef": "U2",
+          "colour": "#DA421E",
+          "profile": "small",
+          "level": -2,
+          "depthMetres": 5.5,
+          "lengthMetres": 103,
+          "widthMetres": 13.5,
+          "carWidthMetres": 2.3,
+          "carCount": 6,
+          "center": [
+            442.2,
+            -147.1
+          ],
+          "yaw": 0.8285,
+          "island": true,
+          "trackOffsetMetres": 8.1,
+          "tileColour": "#8fa699"
+        },
+        {
+          "id": "u8",
+          "lineId": "u8",
+          "lineRef": "U8",
+          "colour": "#224F86",
+          "profile": "large",
+          "level": -3,
+          "depthMetres": 8.5,
+          "lengthMetres": 121.1,
+          "widthMetres": 13.5,
+          "carWidthMetres": 2.65,
+          "carCount": 6,
+          "center": [
+            406.8,
+            -112.7
+          ],
+          "yaw": 1.0063,
+          "island": true,
+          "trackOffsetMetres": 8.3,
+          "tileColour": "#4d8b83"
+        },
+        {
+          "id": "u5-north",
+          "lineId": "u5",
+          "lineRef": "U5",
+          "colour": "#7E5330",
+          "profile": "large",
+          "level": -5,
+          "depthMetres": 12.5,
+          "lengthMetres": 121.4,
+          "widthMetres": 10.5,
+          "carWidthMetres": 2.65,
+          "carCount": 6,
+          "center": [
+            439.9,
+            -130.5
+          ],
+          "yaw": 2.5569,
+          "island": true,
+          "trackOffsetMetres": 6.8,
+          "tileColour": "#4d8b83"
+        },
+        {
+          "id": "u5-south",
+          "lineId": "u5",
+          "lineRef": "U5",
+          "colour": "#7E5330",
+          "profile": "large",
+          "level": -5,
+          "depthMetres": 12.5,
+          "lengthMetres": 121.5,
+          "widthMetres": 10.5,
+          "carWidthMetres": 2.65,
+          "carCount": 6,
+          "center": [
+            435.5,
+            -136.6
+          ],
+          "yaw": 2.5639,
+          "island": true,
+          "trackOffsetMetres": 6.8,
+          "tileColour": "#4d8b83"
+        }
+      ],
+      "levels": [
+        {
+          "index": 0,
+          "name": "U5 Platform (-12.5 m)",
+          "kind": "platform",
+          "depthMetres": 12.5,
+          "ceilingMetres": 9,
+          "platformIds": [
+            "u5-north",
+            "u5-south"
+          ]
+        },
+        {
+          "index": 1,
+          "name": "U8 Platform (-8.5 m)",
+          "kind": "platform",
+          "depthMetres": 8.5,
+          "ceilingMetres": 4.9,
+          "platformIds": [
+            "u8"
+          ]
+        },
+        {
+          "index": 2,
+          "name": "Ticket Hall & U2 (-4.0 m)",
+          "kind": "mezzanine",
+          "depthMetres": 4,
+          "ceilingMetres": 0,
+          "platformIds": [
+            "u2"
+          ]
+        }
+      ]
     }
   ]
 }

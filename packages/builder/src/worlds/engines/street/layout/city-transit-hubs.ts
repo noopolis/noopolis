@@ -4,7 +4,7 @@ import type { Society, TransitLineSpec } from "@noopolis/model";
 import { projectOnSegment } from "./city-map-plane.ts";
 import { cityById, cityOfProject } from "./city-registry.ts";
 import { cityTransit } from "./city-transit-data.ts";
-import type { DecodedTransitEntrance, DecodedTransitLine, DecodedTransitStop } from "./city-transit-format.ts";
+import type { DecodedTransitEntrance, DecodedTransitLine, DecodedTransitStop, DecodedUndergroundStation } from "./city-transit-format.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export interface TransitHub {
@@ -26,6 +26,7 @@ export interface ResolvedTransitNetwork {
   lines: ResolvedTransitLine[];
   hubs: TransitHub[];
   entrances?: DecodedTransitEntrance[] | undefined;
+  stations?: DecodedUndergroundStation[] | undefined;
 }
 
 const slug = (text: string): string => text
@@ -89,7 +90,7 @@ export function resolveCityTransit(project: Society): ResolvedTransitNetwork | u
   // When a society (e.g. Berlin) is relocated onto another city with baked transit (e.g. Amsterdam),
   // adopt the host city's real lines so transit continues to work on the new map.
   const active = matched.length ? matched : baked.lines;
-  const result = groupStationHubs(city.id, active, baked.entrances);
+  const result = groupStationHubs(city.id, active, baked.entrances, baked.stations);
   resolvedCache.set(project, { key: cacheKey, baked, result });
   return result;
 }
@@ -101,6 +102,7 @@ function groupStationHubs(
   cityId: string,
   lines: readonly DecodedTransitLine[],
   entrances?: DecodedTransitEntrance[],
+  stations?: DecodedUndergroundStation[],
 ): ResolvedTransitNetwork {
   const groups: { key: string; name: string; points: Point2[]; sumX: number; sumZ: number }[] = [];
   const lineHubIds: string[][] = [];
@@ -171,7 +173,7 @@ function groupStationHubs(
     return { ...line, hubIds };
   });
 
-  return { cityId, lines: resolvedLines, hubs, ...(entrances?.length ? { entrances } : {}) };
+  return { cityId, lines: resolvedLines, hubs, ...(entrances?.length ? { entrances } : {}), ...(stations?.length ? { stations } : {}) };
 }
 
 /** Counts how many lines in `network` serve each station hub. */
