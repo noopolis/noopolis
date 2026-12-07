@@ -3,7 +3,7 @@
 import { createElement } from "react";
 import { isPerson, type GraphNode, type Society } from "@noopolis/model";
 import { kindOfProject, type LibraryWorkspace } from "../simulation/catalog/index.ts";
-import { download, draftKey, loadExportTools, folderWrite, openDesign, pickFile, readMemory, type WorkspaceFolder } from "../simulation/export/index.ts";
+import { download, draftKey, loadExportTools, folderWrite, openDesign, openDesignFolder, pickFile, pickFolder, readMemory, type WorkspaceFolder } from "../simulation/export/index.ts";
 import { confirmChange, modal, type ViewState } from "../workbench/shared/index.ts";
 import { savePackets } from "./page-state.ts";
 import { openSendToGitHub } from "./SendToGitHubForm.tsx";
@@ -60,16 +60,24 @@ export async function fileAction(
       openSendToGitHub(opened(s), toast);
       break;
     }
+    case "open-folder":
     case "import": {
-      const f = await pickFile(".zip,.json");
-      if (!f) break;
-      const imported = await openDesign(f);
+      const imported = name === "open-folder"
+        ? await (async () => {
+            const files = await pickFolder();
+            return files ? openDesignFolder(files) : null;
+          })()
+        : await (async () => {
+            const f = await pickFile(".zip,.json");
+            return f ? openDesign(f) : null;
+          })();
+      if (!imported) break;
       const existing = data.societies.find((x) => x.id === imported.id);
       const apply = (): void => {
         if (existing) data.societies[data.societies.indexOf(existing)] = imported;
         else data.societies.push(imported);
         openProject(imported, true);
-        toast("Design opened.");
+        toast(name === "open-folder" ? "Folder opened." : "Design opened.");
       };
       if (existing)
         confirmChange(

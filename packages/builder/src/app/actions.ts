@@ -335,6 +335,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
       case "export":
       case "send-github":
       case "delete-project":
+      case "open-folder":
       case "import":
       case "memory-file":
       case "save-folder":

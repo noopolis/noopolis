@@ -77,9 +77,16 @@ const readView = (id: string): StoredView | null => {
   return stored && typeof stored === "object" ? (stored as StoredView) : null;
 };
 
+const HOME_STARTS = new Set(["society", "organization", "team", "presets", "folder", "saved"]);
+
 export function newState(s: Society | null | undefined, page: BuilderPage = documentPage(new URL(location.href))): PageView {
   if (page === "home" || page === "about" || page === "bulletin" || !s) {
-    const start = page === "home" && location.hash === "#saved-projects" ? "saved" : "welcome";
+    const requested = page === "home" ? new URL(location.href).searchParams.get("start") : null;
+    const start = requested && HOME_STARTS.has(requested)
+      ? requested
+      : page === "home" && location.hash === "#saved-projects"
+        ? "saved"
+        : "welcome";
     return { page, societyId: s?.id, start, starterType: "society", navOpen: false, dirty: false };
   }
   const stored = readView(s.id);

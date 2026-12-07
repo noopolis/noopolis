@@ -187,3 +187,50 @@
   .start-copy { padding: 11px 12px; align-content: center; }
   .canvas-greeting p { margin-top: 12px; }
 }
+.open-folder-panel {
+  display: grid;
+  gap: 18px;
+  margin-top: 18px;
+}
+.open-folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.open-folder-cli {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-base);
+}
+.open-folder-cli-head {
+  display: grid;
+  gap: 2px;
+}
+.open-folder-cli-head strong {
+  font-size: var(--text-sm);
+  color: var(--text-strong);
+}
+.open-folder-cli-head span {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.open-folder-cmd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-xs);
+  background: var(--surface-chrome);
+}
+.open-folder-cmd code {
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  color: var(--text-strong);
+  overflow-x: auto;
+}
