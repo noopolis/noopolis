@@ -15,7 +15,7 @@ import {
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
 } from "../layout/street-crowd-placement.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
-import { squareOccupants } from "../layout/street-square-life.ts";
+import { squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -179,6 +179,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   };
 
   const outdoorIds = new Set(outdoor.map(area => area.id));
+  const squareMemories = new Map<string, SquareMemory>();
 
   return {
     prepare({ camera, walkers, vehicles, crowd, recordedCohortMoving, renderTick, overlay, selectedId }) {
@@ -262,7 +263,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           stride: square.stride, step: undefined, activity: square.activity };
         pushWalker(square.x, square.y, square.z, square.heading, square.stride, group, square.id, !square.id.includes("."), square.moving, pose,
           square.groupSize, false, false, square.activity);
-      });
+      }, squareMemories);
       for (const pose of formedWalkers) {
         if (staying.has(pose.id)) continue;
         const at = pose.at;

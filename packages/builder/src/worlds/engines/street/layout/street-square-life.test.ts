@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "vitest";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
-import { squareLife, squareOccupants, type SquarePose } from "./street-square-life.ts";
+import { squareLife, squareMemory, squareOccupants, type SquarePose } from "./street-square-life.ts";
 
 const square: CrowdPlaceArea = { id: "dam-square", x: 40, y: 0.33, z: -20, halfW: 14, halfD: 10 };
 const other: CrowdPlaceArea = { id: "rembrandtplein", x: 400, y: 0.33, z: 60, halfW: 9, halfD: 9 };
@@ -86,6 +86,21 @@ describe("life on an open square", () => {
       previous = poses;
     }
     assert.ok(largest < 1.2, `nobody jumps across the square in a quarter tick (largest step ${largest.toFixed(2)})`);
+  });
+
+  it("lets newcomers join without moving everyone else to another gathering during playback", () => {
+    const first = ids(10), later = ids(16), memory = squareMemory();
+    for (let tick = 300; tick <= 400; tick += 0.25) squareLife(square, first, "amsterdam", tick, 0.7, memory);
+    const before = squareLife(square, first, "amsterdam", 400.25, 0.7, memory);
+    const after = squareLife(square, later, "amsterdam", 400.5, 0.7, memory).slice(0, 10);
+    const jumps = after.filter((pose, i) => Math.hypot(pose.x - before[i]!.x, pose.z - before[i]!.z) > 1.2);
+    assert.deepEqual(jumps.map(pose => pose.id), [], "six arrivals leave the others where they were");
+    const fresh = squareLife(square, later, "amsterdam", 400.5, 0.7).slice(0, 10);
+    assert.ok(fresh.some((pose, i) => Math.hypot(pose.x - after[i]!.x, pose.z - after[i]!.z) > 1.2),
+      "without a memory the busier square spreads people over more gatherings");
+    squareLife(square, later, "amsterdam", 900, 0.7, memory);
+    assert.deepEqual(squareLife(square, later, "amsterdam", 900.25, 0.7, memory), squareLife(square, later, "amsterdam", 900.25, 0.7),
+      "a seek forgets the memory and draws what a fresh run draws");
   });
 
   it("imports neither simulation nor three.js nor DOM modules", async () => {
