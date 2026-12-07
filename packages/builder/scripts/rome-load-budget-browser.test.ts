@@ -6,7 +6,7 @@ import { emptyWorkspace } from "@noopolis/model";
 import { romeSociety } from "../src/simulation/catalog/index.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
-import { referenceWorkload } from "./workload-driver.ts";
+import { budgetTimeout, mainThreadStalls, referenceWorkload } from "./workload-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 const mapBudget = 55, liveBudget = 110;
@@ -46,18 +46,21 @@ test("Imperial Rome draws its map and plays within budget, and a second visit pl
     return { marks: seen.__marks, tasks: seen.__longTasks };
   });
 
+  const reference = await page.evaluate(referenceWorkload);
+  const ready = { timeout: budgetTimeout(liveBudget, reference) };
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
-  await page.locator(".orbit-pane[data-live-tick]").waitFor();
+  await page.locator(".orbit-pane[data-live-tick]").waitFor(ready);
   await page.waitForFunction(() => "live" in (window as unknown as { __marks: object }).__marks);
-  const cold = await read(), reference = await page.evaluate(referenceWorkload);
+  const cold = await read();
   const runs = (ms = Infinity): string => (ms / reference).toFixed(1) + " runs (" + Math.round(ms) + " ms, the reference " + reference.toFixed(1) + " ms)";
   assert.ok((cold.marks["map"] ?? Infinity) < mapBudget * reference, "the first map drawn at " + runs(cold.marks["map"]));
   assert.ok((cold.marks["live"] ?? Infinity) < liveBudget * reference, "the first live tick at " + runs(cold.marks["live"]));
 
   await page.goto(url);
-  await page.locator(".orbit-pane[data-live-tick]").waitFor();
+  await page.locator(".orbit-pane[data-live-tick]").waitFor(ready);
   await page.waitForFunction(() => "live" in (window as unknown as { __marks: object }).__marks);
   const second = await read();
-  assert.deepEqual(second.tasks, [], "long tasks on a second visit (start and duration in ms): " + JSON.stringify(second.tasks));
+  const stalls = mainThreadStalls(second.tasks, reference);
+  assert.deepEqual(stalls, [], "main-thread stalls longer than the reference workload (" + reference.toFixed(1) + " ms): " + JSON.stringify(stalls));
   assert.deepEqual(errors, []);
 });

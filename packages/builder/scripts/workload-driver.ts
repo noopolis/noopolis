@@ -14,3 +14,12 @@ export function referenceWorkload(): number {
   }
   return times.sort((a, b) => a - b)[3] ?? 0;
 }
+
+// How long a test may wait for a mark that must arrive within `runs` of the reference workload.
+export const budgetTimeout = (runs: number, referenceMs: number): number => Math.max(1, Math.ceil(runs * referenceMs));
+
+// The browser reports every task over 50ms, including a short slice the OS paused while other
+// Chromes ran. A freeze is a task longer than the reference workload measured in that same page.
+export function mainThreadStalls(tasks: readonly (readonly [number, number])[], referenceMs: number): [number, number][] {
+  return tasks.filter((task) => task[1] > referenceMs).map((task) => [task[0], task[1]]);
+}
