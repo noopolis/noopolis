@@ -192,3 +192,8 @@ export const NEUE_SYNAGOGE_FINISH: InteriorFinish = {
   floors: { gallery: "#dfd2b8", reception: "#d9c8a6", chapel: "#e2d4b8", hall: "#e5d9c0" },
   hall: ["#e8dcc2", "#a87e4d"],
 };
+
+export const PRESSEHAUS_FINISH: InteriorFinish = {
+  floors: { office: "#d4d8dc", meeting: "#ced6d2", cafe: "#ddd5c5", archive: "#c6ccd0", ops: "#bcc5ca" },
+  hall: ["#dfe2e6", "#9fa7b0"],
+};

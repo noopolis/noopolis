@@ -14,6 +14,7 @@ import {
 } from "./berlin-landmark-interiors.ts";
 import { FERNSEHTURM } from "./berlin-landmark-fernsehturm.ts";
 import { HAUPTBAHNHOF } from "./berlin-landmark-hauptbahnhof.ts";
+import { PRESSEHAUS } from "./berlin-landmark-pressehaus.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
@@ -161,5 +162,6 @@ export const berlinLandmarks: Readonly<Record<string, MapLandmark>> = {
   "berlin/altes-museum": ALTES_MUSEUM,
   "berlin/konzerthaus": KONZERTHAUS,
   "berlin/hauptbahnhof": HAUPTBAHNHOF,
+  "berlin/pressehaus": PRESSEHAUS,
   ...BERLIN_MUSEUM_ISLAND_LANDMARKS,
 };

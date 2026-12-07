@@ -62,3 +62,61 @@ export const WESTERKERK_LOOK: LandmarkLook = {
 
 // The imperial crown of Maximilian on the Westertoren: blue enamel banded in gold.
 export const CROWN_BLUE = "#2f5fa8";
+
+// The Stopera (Wilhelm Holzbauer & Cees Dam, 1986): luminous white marble curved Amstel foyer,
+// red-orange Amsterdam brick municipal wing, zinc stagehouse fly tower, warm oak council chamber.
+export const STOPERA_LOOK: LandmarkLook = {
+  brick: "#a45039",
+  stone: "#eae4d8",
+  trim: "#d8d1c2",
+  lead: "#5a636b",
+  slate: "#48515a",
+  copper: "#5f8577",
+  gold: "#d4ae52",
+  glass: "#2b3b47",
+  lamp: "#f3d58e",
+  dial: "#ebe3cf",
+  door: "#362b23",
+  slabs: ["#ede8de", "#dcd5c6"],
+  oak: "#7d5536",
+  vault: "#ece7dc",
+  plaster: "#f2ede3",
+  marble: "#f0ebe1",
+  inlay: "#726a5e",
+  pipes: "#b8bec4",
+  paint: ["#9c3932", "#315370", "#d4ae52"],
+  bench: "#8e3a34",
+  finish: {
+    floors: { council: "#d8c7ab", lobby: "#ede8de", meeting: "#dfd5c3", reception: "#ebe5d8" },
+    hall: ["#f0ebe1", "#d2cab8"],
+  },
+};
+
+// NRC-gebouw at Rokin 65 / Nes (Cees Dam): natural beige Bentheimer stone plinth,
+// translucent glass upper newsroom floors in charcoal aluminum framing, oak copy desks inside.
+export const NRC_LOOK: LandmarkLook = {
+  brick: "#985641",
+  stone: "#d8ccb6",
+  trim: "#e5dbc8",
+  lead: "#3d454d",
+  slate: "#373f47",
+  copper: "#5f8577",
+  gold: "#d4ae52",
+  glass: "#395264",
+  lamp: "#f4d892",
+  dial: "#ebe3cf",
+  door: "#2f2a25",
+  slabs: ["#e3dccd", "#d4cbb8"],
+  oak: "#7c5838",
+  vault: "#e8e2d4",
+  plaster: "#efeae0",
+  marble: "#e6dfd1",
+  inlay: "#545b61",
+  pipes: "#3d454d",
+  paint: ["#2e5f4d", "#8e3e34", "#d4ae52"],
+  bench: "#3f5f4d",
+  finish: {
+    floors: { office: "#d9ccb6", meeting: "#d2d7cd", reception: "#e4ddd0", lobby: "#e7e0d2" },
+    hall: ["#e6dfd1", "#c5b9a3"],
+  },
+};

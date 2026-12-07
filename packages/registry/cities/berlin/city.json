@@ -67,7 +67,9 @@
     "auguststrasse-galerie": { "street": "Auguststraße", "number": 58 },
     "linienstrasse-baeckerei": { "street": "Linienstraße", "number": 110 },
     "torstrasse-schule": { "street": "Torstraße", "number": 17 },
-    "friedrichstrasse-buchhandlung": { "street": "Friedrichstraße", "number": 15 }
+    "friedrichstrasse-buchhandlung": { "street": "Friedrichstraße", "number": 15 },
+    "clank-and-slop": { "building": "Pressehaus" },
+    "lumen-household": { "street": "Auguststraße", "number": 14 }
   },
   "typologies": [
     {
@@ -144,7 +146,8 @@
     "pergamonmuseum": "berlin/pergamonmuseum",
     "bode-museum": "berlin/bode-museum",
     "james-simon-galerie": "berlin/james-simon-galerie",
-    "neue-synagoge": "berlin/neue-synagoge"
+    "neue-synagoge": "berlin/neue-synagoge",
+    "pressehaus": "berlin/pressehaus"
   },
   "transport": {
     "tram": true,

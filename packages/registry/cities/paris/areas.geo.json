@@ -307,6 +307,18 @@
     "type": "Point",
     "coordinates": [2.295, 48.8738]
    }
+  },
+  {
+   "type": "Feature",
+   "id": "groupe-le-monde",
+   "properties": {
+    "role": "landmark",
+    "name": "Groupe Le Monde"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [2.36755, 48.840775]
+   }
   }
  ]
 }

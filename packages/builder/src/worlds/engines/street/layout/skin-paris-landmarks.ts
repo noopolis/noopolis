@@ -243,3 +243,33 @@ export const ARC_DE_TRIOMPHE_LOOK: LandmarkLook = {
   bench: "#5c4632",
   finish: { floors: { waiting: "#d9ceb9", hall: "#e2d8c5", reception: "#cfc4ae" }, hall: ["#dfd4be", "#9a8e7a"] },
 };
+
+// Groupe Le Monde headquarters (Snohetta, 2020, Avenue Pierre-Mendes-France): cantilevered bridge over
+// an open concrete-arched public plaza, shimmering pixelated clear-to-frosted glass skin, birch & pale
+// limestone newsroom interiors and planted rooftop terraces.
+export const LE_MONDE_LOOK: LandmarkLook = {
+  brick: "#d9dde0",
+  stone: "#dcd8cf",
+  trim: "#eef0f2",
+  lead: "#6c7a88",
+  slate: "#45525e",
+  copper: "#5f8c68",
+  gold: "#d8b454",
+  glass: "#31495c",
+  lamp: "#f4e1a8",
+  dial: "#eef2f4",
+  door: "#2c3640",
+  slabs: ["#e3dfd6", "#d5d1c8"],
+  oak: "#c7a982",
+  vault: "#dad7cf",
+  plaster: "#f0eee9",
+  marble: "#e7e5df",
+  inlay: "#586876",
+  pipes: "#b8c4ce",
+  paint: ["#31495c", "#8ea4b5", "#c8d4dc", "#eef2f4"],
+  bench: "#4d677a",
+  finish: {
+    floors: { office: "#e1ddd4", meeting: "#d6dde0", reception: "#e6e2da", ops: "#ced7dc", cafe: "#ddd4c4" },
+    hall: ["#e6e3dc", "#c7c4bc"],
+  },
+};

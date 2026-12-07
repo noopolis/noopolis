@@ -333,6 +333,18 @@
         "type": "Point",
         "coordinates": [13.39426, 52.52494]
       }
+    },
+    {
+      "type": "Feature",
+      "id": "pressehaus",
+      "properties": {
+        "role": "landmark",
+        "name": "Pressehaus"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.412342, 52.5248]
+      }
     }
   ]
 }

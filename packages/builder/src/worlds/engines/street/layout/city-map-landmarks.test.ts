@@ -28,8 +28,9 @@ function model(name: string): { b: MapBuilding; top: number; box: [number, numbe
 }
 
 test("the landmarks are found by their mapped names, and nothing else is one", () => {
-  for (const name of ["Oude Kerk", "Koninklijk Paleis", "Westerkerk", "Westertoren"]) assert.ok(mapLandmark(map, named(name)), name);
-  assert.equal(map.buildings.filter((b) => mapLandmark(map, b)).length, 4);
+  for (const name of ["Oude Kerk", "Koninklijk Paleis", "Westerkerk", "Westertoren", "Nationale Opera en Ballet", "NRC-gebouw"])
+    assert.ok(mapLandmark(map, named(name)), name);
+  assert.equal(map.buildings.filter((b) => mapLandmark(map, b)).length, 6);
 });
 
 test("each landmark stands on its mapped footprint at its real height", () => {
@@ -39,7 +40,7 @@ test("each landmark stands on its mapped footprint at its real height", () => {
     assert.ok(Math.abs(top - height) < height * .05, name + " rises " + top.toFixed(1) + " m");
     assert.ok(top <= metres(LANDMARK_TOP), name + " stays under the backdrop's ceiling");
   }
-  for (const name of ["Oude Kerk", "Koninklijk Paleis", "Westerkerk", "Westertoren"]) {
+  for (const name of ["Oude Kerk", "Koninklijk Paleis", "Westerkerk", "Westertoren", "Nationale Opera en Ballet", "NRC-gebouw"]) {
     const { b, box } = model(name), [l, r, n, f] = b.box;
     // Cornices, buttresses and clock faces stand proud of the walls by a metre or so, never more.
     for (const [drawn, mapped] of [[box[0], l], [box[2], n]] as const) assert.ok(mapped - drawn < 1.2, name + " west and north");

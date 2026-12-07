@@ -86,8 +86,13 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
   yield;
   const scenery = yield* passingTrainsInSteps(map);
   yield;
+  // Standalone organizations and teams frame their building(s) on their real street with neighbours rather than the whole city.
+  const localFrame: StreetBounds | undefined =
+    (project.projectType === "organization" || project.projectType === "team") && !project.mapArea?.crop && placed.length > 0
+      ? neighbourhoodFrame(placed, map.bounds)
+      : undefined;
   const city: StreetScene = {
-    id: project.id, mesh, bounds: map.bounds, height: 12, attribution: map.attribution, scenery, landmarks, residentScale: RESIDENT_SCALE, buildings, places: siteOf, memberships,
+    id: project.id, mesh, bounds: map.bounds, ...(localFrame && { frame: localFrame }), height: 12, attribution: map.attribution, scenery, landmarks, residentScale: RESIDENT_SCALE, buildings, places: siteOf, memberships,
     districts: streetDistricts, streetPaths, mapCity: map.city, ...(project.mapArea?.crop && { mapArea: project.mapArea }), mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),
     ...(map.hasTerrain && { terrainHeight: (x: number, z: number) => GROUND_Y + map.groundOffset(x, z) }),
     publicTransport: project.liveSession?.publicTransport, authoredServices: authoredPublicServices(project),
@@ -108,4 +113,23 @@ function grown(loop: Point2[], distance: number): Point2[] {
     const d = Math.hypot(x - cx, z - cz) || 1;
     return [x + (x - cx) / d * distance, z + (z - cz) / d * distance];
   });
+}
+
+// A neighbourhood framing box around a standalone organization's or team's building(s) so opening it shows
+// the building on its real street with neighbouring blocks rather than zooming out to the whole city.
+function neighbourhoodFrame(placed: readonly { site: { ring: readonly Point2[] } }[], mapBounds: StreetBounds): StreetBounds {
+  let l = Infinity, r = -Infinity, n = Infinity, f = -Infinity;
+  for (const { site } of placed) for (const [x, z] of site.ring) {
+    if (x < l) l = x;
+    if (x > r) r = x;
+    if (z < n) n = z;
+    if (z > f) f = z;
+  }
+  const pad = Math.max(28, Math.min(48, Math.max(r - l, f - n) * 0.75));
+  return [
+    Math.max(mapBounds[0], l - pad),
+    Math.min(mapBounds[1], r + pad),
+    Math.max(mapBounds[2], n - pad),
+    Math.min(mapBounds[3], f + pad),
+  ];
 }

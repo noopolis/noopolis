@@ -78,9 +78,11 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
   }
   function floorOf(site: LocatedSite, room: LocatedRoom | null | undefined, id: string, common: boolean): number {
     if (room) return room.floor;
-    if (common && site.kind === "house" && site.building.unitSites.length === 1) {
-      const living = site.building.plan.floors.findIndex((_, i) => planRooms(site.building, i).some(r => r.type === "living"));
-      if (living !== -1) return living;
+    if (common && site.building.unitSites.length === 1) {
+      const target = site.kind === "house"
+        ? site.building.plan.floors.findIndex((_, i) => planRooms(site.building, i).some((r) => r.type === "living"))
+        : site.building.plan.floors.findIndex((_, i) => planRooms(site.building, i).some((r) => r.type === "council" || r.type === "meeting"));
+      if (target !== -1) return target;
     }
     return residentFloor(site, id);
   }
@@ -105,7 +107,9 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
     }
     if (checkMember && (room ? room.people.some(p => p.id === id) : site.members.some(p => p.id === id))) return;
     const floor = floorOf(site, room, id, common), plan = planRooms(building, floor);
-    const index = room ? plan.indexOf(room) : plan.findIndex(r => r.type === "living");
+    const index = room
+      ? plan.indexOf(room)
+      : plan.findIndex((r) => r.type === "living" || r.type === "council" || r.type === "meeting" || r.type === "lobby");
     const inside = interior(building, floor);
     const passage = inside.passages[Math.max(0, index)];
     if (!passage) return;
@@ -114,9 +118,10 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
     return area;
   }
   const reserve: GuestSpots = visitorReservations(project, (key: string, id: string) => {
-    const group = roomGroup(key, groups), { site, room } = resolve(group || key, group ? key : undefined);
-    const common = !!commonAreaGroup(key);
-    return site && guestArea(site, room, id, !common, common);
+    const common = commonAreaGroup(key);
+    const group = common ? null : roomGroup(key, groups);
+    const { site, room } = resolve(common || group || key, group ? key : undefined);
+    return site && guestArea(site, room, id, !common, !!common);
   });
   function indoors(site: LocatedSite, room: LocatedRoom | null | undefined, agentId: string, common = false): Anchor {
     const building = site.building,
@@ -159,9 +164,10 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
       const gate = city.streetPaths.ports.get(project.id)?.walk || city.streetPaths.gate;
       return gate ? { siteId: project.id, at: gate } : { offstage: true };
     }
-    const group = roomGroup(key, groups);
-    const { site, district, room } = resolve(group || key, group ? key : undefined);
-    if (site) return indoors(site, room, agentId, !!commonAreaGroup(key));
+    const common = commonAreaGroup(key);
+    const group = common ? null : roomGroup(key, groups);
+    const { site, district, room } = resolve(common || group || key, group ? key : undefined);
+    if (site) return indoors(site, room, agentId, !!common);
     const siteId = district?.id || key;
     const port = city.streetPaths.ports.get(siteId);
     return port ? { siteId, at: port.walk } : { siteId, offstage: true };

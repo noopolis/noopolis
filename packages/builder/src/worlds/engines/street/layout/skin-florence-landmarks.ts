@@ -293,3 +293,30 @@ export const SMN_STATION_LOOK: FlorenceLandmarkLook = {
     beams: "#353436",
   },
 };
+
+export const PALAZZO_STROZZI_LOOK: FlorenceLandmarkLook = {
+  stone: "#b8956a",
+  stoneDark: "#96744c",
+  trim: "#7a7872",
+  marble: "#e1d6be",
+  serpentine: "#3c4b3f",
+  pinkMarble: "#8b6456",
+  plaster: "#ece4d3",
+  roof: "#945a3e",
+  shutter: "#2c3130",
+  gold: "#b89652",
+  glass: "#2f3c46",
+  lamp: "#f0c874",
+  dial: "#e4d8bf",
+  door: "#463222",
+  slabs: ["#8a857c", "#a36347", "#dfd6c2"],
+  timber: TIMBER,
+  vault: "#dcd4c4",
+  paint: ["#b8956a", "#7a7872", "#945a3e", "#4e3728"],
+  finish: {
+    floors: { office: "#c8a982", meeting: "#d4c3a4", reception: "#8f8a80", ops: "#b99a74", cafe: "#c79e72" },
+    hall: ["#9b958b", "#77736c"],
+    tiles: "#ece4d3",
+    beams: TIMBER,
+  },
+};
