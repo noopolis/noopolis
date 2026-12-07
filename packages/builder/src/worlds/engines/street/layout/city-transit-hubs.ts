@@ -33,18 +33,11 @@ export interface ResolvedTransitNetwork {
 }
 
 const slug = (text: string): string => text
-  .normalize("NFD")
-  .replace(/[\u0300-\u036f]/g, "")
-  .replace(/ß/g, "ss")
-  .toLowerCase()
-  .replace(/[^a-z0-9]+/g, "-")
-  .replace(/^-|-$/g, "");
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss")
+  .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 const baseStationName = (name: string): string => name
-  .replace(/^(s\+u|s|u)\s+/i, "")
-  .replace(/\s*\(.*?\)\s*/g, "")
-  .replace(/\/.*$/, "")
-  .trim();
+  .replace(/^(s\+u|s|u)\s+/i, "").replace(/\s*\(.*?\)\s*/g, "").replace(/\/.*$/, "").trim();
 
 /** Returns the synchronous city line specifications (no coordinates) from city.json, if any. */
 export function cityTransitSpecs(cityId: string): TransitLineSpec[] {
