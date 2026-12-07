@@ -15,6 +15,8 @@ export const vehicleModels = [
   "ox-wagon",
   // A wooden boat with a mast and a square sail.
   "sailboat",
+  // A harbour passenger ferry: a double-ended hull with an open deck and the wheelhouse raised over the middle.
+  "ferry",
   // A Florence Autolinee Toscane urban bus (white lower body, cobalt-blue roofline, dark glass band).
   "at-bus",
   // A Florence GEST AnsaldoBreda Sirio articulated tram (metallic silver body, Florentine crimson nose and roof stripe).
