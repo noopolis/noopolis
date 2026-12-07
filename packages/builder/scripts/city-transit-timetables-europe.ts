@@ -1,6 +1,83 @@
 // Researched operator timetable metadata for European cities (Berlin, Amsterdam, Florence).
 // Sources and service details are documented in docs/cities/<id>/transit.md.
-import type { CityLineTimetable } from "./city-transit-timetable-types.ts";
+import type { CityLineTimetable, UndergroundStationSpec } from "./city-transit-timetable-types.ts";
+
+// Pilot underground station for Berlin: U Alexanderplatz (busiest U-Bahn hub in Berlin, ~150k U-Bahn pax/day).
+// Real depths and dimensions from BVG architectural/engineering docs & OpenStreetMap level/platform mapping:
+// - Verteilerebene (mezzanine): -4.0 m (level -1), proof-of-payment (no turnstiles)
+// - U2 (Kleinprofil, 1913, Alfred Grenander): -5.5 m, 103 m island platform, 2.30 m car width
+// - U8 (Großprofil, 1930, Alfred Grenander): -8.5 m, 121.0 m island platform (OSM way/48012113, level -3), 2.65 m car width
+// - U5 (Großprofil, 1930, Alfred Grenander): -12.5 m, twin 121.4 m / 121.6 m island platforms (OSM way/194973329 & way/199425786, level -5), 2.65 m car width
+export const BERLIN_UNDERGROUND_STATIONS: readonly UndergroundStationSpec[] = [
+  {
+    id: "alexanderplatz",
+    hubKey: "alexanderplatz",
+    name: "U Alexanderplatz",
+    mezzanineDepthMetres: 4.0,
+    hasTurnstiles: false,
+    signAccent: "#005aa0",
+    signLabel: "U",
+    entranceRadiusUnits: 70,
+    primaryPlatformId: "u5-north",
+    platforms: [
+      {
+        id: "u2",
+        lineId: "u2",
+        profile: "small",
+        depthMetres: 5.5,
+        lengthMetres: 103.0,
+        widthMetres: 13.5,
+        carWidthMetres: 2.30,
+        carCount: 6,
+        island: true,
+        trackOffsetMetres: 8.1,
+        tileColour: "#8fa699",
+      },
+      {
+        id: "u8",
+        lineId: "u8",
+        profile: "large",
+        osmPlatformWayId: 48012113,
+        depthMetres: 8.5,
+        lengthMetres: 121.0,
+        widthMetres: 13.5,
+        carWidthMetres: 2.65,
+        carCount: 6,
+        island: true,
+        trackOffsetMetres: 8.3,
+        tileColour: "#4d8b83",
+      },
+      {
+        id: "u5-north",
+        lineId: "u5",
+        profile: "large",
+        osmPlatformWayId: 194973329,
+        depthMetres: 12.5,
+        lengthMetres: 121.4,
+        widthMetres: 10.5,
+        carWidthMetres: 2.65,
+        carCount: 6,
+        island: true,
+        trackOffsetMetres: 6.8,
+        tileColour: "#4d8b83",
+      },
+      {
+        id: "u5-south",
+        lineId: "u5",
+        profile: "large",
+        osmPlatformWayId: 199425786,
+        depthMetres: 12.5,
+        lengthMetres: 121.6,
+        widthMetres: 10.5,
+        carWidthMetres: 2.65,
+        carCount: 6,
+        island: true,
+        trackOffsetMetres: 6.8,
+        tileColour: "#4d8b83",
+      },
+    ],
+  },
+];
 
 export const BERLIN_TIMETABLES: readonly CityLineTimetable[] = [
   // S-Bahn Berlin Stadtbahn (elevated viaduct: Hauptbahnhof - Friedrichstrasse - Hackescher Markt - Alexanderplatz - Jannowitzbruecke)

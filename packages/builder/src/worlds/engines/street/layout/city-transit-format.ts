@@ -39,6 +39,88 @@ export interface BakedTransitEntrance {
   label?: string | undefined;
 }
 
+/** Metro loading gauge profile (e.g. small-profile 2.30 m vs large-profile 2.65 m). */
+export type UndergroundProfile = "small" | "large";
+
+export interface BakedStationEntrance {
+  id: string;
+  ref?: string | undefined;
+  name?: string | undefined;
+  /** Exact OSM street-level entrance coordinates [x, z] in scene units. */
+  at: readonly number[];
+  /** Heading (radians, atan2(dz, dx)) descending into the station. */
+  yaw: number;
+  wheelchair?: boolean | undefined;
+}
+
+export interface BakedStationPlatform {
+  id: string;
+  lineId: string;
+  lineRef: string;
+  colour: string;
+  profile: UndergroundProfile;
+  /** OSM underground level tag (e.g. -2, -3, -5). */
+  level: number;
+  /** Real rail/platform depth below street level in metres (positive downward). */
+  depthMetres: number;
+  /** Real mapped platform length in metres. */
+  lengthMetres: number;
+  /** Real platform width in metres. */
+  widthMetres: number;
+  /** Real rolling-stock car width in metres (e.g. 2.30 small profile, 2.65 large profile). */
+  carWidthMetres: number;
+  /** Typical train consist length in cars. */
+  carCount: number;
+  /** Platform centre [x, z] in scene units. */
+  center: readonly number[];
+  /** Platform longitudinal heading in radians (atan2(dz, dx)). */
+  yaw: number;
+  /** True for island platform with tracks on both sides; false for side platforms. */
+  island: boolean;
+  /** Lateral offset from platform centreline to each adjacent track centreline in metres. */
+  trackOffsetMetres: number;
+  /** Optional architectural wall tile colour for this hall. */
+  tileColour?: string | undefined;
+}
+
+export interface BakedStationLevel {
+  index: number;
+  name: string;
+  kind: "mezzanine" | "platform";
+  /** Floor depth below street level in metres (positive downward). */
+  depthMetres: number;
+  /** Ceiling depth below street level in metres (positive downward, less than depthMetres). */
+  ceilingMetres: number;
+  /** Platform ids visible/primary on this cutaway level. */
+  platformIds: readonly string[];
+}
+
+export interface BakedUndergroundStation {
+  id: string;
+  /** Matching transit hub id (e.g. "hub-alexanderplatz"). */
+  hubId: string;
+  name: string;
+  /** Station centre [x, z] in scene units. */
+  center: readonly number[];
+  /** Primary excavation frame heading in radians (atan2(dz, dx)). */
+  yaw: number;
+  /** Outer excavation footprint ring [[x, z], ...] in scene units (CCW). */
+  footprint: readonly (readonly number[])[];
+  /** Deepest excavation floor depth below street in metres. */
+  depthMetres: number;
+  /** Mezzanine / ticket hall floor depth below street in metres. */
+  mezzanineDepthMetres: number;
+  /** False for proof-of-payment networks (ticket machines + validators), true for gated networks. */
+  hasTurnstiles?: boolean | undefined;
+  /** Signboard accent colour (e.g. "#005aa0"). */
+  signAccent?: string | undefined;
+  /** Short network badge letter(s) on street entrances and signs (e.g. "U", "M"). */
+  signLabel?: string | undefined;
+  entrances: readonly BakedStationEntrance[];
+  platforms: readonly BakedStationPlatform[];
+  levels: readonly BakedStationLevel[];
+}
+
 export interface BakedTransitLine {
   id: string;
   ref: string;
@@ -70,6 +152,8 @@ export interface CityTransitFile {
   lines: BakedTransitLine[];
   /** Optional real OSM underground station entrances (e.g. Metro / RER portals). */
   entrances?: BakedTransitEntrance[] | undefined;
+  /** Optional baked underground rapid-transit stations with real depths, platforms and entrances. */
+  stations?: BakedUndergroundStation[] | undefined;
 }
 
 export interface DecodedTransitStop {
@@ -94,11 +178,27 @@ export interface DecodedTransitLine extends Omit<BakedTransitLine, "path" | "sto
   points: [number, number][];
 }
 
+export interface DecodedStationEntrance extends Omit<BakedStationEntrance, "at"> {
+  at: [number, number];
+}
+
+export interface DecodedStationPlatform extends Omit<BakedStationPlatform, "center"> {
+  center: [number, number];
+}
+
+export interface DecodedUndergroundStation extends Omit<BakedUndergroundStation, "center" | "footprint" | "entrances" | "platforms"> {
+  center: [number, number];
+  footprint: [number, number][];
+  entrances: DecodedStationEntrance[];
+  platforms: DecodedStationPlatform[];
+}
+
 export interface CityTransit {
   city: string;
   attribution: string;
   lines: DecodedTransitLine[];
   entrances?: DecodedTransitEntrance[] | undefined;
+  stations?: DecodedUndergroundStation[] | undefined;
 }
 
 export interface SessionTransitLineMeta {
@@ -126,6 +226,13 @@ export function decodeCityTransit(file: CityTransitFile): CityTransit {
     at: [e.at[0] ?? 0, e.at[1] ?? 0],
     ...(e.label ? { label: e.label } : {}),
   }));
+  const stations: DecodedUndergroundStation[] | undefined = file.stations?.map((st) => ({
+    ...st,
+    center: [st.center[0] ?? 0, st.center[1] ?? 0],
+    footprint: st.footprint.map((p) => [p[0] ?? 0, p[1] ?? 0] as [number, number]),
+    entrances: st.entrances.map((e) => ({ ...e, at: [e.at[0] ?? 0, e.at[1] ?? 0] })),
+    platforms: st.platforms.map((p) => ({ ...p, center: [p.center[0] ?? 0, p.center[1] ?? 0] })),
+  }));
   return {
     city: file.city,
     attribution: file.attribution,
@@ -148,5 +255,6 @@ export function decodeCityTransit(file: CityTransitFile): CityTransit {
       };
     }),
     ...(entrances?.length ? { entrances } : {}),
+    ...(stations?.length ? { stations } : {}),
   };
 }

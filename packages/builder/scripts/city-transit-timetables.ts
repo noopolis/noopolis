@@ -1,6 +1,6 @@
 // Researched operator timetable metadata and per-city bake options for scripts/city-transit-bake.ts.
 // Sources and service details are documented in docs/cities/<id>/transit.md.
-import { AMSTERDAM_TIMETABLES, BERLIN_TIMETABLES, FLORENCE_TIMETABLES } from "./city-transit-timetables-europe.ts";
+import { AMSTERDAM_TIMETABLES, BERLIN_TIMETABLES, BERLIN_UNDERGROUND_STATIONS, FLORENCE_TIMETABLES } from "./city-transit-timetables-europe.ts";
 import { PARIS_TIMETABLES } from "./city-transit-timetables-paris.ts";
 import { TOKYO_TIMETABLES } from "./city-transit-timetables-tokyo.ts";
 import type {
@@ -34,6 +34,7 @@ export const CITY_TRANSIT_OPTIONS: Readonly<Record<string, CityTransitBakeOption
       { pattern: "/(Memhardstraße|Gontardstraße|Dircksenstraße|Grunerstraße|Washingtonplatz)$" },
     ],
     stopKeyRules: [{ pattern: "^(s\\+u|s|u)\\s+" }],
+    undergroundStations: BERLIN_UNDERGROUND_STATIONS,
   },
   paris: {
     stopNameRules: [

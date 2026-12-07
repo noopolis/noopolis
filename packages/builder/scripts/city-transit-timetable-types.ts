@@ -24,6 +24,8 @@ export interface CityLineTimetable {
 
 export type SubwayEntranceMode = "hub" | "stop" | "none";
 
+import type { UndergroundProfile } from "../src/worlds/engines/street/layout/city-transit-format.ts";
+
 export interface StopNameRule {
   /** RegExp pattern matched against a stop name during cleanup. */
   pattern: string;
@@ -31,6 +33,45 @@ export interface StopNameRule {
   flags?: string;
   /** Replacement string (defaults to `""`). */
   replace?: string;
+}
+
+export interface UndergroundPlatformSpec {
+  id: string;
+  lineId: string;
+  profile: UndergroundProfile;
+  /** OSM platform way id when directly mapped in OSM, for exact centre/length/axis measurement. */
+  osmPlatformWayId?: number;
+  /** Real depth below street level in metres (positive downward). */
+  depthMetres: number;
+  /** Fallback / verified platform length in metres when OSM platform polygon is absent. */
+  lengthMetres: number;
+  /** Platform clear width in metres. */
+  widthMetres: number;
+  /** Rolling-stock car width in metres. */
+  carWidthMetres: number;
+  /** Typical train length in cars. */
+  carCount: number;
+  /** Island platform (tracks on both sides) vs side platform. */
+  island: boolean;
+  /** Lateral offset from platform centreline to each adjacent track centreline in metres. */
+  trackOffsetMetres: number;
+  /** Architectural wall tile colour for this platform hall. */
+  tileColour?: string;
+}
+
+export interface UndergroundStationSpec {
+  id: string;
+  hubKey: string;
+  name: string;
+  mezzanineDepthMetres: number;
+  hasTurnstiles?: boolean;
+  signAccent?: string;
+  signLabel?: string;
+  /** Search radius (scene units) around the station centre for OSM railway=subway_entrance nodes. */
+  entranceRadiusUnits?: number;
+  /** Primary platform id whose axis defines the excavation frame orientation. */
+  primaryPlatformId?: string;
+  platforms: readonly UndergroundPlatformSpec[];
 }
 
 export interface CityTransitBakeOptions {
@@ -48,4 +89,6 @@ export interface CityTransitBakeOptions {
   subwayEntrances?: SubwayEntranceMode;
   /** Allow underground runs to stay joined across brief off-outline detours between in-extent stops. */
   allowOffOutlineUnderground?: boolean;
+  /** Underground rapid-transit stations to bake with full multi-level platform, depth and entrance geometry. */
+  undergroundStations?: readonly UndergroundStationSpec[];
 }
