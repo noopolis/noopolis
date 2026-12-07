@@ -175,6 +175,20 @@ export interface SimEvent {
   payload: EventPayload;
 }
 
+// The commands the page sends the engine worker.
+export type WorkerCommand =
+  | { type: "record"; input: SessionInput; roadChanges?: RoadChange[] }
+  | { type: "open"; input: SessionInput }
+  | { type: "road"; id: string; closed: boolean }
+  | { type: "seek"; tick: number; restart?: boolean; fidelity?: LiveFidelity; targetMinute?: number }
+  | { type: "cancel-seek" }
+  | { type: "restart" | "loop" | "step" };
+export interface WorkerPort {
+  onmessage: ((event: { data: WorkerCommand }) => void) | null;
+  postMessage(message: unknown): void;
+  __noopolisSeek?: boolean | "v2";
+}
+
 export interface BrowserWorldSeekResult {
   tick: number;
   stepped: number;
@@ -185,6 +199,7 @@ export interface BrowserWorldSeekResult {
   events: SimEvent[];
 }
 export interface BrowserWorld {
+  readonly wasmCoreActive?: boolean;
   readonly tick: number;
   readonly done: boolean;
   readonly warnings: string[];
@@ -199,7 +214,7 @@ export interface BrowserOrganization {
 }
 // The public browser exports of Simfile and Spawnfile, bundled into the engine worker.
 export interface BrowserEngines {
-  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number; files?: Readonly<Record<string, string>> }): BrowserWorld;
+  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number; files?: Readonly<Record<string, string>>; wasmCore?: boolean }): BrowserWorld;
   createBrowserOrganization(manifests: Record<string, string>, options: { seed: string | undefined; root: string }): BrowserOrganization;
 }
 
