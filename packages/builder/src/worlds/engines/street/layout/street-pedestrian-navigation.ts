@@ -34,6 +34,7 @@ export interface PedestrianWorld extends WalkWorld {
   presence?: Record<string, string>;
   actors?: Record<string, { goals?: readonly { at?: string | undefined }[] | undefined }>;
   cohorts?: Record<string, unknown>;
+  groups?: Record<string, { members: readonly string[] }>;
 }
 export interface PedestrianStreets {
   city: { residentScale?: number; buildings?: ReadonlyMap<string, { stay?: number[] | undefined }> | undefined };
@@ -194,6 +195,11 @@ export function installPedestrianNavigation(project: Society, world: PedestrianW
     const route = world.routes?.[id];
     if (!route) continue;
     const riders = new Set([...byDriver.values()].flatMap(group => [...group]));
+    // A linked household departs on one member's route, so that route must carry every member's lobby lane.
+    for (const group of Object.values(world.groups ?? {})) {
+      if (!group.members.some((member) => riders.has(member))) continue;
+      for (const member of group.members) if (world.presence?.[member] === route.from) riders.add(member);
+    }
     if (route.clearance) {
       for (const [driver, c] of Object.entries(route.clearance)) {
         const party = byDriver.get(driver);
