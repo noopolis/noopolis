@@ -177,7 +177,6 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
       if (count <= 0) continue;
       const len = poly.length;
       const gap = Math.max(0.65, 0.75 * residentScale);
-      const lanes = Math.max(1, Math.floor((poly.halfWidth * 2) / gap));
       for (let i = 0; i < count; ) {
         const phase = rand();
         const dir = rand() < 0.5 ? 1 : -1;
@@ -194,14 +193,18 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
         const cluster = chosen && count - i >= 2 ? Math.min(3, count - i, drawn) : 1;
         const travel = renderTick * speed;
         const body = Math.max(0.32, 0.42 * residentScale);
-        const abreast = Math.max(0, (cluster - 1) * body);
+        // As many walk abreast as the path is wide; the rest follow behind.
+        const perRow = Math.max(1, Math.min(cluster, Math.floor((poly.halfWidth * 2) / body) + 1));
+        const abreast = (perRow - 1) * body;
         const center = (rand() - 0.5) * 2 * Math.max(0, poly.halfWidth * 0.92 - abreast / 2);
         for (let m = 0; m < cluster; m++) {
           const id = `crowd.${poly.index}.${i + m}`;
-          const along = cluster > 1 ? (m - (cluster - 1) / 2) * 0.15 : 0;
+          const row = Math.floor(m / perRow), col = m % perRow;
+          const rowSize = Math.min(perRow, cluster - row * perRow);
+          const along = (col - (rowSize - 1) / 2) * 0.15 - row * (body / residentScale);
           const slot = Math.floor(phase * Math.max(1, len / gap)) + i;
           const dist = ((slot * gap + dir * (travel + along * residentScale)) % len + len) % len;
-          const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, center + (m - (cluster - 1) / 2) * body));
+          const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, center + (col - (rowSize - 1) / 2) * body));
           const [cx, y, cz, heading] = samplePolyline(poly, dist, dir, 0);
           const area = index.outdoorPlaces.find((a) => Math.abs(cx - a.x) <= a.halfW && Math.abs(cz - a.z) <= a.halfD);
           let x = cx;

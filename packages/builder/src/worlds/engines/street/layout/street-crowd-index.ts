@@ -2,6 +2,7 @@
 // and group-formation containment. No simulation, runtime, ledger, DOM or three.js imports.
 import type { StreetEdge } from "../../../shared/layout/street-paths-graph.ts";
 import type { GroupColorKey } from "../../../shared/layout/walker-markers.ts";
+import { SIDEWALK_WIDTH } from "./city-map-way-width.ts";
 
 export interface CrowdSnapshot {
   readonly at: Readonly<Record<string, number>>;
@@ -76,14 +77,19 @@ interface ChainEdge {
   used: boolean;
 }
 
-/** Lateral half-width (scene units) available to walkers on a given walk surface. */
+/**
+ * Lateral half-width (scene units) a walker's centre may stray from a walk edge on a given surface.
+ * It must stay inside the drawn walkable strip: a sidewalk edge runs down the middle of a
+ * SIDEWALK_WIDTH strip beside the kerb, so anything wider puts walkers on the carriageway.
+ * Crowds read as wide on squares through outdoor-place placement, not by widening paths.
+ */
 export function crowdHalfWidth(surface: string | undefined): number {
-  if (surface === "pavement") return 3.2;
+  if (surface === "pavement") return 1.1;
   if (surface === "park-path" || surface === "courtyard") return 1.4;
-  if (surface === "shared-street") return 1.1;
-  if (surface === "bridge") return 0.45;
-  if (surface === "sidewalk") return 2.6;
-  return 2.4;
+  if (surface === "bridge") return 0.1;
+  if (surface === "shared-street") return 0.4;
+  if (surface === "sidewalk") return SIDEWALK_WIDTH / 2 - 0.16;
+  return 0.2;
 }
 
 /**
