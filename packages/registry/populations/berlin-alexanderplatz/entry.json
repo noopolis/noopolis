@@ -10,14 +10,15 @@
     "seed": "berlin-alexanderplatz",
     "scale": 10,
     "footDetail": "adaptive",
-    "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 0 },
+    "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 3 },
     "categories": [
       {
         "id": "planning",
         "label": "Trip planning",
         "pick": "one",
         "values": [
-          { "id": "route-planner", "label": "Uses BVG planner", "share": 0.25, "usePlanner": true },
+          { "id": "route-planner", "label": "Uses BVG planner", "share": 0.188, "usePlanner": true },
+          { "id": "surface-planner", "label": "Uses BVG planner, keeps to trams and buses", "share": 0.062, "usePlanner": true, "modes": { "tram": 2.6, "bus": 2.5 } },
           { "id": "local-habit", "label": "Goes by local habit", "share": 0.75, "usePlanner": false }
         ]
       },
@@ -52,7 +53,7 @@
         "marginMinutes": { "from": 3, "to": 8 },
         "learn": 0.5,
         "replan": true,
-        "modes": { "walk": 1, "tram": 1.8, "bus": 1.5, "train": 2.2, "subway": 2.1 }
+        "modes": { "walk": 1, "tram": 2.1, "bus": 1.89, "train": 2.2, "subway": 2.1 }
       },
       {
         "id": "civic-and-offices",
@@ -109,8 +110,8 @@
         "marginMinutes": { "from": 3, "to": 7 },
         "learn": 0.6,
         "replan": true,
-        "traits": { "planning": { "route-planner": 0.5, "local-habit": 0.5 } },
-        "modes": { "walk": 1, "tram": 2.0, "bus": 1.6, "train": 2.3, "subway": 2.2 },
+        "traits": { "planning": { "route-planner": 0.375, "surface-planner": 0.125, "local-habit": 0.5 } },
+        "modes": { "walk": 1, "tram": 2.2, "bus": 1.98, "train": 2.3, "subway": 2.2 },
         "work": { "affordance": "work", "kinds": ["city-hall", "museum", "market", "cafe", "bank"] },
         "routine": {
           "activities": [
@@ -128,8 +129,8 @@
         "marginMinutes": { "from": 2, "to": 6 },
         "learn": 0.3,
         "replan": true,
-        "traits": { "planning": { "route-planner": 0.3, "local-habit": 0.7 } },
-        "modes": { "walk": 1, "tram": 1.8, "bus": 1.5, "train": 2.1, "subway": 2.0 },
+        "traits": { "planning": { "route-planner": 0.225, "surface-planner": 0.075, "local-habit": 0.7 } },
+        "modes": { "walk": 1, "tram": 2.0, "bus": 1.8, "train": 2.1, "subway": 2.0 },
         "travelGroups": [
           { "id": "couples", "kind": "couple", "share": 0.34, "size": 2, "cohesion": 3.5, "split": "on_capacity", "rejoin": "at_destination" },
           { "id": "families", "kind": "family", "share": 0.22, "size": { "from": 3, "to": 5 }, "cohesion": 4.5, "split": "on_capacity", "rejoin": "at_destination" }

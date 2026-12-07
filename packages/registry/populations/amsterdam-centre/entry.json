@@ -10,14 +10,15 @@
     "seed": "amsterdam-centre",
     "scale": 2.5,
     "footDetail": "adaptive",
-    "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 0 },
+    "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 3 },
     "categories": [
       {
         "id": "planning",
         "label": "Trip planning",
         "pick": "one",
         "values": [
-          { "id": "route-planner", "label": "Uses route planner", "share": 0.22, "usePlanner": true },
+          { "id": "route-planner", "label": "Uses route planner", "share": 0.165, "usePlanner": true },
+          { "id": "surface-planner", "label": "Uses route planner, keeps to trams and buses", "share": 0.055, "usePlanner": true, "modes": { "tram": 2.6, "bus": 2.5 } },
           { "id": "local-habit", "label": "Goes by local habit", "share": 0.78, "usePlanner": false }
         ]
       },
@@ -72,7 +73,7 @@
         "marginMinutes": { "from": 3, "to": 8 },
         "learn": 0.5,
         "replan": true,
-        "modes": { "walk": 1, "tram": 1.8, "bus": 1.4, "subway": 2.1, "train": 2.1, "ferry": 1.6 }
+        "modes": { "walk": 1, "tram": 2.1, "bus": 1.89, "subway": 2.1, "train": 2.1, "ferry": 1.6 }
       },
       {
         "id": "office-workers",
@@ -110,7 +111,7 @@
         "parent": "residents",
         "size": { "share": 0.16 },
         "work": { "affordance": "work", "kinds": ["cafe", "cinema", "temple", "museum"] },
-        "traits": { "planning": { "route-planner": 0.18, "local-habit": 0.82 } },
+        "traits": { "planning": { "route-planner": 0.135, "surface-planner": 0.045, "local-habit": 0.82 } },
         "routine": {
           "activities": [
             { "id": "work", "need": "work", "at": "work", "start": { "from": "13:30", "to": "16:30" }, "stay": { "from": 360, "to": 450 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 18, "error": 4 } },
@@ -161,8 +162,8 @@
         "marginMinutes": { "from": 3, "to": 7 },
         "learn": 0.6,
         "replan": true,
-        "traits": { "planning": { "route-planner": 0.55, "local-habit": 0.45 } },
-        "modes": { "walk": 1, "tram": 2.0, "bus": 1.6, "subway": 2.2, "train": 2.2, "ferry": 1.7 }
+        "traits": { "planning": { "route-planner": 0.413, "surface-planner": 0.137, "local-habit": 0.45 } },
+        "modes": { "walk": 1, "tram": 2.2, "bus": 1.98, "subway": 2.2, "train": 2.2, "ferry": 1.7 }
       },
       {
         "id": "canal-commuters",
@@ -202,8 +203,8 @@
         "marginMinutes": { "from": 2, "to": 6 },
         "learn": 0.3,
         "replan": true,
-        "traits": { "planning": { "route-planner": 0.25, "local-habit": 0.75 } },
-        "modes": { "walk": 1, "tram": 1.8, "bus": 1.4, "subway": 2.0, "train": 2.0, "ferry": 1.6 }
+        "traits": { "planning": { "route-planner": 0.188, "surface-planner": 0.062, "local-habit": 0.75 } },
+        "modes": { "walk": 1, "tram": 2.0, "bus": 1.8, "subway": 2.0, "train": 2.0, "ferry": 1.6 }
       },
       {
         "id": "independent-visitors",
@@ -229,7 +230,7 @@
         "parent": "tourists",
         "size": { "share": 0.12 },
         "work": { "affordance": "social", "kinds": ["museum", "temple"] },
-        "traits": { "planning": { "route-planner": 1, "local-habit": 0 } },
+        "traits": { "planning": { "route-planner": 0.75, "surface-planner": 0.25, "local-habit": 0 } },
         "travelGroups": [
           { "id": "tour", "kind": "tour", "share": 1, "size": { "from": 10, "to": 30 }, "cohesion": 8, "split": "on_capacity", "rejoin": "at_destination", "guide": true }
         ],

@@ -10,14 +10,15 @@
     "seed": "berlin-mitte",
     "scale": 3.75,
     "footDetail": "adaptive",
-    "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 0 },
+    "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 3 },
     "categories": [
       {
         "id": "planning",
         "label": "Trip planning",
         "pick": "one",
         "values": [
-          { "id": "route-planner", "label": "Uses BVG planner", "share": 0.2, "usePlanner": true },
+          { "id": "route-planner", "label": "Uses BVG planner", "share": 0.15, "usePlanner": true },
+          { "id": "surface-planner", "label": "Uses BVG planner, keeps to trams and buses", "share": 0.05, "usePlanner": true, "modes": { "tram": 2.6, "bus": 2.5 } },
           { "id": "local-habit", "label": "Goes by local habit", "share": 0.8, "usePlanner": false }
         ]
       },
@@ -70,7 +71,7 @@
         "marginMinutes": { "from": 3, "to": 8 },
         "learn": 0.5,
         "replan": true,
-        "modes": { "walk": 1, "tram": 1.8, "bus": 1.5, "train": 2.3, "subway": 2.2 }
+        "modes": { "walk": 1, "tram": 2.2, "bus": 1.98, "train": 2.3, "subway": 2.2 }
       },
       {
         "id": "ministries-and-offices",
@@ -108,7 +109,7 @@
         "parent": "residents",
         "size": { "share": 0.16 },
         "work": { "affordance": "work", "kinds": ["cafe", "theater", "market"] },
-        "traits": { "planning": { "route-planner": 0.16, "local-habit": 0.84 } },
+        "traits": { "planning": { "route-planner": 0.12, "surface-planner": 0.04, "local-habit": 0.84 } },
         "routine": {
           "activities": [
             { "id": "work", "need": "work", "at": "work", "start": { "from": "14:00", "to": "16:30" }, "stay": { "from": 390, "to": 450 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 18, "error": 4 } },
@@ -159,8 +160,8 @@
         "marginMinutes": { "from": 3, "to": 7 },
         "learn": 0.6,
         "replan": true,
-        "traits": { "planning": { "route-planner": 0.5, "local-habit": 0.5 } },
-        "modes": { "walk": 1, "tram": 2.0, "bus": 1.6, "train": 2.4, "subway": 2.3 }
+        "traits": { "planning": { "route-planner": 0.375, "surface-planner": 0.125, "local-habit": 0.5 } },
+        "modes": { "walk": 1, "tram": 2.3, "bus": 2.07, "train": 2.4, "subway": 2.3 }
       },
       {
         "id": "stadtbahn-commuters",
@@ -200,8 +201,8 @@
         "marginMinutes": { "from": 2, "to": 6 },
         "learn": 0.3,
         "replan": true,
-        "traits": { "planning": { "route-planner": 0.25, "local-habit": 0.75 } },
-        "modes": { "walk": 1, "tram": 1.8, "bus": 1.5, "train": 2.2, "subway": 2.1 }
+        "traits": { "planning": { "route-planner": 0.188, "surface-planner": 0.062, "local-habit": 0.75 } },
+        "modes": { "walk": 1, "tram": 2.1, "bus": 1.89, "train": 2.2, "subway": 2.1 }
       },
       {
         "id": "mitte-visitors",
@@ -227,7 +228,7 @@
         "parent": "tourists",
         "size": { "share": 0.15 },
         "work": { "affordance": "leisure", "kinds": ["museum", "temple"] },
-        "traits": { "planning": { "route-planner": 1, "local-habit": 0 } },
+        "traits": { "planning": { "route-planner": 0.75, "surface-planner": 0.25, "local-habit": 0 } },
         "travelGroups": [
           { "id": "tour", "kind": "tour", "share": 1, "size": { "from": 10, "to": 30 }, "cohesion": 8, "split": "on_capacity", "rejoin": "at_destination", "guide": true }
         ],
