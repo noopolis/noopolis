@@ -171,7 +171,30 @@ export class BackdropIndex {
       if (!items) this.ground.set(key, (items = { outline: false, water: [], cover: [], ways: [], rails: [], junctions: [], trees: [] }));
       return items;
     };
-    if (map.outline.length >= 3) ground(boxOf(map.outline)).outline = true;
+    if (map.hasTerrain) {
+      // Stream DEM terrain per 192-unit ground tile so no single tile builds the entire city's heightfield.
+      const [bl, br, bn, bf] = map.bounds;
+      const cols = Math.max(1, Math.ceil(this.width / GROUND_TILE));
+      const rows = Math.max(1, Math.ceil(this.depth / GROUND_TILE));
+      for (let row = 0; row < rows; row++) {
+        const tn = Math.max(bn, this.near + row * GROUND_TILE);
+        const tf = Math.min(bf, this.near + (row + 1) * GROUND_TILE);
+        if (tf <= tn) continue;
+        for (let col = 0; col < cols; col++) {
+          const tl = Math.max(bl, this.left + col * GROUND_TILE);
+          const tr = Math.min(br, this.left + (col + 1) * GROUND_TILE);
+          if (tr <= tl) continue;
+          const tileBox: Box = [tl, tr, tn, tf];
+          const key = this.keyAt(GROUND_TILE, col, row);
+          grow(this.groundBoxes, key, tileBox);
+          let items = this.ground.get(key);
+          if (!items) this.ground.set(key, (items = { outline: false, water: [], cover: [], ways: [], rails: [], junctions: [], trees: [] }));
+          items.terrainBox = tileBox;
+        }
+      }
+    } else if (map.outline.length >= 3) {
+      ground(boxOf(map.outline)).outline = true;
+    }
     // Quays reach a little past the water's edge.
     map.water.forEach((rings, i) => ground(boxOf(rings[0] ?? [], 0.5)).water.push(i));
     for (let i = 0; i < map.cover.length; i++) {

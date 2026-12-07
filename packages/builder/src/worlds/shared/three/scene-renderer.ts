@@ -21,7 +21,7 @@ import type { LightMap, MapTile } from "./map-tiles.ts";
 import { SceneMaterials, type ModelPass } from "./scene-material.ts";
 import { VertexRanges, type VertexLayout } from "./vertex-ranges.ts";
 import { facadeLayout } from "./facade-shader.ts";
-import { groundFloats, groundLayout } from "./ground-shader.ts";
+import { groundFloats, groundLayout, terrainGroundFloats, terrainGroundLayout } from "./ground-shader.ts";
 import { noteFrame } from "./quality.ts";
 
 export interface SceneRenderer {
@@ -103,8 +103,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         ranges.dropAfterUpload();
         return ranges;
       };
+      const isTerrain = tile.groundFloats === terrainGroundFloats;
       tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout),
-        data.ground && load(topFirst(data.ground, tile.layers), groundLayout)]));
+        data.ground && load(topFirst(data.ground, tile.layers, tile.groundFloats), isTerrain ? terrainGroundLayout : groundLayout)]));
       if (held) uploadedTiles = true;
     }
     if (held && !tilesDrawn.has(tile)) {
@@ -301,7 +302,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       programs.clear();
       pendingUse.length = 0;
       shadowPrepared = false;
-      for (const material of [materials.model(false, "solid"), materials.ground(), materials.facade(), ...sky.materials(), ...sun.materials()]) {
+      for (const material of [materials.model(false, "solid"), materials.ground(), materials.groundTerrain(), materials.facade(), ...sky.materials(), ...sun.materials()]) {
         const probe = fresh(new Mesh(empty, material));
         programs.add(probe);
         pendingUse.push(probe);
@@ -362,10 +363,10 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
 }
 
 // Ground vertices with each layer's triangles in reverse, so the first to take a pixel is the one painted last.
-function topFirst(ground: Float32Array, layers: readonly number[]): Float32Array {
-  const out = new Float32Array(ground.length), triangle = 3 * groundFloats;
+function topFirst(ground: Float32Array, layers: readonly number[], stride = groundFloats): Float32Array {
+  const out = new Float32Array(ground.length), triangle = 3 * stride;
   for (let i = 0; i + 1 < layers.length; i++) {
-    const from = layers[i]! * groundFloats, to = layers[i + 1]! * groundFloats;
+    const from = layers[i]! * stride, to = layers[i + 1]! * stride;
     // Float by float: a view per triangle would allocate hundreds of thousands of them on a big tile.
     for (let at = from, back = to - triangle; at < to; at += triangle, back -= triangle)
       for (let k = 0; k < triangle; k++) out[back + k] = ground[at + k]!;

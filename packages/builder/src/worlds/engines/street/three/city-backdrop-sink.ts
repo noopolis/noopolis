@@ -71,16 +71,21 @@ export class FacadeSink extends Floats {
 }
 
 // Flat ground in layers drawn one after another (city-ground.ts): each piece names its layer, surface and the
-// angle its bricks run along; the result holds the layers in order and where each starts.
+// angle its bricks run along; when `normalAt` is provided (DEM terrain maps), each vertex carries a smooth 3D
+// surface normal (10 floats) instead of 7 floats so terrain shades smoothly across triangles.
 export class GroundSink {
   private readonly layers: Floats[];
+  private readonly normalAt: ((x: number, z: number) => readonly [number, number, number]) | undefined;
+  private readonly stride: number;
 
-  constructor(layers: number, capacity = 1 << 14) {
+  constructor(layers: number, capacity = 1 << 14, normalAt?: (x: number, z: number) => readonly [number, number, number]) {
     this.layers = Array.from({ length: layers }, () => new Floats(capacity));
+    this.normalAt = normalAt;
+    this.stride = normalAt ? 10 : 7;
   }
 
-  vertex(layer: number, x: number, y: number, z: number, [r, g, b]: Rgb, surface: number): void {
-    const [d, i] = this.layers[layer]!.room(7);
+  vertex(layer: number, x: number, y: number, z: number, [r, g, b]: Rgb, surface: number, normal?: readonly [number, number, number]): void {
+    const [d, i] = this.layers[layer]!.room(this.stride);
     d[i] = x;
     d[i + 1] = y;
     d[i + 2] = z;
@@ -88,6 +93,12 @@ export class GroundSink {
     d[i + 4] = g;
     d[i + 5] = b;
     d[i + 6] = surface;
+    if (this.normalAt) {
+      const n = normal ?? this.normalAt(x, z);
+      d[i + 7] = n[0];
+      d[i + 8] = n[1];
+      d[i + 9] = n[2];
+    }
   }
 
   triangle(layer: number, a: Point3, b: Point3, c: Point3, color: Rgb, surface: number): void {
@@ -112,7 +123,7 @@ export class GroundSink {
     for (const layer of this.layers) {
       ground.set(layer.result(), at);
       at += layer.floats;
-      layers.push(at / 7);
+      layers.push(at / this.stride);
     }
     return { ground, layers };
   }

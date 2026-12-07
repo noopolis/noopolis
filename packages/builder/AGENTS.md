@@ -100,6 +100,17 @@ worlds/
   frame takes the landmark's axis and its great hall (a nave, the Burgerzaal) as the spine its rooms open from, and
   floor fixtures furnish what is not a room (pews, pillars, vault, organ, the marble maps). Their colours are the
   skin's (`skin-amsterdam-landmarks.ts`).
+  Hilly cities bake an optional elevation grid into `map.json` (`terrain: { cols, rows, heights }` via
+  `encodeTerrain` in `city-map-format.ts`). `city-map-terrain.ts` builds a smooth bicubic `TerrainField`
+  (`hasTerrain`, `maxGroundOffset`, `groundOffset(x, z)`, `groundNormal(x, z)`, `terrainPlateaus`, exposed as
+  non-enumerable properties on `CityMap` so flat-city hashes stay unchanged). Steep outcrops smoothed by 30 m DEMs
+  are declared generically in `city.json` under `terrain.plateaus` (`ring`, `elevationM`, `cliffWidthM`) with
+  optional slope/elevation shading in `terrain.style` (`baseColor`, `midColor`, `rockColor`, `cliffSlope`) and fine
+  sampling step in `terrain.landmarkStep`. `city-backdrop-terrain.ts` streams terrain per 192-unit ground tile with
+  adaptive refinement around landmarks and plateau rims, T-junction edge snapping, and smooth per-vertex normals
+  through `terrainGroundLayout` (10 floats) and `groundTerrain()` (`ground-shader.ts`, `scene-material.ts`).
+  `city-weather-surface.ts` lifts cloud ceilings above elevated terrain peaks automatically. Flat cities omit
+  `terrain` and stay on `FLAT_TERRAIN` and 7-float `groundLayout` at zero cost.
 - Street layout builds a scene as solids (`shared/layout/city-solids.ts`: faces, owners, no vertex buffers),
   which the session reads for clearance. `three/street-drawing.ts` builds the view's scenes from the same
   builders with names lettered through a `StreetDressing` and derives the vertex buffers (`asMesh`).

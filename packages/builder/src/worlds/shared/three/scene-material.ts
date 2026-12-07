@@ -8,7 +8,7 @@ import {
   OneMinusSrcAlphaFactor, RawShaderMaterial, ReplaceStencilOp, SrcAlphaFactor, type Texture,
 } from "three";
 import { facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
-import { groundFragmentShader, groundVertexShader } from "./ground-shader.ts";
+import { groundFragmentShader, groundTerrainFragmentShader, groundTerrainVertexShader, groundVertexShader } from "./ground-shader.ts";
 import { sceneFragmentShader, sceneInkShader, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
 import { sunVertexChunk } from "./sun-chunks.ts";
 import type { SceneLighting } from "./scene-frame.ts";
@@ -107,10 +107,10 @@ export class SceneMaterials {
     }));
   }
 
-  // Terrain ground for hilly maps: normal depth testing so hills properly occlude valleys and roads behind them.
+  // Terrain ground for hilly maps: smooth interpolated per-vertex normals and depth testing so hills occlude cleanly.
   groundTerrain(): RawShaderMaterial {
     return this.cached("ground-terrain", () => new RawShaderMaterial({
-      vertexShader: groundVertexShader, fragmentShader: groundFragmentShader, glslVersion: GLSL3,
+      vertexShader: groundTerrainVertexShader, fragmentShader: groundTerrainFragmentShader, glslVersion: GLSL3,
       uniforms: { daylightGain: this.gain, nightGlow: this.glow, ...this.sky },
       side: DoubleSide, depthFunc: LessEqualDepth, depthWrite: true, transparent: false, blending: NoBlending,
     }));
