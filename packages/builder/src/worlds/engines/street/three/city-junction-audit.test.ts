@@ -6,9 +6,6 @@ import { auditCityJunctions, type JunctionAudit } from "./city-junction-audit-te
 type Count = keyof JunctionAudit["counts"];
 type City = "amsterdam" | "berlin" | "paris" | "florence" | "tokyo" | "rome";
 
-// roadGaps: a wide street leaving at a sharp angle beside a narrow one where another street runs straight through (its
-//   square end near the middle would pave past the through street's far kerb), a pedestrian street's own ground left
-//   bare between the middle and where its ribbon starts, and slivers where a street bends sharply right at a junction.
 // kerbReturnBreaks: a third street's ground runs over part of a return's kerb band or sidewalk.
 // kerbFacesAcrossCorner, kerbReturnFaceGaps: the returns of split-road islands overlap each other's tangents.
 // cycleLanesInJunction: a cycle lane's offset line crosses a neighbouring junction's outline at a skewed mouth.
@@ -24,18 +21,16 @@ const CAPS: Record<City, Partial<Record<Count, number>>> = {
   amsterdam: { kerbReturnBreaks: 40, kerbFacesAcrossCorner: 10, cycleLanesInJunction: 9, crosswalksInJunction: 2,
     crosswalksOffRoad: 3, crosswalksSkewed: 5, crosswalksMissing: 67, stopLinesInJunction: 2, kerbKinks: 75,
     tramKinks: 62, tramSwitchKinks: 32, parapetsInDecks: 3, bridgeRimsOpen: 1, linesOnTracks: 1 },
-  berlin: { roadGaps: 4, kerbReturnBreaks: 18, cycleLanesInJunction: 14, crosswalksInJunction: 1,
-    crosswalksOffRoad: 5, crosswalksSkewed: 9, crosswalksMissing: 43, kerbKinks: 147, tramKinks: 13,
-    tramSwitchKinks: 12, linesOnTracks: 1 },
-  paris: { roadGaps: 17, kerbReturnBreaks: 45, kerbFacesAcrossCorner: 4, cycleLanesInJunction: 14,
-    crosswalksInJunction: 1, crosswalksOffRoad: 11, crosswalksSkewed: 12, crosswalksMissing: 83, stopLinesOffRoad: 2,
-    kerbKinks: 165, bridgeRimsOpen: 1 },
-  florence: { roadGaps: 5, kerbReturnBreaks: 7, kerbFacesAcrossCorner: 1, cycleLanesInJunction: 1,
-    crosswalksOffRoad: 5, crosswalksSkewed: 2, crosswalksMissing: 77, stopLinesOffRoad: 1, kerbKinks: 51,
-    tramSwitchKinks: 2 },
-  tokyo: { roadGaps: 4, kerbReturnBreaks: 171, kerbFacesAcrossCorner: 40, kerbReturnFaceGaps: 2,
-    cycleLanesInJunction: 8, crosswalksInJunction: 3, crosswalksOffRoad: 10, crosswalksSkewed: 5,
-    crosswalksMissing: 88, stopLinesInJunction: 1, kerbKinks: 54, parapetsInDecks: 2, bridgeRimsOpen: 1 },
+  berlin: { kerbReturnBreaks: 18, cycleLanesInJunction: 14, crosswalksInJunction: 1, crosswalksOffRoad: 5,
+    crosswalksSkewed: 9, crosswalksMissing: 43, kerbKinks: 147, tramKinks: 13, tramSwitchKinks: 12, linesOnTracks: 1 },
+  paris: { kerbReturnBreaks: 45, kerbFacesAcrossCorner: 4, cycleLanesInJunction: 14, crosswalksInJunction: 1,
+    crosswalksOffRoad: 11, crosswalksSkewed: 12, crosswalksMissing: 83, stopLinesOffRoad: 2, kerbKinks: 165,
+    bridgeRimsOpen: 1 },
+  florence: { kerbReturnBreaks: 7, kerbFacesAcrossCorner: 1, cycleLanesInJunction: 1, crosswalksOffRoad: 5,
+    crosswalksSkewed: 2, crosswalksMissing: 77, stopLinesOffRoad: 1, kerbKinks: 51, tramSwitchKinks: 2 },
+  tokyo: { kerbReturnBreaks: 171, kerbFacesAcrossCorner: 40, kerbReturnFaceGaps: 2, cycleLanesInJunction: 8,
+    crosswalksInJunction: 3, crosswalksOffRoad: 10, crosswalksSkewed: 5, crosswalksMissing: 88,
+    stopLinesInJunction: 1, kerbKinks: 54, parapetsInDecks: 2, bridgeRimsOpen: 1 },
   rome: { kerbKinks: 9 },
 };
 

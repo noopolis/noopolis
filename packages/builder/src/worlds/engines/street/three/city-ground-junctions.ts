@@ -5,7 +5,7 @@ import { surfaceOf } from "../../../shared/three/ground-shader.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
-import type { GroundSink } from "./city-backdrop-sink.ts";
+import type { GroundSink, Rgb } from "./city-backdrop-sink.ts";
 import type { DetailIndex } from "./city-detail-index.ts";
 import { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y, kerbedReturn, type WayProfile } from "./city-detail-streets.ts";
 import { Layer, type GroundPalette, type Look } from "./city-ground-layers.ts";
@@ -104,15 +104,10 @@ function drawOuterCorner(
   }
 }
 
-// Whether an arm's kerb line can run in to the middle beside the next street, `turn` round from it: not past a kerb
-// that runs straight on across (a through street's far side), nor past a street closer beside it than a right angle.
-function opensBeside(turn: number, through: boolean): boolean {
-  return turn < Math.PI - 0.15 && (turn >= Math.PI / 2 || !through);
-}
-
 // The junction's own carriageway between its drivable arms, each out to its mouth, under the ribbons that meet there:
-// where a ribbon is tapered or set back at the junction, this keeps the road whole. Beside a street traffic does not
-// drive (a pedestrian street) the road stops at the others' kerb lines, as their ribbons do.
+// where a ribbon is tapered or set back at the junction, this keeps the road whole. Each arm's own width runs from the
+// middle out to its mouth, where its ribbon starts; a street traffic does not drive (a pedestrian street) keeps its own
+// ground there, under the road.
 function drawCoreFill(sink: GroundSink, at: Point2, arms: readonly JunctionArm[], kerbRadiusU: number, terrain: boolean, map?: CityMap): void {
   const core = junctionCore(at, arms, kerbRadiusU);
   if (!core) return;
@@ -121,36 +116,42 @@ function drawCoreFill(sink: GroundSink, at: Point2, arms: readonly JunctionArm[]
   const y = Math.min(...arms.map((arm) => arm.profile.y)), surface = surfaceOf(top.look.surface, top.angle);
   const p3 = (q: Point2): [number, number, number] =>
     [q[0], y + (terrain ? terrainLayerLift(top.layer) + (map ? map.groundOffset(q[0], q[1]) : 0) : 0), q[1]];
-  const centre = p3(at), fan = (a: Point2, b: Point2): void => sink.triangle(top.layer, centre, p3(a), p3(b), top.look.color, surface);
+  // (A fan with no area is left out: where a return ends at the middle, its foot and its mouth are one point.)
+  const fan = (a: Point2, b: Point2, layer = top.layer, color = top.look.color, face = surface): void => {
+    if (Math.abs((a[0] - at[0]) * (b[1] - at[1]) - (a[1] - at[1]) * (b[0] - at[0])) > 1e-6) sink.triangle(layer, p3(at), p3(a), p3(b), color, face);
+  };
   // Each arm's mouth, then round the kerb return's arc (not to the sharp corner it cuts) to the next arm's.
   const n = arms.length, mouth = (i: number): [Point2, Point2] => {
     const { heading: [hx, hz], effectiveHalf: half } = arms[i]!, [cw, ccw] = core.sides[i]!;
     return [[at[0] + hx * cw + hz * half, at[1] + hz * cw - hx * half], [at[0] + hx * ccw - hz * half, at[1] + hz * ccw + hx * half]];
   };
-  // Where an arm's kerb line passes the junction's middle, and how far round from one arm the next lies.
-  const turn = (from: number, to: number): number => ((to - from) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) || 2 * Math.PI;
-  const foot = (i: number, side: number): Point2 => {
-    const { heading: [hx, hz], effectiveHalf: half } = arms[i]!;
-    return [at[0] - hz * half * side, at[1] + hx * half * side];
+  // An arm's own width from the middle out to its mouth: in by each kerb line from where it passes the middle, out
+  // along it past a return that ends short of the mouth, and across.
+  const own = (i: number, [inR, inL] = [arms[i]!.effectiveHalf, arms[i]!.effectiveHalf]): Point2[] => {
+    const { heading: [hx, hz] } = arms[i]!, reach = core.mouths[i]!, [right, left] = mouth(i), [cw, ccw] = core.sides[i]!;
+    return [[at[0] + hz * inR, at[1] - hx * inR], right, [right[0] + hx * (reach - cw), right[1] + hz * (reach - cw)],
+      [left[0] + hx * (reach - ccw), left[1] + hz * (reach - ccw)], left, [at[0] - hz * inL, at[1] + hx * inL]];
   };
-  const through = arms.some((p, j) => arms.some((q, k) => k > j && Math.abs(turn(p.angle, q.angle) - Math.PI) < 0.25));
+  // How far a street's own width may reach out across the middle beside the next street round, `step` arms on: no
+  // further than that street's far kerb where the two part at a sharp angle (a broad pedestrian street beside a narrow
+  // road would pave over the kerb return beyond it).
+  const across = (i: number, step: 1 | -1): number => {
+    const arm = arms[i]!, next = arms[(i + step + n) % n]!, gap = Math.abs(Math.atan2(Math.sin(next.angle - arm.angle), Math.cos(next.angle - arm.angle)));
+    return next.profile.drivable && gap < Math.PI / 2 ? Math.min(arm.effectiveHalf, next.effectiveHalf / Math.cos(gap)) : arm.effectiveHalf;
+  };
+  const fill = (ring: readonly Point2[], layer?: number, color?: Rgb, face?: number): void => {
+    for (let k = 0; k + 1 < ring.length; k++) fan(ring[k]!, ring[k + 1]!, layer, color, face);
+  };
+  // Under the road: the streets traffic does not drive, in their own ground.
+  arms.forEach((arm, i) => {
+    if (!arm.profile.drivable) fill(own(i, [across(i, -1), across(i, 1)]), arm.layer, arm.look.color, surfaceOf(arm.look.surface, arm.angle));
+  });
   for (let i = 0; i < n; i++) {
-    const a = arms[i]!, b = arms[(i + 1) % n]!, [right, left] = mouth(i), corner = core.corners[i];
-    if (!a.profile.drivable) continue;
-    // Out along each kerb line to the mouth, where the ribbon starts: a side whose return ends short of it runs on straight.
-    const { heading: [hx, hz] } = a, reach = core.mouths[i]!, [cw, ccw] = core.sides[i]!;
-    const farRight: Point2 = [right[0] + hx * (reach - cw), right[1] + hz * (reach - cw)];
-    const farLeft: Point2 = [left[0] + hx * (reach - ccw), left[1] + hz * (reach - ccw)];
-    fan(right, farRight);
-    fan(farRight, farLeft);
-    fan(farLeft, left);
-    // In by each kerb line to where it passes the middle, where the next street opens beside it.
-    const prev = arms[(i + n - 1) % n]!;
-    if (opensBeside(turn(prev.angle, a.angle), through)) fan(foot(i, -1), right);
-    if (opensBeside(turn(a.angle, b.angle), through)) fan(left, foot(i, 1));
+    const b = arms[(i + 1) % n]!, [, left] = mouth(i), corner = core.corners[i];
+    if (!arms[i]!.profile.drivable) continue;
+    fill(own(i));
     if (!b.profile.drivable) continue;
-    const edge = [left, ...(corner ? (corner.fillet ? filletArc(corner.fillet, FILLET_STEPS) : [corner.corner]) : []), mouth((i + 1) % n)[0]];
-    for (let k = 0; k + 1 < edge.length; k++) fan(edge[k]!, edge[k + 1]!);
+    fill([left, ...(corner ? (corner.fillet ? filletArc(corner.fillet, FILLET_STEPS) : [corner.corner]) : []), mouth((i + 1) % n)[0]]);
   }
   // An arm trimmed back past its mouth: from the mouth out to where its ribbon starts, in its own surface.
   arms.forEach(({ heading: [hx, hz], effectiveHalf: half, setback, profile, layer, look, angle }, i) => {
