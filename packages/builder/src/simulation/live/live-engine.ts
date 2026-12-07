@@ -42,16 +42,26 @@ const SEEK_WORKER_SHIM = `\n;(() => {
   const orig = self.onmessage;
   if (typeof orig !== "function") return;
   const post = self.postMessage.bind(self);
-  let seekId = 0;
+  let seekId = 0, lastSeek = null;
   self.onmessage = (event) => {
     const data = event && event.data;
+    if (data && data.type === "cancel-seek") {
+      seekId++;
+      if (lastSeek) {
+        const settled = lastSeek;
+        lastSeek = null;
+        post({ ...settled, frame: { ...settled.frame, fidelity: "full" }, sought: true });
+      }
+      return;
+    }
     if (!data || data.type !== "seek") {
-      if (data && (data.type === "open" || data.type === "restart" || data.type === "loop")) seekId++;
+      if (data && (data.type === "open" || data.type === "restart" || data.type === "loop")) { seekId++; lastSeek = null; }
       return orig(event);
     }
     const mySeek = ++seekId;
     const target = Math.max(0, Math.floor(data.tick));
     let needRestart = !!data.restart;
+    let startTick = null, fromMinute = undefined;
     const runChunk = () => {
       if (mySeek !== seekId) return;
       let last = null, err = null;
@@ -73,12 +83,22 @@ const SEEK_WORKER_SHIM = `\n;(() => {
         self.postMessage = post;
       }
       if (mySeek !== seekId) return;
-      if (err) { post(err); return; }
+      if (err) { lastSeek = null; post(err); return; }
       if (!last) return;
+      lastSeek = last;
+      if (startTick === null) startTick = last.frame.tick;
+      if (fromMinute === undefined) fromMinute = last.localMinute;
       if (last.frame.tick >= target || last.done) {
+        lastSeek = null;
         post({ ...last, sought: true });
       } else {
-        post({ type: "seek-progress", tick: last.frame.tick, targetTick: target, localMinute: last.localMinute });
+        const span = Math.max(1, target - startTick);
+        const progress = Math.max(0, Math.min(1, (last.frame.tick - startTick) / span));
+        const seeking = { fromTick: startTick, toTick: target, currentTick: last.frame.tick, progress,
+          ...(fromMinute !== undefined ? { fromMinute } : {}),
+          ...(data.targetMinute !== undefined ? { toMinute: data.targetMinute } : {}) };
+        post({ type: "seek-progress", tick: last.frame.tick, targetTick: target, localMinute: last.localMinute,
+          frame: { ...last.frame, fidelity: data.fidelity || "coarse", seeking }, events: last.events || [] });
         setTimeout(runChunk, 0);
       }
     };

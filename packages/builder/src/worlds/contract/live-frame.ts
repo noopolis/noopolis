@@ -1,6 +1,7 @@
 // A live frame is the whole input of a preview picture. Nothing here keeps time or draws chance.
 import type { WeatherReading } from "@noopolis/model";
 import { liveWeather } from "./live-weather.ts";
+import { normalizeCrowdSample, normalizeFidelity, normalizeFlows, normalizeSeekState, type FlowSample, type LiveCrowdSample, type LiveFidelity, type LiveSeekState } from "./live-flows.ts";
 import { isAgentSentiment, type LiveAgentSentiment } from "./live-sentiment.ts";
 import type { Pose4, WalkPose } from "../shared/layout/indoor-walk.ts";
 import type { Point3 } from "../shared/layout/street-turns.ts";
@@ -74,7 +75,10 @@ export interface NormalizedLiveFrame {
   loop: number;
   trafficDistance: number | undefined;
   agents: LiveAgent[];
-  crowd?: { at: Record<string, number>; travelling: number; groups?: number } | undefined;
+  crowd?: LiveCrowdSample | undefined;
+  flows?: FlowSample | undefined;
+  fidelity?: LiveFidelity | undefined;
+  seeking?: LiveSeekState | undefined;
   vehicles?: unknown[];
   daylight?: LiveDaylight;
   weather: LiveWeather | null;
@@ -190,14 +194,10 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
   const vitals = normalizeVitals(frame.vitals);
   const sentiments = normalizeSentiments(frame.sentiments);
   const economy = normalizeEconomy(frame.economy);
-  const rawCrowd = frame.crowd && typeof frame.crowd === "object" ? fields(frame.crowd) : undefined;
-  const crowd = rawCrowd && num(rawCrowd.travelling) && rawCrowd.at && typeof rawCrowd.at === "object"
-    ? {
-      at: Object.fromEntries(Object.entries(rawCrowd.at).filter((entry): entry is [string, number] => num(entry[1]))),
-      travelling: rawCrowd.travelling,
-      ...(num(rawCrowd.groups) ? { groups: Math.max(0, Math.round(rawCrowd.groups)) } : {}),
-    }
-    : undefined;
+  const crowd = normalizeCrowdSample(frame.crowd);
+  const flows = normalizeFlows(frame.flows);
+  const fidelity = normalizeFidelity(frame.fidelity);
+  const seeking = normalizeSeekState(frame.seeking);
   return {
     tick: num(frame.tick) ? frame.tick : 0,
     ...(frame.physicalWalk ? { physicalWalk: true } : {}),
@@ -206,7 +206,8 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
     ...(num(frame.rainTime) ? { rainTime: frame.rainTime } : {}), ...(num(frame.cloudSecPerTick) ? { cloudSecPerTick: frame.cloudSecPerTick } : {}), ...(num(frame.tickSeconds) ? { tickSeconds: frame.tickSeconds } : {}), ...(num(frame.skyEpoch) ? { skyEpoch: frame.skyEpoch } : {}),
     loop: num(frame.loop) ? frame.loop : 0,
     trafficDistance: num(frame.trafficDistance) ? frame.trafficDistance : undefined,
-    agents, ...(crowd ? { crowd } : {}), ...(Array.isArray(frame.vehicles) ? { vehicles: frame.vehicles } : {}),
+    agents, ...(crowd ? { crowd } : {}), ...(flows ? { flows } : {}), ...(fidelity ? { fidelity } : {}), ...(seeking ? { seeking } : {}),
+    ...(Array.isArray(frame.vehicles) ? { vehicles: frame.vehicles } : {}),
     ...(num(daylight.minute) && num(daylight.light)
       ? { daylight: { minute: wrap(daylight.minute, 1440), light: unit(daylight.light), phase: daylight.phase } } : {}),
     weather: w && liveWeather(w),
