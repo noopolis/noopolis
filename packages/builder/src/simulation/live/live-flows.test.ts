@@ -91,9 +91,83 @@ describe("live-runtime flow and fidelity forwarding", () => {
     attachLiveWorker(port, fakeEngines(samples));
     port.onmessage!({ data: { type: "open", input: baseInput } });
     port.onmessage!({ data: { type: "cancel-seek" } });
-    const last = posted.at(-1) as { type: string; sought?: boolean; frame?: { fidelity?: string } };
+    const last = posted.at(-1) as { type: string; sought?: boolean; supportsCoarseSeek?: boolean; frame?: { fidelity?: string } };
     assert.equal(last.type, "frame");
     assert.equal(last.sought, true);
+    assert.equal(last.supportsCoarseSeek, false);
     assert.equal(last.frame?.fidelity, "full");
+  });
+
+  test("streams engine seek samples with link loads and reports supportsCoarseSeek", async () => {
+    const handoffFlags: boolean[] = [];
+    const engines: BrowserEngines = {
+      createBrowserWorld() {
+        let tick = 0;
+        const makeSample = (t: number, fidelity: "full" | "coarse"): SimSample => ({
+          tick: t,
+          sim_time: t * 5,
+          fidelity,
+          variables: { local_minute: 480 + t },
+          occupancy: { home: ["a1"] },
+          flows: {
+            byProfile: { walker: 10 },
+            byCorridor: { corr_a: 10 },
+            byLink: { "0>1": { link: "0>1", corridor: "corr_a", from: 0, to: 1, load: 10, capacity: 20, byProfile: { walker: 10 } } },
+          },
+          transit: [],
+        });
+        return {
+          get tick() { return tick; },
+          get done() { return tick >= 80; },
+          warnings: [],
+          step() {
+            const sample = makeSample(tick, "full");
+            tick++;
+            return { sample, events: [], actResults: [] };
+          },
+          seek(targetTick, opts) {
+            handoffFlags.push(Boolean(opts?.handoff));
+            const samples: SimSample[] = [];
+            const every = opts?.sampleEvery ?? 1;
+            const start = tick;
+            for (let t = start; t < targetTick; t++) {
+              tick = t + 1;
+              if ((t - start + 1) % every === 0) {
+                const s = makeSample(t, "coarse");
+                samples.push(s);
+                opts?.onSample?.(s);
+              }
+            }
+            const endFidelity = opts?.handoff ? "full" : "coarse";
+            return { tick, stepped: targetTick - start, fidelity: "coarse", currentFidelity: endFidelity, sample: makeSample(Math.max(0, tick - 1), endFidelity), samples, events: [] };
+          },
+          finish() { return []; },
+          scheduleNavigation() { return []; },
+        };
+      },
+      createBrowserOrganization() {
+        return { agentIds: ["a1"], step: () => ({ actions: [], messages: [] }) };
+      },
+    };
+
+    const posted: Array<{ type: string; tick?: number; supportsCoarseSeek?: boolean; sought?: boolean; frame?: { fidelity?: string; flows?: { byLink?: Record<string, unknown> } } }> = [];
+    const port: WorkerPort = { onmessage: null, postMessage: (msg) => posted.push(msg as (typeof posted)[number]) };
+    attachLiveWorker(port, engines);
+    port.onmessage!({ data: { type: "open", input: { ...baseInput, settings: { ...baseInput.settings, ticks: 80 } } } });
+    assert.equal(posted[0]?.supportsCoarseSeek, true);
+
+    port.onmessage!({ data: { type: "seek", tick: 60, fidelity: "coarse", targetMinute: 540 } });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    const progressMsgs = posted.filter((m) => m.type === "seek-progress");
+    assert.ok(progressMsgs.length >= 3, `expected streamed seek-progress samples, got ${progressMsgs.length}`);
+    assert.ok(progressMsgs.every((m) => Boolean(m.frame?.flows?.byLink?.["0>1"])), "each seek-progress sample carries engine link loads");
+    assert.equal(handoffFlags[0], false, "intermediate chunks stay coarse");
+    assert.equal(handoffFlags.at(-1), true, "final chunk hands off to full");
+    const finalMsg = posted.at(-1);
+    assert.equal(finalMsg?.type, "frame");
+    assert.equal(finalMsg?.sought, true);
+    assert.equal(finalMsg?.supportsCoarseSeek, true);
+    assert.equal(finalMsg?.frame?.fidelity, "full");
   });
 });
