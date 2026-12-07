@@ -176,6 +176,21 @@ const TKTS_RED = selfLit("#e3262f");
 const TKTS_NOSING = "#7a1219";
 const TKTS_GLASS = "#cfe2ea";
 
+/** Standing spots on the TKTS treads: the same flight drawTkts builds, feet on the top of each red step. */
+export function tktsSeats(b: MapBuilding): { x: number; y: number; z: number }[] {
+  const f = landmarkFrame(b.rings[0] ?? []), north = f.u[1] < 0 ? 1 : -1;
+  const top = nyMetres(5.2), steps = 16, run = f.lenS / steps, width = f.widT * 0.84;
+  const seats: { x: number; y: number; z: number }[] = [];
+  for (let i = 0; i < steps; i++) {
+    const h = top * (i + 1) / steps;
+    for (const side of [-0.32, 0, 0.32]) {
+      const [x, z] = f.at(north * (-f.lenS / 2 + (i + 0.62) * run), side * width * 0.55);
+      seats.push({ x, y: h + 0.02, z });
+    }
+  }
+  return seats;
+}
+
 /** The TKTS steps on Duffy Square: a flight of glowing red glass steps rising north over the ticket booth, between glass
  *  balustrades, the booth's windows and lit sign under the top step facing 47th Street. */
 export function drawTkts(m: CitySolids, _map: CityMap, b: MapBuilding): number {

@@ -11,6 +11,8 @@ import { GROUND_Y, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { drawDoor, drawOpenGround, drawPlaceBuilding } from "./city-map-places.ts";
 import { hull, innerBox, ringCentre } from "./city-map-plane.ts";
 import { findCityById } from "./city-registry.ts";
+import { WAY_TUNNEL } from "./city-map-format.ts";
+import { DRIVABLE_WAYS, wayHalfWidth } from "./city-map-way-width.ts";
 import { passingTrainsInSteps } from "./city-map-trains.ts";
 import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { StreetDressing } from "./street-dressing.ts";
@@ -95,7 +97,9 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
       : undefined;
   const city: StreetScene = {
     id: project.id, mesh, bounds: map.bounds, ...(localFrame && { frame: localFrame }), height: 12, attribution: map.attribution, scenery, landmarks, residentScale: RESIDENT_SCALE, buildings, places: siteOf, memberships,
-    districts: streetDistricts, streetPaths, mapCity: map.city, ...(project.mapArea?.crop && { mapArea: project.mapArea }), mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),
+    districts: streetDistricts, streetPaths, carriageways: map.ways.filter((way) => DRIVABLE_WAYS.has(way.kind) && !(way.flags & WAY_TUNNEL) && way.points.length > 1).map((way) => ({
+      points: way.points.map((p) => [p[0], 0, p[1]]), halfWidth: wayHalfWidth(way),
+    })), bleachers: map.buildings.flatMap((b) => mapLandmark(map, b)?.seats?.(b) ?? []), mapCity: map.city, ...(project.mapArea?.crop && { mapArea: project.mapArea }), mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),
     ...(map.hasTerrain && { terrainHeight: (x: number, z: number) => GROUND_Y + map.groundOffset(x, z) }),
     publicTransport: project.liveSession?.publicTransport, authoredServices: authoredPublicServices(project),
   };

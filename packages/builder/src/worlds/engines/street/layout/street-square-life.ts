@@ -8,7 +8,7 @@ import type { CrowdPlaceArea } from "./street-crowd-index.ts";
 export function carriagewayBlock(roads: readonly { points: readonly (readonly number[])[]; halfWidth: number }[]): (x: number, z: number) => boolean {
   return (x, z) => {
     for (const road of roads) {
-      const limit = road.halfWidth + 0.2;
+      const limit = road.halfWidth + 0.85;
       const pts = road.points;
       for (let i = 1; i < pts.length; i++) {
         const a = pts[i - 1]!, b = pts[i]!;
@@ -235,6 +235,22 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
     for (const { plan } of members) (knotKey(plan.slot, plan.id) === key ? spots : leaving).set(plan.id, at.get(plan.id)!);
   }
 
+  const seatFor = new Map<string, { x: number; y: number; z: number }>();
+  const seats = area.seats ?? [];
+  if (seats.length) {
+    const chosen = plans.filter((plan) => liveNoise(seed, plan.id, "bleacher") < 0.45).sort((a, b) => (a.id < b.id ? -1 : 1));
+    chosen.forEach((plan, i) => {
+      const seat = seats[i % seats.length]!;
+      const lap = Math.floor(i / seats.length);
+      seatFor.set(plan.id, { x: seat.x + (lap - 0.5) * 0.35, y: seat.y, z: seat.z });
+    });
+  }
+  const tread = (x: number, z: number): number => {
+    const step = area.step;
+    if (!step) return area.y;
+    const along = (x - area.x) * step.x + (z - area.z) * step.z;
+    return area.y + (along > 0 ? Math.min(step.height, (along / Math.max(area.halfW, area.halfD)) * step.height) : 0);
+  };
   return plans.map((plan): SquarePose => {
     const center = knotCenter(plan.slot, knotOf(plan.id));
     const walk = walkTicks(plan);
@@ -244,16 +260,19 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
       const ringPlace = (slot: number, known: [number, number] | undefined): [number, number] => known ??
         ringSpots([...(rings.get(knotKey(slot, plan.id)) ?? []), { plan, room: 1e-6 }], knotCenter(slot, knotOf(plan.id)), scale).get(plan.id) ?? [knotCenter(slot, knotOf(plan.id)).x, knotCenter(slot, knotOf(plan.id)).z];
       const [ax, az] = ringPlace(plan.previous, leaving.get(plan.id)), [bx, bz] = ringPlace(plan.slot, spots.get(plan.id)), t = plan.phase / walk;
-      return { id: plan.id, x: ax + (bx - ax) * t, y: area.y, z: az + (bz - az) * t, heading: Math.atan2(bz - az, bx - ax), moving: true,
+      const wx = ax + (bx - ax) * t, wz = az + (bz - az) * t;
+      return { id: plan.id, x: wx, y: tread(wx, wz), z: wz, heading: Math.atan2(bz - az, bx - ax), moving: true,
         stride: t * Math.hypot(bx - ax, bz - az), activity: "walking", groupSize: 1 };
     }
     const members = bySlot.get(knotKey(plan.slot, plan.id)) ?? [plan];
     const stood = spots.get(plan.id) ?? [center.x, center.z];
-    const [x, z] = offRoad(stood[0], stood[1], area, blocked);
+    const onSeat = seatFor.get(plan.id);
+    const [x, z] = onSeat ? [onSeat.x, onSeat.z] : offRoad(stood[0], stood[1], area, blocked);
+    const yHere = onSeat ? onSeat.y : tread(x, z);
     if (members.length === 1) {
       // Alone: look around the square, turning slowly from side to side.
       const sweep = Math.sin(TAU * (renderTick / (9 + 6 * liveNoise(seed, plan.id, "sweep")) + plan.angle));
-      return { id: plan.id, x, y: area.y, z, heading: plan.angle + Math.PI + 1.1 * sweep, moving: false, stride: 0,
+      return { id: plan.id, x, y: yHere, z, heading: plan.angle + Math.PI + 1.1 * sweep, moving: false, stride: 0,
         activity: "browsing", groupSize: 1 };
     }
     // Together: one member talks at a time and the others turn to them.
@@ -263,12 +282,12 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
     const talker = order[Math.floor((renderTick + liveNoise(seed, area.id, knot, "talk") * turn) / turn) % order.length]!;
     const middle = Math.atan2(center.z - z, center.x - x);
     if (talker.id === plan.id) {
-      return { id: plan.id, x, y: area.y, z, heading: middle, moving: false, stride: 0, activity: "talking", groupSize: members.length };
+      return { id: plan.id, x, y: yHere, z, heading: middle, moving: false, stride: 0, activity: "talking", groupSize: members.length };
     }
     const [tx, tz] = spots.get(talker.id) ?? [center.x, center.z];
     // Listeners turn halfway from the middle of the gathering toward whoever talks.
     const toward = Math.atan2(tz - z, tx - x), lean = Math.atan2(Math.sin(toward - middle), Math.cos(toward - middle));
-    return { id: plan.id, x, y: area.y, z, heading: middle + lean * 0.6, moving: false, stride: 0, activity: "listening",
+    return { id: plan.id, x, y: yHere, z, heading: middle + lean * 0.6, moving: false, stride: 0, activity: "listening",
       groupSize: members.length };
   });
 }

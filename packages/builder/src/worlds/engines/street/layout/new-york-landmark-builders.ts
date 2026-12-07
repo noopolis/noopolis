@@ -8,7 +8,7 @@ import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-fra
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
-import { drawGrandCentral, drawNytBuilding, drawOneTimesSquare, drawTkts } from "./new-york-landmark-times.ts";
+import { drawGrandCentral, drawNytBuilding, drawOneTimesSquare, drawTkts, tktsSeats } from "./new-york-landmark-times.ts";
 import { drawChryslerBuilding, drawEmpireState, drawRockefellerCenter, nyMetres } from "./new-york-landmark-towers.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
@@ -160,6 +160,7 @@ const GRAND_CENTRAL: MapLandmark = {
 const TKTS: MapLandmark = {
   noRoofName: true,
   draw: drawTkts,
+  seats: tktsSeats,
   plan(_map, b) {
     const { u } = orientedBox(b.rings[0] ?? []);
     return {
