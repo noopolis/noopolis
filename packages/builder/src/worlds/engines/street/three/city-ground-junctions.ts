@@ -7,7 +7,7 @@ import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import type { GroundSink } from "./city-backdrop-sink.ts";
 import type { DetailIndex } from "./city-detail-index.ts";
-import { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y, type WayProfile } from "./city-detail-streets.ts";
+import { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y, kerbedReturn, type WayProfile } from "./city-detail-streets.ts";
 import { Layer, type GroundPalette, type Look } from "./city-ground-layers.ts";
 import { FILLET_STEPS, filletArc, innerCorner, type CoreArm } from "./city-junction-cores.ts";
 
@@ -25,8 +25,6 @@ export interface JunctionArm extends CoreArm {
   readonly layer: number;
   readonly look: Look;
 }
-
-const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Clamped mitre intersection on the outer side of a turn from arm a CCW to arm b.
 function outerMitre(at: Point2, a: JunctionArm, b: JunctionArm, extra: number): { from: Point2; to: Point2; tip: Point2 | null } {
@@ -134,24 +132,20 @@ function drawInnerFillet(
     sink.triangle(top.layer, corner3, p3(arc[k]!, y, top.layer), p3(arc[k + 1]!, y, top.layer), top.look.color, roadSurface);
   }
 
-  if (a.ccw && b.cw) {
-    const midPt = arc[FILLET_STEPS >> 1]!;
-    if (a.mapped || b.mapped || !detail.nearQuay(midPt[0], midPt[1], 0.9)) {
-      const walkY = palette.raisedSidewalks ? SIDEWALK_Y + 0.085 : SIDEWALK_Y;
-      const kerbW = palette.raisedSidewalks ? KERB_WIDTH * 1.85 : KERB_WIDTH;
-      const kerbY = walkY + (palette.raisedSidewalks ? 0.004 : 0);
-      const band = (layer: number, bandW: number, height: number, part: Look): void => {
-        const inside = filletArc(fillet, FILLET_STEPS, Math.max(0.02, fillet.r - bandW));
-        const surf = surfaceOf(part.surface, a.angle);
-        for (let k = 0; k < FILLET_STEPS; k++) {
-          sink.quad(layer, p3(arc[k]!, height, layer), p3(arc[k + 1]!, height, layer), p3(inside[k + 1]!, height, layer), p3(inside[k]!, height, layer),
-            part.color, surf);
-        }
-      };
-      band(Layer.sidewalk, SIDEWALK_WIDTH, walkY, palette.sidewalk);
-      band(Layer.kerb, kerbW, kerbY, palette.kerb);
+  if (!kerbedReturn(detail, a, b, fillet)) return;
+  const walkY = palette.raisedSidewalks ? SIDEWALK_Y + 0.085 : SIDEWALK_Y;
+  const kerbW = palette.raisedSidewalks ? KERB_WIDTH * 1.85 : KERB_WIDTH;
+  const kerbY = walkY + (palette.raisedSidewalks ? 0.004 : 0);
+  const band = (layer: number, bandW: number, height: number, part: Look): void => {
+    const inside = filletArc(fillet, FILLET_STEPS, Math.max(0.02, fillet.r - bandW));
+    const surf = surfaceOf(part.surface, a.angle);
+    for (let k = 0; k < FILLET_STEPS; k++) {
+      sink.quad(layer, p3(arc[k]!, height, layer), p3(arc[k + 1]!, height, layer), p3(inside[k + 1]!, height, layer), p3(inside[k]!, height, layer),
+        part.color, surf);
     }
-  }
+  };
+  band(Layer.sidewalk, SIDEWALK_WIDTH, walkY, palette.sidewalk);
+  band(Layer.kerb, kerbW, kerbY, palette.kerb);
 }
 
 /** Draws both inner kerb-to-kerb fillets and smooth rounded outer corners for a list of junctions. */

@@ -15,7 +15,7 @@ import { type BackdropSink, type GroundSink, type Rgb } from "./city-backdrop-si
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { block, edgeFace, lerp2, pieces } from "./city-detail-parts.ts";
 import { DRIVABLE, type DetailIndex, type Line, type TileItems } from "./city-detail-index.ts";
-import { FILLET_STEPS, filletArc } from "./city-junction-cores.ts";
+import { FILLET_STEPS, filletArc, type CoreArm, type CornerFillet } from "./city-junction-cores.ts";
 import { Layer, PAINT, type Look } from "./city-ground-layers.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { surfaceOf } from "../../../shared/three/ground-shader.ts";
@@ -187,15 +187,24 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
   });
 }
 
+/** Whether the corner between arm a and the next arm b gets a kerb and sidewalk round its return: both sides have
+ *  sidewalks, the ground keeps them (not over a quay, unless mapped), and no other carriageway runs over the corner
+ *  (two halves of a split road meeting in a junction's middle). */
+export function kerbedReturn(index: DetailIndex, a: CoreArm, b: CoreArm, fillet: CornerFillet): boolean {
+  if (!a.ccw || !b.cw) return false;
+  const mid = filletArc(fillet, 2)[1]!;
+  if (!a.mapped && !b.mapped && index.nearQuay(mid[0], mid[1], 0.9)) return false;
+  return !index.onCarriageway(mid[0], mid[1], 0.05);
+}
+
 // The upright face round each kerb return of the junctions standing in the tile, from the road up to the sidewalk.
 function kerbReturns(sink: BackdropSink, index: DetailIndex, items: TileItems, kerbFace: Rgb, raised: boolean): void {
   const topY = raised ? SIDEWALK_Y + 0.09 : SIDEWALK_Y, [l, r, n, f] = items.square;
   for (const core of index.junctionCores.centredIn(l, r, n, f))
     core.corners.forEach((corner, i) => {
       const a = core.arms[i]!, b = core.arms[(i + 1) % core.arms.length]!, fillet = corner?.fillet;
-      if (!fillet || !a.ccw || !b.cw || !(a.profile.drivable || b.profile.drivable)) return;
-      const arc = filletArc(fillet, FILLET_STEPS), mid = arc[FILLET_STEPS >> 1]!;
-      if (!a.mapped && !b.mapped && index.nearQuay(mid[0], mid[1], 0.9)) return;
+      if (!fillet || !(a.profile.drivable || b.profile.drivable) || !kerbedReturn(index, a, b, fillet)) return;
+      const arc = filletArc(fillet, FILLET_STEPS);
       const y = Math.min(a.profile.y, b.profile.y);
       for (let k = 0; k < FILLET_STEPS; k++) {
         const p = lerp2(arc[k]!, arc[k + 1]!, 0.5);

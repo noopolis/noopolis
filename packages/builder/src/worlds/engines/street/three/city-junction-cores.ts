@@ -37,6 +37,8 @@ export interface JunctionCore<A extends CoreArm = CoreArm> {
   readonly corners: readonly (InnerCorner | null)[];
   readonly ring: readonly Point2[];
   readonly box: readonly [number, number, number, number];
+  // A link: the short stretch of street between two junctions' mouths, part of one larger junction (no arms).
+  readonly link?: true;
 }
 
 // Gaps between arms (radians): below STRAIGHT an inner corner, within STRAIGHT_SPREAD of a half turn the far kerb of
@@ -212,9 +214,14 @@ export class JunctionCores<A extends CoreArm = CoreArm> {
     return [...found];
   }
 
-  /** The core a point stands in, if any. */
+  /** The core a point stands in, if any (links aside). */
   coreAt(x: number, z: number): JunctionCore<A> | undefined {
-    return this.near(x, x, z, z).find((core) => insideRing(core.ring, x, z));
+    return this.near(x, x, z, z).find((core) => !core.link && insideRing(core.ring, x, z));
+  }
+
+  /** Whether a point stands in a junction: in a core or a link between two. */
+  inside(x: number, z: number): boolean {
+    return this.near(x, x, z, z).some((core) => insideRing(core.ring, x, z));
   }
 
   /** The stretches of p0-p1, as fractions, that lie outside every core. */
@@ -239,17 +246,34 @@ export class JunctionCores<A extends CoreArm = CoreArm> {
 
   /** The cores whose junction point lies in a box (a tile's own square), so each is drawn once. */
   centredIn(l: number, r: number, n: number, f: number): JunctionCore<A>[] {
-    return this.near(l, r, n, f).filter(({ at: [x, z] }) => x >= l && x < r && z >= n && z < f);
+    return this.near(l, r, n, f).filter(({ at: [x, z], link }) => !link && x >= l && x < r && z >= n && z < f);
   }
 }
 
-/** The cores of a list of junctions. */
+/** The cores of a list of junctions, and the links between cores closer than their streets are wide. */
 export function junctionCores<A extends CoreArm>(junctions: readonly { readonly at: Point2; readonly arms: readonly A[] }[],
   kerbRadiusU: number): JunctionCores<A> {
-  const cores: JunctionCore<A>[] = [];
+  const cores: JunctionCore<A>[] = [], byPoint = new Map<string, number>();
+  const pointKey = ([x, z]: Point2): string => Math.round(x * 10) + "," + Math.round(z * 10);
   for (const { at, arms } of junctions) {
     const core = junctionCore(at, arms, kerbRadiusU);
-    if (core) cores.push(core);
+    if (!core) continue;
+    cores.push(core);
+    byPoint.set(pointKey(at), cores.length - 1);
   }
-  return new JunctionCores(cores);
+  const links: JunctionCore<A>[] = [];
+  cores.forEach((core, c) => core.arms.forEach((arm, k) => {
+    const [hx, hz] = arm.heading, o = byPoint.get(pointKey([core.at[0] + hx * arm.segLen, core.at[1] + hz * arm.segLen]));
+    const other = o === undefined || o <= c ? undefined : cores[o];
+    if (!other) return;
+    const back = other.arms.findIndex(({ heading: [ox, oz] }) => ox * hx + oz * hz < -0.95);
+    if (back < 0) return;
+    const from = core.mouths[k]!, to = arm.segLen - other.mouths[back]!, half = Math.min(arm.effectiveHalf, other.arms[back]!.effectiveHalf);
+    if (to <= from || to - from >= 2 * half) return;
+    const p = (t: number, w: number): Point2 => [core.at[0] + hx * t - hz * w, core.at[1] + hz * t + hx * w];
+    const ring = [p(from - 0.05, -half), p(to + 0.05, -half), p(to + 0.05, half), p(from - 0.05, half)];
+    const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z);
+    links.push({ at: p((from + to) / 2, 0), arms: [], mouths: [], corners: [], ring, box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], link: true });
+  }));
+  return new JunctionCores([...cores, ...links]);
 }
