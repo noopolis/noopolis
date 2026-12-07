@@ -64,14 +64,15 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   const walls = new FloorWalls(frame, .12 * k);
 
   shell.tag(place.id);
-  for (const triangle of triangles(frame)) shell.face(flat(triangle, .1 * k), SLAB);
+  const underground = !!frame.underground;
+  if (!underground) for (const triangle of triangles(frame)) shell.face(flat(triangle, .1 * k), SLAB);
   const fixtures = frame.fixtures?.[index];
   const { pieces, lanes } = floorCut(frame, rooms);
   yield;
   // A floor of fixtures alone (a station's platforms) has no hall to its rooms. A finish paves the ground floor's hall
   // in stone and boards the halls above.
   const finish = place.finish;
-  if (rooms.length || !fixtures)
+  if (!underground && (rooms.length || !fixtures))
     for (const part of partsIn(frame, [-Infinity, Infinity, layout.hall[0], layout.hall[1]])) shell.face(flat(part, .125 * k), HALL);
   if (rooms.length && finish?.hall && !index) chequerHall(shell, frame, finish.hall, .127 * k);
   else if (rooms.length && finish) boardedHall(shell, frame, .127 * k, finish);
@@ -80,7 +81,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     for (const x of [lane[0], lane[1]]) walls.add(0, x, lane[2], lane[3], .45 * k);
   }
   // Low stubs just inside the outer walls show the building's outline when the cut lifts its facades.
-  if (full) for (const [a, b] of wallEdges(ring)) {
+  if (full && !underground) for (const [a, b] of wallEdges(ring)) {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (length < .05) continue;
     const inX = -(b[1] - a[1]) / length * .04, inZ = (b[0] - a[0]) / length * .04;
@@ -95,8 +96,8 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     const drawn = drawLiftDoors(shell, place.id, lift.at, .145 * k, index, lift.floors, k);
     liftLanding ??= drawn;
   }
-  const needUpStair = index + 1 < count && !isLiftLinked(frame.lifts, index, index + 1);
-  const needDownStair = index > 0 && !isLiftLinked(frame.lifts, index - 1, index);
+  const needUpStair = !underground && index + 1 < count && !isLiftLinked(frame.lifts, index, index + 1);
+  const needDownStair = !underground && index > 0 && !isLiftLinked(frame.lifts, index - 1, index);
   const stairs = needUpStair || needDownStair
     ? staircase(shell, place.id, layout.stairX, .145 * k, hallZ, index, count, .88 * k)
     : liftLanding;

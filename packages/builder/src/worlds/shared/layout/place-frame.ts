@@ -28,6 +28,32 @@ export interface FootprintLayout {
   stairX: number;
 }
 
+/** Metadata for a subterranean cutaway structure (e.g. an underground rapid-transit station). */
+export interface UndergroundCutSpec {
+  readonly stationId: string;
+  readonly hubId: string;
+  readonly lineIds: readonly string[];
+  /** Deepest excavation floor below `surfaceY`, in scene units (positive). */
+  readonly depth: number;
+  /** Street surface elevation in scene units. */
+  readonly surfaceY: number;
+  /** Real platform centres/elevations for placing waiting riders inside the open cutaway. */
+  readonly platforms: readonly {
+    readonly id: string;
+    readonly lineId: string;
+    readonly center: Point2;
+    readonly yaw: number;
+    readonly length: number;
+    readonly width: number;
+    readonly surfaceY: number;
+    readonly railY: number;
+  }[];
+  /** Mezzanine floor elevation in scene units for placing circulating riders. */
+  readonly mezzanineY: number;
+  /** Street-level entrance positions in world [x, z] units. */
+  readonly entrances: readonly Point2[];
+}
+
 export interface PlaceFrame {
   // The plan origin in the world, and the world heading of the plan's +x axis.
   x: number;
@@ -42,6 +68,10 @@ export interface PlaceFrame {
   ceilings?: readonly number[] | undefined;
   // True when `levels` were authored explicitly rather than divided evenly under an eave.
   customLevels?: boolean | undefined;
+  // Optional human-readable names per floor for the floor navigation stepper.
+  levelNames?: readonly string[] | undefined;
+  // Present when this place extends below ground and cuts the map surface open.
+  underground?: UndergroundCutSpec | undefined;
   // Generic vertical links (lifts) serving subsets of floors in this building.
   lifts?: readonly VerticalLink[] | undefined;
   // Default destination floor for visitors/guests who are not assigned to a specific room (defaults to 0).
