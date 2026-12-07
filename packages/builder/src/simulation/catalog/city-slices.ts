@@ -1,7 +1,6 @@
-// Real-city neighborhood slices cut from Amsterdam and Berlin: small, self-contained societies for examples,
-// skin previews, CLI starters and focused tests. Every district, street, household and place is real.
+// Real-city neighborhood slices cut from Amsterdam and Berlin: small, self-contained societies on their
+// real city maps. Every district, street, household and place is real and stays on its real map.
 import { defaultCivicRoles, isHousehold, teamFields, type OutdoorPlace, type Person, type Society, type Team, type Trip } from "@noopolis/model";
-import { applyWorldActivities } from "../world/index.ts";
 import { amsterdamSociety } from "./amsterdam-society.ts";
 import { berlinSociety } from "./berlin-society.ts";
 
@@ -10,9 +9,7 @@ export interface CitySliceOptions {
   name?: string;
   districts?: readonly string[];
   households?: number;
-  layout?: "city" | "metropolis";
   government?: boolean;
-  venues?: boolean;
 }
 
 const isOrganization = (t: Team): boolean => t.groupType === "Organization";
@@ -177,52 +174,6 @@ export function sliceCitySociety(base: Society, options: CitySliceOptions = {}):
   s.prompt = "# " + s.name + "\n\nReal neighborhoods: " + districtLabels +
     ". Residents belong to a household and a daytime place. Use the private local rooms for those memberships.\n";
 
-  if (options.layout) {
-    delete s.blueprint;
-    delete s.liveWeather;
-    delete s.behavior;
-    s.sceneRenderer = options.layout;
-    s.worldLayout = options.layout;
-    s.liveSession = { publicTransport: { buses: {}, rail: { mode: "train" } } };
-  }
-  if (options.venues) {
-    // Strip pre-baked outings and outdoor parks so the world-activity plugs plan restaurant meals and mall visits cleanly.
-    s.outdoorPlaces = [];
-    for (const person of s.people) {
-      const out = person.trips?.find((t) => t.id === "out"), back = person.trips?.find((t) => t.id === "back");
-      if (out && back) person.trips = [out, back];
-    }
-    const districts = s.teams.filter((t) => !t.parentId);
-    const taken = new Set<string>();
-    const staffFor = (districtId: string): Person | undefined => {
-      const homeIn = new Set(s.teams.filter((t) => isHousehold(t) && t.parentId === districtId).map((t) => t.id));
-      return s.people.find((p) => !taken.has(p.id) && p.householdRole === "adult" && homeIn.has(p.teamIds[0] ?? "") && p.trips?.length === 2)
-        ?? s.people.find((p) => !taken.has(p.id) && p.householdRole === "adult" && p.trips?.length === 2);
-    };
-    const entries: [id: string, name: string, district: string, use: string, role: string][] = districts.map((d) => [
-      d.id + "-restaurant", d.name + " Eetcafé", d.id, "restaurant", "Cook",
-    ]);
-    if (districts[0]) entries.push(["magna-plaza", "Magna Plaza", districts[0].id, "mall", "Shop assistant"]);
-    for (const [id, name, districtId, use, role] of entries) {
-      const worker = staffFor(districtId);
-      const out = worker?.trips?.[0], back = worker?.trips?.[1];
-      if (!worker || !out || !back) continue;
-      taken.add(worker.id);
-      s.teams.push({
-        ...teamFields(id, name, districtId, "coral"),
-        groupType: "Organization",
-        description: "Local dining and shopping in " + districtId + ".",
-        dynamics: "Staff and guests meet over the day.",
-        mapSymbol: "office",
-        buildingUse: use,
-        cityDistrict: districtId,
-      });
-      worker.teamIds = [worker.teamIds[0]!, id];
-      worker.role = role;
-      worker.trips = [{ ...out, to: id }, { ...back, from: id }];
-    }
-    return applyWorldActivities(s, { restaurantMeals: true, mallVisits: true });
-  }
   return s;
 }
 
@@ -326,34 +277,4 @@ export function berlinSpandauerVorstadt(options: CitySliceOptions = {}): Society
   });
   if (options.government) addBerlinMitteCouncil(s);
   return s;
-}
-
-/** Real Amsterdam households on the generic City or Metropolis street grid, for focused grid-engine tests. */
-export function amsterdamGrid(
-  households = 20,
-  options: Omit<CitySliceOptions, "households"> = {},
-): Society {
-  const layout = options.layout ?? "city";
-  return sliceCitySociety(amsterdamSociety(), {
-    id: households === 20 ? "amsterdam-" + layout : "amsterdam-" + layout + "-" + households,
-    name: households === 20 ? "Amsterdam" : `Amsterdam (${households} ${households === 1 ? "household" : "households"})`,
-    households,
-    layout,
-    ...options,
-  });
-}
-
-/** Real Berlin households on the generic Metropolis or City street grid, for focused grid-engine tests. */
-export function berlinGrid(
-  households = 20,
-  options: Omit<CitySliceOptions, "households"> = {},
-): Society {
-  const layout = options.layout ?? "metropolis";
-  return sliceCitySociety(berlinSociety(), {
-    id: households === 20 ? "berlin-" + layout : "berlin-" + layout + "-" + households,
-    name: households === 20 ? "Berlin" : `Berlin (${households} ${households === 1 ? "household" : "households"})`,
-    households,
-    layout,
-    ...options,
-  });
 }
