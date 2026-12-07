@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { civicEventOf, mergeRoadChanges, type Society } from "@noopolis/model";
-import { checkWorldInput, compileSession, frameTransition, loadEngine, openWorldWorker, type LiveFrame } from "../../simulation/live/index.ts";
+import { checkWorldInput, compileSession, frameTransition, loadEngine, openWorldWorker, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { lawLogLine, type LawEntry } from "./LawPanel.tsx";
 import { LiveStripDock } from "./LiveStripDock.tsx";
@@ -212,9 +212,9 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
           const at = data.localMinute !== undefined ? ` (${timeText(data.localMinute)})` : "";
           setSeekingLabel(`Jumping to ${seekTargetText.current}${at}…`);
           if (data.frame) {
-            const coarseFrame = !data.frame.daylight && Number.isFinite(data.localMinute)
+            const coarseFrame = withWalkLinks(!data.frame.daylight && Number.isFinite(data.localMinute)
               ? { ...data.frame, localMinute: data.localMinute ?? 0 }
-              : data.frame;
+              : data.frame, input.walkNodes);
             setTimelineSnap(timelineHistory.current.record(coarseFrame, data.localMinute, data.events ?? [], input, "coarse"));
             show(coarseFrame);
           }
@@ -230,7 +230,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         roads.current.preview = null;
         if (!data.frame.daylight && Number.isFinite(data.localMinute)) data.frame = { ...data.frame, localMinute: data.localMinute ?? 0 };
         const design = projectRef.current, tick = data.frame.tick;
-        data.frame = enrichLiveFrame(design, data.frame, input.settings.anchors);
+        data.frame = withWalkLinks(enrichLiveFrame(design, data.frame, input.settings.anchors), input.walkNodes);
         const prevTick = frameRef.current?.tick ?? -1, resetLog = tick === 0 || (!!data.sought && tick < prevTick);
         previousFrame.current = data.sought ? null : frameRef.current; frameRef.current = data.frame;
         if (data.sought || tick === 0 || tick < prevTick) skyEpoch.current++;

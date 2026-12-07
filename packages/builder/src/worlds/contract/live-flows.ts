@@ -125,3 +125,9 @@ export function normalizeSeekState(raw: unknown): LiveSeekState | undefined {
     ...(num(rec["toMinute"]) ? { toMinute: rec["toMinute"] } : {}),
   };
 }
+
+/** Walk link rows (from x, from z, to x, to z, walkers) when the array is whole and finite; otherwise none. */
+export function normalizeWalkLinks(raw: unknown): number[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length % 5 !== 0) return undefined;
+  return raw.every(num) ? raw : undefined;
+}

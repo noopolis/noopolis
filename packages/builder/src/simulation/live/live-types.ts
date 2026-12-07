@@ -95,6 +95,8 @@ export interface LiveFrame {
   agents: FrameAgent[];
   crowd?: CrowdSample | undefined;
   flows?: FlowSample | undefined;
+  /** Walkers per walk link: from x, from z, to x, to z, walkers. */
+  walkLinks?: number[] | undefined;
   fidelity?: LiveFidelity | undefined;
   seeking?: LiveSeekState | undefined;
   parkedAt?: Record<string, Record<string, number>> | undefined;
@@ -292,6 +294,8 @@ export interface SessionInput {
   pedestrianClearance?: { minimum: number; starts: Record<string, unknown> };
   roadSections?: string[];
   roadChanges?: unknown[];
+  /** Navigation node ground positions (x, z per node) to place each frame's walk links. */
+  walkNodes?: number[];
   bodySizes?: Record<string, unknown>;
   transitStops?: Record<string, Record<string, string>>;
   minutesPerTick?: number;
