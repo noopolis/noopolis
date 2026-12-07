@@ -169,7 +169,6 @@ const stretchSchema = z.union([
 ]);
 export type CityStretch = z.infer<typeof stretchSchema>;
 
-const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i, "Use a #rrggbb hex color.");
 const roadVehicleStyleSchema = z.strictObject({
   carForm: z.enum(["kei", "hatchback", "compact-hatchback", "sedan"]),
   carPalette: z.array(hexColor).min(1),
