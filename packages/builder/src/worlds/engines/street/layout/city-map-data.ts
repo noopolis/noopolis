@@ -9,7 +9,7 @@ import {
 import type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
 import { settleBuildings } from "./city-map-settle.ts";
 import { applySettled, type CityMapFiles, type SettledMap } from "./city-map-settled.ts";
-import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { inFootprint, orientedBox, pointInRing, ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import { findCityById } from "./city-registry.ts";
 import { createTerrainField, seatOffsetForFootprint, type TerrainPlateauSpec } from "./city-map-terrain.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -291,6 +291,20 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
       if (delta > 0) {
         b.base += delta;
         b.top += delta;
+      }
+    }
+    // A thin pad is the plateau surface. Anything standing on it rises to that top, or the pad cuts through it.
+    for (const upper of buildings) {
+      if (upper.hidden || !upper.centre || !upper.rings[0]?.length) continue;
+      let floor = upper.base;
+      for (const pad of buildings) {
+        if (pad === upper || pad.hidden || pad.top - pad.base > 0.5 || !pad.rings[0]?.length) continue;
+        if (pad.top <= floor) continue;
+        if (pointInRing(upper.centre, pad.rings[0])) floor = pad.top;
+      }
+      if (floor > upper.base) {
+        upper.top += floor - upper.base;
+        upper.base = floor;
       }
     }
   }

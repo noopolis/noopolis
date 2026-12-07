@@ -119,8 +119,8 @@ export function createTerrainField(
       if (x < p.box[0] - pad || x > p.box[1] + pad || z < p.box[2] - pad || z > p.box[3] + pad) continue;
       const sd = signedDistanceToRing(x, z, p.ring);
       if (sd >= pad) continue;
-      // Gently flatten inside the plateau rim while keeping a whisper of natural rock relief; drop smoothly across cliffWidth.
-      const target = p.elevation + (h - p.elevation) * 0.08;
+      // The top is one height. A leftover of the DEM would seat a wide pad above the buildings on it.
+      const target = p.elevation;
       if (sd <= 0) {
         h = target;
       } else {
