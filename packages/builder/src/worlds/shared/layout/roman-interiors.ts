@@ -201,6 +201,46 @@ function tablinumStudy(m: MeshSink, x: number, z: number): void {
   m.box(x, .15, z - .58, .56, .46, .48, timber);
 }
 
+function peristyliumGarden(m: MeshSink, x: number, z: number): void {
+  // Colonnaded peristyle garden court with marble water basin, green planting bed and stone bench.
+  m.ground(x, z + .05, 1.8, 1.35, .152, "#627d4e");
+  m.box(x, .15, z + .05, .92, .22, .72, "#e8e0d0");
+  m.box(x, .24, z + .05, .66, .1, .48, "#5e8f8e");
+  for (const sx of [-1, 1] as const) {
+    for (const sz of [-1, 1] as const) {
+      m.box(x + sx * 1.05, .15, z + .05 + sz * .75, .24, 1.55, .24, "#ece4d4");
+    }
+  }
+  m.box(x, .15, z - .92, 1.25, .42, .42, "#d6cab2");
+}
+
+function thermopoliumCounter(m: MeshSink, x: number, z: number): void {
+  // Street-side masonry L-counter with inset terracotta dolia bowls, wooden stools and wine amphorae.
+  m.box(x - .1, .15, z - .32, 1.85, .74, .62, "#d2c4ac");
+  m.box(x - .1, .89, z - .32, 1.92, .08, .68, "#ece4d4");
+  for (const dx of [-.62, -.1, .42]) {
+    m.oval(x + dx, .975, z - .32, .18, .18, "#ba7451", 10);
+    m.oval(x + dx, .98, z - .32, .13, .13, "#6d452d", 10);
+  }
+  for (const dx of [-.55, .35]) m.box(x + dx, .15, z + .52, .4, .44, .4, wood);
+  jar(m, x + 1.08, z - .2, .95);
+}
+
+function tabernaShop(m: MeshSink, x: number, z: number, store: boolean): void {
+  if (store) {
+    for (const [dx, dz, s] of [[-.82, -.35, 1.05], [-.18, -.42, .92], [.48, -.32, 1.0], [.92, .28, .85]] as const) {
+      jar(m, x + dx, z + dz, s);
+    }
+    m.box(x - .55, .15, z + .45, .82, .48, .54, wood);
+    return;
+  }
+  workbench(m, x - .1, z - .25);
+  m.box(x - .42, .91, z - .25, .56, .14, .42, "#a3594c");
+  m.box(x + .2, .91, z - .25, .48, .12, .38, "#e6c58a");
+  jar(m, x + .95, z - .15, .95);
+  jar(m, x - .98, z + .42, .85);
+}
+
 export function romanHouseRoom(m: MeshSink, room: PlanRoom, x: number, z: number): HouseRoom {
   const custom = authoredName(room);
   const key = custom?.toLowerCase() ?? "";
@@ -209,17 +249,24 @@ export function romanHouseRoom(m: MeshSink, room: PlanRoom, x: number, z: number
       if (key === "atrium") { atriumImpluvium(m, x, z); return { label: custom!, z: -.68 }; }
       if (key === "triclinium") { tricliniumCouches(m, x, z); return { label: custom!, z: .95 }; }
       if (key === "tablinum") { tablinumStudy(m, x, z); return { label: custom!, z: -.62 }; }
+      if (key === "peristylium") { peristyliumGarden(m, x, z); return { label: custom!, z: -.72 }; }
       if (custom) {
-        // Peristylium, Exedra, Cenaculum, Vestibulum: Roman table, bench and storage vessel with the authored name.
-        m.box(x, .15, z + .12, 1.35, .64, .72, wood);
-        m.box(x - 1.05, .15, z + .2, .48, .42, .95, "#d6cab2");
-        vessel(m, x + 1.05, .15, z + .3, [[0, .2], [.33, .3]], "#bd975f", linen);
+        // Cenaculum, Exedra, Vestibulum: timber Roman table, benches, lamp and storage amphora.
+        m.box(x, .15, z + .08, 1.28, .66, .7, wood);
+        m.box(x - .98, .15, z + .14, .44, .42, .92, key === "cenaculum" ? timber : "#d6cab2");
+        m.box(x + .98, .15, z + .14, .44, .42, .92, key === "cenaculum" ? timber : "#d6cab2");
+        jar(m, x + 1.05, z - .55, .85);
         return { label: custom, z: -.48 };
       }
       loom(m, x, z + .08);
       vessel(m, x + 1.03, .14, z + .3, [[0,.22],[.33,.34]], "#bd975f", linen);
       return { label: "Weaving room", station: "Upright loom", z: -.46 };
     case "kitchen":
+      if (key === "focus") {
+        hearth(m, x - .45, z + .15);
+        jar(m, x + .82, z + .18, .92);
+        return { label: custom!, station: "Hearth", z: -.52 };
+      }
       hearth(m, x - 1.28, z + 1.02);
       mill(m, x, z);
       jar(m, x + 1.2, z + .85);
@@ -228,6 +275,13 @@ export function romanHouseRoom(m: MeshSink, room: PlanRoom, x: number, z: number
       vessel(m, x, .14, z, [[0,.36],[.53,.32],[.65,.72],[.88,.69]], "#d3be9f", "#8ca9a3");
       jar(m, x + 1.07, z + .23, .86);
       return { label: custom ?? "Washroom" };
+    case "storage":
+      if (key.includes("thermopolium") || key.includes("popina")) {
+        thermopoliumCounter(m, x, z);
+        return { label: custom ?? "Thermopolium", z: .62 };
+      }
+      tabernaShop(m, x, z, key.includes("horreum") || key.includes("cella") || key.includes("store"));
+      return { label: custom ?? "Taberna", z: .58 };
     case "bedroom": {
       const cx = x - .66, width = (room.sleepers ?? room.people).length > 1 ? 2.08 : 1.43;
       for (const side of [-1,1]) m.box(cx, .15, z + side * .81, width + .02, .32, .14, timber);

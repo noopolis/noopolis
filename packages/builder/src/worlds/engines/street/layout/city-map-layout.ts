@@ -9,8 +9,10 @@ import { footprintGrid, lazyFootprint, type FootprintGrid, type FootprintPlan, t
 import { isBuildingLayout, type InteriorFinish } from "../../../shared/layout/interior-types.ts";
 import { homeFinish } from "./city-home-finishes.ts";
 import { homePlan } from "./city-map-homes.ts";
+import { ancientCourtyardFixtures } from "./ancient-domus-fixtures.ts";
 import { cityMapFor } from "./city-map-crop.ts";
 import type { CityMap, MapBuilding, MapWay } from "./city-map-data.ts";
+import { cityStreetscape } from "./city-streetscape.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { GROUND_Y, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./city-map-network.ts";
@@ -175,10 +177,14 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
     const shape = site.building && shapeOf(site.building, place.kind, door.face.at, map);
     // A household's home is laid out as the kind of house it stands in, its bedrooms where that house keeps them.
     const home = shape && homeSite(place) && !nave ? homePlan(city, site.building!, grid ?? footprintGrid(shape), floors.flat()) : undefined;
+    const courtyardFixtures = home && site.building && site.building.rings.length > 1
+      && cityStreetscape(map.city)?.buildingDressing === "classical-masonry"
+      ? ancientCourtyardFixtures(site.building.rings.slice(1)) : undefined;
     const footprint = shape && !open && !isBuildingLayout(place.plan) ? lazyFootprint({
       ...shape, floors: home?.floors ?? floors,
       spare: home?.spare ?? ((floor, slot) => spareRoom(place.use, place.kind, floor, slot)),
       ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(nave && { storeys: 1, rows: 1 as const }),
+      ...(courtyardFixtures && { fixtures: courtyardFixtures }),
     }, floorsOnTheWay) : undefined;
     const finish = home && homeFinish(home.type);
     return [{ site, ...door, plan, footprint, ...(finish && { finish }) }];

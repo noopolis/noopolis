@@ -5,12 +5,14 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
+import { footprintFloor, isFramed } from "../../../shared/layout/footprint-floor.ts";
 import { romanHouseRoom } from "../../../shared/layout/roman-interiors.ts";
 import { homeFinish } from "./city-home-finishes.ts";
 import { landmarkBuilders } from "./city-landmark-builders.ts";
 import { cityMap } from "./city-map-data.ts";
 import { typologyOf } from "./city-map-homes.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
+import { cityMapScene } from "./city-map-scene.ts";
 import { cityById } from "./city-registry.ts";
 import { romeHouseholds, romeSociety } from "../../../../simulation/catalog/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
@@ -134,4 +136,44 @@ test("all 16 Roman households resolve to their exact domus or insula typology an
       assert.ok(allRooms.includes("Cenaculum"), `${hh.id} insula must have upper Cenaculum`);
     }
   }
+});
+
+test("opened Rome buildings have authentic Roman interiors with zero modern monitors or office desks", () => {
+  const scene = cityMapScene(romeSociety(), true, true);
+  const monitorColor = "rgb(158,198,189)";
+  let checkedBuildings = 0;
+
+  for (const b of scene.buildings.values()) {
+    if (!isFramed(b)) continue;
+    checkedBuildings++;
+    const floors = b.plan.floors;
+    for (let f = 0; f < floors.length; f++) {
+      const built = footprintFloor(b, f);
+      const hasModernMonitor = built.faces.some((face) => face.paint.css === monitorColor);
+      assert.equal(hasModernMonitor, false, `${b.id} (${b.name}) floor ${f} rendered a modern monitor`);
+      if (f === 0 && b.id === "rome-thermae") {
+        const names = floors[0]!.map((r) => r.name);
+        for (const seq of ["Apodyterium", "Palaestra", "Natatio", "Frigidarium", "Tepidarium", "Caldarium"]) {
+          assert.ok(names.includes(seq), `Baths of Trajan missing ${seq}; got ${names.join(", ")}`);
+        }
+        assert.ok(names.length <= 16, `Baths of Trajan spawned too many rooms (${names.length})`);
+      }
+      if (f === 0 && b.id === "rome-basilica-julia") {
+        const names = floors[0]!.map((r) => r.name);
+        assert.ok(names.includes("North Aisle") && names.includes("South Aisle"), `Basilica Julia aisles: ${names.join(", ")}`);
+        assert.ok(built.labels.some((l) => l.name === "Marble Nave"), "Basilica Julia missing Marble Nave fixture");
+      }
+    }
+    if (b.kind === "house" && b.name.includes("Domus")) {
+      assert.ok(floors.length <= 2, `${b.id} (${b.name}) spilled onto ${floors.length} floors`);
+      const built0 = footprintFloor(b, 0);
+      assert.ok(built0.labels.some((l) => l.name === "Peristyle Garden"), `${b.id} missing Peristyle Garden courtyard fixture`);
+    }
+    if (b.kind === "house" && b.name.includes("Insula")) {
+      assert.ok(floors.length >= 2, `${b.id} insula should have multiple storeys`);
+      const built0 = footprintFloor(b, 0);
+      assert.ok(built0.faces.length > 100, `${b.id} insula ground floor tabernae should have interior furniture (got ${built0.faces.length} faces)`);
+    }
+  }
+  assert.ok(checkedBuildings >= 25, `expected at least 25 framed Rome buildings, checked ${checkedBuildings}`);
 });

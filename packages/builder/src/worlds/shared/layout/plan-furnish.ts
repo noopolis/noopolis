@@ -8,6 +8,7 @@ import { along, isHallRoom } from "./hall-interiors.ts";
 import { conferenceChair, pottedPlant } from "./org-interiors.ts";
 import { FLOOR, furnishHome } from "./plan-furnish-home.ts";
 import type { Area, PlanFurnished, PlanSlot } from "./plan-furnish-home.ts";
+import { furnishRomanPlanRoom } from "./roman-civic-interiors.ts";
 import type { InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts";
 import { clearSeats } from "./plan-standing.ts";
 
@@ -21,6 +22,10 @@ export function furnishPlanRoom(m: MeshSink, place: InteriorPlace, room: PlanRoo
   const { width: w, depth: d, front } = slot, area: Area = { m, w, d, back: -d / 2, front: d / 2 - front };
   const home = furnishHome(area, place, room, slot);
   if (home) return home;
+  if (place.cityArchitecture === "roman") {
+    const grid = deskGrid(w, area.back, area.front, place.kind === "school" || room.type === "classroom", room.people.length);
+    return furnishRomanPlanRoom(area, place, room, grid);
+  }
   const seats: InteriorSeat[] = [];
   switch (room.type) {
     case "council": seats.push(...council(area, place, room)); break;
