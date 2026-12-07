@@ -13,8 +13,8 @@ The builder on the home page is fully static. Sample worlds run in your
 browser: a worker loads the published Simfile and Spawnfile engines, so a
 seeded day plays the same way here as in the exported Node runner.
 
-Presets now ship as npm packages. `npx noopolis create society canal-ward`
-writes a project folder, and `npx noopolis ./canal-ward` opens it in the
+Presets now ship as npm packages. `npx noopolis create society amsterdam-jordaan`
+writes a project folder, and `npx noopolis ./amsterdam-jordaan` opens it in the
 builder on your own machine.
 
 Read the [getting started guide](/docs/getting-started/) to try it.

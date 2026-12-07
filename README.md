@@ -5,8 +5,8 @@ with Spawnfile and Simfile. It runs in the browser, opens local folders
 through the `noopolis` command and ships its presets as npm packages.
 
 ```sh
-npx noopolis create society canal-ward ./canal-ward
-npx noopolis ./canal-ward
+npx noopolis create society amsterdam-jordaan ./amsterdam-jordaan
+npx noopolis ./amsterdam-jordaan
 ```
 
 ## Repository
@@ -74,8 +74,7 @@ their names in raised rooftop letters. Park names float above the trees as
 3D letters. Click the lettering to focus on its building or park.
 **Find a place** opens an overhead street map. Type a name or filter by
 neighborhood, building, park, agent or transit. Click a pin or press Enter
-on a search result to visit it. The bus and train stations in Canal
-Metropolis are both in Lockside. During playback, agent pins use the same
+on a search result to visit it. During playback, agent pins use the same
 positions as the World view. Escape returns to your previous view.
 
 Neighborhood names float above their own blocks. They face the camera as
@@ -203,24 +202,21 @@ an example index with relative URLs. [Open the local example index](http://127.0
 Choose **Add node**, press **N**, or use the plus on a group to open the searchable component palette. Click a result, press Enter in the search box, or drag an item onto the canvas. Drop a group inside another group to nest it. **Browse Library** opens the full catalog.
 Each copy has editable people, leadership and relationships.
 
-Choose **Use a preset**, then **Canal Ward**, for a fictional town with 200
-residents in 50 households. Set the household count before creating the town.
-Each resident belongs to a family and a school or
-workplace. Both memberships have private Moltnet rooms. Relay-001 at the Canal
-Ledger starts with the only copy of a notice about the East Footbridge.
+Choose **Use a preset**, then **Jordaan, Amsterdam** or **Spandauer Vorstadt, Berlin**,
+for a compact real-city neighborhood slice with 8 households and real streets,
+schools, workplaces and public transit. Each resident belongs to a family and a
+school or workplace. Both memberships have private Moltnet rooms.
 **Export** downloads the nested Spawnfiles, Simfile and editable design.
 Each project ZIP includes offline wiring tests. From the extracted folder run
 `node --test checks/project.test.mjs`. The Evening bulletin example also includes
 a model-free press rehearsal. Run `node checks/newsroom.mjs --delivery --keep`
 with Spawnfile, Simfile and Moltnet installed to keep the world trace and delivery receipt.
-To write the town to a folder, run
-`npx noopolis create society canal-ward ./my-ward`. Choose a new output directory.
+To write a real-city neighborhood to a folder, run
+`npx noopolis create society amsterdam-jordaan ./my-neighborhood`. Choose a new output directory.
 
-Spawnfile currently compiles up to 128 residents in a single organization.
-The 32-household version compiles together with 125 residents, both private
-rooms per resident and all school and workplace links. For the full design,
-each of the five residential district Spawnfiles compiles its 40 residents
-with their family rooms. Journeys describe local routines in agent prompts.
+Full cities (**Amsterdam**, **Berlin**, **Florence**, **Paris** and **Tokyo**) and
+historical worlds (**Roman Empire**) are also available in **Use a preset**.
+Journeys describe local routines in agent prompts.
 
 From the welcome canvas, **Use a preset** offers **G7 world** and **G20 world**.
 Each opens with editable member delegations, named officeholders and dated
@@ -237,10 +233,10 @@ regular project export contains the news and agent instructions. [News archive](
 
 In the organization presets, **Clank & Slop** opens a portable editorial newsroom with Brass as chief, twelve Daimon agents and six local rooms. Its roles and handoffs follow the checked-in newsroom. Production services and human publication are managed in the source project.
 
-**Canal Ward Assembly** is an organization preset for rehearsing a public
-hearing. Choose up to 50 households for a cast of 200 voices. Open a
-resident's **Edit profile** and change **Speaking lines** to write their
-testimony and proposal. **Export** includes the scripts, nested Spawnfiles
+**Amsterdam Civic Assembly** is an organization preset for rehearsing a public
+hearing on the Magere Brug restoration with 63 scripted Amsterdam residents across
+five district panels. Open a resident's **Edit profile** and change **Speaking lines**
+to write their testimony and proposal. **Export** includes the scripts, nested Spawnfiles
 and a local Node harness. Open **REHEARSAL.md** in the ZIP to compile the
 district panels and run the roll call. Each transcript entry names the round,
 speaker and line. The rehearsal uses no model or account.

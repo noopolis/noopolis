@@ -149,12 +149,12 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   the agenda (`civicEventOf`, `civicRecording`).
 - In the registry, the Roman Empire seats the Senate of Rome in the Curia
   (consul, senator, praetor, aedile, citizen; four laws; a grain dole enacted,
-  a light scale reported and the cart law amended in the run), and Canal Ward
-  (`government: true`) seats the Canal Ward Council in City Hall with the
-  default roles and three civic laws. Their exports gain the civic docs, the
-  rulebook tool and bundle, the law variables and the agenda decisions; the
-  roles match the outfits their workplaces already gave, so nothing drawn
-  changes. Every other entry, Canal Metropolis included, compiles as before.
+  a light scale reported and the cart law amended in the run), and Berlin:
+  Spandauer Vorstadt (`government: true`) seats the Berlin-Mitte District Council
+  in Rotes Rathaus with the default roles and three civic laws. Their exports
+  gain the civic docs, the rulebook tool and bundle, the law variables and the
+  agenda decisions; the roles match the outfits their workplaces already gave,
+  so nothing drawn changes. Every other entry compiles as before.
 - Upstream gaps, left at this seam: Simfile variables carry no text (the
   design's variable `description` is not in the schema), a fed variable has
   exactly one writer, and the live `world_act` tool binding has not landed;
