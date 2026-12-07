@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamGrid } from "../catalog/index.ts";
+import { gridSociety } from "../catalog/index.ts";
+import { applyWorldActivities } from "./world-activities.ts";
 import { cityLayout } from "../../worlds/contract/index.ts";
 import { isOpen, minuteOf, PLACE_NEEDS, placePurpose, type Person, type Society } from "@noopolis/model";
 
@@ -21,10 +22,10 @@ function visitsByPlace(project: Society) {
   return { places, visits };
 }
 
-test("every real-city grid place declares what it is for, its hours, and has people who use it", () => {
-  const project = amsterdamGrid(20, { layout: "metropolis", venues: true });
+test("every grid place declares what it is for, its hours, and has people who use it", () => {
+  const project = applyWorldActivities(gridSociety(20, { layout: "metropolis", venues: true }), { parkBreaks: true });
   const { places, visits } = visitsByPlace(project);
-  assert.ok(places.some(place => place.use === "mall") && places.filter(place => place.use === "restaurant").length === 5);
+  assert.ok(places.some(place => place.use === "mall") && places.filter(place => place.use === "restaurant").length === 4);
   for (const place of places) {
     const { needs, hours } = placePurpose(place);
     assert.ok(needs.length && needs.every(need => PLACE_NEEDS.includes(need)), place.id + " serves a known need");

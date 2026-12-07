@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { isHousehold } from "@noopolis/model";
-import { amsterdamGrid } from "../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../simulation/catalog/index.ts";
 import { applyWorldActivities, neighborVisits, type Residents } from "../../../simulation/world/index.ts";
 import { streetContext } from "../../engines/street/layout/street-paths-context.ts";
 import { streetLocator } from "./live-anchors.ts";
@@ -31,13 +31,13 @@ test("housePhase maps local minutes to sleep, kitchen, living and day windows", 
 });
 
 test("residents sleep in assigned beds at night and gather in kitchen and living room by time of day", () => {
-  const project = amsterdamGrid(2);
+  const project = gridSociety(2);
   const context = streetContext(project)();
   assert.ok(context, "street context builds for Amsterdam grid");
   const { city } = context;
   const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
 
-  for (const homeId of ["home-de-vries", "home-bakker"]) {
+  for (const homeId of ["home-1", "home-2"]) {
     const site = city.places.get(homeId);
     assert.ok(site, "site exists: " + homeId);
     const floor = floorInWorld(site.building, site.floor, anchorsOnly);
@@ -112,7 +112,7 @@ test("trafficInstances preserves sleeping, seated and working postures for indoo
 });
 
 test("neighborVisits schedules extended-family and neighbor visits that walk back home", () => {
-  const project = amsterdamGrid(20, { layout: "metropolis", venues: true });
+  const project = gridSociety(20, { layout: "metropolis", venues: true });
   const visits = project.people.flatMap(person =>
     (person.trips || []).filter(trip => trip.id === "visit-neighbor").map(trip => ({ person, trip })),
   );
@@ -135,7 +135,7 @@ test("neighborVisits schedules extended-family and neighbor visits that walk bac
   );
 
   // Direct unit check on extended family tie in Amsterdam grid.
-  const slice = structuredClone(amsterdamGrid(4));
+  const slice = structuredClone(gridSociety(4));
   const homesMap = new Map(slice.teams.filter(isHousehold).map((home): [string, Residents] => [home.id, { home, members: [] }]));
   for (const person of slice.people) homesMap.get(person.teamIds[0] ?? "")?.members.push(person);
   neighborVisits([...homesMap.values()], slice.relations);

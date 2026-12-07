@@ -7,7 +7,7 @@ import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import type { CameraPose, SceneCamera, Vec3 } from "../../../shared/layout/scene-camera.ts";
 import type { Backend } from "../../../shared/view/painter-test-support.ts";
-import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { drawnMetropolisScene as metropolisScene } from "./street-drawing.ts";
 import { cityHome } from "@noopolis/model";
 import { createDistrictView } from "./city-district-view.ts";
@@ -99,14 +99,14 @@ test("the hover floor preserves courtyards, separate islands and the unselected 
   assert.ok(!covered(line,-7,1));
 });
 
-test("five Amsterdam neighborhoods fit the desktop street view without their pitched letters colliding", () => {
-  const city=metropolisScene(amsterdamGrid(20, { layout: "metropolis" })), view=createDistrictView(city.districtFootprints);
+test("four grid quarters fit the desktop street view without their pitched letters colliding", () => {
+  const city=metropolisScene(gridSociety(20, { layout: "metropolis" })), view=createDistrictView(city.districtFootprints);
   const sizes: [number, number][]=[[700,550],[900,550],[1050,700],[355,475]];
   for (const [w,h] of sizes) {
     const cam=cityCamera(city.frame || city.bounds,city.height,{...cityHome,zoom:1,orbitPan:{x:0,y:0}},w,h);
     const state=view.prepare(cam), titles=state.titles;
     // A narrow phone view may drop one title rather than let letters collide.
-    assert.ok(w===355 ? titles.length>=3 : titles.length===5);
+    assert.ok(w===355 ? titles.length>=3 : titles.length===4);
     for (const title of titles) {
       assert.equal(view.pickTitle(state,title.x,title.y,city.mesh),title.id);
       for (let i=0; i<title.mesh.faces.length; i+=21) {

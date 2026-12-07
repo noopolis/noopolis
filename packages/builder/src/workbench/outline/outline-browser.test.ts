@@ -45,25 +45,25 @@ test("the outline shows the skin, behavior and contents, and selects, renames, s
   const count = (kind: string) => section(kind).locator(".outline-count").innerText();
   const orgCount = project.teams.filter((team) => team.groupType === "Organization").length;
   assert.deepEqual(await Promise.all(["organization", "household", "agent", "place"].map(count)), [
-    String(orgCount), "8", String(project.people.length), String(project.outdoorPlaces?.length ?? 0),
+    String(orgCount), "20", String(project.people.length), String(project.outdoorPlaces?.length ?? 0),
   ]);
   await outline.getByRole("img", { name: project.name + " in the Metropolis skin" }).waitFor();
   await capture(page, "outline-open");
 
   // Select: the organization opens in the inspector and its row is marked.
   const row = (name: string) => section("organization").getByRole("button", { name: new RegExp("^" + name), exact: false }).first();
-  await row("Torstraße Schule").click();
-  await page.locator("#inspector").getByText("Torstraße Schule").first().waitFor();
-  assert.equal(await row("Torstraße Schule").getAttribute("aria-current"), "true");
+  await row("North School").click();
+  await page.locator("#inspector").getByText("North School").first().waitFor();
+  assert.equal(await row("North School").getAttribute("aria-current"), "true");
 
   // Rename in place: trips that named it follow the new name.
-  await outline.getByRole("button", { name: "Rename Torstraße Schule" }).click();
-  const field = outline.getByLabel("New name for Torstraße Schule");
-  await field.fill("Torstraße Akademie");
+  await outline.getByRole("button", { name: "Rename North School" }).click();
+  const field = outline.getByLabel("New name for North School");
+  await field.fill("North Academy");
   await field.press("Enter");
-  await row("Torstraße Akademie").waitFor();
+  await row("North Academy").waitFor();
   const renamed = await saved(page);
-  assert.equal(renamed.teams.find((team) => team.id === "torstrasse-schule")?.name, "Torstraße Akademie");
+  assert.equal(renamed.teams.find((team) => team.id === "north-school")?.name, "North Academy");
 
   // Switch skin and behavior inline.
   await outline.getByLabel("Skin", { exact: true }).selectOption("roman-empire");
@@ -80,23 +80,23 @@ test("the outline shows the skin, behavior and contents, and selects, renames, s
   // Remove after an in-panel confirmation that says what happens to the people working there, then undo.
   const heading = page.locator('[data-pane="world"] .canvas-heading + p, [data-pane="world"] header p').first();
   const beforeBuildings = Number((await heading.innerText()).match(/(\d+) buildings/)?.[1] ?? 0);
-  await outline.getByRole("button", { name: "Remove Torstraße Akademie" }).click();
-  const confirm = outline.getByRole("group", { name: "Remove Torstraße Akademie" });
+  await outline.getByRole("button", { name: "Remove North Academy" }).click();
+  const confirm = outline.getByRole("group", { name: "Remove North Academy" });
   assert.match(await confirm.innerText(), /residents who work there keep their homes and lose this workplace/);
   await capture(page, "outline-remove-confirm");
   await confirm.getByRole("button", { name: "Remove organization" }).click();
-  await outline.getByRole("status").getByText("Removed Torstraße Akademie.").waitFor();
-  assert.equal(await row("Torstraße Akademie").count(), 0);
+  await outline.getByRole("status").getByText("Removed North Academy.").waitFor();
+  assert.equal(await row("North Academy").count(), 0);
   assert.equal(await count("organization"), String(orgCount - 1));
   const without = await saved(page);
-  assert.equal(without.teams.some((team) => team.id === "torstrasse-schule"), false);
-  assert.equal(without.people.some((person) => person.teamIds.includes("torstrasse-schule")), false);
+  assert.equal(without.teams.some((team) => team.id === "north-school"), false);
+  assert.equal(without.people.some((person) => person.teamIds.includes("north-school")), false);
   await page.locator('.orbit-pane[data-skin="roman-empire"][data-live-tick="0"]').waitFor();
   assert.match(await heading.innerText(), new RegExp(`${beforeBuildings - 1} buildings`), "the live world drops the building");
   await capture(page, "outline-removed");
   await outline.getByRole("button", { name: "Undo" }).click();
-  await outline.getByText("Torstraße Akademie is back in the simulation.").waitFor();
-  await row("Torstraße Akademie").waitFor();
+  await outline.getByText("North Academy is back in the simulation.").waitFor();
+  await row("North Academy").waitFor();
   assert.equal(await count("organization"), String(orgCount));
   assert.deepEqual(await saved(page), dressed);
   assert.match(await heading.innerText(), new RegExp(`${beforeBuildings} buildings`));

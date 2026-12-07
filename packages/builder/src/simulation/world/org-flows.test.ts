@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { validateSociety, teamFields, type Person, type Society } from "@noopolis/model";
-import { amsterdamGrid, blankProject } from "../catalog/index.ts";
+import { gridSociety, blankProject } from "../catalog/index.ts";
 import { projectFiles } from "../export/index.ts";
 import { sessionInput } from "../live/index.ts";
 import { applyOrgFlows, findOrganizations, planOrgFlows } from "./org-flows.ts";
@@ -49,7 +49,7 @@ test("single-organization societies produce no inter-organization flows", () => 
 });
 
 test("multi-organization societies plan meetings, client visits and deliveries across distinct orgs", () => {
-  const city = amsterdamGrid(20);
+  const city = gridSociety(20);
   // Keep plain two-trip workdays so every adult is eligible for inter-org flows.
   for (const p of city.people) {
     const out = p.trips?.find((t) => t.id === "out"), back = p.trips?.find((t) => t.id === "back");
@@ -71,7 +71,7 @@ test("multi-organization societies plan meetings, client visits and deliveries a
 });
 
 test("world activities orgVisits toggle adds cross-org trips and cleanly restores when disabled", () => {
-  const city = amsterdamGrid(20);
+  const city = gridSociety(20);
   for (const p of city.people) {
     const out = p.trips?.find((t) => t.id === "out"), back = p.trips?.find((t) => t.id === "back");
     if (out && back) p.trips = [out, back];

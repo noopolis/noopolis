@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parseWorldSource } from "@noopolis/model";
-import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { citySurfaceIndex } from "../../../shared/layout/city-surfaces.ts";
 import { sessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
@@ -13,7 +13,7 @@ import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 test("the painted steps at each canal bank are two-way walks the Simfile does not narrow", () => {
   const skins: [string, typeof neighborhoodScene][] = [["city", neighborhoodScene], ["metropolis", metropolisScene]];
   for (const [skin, scene] of skins) {
-    const project = amsterdamGrid(8, { layout: "metropolis" });
+    const project = gridSociety(8, { layout: "metropolis" });
     project.sceneRenderer = skin;
     const city = scene(project), bridge = city.streetPaths.walk.edges.filter((e: PathEdge) => e.surface === "bridge");
     const approaches = bridge.filter((e: PathEdge) => steppedBridge(e.from, e.to));

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { openPlaceFinder } from "../../../../../scripts/place-finder-driver.ts";
-import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
@@ -9,7 +9,7 @@ import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 test("the finder takes a map pin, a typed name and a resident to their real places", { skip: !driver, timeout: 35000 }, async t => {
   const browser = await launch();
   t.onTestFinished(() => browser.close());
-  const project = amsterdamGrid(20, { layout: "metropolis" });
+  const project = gridSociety(20, { layout: "metropolis" });
   const page = await browser.newPage({ viewport: { width: 1320, height: 840 }, reducedMotion: "reduce", offline: true });
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));

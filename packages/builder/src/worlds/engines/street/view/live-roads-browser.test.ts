@@ -8,7 +8,7 @@ import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
-import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
@@ -31,7 +31,7 @@ interface Row {
 test("clicking a street and a walkway changes their traffic in the editor, the download and the native run", {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 60000,
 }, async t => {
-  const project = amsterdamGrid(2, { layout: "metropolis" });
+  const project = gridSociety(2, { layout: "metropolis" });
   const walker = must(project.people.find(p => p.id === "pieter-de-vries"));
   for (const person of project.people) person.trips = [];
   walker.trips = [{ id: "walk-work", from: "home-de-vries", to: "zeedijk-press", departure: "08:00", minutes: 10, mode: "Walk", channels: [] }];

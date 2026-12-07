@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";
-import { amsterdamGrid } from "./city-slices.ts";
+import { gridSociety } from "./grid-sample.ts";
 import { sessionInput } from "../live/index.ts";
 import { dropNode, emptyWorkspace, STORAGE, validateSociety, simulationSource } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
@@ -13,7 +13,7 @@ import { launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
 const legacyCity = (): Society => {
-  const project: Society = { ...amsterdamGrid(2, { layout: "metropolis" }), id: "my-saved-city" };
+  const project: Society = { ...gridSociety(2, { layout: "metropolis" }), id: "my-saved-city" };
   delete must(project.liveSession).publicTransport;
   return project;
 };
@@ -52,10 +52,10 @@ test("automated rail requires an enabled session or an authored world odometer",
 
 test("an edited district keeps its park and its trips when the city is saved as a preset", () => {
   const project = legacyCity();
-  const park = { id: "de-wallen-park", name: "De Wallen Park", district: "de-wallen", kind: "park" as const };
+  const park = { id: "north-green", name: "North Green", district: "north", kind: "park" as const };
   project.outdoorPlaces = [...(project.outdoorPlaces ?? []), park];
   const visitor = at(project.people, 0);
-  visitor.trips = [...(visitor.trips ?? []), { id: "park-visit", from: "home-de-vries", to: park.id, departure: "12:00", minutes: 10, mode: "Walk", channels: [] }];
+  visitor.trips = [...(visitor.trips ?? []), { id: "park-visit", from: "home-1", to: park.id, departure: "12:00", minutes: 10, mode: "Walk", channels: [] }];
   dropNode(project, must(project.teams.find(t => t.id === park.district)));
   validateSociety(project);
   assert.equal(park.district, project.id);

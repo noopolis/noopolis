@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";
 import { metersPerWorldUnit, parseWorldSource, validateSociety, type Society } from "@noopolis/model";
-import { amsterdamGrid, registryWorld } from "../../simulation/catalog/index.ts";
+import { gridSociety, registryWorld } from "../../simulation/catalog/index.ts";
 import { projectFiles, liveChecks } from "../../simulation/export/index.ts";
 import { frameTransition, sessionInput } from "../../simulation/live/index.ts";
 import { metropolisScene, neighborhoodScene } from "../../worlds/engines/street/layout/street-models.ts";
@@ -107,7 +107,7 @@ test("street worlds calibrate Walk, Bicycle, Bus, Tram/Train, and Car speeds to 
     return { avgMps, serviceMps };
   };
 
-  const metroProject = amsterdamGrid(10, { layout: "metropolis" });
+  const metroProject = gridSociety(10, { layout: "metropolis" });
   for (const trip of metroProject.people[0]?.trips ?? []) {
     if (trip.id === "out" || trip.id === "back") trip.mode = "Car";
   }
@@ -117,7 +117,7 @@ test("street worlds calibrate Walk, Bicycle, Bus, Tram/Train, and Car speeds to 
   assert.ok(metro.avgMps("car") >= 10.0 && metro.avgMps("car") <= 14.5, `car m/s=${metro.avgMps("car")}`);
   assert.ok(metro.serviceMps("bus") >= 7.5 && metro.serviceMps("bus") <= 11.5, `bus m/s=${metro.serviceMps("bus")}`);
 
-  const city = measure(amsterdamGrid(10), neighborhoodScene);
+  const city = measure(gridSociety(10), neighborhoodScene);
   assert.ok(city.avgMps("walk") >= 1.2 && city.avgMps("walk") <= 1.6, `city walk m/s=${city.avgMps("walk")}`);
   assert.ok(city.avgMps("bicycle") >= 4.2 && city.avgMps("bicycle") <= 5.4, `city bicycle m/s=${city.avgMps("bicycle")}`);
   assert.ok(city.serviceMps("bus") >= 7.5 && city.serviceMps("bus") <= 11.5, `city bus m/s=${city.serviceMps("bus")}`);
@@ -151,7 +151,7 @@ test("cloud time matches real time at 1x, scales smoothly below 1x, and caps at 
 });
 
 test("active city buses depart promptly and interpolate smoothly frame-by-frame at 1x real time", async () => {
-  const project = amsterdamGrid(5);
+  const project = gridSociety(5);
   const files = projectFiles(project);
   const input = sessionInput(files);
   const world = parseWorldSource(input.world, input.worldFiles) as { services?: Record<string, { mode: string; terminal?: string; stops: { id: string; dwell_ticks: number }[] }> };

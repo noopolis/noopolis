@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { liveChecks, projectFiles } from "../../../../simulation/export/index.ts";
 import { sessionInput, frameTransition } from "../../../../simulation/live/index.ts";
 import type { FrameVehicle, LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
@@ -31,7 +31,7 @@ const pose = (at: number[] | undefined): Pose => {
 };
 
 function rushHourCity(bicycles = true) {
-  const project = amsterdamGrid(20, { layout: "metropolis" });
+  const project = gridSociety(20, { layout: "metropolis" });
   const drivenHomes = new Set<string>();
   for (const person of project.people) {
     const first = person.trips?.[0];
@@ -63,7 +63,7 @@ test("Amsterdam rush hour clears the junction and every driver's car reaches its
   const plan = found(input.privateVehicles), owners = plan.parked.filter(v => v.mode === "car");
   assert.equal(owners.length, 10);
   assert.ok(plan.parked.length > owners.length, "bicycles also join the private fleet");
-  assert.equal(project.people.length, 63);
+  assert.equal(project.people.length, 56);
   const trips = new Map(owners.map(owner => [owner.id, plan.moves.find(m => m.id === owner.id && m.from === owner.place)]));
   const delayed = new Set<string>(), moved = new Set<string>();
   const sizeOf = (car: FrameVehicle): Size => found(bodies[car.id]).size;

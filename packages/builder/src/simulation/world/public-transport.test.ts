@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";
-import { berlinGrid, registryWorld, blankProject } from "../catalog/index.ts";
+import { metropolisGrid, registryWorld, blankProject } from "../catalog/index.ts";
 import { emptyWorkspace, validateSociety, type PublicTransport, type Society } from "@noopolis/model";
 import { paletteSections } from "../../workbench/editor/index.ts";
 import { authoredPublicServices, authoredStreetTraffic, configurePublicTransport, effectivePublicTransport, readPublicTransport } from "@noopolis/model";
@@ -22,7 +22,7 @@ test("new cities pick their own public transport and old designs keep their impl
   assert.deepEqual(readPublicTransport(blankProject("New city")), {});
   assert.equal(readPublicTransport(blankProject("Workshop", "organization")), undefined);
   assert.deepEqual(readPublicTransport(registryWorld("society/european-summit-district")), { buses: {}, rail: { mode: "tram" } });
-  const city: Society = berlinGrid(1);
+  const city: Society = metropolisGrid(1);
   assert.deepEqual(readPublicTransport(city), { buses: {}, rail: { mode: "train" } });
   delete must(city.liveSession).publicTransport;
   for (const person of city.people) delete person.trips;
@@ -39,7 +39,7 @@ test("new cities pick their own public transport and old designs keep their impl
 });
 
 test("the palette composes and removes each service independently, with real fleet limits", () => {
-  const city: Society = berlinGrid(1);
+  const city: Society = metropolisGrid(1);
   must(city.liveSession).publicTransport = {};
   const limits = editorTransitCapacity(city);
   assert.deepEqual(limits, { maxBuses: 2, defaultBuses: 1, rail: true });
@@ -70,7 +70,7 @@ test("the palette composes and removes each service independently, with real fle
 });
 
 test("a native fleet keeps its timetable while a second package is added or removed", () => {
-  const city: Society = berlinGrid(1);
+  const city: Society = metropolisGrid(1);
   must(city.liveSession).publicTransport = { buses: {} };
   const files = projectFiles(city);
   const manifest: { world: string } = JSON.parse(textFile(files, "live-session.json"));

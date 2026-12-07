@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
-import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { metropolisScene } from "../layout/street-models.ts";
 import { finderGeometry, finderProjection, mapPath, type FinderCity } from "../layout/street-finder-geometry.ts";
 import type { PlaceEntry } from "../layout/street-place-index.ts";
@@ -35,7 +35,7 @@ function checkGeometry(city: StreetScene): void {
 }
 
 test("the fitted street atlas uses actual starter footprints and installed track",()=>{
-  const city=metropolisScene(amsterdamGrid(2, { layout: "metropolis" })); checkGeometry(city);
+  const city=metropolisScene(gridSociety(2, { layout: "metropolis" })); checkGeometry(city);
   assert.equal(finderProjection(city.bounds,0,350),null);
   const sizes: [number, number][]=[[310,190],[730,280],[500,540]];
   for (const [w,h] of sizes) {
@@ -50,12 +50,12 @@ test("the fitted street atlas uses actual starter footprints and installed track
   }
 });
 
-test("the full Amsterdam atlas preserves the real canal, each neighborhood and each station corridor",()=>{
-  const city=metropolisScene(amsterdamGrid(20, { layout: "metropolis" }));checkGeometry(city);
+test("the full neutral grid atlas preserves the real canal, each quarter and each station corridor",()=>{
+  const city=metropolisScene(gridSociety(20, { layout: "metropolis" }));checkGeometry(city);
   const g=finderGeometry(finderOf(city)), x=city.canalX,half=(city.canalWidth ?? 0)/2,[,,n=0,f=0]=city.bounds;
   assert.ok(x !== null && x !== undefined);
   assert.equal(g.water,mapPath([[x-half,n],[x+half,n],[x+half,f],[x-half,f]],true));
-  assert.equal(g.areas.length,5);
+  assert.equal(g.areas.length,4);
   const extra: [number, number][][]=[[[-20,-23],[-10,-23],[-12,25]]];
   assert.ok(finderGeometry(finderOf({...city,waterPolygons:extra})).water.includes(mapPath(extra[0] ?? [],true)));
   const footprints=city.districtFootprints ?? new Map();
@@ -65,7 +65,7 @@ test("the full Amsterdam atlas preserves the real canal, each neighborhood and e
 });
 
 test("finderGeometry caches by scene identity and invalidates when mesh faces grow", () => {
-  const city = metropolisScene(amsterdamGrid(2, { layout: "metropolis" }));
+  const city = metropolisScene(gridSociety(2, { layout: "metropolis" }));
   const first = finderGeometry(finderOf(city));
   const second = finderGeometry(finderOf(city));
   assert.strictEqual(second, first, "repeated calls reuse cached atlas geometry");
@@ -78,9 +78,9 @@ const driver=process.env.NOOPOLIS_PLAYWRIGHT;
 test("the atlas picks physical areas and terminals, follows a live agent and can be resized, panned and disposed",{skip:!driver},async t=>{
   const {build}=await import("esbuild");
   const {outputFiles}=await build({stdin:{resolveDir:fileURLToPath(new URL(".",import.meta.url)),contents:`
-    import {amsterdamGrid} from '../../../../simulation/catalog/city-slices.ts';import {metropolisScene} from '../layout/street-models.ts';
+    import {gridSociety} from '../../../../simulation/catalog/city-slices.ts';import {metropolisScene} from '../layout/street-models.ts';
     import {createFinderMap} from './street-finder-map.ts';import {createPlaceIndex} from '../layout/street-place-index.ts';
-    const project=amsterdamGrid(2, { layout: "metropolis" }),city=metropolisScene(project), {entries}=createPlaceIndex(city,project);
+    const project=gridSociety(2, { layout: "metropolis" }),city=metropolisScene(project), {entries}=createPlaceIndex(city,project);
     const host=document.querySelector('main');window.pose=undefined;window.picks=[];window.previews=[];
     const api=createFinderMap(host,city,entries,{onPick:id=>picks.push(id),onPreview:id=>previews.push(id),getAgentPosition:id=>window.pose});
     window.atlasMap={api,entries};`},bundle:true,format:"iife",write:false});

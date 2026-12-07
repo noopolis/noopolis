@@ -1,12 +1,12 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { civicPlaces, validateSociety } from "@noopolis/model";
-import { amsterdamGrid } from "../catalog/index.ts";
+import { gridSociety } from "../catalog/index.ts";
 import { cityLayout } from "../../worlds/contract/index.ts";
 import { placeCivicPlaces } from "./world-civic-places.ts";
 
 test("the world builder places civic kinds on lots in the busiest neighborhood, each staffed by a resident", () => {
-  const project = amsterdamGrid(10);
+  const project = gridSociety(10);
   const placed = placeCivicPlaces(project, ["city-hall", "temple"], { temple: "Templum" });
   validateSociety(placed);
   assert.equal(project.teams.length + 2, placed.teams.length, "the original project is unchanged");
@@ -27,6 +27,6 @@ test("the world builder places civic kinds on lots in the busiest neighborhood, 
 });
 
 test("civic places need residents to staff them", () => {
-  const project = amsterdamGrid(1);
+  const project = gridSociety(1);
   assert.throws(() => placeCivicPlaces(project, ["city-hall", "courthouse", "bank", "museum", "baths"]), /staff/);
 });

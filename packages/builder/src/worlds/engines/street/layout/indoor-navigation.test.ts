@@ -4,7 +4,7 @@ import { parse } from "yaml";
 import { buildingLayout } from "../../../shared/layout/building-layout.ts";
 import { buildingFloor } from "../../../shared/layout/building-floor.ts";
 import { anchorsOnly } from "../../../shared/three/city-mesh.ts";
-import { amsterdamGrid, registryWorld, blankProject } from "../../../../simulation/catalog/index.ts";
+import { gridSociety, registryWorld, blankProject } from "../../../../simulation/catalog/index.ts";
 import { buildingLocator } from "../../../shared/layout/live-anchors.ts";
 import { streetContext } from "./street-paths-context.ts";
 import { engineModule, sessionInput, frameTransition } from "../../../../simulation/live/index.ts";
@@ -135,11 +135,11 @@ test("office walkers stop on the approach while opposing traffic clears the shar
 });
 
 test("two apartment residents can swap floors through a single switchback stairwell", () => {
-  const project = amsterdamGrid(3, { layout: "metropolis" });
+  const project = gridSociety(3, { layout: "metropolis" });
   for (const person of project.people) person.trips = [];
   const trips: [string, string, string][] = [
-    ["pieter-de-vries", "home-de-vries", "home-jansen"],
-    ["wim-jansen", "home-jansen", "home-de-vries"],
+    ["nora-lin", "home-1", "home-3"],
+    ["clara-silva", "home-3", "home-1"],
   ];
   for (const [id, from, to] of trips) must(must(project.people.find(p => p.id === id)).trips).push({
     id: "visit", from, to, mode: "Walk", departure: "08:00", minutes: 15, channels: [],

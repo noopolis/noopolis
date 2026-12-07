@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamGrid, registryWorld } from "../../../simulation/catalog/index.ts";
+import { gridSociety, registryWorld } from "../../../simulation/catalog/index.ts";
 import { sceneBranch } from "@noopolis/model";
 import { cityLayout } from "../layout/city-layout.ts";
 import { streetMesh } from "../../engines/street/layout/city-blocks.ts";
@@ -24,9 +24,9 @@ const built = (city: { places: ReadonlyMap<string, CityPlace> }, id: string): Bu
 const layerOf = (model: { layers: { alpha: number }[] }, index: number): { alpha: number } => need(model.layers[index], "layer " + index);
 
 test("finding a resident on a closed floor allocates no polygons and matches the opened room", () => {
-  const city = cityLayout(amsterdamGrid(3));
+  const city = cityLayout(gridSociety(3));
   streetMesh(city);
-  for (const id of ["home-jansen", "oude-kerk"]) {
+  for (const id of ["home-3", "north-press"]) {
     const building = built(city, id);
     const landmarks = floorInWorld(building, 0, anchorsOnly), visible = floorInWorld(building, 0);
     assert.equal(landmarks.faces.length, 0);
@@ -37,13 +37,13 @@ test("finding a resident on a closed floor allocates no polygons and matches the
 });
 
 test("zoom removes the roof, preserves the far wall and traces the near wall and room partitions", () => {
-  const city = cityLayout(amsterdamGrid(3)),
+  const city = cityLayout(gridSociety(3)),
     street = streetMesh(city),
-    home = built(city, "home-jansen");
+    home = built(city, "home-3");
   const cut = cutawayBuilder(street),
     yaw = 0,
     original = need(street.owners.get(home.id), home.id),
-    neighbor = built(city, "home-bakker");
+    neighbor = built(city, "home-2");
   const open = (place: Built, floor: number, amount: number, turn: number, plan = false) =>
     need(cut(place, floor, amount, turn, plan), "cutaway of " + place.id);
   assert.equal(cut(home, 0, 0, yaw), null);

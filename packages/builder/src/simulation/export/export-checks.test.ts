@@ -8,7 +8,7 @@ import { test, type TestContext } from "vitest";
 import { promisify } from "node:util";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { parse, stringify } from "yaml";
-import { amsterdamAssembly, berlinGrid, bulletinFiles, registryWorld } from "../catalog/index.ts";
+import { amsterdamAssembly, metropolisGrid, bulletinFiles, registryWorld } from "../catalog/index.ts";
 import type { ProjectFiles, Society } from "@noopolis/model";
 import { designFiles } from "./io.ts";
 
@@ -110,7 +110,7 @@ test("An organization download works without a world or installed runtime", asyn
 });
 
 test("a downloaded city's structural checks verify its authored simulation clock", async t => {
-  const files = designFiles(berlinGrid(1)), folder = await extract(t, files);
+  const files = designFiles(metropolisGrid(1)), folder = await extract(t, files);
   assert.match((await run(folder)).stdout, /# fail 0/);
   const world = parse(text(files, "Simfile")) as { clock: { sim_per_tick: string } };
   assert.equal(world.clock.sim_per_tick, "5s");
@@ -168,7 +168,7 @@ test("exported project checks resolve data.places and data.routes sidecars and c
 });
 
 test("exported play-session.mjs ignores hostile dotfile sidecar refs like ./.env instead of reading them", async (t) => {
-  const files = designFiles(canalMetropolis(1));
+  const files = designFiles(metropolisGrid(1));
   const dir = await extract(t, files);
   const digest = sha256Hex("{}");
   const hostileSimfile = [

@@ -64,8 +64,8 @@ test("Roman Empire dropped on a Metropolis city re-dresses the same layout in Ro
   assert.ok(after.vehicles.some(([mode, model]) => mode === "drive" && model === "cart"));
 
   const finder = await openPlaceFinder(roman);
-  const altBerlin = finder.getByRole("option", { name: "Alt-Berlin & Alexanderplatz", exact: true });
-  assert.match(String(await altBerlin.getAttribute("aria-description")), /^Province/);
+  const north = finder.getByRole("option", { name: "North", exact: true });
+  assert.match(String(await north.getAttribute("aria-description")), /^Province/);
 
   const saved = await page.evaluate((key: string): Society => JSON.parse(localStorage.getItem(key) ?? "null").societies[0], STORAGE);
   assert.equal(saved.sceneRenderer, "roman-empire");

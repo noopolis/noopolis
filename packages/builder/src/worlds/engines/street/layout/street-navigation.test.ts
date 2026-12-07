@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamGrid, registryWorld } from "../../../../simulation/catalog/index.ts";
+import { gridSociety, registryWorld } from "../../../../simulation/catalog/index.ts";
 import { liveSessionFiles, installStreetClearance } from "../../../../simulation/live/index.ts";
 import { installStreetNavigation } from "./street-navigation.ts";
 import { streetContext } from "./street-paths-context.ts";
@@ -70,7 +70,7 @@ const cars = (world: NavWorld): Clearance[] => Object.values(world.routes || {})
 const buses = (world: NavWorld): Stop[] => Object.values(world.services || {}).filter(line => line.mode === "bus").flatMap(line => line.stops);
 
 test("a single block has two lane directions and closing its only passage cannot invent a side street", () => {
-  const project = amsterdamGrid(1, { layout: "metropolis" }), { world } = compile(project), city = must(streetContext(project)()).city;
+  const project = gridSociety(1, { layout: "metropolis" }), { world } = compile(project), city = must(streetContext(project)()).city;
   const { road } = city.streetPaths, graph = network(world.navigation);
   // The bus terminal's driveway is its own place, apart from the block's four streets.
   const roads = city.streetPaths.roads.filter((entry: RoadSection) => !entry.id.startsWith("terminal/"));
@@ -89,7 +89,7 @@ test("a single block has two lane directions and closing its only passage cannot
 });
 
 test("a real car and a scheduled bus can skirt a closed block and reconnect at the correct original pose", () => {
-  const project = amsterdamGrid(12, { layout: "metropolis" });
+  const project = gridSociety(12, { layout: "metropolis" });
   for (const person of project.people.slice(0, 12)) if (person.trips?.[0]) person.trips[0].mode = "Car";
   const { world } = compile(project), graph = network(world.navigation);
   const city = must(streetContext(project)()).city;
@@ -129,7 +129,7 @@ test("a real car and a scheduled bus can skirt a closed block and reconnect at t
 });
 
 test("all Amsterdam-grid car and bus bindings agree with both the original motion and the selectable physical roads", () => {
-  const project = amsterdamGrid(20, { layout: "metropolis" }), { world, bytes } = compile(project), { roads } = must(streetContext(project)()).city.streetPaths;
+  const project = gridSociety(20, { layout: "metropolis" }), { world, bytes } = compile(project), { roads } = must(streetContext(project)()).city.streetPaths;
   assert.deepEqual(new Set(world.navigation.links.map(e => e[2]).filter(id => id && !id.startsWith("walk/"))), new Set(roads.map((r: RoadSection) => r.id)));
   assert.equal(new Set(roads.map((r: RoadSection) => r.label)).size, roads.length);
   const graph = network(world.navigation), vehicles = cars(world), service = buses(world);
@@ -168,7 +168,7 @@ test("a composed Roman cart keeps its separate return lane and both signed provi
 });
 
 test("a rotated neighborhood carries each signed street, both lanes and its scaled width into the region", () => {
-  const project = amsterdamGrid(1, { layout: "metropolis" });
+  const project = gridSociety(1, { layout: "metropolis" });
   project.sceneRenderer = "city";
   const local = must(streetContext(project)()).city.streetPaths;
   const region = streetNetwork();
@@ -184,7 +184,7 @@ test("a rotated neighborhood carries each signed street, both lanes and its scal
 });
 
 test("folder import keeps explicit navigation and a changed manual car course, and binds an exact older export", () => {
-  const project = amsterdamGrid(3, { layout: "metropolis" });
+  const project = gridSociety(3, { layout: "metropolis" });
   for (const person of project.people.slice(0, 3)) if (person.trips?.[0]) person.trips[0].mode = "Car";
   const { world, session } = compile(project), getStreets = streetsOf(project);
   const authored = world.navigation;

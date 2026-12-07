@@ -7,7 +7,7 @@ import { metropolisScene, neighborhoodScene } from "../../engines/street/layout/
 import { buildingMesh } from "../three/building-mesh.ts";
 import { cutawayBuilder } from "../three/city-cutaway.ts";
 import { summitScene } from "../../engines/building/view/summit-scene.ts";
-import { amsterdamAssembly, amsterdamGrid, blankProject, registryWorld } from "../../../simulation/catalog/index.ts";
+import { amsterdamAssembly, gridSociety, blankProject, registryWorld } from "../../../simulation/catalog/index.ts";
 import { visibleSpans } from "../three/city-mesh.ts";
 import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
 import type { Point3 } from "../layout/street-turns.ts";
@@ -73,7 +73,7 @@ test("hidden figures leave the remaining vertex ranges in order", () => {
 });
 
 test("each seated robot is a separate figure in the opened floor and can be left out of picking", () => {
-  const scene = neighborhoodScene(amsterdamGrid(3)), home = must(scene.places.get("home-jansen")).building;
+  const scene = neighborhoodScene(gridSociety(3)), home = must(scene.places.get("home-3")).building;
   const cut = must(cutawayBuilder(scene.mesh)(home, 0, 1, 0));
   const seat = must(cut.inside?.seats[0]), id = seat.p.id;
   const spans = must(cut.mesh?.figures.get(id));
@@ -91,7 +91,7 @@ test("each seated robot is a separate figure in the opened floor and can be left
 });
 
 test("commuters share each modeled entrance on either side of the street", () => {
-  const project = amsterdamGrid(3);
+  const project = gridSociety(3);
   for (const model of [metropolisScene, neighborhoodScene]) {
     const city = model(project);
     const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
@@ -152,7 +152,7 @@ test("street keys resolve to seats, rooms, doors and regions of the mounted Roma
 });
 
 test("a visitor enters through the city's gate and an unmapped destination stays outside the scene", () => {
-  const project = amsterdamGrid(2);
+  const project = gridSociety(2);
   for (const build of [neighborhoodScene, metropolisScene]) {
     const city = build(project), route = createStreetRouter(city);
     const locate = streetLocator(city, project, streetNavigation(city, project).resolve);

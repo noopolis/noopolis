@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamGrid, amsterdamJordaan, registryWorld } from "../../../simulation/catalog/index.ts";
+import { gridSociety, registryWorld } from "../../../simulation/catalog/index.ts";
 import { cityLayout, floorPlan } from "./city-layout.ts";
 import { interiorMesh } from "./city-interiors.ts";
 import { anchorsOnly } from "./city-solids.ts";
@@ -43,16 +43,16 @@ test("multi-agent orgs get meeting, breakroom and specialty rooms while single-a
     ["office", "breakroom", "ops"],
   );
 
-  const city = amsterdamGrid(20);
+  const city = gridSociety(20);
   const cityGrid = cityLayout(city);
-  const zeedijkPress = must(cityGrid.places.get("zeedijk-press"));
-  const floor0Types = planOf(zeedijkPress).floors[0]?.map((r) => r.type) ?? [];
+  const press = must(cityGrid.places.get("north-press"));
+  const floor0Types = planOf(press).floors[0]?.map((r) => r.type) ?? [];
   assert.ok(floor0Types.includes("meeting"), "multi-agent org gets a meeting room");
   assert.ok(floor0Types.includes("breakroom"), "multi-agent org gets a break room");
   assert.ok(floor0Types.includes("ops"), "press org gets an ops room");
 
   const market = [...cityGrid.places.values()].find((p) => p.kind === "office" && p.use === "market");
-  assert.ok(market, "Amsterdam grid includes a market org");
+  assert.ok(market, "neutral grid includes a market org");
   const marketTypes = planOf(market).floors[0]?.map((r) => r.type) ?? [];
   assert.ok(marketTypes.includes("meeting"));
   assert.ok(marketTypes.includes("breakroom"));
@@ -81,9 +81,9 @@ test("every specialized org room type renders 3D solids and preserves anchorsOnl
   }
   assert.equal(furnishOrgRoom(citySolids(), "office", 0, 0, -3.15), false);
 
-  const slice = amsterdamJordaan({ layout: "city" });
+  const slice = gridSociety(20);
   const layout = cityLayout(slice);
-  const office = must(layout.places.get("brouwersgracht-fietsen"));
+  const office = must(layout.places.get("west-workshop"));
   const rendered = interiorMesh(office as unknown as InteriorPlace, 0);
   const anchors = interiorMesh(office as unknown as InteriorPlace, 0, false, anchorsOnly);
   assert.ok(rendered.mesh.faces.length > 100);
@@ -96,7 +96,7 @@ test("every specialized org room type renders 3D solids and preserves anchorsOnl
 });
 
 test("floorPlan keeps desk counts equal to member count even with specialized rooms", () => {
-  const people = amsterdamGrid(3).people.slice(0, 3);
+  const people = gridSociety(3).people.slice(0, 3);
   const plan = floorPlan({ kind: "office", use: "office", name: "Civic Bureau", members: people }, []);
   assert.equal(plan.desks, 3);
   assert.equal(plan.floors.length, 1);

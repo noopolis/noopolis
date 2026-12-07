@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parseProjectWorld } from "@noopolis/model";
-import { amsterdamGrid, registryWorld } from "../catalog/index.ts";
+import { gridSociety, registryWorld } from "../catalog/index.ts";
 import { liveSessionFiles } from "./live-design.ts";
 import { romanEmpireScene, metropolisScene } from "../../worlds/contract/index.ts";
 import { installStreetClearance } from "./street-clearance.ts";
@@ -28,7 +28,7 @@ function assertSampled(path: RoutedPath): asserts path is Sampled & { driveRange
 }
 
 test("the full real-city grid fits all private trips in the public browser source budget", () => {
-  const project = amsterdamGrid(20, { layout: "metropolis" });
+  const project = gridSociety(20, { layout: "metropolis" });
   // Assign 10 distinct households a car commuter so both cars and bicycles are exercised under the 1 MB budget.
   const carHomes = new Set<string>();
   for (const person of project.people) {
@@ -57,9 +57,9 @@ test("the full real-city grid fits all private trips in the public browser sourc
   assert.ok(Buffer.byteLength(source) < 1024 * 1024);
 });
 
-const home = "home-de-vries",
-  office = "zeedijk-press",
-  driver = "pieter-de-vries";
+const home = "home-1",
+  office = "north-press",
+  driver = "nora-lin";
 const angle = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const settings = (): ClearanceSettings => ({ anchors: { apartment: home, desk: office } });
 function world(people = [driver], mode = "car"): TestWorld {
@@ -85,7 +85,7 @@ function interpolate(rows: Rows, p: number): number[] {
 }
 
 test("native paths hold the real parked car during access walks and follow both directed lanes within 2.5 cm", () => {
-  const design = amsterdamGrid(1, { layout: "metropolis" }),
+  const design = gridSociety(1, { layout: "metropolis" }),
     native = world(),
     config = settings();
   const departure = native.rules["depart_" + driver]?.do[0];
@@ -138,7 +138,7 @@ test("native paths hold the real parked car during access walks and follow both 
 });
 
 test("only available starting bays get bodies, occupied destination bays can queue, and allocation is deterministic", () => {
-  const design = amsterdamGrid(1, { layout: "metropolis" }),
+  const design = gridSociety(1, { layout: "metropolis" }),
     city = metropolisScene(design),
     router = createStreetRouter(city);
   const capacity = router.parkingSpaces(home).filter((s) => s.kind !== "bicycle").length;
@@ -165,7 +165,7 @@ test("only available starting bays get bodies, occupied destination bays can que
 });
 
 test("authored bodies and clearance declarations are kept and unmapped car moves fail closed", () => {
-  const design = amsterdamGrid(1, { layout: "metropolis" }),
+  const design = gridSociety(1, { layout: "metropolis" }),
     native = world(),
     cfg = settings();
   const supplied = {
@@ -230,7 +230,7 @@ test("a Roman cart follows the composed regional road and the turnaround at the 
 });
 
 test("bicycles emit slim road clearance bodies and reserve parked slots at origin and destination", () => {
-  const design = amsterdamGrid(1, { layout: "metropolis" }),
+  const design = gridSociety(1, { layout: "metropolis" }),
     native = world([driver], "bicycle"),
     config = settings();
   assert.equal(installStreetClearance(design, native, config), true);

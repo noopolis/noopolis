@@ -49,11 +49,11 @@ const storm = { cloud: 0.9, rain: 0.9, wet: 0.9, sun: 0.1, wind: 0.8, direction:
 const fair = { cloud: 0.15, rain: 0, wet: 0, sun: 1, wind: 0.2, direction: 200 };
 
 test("a recorded city day lights the same streets and windows through dusk and a rainy night", options, async t => {
-  const [{ amsterdamGrid }, { projectFiles }, { engineModule }] = await Promise.all([
+  const [{ gridSociety }, { projectFiles }, { engineModule }] = await Promise.all([
     import("../../simulation/catalog/index.ts"), import("../../simulation/export/index.ts"), import("../../simulation/live/index.ts"),
   ]);
   const { createSession, sessionInput } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
-  const design = amsterdamGrid(1, { layout: "metropolis" });
+  const design = gridSociety(1, { layout: "metropolis" });
   design.liveWeather = { mode: "scripted", pattern: ["sun", "rain"], interval: 8 };
   const input = sessionInput(projectFiles(design)), session = createSession(input);
   const frames = Array.from({ length: input.settings.ticks }, () => session.step().frame);
@@ -272,11 +272,11 @@ test("a rainy city keeps its weather during orbit, resize, pause and return to t
 });
 
 test("the camera follows a real commute from indoors onto a bus, and can follow the bus or car separately", options, async t => {
-  const [{ openPlaceFinder }, { amsterdamGrid }, { projectFiles }, { engineModule }] = await Promise.all([
+  const [{ openPlaceFinder }, { gridSociety }, { projectFiles }, { engineModule }] = await Promise.all([
     import("../../../scripts/place-finder-driver.ts"), import("../../simulation/catalog/index.ts"), import("../../simulation/export/index.ts"), import("../../simulation/live/index.ts"),
   ]);
   const { createSession, sessionInput } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
-  const design = amsterdamGrid(3, { layout: "metropolis" });
+  const design = gridSociety(3, { layout: "metropolis" });
   const driverPerson = design.people[0], busPerson = design.people.find((p) => p.teamIds[0] === "home-bakker");
   for (const [p, mode] of [[driverPerson, "Car"], [busPerson, "Bus"]] as const) {
     for (const t of p?.trips ?? []) if (t.id === "out" || t.id === "back") { t.mode = mode; if (t.id === "out") t.departure = "07:30"; }

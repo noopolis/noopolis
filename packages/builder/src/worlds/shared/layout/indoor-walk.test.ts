@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamGrid } from "../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../simulation/catalog/index.ts";
 import { floorInWorld } from "./city-floors.ts";
 import { anchorsOnly } from "../three/city-mesh.ts";
 import { indoorEdges, pedestrianGraph } from "../../engines/street/layout/indoor-navigation.ts";
@@ -83,8 +83,8 @@ function trace(project: Society, render: typeof metropolisScene, id: string, fro
 }
 
 test("an upstairs resident walks down to the street, and another climbs two floors to get home", () => {
-  const project = amsterdamGrid(3, { layout: "metropolis" });
-  const down = trace(project, metropolisScene, "marco-bakker", "home-bakker", "cafe-t-mandje");
+  const project = gridSociety(3, { layout: "metropolis" });
+  const down = trace(project, metropolisScene, "samir-patel", "home-2", "north-clinic");
   assert.ok(down.start.seated && down.end.seated);
   assert.ok(down.poses.some(p => p.inside?.id === down.end.siteId && p.surface === "aisle"));
   assert.deepEqual(down.start.indoor(down.start, down.start)(.5).at, down.start.at);
@@ -96,23 +96,23 @@ test("an upstairs resident walks down to the street, and another climbs two floo
   assert.ok(onStairs.some(p => distance(p.at, mid) < .12), "the floor change occurs over the drawn staircase");
   assert.ok(down.poses.some(p => distance(p.at, down.start.door) < .02));
   assert.ok(down.poses.some(p => distance(p.at, down.end.door) < .02));
-  const up = trace(project, metropolisScene, "wim-jansen", "oude-kerk", "home-jansen");
+  const up = trace(project, metropolisScene, "clara-silva", "north-bakery", "home-3");
   assert.deepEqual(sequence(up.poses.filter(p => p.inside?.id === up.end.siteId).map(p => must(p.inside).floor)), [0, 1, 2]);
-  const neighborhood = trace(project, neighborhoodScene, "marco-bakker", "home-bakker", "cafe-t-mandje");
+  const neighborhood = trace(project, neighborhoodScene, "samir-patel", "home-2", "north-clinic");
   assert.ok(neighborhood.poses.some(p => p.surface === "doorway"));
 });
 
 test("visits between apartments stay inside, and a workplace's departments connect through their actual doors", () => {
-  const project = amsterdamGrid(3, { layout: "metropolis" });
-  const visit = trace(project, metropolisScene, "marco-bakker", "home-bakker", "home-jansen");
+  const project = gridSociety(3, { layout: "metropolis" });
+  const visit = trace(project, metropolisScene, "samir-patel", "home-2", "home-3");
   assert.ok(visit.poses.every(p => p.inside?.id === visit.start.siteId));
   assert.deepEqual(sequence(visit.poses.map(p => must(p.inside).floor)), [1, 2]);
-  const office = must(project.teams.find(team => team.id === "oude-kerk"));
+  const office = must(project.teams.find(team => team.id === "north-press"));
   office.sceneRenderer = "building";
   for (const id of ["reporting", "editing"]) project.teams.push({ id, name: id, parentId: office.id, groupType: "Team" } as Team);
   for (const p of project.people) if (p.teamIds.includes(office.id))
-    p.teamIds = [must(p.teamIds[0]), p.id === "fatima-bakker" ? "editing" : "reporting"];
-  const meeting = trace(project, metropolisScene, "fatima-bakker", "editing", "reporting");
+    p.teamIds = [must(p.teamIds[0]), p.id === "nora-lin" ? "editing" : "reporting"];
+  const meeting = trace(project, metropolisScene, "nora-lin", "editing", "reporting");
   assert.ok(meeting.poses.every(p => p.inside?.id === office.id && p.inside.floor === 0));
   const floor = must(meeting.floors.get(office.id + "/0"));
   assert.equal(floor.passages.length, 2);
@@ -121,14 +121,18 @@ test("visits between apartments stay inside, and a workplace's departments conne
 });
 
 test("a student entering a classroom from the street keeps clear of every other desk on the way", () => {
-  const project = amsterdamGrid(20, { layout: "metropolis" }), city = metropolisScene(project);
+  const project = gridSociety(20, { layout: "metropolis" });
+  for (const child of project.people.filter(p => p.householdRole === "child").slice(0, 8)) {
+    child.teamIds = [must(child.teamIds[0]), "north-school"];
+  }
+  const city = metropolisScene(project);
   const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
   const clearOf = ([px = 0, , pz = 0]: number[], [ax = 0, , az = 0]: number[], [bx = 0, , bz = 0]: number[]): number => {
     const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
     return Math.hypot(px - ax - t * dx, pz - az - t * dz);
   };
-  const students = project.people.filter(p => p.teamIds?.includes("prinsengracht-school"));
-  const seats = students.map(p => ({ id: p.id, spot: locate("prinsengracht-school", p.id) as unknown as Spot })).filter(s => s.spot.seated);
+  const students = project.people.filter(p => p.teamIds?.includes("north-school"));
+  const seats = students.map(p => ({ id: p.id, spot: locate("north-school", p.id) as unknown as Spot })).filter(s => s.spot.seated);
   assert.ok(seats.length >= 8, "the school seats its students");
   const tight: string[] = [];
   for (const { id, spot } of seats) {

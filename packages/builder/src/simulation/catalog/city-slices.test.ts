@@ -14,7 +14,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CanvasPane, type CanvasActions } from "../../workbench/editor/index.ts";
 import { initialView } from "../../workbench/shared/index.ts";
-import { amsterdamGrid, amsterdamJordaan, berlinGrid, berlinSpandauerVorstadt } from "./city-slices.ts";
+import { amsterdamJordaan, berlinSpandauerVorstadt } from "./city-slices.ts";
+import { gridSociety, metropolisGrid } from "./grid-sample.ts";
 import { amsterdamSociety } from "./amsterdam-society.ts";
 import { projectFromTemplate } from "./projects.ts";
 import { societyPresets } from "./presets.ts";
@@ -52,13 +53,13 @@ test("real-city slices have valid households, workplaces, trips and private room
       for (const tr of trips) assert.ok(validPlaces.has(tr.from) && validPlaces.has(tr.to), p.id + " " + tr.id);
     }
   }
-  for (const n of [1, 2, 4, 8, 20]) assert.equal(amsterdamGrid(n).teams.filter(isHousehold).length, n);
-  for (const n of [1, 2, 4, 8, 20]) assert.equal(berlinGrid(n).teams.filter(isHousehold).length, n);
-  for (const n of [0, -1, 21, NaN, 1.5]) assert.throws(() => amsterdamGrid(n), /households/);
+  for (const n of [1, 2, 4, 8, 20]) assert.equal(gridSociety(n).teams.filter(isHousehold).length, n);
+  for (const n of [1, 2, 4, 8, 20]) assert.equal(metropolisGrid(n).teams.filter(isHousehold).length, n);
+  for (const n of [0, -1, 21, NaN, 1.5]) assert.throws(() => gridSociety(n), /households/);
 });
 
 test("export keeps one native agent per resident and both group memberships", () => {
-  const s = amsterdamGrid(2), files = designFiles(s);
+  const s = gridSociety(2), files = designFiles(s);
   assert.deepEqual(JSON.parse(textFile(files, "noopolis.json")), { format: FORMAT, society: s });
   assert.equal(parse(textFile(files, "Simfile")).spawnfile, "./Spawnfile");
   assert.ok(files.Moltnet);

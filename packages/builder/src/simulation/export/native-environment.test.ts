@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { parse, stringify } from "yaml";
 import type { ProjectFiles, Society } from "@noopolis/model";
 import { nativeWorldFiles } from "@noopolis/model/folder";
-import { berlinGrid } from "../catalog/index.ts";
+import { metropolisGrid } from "../catalog/index.ts";
 import { configureDaylight, configureWeather } from "../world/index.ts";
 import { projectFiles } from "./io.ts";
 
-const city = (households?: number): Society => berlinGrid(households);
+const city = (households?: number): Society => metropolisGrid(households);
 function text(files: ProjectFiles, name: string): string {
   const value = files[name];
   assert.ok(typeof value === "string", "Expected the text file " + name);

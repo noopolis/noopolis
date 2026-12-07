@@ -106,7 +106,7 @@ test("an assembly speaker reaches the panel's meeting area past occupied rows, t
   const project: Society = amsterdamAssembly(4), speaker = find(project.people, p => must(p.trips).some(t => t.id === "hear-testimony"));
   const runtime = speaker.runtime;
   const testimony = must(typeof runtime === "object" ? runtime.options?.lines : undefined, "scripted lines");
-  assert.ok(at(testimony, 0).includes("I leave "));
+  assert.ok(at(testimony, 0).includes("Magere Brug"));
   const input = sessionInput(projectFiles(project)), sim = createSession(input), arrivals: (string | undefined)[] = [];
   for (let i = 0; i < input.settings.ticks; i++) arrivals.push(...sim.step().events
     .filter(e => i > 0 && e.actor === speaker.id && e.kind === "presence.arrived").map(e => e.payload.place));

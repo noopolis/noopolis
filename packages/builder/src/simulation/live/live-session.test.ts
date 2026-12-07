@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { parse, stringify } from "yaml";
-import { amsterdamGrid, amsterdamJordaan, blankProject, registryWorld } from "../catalog/index.ts";
+import { gridSociety, blankProject, registryWorld } from "../catalog/index.ts";
 import { projectFiles, liveChecks } from "../export/index.ts";
 import { sessionInput } from "./live-input.ts";
 import { configureWeather } from "../world/index.ts";
@@ -129,7 +129,7 @@ test("an empty world can play and export weather before it has a cast", () => {
 });
 
 test("a household shares its real members with the workplace and the authored commute keeps its duration", () => {
-  const town: Society = amsterdamGrid(1);
+  const town: Society = gridSociety(1);
   const input = sessionInput(projectFiles(town)), session = createSession(input);
   assert.equal(input.settings.world, "preview/Simfile");
   const actor = at(town.people, 0), target = actor.teamIds[1];
@@ -157,12 +157,12 @@ test("motion interpolates confirmed transit and never interpolates between loops
 });
 
 test("a school carpool, a connecting bus and a park visit follow the selected native routes", () => {
-  const town: Society = amsterdamJordaan({ districts: ["jordaan"], households: 1, layout: "city" });
-  const parent = found(town.people.find((p) => p.householdRole === "adult" && p.teamIds[1] !== "jordaan-school"));
+  const town: Society = gridSociety(1);
+  const parent = found(town.people.find((p) => p.householdRole === "adult" && p.teamIds[1] !== "north-school"));
   const child = found(town.people.find((p) => p.householdRole === "child"));
   const home = at(parent.teamIds, 0), office = at(parent.teamIds, 1), school = at(child.teamIds, 1);
   const park = "riverside-park";
-  town.outdoorPlaces = [{ id: park, name: "Riverside Park", kind: "park", district: "jordaan" }];
+  town.outdoorPlaces = [{ id: park, name: "Riverside Park", kind: "park", district: "north" }];
   const trip = (id: string, from: string, to: string, departure: string, minutes: number, mode: string, party?: string): Trip =>
     ({ id, from, to, departure, minutes, mode, channels: [], ...(party ? { party } : {}) });
   const schoolRun = trip("school", home, school, "07:30", 10, "Car", "school run");
@@ -246,12 +246,12 @@ test("a supplied Simfile controls transport and background traffic even without 
 });
 
 test("an edited school run cannot take a child home without the adult at school", () => {
-  const town: Society = amsterdamJordaan({ districts: ["jordaan"], households: 1, layout: "city" });
-  const adult = found(town.people.find((p) => p.householdRole === "adult" && p.teamIds[1] !== "jordaan-school"));
+  const town: Society = gridSociety(1);
+  const adult = found(town.people.find((p) => p.householdRole === "adult" && p.teamIds[1] !== "north-school"));
   const child = found(town.people.find((p) => p.householdRole === "child"));
   const home = at(adult.teamIds, 0), office = at(adult.teamIds, 1), school = at(child.teamIds, 1);
   const park = "detour";
-  town.outdoorPlaces = [{ id: park, name: "Detour Park", kind: "park", district: "jordaan" }];
+  town.outdoorPlaces = [{ id: park, name: "Detour Park", kind: "park", district: "north" }];
   const trip = (id: string, from: string, to: string, departure: string): Trip => ({ id, from, to, departure, mode: "Walk", minutes: 5, channels: [] });
   const pickup = { ...trip("pickup", school, home, "08:00"), mode: "Car", party: "school run" };
   for (const p of town.people) p.trips = [];
@@ -268,7 +268,7 @@ test("an edited school run cannot take a child home without the adult at school"
 
 
 test("a night-shift worker starts at home when the return journey falls after midnight", () => {
-  const town: Society = amsterdamGrid(1), worker = at(town.people, 0);
+  const town: Society = gridSociety(1), worker = at(town.people, 0);
   const home = at(worker.teamIds, 0), work = at(worker.teamIds, 1);
   town.liveSession = { startMinute: 19 * 60 + 29.75, ticks: 24 };
   worker.trips = [

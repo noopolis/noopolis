@@ -7,7 +7,7 @@ import { summitScene } from "../../engines/building/view/summit-scene.ts";
 import { sceneCamera as cityCamera } from "./scene-camera.ts";
 import { placeAt } from "../view/scene-picking.ts";
 import { summitWorld, evianReplay } from "../../../simulation/summit/index.ts";
-import { amsterdamAssembly, amsterdamGrid, projectFromTemplate, presets } from "../../../simulation/catalog/index.ts";
+import { amsterdamAssembly, gridSociety, projectFromTemplate, registryTemplate } from "../../../simulation/catalog/index.ts";
 import type { Bounds, CameraPose, Point } from "./scene-camera.ts";
 import type { PickMesh } from "../view/scene-picking.ts";
 import { must } from "./layout-test-support.ts";
@@ -15,9 +15,9 @@ import { must } from "./layout-test-support.ts";
 interface Staged { bounds: Bounds; height: number; mesh: PickMesh }
 
 test("the lower and upper runs of the stairs pick the adjoining storeys in stacked and exploded buildings",()=>{
-  // Duplicate one district panel into a 7th and 8th panel so the assembly spans three storeys.
+  // Add five extra panels so the assembly spans three storeys (capacity 6 rooms per floor).
   const assembly = amsterdamAssembly();
-  const extraPanels = assembly.teams.filter(t => t.parentId === "amsterdam-assembly").slice(0, 3);
+  const extraPanels = assembly.teams.filter(t => t.parentId === "amsterdam-assembly").slice(0, 5);
   for (const panel of extraPanels) {
     const id = panel.id + "-annex";
     assembly.teams.push({ ...panel, id, name: panel.name + " Annex" });
@@ -68,11 +68,11 @@ test("saved summit societies have real delegation rooms even after renaming", ()
     new Set(buildingLayout(replay).rooms.flatMap((r) => r.people.map((p) => p.id))),
     new Set(replay.people.map((p) => p.id)),
   );
-  assert.equal(sceneKind(amsterdamGrid(3)), "city");
+  assert.equal(sceneKind(gridSociety(3)), "city");
 });
 
 test("one building fits every member and nested department, including a shared employee", () => {
-  const s = projectFromTemplate(must(presets.find((p) => p.id === "preset-amsterdam-assembly")));
+  const s = projectFromTemplate(registryTemplate("organization/amsterdam-assembly"));
   assert.equal(sceneKind(s), "building");
   must(s.people[0]).teamIds.push(must(must(s.people.at(-1)).teamIds[0]));
   const b = buildingLayout(s);
@@ -81,5 +81,5 @@ test("one building fits every member and nested department, including a shared e
   assert.equal(roster.length, s.people.length);
   assert.equal(new Set(roster).size, s.people.length);
   assert.ok(b.floors.every((f) => f.length && f.every((r) => r.people.length <= 8)));
-  assert.equal(new Set(b.rooms.map((r) => r.groupId)).size, 5);
+  assert.equal(new Set(b.rooms.map((r) => r.groupId)).size, 8);
 });
