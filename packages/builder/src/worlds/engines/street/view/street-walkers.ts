@@ -15,7 +15,7 @@ import {
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
 } from "../layout/street-crowd-placement.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
-import { squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
+import { carriagewayBlock, squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -263,7 +263,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           stride: square.stride, step: undefined, activity: square.activity };
         pushWalker(square.x, square.y, square.z, square.heading, square.stride, group, square.id, !square.id.includes("."), square.moving, pose,
           square.groupSize, false, false, square.activity);
-      }, squareMemories);
+      }, squareMemories, carriagewayBlock(city.streetPaths?.roads ?? []));
       for (const pose of formedWalkers) {
         if (staying.has(pose.id)) continue;
         const at = pose.at;
