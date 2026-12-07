@@ -497,6 +497,16 @@
   },
   "traffic": {
     "driveSide": "left",
+    "carShare": 0.10,
+    "speedKmh": 24,
+    "walkSpeedMs": 1.4,
+    "vanCount": 54,
+    "taxiCount": 92,
+    "maxParkingPlaces": 8,
+    "maxTaxiRanks": 5,
+    "maxDepots": 2,
+    "signalCycleTicks": 16,
+    "signalOpenTicks": 8,
     "vehicles": {
       "carForm": "kei",
       "carPalette": ["#d4d8dd", "#9ea6b0", "#3a404a", "#c6ccd4", "#6d7885", "#e2e4e8", "#505a68", "#8e9aa6"],

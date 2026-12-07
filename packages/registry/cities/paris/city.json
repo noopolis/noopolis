@@ -633,6 +633,16 @@
   },
   "traffic": {
     "driveSide": "right",
+    "carShare": 0.20,
+    "speedKmh": 22,
+    "walkSpeedMs": 1.36,
+    "vanCount": 52,
+    "taxiCount": 68,
+    "maxParkingPlaces": 8,
+    "maxTaxiRanks": 4,
+    "maxDepots": 2,
+    "signalCycleTicks": 14,
+    "signalOpenTicks": 7,
     "vehicles": {
       "carForm": "hatchback",
       "carPalette": ["#474f59", "#878e96", "#313a46", "#adb4bc", "#6d5860", "#4f6270", "#c4c2bd", "#5c646d"],

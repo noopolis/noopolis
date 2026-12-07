@@ -1,18 +1,15 @@
-// Lowers road-traffic demand onto a real city Simfile: planner-driven resident drivers, split commuter
-// crowd drivers (park + walk via switch_to), morning delivery vans, and rank-based taxis.
+// Lowers road-traffic demand onto a real city Simfile: split commuter crowd drivers
+// (park + walk via switch_to), morning delivery vans, and rank-based taxis.
 import type { SimCohort } from "@noopolis/model";
 import type { CityTrafficProfile } from "./city-traffic-config.ts";
 
 export interface DemandWorld {
   actors?: Record<string, Record<string, unknown>>;
   cohorts?: Record<string, SimCohort>;
-  groups?: Record<string, { members?: string[] }>;
   places?: Record<string, Record<string, unknown>>;
   presence?: Record<string, string>;
   navigation?: {
     nodes?: number[][];
-    foot_starts?: Record<string, number>;
-    foot_places?: Record<string, Record<string, number>>;
   };
 }
 
@@ -87,11 +84,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
   world.places ??= {};
 
   // Every existing named actor without a profile inherits `walk` while keeping its own walk_speed
-  // and all declared goal time gates (`not_before`, `by`, `early`, `late`) intact.
-  const groupedMembers = new Set<string>();
-  for (const group of Object.values(world.groups ?? {})) {
-    for (const member of group.members ?? []) groupedMembers.add(member);
-  }
+  // and declared goal schedule intact.
   for (const actorId of Object.keys(world.presence ?? {}).sort()) {
     const existing = world.actors[actorId];
     if (!existing) {
@@ -101,68 +94,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
     }
   }
 
-  // 1. Select a research-calibrated share of goal-based named residents to drive by planner choice
-  //    (weighing trip length AND parking availability near the destination).
-  const parkingPoses = parkingIds
-    .map((pid) => {
-      const n = world.places?.[pid]?.at;
-      return typeof n === "number" ? nav.nodes?.[n] : undefined;
-    })
-    .filter((p): p is number[] => Array.isArray(p) && p.length >= 3);
-  const nearestParkDist = (dp: readonly number[]): number => {
-    let best = Infinity;
-    for (const pp of parkingPoses) {
-      const d = Math.hypot((dp[0] ?? 0) - (pp[0] ?? 0), (dp[2] ?? 0) - (pp[2] ?? 0));
-      if (d < best) best = d;
-    }
-    return best;
-  };
-  const goalActors = Object.entries(world.actors)
-    .filter(([, a]) => Array.isArray(a.goals) && a.goals.length > 0)
-    .sort(([a], [b]) => a.localeCompare(b));
-  if (goalActors.length > 0 && profile.carShare > 0) {
-    const candidates: { id: string; home: string; maxDist: number; parkDist: number }[] = [];
-    for (const [id, actor] of goalActors) {
-      if (groupedMembers.has(id) || (typeof actor.profile === "string" && actor.profile !== "walk")) continue;
-      const home = world.presence?.[id];
-      const homeNode = home ? world.places[home]?.at : undefined;
-      if (!home || typeof homeNode !== "number") continue;
-      const hp = nav.nodes[homeNode];
-      if (!hp) continue;
-      const primary = (actor.goals as { at?: string }[]).find((g) => g.at && g.at !== home)?.at;
-      if (!primary || /bahnhof|centraal|station|gare/u.test(primary)) continue;
-      const destNode = world.places[primary]?.at;
-      const dp = typeof destNode === "number" ? nav.nodes[destNode] : undefined;
-      if (!dp) continue;
-      const maxDist = Math.hypot(dp[0]! - hp[0]!, dp[2]! - hp[2]!);
-      const parkDist = nearestParkDist(dp);
-      if (maxDist >= profile.minDriveDistanceUnits * 0.6 && parkDist <= 220) {
-        candidates.push({ id, home, maxDist, parkDist });
-      }
-    }
-    const strict = candidates.filter((c) => c.parkDist <= 120);
-    const pool = strict.length >= 2 ? strict : candidates;
-    pool.sort((a, b) => b.maxDist - a.maxDist || a.parkDist - b.parkDist || a.id.localeCompare(b.id));
-    const driverTarget = Math.max(2, Math.min(pool.length, 4, Math.round(goalActors.length * profile.carShare)));
-    const usedHomes = new Set<string>();
-    let assigned = 0;
-    for (const cand of pool) {
-      if (assigned >= driverTarget) break;
-      if (usedHomes.has(cand.home) || !ensureHomeCurb(cand.home)) continue;
-      usedHomes.add(cand.home);
-      assigned++;
-      const actor = world.actors[cand.id]!;
-      actor.access = "driver-planner";
-      actor.policy = "driver-policy";
-      delete actor.walk_speed;
-      delete actor.speed;
-      delete actor.profile;
-      if (nav.foot_places) delete nav.foot_places[cand.id];
-      if (nav.foot_starts && cand.id in nav.foot_starts) delete nav.foot_starts[cand.id];
-    }
-  }
-
-  // 2. Split morning commuter crowd cohorts into car drivers (park + walk via switch_to),
+  // 1. Split morning commuter crowd cohorts into car drivers (park + walk via switch_to),
   //    or add a compact commuter driver cohort for cities without population presets.
   const commercial = commercialTargets(world);
   const existingCohorts = Object.entries(world.cohorts).sort(([aId, a], [bId, b]) => {

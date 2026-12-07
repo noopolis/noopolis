@@ -125,12 +125,16 @@ export function visibleSignalPoses(
   for (const sig of view.signals) {
     const [sx, sy, sz] = sig.poleAt;
     if (sx < minX || sx > maxX || sz < minZ || sz > maxZ) continue;
+    // The signal cantilever arm extends along local -Z; orient heading so it always reaches toward the lanes
+    // for both right-hand and left-hand drive sides (and opposite-curb fallback poles).
+    const toLaneLocalZ = -Math.sin(sig.heading) * (sig.at[0] - sx) + Math.cos(sig.heading) * (sig.at[2] - sz);
+    const heading = toLaneLocalZ > 0 ? sig.heading + Math.PI : sig.heading;
     out.push({
       id: `signal/${sig.id}`,
       mode: "signal",
       vehicleModel: `signal-${signalPhaseAt(sig, renderTick)}`,
       at: [sx, sy, sz],
-      heading: sig.heading,
+      heading,
       scale,
     });
   }
