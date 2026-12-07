@@ -30,8 +30,9 @@ export function tripAppliesOnDay(src: ParsedTripSource, dayIndex: number, dateIs
   if (!WEEKEND_DAYS.has(weekday)) return true;
   const id = src.trip.id.toLowerCase();
   if (id.includes("evening") || id.includes("afternoon") || id.includes("visit")) return true;
-  if ((src.toPlace.isWork || src.toPlace.isSchool) && !src.toPlace.isWeekendVenue) return false;
-  if ((src.fromPlace.isWork || src.fromPlace.isSchool) && !src.fromPlace.isWeekendVenue) return false;
+  // A station cafe does not make the weekday job a weekend shift.
+  if (src.toPlace.isWork || src.toPlace.isSchool) return false;
+  if (src.fromPlace.isWork || src.fromPlace.isSchool) return false;
   return true;
 }
 
