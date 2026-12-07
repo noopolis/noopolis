@@ -5,7 +5,7 @@ import { build } from "esbuild";
 import { test } from "vitest";
 import { driver, launchChrome } from "../../../../scripts/chrome-driver.ts";
 
-test("5,000 far-walker dots render in one instanced draw call at 60 fps with no long tasks", {
+test("5,000 pedestrian markers render in one instanced draw call at 60 fps with no long tasks", {
   skip: !driver,
   timeout: 30_000,
 }, async (t) => {
@@ -33,7 +33,7 @@ test("5,000 far-walker dots render in one instanced draw call at 60 fps with no 
           for (let i = 0; i < COUNT; i++) {
             const x = ((i % 100) - 50) * 10;
             const z = (Math.floor(i / 100) - 25) * 10;
-            writeDotInstance(data, i * DOT_INSTANCE_FLOATS, x, 0.7, z, groups[i % 4], 1, i < 63);
+            writeDotInstance(data, i * DOT_INSTANCE_FLOATS, x, 0.7, z, groups[i % 4], 1, i < 63, false, 1, false, true);
           }
 
           const view = { right: [1, 0, 0], down: [0, -0.7, 0.7], front: [0, 0.7, 0.7], scale: 0.6, ox: 640, oy: 400, w: 1280, h: 800 };

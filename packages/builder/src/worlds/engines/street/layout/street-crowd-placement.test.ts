@@ -77,6 +77,18 @@ describe("view-only crowd placement", () => {
     }
   });
 
+  it("shifts walkers toward mapped destinations without adding people", () => {
+    const index = buildCrowdWalkIndex([edge(0, 0, 30, 0), edge(300, 0, 330, 0)], [], undefined, undefined, [[10, 0, 0]]);
+    let near = 0;
+    const total = placeVisibleCrowd({
+      index, bounds: [-10, 340, -10, 10], crowd: { at: {}, travelling: 380 }, recordedMoving: 0,
+      seed: "busy-station", renderTick: 10, residentScale: 0.7,
+      emit: x => { if (x < 100) near++; },
+    });
+    assert.equal(total, 380);
+    assert.equal(near, 280);
+  });
+
   it("places guided tour herds of 10 to 30 behind a flagged guide and families with children", () => {
     const index = buildCrowdWalkIndex(
       [edge(0, 0, 120, 0)],

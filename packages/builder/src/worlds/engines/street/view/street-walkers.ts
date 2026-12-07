@@ -159,9 +159,15 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const getCrowdIndex = (needStreets: boolean): CrowdWalkIndex => {
     if (crowdIndex) return crowdIndex;
     if (!needStreets) {
-      return { polylines: [], totalLength: 0, outdoorPlaces: outdoor, groupCycle, ...(groupBands ? { groupBands } : {}) };
+      return { polylines: [], totalWeight: 0, outdoorPlaces: outdoor, groupCycle, ...(groupBands ? { groupBands } : {}) };
     }
-    crowdIndex = buildCrowdWalkIndex(city.streetPaths?.walk.edges ?? [], outdoor, groupCycle, groupBands);
+    const activity = city.mapCity
+      ? [
+        ...outdoor.map(area => [area.x, area.y, area.z]),
+        ...Array.from(city.transit?.hubs?.values() ?? [], hub => hub.at),
+      ]
+      : [];
+    crowdIndex = buildCrowdWalkIndex(city.streetPaths?.walk.edges ?? [], outdoor, groupCycle, groupBands, activity);
     return crowdIndex;
   };
 
@@ -174,7 +180,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   return {
     prepare({ camera, walkers, vehicles, crowd, recordedCohortMoving, renderTick, overlay, selectedId }) {
       const robotPx = 1.2 * scale * camera.scale;
-      const { dotAlpha, robotAlpha } = walkerLod(robotPx);
+      const namedLod = walkerLod(robotPx);
+      const crowdLod = walkerLod(robotPx, true);
       const { dotAlpha: vDotAlpha, meshAlpha: vMeshAlpha } = roadVehicleLod(2.3 * scale * camera.scale);
       const margin = Math.max(8, robotPx * 1.4);
       const dotLift = 0.55 * scale;
@@ -206,9 +213,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const screenY = perspective?.y ?? oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
         if (screenY < -margin || screenY > h + margin) return;
         drawnWalkers++;
+        const { dotAlpha, robotAlpha } = named ? namedLod : crowdLod;
         if (dotAlpha > 0) {
           ensureDotCapacity(dotCount + 1);
-          writeDotInstance(dotBuffer, dotCount * DOT_INSTANCE_FLOATS, x, y + dotLift, z, group, dotAlpha, named, id === selectedId, groupSize, guide);
+          writeDotInstance(dotBuffer, dotCount * DOT_INSTANCE_FLOATS, x, y + dotLift, z, group, dotAlpha, named, id === selectedId, groupSize, guide, true);
           dotCount++;
         }
         if (robotAlpha > 0) {
@@ -248,6 +256,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           pose.groupSize ?? 1, Boolean(pose.guide), Boolean(pose.child));
       }
 
+      const { dotAlpha } = namedLod;
       // Crossfade road vehicles (cars, vans, taxis) to far dots when zoomed out, and draw far dots for transit riders.
       if (vehicles?.length) {
         for (const vehicle of vehicles) {

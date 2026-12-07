@@ -22,6 +22,7 @@ export interface WalkPolyline {
   readonly points: Float32Array;
   readonly cumLen: Float32Array;
   readonly length: number;
+  readonly weight: number;
   readonly halfWidth: number;
   readonly minX: number;
   readonly maxX: number;
@@ -40,7 +41,7 @@ export interface CrowdPlaceArea {
 
 export interface CrowdWalkIndex {
   readonly polylines: readonly WalkPolyline[];
-  readonly totalLength: number;
+  readonly totalWeight: number;
   readonly outdoorPlaces: readonly CrowdPlaceArea[];
   readonly groupCycle: readonly GroupColorKey[];
   readonly groupBands?: readonly CrowdGroupBand[] | undefined;
@@ -90,6 +91,7 @@ export function buildCrowdWalkIndex(
   outdoorPlaces: readonly CrowdPlaceArea[],
   groupCycle: readonly GroupColorKey[] = DEFAULT_GROUP_CYCLE,
   groupBands?: readonly CrowdGroupBand[],
+  activity: readonly (readonly number[])[] = [],
 ): CrowdWalkIndex {
   const seen = new Set<string>();
   const unique: ChainEdge[] = [];
@@ -113,7 +115,15 @@ export function buildCrowdWalkIndex(
   }
 
   const polylines: WalkPolyline[] = [];
-  let totalLength = 0;
+  let totalWeight = 0;
+  // A 40-unit cell covers roughly one city block. Store the blocks around each station
+  // or square once so the placement pass can still cull whole corridors each frame.
+  const cellSize = 40;
+  const busy = new Set<string>();
+  for (const [x = 0, , z = 0] of activity) {
+    const cx = Math.floor(x / cellSize), cz = Math.floor(z / cellSize);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) busy.add(`${cx + dx}/${cz + dz}`);
+  }
 
   const pushPolyline = (pts: (readonly [number, number, number])[], halfWidth: number): void => {
     if (pts.length < 2) return;
@@ -136,8 +146,11 @@ export function buildCrowdWalkIndex(
       cumLen[i] = dist;
     }
     if (dist < 1e-4) return;
-    polylines.push({ index: polylines.length, points, cumLen, length: dist, halfWidth, minX, maxX, minZ, maxZ });
-    totalLength += dist;
+    const midX = Math.floor((minX + maxX) / (2 * cellSize)), midZ = Math.floor((minZ + maxZ) / (2 * cellSize));
+    const nearDestination = busy.has(`${midX}/${midZ}`);
+    const weight = dist * (nearDestination ? 2.8 : 1) * (activity.length && halfWidth >= 0.55 ? 1.4 : 1);
+    polylines.push({ index: polylines.length, points, cumLen, length: dist, weight, halfWidth, minX, maxX, minZ, maxZ });
+    totalWeight += weight;
   };
 
   const traceFrom = (startEdgeIdx: number, startAtA: boolean): void => {
@@ -178,7 +191,7 @@ export function buildCrowdWalkIndex(
 
   return {
     polylines,
-    totalLength,
+    totalWeight,
     outdoorPlaces,
     groupCycle: groupCycle.length ? groupCycle : DEFAULT_GROUP_CYCLE,
     ...(groupBands?.length ? { groupBands } : {}),

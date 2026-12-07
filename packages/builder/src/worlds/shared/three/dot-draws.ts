@@ -7,7 +7,7 @@ import {
 } from "three";
 import type { AxisView } from "./axis-camera.ts";
 import type { DotDraw, SceneLighting } from "./scene-frame.ts";
-import { DOT_INSTANCE_FLOATS } from "../layout/walker-markers.ts";
+import { DOT_INSTANCE_FLOATS, PEDESTRIAN_SHAPE_OFFSET } from "../layout/walker-markers.ts";
 
 const dotVertexShader = `attribute vec2 corner;
 attribute vec4 dotPosSize;
@@ -58,7 +58,17 @@ float markerDistance(vec2 p, float r, float shape){
   return max(t.x * 0.8660254 + t.y * 0.5, -t.y) - s * 0.52;
 }
 void main(){
-  float d = markerDistance(vLocalPx, vRadiusPx, vShapeRing.x);
+  float shape = vShapeRing.x;
+  float r = vRadiusPx;
+  float d;
+  if (shape >= ${PEDESTRIAN_SHAPE_OFFSET.toFixed(1)}) {
+    vec2 p = vLocalPx;
+    float head = length(p - vec2(0.0, r * 0.68)) - r * 0.41;
+    vec2 body = vec2(p.x, (p.y + r * 0.36) * 1.10);
+    d = min(head, markerDistance(body, r * 0.74, shape - ${PEDESTRIAN_SHAPE_OFFSET.toFixed(1)}));
+  } else {
+    d = markerDistance(vLocalPx, r, shape);
+  }
   float outer = 1.0 - smoothstep(0.35, 0.95, d);
   float alpha = outer * vAlpha;
   if (alpha < 0.02) discard;
