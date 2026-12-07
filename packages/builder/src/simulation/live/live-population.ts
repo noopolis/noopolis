@@ -204,10 +204,23 @@ function transitHubPoints(world: LiveWorld, session: SessionSettings, streets: L
   return out;
 }
 
-// Reuse a routed hub when a baked gateway represents the same real stop. Allocating a second
-// place snaps it to another sidewalk node and creates an artificial transfer down the through path.
+// Reuse a routed interchange when a baked gateway represents the same real stop. Allocating a
+// second place snaps it to another sidewalk node and creates an artificial walk to change lines.
 function reuseTransitGateways(baked: readonly BakedPopulationPlace[], world: LiveWorld, session: SessionSettings) {
-  const routed = Object.entries(session.transitHubs ?? {}).filter(([id]) => typeof world.places?.[id]?.at === "number");
+  const hubs = session.transitHubs ?? {};
+  const linesByHub = new Map<string, Set<string>>();
+  for (const route of Object.values(world.routes ?? {})) {
+    const ride = route.ride;
+    if (!ride?.line || ride.blocked) continue;
+    for (const id of [route.from, route.to]) {
+      if (!id || !hubs[id]) continue;
+      let lines = linesByHub.get(id);
+      if (!lines) linesByHub.set(id, lines = new Set());
+      lines.add(ride.line);
+    }
+  }
+  const interchanges = Object.entries(hubs).filter(([id]) => (linesByHub.get(id)?.size ?? 0) > 1
+    && typeof world.places?.[id]?.at === "number");
   const aliases = new Map<string, string>();
   const places = new Map<string, BakedPopulationPlace>();
   for (const place of baked) {
@@ -215,7 +228,7 @@ function reuseTransitGateways(baked: readonly BakedPopulationPlace[], world: Liv
     let id = place.id;
     if (place.kind === "depot") {
       const name = place.label.trim().toLowerCase();
-      for (const [hubId, hub] of routed) {
+      for (const [hubId, hub] of interchanges) {
         if (hub.name.trim().toLowerCase() !== name) continue;
         const distance = Math.hypot(hub.at[0] - place.at[0], hub.at[2] - place.at[2]);
         if (distance >= nearest) continue;
