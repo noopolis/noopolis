@@ -74,8 +74,8 @@ function drawOuterCorner(
       const qA: Point2 = [tip[0] + ((from[0] - tip[0]) / dA) * pull, tip[1] + ((from[1] - tip[1]) / dA) * pull];
       const qB: Point2 = [tip[0] + ((to[0] - tip[0]) / dB) * pull, tip[1] + ((to[1] - tip[1]) / dB) * pull];
       ring.push(from, qA);
-      for (let k = 1; k < 4; k++) {
-        const t = k / 4, mt = 1 - t;
+      for (let k = 1; k < 3; k++) {
+        const t = k / 3, mt = 1 - t;
         ring.push([mt * mt * qA[0] + 2 * mt * t * tip[0] + t * t * qB[0], mt * mt * qA[1] + 2 * mt * t * tip[1] + t * t * qB[1]]);
       }
       ring.push(qB, to);
@@ -145,7 +145,7 @@ function drawInnerFillet(
   const angA = Math.atan2(taz - oz, tax - ox);
   const angB = Math.atan2(tbz - oz, tbx - ox);
   const dAng = wrapAngle(angB - angA);
-  const STEPS = 6;
+  const STEPS = 4;
   const arc: Point2[] = [];
   for (let k = 0; k <= STEPS; k++) {
     const ang = angA + (dAng * k) / STEPS;
