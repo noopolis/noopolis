@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Society } from "@noopolis/model";
-import { canalMetropolis, canalWard, registryWorld } from "../../../../simulation/catalog/index.ts";
+import { canalMetropolis, canalWard } from "../../../../simulation/catalog/index.ts";
+import { romanRegionalFixture } from "./roman-regional-test-fixture.ts";
 import { romanEmpireScene } from "./roman-empire-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { createStreetRouter } from "./street-paths.ts";
@@ -166,7 +167,7 @@ test("neighborhood park paths circle the ornamental pond", () => {
 });
 
 test("old Roman towns share their translated local streets and real regional roads", () => {
-  const city = romanEmpireScene(registryWorld("society/roman-empire")),
+  const city = romanEmpireScene(romanRegionalFixture()),
     router = createStreetRouter(city);
   const home = need(city.places.get("rome-household")).building,
     work = need(city.places.get("ostia-workplace")).building;

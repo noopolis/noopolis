@@ -11,7 +11,7 @@ const types: Record<string, string> = { ".html": "text/html", ".js": "text/javas
 
 export interface StaticSite { origin: string; close(): Promise<void> }
 
-export function serveDist(): Promise<StaticSite> {
+export function serveDist(port = Number(process.env["NOOPOLIS_TEST_PORT"]) || 0): Promise<StaticSite> {
   if (!existsSync(path.join(dist, "index.html"))) throw Error("Build the builder first: pnpm build");
   const server = createServer((request, response) => {
     let file = path.join(dist, decodeURIComponent(new URL(request.url ?? "/", "http://site").pathname));
@@ -21,7 +21,7 @@ export function serveDist(): Promise<StaticSite> {
     response.writeHead(200, { "content-type": types[path.extname(file)] ?? "application/octet-stream" });
     createReadStream(file).pipe(response);
   });
-  return new Promise((done) => server.listen(0, "127.0.0.1", () => {
+  return new Promise((done) => server.listen(port, "127.0.0.1", () => {
     const address = server.address();
     const port = typeof address === "object" && address ? address.port : 0;
     done({ origin: "http://127.0.0.1:" + port + "/", close: () => new Promise((closed) => server.close(() => closed())) });

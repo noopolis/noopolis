@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { teamFields } from "@noopolis/model";
 import { buildingLayout } from "../layout/building-layout.ts";
+import { romanRegionalFixture } from "../../engines/street/layout/roman-regional-test-fixture.ts";
 import { romanEmpireScene } from "../../engines/street/layout/roman-empire-scene.ts";
 import { metropolisScene, neighborhoodScene } from "../../engines/street/layout/street-models.ts";
 import { buildingMesh } from "../three/building-mesh.ts";
 import { cutawayBuilder } from "../three/city-cutaway.ts";
 import { summitScene } from "../../engines/building/view/summit-scene.ts";
-import { blankProject, canalWard, presets, projectFromTemplate, registryWorld } from "../../../simulation/catalog/index.ts";
+import { blankProject, canalWard, presets, projectFromTemplate } from "../../../simulation/catalog/index.ts";
 import { visibleSpans } from "../three/city-mesh.ts";
 import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
 import type { Point3 } from "../layout/street-turns.ts";
@@ -111,7 +112,7 @@ test("commuters share each modeled entrance on either side of the street", () =>
 });
 
 test("street keys resolve to seats, rooms, doors and regions of the mounted Roman world", () => {
-  const project = registryWorld("society/roman-empire"), scene = romanEmpireScene(project);
+  const project = romanRegionalFixture(), scene = romanEmpireScene(project);
   const { resolve } = streetNavigation(scene, project);
   const locate = streetLocator(scene, project, resolve);
   const home = must(scene.places.get("rome-household")), work = must(scene.places.get("rome-workplace"));

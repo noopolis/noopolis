@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis, canalWard, registryWorld } from "../../../simulation/catalog/index.ts";
+import { romanRegionalFixture } from "../../engines/street/layout/roman-regional-test-fixture.ts";
+import { canalMetropolis, canalWard } from "../../../simulation/catalog/index.ts";
 import { floorInWorld } from "./city-floors.ts";
 import { anchorsOnly, materialRgb } from "../three/city-mesh.ts";
 import { detailedRobotParts } from "../three/robot-body.ts";
@@ -108,7 +109,7 @@ test("adult, shared and child berths match actual pillows, including in stacked 
 
 test("Ostia keeps its workers downstairs by day and its own beds upstairs, including a shared Roman bed", () => {
   for (const couple of [false, true]) {
-    const project = sceneBranch(registryWorld("society/roman-empire"), "ostia");
+    const project = sceneBranch(romanRegionalFixture(), "ostia");
     const owners = project.people.filter(p => p.teamIds.includes("ostia-household"));
     const [first, second] = owners;
     if (couple && first && second) {

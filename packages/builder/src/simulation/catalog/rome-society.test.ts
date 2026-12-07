@@ -1,0 +1,101 @@
+// Imperial Rome (AD 320) is a world-agnostic society: four Augustan regiones, 25 attested places, 16 households
+// (domus and insulae), 48 Romans living a realistic hourly rhythm (salutatio, morning courts, afternoon baths,
+// cena, nocturnal carts under Lex Iulia Municipalis, public fountain runs, vigiles night watch) and no coordinates.
+import { test } from "vitest";
+import assert from "node:assert/strict";
+import {
+  MAX_WORLD_UTF8_BYTES, applyBlueprint, compileProject, isHousehold, minuteOf, utf8ByteLength, validTrip, validateSociety,
+  type ProjectFiles, type Society,
+} from "@noopolis/model";
+import { liveSessionFiles } from "../live/index.ts";
+import { romeSociety } from "./rome-society.ts";
+
+const districtNames = {
+  "forum-capitoline": "Forum Romanum & Capitoline",
+  subura: "Subura & Velia",
+  "colosseum-oppian": "Colosseum & Oppian",
+  "palatine-circus": "Palatine, Circus Maximus & Tiber",
+};
+
+interface Compiled { simfile: string; warnings: string[] }
+function compiled(project: Society): Compiled {
+  const files: ProjectFiles = compileProject(project, liveSessionFiles);
+  const rawSession = Object.entries(files).find(([name]) => name.endsWith("live-session.json"))?.[1];
+  assert.ok(rawSession, "the project compiles a live session");
+  const session = JSON.parse(String(rawSession)) as { world: string; warnings: string[] };
+  const simfile = files[session.world.startsWith("preview/") ? session.world : "preview/" + session.world] ?? files[session.world];
+  assert.equal(typeof simfile, "string", "the session names its compiled Simfile");
+  return { simfile: String(simfile), warnings: session.warnings };
+}
+
+function keys(value: unknown, found = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) for (const item of value) keys(item, found);
+  else if (value && typeof value === "object")
+    for (const [key, item] of Object.entries(value)) { found.add(key); keys(item, found); }
+  return found;
+}
+
+test("Rome AD 320 declares four Augustan regiones, 25 places, 16 households, 48 Romans and no coordinates", () => {
+  const s = validateSociety(romeSociety());
+  assert.deepEqual(Object.fromEntries((s.districts ?? []).map((d) => [d.id, d.name])), districtNames);
+  const homes = s.teams.filter(isHousehold), sites = s.teams.filter((t) => t.groupType === "Organization");
+  assert.equal(homes.length, 16);
+  assert.equal(sites.length, 20);
+  assert.equal((s.outdoorPlaces ?? []).length, 5);
+  assert.equal(s.people.length, 48);
+  assert.equal(new Set(s.people.map((p) => p.name)).size, s.people.length);
+  for (const district of Object.keys(districtNames)) {
+    assert.ok(homes.filter((h) => h.parentId === district).length >= 4, district + " homes");
+    const places = [...sites.filter((t) => t.cityDistrict === district), ...(s.outdoorPlaces ?? []).filter((p) => p.district === district)];
+    assert.ok(places.length >= 4, district + " places");
+  }
+  const found = keys(s);
+  for (const key of ["position", "overviewPosition", "x", "y", "z", "bounds", "coordinates"]) assert.equal(found.has(key), false, key);
+  assert.equal(s.worldLayout, "roman-empire");
+  assert.equal(s.sceneRenderer, "roman-empire");
+  assert.equal(s.behavior, "behavior/historical-rome");
+  assert.deepEqual(s.liveWeather, { mode: "climate", preset: "rome" });
+  const districts = s.teams.filter((t) => !t.parentId);
+  assert.ok(districts.every((d) => d.localRoomServers === true && (d.networks?.[0]?.rooms?.length ?? 0) >= 8), "each regio declares Moltnet rooms");
+});
+
+test("Roman daily rhythm covers dawn salutatio, morning courts, afternoon baths, cena, fountains and nocturnal carts", () => {
+  const s = validateSociety(romeSociety());
+  const allTrips = s.people.flatMap((p) => (p.trips ?? []).map((t) => ({ person: p, trip: t })));
+  for (const { person, trip } of allTrips) assert.ok(validTrip(trip), person.id + " " + trip.id);
+
+  // Lex Iulia Municipalis: wheeled supply carts move only before dawn (< 06:00) or after late afternoon (>= 17:30).
+  const cartTrips = allTrips.filter(({ trip }) => trip.mode === "Cart");
+  assert.ok(cartTrips.length >= 4, "nocturnal supply carts run");
+  for (const { person, trip } of cartTrips) {
+    const dep = minuteOf(trip.departure);
+    assert.ok(dep < minuteOf("06:00") || dep >= minuteOf("17:30"), `${person.name} cart at ${trip.departure}`);
+  }
+  // Dawn salutatio visits to patron domus between 05:30 and 07:30.
+  assert.ok(allTrips.some(({ trip }) => trip.id === "salutatio-out" && minuteOf(trip.departure) < minuteOf("07:00")));
+  // Afternoon baths at Thermae Traiani between 12:30 and 17:30.
+  assert.ok(allTrips.some(({ trip }) => trip.id === "afternoon-baths" && trip.to === "rome-thermae" && minuteOf(trip.departure) >= minuteOf("12:30")));
+  // Daily water fetching at public lacus fountains.
+  assert.ok(allTrips.some(({ trip }) => trip.id === "fountain-water" && ["subura-lacus", "colosseum-plaza", "forum-boarium"].includes(trip.to)));
+  // Vigiles night watch patrols after dusk.
+  assert.ok(allTrips.some(({ trip }) => trip.id === "night-patrol" && minuteOf(trip.departure) >= minuteOf("19:00")));
+  // Evening cena dining visits.
+  assert.ok(allTrips.some(({ trip }) => trip.id === "cena-out" && minuteOf(trip.departure) >= minuteOf("17:00")));
+  // Period transport modes only (no modern cars, buses, trains or trams).
+  assert.deepEqual([...new Set(allTrips.map(({ trip }) => trip.mode))].sort(), ["Cart", "Horse", "Walk"]);
+});
+
+test("Rome compiles cleanly to a Simfile under 1 MB with zero warnings and relocates onto other street worlds", { timeout: 60000 }, () => {
+  const rome = validateSociety(romeSociety());
+  const { simfile, warnings } = compiled(rome);
+  assert.deepEqual(warnings, []);
+  const bytes = utf8ByteLength(simfile);
+  assert.ok(bytes > 0 && bytes <= MAX_WORLD_UTF8_BYTES, bytes + " bytes");
+
+  // Relocating Rome onto a generic street world keeps all households and people valid.
+  const onCity = structuredClone(rome);
+  applyBlueprint(onCity, onCity, "city");
+  validateSociety(onCity);
+  assert.equal(onCity.people.length, rome.people.length);
+  assert.equal(onCity.teams.length, rome.teams.length);
+});
