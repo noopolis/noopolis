@@ -5,7 +5,7 @@ import type {
   AuthoredWorld, Include, OrganizationEntry, RegistryEntry, Relation, Society, SocietyEntry, Team, TeamEntry, World,
 } from "@noopolis/model";
 import { captureTemplate } from "./templates.ts";
-import { canalWard, canalMetropolis } from "./canal-ward.ts";
+import { amsterdamJordaan, berlinSpandauerVorstadt } from "./city-slices.ts";
 import { amsterdamSociety } from "./amsterdam-society.ts";
 import { berlinSociety } from "./berlin-society.ts";
 import { florenceSociety } from "./florence-society.ts";
@@ -20,10 +20,6 @@ const registry: RegistrySource = { organizationExamples, registryEntries, regist
 
 // A generator's small inputs, as the registry entry stores them.
 type GeneratorParams = Readonly<Record<string, unknown>> | undefined;
-const households = (params: GeneratorParams): number => {
-  const count = params?.households;
-  return typeof count === "number" ? count : 50;
-};
 function forum(params: GeneratorParams): "G7" | "G20" {
   const name = params?.forum;
   if (name !== "G7" && name !== "G20") throw Error("A summit world names its forum: G7 or G20.");
@@ -32,8 +28,8 @@ function forum(params: GeneratorParams): "G7" | "G20" {
 
 // Procedural worlds: the registry stores the generator name and its inputs, the builder expands them.
 const generators: Record<string, (params: GeneratorParams) => Society> = {
-  "canal-ward": (params) => canalWard(households(params), params?.civic === true, params?.government === true),
-  "canal-metropolis": (params) => canalMetropolis(households(params), params?.civic === true),
+  "amsterdam-jordaan": () => amsterdamJordaan(),
+  "berlin-spandauer-vorstadt": (params) => berlinSpandauerVorstadt({ government: params?.government === true }),
   amsterdam: () => amsterdamSociety(),
   berlin: () => berlinSociety(),
   florence: () => florenceSociety(),

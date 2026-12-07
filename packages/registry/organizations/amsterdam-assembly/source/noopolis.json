@@ -1,0 +1,2352 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "id": "amsterdam-hearing",
+    "name": "Amsterdam Civic Assembly",
+    "description": "63 scripted Amsterdam residents rehearse a public hearing on the Magere Brug restoration.",
+    "projectType": "organization",
+    "rootGroupId": "amsterdam-assembly",
+    "teams": [
+      {
+        "id": "amsterdam-assembly",
+        "name": "Amsterdam Civic Assembly",
+        "parentId": null,
+        "color": "gold",
+        "description": "63 scripted Amsterdam residents rehearse a public hearing on the Magere Brug restoration.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "District panels give testimony in the first round and propose a change in the second.",
+        "groupType": "Organization"
+      },
+      {
+        "id": "de-wallen",
+        "name": "De Wallen",
+        "parentId": "amsterdam-assembly",
+        "color": "blue",
+        "description": "Residents speaking for De Wallen at the bridge hearing.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Team"
+      },
+      {
+        "id": "centrum",
+        "name": "Centrum & Dam",
+        "parentId": "amsterdam-assembly",
+        "color": "blue",
+        "description": "Residents speaking for Centrum & Dam at the bridge hearing.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Team"
+      },
+      {
+        "id": "negen-straatjes",
+        "name": "De Negen Straatjes",
+        "parentId": "amsterdam-assembly",
+        "color": "blue",
+        "description": "Residents speaking for De Negen Straatjes at the bridge hearing.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Team"
+      },
+      {
+        "id": "jordaan",
+        "name": "Jordaan",
+        "parentId": "amsterdam-assembly",
+        "color": "blue",
+        "description": "Residents speaking for Jordaan at the bridge hearing.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Team"
+      },
+      {
+        "id": "plantage",
+        "name": "Plantage",
+        "parentId": "amsterdam-assembly",
+        "color": "blue",
+        "description": "Residents speaking for Plantage at the bridge hearing.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Team"
+      }
+    ],
+    "people": [
+      {
+        "id": "pieter-de-vries",
+        "name": "Pieter de Vries",
+        "role": "Printer",
+        "householdRole": "adult",
+        "teamIds": [
+          "de-wallen"
+        ],
+        "tools": [],
+        "traits": [
+          "Methodical",
+          "Never drives"
+        ],
+        "story": "Pieter de Vries lives with the de Vries household at Oudezijds Voorburgwal 14 in De Wallen and works as printer at Zeedijk Print & Bookshop. A favorite pastime is cataloguing old canal maps.",
+        "goal": "This week, sort the box of photographs from the 1953 flood.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave De Vries household at 07:30 for Zeedijk Print & Bookshop. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 07:30."
+            ]
+          }
+        },
+        "trips": [
+          {
+            "id": "hear-testimony",
+            "from": "de-wallen",
+            "to": "de-wallen/common",
+            "departure": "10:00",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
+          },
+          {
+            "id": "return-from-hearing",
+            "from": "de-wallen/common",
+            "to": "de-wallen",
+            "departure": "10:40",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "anneke-de-vries",
+        "name": "Anneke de Vries",
+        "role": "Nurse",
+        "householdRole": "adult",
+        "teamIds": [
+          "de-wallen"
+        ],
+        "tools": [],
+        "traits": [
+          "Patient",
+          "Never drives"
+        ],
+        "story": "Anneke de Vries lives with the de Vries household at Oudezijds Voorburgwal 14 in De Wallen and works as nurse at Warmoesstraat Care Post. A favorite pastime is tending window-box geraniums.",
+        "goal": "This week, teach a neighbor to knit a winter scarf.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave De Vries household at 07:30 for Warmoesstraat Care Post. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 07:30."
+            ]
+          }
+        }
+      },
+      {
+        "id": "sem-de-vries",
+        "name": "Sem de Vries",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "de-wallen"
+        ],
+        "tools": [],
+        "traits": [
+          "Curious",
+          "Bike lover"
+        ],
+        "story": "Sem de Vries lives with the de Vries household at Oudezijds Voorburgwal 14 in De Wallen and goes to Prinsengracht School. A favorite pastime is reading the history plaques on canal houses.",
+        "goal": "This week, find out who built the oldest house on the street.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave De Vries household at 08:10 for Prinsengracht School. My usual trip takes 15 minutes.",
+              "Mark the cycle detour before the bridge ramps. We need it posted before 08:10."
+            ]
+          }
+        }
+      },
+      {
+        "id": "marco-bakker",
+        "name": "Marco Bakker",
+        "role": "Café owner",
+        "householdRole": "adult",
+        "teamIds": [
+          "de-wallen"
+        ],
+        "tools": [],
+        "traits": [
+          "Sociable",
+          "Never drives"
+        ],
+        "story": "Marco Bakker lives with the Bakker household at Zeedijk 22 in De Wallen and works as café owner at Café 't Mandje. A favorite pastime is organizing the street's King's Day stall.",
+        "goal": "This week, gather neighbors for a borrel by the canal.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Bakker household at 15:00 for Café 't Mandje. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 15:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "fatima-bakker",
+        "name": "Fatima Bakker",
+        "role": "Council clerk",
+        "householdRole": "adult",
+        "teamIds": [
+          "de-wallen"
+        ],
+        "tools": [],
+        "traits": [
+          "Observant",
+          "Never drives"
+        ],
+        "story": "Fatima Bakker lives with the Bakker household at Zeedijk 22 in De Wallen and works as council clerk at Stadhuis op de Dam. A favorite pastime is keeping a diary of the canal's herons.",
+        "goal": "This week, compare this week's rain with a neighbor's notes.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Bakker household at 07:30 for Stadhuis op de Dam. My usual trip takes 25 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 07:30."
+            ]
+          }
+        }
+      },
+      {
+        "id": "jesse-bakker",
+        "name": "Jesse Bakker",
+        "role": "Barista",
+        "householdRole": "adult",
+        "teamIds": [
+          "de-wallen"
+        ],
+        "tools": [],
+        "traits": [
+          "Playful",
+          "Never drives"
+        ],
+        "story": "Jesse Bakker lives with the Bakker household at Zeedijk 22 in De Wallen and works as barista at Café 't Mandje. A favorite pastime is playing table football.",
+        "goal": "This week, win the next round of the street's quiz night.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Bakker household at 15:30 for Café 't Mandje. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 15:30."
+            ]
+          }
+        }
+      },
+      {
+        "id": "yara-bakker",
+        "name": "Yara Bakker",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "de-wallen"
+        ],
+        "tools": [],
+        "traits": [
+          "Inventive",
+          "Transit commuter"
+        ],
+        "story": "Yara Bakker lives with the Bakker household at Zeedijk 22 in De Wallen and goes to Prinsengracht School. A favorite pastime is building a cargo-bike trailer.",
+        "goal": "This week, finish a lantern for the evening light walk.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Bakker household at 08:00 for Prinsengracht School. My usual trip takes 30 minutes.",
+              "Put the temporary stop on the GVB bus shelter timetable. We need it posted before 08:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "wim-jansen",
+        "name": "Wim Jansen",
+        "role": "Church volunteer",
+        "householdRole": "adult",
+        "teamIds": [
+          "de-wallen"
+        ],
+        "tools": [],
+        "traits": [
+          "Patient",
+          "Never drives"
+        ],
+        "story": "Wim Jansen lives with the Jansen household at Oudezijds Voorburgwal 57 in De Wallen and works as church volunteer at Oude Kerk. A favorite pastime is tending window-box geraniums.",
+        "goal": "This week, teach a neighbor to knit a winter scarf.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Jansen household at 09:40 for Oude Kerk. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 09:40."
+            ]
+          }
+        }
+      },
+      {
+        "id": "greet-jansen",
+        "name": "Greet Jansen",
+        "role": "Verger",
+        "householdRole": "adult",
+        "teamIds": [
+          "de-wallen"
+        ],
+        "tools": [],
+        "traits": [
+          "Observant",
+          "Never drives"
+        ],
+        "story": "Greet Jansen lives with the Jansen household at Oudezijds Voorburgwal 57 in De Wallen and works as verger at Oude Kerk. A favorite pastime is keeping a diary of the canal's herons.",
+        "goal": "This week, compare this week's rain with a neighbor's notes.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Jansen household at 09:50 for Oude Kerk. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 09:50."
+            ]
+          }
+        }
+      },
+      {
+        "id": "li-wei-chen",
+        "name": "Li Wei Chen",
+        "role": "Bookseller",
+        "householdRole": "adult",
+        "teamIds": [
+          "de-wallen"
+        ],
+        "tools": [],
+        "traits": [
+          "Curious",
+          "Never drives"
+        ],
+        "story": "Li Wei Chen lives with the Chen household at Zeedijk 81 in De Wallen and works as bookseller at Zeedijk Print & Bookshop. A favorite pastime is reading the history plaques on canal houses.",
+        "goal": "This week, find out who built the oldest house on the street.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Chen household at 07:40 for Zeedijk Print & Bookshop. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 07:40."
+            ]
+          }
+        }
+      },
+      {
+        "id": "mei-chen",
+        "name": "Mei Chen",
+        "role": "Pharmacist",
+        "householdRole": "adult",
+        "teamIds": [
+          "de-wallen"
+        ],
+        "tools": [],
+        "traits": [
+          "Practical",
+          "Transit commuter"
+        ],
+        "story": "Mei Chen lives with the Chen household at Zeedijk 81 in De Wallen and works as pharmacist at Plantage Clinic. A favorite pastime is fixing neighbors' bicycle lights.",
+        "goal": "This week, repair the bench outside the front door.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Chen household at 07:50 for Plantage Clinic. My usual trip takes 30 minutes.",
+              "Show the rerouted tram line on the stop display. We need it posted before 07:50."
+            ]
+          }
+        }
+      },
+      {
+        "id": "daniel-chen",
+        "name": "Daniel Chen",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "de-wallen"
+        ],
+        "tools": [],
+        "traits": [
+          "Playful",
+          "Bike lover"
+        ],
+        "story": "Daniel Chen lives with the Chen household at Zeedijk 81 in De Wallen and goes to Jordaan Basisschool. A favorite pastime is playing table football.",
+        "goal": "This week, win the next round of the street's quiz night.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Chen household at 08:10 for Jordaan Basisschool. My usual trip takes 15 minutes.",
+              "Mark the cycle detour before the bridge ramps. We need it posted before 08:10."
+            ]
+          }
+        }
+      },
+      {
+        "id": "joost-visser",
+        "name": "Joost Visser",
+        "role": "Tram dispatcher",
+        "householdRole": "adult",
+        "teamIds": [
+          "centrum"
+        ],
+        "tools": [],
+        "traits": [
+          "Methodical",
+          "Never drives"
+        ],
+        "story": "Joost Visser lives with the Visser household at Singel 140 in Centrum & Dam and works as tram dispatcher at GVB Centraal Dispatch. A favorite pastime is cataloguing old canal maps.",
+        "goal": "This week, sort the box of photographs from the 1953 flood.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Visser household at 06:30 for GVB Centraal Dispatch. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 06:30."
+            ]
+          }
+        },
+        "trips": [
+          {
+            "id": "hear-testimony",
+            "from": "centrum",
+            "to": "centrum/common",
+            "departure": "10:00",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
+          },
+          {
+            "id": "return-from-hearing",
+            "from": "centrum/common",
+            "to": "centrum",
+            "departure": "10:40",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "ingrid-visser",
+        "name": "Ingrid Visser",
+        "role": "Archivist",
+        "householdRole": "adult",
+        "teamIds": [
+          "centrum"
+        ],
+        "tools": [],
+        "traits": [
+          "Observant",
+          "Transit commuter"
+        ],
+        "story": "Ingrid Visser lives with the Visser household at Singel 140 in Centrum & Dam and works as archivist at Plantage Library & Archive. A favorite pastime is keeping a diary of the canal's herons.",
+        "goal": "This week, compare this week's rain with a neighbor's notes.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Visser household at 07:40 for Plantage Library & Archive. My usual trip takes 30 minutes.",
+              "Put the temporary stop on the GVB bus shelter timetable. We need it posted before 07:40."
+            ]
+          }
+        }
+      },
+      {
+        "id": "lotte-visser",
+        "name": "Lotte Visser",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "centrum"
+        ],
+        "tools": [],
+        "traits": [
+          "Sociable",
+          "Never drives"
+        ],
+        "story": "Lotte Visser lives with the Visser household at Singel 140 in Centrum & Dam and goes to Prinsengracht School. A favorite pastime is organizing the street's King's Day stall.",
+        "goal": "This week, gather neighbors for a borrel by the canal.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Visser household at 08:10 for Prinsengracht School. My usual trip takes 25 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 08:10."
+            ]
+          }
+        }
+      },
+      {
+        "id": "bram-visser",
+        "name": "Bram Visser",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "centrum"
+        ],
+        "tools": [],
+        "traits": [
+          "Inventive",
+          "Never drives"
+        ],
+        "story": "Bram Visser lives with the Visser household at Singel 140 in Centrum & Dam and goes to Prinsengracht School. A favorite pastime is building a cargo-bike trailer.",
+        "goal": "This week, finish a lantern for the evening light walk.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Visser household at 08:00 for Prinsengracht School. My usual trip takes 25 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 08:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "kwame-osei",
+        "name": "Kwame Osei",
+        "role": "Bus driver",
+        "householdRole": "adult",
+        "teamIds": [
+          "centrum"
+        ],
+        "tools": [],
+        "traits": [
+          "Practical",
+          "Never drives"
+        ],
+        "story": "Kwame Osei lives with the Osei household at Spuistraat 210 in Centrum & Dam and works as bus driver at GVB Centraal Dispatch. A favorite pastime is fixing neighbors' bicycle lights.",
+        "goal": "This week, repair the bench outside the front door.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Osei household at 06:00 for GVB Centraal Dispatch. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 06:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "abena-osei",
+        "name": "Abena Osei",
+        "role": "Market vendor",
+        "householdRole": "adult",
+        "teamIds": [
+          "centrum"
+        ],
+        "tools": [],
+        "traits": [
+          "Sociable",
+          "Never drives"
+        ],
+        "story": "Abena Osei lives with the Osei household at Spuistraat 210 in Centrum & Dam and works as market vendor at Kalverstraat Market. A favorite pastime is organizing the street's King's Day stall.",
+        "goal": "This week, gather neighbors for a borrel by the canal.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Osei household at 07:00 for Kalverstraat Market. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 07:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "kofi-osei",
+        "name": "Kofi Osei",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "centrum"
+        ],
+        "tools": [],
+        "traits": [
+          "Curious",
+          "Bike lover"
+        ],
+        "story": "Kofi Osei lives with the Osei household at Spuistraat 210 in Centrum & Dam and goes to Jordaan Basisschool. A favorite pastime is reading the history plaques on canal houses.",
+        "goal": "This week, find out who built the oldest house on the street.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Osei household at 08:00 for Jordaan Basisschool. My usual trip takes 15 minutes.",
+              "Mark the cycle detour before the bridge ramps. We need it posted before 08:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "hendrik-smit",
+        "name": "Hendrik Smit",
+        "role": "Museum guide",
+        "householdRole": "adult",
+        "teamIds": [
+          "centrum"
+        ],
+        "tools": [],
+        "traits": [
+          "Curious",
+          "Transit commuter"
+        ],
+        "story": "Hendrik Smit lives with the Smit household at Singel 302 in Centrum & Dam and works as museum guide at Artis Cultural Hall. A favorite pastime is reading the history plaques on canal houses.",
+        "goal": "This week, find out who built the oldest house on the street.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Smit household at 09:40 for Artis Cultural Hall. My usual trip takes 30 minutes.",
+              "Show the rerouted tram line on the stop display. We need it posted before 09:40."
+            ]
+          }
+        }
+      },
+      {
+        "id": "margriet-smit",
+        "name": "Margriet Smit",
+        "role": "Choir volunteer",
+        "householdRole": "adult",
+        "teamIds": [
+          "centrum"
+        ],
+        "tools": [],
+        "traits": [
+          "Sociable",
+          "Never drives"
+        ],
+        "story": "Margriet Smit lives with the Smit household at Singel 302 in Centrum & Dam and works as choir volunteer at Oude Kerk. A favorite pastime is organizing the street's King's Day stall.",
+        "goal": "This week, gather neighbors for a borrel by the canal.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Smit household at 09:50 for Oude Kerk. My usual trip takes 25 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 09:50."
+            ]
+          }
+        }
+      },
+      {
+        "id": "giulia-rossi",
+        "name": "Giulia Rossi",
+        "role": "Council clerk",
+        "householdRole": "adult",
+        "teamIds": [
+          "centrum"
+        ],
+        "tools": [],
+        "traits": [
+          "Methodical",
+          "Never drives"
+        ],
+        "story": "Giulia Rossi lives with the Rossi household at Spuistraat 58 in Centrum & Dam and works as council clerk at Stadhuis op de Dam. A favorite pastime is cataloguing old canal maps.",
+        "goal": "This week, sort the box of photographs from the 1953 flood.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Rossi household at 07:40 for Stadhuis op de Dam. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 07:40."
+            ]
+          }
+        }
+      },
+      {
+        "id": "luca-rossi",
+        "name": "Luca Rossi",
+        "role": "Musician",
+        "householdRole": "adult",
+        "teamIds": [
+          "centrum"
+        ],
+        "tools": [],
+        "traits": [
+          "Inventive",
+          "Bike lover"
+        ],
+        "story": "Luca Rossi lives with the Rossi household at Spuistraat 58 in Centrum & Dam and works as musician at Keizersgracht Filmhuis. A favorite pastime is building a cargo-bike trailer.",
+        "goal": "This week, finish a lantern for the evening light walk.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Rossi household at 13:00 for Keizersgracht Filmhuis. My usual trip takes 15 minutes.",
+              "Mark the cycle detour before the bridge ramps. We need it posted before 13:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "sofia-rossi",
+        "name": "Sofia Rossi",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "centrum"
+        ],
+        "tools": [],
+        "traits": [
+          "Playful",
+          "Never drives"
+        ],
+        "story": "Sofia Rossi lives with the Rossi household at Spuistraat 58 in Centrum & Dam and goes to Prinsengracht School. A favorite pastime is playing table football.",
+        "goal": "This week, win the next round of the street's quiz night.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Rossi household at 08:10 for Prinsengracht School. My usual trip takes 25 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 08:10."
+            ]
+          }
+        }
+      },
+      {
+        "id": "elena-rossi",
+        "name": "Elena Rossi",
+        "role": "Market volunteer",
+        "householdRole": "adult",
+        "teamIds": [
+          "centrum"
+        ],
+        "tools": [],
+        "traits": [
+          "Practical",
+          "Never drives"
+        ],
+        "story": "Elena Rossi lives with the Rossi household at Spuistraat 58 in Centrum & Dam and works as market volunteer at Kalverstraat Market. A favorite pastime is fixing neighbors' bicycle lights.",
+        "goal": "This week, repair the bench outside the front door.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Rossi household at 09:30 for Kalverstraat Market. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 09:30."
+            ]
+          }
+        }
+      },
+      {
+        "id": "maarten-van-dijk",
+        "name": "Maarten van Dijk",
+        "role": "Bank clerk",
+        "householdRole": "adult",
+        "teamIds": [
+          "negen-straatjes"
+        ],
+        "tools": [],
+        "traits": [
+          "Methodical",
+          "Never drives"
+        ],
+        "story": "Maarten van Dijk lives with the van Dijk household at Herengracht 168 in De Negen Straatjes and works as bank clerk at Herengracht Guild Bank. A favorite pastime is cataloguing old canal maps.",
+        "goal": "This week, sort the box of photographs from the 1953 flood.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Van Dijk household at 07:40 for Herengracht Guild Bank. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 07:40."
+            ]
+          }
+        },
+        "trips": [
+          {
+            "id": "hear-testimony",
+            "from": "negen-straatjes",
+            "to": "negen-straatjes/common",
+            "departure": "10:00",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
+          },
+          {
+            "id": "return-from-hearing",
+            "from": "negen-straatjes/common",
+            "to": "negen-straatjes",
+            "departure": "10:40",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "sanne-van-dijk",
+        "name": "Sanne van Dijk",
+        "role": "Teacher",
+        "householdRole": "adult",
+        "teamIds": [
+          "negen-straatjes"
+        ],
+        "tools": [],
+        "traits": [
+          "Patient",
+          "Never drives"
+        ],
+        "story": "Sanne van Dijk lives with the van Dijk household at Herengracht 168 in De Negen Straatjes and works as teacher at Prinsengracht School. A favorite pastime is tending window-box geraniums.",
+        "goal": "This week, teach a neighbor to knit a winter scarf.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Van Dijk household at 07:45 for Prinsengracht School. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 07:45."
+            ]
+          }
+        }
+      },
+      {
+        "id": "femke-van-dijk",
+        "name": "Femke van Dijk",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "negen-straatjes"
+        ],
+        "tools": [],
+        "traits": [
+          "Observant",
+          "Never drives"
+        ],
+        "story": "Femke van Dijk lives with the van Dijk household at Herengracht 168 in De Negen Straatjes and goes to Prinsengracht School. A favorite pastime is keeping a diary of the canal's herons.",
+        "goal": "This week, compare this week's rain with a neighbor's notes.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Van Dijk household at 08:00 for Prinsengracht School. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 08:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "thijs-van-dijk",
+        "name": "Thijs van Dijk",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "negen-straatjes"
+        ],
+        "tools": [],
+        "traits": [
+          "Playful",
+          "Never drives"
+        ],
+        "story": "Thijs van Dijk lives with the van Dijk household at Herengracht 168 in De Negen Straatjes and goes to Prinsengracht School. A favorite pastime is playing table football.",
+        "goal": "This week, win the next round of the street's quiz night.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Van Dijk household at 08:05 for Prinsengracht School. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 08:05."
+            ]
+          }
+        }
+      },
+      {
+        "id": "ruud-mulder",
+        "name": "Ruud Mulder",
+        "role": "Projectionist",
+        "householdRole": "adult",
+        "teamIds": [
+          "negen-straatjes"
+        ],
+        "tools": [],
+        "traits": [
+          "Observant",
+          "Never drives"
+        ],
+        "story": "Ruud Mulder lives with the Mulder household at Keizersgracht 324 in De Negen Straatjes and works as projectionist at Keizersgracht Filmhuis. A favorite pastime is keeping a diary of the canal's herons.",
+        "goal": "This week, compare this week's rain with a neighbor's notes.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Mulder household at 12:00 for Keizersgracht Filmhuis. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 12:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "esther-mulder",
+        "name": "Esther Mulder",
+        "role": "Teller",
+        "householdRole": "adult",
+        "teamIds": [
+          "negen-straatjes"
+        ],
+        "tools": [],
+        "traits": [
+          "Practical",
+          "Never drives"
+        ],
+        "story": "Esther Mulder lives with the Mulder household at Keizersgracht 324 in De Negen Straatjes and works as teller at Herengracht Guild Bank. A favorite pastime is fixing neighbors' bicycle lights.",
+        "goal": "This week, repair the bench outside the front door.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Mulder household at 07:50 for Herengracht Guild Bank. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 07:50."
+            ]
+          }
+        }
+      },
+      {
+        "id": "noor-mulder",
+        "name": "Noor Mulder",
+        "role": "University student",
+        "householdRole": "adult",
+        "teamIds": [
+          "negen-straatjes"
+        ],
+        "tools": [],
+        "traits": [
+          "Curious",
+          "Bike lover"
+        ],
+        "story": "Noor Mulder lives with the Mulder household at Keizersgracht 324 in De Negen Straatjes and studies at Plantage Library & Archive. A favorite pastime is reading the history plaques on canal houses.",
+        "goal": "This week, find out who built the oldest house on the street.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Mulder household at 09:00 for Plantage Library & Archive. My usual trip takes 15 minutes.",
+              "Mark the cycle detour before the bridge ramps. We need it posted before 09:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "emre-kaya",
+        "name": "Emre Kaya",
+        "role": "Baker",
+        "householdRole": "adult",
+        "teamIds": [
+          "negen-straatjes"
+        ],
+        "tools": [],
+        "traits": [
+          "Practical",
+          "Never drives"
+        ],
+        "story": "Emre Kaya lives with the Kaya household at Prinsengracht 412 in De Negen Straatjes and works as baker at Reestraat Bakery & Café. A favorite pastime is fixing neighbors' bicycle lights.",
+        "goal": "This week, repair the bench outside the front door.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Kaya household at 05:00 for Reestraat Bakery & Café. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 05:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "selin-kaya",
+        "name": "Selin Kaya",
+        "role": "Nurse",
+        "householdRole": "adult",
+        "teamIds": [
+          "negen-straatjes"
+        ],
+        "tools": [],
+        "traits": [
+          "Patient",
+          "Bike lover"
+        ],
+        "story": "Selin Kaya lives with the Kaya household at Prinsengracht 412 in De Negen Straatjes and works as nurse at Plantage Clinic. A favorite pastime is tending window-box geraniums.",
+        "goal": "This week, teach a neighbor to knit a winter scarf.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Kaya household at 07:40 for Plantage Clinic. My usual trip takes 15 minutes.",
+              "Mark the cycle detour before the bridge ramps. We need it posted before 07:40."
+            ]
+          }
+        }
+      },
+      {
+        "id": "deniz-kaya",
+        "name": "Deniz Kaya",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "negen-straatjes"
+        ],
+        "tools": [],
+        "traits": [
+          "Sociable",
+          "Never drives"
+        ],
+        "story": "Deniz Kaya lives with the Kaya household at Prinsengracht 412 in De Negen Straatjes and goes to Prinsengracht School. A favorite pastime is organizing the street's King's Day stall.",
+        "goal": "This week, gather neighbors for a borrel by the canal.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Kaya household at 08:05 for Prinsengracht School. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 08:05."
+            ]
+          }
+        }
+      },
+      {
+        "id": "johanna-de-graaf",
+        "name": "Johanna de Graaf",
+        "role": "Library volunteer",
+        "householdRole": "adult",
+        "teamIds": [
+          "negen-straatjes"
+        ],
+        "tools": [],
+        "traits": [
+          "Methodical",
+          "Transit commuter"
+        ],
+        "story": "Johanna de Graaf lives with the de Graaf household at Keizersgracht 572 in De Negen Straatjes and works as library volunteer at Plantage Library & Archive. A favorite pastime is cataloguing old canal maps.",
+        "goal": "This week, sort the box of photographs from the 1953 flood.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave De Graaf household at 09:50 for Plantage Library & Archive. My usual trip takes 30 minutes.",
+              "Put the temporary stop on the GVB bus shelter timetable. We need it posted before 09:50."
+            ]
+          }
+        }
+      },
+      {
+        "id": "cornelis-de-graaf",
+        "name": "Cornelis de Graaf",
+        "role": "Filmhuis volunteer",
+        "householdRole": "adult",
+        "teamIds": [
+          "negen-straatjes"
+        ],
+        "tools": [],
+        "traits": [
+          "Sociable",
+          "Never drives"
+        ],
+        "story": "Cornelis de Graaf lives with the de Graaf household at Keizersgracht 572 in De Negen Straatjes and works as filmhuis volunteer at Keizersgracht Filmhuis. A favorite pastime is organizing the street's King's Day stall.",
+        "goal": "This week, gather neighbors for a borrel by the canal.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave De Graaf household at 13:00 for Keizersgracht Filmhuis. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 13:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "daan-hoekstra",
+        "name": "Daan Hoekstra",
+        "role": "Bike mechanic",
+        "householdRole": "adult",
+        "teamIds": [
+          "jordaan"
+        ],
+        "tools": [],
+        "traits": [
+          "Inventive",
+          "Never drives"
+        ],
+        "story": "Daan Hoekstra lives with the Hoekstra household at Brouwersgracht 66 in Jordaan and works as bike mechanic at Brouwersgracht Fietsenmaker. A favorite pastime is building a cargo-bike trailer.",
+        "goal": "This week, finish a lantern for the evening light walk.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Hoekstra household at 07:40 for Brouwersgracht Fietsenmaker. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 07:40."
+            ]
+          }
+        },
+        "trips": [
+          {
+            "id": "hear-testimony",
+            "from": "jordaan",
+            "to": "jordaan/common",
+            "departure": "10:00",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
+          },
+          {
+            "id": "return-from-hearing",
+            "from": "jordaan/common",
+            "to": "jordaan",
+            "departure": "10:40",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "lieke-hoekstra",
+        "name": "Lieke Hoekstra",
+        "role": "Teacher",
+        "householdRole": "adult",
+        "teamIds": [
+          "jordaan"
+        ],
+        "tools": [],
+        "traits": [
+          "Patient",
+          "Never drives"
+        ],
+        "story": "Lieke Hoekstra lives with the Hoekstra household at Brouwersgracht 66 in Jordaan and works as teacher at Jordaan Basisschool. A favorite pastime is tending window-box geraniums.",
+        "goal": "This week, teach a neighbor to knit a winter scarf.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Hoekstra household at 07:45 for Jordaan Basisschool. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 07:45."
+            ]
+          }
+        }
+      },
+      {
+        "id": "jip-hoekstra",
+        "name": "Jip Hoekstra",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "jordaan"
+        ],
+        "tools": [],
+        "traits": [
+          "Curious",
+          "Never drives"
+        ],
+        "story": "Jip Hoekstra lives with the Hoekstra household at Brouwersgracht 66 in Jordaan and goes to Jordaan Basisschool. A favorite pastime is reading the history plaques on canal houses.",
+        "goal": "This week, find out who built the oldest house on the street.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Hoekstra household at 08:00 for Jordaan Basisschool. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 08:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "kees-hoekstra",
+        "name": "Kees Hoekstra",
+        "role": "Cooperative volunteer",
+        "householdRole": "adult",
+        "teamIds": [
+          "jordaan"
+        ],
+        "tools": [],
+        "traits": [
+          "Sociable",
+          "Never drives"
+        ],
+        "story": "Kees Hoekstra lives with the Hoekstra household at Brouwersgracht 66 in Jordaan and works as cooperative volunteer at Noordermarkt Cooperative. A favorite pastime is organizing the street's King's Day stall.",
+        "goal": "This week, gather neighbors for a borrel by the canal.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Hoekstra household at 09:40 for Noordermarkt Cooperative. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 09:40."
+            ]
+          }
+        }
+      },
+      {
+        "id": "bas-van-leeuwen",
+        "name": "Bas van Leeuwen",
+        "role": "Market vendor",
+        "householdRole": "adult",
+        "teamIds": [
+          "jordaan"
+        ],
+        "tools": [],
+        "traits": [
+          "Sociable",
+          "Never drives"
+        ],
+        "story": "Bas van Leeuwen lives with the van Leeuwen household at Egelantiersgracht 31 in Jordaan and works as market vendor at Noordermarkt Cooperative. A favorite pastime is organizing the street's King's Day stall.",
+        "goal": "This week, gather neighbors for a borrel by the canal.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Van Leeuwen household at 07:00 for Noordermarkt Cooperative. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 07:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "marloes-van-leeuwen",
+        "name": "Marloes van Leeuwen",
+        "role": "Printer",
+        "householdRole": "adult",
+        "teamIds": [
+          "jordaan"
+        ],
+        "tools": [],
+        "traits": [
+          "Methodical",
+          "Bike lover"
+        ],
+        "story": "Marloes van Leeuwen lives with the van Leeuwen household at Egelantiersgracht 31 in Jordaan and works as printer at Zeedijk Print & Bookshop. A favorite pastime is cataloguing old canal maps.",
+        "goal": "This week, sort the box of photographs from the 1953 flood.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Van Leeuwen household at 07:50 for Zeedijk Print & Bookshop. My usual trip takes 15 minutes.",
+              "Mark the cycle detour before the bridge ramps. We need it posted before 07:50."
+            ]
+          }
+        }
+      },
+      {
+        "id": "tess-van-leeuwen",
+        "name": "Tess van Leeuwen",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "jordaan"
+        ],
+        "tools": [],
+        "traits": [
+          "Inventive",
+          "Never drives"
+        ],
+        "story": "Tess van Leeuwen lives with the van Leeuwen household at Egelantiersgracht 31 in Jordaan and goes to Jordaan Basisschool. A favorite pastime is building a cargo-bike trailer.",
+        "goal": "This week, finish a lantern for the evening light walk.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Van Leeuwen household at 08:05 for Jordaan Basisschool. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 08:05."
+            ]
+          }
+        }
+      },
+      {
+        "id": "ruben-van-leeuwen",
+        "name": "Ruben van Leeuwen",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "jordaan"
+        ],
+        "tools": [],
+        "traits": [
+          "Playful",
+          "Never drives"
+        ],
+        "story": "Ruben van Leeuwen lives with the van Leeuwen household at Egelantiersgracht 31 in Jordaan and goes to Jordaan Basisschool. A favorite pastime is playing table football.",
+        "goal": "This week, win the next round of the street's quiz night.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Van Leeuwen household at 08:10 for Jordaan Basisschool. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 08:10."
+            ]
+          }
+        }
+      },
+      {
+        "id": "rafael-santos",
+        "name": "Rafael Santos",
+        "role": "Bike mechanic",
+        "householdRole": "adult",
+        "teamIds": [
+          "jordaan"
+        ],
+        "tools": [],
+        "traits": [
+          "Practical",
+          "Never drives"
+        ],
+        "story": "Rafael Santos lives with the Santos household at Bloemstraat 45 in Jordaan and works as bike mechanic at Brouwersgracht Fietsenmaker. A favorite pastime is fixing neighbors' bicycle lights.",
+        "goal": "This week, repair the bench outside the front door.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Santos household at 07:40 for Brouwersgracht Fietsenmaker. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 07:40."
+            ]
+          }
+        }
+      },
+      {
+        "id": "ana-santos",
+        "name": "Ana Santos",
+        "role": "Pastry cook",
+        "householdRole": "adult",
+        "teamIds": [
+          "jordaan"
+        ],
+        "tools": [],
+        "traits": [
+          "Inventive",
+          "Bike lover"
+        ],
+        "story": "Ana Santos lives with the Santos household at Bloemstraat 45 in Jordaan and works as pastry cook at Reestraat Bakery & Café. A favorite pastime is building a cargo-bike trailer.",
+        "goal": "This week, finish a lantern for the evening light walk.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Santos household at 06:00 for Reestraat Bakery & Café. My usual trip takes 15 minutes.",
+              "Mark the cycle detour before the bridge ramps. We need it posted before 06:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "mateus-santos",
+        "name": "Mateus Santos",
+        "role": "University student",
+        "householdRole": "adult",
+        "teamIds": [
+          "jordaan"
+        ],
+        "tools": [],
+        "traits": [
+          "Curious",
+          "Transit commuter"
+        ],
+        "story": "Mateus Santos lives with the Santos household at Bloemstraat 45 in Jordaan and studies at Plantage Library & Archive. A favorite pastime is reading the history plaques on canal houses.",
+        "goal": "This week, find out who built the oldest house on the street.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Santos household at 09:00 for Plantage Library & Archive. My usual trip takes 30 minutes.",
+              "Put the temporary stop on the GVB bus shelter timetable. We need it posted before 09:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "aaltje-brouwer",
+        "name": "Aaltje Brouwer",
+        "role": "Cooperative volunteer",
+        "householdRole": "adult",
+        "teamIds": [
+          "jordaan"
+        ],
+        "tools": [],
+        "traits": [
+          "Observant",
+          "Never drives"
+        ],
+        "story": "Aaltje Brouwer lives with the Brouwer household at Bloemstraat 112 in Jordaan and works as cooperative volunteer at Noordermarkt Cooperative. A favorite pastime is keeping a diary of the canal's herons.",
+        "goal": "This week, compare this week's rain with a neighbor's notes.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Brouwer household at 09:30 for Noordermarkt Cooperative. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 09:30."
+            ]
+          }
+        }
+      },
+      {
+        "id": "gerrit-brouwer",
+        "name": "Gerrit Brouwer",
+        "role": "Frame builder",
+        "householdRole": "adult",
+        "teamIds": [
+          "jordaan"
+        ],
+        "tools": [],
+        "traits": [
+          "Methodical",
+          "Never drives"
+        ],
+        "story": "Gerrit Brouwer lives with the Brouwer household at Bloemstraat 112 in Jordaan and works as frame builder at Brouwersgracht Fietsenmaker. A favorite pastime is cataloguing old canal maps.",
+        "goal": "This week, sort the box of photographs from the 1953 flood.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Brouwer household at 09:40 for Brouwersgracht Fietsenmaker. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 09:40."
+            ]
+          }
+        }
+      },
+      {
+        "id": "david-cohen",
+        "name": "David Cohen",
+        "role": "Archivist",
+        "householdRole": "adult",
+        "teamIds": [
+          "plantage"
+        ],
+        "tools": [],
+        "traits": [
+          "Methodical",
+          "Never drives"
+        ],
+        "story": "David Cohen lives with the Cohen household at Plantage Middenlaan 24 in Plantage and works as archivist at Plantage Library & Archive. A favorite pastime is cataloguing old canal maps.",
+        "goal": "This week, sort the box of photographs from the 1953 flood.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Cohen household at 07:50 for Plantage Library & Archive. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 07:50."
+            ]
+          }
+        },
+        "trips": [
+          {
+            "id": "hear-testimony",
+            "from": "plantage",
+            "to": "plantage/common",
+            "departure": "10:00",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
+          },
+          {
+            "id": "return-from-hearing",
+            "from": "plantage/common",
+            "to": "plantage",
+            "departure": "10:40",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "miriam-cohen",
+        "name": "Miriam Cohen",
+        "role": "Doctor",
+        "householdRole": "adult",
+        "teamIds": [
+          "plantage"
+        ],
+        "tools": [],
+        "traits": [
+          "Patient",
+          "Never drives"
+        ],
+        "story": "Miriam Cohen lives with the Cohen household at Plantage Middenlaan 24 in Plantage and works as doctor at Plantage Clinic. A favorite pastime is tending window-box geraniums.",
+        "goal": "This week, teach a neighbor to knit a winter scarf.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Cohen household at 08:00 for Plantage Clinic. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 08:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "eli-cohen",
+        "name": "Eli Cohen",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "plantage"
+        ],
+        "tools": [],
+        "traits": [
+          "Curious",
+          "Transit commuter"
+        ],
+        "story": "Eli Cohen lives with the Cohen household at Plantage Middenlaan 24 in Plantage and goes to Prinsengracht School. A favorite pastime is reading the history plaques on canal houses.",
+        "goal": "This week, find out who built the oldest house on the street.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Cohen household at 08:05 for Prinsengracht School. My usual trip takes 30 minutes.",
+              "Put the temporary stop on the GVB bus shelter timetable. We need it posted before 08:05."
+            ]
+          }
+        }
+      },
+      {
+        "id": "lucia-suarez",
+        "name": "Lucía Suárez",
+        "role": "Curator",
+        "householdRole": "adult",
+        "teamIds": [
+          "plantage"
+        ],
+        "tools": [],
+        "traits": [
+          "Observant",
+          "Never drives"
+        ],
+        "story": "Lucía Suárez lives with the Suárez household at Entrepotdok 52 in Plantage and works as curator at Artis Cultural Hall. A favorite pastime is keeping a diary of the canal's herons.",
+        "goal": "This week, compare this week's rain with a neighbor's notes.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Suárez household at 09:00 for Artis Cultural Hall. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 09:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "tomas-suarez",
+        "name": "Tomás Suárez",
+        "role": "Tram driver",
+        "householdRole": "adult",
+        "teamIds": [
+          "plantage"
+        ],
+        "tools": [],
+        "traits": [
+          "Practical",
+          "Transit commuter"
+        ],
+        "story": "Tomás Suárez lives with the Suárez household at Entrepotdok 52 in Plantage and works as tram driver at GVB Centraal Dispatch. A favorite pastime is fixing neighbors' bicycle lights.",
+        "goal": "This week, repair the bench outside the front door.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Suárez household at 06:30 for GVB Centraal Dispatch. My usual trip takes 30 minutes.",
+              "Show the rerouted tram line on the stop display. We need it posted before 06:30."
+            ]
+          }
+        }
+      },
+      {
+        "id": "ines-suarez",
+        "name": "Inés Suárez",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "plantage"
+        ],
+        "tools": [],
+        "traits": [
+          "Sociable",
+          "Transit commuter"
+        ],
+        "story": "Inés Suárez lives with the Suárez household at Entrepotdok 52 in Plantage and goes to Jordaan Basisschool. A favorite pastime is organizing the street's King's Day stall.",
+        "goal": "This week, gather neighbors for a borrel by the canal.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Suárez household at 08:05 for Jordaan Basisschool. My usual trip takes 30 minutes.",
+              "Put the temporary stop on the GVB bus shelter timetable. We need it posted before 08:05."
+            ]
+          }
+        }
+      },
+      {
+        "id": "koen-dekker",
+        "name": "Koen Dekker",
+        "role": "Exhibit technician",
+        "householdRole": "adult",
+        "teamIds": [
+          "plantage"
+        ],
+        "tools": [],
+        "traits": [
+          "Inventive",
+          "Never drives"
+        ],
+        "story": "Koen Dekker lives with the Dekker household at Entrepotdok 88 in Plantage and works as exhibit technician at Artis Cultural Hall. A favorite pastime is building a cargo-bike trailer.",
+        "goal": "This week, finish a lantern for the evening light walk.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Dekker household at 07:30 for Artis Cultural Hall. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 07:30."
+            ]
+          }
+        }
+      },
+      {
+        "id": "roos-dekker",
+        "name": "Roos Dekker",
+        "role": "Doctor",
+        "householdRole": "adult",
+        "teamIds": [
+          "plantage"
+        ],
+        "tools": [],
+        "traits": [
+          "Patient",
+          "Bike lover"
+        ],
+        "story": "Roos Dekker lives with the Dekker household at Entrepotdok 88 in Plantage and works as doctor at Warmoesstraat Care Post. A favorite pastime is tending window-box geraniums.",
+        "goal": "This week, teach a neighbor to knit a winter scarf.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Dekker household at 07:40 for Warmoesstraat Care Post. My usual trip takes 15 minutes.",
+              "Mark the cycle detour before the bridge ramps. We need it posted before 07:40."
+            ]
+          }
+        }
+      },
+      {
+        "id": "fenna-dekker",
+        "name": "Fenna Dekker",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "plantage"
+        ],
+        "tools": [],
+        "traits": [
+          "Observant",
+          "Transit commuter"
+        ],
+        "story": "Fenna Dekker lives with the Dekker household at Entrepotdok 88 in Plantage and goes to Jordaan Basisschool. A favorite pastime is keeping a diary of the canal's herons.",
+        "goal": "This week, compare this week's rain with a neighbor's notes.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Dekker household at 08:05 for Jordaan Basisschool. My usual trip takes 30 minutes.",
+              "Put the temporary stop on the GVB bus shelter timetable. We need it posted before 08:05."
+            ]
+          }
+        }
+      },
+      {
+        "id": "haruto-nakamura",
+        "name": "Haruto Nakamura",
+        "role": "Loan officer",
+        "householdRole": "adult",
+        "teamIds": [
+          "plantage"
+        ],
+        "tools": [],
+        "traits": [
+          "Methodical",
+          "Transit commuter"
+        ],
+        "story": "Haruto Nakamura lives with the Nakamura household at Plantage Middenlaan 61 in Plantage and works as loan officer at Herengracht Guild Bank. A favorite pastime is cataloguing old canal maps.",
+        "goal": "This week, sort the box of photographs from the 1953 flood.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Nakamura household at 08:00 for Herengracht Guild Bank. My usual trip takes 30 minutes.",
+              "Show the rerouted tram line on the stop display. We need it posted before 08:00."
+            ]
+          }
+        }
+      },
+      {
+        "id": "yuki-nakamura",
+        "name": "Yuki Nakamura",
+        "role": "Librarian",
+        "householdRole": "adult",
+        "teamIds": [
+          "plantage"
+        ],
+        "tools": [],
+        "traits": [
+          "Curious",
+          "Never drives"
+        ],
+        "story": "Yuki Nakamura lives with the Nakamura household at Plantage Middenlaan 61 in Plantage and works as librarian at Plantage Library & Archive. A favorite pastime is reading the history plaques on canal houses.",
+        "goal": "This week, find out who built the oldest house on the street.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Nakamura household at 07:30 for Plantage Library & Archive. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 07:30."
+            ]
+          }
+        }
+      },
+      {
+        "id": "ren-nakamura",
+        "name": "Ren Nakamura",
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "plantage"
+        ],
+        "tools": [],
+        "traits": [
+          "Playful",
+          "Transit commuter"
+        ],
+        "story": "Ren Nakamura lives with the Nakamura household at Plantage Middenlaan 61 in Plantage and goes to Prinsengracht School. A favorite pastime is playing table football.",
+        "goal": "This week, win the next round of the street's quiz night.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Nakamura household at 08:05 for Prinsengracht School. My usual trip takes 30 minutes.",
+              "Put the temporary stop on the GVB bus shelter timetable. We need it posted before 08:05."
+            ]
+          }
+        }
+      },
+      {
+        "id": "aiko-nakamura",
+        "name": "Aiko Nakamura",
+        "role": "Gallery volunteer",
+        "householdRole": "adult",
+        "teamIds": [
+          "plantage"
+        ],
+        "tools": [],
+        "traits": [
+          "Patient",
+          "Never drives"
+        ],
+        "story": "Aiko Nakamura lives with the Nakamura household at Plantage Middenlaan 61 in Plantage and works as gallery volunteer at Artis Cultural Hall. A favorite pastime is tending window-box geraniums.",
+        "goal": "This week, teach a neighbor to knit a winter scarf.",
+        "instructions": "Read your testimony and your proposal in the two rounds of the bridge hearing.",
+        "runtime": {
+          "name": "scripted-voice",
+          "options": {
+            "lines": [
+              "I leave Nakamura household at 09:50 for Artis Cultural Hall. My usual trip takes 10 minutes.",
+              "Post a map of the walking detour at both canal approaches. We need it posted before 09:50."
+            ]
+          }
+        }
+      }
+    ],
+    "relations": [
+      {
+        "id": "tie-pieter-de-vries-anneke-de-vries",
+        "from": "pieter-de-vries",
+        "to": "anneke-de-vries",
+        "type": "Is partnered with",
+        "note": "Members of the de Vries household at Oudezijds Voorburgwal 14."
+      },
+      {
+        "id": "tie-pieter-de-vries-sem-de-vries",
+        "from": "pieter-de-vries",
+        "to": "sem-de-vries",
+        "type": "Cares for",
+        "note": "Members of the de Vries household at Oudezijds Voorburgwal 14."
+      },
+      {
+        "id": "tie-marco-bakker-fatima-bakker",
+        "from": "marco-bakker",
+        "to": "fatima-bakker",
+        "type": "Is partnered with",
+        "note": "Members of the Bakker household at Zeedijk 22."
+      },
+      {
+        "id": "tie-marco-bakker-jesse-bakker",
+        "from": "marco-bakker",
+        "to": "jesse-bakker",
+        "type": "Is family of",
+        "note": "Members of the Bakker household at Zeedijk 22."
+      },
+      {
+        "id": "tie-marco-bakker-yara-bakker",
+        "from": "marco-bakker",
+        "to": "yara-bakker",
+        "type": "Cares for",
+        "note": "Members of the Bakker household at Zeedijk 22."
+      },
+      {
+        "id": "tie-wim-jansen-greet-jansen",
+        "from": "wim-jansen",
+        "to": "greet-jansen",
+        "type": "Is partnered with",
+        "note": "Members of the Jansen household at Oudezijds Voorburgwal 57."
+      },
+      {
+        "id": "tie-li-wei-chen-mei-chen",
+        "from": "li-wei-chen",
+        "to": "mei-chen",
+        "type": "Is partnered with",
+        "note": "Members of the Chen household at Zeedijk 81."
+      },
+      {
+        "id": "tie-li-wei-chen-daniel-chen",
+        "from": "li-wei-chen",
+        "to": "daniel-chen",
+        "type": "Cares for",
+        "note": "Members of the Chen household at Zeedijk 81."
+      },
+      {
+        "id": "tie-joost-visser-ingrid-visser",
+        "from": "joost-visser",
+        "to": "ingrid-visser",
+        "type": "Is partnered with",
+        "note": "Members of the Visser household at Singel 140."
+      },
+      {
+        "id": "tie-joost-visser-lotte-visser",
+        "from": "joost-visser",
+        "to": "lotte-visser",
+        "type": "Cares for",
+        "note": "Members of the Visser household at Singel 140."
+      },
+      {
+        "id": "tie-joost-visser-bram-visser",
+        "from": "joost-visser",
+        "to": "bram-visser",
+        "type": "Cares for",
+        "note": "Members of the Visser household at Singel 140."
+      },
+      {
+        "id": "tie-kwame-osei-abena-osei",
+        "from": "kwame-osei",
+        "to": "abena-osei",
+        "type": "Is partnered with",
+        "note": "Members of the Osei household at Spuistraat 210."
+      },
+      {
+        "id": "tie-kwame-osei-kofi-osei",
+        "from": "kwame-osei",
+        "to": "kofi-osei",
+        "type": "Cares for",
+        "note": "Members of the Osei household at Spuistraat 210."
+      },
+      {
+        "id": "tie-hendrik-smit-margriet-smit",
+        "from": "hendrik-smit",
+        "to": "margriet-smit",
+        "type": "Is partnered with",
+        "note": "Members of the Smit household at Singel 302."
+      },
+      {
+        "id": "tie-giulia-rossi-luca-rossi",
+        "from": "giulia-rossi",
+        "to": "luca-rossi",
+        "type": "Is partnered with",
+        "note": "Members of the Rossi household at Spuistraat 58."
+      },
+      {
+        "id": "tie-giulia-rossi-sofia-rossi",
+        "from": "giulia-rossi",
+        "to": "sofia-rossi",
+        "type": "Cares for",
+        "note": "Members of the Rossi household at Spuistraat 58."
+      },
+      {
+        "id": "tie-giulia-rossi-elena-rossi",
+        "from": "giulia-rossi",
+        "to": "elena-rossi",
+        "type": "Is family of",
+        "note": "Members of the Rossi household at Spuistraat 58."
+      },
+      {
+        "id": "tie-maarten-van-dijk-sanne-van-dijk",
+        "from": "maarten-van-dijk",
+        "to": "sanne-van-dijk",
+        "type": "Is partnered with",
+        "note": "Members of the van Dijk household at Herengracht 168."
+      },
+      {
+        "id": "tie-maarten-van-dijk-femke-van-dijk",
+        "from": "maarten-van-dijk",
+        "to": "femke-van-dijk",
+        "type": "Cares for",
+        "note": "Members of the van Dijk household at Herengracht 168."
+      },
+      {
+        "id": "tie-maarten-van-dijk-thijs-van-dijk",
+        "from": "maarten-van-dijk",
+        "to": "thijs-van-dijk",
+        "type": "Cares for",
+        "note": "Members of the van Dijk household at Herengracht 168."
+      },
+      {
+        "id": "tie-ruud-mulder-esther-mulder",
+        "from": "ruud-mulder",
+        "to": "esther-mulder",
+        "type": "Is partnered with",
+        "note": "Members of the Mulder household at Keizersgracht 324."
+      },
+      {
+        "id": "tie-ruud-mulder-noor-mulder",
+        "from": "ruud-mulder",
+        "to": "noor-mulder",
+        "type": "Is family of",
+        "note": "Members of the Mulder household at Keizersgracht 324."
+      },
+      {
+        "id": "tie-emre-kaya-selin-kaya",
+        "from": "emre-kaya",
+        "to": "selin-kaya",
+        "type": "Is partnered with",
+        "note": "Members of the Kaya household at Prinsengracht 412."
+      },
+      {
+        "id": "tie-emre-kaya-deniz-kaya",
+        "from": "emre-kaya",
+        "to": "deniz-kaya",
+        "type": "Cares for",
+        "note": "Members of the Kaya household at Prinsengracht 412."
+      },
+      {
+        "id": "tie-johanna-de-graaf-cornelis-de-graaf",
+        "from": "johanna-de-graaf",
+        "to": "cornelis-de-graaf",
+        "type": "Is partnered with",
+        "note": "Members of the de Graaf household at Keizersgracht 572."
+      },
+      {
+        "id": "tie-daan-hoekstra-lieke-hoekstra",
+        "from": "daan-hoekstra",
+        "to": "lieke-hoekstra",
+        "type": "Is partnered with",
+        "note": "Members of the Hoekstra household at Brouwersgracht 66."
+      },
+      {
+        "id": "tie-daan-hoekstra-jip-hoekstra",
+        "from": "daan-hoekstra",
+        "to": "jip-hoekstra",
+        "type": "Cares for",
+        "note": "Members of the Hoekstra household at Brouwersgracht 66."
+      },
+      {
+        "id": "tie-daan-hoekstra-kees-hoekstra",
+        "from": "daan-hoekstra",
+        "to": "kees-hoekstra",
+        "type": "Is family of",
+        "note": "Members of the Hoekstra household at Brouwersgracht 66."
+      },
+      {
+        "id": "tie-bas-van-leeuwen-marloes-van-leeuwen",
+        "from": "bas-van-leeuwen",
+        "to": "marloes-van-leeuwen",
+        "type": "Is partnered with",
+        "note": "Members of the van Leeuwen household at Egelantiersgracht 31."
+      },
+      {
+        "id": "tie-bas-van-leeuwen-tess-van-leeuwen",
+        "from": "bas-van-leeuwen",
+        "to": "tess-van-leeuwen",
+        "type": "Cares for",
+        "note": "Members of the van Leeuwen household at Egelantiersgracht 31."
+      },
+      {
+        "id": "tie-bas-van-leeuwen-ruben-van-leeuwen",
+        "from": "bas-van-leeuwen",
+        "to": "ruben-van-leeuwen",
+        "type": "Cares for",
+        "note": "Members of the van Leeuwen household at Egelantiersgracht 31."
+      },
+      {
+        "id": "tie-rafael-santos-ana-santos",
+        "from": "rafael-santos",
+        "to": "ana-santos",
+        "type": "Is partnered with",
+        "note": "Members of the Santos household at Bloemstraat 45."
+      },
+      {
+        "id": "tie-rafael-santos-mateus-santos",
+        "from": "rafael-santos",
+        "to": "mateus-santos",
+        "type": "Is family of",
+        "note": "Members of the Santos household at Bloemstraat 45."
+      },
+      {
+        "id": "tie-aaltje-brouwer-gerrit-brouwer",
+        "from": "aaltje-brouwer",
+        "to": "gerrit-brouwer",
+        "type": "Is partnered with",
+        "note": "Members of the Brouwer household at Bloemstraat 112."
+      },
+      {
+        "id": "tie-david-cohen-miriam-cohen",
+        "from": "david-cohen",
+        "to": "miriam-cohen",
+        "type": "Is partnered with",
+        "note": "Members of the Cohen household at Plantage Middenlaan 24."
+      },
+      {
+        "id": "tie-david-cohen-eli-cohen",
+        "from": "david-cohen",
+        "to": "eli-cohen",
+        "type": "Cares for",
+        "note": "Members of the Cohen household at Plantage Middenlaan 24."
+      },
+      {
+        "id": "tie-lucia-suarez-tomas-suarez",
+        "from": "lucia-suarez",
+        "to": "tomas-suarez",
+        "type": "Is partnered with",
+        "note": "Members of the Suárez household at Entrepotdok 52."
+      },
+      {
+        "id": "tie-lucia-suarez-ines-suarez",
+        "from": "lucia-suarez",
+        "to": "ines-suarez",
+        "type": "Cares for",
+        "note": "Members of the Suárez household at Entrepotdok 52."
+      },
+      {
+        "id": "tie-koen-dekker-roos-dekker",
+        "from": "koen-dekker",
+        "to": "roos-dekker",
+        "type": "Is partnered with",
+        "note": "Members of the Dekker household at Entrepotdok 88."
+      },
+      {
+        "id": "tie-koen-dekker-fenna-dekker",
+        "from": "koen-dekker",
+        "to": "fenna-dekker",
+        "type": "Cares for",
+        "note": "Members of the Dekker household at Entrepotdok 88."
+      },
+      {
+        "id": "tie-haruto-nakamura-yuki-nakamura",
+        "from": "haruto-nakamura",
+        "to": "yuki-nakamura",
+        "type": "Is partnered with",
+        "note": "Members of the Nakamura household at Plantage Middenlaan 61."
+      },
+      {
+        "id": "tie-haruto-nakamura-ren-nakamura",
+        "from": "haruto-nakamura",
+        "to": "ren-nakamura",
+        "type": "Cares for",
+        "note": "Members of the Nakamura household at Plantage Middenlaan 61."
+      },
+      {
+        "id": "tie-haruto-nakamura-aiko-nakamura",
+        "from": "haruto-nakamura",
+        "to": "aiko-nakamura",
+        "type": "Is family of",
+        "note": "Members of the Nakamura household at Plantage Middenlaan 61."
+      },
+      {
+        "id": "family-wim-jansen-pieter-de-vries",
+        "from": "wim-jansen",
+        "to": "pieter-de-vries",
+        "type": "Is extended family of",
+        "note": "Greet and Wim are Anneke's parents; Sunday dinner alternates between their houses."
+      },
+      {
+        "id": "family-hendrik-smit-joost-visser",
+        "from": "hendrik-smit",
+        "to": "joost-visser",
+        "type": "Is extended family of",
+        "note": "Hendrik and Margriet are Ingrid's parents and collect Lotte and Bram on Wednesdays."
+      },
+      {
+        "id": "family-johanna-de-graaf-maarten-van-dijk",
+        "from": "johanna-de-graaf",
+        "to": "maarten-van-dijk",
+        "type": "Is extended family of",
+        "note": "Johanna de Graaf is Maarten van Dijk's aunt."
+      },
+      {
+        "id": "family-aaltje-brouwer-bas-van-leeuwen",
+        "from": "aaltje-brouwer",
+        "to": "bas-van-leeuwen",
+        "type": "Is extended family of",
+        "note": "Aaltje and Gerrit are Bas van Leeuwen's grandparents."
+      },
+      {
+        "id": "family-rafael-santos-emre-kaya",
+        "from": "rafael-santos",
+        "to": "emre-kaya",
+        "type": "Is extended family of",
+        "note": "Ana Santos and Selin Kaya are cousins by marriage."
+      },
+      {
+        "id": "family-david-cohen-koen-dekker",
+        "from": "david-cohen",
+        "to": "koen-dekker",
+        "type": "Is extended family of",
+        "note": "Miriam Cohen and Roos Dekker are sisters."
+      },
+      {
+        "id": "work-wim-jansen-greet-jansen",
+        "from": "wim-jansen",
+        "to": "greet-jansen",
+        "type": "Works with",
+        "note": "Colleagues at Oude Kerk."
+      },
+      {
+        "id": "work-greet-jansen-margriet-smit",
+        "from": "greet-jansen",
+        "to": "margriet-smit",
+        "type": "Works with",
+        "note": "Colleagues at Oude Kerk."
+      },
+      {
+        "id": "work-marco-bakker-jesse-bakker",
+        "from": "marco-bakker",
+        "to": "jesse-bakker",
+        "type": "Works with",
+        "note": "Colleagues at Café 't Mandje."
+      },
+      {
+        "id": "work-pieter-de-vries-li-wei-chen",
+        "from": "pieter-de-vries",
+        "to": "li-wei-chen",
+        "type": "Works with",
+        "note": "Colleagues at Zeedijk Print & Bookshop."
+      },
+      {
+        "id": "work-li-wei-chen-marloes-van-leeuwen",
+        "from": "li-wei-chen",
+        "to": "marloes-van-leeuwen",
+        "type": "Works with",
+        "note": "Colleagues at Zeedijk Print & Bookshop."
+      },
+      {
+        "id": "work-anneke-de-vries-roos-dekker",
+        "from": "anneke-de-vries",
+        "to": "roos-dekker",
+        "type": "Works with",
+        "note": "Colleagues at Warmoesstraat Care Post."
+      },
+      {
+        "id": "work-fatima-bakker-giulia-rossi",
+        "from": "fatima-bakker",
+        "to": "giulia-rossi",
+        "type": "Works with",
+        "note": "Colleagues at Stadhuis op de Dam."
+      },
+      {
+        "id": "work-joost-visser-kwame-osei",
+        "from": "joost-visser",
+        "to": "kwame-osei",
+        "type": "Works with",
+        "note": "Colleagues at GVB Centraal Dispatch."
+      },
+      {
+        "id": "work-kwame-osei-tomas-suarez",
+        "from": "kwame-osei",
+        "to": "tomas-suarez",
+        "type": "Works with",
+        "note": "Colleagues at GVB Centraal Dispatch."
+      },
+      {
+        "id": "work-abena-osei-elena-rossi",
+        "from": "abena-osei",
+        "to": "elena-rossi",
+        "type": "Works with",
+        "note": "Colleagues at Kalverstraat Market."
+      },
+      {
+        "id": "work-maarten-van-dijk-esther-mulder",
+        "from": "maarten-van-dijk",
+        "to": "esther-mulder",
+        "type": "Works with",
+        "note": "Colleagues at Herengracht Guild Bank."
+      },
+      {
+        "id": "work-esther-mulder-haruto-nakamura",
+        "from": "esther-mulder",
+        "to": "haruto-nakamura",
+        "type": "Works with",
+        "note": "Colleagues at Herengracht Guild Bank."
+      },
+      {
+        "id": "work-luca-rossi-ruud-mulder",
+        "from": "luca-rossi",
+        "to": "ruud-mulder",
+        "type": "Works with",
+        "note": "Colleagues at Keizersgracht Filmhuis."
+      },
+      {
+        "id": "work-ruud-mulder-cornelis-de-graaf",
+        "from": "ruud-mulder",
+        "to": "cornelis-de-graaf",
+        "type": "Works with",
+        "note": "Colleagues at Keizersgracht Filmhuis."
+      },
+      {
+        "id": "work-emre-kaya-ana-santos",
+        "from": "emre-kaya",
+        "to": "ana-santos",
+        "type": "Works with",
+        "note": "Colleagues at Reestraat Bakery & Café."
+      },
+      {
+        "id": "work-kees-hoekstra-bas-van-leeuwen",
+        "from": "kees-hoekstra",
+        "to": "bas-van-leeuwen",
+        "type": "Works with",
+        "note": "Colleagues at Noordermarkt Cooperative."
+      },
+      {
+        "id": "work-bas-van-leeuwen-aaltje-brouwer",
+        "from": "bas-van-leeuwen",
+        "to": "aaltje-brouwer",
+        "type": "Works with",
+        "note": "Colleagues at Noordermarkt Cooperative."
+      },
+      {
+        "id": "work-daan-hoekstra-rafael-santos",
+        "from": "daan-hoekstra",
+        "to": "rafael-santos",
+        "type": "Works with",
+        "note": "Colleagues at Brouwersgracht Fietsenmaker."
+      },
+      {
+        "id": "work-rafael-santos-gerrit-brouwer",
+        "from": "rafael-santos",
+        "to": "gerrit-brouwer",
+        "type": "Works with",
+        "note": "Colleagues at Brouwersgracht Fietsenmaker."
+      },
+      {
+        "id": "work-ingrid-visser-johanna-de-graaf",
+        "from": "ingrid-visser",
+        "to": "johanna-de-graaf",
+        "type": "Works with",
+        "note": "Colleagues at Plantage Library & Archive."
+      },
+      {
+        "id": "work-johanna-de-graaf-david-cohen",
+        "from": "johanna-de-graaf",
+        "to": "david-cohen",
+        "type": "Works with",
+        "note": "Colleagues at Plantage Library & Archive."
+      },
+      {
+        "id": "work-david-cohen-yuki-nakamura",
+        "from": "david-cohen",
+        "to": "yuki-nakamura",
+        "type": "Works with",
+        "note": "Colleagues at Plantage Library & Archive."
+      },
+      {
+        "id": "work-hendrik-smit-lucia-suarez",
+        "from": "hendrik-smit",
+        "to": "lucia-suarez",
+        "type": "Works with",
+        "note": "Colleagues at Artis Cultural Hall."
+      },
+      {
+        "id": "work-lucia-suarez-koen-dekker",
+        "from": "lucia-suarez",
+        "to": "koen-dekker",
+        "type": "Works with",
+        "note": "Colleagues at Artis Cultural Hall."
+      },
+      {
+        "id": "work-koen-dekker-aiko-nakamura",
+        "from": "koen-dekker",
+        "to": "aiko-nakamura",
+        "type": "Works with",
+        "note": "Colleagues at Artis Cultural Hall."
+      },
+      {
+        "id": "work-mei-chen-selin-kaya",
+        "from": "mei-chen",
+        "to": "selin-kaya",
+        "type": "Works with",
+        "note": "Colleagues at Plantage Clinic."
+      },
+      {
+        "id": "work-selin-kaya-miriam-cohen",
+        "from": "selin-kaya",
+        "to": "miriam-cohen",
+        "type": "Works with",
+        "note": "Colleagues at Plantage Clinic."
+      }
+    ]
+  }
+}

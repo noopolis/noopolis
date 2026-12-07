@@ -5,7 +5,7 @@ import { parseDocument } from "yaml";
 import {
   DEFAULT_STREET_TICK, DEFAULT_CLIMATE_DAY, TRAVEL_MODES, climatePresets, daylightState, defaultForecast, forecastState, simulationSource, tickMinutes, type Forecast, type SimWorld, type Society,
 } from "@noopolis/model";
-import { adoptSavedCanalRoutines, canAddCanalRoutines, streetTrafficSetting } from "../../simulation/catalog/index.ts";
+import { streetTrafficSetting } from "../../simulation/catalog/index.ts";
 import type { SessionInput } from "../../simulation/live/index.ts";
 import { applyWorldTransport, configureDaylight, configureWeather, readWorldTransport } from "../../simulation/world/index.ts";
 import { PublicTransportFields, type ServicePatch } from "../shared/index.ts";
@@ -73,7 +73,6 @@ export function LiveSettings({ project, input, onSave, close }: LiveSettingsProp
           trip.mode = val("transport");
         }
       }
-      if (form.has("canalRoutines")) adoptSavedCanalRoutines(next, world);
       next = applyWorldTransport(next, serviceChanges);
       if ((traffic === "on" || traffic === "off") && val("streetTraffic") !== traffic)
         (next.liveSession ??= {}).streetTraffic = val("streetTraffic") === "on";
@@ -120,10 +119,6 @@ export function LiveSettings({ project, input, onSave, close }: LiveSettingsProp
         <label>Transport<select name="transport" defaultValue={selected.trip.mode}>
           {[...new Set([...TRAVEL_MODES, selected.trip.mode])].map(m => <option key={m}>{m}</option>)}
         </select></label></div></details>}
-    {canAddCanalRoutines(project, world) && <div>
-      <div className="live-transport"><label><input type="checkbox" name="canalRoutines" />Add school runs and park breaks</label></div>
-      <small>Uses the original Canal timetables. Your edited trips are kept.</small>
-    </div>}
     {traffic && <details><summary>Legacy rail animation</summary>
       {traffic === "source" ? <p>Automated rail service is set in your Simfile.</p> : <label>Automated rail service
         <select name="streetTraffic" defaultValue={traffic}><option value="on">On</option><option value="off">Off</option></select>

@@ -193,7 +193,6 @@ export const liveSessionSchema = z.looseObject({
   streetTraffic: z.boolean().optional(),
   weather: z.boolean().optional(),
   daylight: z.boolean().optional(),
-  canalRoutines: z.boolean().optional(),
   roadChanges: z.array(roadChangeSchema).optional(),
   chance: z.number().optional(),
   ticks: z.number().optional(),

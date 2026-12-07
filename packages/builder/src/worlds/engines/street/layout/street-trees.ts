@@ -75,12 +75,12 @@ export function neighborhoodBlockTrees(city: NeighborhoodLayout): StreetTree[] {
       for (const { side, plots, civicX } of block.frontages) {
         const backDir = civicX + 3.55 > x + edgeInset ? -1 : 1;
         const frontDir = civicX - 3.61 < x - edgeInset ? 1 : -1;
-        trees.push(neighborhoodTree(civicX + backDir * 3.55, z + side * 6.9, index + 5, 0.31, 0.98, tag));
+        trees.push(neighborhoodTree(civicX + backDir * 3.55, z + side * 6.75, index + 5, 0.31, 0.98, tag));
         trees.push(neighborhoodTree(civicX + frontDir * 3.61, z + side * 2.75, index + 2, 0.31, 0.86, tag));
         for (const [i, xx] of plots.entries()) {
           if (i % 2 !== index % 2) continue;
           const dx = xx + 1.19 > x + edgeInset ? -1.19 : 1.19;
-          trees.push(neighborhoodTree(xx + dx, z + side * 6.9, i + index, 0.31, 0.82, tag));
+          trees.push(neighborhoodTree(xx + dx, z + side * 6.75, i + index, 0.31, 0.82, tag));
         }
       }
     }

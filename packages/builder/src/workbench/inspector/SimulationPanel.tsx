@@ -290,7 +290,7 @@ function EditSimulationDialog({ s, done }: { s: Society; done: () => void }): Re
                 name="seed"
                 value={draft.seed}
                 required
-                placeholder="e.g. 42 or canal-ward"
+                placeholder="e.g. 42 or amsterdam-jordaan"
                 onChange={(e) => setDraft((prev) => ({ ...prev, seed: e.target.value }))}
               />
             </label>

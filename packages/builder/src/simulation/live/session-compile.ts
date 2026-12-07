@@ -1,4 +1,4 @@
-// A design's live session input, compiled off the main thread. Compiling Canal Metropolis takes most of a second
+// A design's live session input, compiled off the main thread. Compiling a city's session takes most of a second
 // (street layout, routing, YAML), so the dock hands the design to a worker that runs this same function and posts
 // the input back; the main thread only clones the design out and the input in. Both paths call `prepareSession`,
 // so a worker's input is byte-identical to one compiled in the page.
