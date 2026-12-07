@@ -280,7 +280,8 @@ export function installResidentGoals(
         : Math.max(prevSimMin + 2, depOffset - 2);
       const byMin = Math.min(1435, Math.max(notBeforeMin + 5, depOffset + travelAllowance));
       prevSimMin = byMin;
-      const keepNotBefore = !canStagger || trip.to === home;
+      // Only a return home may carry not_before. Any other trip that keeps it wakes the planner at tick 0.
+      const keepNotBefore = trip.to === home;
       const goal: Record<string, unknown> = {
         at: trip.to,
         ...(keepNotBefore ? { not_before: formatClock(notBeforeMin) } : {}),
