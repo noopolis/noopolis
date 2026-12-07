@@ -44,10 +44,13 @@ test("the Senate of Rome sits in the Curia and plays its agenda as Simfile acts"
   assert.deepEqual(world.variables.law_no_carts_by_day, { scope: "global", range: "0..999", initial: 1, fed_by: "toga-08" });
   assert.equal(world.variables.law_grain_dole?.initial, 0);
   assert.equal(world.variables.civic_reports_curator_07?.fed_by, "curator-07");
+  const secondsPerTick = must(sessionInput(files).minutesPerTick, "tick duration") * 60;
   const { decisions } = JSON.parse(textFile(files, "browser-agents.json")) as { decisions: Decision[] };
-  assert.deepEqual(decisions.filter((d) => d.id.startsWith("civic.")).map((d) => [d.id, d.agent, d.tick]),
-    [["civic.grain-dole", "toga-08", 12], ["civic.light-scale", "curator-07", 30], ["civic.carts-at-night", "toga-08", 48]]);
-  assert.deepEqual(await playedLaws(rome, 48), [[12, "grain-dole", 1], [30, "light-scale", 1], [48, "carts-at-night", 2]]);
+  assert.deepEqual(decisions.filter((d) => d.id.startsWith("civic.")).map((d) => [d.id, d.agent, d.tick * secondsPerTick]),
+    [["civic.grain-dole", "toga-08", 60], ["civic.light-scale", "curator-07", 150], ["civic.carts-at-night", "toga-08", 240]]);
+  const laws = await playedLaws(rome, 240 / secondsPerTick);
+  assert.deepEqual(laws.map(([tick, id, version]) => [tick * secondsPerTick, id, version]),
+    [[60, "grain-dole", 1], [150, "light-scale", 1], [240, "carts-at-night", 2]]);
 });
 
 test("the Municipal Council sits in City Hall; Amsterdam has no government", { timeout: 120_000 }, async () => {
