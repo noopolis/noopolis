@@ -19,7 +19,9 @@ export function referenceWorkload(): number {
 export const budgetTimeout = (runs: number, referenceMs: number): number => Math.max(1, Math.ceil(runs * referenceMs));
 
 // The browser reports every task over 50ms, including a short slice the OS paused while other
-// Chromes ran. A freeze is a task longer than the reference workload measured in that same page.
+// Chromes ran. Measured beside a 30.5ms reference, that pause showed up as one 62ms task.
+// A freeze is a task longer than two reference runs plus the browser's own 50ms.
 export function mainThreadStalls(tasks: readonly (readonly [number, number])[], referenceMs: number): [number, number][] {
-  return tasks.filter((task) => task[1] > referenceMs).map((task) => [task[0], task[1]]);
+  const limit = referenceMs * 2 + 50;
+  return tasks.filter((task) => task[1] > limit).map((task) => [task[0], task[1]]);
 }
