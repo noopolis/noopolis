@@ -54,6 +54,12 @@ const round4 = (v: number): number => Math.round(v * 10000) / 10000;
  * ferry stops sit at the kerb or pier.
  */
 export const STATION_ACCESS_SECONDS = Math.round(60 / 1.34 + 6 / 0.3);
+/**
+ * Vehicles one line runs at most. Simfile sweeps every vehicle's clearance each tick and the cost grows
+ * faster than the fleet: ten simulated minutes of Paris without its crowd take 4.8 s with two vehicles
+ * a line, 11.5 s with four, 16 s with six and 35 s at every line's peak headway (up to 15).
+ */
+export const MAX_LINE_FLEET = 4;
 const platformSeconds = (mode: string): number => (mode === "train" || mode === "subway" ? STATION_ACCESS_SECONDS : 0);
 
 function elevationOf(line: ResolvedTransitLine, undergroundIndex: number, bakedUndergroundY?: number): number {
@@ -248,10 +254,10 @@ export function installCityTransitLines(
     stitchCircuitPaths(circuit.map((entry) => entry.path));
 
     const runningTicks = circuit.reduce((sum, s) => sum + s.dwellTicks + s.travelTicks, 0);
-    // The fleet runs the line at its declared peak headway: the planner's timetable is the bodies
-    // themselves, so a short fleet would stretch every wait on long surface lines.
+    // The fleet runs the line at its declared peak headway, up to MAX_LINE_FLEET vehicles: the planner's
+    // timetable is the bodies themselves, so a short fleet stretches every wait on long surface lines.
     const headwayTicks = Math.max(12, Math.round((line.headway.peak * 60) / tickSeconds));
-    const targetFleet = Math.max(1, Math.min(circuit.length, Math.round(runningTicks / headwayTicks) || 1));
+    const targetFleet = Math.max(1, Math.min(circuit.length, MAX_LINE_FLEET, Math.round(runningTicks / headwayTicks) || 1));
     const targetLoop = targetFleet * headwayTicks;
     if (targetLoop > runningTicks) {
       const layover = Math.min(Math.round((targetLoop - runningTicks) / 2), Math.round(headwayTicks * 0.55));
