@@ -116,8 +116,10 @@ for (const city of CITIES) {
     const travelling = last.frame.crowd?.travelling ?? 0;
     const activeGroups = last.frame.crowd?.groups ?? 0;
     const recordedAgents = last.frame.agents.length;
-    const ridingEntries = last.sample.transit.filter((t) => t.agent.includes(".") && Boolean(t.service));
-    const servicesUsed = [...new Set(ridingEntries.map((t) => t.service).filter(Boolean))].sort();
+    // Crowd members ride as group counts: each is a passenger of a service body under its own member id.
+    const ridingEntries = (last.sample.bodies ?? []).flatMap((body) =>
+      body.service ? (body.passengers ?? []).filter((rider) => rider.includes(".")).map(() => body.service) : []);
+    const servicesUsed = [...new Set(ridingEntries)].sort();
 
     assert.ok(travelling > 300, `${city.name} crowd travelling at 08:00 (got ${travelling})`);
     assert.ok(travelling > (opening.frame.crowd?.travelling ?? 0), `${city.name} adds more outdoor activity at rush hour`);
