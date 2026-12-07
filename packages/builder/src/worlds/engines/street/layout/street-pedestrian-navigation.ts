@@ -34,7 +34,6 @@ export interface PedestrianWorld extends WalkWorld {
   presence?: Record<string, string>;
   actors?: Record<string, { goals?: readonly { at?: string | undefined }[] | undefined }>;
   cohorts?: Record<string, unknown>;
-  groups?: Record<string, { members: readonly string[] }>;
 }
 export interface PedestrianStreets {
   city: { residentScale?: number; buildings?: ReadonlyMap<string, { stay?: number[] | undefined }> | undefined };
