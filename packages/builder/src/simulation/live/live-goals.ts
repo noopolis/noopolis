@@ -229,12 +229,20 @@ export function installResidentGoals(
     const rawTrips = (plannedByPerson.get(person.id) ?? []).filter((trip) => !climbsIndoors(getStreets, trip.to, person.id));
     if (!rawTrips.length) continue;
     const aligned = namedGroups.alignedTrips.get(person.id);
-    const trips = aligned
+    const stamped = aligned
       ? rawTrips.map((trip, i) => {
         const override = aligned.get(i);
         return override ? { ...trip, departure: override.departure, mode: override.mode, party: override.party } : trip;
       })
       : rawTrips;
+    // A trip that starts where it ends never leaves. Dropping it keeps a one-stop day from waking at tick 0.
+    let stood = world.presence?.[person.id];
+    const trips = stamped.filter((trip) => {
+      const moves = trip.to !== stood;
+      stood = trip.to;
+      return moves;
+    });
+    if (!trips.length) continue;
     const modes = personModePreferences(person, available);
     const policyId = registerPolicy({
       kind: "goal_seeker",
