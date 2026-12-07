@@ -26,7 +26,8 @@ export function captureTemplate(s: Society, node: Society | Team, templateId?: s
   let scene = buildScene(s),
     source = s,
     root: Team;
-  if (forSociety && node.id === s.id) {
+  const wrapping = (n: Society | Team): n is Society => n.id === s.id;
+  if (wrapping(node)) {
     const team: Team = {
       ...teamFields(s.id, s.name, null, "gold"),
       groupType: "Organization",
