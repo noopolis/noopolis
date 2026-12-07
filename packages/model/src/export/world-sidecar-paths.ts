@@ -54,7 +54,7 @@ export function worldDirectoryPrefix(worldPath: string): string {
 export function referencedWorldFiles(source: string): string[] {
   let doc: unknown;
   try {
-    doc = parse(source);
+    doc = parse(source, { maxAliasCount: 50 });
   } catch {
     return [];
   }
@@ -164,7 +164,12 @@ export function parseSidecarPayload(text: string, reference: string, section: Si
     if (doc.errors.length > 0) {
       throw Error(`Invalid YAML in world sidecar ${reference}: ${doc.errors[0]?.message ?? "parse error"}`);
     }
-    payload = doc.toJS() as unknown;
+    try {
+      payload = doc.toJS({ maxAliasCount: 50 }) as unknown;
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw Error(`Invalid YAML in world sidecar ${reference}: ${detail}`);
+    }
   }
   if (!isRecord(payload)) {
     throw Error(`World sidecar ${reference} must hold an object for ${section}.`);

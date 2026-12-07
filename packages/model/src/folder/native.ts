@@ -174,31 +174,40 @@ export async function nativeWorldFiles(s: Society, read: ReadText, unmapped: Set
     importedWorlds.set(s, imported);
     if (config.world === "preview/Simfile") {
       imported.preview = await read(config.world);
-      const previewFiles: Record<string, string> = {};
-      if (imported.preview) {
-        previewFiles["preview/Simfile"] = imported.preview;
+      const promoted = promotePreview(imported.preview ?? "");
+      try {
+        const previewSource = imported.preview ?? "";
+        const doc = parse(previewSource);
+        if (!isSimfileVersion(doc?.simfile_version) || doc.dynamics || doc.world_sidecar) throw Error();
+        if (doc.simfile_version === "0.1" && doc.data !== undefined) throw Error();
+        const previewFiles: Record<string, string> = { "preview/Simfile": previewSource };
         const prefix = worldDirectoryPrefix("preview/Simfile");
-        for (const ref of referencedWorldFiles(imported.preview)) {
+        for (const ref of referencedWorldFiles(previewSource)) {
           const rel = ref.slice(2);
-          if (!isAllowedWorldSidecarKey(rel)) throw Error("Unsupported world project file.");
+          if (!isAllowedWorldSidecarKey(rel)) throw Error();
           const sidecar = await read(prefix + rel, { sidecar: true });
-          if (sidecar !== undefined) previewFiles[prefix + rel] = sidecar;
+          if (sidecar === undefined) throw Error();
+          previewFiles[prefix + rel] = sidecar;
         }
-      }
-      imported.previewFiles = previewFiles;
-      const promotedSidecars: Record<string, string> = {};
-      for (const [key, value] of Object.entries(previewFiles)) {
-        if (key.startsWith("preview/") && key !== "preview/Simfile") {
-          promotedSidecars[key.slice("preview/".length)] = value;
+        if (doc.data !== undefined) parseProjectWorld(previewFiles, "preview/Simfile");
+        imported.previewFiles = previewFiles;
+        const promotedSidecars: Record<string, string> = {};
+        for (const [key, value] of Object.entries(previewFiles)) {
+          if (key.startsWith("preview/") && key !== "preview/Simfile") {
+            promotedSidecars[key.slice("preview/".length)] = value;
+          }
         }
-      }
-      const retained: Record<string, string> = {};
-      for (const [key, value] of Object.entries(s.worldFiles || {})) {
-        if (key === "board/Simfile" || key === "reader/follows.yaml" || key.startsWith("board/")) {
-          retained[key] = value;
+        const retained: Record<string, string> = {};
+        for (const [key, value] of Object.entries(s.worldFiles || {})) {
+          if (key === "board/Simfile" || key === "reader/follows.yaml" || key.startsWith("board/")) {
+            retained[key] = value;
+          }
         }
+        s.worldFiles = { ...retained, ...promotedSidecars, Simfile: promoted };
+      } catch (error) {
+        if (error instanceof BoundaryError) throw error;
+        unmapped.add("preview/Simfile references additional source in the original folder.");
       }
-      s.worldFiles = { ...retained, ...promotedSidecars, Simfile: promotePreview(imported.preview ?? "") };
     }
     if (config.environment && s.worldFiles?.Simfile) {
       const world = parse(s.worldFiles.Simfile) as SimWorld, { weather, daylight } = config.environment, session = live;

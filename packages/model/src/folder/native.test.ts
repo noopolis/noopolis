@@ -175,3 +175,114 @@ test("readSource imports sidecars above 1 MiB and 16 MB combined up to spec caps
     (error: unknown) => error instanceof BoundaryError && error.status === 413,
   );
 });
+
+test("preview/Simfile import validates sidecars like root Simfile (unmapped on reserved key, missing or tampered sidecar)", async () => {
+  const placesJson = JSON.stringify({ home: { label: "Home" } });
+  const digest = sha256Hex(placesJson);
+
+  // Reserved sidecar key in preview/Simfile records unmapped instead of throwing outside try/catch.
+  const reservedSociety = demo();
+  const reservedUnmapped = new Set<string>();
+  await nativeWorldFiles(
+    reservedSociety,
+    async (rel) => {
+      if (rel === "live-session.json") return JSON.stringify({ version: 1, world: "preview/Simfile", ticks: 5, startMinute: 0 });
+      if (rel === "preview/Simfile") {
+        return [
+          'simfile_version: "0.2"',
+          "name: bad-preview",
+          "spawnfile: ../Spawnfile",
+          "clock: { seed: s, tick: 1s }",
+          "data:",
+          `  places: { path: ./noopolis.json, sha256: ${digest} }`,
+          "",
+        ].join("\n");
+      }
+      if (rel === "preview/noopolis.json") return placesJson;
+      return undefined;
+    },
+    reservedUnmapped,
+  );
+  assert.deepEqual([...reservedUnmapped], ["preview/Simfile references additional source in the original folder."]);
+  assert.equal(reservedSociety.worldFiles, undefined);
+
+  // Tampered sidecar in preview/Simfile fails parseProjectWorld and records unmapped rather than adopting corrupted data.
+  const tamperedSociety = demo();
+  const tamperedUnmapped = new Set<string>();
+  await nativeWorldFiles(
+    tamperedSociety,
+    async (rel) => {
+      if (rel === "live-session.json") return JSON.stringify({ version: 1, world: "preview/Simfile", ticks: 5, startMinute: 0 });
+      if (rel === "preview/Simfile") {
+        return [
+          'simfile_version: "0.2"',
+          "name: tampered-preview",
+          "spawnfile: ../Spawnfile",
+          "clock: { seed: s, tick: 1s }",
+          "data:",
+          `  places: { path: ./world-data/places.json, sha256: ${digest} }`,
+          "",
+        ].join("\n");
+      }
+      if (rel === "preview/world-data/places.json") return placesJson.replace("Home", "Tampered");
+      return undefined;
+    },
+    tamperedUnmapped,
+  );
+  assert.deepEqual([...tamperedUnmapped], ["preview/Simfile references additional source in the original folder."]);
+  assert.equal(tamperedSociety.worldFiles, undefined);
+
+  // Missing sidecar in preview/Simfile also records unmapped.
+  const missingSociety = demo();
+  const missingUnmapped = new Set<string>();
+  await nativeWorldFiles(
+    missingSociety,
+    async (rel) => {
+      if (rel === "live-session.json") return JSON.stringify({ version: 1, world: "preview/Simfile", ticks: 5, startMinute: 0 });
+      if (rel === "preview/Simfile") {
+        return [
+          'simfile_version: "0.2"',
+          "name: missing-preview",
+          "spawnfile: ../Spawnfile",
+          "clock: { seed: s, tick: 1s }",
+          "data:",
+          `  places: { path: ./world-data/places.json, sha256: ${digest} }`,
+          "",
+        ].join("\n");
+      }
+      return undefined;
+    },
+    missingUnmapped,
+  );
+  assert.deepEqual([...missingUnmapped], ["preview/Simfile references additional source in the original folder."]);
+  assert.equal(missingSociety.worldFiles, undefined);
+});
+
+test("readSource checks combined sidecarTotal before buffering the next section", async (t: TestContext) => {
+  const folder = await mkdtemp(path.join(tmpdir(), "noopolis-sidecar-precheck-"));
+  t.onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  const full16m = "{" + " ".repeat(DATA_FILE_MAX_CODE_UNITS - 2) + "}";
+  const dummyHash = "0".repeat(64);
+  const simfile = [
+    'simfile_version: "0.2"',
+    "name: exact-64m-plus-one",
+    "clock: { seed: s, tick: 1s }",
+    "data:",
+    `  places: { path: ./a.json, sha256: ${dummyHash} }`,
+    `  navigation: { path: ./b.json, sha256: ${dummyHash} }`,
+    `  routes: { path: ./c.json, sha256: ${dummyHash} }`,
+    `  services: { path: ./d.json, sha256: ${dummyHash} }`,
+    `  bodies: { path: ./e.json, sha256: ${dummyHash} }`,
+    "",
+  ].join("\n");
+  await writeFile(path.join(folder, "Simfile"), simfile);
+  for (const name of ["a.json", "b.json", "c.json", "d.json"]) {
+    await writeFile(path.join(folder, name), full16m);
+  }
+  // Invalid UTF-8 bytes in e.json: if buffered and decoded before checking remaining budget, this throws 422 instead of 413.
+  await writeFile(path.join(folder, "e.json"), Buffer.from([0xff, 0xfe, 0xfd]));
+  await assert.rejects(
+    readSource(folder, () => ({})),
+    (error: unknown) => error instanceof BoundaryError && error.status === 413,
+  );
+});
