@@ -1,7 +1,7 @@
 {
   "kind": "skin",
   "slug": "evian",
-  "name": "Évian-les-Bains",
+  "name": "\u00c9vian-les-Bains",
   "description": "Belle Epoque palace facades, blue-grey slate roofs, alpine lakeside promenades and Lake Geneva waters.",
   "version": "0.1.0",
   "order": 39,
@@ -16,7 +16,7 @@
     "artSet": "evian"
   },
   "picker": {
-    "tab": "Évian-les-Bains",
+    "tab": "\u00c9vian-les-Bains",
     "icon": "globe"
   },
   "preview": "society/g7-world",
@@ -24,45 +24,146 @@
     "district": "quartier",
     "neighborhood": "secteur",
     "canal": "quai",
-    "bicycle": "vélo",
+    "bicycle": "v\u00e9lo",
     "boat": "bateau CGN",
     "tram": "funiculaire"
   },
   "transport": {
-    "walk": { "name": "Walk" },
-    "bicycle": { "name": "Vélo" },
-    "car": { "name": "Motorcade" },
-    "boat": { "name": "CGN Ferry" },
-    "bus": { "name": "ÉVA'D bus" },
-    "train": { "name": "SNCF TER" }
+    "walk": {
+      "name": "Walk"
+    },
+    "bicycle": {
+      "name": "V\u00e9lo"
+    },
+    "car": {
+      "name": "Motorcade"
+    },
+    "boat": {
+      "name": "CGN Ferry"
+    },
+    "bus": {
+      "name": "\u00c9VA'D bus"
+    },
+    "train": {
+      "name": "SNCF TER"
+    }
   },
   "networks": {},
   "corridorArt": {
-    "alley": { "color": "#a8a196", "surface": "stone-paving" },
-    "quay": { "color": "#bfb8ab", "surface": "stone-paving" },
-    "shared-street": { "color": "#8f8a82", "surface": "stone-paving" },
-    "bike-path": { "color": "#7b6d62" },
-    "bike-bridge": { "color": "#9b9387", "surface": "stone-paving" },
-    "tram-street": { "color": "#64676b", "surface": "asphalt" },
-    "ring-road": { "color": "#55585c", "surface": "asphalt" },
-    "waterway": { "color": "#2e6487", "surface": "canal" }
+    "alley": {
+      "color": "#a8a196",
+      "surface": "stone-paving"
+    },
+    "quay": {
+      "color": "#bfb8ab",
+      "surface": "stone-paving"
+    },
+    "shared-street": {
+      "color": "#8f8a82",
+      "surface": "stone-paving"
+    },
+    "bike-path": {
+      "color": "#7b6d62"
+    },
+    "bike-bridge": {
+      "color": "#9b9387",
+      "surface": "stone-paving"
+    },
+    "tram-street": {
+      "color": "#64676b",
+      "surface": "asphalt"
+    },
+    "ring-road": {
+      "color": "#55585c",
+      "surface": "asphalt"
+    },
+    "waterway": {
+      "color": "#2e6487",
+      "surface": "canal"
+    }
   },
   "places": {
-    "city-hall": { "name": "Mairie", "model": "clock-tower-hall" },
-    "police-station": { "name": "Gendarmerie", "model": "police-station" },
-    "museum": { "name": "Palais", "model": "gallery-museum" },
-    "temple": { "name": "Église", "model": "spire-temple" },
-    "plaza": { "name": "Place", "model": "town-square" }
+    "city-hall": {
+      "name": "Mairie",
+      "model": "clock-tower-hall"
+    },
+    "police-station": {
+      "name": "Gendarmerie",
+      "model": "police-station"
+    },
+    "museum": {
+      "name": "Palais",
+      "model": "gallery-museum"
+    },
+    "temple": {
+      "name": "\u00c9glise",
+      "model": "spire-temple"
+    },
+    "plaza": {
+      "name": "Place",
+      "model": "town-square"
+    },
+    "courthouse": {
+      "name": "Courthouse",
+      "model": "columned-courthouse"
+    },
+    "fire-station": {
+      "name": "Fire station",
+      "model": "bay-door-firehouse"
+    },
+    "hospital": {
+      "name": "Hospital",
+      "model": "glass-hospital"
+    },
+    "post-office": {
+      "name": "Post office",
+      "model": "post-office"
+    },
+    "theater": {
+      "name": "Theater",
+      "model": "playhouse"
+    },
+    "stadium": {
+      "name": "Stadium",
+      "model": "stadium-bowl"
+    },
+    "baths": {
+      "name": "Bath house",
+      "model": "bathhouse"
+    },
+    "bank": {
+      "name": "Bank",
+      "model": "bank-hall"
+    },
+    "library": {
+      "name": "Library",
+      "model": "reading-library"
+    },
+    "archive": {
+      "name": "Records hall",
+      "model": "records-hall"
+    }
   },
   "characters": {
     "roles": {
-      "civilian": { "outfit": "plain" },
-      "police": { "outfit": "police-uniform" },
-      "government": { "outfit": "suit" }
+      "civilian": {
+        "outfit": "plain"
+      },
+      "police": {
+        "outfit": "police-uniform"
+      },
+      "government": {
+        "outfit": "suit"
+      },
+      "judge": {
+        "outfit": "judge-robe"
+      }
     },
     "places": {
       "police-station": "police-uniform",
-      "city-hall": "suit"
+      "city-hall": "suit",
+      "courthouse": "judge-robe",
+      "bank": "suit"
     }
   }
 }

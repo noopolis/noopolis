@@ -29,36 +29,135 @@
     "tram": "shuttle"
   },
   "transport": {
-    "walk": { "name": "Walk" },
-    "bicycle": { "name": "Bicycle" },
-    "car": { "name": "Motorcade" },
-    "bus": { "name": "Doral Trolley" }
+    "walk": {
+      "name": "Walk"
+    },
+    "bicycle": {
+      "name": "Bicycle"
+    },
+    "car": {
+      "name": "Motorcade"
+    },
+    "bus": {
+      "name": "Doral Trolley"
+    }
   },
   "networks": {},
   "corridorArt": {
-    "alley": { "color": "#c9c2b6", "surface": "stone-paving" },
-    "quay": { "color": "#d6cfc2", "surface": "stone-paving" },
-    "shared-street": { "color": "#7b7d80", "surface": "asphalt" },
-    "bike-path": { "color": "#7d858c" },
-    "bike-bridge": { "color": "#a8a49c", "surface": "stone-paving" },
-    "tram-street": { "color": "#585a60", "surface": "asphalt" },
-    "ring-road": { "color": "#4c4e54", "surface": "asphalt" },
-    "waterway": { "color": "#2e7e99", "surface": "canal" }
+    "alley": {
+      "color": "#c9c2b6",
+      "surface": "stone-paving"
+    },
+    "quay": {
+      "color": "#d6cfc2",
+      "surface": "stone-paving"
+    },
+    "shared-street": {
+      "color": "#7b7d80",
+      "surface": "asphalt"
+    },
+    "bike-path": {
+      "color": "#7d858c"
+    },
+    "bike-bridge": {
+      "color": "#a8a49c",
+      "surface": "stone-paving"
+    },
+    "tram-street": {
+      "color": "#585a60",
+      "surface": "asphalt"
+    },
+    "ring-road": {
+      "color": "#4c4e54",
+      "surface": "asphalt"
+    },
+    "waterway": {
+      "color": "#2e7e99",
+      "surface": "canal"
+    }
   },
   "places": {
-    "city-hall": { "name": "City Hall", "model": "clock-tower-hall" },
-    "police-station": { "name": "Security Post", "model": "police-station" },
-    "plaza": { "name": "Plaza", "model": "town-square" }
+    "city-hall": {
+      "name": "City Hall",
+      "model": "clock-tower-hall"
+    },
+    "police-station": {
+      "name": "Security Post",
+      "model": "police-station"
+    },
+    "plaza": {
+      "name": "Plaza",
+      "model": "town-square"
+    },
+    "courthouse": {
+      "name": "Courthouse",
+      "model": "columned-courthouse"
+    },
+    "fire-station": {
+      "name": "Fire station",
+      "model": "bay-door-firehouse"
+    },
+    "hospital": {
+      "name": "Hospital",
+      "model": "glass-hospital"
+    },
+    "post-office": {
+      "name": "Post office",
+      "model": "post-office"
+    },
+    "temple": {
+      "name": "Temple",
+      "model": "spire-temple"
+    },
+    "theater": {
+      "name": "Theater",
+      "model": "playhouse"
+    },
+    "stadium": {
+      "name": "Stadium",
+      "model": "stadium-bowl"
+    },
+    "baths": {
+      "name": "Bath house",
+      "model": "bathhouse"
+    },
+    "bank": {
+      "name": "Bank",
+      "model": "bank-hall"
+    },
+    "museum": {
+      "name": "Museum",
+      "model": "gallery-museum"
+    },
+    "library": {
+      "name": "Library",
+      "model": "reading-library"
+    },
+    "archive": {
+      "name": "Records hall",
+      "model": "records-hall"
+    }
   },
   "characters": {
     "roles": {
-      "civilian": { "outfit": "plain" },
-      "police": { "outfit": "police-uniform" },
-      "government": { "outfit": "suit" }
+      "civilian": {
+        "outfit": "plain"
+      },
+      "police": {
+        "outfit": "police-uniform"
+      },
+      "government": {
+        "outfit": "suit"
+      },
+      "judge": {
+        "outfit": "judge-robe"
+      }
     },
     "places": {
       "police-station": "police-uniform",
-      "city-hall": "suit"
+      "city-hall": "suit",
+      "courthouse": "judge-robe",
+      "bank": "suit"
     }
   }
 }

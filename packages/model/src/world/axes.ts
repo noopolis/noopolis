@@ -101,10 +101,11 @@ function keepBlueprint(at: AxisNode): void {
     delete at.blueprint;
 }
 
-/** Changes only a node's skin (looks). Its layout is never pinned or altered. */
+/** Changes only a node's skin (looks). A layout already in effect is pinned first, so a namesake layout such as summit or mind does not follow the new skin. */
 export function setSkin(s: Society, node: GraphNode, id: string | null | undefined): void {
   if (id && !knownSkin(id)) throw Error("Choose a skin from the Library.");
   const at = holder(s, node);
+  if (!ownLayout(s, at)) at.worldLayout = resolvedLayout(s, at);
   if (id) at.sceneRenderer = id;
   else delete at.sceneRenderer;
   if (at === s) delete rootOf(s)?.sceneRenderer;

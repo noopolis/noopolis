@@ -60,7 +60,8 @@ test("saved summit societies have real delegation rooms even after renaming", ()
     assert.equal(b.floors.length, forum === "G7" ? 1 : 3);
   }
   const replay = evianReplay();
-  assert.equal(sceneKind(replay), "summit");
+  // Évian is a street city that hosts the summit, so the replay wears the evian skin, not the summit building skin.
+  assert.equal(sceneKind(replay), "evian");
   const venue = buildingLayout(replay);
   assert.equal(venue.rooms.filter((r) => r.delegation).length, 8);
   assert.deepEqual(must(venue.rooms.find((r) => r.groupId === "commission-canada")).parents, ["Canada"]);
