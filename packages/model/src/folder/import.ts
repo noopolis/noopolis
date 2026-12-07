@@ -9,6 +9,7 @@ import { authoredNetworks, authoredTools, nativeWorldFiles, mergeCompanion, type
 import path from "node:path";
 import { parse } from "yaml";
 import { BoundaryError, MAX_READ_BYTES, cleanRelative, readContained, sha256 } from "./fsafe.ts";
+import { hydrateWorldSidecars, readSidecarFile } from "./sidecars.ts";
 
 // A project folder as the editor opens it.
 export interface FolderView {
@@ -29,7 +30,6 @@ export interface AgentManifestRef {
 interface Manifest { doc: SpawnfileDoc; file: string; dir: string; inlineMemberId?: string | undefined }
 
 const manifestNames = ["Spawnfile", "Spawnfile.yaml", "Spawnfile.yml", "spawnfile.yaml", "spawnfile.yml"];
-const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const digest = (entries: Map<string, string>) => sha256(JSON.stringify([...entries].sort(([a], [b]) => a.localeCompare(b))));
 
@@ -45,7 +45,13 @@ export async function readSource(root: string, liveSession: LiveSessionFiles): P
     }
     if (saved?.format === FORMAT) {
       const society = validateSociety(saved.society);
-      const view: FolderView = { society, revision: sha256(designFile), source: "imported", unmapped: [] };
+      let revision = sha256(designFile);
+      if (society.worldFiles) {
+        const externalHashes = await hydrateWorldSidecars(root, "", society.worldFiles);
+        const entries = Object.entries(externalHashes).sort(([a], [b]) => a.localeCompare(b));
+        if (entries.length > 0) revision = sha256(revision + "/" + JSON.stringify(entries));
+      }
+      const view: FolderView = { society, revision, source: "imported", unmapped: [] };
       const companion = await originalRooms(root, society);
       if (companion) {
         mergeCompanion(society, companion.society, liveSession);
@@ -106,32 +112,27 @@ async function readSpawnfile(root: string, design?: Society, agentRefs?: AgentMa
   async function read(rel: string, options?: ReadOptions): Promise<string | undefined> {
     const clean = cleanRelative(rel);
     const isSidecar = options?.sidecar === true;
-    const maxBytes = isSidecar ? 3 * DATA_FILE_MAX_CODE_UNITS : MAX_READ_BYTES;
-    const buf = await readContained(root, clean, maxBytes);
-    if (!buf) return undefined;
-    let decoded: string;
+    const isNew = !files.has(clean);
     if (isSidecar) {
-      try {
-        decoded = UTF8_DECODER.decode(buf);
-      } catch {
-        throw new BoundaryError(`World sidecar is not valid UTF-8: ${rel}`, 422);
+      const remaining = isNew ? DATA_TOTAL_MAX_CODE_UNITS - sidecarTotal : DATA_FILE_MAX_CODE_UNITS;
+      if (isNew && files.size > 2000) {
+        throw new BoundaryError("World sidecar files exceed the 64 MiB combined limit.", 413);
       }
-      if (decoded.length > DATA_FILE_MAX_CODE_UNITS) {
-        throw new BoundaryError(`File too large: ${rel}`, 413);
+      const loaded = await readSidecarFile(root, clean, remaining, rel);
+      if (!loaded) return undefined;
+      if (isNew) {
+        sidecarTotal += loaded.text.length;
+        files.set(clean, loaded.sha256);
       }
-    } else {
-      decoded = buf.toString("utf8");
+      return loaded.text;
     }
-    if (!files.has(clean)) {
-      if (isSidecar) {
-        sidecarTotal += decoded.length;
-        if (sidecarTotal > DATA_TOTAL_MAX_CODE_UNITS || files.size > 2000)
-          throw new BoundaryError("World sidecar files exceed the 64 MiB combined limit.", 413);
-      } else {
-        total += buf.length;
-        if (total > 16_000_000 || files.size > 2000)
-          throw new BoundaryError("This project is too large for the local editor.", 413);
-      }
+    const buf = await readContained(root, clean, MAX_READ_BYTES);
+    if (!buf) return undefined;
+    const decoded = buf.toString("utf8");
+    if (isNew) {
+      total += buf.length;
+      if (total > 16_000_000 || files.size > 2000)
+        throw new BoundaryError("This project is too large for the local editor.", 413);
       files.set(clean, sha256(buf));
     }
     return decoded;

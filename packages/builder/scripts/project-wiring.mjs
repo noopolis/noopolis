@@ -1,6 +1,7 @@
 // @ts-check
 // Runs from the checks folder of an extracted Noopolis project.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -218,9 +219,40 @@ function readWorld(name) {
 
 for (const name of worldFiles) test(name + " binds its clock and world grants to the intended organization", () => {
   const world = readWorld(name);
+  const designSource = society.worldFiles?.[name] !== undefined
+    ? society.worldFiles[name]
+    : simulationSource(society);
+  /** @type {Record<string, string>} */
   const designFiles = society.worldFiles?.[name] !== undefined
-    ? society.worldFiles
-    : { [name]: simulationSource(society) };
+    ? { ...society.worldFiles }
+    : { [name]: designSource };
+  const prefix = worldDirectoryPrefix(name);
+  const base = path.dirname(inside(root, name));
+  const designRaw = parse(designSource);
+  if (designRaw && typeof designRaw === "object" && designRaw.data && typeof designRaw.data === "object") {
+    for (const [section, entry] of Object.entries(designRaw.data)) {
+      if (!entry || typeof entry !== "object" || typeof entry.path !== "string") continue;
+      const rel = prefix + entry.path.slice(2);
+      if (typeof designFiles[rel] === "string") continue;
+      let text;
+      try {
+        text = readFileSync(inside(base, entry.path), "utf8");
+      } catch {
+        assert.fail("World " + section + " changed");
+      }
+      const actual = createHash("sha256").update(text).digest("hex");
+      if (typeof entry.sha256 === "string" && actual !== entry.sha256) {
+        assert.fail("World " + section + " changed");
+      }
+      designFiles[rel] = text;
+    }
+  }
+  for (const ref of referencedWorldFiles(designSource)) {
+    const rel = prefix + ref.slice(2);
+    if (typeof designFiles[rel] !== "string") {
+      designFiles[rel] = readFileSync(inside(base, ref), "utf8");
+    }
+  }
   const design = upgradeSimfileWorld(parseProjectWorld(designFiles, name).world);
   assert.equal(world.simfile_version, "0.2", "Simfile version");
   assert.equal(world.world?.grants, undefined, "Legacy world.grants present");

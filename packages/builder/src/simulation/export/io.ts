@@ -1,7 +1,21 @@
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import { liveChecks, projectChecks, worldOnlyChecks } from "./export-checks.ts";
 import { localSessionToken } from "./live-run-client.ts";
-import { compileProject, filterTar, projectGitScaffold, validateSociety, FORMAT, STORAGE, uid } from "@noopolis/model";
+import {
+  compileProject,
+  DATA_FILE_MAX_CODE_UNITS,
+  DATA_TOTAL_MAX_CODE_UNITS,
+  filterTar,
+  parseProjectWorld,
+  projectGitScaffold,
+  referencedWorldProjectPaths,
+  sidecarDigests,
+  stripWorldSidecars,
+  validateSociety,
+  FORMAT,
+  STORAGE,
+  uid,
+} from "@noopolis/model";
 import type { FolderLink, GraphNode, Person, ProjectFiles, RoomSummary, Society, Workspace } from "@noopolis/model";
 import { liveSessionFiles } from "../live/index.ts";
 
@@ -21,6 +35,8 @@ export interface WorkspaceFolder extends FolderLink {
   message?: string | undefined;
   // The Moltnet rooms the folder's original Spawnfiles declare.
   outlets?: RoomSummary[] | undefined;
+  // External world sidecars on the server, keyed by project-relative path -> sha256.
+  sidecars?: Record<string, string> | undefined;
   [key: string]: unknown;
 }
 // A local copy of an unsaved folder design.
@@ -48,6 +64,11 @@ export function downloadZip(filename: string, files: Readonly<ProjectFiles>): vo
   saveDownload(filename, zipSync(bytes), "application/zip");
 }
 
+const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
+const MAX_DESIGN_FILE_BYTES = 5_000_000;
+const MAX_PLAIN_DESIGN_BYTES = 20_000_000;
+const MAX_ZIP_DESIGN_BYTES = MAX_PLAIN_DESIGN_BYTES + 3 * DATA_TOTAL_MAX_CODE_UNITS;
+
 const liveSession = (files: ProjectFiles): string | undefined => {
   const settings = files["live-session.json"];
   return typeof settings === "string" ? settings : undefined;
@@ -56,7 +77,8 @@ const designDocument = (society: Society): string => JSON.stringify({ format: FO
 export function designFiles(society: Society): ProjectFiles {
   const files = projectFiles(society);
   const checks = files.Spawnfile ? projectChecks(Object.hasOwn(files, filterTar)) : worldOnlyChecks();
-  return { ...projectGitScaffold(society), ...files, "noopolis.json": designDocument(society), ...checks, ...liveChecks(liveSession(files)) };
+  const { design } = stripWorldSidecars(society);
+  return { ...projectGitScaffold(society), ...files, "noopolis.json": designDocument(design), ...checks, ...liveChecks(liveSession(files)) };
 }
 export function download(s: Society, designOnly = false): void {
   if (designOnly) saveDownload(s.id + ".noopolis.json", designDocument(s), "application/json");
@@ -73,12 +95,17 @@ export function pickFile(accept: string): Promise<File | null> {
   });
 }
 export async function openDesign(file: File): Promise<Society> {
-  if (file.size > 20_000_000) throw new Error("Choose a design smaller than 20 MB.");
+  const isZip = file.name.toLowerCase().endsWith(".zip");
+  const maxBytes = isZip ? MAX_ZIP_DESIGN_BYTES : MAX_PLAIN_DESIGN_BYTES;
+  if (file.size > maxBytes) {
+    throw new Error(isZip ? "Choose a project ZIP within the world sidecar size limit." : "Choose a design smaller than 20 MB.");
+  }
   let raw: string;
-  if (file.name.toLowerCase().endsWith(".zip")) {
-    const zipped = new Uint8Array(await file.arrayBuffer());
+  let zipped: Uint8Array | undefined;
+  if (isZip) {
+    zipped = new Uint8Array(await file.arrayBuffer());
     const files = unzipSync(zipped, {
-      filter: (entry) => entry.name === "noopolis.json" && entry.originalSize <= 5_000_000,
+      filter: (entry) => entry.name === "noopolis.json" && entry.originalSize <= MAX_DESIGN_FILE_BYTES,
     });
     if (!files["noopolis.json"])
       throw new Error("Choose a Noopolis design ZIP. Open other Spawnfile projects with the folder launcher.");
@@ -91,7 +118,64 @@ export async function openDesign(file: File): Promise<Society> {
     throw new Error("The design must contain valid JSON.");
   }
   if (data?.format !== FORMAT) throw new Error("Choose a Noopolis design or an exported project ZIP.");
-  return validateSociety(data.society);
+  const society = validateSociety(data.society);
+  if (zipped && society.worldFiles) {
+    const referenced = referencedWorldProjectPaths(society.worldFiles);
+    const missing = new Set<string>();
+    let totalCodeUnits = 0;
+    for (const rel of referenced) {
+      if (Object.hasOwn(society.worldFiles, rel)) {
+        const existing = society.worldFiles[rel];
+        if (typeof existing === "string") {
+          if (existing.length > DATA_FILE_MAX_CODE_UNITS) throw new Error(`World sidecar ${rel} exceeds the 16 MiB limit.`);
+          totalCodeUnits += existing.length;
+          if (totalCodeUnits > DATA_TOTAL_MAX_CODE_UNITS) throw new Error("World sidecars exceed the 64 MiB combined limit.");
+        }
+      } else {
+        missing.add(rel);
+      }
+    }
+    if (missing.size > 0) {
+      let rawTotal = 0;
+      let oversizeError: string | undefined;
+      const extracted = unzipSync(zipped, {
+        filter: (entry) => {
+          if (!missing.has(entry.name)) return false;
+          if (entry.originalSize > 3 * DATA_FILE_MAX_CODE_UNITS) {
+            oversizeError = `World sidecar ${entry.name} exceeds the 16 MiB limit.`;
+            return false;
+          }
+          rawTotal += entry.originalSize;
+          if (rawTotal > 3 * DATA_TOTAL_MAX_CODE_UNITS) {
+            oversizeError = "World sidecars exceed the 64 MiB combined limit.";
+            return false;
+          }
+          return true;
+        },
+      });
+      if (oversizeError) throw new Error(oversizeError);
+      for (const rel of missing) {
+        const bytes = extracted[rel];
+        if (!bytes) continue;
+        let text: string;
+        try {
+          text = UTF8_DECODER.decode(bytes);
+        } catch {
+          throw new Error(`World sidecar is not valid UTF-8: ${rel}`);
+        }
+        if (text.length > DATA_FILE_MAX_CODE_UNITS) throw new Error(`World sidecar ${rel} exceeds the 16 MiB limit.`);
+        totalCodeUnits += text.length;
+        if (totalCodeUnits > DATA_TOTAL_MAX_CODE_UNITS) throw new Error("World sidecars exceed the 64 MiB combined limit.");
+        society.worldFiles[rel] = text;
+      }
+    }
+    for (const worldPath of ["Simfile", "board/Simfile"] as const) {
+      if (typeof society.worldFiles[worldPath] === "string") {
+        parseProjectWorld(society.worldFiles, worldPath);
+      }
+    }
+  }
+  return society;
 }
 export async function readMemory(file: File, person: Pick<Person, "id" | "mnemeId">): Promise<MemoryNotes> {
   if (file.size > 3_000_000) throw new Error("Choose a prepared Mneme packet smaller than 3 MB.");
@@ -112,6 +196,42 @@ export async function readMemory(file: File, person: Pick<Person, "id" | "mnemeI
     sections: packet.sections.map(({ heading, text }) => ({ heading, text })),
   };
 }
+async function hydrateFolderSidecars(
+  data: WorkspaceFolder,
+  token: string,
+  localSidecars?: Readonly<Record<string, string>>,
+  localDigests?: Readonly<Record<string, string>>,
+): Promise<void> {
+  if (!data.society || !data.sidecars) return;
+  const entries = Object.entries(data.sidecars);
+  if (entries.length === 0) return;
+  const worldFiles = (data.society.worldFiles ??= {});
+  let totalCodeUnits = 0;
+  for (const [rel, expectedSha] of entries) {
+    let text: string;
+    if (localSidecars && localDigests?.[rel] === expectedSha && typeof localSidecars[rel] === "string") {
+      text = localSidecars[rel];
+    } else {
+      const res = await fetch(`/api/workspace/sidecar?path=${encodeURIComponent(rel)}`, {
+        cache: "no-store",
+        headers: { "X-Noopolis-Token": token },
+      });
+      if (!res.ok) {
+        const problem = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(problem.error || `Could not load world sidecar ${rel}.`);
+      }
+      text = await res.text();
+      if (sidecarDigests({ [rel]: text })[rel] !== expectedSha) {
+        throw new Error(`World sidecar ${rel} digest mismatch.`);
+      }
+    }
+    if (text.length > DATA_FILE_MAX_CODE_UNITS) throw new Error(`World sidecar ${rel} exceeds the 16 MiB limit.`);
+    totalCodeUnits += text.length;
+    if (totalCodeUnits > DATA_TOTAL_MAX_CODE_UNITS) throw new Error("World sidecars exceed the 64 MiB combined limit.");
+    worldFiles[rel] = text;
+  }
+}
+
 export async function folderRead(): Promise<WorkspaceFolder | null> {
   const token = localSessionToken();
   if (!token) return null;
@@ -125,19 +245,42 @@ export async function folderRead(): Promise<WorkspaceFolder | null> {
     throw new Error(problem.error || "Could not open this folder.");
   }
   const data = (await response.json()) as WorkspaceFolder;
+  await hydrateFolderSidecars(data, token);
   if (data.society) validateSociety(data.society);
   return data;
 }
-export async function folderWrite(folder: Pick<WorkspaceFolder, "revision">, society: Society): Promise<WorkspaceFolder> {
+export async function folderWrite(folder: Pick<WorkspaceFolder, "revision" | "sidecars">, society: Society): Promise<WorkspaceFolder> {
   const token = localSessionToken();
   if (!token) throw new Error("Local launcher session token is unavailable.");
+  const { design, sidecars } = stripWorldSidecars(society);
+  const digests = sidecarDigests(sidecars);
+  let totalCodeUnits = 0;
+  for (const [rel, content] of Object.entries(sidecars)) {
+    if (content.length > DATA_FILE_MAX_CODE_UNITS) throw new Error(`World sidecar ${rel} exceeds the 16 MiB limit.`);
+    totalCodeUnits += content.length;
+    if (totalCodeUnits > DATA_TOTAL_MAX_CODE_UNITS) throw new Error("World sidecars exceed the 64 MiB combined limit.");
+    if (folder.sidecars?.[rel] === digests[rel]) continue;
+    const upload = await fetch(`/api/workspace/sidecar?path=${encodeURIComponent(rel)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "text/plain; charset=utf-8", "X-Noopolis-Token": token },
+      body: content,
+    });
+    if (!upload.ok) {
+      const problem = (await upload.json().catch(() => ({}))) as { error?: string };
+      throw new Error(problem.error || `Could not upload world sidecar ${rel}.`);
+    }
+  }
+  const payload = Object.keys(digests).length > 0
+    ? { revision: folder.revision, society: design, sidecars: digests }
+    : { revision: folder.revision, society: design };
   const response = await fetch("/api/workspace", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Noopolis-Token": token },
-    body: JSON.stringify({ revision: folder.revision, society }),
+    body: JSON.stringify(payload),
   });
   const data = (await response.json()) as WorkspaceFolder & { error?: string; message?: string };
   if (!response.ok) throw new Error(data.error || data.message || "Could not save this folder.");
+  await hydrateFolderSidecars(data, token, sidecars, digests);
   return data;
 }
 
