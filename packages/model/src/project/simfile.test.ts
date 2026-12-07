@@ -111,3 +111,41 @@ test("comment-only 0.1 Simfile upgrade rewrites only simfile_version and streetW
   assert.deepEqual(world.world, { id: "district" });
   assert.deepEqual(world.actors?.dial, { policy: "agent", entity: "entity:dial", senses: ["sense:stop-board"] });
 });
+
+test("upgradeSimfileSource and upgradeSimfileWorld refuse a 0.1 Simfile that declares data", () => {
+  const digest = "0".repeat(64);
+  const v01WithData = [
+    'simfile_version: "0.1"',
+    "name: bad-upgrade",
+    "clock:",
+    "  seed: bad",
+    "  tick: 1s",
+    "data:",
+    "  places:",
+    "    path: ./places.json",
+    `    sha256: ${digest}`,
+    "",
+  ].join("\n");
+  assert.throws(() => upgradeSimfileSource(v01WithData), /0\.2 key|simfile_version "0\.1"/);
+  assert.throws(
+    () => upgradeSimfileSource('simfile_version: "0.1"\nname: empty-data\nclock: { seed: s, tick: 1s }\ndata: {}\n'),
+    /0\.2 key|simfile_version "0\.1"/,
+  );
+  assert.throws(
+    () => upgradeSimfileSource('simfile_version: "0.1"\nname: null-data\nclock: { seed: s, tick: 1s }\ndata:\n'),
+    /0\.2 key|simfile_version "0\.1"/,
+  );
+  assert.throws(
+    () => upgradeSimfileWorld({
+      simfile_version: "0.1",
+      name: "bad-world",
+      clock: { seed: "s", tick: "1s" },
+      data: { places: { path: "./places.json", sha256: digest } },
+    }),
+    /0\.2 key|simfile_version "0\.1"/,
+  );
+  assert.throws(
+    () => simulationSource({ ...demo(), worldFiles: { Simfile: v01WithData, "places.json": "{}" } }),
+    /0\.2 key|simfile_version "0\.1"/,
+  );
+});
