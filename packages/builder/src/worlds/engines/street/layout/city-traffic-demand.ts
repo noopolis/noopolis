@@ -285,6 +285,9 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
         if (sep >= 110 && (!bestErrand || score > bestErrand.score)) bestErrand = { origin: orig, shop: dest, score };
       }
     }
+    if (!bestErrand && parkingIds.length >= 2) {
+      bestErrand = { origin: parkingIds[0]!, shop: parkingIds[parkingIds.length - 1]!, score: 0 };
+    }
     if (bestErrand) {
       if (homes.includes(bestErrand.origin)) ensureHomeCurb(bestErrand.origin, true, curbRadius);
       const errandCount = 6;
