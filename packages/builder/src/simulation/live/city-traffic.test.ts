@@ -58,7 +58,8 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
         navigation?: { openings?: unknown[]; links?: unknown[][] };
         places?: Record<string, { rest_capacity?: Record<string, number> }>;
         cohorts?: Record<string, { count?: number; group_size?: unknown }>;
-        actors?: Record<string, { walk_speed?: number; goals?: { not_before?: unknown }[] }>;
+        presence?: Record<string, string>;
+        actors?: Record<string, { walk_speed?: number; goals?: { at?: string; not_before?: unknown; by?: unknown }[] }>;
         probes?: Record<string, unknown>;
         services?: Record<string, { mode?: string; stops?: { via?: unknown[] }[] }>;
       };
@@ -82,15 +83,21 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
           }
         }
       }
-      // Named walking residents preserve every declared `not_before` time gate on their goals.
+      // Named walking residents stagger their opening wake off tick 0 while keeping scheduled trip deadlines.
       if (spec.id === "amsterdam" || spec.id === "berlin") {
-        const goalActors = Object.values(parsed.actors ?? {}).filter((a) => Array.isArray(a.goals) && a.goals.length > 0);
+        const goalActors = Object.entries(parsed.actors ?? {}).filter(([, a]) => Array.isArray(a.goals) && a.goals.length > 0);
         assert.ok(goalActors.length >= 20, `${spec.id} has named goal actors (${goalActors.length})`);
-        for (const actor of goalActors) {
-          assert.ok(
-            actor.goals!.every((g) => g.not_before !== undefined),
-            `${spec.id} preserves declared not_before time gates on every named resident goal`,
-          );
+        for (const [actorId, actor] of goalActors) {
+          const home = parsed.presence?.[actorId];
+          const goals = actor.goals!;
+          assert.ok(goals.length >= 2 && goals[0]?.at === home && goals[0]?.not_before !== undefined,
+            `${spec.id} named resident ${actorId} staggers initial wake off tick 0`);
+          for (let gi = 1; gi < goals.length; gi++) {
+            assert.ok(goals[gi]?.by !== undefined, `${spec.id} named resident ${actorId} goal[${gi}] keeps deadline`);
+            if (goals[gi]?.at !== home) {
+              assert.equal(goals[gi]?.not_before, undefined, `${spec.id} named resident ${actorId} goal[${gi}] does not trigger tick-0 planning`);
+            }
+          }
         }
       }
       assert.ok(parsed.movement_profiles?.walk && parsed.movement_profiles?.car && parsed.movement_profiles?.van && parsed.movement_profiles?.taxi && parsed.movement_profiles?.tram);
