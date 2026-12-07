@@ -77,8 +77,11 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
       const sites = tripSites(project);
       const people = project.people.flatMap((person) => {
         const trips = (person.trips ?? []).filter((trip) => {
+          const mode = String(trip.mode ?? "walk").trim().toLowerCase();
+          if (mode !== "walk" && mode !== "walking") return false;
           const to = tripPlace(trip.to, person, sites);
-          return !!to && climbsIndoors(getStreets, to, person.id);
+          // A bus or bike home to an upstairs flat is still a street trip. Only a walk up into another building is scripted.
+          return !!to && !person.teamIds.includes(to) && climbsIndoors(getStreets, to, person.id);
         });
         return trips.length ? [{ ...person, trips }] : [];
       });
