@@ -1,9 +1,9 @@
-/* City overview minimap: floating glass card in the top-right corner of real-map worlds. */
+/* City overview minimap: floating glass card in the bottom-left corner of real-map worlds. */
 .city-minimap {
   position: absolute;
   z-index: 8;
-  top: 64px;
-  right: 16px;
+  left: 16px;
+  bottom: 68px;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -17,11 +17,11 @@
 }
 .city-minimap[hidden] { display: none !important; }
 .editor-deck[data-view="split"] [data-pane="world"] .city-minimap {
-  top: 12px;
-  right: 12px;
+  left: 12px;
+  bottom: 68px;
 }
-.shell.inspect-open[data-page="map"] .map-stage .city-minimap {
-  right: calc(var(--inspect-width, clamp(320px, 26vw, 372px)) + var(--space-3) + 16px);
+.map-panel[data-timeline-expanded="true"] .city-minimap {
+  display: none;
 }
 .shell.palette-open .city-minimap {
   visibility: hidden;
