@@ -30,7 +30,7 @@ for (const city of CITIES) {
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
 
-    const url = new URL("../../../../dist/offline.html?page=canvas&project=" + project.id + "&quality=high#world", import.meta.url);
+    const url = new URL("../../../dist/offline.html?page=canvas&project=" + project.id + "&quality=high#world", import.meta.url);
     await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
 
     const pane = page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]');
@@ -57,6 +57,7 @@ for (const city of CITIES) {
         return dock?.getAttribute("aria-busy") === "false" && /^08:0\d/.test(txt);
       }, undefined, { timeout: 120_000 });
       await page.getByRole("button", { name: "Close session panel" }).click();
+      await page.waitForFunction(() => !document.querySelector<HTMLElement>(".orbit-pane")?.dataset["trafficJump"], undefined, { timeout: 10_000 });
       await expandBtn.click();
       await page.locator(".timeline-drawer").waitFor({ state: "visible" });
     }
@@ -90,6 +91,7 @@ for (const city of CITIES) {
     if (await playBtn.count()) await playBtn.click();
     const budget = await page.evaluate(async () => {
       const longTasks: number[] = [];
+      const drawMs: number[] = [];
       const obs = new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) longTasks.push(entry.duration);
       });
@@ -99,6 +101,8 @@ for (const city of CITIES) {
         let frames = 0;
         const step = (): void => {
           frames++;
+          const d = Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["trafficDrawMs"] ?? "0");
+          if (Number.isFinite(d) && d > 0) drawMs.push(d);
           const curTick = Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"] ?? "0");
           if (curTick >= startTick + 3 || frames >= 45) resolve();
           else requestAnimationFrame(step);
@@ -106,8 +110,14 @@ for (const city of CITIES) {
         requestAnimationFrame(step);
       });
       obs.disconnect();
-      return { maxTaskMs: longTasks.length ? Math.max(...longTasks) : 0, countOver50: longTasks.filter((d) => d > 50).length };
+      return {
+        maxDrawMs: drawMs.length ? Math.max(...drawMs) : 0,
+        maxTaskMs: longTasks.length ? Math.max(...longTasks) : 0,
+        countOver50: longTasks.filter((d) => d > 50).length,
+      };
     });
+    console.log(`[frame-budget:${city.slug}] maxDrawMs=${budget.maxDrawMs.toFixed(2)}ms maxLongTaskMs=${budget.maxTaskMs.toFixed(1)}ms over50=${budget.countOver50}`);
+    assert.ok(budget.maxDrawMs < 50, `${city.slug}: traffic draw exceeded 50ms (${budget.maxDrawMs.toFixed(2)}ms)`);
     assert.ok(budget.maxTaskMs <= 80, `${city.slug}: observed unexpected long task ${budget.maxTaskMs.toFixed(1)}ms at 60x`);
 
     // Pause before initiating a coarse jump so we can capture the mid-jump coarse view deterministically.
@@ -124,6 +134,10 @@ for (const city of CITIES) {
     await page.getByRole("button", { name: "12:30", exact: true }).click();
     await page.locator('.orbit-pane[data-traffic-jump="coarse"]').waitFor({ timeout: 20_000 });
     await page.locator(".traffic-jump-banner").waitFor({ state: "visible", timeout: 10_000 });
+    await page.waitForFunction(() => {
+      const fill = document.querySelector<HTMLElement>(".traffic-jb-fill");
+      return parseFloat(fill?.style.width ?? "0") >= 10;
+    }, undefined, { timeout: 15_000 });
     await painted(page);
 
     assert.equal(await page.locator(".traffic-heatmap-canvas").isVisible(), true);
@@ -133,7 +147,7 @@ for (const city of CITIES) {
 
     // Stop the jump mid-way via "Stop here" and verify clean handoff back to full detail.
     await page.locator(".traffic-jb-stop").click();
-    await page.locator('.live-dock[aria-busy="false"]').waitFor({ timeout: 30_000 });
+    await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 30_000 });
     await page.waitForFunction(() => !document.querySelector<HTMLElement>(".orbit-pane")?.dataset["trafficJump"], undefined, { timeout: 10_000 });
     await painted(page);
 

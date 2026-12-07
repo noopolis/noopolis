@@ -77,7 +77,7 @@ export function LiveStripDock({
       data-live-speed={speed}
       data-live-step-ms={Math.round(stepMs)}
     >
-      <div className="live-strip">
+      <div className="live-strip" hidden={timelineOpen}>
         {!failure && (
           <button
             type="button"

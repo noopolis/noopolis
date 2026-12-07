@@ -19,7 +19,7 @@ import {
 import { createTrafficHeatmapChrome } from "./street-traffic-chrome.ts";
 
 const CROSSFADE_MS = 600;
-const RIBBON_OFFSET_PX = 4.5;
+const RIBBON_OFFSET_PX = 5.0;
 
 export interface TrafficHeatmapUi {
   showTraffic?: boolean | undefined;
@@ -188,16 +188,16 @@ export function createStreetTrafficHeatmap(
       for (const item of load.corridors) {
         if (item.people <= 0) continue;
         const style = peopleStroke(item.peopleRatio, palette);
-        const coreW = (2.8 + Math.min(4.8, item.peopleRatio * 4.4)) * zoomScale;
+        const coreW = (3.4 + Math.min(5.2, item.peopleRatio * 4.8)) * zoomScale;
         for (const poly of item.corridor.polylines) {
           projectOffsetPolyline(poly, camera, offset, scratch);
           if (scratch.length < 2) continue;
-          ctx.globalAlpha = peopleAlpha * 0.45;
+          ctx.globalAlpha = peopleAlpha * 0.52;
           ctx.strokeStyle = style.glow;
-          ctx.lineWidth = coreW * 2.5;
+          ctx.lineWidth = coreW * 2.6;
           tracePath(ctx, scratch);
 
-          ctx.globalAlpha = peopleAlpha * 0.92;
+          ctx.globalAlpha = peopleAlpha * 0.96;
           ctx.strokeStyle = style.core;
           ctx.lineWidth = coreW;
           tracePath(ctx, scratch);
@@ -209,25 +209,25 @@ export function createStreetTrafficHeatmap(
       for (const item of load.corridors) {
         if (item.vehicles <= 0 && !item.transitActive) continue;
         const style = vehicleStroke(item.vehicleRatio, palette);
-        const coreW = (2.8 + Math.min(4.2, item.vehicleRatio * 3.8)) * zoomScale;
+        const coreW = (3.4 + Math.min(4.8, item.vehicleRatio * 4.2)) * zoomScale;
         for (const poly of item.corridor.polylines) {
           projectOffsetPolyline(poly, camera, -offset, scratch);
           if (scratch.length < 2) continue;
-          ctx.globalAlpha = vehAlpha * 0.44;
+          ctx.globalAlpha = vehAlpha * 0.52;
           ctx.strokeStyle = style.glow;
-          ctx.lineWidth = coreW * 2.4;
+          ctx.lineWidth = coreW * 2.6;
           tracePath(ctx, scratch);
 
-          ctx.globalAlpha = vehAlpha * 0.92;
+          ctx.globalAlpha = vehAlpha * 0.96;
           ctx.strokeStyle = style.core;
           ctx.lineWidth = coreW;
           tracePath(ctx, scratch);
 
           if (item.transitActive) {
             ctx.save();
-            ctx.globalAlpha = vehAlpha * 0.88;
+            ctx.globalAlpha = vehAlpha * 0.94;
             ctx.strokeStyle = palette.transitPulse;
-            ctx.lineWidth = Math.max(1.5, coreW * 0.42);
+            ctx.lineWidth = Math.max(1.8, coreW * 0.48);
             ctx.setLineDash([10, 12]);
             ctx.lineDashOffset = dashOffset;
             tracePath(ctx, scratch);
