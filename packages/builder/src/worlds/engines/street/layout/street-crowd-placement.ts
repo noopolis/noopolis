@@ -178,7 +178,6 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
       const len = poly.length;
       const gap = Math.max(0.65, 0.75 * residentScale);
       const lanes = Math.max(1, Math.floor((poly.halfWidth * 2) / gap));
-      const laneGap = (poly.halfWidth * 2) / lanes;
       for (let i = 0; i < count; ) {
         const phase = rand();
         const dir = rand() < 0.5 ? 1 : -1;
@@ -192,15 +191,17 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
         }
         const span = chosen ? Math.max(1, chosen.maxSize - chosen.minSize + 1) : 1;
         const drawn = chosen ? chosen.minSize + Math.floor(rand() * span) : 1;
-        const cluster = chosen && count - i >= 2 ? Math.min(count - i, drawn) : 1;
+        const cluster = chosen && count - i >= 2 ? Math.min(3, count - i, drawn) : 1;
         const travel = renderTick * speed;
+        const body = Math.max(0.32, 0.42 * residentScale);
+        const abreast = Math.max(0, (cluster - 1) * body);
+        const center = (rand() - 0.5) * 2 * Math.max(0, poly.halfWidth * 0.92 - abreast / 2);
         for (let m = 0; m < cluster; m++) {
           const id = `crowd.${poly.index}.${i + m}`;
-          const [along, side] = cluster > 1 ? groupFormationOffset(m, cluster, false, id) : [0, 0];
+          const along = cluster > 1 ? (m - (cluster - 1) / 2) * 0.15 : 0;
           const slot = Math.floor(phase * Math.max(1, len / gap)) + i;
           const dist = ((slot * gap + dir * (travel + along * residentScale)) % len + len) % len;
-          const lane = (slot + m) % lanes;
-          const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, -poly.halfWidth + laneGap * (lane + 0.5) + side * residentScale * dir));
+          const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, center + (m - (cluster - 1) / 2) * body));
           const [cx, y, cz, heading] = samplePolyline(poly, dist, dir, 0);
           const area = index.outdoorPlaces.find((a) => Math.abs(cx - a.x) <= a.halfW && Math.abs(cz - a.z) <= a.halfD);
           let x = cx;
@@ -208,7 +209,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
           if (area) {
             const cols = Math.max(2, Math.floor((area.halfW * 2) / gap));
             const rows = Math.max(2, Math.floor((area.halfD * 2) / gap));
-            const col = (slot + lane) % cols;
+            const col = (slot + m) % cols;
             const row = (Math.floor(slot / cols) + Math.floor(travel / gap)) % rows;
             x = area.x - area.halfW + (col + 0.5) * ((area.halfW * 2) / cols);
             z = area.z - area.halfD + (row + 0.5) * ((area.halfD * 2) / rows);
