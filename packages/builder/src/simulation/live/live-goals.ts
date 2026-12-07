@@ -164,6 +164,12 @@ function worldModes(world: LiveWorld): string[] {
   return [...modes].sort();
 }
 
+/** A destination above the street floor is climbed (stairs or a lift), so it is a scripted visit. */
+export function climbsIndoors(getStreets: LiveStreetsReader, place: string, actor: string): boolean {
+  const spot = getStreets()?.locate(place, actor) as { inside?: { floor?: number } } | undefined;
+  return (spot?.inside?.floor ?? 0) > 0;
+}
+
 /**
  * Installs Simfile 0.2 `actors`, `policies`, `access`, `instruments.planner` and `movement.walk_speed`
  * for all named residents in `project`, letting the route planner choose walk, bike or transit with transfers.
@@ -250,7 +256,7 @@ export function installResidentGoals(
   const groupWakeMin = new Map<string, number>();
   let wakeSlot = 0;
   for (const person of people) {
-    const rawTrips = plannedByPerson.get(person.id) ?? [];
+    const rawTrips = (plannedByPerson.get(person.id) ?? []).filter((trip) => !climbsIndoors(getStreets, trip.to, person.id));
     if (!rawTrips.length) continue;
     const aligned = namedGroups.alignedTrips.get(person.id);
     const trips = aligned

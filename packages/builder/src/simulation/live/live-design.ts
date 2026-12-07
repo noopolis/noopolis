@@ -1,5 +1,5 @@
 import { civicDecisions, installCivicVariables, parseProjectWorld, projectBehavior, readPublicTransport, tripSites, simfileAgentIds, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock,
-  installRoadChanges, navigationCorridorClasses, prefixSidecarFiles, resolvedCorridorTable, roadSections, streetWorldPackage, upgradeSimfileSource } from "@noopolis/model";
+  installRoadChanges, navigationCorridorClasses, prefixSidecarFiles, resolvedCorridorTable, roadSections, streetWorldPackage, tripPlace, upgradeSimfileSource } from "@noopolis/model";
 import type { ProjectFiles, PublicTransport, Society } from "@noopolis/model";
 import { parse } from "yaml";
 import {
@@ -9,7 +9,7 @@ import {
 import { installStreetClearance } from "./street-clearance.ts";
 import { addPopulationPresence, sourceWithPopulation } from "./world-population-presence.ts";
 import { finalizeGroupProfiles } from "./live-group-guards.ts";
-import { installResidentGoals, prepareGoalWorld } from "./live-goals.ts";
+import { climbsIndoors, installResidentGoals, prepareGoalWorld } from "./live-goals.ts";
 import { installPopulationCohorts } from "./live-population.ts";
 import { addRoutines, decisionChoices, restoreParking } from "./live-routines.ts";
 import type { LiveDecision, LiveWorld } from "./live-routines.ts";
@@ -72,7 +72,21 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
     if (world.spawnfile && !["./Spawnfile", "Spawnfile", "."].includes(world.spawnfile)) throw Error("Open the linked Spawnfile to include its agents.");
     delete world.spawnfile;
   } else if (!authored) {
-    timing = realTransit ? prepareGoalWorld(project, world) : addRoutines(project, world, decisions, warnings, behavior, getStreets);
+    if (realTransit) {
+      timing = prepareGoalWorld(project, world);
+      const sites = tripSites(project);
+      const people = project.people.flatMap((person) => {
+        const trips = (person.trips ?? []).filter((trip) => {
+          const to = tripPlace(trip.to, person, sites);
+          return !!to && climbsIndoors(getStreets, to, person.id);
+        });
+        return trips.length ? [{ ...person, trips }] : [];
+      });
+      if (people.length) {
+        const visit = addRoutines({ ...project, people }, world, decisions, warnings, behavior, getStreets);
+        timing = { startMinute: Math.min(timing.startMinute, visit.startMinute), ticks: Math.max(timing.ticks, visit.ticks) };
+      }
+    } else timing = addRoutines(project, world, decisions, warnings, behavior, getStreets);
   }
   const addedPopulation = authored && !worldOnly && addPopulationPresence(project, world);
   const installedStreetService = installStreetService(project.liveSession ? { liveSession: project.liveSession } : {}, world);
