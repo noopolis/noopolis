@@ -20,6 +20,7 @@ import {
   buildPompeiiAreasGeoJson, normalizeOsmMonumentRing,
 } from "./city-map-bake-pompeii-meta.ts";
 import { bakePompeiiTerrainAndHorizon } from "./city-map-bake-pompeii-terrain.ts";
+import { appendSuburbanGateWays } from "./city-map-bake-pompeii-ager.ts";
 
 const pbmpDir = new URL("../../../.local/pompeii-pbmp/", import.meta.url).pathname;
 const osmPath = new URL("../../../.local/osm/pompeii/raw.json", import.meta.url).pathname;
@@ -335,6 +336,7 @@ let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
 for (const [x, z] of outline) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
 
 const bounds: readonly [number, number, number, number] = [Math.floor(minX), Math.ceil(maxX), Math.floor(minZ), Math.ceil(maxZ)];
+appendSuburbanGateWays(proj, bounds, (p) => insideRing(p, outline), ways, buildings, trees);
 const { terrain, horizon } = await bakePompeiiTerrainAndHorizon(demDir, proj, bounds, outline);
 const file: CityMapFile = {
   version: CITY_MAP_VERSION,
@@ -390,7 +392,6 @@ encodeRun(furniture.map((f) => f.at), file.furniture.points);
 
 // 10. Write areas.geo.json and map.json (city.json is hand-maintained beside them).
 const areasGeoJson = buildPompeiiAreasGeoJson(extentLonLat, regions, landmarkCenters);
-
 await mkdir(outDir, { recursive: true });
 await writeFile(new URL("areas.geo.json", outDir), JSON.stringify(areasGeoJson, null, 2) + "\n");
 await writeFile(new URL("map.json", outDir), JSON.stringify(file) + "\n");
