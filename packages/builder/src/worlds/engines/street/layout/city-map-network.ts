@@ -14,7 +14,7 @@ import type { Point2, Point3, RoadSection, StreetNetwork, StreetPort, StreetStop
 
 // A door or stop: where it meets the walk (and road) network.
 export interface MapPin { id: string; at: Point2; walk?: true; road?: true }
-export interface MapAccess { id: string; door: Point3; curb: Point2; ride?: Point2; stay?: Point3 }
+export interface MapAccess { id: string; door: Point3; curb: Point2; ride?: Point2; stay?: Point3; rest?: Point3[] }
 // A stop: where riders wait, the pinned curb on the walk graph (when `walk` is shifted onto a clear sidewalk),
 // where the vehicle stops and, for a bus, the heading of the street there.
 export interface MapStopPin { id: string; mode: "bus" | "rail"; walk: Point2; curb?: Point2; toward?: Point2; ride: Point2; heading?: Point2 }
@@ -225,6 +225,8 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, piers = [], gate,
       walk.link(curb, approach, "entrance", "walk/entrance/" + door.id);
       walk.link(approach, door.door, "doorway", "walk/doorway/" + door.id);
       if (door.stay) walk.link(door.door, door.stay, "park-path", "walk/park-path/" + door.id);
+      // Each standing spot hangs off the stay on a path of its own, so a visitor resting there blocks nobody.
+      if (door.stay) for (const spot of door.rest ?? []) walk.link(door.stay, spot, "park-path", "walk/park-path/" + door.id);
     }
     // A cyclist or driver steps from the curb to the street where the vehicle stands.
     if (door.ride) walk.link(curb, at(door.ride, roadY(door.ride)), "crossing", undefined, { transfer: "boarding" });

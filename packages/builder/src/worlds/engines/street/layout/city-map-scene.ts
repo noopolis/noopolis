@@ -29,7 +29,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
   const ancientCity = findCityById(map.city)?.definition.era === "ancient";
   const mesh = citySolids(), buildings = new Map<string, StreetBuilding>(), siteOf = new Map<string, StreetSite>();
   const memberships = new Map<string, StreetSite[]>();
-  for (const [index, { site, centre, face, entrance, stay, plan, footprint, finish }] of placed.entries()) {
+  for (const [index, { site, centre, face, entrance, stay, rest = [], plan, footprint, finish }] of placed.entries()) {
     if (index % PLACES_PER_STEP === PLACES_PER_STEP - 1) yield;
     const { place, ring } = site;
     const first = mesh.vertexCount;
@@ -56,7 +56,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
       ...(place.cityArchitecture && { cityArchitecture: place.cityArchitecture }), childSkin: place.childSkin ?? null,
       shell: { width, depth, base: shellBase, height: Math.max(1, top - shellBase), first, end: mesh.vertexCount },
       entrance, anchor: [at[0], top + .4, at[1]], unitSites: [], ...(finish && { finish }),
-      ...(stay && { stay: [stay[0], stayY, stay[1]] as Point3, rest: [], parkPaths: [] }),
+      ...(stay && { stay: [stay[0], stayY, stay[1]] as Point3, rest, parkPaths: rest.map((at): [Point3, Point3] => [[stay[0], stayY, stay[1]], at]) }),
     };
     if (site.building && !noRoofName) dressing?.roofName(mesh, building);
     building.shell.end = mesh.vertexCount;

@@ -18,6 +18,7 @@ import { GROUND_Y, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./city-map-network.ts";
 import { eaveOf } from "./city-map-places.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
+import { openGroundSpots } from "./city-map-square-spots.ts";
 import { insidePoint, nearestOnRing, pointInRing, ringArea, ringCentre } from "./city-map-plane.ts";
 import { spareRoom } from "./city-map-rooms.ts";
 import { mainNetwork, simplifiedWays, strongNetwork } from "./city-map-simplify.ts";
@@ -48,6 +49,8 @@ export interface PlacedSite {
   curb: Point2;
   ride?: Point2 | undefined;
   stay?: Point2 | undefined;
+  // An open place's standing spots around its stay (city-map-square-spots.ts).
+  rest?: Point3[] | undefined;
   plan: StreetBuilding["plan"];
   footprint?: LazyFootprint<StreetRoom> | undefined;
   // What a home's interior is dressed in.
@@ -72,7 +75,7 @@ export interface MapLayout {
 // take, the landmarks and the networks.
 export interface MapLayoutData {
   sites: { place: string; building: number; cover: number }[];
-  placed: (Pick<PlacedSite, "centre" | "face" | "entrance" | "curb" | "ride" | "stay"> & { place: string; grid?: FootprintGrid | undefined })[];
+  placed: (Pick<PlacedSite, "centre" | "face" | "entrance" | "curb" | "ride" | "stay" | "rest"> & { place: string; grid?: FootprintGrid | undefined })[];
   skip: number[];
   landmarks: MapLayout["landmarks"];
   network: PackedNetwork;
@@ -266,7 +269,10 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     const entrance: Point3 = [doorAt[0], WALK_Y + doorLift, doorAt[1]];
     const courtyard = site.building?.rings[1];
     const stay = place.kind === "park" || site.cover ? insidePoint(courtyard ?? ring) : undefined;
-    const stayLift = stay && map.hasTerrain ? map.groundOffset(stay[0], stay[1]) + 0.06 : 0;
+    const lift = (at: Point2): number => (map.hasTerrain ? map.groundOffset(at[0], at[1]) + 0.06 : 0);
+    const stayLift = stay ? lift(stay) : 0;
+    const spots = stay ? openGroundSpots(courtyard ?? ring, stay, doorAt, RESIDENT_SCALE) : [];
+    const rest = spots.map((at): Point3 => [at[0], WALK_Y + lift(at), at[1]]);
     const ride = pinRoad(curb.at);
     if (site.building) {
       skip.push(site.building.index, ...site.building.parts ?? []);
@@ -275,8 +281,9 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     }
     // A home's grid is worked out with the heavy part, so a page adopting the layout does not.
     const grid = site.building && homeSite(place) ? footprintGrid(shapeOf(site.building, place.kind, face.at, map)) : undefined;
-    placed.push({ place: place.id, centre, face, entrance, curb: curb.at, ride, stay, ...(grid && { grid }) });
-    doors.push({ id: place.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(stay && { stay: [stay[0], WALK_Y + stayLift, stay[1]] as Point3 }) });
+    placed.push({ place: place.id, centre, face, entrance, curb: curb.at, ride, stay, ...(rest.length && { rest }), ...(grid && { grid }) });
+    doors.push({ id: place.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(stay && { stay: [stay[0], WALK_Y + stayLift, stay[1]] as Point3 }),
+      ...(rest.length && { rest }) });
   }
 
   const { transport } = city.definition;

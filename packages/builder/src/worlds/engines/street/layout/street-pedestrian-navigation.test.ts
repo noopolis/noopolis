@@ -88,7 +88,8 @@ test("outdoor park resting spots keep clear of every other visitor's walk/entry 
   }
   let checked = 0;
   for (const [place, spots] of spotsByPlace) {
-    const links = world.navigation.links.filter(([, , section]) => section === `walk/entry/${place}`);
+    // The way in and every other visitor's path to their own spot.
+    const links = world.navigation.links.filter(([, , section]) => section === `walk/entry/${place}` || section === `walk/park-path/${place}`);
     for (const [a, b] of links) {
       const pa = nodes[a], pb = nodes[b];
       if (!pa || !pb) continue;
