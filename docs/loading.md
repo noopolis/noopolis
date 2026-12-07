@@ -30,7 +30,7 @@ The dock's loading line shows the first unfinished layer and how many started la
 ## Nothing moves
 
 The layers fill in; they never move what is already on screen. `scripts/loading-stability-browser.test.ts`
-guards it for Jordaan, Amsterdam and Roman Empire.
+guards it for Amsterdam and Imperial Rome.
 
 - The shell paints the real chrome: the view picker and project actions with their labels, the world card's
   lines and the playback dock where the app draws them. A local fallback font sized to DM Sans (preloaded)

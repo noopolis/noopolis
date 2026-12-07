@@ -1,4 +1,4 @@
-// The street engine as the world contract sees it: city, metropolis and Roman Empire skins.
+// The street engine as the world contract sees it: city, metropolis and real-city skins.
 import type { WorldEngine } from "../../contract/world-engine.ts";
 import { finishSteps } from "../../contract/steps.ts";
 import { streetWorldSteps } from "./view/street-world-view.ts";

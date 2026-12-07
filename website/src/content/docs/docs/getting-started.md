@@ -17,12 +17,12 @@ scripts, the seed and the forecast.
 With Node.js 22 or later, create a project from the registry and open it:
 
 ```sh
-npx noopolis create society amsterdam-jordaan ./amsterdam-jordaan
-npx noopolis ./amsterdam-jordaan
+npx noopolis create society amsterdam ./amsterdam
+npx noopolis ./amsterdam
 ```
 
 The second command prints a `127.0.0.1` address. Open it in your browser.
-**Save to folder** writes a new revision into `./amsterdam-jordaan/.noopolis/`.
+**Save to folder** writes a new revision into `./amsterdam/.noopolis/`.
 
 ## From a checkout
 

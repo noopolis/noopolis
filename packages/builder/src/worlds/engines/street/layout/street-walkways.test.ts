@@ -126,9 +126,9 @@ test("sidewalk edits cover signed bus and rail transfers and the actual path to 
   }
 });
 
-test("all city skins expose stable foot sections, including scaled provincial tracks, park paths and crossings", () => {
-  const town = gridSociety(12, { layout: "metropolis" }), roman = registryWorld("society/roman-empire");
-  for (const project of [town, { ...town, sceneRenderer: "city" }, roman]) {
+test("all city skins expose stable foot sections, including park paths and crossings", () => {
+  const town = gridSociety(12, { layout: "metropolis" });
+  for (const project of [town, { ...town, sceneRenderer: "city" }]) {
     const map = must(streetContext(project)()).city.streetPaths, { world } = exportWorld(project);
     const names = new Set(), ids = new Set();
     const graph = new Set(world.navigation.links.map(link => link[2]));
@@ -140,16 +140,13 @@ test("all city skins expose stable foot sections, including scaled provincial tr
       names.add(way.label);
     }
     assert.ok(map.roads.every((r: RoadSection) => r.kind === "road" && !ids.has(r.id)));
-    if (project === roman) assert.ok(ids.has("walk/route/latium/ostia"));
-    else {
-      for (const surface of ["park-path", "bridge", "crossing", "sidewalk", "entrance"])
-        assert.ok(map.walkways.some((s: { surface?: string }) => s.surface === surface));
-      const crossing = must(map.walkways.find((s: { surface?: string }) => s.surface === "crossing"));
-      const sidewalk = must(map.walkways.find((s: { surface?: string }) => s.surface === "sidewalk"));
-      const bridge = must(map.walkways.find((s: { surface?: string }) => s.surface === "bridge"));
-      const entrance = must(map.walkways.find((s: { surface?: string }) => s.surface === "entrance"));
-      assert.ok(crossing.halfWidth > sidewalk.halfWidth && sidewalk.halfWidth > bridge.halfWidth && bridge.halfWidth > entrance.halfWidth);
-    }
+    for (const surface of ["park-path", "bridge", "crossing", "sidewalk", "entrance"])
+      assert.ok(map.walkways.some((s: { surface?: string }) => s.surface === surface));
+    const crossing = must(map.walkways.find((s: { surface?: string }) => s.surface === "crossing"));
+    const sidewalk = must(map.walkways.find((s: { surface?: string }) => s.surface === "sidewalk"));
+    const bridge = must(map.walkways.find((s: { surface?: string }) => s.surface === "bridge"));
+    const entrance = must(map.walkways.find((s: { surface?: string }) => s.surface === "entrance"));
+    assert.ok(crossing.halfWidth > sidewalk.halfWidth && sidewalk.halfWidth > bridge.halfWidth && bridge.halfWidth > entrance.halfWidth);
   }
 });
 
@@ -181,14 +178,16 @@ test("an old road-only export acquires pedestrian bindings while a custom naviga
   assert.equal(must(must(world.navigation.changes)[0]).section, "street/1/1");
 });
 
-test("a legacy Roman world can expose its physical footways before any walking trips are scheduled", () => {
-  const project = registryWorld("society/roman-empire"), { world, session } = exportWorld(project);
+test("a Roman world can expose its physical footways before any walking trips are scheduled", () => {
+  const project = registryWorld("society/rome");
+  for (const person of project.people) delete person.trips;
+  const { world, session } = exportWorld(project);
   assert.equal(Object.keys(world.routes || {}).length, 0);
   const first = Math.min(...world.navigation.links.filter(link => link[2]?.startsWith("walk/")).flatMap(([a, b]) => [a, b]));
   world.navigation.nodes.length = first;
   world.navigation.links = world.navigation.links.filter(([from, to]) => from < first && to < first);
   assert.ok(installStreetNavigation(installable(world), session, streetsOf(project), true));
-  assert.ok(world.navigation.links.some(link => link[2] === "walk/route/latium/rome"));
+  assert.ok(world.navigation.links.some(link => link[2]?.startsWith("walk/")));
 });
 
 test("a platform waiting bay joins the approach before the train door in both directions", () => {

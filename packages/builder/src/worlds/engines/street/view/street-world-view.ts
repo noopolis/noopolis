@@ -1,4 +1,4 @@
-import { cityHome, dressedArchitecture, openingDaylight, romanEmpireHome, sceneLayout } from "@noopolis/model";
+import { cityHome, dressedArchitecture, openingDaylight, sceneLayout } from "@noopolis/model";
 import type { MountSteps, WorldMount, WorldPoint, WorldView } from "../../../contract/world-engine.ts";
 import { word } from "../../../contract/dressing.ts";
 import { cameraKey, sceneCamera as cityCamera, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
@@ -49,7 +49,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   yield;
   const painter = yield* scenePainterInSteps(canvas, () => [space.clientWidth, space.clientHeight, renderRatio()], city.mesh);
   const { buildings, places, memberships, mesh } = city;
-  const classic = skin === "city", home = city.regions ? romanEmpireHome : cityHome;
+  const classic = skin === "city", home = cityHome;
   const { districts: districtViews, parents, resolve } = streetNavigation(city, project);
   const layer = required(space.querySelector<HTMLElement>(".orbit-nodes"), "label layer"), tools = required(stage.querySelector<HTMLElement>(".orbit-tools"), "camera tools");
   const heading = required(pane.closest(".map-panel")?.querySelector<HTMLElement>(".canvas-heading"), "heading"),
@@ -57,7 +57,6 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const badge = required(stage.querySelector("[data-zoom]"), "zoom badge"), breadcrumb = required(pane.querySelector<HTMLElement>(".orbit-path"), "breadcrumb");
   pane.classList.add("city-pane", "street-pane");
   pane.dataset["frameHeight"] = String(city.height); // the layout preview frames by it on the next visit
-  if (city.regions) pane.classList.add("roman-empire-pane");
   const agentPose = (id: string): ActorPose | undefined => actorPose(live.agentPose(id));
   const trackingPose = (entry: FollowEntry): ActorPose | undefined => actorPose(live.trackingPose(entry));
   const positionLabels = streetWorldLabels(layer, project, ui, city, districtViews, agentPose, () => live.vitals, () => live.hoveredAgent, () => live.sentiments);

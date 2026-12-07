@@ -88,7 +88,7 @@ test("curb queues stop before a crossing and do not crowd another sign", () => {
 
 test("disconnected street circuits and Roman streets do not share a bus", () => {
   const region = streetNetwork();
-  for (const [i, layout] of ["city", "city", "roman-empire"].entries()) {
+  for (const [i, layout] of ["city", "city", "rome"].entries()) {
     const project = { ...emptySociety("part" + i), worldLayout: layout };
     project.teams.push({ ...teamFields("home-" + i, "House"), groupType: "Household" });
     const city = neighborhoodScene(project);

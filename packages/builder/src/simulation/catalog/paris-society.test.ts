@@ -18,7 +18,7 @@ const districtNames = {
   "bastille-lyon": "Bastille & Gare de Lyon",
   "champs-elysees-eiffel": "Champs-Elysees & Tour Eiffel",
 };
-const worlds = ["city", "amsterdam", "berlin", "tokyo", "metropolis", "roman-empire"];
+const worlds = ["city", "amsterdam", "berlin", "tokyo", "metropolis", "rome"];
 
 interface Compiled { simfile: string; warnings: string[] }
 function compiled(project: Society): Compiled {
@@ -131,7 +131,7 @@ test("every other street world relocates the same districts, households, places 
     for (const home of base.teams.filter(isHousehold)) assert.equal(layout.places.get(home.id)?.district, home.parentId, world + " " + home.id);
     const { simfile, warnings } = compiled(project);
     assert.ok(utf8ByteLength(simfile) <= MAX_WORLD_UTF8_BYTES, world);
-    if (world === "roman-empire") assert.ok(warnings.every((w) => /: no (bus|train|tram) route joins /.test(w)), warnings.join("\n"));
+    if (world === "rome") assert.ok(warnings.every((w) => /: no (bus|train|tram) route joins /.test(w)), warnings.join("\n"));
     else assert.deepEqual(warnings, [], world);
   }
 });

@@ -4,7 +4,6 @@ import { createStreetRouter as router } from "../engines/street/layout/street-pa
 import { installPedestrianNavigation as pedestrians } from "../engines/street/layout/street-pedestrian-navigation.ts";
 import type { StreetScene } from "../engines/street/layout/street-scene.ts";
 import { metropolisScene as metropolis, neighborhoodScene as neighborhood } from "../engines/street/layout/street-models.ts";
-import { romanEmpireScene as romanEmpire } from "../engines/street/layout/roman-empire-scene.ts";
 import {
   adoptStreetLayoutPart as adoptPart, loadStreetData as loadData, offlineStreetData as offlineData,
   provideStreetData as provideData, streetContext as context, streetDataReady as dataReady, streetOnMap as onMap,
@@ -45,7 +44,6 @@ type SceneBuilder = (project: Society, furniture?: boolean, includeDistricts?: b
 export const createStreetRouter: typeof router = router;
 export const metropolisScene: SceneBuilder = metropolis;
 export const neighborhoodScene: SceneBuilder = neighborhood;
-export const romanEmpireScene: (project: Society, furniture?: boolean) => StreetScene = romanEmpire;
 export const streetSceneModel: (skin: string) => SceneBuilder | undefined = sceneModel;
 export const streetContext: (project: Society) => StreetContextReader = context;
 /** The areas a society can be laid onto on a layout's real city (its districts and neighbourhoods), or none. */

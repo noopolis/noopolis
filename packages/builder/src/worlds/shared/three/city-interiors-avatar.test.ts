@@ -4,7 +4,7 @@ import { buildingLayout } from "../layout/building-layout.ts";
 import { metropolisScene, neighborhoodScene } from "../../engines/street/layout/street-models.ts";
 import { buildingMesh } from "./building-mesh.ts";
 import { buildingFloor } from "../layout/building-floor.ts";
-import { gridSociety, registryWorld } from "../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../simulation/catalog/index.ts";
 import { cutawayBuilder } from "./city-cutaway.ts";
 import { floorInWorld } from "../layout/city-floors.ts";
 import { anchorsOnly, materialRgb } from "./city-mesh.ts";
@@ -13,7 +13,7 @@ import { placeAt } from "../view/scene-picking.ts";
 import { buildingLocator, streetLocator } from "../layout/live-anchors.ts";
 import { robotSeatHeight } from "../layout/robot-measures.ts";
 import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
-import { sceneBranch } from "@noopolis/model";
+import { emptySociety, teamFields, type Society } from "@noopolis/model";
 import { summitScene } from "../../engines/building/view/summit-scene.ts";
 import { summitWorld } from "../../../simulation/summit/index.ts";
 
@@ -126,7 +126,20 @@ test("moved summit decks preserve real seats, floor height, picking and the dire
 });
 
 test("Roman residents stand at their loom or mill and sit on the clerk's actual writing stool", () => {
-  const project = sceneBranch(registryWorld("society/roman-empire"), "ostia"), city = metropolisScene(project, false, false);
+  const project: Society = emptySociety("Ostia");
+  project.projectType = "society";
+  project.sceneRenderer = "rome";
+  project.worldLayout = "rome";
+  project.teams.push(
+    { ...teamFields("ostia", "Ostia"), groupType: "Circle", mapSymbol: "district", sceneRenderer: "rome", worldLayout: "metropolis" },
+    { ...teamFields("ostia-household", "House of the Claudii", "ostia"), groupType: "Household", mapSymbol: "house" },
+    { ...teamFields("ostia-workplace", "Harbor Granary", "ostia"), groupType: "Organization", mapSymbol: "office", buildingUse: "granary" },
+  );
+  project.people.push(
+    { id: "anchora-03", name: "ANCHORA-03", role: "Port clerk", instructions: "", teamIds: ["ostia-household", "ostia-workplace"], householdRole: "adult", traits: [], tools: [] },
+    { id: "modius-04", name: "MODIUS-04", role: "Grain steward", instructions: "", teamIds: ["ostia-household", "ostia-workplace"], householdRole: "adult", traits: [], tools: [] },
+  );
+  const city = metropolisScene(project, false, false);
   const cut = cutawayBuilder(city.mesh);
   for (const id of ["ostia-household", "ostia-workplace"]) {
     const site = need(city.places.get(id), id), room = need(cut(shape(site), site.floor, 1, .3), id);

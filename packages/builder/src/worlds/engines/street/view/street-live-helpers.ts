@@ -1,4 +1,4 @@
-import { DEFAULT_CLIMATE_DAY, sceneLayout, type Society } from "@noopolis/model";
+import { DEFAULT_CLIMATE_DAY, type Society } from "@noopolis/model";
 import type { LiveAgent, NormalizedLiveFrame } from "../../../contract/live-frame.ts";
 import type { SunContext } from "../../../shared/layout/city-lighting.ts";
 import { atSeat } from "../../../shared/layout/live-pose.ts";
@@ -41,7 +41,6 @@ export function streetSunContext(project: Society, mapCity?: string): SunContext
     const { timeZone } = city.definition;
     return { lat, lon, dayOfYear: day, ...(timeZone ? { timeZone } : {}) };
   }
-  if (sceneLayout(project) === "roman-empire") return { lat: 41.9028, lon: 12.4964, dayOfYear: day, timeZone: "Europe/Rome" };
   return { lat: 52.3731, lon: 4.8929, dayOfYear: day, timeZone: "Europe/Amsterdam" };
 }
 

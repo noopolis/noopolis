@@ -23,7 +23,7 @@ test("registry.json lists every entry folder as its manifest says", async () => 
 
 test("the registry is one package and each folder holds only its manifest and data", async () => {
   const top = (await readdir(registryRoot)).sort();
-  assert.deepEqual(top, ["AGENTS.md", "CLAUDE.md", ...Object.values(kindFolders), "cities", "package.json", "registry.json"].sort());
+  assert.deepEqual(top, ["AGENTS.md", "CLAUDE.md", "README.md", ...Object.values(kindFolders), "cities", "package.json", "registry.json"].sort());
   for (const entry of entries) {
     const world = "world" in entry ? entry.world : undefined;
     const expected = ["entry.json", ...(world && "file" in world ? ["project.json"] : []),
@@ -52,16 +52,16 @@ test("every entry creates a valid project drawn in the skin and laid out on the 
 test("skin entries join the model's skin rules in registry order", async () => {
   const catalog = registrySkinCatalog(JSON.parse(await registryJson()));
   assert.deepEqual(catalog.all.map((skin) => skin.id),
-    ["mind", "summit", "city", "amsterdam", "berlin", "florence", "paris", "tokyo", "athens", "metropolis", "rome", "roman-empire", "building", "hierarchy"]);
-  assert.equal(catalog.get("roman-empire")?.vocabulary.car, "cart");
+    ["mind", "summit", "city", "amsterdam", "berlin", "florence", "paris", "tokyo", "athens", "metropolis", "rome", "building", "hierarchy"]);
+  assert.equal(catalog.get("rome")?.vocabulary.car, "cart");
   assert.equal(catalog.get("city")?.transport.bus?.name, "Bus");
 });
 
 test("layout and blueprint entries join the model's rules: every street layout, every world preset", async () => {
   const index: unknown = JSON.parse(await registryJson());
-  assert.deepEqual(registryLayoutCatalog(index).forEngine("street").map((layout) => layout.id), ["city", "amsterdam", "berlin", "tokyo", "florence", "paris", "athens", "metropolis", "rome", "roman-empire"]);
+  assert.deepEqual(registryLayoutCatalog(index).forEngine("street").map((layout) => layout.id), ["city", "amsterdam", "berlin", "tokyo", "florence", "paris", "athens", "metropolis", "rome"]);
   const blueprints = registryBlueprintCatalog(index);
-  assert.deepEqual(blueprints.all.map((blueprint) => blueprint.id), ["city", "amsterdam", "florence", "paris", "berlin", "rome", "tokyo", "athens", "metropolis", "roman-empire"]);
+  assert.deepEqual(blueprints.all.map((blueprint) => blueprint.id), ["city", "amsterdam", "florence", "paris", "berlin", "rome", "tokyo", "athens", "metropolis"]);
   assert.deepEqual([blueprints.get("amsterdam")?.layout, blueprints.get("amsterdam")?.skin], ["amsterdam", "amsterdam"]);
 });
 
@@ -70,7 +70,9 @@ test("each city folder holds its configuration, areas and baked map, naming regi
   const { parseCityAreas, parseCityDefinition, climatePreset } = await import("@noopolis/model");
   const root = path.join(registryRoot, "cities"), refs = new Set(entries.map((entry) => entryRef(entry)));
   for (const id of await readdir(root)) {
-    assert.deepEqual((await readdir(path.join(root, id))).sort(), ["areas.geo.json", "city.json", "map.json", "settled.json"], id);
+    const files = (await readdir(path.join(root, id))).sort();
+    assert.deepEqual(files.filter((file) => file !== "traffic.json" && file !== "transit.json"),
+      ["areas.geo.json", "city.json", "map.json", "settled.json"], id);
     const read = async (name: string): Promise<unknown> => JSON.parse(await readFile(path.join(root, id, name), "utf8"));
     const city = parseCityDefinition(await read("city.json"), id);
     parseCityAreas(await read("areas.geo.json"));

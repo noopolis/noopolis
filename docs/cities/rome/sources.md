@@ -27,7 +27,7 @@ AD 320 is the standard benchmark date used by major reconstructions of ancient R
 
 - **Scene origin (`map.origin`)**: `[41.8925, 12.4853]` (Forum Romanum centre), projected at `CITY_UNIT = 2.4` m per scene unit (same metric scale as all other real-city worlds).
 - **Extent**: `41.8832` N to `41.8982` N, `12.4738` E to `12.4988` E (~1.67 km N-S by ~2.07 km E-W, ~3.45 km^2).
-- **Layout & Skin**: Imperial Rome uses its own `layout/rome`, `skin/rome`, `blueprint/rome`, and `society/rome` entries, separate from the schematic regional `roman-empire` scene.
+- **Layout & Skin**: Imperial Rome uses `layout/rome`, `skin/rome`, `blueprint/rome`, and `society/rome`.
 - **Districts (aligned to Augustan *Regiones*)**:
   - `forum-capitoline` (**Regio VIII: Forum Romanum & Capitoline**): Forum Romanum, Imperial Fora, Tabularium, Temple of Jupiter Optimus Maximus, Vicus Iugarius, Vicus Tuscus.
   - `subura` (**Regio IV: Templum Pacis & Subura**): Argiletum, Clivus Suburanus, Vicus Patricius, Templum Pacis, Basilica of Maxentius, dense 4 to 6 storey brick *insulae* and *tabernae*.

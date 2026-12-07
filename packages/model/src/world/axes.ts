@@ -175,7 +175,7 @@ const isFamily = (value: unknown): value is LayoutFamily => layoutFamilies.some(
 
 /**
  * The layout family a node's world is laid out and run by: "amsterdam" inside an Amsterdam layout, "roman" inside a
- * Roman Empire layout, else "modern". A layout fact (streets, vehicles, names), never looks: a skin never changes it.
+ * Rome layout, else "modern". A layout fact (streets, vehicles, names), never looks: a skin never changes it.
  * A branch handed to an engine carries its owner's family as `layoutFamily`, which sceneSubtree derives.
  */
 export function layoutFamily(project: Society, node: GraphNode = project): LayoutFamily {
@@ -185,7 +185,7 @@ export function layoutFamily(project: Society, node: GraphNode = project): Layou
   }
   const rootLayout = ownLayout(project, project) ?? resolvedLayout(project, project);
   const rootFamily = layoutRegistry.get(rootLayout)?.family;
-  if (rootFamily) return rootFamily;
+  if (rootFamily && rootFamily !== "modern") return rootFamily;
   const carried: unknown = project["layoutFamily"];
   return isFamily(carried) ? carried : "modern";
 }

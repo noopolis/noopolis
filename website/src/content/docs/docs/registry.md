@@ -9,15 +9,15 @@ them all.
 
 | Kind | Folder | What it is | Example |
 |---|---|---|---|
-| Society | `societies/` | A world with several organizations living in it | `society/amsterdam-jordaan` |
+| Society | `societies/` | A world with several organizations living in it | `society/amsterdam` |
 | Organization | `organizations/` | One chain of command, with a Spawnfile `source/` or a default world | `organization/local-newsroom` |
 | Team | `teams/` | One group with no world | `team/news-desk` |
-| Skin | `skins/` | A costume over the shared world: look, vocabulary, transport dressing and behavior | `skin/roman-empire` |
+| Skin | `skins/` | A costume over the shared world: look, vocabulary, transport dressing and behavior | `skin/rome` |
 
 Entries reference each other as `kind/slug`, optionally pinned to a version
 (`organization/local-newsroom@0.1.0`). A society names its skin and includes
 organizations and teams by reference instead of copying them. Procedural
-worlds such as Jordaan, Amsterdam store only their generator name and inputs.
+worlds such as Amsterdam store only their generator name and inputs.
 
 A skin entry names the engine and art set that draw it, words it uses instead
 of the world model's (a bus can be a chariot), how each transport kind is

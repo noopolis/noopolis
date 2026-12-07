@@ -1,4 +1,4 @@
-// The shapes of a built street scene, as metropolisScene, neighborhoodScene and romanEmpireScene return it.
+// The shapes of a built street scene, as metropolisScene, neighborhoodScene and cityMapScene return it.
 // Every street file that reads a scene imports these names instead of declaring a private view.
 import type { Steps } from "../../../contract/steps.ts";
 import type { authoredPublicServices, Person, RailService, Society, Team, TrainModel, TransportKindId, VehicleModel } from "@noopolis/model";

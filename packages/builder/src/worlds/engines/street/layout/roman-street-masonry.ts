@@ -1,5 +1,5 @@
 // Roman masonry geometry for neighborhood homes (domus / insulae), workplaces, arched stone bridges
-// and colonnaded park pavilions when the Roman Empire skin dresses a city-engine layout.
+// and colonnaded park pavilions when the Rome skin dresses a city-engine layout.
 import { parcelWalls } from "./parcel-walls.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import { colonnade, dome, drum, streetGable } from "./civic-parts.ts";

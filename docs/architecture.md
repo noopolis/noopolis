@@ -95,10 +95,10 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   compile every registry project in every same-engine skin and require
   byte-identical output.
 - A skin dressing another skin's layout paints it in its own art set
-  (`dressedArchitecture`): Roman Empire on a Metropolis draws Roman walls,
+  (`dressedArchitecture`): Rome on a Metropolis draws Roman walls,
   roofs, roads, signs and carts over the same lots, paths and stops. The art
   set reaches the street view only through its `StreetDressing`; the live
-  session builds scenes without one. A golden render guards that combination.
+  session builds scenes without one.
 - Behavior is configuration: a transport kind is the network it rides (road,
   rail, water, air, foot) times how it serves riders (line, on demand,
   private), tuned per line kind by speed, terminal dwell and fleet; travel
@@ -147,11 +147,11 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   `world.act` whose act id ends in `civic.<agenda id>`; the live dock's law
   history, the activity log and a replayed session file read the text from
   the agenda (`civicEventOf`, `civicRecording`).
-- In the registry, the Roman Empire seats the Senate of Rome in the Curia
-  (consul, senator, praetor, aedile, citizen; four laws; a grain dole enacted,
-  a light scale reported and the cart law amended in the run), and Berlin:
-  Spandauer Vorstadt (`government: true`) seats the Berlin-Mitte District Council
-  in Rotes Rathaus with the default roles and three civic laws. Their exports
+- In the registry, Imperial Rome seats the Senate of Rome in the Curia
+  (consul, senator, praetor, aedile, vigil, citizen; four laws; a grain dole enacted,
+  a light scale reported and the cart law amended in the run), and Dense Metropolis Grid
+  (`government: true`) seats the Municipal Council in City Hall with the default roles
+  and three civic laws. Their exports
   gain the civic docs, the rulebook tool and bundle, the law variables and the
   agenda decisions; the roles match the outfits their workplaces already gave,
   so nothing drawn changes. Every other entry compiles as before.
@@ -177,7 +177,7 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 
 ## World engines (phase 4 of the rewrite)
 
-- `worlds/` holds three engines: street (city, metropolis, Roman Empire),
+- `worlds/` holds three engines: street (city, metropolis, real cities),
   building (office building, summit hall, robot mind) and hierarchy. Summit
   and mind are art sets of the building engine, not engines of their own: the
   same cutaway building view draws them, with summit decks and the mind's
@@ -212,7 +212,7 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   without code that knows the city.
 - The skin's vocabulary and transport names reach engines through the
   contract. The street engine names vehicles and transit with them, so the
-  Roman Empire's cars are carts and its boats are Roman boats.
+  Imperial Rome's cars are carts and its boats are Tiber barges.
 
 ## Model and world
 

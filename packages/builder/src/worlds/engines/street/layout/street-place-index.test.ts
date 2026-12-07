@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { gridSociety, metropolisGridPreview, registryWorld, skinExample } from "../../../../simulation/catalog/index.ts";
-import { romanEmpireScene } from "./roman-empire-scene.ts";
+import { cityMapScene } from "./city-map-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { createPlaceIndex, searchPlaces } from "./street-place-index.ts";
 import type { TrackedVehicle } from "./street-place-index.ts";
@@ -73,19 +73,14 @@ test("households, mapped workplaces, unplaced agents and park names survive in a
   }
 });
 
-test("a composed regional scene uses placed settlement coordinates and includes every member once", () => {
-  const project = registryWorld("society/roman-empire"), city = romanEmpireScene(project);
+test("Imperial Rome indexes placed buildings and includes every member once", () => {
+  const project = registryWorld("society/rome"), city = cityMapScene(project);
   const { entries, byId } = createPlaceIndex(city, project);
   assert.equal(entries.filter(e => e.type === "agent").length, project.people.length);
-  for (const region of must(city.regions).values()) {
-    const entry = must(byId.get(region.id));
-    assert.equal(entry.type, "region");
-    assert.deepEqual([entry.x, entry.z], [region.x, region.z]);
-  }
-  const family = must(city.places.get("ostia-household")), entry = must(byId.get(family.id));
-  assert.deepEqual([entry.x, entry.z], [family.building.x, family.building.z]);
-  assert.equal(searchPlaces(entries, family.name, "building").length, 1);
-  assert.equal(must(searchPlaces(entries, "ostia grain steward", "agent")[0]).id, "modius-04");
+  const curia = must(city.places.get("rome-curia")), entry = must(byId.get(curia.id));
+  assert.deepEqual([entry.x, entry.z], [curia.building.x, curia.building.z]);
+  assert.equal(searchPlaces(entries, curia.name, "building").length, 1);
+  assert.equal(must(searchPlaces(entries, "toga-08", "agent")[0]).id, "toga-08");
   assert.deepEqual(searchPlaces(entries, "", "transit"), []);
 });
 

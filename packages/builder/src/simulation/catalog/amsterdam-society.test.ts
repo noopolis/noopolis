@@ -12,7 +12,7 @@ import { amsterdamSociety } from "./amsterdam-society.ts";
 import { registryDocument } from "./projects.ts";
 
 const districtNames = { "de-wallen": "De Wallen", centrum: "Centrum & Dam", "negen-straatjes": "De Negen Straatjes", jordaan: "Jordaan", plantage: "Plantage" };
-const worlds = ["berlin", "tokyo", "city", "metropolis", "roman-empire"];
+const worlds = ["berlin", "tokyo", "city", "metropolis", "rome"];
 
 interface Compiled { simfile: string; warnings: string[] }
 function compiled(project: Society): Compiled {
@@ -125,8 +125,8 @@ test("every other world relocates the same districts, households, places and res
     const { simfile, warnings } = compiled(project);
     assert.notEqual(simfile, amsterdam, world + " compiles its own layout and routes");
     assert.ok(utf8ByteLength(simfile) <= MAX_WORLD_UTF8_BYTES, world);
-    // Roman Empire runs no buses, trains or trams, and central Tokyo runs no street trams.
-    if (world === "roman-empire" || world === "tokyo")
+    // Imperial Rome runs no buses, trains or trams, and central Tokyo runs no street trams.
+    if (world === "rome" || world === "tokyo")
       assert.ok(warnings.every((w) => /: no (bus|train|tram) route joins /.test(w)), warnings.join("\n"));
     else assert.deepEqual(warnings, [], world);
   }

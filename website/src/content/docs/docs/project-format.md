@@ -11,8 +11,8 @@ description: The design file, folder revisions and exports.
 {
   "format": "noopolis.design.v1",
   "society": {
-    "id": "amsterdam-jordaan-k3x9",
-    "name": "Jordaan, Amsterdam",
+    "id": "amsterdam-k3x9",
+    "name": "Amsterdam",
     "projectType": "society",
     "teams": [],
     "people": [],

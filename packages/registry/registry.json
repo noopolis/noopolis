@@ -123,50 +123,6 @@
     },
     {
       "kind": "society",
-      "slug": "amsterdam-jordaan",
-      "name": "Jordaan, Amsterdam",
-      "description": "25 residents in 8 households across the Jordaan and De Negen Straatjes. Follow commutes, school runs, market errands and evenings along the Amsterdam canals.",
-      "version": "0.1.0",
-      "order": 10,
-      "tags": [
-        "city",
-        "canal",
-        "european",
-        "neighborhood"
-      ],
-      "skin": "skin/amsterdam",
-      "behavior": "behavior/amsterdam-cycle",
-      "layout": "layout/amsterdam",
-      "world": {
-        "generator": "amsterdam-jordaan"
-      }
-    },
-    {
-      "kind": "society",
-      "slug": "berlin-spandauer-vorstadt",
-      "name": "Spandauer Vorstadt, Berlin",
-      "description": "24 residents in 8 households across Alt-Berlin and Spandauer Vorstadt, with the Berlin-Mitte District Council seated in Rotes Rathaus.",
-      "version": "0.1.0",
-      "order": 20,
-      "tags": [
-        "city",
-        "european",
-        "berlin",
-        "neighborhood",
-        "civic"
-      ],
-      "skin": "skin/berlin",
-      "behavior": "behavior/modern-city",
-      "layout": "layout/berlin",
-      "world": {
-        "generator": "berlin-spandauer-vorstadt",
-        "params": {
-          "government": true
-        }
-      }
-    },
-    {
-      "kind": "society",
       "slug": "rome",
       "name": "Imperial Rome (AD 320)",
       "description": "48 named citizens in 16 households across the Forum Romanum, Subura, Colosseum and Palatine under Constantine. Follow dawn salutatio, courts, markets, baths and nocturnal grain carts.",
@@ -182,24 +138,6 @@
       "population": "population/imperial-rome",
       "world": {
         "generator": "rome"
-      }
-    },
-    {
-      "kind": "society",
-      "slug": "roman-empire",
-      "name": "Roman Empire",
-      "description": "Follow families and workplaces from Rome to Ostia and Pompeii. This fictional society uses a schematic map inspired by Roman Italy.",
-      "version": "0.1.0",
-      "order": 30,
-      "tags": [
-        "historical",
-        "city"
-      ],
-      "skin": "skin/roman-empire",
-      "behavior": "behavior/historical-rome",
-      "layout": "layout/roman-empire",
-      "world": {
-        "file": "project.json"
       }
     },
     {
@@ -896,19 +834,6 @@
         "street",
         "historical",
         "map"
-      ],
-      "engine": "street"
-    },
-    {
-      "kind": "layout",
-      "slug": "roman-empire",
-      "name": "Roman Empire",
-      "description": "Walled settlements on a regional road network across provinces, coasts and terrain.",
-      "version": "0.1.0",
-      "order": 40,
-      "tags": [
-        "street",
-        "regional"
       ],
       "engine": "street"
     },
@@ -2427,183 +2352,6 @@
         },
         "boat": {
           "name": "Tiber barge",
-          "model": "sailboat"
-        },
-        "bicycle": {
-          "name": "Horse",
-          "model": "horse"
-        },
-        "car": {
-          "name": "Cart",
-          "model": "cart"
-        },
-        "bus": {
-          "name": "Carriage",
-          "model": "carriage"
-        },
-        "tram": {
-          "name": "Ox wagon",
-          "model": "ox-wagon"
-        },
-        "train": {
-          "name": "Ox wagon",
-          "model": "ox-wagon"
-        }
-      },
-      "networks": {
-        "road": {
-          "surface": "stone-paving"
-        },
-        "foot": {
-          "surface": "packed-earth"
-        },
-        "rail": {
-          "drawAs": "road",
-          "surface": "cart-ruts"
-        }
-      },
-      "furniture": {
-        "lamp": "torch",
-        "stop": "milestone",
-        "station": "portico",
-        "crossing": "stepping-stones"
-      },
-      "places": {
-        "city-hall": {
-          "name": "Curia",
-          "model": "curia"
-        },
-        "courthouse": {
-          "name": "Basilica",
-          "model": "basilica"
-        },
-        "police-station": {
-          "name": "Statio cohortis",
-          "model": "statio-urbana"
-        },
-        "fire-station": {
-          "name": "Vigiles station",
-          "model": "vigiles-station"
-        },
-        "hospital": {
-          "name": "Valetudinarium",
-          "model": "valetudinarium"
-        },
-        "post-office": {
-          "name": "Statio cursus",
-          "model": "cursus-statio"
-        },
-        "temple": {
-          "name": "Templum",
-          "model": "pediment-temple"
-        },
-        "theater": {
-          "name": "Theatrum",
-          "model": "theatrum"
-        },
-        "stadium": {
-          "name": "Amphitheatrum",
-          "model": "amphitheatrum"
-        },
-        "baths": {
-          "name": "Thermae",
-          "model": "thermae"
-        },
-        "bank": {
-          "name": "Argentaria",
-          "model": "argentaria"
-        },
-        "museum": {
-          "name": "Pinacotheca",
-          "model": "pinacotheca"
-        },
-        "library": {
-          "name": "Bibliotheca",
-          "model": "bibliotheca"
-        },
-        "archive": {
-          "name": "Tabularium",
-          "model": "tabularium"
-        },
-        "plaza": {
-          "name": "Forum",
-          "model": "forum"
-        }
-      },
-      "characters": {
-        "roles": {
-          "civilian": {
-            "outfit": "tunic"
-          },
-          "police": {
-            "outfit": "vigiles-kit"
-          },
-          "government": {
-            "outfit": "toga-praetexta"
-          },
-          "judge": {
-            "outfit": "magistrate-toga"
-          }
-        },
-        "places": {
-          "city-hall": "toga-praetexta",
-          "courthouse": "magistrate-toga",
-          "police-station": "vigiles-kit",
-          "fire-station": "vigiles-kit",
-          "temple": "toga",
-          "archive": "toga",
-          "bank": "toga",
-          "baths": "worker-cloak",
-          "stadium": "worker-cloak"
-        },
-        "variety": [
-          "stola-palla",
-          "worker-cloak",
-          "toga",
-          "tunic"
-        ]
-      }
-    },
-    {
-      "kind": "skin",
-      "slug": "roman-empire",
-      "name": "Roman Empire",
-      "description": "Follow roads across provinces, then enter a city to meet its residents.",
-      "version": "0.1.0",
-      "order": 50,
-      "tags": [
-        "street",
-        "historical"
-      ],
-      "look": {
-        "engine": "street",
-        "artSet": "roman"
-      },
-      "picker": {
-        "tab": "Empire",
-        "icon": "compass"
-      },
-      "preview": "society/roman-empire",
-      "vocabulary": {
-        "district": "province",
-        "car": "cart",
-        "bicycle": "horse",
-        "textiles": "fullery"
-      },
-      "transport": {
-        "walk": {
-          "name": "Walk"
-        },
-        "horse": {
-          "name": "Horse",
-          "model": "horse"
-        },
-        "cart": {
-          "name": "Cart",
-          "model": "cart"
-        },
-        "boat": {
-          "name": "Roman boat",
           "model": "sailboat"
         },
         "bicycle": {
@@ -9221,21 +8969,6 @@
       ],
       "layout": "layout/metropolis",
       "skin": "skin/metropolis"
-    },
-    {
-      "kind": "blueprint",
-      "slug": "roman-empire",
-      "name": "Roman Empire",
-      "description": "Roman looks on the regional Roman Empire layout, run by historical Roman travel.",
-      "version": "0.1.0",
-      "order": 60,
-      "tags": [
-        "street",
-        "historical"
-      ],
-      "layout": "layout/roman-empire",
-      "skin": "skin/roman-empire",
-      "behavior": "behavior/historical-rome"
     }
   ]
 }

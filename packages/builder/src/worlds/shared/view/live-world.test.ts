@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { teamFields } from "@noopolis/model";
 import { buildingLayout } from "../layout/building-layout.ts";
-import { romanEmpireScene } from "../../engines/street/layout/roman-empire-scene.ts";
 import { metropolisScene, neighborhoodScene } from "../../engines/street/layout/street-models.ts";
 import { buildingMesh } from "../three/building-mesh.ts";
 import { cutawayBuilder } from "../three/city-cutaway.ts";
@@ -110,45 +109,44 @@ test("commuters share each modeled entrance on either side of the street", () =>
   }
 });
 
-test("street keys resolve to seats, rooms, doors and regions of the mounted Roman world", () => {
-  const project = registryWorld("society/roman-empire"), scene = romanEmpireScene(project);
+test("street keys resolve to seats, rooms and doors of a mounted street world", () => {
+  const project = gridSociety(4, { layout: "metropolis" }), scene = metropolisScene(project);
   const { resolve } = streetNavigation(scene, project);
   const locate = streetLocator(scene, project, resolve);
-  const home = must(scene.places.get("rome-household")), work = must(scene.places.get("rome-workplace"));
-  const seat = placed(locate("rome-household", "tessera-01"));
+  const worker = must(project.people[0]);
+  const homeId = must(worker.teamIds[0]), workId = must(worker.teamIds[1]);
+  const otherHome = must(project.teams.find(t => t.groupType === "Household" && t.id !== homeId));
+  const home = must(scene.places.get(homeId)), work = must(scene.places.get(workId));
+  const seat = placed(locate(homeId, worker.id));
   assert.equal(seat.seated, true);
   assert.equal(must(seat.inside).id, home.building.id);
   assert.ok(inShell(seat.at, home.building));
   assert.ok(!inShell(must(seat.door), home.building), "the door stands on the street");
-  assert.deepEqual(locate(project.id, "tessera-01"), seat, "the project ID is the agent's home");
-  assert.equal(locate("no-such-place", "tessera-01").offstage, true);
-  const desk = placed(locate("rome-workplace", "tessera-01"));
+  assert.deepEqual(locate(project.id, worker.id), seat, "the project ID is the agent's home");
+  assert.equal(locate("no-such-place", worker.id).offstage, true);
+  const desk = placed(locate(workId, worker.id));
   assert.equal(must(desk.inside).id, work.building.id);
   assert.ok(desk.seated && inShell(desk.at, work.building));
-  // A building with a nested plan lists its rooms by key.
   const room: unknown = work.building.plan.rooms?.[0];
   const roomKey = typeof room === "object" && room !== null && "key" in room && typeof room.key === "string" ? room.key : undefined;
-  if (roomKey) assert.equal(must(placed(locate(roomKey, "tessera-01")).inside).id, work.building.id);
-  const visitor = placed(locate("ostia-household", "tessera-01"));
+  if (roomKey) assert.equal(must(placed(locate(roomKey, worker.id)).inside).id, work.building.id);
+  const visitor = placed(locate(otherHome.id, worker.id));
   assert.equal(visitor.seated, false);
-  assert.ok(inShell(visitor.at, must(scene.places.get("ostia-household")).building));
-  const field = placed(locate("ostia", "tessera-01"));
-  assert.equal(field.inside, undefined);
-  assert.deepEqual(field.at, must(scene.streetPaths.ports.get("ostia")).walk, "a region visit stops at its walkable gate");
+  assert.ok(inShell(visitor.at, must(scene.places.get(otherHome.id)).building));
 
-  const trip = { id: "tessera-01", from: "rome-household", to: "ostia-workplace", bend: 0.25, moving: true };
+  const trip = { id: worker.id, from: homeId, to: workId, bend: 0.25, moving: true };
   const start = agentPose({ ...trip, progress: 0.05 }, locate), middle = agentPose({ ...trip, progress: 0.5 }, locate);
   const straight = agentPose({ ...trip, progress: 0.5, bend: 0 }, locate), end = agentPose({ ...trip, progress: 0.97 }, locate);
   assert.equal(must(start.inside).id, home.building.id);
   assert.equal(middle.inside, undefined);
-  assert.equal(must(end.inside).id, must(scene.places.get("ostia-workplace")).building.id);
-  const from = must(seat.door), to = must(placed(locate("ostia-workplace", "tessera-01")).door);
+  assert.equal(must(end.inside).id, work.building.id);
+  const from = must(seat.door), to = must(placed(locate(workId, worker.id)).door);
   const length = Math.hypot(to[0] - from[0], to[2] - from[2]);
   const [mx = NaN, , mz = NaN] = must(middle.at), [sx = NaN, , sz = NaN] = must(straight.at);
   const offset = Math.hypot(mx - sx, mz - sz);
   assert.ok(Math.abs(offset - 0.25 * length) < 1e-6, "the waypoint is a quarter of the trip to the side");
   assert.equal(must(middle.trail).length, 3);
-  assert.deepEqual(agentPose({ id: "tessera-01", place: "rome-household", moving: false }, locate).at, seat.at);
+  assert.deepEqual(agentPose({ id: worker.id, place: homeId, moving: false }, locate).at, seat.at);
 });
 
 test("a visitor enters through the city's gate and an unmapped destination stays outside the scene", () => {

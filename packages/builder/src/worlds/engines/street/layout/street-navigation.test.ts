@@ -143,30 +143,6 @@ test("all Amsterdam-grid car and bus bindings agree with both the original motio
   assert.ok(bytes < 1024 * 1024);
 });
 
-test("a composed Roman cart keeps its separate return lane and both signed provincial roads", () => {
-  const project = registryWorld("society/roman-empire"), driver = must(project.people[0]).id, getStreets = streetsOf(project);
-  const session = { anchors: { home: "rome-household", work: "ostia-workplace" } };
-  const world = {
-    presence: { [driver]: "home" }, routes: { visit: { from: "home", to: "work", mode: "cart", direction: "bidirectional", travel_ticks: 3 } },
-    rules: { leave: { do: [{ action: "move", route: "visit", agent: driver, to: "work" }] } }
-  };
-  installStreetClearance(project, world, session, getStreets);
-  assert.ok(installStreetNavigation(installable(world), session, getStreets, true));
-  const compiled = world as unknown as NavWorld;
-  const car = must(must(compiled.routes.visit).clearance?.[driver]), graph = network(compiled.navigation);
-  graph.check(car.via, car.path); graph.check(must(car.reverse_via), must(car.reverse_path));
-  for (const path of [car.via, must(car.reverse_via)]) {
-    const parts = graph.sections(path.map(row => row[1]));
-    for (const road of ["route/latium/rome", "route/latium/ostia"]) assert.ok(parts.includes(road));
-    assert.ok(parts.some(s => s.startsWith("rome/")) && parts.some(s => s.startsWith("ostia/")));
-  }
-  assert.equal(compiled.services, undefined);
-  assert.ok(must(getStreets()).city.streetPaths.roads.some((r: RoadSection) => r.id === "rome/street/1/1" && r.label.includes("Rome")));
-  const provinceRoad = must(must(getStreets()).city.streetPaths.roads.find((r: RoadSection) => r.id === "route/latium/ostia"));
-  assert.equal(provinceRoad.lanes, 1);
-  assert.equal(provinceRoad.label, "Latium to Ostia");
-});
-
 test("a rotated neighborhood carries each signed street, both lanes and its scaled width into the region", () => {
   const project = gridSociety(1, { layout: "metropolis" });
   project.sceneRenderer = "city";

@@ -13,7 +13,7 @@ const world = (sceneRenderer?: string): Society =>
 test("setSkin changes only the skin: the layout is never pinned or changed", () => {
   const s = world("city");
   setLayout(s, s, "amsterdam");
-  for (const skin of ["roman-empire", "berlin", "tokyo", "city", "amsterdam"]) {
+  for (const skin of ["rome", "berlin", "tokyo", "city", "amsterdam"]) {
     setSkin(s, s, skin);
     assert.equal(s.sceneRenderer, skin);
     assert.equal(s.worldLayout, "amsterdam");
@@ -50,7 +50,7 @@ test("City skin on the Amsterdam layout draws modern art: a layout never forces 
   assert.equal(layoutFamily(s), "amsterdam", "the layout family is how it is laid out, not how it looks");
   setSkin(s, s, "amsterdam");
   assert.equal(resolvedArtSet(s), "amsterdam");
-  setSkin(s, s, "roman-empire");
+  setSkin(s, s, "rome");
   assert.equal(layoutFamily(s), "amsterdam", "a skin never changes the layout family");
   setLayout(s, s, "metropolis");
   assert.equal(resolvedArtSet(s), "roman");
@@ -62,15 +62,15 @@ test("a blueprint sets layout and skin in one edit and keeps everything else", (
   const s = world("city");
   const district = { ...teamFields("jordaan-6", "Jordaan 6"), mapSymbol: "district", behavior: "behavior/modern-city" };
   s.teams.push(district, { ...teamFields("home-6", "Home 6", district.id), groupType: "Household" });
-  applyBlueprint(s, district, "roman-empire");
+  applyBlueprint(s, district, "rome");
   assert.deepEqual([district.worldLayout, district.sceneRenderer, district.blueprint, district.behavior],
-    ["roman-empire", "roman-empire", "roman-empire", "behavior/modern-city"], "a behavior of its own is kept");
-  assert.equal(resolvedLayout(s, district), "roman-empire");
-  assert.equal(resolvedSkin(s, s.teams[1]), "roman-empire");
+    ["rome", "rome", "rome", "behavior/modern-city"], "a behavior of its own is kept");
+  assert.equal(resolvedLayout(s, district), "rome");
+  assert.equal(resolvedSkin(s, s.teams[1]), "rome");
   setSkin(s, district, "city");
   assert.equal(district.blueprint, undefined, "a changed axis no longer carries the preset's name");
-  assert.equal(district.worldLayout, "roman-empire");
-  applyBlueprint(s, s, "roman-empire");
+  assert.equal(district.worldLayout, "rome");
+  applyBlueprint(s, s, "rome");
   assert.equal(s.behavior, "behavior/historical-rome", "the preset's behavior fills an empty one");
   assert.throws(() => applyBlueprint(s, s, "atlantis"), /preset/);
 });
@@ -92,13 +92,13 @@ test("district records override the axes of the group they name, and clearing on
   assert.throws(() => setDistrictOverride(s, "north", "layout", "atlantis"), /layout/);
 });
 
-test("a settlement laid out as a Metropolis inside the empire keeps the empire's looks", () => {
-  const s = world("roman-empire");
-  s.worldLayout = "roman-empire";
-  const rome = { ...teamFields("rome", "Rome"), sceneRenderer: "roman-empire", worldLayout: "metropolis" };
+test("a settlement laid out as a Metropolis inside Rome keeps Rome's looks", () => {
+  const s = world("rome");
+  s.worldLayout = "rome";
+  const rome = { ...teamFields("subura", "Subura"), sceneRenderer: "rome", worldLayout: "metropolis" };
   s.teams.push(rome);
-  assert.equal(focusSkin(s, "rome"), "roman-empire", "the empire embeds a Metropolis layout");
-  const branch = sceneBranch(s, "rome");
+  assert.equal(focusSkin(s, "subura"), "rome", "Rome embeds a Metropolis layout");
+  const branch = sceneBranch(s, "subura");
   assert.deepEqual([branch.sceneRenderer, sceneLayout(branch), resolvedArtSet(branch), layoutFamily(branch)],
-    ["roman-empire", "metropolis", "roman", "roman"], "a settlement in the empire is laid out and runs as Roman");
+    ["rome", "metropolis", "roman", "roman"], "a district in Rome is laid out and runs as Roman");
 });

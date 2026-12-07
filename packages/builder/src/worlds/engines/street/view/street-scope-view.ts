@@ -21,7 +21,7 @@ export interface ScopeFocus {
   // The buildings of the open district, or of the whole map.
   districtBuildings: readonly StreetBuilding[];
   classic: boolean;
-  // The skin's word for a district ("province" in the Roman Empire).
+  // The skin's word for a district ("regio" in Imperial Rome).
   districtWord?: string | undefined;
   // Live count of riders/people currently inside an open underground station.
   stationPeople?: number | undefined;

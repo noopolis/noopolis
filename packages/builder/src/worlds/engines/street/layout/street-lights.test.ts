@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { gridSociety, registryWorld } from "../../../../simulation/catalog/index.ts";
-import { romanEmpireScene } from "./roman-empire-scene.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { upperGround } from "./street-light-surfaces.ts";
 import { streetLampPools } from "./street-lights.ts";
@@ -23,7 +22,7 @@ function separation(p: Point3, e: { from: Point3; to: Point3 }): number {
 test("modern posts and Roman oil lamps stand beside sidewalk crossings, outside all walking and bus paths", () => {
   for (const scene of [metropolisScene, neighborhoodScene]) for (const era of ["modern", "roman"]) {
     const project = gridSociety(2, { layout: "metropolis" });
-    project.worldLayout = era === "roman" ? "roman-empire" : "city";
+    project.worldLayout = era === "roman" ? "rome" : "city";
     const city = scene(project), paths = city.streetPaths, lamps = paths.lamps;
     assert.ok(lamps.length >= 2);
     assert.ok(lamps.some((l: StreetLamp) => paths.walk.edges.some((e: PathEdge) => e.surface === "crossing" && separation(l.center, e) < l.radius)));
@@ -100,6 +99,6 @@ test("nested cities transform every pool, emission height and radius into the sa
   assert.equal(a.count, b.count);
   for (let i = 0; i < a.data.length; i += 7)
     assert.ok(distance(offset(place(triple(a.data, i))), triple(b.data, i)) < .0001);
-  const empire = romanEmpireScene(registryWorld("society/roman-empire"));
-  assert.ok(empire.streetPaths.lamps.length > 2 && empire.streetPaths.lamps.every((l: StreetLamp) => l.era === "roman"));
+  const roman = metropolisScene({ ...gridSociety(2, { layout: "metropolis" }), worldLayout: "rome" });
+  assert.ok(roman.streetPaths.lamps.length > 2 && roman.streetPaths.lamps.every((l: StreetLamp) => l.era === "roman"));
 });
