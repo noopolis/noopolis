@@ -4,10 +4,11 @@ import { roomSummaries, type RoomSummary } from "../project/rooms.ts";
 import type { Person, Society, Team } from "../project/schema.ts";
 import { validateSociety } from "../project/validation.ts";
 import type { LiveSessionFiles } from "../export/spawnfile.ts";
-import { authoredNetworks, authoredTools, nativeWorldFiles, mergeCompanion, type SpawnfileDoc } from "./native.ts";
+import { DATA_FILE_MAX_CODE_UNITS, DATA_TOTAL_MAX_CODE_UNITS } from "../export/world-sidecars.ts";
+import { authoredNetworks, authoredTools, nativeWorldFiles, mergeCompanion, type ReadOptions, type SpawnfileDoc } from "./native.ts";
 import path from "node:path";
 import { parse } from "yaml";
-import { BoundaryError, cleanRelative, readContained, sha256 } from "./fsafe.ts";
+import { BoundaryError, MAX_READ_BYTES, cleanRelative, readContained, sha256 } from "./fsafe.ts";
 
 // A project folder as the editor opens it.
 export interface FolderView {
@@ -28,6 +29,7 @@ export interface AgentManifestRef {
 interface Manifest { doc: SpawnfileDoc; file: string; dir: string; inlineMemberId?: string | undefined }
 
 const manifestNames = ["Spawnfile", "Spawnfile.yaml", "Spawnfile.yml", "spawnfile.yaml", "spawnfile.yml"];
+const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const digest = (entries: Map<string, string>) => sha256(JSON.stringify([...entries].sort(([a], [b]) => a.localeCompare(b))));
 
@@ -86,6 +88,7 @@ async function readSpawnfile(root: string, design?: Society, agentRefs?: AgentMa
     unmapped = new Set<string>(),
     outlets: RoomSummary[] = [];
   let total = 0;
+  let sidecarTotal = 0;
   function id(value: unknown): string {
     const base =
       text(value)
@@ -100,15 +103,38 @@ async function readSpawnfile(root: string, design?: Society, agentRefs?: AgentMa
     used.add(candidate);
     return candidate;
   }
-  async function read(rel: string): Promise<string | undefined> {
-    const buf = await readContained(root, cleanRelative(rel));
-    if (buf && !files.has(rel)) {
-      total += buf.length;
-      if (total > 16_000_000 || files.size > 2000)
-        throw new BoundaryError("This project is too large for the local editor.", 413);
-      files.set(rel, sha256(buf));
+  async function read(rel: string, options?: ReadOptions): Promise<string | undefined> {
+    const clean = cleanRelative(rel);
+    const isSidecar = options?.sidecar === true;
+    const maxBytes = isSidecar ? 3 * DATA_FILE_MAX_CODE_UNITS : MAX_READ_BYTES;
+    const buf = await readContained(root, clean, maxBytes);
+    if (!buf) return undefined;
+    let decoded: string;
+    if (isSidecar) {
+      try {
+        decoded = UTF8_DECODER.decode(buf);
+      } catch {
+        throw new BoundaryError(`World sidecar is not valid UTF-8: ${rel}`, 422);
+      }
+      if (decoded.length > DATA_FILE_MAX_CODE_UNITS) {
+        throw new BoundaryError(`File too large: ${rel}`, 413);
+      }
+    } else {
+      decoded = buf.toString("utf8");
     }
-    return buf?.toString("utf8");
+    if (!files.has(clean)) {
+      if (isSidecar) {
+        sidecarTotal += decoded.length;
+        if (sidecarTotal > DATA_TOTAL_MAX_CODE_UNITS || files.size > 2000)
+          throw new BoundaryError("World sidecar files exceed the 64 MiB combined limit.", 413);
+      } else {
+        total += buf.length;
+        if (total > 16_000_000 || files.size > 2000)
+          throw new BoundaryError("This project is too large for the local editor.", 413);
+      }
+      files.set(clean, sha256(buf));
+    }
+    return decoded;
   }
   function ref(dir: string, input: unknown): string {
     if (typeof input !== "string" || !text(input) || input.includes("\\") || input.startsWith("/") || input.includes(":"))
