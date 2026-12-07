@@ -39,11 +39,11 @@ export function wayHalfWidth(way: MapWay): number {
   return width / 2;
 }
 
-/** Whether a mapped way draws sidewalks on its left (`side = +1`) and right (`side = -1`) edges. */
+/** Whether a mapped way draws sidewalks on its `side = +1` (OSM right, `segNormal`) and `side = -1` (OSM left) edges. */
 export function waySidewalkKerbs(way: MapWay): readonly [boolean, boolean] {
   const { kind, flags } = way;
   if (!DRIVABLE_WAYS.has(kind) || (flags & WAY_BRIDGE)) return [false, false];
   const sides = flags & (WAY_SIDEWALK_LEFT | WAY_SIDEWALK_RIGHT);
-  if (sides) return [!!(flags & WAY_SIDEWALK_LEFT), !!(flags & WAY_SIDEWALK_RIGHT)];
+  if (sides) return [!!(flags & WAY_SIDEWALK_RIGHT), !!(flags & WAY_SIDEWALK_LEFT)];
   return kind === "main" || kind === "street" ? [true, true] : [false, false];
 }

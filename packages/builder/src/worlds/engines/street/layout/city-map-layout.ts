@@ -294,12 +294,13 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     const placedBoxes: PlacedStopBox[] = [];
     legacyStops = {};
     stops = [...buses, ...trams?.stops ?? []].map((stop) => {
+      const toward = stop.toward ?? stop.walk;
       const placed = placeStopOnMap(map, {
         id: stop.id,
         mode: stop.mode === "bus" ? "bus" : "tram",
         ride: stop.ride,
         tangent: stop.heading,
-        preferredSide: [stop.walk[0] - stop.ride[0], stop.walk[1] - stop.ride[1]],
+        preferredSide: [toward[0] - stop.ride[0], toward[1] - stop.ride[1]],
         canConnect: (walkAt) => {
           const hit = walks.nearest(walkAt);
           return !!hit && !index.segmentHitsBuilding(hit.at, walkAt);
@@ -313,7 +314,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
       legacyStops![stop.id] = placed;
       // Re-anchor the stop's curb onto the nearest walkable way to `placed.walkAt` so the connector stays clear of buildings.
       const reAnchored = pinWalk(placed.walkAt);
-      return { ...stop, curb: reAnchored?.at ?? stop.walk, walk: placed.walkAt };
+      return { ...stop, curb: reAnchored?.at ?? stop.walk, walk: placed.walkAt, toward: placed.walkAt };
     });
   }
   const gateCurb = pinWalk(arrival)!, gateRide = pinRoad(arrival);
@@ -348,7 +349,7 @@ function busStops(map: CityMap, ways: readonly MapWay[], sites: MapSite[], walks
     walkPins.push([walk.way, walk.segment, walk.t, walk.at]);
     roadPins.push([chosen.road.way, chosen.road.segment, chosen.road.t, chosen.road.at]);
     const way = ways[chosen.road.way]!, a = way.points[chosen.road.segment]!, b = way.points[chosen.road.segment + 1] ?? a;
-    pins.push({ id: "bus/" + district, mode: "bus", walk: walk.at, ride: chosen.road.at, heading: [b[0] - a[0], b[1] - a[1]] });
+    pins.push({ id: "bus/" + district, mode: "bus", walk: walk.at, toward: chosen.stop.at, ride: chosen.road.at, heading: [b[0] - a[0], b[1] - a[1]] });
   }
   return pins;
 }

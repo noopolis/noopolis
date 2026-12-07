@@ -1,5 +1,5 @@
-// Fast spatial obstacle checks and sidewalk offset scoring for real-city walking corridors.
-// Pure layout geometry (no three.js, no DOM).
+// Fast spatial obstacle checks, per-side sidewalk clearance scoring, shared-street detection,
+// and parallel footway nudging for real-city walking corridors. Pure layout geometry (no three.js, no DOM).
 import type { CityMap, MapBox, MapRings, MapWay } from "./city-map-data.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { pointInRing, projectOnSegment } from "./city-map-plane.ts";
@@ -32,17 +32,26 @@ interface WaterBox {
 
 export interface ScoreableCorridor {
   way: MapWay;
-  wayIndex: number;
   bridge: boolean;
   half: number;
   kerbs: readonly [boolean, boolean];
   points: Point2[];
 }
 
+export interface SideEvaluation {
+  offset: number;
+  clear: boolean;
+  score: number;
+  buildingBlocked: boolean;
+  waterBlocked: boolean;
+  otherRoadBlocked: boolean;
+}
+
 const CELL = 8;
-export const IDEAL_KERB_MARGIN = 0.42;
-const KERB_FALLBACKS = [IDEAL_KERB_MARGIN, 0.28, 0.16, 0.08] as const;
-const SERVICE_FALLBACKS = [0.26, 0.16, 0.08] as const;
+export const IDEAL_KERB_MARGIN = 0.40;
+export const MIN_SIDEWALK_MARGIN = 0.24;
+const KERB_FALLBACKS = [IDEAL_KERB_MARGIN, 0.32, MIN_SIDEWALK_MARGIN] as const;
+const FOOTWAY_NUDGE_MARGINS = [0.42, 0.34, 0.26, 0.20] as const;
 
 const cellKey = (cx: number, cz: number): number => (cx + 32768) * 65536 + (cz + 32768);
 export const dist2 = (a: Point2, b: Point2): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -70,7 +79,7 @@ function ringBox(ring: readonly Point2[]): MapBox {
   return [l, r, n, f];
 }
 
-/** Spatial clearance lookup over simplified roads, rails, water and ground-level buildings. */
+/** Spatial clearance lookup over drawn (unsimplified when available) roads, rails, water and ground-level buildings. */
 export class SidewalkObstacles {
   private readonly map: CityMap | undefined;
   private readonly roads = new Map<number, SegmentEntry[]>();
@@ -79,6 +88,7 @@ export class SidewalkObstacles {
 
   constructor(ways: readonly MapWay[], map?: CityMap) {
     this.map = map;
+    const roadWays = map?.ways.length ? map.ways : ways;
     const file = (grid: Map<number, SegmentEntry[]>, entry: SegmentEntry, pad: number): void => {
       const minX = Math.floor((Math.min(entry.a[0], entry.b[0]) - pad) / CELL);
       const maxX = Math.floor((Math.max(entry.a[0], entry.b[0]) + pad) / CELL);
@@ -91,8 +101,8 @@ export class SidewalkObstacles {
         }
       }
     };
-    for (let wi = 0; wi < ways.length; wi++) {
-      const way = ways[wi]!;
+    for (let wi = 0; wi < roadWays.length; wi++) {
+      const way = roadWays[wi]!;
       if ((way.flags & WAY_TUNNEL) || !DRIVABLE_WAYS.has(way.kind) || way.points.length < 2) continue;
       const half = wayHalfWidth(way);
       for (let i = 0; i + 1 < way.points.length; i++) {
@@ -131,13 +141,13 @@ export class SidewalkObstacles {
     return false;
   }
 
-  roadHit(x: number, z: number, excludeWayIndex = -1): RoadHit | undefined {
+  roadHit(x: number, z: number, excludeWayIndex = -1, margin = -0.02): RoadHit | undefined {
     const k = cellKey(Math.floor(x / CELL), Math.floor(z / CELL));
     let best: RoadHit | undefined;
     for (const seg of this.roads.get(k) ?? []) {
       if (seg.wayIndex === excludeWayIndex) continue;
       const hit = projectOnSegment([x, z], seg.a, seg.b);
-      if (hit.distance < seg.half - 0.02 && (!best || hit.distance < best.dist)) {
+      if (hit.distance < seg.half + margin && (!best || hit.distance < best.dist)) {
         best = { ...seg, dist: hit.distance, foot: hit.at };
       }
     }
@@ -195,7 +205,7 @@ function collectSamples(corridor: ScoreableCorridor): { seg: number; t: number; 
     const a = points[i]!, b = points[i + 1]!, segLen = dist2(a, b);
     if (segLen < 1e-4) continue;
     const [nx, nz] = segNormal(a, b);
-    const steps = Math.max(1, Math.min(3, Math.ceil(segLen / 6)));
+    const steps = Math.max(1, Math.ceil(segLen / 2));
     for (let s = 0; s < steps; s++) {
       const f = (s + 0.5) / steps, along = acc + segLen * f;
       if (along >= endSkip && along <= totalLen - endSkip) samples.push({ seg: i, t: f, nx, nz });
@@ -210,99 +220,95 @@ function collectSamples(corridor: ScoreableCorridor): { seg: number; t: number; 
   return samples;
 }
 
-/** Scores side +1 vs -1 across a chain of collinear drivable corridors and chooses per-corridor offsets. */
-export function chooseChainSideAndOffsets(
-  chain: readonly { corridor: ScoreableCorridor; sign: number }[],
+/** Evaluates whether one side (`+1` right or `-1` left) of a drivable corridor has clear room for a sidewalk. */
+export function evaluateCorridorSide(
+  corridor: ScoreableCorridor,
+  side: 1 | -1,
   obstacles: SidewalkObstacles,
-  pinTargets: ReadonlyMap<string, Point2[]>,
-): { side: number; offset: number }[] {
-  let sumNx = 0, sumNz = 0, doorBias = 0;
-  const sampleSets = chain.map(({ corridor, sign }) => {
-    const { points } = corridor;
-    for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1]!, b = points[i]!, len = dist2(a, b), [nx, nz] = segNormal(a, b);
-      sumNx += nx * sign * len; sumNz += nz * sign * len;
+): SideEvaluation {
+  const samples = collectSamples(corridor);
+  const n = Math.max(1, samples.length);
+  const margins = corridor.bridge
+    ? [bridgeOffset(corridor.way, corridor.half) - corridor.half]
+    : KERB_FALLBACKS;
+  let best: SideEvaluation | undefined;
+
+  for (let mIdx = 0; mIdx < margins.length; mIdx++) {
+    const margin = margins[mIdx]!;
+    const offset = corridor.half + margin;
+    let penalty = 0, bHits = 0, wHits = 0, rHits = 0, anyHits = 0;
+    for (const s of samples) {
+      const a = corridor.points[s.seg]!, b = corridor.points[s.seg + 1]!;
+      const x = a[0] + (b[0] - a[0]) * s.t + s.nx * side * offset;
+      const z = a[1] + (b[1] - a[1]) * s.t + s.nz * side * offset;
+      const hitB = obstacles.inBuilding(x, z);
+      const hitW = obstacles.inWater(x, z);
+      const hitRail = obstacles.inRail(x, z);
+      const hitRoad = !!obstacles.roadHit(x, z, -1, 0.14);
+      if (hitB) { penalty += 6; bHits++; }
+      if (hitW) { penalty += 8; wHits++; }
+      if (hitRail) penalty += 5;
+      if (hitRoad) { penalty += 4; rHits++; }
+      if (hitB || hitW || hitRail || hitRoad) anyHits++;
     }
-    for (let i = 0; i < points.length; i++) {
-      const targets = pinTargets.get(ptKey(points[i]!));
-      if (!targets) continue;
-      const refA = i > 0 ? points[i - 1]! : points[i]!, refB = i + 1 < points.length ? points[i + 1]! : points[i]!;
-      if (dist2(refA, refB) < 1e-4) continue;
-      const [nx, nz] = segNormal(refA, refB);
-      for (const t of targets) {
-        const dot = (t[0] - points[i]![0]) * nx + (t[1] - points[i]![1]) * nz;
-        if (Math.abs(dot) > 0.15) doorBias += Math.sign(dot) * sign;
-      }
+    const score = (penalty / n) * 10 + mIdx * 0.6;
+    const hitRatio = anyHits / n;
+    const buildingBlocked = bHits / n >= 0.5;
+    const waterBlocked = wHits / n >= 0.35;
+    const otherRoadBlocked = rHits / n >= 0.4;
+    const clear = !buildingBlocked && !waterBlocked && !otherRoadBlocked && hitRatio < 0.5;
+    if (!best || score < best.score) {
+      best = { offset, clear, score, buildingBlocked, waterBlocked, otherRoadBlocked };
     }
-    return collectSamples(corridor);
-  });
-
-  let bestChainSide = 1, bestChainScore = Infinity;
-  let bestOffsets: number[] = chain.map(({ corridor }) => corridor.bridge ? bridgeOffset(corridor.way, corridor.half) : corridor.half + IDEAL_KERB_MARGIN);
-
-  for (const chainSide of [1, -1] as const) {
-    const worldPref = (chainSide * sumNz < -0.1 || (Math.abs(sumNz) <= 0.1 && chainSide * sumNx >= 0)) ? 0 : 0.25;
-    const doorPenalty = doorBias !== 0 && Math.sign(doorBias) !== chainSide ? 1.2 : 0;
-    let totalScore = worldPref + doorPenalty;
-    const chosenOffsets: number[] = [];
-
-    for (let c = 0; c < chain.length; c++) {
-      const { corridor, sign } = chain[c]!, side = chainSide * sign;
-      const hasKerb = side === 1 ? corridor.kerbs[0] : corridor.kerbs[1];
-      const margins = corridor.bridge ? [bridgeOffset(corridor.way, corridor.half) - corridor.half] : hasKerb ? KERB_FALLBACKS : SERVICE_FALLBACKS;
-      const kerbPenalty = !corridor.bridge && !hasKerb ? 3.0 : 0;
-      const samples = sampleSets[c]!;
-      let bestOff = corridor.half + margins[0]!, bestLocal = Infinity;
-
-      for (let mIdx = 0; mIdx < margins.length; mIdx++) {
-        const offset = corridor.half + margins[mIdx]!;
-        let hits = 0;
-        for (const s of samples) {
-          const a = corridor.points[s.seg]!, b = corridor.points[s.seg + 1]!;
-          const x = a[0] + (b[0] - a[0]) * s.t + s.nx * side * offset;
-          const z = a[1] + (b[1] - a[1]) * s.t + s.nz * side * offset;
-          if (obstacles.inBuilding(x, z)) hits += 6;
-          if (obstacles.inWater(x, z)) hits += 8;
-          if (obstacles.inRail(x, z)) hits += 5;
-          if (obstacles.inOtherRoad(x, z, corridor.wayIndex)) hits += 4;
-        }
-        const score = (hits / Math.max(1, samples.length)) * 10 + kerbPenalty + mIdx * 0.6;
-        if (score < bestLocal) { bestLocal = score; bestOff = offset; }
-        if (hits === 0) break;
-      }
-      totalScore += bestLocal / chain.length;
-      chosenOffsets.push(bestOff);
-    }
-
-    if (totalScore < bestChainScore) {
-      bestChainScore = totalScore;
-      bestChainSide = chainSide;
-      bestOffsets = chosenOffsets;
-    }
+    if (anyHits === 0) break;
   }
-
-  return chain.map(({ sign }, i) => ({ side: bestChainSide * sign, offset: bestOffsets[i]! }));
+  return best!;
 }
 
-/** Nudges footway corridors that run parallel inside a drivable carriageway out past its kerb. */
+/** True when a drivable corridor has no drawn sidewalks or is a narrow lane flanked by buildings with no sidewalk room. */
+export function isSharedStreet(
+  corridor: ScoreableCorridor,
+  pos: SideEvaluation,
+  neg: SideEvaluation,
+): boolean {
+  if (corridor.bridge) return false;
+  if (!corridor.kerbs[0] && !corridor.kerbs[1]) return true;
+  if (corridor.way.kind === "main") return false;
+  const bothBlocked = !pos.clear && !neg.clear;
+  const buildingFlanked = pos.buildingBlocked && neg.buildingBlocked;
+  const narrowFlanked = corridor.half <= 0.85 && bothBlocked && (pos.buildingBlocked || neg.buildingBlocked);
+  return buildingFlanked || narrowFlanked;
+}
+
+/** Nudges footway corridors that run parallel inside a drivable carriageway out past its kerb, or flags shared-street lanes. */
 export function nudgeParallelFootway(
   points: readonly Point2[],
   obstacles: SidewalkObstacles,
-): { shifted: Point2[]; startV: Point2; endV: Point2 } {
+): { shifted: Point2[]; startV: Point2; endV: Point2; sharedStreet: boolean } {
   const out: Point2[] = points.map((p) => [p[0], p[1]]);
+  let roadOverlapCount = 0;
+  let unNudgeableNarrow = 0;
+
   const shiftPoint = (p: Point2, dirA: Point2, dirB: Point2): Point2 | undefined => {
     const hit = obstacles.roadHit(p[0], p[1]);
     if (!hit) return undefined;
     const fx = dirB[0] - dirA[0], fz = dirB[1] - dirA[1], fl = Math.hypot(fx, fz) || 1;
     const rx = hit.b[0] - hit.a[0], rz = hit.b[1] - hit.a[1], rl = Math.hypot(rx, rz) || 1;
-    if (Math.abs((fx * rx + fz * rz) / (fl * rl)) < 0.65) return undefined;
+    if (Math.abs((fx * rx + fz * rz) / (fl * rl)) < 0.6) return undefined;
+    roadOverlapCount++;
     const dx = p[0] - hit.foot[0], dz = p[1] - hit.foot[1], d = Math.hypot(dx, dz);
     const [nx, nz] = d > 1e-3 ? [dx / d, dz / d] : segNormal(hit.a, hit.b);
-    for (const margin of [0.22, 0.12, 0.05, 0.02]) {
+    for (const margin of FOOTWAY_NUDGE_MARGINS) {
       const target = hit.half + margin;
       const cx = hit.foot[0] + nx * target, cz = hit.foot[1] + nz * target;
-      if (!obstacles.inBuilding(cx, cz) && !obstacles.inWater(cx, cz)) return [cx, cz];
+      if (!obstacles.inBuilding(cx, cz) && !obstacles.inWater(cx, cz) && !obstacles.inOtherRoad(cx, cz, hit.wayIndex)) {
+        return [cx, cz];
+      }
     }
+    // Buildings abut this kerb: check whether the lane itself has no sidewalk room (narrow shared lane).
+    const oppX = hit.foot[0] - nx * (hit.half + 0.24), oppZ = hit.foot[1] - nz * (hit.half + 0.24);
+    const oppBlocked = obstacles.inBuilding(oppX, oppZ) || obstacles.inWater(oppX, oppZ);
+    if (hit.half <= 0.85 || oppBlocked) unNudgeableNarrow++;
     return undefined;
   };
 
@@ -312,8 +318,9 @@ export function nudgeParallelFootway(
     const moved = shiftPoint(points[i]!, dirA, dirB);
     if (moved) out[i] = moved;
   }
+  const sharedStreet = roadOverlapCount > 0 && unNudgeableNarrow * 2 >= roadOverlapCount;
   const startV: Point2 = [out[0]![0] - points[0]![0], out[0]![1] - points[0]![1]];
   const last = points.length - 1;
   const endV: Point2 = [out[last]![0] - points[last]![0], out[last]![1] - points[last]![1]];
-  return { shifted: out, startV, endV };
+  return { shifted: out, startV, endV, sharedStreet };
 }
