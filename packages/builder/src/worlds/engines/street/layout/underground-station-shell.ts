@@ -7,6 +7,7 @@ import { citySolids, illuminated, type CitySolids, type Material } from "../../.
 import type { Point } from "../../../shared/layout/scene-camera.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import type { DecodedStationEntrance, DecodedUndergroundStation } from "./city-transit-format.ts";
+import { ENTRANCE_LEN, ENTRANCE_PAVILION, ENTRANCE_WID } from "./underground-entrance-dims.ts";
 
 // Lit earth cross-section strata and concrete palette in the existing Noopolis architectural look.
 const SUBBASE_SAND = "#dcd0b4";
@@ -92,7 +93,7 @@ export function drawStreetEntrance(
   const ux = Math.cos(yaw), uz = Math.sin(yaw);
   const vx = -uz, vz = ux;
   const pt = (u: number, v: number): [number, number] => [x + ux * u + vx * v, z + uz * u + vz * v];
-  const len = 3.2, wid = 1.65;
+  const len = ENTRANCE_LEN, wid = ENTRANCE_WID;
   // Granite street surround and recessed stairwell mouth with descending steps.
   m.box(x, GROUND_Y, z, len + 0.48, 0.12, wid + 0.48, "#d0cac0", yaw);
   m.box(x, GROUND_Y + 0.04, z, len, 0.08, wid, STAIR_WELL, yaw);
@@ -118,10 +119,11 @@ export function drawStreetEntrance(
   m.box(gx, GROUND_Y + 1.78, gz, 0.24, 0.24, wid * 0.64, illuminated(SIGN_FACE, true), yaw);
   // Step-free lift glass pavilion beside wheelchair-accessible entrances.
   if (ent.wheelchair) {
-    const [lx, lz] = pt(0.25, wid / 2 + 1.12);
-    m.box(lx, GROUND_Y + 0.06, lz, 1.28, 1.78, 1.28, "#94b8c8", yaw);
-    m.box(lx, GROUND_Y + 1.84, lz, 1.36, 0.12, 1.36, RAILING, yaw);
-    m.box(lx, GROUND_Y + 1.50, lz, 1.32, 0.18, 1.32, accent, yaw);
+    const { along, offset, size } = ENTRANCE_PAVILION;
+    const [lx, lz] = pt(along, wid / 2 + offset);
+    m.box(lx, GROUND_Y + 0.06, lz, size, 1.78, size, "#94b8c8", yaw);
+    m.box(lx, GROUND_Y + 1.84, lz, size + 0.08, 0.12, size + 0.08, RAILING, yaw);
+    m.box(lx, GROUND_Y + 1.50, lz, size + 0.04, 0.18, size + 0.04, accent, yaw);
   }
   if (tagId) m.tag(null);
 }

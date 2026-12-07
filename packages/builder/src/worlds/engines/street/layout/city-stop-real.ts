@@ -2,6 +2,7 @@
 // Pure layout geometry (no three.js, no DOM).
 import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import type { CityMap } from "./city-map-data.ts";
+import { settleStationEntrances } from "./city-entrance-settle.ts";
 import { WALK_Y } from "./city-map-levels.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
 import type { ResolvedTransitLine, ResolvedTransitNetwork } from "./city-transit-hubs.ts";
@@ -24,6 +25,8 @@ export interface RealTransitPlacement {
   stops: RealStopCluster[];
   /** Waiting rider poses `[x, y, z]` keyed by `serviceId -> stopId` (both forward and `-r` reverse stops). */
   stopPoses: Map<string, Map<string, Point3>>;
+  /** Where each baked underground station's street stairwell is drawn, keyed by entrance id (see `settleStationEntrances`). */
+  stationEntrances: Map<string, Point2>;
 }
 
 /** Plain-data representation sent from the compile worker to the main thread in `MapLayoutData`. */
@@ -31,6 +34,7 @@ export interface RealTransitPlacementData {
   cacheKey: string;
   stops: RealStopCluster[];
   stopPoses: Record<string, Record<string, Point3>>;
+  stationEntrances: Record<string, Point2>;
 }
 
 function lineTangentAt(line: ResolvedTransitLine, target: Point2): Point2 | undefined {
@@ -60,7 +64,7 @@ export function packRealTransitStops(
   for (const [serviceId, poses] of placement.stopPoses) {
     stopPoses[serviceId] = Object.fromEntries(poses);
   }
-  return { cacheKey: realTransitCacheKey(network, scale), stops: placement.stops, stopPoses };
+  return { cacheKey: realTransitCacheKey(network, scale), stops: placement.stops, stopPoses, stationEntrances: Object.fromEntries(placement.stationEntrances) };
 }
 
 /** Rebuilds `RealTransitPlacement` from worker-transferred data and seeds the thread cache. */
@@ -69,7 +73,7 @@ export function adoptRealTransitStops(map: CityMap, data: RealTransitPlacementDa
   for (const [serviceId, poses] of Object.entries(data.stopPoses)) {
     stopPoses.set(serviceId, new Map(Object.entries(poses)));
   }
-  const result: RealTransitPlacement = { stops: data.stops, stopPoses };
+  const result: RealTransitPlacement = { stops: data.stops, stopPoses, stationEntrances: new Map(Object.entries(data.stationEntrances)) };
   let byKey = realCache.get(map);
   if (!byKey) realCache.set(map, (byKey = new Map()));
   byKey.set(data.cacheKey, result);
@@ -275,7 +279,9 @@ export function* resolveRealTransitStopsInSteps(
     }
   }
 
-  const result: RealTransitPlacement = { stops, stopPoses };
+  yield;
+  const stationEntrances = yield* settleStationEntrances(map, (network.stations ?? []).flatMap((station) => station.entrances), placedBoxes);
+  const result: RealTransitPlacement = { stops, stopPoses, stationEntrances };
   let byKey = realCache.get(map);
   if (!byKey) realCache.set(map, (byKey = new Map()));
   byKey.set(cacheKey, result);
