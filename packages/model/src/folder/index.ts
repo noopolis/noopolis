@@ -4,3 +4,4 @@ export * from "./fsafe.ts";
 export * from "./import.ts";
 export * from "./native.ts";
 export * from "./registry.ts";
+export * from "./sidecars.ts";

@@ -7,13 +7,22 @@ import {
 import { streetWorldSource, utf8ByteLength, writtenWorld } from "./street-world-source.ts";
 import {
   FIXED_WORLD_FILES, isAllowedWorldSidecarKey, isValidMapRef, isValidSidecarRef,
-  parseSidecarPayload, referencedWorldFiles, referencedWorldProjectPaths, worldDirectoryPrefix,
+  parseSidecarPayload, referencedWorldFiles, referencedWorldProjectPaths,
+  splitWorldSidecars, stripWorldSidecars, worldDirectoryPrefix,
 } from "./world-sidecar-paths.ts";
 
 export {
   FIXED_WORLD_FILES, isAllowedWorldSidecarKey, isValidMapRef, isValidSidecarRef,
-  referencedWorldFiles, referencedWorldProjectPaths, worldDirectoryPrefix,
+  referencedWorldFiles, referencedWorldProjectPaths,
+  splitWorldSidecars, stripWorldSidecars, worldDirectoryPrefix,
 };
+
+/** Computes lowercase hex SHA-256 digests for each external sidecar payload. */
+export function sidecarDigests(sidecars: Readonly<Record<string, string>>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(sidecars)) out[key] = sha256Hex(value);
+  return out;
+}
 
 /** Largest single external data sidecar allowed by Simfile (16 MiB UTF-16 code units). */
 export const DATA_FILE_MAX_CODE_UNITS = 16_777_216;

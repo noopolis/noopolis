@@ -7,11 +7,26 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
-import { isLibraryFile, legacyPages, pagePaths } from "@noopolis/model";
-import { BoundaryError } from "@noopolis/model/folder";
+import {
+  DATA_FILE_MAX_CODE_UNITS,
+  DATA_TOTAL_MAX_CODE_UNITS,
+  isAllowedWorldSidecarKey,
+  isLibraryFile,
+  legacyPages,
+  pagePaths,
+  stripWorldSidecars,
+} from "@noopolis/model";
+import { BoundaryError, cleanRelative, decodeSidecarUtf8, sha256 } from "@noopolis/model/folder";
 import { createLiveRunApi, hasValidToken } from "./live-run-api.ts";
 import type { LiveRunProbes } from "./live-run-probes.ts";
-import { loadWorkspace, saveWorkspace, type SaveRequest, type WorkspaceView } from "./workspace.ts";
+import {
+  loadWorkspace,
+  loadWorkspaceSidecar,
+  saveWorkspace,
+  type SaveRequest,
+  type StagedSidecar,
+  type WorkspaceView,
+} from "./workspace.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PACKAGE_ROOT = path.resolve(HERE, "..");
@@ -66,13 +81,33 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   }
 }
 
+async function readSidecarBody(req: IncomingMessage, label: string, remainingCodeUnits: number): Promise<string> {
+  if (remainingCodeUnits <= 0) {
+    throw new BoundaryError("World sidecar files exceed the 64 MiB combined limit.", 413);
+  }
+  const maxBytes = Math.min(3 * DATA_FILE_MAX_CODE_UNITS, 3 * remainingCodeUnits);
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size > maxBytes) throw new BoundaryError("Request body too large", 413);
+    chunks.push(chunk);
+  }
+  return decodeSidecarUtf8(Buffer.concat(chunks), label, remainingCodeUnits);
+}
+
 function publicView(view: WorkspaceView) {
   const { name, key, revision, society, source, target, draft, message, sourceChanged, unmapped } = view;
+  const stripped = society ? stripWorldSidecars(society) : undefined;
+  const sidecars = stripped && Object.keys(stripped.sidecars).length > 0
+    ? Object.fromEntries(Object.entries(stripped.sidecars).map(([rel, text]) => [rel, sha256(text)]))
+    : undefined;
   return {
     name,
     key,
     revision,
-    society,
+    society: stripped ? stripped.design : society,
+    ...(sidecars ? { sidecars } : {}),
     source,
     target,
     draft: Boolean(draft),
@@ -96,6 +131,7 @@ export interface FolderApiOptions {
 
 export function folderApi(root: string, options: FolderApiOptions = {}): Middleware {
   const token = options.token ?? randomBytes(32).toString("hex");
+  const stagedSidecars = new Map<string, StagedSidecar>();
   const liveRun = createLiveRunApi(root, {
     token,
     validHost,
@@ -110,10 +146,34 @@ export function folderApi(root: string, options: FolderApiOptions = {}): Middlew
       await liveRun(req, res);
       return;
     }
-    if (pathname !== "/api/workspace") return next();
+    if (pathname !== "/api/workspace" && pathname !== "/api/workspace/sidecar") return next();
     if (!validHost(req)) return send(res, 421, { error: "Host not allowed" });
     if (!hasValidToken(req, token)) return send(res, 401, { error: "Missing or invalid session token" });
     try {
+      if (pathname === "/api/workspace/sidecar") {
+        const rawPath = new URL(req.url ?? "", "http://127.0.0.1").searchParams.get("path");
+        const clean = cleanRelative(rawPath);
+        if (!isAllowedWorldSidecarKey(clean)) {
+          throw new BoundaryError(`Unsupported world sidecar path: ${String(rawPath)}`, 400);
+        }
+        if (req.method === "GET") {
+          const { text, sha256: digest } = await loadWorkspaceSidecar(root, clean);
+          return send(res, 200, text, "text/plain; charset=utf-8", { "X-Noopolis-Sidecar-Sha256": digest });
+        }
+        if (req.method !== "PUT") return send(res, 405, { error: "Method not allowed" });
+        if (!isAllowedOrigin(req.headers.origin, req.socket.localPort))
+          return send(res, 403, { error: "Cross-origin or origin-less writes are rejected" });
+        const site = req.headers["sec-fetch-site"];
+        if (site && site !== "same-origin") return send(res, 403, { error: "Cross-site writes are rejected" });
+        let otherStaged = 0;
+        for (const [key, entry] of stagedSidecars) {
+          if (key !== clean) otherStaged += entry.content.length;
+        }
+        const content = await readSidecarBody(req, clean, DATA_TOTAL_MAX_CODE_UNITS - otherStaged);
+        const digest = sha256(content);
+        stagedSidecars.set(clean, { sha256: digest, content });
+        return send(res, 200, { path: clean, sha256: digest, codeUnits: content.length });
+      }
       if (req.method === "GET") return send(res, 200, publicView((await loadWorkspace(root)).view));
       if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
       if (!isAllowedOrigin(req.headers.origin, req.socket.localPort))
@@ -123,7 +183,9 @@ export function folderApi(root: string, options: FolderApiOptions = {}): Middlew
       if (!String(req.headers["content-type"] || "").toLowerCase().startsWith("application/json"))
         return send(res, 415, { error: "Content-Type must be application/json" });
       const body = (await readBody(req) ?? {}) as SaveRequest;
-      return send(res, 200, publicView(await saveWorkspace(root, body)));
+      const saved = await saveWorkspace(root, body, { stagedSidecars });
+      stagedSidecars.clear();
+      return send(res, 200, publicView(saved));
     } catch (err) {
       if (err instanceof BoundaryError) {
         const { errors, current } = err as FolderError;

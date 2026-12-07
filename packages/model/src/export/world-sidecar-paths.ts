@@ -91,6 +91,34 @@ export function referencedWorldProjectPaths(worldFiles: Readonly<Record<string, 
   return allowed;
 }
 
+/**
+ * Splits `worldFiles` into inline fixed files (kept in `society.json` / `noopolis.json`)
+ * and external referenced sidecar/map files stored at their own relative paths.
+ */
+export function splitWorldSidecars(worldFiles: Readonly<Record<string, string>> | undefined): {
+  inline: Record<string, string> | undefined;
+  sidecars: Record<string, string>;
+} {
+  if (!worldFiles) return { inline: undefined, sidecars: {} };
+  const referenced = referencedWorldProjectPaths(worldFiles);
+  const inline: Record<string, string> = {};
+  const sidecars: Record<string, string> = {};
+  for (const [key, value] of Object.entries(worldFiles)) {
+    if (referenced.has(key) && !FIXED_WORLD_FILES.has(key)) sidecars[key] = value;
+    else inline[key] = value;
+  }
+  return { inline, sidecars };
+}
+
+/** Returns a shallow copy of `society` with external world sidecar payloads stripped out. */
+export function stripWorldSidecars<T extends { worldFiles?: Record<string, string> | undefined }>(
+  society: T,
+): { design: T; sidecars: Record<string, string> } {
+  const { inline, sidecars } = splitWorldSidecars(society.worldFiles);
+  if (Object.keys(sidecars).length === 0) return { design: society, sidecars };
+  return { design: { ...society, worldFiles: inline }, sidecars };
+}
+
 function findDuplicateJsonKey(text: string): string | undefined {
   const stack: (Set<string> | null)[] = [];
   const isSpace = (ch: string | undefined): boolean => ch === " " || ch === "\t" || ch === "\n" || ch === "\r";
