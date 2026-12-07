@@ -74,13 +74,15 @@ export function paintPiece(sink: GroundSink, left: readonly Point2[], right: rea
 // mouths of the junctions it reaches (their cores) and stopping cleanly where it crosses another carriageway.
 function paintLine(sink: GroundSink, index: DetailIndex, wayIndex: number, half: number, line: Line, segments: readonly number[],
   offset: number, y: number, look: Look, dash = 0, elev?: (x: number, z: number) => number): void {
-  const [left, right] = ribbonEdges(line.points, LINE, offset), [middle] = ribbonEdges(line.points, 0, offset);
+  // Where the ground tapers the way, its paint keeps its place across it.
+  const halfs = index.groundHalfs(wayIndex), shift = halfs ? halfs.map((h) => (offset * h) / half) : offset;
+  const [left, right] = ribbonEdges(line.points, LINE, shift), [middle] = ribbonEdges(line.points, 0, shift);
   const crossesRoad = (x: number, z: number, ux: number, uz: number): boolean => {
     if (!index.meetsNear(x, z, half + 3.5)) return false;
     const road = index.nearestRoad(x, z, 4, wayIndex);
     if (!road) return false;
     const align = Math.abs(road.along[0] * ux + road.along[1] * uz);
-    return align < 0.85 && road.distance < wayProfile(index.ways[road.line]!).half - 0.02;
+    return align < 0.85 && road.distance < index.groundHalf(road.line, x, z) - 0.02;
   };
   for (const i of segments) {
     const p0 = line.points[i], p1 = line.points[i + 1], m0 = middle[i], m1 = middle[i + 1];
@@ -155,13 +157,14 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
   const { half, y } = profile;
   const across = (x: number, z: number): boolean => {
     const road = index.nearestRoad(x, z, 4, n);
-    return !!road && road.distance < wayProfile(index.ways[road.line]!).half - 0.02;
+    return !!road && road.distance < index.groundHalf(road.line, x, z) - 0.02;
   };
   const topY = raised ? SIDEWALK_Y + 0.09 : SIDEWALK_Y;
   [1, -1].forEach((side, k) => {
     if (!profile.kerbs[k]) return;
-    const [edge] = ribbonEdges(line.points, 0, side * half), [outer] = ribbonEdges(line.points, 0, side * (half + 0.9));
-    const [inner] = ribbonEdges(line.points, 0, side * (half - 0.06));
+    // On the ground's own kerb, where it tapers the way too.
+    const halfs = index.groundHalfs(n), at = (d: number): number | number[] => (halfs ? halfs.map((h) => side * (h + d)) : side * (half + d));
+    const [edge] = ribbonEdges(line.points, 0, at(0)), [outer] = ribbonEdges(line.points, 0, at(0.9)), [inner] = ribbonEdges(line.points, 0, at(-0.06));
     for (const i of segments) {
       const a = edge[i], b = edge[i + 1], o = outer[i] && outer[i + 1] && lerp2(outer[i]!, outer[i + 1]!, 0.5);
       if (!a || !b || !o || !inner[i] || !inner[i + 1]) continue;

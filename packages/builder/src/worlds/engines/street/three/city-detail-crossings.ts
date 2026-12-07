@@ -53,6 +53,10 @@ function onArm(core: JunctionCore, index: number, distance: number): { at: Point
   return { at: [core.at[0] + hx * distance, core.at[1] + hz * distance], arm, along: arm.forward ? [hx, hz] : [-hx, -hz] };
 }
 
+// The ground's narrowest half-width over a stretch of a way, where it tapers under a crossing.
+const narrowest = (index: DetailIndex, line: number, [x, z]: Point2, [dx, dz]: Point2, halfLen: number): number =>
+  Math.min(...[-1, 0, 1].map((s) => index.groundHalf(line, x + dx * s * halfLen, z + dz * s * halfLen)));
+
 /** Where the crossing mapped at a point is drawn, or null where no carriageway is near or no room is left on its arm:
  *  a crossing reaching into a junction moves out along its arm to just past the mouth, its stripes shortened to fit
  *  before the next junction. */
@@ -60,7 +64,8 @@ export function crossingFrame(index: DetailIndex, at: Point2, halfLen: number): 
   const road = index.nearestRoad(at[0], at[1], 2.2);
   if (!road) return null;
   const profile = wayProfile(index.ways[road.line]!), cores = index.junctionCores;
-  const frame: CrossingFrame = { centre: road.foot, along: road.along, half: profile.half, paint: profile.paint, oneway: profile.oneway, halfLen };
+  const frame: CrossingFrame = { centre: road.foot, along: road.along, half: narrowest(index, road.line, road.foot, road.along, halfLen),
+    paint: profile.paint, oneway: profile.oneway, halfLen };
   // Room for the stop bars a crossing may carry beyond its stripes.
   const touched = corners({ ...frame, halfLen: halfLen + STOP_CLEAR + STOP_WIDTH }).map(([x, z]) => cores.coreAt(x, z)).find((core) => !!core);
   if (!touched) return frame;
@@ -71,8 +76,8 @@ export function crossingFrame(index: DetailIndex, at: Point2, halfLen: number): 
     // The arm's street runs on under the moved crossing, clear of the next junction; the crossing sits square on it.
     const under = index.nearestRoad(at[0], at[1], arm.effectiveHalf), dot = under ? under.along[0] * along[0] + under.along[1] * along[1] : 0;
     if (!under || Math.abs(dot) < 0.97) return null;
-    const half = Math.min(arm.effectiveHalf, wayProfile(index.ways[under.line]!).half);
-    const moved: CrossingFrame = { centre: under.foot, along: dot > 0 ? under.along : [-under.along[0], -under.along[1]], half,
+    const moved: CrossingFrame = { centre: under.foot, along: dot > 0 ? under.along : [-under.along[0], -under.along[1]],
+      half: narrowest(index, under.line, under.foot, under.along, length),
       paint: profile.paint, oneway: arm.profile.oneway, halfLen: length, arm: { core: touched, index: k } };
     if (!corners(moved).some(([x, z]) => cores.inside(x, z))) return moved;
   }
@@ -150,8 +155,9 @@ export function drawSignals(sink: BackdropSink, ground: GroundSink, index: Detai
     ?? index.junctionCores.near(road.foot[0] - 3, road.foot[0] + 3, road.foot[1] - 3, road.foot[1] + 3)
       .find((c) => !c.link && Math.hypot(road.foot[0] - c.at[0], road.foot[1] - c.at[1]) < Math.max(...c.mouths) + 3);
   if (!core) {
-    const frame: CrossingFrame = { centre: road.foot, along: road.along, half: profile.half, paint: profile.paint, oneway: profile.oneway, halfLen: 0 };
-    bar(ground, frame, -STOP_WIDTH / 2, STOP_WIDTH / 2, -profile.half + 0.06, profile.half - 0.06, paint, surface);
+    const half = index.groundHalf(road.line, ...road.foot);
+    const frame: CrossingFrame = { centre: road.foot, along: road.along, half, paint: profile.paint, oneway: profile.oneway, halfLen: 0 };
+    bar(ground, frame, -STOP_WIDTH / 2, STOP_WIDTH / 2, -half + 0.06, half - 0.06, paint, surface);
     for (const side of [1, -1] as const) signalHead(sink, frame, 0, side, seed, d);
     return;
   }
@@ -165,8 +171,9 @@ export function drawSignals(sink: BackdropSink, ground: GroundSink, index: Detai
     const distance = core.mouths[k]! + MOUTH_CLEAR + behind + STOP_WIDTH / 2;
     if (distance + STOP_WIDTH > arm.segLen) continue;
     // Framed facing into the junction.
-    const [hx, hz] = arm.heading;
-    const frame: CrossingFrame = { centre: [core.at[0] + hx * distance, core.at[1] + hz * distance], along: [-hx, -hz], half: arm.effectiveHalf,
+    const [hx, hz] = arm.heading, centre: Point2 = [core.at[0] + hx * distance, core.at[1] + hz * distance];
+    const under = index.nearestRoad(centre[0], centre[1], arm.effectiveHalf);
+    const frame: CrossingFrame = { centre, along: [-hx, -hz], half: under ? index.groundHalf(under.line, ...centre) : arm.effectiveHalf,
       paint: profile.paint, oneway: arm.profile.oneway, halfLen: 0 };
     // The traffic coming in runs along the frame, as if from behind a bar at negative u.
     const lanes = approachLanes(city, frame, -1);

@@ -19,6 +19,7 @@ import { bakeLightInSteps } from "./city-backdrop-light.ts";
 import type { GroundParts } from "./city-ground.ts";
 import { groundPalette } from "./city-ground-layers.ts";
 import { coverLookup, junctionsInSteps, type CoverAt } from "./city-ground-ways.ts";
+import { GroundWidths } from "./city-ground-widths.ts";
 import { junctionCores } from "./city-junction-cores.ts";
 import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 
@@ -236,6 +237,7 @@ export class BackdropIndex {
     yield;
     const detail = new DetailIndex(map, true);
     detail.junctionCores = junctionCores(junctions, cityRoadNorms(map.city).kerbRadiusU);
+    detail.wayWidths = new GroundWidths(map);
     yield;
     yield* detail.filing();
     this.detail = detail;

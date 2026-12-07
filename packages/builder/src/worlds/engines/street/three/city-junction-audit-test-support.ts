@@ -14,6 +14,7 @@ import { KERB_WIDTH, SIDEWALK_WIDTH, drawDetailWays, kerbedReturn } from "./city
 import { LAYERS, Layer, groundPalette } from "./city-ground-layers.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { coverLookup, drawGroundWays, drawJunctions, junctionsOf, type Arm } from "./city-ground-ways.ts";
+import { GroundWidths } from "./city-ground-widths.ts";
 import { filletArc, insideRing, junctionCores, type JunctionCore, type JunctionCores } from "./city-junction-cores.ts";
 
 export interface JunctionAudit {
@@ -121,6 +122,7 @@ export function auditCityJunctions(city: string): JunctionAudit {
   const junctions = junctionsOf(map.ways, palette, city, coverAt);
   const cores = junctionCores(junctions, cityRoadNorms(city).kerbRadiusU);
   detail.junctionCores = cores;
+  detail.wayWidths = new GroundWidths(map);
   const sink = new GroundSink(LAYERS, 1 << 18);
   drawGroundWays(sink, detail, map.ways, coverAt, palette, map);
   drawJunctions(sink, detail, junctions, palette, map);
@@ -162,7 +164,7 @@ export function auditCityJunctions(city: string): JunctionAudit {
   const note = (kind: keyof typeof counts, at: Point2): void => {
     counts[kind]++;
     const list = (examples[kind] ??= []);
-    if (list.length < 6) list.push([Math.round(at[0] * 10) / 10, Math.round(at[1] * 10) / 10]);
+    if (list.length < 6) list.push([Math.round(at[0] * 100) / 100, Math.round(at[1] * 100) / 100]);
   };
 
   const raised = !!palette.raisedSidewalks, kerbW = raised ? KERB_WIDTH * 1.85 : KERB_WIDTH;
@@ -184,8 +186,11 @@ export function auditCityJunctions(city: string): JunctionAudit {
       corners++;
       // The kerb band and the sidewalk behind it run round the return, and the road fills the corner up to it.
       // Where another street's carriageway runs over the return, the return ends there.
-      const free = (radius: number, steps: number): Point2[] =>
-        filletArc(fillet, steps, radius).slice(1, -1).filter(([x, z]) => !detail.onCarriageway(x, z, 0.05) && !cores.onRoad(x, z, core));
+      // judged on the kerb line itself, at the same angles as the samples.
+      const free = (radius: number, steps: number): Point2[] => {
+        const kerbLine = filletArc(fillet, steps);
+        return filletArc(fillet, steps, radius).filter((_, k) => k > 0 && k < steps && !detail.onCarriageway(...kerbLine[k]!, 0.05) && !cores.onRoad(...kerbLine[k]!, core));
+      };
       const onKerb = free(fillet.r - kerbW / 2, 6), onWalk = free(fillet.r - (SIDEWALK_WIDTH + kerbW) / 2, 6), onRoad = free(fillet.r + 0.05, 6);
       if (onKerb.some(([x, z]) => !kerb.has(x, z) || road.has(x, z)) || onWalk.some(([x, z]) => !walk.has(x, z) || road.has(x, z))
         || onRoad.some(([x, z]) => !road.has(x, z))) note("kerbReturnBreaks", mid);
@@ -241,7 +246,7 @@ export function auditCityJunctions(city: string): JunctionAudit {
       if (kind === "crosswalks" && !stepping) note("crosswalksMissing", item.at);
       return;
     }
-    let inside = false, off = false, skew = false;
+    let inside = false, off: Point2 | null = null, skew = false;
     // The road the whole marking stands on, found from its middle: a stripe near a mouth is closer to the cross street.
     const mean = quads.flat().reduce<Point2>((m, [x, z]) => [m[0] + x, m[1] + z], [0, 0]).map((v) => v / (4 * quads.length)) as Point2;
     // Where a mapped street bends under the marking, either piece's direction is square to it.
@@ -253,10 +258,10 @@ export function auditCityJunctions(city: string): JunctionAudit {
     for (const quad of quads) {
       const c: Point2 = [(quad[0]![0] + quad[2]![0]) / 2, (quad[0]![1] + quad[2]![1]) / 2];
       if (deepIn(cores, c)) inside = true;
-      if (quad.some(([x, z]) => {
-        const dx = c[0] - x, dz = c[1] - z, d = Math.hypot(dx, dz) || 1, s = Math.min(0.04, d / 2);
-        return !road.has(x + (dx / d) * s, z + (dz / d) * s);
-      })) off = true;
+      for (const [x, z] of quad) {
+        const dx = c[0] - x, dz = c[1] - z, d = Math.hypot(dx, dz) || 1, s = Math.min(0.04, d / 2), p: Point2 = [x + (dx / d) * s, z + (dz / d) * s];
+        if (!road.has(p[0], p[1])) off ??= p;
+      }
       const e1 = Math.hypot(quad[1]![0] - quad[0]![0], quad[1]![1] - quad[0]![1]), e2 = Math.hypot(quad[3]![0] - quad[0]![0], quad[3]![1] - quad[0]![1]);
       const [p, q] = e1 >= e2 ? [quad[0]!, quad[1]!] : [quad[0]!, quad[3]!];
       const ux = q[0] - p[0], uz = q[1] - p[1], ul = Math.hypot(ux, uz) || 1;
@@ -269,11 +274,11 @@ export function auditCityJunctions(city: string): JunctionAudit {
     }
     if (kind === "crosswalks") {
       if (inside) note("crosswalksInJunction", item.at);
-      if (off) note("crosswalksOffRoad", item.at);
+      if (off) note("crosswalksOffRoad", off);
       if (skew) note("crosswalksSkewed", item.at);
     } else {
       if (inside) note("stopLinesInJunction", item.at);
-      if (off) note("stopLinesOffRoad", item.at);
+      if (off) note("stopLinesOffRoad", off);
     }
   };
   for (const item of map.furniture) {
