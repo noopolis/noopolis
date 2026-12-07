@@ -1,5 +1,5 @@
 // City road traffic profiles: mode shares, urban speeds, lane side, fleet counts and signal timing
-// calibrated from each city's mobility research and behavior preset. Pure data, never skin-dependent.
+// read from each city's city.json and behavior preset. Pure data, never skin-dependent.
 import type { BehaviorSettings } from "@noopolis/model";
 import { cityById, cityIds } from "./city-registry.ts";
 
@@ -29,82 +29,7 @@ export interface CityTrafficProfile {
   readonly signalCycleTicks: number;
   /** Open (green) ticks per cycle at a standard signalised junction. */
   readonly signalOpenTicks: number;
-  /** Minimum trip distance in world units before planner-driven residents prefer driving. */
-  readonly minDriveDistanceUnits: number;
 }
-
-const CITY_TRAFFIC_DEFAULTS: Readonly<Record<string, Omit<CityTrafficProfile, "cityId">>> = {
-  amsterdam: {
-    carShare: 0.14,
-    speedKmh: 20,
-    walkSpeedMs: 1.34,
-    driveSide: "right",
-    vanCount: 40,
-    taxiCount: 38,
-    maxParkingPlaces: 8,
-    maxTaxiRanks: 4,
-    maxDepots: 2,
-    signalCycleTicks: 14,
-    signalOpenTicks: 7,
-    minDriveDistanceUnits: 40,
-  },
-  berlin: {
-    carShare: 0.30,
-    speedKmh: 30,
-    walkSpeedMs: 1.42,
-    driveSide: "right",
-    vanCount: 58,
-    taxiCount: 52,
-    maxParkingPlaces: 8,
-    maxTaxiRanks: 4,
-    maxDepots: 2,
-    signalCycleTicks: 16,
-    signalOpenTicks: 8,
-    minDriveDistanceUnits: 32,
-  },
-  paris: {
-    carShare: 0.20,
-    speedKmh: 22,
-    walkSpeedMs: 1.36,
-    driveSide: "right",
-    vanCount: 52,
-    taxiCount: 68,
-    maxParkingPlaces: 8,
-    maxTaxiRanks: 4,
-    maxDepots: 2,
-    signalCycleTicks: 14,
-    signalOpenTicks: 7,
-    minDriveDistanceUnits: 36,
-  },
-  tokyo: {
-    carShare: 0.10,
-    speedKmh: 24,
-    walkSpeedMs: 1.4,
-    driveSide: "left",
-    vanCount: 54,
-    taxiCount: 92,
-    maxParkingPlaces: 8,
-    maxTaxiRanks: 5,
-    maxDepots: 2,
-    signalCycleTicks: 16,
-    signalOpenTicks: 8,
-    minDriveDistanceUnits: 42,
-  },
-  florence: {
-    carShare: 0.14,
-    speedKmh: 20,
-    walkSpeedMs: 1.34,
-    driveSide: "right",
-    vanCount: 38,
-    taxiCount: 38,
-    maxParkingPlaces: 8,
-    maxTaxiRanks: 4,
-    maxDepots: 2,
-    signalCycleTicks: 14,
-    signalOpenTicks: 7,
-    minDriveDistanceUnits: 38,
-  },
-};
 
 const FALLBACK_TRAFFIC: Omit<CityTrafficProfile, "cityId"> = {
   carShare: 0.12,
@@ -118,32 +43,40 @@ const FALLBACK_TRAFFIC: Omit<CityTrafficProfile, "cityId"> = {
   maxDepots: 2,
   signalCycleTicks: 14,
   signalOpenTicks: 7,
-  minDriveDistanceUnits: 40,
 };
 
-/** Resolves a city's road traffic profile from city research defaults and behavior settings. Returns null when cars are disallowed. */
+const cityTrafficConfig = (cityId: string) =>
+  cityIds().includes(cityId) ? cityById(cityId).definition.traffic : undefined;
+
+/** Resolves a city's road traffic profile from its city.json configuration and behavior settings. Returns null when cars are disallowed. */
 export function resolveCityTrafficProfile(cityId: string, behavior?: BehaviorSettings): CityTrafficProfile | null {
   if (behavior?.travelModes && !behavior.travelModes.includes("car")) return null;
-  const base = CITY_TRAFFIC_DEFAULTS[cityId] ?? FALLBACK_TRAFFIC;
-  const driveSide = cityDriveSide(cityId);
+  const cfg = cityTrafficConfig(cityId);
+  const driveSide = cfg?.driveSide ?? FALLBACK_TRAFFIC.driveSide;
   const carShare = behavior?.modeShare?.car !== undefined
     ? Math.max(0, Math.min(0.6, behavior.modeShare.car))
-    : base.carShare;
+    : (cfg?.carShare ?? FALLBACK_TRAFFIC.carShare);
   const speedKmh = behavior?.speedKmh?.car !== undefined
     ? Math.max(10, Math.min(60, behavior.speedKmh.car))
-    : base.speedKmh;
+    : (cfg?.speedKmh ?? FALLBACK_TRAFFIC.speedKmh);
   return {
     cityId,
-    ...base,
-    driveSide,
     carShare,
     speedKmh,
+    walkSpeedMs: cfg?.walkSpeedMs ?? FALLBACK_TRAFFIC.walkSpeedMs,
+    driveSide,
+    vanCount: cfg?.vanCount ?? FALLBACK_TRAFFIC.vanCount,
+    taxiCount: cfg?.taxiCount ?? FALLBACK_TRAFFIC.taxiCount,
+    maxParkingPlaces: cfg?.maxParkingPlaces ?? FALLBACK_TRAFFIC.maxParkingPlaces,
+    maxTaxiRanks: cfg?.maxTaxiRanks ?? FALLBACK_TRAFFIC.maxTaxiRanks,
+    maxDepots: cfg?.maxDepots ?? FALLBACK_TRAFFIC.maxDepots,
+    signalCycleTicks: cfg?.signalCycleTicks ?? FALLBACK_TRAFFIC.signalCycleTicks,
+    signalOpenTicks: cfg?.signalOpenTicks ?? FALLBACK_TRAFFIC.signalOpenTicks,
   };
 }
 
 /** Lane driving side for a real city, read from its city.json configuration. */
 export function cityDriveSide(cityId: string | undefined): DriveSide {
   if (!cityId) return "right";
-  const configured = cityIds().includes(cityId) ? cityById(cityId).definition.traffic?.driveSide : undefined;
-  return configured ?? CITY_TRAFFIC_DEFAULTS[cityId]?.driveSide ?? "right";
+  return cityTrafficConfig(cityId)?.driveSide ?? "right";
 }

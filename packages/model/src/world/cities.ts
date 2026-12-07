@@ -191,6 +191,16 @@ export type RoadVehicleStyle = z.infer<typeof roadVehicleStyleSchema>;
 const cityTrafficSchema = z.strictObject({
   driveSide: z.enum(["left", "right"]).optional(),
   preferArterial: z.boolean().optional(),
+  carShare: z.number().min(0).max(0.6).optional(),
+  speedKmh: z.number().min(10).max(60).optional(),
+  walkSpeedMs: z.number().positive().optional(),
+  vanCount: z.number().int().min(0).optional(),
+  taxiCount: z.number().int().min(0).optional(),
+  maxParkingPlaces: z.number().int().positive().optional(),
+  maxTaxiRanks: z.number().int().min(0).optional(),
+  maxDepots: z.number().int().min(0).optional(),
+  signalCycleTicks: z.number().int().min(4).optional(),
+  signalOpenTicks: z.number().int().min(1).optional(),
   vehicles: roadVehicleStyleSchema.optional(),
 });
 export type CityTrafficConfig = z.infer<typeof cityTrafficSchema>;

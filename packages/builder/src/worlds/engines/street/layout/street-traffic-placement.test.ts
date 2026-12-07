@@ -5,6 +5,7 @@ import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { prepareSession } from "../../../../simulation/live/index.ts";
 import { trafficInstances } from "../../../shared/three/traffic-models.ts";
+import { trafficPoint } from "../../../shared/layout/traffic-render.ts";
 import { streetPose } from "../three/street-movement.ts";
 import { cityMap } from "./city-map-data.ts";
 import { cityMapScene } from "./city-map-scene.ts";
@@ -68,6 +69,24 @@ describe("session-driven street traffic placement", () => {
         assert.equal(polePointClear(map, stops, sessSig.poleAt[0], sessSig.poleAt[2], scale), true, `${id} signal pole ${sigId} clears stops, waiting poses, water, and rails`);
         const lateral = Math.hypot(sessSig.poleAt[0] - sessSig.at[0], sessSig.poleAt[2] - sessSig.at[2]);
         assert.ok(lateral >= 1.8, `${id} signal pole ${sigId} stands at curb (lateral ${lateral.toFixed(2)})`);
+        const [sigInst] = trafficInstances([pose]);
+        assert.ok(sigInst, `${id} signal ${sigId} builds render instance`);
+        // The lamp head center sits at the tip of the cantilever arm; verify it reaches inward over the lanes.
+        let sumX = 0, sumZ = 0, count = 0;
+        for (const face of sigInst.mesh.faces) {
+          for (const pt of face.points) {
+            if ((pt[1] ?? 0) >= 2.0 && Math.abs(pt[2] ?? 0) >= 0.3) {
+              const worldPt = trafficPoint(pt, sigInst);
+              sumX += worldPt[0]; sumZ += worldPt[2]; count++;
+            }
+          }
+        }
+        assert.ok(count > 0, `${id} signal ${sigId} has elevated cantilever lamp head`);
+        const headDist = Math.hypot(sumX / count - sessSig.at[0], sumZ / count - sessSig.at[2]);
+        assert.ok(
+          headDist < lateral,
+          `${id} signal ${sigId} cantilever head (${headDist.toFixed(2)}) must point inward over lanes (pole ${lateral.toFixed(2)})`,
+        );
       }
 
       // 1:1 match with session trafficPlaces: every place has spots, sits outside buildings, and is spaced across ALL kinds.

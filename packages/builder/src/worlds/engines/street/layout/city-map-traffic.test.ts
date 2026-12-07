@@ -7,7 +7,7 @@ import { cityMap } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
 import { buildCityRoadTrafficPlan } from "./city-map-traffic.ts";
 import { stopClearanceIndex } from "./city-stop-clearance.ts";
-import { cityDriveSide } from "./city-traffic-config.ts";
+import { cityDriveSide, resolveCityTrafficProfile } from "./city-traffic-config.ts";
 
 describe("city-map-traffic", () => {
   for (const cityId of ["amsterdam", "berlin", "paris", "tokyo", "florence"] as const) {
@@ -65,12 +65,26 @@ describe("city-map-traffic", () => {
     });
   }
 
-  it("reads drive side and arterial preference from city data without hardcoded city ids in shared modules", () => {
+  it("reads traffic profile, drive side and arterial preference from city data without hardcoded city ids in shared modules", () => {
     assert.equal(cityDriveSide("tokyo"), "left");
     assert.equal(cityDriveSide("berlin"), "right");
     assert.equal(cityById("amsterdam").definition.traffic?.preferArterial, false);
+    for (const cityId of ["amsterdam", "berlin", "paris", "tokyo", "florence"] as const) {
+      const cfg = cityById(cityId).definition.traffic;
+      const profile = resolveCityTrafficProfile(cityId);
+      assert.ok(cfg && profile, `${cityId} declares traffic config in city.json`);
+      assert.equal(profile.carShare, cfg.carShare);
+      assert.equal(profile.speedKmh, cfg.speedKmh);
+      assert.equal(profile.walkSpeedMs, cfg.walkSpeedMs);
+      assert.equal(profile.vanCount, cfg.vanCount);
+      assert.equal(profile.taxiCount, cfg.taxiCount);
+      assert.equal(profile.signalCycleTicks, cfg.signalCycleTicks);
+      assert.equal(profile.signalOpenTicks, cfg.signalOpenTicks);
+    }
+    const configSource = readFileSync(new URL("./city-traffic-config.ts", import.meta.url), "utf8");
     const trafficSource = readFileSync(new URL("./city-map-traffic.ts", import.meta.url), "utf8");
     const streetLiveSource = readFileSync(new URL("../view/street-live.ts", import.meta.url), "utf8");
+    assert.doesNotMatch(configSource, /\b(amsterdam|berlin|paris|tokyo|florence)\b/i);
     assert.doesNotMatch(trafficSource, /city\.id\s*[!=]==\s*["'](amsterdam|berlin|paris|tokyo|florence)["']/);
     assert.doesNotMatch(streetLiveSource, /mapCity\s*[!=]==\s*["'](amsterdam|berlin|paris|tokyo|florence)["']/);
   });

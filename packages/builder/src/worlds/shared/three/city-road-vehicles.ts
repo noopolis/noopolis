@@ -140,22 +140,22 @@ export function cityTaxi(m: MeshSink, style: RoadVehicleStyle | undefined, braki
   tailLights(m, -half - .01, .32, .33, braking, roofY - .06);
 }
 
-/** Street-corner traffic signal pole and illuminated red/amber/green lamp head. */
+/** Street-corner traffic signal pole and illuminated red/amber/green lamp head (arm along local -Z over lanes). */
 export function trafficSignalPost(m: MeshSink, phase: SignalPhase): void {
   const pole = "#3d444c";
   const box = "#22262b";
   m.box(0, 0, 0, .11, 2.45, .11, pole);
-  m.box(0, 2.38, .22, .09, .09, .54, pole);
-  m.box(0, 2.02, .42, .22, .68, .24, box);
-  m.box(0, 2.00, .42, .04, .06, .06, chrome);
+  m.box(0, 2.38, -.22, .09, .09, .54, pole);
+  m.box(0, 2.02, -.42, .22, .68, .24, box);
+  m.box(0, 2.00, -.42, .04, .06, .06, chrome);
   const red: Material = phase === "red" ? illuminated("#ff3222") : "#481c1a";
   const amber: Material = phase === "amber" ? illuminated("#ffb018") : "#4a3814";
   const green: Material = phase === "green" ? illuminated("#2ce67e") : "#16442c";
   for (const face of [-1, 1]) {
     const fx = face * .12;
-    m.box(fx, 2.49, .42, .03, .14, .14, red);
-    m.box(fx, 2.31, .42, .03, .14, .14, amber);
-    m.box(fx, 2.13, .42, .03, .14, .14, green);
+    m.box(fx, 2.49, -.42, .03, .14, .14, red);
+    m.box(fx, 2.31, -.42, .03, .14, .14, amber);
+    m.box(fx, 2.13, -.42, .03, .14, .14, green);
   }
 }
 
