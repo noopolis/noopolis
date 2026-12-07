@@ -46,9 +46,10 @@ const GOLDEN: Record<string, string | number> = {
   sessionBytes: 1089587,
   session: "2a5b93e78329bf56",
   tiles: 920,
-  // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles.
-  tileVertices: 4597353,
-  tileHash: "4732538fcec60357",
+  // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
+  // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
+  tileVertices: 4612911,
+  tileHash: "06ecbec747c1bd4b",
   sheds: "8cb1c379efa199e8",
   // Every map building's typology (homeType on main, the city's first matching typology now).
   typologies: "9dfb441f85e6afc0",
