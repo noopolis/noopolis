@@ -17,8 +17,8 @@ const PARAPET = rgb("#3a3230"), FLORENCE_PARAPET = rgb("#8c7d6b"), PARIS_PARAPET
 const PARAPET_CLEAR = [0.15, 0.35, 0.6];
 // How far outside a wall the water must lie for it to stand there (a bridge area's outline, a bridge's heads).
 const RIM_PROBE = 0.4;
-// How many unit pieces a bridge's walls run on ashore past the last water beside them.
-const HEAD_REACH = 1;
+// How many unit pieces a bridge's walls run on ashore past the water beside them.
+const HEAD_REACH = 0;
 
 const parapetColor = (city: string): Rgb => {
   const pal = cityPalette(city);
@@ -33,15 +33,18 @@ export function drawParapets(sink: BackdropSink, ways: readonly MapWay[], city =
     const half = backdropWayWidth(way.kind) / 2, pts = map ? subdivideLine(way.points, 1) : way.points;
     const start = pts[0]!, end = pts.at(-1)!, nSeg = Math.max(1, pts.length - 1), terrain = !!map?.hasTerrain;
     const base = (i: number): number => BRIDGE_Y + (terrain && map ? 0.1 + bridgeOffset(start, end, i / nSeg, map.groundOffset, 0.55) : 0);
-    for (const side of [1, -1]) {
-      const offset = side * (half - PARAPET_THICK / 2);
-      const mid = (line: readonly Point2[], i: number): Point2 => [(line[i]![0] + line[i + 1]![0]) / 2, (line[i]![1] + line[i + 1]![1]) / 2];
+    const mid = (line: readonly Point2[], i: number): Point2 => [(line[i]![0] + line[i + 1]![0]) / 2, (line[i]![1] + line[i + 1]![1]) / 2];
+    // A bridge over water keeps each wall only where the water lies past it, so its heads end where they come ashore and
+    // none stands on land beside its deck; one over land (a flyover) keeps them whole.
+    const sides = [1, -1].map((side) => {
+      const offset = side * (half - PARAPET_THICK / 2), [outside] = ribbonEdges(pts, 0, offset + side * RIM_PROBE);
+      return { side, offset, wet: map ? outside.slice(1).map((_, i) => overWater(map, ...mid(outside, i))) : [] };
+    });
+    const dry = !map || !(sides.some(({ wet }) => wet.includes(true)) || pts.slice(1).some((_, i) => overWater(map, ...mid(pts, i))));
+    for (const { side, offset, wet } of sides) {
       const beyond = PARAPET_CLEAR.map((clear) => ribbonEdges(pts, 0, offset + side * clear)[0]);
-      // A bridge over water ends its walls where its heads come ashore; one over land (a flyover) keeps them whole.
-      const [outside] = ribbonEdges(pts, 0, offset + side * RIM_PROBE), wet: number[] = [];
-      if (map) for (let i = 0; i + 1 < outside.length; i++) if (overWater(map, ...mid(outside, i))) wet.push(i);
-      const first = wet.length ? wet[0]! - HEAD_REACH : 0, last = wet.length ? wet.at(-1)! + HEAD_REACH : Infinity;
-      const keep = (i: number): boolean => !map || (i >= first && i <= last && !beyond.some((line) => onBridgeDeck(map, ...mid(line, i))));
+      const nearWet = (i: number): boolean => wet.slice(Math.max(0, i - HEAD_REACH), i + HEAD_REACH + 1).includes(true);
+      const keep = (i: number): boolean => !map || ((dry || nearWet(i)) && !beyond.some((line) => onBridgeDeck(map, ...mid(line, i))));
       wall(sink, pts, offset, color, base, keep);
     }
   }
