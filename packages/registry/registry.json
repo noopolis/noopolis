@@ -11293,14 +11293,33 @@
                   "lateMinutes": 20
                 },
                 {
+                  "id": "evening-lights",
+                  "need": "leisure",
+                  "at": {
+                    "affordance": [
+                      "social",
+                      "leisure"
+                    ]
+                  },
+                  "start": {
+                    "from": "18:00",
+                    "to": "20:30"
+                  },
+                  "stay": {
+                    "from": 100,
+                    "to": 180
+                  },
+                  "lateMinutes": 20
+                },
+                {
                   "id": "depart",
                   "need": "home",
                   "at": "home",
-                  "start": "19:30",
+                  "start": "23:30",
                   "stay": 0,
                   "notBefore": {
-                    "from": "17:30",
-                    "to": "19:30"
+                    "from": "21:45",
+                    "to": "23:30"
                   }
                 }
               ]

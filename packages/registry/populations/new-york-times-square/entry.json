@@ -59,7 +59,8 @@
           "activities": [
             { "id": "morning-stroll", "need": "social", "at": { "affordance": ["work", "social", "leisure"] }, "start": { "from": "09:00", "to": "11:30" }, "stay": { "from": 75, "to": 120 }, "lateMinutes": 20 },
             { "id": "afternoon-visit", "need": "leisure", "at": { "affordance": ["work", "social", "leisure"] }, "start": { "from": "13:00", "to": "16:30" }, "stay": { "from": 60, "to": 110 }, "lateMinutes": 20 },
-            { "id": "depart", "need": "home", "at": "home", "start": "19:30", "notBefore": { "from": "17:30", "to": "19:30" }, "stay": 0 }
+            { "id": "evening-lights", "need": "leisure", "at": { "affordance": ["social", "leisure"] }, "start": { "from": "18:00", "to": "20:30" }, "stay": { "from": 100, "to": 180 }, "lateMinutes": 20 },
+            { "id": "depart", "need": "home", "at": "home", "start": "23:30", "notBefore": { "from": "21:45", "to": "23:30" }, "stay": 0 }
           ]
         }
       }

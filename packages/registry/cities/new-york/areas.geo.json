@@ -172,6 +172,18 @@
         "type": "Point",
         "coordinates": [-73.97772, 40.75259]
       }
+    },
+    {
+      "type": "Feature",
+      "id": "tkts",
+      "properties": {
+        "role": "landmark",
+        "name": "TKTS"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-73.98493, 40.75905]
+      }
     }
   ]
 }

@@ -1,10 +1,13 @@
 // Times Square & Midtown civic/media landmarks drawn at real dimensions inside their OSM footprints:
 // The New York Times Building (Renzo Piano, 2007; 319 m), One Times Square (133.6 m billboard tower & NYE ball),
-// and Grand Central Terminal (Warren & Wetmore / Reed & Stem, 1913; 46 m Beaux-Arts concourse).
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
+// Grand Central Terminal (Warren & Wetmore / Reed & Stem, 1913; 46 m Beaux-Arts concourse) and the red TKTS steps on
+// Duffy Square (Perkins Eastman / Choi Ropiha, 2008).
+import { illuminated, selfLit, type CitySolids } from "../../../shared/layout/city-solids.ts";
 import { clock, edgesOf, lathe, onEdge, opening, pilaster, prism } from "./amsterdam-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { lettering, letteringWidth } from "./landmark-lettering.ts";
 import { landmarkFrame, nyMetres } from "./new-york-landmark-towers.ts";
+import type { Point2 } from "./street-path-types.ts";
 
 const GLASS_BLUE = "#5b7c96";
 const GLASS_COOL = "#7c9ab0";
@@ -23,6 +26,7 @@ const SIGN_MAGENTA = illuminated("#ff4499");
 const SIGN_WHITE = illuminated("#fff6e4");
 const SIGN_RED = illuminated("#ff3b30");
 const SIGN_BLUE = illuminated("#3a86ff");
+const LOGO_INK = "#15171a";
 
 /** The New York Times Building (620 Eighth Avenue): glass curtain-wall skyscraper wrapped in Renzo Piano's
  *  pale ceramic-rod brise-soleil screen, open parapet crown, 4-storey newsroom podium and 319 m white steel spire. */
@@ -53,31 +57,30 @@ export function drawNytBuilding(m: CitySolids, _map: CityMap, b: MapBuilding): n
     }
   }
 
-  // Signature pale ceramic-rod brise-soleil screen floating slightly outside the glass on all four faces,
-  // extending 8 m above the roof slab as an airy translucent crown.
-  // One rod band per storey, close enough that the tower reads pale from afar with the glass showing between.
-  const screenBandCount = 48;
-  for (let i = 0; i < screenBandCount; i++) {
-    const y = podiumH + ((i + 0.5) / screenBandCount) * (screenTop - podiumH);
-    const bandH = ((screenTop - podiumH) / screenBandCount) * 0.62;
+  // Signature pale ceramic-rod brise-soleil screen floating slightly outside the glass on all four faces, two rods a
+  // storey, extending 8 m above the roof slab as an airy translucent crown; on Eighth Avenue it comes down over the lobby.
+  const rods = 96, rodStep = (screenTop - podiumH) / rods, avenue: Point2 = [westSign * f.u[0], westSign * f.u[1]];
+  const rod = (y: number, h: number): void => {
     for (const side of [-1, 1]) {
       const [sx, sz] = f.at(towerS, side * (towerD / 2 + 0.12));
-      m.box(sx, y, sz, towerW * 0.92, bandH, 0.1, CERAMIC_WHITE, f.yaw);
+      m.box(sx, y, sz, towerW * 0.92, h, 0.1, CERAMIC_WHITE, f.yaw);
       const [ex, ez] = f.at(towerS + side * (towerW / 2 + 0.12), 0);
-      m.box(ex, y, ez, 0.1, bandH, towerD * 0.92, CERAMIC_WHITE, f.yaw);
+      m.box(ex, y, ez, 0.1, h, towerD * 0.92, CERAMIC_WHITE, f.yaw);
     }
-  }
+  };
+  for (let i = 0; i < rods; i++) rod(podiumH + (i + 0.2) * rodStep, rodStep * 0.55);
+  // The podium's own Eighth Avenue edge, which the mapped footprint sets a little proud of the tower.
+  const front = Math.max(...outer.map((p) => westSign * (p[0] * f.u[0] + p[1] * f.u[1] - f.midS)));
+  const [ax, az] = f.at(westSign * (front + 0.12), 0);
+  for (let y = nyMetres(7); y < podiumH; y += rodStep) m.box(ax, y, az, 0.1, rodStep * 0.55, towerD * 0.92, CERAMIC_WHITE, f.yaw);
   // Open ceramic crown frame above the mechanical roof.
-  for (const side of [-1, 1]) {
-    const [sx, sz] = f.at(towerS, side * (towerD / 2 + 0.12));
-    m.box(sx, coreTop, sz, towerW * 0.92, screenTop - coreTop, 0.16, CERAMIC_WHITE, f.yaw);
-    const [ex, ez] = f.at(towerS + side * (towerW / 2 + 0.12), 0);
-    m.box(ex, coreTop, ez, 0.16, screenTop - coreTop, towerD * 0.92, CERAMIC_WHITE, f.yaw);
-  }
-  // Dark-steel illuminated nameplate fascia facing Eighth Avenue.
-  const [nx, nz] = f.at(towerS + westSign * (towerW / 2 + 0.22), 0);
-  m.box(nx, nyMetres(26), nz, 0.22, nyMetres(4.5), towerD * 0.72, STEEL_DARK, f.yaw);
-  m.box(nx, nyMetres(27.2), nz, 0.28, nyMetres(1.8), towerD * 0.62, SIGN_WHITE, f.yaw);
+  rod(coreTop, screenTop - coreTop);
+  // The lobby canopy and the paper's name in black capitals on the rods above it, facing Eighth Avenue.
+  const [cx, cz] = f.at(westSign * (front + nyMetres(1.5)), 0);
+  m.box(cx, nyMetres(5.5), cz, nyMetres(3), nyMetres(0.5), towerD * 0.6, CERAMIC_WHITE, f.yaw);
+  const pixel = towerD * 0.8 / letteringWidth("THE NEW YORK TIMES");
+  lettering(m, "THE NEW YORK TIMES", [ax + avenue[0] * 0.06, az + avenue[1] * 0.06], nyMetres(9), [avenue[1], -avenue[0]], avenue, pixel,
+    0.12, LOGO_INK);
 
   // Rooftop mechanical penthouse and slender 91 m white steel mast reaching 319 m.
   m.box(tx, coreTop, tz, towerW * 0.42, nyMetres(7), towerD * 0.42, GLASS_COOL, f.yaw);
@@ -167,4 +170,28 @@ export function drawGrandCentral(m: CitySolids, _map: CityMap, b: MapBuilding): 
     }
   }
   return nyMetres(46);
+}
+
+const TKTS_RED = selfLit("#e3262f");
+const TKTS_NOSING = "#7a1219";
+const TKTS_GLASS = "#cfe2ea";
+
+/** The TKTS steps on Duffy Square: a flight of glowing red glass steps rising north over the ticket booth, between glass
+ *  balustrades, the booth's windows and lit sign under the top step facing 47th Street. */
+export function drawTkts(m: CitySolids, _map: CityMap, b: MapBuilding): number {
+  const f = landmarkFrame(b.rings[0] ?? []), north = f.u[1] < 0 ? 1 : -1;
+  const top = nyMetres(5.2), steps = 16, run = f.lenS / steps, width = f.widT * 0.84;
+  for (let i = 0; i < steps; i++) {
+    const h = top * (i + 1) / steps, [x, z] = f.at(north * (-f.lenS / 2 + (i + 0.5) * run), 0);
+    m.box(x, 0, z, run, h, width, TKTS_RED, f.yaw);
+    m.box(x - north * f.u[0] * run * 0.45, h - 0.02, z - north * f.u[1] * run * 0.45, run * 0.1, 0.04, width, TKTS_NOSING, f.yaw);
+    for (const side of [-1, 1]) {
+      const [gx, gz] = f.at(north * (-f.lenS / 2 + (i + 0.5) * run), side * (width / 2 + 0.04));
+      m.box(gx, 0, gz, run, h + nyMetres(1.1), 0.05, TKTS_GLASS, f.yaw);
+    }
+  }
+  const [wx, wz] = f.at(north * (f.lenS / 2 + 0.04), 0);
+  m.box(wx, nyMetres(0.6), wz, 0.06, nyMetres(2.4), width * 0.8, GLASS_DARK, f.yaw);
+  m.box(wx + north * f.u[0] * 0.03, nyMetres(3.3), wz + north * f.u[1] * 0.03, 0.06, nyMetres(1), width * 0.5, SIGN_WHITE, f.yaw);
+  return top + nyMetres(1.1);
 }

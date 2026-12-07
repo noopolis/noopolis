@@ -1,6 +1,6 @@
-// New York's six bespoke Midtown Manhattan landmarks mapped by the names in packages/registry/cities/new-york/city.json:
-// Empire State Building, Chrysler Building, 30 Rockefeller Plaza, The New York Times Building, One Times Square and
-// Grand Central Terminal.
+// New York's bespoke Midtown Manhattan landmarks mapped by the names in packages/registry/cities/new-york/city.json:
+// Empire State Building, Chrysler Building, 30 Rockefeller Plaza, The New York Times Building, One Times Square,
+// Grand Central Terminal and the TKTS steps.
 import { citySolids } from "../../../shared/layout/city-solids.ts";
 import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
 import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
@@ -8,7 +8,7 @@ import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-fra
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
-import { drawGrandCentral, drawNytBuilding, drawOneTimesSquare } from "./new-york-landmark-times.ts";
+import { drawGrandCentral, drawNytBuilding, drawOneTimesSquare, drawTkts } from "./new-york-landmark-times.ts";
 import { drawChryslerBuilding, drawEmpireState, drawRockefellerCenter, nyMetres } from "./new-york-landmark-towers.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
@@ -157,7 +157,22 @@ const GRAND_CENTRAL: MapLandmark = {
   },
 };
 
-/** New York's six bespoke landmark builders, keyed by city.json landmark id (`new-york/<name>`). */
+const TKTS: MapLandmark = {
+  noRoofName: true,
+  draw: drawTkts,
+  plan(_map, b) {
+    const { u } = orientedBox(b.rings[0] ?? []);
+    return {
+      floors: [[room("lobby", "TKTS Ticket Booth", 1)]],
+      spare: cycle([["office", "Box Office"]]),
+      storeys: 1, eave: nyMetres(3), axis: u, hall: { width: 2, through: b.centre },
+      finish: NEWSROOM_FINISH, what: "Red glass bleacher steps over the half-price theatre ticket booth on Duffy Square",
+      fixtures: emptyFixtures,
+    };
+  },
+};
+
+/** New York's bespoke landmark builders, keyed by city.json landmark id (`new-york/<name>`). */
 export const newYorkLandmarks: Readonly<Record<string, MapLandmark>> = {
   "new-york/empire-state": EMPIRE_STATE,
   "new-york/chrysler": CHRYSLER_BUILDING,
@@ -165,4 +180,5 @@ export const newYorkLandmarks: Readonly<Record<string, MapLandmark>> = {
   "new-york/nyt-building": NYT_BUILDING,
   "new-york/one-times-square": ONE_TIMES_SQUARE,
   "new-york/grand-central": GRAND_CENTRAL,
+  "new-york/tkts": TKTS,
 };
