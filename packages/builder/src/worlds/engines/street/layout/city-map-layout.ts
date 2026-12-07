@@ -11,7 +11,7 @@ import { homeFinish } from "./city-home-finishes.ts";
 import { homePlan } from "./city-map-homes.ts";
 import { cityMap, type CityMap, type MapBuilding, type MapWay } from "./city-map-data.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
-import { RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
+import { GROUND_Y, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./city-map-network.ts";
 import { eaveOf } from "./city-map-places.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
@@ -158,7 +158,8 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
     if (landmark && site.building) {
       // A great landmark lays its floors out by its own program: its nave or great hall as the plan's spine.
       const own = landmark.plan(map, site.building, plan.floors);
-      const footprint = lazyFootprint({ rings: site.building.rings, door: door.face.at, base: .34, eave: own.eave, kind: place.kind,
+      const lift = map.hasTerrain ? site.building.base : 0;
+      const footprint = lazyFootprint({ rings: site.building.rings, door: door.face.at, base: .34 + lift, eave: own.eave + lift, kind: place.kind,
         scale: RESIDENT_SCALE, floors: own.floors, spare: own.spare, storeys: own.storeys, rows: 2,
         ...(own.fill !== undefined && { fill: own.fill }), axis: own.axis, hall: own.hall,
         fixtures: own.fixtures, ...(own.levels && { levels: own.levels }), ...(own.ceilings && { ceilings: own.ceilings }),
@@ -170,12 +171,13 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
     const floors = nave ? [[{ type: "nave", name: "Nave", people: [], share: 6 }, ...plan.floors[0] ?? []]]
       : place.use === "city-hall" ? plan.floors.map((rooms) => rooms.map(greatHall)) : plan.floors;
     // Its floors are planned when the building is opened or the session seats its people, not as the world lays out.
-    const shape = site.building && shapeOf(site.building, place.kind, door.face.at);
+    const shape = site.building && shapeOf(site.building, place.kind, door.face.at, map);
     // A household's home is laid out as the kind of house it stands in, its bedrooms where that house keeps them.
     const home = shape && homeSite(place) && !nave ? homePlan(city, site.building!, grid ?? footprintGrid(shape), floors.flat()) : undefined;
     const footprint = shape && !open && !isBuildingLayout(place.plan) ? lazyFootprint({
       ...shape, floors: home?.floors ?? floors,
-      spare: home?.spare ?? ((floor, slot) => spareRoom(place.use, place.kind, floor, slot)), ...(nave && { storeys: 1, rows: 1 as const }),
+      spare: home?.spare ?? ((floor, slot) => spareRoom(place.use, place.kind, floor, slot)),
+      ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(nave && { storeys: 1, rows: 1 as const }),
     }, floorsOnTheWay) : undefined;
     const finish = home && homeFinish(home.type);
     return [{ site, ...door, plan, footprint, ...(finish && { finish }) }];
@@ -189,8 +191,10 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
 }
 
 // A map building's footprint as a place's floors are planned in it, its door where the layout opens it.
-const shapeOf = (building: MapBuilding, kind: string, door: Point2): FootprintShape =>
-  ({ rings: building.rings, door, base: .34, eave: eaveOf(building), kind, scale: RESIDENT_SCALE });
+const shapeOf = (building: MapBuilding, kind: string, door: Point2, map?: CityMap): FootprintShape => {
+  const lift = map?.hasTerrain ? GROUND_Y : 0;
+  return { rings: building.rings, door, base: .34 + (map?.hasTerrain ? building.base : 0), eave: eaveOf(building, map?.city) + lift, kind, scale: RESIDENT_SCALE };
+};
 // A household's place, laid out as the kind of house it stands in.
 const homeSite = (place: MapSite["place"]): boolean => place.kind === "house" && !isBuildingLayout(place.plan);
 
@@ -246,9 +250,11 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     const face = nearestOnRing(curb.at, ring);
     const outward = site.cover ? -1 : 1;
     const doorAt: Point2 = [face.at[0] + face.normal[0] * .12 * outward, face.at[1] + face.normal[1] * .12 * outward];
-    const entrance: Point3 = [doorAt[0], WALK_Y, doorAt[1]];
+    const doorLift = map.hasTerrain ? map.groundOffset(doorAt[0], doorAt[1]) + 0.06 : 0;
+    const entrance: Point3 = [doorAt[0], WALK_Y + doorLift, doorAt[1]];
     const courtyard = site.building?.rings[1];
     const stay = place.kind === "park" || site.cover ? insidePoint(courtyard ?? ring) : undefined;
+    const stayLift = stay && map.hasTerrain ? map.groundOffset(stay[0], stay[1]) + 0.06 : 0;
     const ride = pinRoad(curb.at);
     if (site.building) {
       skip.push(site.building.index, ...site.building.parts ?? []);
@@ -256,9 +262,9 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
       if (extra) skip.push(...extra);
     }
     // A home's grid is worked out with the heavy part, so a page adopting the layout does not.
-    const grid = site.building && homeSite(place) ? footprintGrid(shapeOf(site.building, place.kind, face.at)) : undefined;
+    const grid = site.building && homeSite(place) ? footprintGrid(shapeOf(site.building, place.kind, face.at, map)) : undefined;
     placed.push({ place: place.id, centre, face, entrance, curb: curb.at, ride, stay, ...(grid && { grid }) });
-    doors.push({ id: place.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(stay && { stay: [stay[0], WALK_Y, stay[1]] as Point3 }) });
+    doors.push({ id: place.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(stay && { stay: [stay[0], WALK_Y + stayLift, stay[1]] as Point3 }) });
   }
 
   const { transport } = city.definition, arrival = city.arrival;
@@ -303,8 +309,12 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     });
   }
   const gateCurb = pinWalk(arrival)!, gateRide = pinRoad(arrival);
-  const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], WALK_Y, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };
-  const network = mapNetwork({ id: project.id, ways, rideWays, doors, stops, gate, walkPins, roadPins, ...(trams && { track: trams.track }) });
+  const gateLift = map.hasTerrain ? map.groundOffset(gateCurb.at[0], gateCurb.at[1]) + 0.06 : 0;
+  const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], WALK_Y + gateLift, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };
+  const network = mapNetwork({
+    id: project.id, ways, rideWays, doors, stops, gate, walkPins, roadPins, ...(trams && { track: trams.track }),
+    ...(map.hasTerrain && { elevAt: map.groundOffset }),
+  });
   return {
     sites: [...sites.values()].map(({ place, building, cover }) => ({ place: place.id, building: building?.index ?? -1, cover: cover ? map.cover.indexOf(cover) : -1 })),
     placed, skip, network: packNetwork(network),
@@ -350,7 +360,7 @@ function landmarks(city: City, map: CityMap, skip: ReadonlySet<number>, placeNam
     best.set(b.name, b);
   }
   return [...best.values()].sort((a, b) => a.index - b.index).map((b) => {
-    const top = Math.max(b.top, ...(b.parts ?? []).map((part) => map.buildings[part]?.top ?? 0));
+    const top = Math.max(b.top, ...(b.parts ?? []).map((part) => map.buildings[part]?.top ?? 0)) + (map.hasTerrain ? GROUND_Y : 0);
     return { name: city.definition.labels.aliases[b.name!] ?? b.name!, at: [b.centre[0], top + .5, b.centre[1]] };
   });
 }

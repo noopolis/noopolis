@@ -9,7 +9,8 @@ import { createWalkGaitTracker } from "../../../shared/layout/walk-gait.ts";
 import { atSeat } from "../../../shared/layout/live-pose.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { CityLight } from "../../../shared/layout/city-lighting.ts";
-import { GROUND_Y } from "../layout/city-map-levels.ts";
+import { cityMap, cityMapLoaded } from "../layout/city-map-data.ts";
+import { GROUND_Y, WALK_Y } from "../layout/city-map-levels.ts";
 import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
 import type { DotDraw } from "../../../shared/three/scene-frame.ts";
@@ -231,6 +232,16 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
             ...(pose.mode !== undefined && { mode: pose.mode }) });
       }
       walkGait.prune(byId);
+      const terrainMap = city.mapCity && cityMapLoaded(city.mapCity) ? cityMap(city.mapCity) : undefined;
+      if (terrainMap?.hasTerrain) {
+        for (const p of poses) {
+          if (p.offstage || p.inside || !p.at) continue;
+          const groundY = WALK_Y + 0.08 + terrainMap.groundOffset(p.at[0] ?? 0, p.at[2] ?? 0);
+          if ((p.at[1] ?? 0) < groundY - 0.02 || Math.abs((p.at[1] ?? 0) - WALK_Y) < 0.08) {
+            p.at = [p.at[0] ?? 0, Math.max(p.at[1] ?? 0, groundY), p.at[2] ?? 0];
+          }
+        }
+      }
       outside = poses.filter(p => !p.offstage && !p.inside);
       const nativeRail = [...vehicles.values()].some(body => body.mode !== "bus");
       const visible = outside.filter(p => !p["onboard"] && !(typeof p.vehicleId === "string" && cars.has(p.vehicleId) && (p.mode === "drive" || p.mode === "cart" || p.mode === "cycle")) &&

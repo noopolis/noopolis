@@ -109,6 +109,8 @@ export interface BackdropDraw {
   light?: LightMap | null;
   released: readonly MapTile[];
   ghosts: { tiles: readonly TileDraw[]; lines: Vertices | null } | null;
+  hasTerrain?: boolean;
+  facadeMode?: number;
 }
 
 export interface SceneFrame {

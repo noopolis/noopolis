@@ -5,6 +5,7 @@ import { StreetGraph, type StreetNode } from "../../../shared/layout/street-path
 import type { MapWay } from "./city-map-data.ts";
 import { WAY_BRIDGE, WAY_ONEWAY, WAY_PASSAGE, WAY_TUNNEL } from "./city-map-format.ts";
 import { RAIL_Y, ROAD_Y, WALK_Y } from "./city-map-levels.ts";
+import { bridgeOffset, subdivideLine } from "./city-map-terrain.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
 import { keepCircuit, keepJoiningEdges, prunedGraph } from "./city-map-prune.ts";
 import { streetNetwork } from "./street-network.ts";
@@ -105,37 +106,55 @@ export interface MapNetworkInput {
   walkPins: [way: number, segment: number, t: number, at: Point2][];
   roadPins: [way: number, segment: number, t: number, at: Point2][];
   track?: StreetGraph;
+  // Optional terrain ground offset lookup (units above flat datum); omitted on flat maps.
+  elevAt?: (x: number, z: number) => number;
 }
 
-export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, roadPins, track }: MapNetworkInput): StreetNetwork {
+export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, roadPins, track, elevAt }: MapNetworkInput): StreetNetwork {
   const walkAt = new Pins(), roadAt = new Pins();
   for (const [w, s, t, p] of walkPins) walkAt.add(w, s, t, p);
   for (const [w, s, t, p] of roadPins) roadAt.add(w, s, t, p);
+  const terrain = !!elevAt;
+  const walkY = (p: Point2): number => WALK_Y + (elevAt ? elevAt(p[0], p[1]) + 0.06 : 0);
+  const roadY = (p: Point2): number => ROAD_Y + (elevAt ? elevAt(p[0], p[1]) + 0.08 : 0);
+  const wayLift = (way: MapWay, points: readonly Point2[], idx: number, baseY: number): number => {
+    const p = points[idx]!;
+    if (!elevAt) return baseY;
+    if ((way.flags & WAY_BRIDGE) && points.length >= 2) {
+      return baseY + 0.08 + bridgeOffset(points[0]!, points.at(-1)!, idx / Math.max(1, points.length - 1), elevAt, 0.55);
+    }
+    return baseY + 0.06 + elevAt(p[0], p[1]);
+  };
 
   // The whole walkable map first.
   const full = new StreetGraph(false, ["walk"]);
   ways.forEach((way, w) => {
     if (!walkKinds.has(way.kind) || way.flags & WAY_TUNNEL) return;
-    const points = walkAt.points(w, way.points);
+    const pinned = walkAt.points(w, way.points);
+    const points = terrain ? subdivideLine(pinned, 10) : pinned;
     for (let i = 1; i < points.length; i++) {
-      full.link(at(points[i - 1]!, WALK_Y), at(points[i]!, WALK_Y), walkSurface(way));
+      full.link(at(points[i - 1]!, wayLift(way, points, i - 1, WALK_Y)), at(points[i]!, wayLift(way, points, i, WALK_Y)), walkSurface(way));
     }
   });
-  const terminals: Point3[] = [...doors.map((door) => at(door.curb, WALK_Y)), ...stops.map((stop) => at(stop.curb ?? stop.walk, WALK_Y)), at(gate.curb, WALK_Y)];
+  const terminals: Point3[] = [...doors.map((door) => at(door.curb, walkY(door.curb))), ...stops.map((stop) => {
+    const p = stop.curb ?? stop.walk;
+    return at(p, walkY(p));
+  }), at(gate.curb, walkY(gate.curb))];
   const kept = keepJoiningEdges(full, terminals);
 
   // Walk sections: each run of kept edges along one way.
   const walk = new StreetGraph(false, ["walk"]), walkways: RoadSection[] = [];
   ways.forEach((way, w) => {
     if (!walkKinds.has(way.kind) || way.flags & WAY_TUNNEL) return;
-    const points = walkAt.points(w, way.points), surface = walkSurface(way);
-    let run: Point2[] = [];
+    const pinned = walkAt.points(w, way.points);
+    const points = terrain ? subdivideLine(pinned, 10) : pinned, surface = walkSurface(way);
+    let run: Point3[] = [];
     const close = (): void => {
       if (run.length > 1) {
-        const section = "walk/" + surface + "/" + key(run[0]!) + "/" + key(run.at(-1)!);
-        for (let i = 1; i < run.length; i++) walk.link(at(run[i - 1]!, WALK_Y), at(run[i]!, WALK_Y), surface, section);
+        const section = "walk/" + surface + "/" + key([run[0]![0], run[0]![2]]) + "/" + key([run.at(-1)![0], run.at(-1)![2]]);
+        for (let i = 1; i < run.length; i++) walk.link(run[i - 1]!, run[i]!, surface, section);
         walkways.push({ id: section, label: (way.name ? way.name + " · " : "") + surfaceLabel[surface], kind: "walkway", surface,
-          points: run.map((p) => at(p, WALK_Y)), halfWidth: surface === "sidewalk" || surface === "pavement" ? .46 : .38 });
+          points: run, halfWidth: surface === "sidewalk" || surface === "pavement" ? .46 : .38 });
       }
       run = [];
     };
@@ -145,22 +164,24 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
         close();
         continue;
       }
-      if (!run.length) run.push(a);
-      run.push(b);
+      if (!run.length) run.push(at(a, wayLift(way, points, i - 1, WALK_Y)));
+      run.push(at(b, wayLift(way, points, i, WALK_Y)));
     }
     close();
   });
   const ports = new Map<string, StreetPort>();
   for (const door of [...doors, gate]) {
-    const curb = at(door.curb, WALK_Y), approach: Point3 = [(curb[0] + door.door[0]) / 2, WALK_Y, (curb[2] + door.door[2]) / 2];
+    const curb = at(door.curb, walkY(door.curb));
+    const mid2: Point2 = [(curb[0] + door.door[0]) / 2, (curb[2] + door.door[2]) / 2];
+    const approach: Point3 = [mid2[0], (curb[1] + door.door[1]) / 2, mid2[1]];
     if (door !== gate) {
       walk.link(curb, approach, "entrance", "walk/entrance/" + door.id);
       walk.link(approach, door.door, "doorway", "walk/doorway/" + door.id);
       if (door.stay) walk.link(door.door, door.stay, "park-path", "walk/park-path/" + door.id);
     }
     // A cyclist or driver steps from the curb to the street where the vehicle stands.
-    if (door.ride) walk.link(curb, at(door.ride, ROAD_Y), "crossing", undefined, { transfer: "boarding" });
-    ports.set(door.id, { walk: door.stay ?? (door === gate ? curb : door.door), ...(door.ride && { drive: at(door.ride, ROAD_Y) }) });
+    if (door.ride) walk.link(curb, at(door.ride, roadY(door.ride)), "crossing", undefined, { transfer: "boarding" });
+    ports.set(door.id, { walk: door.stay ?? (door === gate ? curb : door.door), ...(door.ride && { drive: at(door.ride, roadY(door.ride)) }) });
   }
 
   // Roads: directed, one way where the map says so; every road way is a section of its own.
@@ -168,7 +189,9 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
   rideWays.forEach((way, w) => {
     const cycle = way.kind === "cycleway";
     if ((!roadKinds.has(way.kind) && !cycle) || way.flags & WAY_TUNNEL) return;
-    const points = roadAt.points(w, way.points).map((p) => at(p, ROAD_Y));
+    const pinned = roadAt.points(w, way.points);
+    const pts2 = terrain ? subdivideLine(pinned, 10) : pinned;
+    const points = pts2.map((p, idx) => at(p, wayLift(way, pts2, idx, ROAD_Y)));
     const section = (cycle ? "bike/" : "road/") + way.kind + "/" + key([points[0]![0], points[0]![2]]) + "/" + key([points.at(-1)![0], points.at(-1)![2]]);
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1]!, b = points[i]!;
@@ -190,7 +213,7 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
   const bays = new Map<string, Point3>();
   const busTargets = new Set<StreetNode>();
   for (const stop of stops) if (stop.mode === "bus" && stop.heading) {
-    const node = road.nodeAt(at(stop.ride, ROAD_Y));
+    const node = road.nodeAt(at(stop.ride, roadY(stop.ride)));
     if (node) busTargets.add(node);
   }
   const incoming = new Map<StreetNode, StreetNode[]>();
@@ -205,13 +228,13 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
     }
   }
   for (const stop of stops) if (stop.mode === "bus" && stop.heading) {
-    const bay = busBay(road, at(stop.ride, ROAD_Y), stop.heading, incoming);
+    const bay = busBay(road, at(stop.ride, roadY(stop.ride)), stop.heading, incoming);
     if (bay) bays.set(stop.id, bay);
   }
-  const rideOf = (stop: MapStopPin): Point3 => bays.get(stop.id) ?? at(stop.ride, stop.mode === "bus" ? ROAD_Y : RAIL_Y);
-  const lines = [...stops.filter((stop) => stop.mode === "bus").map(rideOf), ...gate.ride ? [at(gate.ride, ROAD_Y)] : []];
-  const rides = [...doors.flatMap((door) => door.ride ? [at(door.ride, ROAD_Y)] : []), ...lines];
-  const busRides = stops.filter((stop) => stop.mode === "bus").map(rideOf), gateRide = gate.ride ? [at(gate.ride, ROAD_Y)] : [];
+  const rideOf = (stop: MapStopPin): Point3 => bays.get(stop.id) ?? at(stop.ride, stop.mode === "bus" ? roadY(stop.ride) : RAIL_Y);
+  const lines = [...stops.filter((stop) => stop.mode === "bus").map(rideOf), ...gate.ride ? [at(gate.ride, roadY(gate.ride))] : []];
+  const rides = [...doors.flatMap((door) => door.ride ? [at(door.ride, roadY(door.ride))] : []), ...lines];
+  const busRides = stops.filter((stop) => stop.mode === "bus").map(rideOf), gateRide = gate.ride ? [at(gate.ride, roadY(gate.ride))] : [];
   const circuit = keepCircuit(road, busRides);
   for (const edge of keepJoiningEdges(road, [...gateRide, ...busRides.slice(0, 1)])) circuit.add(edge);
   const drives = prunedGraph(road, circuit), cycles = prunedGraph(bike, keepJoiningEdges(bike, rides));
@@ -219,9 +242,9 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
 
   const stopRows: Record<"bus" | "rail" | "boat", StreetStop[]> = { bus: [], rail: [], boat: [] };
   for (const stop of stops) {
-    const walkPoint = at(stop.walk, WALK_Y), ride = rideOf(stop);
+    const walkPoint = at(stop.walk, walkY(stop.walk)), ride = rideOf(stop);
     if (stop.curb) {
-      const curbPoint = at(stop.curb, WALK_Y);
+      const curbPoint = at(stop.curb, walkY(stop.curb));
       if (Math.hypot(walkPoint[0] - curbPoint[0], walkPoint[2] - curbPoint[2]) > 0.02) {
         walk.link(curbPoint, walkPoint, "sidewalk", "walk/sidewalk/" + stop.id);
       }
@@ -230,7 +253,7 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
     stopRows[stop.mode].push({ id: stop.id, walk: walkPoint, ride });
   }
   const network = streetNetwork({ walk, road: drives, roads: roads.filter((section) => admitted.has(section.id)), ports, stops: stopRows,
-    gate: at(gate.curb, WALK_Y), ...(track && { track }) });
+    gate: at(gate.curb, walkY(gate.curb)), ...(track && { track }) });
   network.bike = cycles;
   // No parking bays: the compiled world cannot spell out every bicycle's course on real streets under 1 MB, so
   // vehicles travel between doors without a parked body.

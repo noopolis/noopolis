@@ -10,6 +10,7 @@ import type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
 import { settleBuildings } from "./city-map-settle.ts";
 import { applySettled, type CityMapFiles, type SettledMap } from "./city-map-settled.ts";
 import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { createTerrainField } from "./city-map-terrain.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
@@ -39,6 +40,10 @@ export interface CityMap {
   barriers: MapBarrier[];
   // The buildings whose box holds a point.
   buildingsNear(x: number, z: number, reach?: number): MapBuilding[];
+  // Optional terrain height offset in scene units above GROUND_Y at (x, z); always 0 on flat maps.
+  hasTerrain: boolean;
+  maxGroundOffset: number;
+  groundOffset(x: number, z: number): number;
 }
 
 // Loads a city's map, then decodes it a few milliseconds a task, so none is a long task and laying out finds it
@@ -241,10 +246,12 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
     ...(file.ways.width[i] && { width: metres(file.ways.width[i]!) }), ...(file.ways.lanes[i] && { lanes: file.ways.lanes[i] }), points }));
   yield;
   const runs = decodeRuns;
-  return {
+  const bounds: MapBox = [file.bounds[0] ?? 0, file.bounds[1] ?? 0, file.bounds[2] ?? 0, file.bounds[3] ?? 0];
+  const terrain = createTerrainField(bounds, file.terrain);
+  const map = {
     city: id,
     attribution: file.attribution,
-    bounds: [file.bounds[0] ?? 0, file.bounds[1] ?? 0, file.bounds[2] ?? 0, file.bounds[3] ?? 0],
+    bounds,
     outline: runs(file.outline)[0] ?? [],
     buildings,
     water,
@@ -257,6 +264,12 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
       at: points[0] ?? [0, 0] })),
     furniture: (runs(file.furniture.points)[0] ?? []).map((at, i) => ({ kind: FURNITURE_KINDS[file.furniture.kind[i] ?? 0] ?? "lamp", at })),
     barriers: runs(file.barriers.points).map((points, i) => ({ kind: BARRIER_KINDS[file.barriers.kind[i] ?? 0] ?? "fence", points })),
-    buildingsNear: (x, z, reach = 0) => inBox([x - reach, x + reach, z - reach, z + reach]),
+    buildingsNear: (x: number, z: number, reach = 0) => inBox([x - reach, x + reach, z - reach, z + reach]),
   };
+  Object.defineProperties(map, {
+    hasTerrain: { value: terrain.hasTerrain, enumerable: false },
+    maxGroundOffset: { value: terrain.maxOffset, enumerable: false },
+    groundOffset: { value: terrain.offsetAt, enumerable: false },
+  });
+  return map as CityMap;
 }

@@ -16,6 +16,7 @@ import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
 import { groundPalette, Layer } from "./city-ground-layers.ts";
 import { cityPalette, type DetailPalette } from "./city-palettes.ts";
+import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { surfaceOf } from "../../../shared/three/ground-shader.ts";
 import { appendFaces, beam, block, edgeFace, jitter, post, seedAt, spots, stripPiece } from "./city-detail-parts.ts";
 import { SIDEWALK_Y, wayFrame, wayProfile } from "./city-detail-streets.ts";
@@ -39,8 +40,8 @@ function nearestWay(index: DetailIndex, at: Point2, reach: number, drivable: boo
   return found && { ...found, yaw: Math.atan2(found.along[1], found.along[0]) };
 }
 
-function lantern(sink: BackdropSink, [x, z]: Point2, city: string): void {
-  const solids = citySolids(), base: [number, number, number] = [x, WALK_Y, z];
+function lantern(sink: BackdropSink, [x, z]: Point2, city: string, y = WALK_Y): void {
+  const solids = citySolids(), base: [number, number, number] = [x, y, z];
   const customLamp = cityPalette(city).lamp;
   if (customLamp) customLamp(solids, base, LANTERN_SCALE);
   else if (city === "florence") florenceLantern(solids, { id: "", base, center: base, emission: base, radius: 0 }, LANTERN_SCALE, 1, 0);
@@ -111,8 +112,10 @@ function zebra(sink: BackdropSink, ground: GroundSink, index: DetailIndex, at: P
   if (!road) return;
   const profile = wayProfile(index.ways[road.line]!), [dx, dz] = road.along, [cx, cz] = road.foot;
   if (cityPalette(index.map.city).crossingStyle === "stepping-stones") {
+    const lift = index.map.hasTerrain ? terrainLayerLift(Layer.main) : 0;
     for (let v = -profile.half + 0.45; v <= profile.half - 0.35; v += 0.65) {
-      block(sink, cx - dz * v, WAY_Y, cz + dx * v, 0.36, 0.12, 0.24, d.kerb, road.yaw);
+      const sx = cx - dz * v, sz = cz + dx * v;
+      block(sink, sx, WAY_Y + lift + index.map.groundOffset(sx, sz), sz, 0.36, 0.12, 0.24, d.kerb, road.yaw);
     }
     return;
   }
@@ -169,12 +172,13 @@ function signals(sink: BackdropSink, ground: GroundSink, index: DetailIndex, at:
 
 function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, item: MapFurniture, d: DetailPalette): void {
   const seed = seedAt(item.at[0], item.at[1], 17), city = index.map.city;
+  const dy = index.map.hasTerrain ? index.map.groundOffset(item.at[0], item.at[1]) + terrainLayerLift(Layer.sidewalk) : 0;
   switch (item.kind) {
     case "lamp":
-      lantern(sink, item.at, city);
+      lantern(sink, item.at, city, WALK_Y + dy);
       return;
     case "bollard":
-      bollard(sink, item.at[0], item.at[1], city, d);
+      bollard(sink, item.at[0], item.at[1], city, d, WALK_Y + dy);
       return;
     case "crossing":
       zebra(sink, ground, index, item.at, d);
@@ -225,13 +229,17 @@ function quay(sink: BackdropSink, index: DetailIndex, n: number, segments: reado
   const coping = themed ? d.coping : florence ? FLORENCE_COPING : paris ? PARIS_COPING : berlin ? BERLIN_COPING : COPING;
   const quayWall = themed ? d.quayWall : florence ? FLORENCE_QUAY_WALL : paris ? PARIS_QUAY_WALL : berlin ? BERLIN_QUAY_WALL : QUAY_WALL;
   const [left, right] = ribbonEdges(line.points, 0.09, -water * 0.09), edge = water > 0 ? left : right;
+  const terrain = index.map.hasTerrain;
   for (const i of segments) {
-    stripPiece(sink, left, right, i, 0, 1, COPING_Y, coping);
-    edgeFace(sink, edge, i, WATER_Y, COPING_Y, quayWall);
+    const a = line.points[i], b = line.points[i + 1];
+    const dh = terrain && a && b ? index.map.groundOffset((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) + terrainLayerLift(Layer.quay) : 0;
+    const topY = COPING_Y + dh;
+    stripPiece(sink, left, right, i, 0, 1, topY, coping);
+    edgeFace(sink, edge, i, WATER_Y, topY, quayWall);
     if (!d.quayBollards) continue;
     for (const [t] of spots(line.at, i, 1.7)) {
       const [at, along] = wayFrame(line, i, t), x = at[0] + along[1] * water * 0.4, z = at[1] - along[0] * water * 0.4;
-      if (nearestWay(index, [x, z], 2.6, true)) bollard(sink, x, z, city, d, COPING_Y - 0.004);
+      if (nearestWay(index, [x, z], 2.6, true)) bollard(sink, x, z, city, d, topY - 0.004);
     }
   }
 }

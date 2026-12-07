@@ -81,7 +81,7 @@ export class BackdropIndex {
     [this.left, this.near, this.width, this.depth] = [l, n, r - l, f - n];
     const streetscape = cityStreetscape(map.city);
     // A landmark's model may rise over its mapped parts (a spire's vane), and dressed rooftops carry tanks/billboards.
-    this.top = Math.max(cityLandmarkTop(map.city), map.buildings.reduce((high, b) => Math.max(high, b.top), 0)) + (streetscape?.rooftopHeadroom ?? 0);
+    this.top = Math.max(cityLandmarkTop(map.city) + map.maxGroundOffset, map.buildings.reduce((high, b) => Math.max(high, b.top), 0)) + (streetscape?.rooftopHeadroom ?? 0);
     this.steps = this.work();
   }
 

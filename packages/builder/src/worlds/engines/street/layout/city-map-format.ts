@@ -74,6 +74,34 @@ export interface CityMapFile {
   // Quantised x, z per item, one run.
   furniture: { kind: number[]; points: number[] };
   barriers: { kind: number[]; points: number[] };
+  // Optional DEM elevation grid covering `bounds` [left, right, near, far]: row-major (z near->far, x left->right)
+  // delta-coded decimetres above the city's base datum. Omitted on flat cities.
+  terrain?: { cols: number; rows: number; heights: number[] };
+}
+
+/** Delta-codes row-major elevation heights (decimetres above datum) into a compact terrain payload. */
+export function encodeTerrain(cols: number, rows: number, decimetres: readonly number[]): { cols: number; rows: number; heights: number[] } {
+  const heights: number[] = [];
+  let prev = 0;
+  for (let i = 0; i < cols * rows; i++) {
+    const q = Math.round(decimetres[i] ?? 0);
+    heights.push(q - prev);
+    prev = q;
+  }
+  return { cols, rows, heights };
+}
+
+/** Decodes a terrain payload's delta-coded decimetres into heights in scene units. */
+export function decodeTerrain(terrain: { cols: number; rows: number; heights: readonly number[] }): Float32Array {
+  const count = Math.max(0, terrain.cols * terrain.rows);
+  const out = new Float32Array(count);
+  let dm = 0;
+  const scale = 1 / (10 * CITY_UNIT);
+  for (let i = 0; i < count; i++) {
+    dm += terrain.heights[i] ?? 0;
+    out[i] = dm * scale;
+  }
+  return out;
 }
 
 /** Delta-codes points (in units) into quantised integers, appending to `out`. */

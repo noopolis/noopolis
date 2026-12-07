@@ -7,6 +7,8 @@ import { illuminated } from "../../../shared/layout/city-solids.ts";
 import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
 import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { GROUND_Y } from "./city-map-levels.ts";
+import { cityStreetscape } from "./city-streetscape.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 type Style = "house" | "shop" | "block" | "church";
@@ -28,15 +30,21 @@ function lit(seed: number, column: number, storey: number, share: number): boole
  * on the storeys at `levels` (as many 1.3-unit storeys as the walls hold without them), none by the street door. */
 export function drawWindows(m: CitySolids, map: CityMap, b: MapBuilding, pieces: readonly { piece: MapBuilding; eave: number }[],
   levels: readonly number[] | undefined, seed: number, door?: Point2): void {
+  const classical = cityStreetscape(map.city)?.buildingDressing === "classical-masonry";
   const style = styleOf(b), own = new Set([b.index, ...pieces.map(({ piece }) => piece.index)]);
-  const trim: Material = style === "church" ? "#a2957f" : style === "block" ? "#9a9184" : "#e2dccb";
+  const trim: Material = classical ? "#cfc2a8" : style === "church" ? "#a2957f" : style === "block" ? "#9a9184" : "#e2dccb";
+  const glassBase: Material = classical ? "#281e17" : GLASS;
+  const lift = map.hasTerrain ? GROUND_Y : 0;
   // How high the building against a wall stands just outside it.
   const neighbourTop = (p: Point2): number => Math.max(0, ...map.buildingsNear(p[0], p[1])
     .filter((other) => !other.outline && !own.has(other.index) && !(other.partOf !== undefined && own.has(other.partOf)) && inFootprint(p, other.rings))
-    .map((other) => other.top));
+    .map((other) => other.top + lift));
+  const storeyStep = classical ? 1.18 : STOREY;
+  const domusWall = classical && b.use === "house" && b.rings.length > 1;
   for (const { piece, eave } of pieces) {
+    const floor0 = map.hasTerrain ? .34 + piece.base : .34;
     const storeys = levels && levels.length > 1 ? levels
-      : Array.from({ length: Math.max(1, Math.floor((eave - .34) / STOREY)) + 1 }, (_, i) => .34 + i * STOREY);
+      : Array.from({ length: Math.max(1, Math.floor((eave - floor0) / storeyStep)) + 1 }, (_, i) => floor0 + i * storeyStep);
     for (const ring of piece.rings) ring.forEach((a, i) => {
       const c = ring[(i + 1) % ring.length]!, length = Math.hypot(c[0] - a[0], c[1] - a[1]);
       if (length < NARROWEST) return;
@@ -51,19 +59,26 @@ export function drawWindows(m: CitySolids, map: CityMap, b: MapBuilding, pieces:
         const party = neighbourTop([at[0] + nx * .25, at[1] + nz * .25]);
         const pane = (y0: number, y1: number, hw: number, storey: number, arch: boolean, share: number): void => {
           if (y0 < party + .05 || y1 > eave - (style === "church" ? .5 : .15) || y1 - y0 < .2) return;
-          const glass: Material = lit(seed, column + i * 64, storey, share) ? illuminated(GLASS) : GLASS;
+          const glass: Material = lit(seed, column + i * 64, storey, share) ? illuminated(glassBase) : glassBase;
           window(m, at, [ux, uz], [nx, nz], y0, y1, hw, arch, trim, glass);
           if (style === "house" && !arch) sill(m, at, [ux, uz], [nx, nz], y0, hw, trim);
         };
-        const foot = Math.max(storeys[0]!, piece.base);
+        const foot = Math.max(storeys[0]!, piece.base + lift);
         if (style === "church") { pane(foot + 1, Math.min(eave - .8, foot + 8), Math.min(.4, .28 * bay), 0, true, .3); continue; }
         for (let k = 0; k + 1 < storeys.length; k++) {
           const y0 = storeys[k]!, h = storeys[k + 1]! - y0;
-          if (y0 < piece.base - .05) continue;
+          if (y0 < piece.base + lift - .05) continue;
           if (!k && door && Math.hypot(at[0] - door[0], at[1] - door[1]) < .75) continue;
-          const shopFront = style === "shop" && !k;
-          const hw = shopFront ? .43 * bay : style === "block" ? Math.min(.34, .32 * bay) : Math.min(.29, .34 * bay);
-          pane(y0 + h * (shopFront ? .12 : k ? .25 : .3), y0 + h * (shopFront ? .88 : .8), hw, k, false, shopFront ? .85 : .45);
+          if (domusWall && !k) continue; // Roman courtyard domus keeps solid street walls at ground level.
+          if (classical) {
+            const shopFront = (style === "shop" || (style === "house" && !domusWall)) && !k;
+            const hw = shopFront ? .4 * bay : domusWall ? Math.min(.18, .22 * bay) : style === "block" ? Math.min(.34, .32 * bay) : Math.min(.26, .3 * bay);
+            pane(y0 + h * (shopFront ? .02 : domusWall ? .45 : k ? .22 : .3), y0 + h * (shopFront ? .85 : .8), hw, k, false, shopFront ? .75 : .38);
+          } else {
+            const shopFront = style === "shop" && !k;
+            const hw = shopFront ? .43 * bay : style === "block" ? Math.min(.34, .32 * bay) : Math.min(.29, .34 * bay);
+            pane(y0 + h * (shopFront ? .12 : k ? .25 : .3), y0 + h * (shopFront ? .88 : .8), hw, k, false, shopFront ? .85 : .45);
+          }
         }
       }
       if (style === "house" || style === "shop") cornice(m, a, c, [nx, nz], eave, trim, neighbourTop([mid[0] + nx * .25, mid[1] + nz * .25]));
