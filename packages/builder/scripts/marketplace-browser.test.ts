@@ -23,7 +23,7 @@ async function checkout(t: TestContext): Promise<string> {
   t.onTestFinished(() => rm(base, { recursive: true, force: true }));
   // The build embeds the CLI's export harness files, so the copy carries them as data.
   const parts = ["package.json", "packages/registry", "packages/noopolis/exports",
-    ...["package.json", "index.html", "vite.config.ts", "src", "scripts", "styles"].map((name) => "packages/builder/" + name)];
+    ...["package.json", "index.html", "vite.config.ts", "public", "src", "scripts", "styles"].map((name) => "packages/builder/" + name)];
   for (const name of parts)
     await cp(path.join(repo, name), path.join(base, name), { recursive: true, verbatimSymlinks: true });
   await symlink(path.join(repo, "node_modules"), path.join(base, "node_modules"), "dir");
