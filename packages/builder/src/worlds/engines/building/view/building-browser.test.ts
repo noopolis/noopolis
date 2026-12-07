@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { summitWorld } from "../../../../simulation/summit/index.ts";
 import { registryTemplate, projectFromTemplate } from "../../../../simulation/catalog/index.ts";
-import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
+import { summitNeighborhood } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace, type Society } from "@noopolis/model";
 import type { Browser } from "playwright-core";
 import { buildingLayout } from "../../../shared/layout/building-layout.ts";

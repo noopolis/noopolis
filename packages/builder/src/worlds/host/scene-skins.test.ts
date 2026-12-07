@@ -2,7 +2,7 @@ import { skins } from "../contract/skins.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { blankProject, projectFromTemplate, reusableProjects, captureTemplate, placeTemplate, registryWorld } from "../../simulation/catalog/index.ts";
-import { summitNeighborhood } from "../../simulation/catalog/summit-neighborhood-test-support.ts";
+import { summitNeighborhood } from "../../simulation/catalog/index.ts";
 import {
   resolvedArtSet, resolvedSkin, sceneBranch, sceneKind, sceneLayout, setSkin, teamFields, validTrip, validateSociety, type Society, type Team,
 } from "@noopolis/model";
