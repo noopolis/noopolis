@@ -1,7 +1,7 @@
 // Compiles a project's population rules into Simfile 0.2 cohorts, policies, access sets and route planner
 // instruments, and binds each used place's `at` node on the pedestrian navigation graph.
 import {
-  compilePopulation, isHousehold, projectPopulation, resolvePlaceAffordances, worldUnitsPerMeter,
+  CITY_UNIT, compilePopulation, isHousehold, projectPopulation, resolvePlaceAffordances, worldUnitsPerMeter,
   type PopulationPlace, type Society,
 } from "@noopolis/model";
 import { bakedPopulationPlaces, populations, type BakedPopulationPlace } from "../../worlds/contract/index.ts";
@@ -187,7 +187,7 @@ function availableWorldModes(world: LiveWorld): string[] {
 
 function transitHubPoints(world: LiveWorld, session: SessionSettings, streets: LiveStreets | undefined): [number, number][] {
   const out: [number, number][] = [];
-  const hubs = (session as { transitHubs?: Record<string, { at?: readonly number[] }> }).transitHubs;
+  const hubs = session.transitHubs;
   if (hubs) {
     for (const hub of Object.values(hubs)) {
       if (Array.isArray(hub.at) && hub.at.length >= 3) out.push([Number(hub.at[0] ?? 0), Number(hub.at[2] ?? 0)]);
@@ -204,15 +204,40 @@ function transitHubPoints(world: LiveWorld, session: SessionSettings, streets: L
   return out;
 }
 
+// Reuse a routed hub when a baked gateway represents the same real stop. Allocating a second
+// place snaps it to another sidewalk node and creates an artificial transfer down the through path.
+function reuseTransitGateways(baked: readonly BakedPopulationPlace[], world: LiveWorld, session: SessionSettings) {
+  const routed = Object.entries(session.transitHubs ?? {}).filter(([id]) => typeof world.places?.[id]?.at === "number");
+  const aliases = new Map<string, string>();
+  const places = new Map<string, BakedPopulationPlace>();
+  for (const place of baked) {
+    let nearest = 40 / CITY_UNIT;
+    let id = place.id;
+    if (place.kind === "depot") {
+      const name = place.label.trim().toLowerCase();
+      for (const [hubId, hub] of routed) {
+        if (hub.name.trim().toLowerCase() !== name) continue;
+        const distance = Math.hypot(hub.at[0] - place.at[0], hub.at[2] - place.at[2]);
+        if (distance >= nearest) continue;
+        nearest = distance;
+        id = hubId;
+      }
+    }
+    if (id !== place.id) aliases.set(place.id, id);
+    places.set(id, id === place.id ? place : { ...place, id });
+  }
+  return { places, aliases };
+}
+
 /** Installs compiled population cohorts, policies, access sets and route planner onto `world`. */
 export function installPopulationCohorts(
   project: Society,
   world: LiveWorld,
   session: SessionSettings,
   getStreets: LiveStreetsReader,
-): boolean {
+): ReadonlyMap<string, string> | undefined {
   const settings = projectPopulation(project, populations.preset);
-  if (!settings) return false;
+  if (!settings) return;
   const streets = getStreets();
   const observers = observerPoints(world);
   const baked = bakedPopulationPlaces(
@@ -222,10 +247,10 @@ export function installPopulationCohorts(
     transitHubPoints(world, session, streets),
     project.mapArea,
   );
-  const bakedById = new Map(baked.map((p) => [p.id, p]));
+  const { places: bakedById, aliases } = reuseTransitGateways(baked, world, session);
   const outdoorIds = new Set((project.outdoorPlaces ?? []).map((p) => p.id));
   const basePlaces: PopulationPlace[] = baked.length
-    ? [...societyPlaces(project).filter((p) => outdoorIds.has(p.id)), ...baked]
+    ? [...societyPlaces(project).filter((p) => outdoorIds.has(p.id)), ...bakedById.values()]
     : societyPlaces(project);
   // Keep society places that satisfy a cohort affordance not provided by baked or outdoor places (e.g. patron domus salutatio).
   const baseTags = new Set(basePlaces.flatMap((p) => p.affordances.flatMap((a) => [a.kind, ...a.satisfies])));
@@ -242,7 +267,7 @@ export function installPopulationCohorts(
       && p.affordances.some((a) => wantedCustom.has(a.kind) || a.satisfies.some((tag) => wantedCustom.has(tag))))
     : [];
   const places: PopulationPlace[] = [...basePlaces, ...customPlaces];
-  if (!places.length) return false;
+  if (!places.length) return;
   const streetScale = streets?.city.residentScale ?? 1;
   const speedScale = worldUnitsPerMeter(streetScale);
   const compiled = compilePopulation({
@@ -254,7 +279,7 @@ export function installPopulationCohorts(
     walkSpeedScale: speedScale,
     staggerWakeMinutes: 20,
   });
-  if (!compiled.memberCount) return false;
+  if (!compiled.memberCount) return;
 
   const teamNames = new Map(project.teams.map((t) => [t.id, t.name]));
   const outdoorNames = new Map((project.outdoorPlaces ?? []).map((p) => [p.id, p.name]));
@@ -285,5 +310,5 @@ export function installPopulationCohorts(
       world.navigation.detail_radius = round3(spacing * 3);
     }
   }
-  return true;
+  return aliases;
 }

@@ -155,6 +155,7 @@ function bindMissingPlaces(world: LowerTrafficWorld, session: LowerTrafficSessio
 export function installCityRoadTraffic(
   project: Society, world: LowerTrafficWorld, session: LowerTrafficSession,
   behavior: BehaviorSettings | undefined, residentScale: number, streets?: TrafficLocate,
+  gatewayAliases?: ReadonlyMap<string, string>,
 ): boolean {
   const city = cityOfProject(project);
   if (!city) return false;
@@ -387,7 +388,7 @@ export function installCityRoadTraffic(
     addLink(nav.links!, linked, place.at, rNode, { classes: ["r"] }); addLink(nav.links!, linked, rNode, place.at, { classes: ["r"] });
     return true;
   };
-  installTrafficDemand({ cityId: city.id, profile: plan.profile, world, startMinute: session.startMinute, parkingIds, depotIds, rankIds, ensureHomeCurb });
+  installTrafficDemand({ cityId: city.id, profile: plan.profile, world, startMinute: session.startMinute, parkingIds, depotIds, rankIds, ensureHomeCurb, gatewayAliases });
   tagBoundaryWalkLinks(nav, homeCurbNodes);
   nav.foot_spacing ??= round3(0.65 * s); nav.foot_detail ??= "adaptive";
   return true;

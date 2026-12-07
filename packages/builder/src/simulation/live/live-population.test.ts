@@ -69,6 +69,14 @@ for (const city of CITIES) {
     assert.ok(placeIds.some((id) => id.startsWith("map-home-")), `${city.name} uses baked-map homes`);
     assert.ok(placeIds.some((id) => id.startsWith("map-work-")), `${city.name} uses baked-map workplaces`);
     assert.ok(placeIds.some((id) => id.startsWith("map-gate-")), `${city.name} uses baked-map transit gateways`);
+    if (city.name === "Amsterdam") {
+      const start = world.cohorts?.["canal-commuters-planner"]?.anchors?.home;
+      assert.ok(Array.isArray(start) && start.includes("hub-rembrandtplein"), "commuters start at the routed stop");
+      assert.ok(!placeIds.some((id) => id.startsWith("map-gate-") && world.places?.[id]?.label === "Rembrandtplein"),
+        "the same stop has no separate gateway to walk to");
+      assert.ok(Object.values(world.routes ?? {}).some((route) => route.from === "hub-rembrandtplein" && route.ride),
+        "the shared gateway still boards real transit");
+    }
 
     const cohorts = Object.entries(world.cohorts ?? {});
     assert.ok(cohorts.length >= 6, `${city.name} has ${cohorts.length} cohorts`);
