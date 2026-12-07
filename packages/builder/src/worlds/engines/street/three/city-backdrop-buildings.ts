@@ -241,14 +241,12 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
   const signatureRed = cityPalette(map?.city).signatureRedWindows;
   for (const s of drawn) {
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
-    const exposed = dressing === "zakkyo" || classical ? [] as ExposedEdge[] : undefined;
+    const exposed = dressing === "zakkyo" ? [] as ExposedEdge[] : undefined;
     const covered = walls(walled, s, party, signatureRed, exposed);
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
     roof(sink, s, covered);
-    if (exposed) {
-      if (classical) drawClassicalBuildingDetails(sink, s, exposed);
-      else drawZakkyoBuildingDetails(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
-    }
+    if (classical) drawClassicalBuildingDetails(sink, s);
+    else if (exposed) drawZakkyoBuildingDetails(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);
   }
 }

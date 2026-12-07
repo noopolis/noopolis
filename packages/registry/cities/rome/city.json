@@ -107,8 +107,7 @@
       "midColor": "#94846c",
       "rockColor": "#7c6e5c",
       "cliffSlope": 0.36
-    },
-    "landmarkStep": 3
+    }
   },
   "palette": {
     "ground": {
@@ -136,11 +135,11 @@
       "parkPath": "#c4b292",
       "steps": "#dcd0ba",
       "cycle": "#96856e",
-      "clinker": "#727378",
+      "clinker": "#7e8086",
       "service": "#8c7d6a",
       "pedestrian": "#d6cab2",
-      "asphalt": "#6b6d73",
-      "busway": "#6b6d73",
+      "asphalt": "#797b82",
+      "busway": "#797b82",
       "deck": "#cfc1a6",
       "tramBed": "#8f867a",
       "ballast": "#867c6e",

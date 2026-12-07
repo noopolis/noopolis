@@ -222,19 +222,23 @@ void main(){
   }else if(code<15.5){
     c*=.85+.3*fine;
   }else if(code>17.5&&code<18.5){
-    // Polygonal volcanic basalt paving (basoli) with individual stone tone and sand-filled joints.
-    vec3 b=basoli(p,.32);
+    // Polygonal volcanic basalt paving (basoli) with bold per-stone variation and dusty sand-filled joints.
+    vec3 b=basoli(p,.52);
     float tone=hash(b.xy+13.),tint=hash(b.xy*1.9+31.);
-    float s1=sharp(.32,px);
-    c*=mix(vec3(.96,.98,1.03),vec3(1.04,1.01,.96),tint*s1);
-    c*=.80+.34*tone*s1+.06*n+.05*(fine-.5);
-    c*=1.-.56*joint(b.z,.017,px)*sharp(.26,px);
+    float s1=sharp(.78,px),s2=sharp(.62,px);
+    c*=mix(vec3(.92,.95,1.04),vec3(1.07,1.02,.94),tint*s1);
+    c*=.74+.46*tone*s1+.06*n+.05*(fine-.5);
+    float groove=joint(b.z,.024,px)*s2;
+    float edgeShade=joint(b.z,.052,px)*s2;
+    c*=1.-.22*edgeShade;
+    c=mix(c,vec3(.56,.52,.45),groove*.68);
   }else if(code>18.5){
     // Large rectangular stone ashlar flagstones (travertine fora and civic plazas).
-    vec3 b=bond(u,.42,1.65);
+    vec3 b=bond(u,.62,1.65);
     float tone=hash(b.xy+29.);
-    c*=.90+.16*tone*sharp(.42,px)+.04*n+.03*(fine-.5);
-    c*=1.-.36*joint(b.z,.012,px)*sharp(.28,px);
+    float s1=sharp(.75,px);
+    c*=.88+.20*tone*s1+.04*n+.03*(fine-.5);
+    c*=1.-.42*joint(b.z,.016,px)*sharp(.58,px);
   }
   ${detailed ? `float obs=1.-smoothstep(.08,.30,px);
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
