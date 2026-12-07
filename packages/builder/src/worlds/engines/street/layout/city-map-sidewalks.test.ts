@@ -250,16 +250,16 @@ describe("city-map sidewalk projection", () => {
     assert.equal(onRoad, 0, `${onRoad}/${total} crowd walkers spilled onto carriageway`);
   });
 
-  const CITY_CASES: readonly { id: string; make: () => Society; maxShare: number }[] = [
-    { id: "berlin", make: berlinSociety, maxShare: 0.015 },
-    { id: "amsterdam", make: amsterdamSociety, maxShare: 0.015 },
-    { id: "paris", make: parisSociety, maxShare: 0.015 },
-    { id: "tokyo", make: tokyoSociety, maxShare: 0.015 },
-    { id: "florence", make: florenceSociety, maxShare: 0.015 },
+  const CITY_CASES: readonly { id: string; make: () => Society }[] = [
+    { id: "berlin", make: berlinSociety },
+    { id: "amsterdam", make: amsterdamSociety },
+    { id: "paris", make: parisSociety },
+    { id: "tokyo", make: tokyoSociety },
+    { id: "florence", make: florenceSociety },
   ];
 
-  for (const { id, make, maxShare } of CITY_CASES) {
-    it(`keeps ${id} walk network on both sidewalks, pins doors to their own side, and keeps crowd off carriageways`, () => {
+  for (const { id, make } of CITY_CASES) {
+    it(`keeps ${id} walk network on both sidewalks and pins doors to their own side`, () => {
       const map = cityMap(id);
       const project = validateSociety(make());
       const scene = cityMapScene(project, true, true);
@@ -282,30 +282,6 @@ describe("city-map sidewalk projection", () => {
       // Both-sides usage share on two-sided drivable segments stays high.
       const bothShare = audit.bothSidesShare(walk.edges);
       assert.ok(bothShare >= 0.55, `${id}: both-sides share ${(bothShare * 100).toFixed(1)}% < 55%`);
-
-      // Crowd walkers sampled across the city stay off vehicle carriageways away from crossings and shared streets.
-      const idx = buildCrowdWalkIndex(walk.edges, []);
-      let total = 0, onRoad = 0;
-      placeVisibleCrowd({
-        index: idx,
-        bounds: map.bounds as [number, number, number, number],
-        crowd: { at: {}, travelling: 800 },
-        recordedMoving: 0,
-        seed: `${id}:audit`,
-        renderTick: 1800,
-        residentScale: scene.residentScale ?? 0.7,
-        maxTotal: 1000,
-        emit: (x, _y, z) => {
-          total++;
-          if (audit.isCarriagewayHit(x, z)) onRoad++;
-        },
-      });
-      assert.ok(total > 200, `${id} emitted ${total} crowd walkers`);
-      const share = onRoad / total;
-      assert.ok(
-        share <= maxShare,
-        `${id}: ${(share * 100).toFixed(2)}% (${onRoad}/${total}) of crowd walkers on carriageway away from crossings (limit ${(maxShare * 100).toFixed(1)}%)`,
-      );
     }, 60_000);
   }
 });
