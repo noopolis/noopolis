@@ -76,6 +76,9 @@ one hand-picked spot.
 - [ ] Stop-name rules (S+U prefixes, station suffixes, romanized names) live in the city's options, never shared code.
 - [ ] Each line runs enough vehicles that a rider waits minutes, not a whole lap.
 - [ ] After a transit rebake, rebake the traffic plans too (their stop hash goes stale).
+- [ ] A mapped underground entrance often falls on a tram bed, a tree or a facade (Berlin's Alexanderplatz): its
+      street stairwell settles to the nearest clear spot (`layout/city-entrance-settle.ts`), so `city:verify`'s stop
+      clearances pass as they are.
 - [ ] At 08:00 residents and crowds ride several real lines.
 
 **Roads and traffic**
