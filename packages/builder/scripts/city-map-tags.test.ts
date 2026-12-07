@@ -1,0 +1,14 @@
+import { describe, expect, it } from "vitest";
+import { isWater } from "./city-map-tags.ts";
+
+describe("isWater", () => {
+  it("takes open water and leaves water under a vault to the ground over it", () => {
+    expect(isWater({ natural: "water", water: "canal" })).toBe(true);
+    expect(isWater({ waterway: "riverbank" })).toBe(true);
+    expect(isWater({ natural: "water", water: "canal", tunnel: "yes", layer: "-2", location: "underground" })).toBe(false);
+    expect(isWater({ natural: "water", tunnel: "culvert" })).toBe(false);
+    expect(isWater({ natural: "water", covered: "yes" })).toBe(false);
+    expect(isWater({ natural: "water", layer: "-1" })).toBe(false);
+    expect(isWater({ natural: "water", tunnel: "no" })).toBe(true);
+  });
+});
