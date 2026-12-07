@@ -124,7 +124,7 @@ test("three households follow their exported school, work and park routines in M
       assert.deepEqual([observed.from, observed.to, observed.route, observed.departedAt], [from, to, first.route, start]);
       // A guarded escort is walk until the group links, then the generated profile gp0.
       const liveMode = sampleMode === mode ? [mode] : [mode, sampleMode];
-      assert.ok(liveMode.includes(native.mode) && liveMode.includes(String(observed.mode)), id + " mode");
+      assert.ok(liveMode.includes(String(native.mode)) && liveMode.includes(String(observed.mode)), id + " mode");
       assert.equal(observed.progress, native.progress);
       assert.ok(need(observed.progress) >= previous);
       previous = need(observed.progress);
