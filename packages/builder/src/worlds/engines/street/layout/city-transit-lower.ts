@@ -10,11 +10,8 @@ import {
   sliceLineSegments, stitchCircuitPaths, type ResolvedTransitLine,
 } from "./city-transit-hubs.ts";
 import { viaductProfile } from "./city-transit-elevation.ts";
-<<<<<<< HEAD
 import { traceTramCircuitOnRails } from "./city-tram-track.ts";
-=======
 import { alignSegmentToUndergroundStations, undergroundLineElevation } from "./city-transit-underground-track.ts";
->>>>>>> 4a4e1090 (feat(transit): align underground trains to station depths and add small/large metro models)
 import type { Point2 } from "./street-path-types.ts";
 import { transitSize, type TransitMode } from "./street-transit-fleet.ts";
 
