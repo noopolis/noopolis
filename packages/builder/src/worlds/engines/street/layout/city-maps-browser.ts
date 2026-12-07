@@ -16,6 +16,8 @@ import berlinTransit from "@noopolis/registry/cities/berlin/transit.json?url";
 import tokyoMap from "@noopolis/registry/cities/tokyo/map.json?url";
 import tokyoSettled from "@noopolis/registry/cities/tokyo/settled.json?url";
 import tokyoTransit from "@noopolis/registry/cities/tokyo/transit.json?url";
+import romeMap from "@noopolis/registry/cities/rome/map.json?url";
+import romeSettled from "@noopolis/registry/cities/rome/settled.json?url";
 import type { CityMapFile } from "./city-map-format.ts";
 import type { CityMapFiles, SettledMap } from "./city-map-settled.ts";
 import type { CityTransitFile } from "./city-transit-format.ts";
@@ -27,6 +29,7 @@ const assetUrls: Readonly<Record<string, { map: string; settled: string; transit
   paris: { map: parisMap, settled: parisSettled, transit: parisTransit },
   berlin: { map: berlinMap, settled: berlinSettled, transit: berlinTransit },
   tokyo: { map: tokyoMap, settled: tokyoSettled, transit: tokyoTransit },
+  rome: { map: romeMap, settled: romeSettled },
 };
 
 const loaded = new Map<string, CityMapFiles>(), pending = new Map<string, Promise<CityMapFiles>>();

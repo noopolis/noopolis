@@ -56,9 +56,10 @@ export function ribbonEdges(line: readonly Point2[], half: number, offset = 0, c
 
 // The parapets of every bridge among the ways.
 export function drawParapets(sink: BackdropSink, ways: readonly MapWay[], city = "amsterdam"): void {
+  const pal = cityPalette(city);
   const color = city === "florence" ? FLORENCE_PARAPET
     : city === "paris" ? PARIS_PARAPET
-      : city === "tokyo" ? cityPalette("tokyo").parapet : PARAPET;
+      : pal.customWallRoof || city === "tokyo" ? pal.parapet : PARAPET;
   for (const way of ways) {
     if (!(way.flags & WAY_BRIDGE) || way.flags & WAY_TUNNEL || way.points.length < 2) continue;
     const half = backdropWayWidth(way.kind) / 2;
@@ -85,15 +86,17 @@ const CROWN_SIDES = 6;
 
 // A tree: Amsterdam elms, Florence plane trees and cypresses, Paris planes, or Tokyo zelkova/ginkgo; `which` picks the ones drawn.
 export function drawTrees(sink: BackdropSink, trees: readonly Point2[], which: readonly number[], city = "amsterdam"): void {
-  const florence = city === "florence", tokyo = city === "tokyo" ? cityPalette("tokyo") : undefined;
-  const trunkColor = tokyo ? tokyo.trunk : TRUNK;
+  const florence = city === "florence", pal = cityPalette(city);
+  const custom = pal.customWallRoof || city === "tokyo";
+  const trunkColor = custom ? pal.trunk : TRUNK;
   for (const index of which) {
     const [x, z] = trees[index]!;
     const seed = hashOf(index + 7919), size = 0.85 + (seed % 31) / 100, turn = (seed >>> 8) % 360 * Math.PI / 180;
-    const cypress = florence && (seed >>> 2) % 3 === 0;
+    const med = pal.treeStyle === "mediterranean";
+    const cypress = (florence || med) && (seed >>> 2) % 3 === 0;
     const crown = florence
       ? (cypress ? FLORENCE_CYPRESS[(seed >>> 4) % FLORENCE_CYPRESS.length]! : FLORENCE_BROAD[(seed >>> 4) % FLORENCE_BROAD.length]!)
-      : tokyo ? tokyo.treeColor(seed >>> 4)
+      : custom ? (cypress && pal.cypressColor ? pal.cypressColor(seed >>> 4) : pal.treeColor(seed >>> 4))
         : city === "paris" ? rgb(parisPlaneTreeColor(seed >>> 4)) : rgb(amsterdamElmColor(seed >>> 4));
     const r = (cypress ? 0.65 : 1.7) * size, t = cypress ? 0.1 : 0.14;
     const trunkTop = GROUND_Y + (cypress ? 1.0 : 2.2) * size;

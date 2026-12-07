@@ -84,6 +84,8 @@ export function homePlan(city: City, b: MapBuilding, grid: FootprintGrid, househ
   if (typology.program === "tower-house") return towerHouse(typology, grid, b.index, bedrooms);
   if (typology.program === "row-house") return rowHouse(typology, grid, b.index, bedrooms);
   if (typology.program === "palazzina") return palazzinaFlats(typology, grid, b.index, bedrooms);
+  if (typology.program === "domus") return domusHome(typology, grid, bedrooms);
+  if (typology.program === "insula") return insulaHome(typology, grid, bedrooms);
   return flats(typology, grid, b.index, bedrooms);
 }
 
@@ -278,5 +280,51 @@ function palazzinaFlats(typology: CityTypology, { storeys, cells }: FootprintGri
   return {
     type: typology.id, floors, what: typology.what ?? "A 19th-century Umbertine palazzina: regular apartments off a pietra serena stair",
     spare: (_floor, slot) => slot % 2 ? dressed(room("living", "Studio"), { set: "study" }) : room("bedroom", "Camera"),
+  };
+}
+
+// Classical Roman courtyard domus (Vitruvius VI): fauces entry, atrium with impluvium, tablinum reception study,
+// triclinium dining hall, culina hearth and private cubicula around the peristyle and upper storey.
+function domusHome(typology: CityTypology, { storeys, cells }: FootprintGrid, bedrooms: readonly StreetRoom[]): HomePlan {
+  const rest = [...bedrooms], floors: StreetRoom[][] = [];
+  const groundOwn = rest.splice(0, Math.max(1, cells - 4));
+  floors.push([
+    dressed(room("living", "Atrium"), { set: "front" }),
+    dressed(room("living", "Tablinum"), { set: "study" }),
+    dressed(room("living", "Triclinium"), { set: "dining" }),
+    dressed(room("kitchen", "Culina"), { set: "diner" }),
+    ...groundOwn,
+    ...(groundOwn.length ? [] : [room("bedroom", "Cubiculum")]),
+  ]);
+  for (let f = 1; f < storeys; f++) {
+    const own = rest.splice(0, Math.max(1, cells - 1));
+    floors.push([...(own.length ? own : [room("bedroom", "Cubiculum")]), dressed(room("bath", "Balneum"), { closet: true })]);
+  }
+  floors.at(-1)!.push(...rest);
+  return {
+    type: typology.id, floors, what: typology.what ?? "A classical domus: atrium, tablinum, triclinium and peristyle cubicula",
+    spare: (floor, slot) => floor === 0
+      ? (slot % 2 ? dressed(room("living", "Peristylium"), { set: "study" }) : room("storage", "Cella penaria"))
+      : (slot % 2 ? room("bedroom", "Cubiculum") : dressed(room("living", "Exedra"), { set: "study" })),
+  };
+}
+
+// Classical Roman multi-storey brick insula: ground-floor tabernae shops fronting the street, stacked cenacula
+// apartments above off the interior timber/masonry stairwell.
+function insulaHome(typology: CityTypology, { storeys, cells }: FootprintGrid, bedrooms: readonly StreetRoom[]): HomePlan {
+  const rest = [...bedrooms], floors: StreetRoom[][] = [];
+  floors.push([room("storage", "Taberna"), room("storage", "Thermopolium"), room("living", "Vestibulum")]);
+  const cenaculum = (own: readonly StreetRoom[]): StreetRoom[] => [
+    dressed(room("living", "Cenaculum"), { set: "front" }),
+    dressed(room("kitchen", "Focus"), { set: "galley" }),
+    ...(own.length ? own : [room("bedroom", "Cubiculum")]),
+  ];
+  for (let f = 1; f < storeys; f++) floors.push(cenaculum(rest.splice(0, Math.max(1, cells - 2))));
+  floors.at(-1)!.push(...rest);
+  return {
+    type: typology.id, floors, what: typology.what ?? "A multi-storey brick insula: ground tabernae with stacked cenacula apartments above",
+    spare: (floor, slot) => floor === 0
+      ? (slot % 2 ? room("storage", "Taberna") : room("storage", "Horreum"))
+      : (slot % 2 ? room("bedroom", "Cubiculum") : dressed(room("living", "Cenaculum"), { set: "front" })),
   };
 }

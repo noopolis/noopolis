@@ -241,12 +241,54 @@ export const TOKYO_GROUND: GroundPalette = {
   groove: look("#282a2c", Surface.paint),
 };
 
+// Imperial Rome (AD 320) ground palette: dark basalt selce streets, warm travertine plazas and sidewalks,
+// olive-ochre Flavus Tiberis river, packed earth alleys, and Mediterranean stone-pine/cypress groves.
+export const ROME_GROUND: GroundPalette = {
+  land: look("#a6967e", Surface.plain),
+  water: look("#5a6b54", Surface.water),
+  quayShadow: look("#344030", Surface.water),
+  coping: look("#d6cab2", Surface.coping),
+  cover: {
+    square: look("#d4c7ae", Surface.slabs),
+    parking: look("#7d7468", Surface.gravel),
+    grass: look("#556e3e", Surface.grass),
+    garden: look("#4c6638", Surface.grass),
+    trees: look("#3a532f", Surface.woods),
+    flowerbed: look("#68523e", Surface.bed),
+    playground: look("#c4b18e", Surface.gravel),
+    pitch: look("#527440", Surface.grass),
+    platform: look("#d8cdb8", Surface.slabs),
+    pier: look("#8c7356", Surface.planks),
+    bridge: look("#cfc1a6", Surface.setts),
+    construction: look("#b8a688", Surface.gravel),
+  },
+  sidewalk: look("#cbbda4", Surface.slabs),
+  kerb: look("#dfd5c0", Surface.kerb),
+  footway: look("#b8a88e", Surface.gravel),
+  parkPath: look("#c4b496", Surface.gravel),
+  steps: look("#d4c8b2", Surface.slabs),
+  cycle: look("#8f7f68", Surface.gravel),
+  clinker: look("#625d58", Surface.setts),
+  service: look("#786d60", Surface.setts),
+  pedestrian: look("#c6b89e", Surface.setts),
+  asphalt: look("#585450", Surface.setts),
+  busway: look("#615c56", Surface.setts),
+  deck: look("#cfc1a6", Surface.setts),
+  tramBed: look("#8f867a", Surface.slabs),
+  ballast: look("#867c6e", Surface.gravel),
+  pit: look("#5c4a38", Surface.pit),
+  paint: look("#dfd5c0", Surface.slabs),
+  steel: STEEL,
+  groove: GROOVE,
+};
+
 const PALETTES: Readonly<Record<string, GroundPalette>> = {
   amsterdam: AMSTERDAM_GROUND,
   florence: FLORENCE_GROUND,
   paris: PARIS_GROUND,
   berlin: BERLIN_GROUND,
   tokyo: TOKYO_GROUND,
+  rome: ROME_GROUND,
 };
 
 /** The ground palette for a real city, defaulting to Amsterdam's. */

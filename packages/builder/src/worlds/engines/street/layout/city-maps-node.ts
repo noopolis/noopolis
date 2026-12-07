@@ -5,9 +5,10 @@ import { files as florence } from "./city-map-files-florence.ts";
 import { files as paris } from "./city-map-files-paris.ts";
 import { files as berlin } from "./city-map-files-berlin.ts";
 import { files as tokyo } from "./city-map-files-tokyo.ts";
+import { files as rome } from "./city-map-files-rome.ts";
 import type { CityMapFiles } from "./city-map-settled.ts";
 
-const files: Readonly<Record<string, CityMapFiles>> = { amsterdam, florence, paris, berlin, tokyo };
+const files: Readonly<Record<string, CityMapFiles>> = { amsterdam, florence, paris, berlin, tokyo, rome };
 
 export const cityMapFiles = (id: string): CityMapFiles | undefined => files[id];
 export const offlineCityMapText: (id: string) => string | null = () => null;
