@@ -144,6 +144,30 @@
     },
     {
       "type": "Feature",
+      "id": "alexanderplatz",
+      "properties": {
+        "role": "neighbourhood",
+        "district": "alt-berlin",
+        "name": "Alexanderplatz & Dom"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [13.3970, 52.5173],
+            [13.4085, 52.5168],
+            [13.4138, 52.5170],
+            [13.4168, 52.5210],
+            [13.4148, 52.5240],
+            [13.4016, 52.5233],
+            [13.3972, 52.5201],
+            [13.3970, 52.5173]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
       "id": "brandenburger-tor",
       "properties": {
         "role": "landmark",

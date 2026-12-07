@@ -1,0 +1,20 @@
+{
+  "kind": "society",
+  "slug": "berlin-alexanderplatz",
+  "name": "Alexanderplatz, Berlin",
+  "description": "18 residents in 6 households across Alexanderplatz, Fernsehturm, Rotes Rathaus, St. Marienkirche, Marx-Engels-Forum, Lustgarten and Berliner Dom. Follow BVG trams, S-Bahn, U-Bahn and daily walks along the Spree.",
+  "version": "0.1.0",
+  "order": 7,
+  "tags": [
+    "city",
+    "european",
+    "berlin"
+  ],
+  "skin": "skin/berlin",
+  "layout": "layout/berlin",
+  "behavior": "behavior/modern-city",
+  "population": "population/berlin-alexanderplatz",
+  "world": {
+    "file": "project.json"
+  }
+}

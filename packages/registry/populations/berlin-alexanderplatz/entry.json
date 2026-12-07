@@ -1,0 +1,147 @@
+{
+  "kind": "population",
+  "slug": "berlin-alexanderplatz",
+  "name": "Alexanderplatz & Dom, Berlin",
+  "description": "900 statistical inhabitants scaled to the Alexanderplatz-to-Berliner-Dom corridor: Rathaus and Fernsehturm staff, local residents, BVG commuters arriving at Alexanderplatz and Hackescher Markt, and Lustgarten visitors (1 in 10).",
+  "version": "0.1.0",
+  "order": 5,
+  "tags": ["city", "berlin", "modern"],
+  "settings": {
+    "seed": "berlin-alexanderplatz",
+    "scale": 10,
+    "footDetail": "adaptive",
+    "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 0 },
+    "categories": [
+      {
+        "id": "planning",
+        "label": "Trip planning",
+        "pick": "one",
+        "values": [
+          { "id": "route-planner", "label": "Uses BVG planner", "share": 0.25, "usePlanner": true },
+          { "id": "local-habit", "label": "Goes by local habit", "share": 0.75, "usePlanner": false }
+        ]
+      },
+      {
+        "id": "pace",
+        "label": "Walking pace",
+        "pick": "one",
+        "values": [
+          { "id": "brisk", "label": "Brisk walker", "share": 0.28, "walkSpeedMultiplier": 1.13 },
+          { "id": "steady", "label": "Steady walker", "share": 0.54, "walkSpeedMultiplier": 1 },
+          { "id": "unhurried", "label": "Unhurried walker", "share": 0.18, "walkSpeedMultiplier": 0.88 }
+        ]
+      },
+      {
+        "id": "kiez",
+        "label": "Local habits",
+        "pick": "some",
+        "values": [
+          { "id": "museums", "label": "Museums and churches", "share": 0.3, "likes": { "leisure": 0.9, "worship": 0.7 } },
+          { "id": "cafes", "label": "Cafes and markets", "share": 0.36, "likes": { "eating": 0.9, "shopping": 0.7 } },
+          { "id": "parks", "label": "Spree bank and Lustgarten", "share": 0.34, "likes": { "leisure": 0.8, "energy": 0.6 } }
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "residents",
+        "label": "Alt-Berlin and Dom residents",
+        "size": { "count": 520 },
+        "home": { "affordance": "home", "weightBy": "even" },
+        "walkSpeed": { "mean": 1.35, "sd": 0.14 },
+        "marginMinutes": { "from": 3, "to": 8 },
+        "learn": 0.5,
+        "replan": true,
+        "modes": { "walk": 1, "tram": 1.8, "bus": 1.5, "train": 2.2, "subway": 2.1 }
+      },
+      {
+        "id": "civic-and-offices",
+        "label": "Rathaus and office staff",
+        "parent": "residents",
+        "size": { "share": 0.34 },
+        "work": { "affordance": "work", "kinds": ["city-hall", "bank", "workshop", "depot"] },
+        "travelGroups": [
+          { "id": "colleagues", "kind": "friends", "share": 0.16, "size": { "from": 2, "to": 3 }, "cohesion": 4, "split": "on_capacity", "rejoin": "at_destination" }
+        ],
+        "routine": {
+          "activities": [
+            { "id": "work", "need": "work", "at": "work", "start": { "from": "07:30", "to": "09:00" }, "stay": { "from": 450, "to": 510 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 14, "error": 4 } },
+            { "id": "home", "need": "home", "at": "home", "start": "18:15", "notBefore": { "from": "16:30", "to": "18:15" }, "stay": 0 }
+          ]
+        }
+      },
+      {
+        "id": "culture-and-shops",
+        "label": "Museum, church and shop staff",
+        "parent": "residents",
+        "size": { "share": 0.3 },
+        "work": { "affordance": "work", "kinds": ["museum", "market", "cafe", "theater"] },
+        "routine": {
+          "activities": [
+            { "id": "work", "need": "work", "at": "work", "start": { "from": "08:15", "to": "10:00" }, "stay": { "from": 420, "to": 510 }, "earlyMinutes": 12, "lateMinutes": 10, "takes": { "about": 12, "error": 4 } },
+            { "id": "home", "need": "home", "at": "home", "start": "19:00", "notBefore": { "from": "17:15", "to": "19:00" }, "stay": 0 }
+          ]
+        }
+      },
+      {
+        "id": "kiez-regulars",
+        "label": "Neighborhood regulars",
+        "parent": "residents",
+        "size": { "share": 0.36 },
+        "travelGroups": [
+          { "id": "couples", "kind": "couple", "share": 0.28, "size": 2, "cohesion": 3.5, "split": "on_capacity", "rejoin": "at_destination" },
+          { "id": "friends", "kind": "friends", "share": 0.16, "size": { "from": 2, "to": 4 }, "cohesion": 4, "split": "on_capacity", "rejoin": "at_destination" }
+        ],
+        "routine": {
+          "activities": [
+            { "id": "morning-errand", "need": "shopping", "at": { "affordance": ["shopping", "eating", "social"] }, "start": { "from": "08:00", "to": "10:30" }, "stay": { "from": 60, "to": 120 }, "lateMinutes": 15 },
+            { "id": "afternoon-promenade", "need": "leisure", "at": { "affordance": ["leisure", "social", "worship"] }, "start": { "from": "13:30", "to": "16:00" }, "stay": { "from": 75, "to": 120 }, "lateMinutes": 15 },
+            { "id": "home", "need": "home", "at": "home", "start": "18:30", "notBefore": { "from": "17:00", "to": "18:30" }, "stay": 0 }
+          ]
+        }
+      },
+      {
+        "id": "commuters",
+        "label": "Alexanderplatz and Hackescher Markt commuters",
+        "size": { "count": 220 },
+        "home": { "affordance": "work", "kinds": ["depot"] },
+        "walkSpeed": { "mean": 1.4, "sd": 0.12 },
+        "marginMinutes": { "from": 3, "to": 7 },
+        "learn": 0.6,
+        "replan": true,
+        "traits": { "planning": { "route-planner": 0.5, "local-habit": 0.5 } },
+        "modes": { "walk": 1, "tram": 2.0, "bus": 1.6, "train": 2.3, "subway": 2.2 },
+        "work": { "affordance": "work", "kinds": ["city-hall", "museum", "market", "cafe", "bank"] },
+        "routine": {
+          "activities": [
+            { "id": "work", "need": "work", "at": "work", "start": { "from": "07:30", "to": "09:15" }, "stay": { "from": 450, "to": 510 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 16, "error": 4 } },
+            { "id": "depart", "need": "home", "at": "home", "start": "18:30", "notBefore": { "from": "16:45", "to": "18:30" }, "stay": 0 }
+          ]
+        }
+      },
+      {
+        "id": "visitors",
+        "label": "Fernsehturm and Dom visitors",
+        "size": { "count": 160 },
+        "home": { "affordance": "work", "kinds": ["depot"] },
+        "walkSpeed": { "mean": 1.18, "sd": 0.12 },
+        "marginMinutes": { "from": 2, "to": 6 },
+        "learn": 0.3,
+        "replan": true,
+        "traits": { "planning": { "route-planner": 0.3, "local-habit": 0.7 } },
+        "modes": { "walk": 1, "tram": 1.8, "bus": 1.5, "train": 2.1, "subway": 2.0 },
+        "travelGroups": [
+          { "id": "couples", "kind": "couple", "share": 0.34, "size": 2, "cohesion": 3.5, "split": "on_capacity", "rejoin": "at_destination" },
+          { "id": "families", "kind": "family", "share": 0.22, "size": { "from": 3, "to": 5 }, "cohesion": 4.5, "split": "on_capacity", "rejoin": "at_destination" }
+        ],
+        "routine": {
+          "activities": [
+            { "id": "morning-sight", "need": "leisure", "at": { "affordance": ["leisure", "worship", "social"] }, "start": { "from": "09:00", "to": "11:30" }, "stay": { "from": 90, "to": 140 }, "lateMinutes": 20 },
+            { "id": "afternoon-cafe", "need": "eating", "at": { "affordance": ["eating", "social", "shopping"] }, "start": { "from": "13:30", "to": "16:00" }, "stay": { "from": 75, "to": 120 }, "lateMinutes": 20 },
+            { "id": "depart", "need": "home", "at": "home", "start": "19:15", "notBefore": { "from": "17:30", "to": "19:15" }, "stay": 0 }
+          ]
+        }
+      }
+    ]
+  }
+}
