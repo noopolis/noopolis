@@ -6,7 +6,7 @@ import { citySolids } from "../../../shared/layout/city-solids.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
-import type { BackdropSink, Point3 } from "./city-backdrop-sink.ts";
+import type { BackdropSink } from "./city-backdrop-sink.ts";
 
 /** The landmark a building belongs to (its own, or its outline's), with the outline it is drawn from. */
 export function landmarkOwner(map: CityMap, building: MapBuilding, outline: MapBuilding | undefined): MapBuilding | undefined {
@@ -57,9 +57,5 @@ export function warmLandmarks(map: CityMap): () => boolean {
 
 /** Draws a landmark's model into the backdrop sink. */
 export function drawLandmark(sink: BackdropSink, map: CityMap, whole: MapBuilding): void {
-  const triangles = landmarkTriangles(map, whole);
-  for (let i = 0; i < triangles.length; i += 18) {
-    const corner = (k: number): Point3 => [triangles[i + k]!, triangles[i + k + 1]!, triangles[i + k + 2]!];
-    sink.triangle(corner(0), corner(6), corner(12), [triangles[i + 3]!, triangles[i + 4]!, triangles[i + 5]!]);
-  }
+  sink.append(landmarkTriangles(map, whole));
 }
