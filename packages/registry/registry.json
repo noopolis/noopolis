@@ -3510,7 +3510,7 @@
       "kind": "population",
       "slug": "amsterdam-centre",
       "name": "Amsterdam centre",
-      "description": "5,000 statistical inhabitants across Amsterdam's five central districts: canal-ring residents, Centraal commuters, students, hospitality shifts and day visitors, sized at 1 in 10 of the historic core.",
+      "description": "20,000 statistical inhabitants across Amsterdam's five central districts: canal-ring residents, Centraal commuters, students, hospitality shifts and day visitors.",
       "version": "0.1.0",
       "order": 1,
       "tags": [
@@ -3520,7 +3520,7 @@
       ],
       "settings": {
         "seed": "amsterdam-centre",
-        "scale": 10,
+        "scale": 2.5,
         "planner": {
           "id": "planner",
           "latencyMinutes": 5,
@@ -3668,7 +3668,7 @@
             "id": "residents",
             "label": "Canal-ring residents",
             "size": {
-              "count": 3600
+              "count": 14400
             },
             "home": {
               "affordance": "home",
@@ -4045,7 +4045,7 @@
             "id": "commuters",
             "label": "Centraal station commuters",
             "size": {
-              "count": 850
+              "count": 3400
             },
             "traits": {
               "planning": {
@@ -4201,7 +4201,7 @@
             "id": "tourists",
             "label": "Canal-ring visitors",
             "size": {
-              "count": 550
+              "count": 2200
             },
             "traits": {
               "planning": {
@@ -4426,7 +4426,7 @@
       "kind": "population",
       "slug": "florence-centro",
       "name": "Florence Centro Storico",
-      "description": "5,000 statistical inhabitants across Florence's four historic quartieri: Oltrarno artisans and shops keeping afternoon riposo, civic and museum staff, SMN commuters, Accademia students and cultural visitors (1 in 7 inside the walls).",
+      "description": "20,000 statistical inhabitants across Florence's four historic quartieri: Oltrarno artisans and shops keeping afternoon riposo, civic and museum staff, SMN commuters, Accademia students and cultural visitors.",
       "version": "0.1.0",
       "order": 2,
       "tags": [
@@ -4436,7 +4436,7 @@
       ],
       "settings": {
         "seed": "florence-centro",
-        "scale": 7,
+        "scale": 1.75,
         "planner": {
           "id": "planner",
           "latencyMinutes": 5,
@@ -4580,7 +4580,7 @@
             "id": "residents",
             "label": "Centro Storico residents",
             "size": {
-              "count": 2700
+              "count": 10800
             },
             "home": {
               "affordance": "home",
@@ -5001,7 +5001,7 @@
             "id": "commuters",
             "label": "Firenze SMN commuters",
             "size": {
-              "count": 1100
+              "count": 4400
             },
             "traits": {
               "planning": {
@@ -5151,7 +5151,7 @@
             "id": "tourists",
             "label": "Cultural day visitors",
             "size": {
-              "count": 1200
+              "count": 4800
             },
             "traits": {
               "planning": {
@@ -5374,7 +5374,7 @@
       "kind": "population",
       "slug": "paris-centre",
       "name": "Paris Centre and Quartier Latin",
-      "description": "5,000 statistical inhabitants across Ile de la Cite, Louvre & Les Halles, Le Marais, Quartier Latin and Bastille & Gare de Lyon: Parisian office rhythms, late brasserie dinners, lycee students, Gare de Lyon commuters and Seine visitors (1 in 20).",
+      "description": "20,000 statistical inhabitants across Ile de la Cite, Louvre & Les Halles, Le Marais, Quartier Latin and Bastille & Gare de Lyon: Parisian office rhythms, late brasserie dinners, lycee students, Gare de Lyon commuters and Seine visitors.",
       "version": "0.1.0",
       "order": 3,
       "tags": [
@@ -5384,7 +5384,7 @@
       ],
       "settings": {
         "seed": "paris-centre",
-        "scale": 20,
+        "scale": 5,
         "planner": {
           "id": "planner",
           "latencyMinutes": 5,
@@ -5519,7 +5519,7 @@
             "id": "residents",
             "label": "Central Paris residents",
             "size": {
-              "count": 3100
+              "count": 12400
             },
             "home": {
               "affordance": "home",
@@ -5928,7 +5928,7 @@
             "id": "commuters",
             "label": "Gare de Lyon commuters",
             "size": {
-              "count": 1100
+              "count": 4400
             },
             "traits": {
               "planning": {
@@ -6081,7 +6081,7 @@
             "id": "tourists",
             "label": "Seine and museum visitors",
             "size": {
-              "count": 800
+              "count": 3200
             },
             "traits": {
               "planning": {
@@ -6304,7 +6304,7 @@
       "kind": "population",
       "slug": "berlin-mitte",
       "name": "Berlin Mitte",
-      "description": "5,000 statistical inhabitants across Berlin-Mitte's six quarters: early ministry and Charite shifts, Spandauer Vorstadt galleries and Spaetis, Hauptbahnhof Stadtbahn commuters, students and Museumsinsel visitors (1 in 15).",
+      "description": "20,000 statistical inhabitants across Berlin-Mitte's six quarters: early ministry and Charite shifts, Spandauer Vorstadt galleries and Spaetis, Hauptbahnhof Stadtbahn commuters, students and Museumsinsel visitors.",
       "version": "0.1.0",
       "order": 4,
       "tags": [
@@ -6314,7 +6314,7 @@
       ],
       "settings": {
         "seed": "berlin-mitte",
-        "scale": 15,
+        "scale": 3.75,
         "planner": {
           "id": "planner",
           "latencyMinutes": 5,
@@ -6449,7 +6449,7 @@
             "id": "residents",
             "label": "Mitte residents",
             "size": {
-              "count": 3200
+              "count": 12800
             },
             "home": {
               "affordance": "home",
@@ -6817,7 +6817,7 @@
             "id": "commuters",
             "label": "Hauptbahnhof Stadtbahn commuters",
             "size": {
-              "count": 1150
+              "count": 4600
             },
             "traits": {
               "planning": {
@@ -6970,7 +6970,7 @@
             "id": "tourists",
             "label": "Mitte and Museumsinsel visitors",
             "size": {
-              "count": 650
+              "count": 2600
             },
             "traits": {
               "planning": {
@@ -7724,7 +7724,7 @@
       "kind": "population",
       "slug": "tokyo-chiyoda-chuo",
       "name": "Tokyo Chiyoda and Chuo",
-      "description": "5,000 statistical inhabitants across Marunouchi, Nihonbashi, Ginza, Kanda, Ningyocho and Kokyo: large Tokyo Station daytime commuter surge (2020 Census Chiyoda 13.6x / Chuo 3.7x), late office hours, yokocho after-work stops and shitamachi residents.",
+      "description": "20,000 statistical inhabitants across Marunouchi, Nihonbashi, Ginza, Kanda, Ningyocho and Kokyo: large Tokyo Station daytime commuter surge (2020 Census Chiyoda 13.6x / Chuo 3.7x), late office hours, yokocho after-work stops and shitamachi residents.",
       "version": "0.1.0",
       "order": 5,
       "tags": [
@@ -7735,7 +7735,7 @@
       ],
       "settings": {
         "seed": "tokyo-chiyoda-chuo",
-        "scale": 100,
+        "scale": 25,
         "planner": {
           "id": "planner",
           "latencyMinutes": 5,
@@ -7855,7 +7855,7 @@
             "id": "residents",
             "label": "Chiyoda and Chuo residents",
             "size": {
-              "count": 2250
+              "count": 9000
             },
             "home": {
               "affordance": "home",
@@ -8270,7 +8270,7 @@
             "id": "commuters",
             "label": "Tokyo Station commuters",
             "size": {
-              "count": 2150
+              "count": 8600
             },
             "traits": {
               "planning": {
@@ -8470,7 +8470,7 @@
             "id": "tourists",
             "label": "Imperial Palace and Ginza visitors",
             "size": {
-              "count": 600
+              "count": 2400
             },
             "traits": {
               "planning": {
@@ -8693,7 +8693,7 @@
       "kind": "population",
       "slug": "classical-athens",
       "name": "Classical Athens (c. 400 BC)",
-      "description": "3,600 statistical inhabitants of Classical Athens across Agora, Acropolis-Kydathenaion, Pnyx-Melite and Kerameikos: citizen men at dawn Pnyx assemblies, morning Agora market and afternoon palaistra, household women and enslaved water-carriers at Enneakrounos, metic merchants, Kerameikos potters, Scythian archers, archons and priests.",
+      "description": "20,000 statistical inhabitants of Classical Athens across Agora, Acropolis-Kydathenaion, Pnyx-Melite and Kerameikos: citizen men at dawn Pnyx assemblies, morning Agora market and afternoon palaistra, household women and enslaved water-carriers at Enneakrounos, metic merchants, Kerameikos potters, Scythian archers, archons and priests.",
       "version": "0.1.0",
       "order": 6,
       "tags": [
@@ -8703,7 +8703,7 @@
       ],
       "settings": {
         "seed": "classical-athens-400bc",
-        "scale": 8,
+        "scale": 1.44,
         "footDetail": "adaptive",
         "categories": [
           {
@@ -8779,7 +8779,7 @@
             "id": "residents",
             "label": "Inhabitants of the Asty",
             "size": {
-              "count": 3200
+              "count": 17778
             },
             "home": {
               "affordance": "home",
@@ -9198,7 +9198,7 @@
             "id": "attica-visitors",
             "label": "Farmers and travellers entering via Dipylon and Sacred Gates",
             "size": {
-              "count": 400
+              "count": 2222
             },
             "home": {
               "affordance": "work",
@@ -9289,7 +9289,7 @@
       "kind": "population",
       "slug": "pompeii-ad79",
       "name": "Pompeii AD 79",
-      "description": "3,600 Pompeians across the six excavated regiones living by the Roman hourly rhythm: dawn salutatio at patron domus and fountain water runs, staggered shop openings, morning Forum courts and Macellum trade, afternoon thermae and Amphitheatre crowds, and evening cena (1 in 6 inside the walls).",
+      "description": "12,000 Pompeians across the six excavated regiones living by the Roman hourly rhythm: dawn salutatio at patron domus and fountain water runs, staggered shop openings, morning Forum courts and Macellum trade, afternoon thermae and Amphitheatre crowds, and evening cena.",
       "version": "0.1.0",
       "order": 6,
       "tags": [
@@ -9299,7 +9299,7 @@
       ],
       "settings": {
         "seed": "pompeii-ad79",
-        "scale": 6,
+        "scale": 1.8,
         "footDetail": "adaptive",
         "categories": [
           {
@@ -9376,7 +9376,7 @@
             "id": "townsfolk",
             "label": "Pompeian townsfolk",
             "size": {
-              "count": 3600
+              "count": 12000
             },
             "home": {
               "affordance": "home",
@@ -9859,7 +9859,7 @@
       "kind": "population",
       "slug": "imperial-rome",
       "name": "Imperial Rome (AD 320)",
-      "description": "4,500 statistical inhabitants across four Augustan regiones living by the Roman hourly rhythm: dawn salutatio at patron domus and fountain water runs, staggered morning Forum courts, markets and trades, afternoon baths and spectacles, evening cena and night vigiles patrols.",
+      "description": "20,000 statistical inhabitants across four Augustan regiones living by the Roman hourly rhythm: dawn salutatio at patron domus and fountain water runs, staggered morning Forum courts, markets and trades, afternoon baths and spectacles, evening cena and night vigiles patrols.",
       "version": "0.1.0",
       "order": 7,
       "tags": [
@@ -9869,7 +9869,7 @@
       ],
       "settings": {
         "seed": "imperial-rome-ad320",
-        "scale": 10,
+        "scale": 2.25,
         "footDetail": "adaptive",
         "categories": [
           {
@@ -9967,7 +9967,7 @@
             "id": "citizens",
             "label": "Inhabitants of Rome",
             "size": {
-              "count": 4500
+              "count": 20000
             },
             "home": {
               "affordance": "home",

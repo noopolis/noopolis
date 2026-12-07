@@ -46,12 +46,12 @@ test("card numbers are computed dynamically from preset data and update when pop
   const berlin = structuredClone(libraryDesign(berlinTemplate)!);
   const before = presetStats(berlin, "society");
   assert.equal(before.residents, berlin.people.length);
-  assert.equal(before.crowd, 5000);
+  assert.equal(before.crowd, 20000);
   assert.ok(before.vehicles > 0, "Berlin should report road vehicles");
   assert.ok(before.transitLines.some((l) => l.label === "U-Bahn line" && l.count === 4));
   assert.ok(before.transitLines.some((l) => l.label === "S-Bahn line" && l.count === 6));
   assert.ok(before.transitLines.some((l) => l.label === "tram line" && l.count === 5));
-  assert.match(before.text, /5,000 in the crowd/);
+  assert.match(before.text, /20,000 in the crowd/);
   assert.match(before.text, /4 U-Bahn lines/);
 
   // Override population in the fixture and verify the computed crowd number changes accordingly.
@@ -62,8 +62,8 @@ test("card numbers are computed dynamically from preset data and update when pop
     ],
   };
   const after = presetStats(modified, "society");
-  assert.equal(after.crowd, 3000, "Changing residents from 3200 to 1200 reduces 5000 total to 3000");
-  assert.match(after.text, /3,000 in the crowd/);
+  assert.equal(after.crowd, 8400, "The root group override and the other population roots add up to 8,400");
+  assert.match(after.text, /8,400 in the crowd/);
   assert.notEqual(after.text, before.text);
 
   // Removing a transit line changes the reported line count immediately.
@@ -82,7 +82,7 @@ test("card numbers are computed dynamically from preset data and update when pop
   const athensTemplate = societyPresets().find((t) => t.id === "society-athens");
   assert.ok(athensTemplate);
   const athens = presetStats(libraryDesign(athensTemplate)!, "society");
-  assert.equal(athens.crowd, 3600);
+  assert.equal(athens.crowd, 20000);
   assert.equal(athens.vehicles, 0);
   assert.equal(athens.transitLines.length, 0);
   assert.doesNotMatch(athens.text, /vehicle|tram|U-Bahn|bus/);

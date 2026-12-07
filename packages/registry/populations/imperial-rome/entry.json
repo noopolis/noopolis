@@ -2,13 +2,13 @@
   "kind": "population",
   "slug": "imperial-rome",
   "name": "Imperial Rome (AD 320)",
-  "description": "4,500 statistical inhabitants across four Augustan regiones living by the Roman hourly rhythm: dawn salutatio at patron domus and fountain water runs, staggered morning Forum courts, markets and trades, afternoon baths and spectacles, evening cena and night vigiles patrols.",
+  "description": "20,000 statistical inhabitants across four Augustan regiones living by the Roman hourly rhythm: dawn salutatio at patron domus and fountain water runs, staggered morning Forum courts, markets and trades, afternoon baths and spectacles, evening cena and night vigiles patrols.",
   "version": "0.1.0",
   "order": 7,
   "tags": ["city", "historical", "rome"],
   "settings": {
     "seed": "imperial-rome-ad320",
-    "scale": 10,
+    "scale": 2.25,
     "footDetail": "adaptive",
     "categories": [
       {
@@ -46,7 +46,7 @@
       {
         "id": "citizens",
         "label": "Inhabitants of Rome",
-        "size": { "count": 4500 },
+        "size": { "count": 20000 },
         "home": { "affordance": "home", "weightBy": "even" },
         "walkSpeed": { "mean": 1.24, "sd": 0.14 },
         "marginMinutes": { "from": 3, "to": 8 },

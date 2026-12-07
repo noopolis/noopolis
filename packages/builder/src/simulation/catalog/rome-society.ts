@@ -159,7 +159,7 @@ function buildPerson(home: RomanHousehold, r: RomanResident, index: number): Per
 export function romeSociety(): Society {
   const s: Society = {
     id: "rome", name: "Imperial Rome (AD 320)", projectType: "society", description: "",
-    liveSession: { speed: 60, startMinute: 375 },
+    liveSession: { speed: 60, simSecondsPerTick: 15, startMinute: 375 },
     liveWeather: { mode: "climate", preset: "rome" },
     teams: [], people: [], relations: [], outdoorPlaces: [],
     polities: [{ id: polityId, name: "Senatus Populusque Romanus" }],
@@ -249,13 +249,13 @@ export function romeSociety(): Society {
       ],
     },
     agenda: [
-      { kind: "enact", id: "grain-dole", tick: 12, by: "toga-08", rule: {
+      { kind: "enact", id: "grain-dole", tick: 4, by: "toga-08", rule: {
         id: "grain-dole", title: "The grain dole", attributes: ["civis"], deontic: "may",
         aim: "collect a monthly ration of grain at the Horrea Portus Tiberini", conditions: "on the first day of each month", orElse: "",
       } },
-      { kind: "report", id: "light-scale", tick: 30, by: "curator-07", ruleId: "true-measures",
+      { kind: "report", id: "light-scale", tick: 10, by: "curator-07", ruleId: "true-measures",
         subject: "octavia-secunda", note: "A provision stall scale in the Subura weighed light." },
-      { kind: "amend", id: "carts-at-night", tick: 48, by: "toga-08", rule: {
+      { kind: "amend", id: "carts-at-night", tick: 16, by: "toga-08", rule: {
         id: "no-carts-by-day", title: "Carts off the streets by day", attributes: [], deontic: "must-not",
         aim: "drive a cart through the streets of Rome",
         conditions: "between sunrise and the tenth hour, except carts for temples, public works and the grain dole",

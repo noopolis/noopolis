@@ -73,7 +73,7 @@ export function prepareGoalWorld(
       places[trip.to] ??= definition(trip.to);
     }
   }
-  if (hasTrips && !project.worldFiles?.Simfile) world.clock.sim_per_tick = DEFAULT_STREET_TICK;
+  if (hasTrips && !project.worldFiles?.Simfile) world.clock.sim_per_tick ??= DEFAULT_STREET_TICK;
   const step = tickMinutes(world.clock);
   const startMinute = project.liveSession?.startMinute ?? world.variables?.local_minute?.initial
     ?? (hasTrips ? Math.max(0, earliest - Math.max(DEFAULT_STREET_LEAD_MINUTES, step * 2)) : 0);

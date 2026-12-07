@@ -2,13 +2,13 @@
   "kind": "population",
   "slug": "amsterdam-centre",
   "name": "Amsterdam centre",
-  "description": "5,000 statistical inhabitants across Amsterdam's five central districts: canal-ring residents, Centraal commuters, students, hospitality shifts and day visitors, sized at 1 in 10 of the historic core.",
+  "description": "20,000 statistical inhabitants across Amsterdam's five central districts: canal-ring residents, Centraal commuters, students, hospitality shifts and day visitors.",
   "version": "0.1.0",
   "order": 1,
   "tags": ["city", "amsterdam", "modern"],
   "settings": {
     "seed": "amsterdam-centre",
-    "scale": 10,
+    "scale": 2.5,
     "footDetail": "adaptive",
     "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 0 },
     "categories": [
@@ -66,7 +66,7 @@
       {
         "id": "residents",
         "label": "Canal-ring residents",
-        "size": { "count": 3600 },
+        "size": { "count": 14400 },
         "home": { "affordance": "home", "weightBy": "even" },
         "walkSpeed": { "mean": 1.34, "sd": 0.14 },
         "marginMinutes": { "from": 3, "to": 8 },
@@ -155,7 +155,7 @@
       {
         "id": "commuters",
         "label": "Centraal station commuters",
-        "size": { "count": 850 },
+        "size": { "count": 3400 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.4, "sd": 0.12 },
         "marginMinutes": { "from": 3, "to": 7 },
@@ -196,7 +196,7 @@
       {
         "id": "tourists",
         "label": "Canal-ring visitors",
-        "size": { "count": 550 },
+        "size": { "count": 2200 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.18, "sd": 0.12 },
         "marginMinutes": { "from": 2, "to": 6 },

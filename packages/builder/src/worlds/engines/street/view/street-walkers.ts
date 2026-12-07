@@ -43,7 +43,7 @@ export interface StreetWalkers {
   prepare(input: WalkerFrameInput): PreparedWalkers;
 }
 
-const MAX_CROWD_DRAW = 5000;
+const MAX_CROWD_DRAW = 20_000;
 const INITIAL_DOT_CAPACITY = 128;
 
 function populationVisuals(project: Society): { seed: string; groupCycle: GroupColorKey[]; groupBands?: CrowdGroupBand[] } {
@@ -182,6 +182,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const keptVehicles: TrafficPose[] = [];
       let dotCount = 0;
       let drawnWalkers = 0;
+      const [rx, ry, rz] = camera.right, [dx, dy, dz] = camera.down;
+      const { ox, oy, scale: pixelsPerUnit, w, h } = camera;
 
       const pushWalker = (
         x: number,
@@ -198,8 +200,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         guide = false,
         child = false,
       ): void => {
-        const p = camera.project([x, y, z]);
-        if (p.x < -margin || p.x > camera.w + margin || p.y < -margin || p.y > camera.h + margin) return;
+        const screenX = ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
+        if (screenX < -margin || screenX > w + margin) return;
+        const screenY = oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
+        if (screenY < -margin || screenY > h + margin) return;
         drawnWalkers++;
         if (dotAlpha > 0) {
           ensureDotCapacity(dotCount + 1);

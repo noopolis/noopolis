@@ -2,13 +2,13 @@
   "kind": "population",
   "slug": "berlin-mitte",
   "name": "Berlin Mitte",
-  "description": "5,000 statistical inhabitants across Berlin-Mitte's six quarters: early ministry and Charite shifts, Spandauer Vorstadt galleries and Spaetis, Hauptbahnhof Stadtbahn commuters, students and Museumsinsel visitors (1 in 15).",
+  "description": "20,000 statistical inhabitants across Berlin-Mitte's six quarters: early ministry and Charite shifts, Spandauer Vorstadt galleries and Spaetis, Hauptbahnhof Stadtbahn commuters, students and Museumsinsel visitors.",
   "version": "0.1.0",
   "order": 4,
   "tags": ["city", "berlin", "modern"],
   "settings": {
     "seed": "berlin-mitte",
-    "scale": 15,
+    "scale": 3.75,
     "footDetail": "adaptive",
     "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 0 },
     "categories": [
@@ -64,7 +64,7 @@
       {
         "id": "residents",
         "label": "Mitte residents",
-        "size": { "count": 3200 },
+        "size": { "count": 12800 },
         "home": { "affordance": "home", "weightBy": "even" },
         "walkSpeed": { "mean": 1.35, "sd": 0.14 },
         "marginMinutes": { "from": 3, "to": 8 },
@@ -153,7 +153,7 @@
       {
         "id": "commuters",
         "label": "Hauptbahnhof Stadtbahn commuters",
-        "size": { "count": 1150 },
+        "size": { "count": 4600 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.4, "sd": 0.12 },
         "marginMinutes": { "from": 3, "to": 7 },
@@ -194,7 +194,7 @@
       {
         "id": "tourists",
         "label": "Mitte and Museumsinsel visitors",
-        "size": { "count": 650 },
+        "size": { "count": 2600 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.18, "sd": 0.12 },
         "marginMinutes": { "from": 2, "to": 6 },

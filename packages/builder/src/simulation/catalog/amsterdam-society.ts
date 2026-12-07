@@ -141,7 +141,7 @@ export function amsterdamSociety(): Society {
   const s: Society = {
     id: "amsterdam", name: "Amsterdam", projectType: "society", description: "",
     // A minute a second: the real map is kilometres across, and in real time nothing moves before seven.
-    liveSession: { speed: 60, publicTransport: { lines: cityTransitLineSpecs("amsterdam") } },
+    liveSession: { speed: 60, simSecondsPerTick: 15, publicTransport: { lines: cityTransitLineSpecs("amsterdam") } },
     // Weather drawn from the climate calibrated to KNMI's Schiphol normals.
     liveWeather: { mode: "climate", preset: "amsterdam" },
     teams: [], people: [], relations: [], outdoorPlaces: [],

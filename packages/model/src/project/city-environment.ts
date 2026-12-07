@@ -18,7 +18,8 @@ export function generatedCityWorld(project: Society, world: SimWorld): SimWorld 
   const times = project.people.flatMap(p => (p.trips || []).map(t => t.departure))
     .filter(t => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t)).map(t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)));
   const start = project.liveSession?.startMinute ?? (times.length ? Math.max(0, Math.min(...times) - DEFAULT_STREET_LEAD_MINUTES) : 420);
-  world.clock.sim_per_tick = DEFAULT_STREET_TICK;
+  const seconds = project.liveSession?.simSecondsPerTick;
+  world.clock.sim_per_tick = seconds === undefined ? DEFAULT_STREET_TICK : seconds + "s";
   world.variables = { local_minute: { scope: "global", range: "0..1440", initial: start,
     derive: { eq: "mod(" + start + " + t / 60, 1440)" } } };
   if (project.liveSession?.daylight !== false) Object.assign(world.variables as object, daylightDeclarations(world, start).variables);

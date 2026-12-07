@@ -2,13 +2,13 @@
   "kind": "population",
   "slug": "florence-centro",
   "name": "Florence Centro Storico",
-  "description": "5,000 statistical inhabitants across Florence's four historic quartieri: Oltrarno artisans and shops keeping afternoon riposo, civic and museum staff, SMN commuters, Accademia students and cultural visitors (1 in 7 inside the walls).",
+  "description": "20,000 statistical inhabitants across Florence's four historic quartieri: Oltrarno artisans and shops keeping afternoon riposo, civic and museum staff, SMN commuters, Accademia students and cultural visitors.",
   "version": "0.1.0",
   "order": 2,
   "tags": ["city", "florence", "modern"],
   "settings": {
     "seed": "florence-centro",
-    "scale": 7,
+    "scale": 1.75,
     "footDetail": "adaptive",
     "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 0 },
     "categories": [
@@ -65,7 +65,7 @@
       {
         "id": "residents",
         "label": "Centro Storico residents",
-        "size": { "count": 2700 },
+        "size": { "count": 10800 },
         "home": { "affordance": "home", "weightBy": "even" },
         "walkSpeed": { "mean": 1.28, "sd": 0.14 },
         "marginMinutes": { "from": 3, "to": 8 },
@@ -158,7 +158,7 @@
       {
         "id": "commuters",
         "label": "Firenze SMN commuters",
-        "size": { "count": 1100 },
+        "size": { "count": 4400 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.36, "sd": 0.12 },
         "marginMinutes": { "from": 3, "to": 7 },
@@ -199,7 +199,7 @@
       {
         "id": "tourists",
         "label": "Cultural day visitors",
-        "size": { "count": 1200 },
+        "size": { "count": 4800 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.15, "sd": 0.12 },
         "marginMinutes": { "from": 2, "to": 6 },

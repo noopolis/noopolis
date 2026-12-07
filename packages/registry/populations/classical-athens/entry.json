@@ -2,13 +2,13 @@
   "kind": "population",
   "slug": "classical-athens",
   "name": "Classical Athens (c. 400 BC)",
-  "description": "3,600 statistical inhabitants of Classical Athens across Agora, Acropolis-Kydathenaion, Pnyx-Melite and Kerameikos: citizen men at dawn Pnyx assemblies, morning Agora market and afternoon palaistra, household women and enslaved water-carriers at Enneakrounos, metic merchants, Kerameikos potters, Scythian archers, archons and priests.",
+  "description": "20,000 statistical inhabitants of Classical Athens across Agora, Acropolis-Kydathenaion, Pnyx-Melite and Kerameikos: citizen men at dawn Pnyx assemblies, morning Agora market and afternoon palaistra, household women and enslaved water-carriers at Enneakrounos, metic merchants, Kerameikos potters, Scythian archers, archons and priests.",
   "version": "0.1.0",
   "order": 6,
   "tags": ["city", "athens", "historical"],
   "settings": {
     "seed": "classical-athens-400bc",
-    "scale": 8,
+    "scale": 1.44,
     "footDetail": "adaptive",
     "categories": [
       {
@@ -37,7 +37,7 @@
       {
         "id": "residents",
         "label": "Inhabitants of the Asty",
-        "size": { "count": 3200 },
+        "size": { "count": 17778 },
         "home": { "affordance": "home", "weightBy": "even" },
         "walkSpeed": { "mean": 1.24, "sd": 0.14 },
         "marginMinutes": { "from": 3, "to": 8 },
@@ -126,7 +126,7 @@
       {
         "id": "attica-visitors",
         "label": "Farmers and travellers entering via Dipylon and Sacred Gates",
-        "size": { "count": 400 },
+        "size": { "count": 2222 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.18, "sd": 0.12 },
         "marginMinutes": { "from": 3, "to": 8 },

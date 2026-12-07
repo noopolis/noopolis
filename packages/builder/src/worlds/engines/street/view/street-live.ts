@@ -346,7 +346,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         vehicles: frameVehicles,
         crowd: layer.frame?.crowd,
         recordedCohortMoving,
-        renderTick,
+        renderTick: renderTick * ((layer.frame?.tickSeconds ?? 5) / 5),
         overlay,
         selectedId,
       });
