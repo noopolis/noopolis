@@ -15,6 +15,75 @@ export interface TrafficHeatmapChrome {
   dispose(): void;
 }
 
+export interface HotspotRect {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+export interface HotspotBadgeInput {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface HotspotBadgePlacement {
+  readonly left: number;
+  readonly top: number;
+  readonly visible: boolean;
+}
+
+const BADGE_GAP = 8;
+
+const rectsOverlap = (a: HotspotRect, b: HotspotRect, gap: number): boolean =>
+  !(a.right + gap <= b.left || b.right + gap <= a.left || a.bottom + gap <= b.top || b.bottom + gap <= a.top);
+
+/** Places hotspot callout anchors (CSS translate(-50%, -100%)) without overlapping each other or obstacles. */
+export function layoutHotspotBadges(
+  inputs: readonly HotspotBadgeInput[],
+  viewport: { readonly width: number; readonly height: number },
+  obstacles: readonly HotspotRect[] = [],
+): HotspotBadgePlacement[] {
+  const placed: HotspotRect[] = [...obstacles];
+  const minX = 16;
+  const maxX = viewport.width - 16;
+  const minY = 58;
+  const maxY = viewport.height - 20;
+  return inputs.map((item) => {
+    const hw = item.width * 0.5;
+    const h = item.height;
+    const candidates: [number, number][] = [
+      [item.x, item.y - 16],
+      [item.x, item.y + h + 18],
+      [item.x - hw - 18, item.y + h * 0.5],
+      [item.x + hw + 18, item.y + h * 0.5],
+      [item.x - hw - 10, item.y - 16],
+      [item.x + hw + 10, item.y - 16],
+      [item.x - hw - 10, item.y + h + 18],
+      [item.x + hw + 10, item.y + h + 18],
+      [item.x, item.y - h - 26],
+      [item.x, item.y + h * 2 + 26],
+    ];
+    for (const [cx, cy] of candidates) {
+      const clampedX = Math.max(minX + hw, Math.min(maxX - hw, cx));
+      const clampedY = Math.max(minY + h, Math.min(maxY, cy));
+      const rect: HotspotRect = {
+        left: clampedX - hw,
+        top: clampedY - h,
+        right: clampedX + hw,
+        bottom: clampedY,
+      };
+      if (placed.every((other) => !rectsOverlap(rect, other, BADGE_GAP))) {
+        placed.push(rect);
+        return { left: clampedX, top: clampedY, visible: true };
+      }
+    }
+    return { left: item.x, top: item.y - 16, visible: false };
+  });
+}
+
 const fmtClock = (minute: number | undefined): string => {
   if (minute === undefined || !Number.isFinite(minute)) return "--:--";
   const m = ((Math.floor(minute) % 1440) + 1440) % 1440;
@@ -146,6 +215,7 @@ export function createTrafficHeatmapChrome(
       }
       hotspotsLayer.hidden = false;
       hotspotsLayer.style.opacity = alpha.toFixed(3);
+      const activeSlots: { slot: (typeof hotspotPool)[number]; x: number; y: number }[] = [];
       for (let i = 0; i < hotspotPool.length; i++) {
         const slot = hotspotPool[i]!;
         const h = hotspots[i];
@@ -155,9 +225,6 @@ export function createTrafficHeatmapChrome(
           slot.tag.hidden = true;
           continue;
         }
-        slot.tag.hidden = false;
-        slot.tag.style.left = `${p.x.toFixed(1)}px`;
-        slot.tag.style.top = `${(p.y - 16).toFixed(1)}px`;
         slot.tag.dataset["severity"] = h.loadPct >= 75 || h.delayed >= 2 ? "high" : "mid";
         slot.head.textContent = `${h.label} · ${h.loadPct}% load`;
         const parts: string[] = [];
@@ -165,6 +232,40 @@ export function createTrafficHeatmapChrome(
         if (h.vehicles > 0) parts.push(`${h.vehicles} veh`);
         if (h.delayed > 0) parts.push(`${h.delayed} delayed`);
         slot.sub.textContent = parts.join(" · ");
+        slot.tag.hidden = false;
+        activeSlots.push({ slot, x: p.x, y: p.y });
+      }
+      if (!activeSlots.length) return;
+      const obstacles: HotspotRect[] = [];
+      const spaceRect = space.getBoundingClientRect();
+      for (const el of [jumpBanner, legendCard]) {
+        if (el.hidden) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          obstacles.push({
+            left: r.left - spaceRect.left,
+            top: r.top - spaceRect.top,
+            right: r.right - spaceRect.left,
+            bottom: r.bottom - spaceRect.top,
+          });
+        }
+      }
+      const inputs: HotspotBadgeInput[] = activeSlots.map(({ slot, x, y }) => ({
+        x,
+        y,
+        width: slot.tag.offsetWidth || Math.max(150, (slot.head.textContent?.length ?? 20) * 6.5 + 20),
+        height: slot.tag.offsetHeight || 36,
+      }));
+      const placements = layoutHotspotBadges(inputs, { width: camera.w, height: camera.h }, obstacles);
+      for (let i = 0; i < activeSlots.length; i++) {
+        const { slot } = activeSlots[i]!;
+        const pos = placements[i]!;
+        if (!pos.visible) {
+          slot.tag.hidden = true;
+          continue;
+        }
+        slot.tag.style.left = `${pos.left.toFixed(1)}px`;
+        slot.tag.style.top = `${pos.top.toFixed(1)}px`;
       }
     },
     hideHotspots() {

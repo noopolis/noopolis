@@ -279,7 +279,10 @@ export function aggregateTrafficLoads(
   const transitActive = new Uint8Array(n);
   for (let i = 0; i < n; i++) capacities[i] = index.corridors[i]!.capacity;
 
+  const flowCapacities = new Float32Array(n);
+  const hasFlowCapacity = new Uint8Array(n);
   let usedFlows = false;
+  let flowPeopleTotal = 0;
   let totalPeople = 0;
   let totalVehicles = 0;
   let transitVehicles = 0;
@@ -289,30 +292,33 @@ export function aggregateTrafficLoads(
       const idx = matchCorridorId(index, entry.corridor);
       if (idx < 0) continue;
       usedFlows = true;
-      capacities[idx] = Math.max(4, entry.capacity);
+      flowCapacities[idx] = (flowCapacities[idx] ?? 0) + Math.max(4, entry.capacity);
+      hasFlowCapacity[idx] = 1;
       for (const [profile, count] of Object.entries(entry.byProfile)) {
         if (isVehicleProfile(profile)) {
           rawVehicles[idx] = (rawVehicles[idx] ?? 0) + count;
           if (isTransitProfile(profile)) transitActive[idx] = 1;
         } else {
           rawPeople[idx] = (rawPeople[idx] ?? 0) + count;
+          flowPeopleTotal += count;
         }
       }
     }
+    for (let i = 0; usedFlows && i < n; i++) if (hasFlowCapacity[i]) capacities[i] = flowCapacities[i]!;
   }
 
   let mappedWalkers = 0;
-  for (const w of input.walkers) {
-    if (!w.at || w.at.length < 3) continue;
-    const isVeh = w.mode === "drive" || w.mode === "car";
-    const idx = nearestCorridorIndex(index, w.at[0] ?? 0, w.at[2] ?? 0, isVeh ? "road" : "walkway");
-    if (idx < 0) continue;
-    if (!usedFlows) {
+  if (!usedFlows) {
+    for (const w of input.walkers) {
+      if (!w.at || w.at.length < 3) continue;
+      const isVeh = w.mode === "drive" || w.mode === "car";
+      const idx = nearestCorridorIndex(index, w.at[0] ?? 0, w.at[2] ?? 0, isVeh ? "road" : "walkway");
+      if (idx < 0) continue;
       if (isVeh) rawVehicles[idx] = (rawVehicles[idx] ?? 0) + 1;
       else { rawPeople[idx] = (rawPeople[idx] ?? 0) + 1; mappedWalkers++; }
-    }
-    if (w.footFlow === "waiting" || w.navigation === "blocked" || w.navigation === "crowded" || w.navigation === "waiting") {
-      delayed[idx] = (delayed[idx] ?? 0) + 1;
+      if (w.footFlow === "waiting" || w.navigation === "blocked" || w.navigation === "crowded" || w.navigation === "waiting") {
+        delayed[idx] = (delayed[idx] ?? 0) + 1;
+      }
     }
   }
 
@@ -321,16 +327,17 @@ export function aggregateTrafficLoads(
     totalVehicles++;
     const isTransit = typeof v.service === "string" && v.service.length > 0;
     if (isTransit) transitVehicles++;
+    if (usedFlows) continue;
     const prefer = v.mode === "tram" || v.mode === "train" ? "track" : "road";
     const idx = nearestCorridorIndex(index, v.at[0] ?? 0, v.at[2] ?? 0, prefer);
     if (idx < 0) continue;
-    if (!usedFlows) rawVehicles[idx] = (rawVehicles[idx] ?? 0) + (isTransit ? 2.5 : 1);
+    rawVehicles[idx] = (rawVehicles[idx] ?? 0) + (isTransit ? 2.5 : 1);
     if (isTransit) transitActive[idx] = 1;
     if (v.waiting || v.navigation === "blocked") delayed[idx] = (delayed[idx] ?? 0) + 1;
   }
 
   const crowdMoving = input.crowd?.travelling ?? 0;
-  totalPeople = Math.max(input.walkers.length, crowdMoving);
+  totalPeople = Math.max(input.walkers.length, crowdMoving, flowPeopleTotal);
   if (!usedFlows && mappedWalkers > 0 && crowdMoving > mappedWalkers) {
     const scale = Math.min(5, crowdMoving / mappedWalkers);
     for (let i = 0; i < n; i++) rawPeople[i] = (rawPeople[i] ?? 0) * scale;
@@ -379,12 +386,5 @@ export function aggregateTrafficLoads(
     if (!tooClose) hotspots.push(cand);
   }
 
-  return {
-    corridors,
-    hotspots,
-    totalPeople: Math.round(totalPeople),
-    totalVehicles,
-    transitVehicles,
-    source: usedFlows ? "flows" : "live",
-  };
+  return { corridors, hotspots, totalPeople: Math.round(totalPeople), totalVehicles, transitVehicles, source: usedFlows ? "flows" : "live" };
 }

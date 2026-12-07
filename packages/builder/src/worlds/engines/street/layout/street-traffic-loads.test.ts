@@ -76,4 +76,32 @@ describe("street-traffic-loads", () => {
     assert.ok(snap.corridors.some((c) => c.vehicles > 0 && c.transitActive));
     assert.ok(snap.hotspots.some((h) => h.delayed >= 1));
   });
+
+  test("sums link capacities across a corridor and skips walker/vehicle projection when flows.byLink is used", () => {
+    const index = createTrafficCorridorIndex(sampleNetwork());
+    const snap = aggregateTrafficLoads(index, {
+      flows: {
+        byProfile: { walker: 20 },
+        byCorridor: { "road/damrak": 20 },
+        byLink: {
+          "0>1": { link: "0>1", corridor: "road/damrak", from: 0, to: 1, load: 10, capacity: 20, byProfile: { walker: 10 } },
+          "1>2": { link: "1>2", corridor: "road/damrak", from: 1, to: 2, load: 10, capacity: 20, byProfile: { walker: 10 } },
+        },
+      },
+      // Walker sits directly on walk/damrak, which has no entry in flows.byLink.
+      walkers: [{ at: [20, 0, 0], mode: "walk", footFlow: "waiting" }],
+      vehicles: [{ at: [20, 0, 4], mode: "tram", service: "line-2" }],
+    });
+    assert.equal(snap.source, "flows");
+    const road = snap.corridors.find((c) => c.corridor.id === "road/damrak");
+    assert.ok(road);
+    assert.equal(road.people, 20);
+    // Summed capacity is 20 + 20 = 40, so peopleRatio is 20 / 40 = 0.5 (not 20 / 20 = 1.0).
+    assert.equal(road.peopleRatio, 0.5);
+    // Spatial projection was skipped, so walk/damrak and track/tram-2 received zero projected load.
+    assert.equal(snap.corridors.find((c) => c.corridor.id === "walk/damrak"), undefined);
+    assert.equal(snap.corridors.find((c) => c.corridor.id === "track/tram-2"), undefined);
+    assert.equal(snap.totalVehicles, 1);
+    assert.equal(snap.transitVehicles, 1);
+  });
 });

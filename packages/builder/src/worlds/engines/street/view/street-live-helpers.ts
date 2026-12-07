@@ -1,0 +1,105 @@
+import { DEFAULT_CLIMATE_DAY, sceneLayout, type Society } from "@noopolis/model";
+import type { LiveAgent, NormalizedLiveFrame } from "../../../contract/live-frame.ts";
+import type { SunContext } from "../../../shared/layout/city-lighting.ts";
+import { atSeat } from "../../../shared/layout/live-pose.ts";
+import { liftCabSolids } from "../../../shared/layout/vertical-links.ts";
+import { cityMesh, type CityMesh } from "../../../shared/three/city-mesh.ts";
+import { cityById, cityOfProject } from "../layout/city-registry.ts";
+import { parseLiftService } from "../layout/street-lift-service.ts";
+import type { WaitingAgent } from "../layout/street-platform-crowd.ts";
+import type { StreetScene } from "../layout/street-scene.ts";
+import type { FleetCar } from "../layout/street-vehicles.ts";
+import type { PoseFields, StreetPose } from "../three/street-movement.ts";
+import type { StreetCut } from "./street-playback-types.ts";
+
+// A vehicle body of the live frame: a car with its driver, or a bus, tram or train on its service.
+export interface LiveVehicle { id: string; mode: string; service?: string; offstage?: boolean; at?: number[]; stop?: string; nextStop?: string; [field: string]: unknown }
+export type ServiceBody = LiveVehicle & { service: string; at: number[] };
+
+// The part of a live agent the platform crowd counts (it takes fields without undefined).
+export const waitingAgent = (agent: LiveAgent): WaitingAgent => ({ id: agent.id, ...(agent.stage !== undefined && { stage: agent.stage }),
+  ...(agent.service !== undefined && { service: agent.service }), ...(agent.board !== undefined && { board: agent.board }),
+  ...(agent.departedAt !== undefined && { departedAt: agent.departedAt }) });
+export const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object";
+export const isVehicle = (value: unknown): value is LiveVehicle => isRecord(value) && typeof value["id"] === "string" && typeof value["mode"] === "string";
+export const isCar = (value: LiveVehicle): value is FleetCar => typeof value["driver"] === "string";
+
+// The building and floor an agent stands in, when it is indoors.
+export function insideOf(pose: PoseFields): { id?: string; floor?: number } {
+  const inside = pose.inside;
+  if (!isRecord(inside)) return {};
+  const { id, floor } = inside;
+  return { ...(typeof id === "string" && { id }), ...(typeof floor === "number" && { floor }) };
+}
+
+export function streetSunContext(project: Society, mapCity?: string): SunContext {
+  const city = (mapCity ? cityById(mapCity) : undefined) ?? cityOfProject(project);
+  const rawDay = project.liveWeather?.day;
+  const day = (typeof rawDay === "number" && Number.isFinite(rawDay) ? rawDay : DEFAULT_CLIMATE_DAY) + 1;
+  if (city) {
+    const [lat, lon] = city.definition.map.origin;
+    const { timeZone } = city.definition;
+    return { lat, lon, dayOfYear: day, ...(timeZone ? { timeZone } : {}) };
+  }
+  if (sceneLayout(project) === "roman-empire") return { lat: 41.9028, lon: 12.4964, dayOfYear: day, timeZone: "Europe/Rome" };
+  return { lat: 52.3731, lon: 4.8929, dayOfYear: day, timeZone: "Europe/Amsterdam" };
+}
+
+export function appendLiftCabs(
+  overlay: StreetCut | undefined,
+  liftBodies: ReadonlyMap<string, ServiceBody>,
+  poses: readonly StreetPose[],
+  city: StreetScene,
+  scale: number,
+): StreetCut | undefined {
+  if (!overlay || (overlay.amount ?? 0) <= 0.5 || !overlay.id) return overlay;
+  const cabsHere = [...liftBodies.values()].filter(b => parseLiftService(b.service)?.building === overlay.id && b.at.length >= 3);
+  const riders = poses.filter(p => !p.offstage && p["surface"] === "lift" && insideOf(p).id === overlay.id && p.at?.length === 3);
+  if (!cabsHere.length && !riders.length) return overlay;
+  const cabs = cityMesh();
+  const building = city.buildings.get(overlay.id);
+  const yaw = building?.frame?.yaw ?? 0;
+  const seen: number[] = [];
+  for (const cab of cabsHere) {
+    seen.push(cab.at[1] ?? 0);
+    liftCabSolids(cabs, [cab.at[0] ?? 0, cab.at[1] ?? 0, cab.at[2] ?? 0], scale, yaw);
+  }
+  for (const rider of riders) {
+    const at = rider.at!;
+    if (seen.some((y) => Math.abs(y - (at[1] ?? 0)) < 1.2)) continue;
+    seen.push(at[1] ?? 0);
+    liftCabSolids(cabs, [at[0] ?? 0, at[1] ?? 0, at[2] ?? 0], rider.scale ?? scale, yaw);
+  }
+  return { ...overlay, layers: [...overlay.layers, { mesh: cabs, alpha: 1 }] };
+}
+
+// An agent who left this floor must also disappear from its furnished seats.
+export function syncAbsentSeats(
+  overlay: StreetCut | undefined,
+  frame: NormalizedLiveFrame | null | undefined,
+  byId: ReadonlyMap<string, StreetPose>,
+  seats: WeakMap<CityMesh, Set<string>>,
+): void {
+  if (!overlay) return;
+  function absent(mesh: CityMesh, floor: number): Set<string> | undefined {
+    if (!frame || !mesh.figures.size) return;
+    const previous = seats.get(mesh), hidden: string[] = [];
+    for (const id of mesh.figures.keys()) {
+      const pose = byId.get(id), inside = pose && insideOf(pose);
+      if (pose && inside && (!atSeat(pose) || inside.id !== overlay?.id || inside.floor !== floor)) hidden.push(id);
+    }
+    if (previous && hidden.length === previous.size && hidden.every(id => previous.has(id))) return previous;
+    const next = new Set(hidden);
+    seats.set(mesh, next);
+    return next;
+  }
+  for (const part of overlay.layers) if (part.floor !== undefined) {
+    const hidden = absent(part.mesh, part.floor);
+    if (hidden) part.hidden = hidden;
+    else delete part.hidden;
+    if (part.floor === overlay.inside?.index) {
+      if (hidden) overlay.hidden = hidden;
+      else delete overlay.hidden;
+    }
+  }
+}
