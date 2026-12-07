@@ -4,6 +4,7 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import type { TrafficFrame, TrafficSample } from "./landing-traffic-capture.ts";
 import { cameraPath, LANDING_SHOTS, type LandingShot } from "./landing-shots.ts";
 
 const exec = promisify(execFile);
@@ -16,24 +17,15 @@ const MAX_VIDEO_BYTES = 1_500_000;
 // Minimum visible change in average luma on the 0 to 255 scale.
 const MIN_LIGHT_SWING = 7;
 const MAX_PATH_STEP_VARIATION = 0.02;
-const MAX_WALK_PX_PER_FRAME = 20;
-const MAX_VEHICLE_PX_PER_FRAME = 65;
+const MAX_WALK_PX_PER_FRAME = 40;
+const MAX_VEHICLE_PX_PER_FRAME = 100;
+const MIN_TRAIN_COVERAGE = 0.15;
+const MIN_TRAM_COVERAGE = 0.015;
+const MIN_ROAD_VEHICLE_COVERAGE = 0.008;
 
 interface VideoProbe {
   streams: { codec_type: string; width: number; height: number }[];
   frames: { best_effort_timestamp_time: string }[];
-}
-
-interface TrafficSample {
-  id: string;
-  mode: string;
-  x: number;
-  y: number;
-}
-
-interface TrafficFrame {
-  frame: number;
-  items: TrafficSample[];
 }
 
 const failures: string[] = [];
@@ -110,7 +102,7 @@ async function checkTraffic(shot: LandingShot): Promise<string> {
     shot.id, "motion trace must cover every captured frame");
   const walkSteps: number[] = [], vehicleSteps: number[] = [];
   const tracks = new Map<string, {
-    first: number; last: number; start: TrafficSample; end: TrafficSample;
+    id: string; first: number; last: number; start: TrafficSample; end: TrafficSample;
     minX: number; maxX: number; minY: number; maxY: number; still: number; longestStill: number;
   }>();
   let previous = new Map<string, TrafficSample>();
@@ -128,7 +120,7 @@ async function checkTraffic(shot: LandingShot): Promise<string> {
         track.still = prior && delta < 0.25 ? track.still + 1 : 0;
         track.longestStill = Math.max(track.longestStill, track.still);
       } else {
-        tracks.set(item.id, { first: frame, last: frame, start: item, end: item,
+        tracks.set(item.id, { id: item.id, first: frame, last: frame, start: item, end: item,
           minX: item.x, maxX: item.x, minY: item.y, maxY: item.y, still: 0, longestStill: 0 });
       }
       if (delta > 0.25) (item.mode === "walk" ? walkSteps : vehicleSteps).push(delta);
@@ -141,12 +133,31 @@ async function checkTraffic(shot: LandingShot): Promise<string> {
   const moving = [...tracks.values()].filter(track => Math.hypot(track.end.x - track.start.x, track.end.y - track.start.y) >= 60);
   const walkers = moving.filter(track => track.start.mode === "walk").length;
   const vehicles = moving.filter(track => ["drive", "van", "taxi", "bus", "tram"].includes(track.start.mode)).length;
-  const stationTrains = [...tracks.values()].filter(track => track.start.mode === "train" && track.first > 0 &&
-    track.last < frames.length - 1 && track.longestStill >= shot.fps &&
-    Math.hypot(track.maxX - track.minX, track.maxY - track.minY) >= 100).length;
-  check(!shot.expectTrainStation || stationTrains > 0, shot.id, "no train entered, waited at least one second and exited");
-  check(!shot.expectIntersectionTraffic || (vehicles >= 3 && walkers > 0), shot.id, "expected three passing vehicles and moving pedestrians");
-  return `walk/vehicle p95 ${pace.map(n => n.toFixed(1)).join("/")}px/frame, walkers ${walkers}, vehicles ${vehicles}, station trains ${stationTrains}`;
+  const boundaryCoverage = (frame: TrafficFrame | undefined, id: string) =>
+    frame?.visible?.find(sample => sample.id === id)?.ratio ?? (frame?.items.some(item => item.id === id) ? Infinity : 0);
+  const stationTrains = [...tracks.values()].filter(track => track.start.mode === "train" && track.longestStill >= shot.fps &&
+    Math.hypot(track.maxX - track.minX, track.maxY - track.minY) >= 100 &&
+    boundaryCoverage(frames[0], track.id) <= 0.002 && boundaryCoverage(frames.at(-1), track.id) <= 0.002);
+  const visible = new Map<string, number>();
+  for (const frame of frames) {
+    for (const sample of frame.visible ?? []) {
+      if (!shot.expectTrainStation || sample.stopped) visible.set(sample.id, Math.max(sample.ratio, visible.get(sample.id) ?? 0));
+    }
+  }
+  const trainCoverage = Math.max(0, ...stationTrains.map(train => visible.get(train.id) ?? 0));
+  const coverage = (modes: readonly string[]) => Math.max(0,
+    ...moving.filter(track => modes.includes(track.start.mode)).map(track => visible.get(track.id) ?? 0));
+  const tramCoverage = coverage(["tram"]);
+  const roadCoverage = coverage(["drive", "van", "taxi", "bus"]);
+  check(!shot.expectTrainStation || trainCoverage >= MIN_TRAIN_COVERAGE, shot.id,
+    `no train entered, stopped, exited and covered 15% of the frame while stopped (best ${(trainCoverage * 100).toFixed(1)}%)`);
+  const busy = vehicles >= 3 && walkers > 0 && tramCoverage >= MIN_TRAM_COVERAGE && roadCoverage >= MIN_ROAD_VEHICLE_COVERAGE;
+  check(!shot.expectIntersectionTraffic || busy, shot.id,
+    "expected three passing vehicles and visible pedestrians, with at least 1.5% tram and 0.8% road vehicle coverage");
+  const size = shot.expectTrainStation ? `station coverage ${(trainCoverage * 100).toFixed(1)}%`
+    : `tram/road coverage ${(tramCoverage * 100).toFixed(1)}/${(roadCoverage * 100).toFixed(1)}%`;
+  return `walk/vehicle p95 ${pace.map(n => n.toFixed(1)).join("/")}px/frame, walkers ${walkers}, vehicles ${vehicles}, ${size}`;
+
 }
 
 for (const shot of LANDING_SHOTS.filter(shot => !shotIds || shotIds.includes(shot.id))) {

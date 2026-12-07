@@ -150,17 +150,24 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     if (hoveredAgent) { hoveredAgent = null; if (ui.showVitals) labels?.(districts.reserved, true); }
   }, { signal: hoverAbort.signal });
 
+  let hiddenCaptureActor: string | undefined;
   if (new URLSearchParams(location.search).get("capture") === "landing") {
     window.addEventListener("noopolis:capture-traffic", (event) => {
       if (!(event instanceof CustomEvent) || !camera) return;
       const view = camera;
       const items = traffic.flatMap((item) => {
         if (item.underground || item.parked) return [];
-        const { x, y } = view.project(item.at);
+        const { x, y, depth } = view.project(item.at);
         if (x < 0 || y < 0 || x >= view.w || y >= view.h) return [];
-        return [{ id: item.id, mode: item.mode, x, y }];
+        return [{ id: item.id, mode: item.mode, x, y, depth, at: item.at, stopped: typeof item.stop === "string",
+          ...(typeof item.service === "string" && { service: item.service }) }];
       });
       (event.detail as { items: typeof items }).items = items;
+    }, { signal: hoverAbort.signal });
+    window.addEventListener("noopolis:capture-hide-actor", (event) => {
+      if (!(event instanceof CustomEvent)) return;
+      hiddenCaptureActor = typeof event.detail === "string" ? event.detail : undefined;
+      paint();
     }, { signal: hoverAbort.signal });
   }
 
@@ -209,7 +216,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       if (pane.dataset[key] !== String(count)) pane.dataset[key] = String(count);
     canInspect = parked + driving + waiting + counts.liveBuses + counts.liveTrams + counts.liveTrains + counts.liveFerries > 0;
     const names = districts.prepare(camera, cut, !!detail || (cut?.amount ?? 0) > .72, roads.editing);
-    const figures = ui.showWalkways ? pedestrianFlow(surfaceTraffic) : surfaceTraffic;
+    const visible = hiddenCaptureActor ? surfaceTraffic.filter(item => item.id !== hiddenCaptureActor) : surfaceTraffic;
+    const figures = ui.showWalkways ? pedestrianFlow(visible) : visible;
     // The train sheds' glass goes over the trains and platforms under it: drawn with the traffic, after the solid bodies.
     // While a building stands open its floors draw after the traffic, so the glass, which keeps its depth, steps aside.
     const sheds = city.sheds && !(cut?.amount ?? 0) ? city.sheds : undefined;

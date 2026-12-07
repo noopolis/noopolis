@@ -25,6 +25,7 @@ import {
   type LandingShot,
 } from "./landing-shots.ts";
 import { buildContactSheet, buildMotionStrip, type ContactQuintet } from "./landing-contact-sheet.ts";
+import { screenshot, TrafficCapture } from "./landing-traffic-capture.ts";
 import { encodeFlyover } from "./landing-video.ts";
 import { serveDist } from "./static-site-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
@@ -105,7 +106,7 @@ function societyForCity(city: LandingCityId, shot: LandingShot): Society {
   return project;
 }
 
-async function applyCameraPose(page: Page, pose: CameraSample): Promise<void> {
+async function applyCameraPose(page: Page, pose: CameraSample, captureFov?: number): Promise<void> {
   await page.evaluate((p) => {
     window.dispatchEvent(new CustomEvent("noopolis:camera-pose", {
       detail: {
@@ -113,10 +114,11 @@ async function applyCameraPose(page: Page, pose: CameraSample): Promise<void> {
         yaw: p.yaw,
         tilt: p.tilt,
         zoom: p.zoom,
+        captureFov: p.captureFov,
         orbitPan: { x: 0, y: 0 },
       },
     }));
-  }, pose);
+  }, { ...pose, captureFov });
 }
 
 async function waitTilesSettled(page: Page): Promise<void> {
@@ -127,7 +129,7 @@ async function prewarmFlightPath(page: Page, shot: LandingShot): Promise<void> {
   const steps = shot.lockedCamera ? 0 : 8;
   const sample = cameraPath(shot.keyframes);
   for (let i = steps; i >= 0; i--) {
-    await applyCameraPose(page, sample(steps ? i / steps : 0));
+    await applyCameraPose(page, sample(steps ? i / steps : 0), shot.captureFov);
     await waitTilesSettled(page);
   }
 }
@@ -279,7 +281,7 @@ async function captureShot(
       : Array.from({ length: totalFrames }, (_, index) => index);
     const sample = cameraPath(shot.keyframes);
     let sampledTick = 0;
-    const traffic = [];
+    const traffic = shot.lockedCamera ? new TrafficCapture() : undefined;
     for (const i of frameIndices) {
       if (!opts.scout && i % (shot.fps * 2) === 0) console.log(shot.id, i, "/", totalFrames);
       const t = i / (totalFrames - 1);
@@ -288,19 +290,12 @@ async function captureShot(
         await captureSimulationStep(page);
         sampledTick++;
       }
-      if (!shot.lockedCamera || i === 0) await applyCameraPose(page, sample(t));
+      if (!shot.lockedCamera || i === 0) await applyCameraPose(page, sample(t), shot.captureFov);
       await paintCaptureFrame(page, tick - sampledTick + 1, startLightMin + t * shot.lightingSweepMinutes);
       const framePath = path.join(framesDir, `frame-${String(i).padStart(4, "0")}.png`);
-      const { data } = await cdp.send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true });
+      const { data } = await screenshot(cdp);
       await writeFile(framePath, Buffer.from(data, "base64"));
-      if (shot.lockedCamera) {
-        const items = await page.evaluate(() => {
-          const detail = { items: [] as { id: string; mode: string; x: number; y: number }[] };
-          window.dispatchEvent(new CustomEvent("noopolis:capture-traffic", { detail }));
-          return detail.items;
-        });
-        traffic.push({ frame: i, items });
-      }
+      await traffic?.sample(page, cdp, i, totalFrames - 1, data, !!shot.expectTrainStation);
       if (!opts.scout && shot.id === MOTION_STRIP_SHOT && i < MOTION_STRIP_FRAMES) {
         const stripPath = path.join(motionStripDir, `frame-${String(i).padStart(2, "0")}.png`);
         await copyFile(framePath, stripPath);
@@ -308,7 +303,7 @@ async function captureShot(
       }
     }
     const endStats = await readPageStats(page);
-    if (traffic.length) await writeFile(path.join(opts.scratchDir, `${shot.id}-traffic.json`), JSON.stringify(traffic));
+    await traffic?.write(path.join(opts.scratchDir, `${shot.id}-traffic.json`));
 
     if (opts.scout) {
       console.log("[scout]", shot.id, { stepMs, start: startStats, end: endStats });
@@ -389,4 +384,6 @@ async function main(): Promise<void> {
   }
 }
 
-await main();
+if (import.meta.main) await main();
+
+export { applyCameraPose, openShotPage, paintCaptureFrame, captureSimulationStep };
