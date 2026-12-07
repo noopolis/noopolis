@@ -4,6 +4,7 @@
 // roof line's height over that spot, and a packed code). Plain strings and numbers: no three.js import.
 
 import { lamplight } from "../layout/scene-light.ts";
+import { facadeDetailChunk } from "./facade-detail-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
@@ -82,7 +83,8 @@ void main(){
 
 // Storeys are 1.3 units, the ground floor taller. Each style sets a window's half width and its bottom and top in
 // the storey; a window shows only where it fits under the roof line with room for the cornice.
-export const facadeFragmentShader = `precision highp float;
+function buildFacadeFragmentShader(detailed: boolean): string {
+  return `precision highp float;
 in vec3 wall;
 in vec3 albedo;
 in vec3 point;
@@ -104,6 +106,7 @@ float rand(float a,float b,float c){
   h^=h>>16u;h*=2246822519u;h^=h>>13u;h*=3266489917u;h^=h>>16u;
   return float(h&65535u)/65535.;
 }
+${detailed ? facadeDetailChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
 float span(float x,float lo,float hi,float w){return clamp((min(hi,x+.5*w)-max(lo,x-.5*w))/w,0.,1.);}
 void main(){
@@ -114,9 +117,20 @@ void main(){
   float lenN=length(rawN);
   vec3 N=lenN>1e-6?rawN/lenN:vec3(0.,1.,0.);
   float shadowVis=1.;
-  vec3 color=sunShade(albedo,N,false,shadowVis);
+  float wx=fwidth(along)*bay+1e-4,wy=fwidth(up)+1e-4;
+  ${detailed ? `float obs=1.-smoothstep(.16,.48,max(wx,wy));
+  mat3 wFrame=obs>.001?wallFrame(N,point,along):mat3(1.);
+  vec3 surfN=N;float surfRough=.84,surfCav=1.;
+  vec3 wallAlbedo=sampleWallSurface(albedo,N,wFrame,style,seed,along,bay,up,obs,surfN,surfRough,surfCav);
+  vec3 color=sunShade(wallAlbedo,surfN,false,shadowVis);
+  if(obs>.001&&sunShadowParams.x>=-0.5&&shadowVis>.05&&style<6.5){
+    vec3 H=normalize(viewFront+sunDir);
+    float spec=pow(max(dot(surfN,H),0.),mix(6.,24.,clamp(1.-surfRough,0.,1.)));
+    color+=sunColor*spec*(.04+.09*(1.-surfRough))*shadowVis*(1.-nightGlow)*obs;
+  }` : `vec3 wallAlbedo=albedo;
+  vec3 color=sunShade(albedo,N,false,shadowVis);`}
   if(style<.5){
-    vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),albedo*1.45,nightGlow):color+albedo*lampLight(lightAt(point))*nightGlow;
+    vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),wallAlbedo*1.45,nightGlow):color+wallAlbedo*lampLight(lightAt(point))*nightGlow;
     fragColor=vec4(skyTint(outColor),opacity);return;
   }
   bool classical=facadeMode>.5;
@@ -169,7 +183,6 @@ void main(){
   float slope=dot(gu,gu)>1e-12?clamp(dot(gr,gu)/dot(gu,gu),-8.,8.):0.;
   float roofHere=roof+(col+.5-along)*slope-abs(slope)*hw/bay;
   bool shows=hi>lo+.15&&y0+hi+(classical?.16:(house?.22:.12))<=roofHere&&(classical||style<5.5||curtain||rand(seed,col,k)<.55)&&(style!=5.||roof>.55);
-  float wx=fwidth(along)*bay+1e-4,wy=fwidth(up)+1e-4;
   float share=.35+.2*rand(seed,1.,1.)+.3*(rand(seed,k,7.)-.5);
   if(style>1.5&&style<2.5&&k<.5)share=.85;
   if(classical)share=taberna?.72:(k>=1.?.32:.15);
@@ -182,7 +195,7 @@ void main(){
   if(curtain&&!classical)day=vec3(.14,.19,.26)+.09*clamp((y-lo)/max(hi-lo,.01),0.,1.);
   vec3 glow=lit?warm:vec3(0.);
   if(style>3.5&&style<4.5)glow*=.55;
-  // Accent windows keep Amsterdam's exact reds and tint them by the city's accent.
+  // Accent windows keep their signature glow and tint it by the map's accent.
   vec3 tint=lightAccent/vec3(1.,.07,.16);
   if(redLit){day=mix(day,vec3(.55,.05,.1)*tint,.5);glow=vec3(1.,.08,.2)*tint;}
   float sunFace=max(dot(N,sunDir),0.);
@@ -216,8 +229,8 @@ void main(){
   // Foreshortened walls keep their windows longer: the box filter averages a storey's height, not its width.
   float fine=(1.-smoothstep(.25,.6,wx))*(1.-smoothstep(.4,.9,wy)),cell=(1.-smoothstep(.4,.8,wx))*(1.-smoothstep(.9,1.4,wy));
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
-  // The street lamps and red windows below light the wall's foot.
-  vec3 base=color+albedo*lampLight(lightAt(point))*nightGlow;
+  // The street lamps and accent windows below light the wall's foot.
+  vec3 base=color+wallAlbedo*lampLight(lightAt(point))*nightGlow;
   if(classical){
     // Subtle Roman brick-course / travertine stringcourse (marcapiano) between ground tabernae and upper floors.
     float course=span(up,ground-.06,ground+.06,wy);
@@ -225,6 +238,15 @@ void main(){
     base=mix(base,trim,max(course*0.75,upperCourse)*fine);
   }
   if(redLit)base+=vec3(.7,.04,.12)*tint*nightGlow*.45*(1.-smoothstep(0.,ground,y));
+  ${detailed ? `if(obs>.001){
+    float contact=1.;
+    if(shows&&house&&!door&&y<lo-.07&&y>lo-.22&&abs(x)<hw+.05)contact*=mix(.78,1.,smoothstep(lo-.07,lo-.22,y));
+    if(house&&roof-up>.14&&roof-up<.44)contact*=mix(.74,1.,smoothstep(.14,.44,roof-up));
+    base*=mix(1.,contact,obs);
+  }
+  if(obs>.01&&shows&&!door&&pane>.01){
+    glass=interiorWindow(base,dayGlass,warm,N,wFrame,seed,col,k,bay,h,style,x,y,lo,hi,hw,f,lit,redLit,tint,shadowVis,obs);
+  }` : ""}
   vec3 detail=base;
   if(house)detail=mix(detail,trim,span(up,roof-.14,roof+1.,wy)*fine);
   detail=mix(detail,trim,max(sill,outer)*fine);
@@ -234,3 +256,7 @@ void main(){
   vec3 far=mix(base,mean,clamp(cover,0.,.6));
   fragColor=vec4(skyTint(mix(far,detail,cell)),opacity);
 }`;
+}
+
+export const facadeFragmentShader = buildFacadeFragmentShader(false);
+export const facadeDetailedFragmentShader = buildFacadeFragmentShader(true);

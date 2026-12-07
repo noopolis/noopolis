@@ -1,0 +1,212 @@
+// GLSL3 shaders for the detailed look's post-process pipeline: half-res orthographic SSAO, depth-aware
+// bilateral blur, Karis-weighted bloom pyramid, and ACES filmic tone curve with subtle vignette and FXAA.
+// Plain strings: no three.js import.
+
+export const POST_VERTEX_SHADER = `precision highp float;
+in vec3 position;
+in vec2 uv;
+out vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}`;
+
+export const AO_FRAGMENT_SHADER = `precision highp float;
+uniform highp sampler2D tDepth;
+uniform vec2 uViewSpan;
+uniform vec2 uRes;
+uniform float uReach;
+uniform float uRadWorld;
+in vec2 vUv;
+out vec4 fragColor;
+vec3 vpos(vec2 uv, float d) {
+  return vec3((uv.x - 0.5) * uViewSpan.x, (uv.y - 0.5) * uViewSpan.y, -(d * 2.0 - 1.0) * uReach);
+}
+float h21(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+void main() {
+  float d = texture(tDepth, vUv).r;
+  if (d >= 0.99999) { fragColor = vec4(1.0, 1.0, 0.0, 1.0); return; }
+  vec3 P = vpos(vUv, d);
+  vec2 tx = 1.0 / vec2(textureSize(tDepth, 0));
+  vec3 px1 = vpos(vUv + vec2(tx.x, 0.0), texture(tDepth, vUv + vec2(tx.x, 0.0)).r) - P;
+  vec3 px0 = P - vpos(vUv - vec2(tx.x, 0.0), texture(tDepth, vUv - vec2(tx.x, 0.0)).r);
+  vec3 py1 = vpos(vUv + vec2(0.0, tx.y), texture(tDepth, vUv + vec2(0.0, tx.y)).r) - P;
+  vec3 py0 = P - vpos(vUv - vec2(0.0, tx.y), texture(tDepth, vUv - vec2(0.0, tx.y)).r);
+  vec3 N = normalize(cross(abs(px1.z) < abs(px0.z) ? px1 : px0, abs(py1.z) < abs(py0.z) ? py1 : py0));
+  float R = uRadWorld;
+  float rpx = clamp(R * (uRes.x / max(uViewSpan.x, 0.001)), 2.5, uRes.y * 0.08);
+  float a0 = h21(gl_FragCoord.xy) * 6.2831853;
+  float occ = 0.0;
+  for (int i = 0; i < 8; i++) {
+    float a = a0 + float(i) * 2.3999632;
+    float rr = sqrt((float(i) + 0.5) / 8.0) * rpx + 1.0;
+    vec2 q = clamp(vUv + vec2(cos(a), sin(a)) * rr / uRes, vec2(0.001), vec2(0.999));
+    float dq = texture(tDepth, q).r;
+    if (dq >= 0.99999) continue;
+    vec3 v = vpos(q, dq) - P;
+    float vv = dot(v, v);
+    float nd = dot(v, N) / sqrt(vv + 1e-4);
+    occ += max(nd - 0.14, 0.0) * max(1.0 - vv / (R * R * 1.8), 0.0);
+  }
+  float ao = 1.0 - clamp(occ / 8.0 * 2.1, 0.0, 0.72);
+  fragColor = vec4(ao, d, 0.0, 1.0);
+}`;
+
+export const AO_BLUR_FRAGMENT_SHADER = `precision highp float;
+uniform sampler2D tSrc;
+uniform vec2 uDir;
+uniform float uDepthTol;
+in vec2 vUv;
+out vec4 fragColor;
+void main() {
+  vec2 c = texture(tSrc, vUv).rg;
+  float sum = c.r, w = 1.0;
+  for (int i = -2; i <= 2; i++) {
+    if (i == 0) continue;
+    vec2 s = texture(tSrc, vUv + uDir * float(i)).rg;
+    float k = exp(-float(i * i) * 0.25) * max(0.0, 1.0 - abs(s.g - c.g) / max(uDepthTol, 1e-5));
+    sum += s.r * k;
+    w += k;
+  }
+  fragColor = vec4(sum / w, c.g, 0.0, 1.0);
+}`;
+
+export const BRIGHT_FRAGMENT_SHADER = `precision highp float;
+uniform sampler2D tSrc;
+uniform vec2 uTx;
+uniform float uLo;
+uniform float uHi;
+in vec2 vUv;
+out vec4 fragColor;
+vec3 sampleBright(vec2 o) {
+  vec4 raw = texture(tSrc, vUv + o * uTx);
+  vec3 c = min(max(raw.rgb, vec3(0.0)), vec3(6.0)) * raw.a;
+  float l = max(c.r, max(c.g, c.b));
+  return c * smoothstep(uLo, uHi, l);
+}
+void main() {
+  vec3 a = sampleBright(vec2(-1.0, -1.0));
+  vec3 b = sampleBright(vec2(1.0, -1.0));
+  vec3 c = sampleBright(vec2(-1.0, 1.0));
+  vec3 d = sampleBright(vec2(1.0, 1.0));
+  float wa = 1.0 / (1.0 + max(a.r, max(a.g, a.b)));
+  float wb = 1.0 / (1.0 + max(b.r, max(b.g, b.b)));
+  float wc = 1.0 / (1.0 + max(c.r, max(c.g, c.b)));
+  float wd = 1.0 / (1.0 + max(d.r, max(d.g, d.b)));
+  fragColor = vec4((a * wa + b * wb + c * wc + d * wd) / (wa + wb + wc + wd), 1.0);
+}`;
+
+export const DOWN_FRAGMENT_SHADER = `precision highp float;
+uniform sampler2D tSrc;
+uniform vec2 uTx;
+in vec2 vUv;
+out vec4 fragColor;
+void main() {
+  vec3 c = texture(tSrc, vUv).rgb * 4.0
+    + texture(tSrc, vUv + vec2(-1.0, -1.0) * uTx).rgb
+    + texture(tSrc, vUv + vec2(1.0, -1.0) * uTx).rgb
+    + texture(tSrc, vUv + vec2(-1.0, 1.0) * uTx).rgb
+    + texture(tSrc, vUv + vec2(1.0, 1.0) * uTx).rgb;
+  fragColor = vec4(c * 0.125, 1.0);
+}`;
+
+export const UP_FRAGMENT_SHADER = `precision highp float;
+uniform sampler2D tSrc;
+uniform vec2 uTx;
+uniform float uK;
+in vec2 vUv;
+out vec4 fragColor;
+void main() {
+  vec3 c = vec3(0.0);
+  for (int x = -1; x <= 1; x++) {
+    for (int y = -1; y <= 1; y++) {
+      float w = (2.0 - abs(float(x))) * (2.0 - abs(float(y)));
+      c += texture(tSrc, vUv + vec2(float(x), float(y)) * uTx).rgb * w;
+    }
+  }
+  fragColor = vec4(c * (uK / 16.0), 1.0);
+}`;
+
+export const TONE_FRAGMENT_SHADER = `precision highp float;
+uniform sampler2D tScene;
+uniform sampler2D tAO;
+uniform sampler2D tBloom;
+uniform vec2 uSrcTx;
+uniform float uAO;
+uniform float uBloom;
+uniform float uExposure;
+uniform float uVig;
+in vec2 vUv;
+out vec4 fragColor;
+
+const mat3 ACES_IN = mat3(
+  0.59719, 0.07600, 0.02840,
+  0.35458, 0.90834, 0.13383,
+  0.04823, 0.01566, 0.83777
+);
+const mat3 ACES_OUT = mat3(
+  1.60475, -0.10208, -0.00327,
+  -0.53108, 1.10813, -0.07276,
+  -0.07367, -0.00605, 1.07602
+);
+vec3 acesFit(vec3 v) {
+  vec3 a = v * (v + 0.0245786) - 0.000090537;
+  vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
+  return a / b;
+}
+vec3 toLinear(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
+vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+
+vec3 sampleFXAA(vec2 uv, out float alpha) {
+  vec4 m = texture(tScene, uv);
+  alpha = m.a;
+  if (alpha < 0.01) return m.rgb;
+  vec3 nw = texture(tScene, uv + vec2(-1.0, -1.0) * uSrcTx * 0.75).rgb;
+  vec3 ne = texture(tScene, uv + vec2(1.0, -1.0) * uSrcTx * 0.75).rgb;
+  vec3 sw = texture(tScene, uv + vec2(-1.0, 1.0) * uSrcTx * 0.75).rgb;
+  vec3 se = texture(tScene, uv + vec2(1.0, 1.0) * uSrcTx * 0.75).rgb;
+  const vec3 lumW = vec3(0.299, 0.587, 0.114);
+  float lM = dot(m.rgb, lumW);
+  float lNW = dot(nw, lumW), lNE = dot(ne, lumW), lSW = dot(sw, lumW), lSE = dot(se, lumW);
+  float mn = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
+  float mx = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+  if (mx - mn < max(0.05, mx * 0.14)) return m.rgb;
+  vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+  float rcp = 1.0 / (min(abs(dir.x), abs(dir.y)) + max((lNW + lNE + lSW + lSE) * 0.03, 1.0 / 128.0));
+  dir = clamp(dir * rcp, -4.0, 4.0) * uSrcTx;
+  vec3 a = 0.5 * (texture(tScene, uv + dir * (-1.0 / 6.0)).rgb + texture(tScene, uv + dir * (1.0 / 6.0)).rgb);
+  vec3 b = a * 0.5 + 0.25 * (texture(tScene, uv - dir * 0.5).rgb + texture(tScene, uv + dir * 0.5).rgb);
+  float lb = dot(b, lumW);
+  return (lb < mn || lb > mx) ? a : b;
+}
+
+void main() {
+  float alpha = 0.0;
+  vec3 raw = sampleFXAA(vUv, alpha);
+  vec3 bloom = texture(tBloom, vUv).rgb * uBloom;
+  if (alpha < 0.005) {
+    float glow = max(bloom.r, max(bloom.g, bloom.b));
+    if (glow < 0.002) { fragColor = vec4(0.0); return; }
+    vec3 bTone = toSRGB(clamp(ACES_OUT * acesFit(ACES_IN * (toLinear(bloom) * uExposure / 0.6)), 0.0, 1.0));
+    fragColor = vec4(bTone, clamp(glow * 1.4, 0.0, 1.0));
+    return;
+  }
+  vec3 lin = toLinear(raw);
+  if (uAO > 0.01) {
+    float ao = texture(tAO, vUv).r;
+    float lum = dot(raw, vec3(0.299, 0.587, 0.114));
+    lin *= mix(1.0, ao, uAO * (1.0 - smoothstep(0.85, 1.8, lum) * 0.85));
+  }
+  lin += toLinear(bloom);
+  vec3 mapped = clamp(ACES_OUT * acesFit(ACES_IN * (lin * uExposure / 0.6)), 0.0, 1.0);
+  vec2 q = vUv - 0.5;
+  mapped *= 1.0 - uVig * smoothstep(0.32, 0.90, length(q * vec2(1.0, 0.82)));
+  vec3 srgb = toSRGB(mapped);
+  float l = dot(srgb, vec3(0.299, 0.587, 0.114));
+  srgb = clamp(mix(vec3(l), srgb, 1.05), 0.0, 1.0);
+  fragColor = vec4(srgb, alpha);
+}`;

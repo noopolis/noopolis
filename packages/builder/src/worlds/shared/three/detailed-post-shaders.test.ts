@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { facadeDetailedFragmentShader, facadeFragmentShader } from "./facade-shader.ts";
+import { groundDetailedFragmentShader, groundFragmentShader } from "./ground-shader.ts";
+import { AO_BLUR_FRAGMENT_SHADER, AO_FRAGMENT_SHADER, BRIGHT_FRAGMENT_SHADER, TONE_FRAGMENT_SHADER } from "./detailed-post-shaders.ts";
+
+test("current facade and ground shaders remain free of detailed texture samplers", () => {
+  assert.equal(facadeFragmentShader.includes("detailAlb"), false);
+  assert.equal(facadeFragmentShader.includes("interiorWindow"), false);
+  assert.equal(groundFragmentShader.includes("detailAlb"), false);
+  assert.equal(groundFragmentShader.includes("sampleGroundSurface"), false);
+});
+
+test("detailed shaders include observer-gated surface relief, interior rooms, SSAO, bloom and ACES curve", () => {
+  assert.ok(facadeDetailedFragmentShader.includes("sampler2DArray detailAlb"));
+  assert.ok(facadeDetailedFragmentShader.includes("interiorWindow("));
+  assert.ok(facadeDetailedFragmentShader.includes("sampleWallSurface("));
+  assert.ok(groundDetailedFragmentShader.includes("sampler2DArray detailNrm"));
+  assert.ok(groundDetailedFragmentShader.includes("sampleGroundSurface("));
+  assert.ok(AO_FRAGMENT_SHADER.includes("tDepth"));
+  assert.ok(AO_BLUR_FRAGMENT_SHADER.includes("uDepthTol"));
+  assert.ok(BRIGHT_FRAGMENT_SHADER.includes("smoothstep"));
+  assert.ok(TONE_FRAGMENT_SHADER.includes("ACES_IN") && TONE_FRAGMENT_SHADER.includes("acesFit"));
+});

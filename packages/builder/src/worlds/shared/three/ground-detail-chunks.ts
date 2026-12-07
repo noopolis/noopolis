@@ -1,0 +1,65 @@
+// GLSL3 helper chunk for the detailed look's ground surfaces: observer-gated cobble, paver, cut-stone,
+// asphalt and organic grass surface depth (tangent-space normal perturbation, cavity occlusion, tonal variation
+// and subtle sun/lamp grazing sheen). Plain strings: no three.js import.
+
+export const groundDetailChunk = `
+uniform highp sampler2DArray detailAlb;
+uniform highp sampler2DArray detailNrm;
+uniform vec3 viewFront;
+
+// Enriches ground albedo and returns a perturbed world-space normal and surface roughness near the camera.
+vec3 sampleGroundSurface(
+  vec3 baseColor, float code, vec2 u, vec2 grain, float obs,
+  out vec3 outN, out float outRough
+) {
+  outN = vec3(0.0, 1.0, 0.0);
+  outRough = 0.85;
+  if (obs <= 0.001 || (code > 0.5 && code < 1.5) || code > 15.5) return baseColor;
+  float layer = -1.0;
+  float tile = 1.6;
+  float bump = 0.45;
+  float albWeight = 0.45;
+  if (code > 5.5 && code < 6.5) {
+    layer = 0.0; tile = 1.25; bump = 0.62; albWeight = 0.52;
+  } else if ((code > 6.5 && code < 7.5) || (code > 9.5 && code < 10.5) || (code > 13.5 && code < 14.5)) {
+    layer = 4.0; tile = 1.35; bump = 0.48; albWeight = 0.44;
+  } else if (code > 10.5 && code < 12.5) {
+    layer = 1.0; tile = 1.65; bump = 0.44; albWeight = 0.40;
+  } else if (code > 7.5 && code < 9.5) {
+    layer = 3.0; tile = 2.40; bump = 0.24; albWeight = 0.26;
+  } else if (code > 1.5 && code < 4.5) {
+    layer = 5.0; tile = 2.20; bump = 0.40; albWeight = 0.42;
+  } else if (code > 4.5 && code < 5.5) {
+    layer = 3.0; tile = 1.40; bump = 0.36; albWeight = 0.34;
+  }
+  if (layer < -0.5) return baseColor;
+  vec2 uv = u / tile;
+  vec3 modAlb = texture(detailAlb, vec3(uv, layer)).rgb * 2.0;
+  vec4 nrm = texture(detailNrm, vec3(uv, layer));
+  vec2 nxy = (nrm.xy * 2.0 - 1.0) * bump * obs;
+  // Rotate local laying-frame normal back to world XZ.
+  vec2 wxz = vec2(nxy.x * grain.x - nxy.y * grain.y, nxy.x * grain.y + nxy.y * grain.x);
+  outN = normalize(vec3(wxz.x, 1.0, wxz.y));
+  outRough = nrm.z;
+  float cavity = mix(1.0, nrm.w, 0.50 * obs);
+  return baseColor * mix(vec3(1.0), modAlb, albWeight * obs) * cavity;
+}
+
+vec3 groundSheen(vec3 N, float rough, float shadowVis, vec2 lamp, float obs) {
+  if (obs <= 0.001) return vec3(0.0);
+  vec3 spec = vec3(0.0);
+  float gloss = clamp(1.0 - rough, 0.0, 1.0);
+  if (sunShadowParams.x >= -0.5 && sunDir.y > 0.02 && shadowVis > 0.05) {
+    vec3 H = normalize(viewFront + sunDir);
+    float ndh = max(dot(N, H), 0.0);
+    float p = mix(6.0, 26.0, gloss);
+    spec += sunColor * pow(ndh, p) * (0.06 + 0.16 * gloss) * shadowVis * (1.0 - nightGlow);
+  }
+  if (nightGlow > 0.02 && (lamp.x + lamp.y) > 0.02) {
+    vec3 H = normalize(viewFront + vec3(0.0, 1.0, 0.0));
+    float ndh = max(dot(N, H), 0.0);
+    spec += lampLight(lamp) * pow(ndh, 10.0) * (0.08 + 0.18 * gloss) * nightGlow;
+  }
+  return spec * obs;
+}
+`;
