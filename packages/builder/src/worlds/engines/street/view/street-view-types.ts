@@ -11,6 +11,7 @@ export interface StreetUi extends WorldUi, CameraPose {
   cityTarget?: string | null;
   cityFloorPlace?: string | null;
   cityFloor?: number;
+  captureFov?: number | undefined;
   cityAnchor?: number[] | null;
   cityPlan?: boolean;
   cityTab?: string | undefined;

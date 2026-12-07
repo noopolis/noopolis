@@ -2,7 +2,7 @@
 // lands at (ox + right·p · scale, oy + down·p · scale) in canvas pixels, and front·p is its nearness.
 // Picking, labels and the GPU all read the same axes, so they land on the same pixel.
 import { Camera, Matrix4, Vector3 } from "three";
-import type { AxisView, Vec3 } from "../layout/scene-camera.ts";
+import { dot, type AxisView, type Vec3 } from "../layout/scene-camera.ts";
 
 export type { AxisView, Vec3 };
 
@@ -16,6 +16,19 @@ export function axisMatrix(view: AxisView, reach: number, target = new Matrix4()
     d[0] * ay, d[1] * ay, d[2] * ay, 1 - (2 * oy) / h,
     f[0] * az, f[1] * az, f[2] * az, 0,
     0, 0, 0, 1,
+  );
+}
+
+function eyeMatrix(view: AxisView, target: Matrix4): Matrix4 {
+  const { eye, focal, near, far } = view.perspective!;
+  const { right: r, down: d, front: f, w, h } = view;
+  const x = 2 * focal / w, y = -2 * focal / h;
+  const z = (far + near) / (far - near), offset = dot(eye, f);
+  return target.set(
+    r[0] * x, r[1] * x, r[2] * x, -dot(eye, r) * x,
+    d[0] * y, d[1] * y, d[2] * y, -dot(eye, d) * y,
+    -f[0] * z, -f[1] * z, -f[2] * z, offset * z - 2 * far * near / (far - near),
+    -f[0], -f[1], -f[2], offset,
   );
 }
 
@@ -63,13 +76,15 @@ export class AxisCamera extends Camera {
 
   set(view: AxisView, reach: number): void {
     this.size = { width: view.w, height: view.h };
-    axisMatrix(view, reach, this.projectionMatrix);
+    if (view.perspective) eyeMatrix(view, this.projectionMatrix);
+    else axisMatrix(view, reach, this.projectionMatrix);
     this.projectionMatrixInverse.copy(this.projectionMatrix).invert();
   }
 
   setHorizon(view: AxisView, reach: number): void {
     this.size = { width: view.w, height: view.h };
-    horizonMatrix(view, reach, this.projectionMatrix);
+    if (view.perspective) eyeMatrix({ ...view, perspective: { ...view.perspective, far: reach } }, this.projectionMatrix);
+    else horizonMatrix(view, reach, this.projectionMatrix);
     this.projectionMatrixInverse.copy(this.projectionMatrix).invert();
   }
 

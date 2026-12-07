@@ -187,6 +187,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): { zoom(delta: num
       yaw?: number;
       tilt?: number;
       zoom?: number;
+      captureFov?: number;
       orbitPan?: { x?: number; y?: number };
     };
     d.getTour()?.stop();
@@ -203,6 +204,13 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): { zoom(delta: num
       ui.orbitPan = { x: pose.orbitPan.x, y: pose.orbitPan.y };
     } else if (pose.cityAnchor !== undefined) {
       ui.orbitPan = { ...still };
+    }
+    if (typeof pose.captureFov === "number" && pose.captureFov >= 25 && pose.captureFov <= 85 &&
+      new URLSearchParams(location.search).get("capture") === "landing") {
+      ui.captureFov = pose.captureFov;
+      if (typeof pose.tilt === "number" && Number.isFinite(pose.tilt)) ui.tilt = Math.max(-0.3, Math.min(0.5, pose.tilt));
+    } else {
+      delete ui.captureFov;
     }
     d.draw();
   }, { signal });

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { Vector3 } from "three";
+import { eyeCamera, screenToPlane } from "../layout/scene-camera.ts";
 import { AxisCamera, towardViewer, type AxisView, type Vec3 } from "./axis-camera.ts";
 
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -44,4 +45,21 @@ test("a drawing shifted toward the viewer lands on the same pixel and wins the d
       assert.ok(gained > 50, JSON.stringify({ p, gained }));
     }
   }
+});
+
+
+test("the eye camera matches WebGL and places nearer bodies larger on screen", () => {
+  const view = eyeCamera([15, 2, 20], 0, 0, 55, 1024, 700), camera = new AxisCamera();
+  camera.set(view, 1000);
+  const close: Vec3 = [16, 0, 16], far: Vec3 = [16, 0, 12];
+  for (const point of [close, far]) {
+    const expected = view.project(point), actual = camera.toScreen(...point);
+    assert.ok(Math.abs(actual.x - expected.x) < 1e-6);
+    assert.ok(Math.abs(actual.y - expected.y) < 1e-6);
+    const ground = screenToPlane(view, actual.x, actual.y);
+    assert.ok(Math.hypot(ground[0] - point[0], ground[2] - point[2]) < 1e-6);
+  }
+  assert.ok(view.project(close).x > view.project(far).x);
+  assert.ok(camera.depth(...close) < camera.depth(...far));
+  assert.equal(view.project([15, 2, 21]).depth, -Infinity);
 });

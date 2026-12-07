@@ -1,7 +1,7 @@
 import { cityHome, dressedArchitecture, openingDaylight, sceneLayout } from "@noopolis/model";
 import type { MountSteps, WorldMount, WorldPoint, WorldView } from "../../../contract/world-engine.ts";
 import { word } from "../../../contract/dressing.ts";
-import { cameraKey, sceneCamera as cityCamera, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
+import { cameraKey, eyeCamera, sceneCamera as cityCamera, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { Bounds4 } from "../../../shared/layout/indoor-walk.ts";
 import { cameraFlight, framingPose } from "../../../shared/view/camera-flight.ts";
 import { placeBounds } from "../../../shared/layout/city-floors.ts";
@@ -175,6 +175,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   }
   function makeCamera(state: StreetUi, bounds: Bounds4, height: number, anchor: Point | null | undefined = state.cityAnchor): SceneCamera {
     const w = space.clientWidth, h = space.clientHeight;
+    if (state.captureFov && anchor) return eyeCamera(anchor, state.yaw, state.tilt, state.captureFov, w, h);
     if (!target) return cityCamera(bounds, height, state, w, h, state.cityPlan, anchor);
     return floorCamera(target, state === ui ? floors.cameraFloor(target, floorIndex()) : floorIndex(), bounds, height, state, w, h, anchor);
   }

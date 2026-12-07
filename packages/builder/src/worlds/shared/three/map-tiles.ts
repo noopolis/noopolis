@@ -6,7 +6,7 @@
 // first within a time slice, and keeps the built ones in a least-recently-drawn set under a vertex budget. Each
 // tile's vertex arrays go to the renderer once; the tiles it drops are handed back so the renderer frees their GPU
 // buffers at once. No DOM and no three.js.
-import type { AxisView } from "../layout/scene-camera.ts";
+import { dot, type AxisView } from "../layout/scene-camera.ts";
 
 export type TileBox = readonly [left: number, right: number, near: number, far: number];
 // The vertices a building takes in a tile: flats from, flats to, facades from, facades to.
@@ -132,6 +132,23 @@ export interface TileOptions {
   // Frames a tile may go undrawn before it is dropped even under the budget.
   idle?: number;
   now?: () => number;
+}
+
+function eyeTileDistance(view: AxisView, box: TileBox, floor: number, ceiling: number): number | undefined {
+  const { eye, focal, near, far } = view.perspective!;
+  const { right, down, front } = view;
+  const rx = view.w / (2 * focal), ry = view.h / (2 * focal);
+  const outside = [true, true, true, true, true, true];
+  let nearest = Infinity;
+  for (const x of [box[0], box[1]]) for (const z of [box[2], box[3]]) for (const y of [floor, ceiling]) {
+    const point = [x - (eye[0] ?? 0), y - (eye[1] ?? 0), z - (eye[2] ?? 0)];
+    const depth = -dot(point, front), px = dot(point, right), py = dot(point, down);
+    nearest = Math.min(nearest, Math.max(near, depth));
+    outside[0] &&= depth < near; outside[1] &&= depth > far;
+    outside[2] &&= px < -rx * depth; outside[3] &&= px > rx * depth;
+    outside[4] &&= py < -ry * depth; outside[5] &&= py > ry * depth;
+  }
+  return outside.some(Boolean) ? undefined : nearest;
 }
 
 interface Resident { tile: MapTile; used: number }
@@ -309,6 +326,11 @@ export class MapTiles {
       for (let column = 0; column < columns; column++) {
         const key = level * LEVEL + row * columns + column, box = this.boxOf(key);
         if (!box) continue;
+        if (view.perspective) {
+          const distance = eyeTileDistance(view, box, floor, ceiling);
+          if (distance !== undefined) found.push([key, distance]);
+          continue;
+        }
         let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
         for (const x of [box[0], box[1]]) for (const z of [box[2], box[3]]) for (const y of [floor, ceiling]) {
           const sx = ox + (x * right[0] + y * right[1] + z * right[2]) * scale, sy = oy + (x * down[0] + y * down[1] + z * down[2]) * scale;
