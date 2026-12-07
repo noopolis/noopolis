@@ -27,8 +27,8 @@ dialog:has(> .civic-dialog) { width: min(720px, calc(100% - 26px)); }
   .civic-role-head, .civic-role-line { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* A world with a government gets a Laws button in the playback dock, between the clock and Session. */
-.editor-deck [data-pane="world"] .live-strip:has(.live-laws) { grid-template-columns: 44px minmax(0, 1fr) auto auto; width: 320px; }
+/* A world with a government gets a Laws button in the playback dock, between Timeline and Session. */
+.editor-deck [data-pane="world"] .live-strip:has(.live-laws) { width: 412px; }
 .law-panel { display: grid; gap: var(--space-2); }
 .law-panel p { margin: 0; }
 .law-panel h3 { margin: var(--space-2) 0 0; color: var(--ink-dim); }
