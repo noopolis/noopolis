@@ -49,7 +49,9 @@ function ovalRiser(m: CitySolids, ring: readonly Point2[], y0: number, y1: numbe
 }
 
 /** Flavian Amphitheatre (Colosseum): Platner 188 x 156 m, 48.50 m tall, 80 arcade bays (Tuscan, Ionic,
- *  Corinthian), attic, and a Platner 86 x 54 m arena with the hypogeum. Seats come from the shared bowl. */
+ *  Corinthian), attic, and a Platner 86 x 54 m arena. The show floor is timber under sand.
+ *  Domitian (81-96) later built the hypogeum under that floor (Platner: his additions on the inside).
+ *  It is not drawn as an open pit. Seats come from the shared bowl. */
 
 /** Every drawn spectator: packed seats, stair climbers and people in the arches. Counts stay in bowlFrame. */
 export function colosseumSeats(b: MapBuilding): { x: number; y: number; z: number; heading: number; kind: string }[] {
@@ -141,27 +143,11 @@ export function drawColosseum(m: CitySolids, map: CityMap, b: MapBuilding): numb
 
   // Podium wall at the cited 4 m, around Platner's 86 x 54 m arena.
   const arenaRing = ovalRing(f, arenaRx, arenaRz, caveaSides);
-  const pitY = y0 + metres(0.35), deckY = y0 + metres(1.35);
+  const deckY = y0 + metres(1.35);
   ovalRiser(m, arenaRing, deckY, podiumTop, L.marble);
-  // Outer timber-and-sand arena floor around the central hypogeum hatch/cutaway.
-  const hypoOuter = ovalRing(f, arenaRx * 0.68, arenaRz * 0.64, caveaSides);
-  ovalSlopedBand(m, arenaRing, hypoOuter, deckY, deckY, L.sand, 0.95);
-  // Subterranean hypogeum floor + concentric elliptical and axial tuff/brick corridor walls beneath the arena.
-  cap(m, hypoOuter, pitY, "#6c5d4e", 0.82);
-  ovalRiser(m, hypoOuter, pitY, deckY, L.brick);
-  for (const scale of [0.5, 0.32]) {
-    const wallRing = ovalRing(f, arenaRx * scale, arenaRz * scale, 24);
-    ovalRiser(m, wallRing, pitY, deckY - metres(0.1), L.brick);
-  }
-  // Central axial hypogeum corridor and transverse lift-shaft walls.
-  for (const side of [-1, 1] as const) {
-    const [wx, wz] = f.at(0, side * metres(3.2));
-    m.box(wx, pitY, wz, arenaRx * 1.24, deckY - pitY - metres(0.08), metres(0.9), L.brick, f.yaw);
-  }
-  for (const frac of [-0.45, -0.22, 0, 0.22, 0.45]) {
-    const [tx, tz] = f.at(arenaRx * frac, 0);
-    m.box(tx, pitY, tz, metres(0.8), deckY - pitY - metres(0.12), arenaRz * 1.05, L.stone, f.yaw);
-  }
+  // Closed show floor: a timber deck, then sand. The hypogeum is Domitian's later work under this floor, not an open grid.
+  cap(m, arenaRing, y0 + metres(0.85), "#6e523a", 0.8);
+  cap(m, arenaRing, deckY, L.sand, 0.95);
   return y0 + COLOSSEUM_TOP;
 }
 

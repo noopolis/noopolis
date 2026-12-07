@@ -44,6 +44,18 @@ test("a show hour counts tens of thousands seated and people still on the stairs
   assert.ok(house.drawn.filter((pose) => pose.seated).every((pose) => !inArena(FLAVIAN_BOWL, pose.x, pose.z)));
 });
 
+test("nobody above the ground stands outside the outer wall", () => {
+  // The facade's attic walkway already stops at 0.92 of the outer ellipse. Past that is the wall and its cornice.
+  const rim = 0.92;
+  const outside = bowlHouse(FLAVIAN_BOWL).filter((pose) => {
+    if (pose.y <= 0.3) return false;
+    const nx = pose.x / (FLAVIAN_BOWL.outerA / 2);
+    const nz = pose.z / (FLAVIAN_BOWL.outerB / 2);
+    return nx * nx + nz * nz > rim * rim;
+  });
+  assert.equal(outside.length, 0, `${outside.length} on the exterior, first ${outside[0]?.id ?? ""}`);
+});
+
 test("the drawn house packs the tiers and keeps the arena and the stairs apart", () => {
   const house = bowlHouse(FLAVIAN_BOWL);
   const seated = house.filter((pose) => pose.seated);

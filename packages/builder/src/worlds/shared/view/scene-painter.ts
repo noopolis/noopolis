@@ -137,7 +137,9 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
-      const bodies = bodyFrame(c, mesh, overlay, traffic, Math.min(robotDetailBudget.instanced, quality.detailedRobots), selected, motion);
+      // A full house is thousands of bodies. Keep full detail on the ones nearest the camera.
+      const crowdCap = (traffic?.length ?? 0) > 1500 ? 48 : Infinity;
+      const bodies = bodyFrame(c, mesh, overlay, traffic, Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion);
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
       for (const slot of weather.slots) far = Math.max(far, slot.extent);

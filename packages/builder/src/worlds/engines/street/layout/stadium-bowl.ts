@@ -107,15 +107,25 @@ export function publicArch(plan: BowlPlan, index: number): number {
   return 1;
 }
 
+// The facade already draws its inner rim at 0.92 of the outer ellipse. Seats, stairs and
+// vomitoria stop inside that, so nobody stands on the cornice.
+const WALL_INNER = 0.9;
+
+function caveaPoint(plan: BowlPlan, t: number): { a: number; b: number; y: number } {
+  const u = Math.max(0, Math.min(1, t));
+  const a1 = (plan.outerA / 2) * WALL_INNER;
+  const b1 = (plan.outerB / 2) * WALL_INNER;
+  return {
+    a: plan.arenaA / 2 + (a1 - plan.arenaA / 2) * u,
+    b: plan.arenaB / 2 + (b1 - plan.arenaB / 2) * u,
+    y: plan.podium + (plan.caveaTop - plan.podium) * u,
+  };
+}
+
 function radii(plan: BowlPlan, tier: BowlTier, along: number): { a: number; b: number; y: number } {
   const t = tier.from + (tier.to - tier.from) * along;
-  const spanA = plan.outerA / 2 - plan.arenaA / 2;
-  const spanB = plan.outerB / 2 - plan.arenaB / 2;
-  return {
-    a: plan.arenaA / 2 + spanA * t,
-    b: plan.arenaB / 2 + spanB * t,
-    y: tier.y0 + (tier.y1 - tier.y0) * along,
-  };
+  const at = caveaPoint(plan, t);
+  return { a: at.a, b: at.b, y: tier.y0 + (tier.y1 - tier.y0) * along };
 }
 
 /** One spectator. `progress` 0 is at their numbered arch. 1 is on their seat, facing the arena. */
@@ -166,7 +176,7 @@ export function inArena(plan: BowlPlan, x: number, z: number): boolean {
   return nx * nx + nz * nz < 0.98;
 }
 
-const SEAT_SPACING_M = 1.15;
+const SEAT_SPACING_M = 1.5;
 
 function onStairBay(plan: BowlPlan, angle: number): boolean {
   const arch = ((angle / TAU) * plan.arches) % plan.arches;
@@ -174,11 +184,10 @@ function onStairBay(plan: BowlPlan, angle: number): boolean {
   return Math.abs(arch - nearest) < 0.55 || Math.abs(arch - (nearest - plan.arches)) < 0.55;
 }
 
-/** Packed seats, one person per 1.15 m of each row, plus climbers on the radial stairs and people in the arches. */
+/** Packed seats, one person per 1.5 m of each row, plus climbers on the radial stairs and people at the vomitoria. */
 export function bowlHouse(plan: BowlPlan): BowlPose[] {
   const people: BowlPose[] = [];
-  const spanA = plan.outerA / 2 - plan.arenaA / 2;
-  const spanB = plan.outerB / 2 - plan.arenaB / 2;
+  const rows = plan.tiers.reduce((sum, tier) => sum + tier.rows, 0);
   let n = 0;
   for (const tier of plan.tiers) {
     for (let row = 0; row < tier.rows; row++) {
@@ -196,20 +205,17 @@ export function bowlHouse(plan: BowlPlan): BowlPose[] {
   for (let arch = 0; arch < plan.arches; arch += 10) {
     const angle = (arch / plan.arches) * TAU;
     const cos = Math.cos(angle), sin = Math.sin(angle);
-    for (let step = 0; step < 12; step++) {
-      const t = 0.12 + (step / 12) * 0.72;
-      const a = plan.outerA / 2 - spanA * t * 0.85;
-      const b = plan.outerB / 2 - spanB * t * 0.85;
-      const x = a * cos, z = b * sin;
-      const y = plan.podium + (plan.caveaTop - plan.podium) * t;
-      people.push({ id: `stair.${arch}.${step}`, x, y, z, heading: angle + Math.PI, tier: "stair", seated: false });
+    for (let step = 0; step < rows; step += 3) {
+      const at = caveaPoint(plan, (step + 1) / rows);
+      people.push({
+        id: `stair.${arch}.${step}`, x: at.a * cos, y: at.y, z: at.b * sin,
+        heading: angle + Math.PI, tier: "stair", seated: false,
+      });
     }
     for (let v = 0; v < 4; v++) {
-      const t = 0.02 + v * 0.012;
-      const a = plan.outerA / 2 - spanA * t;
-      const b = plan.outerB / 2 - spanB * t;
+      const at = caveaPoint(plan, 0.98 - v * 0.03);
       people.push({
-        id: `gate.${arch}.${v}`, x: a * cos, y: 0.4 + v * 0.15, z: b * sin,
+        id: `gate.${arch}.${v}`, x: at.a * cos, y: at.y, z: at.b * sin,
         heading: angle, tier: "vomitorium", seated: false,
       });
     }
@@ -228,9 +234,8 @@ export function drawBowl(m: CitySolids, frame: LandmarkFrame, y0: number, plan: 
     for (let row = 0; row < tier.rows; row++) {
       const t0 = tier.from + (tier.to - tier.from) * (row / tier.rows);
       const t1 = tier.from + (tier.to - tier.from) * ((row + 1) / tier.rows);
-      const spanA = plan.outerA / 2 - plan.arenaA / 2, spanB = plan.outerB / 2 - plan.arenaB / 2;
-      const outer = ring(plan.arenaA / 2 + spanA * t1, plan.arenaB / 2 + spanB * t1);
-      const inner = ring(plan.arenaA / 2 + spanA * t0, plan.arenaB / 2 + spanB * t0);
+      const outer = ring(caveaPoint(plan, t1).a, caveaPoint(plan, t1).b);
+      const inner = ring(caveaPoint(plan, t0).a, caveaPoint(plan, t0).b);
       const y = y0 + metres(tier.y0 + (tier.y1 - tier.y0) * ((row + 1) / tier.rows));
       const yIn = y0 + metres(tier.y0 + (tier.y1 - tier.y0) * (row / tier.rows));
       for (let i = 0; i < sides; i++) {
@@ -243,19 +248,28 @@ export function drawBowl(m: CitySolids, frame: LandmarkFrame, y0: number, plan: 
       }
     }
   }
-  // A flight in every tenth bay. Width is a third of one bay of the cited outer ellipse (mean-circle of the two axes).
+  // One tread per seat-row, cut into the bays the seats skip. The rise is that row's share of 4 m to 34 m.
   const bay = Math.PI * ((plan.outerA + plan.outerB) / 2) / plan.arches;
-  const flights = 12;
+  const flights = plan.tiers.reduce((sum, tier) => sum + tier.rows, 0);
   for (let arch = 0; arch < plan.arches; arch += 10) {
     const angle = arch / plan.arches * TAU;
     for (let step = 0; step < flights; step++) {
-      const t = (step + 0.5) / flights;
-      const radA = plan.outerA / 2 - (plan.outerA / 2 - plan.arenaA / 2) * t * 0.85;
-      const radB = plan.outerB / 2 - (plan.outerB / 2 - plan.arenaB / 2) * t * 0.85;
-      const [x, z] = frame.at((radA / (plan.outerA / 2)) * frame.halfU * Math.cos(angle), (radB / (plan.outerB / 2)) * frame.halfV * Math.sin(angle));
-      const y = y0 + metres(plan.podium + (plan.caveaTop - plan.podium) * t);
-      m.box(x, y, z, metres(bay / 2.2), metres(0.55), metres(bay / 3.2), "#8d7860", frame.yaw + angle);
+      const lo = caveaPoint(plan, step / flights);
+      const hi = caveaPoint(plan, (step + 1) / flights);
+      const [x, z] = frame.at(
+        ((lo.a + hi.a) / 2 / (plan.outerA / 2)) * frame.halfU * Math.cos(angle),
+        ((lo.b + hi.b) / 2 / (plan.outerB / 2)) * frame.halfV * Math.sin(angle),
+      );
+      const rise = Math.max(0.2, hi.y - lo.y);
+      const depth = Math.max(0.5, Math.hypot(hi.a - lo.a, hi.b - lo.b));
+      m.box(x, y0 + metres(lo.y), z, metres(bay / 2.4), metres(rise), metres(depth), stair, frame.yaw + angle);
     }
+    const mouth = caveaPoint(plan, 0.98);
+    const [vx, vz] = frame.at(
+      (mouth.a / (plan.outerA / 2)) * frame.halfU * Math.cos(angle),
+      (mouth.b / (plan.outerB / 2)) * frame.halfV * Math.sin(angle),
+    );
+    m.box(vx, y0 + metres(mouth.y), vz, metres(bay / 2.8), metres(2.2), metres(1.4), "#241c14", frame.yaw + angle);
   }
 }
 
