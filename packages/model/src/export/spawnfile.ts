@@ -307,7 +307,9 @@ export const compileProject = (society: Society, liveSession: LiveSessionFiles):
   placeRelations(model);
   const { root, teams, people } = model;
   const rootTeam: ExportTeam = { ...root, parentId: null, mode: "swarm", leadId: null, summary: root.description, dynamics: "" };
-  const files: ProjectFiles = society.rootGroupId && !society.worldFiles?.Simfile ? {} : worldFiles(society);
+  // An organization brings no world of its own, unless it carries one: a Simfile or a news replay's briefing.
+  const ownWorld = !society.rootGroupId || !!society.worldFiles?.Simfile || !!society.newsReplay;
+  const files: ProjectFiles = ownWorld ? worldFiles(society) : {};
   if (typeof files.Simfile === "string") files.Simfile = civicSimfile(files.Simfile, society);
   const groups = society.rootGroupId ? teams.values() : [rootTeam, ...teams.values()];
   for (const team of groups) {
