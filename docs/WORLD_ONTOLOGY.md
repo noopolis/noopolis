@@ -27,7 +27,7 @@ Skins remain **looks only, never behavior**. Three clean axes attach per **Distr
    - **v0.1:** `worldLayout: "amsterdam"` compiles directly into attached zero-gap canal-house rows, narrow pedestrian-only *steegjes* alleys (no car lanes), tighter clinker streets, and real changed Simfile commute ticks; registered cleanly in `townSkin` with an explicit Layout vs Skin selector.
    - **v0.2+:** Historical/non-urban layouts (Gobekli Tepe limestone hills, Babylon/Egypt floodplains, Berlin *Blockrand*, Tokyo *roji*).
 2. **Skin (`artSet`, looks only):**
-   - Facades, roof profiles, street furniture, foliage, lighting, water tint, and vocabulary (`city`, `amsterdam`, `tokyo`, `berlin`, `roman-empire`).
+   - Facades, roof profiles, street furniture, foliage, lighting, water tint, and vocabulary (`city`, `amsterdam`, `tokyo`, `berlin`, `rome`).
 3. **Behavior (`behaviorSettings`):**
    - Existing `travelModes`, schedules, dwell times, speed limits, and transit services. Era presets are registry bundles of `(Layout, Skin, Behavior)` with no closed era enums.
 

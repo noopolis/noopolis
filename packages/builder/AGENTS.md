@@ -36,7 +36,7 @@ Node-only marketplace loader behind `simulation/catalog`, so `workbench/shared` 
 ```
 worlds/
   contract/    WorldEngine and its types, skin dressing, runWorldContractTests, typed DOM-free services
-  engines/     street (city, metropolis, roman-empire), building (building, summit, mind), hierarchy
+  engines/     street (city, metropolis, real cities), building (building, summit, mind), hierarchy
     <id>/      index.ts (the engine as the contract sees it), and up to three folders:
                layout/  pure geometry: scene builders, router, solids, no vertex buffers, no DOM, no three.js
                three/   DOM-free meshes (vertex buffers, robots, signs) and the three.js renderer

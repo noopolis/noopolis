@@ -6,7 +6,6 @@ import type {
 } from "@noopolis/model";
 import { captureTemplate } from "./templates.ts";
 import { amsterdamAssembly } from "./amsterdam-assembly.ts";
-import { amsterdamJordaan, berlinSpandauerVorstadt } from "./city-slices.ts";
 import { cityGridPreview, metropolisGridPreview } from "./grid-sample.ts";
 import { amsterdamSociety } from "./amsterdam-society.ts";
 import { athensSociety } from "./athens-society.ts";
@@ -32,8 +31,6 @@ function forum(params: GeneratorParams): "G7" | "G20" {
 // Procedural worlds: the registry stores the generator name and its inputs, the builder expands them.
 const generators: Record<string, (params: GeneratorParams) => Society> = {
   "amsterdam-assembly": () => amsterdamAssembly(),
-  "amsterdam-jordaan": () => amsterdamJordaan(),
-  "berlin-spandauer-vorstadt": (params) => berlinSpandauerVorstadt({ government: params?.government === true }),
   "city-grid": () => cityGridPreview(),
   "metropolis-grid": () => metropolisGridPreview(),
   amsterdam: () => amsterdamSociety(),

@@ -36,8 +36,8 @@ test("a new desk worker appears in the authored press simulation without changin
   }
 });
 
-test("new inhabitants of Rome and Ostia join local houses and workplaces in the real native folder", () => {
-  const original: Society = registryWorld("society/roman-empire"), info = populationInfo(original);
+test("new inhabitants of Imperial Rome join local houses and workplaces in the real native folder", () => {
+  const original: Society = registryWorld("society/rome"), info = populationInfo(original);
   const placed = resizeWorldPopulation(original, { houses: info.houses + 2, agents: info.agents + 2 });
   const additions = placed.people.slice(original.people.length), city = cityLayout(placed);
   assert.deepEqual(placed.people.slice(0, original.people.length), original.people);
@@ -46,7 +46,7 @@ test("new inhabitants of Rome and Ostia join local houses and workplaces in the 
     const [home, work] = p.teamIds.map(id => must(city.places.get(id), id));
     assert.ok(home && work);
     assert.equal(home.district, work.district);
-    assert.ok(["rome", "ostia", "pompeii"].includes(home.district));
+    assert.ok(["forum-capitoline", "subura", "colosseum-oppian", "palatine-circus"].includes(home.district));
     assert.deepEqual(must(p.trips).map(t => [t.from, t.to]), [[home.id, work.id], [work.id, home.id]]);
   }
   const files = projectFiles(placed), input = sessionInput(files), run = createSession(input);

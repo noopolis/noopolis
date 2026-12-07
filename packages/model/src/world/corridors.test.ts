@@ -108,7 +108,7 @@ test("applying a world preset swaps the behavior the previous preset bundled and
   assert.equal(s.behavior, undefined);
   applyBlueprint(s, s, "amsterdam");
   assert.equal(s.behavior, "behavior/amsterdam-cycle");
-  applyBlueprint(s, s, "roman-empire");
+  applyBlueprint(s, s, "rome");
   assert.equal(s.behavior, "behavior/historical-rome", "one preset's behavior gives way to the next one's");
   applyBlueprint(s, s, "city");
   assert.equal(s.behavior, undefined, "a preset on today's defaults clears the bundled behavior");

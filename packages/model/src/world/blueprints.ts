@@ -22,7 +22,6 @@ export const blueprintRules: readonly BlueprintRule[] = Object.freeze([
   { id: "rome", layout: "rome", skin: "rome", behavior: "behavior/historical-rome" },
   { id: "athens", layout: "athens", skin: "athens", behavior: "behavior/classical-athens" },
   { id: "metropolis", layout: "metropolis", skin: "metropolis" },
-  { id: "roman-empire", layout: "roman-empire", skin: "roman-empire", behavior: "behavior/historical-rome" },
 ] satisfies BlueprintRule[]);
 
 export interface BlueprintRegistry<Definition extends BlueprintRule = BlueprintRule> {

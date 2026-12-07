@@ -22,11 +22,11 @@ test("modern skins keep today's bare robots for civilians", () => {
   for (const id of ["city", "metropolis"]) assert.equal(skins.get(id)?.characters?.roles.civilian?.outfit, "plain");
 });
 
-test("every agent drawn in the Roman Empire wears a Roman outfit, and officials wear the toga praetexta", () => {
-  const project = registryWorld("society/roman-empire");
-  const skin = skins.get("roman-empire");
+test("every agent drawn in Imperial Rome wears a Roman outfit, and officials wear the toga praetexta", () => {
+  const project = registryWorld("society/rome");
+  const skin = skins.get("rome");
   assert.ok(skin);
-  const scene = drawnStreetModel("roman-empire", dressingOf(skin))?.(project);
+  const scene = drawnStreetModel("rome", dressingOf(skin))?.(project);
   const outfits = scene?.mesh.outfits;
   assert.ok(outfits, "the scene lists outfits");
   assert.ok(project.people.length > 3, "people: " + project.people.length);
@@ -38,11 +38,11 @@ test("every agent drawn in the Roman Empire wears a Roman outfit, and officials 
   const official = { ...project, people: project.people.map((p, i) => i ? p : { ...p, civicRole: "government" as const }) };
   const first = official.people[0];
   assert.ok(first);
-  assert.equal(drawnStreetModel("roman-empire", dressingOf(skin))?.(official).mesh.outfits?.get(first.id), "toga-praetexta");
+  assert.equal(drawnStreetModel("rome", dressingOf(skin))?.(official).mesh.outfits?.get(first.id), "toga-praetexta");
 });
 
 test("the session's scenes and other skins' agents carry no Roman clothes", () => {
-  const project = registryWorld("society/roman-empire");
-  const plain = drawnStreetModel("roman-empire")?.(project);
+  const project = registryWorld("society/rome");
+  const plain = drawnStreetModel("rome")?.(project);
   assert.equal(plain?.mesh.outfits?.size ?? 0, 0, "a scene built without a dressing dresses no one");
 });

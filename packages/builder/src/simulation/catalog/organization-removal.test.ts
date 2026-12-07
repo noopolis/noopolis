@@ -6,7 +6,7 @@ import { compileProject, danglingReferences, isOrganization, removeOrganization,
 import { liveSessionFiles } from "../live/index.ts";
 import { registryDocument } from "./projects.ts";
 
-for (const ref of ["society/amsterdam-jordaan", "society/g7-world", "society/roman-empire"])
+for (const ref of ["society/city-grid", "society/g7-world", "society/rome"])
   test("every organization of " + ref + " can be removed", () => {
     const original = validateSociety(registryDocument(ref));
     const before = new Set(danglingReferences(original));

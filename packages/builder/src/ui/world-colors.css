@@ -147,25 +147,6 @@
   --replay-error-ink: var(--negative);
 }
 :root {
-  /* styles/roman-empire.css (world stage uses neutral backdrop; pins keep classical art colours) */
-  --roman-empire-map-stage-fill: var(--world-stage-center);
-  --roman-empire-map-stage-fill-2: var(--world-stage-edge);
-  --roman-empire-map-stage-fill-3: var(--world-stage-edge);
-  --roman-empire-city-locator-ink: var(--text-muted);
-  --roman-empire-roman-place-line: #dcc59b;
-  --roman-empire-roman-place-ink: #38291f;
-  --roman-empire-roman-place-fill: #f2e0b9f2;
-  --roman-empire-roman-place-shadow: var(--shadow-md);
-  --roman-empire-roman-capital-ink: #fff0ca;
-  --roman-empire-roman-capital-fill: #863f2f;
-  --roman-empire-roman-port-ink: #e2f0df;
-  --roman-empire-roman-port-fill: #305d60;
-  --roman-empire-roman-port-line: #b6d0bf;
-  --roman-empire-roman-province-ink: #fff0cf;
-  --roman-empire-roman-province-fill: #4e513a;
-  --roman-empire-roman-place-ring: var(--focus-ring);
-}
-:root {
   /* styles/routine.css */
   --routine-trip-row-line: var(--line-subtle);
   --routine-trip-row-line-2: var(--brand-line);

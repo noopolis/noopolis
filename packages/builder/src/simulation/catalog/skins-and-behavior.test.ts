@@ -110,15 +110,13 @@ test("a fleet sets the buses a line starts with, and travel modes swap trips to 
   for (const mode of ["car", "bicycle"]) assert.equal(modes(roman).has(mode), false, mode);
 });
 
-test("the Roman Empire runs by historical-rome, which keeps its output as it was before presets", () => {
-  const entry = entries.find((candidate) => entryRef(candidate) === "society/roman-empire");
+test("Imperial Rome runs by historical-rome and compiles deterministically", () => {
+  const entry = entries.find((candidate) => entryRef(candidate) === "society/rome");
   assert.ok(entry && entry.kind === "society");
   assert.equal(entry.behavior, "behavior/historical-rome");
-  const project = validateSociety(registryDocument("society/roman-empire"));
+  const project = validateSociety(registryDocument("society/rome"));
   assert.equal(project.behavior, "behavior/historical-rome");
-  const plain = structuredClone(project);
-  delete plain.behavior;
-  assert.deepEqual(text(compile(project)), text(compile(plain)));
+  assert.deepEqual(text(compile(project)), text(compile(structuredClone(project))));
 });
 
 test("every transport kind and network a skin dresses is one the transport schema knows", () => {

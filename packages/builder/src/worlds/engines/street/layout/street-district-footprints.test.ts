@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { gridSociety, registryWorld } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { cityLayout } from "../../../shared/layout/city-layout.ts";
-import { romanEmpireScene } from "./roman-empire-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { sceneSubtree } from "@noopolis/model";
 import type { Team } from "@noopolis/model";
@@ -97,25 +96,4 @@ test("both street skins enclose only their own houses and workplaces, leave cana
     }
     assert.equal(must(streetContext(project)()).city.districtFootprints, undefined);
   }
-});
-
-test("a Roman town and its nested neighborhood follow their placed parcels while provinces keep their own map", () => {
-  const project = registryWorld("society/roman-empire"), rome = must(project.teams.find(team => team.id === "rome"));
-  project.teams.push({ id: "forum-quarter", name: "Forum Quarter", parentId: rome.id, groupType: "Circle", mapSymbol: "district" } as Team);
-  must(project.teams.find(team => team.id === "rome-household")).parentId = "forum-quarter";
-  const local = metropolisScene(sceneSubtree(project, rome, "metropolis", false));
-  const region = romanEmpireScene(project), all = must(region.districtFootprints), town = must(all.get(rome.id));
-  assert.ok(!all.has("latium") && !all.has("campania"));
-  const source = must(must(local.districtFootprints).get("forum-quarter")), placed = must(all.get("forum-quarter"));
-  const marker = must(must(region.regions).get(rome.id)), [l, r, n, f] = local.bounds;
-  const dx = marker.x - (l + r) / 2, dz = marker.z - (n + f) / 2;
-  assert.deepEqual(placed.loops, source.loops.map((loop: Point2[]) => loop.map(([x, z]: Point2) => [x + dx, z + dz])));
-  assert.deepEqual(placed.anchor, [source.anchor[0] + dx, source.anchor[1] + dz]);
-  const home = must(region.buildings.get("@apartments/rome-household")), work = must(region.buildings.get("rome-workplace"));
-  assert.ok(contains(town, [home.x, home.z]) && contains(town, [work.x, work.z]));
-  assert.ok(contains(placed, [home.x, home.z]) && !contains(placed, [work.x, work.z]));
-  assert.equal(placed.roofY, must(must(region.mesh.owners.get(home.id)).max[1]));
-  assert.ok(Math.abs(placed.roofY - source.roofY - (placed.groundY - source.groundY)) < 1e-7);
-  assert.ok(!contains(town, must(all.get("ostia")).anchor));
-  assert.equal(romanEmpireScene(project, false).districtFootprints, undefined);
 });

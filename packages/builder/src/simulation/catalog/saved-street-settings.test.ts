@@ -28,7 +28,7 @@ test("automated rail requires an enabled session or an authored world odometer",
   project.sceneRenderer = "city";
   session.streetTraffic = true;
   assert.equal(streetTrafficSetting(project, world, inputFor(project)), "on");
-  project.sceneRenderer = "roman-empire";
+  project.sceneRenderer = "rome";
   assert.equal(streetTrafficSetting(project, world, inputFor(project)), "on", "Roman looks alone change nothing that runs");
   project.behavior = "behavior/historical-rome";
   assert.equal(streetTrafficSetting(project, world, inputFor(project)), null);

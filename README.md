@@ -5,8 +5,8 @@ with Spawnfile and Simfile. It runs in the browser, opens local folders
 through the `noopolis` command and ships its presets as npm packages.
 
 ```sh
-npx noopolis create society amsterdam-jordaan ./amsterdam-jordaan
-npx noopolis ./amsterdam-jordaan
+npx noopolis create society amsterdam ./amsterdam
+npx noopolis ./amsterdam
 ```
 
 ## Repository
@@ -202,8 +202,8 @@ an example index with relative URLs. [Open the local example index](http://127.0
 Choose **Add node**, press **N**, or use the plus on a group to open the searchable component palette. Click a result, press Enter in the search box, or drag an item onto the canvas. Drop a group inside another group to nest it. **Browse Library** opens the full catalog.
 Each copy has editable people, leadership and relationships.
 
-Choose **Use a preset**, then **Jordaan, Amsterdam** or **Spandauer Vorstadt, Berlin**,
-for a compact real-city neighborhood slice with 8 households and real streets,
+Choose **Use a preset**, then a real city (**Amsterdam**, **Berlin**, **Florence**, **Paris**, **Tokyo** or **Imperial Rome (AD 320)**)
+or a neutral grid (**Open City Grid** or **Dense Metropolis Grid**), for a society with real streets,
 schools, workplaces and public transit. Each resident belongs to a family and a
 school or workplace. Both memberships have private Moltnet rooms.
 **Export** downloads the nested Spawnfiles, Simfile and editable design.
@@ -211,11 +211,9 @@ Each project ZIP includes offline wiring tests. From the extracted folder run
 `node --test checks/project.test.mjs`. The Evening bulletin example also includes
 a model-free press rehearsal. Run `node checks/newsroom.mjs --delivery --keep`
 with Spawnfile, Simfile and Moltnet installed to keep the world trace and delivery receipt.
-To write a real-city neighborhood to a folder, run
-`npx noopolis create society amsterdam-jordaan ./my-neighborhood`. Choose a new output directory.
+To write a city society to a folder, run
+`npx noopolis create society amsterdam ./my-city`. Choose a new output directory.
 
-Full cities (**Amsterdam**, **Berlin**, **Florence**, **Paris** and **Tokyo**) and
-historical worlds (**Roman Empire**) are also available in **Use a preset**.
 Journeys describe local routines in agent prompts.
 
 From the welcome canvas, **Use a preset** offers **G7 world** and **G20 world**.

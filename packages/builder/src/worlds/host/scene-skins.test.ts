@@ -17,26 +17,30 @@ function found<T>(item: T | null | undefined): T {
   return item;
 }
 
-test("each city's skin and layout survive ZIP export and reuse; its looks come from its skin alone", async () => {
-  const world = registryWorld("society/roman-empire");
-  const rome = found(world.teams.find(t => t.id === "rome"));
-  const ostia = found(world.teams.find(t => t.id === "ostia"));
+test("each district's skin and layout survive ZIP export and reuse; its looks come from its skin alone", async () => {
+  const world = registryWorld("society/rome");
+  const forum = found(world.teams.find(t => t.id === "forum-capitoline"));
+  const subura = found(world.teams.find(t => t.id === "subura"));
+  forum.sceneRenderer = "rome";
+  forum.worldLayout = "metropolis";
+  subura.sceneRenderer = "rome";
+  subura.worldLayout = "metropolis";
   const axes = (s: Society, id: string): string[] => {
     const branch = sceneBranch(s, id);
     return [resolvedSkin(branch), sceneLayout(branch), resolvedArtSet(branch)];
   };
-  assert.deepEqual(axes(world, rome.id), ["roman-empire", "metropolis", "roman"]);
-  setSkin(world, ostia, "city");
+  assert.deepEqual(axes(world, forum.id), ["rome", "metropolis", "roman"]);
+  setSkin(world, subura, "city");
   const files = designFiles(world);
   const bytes = zipSync(Object.fromEntries(Object.entries(files).map(([path, contents]) => [path, typeof contents === "string" ? strToU8(contents) : contents])));
-  const reopened = await openDesign(new File([bytes], "roman-empire.zip"));
-  assert.deepEqual(axes(reopened, ostia.id), ["city", "metropolis", "modern"], "a City skin on the Metropolis layout draws modern art");
-  assert.deepEqual(axes(reopened, rome.id), ["roman-empire", "metropolis", "roman"]);
+  const reopened = await openDesign(new File([bytes], "rome.zip"));
+  assert.deepEqual(axes(reopened, subura.id), ["city", "metropolis", "modern"], "a City skin on the Metropolis layout draws modern art");
+  assert.deepEqual(axes(reopened, forum.id), ["rome", "metropolis", "roman"]);
   const outer = blankProject("Another world", "society", "metropolis");
-  const id = placeTemplate(outer, captureTemplate(world, rome));
-  assert.deepEqual(axes(outer, id), ["roman-empire", "metropolis", "roman"]);
-  assert.equal(sceneBranch(outer, id).people.length, sceneBranch(world, rome.id).people.length);
-  ostia.worldLayout = "atlantis";
+  const id = placeTemplate(outer, captureTemplate(world, forum));
+  assert.deepEqual(axes(outer, id), ["rome", "metropolis", "roman"]);
+  assert.equal(sceneBranch(outer, id).people.length, sceneBranch(world, forum.id).people.length);
+  subura.worldLayout = "atlantis";
   assert.throws(() => validateSociety(world), /invalid society design/, "an unknown layout is refused");
 });
 

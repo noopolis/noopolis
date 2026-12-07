@@ -1,17 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { gridSociety, registryWorld } from "../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../simulation/catalog/index.ts";
 import { floorInWorld } from "./city-floors.ts";
 import { anchorsOnly, materialRgb } from "../three/city-mesh.ts";
 import { detailedRobotParts } from "../three/robot-body.ts";
 import { robotPillowHeight, robotPillowOffset } from "./robot-measures.ts";
 import { simpleSleepingRobot } from "../three/robot-body-sleep.ts";
 import { robotHardware } from "./robot-hardware.ts";
-import { sceneBranch } from "@noopolis/model";
+import { emptySociety, teamFields, type Person, type Society } from "@noopolis/model";
 import { metropolisScene, neighborhoodScene } from "../../engines/street/layout/street-models.ts";
 import { streetContext } from "../../engines/street/layout/street-paths-context.ts";
 import { trafficPoint } from "./traffic-render.ts";
-import type { Person } from "@noopolis/model";
 import type { Point } from "./scene-camera.ts";
 import type { MeshFace } from "../three/city-mesh.ts";
 import type { CutawayPlace } from "./interior-types.ts";
@@ -110,9 +109,26 @@ test("adult, shared and child berths match actual pillows, including in stacked 
   }
 });
 
-test("Ostia keeps its workers downstairs by day and its own beds upstairs, including a shared Roman bed", () => {
+function romanTownFixture(): Society {
+  const s = emptySociety("Ostia");
+  s.projectType = "society";
+  s.sceneRenderer = "rome";
+  s.worldLayout = "rome";
+  s.teams.push(
+    { ...teamFields("ostia", "Ostia"), groupType: "Circle", mapSymbol: "district", sceneRenderer: "rome", worldLayout: "metropolis" },
+    { ...teamFields("ostia-household", "House of the Claudii", "ostia"), groupType: "Household", mapSymbol: "house" },
+    { ...teamFields("ostia-workplace", "Harbor Granary", "ostia"), groupType: "Organization", mapSymbol: "office", buildingUse: "granary" },
+  );
+  s.people.push(
+    { id: "anchora-03", name: "ANCHORA-03", role: "Port clerk", instructions: "", teamIds: ["ostia-household", "ostia-workplace"], householdRole: "adult", traits: [], tools: [] },
+    { id: "modius-04", name: "MODIUS-04", role: "Grain steward", instructions: "", teamIds: ["ostia-household", "ostia-workplace"], householdRole: "adult", traits: [], tools: [] },
+  );
+  return s;
+}
+
+test("a Roman home keeps its workers downstairs by day and its own beds upstairs, including a shared Roman bed", () => {
   for (const couple of [false, true]) {
-    const project = sceneBranch(registryWorld("society/roman-empire"), "ostia");
+    const project = romanTownFixture();
     const owners = project.people.filter(p => p.teamIds.includes("ostia-household"));
     const [first, second] = owners;
     if (couple && first && second) {

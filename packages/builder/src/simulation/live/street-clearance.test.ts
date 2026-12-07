@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parseProjectWorld } from "@noopolis/model";
-import { gridSociety, registryWorld } from "../catalog/index.ts";
+import { gridSociety } from "../catalog/index.ts";
 import { liveSessionFiles } from "./live-design.ts";
-import { romanEmpireScene, metropolisScene } from "../../worlds/contract/index.ts";
+import { metropolisScene } from "../../worlds/contract/index.ts";
 import { installStreetClearance } from "./street-clearance.ts";
 import type { ClearanceSettings } from "./street-clearance.ts";
 import type { RoutedPath } from "./live-streets.ts";
@@ -188,45 +188,6 @@ test("authored bodies and clearance declarations are kept and unmapped car moves
   const bus = world([driver], "bus");
   assert.equal(installStreetClearance(design, bus, cfg), false);
   assert.equal(bus.routes.commute.clearance, undefined);
-});
-
-test("a Roman cart follows the composed regional road and the turnaround at the provincial gate", () => {
-  const design = registryWorld("society/roman-empire"),
-    lead = design.people[0]?.id ?? "",
-    id = "cart:" + lead;
-  const native = world([lead], "cart");
-  native.routes.commute.direction = "one_way";
-  const from = "rome-household",
-    to = "ostia-workplace",
-    config: ClearanceSettings = { anchors: { apartment: from, desk: to } };
-  installStreetClearance(design, native, config);
-  const data = native.routes.commute.clearance?.[lead],
-    car = native.bodies?.[id],
-    slots = config.parking?.[id];
-  assert.ok(data?.path && car && slots);
-  const rows = data.path;
-  assert.equal(data.body, id);
-  assert.equal(car.size?.[0], 3.18);
-  const plan = (createStreetRouter(romanEmpireScene(design))(from, to, "cart", {
-    vehicleId: id,
-    fromParking: slots[from],
-    toParking: slots[to],
-  }) as RoutedPath);
-  assertSampled(plan);
-  assert.ok(plan.legs.some((leg) => leg.surface === "regional-road"));
-  for (let i = 0; i <= 5000; i++) {
-    const p = i / 5000,
-      distance = ((p - indoorTripFraction) / (1 - 2 * indoorTripFraction)) * plan.length;
-    const expected =
-      distance <= plan.driveRange.start
-        ? plan.driveRange.entry
-        : distance >= plan.driveRange.end
-          ? plan.driveRange.exit
-          : plan.atDistance(distance);
-    const actual = interpolate(rows, p);
-    assert.ok(Math.abs(angle(expected.heading, n(actual, 3))) < 0.025);
-    assert.ok(Math.hypot(...expected.at.map((v, k) => v - n(actual, k))) < 0.025);
-  }
 });
 
 test("bicycles emit slim road clearance bodies and reserve parked slots at origin and destination", () => {

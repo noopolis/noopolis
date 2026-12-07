@@ -21,14 +21,14 @@ async function scratch(t: TestContext): Promise<string> {
 }
 
 test("create writes a registry society that the folder launcher opens", async (t) => {
-  const dir = path.join(await scratch(t), "jordaan");
-  const { entry, files } = await createProject({ kind: "society", name: "amsterdam-jordaan", dir });
-  assert.equal(entry.kind + "/" + entry.slug, "society/amsterdam-jordaan");
+  const dir = path.join(await scratch(t), "amsterdam");
+  const { entry, files } = await createProject({ kind: "society", name: "amsterdam", dir });
+  assert.equal(entry.kind + "/" + entry.slug, "society/amsterdam");
   assert.ok(files.includes("noopolis.json") && files.includes("Spawnfile"));
   const society = await opened(dir);
-  assert.equal(society.name, "Jordaan, Amsterdam");
+  assert.equal(society.name, "Amsterdam");
   assert.equal(society.projectType, "society");
-  assert.notEqual(society.id, "society-amsterdam-jordaan");
+  assert.notEqual(society.id, "society-amsterdam");
 });
 
 test("every registry entry creates a project", async (t) => {
@@ -40,8 +40,8 @@ test("every registry entry creates a project", async (t) => {
   const dir = await scratch(t);
   const org = await createProject({ kind: "organization", name: "local-newsroom", dir: path.join(dir, "org") });
   assert.equal((await opened(org.dir)).projectType, "organization");
-  const skin = await createProject({ kind: "skin", name: "roman-empire", dir: path.join(dir, "skin") });
-  assert.equal((await opened(skin.dir)).sceneRenderer, "roman-empire");
+  const skin = await createProject({ kind: "skin", name: "rome", dir: path.join(dir, "skin") });
+  assert.equal((await opened(skin.dir)).sceneRenderer, "rome");
   const amsterdam = await opened((await createProject({ kind: "blueprint", name: "amsterdam", dir: path.join(dir, "amsterdam") })).dir);
   assert.deepEqual([amsterdam.sceneRenderer, amsterdam.worldLayout, amsterdam.blueprint], ["amsterdam", "amsterdam", "amsterdam"]);
   await assert.rejects(createProject({ kind: "layout", name: "amsterdam", dir: path.join(dir, "layout") }), /Choose a kind/);
@@ -49,25 +49,25 @@ test("every registry entry creates a project", async (t) => {
 
 test("create runs a project by the behavior preset it is given, in its own skin", async (t) => {
   const dir = await scratch(t);
-  const made = await createProject({ kind: "society", name: "amsterdam-jordaan", dir: path.join(dir, "jordaan"), behavior: "historical-rome" });
+  const made = await createProject({ kind: "society", name: "amsterdam", dir: path.join(dir, "amsterdam"), behavior: "historical-rome" });
   const society = await opened(made.dir);
   assert.equal(society.behavior, "behavior/historical-rome");
   assert.equal(society.sceneRenderer, "amsterdam");
-  await assert.rejects(createProject({ kind: "society", name: "amsterdam-jordaan", dir: path.join(dir, "x"), behavior: "atlantis" }),
+  await assert.rejects(createProject({ kind: "society", name: "amsterdam", dir: path.join(dir, "x"), behavior: "atlantis" }),
     /No behavior named atlantis\. Available: modern-city, .*historical-rome/);
   await assert.rejects(createProject({ kind: "behavior", name: "modern-city", dir: path.join(dir, "y") }), /Choose a kind/);
-  assert.deepEqual(parseCreate(["society", "roman-empire", "--behavior", "modern-city"]),
-    { kind: "society", name: "roman-empire", dir: undefined, behavior: "modern-city" });
+  assert.deepEqual(parseCreate(["society", "rome", "--behavior", "modern-city"]),
+    { kind: "society", name: "rome", dir: undefined, behavior: "modern-city" });
   assert.deepEqual(parseCreate(["skin", "city", "here", "--behavior=historical-rome"]),
     { kind: "skin", name: "city", dir: "here", behavior: "historical-rome" });
-  assert.throws(() => parseCreate(["society", "amsterdam-jordaan", "--behavior"]), /Expected: create/);
-  assert.throws(() => parseCreate(["society", "amsterdam-jordaan", "--fast"]), /Unknown option/);
+  assert.throws(() => parseCreate(["society", "amsterdam", "--behavior"]), /Expected: create/);
+  assert.throws(() => parseCreate(["society", "amsterdam", "--fast"]), /Unknown option/);
 });
 
 test("create refuses unknown names and folders that already hold files", async (t) => {
   const dir = await scratch(t);
   await assert.rejects(createProject({ kind: "society", name: "atlantis", dir }), /No society named atlantis/);
-  await assert.rejects(createProject({ kind: "planet", name: "amsterdam-jordaan", dir }), /Choose a kind/);
+  await assert.rejects(createProject({ kind: "planet", name: "amsterdam", dir }), /Choose a kind/);
   await writeFile(path.join(dir, "notes.txt"), "keep");
   await assert.rejects(createProject({ kind: "team", name: "news-desk", dir }), /not empty/);
 });

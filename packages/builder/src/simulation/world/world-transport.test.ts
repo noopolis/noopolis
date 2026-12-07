@@ -60,10 +60,9 @@ test("composed travel settings create real paths, bays, transit vehicles and sta
 });
 
 test("the historical period, actual waterways, and connected parking determine which commutes residents can take", () => {
-  const rome: Society = registryWorld("society/roman-empire"), traveler = at(rome.people, 0), read = readWorldTransport(rome, { capacity: true });
-  // Rome is large enough for the Tiber: a city of more than one column of blocks has its river and boat stops.
-  assert.equal(find(read.modes, m => m.id === "boat").available, true);
-  assert.deepEqual(tripModes(rome, traveler), ["Walk", "Horse", "Cart", "Boat"]);
+  const rome: Society = registryWorld("society/rome"), traveler = at(rome.people, 0), read = readWorldTransport(rome, { capacity: true });
+  assert.equal(find(read.modes, m => m.id === "boat").available, false);
+  assert.deepEqual(tripModes(rome, traveler), ["Walk", "Horse"]);
   assert.throws(() => applyWorldTransport(rome, { buses: { enabled: true } }), /contemporary/);
   const port: Society = gridSociety(9, { layout: "metropolis" }); port.behavior = "behavior/historical-rome"; delete must(port.liveSession).publicTransport;
   const rider = at(port.people, 0), options = tripModes(port, rider);

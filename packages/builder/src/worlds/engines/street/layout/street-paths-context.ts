@@ -8,7 +8,6 @@ import { adoptMapLayoutPart, cityMapLaidOut, cityMapLayoutParts, type MapLayoutP
 import { inOneStep, type WorkSteps } from "../../../contract/steps.ts";
 import { cityMapScene, cityMapSceneInSteps } from "./city-map-scene.ts";
 import { cityOfLayout } from "./city-registry.ts";
-import { romanEmpireScene } from "./roman-empire-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import type { StreetSceneBuilder } from "./street-models.ts";
 import { createStreetRouter } from "./street-paths.ts";
@@ -26,12 +25,10 @@ const crowdRouter = (route: StreetRoute): StreetRouter => route as StreetRouter;
 export interface StreetContext { city: StreetScene; router: StreetRouter; locate: PedestrianLocate }
 export type StreetContextReader = () => StreetContext | null;
 
-// The empire outlines its settlements' districts whenever it is furnished. A layout a real city runs on is drawn on
-// its map (city-registry.ts).
+// A layout a real city runs on is drawn on its map (city-registry.ts).
 const models: Record<string, StreetSceneBuilder | undefined> = { city: neighborhoodScene,
   berlin: neighborhoodScene, tokyo: neighborhoodScene,
-  metropolis: metropolisScene,
-  "roman-empire": (project, furniture, _districts, dressing) => romanEmpireScene(project, furniture, dressing) };
+  metropolis: metropolisScene };
 export const streetSceneModel = (kind: string): StreetSceneBuilder | undefined => cityOfLayout(kind) ? cityMapScene : models[kind];
 // The same builders in steps that pause between parts of the scene (a real map's places); others build in one.
 export type StreetSceneSteps = (...args: Parameters<StreetSceneBuilder>) => WorkSteps<StreetScene>;

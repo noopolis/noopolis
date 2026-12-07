@@ -105,7 +105,7 @@ export function createPlaceIndex(city: IndexedCity, project: IndexedProject, veh
   const entries: PlaceEntry[] = [], byId = new Map<string, PlaceEntry>();
   const districts = city.districts, regions = city.regions;
   const names = vehicleNames(project, null, dressing);
-  // The skin's word for a district: a Roman Empire neighborhood is a province.
+  // The skin's word for a district: an Imperial Rome neighborhood is a regio.
   const districtWord = word(dressing, "district", "neighborhood"), districtKind = districtWord.charAt(0).toUpperCase() + districtWord.slice(1);
   const areas = [...(city.districtFootprints?.values() || [])];
   // A regional city can contain smaller neighborhoods at the same point.

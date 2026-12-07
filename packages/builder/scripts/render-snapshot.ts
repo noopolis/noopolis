@@ -9,12 +9,10 @@ import type { Browser } from "playwright-core";
 import { emptyWorkspace, setSkin, validateSociety, type Society } from "@noopolis/model";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
-export const skins = ["city", "metropolis", "roman-empire", "building", "summit", "mind", "hierarchy"] as const;
+export const skins = ["city", "metropolis", "building", "summit", "mind", "hierarchy"] as const;
 export type SkinSlug = (typeof skins)[number];
 // A skin dressing another skin's preset: the preset's layout drawn in the dressing skin's art set.
-export const dressings: readonly { name: string; preset: SkinSlug; skin: SkinSlug }[] = [
-  { name: "roman-empire-on-metropolis", preset: "metropolis", skin: "roman-empire" },
-];
+export const dressings: readonly { name: string; preset: SkinSlug; skin: SkinSlug }[] = [];
 
 const baselines = new URL("./__snapshots__/", import.meta.url);
 // Mismatch output stays out of git so a failed run never edits a committed baseline.

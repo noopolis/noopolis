@@ -1,7 +1,7 @@
 // The exported project checks bundle this module's runtime code (scripts/build-project-checks.ts),
 // so type changes here must not change the emitted JavaScript.
 import { BUILDING_USES } from "../project/model-schema.ts";
-import { cityHome, isometric, mindHome, projectCamera, romanEmpireHome } from "../project/orbit-camera.ts";
+import { cityHome, isometric, mindHome, projectCamera } from "../project/orbit-camera.ts";
 import type { GraphNode, Society, Team } from "../project/schema.ts";
 import { createRendererRegistry, type SkinRule } from "./registry.ts";
 
@@ -35,7 +35,6 @@ export const skinRules: readonly SkinRule[] = [
   { id: "rome", ...street, artSet: "roman" },
   { id: "athens", ...street, artSet: "athens" },
   { id: "metropolis", ...street, artSet: "modern" },
-  { id: "roman-empire", ...street, artSet: "roman", camera: () => romanEmpireHome, keepsRoot: () => false },
   { id: "building", engine: "building", artSet: "office", camera: () => isometric, keepsRoot: () => true, matchesGroup: (t) => t.groupType === "Organization" },
   { id: "hierarchy", engine: "hierarchy", artSet: "orbit", camera: (s) => ({ orthographic: false, ...projectCamera(s) }), keepsRoot: () => false },
 ];

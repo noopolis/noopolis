@@ -10,7 +10,6 @@ export * from "./athens-society.ts";
 export * from "./berlin-places.ts";
 export { berlinHouseholds } from "./berlin-residents.ts";
 export * from "./berlin-society.ts";
-export * from "./city-slices.ts";
 export * from "./grid-sample.ts";
 export * from "./florence-places.ts";
 export { florenceHouseholds } from "./florence-residents.ts";

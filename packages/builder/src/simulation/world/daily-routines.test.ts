@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamAssembly, blankProject, projectFromTemplate, societyPresets, presets, placeTemplate, registryWorld } from "../catalog/index.ts";
+import { amsterdamAssembly, blankProject, gridSociety, projectFromTemplate, societyPresets, presets, placeTemplate, registryWorld } from "../catalog/index.ts";
 import { teamFields, commonArea, tripSites, type Person, type Society } from "@noopolis/model";
 import { applyDailyRoutines, routineCandidates } from "./daily-routines.ts";
 import { projectFiles } from "../export/index.ts";
@@ -90,16 +90,19 @@ test("a summit delegate finds a host in its actual room and returns to the origi
   assert.ok(nativePath && back);
 });
 
-test("Roman residents commute through their own towns, with a round trip for the cross-town surveyor", () => {
-  const project = preset("society-roman-empire");
-  const surveyor = find(project.people, p => p.id === "stylus-02");
-  assert.deepEqual(tripsOf(surveyor).filter(t => t.id.includes("visit") || t.id === "return-to-work").map(t => [t.from, t.to, t.mode]),
-    [["rome-workplace", "ostia-workplace", "Cart"], ["ostia-workplace", "rome-workplace", "Cart"]]);
+test("Roman residents commute through Rome using historical travel modes", () => {
+  const project = preset("society-rome");
+  const senator = find(project.people, p => p.id === "toga-08");
+  assert.ok(tripsOf(senator).length >= 2);
   assert.ok(project.people.every(p => must(p.trips).every(t => ["Walk", "Horse", "Cart", "Boat"].includes(t.mode))));
-  const input = sessionInput(projectFiles(project)), session = createSession(input), arrivals: (string | undefined)[] = [];
+  const small = gridSociety(2, { layout: "metropolis" });
+  small.behavior = "behavior/historical-rome";
+  applyDailyRoutines(small);
+  const traveler = at(small.people, 0);
+  const input = sessionInput(projectFiles(small)), session = createSession(input), arrivals: (string | undefined)[] = [];
   for (let t = 0; t < input.settings.ticks; t++)
-    arrivals.push(...session.step().events.filter(e => e.kind === "presence.arrived" && e.actor === surveyor.id).map(e => e.payload.place));
-  assert.deepEqual(arrivals, [tripsOf(surveyor)[0].from, ...tripsOf(surveyor).map(t => t.to)]);
+    arrivals.push(...session.step().events.filter(e => e.kind === "presence.arrived" && e.actor === traveler.id).map(e => e.payload.place));
+  assert.deepEqual(arrivals, [tripsOf(traveler)[0].from, ...tripsOf(traveler).map(t => t.to)]);
 });
 
 test("an assembly speaker reaches the panel's meeting area past occupied rows, then returns to the seat", () => {

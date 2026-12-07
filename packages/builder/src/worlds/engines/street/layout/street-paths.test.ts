@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Society } from "@noopolis/model";
-import { gridSociety, registryWorld } from "../../../../simulation/catalog/index.ts";
-import { romanEmpireScene } from "./roman-empire-scene.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { createStreetRouter } from "./street-paths.ts";
 import { streetLocator } from "../../../shared/layout/live-anchors.ts";
@@ -164,18 +163,4 @@ test("neighborhood park paths circle the ornamental pond", () => {
     const [x, , z] = interpolate(edge.from, edge.to, t);
     assert.ok(((x - cx) / 1.61) ** 2 + ((z - cz) / 1.11) ** 2 > 1);
   }
-});
-
-test("old Roman towns share their translated local streets and real regional roads", () => {
-  const city = romanEmpireScene(registryWorld("society/roman-empire")),
-    router = createStreetRouter(city);
-  const home = need(city.places.get("rome-household")).building,
-    work = need(city.places.get("ostia-workplace")).building;
-  for (const mode of ["Walk", "Cart"]) {
-    const p = route(router, home.id, work.id, mode);
-    assert.ok(samePoint(p.at(0).at, home.entrance));
-    assert.ok(samePoint(p.at(1).at, work.entrance));
-    assert.ok(p.legs.some((l) => l.surface === "regional-road"));
-  }
-  assert.equal(router(home.id, work.id, "Train"), null);
 });

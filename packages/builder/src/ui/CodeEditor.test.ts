@@ -17,7 +17,7 @@ describe("tokenizeCode (JSON)", () => {
   test("classifies keys, strings, numbers, booleans, null, punctuation, and comments losslessly", () => {
     const sample = [
       "{",
-      '  "name": "amsterdam-jordaan",',
+      '  "name": "amsterdam",',
       '  "count": 42.5,',
       '  "active": true,',
       '  "disabled": false,',
@@ -35,7 +35,7 @@ describe("tokenizeCode (JSON)", () => {
 
     const pairs = flattenKinds(lines);
     assert.ok(pairs.some(([k, t]) => k === "key" && t === '"name"'));
-    assert.ok(pairs.some(([k, t]) => k === "string" && t === '"amsterdam-jordaan"'));
+    assert.ok(pairs.some(([k, t]) => k === "string" && t === '"amsterdam"'));
     assert.ok(pairs.some(([k, t]) => k === "number" && t === "42.5"));
     assert.ok(pairs.some(([k, t]) => k === "boolean" && t === "true"));
     assert.ok(pairs.some(([k, t]) => k === "boolean" && t === "false"));

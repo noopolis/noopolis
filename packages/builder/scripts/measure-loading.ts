@@ -157,7 +157,7 @@ async function main(): Promise<void> {
   try {
     const cases: [string, Society | null, string][] = [["home", null, ""]];
     if (folderMode) cases.push(["folder-project", null, "page=canvas&project=" + (option("--project") ?? "")]);
-    else for (const slug of only && only !== "home" ? [only] : ["amsterdam-jordaan", "g20-world", "roman-empire"]) {
+    else for (const slug of only && only !== "home" ? [only] : ["amsterdam", "g20-world", "rome"]) {
       const society = await project(slug);
       cases.push([slug, society, "page=canvas&project=" + society.id]);
     }

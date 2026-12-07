@@ -44,5 +44,5 @@ test("each skin rule carries its art set, the only look axis", () => {
   const art = Object.fromEntries(rendererRegistry.all.map((skin) => [skin.id, skin.artSet]));
   assert.equal(art["city"], "modern");
   assert.equal(art["amsterdam"], "amsterdam");
-  assert.equal(art["roman-empire"], "roman");
+  assert.equal(art["rome"], "roman");
 });
