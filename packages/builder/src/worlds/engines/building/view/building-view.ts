@@ -21,6 +21,7 @@ import { scenePainter } from "../../../shared/view/scene-painter.ts";
 import type { BuildingScene } from "./scene-types.ts";
 import { summitCamera, type SummitFocus } from "./summit-camera.ts";
 import { renderRatio } from "../../../shared/three/quality.ts";
+import { onLookChange } from "../../../contract/look.ts";
 
 // The view state fields this engine keeps its camera, floor and room in.
 export interface BuildingUi extends WorldUi, CameraPose {
@@ -68,6 +69,7 @@ export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingU
   const room = (): void => showRoom(crumb, select, s, focus);
   room();
   const abort = new AbortController(), { signal } = abort;
+  onLookChange(() => draw(), signal);
   let scene: BuildingScene | undefined, position: PlaceLabels | undefined, labelScene: BuildingScene | undefined;
   let labelFocus: BuildingRoom | null | undefined, cam: SceneCamera | undefined, roomCamera: SceneCamera | undefined;
   const floors = floorSections(b), outlines = contours(space), painter = scenePainter(canvas), live = buildingLive(canvas, b, s);

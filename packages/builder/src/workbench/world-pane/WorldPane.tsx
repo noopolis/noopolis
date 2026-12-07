@@ -5,7 +5,7 @@ import * as React from "react";
 import { skinOwner, validateSociety, type Society } from "@noopolis/model";
 import { layOutWorld } from "../../simulation/live/index.ts";
 import { DIRECT_BUILDING_KINDS, placeCityBuilding, type DirectBuildingKind } from "../../simulation/world/index.ts";
-import { streetLayoutHeavy } from "../../worlds/contract/index.ts";
+import { LOOK_EVENT, streetLayoutHeavy } from "../../worlds/contract/index.ts";
 import { loadedWorlds, loadWorlds, runInSlices, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
 import { previewPose, showWorldPreview, type WorldPreview } from "./world-preview.ts";
@@ -80,7 +80,7 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
     if (!panel || !canvas || !surface || !pane) return;
     const liveMount = panel.querySelector<HTMLElement>(".live-mount");
     let graph: WorldGraph | null = null, observer: ResizeObserver | null = null, preview: WorldPreview | null = null, open = true;
-    let finish = (): void => {}, shownQuality = (): void => {};
+    let finish = (): void => {}, shownQuality = (): void => {}, shownLook = (): void => {};
     const layer = (name: string): void => { pane.dataset["worldLayer"] = name; };
     type Scene = ReturnType<Worlds["mountScene"]>;
     const sceneActions = { ...actions, previousOwner };
@@ -94,8 +94,11 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       layer("meshes");
       const tiered = pane;
       shownQuality = () => { if (tiered) tiered.dataset["quality"] = worlds.displayQuality().tier; };
+      shownLook = () => { if (tiered) tiered.dataset["look"] = worlds.displayLook(); };
       shownQuality();
+      shownLook();
       window.addEventListener("noopolis-quality", shownQuality);
+      window.addEventListener(LOOK_EVENT, shownLook);
       let width = surface.clientWidth, height = surface.clientHeight;
       function resize(): void {
         if (!panel || !surface || panel.hidden || !panel.isConnected || (width === surface.clientWidth && height === surface.clientHeight)) return;
@@ -144,6 +147,7 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       open = false;
       finish();
       window.removeEventListener("noopolis-quality", shownQuality);
+      window.removeEventListener(LOOK_EVENT, shownLook);
       observer?.disconnect();
       preview?.dispose();
       graph?.dispose();

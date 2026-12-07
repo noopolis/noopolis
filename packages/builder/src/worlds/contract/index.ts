@@ -17,6 +17,19 @@ export * from "./services.ts";
 export { skins } from "./skins.ts";
 export { qualityChoice, qualityChoices, qualityProfiles, setQualityChoice, type QualityChoice, type QualityProfile, type QualityTier } from "./quality.ts";
 export {
+  isRenderLook,
+  LOOK_EVENT,
+  LOOK_STORAGE_KEY,
+  lookChoices,
+  onLookChange,
+  pinLook,
+  pinnedLook,
+  renderLook,
+  setRenderLook,
+  type LookOption,
+  type RenderLook,
+} from "./look.ts";
+export {
   DEFAULT_PREFERENCES,
   effectiveCameraTransition,
   onPreferencesChange,

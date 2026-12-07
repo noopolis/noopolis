@@ -19,6 +19,7 @@ import { civicPortrait } from "./engines/street/three/civic-portrait.ts";
 import type { PlaceModel } from "@noopolis/model";
 import { qualityProfile, resolutionScale } from "./shared/three/quality.ts";
 import type { QualityTier } from "./contract/quality.ts";
+import { renderLook, type RenderLook } from "./contract/look.ts";
 
 export const worldEngines = {
   street: streetEngine,
@@ -51,6 +52,11 @@ export function modelPortrait(art: ModelArt, size?: number): string {
 // The display tier worlds draw at now and the dynamic resolution scale (1 at full resolution).
 export function displayQuality(): { tier: QualityTier; scale: number } {
   return { tier: qualityProfile().tier, scale: resolutionScale() };
+}
+
+// The visual look worlds draw with now ("current", "detailed", or "pixel").
+export function displayLook(): RenderLook {
+  return renderLook();
 }
 
 // Robot portraits for every canvas[data-robot] below a root, or for one canvas.
