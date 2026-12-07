@@ -150,7 +150,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     if (hoveredAgent) { hoveredAgent = null; if (ui.showVitals) labels?.(districts.reserved, true); }
   }, { signal: hoverAbort.signal });
 
-  let hiddenCaptureActor: string | undefined;
+  let hiddenCaptureActors: Set<string> | undefined;
   if (new URLSearchParams(location.search).get("capture") === "landing") {
     window.addEventListener("noopolis:capture-traffic", (event) => {
       if (!(event instanceof CustomEvent) || !camera) return;
@@ -164,9 +164,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       });
       (event.detail as { items: typeof items }).items = items;
     }, { signal: hoverAbort.signal });
-    window.addEventListener("noopolis:capture-hide-actor", (event) => {
+    window.addEventListener("noopolis:capture-hide-actors", (event) => {
       if (!(event instanceof CustomEvent)) return;
-      hiddenCaptureActor = typeof event.detail === "string" ? event.detail : undefined;
+      hiddenCaptureActors = Array.isArray(event.detail) ? new Set<string>(event.detail) : undefined;
       paint();
     }, { signal: hoverAbort.signal });
   }
@@ -216,7 +216,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       if (pane.dataset[key] !== String(count)) pane.dataset[key] = String(count);
     canInspect = parked + driving + waiting + counts.liveBuses + counts.liveTrams + counts.liveTrains + counts.liveFerries > 0;
     const names = districts.prepare(camera, cut, !!detail || (cut?.amount ?? 0) > .72, roads.editing);
-    const visible = hiddenCaptureActor ? surfaceTraffic.filter(item => item.id !== hiddenCaptureActor) : surfaceTraffic;
+    const visible = hiddenCaptureActors ? surfaceTraffic.filter(item => !hiddenCaptureActors?.has(item.id)) : surfaceTraffic;
     const figures = ui.showWalkways ? pedestrianFlow(visible) : visible;
     // The train sheds' glass goes over the trains and platforms under it: drawn with the traffic, after the solid bodies.
     // While a building stands open its floors draw after the traffic, so the glass, which keeps its depth, steps aside.
