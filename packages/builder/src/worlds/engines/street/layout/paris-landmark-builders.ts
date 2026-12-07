@@ -10,6 +10,7 @@ import { NOTRE_DAME } from "./paris-landmark-notre-dame.ts";
 import { CENTRE_POMPIDOU } from "./paris-landmark-pompidou.ts";
 import { SAINT_EUSTACHE } from "./paris-landmark-saint-eustache.ts";
 import { SAINTE_CHAPELLE } from "./paris-landmark-sainte-chapelle.ts";
+import { GROUPE_LE_MONDE } from "./paris-landmark-le-monde.ts";
 
 /** Paris's builders, by the name city.json gives them (paris/<name>). */
 export const parisLandmarks: Readonly<Record<string, MapLandmark>> = {
@@ -24,4 +25,5 @@ export const parisLandmarks: Readonly<Record<string, MapLandmark>> = {
   "paris/gare-de-lyon": GARE_DE_LYON,
   "paris/tour-eiffel": EIFFEL_TOWER,
   "paris/arc-de-triomphe": ARC_DE_TRIOMPHE,
+  "paris/groupe-le-monde": GROUPE_LE_MONDE,
 };

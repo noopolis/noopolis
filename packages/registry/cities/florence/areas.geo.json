@@ -252,6 +252,12 @@
       "id": "smn-station",
       "properties": { "role": "landmark", "name": "Stazione di Santa Maria Novella" },
       "geometry": { "type": "Point", "coordinates": [11.247564, 43.776527] }
+    },
+    {
+      "type": "Feature",
+      "id": "palazzo-strozzi",
+      "properties": { "role": "landmark", "name": "Palazzo Strozzi" },
+      "geometry": { "type": "Point", "coordinates": [11.251808, 43.771274] }
     }
   ]
 }

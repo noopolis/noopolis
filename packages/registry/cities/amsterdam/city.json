@@ -187,6 +187,20 @@
     "plantage-clinic": {
       "street": "Plantage Middenlaan",
       "number": 60
+    },
+    "amsterdam-assembly": {
+      "building": "Nationale Opera en Ballet"
+    },
+    "desk": {
+      "building": "NRC-gebouw"
+    },
+    "press": {
+      "street": "Nes",
+      "number": 35
+    },
+    "quill-household": {
+      "street": "Keizersgracht",
+      "number": 26
     }
   },
   "typologies": [
@@ -232,7 +246,9 @@
     "oude-kerk": "amsterdam/oude-kerk",
     "paleis": "amsterdam/paleis",
     "westerkerk": "amsterdam/westerkerk",
-    "westertoren": "amsterdam/westertoren"
+    "westertoren": "amsterdam/westertoren",
+    "stopera": "amsterdam/stopera",
+    "nrc-gebouw": "amsterdam/nrc-gebouw"
   },
   "transport": {
     "tram": true,

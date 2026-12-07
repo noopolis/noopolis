@@ -11,6 +11,8 @@ import { drawOudeKerk, oudeKerkParts } from "./amsterdam-landmark-oude-kerk.ts";
 import { drawPaleis, PALEIS_CORNICE } from "./amsterdam-landmark-paleis.ts";
 import { paleisFixtures } from "./amsterdam-landmark-paleis-interior.ts";
 import { drawWesterkerk, drawWestertoren, WESTERTOREN_TOP } from "./amsterdam-landmark-westerkerk.ts";
+import { STOPERA } from "./amsterdam-landmark-stopera.ts";
+import { NRC_GEBOUW } from "./amsterdam-landmark-nrc.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { room } from "./city-map-rooms.ts";
@@ -124,5 +126,10 @@ const WESTERTOREN: MapLandmark = {
 
 /** Amsterdam's builders, by the name city.json gives them (amsterdam/<name>). */
 export const amsterdamLandmarks: Readonly<Record<string, MapLandmark>> = {
-  "amsterdam/oude-kerk": OUDE_KERK, "amsterdam/paleis": PALEIS, "amsterdam/westerkerk": WESTERKERK, "amsterdam/westertoren": WESTERTOREN,
+  "amsterdam/oude-kerk": OUDE_KERK,
+  "amsterdam/paleis": PALEIS,
+  "amsterdam/westerkerk": WESTERKERK,
+  "amsterdam/westertoren": WESTERTOREN,
+  "amsterdam/stopera": STOPERA,
+  "amsterdam/nrc-gebouw": NRC_GEBOUW,
 };

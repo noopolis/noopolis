@@ -235,6 +235,30 @@
     "type": "Point",
     "coordinates": [4.88351, 52.374528]
    }
+  },
+  {
+   "type": "Feature",
+   "id": "stopera",
+   "properties": {
+    "role": "landmark",
+    "name": "Nationale Opera en Ballet"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [4.900877, 52.367317]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "nrc-gebouw",
+   "properties": {
+    "role": "landmark",
+    "name": "NRC-gebouw"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [4.893339, 52.370948]
+   }
   }
  ]
 }

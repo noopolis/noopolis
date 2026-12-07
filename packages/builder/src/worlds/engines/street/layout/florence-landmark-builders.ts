@@ -16,6 +16,7 @@ import {
   drawPalazzoPitti, drawPalazzoVecchio, drawUffizi, PALAZZO_PITTI_TOP, PALAZZO_VECCHIO_TOP, UFFIZI_TOP,
 } from "./florence-landmark-palazzi.ts";
 import { drawPonteVecchio, drawSmnStation, PONTE_VECCHIO_TOP, SMN_STATION_TOP } from "./florence-landmark-ponte-smn.ts";
+import { PALAZZO_STROZZI } from "./florence-landmark-palazzo-strozzi.ts";
 import {
   BATTISTERO_LOOK, CAMPANILE_LOOK, DUOMO_LOOK, PALAZZO_PITTI_LOOK, PALAZZO_VECCHIO_LOOK, PONTE_VECCHIO_LOOK,
   SANTA_CROCE_LOOK, SMN_BASILICA_LOOK, SMN_STATION_LOOK, UFFIZI_LOOK,
@@ -270,4 +271,5 @@ export const florenceLandmarks: Readonly<Record<string, MapLandmark>> = {
   "florence/santa-croce": SANTA_CROCE,
   "florence/santa-maria-novella": SANTA_MARIA_NOVELLA,
   "florence/smn-station": SMN_STATION,
+  "florence/palazzo-strozzi": PALAZZO_STROZZI,
 };

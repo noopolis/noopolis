@@ -57,7 +57,11 @@
     "palazzo-pitti": { "building": "Palazzo Pitti" },
     "bottega-oltrarno": { "street": "Via Maggio", "number": 24 },
     "scuola-oltrarno": { "street": "Borgo San Frediano", "number": 30 },
-    "piazza-pitti": { "cover": "Piazza dei Pitti" }
+    "piazza-pitti": { "cover": "Piazza dei Pitti" },
+    "product-studio": { "building": "Palazzo Strozzi" },
+    "development": { "building": "Palazzo Strozzi" },
+    "design-research": { "building": "Palazzo Strozzi" },
+    "moss-household": { "street": "Via Maggio", "number": 22 }
   },
   "typologies": [
     {
@@ -102,7 +106,8 @@
     "palazzo-pitti": "florence/palazzo-pitti",
     "basilica-santa-croce": "florence/santa-croce",
     "basilica-smn": "florence/santa-maria-novella",
-    "smn-station": "florence/smn-station"
+    "smn-station": "florence/smn-station",
+    "palazzo-strozzi": "florence/palazzo-strozzi"
   },
   "transport": {
     "tram": true,

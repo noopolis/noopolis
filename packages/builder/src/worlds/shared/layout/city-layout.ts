@@ -159,7 +159,21 @@ export function cityPlaces(s: Society): CityPlaces {
     )
       parent = groups.get(parent.parentId);
     if (parent) continue;
-    if (t.id === s.rootGroupId && !isHousehold(t) && !rootIsSingleBuilding(t) && s.teams.some((child) => child.parentId === t.id)) continue;
+    if (
+      t.id === s.rootGroupId &&
+      !isHousehold(t) &&
+      !rootIsSingleBuilding(t) &&
+      s.teams.some(
+        (child) =>
+          child.parentId === t.id &&
+          (isHousehold(child) ||
+            isStreetNode(child) ||
+            child.groupType === "Organization" ||
+            !!child.mapSymbol ||
+            knownSkin(child.sceneRenderer)),
+      )
+    )
+      continue;
     if (t.id !== s.rootGroupId && isStreetNode(t) && !isHousehold(t)) {
       district(t.id);
       continue;

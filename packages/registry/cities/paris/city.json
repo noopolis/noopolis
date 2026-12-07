@@ -67,7 +67,10 @@
     "tour-eiffel": { "building": "Tour Eiffel" },
     "arc-de-triomphe": { "building": "Arc de Triomphe" },
     "cafe-champs-elysees": { "street": "Avenue des Champs-Élysées", "number": 78 },
-    "champ-de-mars": { "cover": "Champ-de-Mars" }
+    "champ-de-mars": { "cover": "Champ-de-Mars" },
+    "local-newsroom": { "building": "Groupe Le Monde" },
+    "news-desk": { "building": "Groupe Le Monde" },
+    "field-reporting": { "building": "Groupe Le Monde" }
   },
   "typologies": [
     {
@@ -122,7 +125,8 @@
     "saint-eustache": "paris/saint-eustache",
     "gare-de-lyon": "paris/gare-de-lyon",
     "tour-eiffel": "paris/tour-eiffel",
-    "arc-de-triomphe": "paris/arc-de-triomphe"
+    "arc-de-triomphe": "paris/arc-de-triomphe",
+    "groupe-le-monde": "paris/groupe-le-monde"
   },
   "transport": {
     "tram": false,
