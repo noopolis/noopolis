@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { AxisView } from "./scene-camera.ts";
-import { ghostReach, rayOccludesPrism } from "./occluder-ray.ts";
+import { floorFocusHull, ghostReach, prismHullOnce, prismOccludesFloor, prismScreenHull, rayOccludesPrism } from "./occluder-ray.ts";
 
 function southCamera(tilt = 0.5): AxisView {
   return {
@@ -49,4 +49,28 @@ test("ghostReach expands at shallow tilts for tall skyscrapers", () => {
   const shallow = ghostReach(60, 0, southCamera(0.25));
   assert.ok(shallow > steep, "shallow tilt reaches further than steep tilt");
   assert.ok(shallow > 180, "shallow tilt reaches far enough for a 60-unit skyscraper");
+});
+
+test("prismHullOnce works the prism's hull out the first time it is asked for and keeps it", () => {
+  const view = southCamera(0.45), ring = boxRing(0, 20, 4, 4);
+  const hull = prismHullOnce(ring, 0, 30, view);
+  assert.deepEqual(hull(), prismScreenHull(ring, 0, 30, view));
+  assert.equal(hull(), hull(), "the same hull every time");
+});
+
+test("prismOccludesFloor asks for the building's hull only when the building stands in front of the floor, and the same answer each time", () => {
+  const view = southCamera(0.45);
+  const room = boxRing(0, 0, 3, 3), floor = floorFocusHull(room, 5, view);
+  let asked = 0;
+  const counting = (ring: [number, number][], high: number) => {
+    const hull = prismHullOnce(ring, 0, high, view);
+    return () => { asked++; return hull(); };
+  };
+  const behind = boxRing(0, -15, 4, 4), front = boxRing(0, 12, 4, 4);
+  assert.equal(prismOccludesFloor(floor.hull, 5, floor.middle, [0, -15], 0, 40, behind, view, counting(behind, 40)), false);
+  assert.equal(asked, 0, "a building behind the floor is rejected before its hull is worked out");
+  const hull = counting(front, 40);
+  const answers = [0, 1, 2].map(() => prismOccludesFloor(floor.hull, 5, floor.middle, [0, 12], 0, 40, front, view, hull));
+  assert.deepEqual(answers, [true, true, true]);
+  assert.equal(answers[0], prismOccludesFloor(floor.hull, 5, floor.middle, [0, 12], 0, 40, front, view), "the default hull gives the same answer");
 });

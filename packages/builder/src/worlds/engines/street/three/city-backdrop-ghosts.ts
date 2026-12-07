@@ -6,7 +6,7 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import type { AxisView } from "../../../shared/layout/scene-camera.ts";
-import { floorFocusHull, ghostReach, prismOccludesFloor, rayOccludesPrism } from "../../../shared/layout/occluder-ray.ts";
+import { floorFocusHull, ghostReach, prismHullOnce, prismOccludesFloor, rayOccludesPrism } from "../../../shared/layout/occluder-ray.ts";
 import type { BackdropFocus } from "../../../shared/three/city-mesh.ts";
 import type { BackdropIndex } from "./city-backdrop-index.ts";
 import { heightAt, shellOf, splitAtRidge } from "./city-backdrop-buildings.ts";
@@ -36,7 +36,8 @@ export function backdropGhosts(index: BackdropIndex, focus: BackdropFocus, view:
   for (const building of index.housesIn([box[0] - reach, box[1] + reach, box[2] - reach, box[3] + reach])) {
     if (opened.has(building.index)) continue;
     const [low, high] = heights(building), outer = building.rings[0] ?? [];
-    const blocksFloor = targets.some((t) => prismOccludesFloor(t.hull, t.floor, t.middle, building.centre, low, high, outer, view));
+    const hull = prismHullOnce(outer, low, high, view);
+    const blocksFloor = targets.some((t) => prismOccludesFloor(t.hull, t.floor, t.middle, building.centre, low, high, outer, view, hull));
     const blocksAgent = !!agent && rayOccludesPrism(agent, low, high, outer, view, 1.8);
     if (!blocksFloor && !blocksAgent) continue;
     found.add(building.index);

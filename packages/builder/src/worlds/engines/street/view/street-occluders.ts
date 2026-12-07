@@ -1,7 +1,7 @@
 // Finds society buildings in the base street mesh that stand between the camera and a focused
 // agent or open cutaway floor so the painter fades them instead of occluding the target.
 import type { Point2 } from "../../../shared/layout/footprint-geometry.ts";
-import { floorFocusHull, prismOccludesFloor, rayOccludesPrism } from "../../../shared/layout/occluder-ray.ts";
+import { floorFocusHull, prismHullOnce, prismOccludesFloor, rayOccludesPrism } from "../../../shared/layout/occluder-ray.ts";
 import { fromOrigin, toWorld } from "../../../shared/layout/place-frame.ts";
 import type { AxisView } from "../../../shared/layout/scene-camera.ts";
 import type { BackdropFocus } from "../../../shared/three/city-mesh.ts";
@@ -62,7 +62,8 @@ export function occludingBuildings(
     if (end <= first || height <= 0) continue;
     const low = base, high = base + height;
     const ring = footprintOf(building);
-    const blocksFloor = targets.some((t) => prismOccludesFloor(t.hull, t.floor, t.middle, [building.x, building.z], low, high, ring, view));
+    const hull = prismHullOnce(ring, low, high, view);
+    const blocksFloor = targets.some((t) => prismOccludesFloor(t.hull, t.floor, t.middle, [building.x, building.z], low, high, ring, view, hull));
     const blocksAgent = !!focus.agent && rayOccludesPrism(focus.agent, low, high, ring, view, 1.8);
     if (!blocksFloor && !blocksAgent) continue;
     spans.push([first, end]);
