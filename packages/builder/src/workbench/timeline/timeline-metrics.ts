@@ -12,6 +12,7 @@ export interface PeopleModeCounts {
   bike: number;
   transit: number;
   car: number;
+  unclassified: number;
   total: number;
   hasProfileSplit: boolean;
 }
@@ -82,6 +83,8 @@ export function classifyPeopleCounts(frame: LiveFrame): PeopleModeCounts {
         else if (bucket === "transit") transit++;
         else car++;
       }
+    }
+    if (transit === 0) {
       const normalized = normalizeLiveFrame(frame);
       const crowd = normalized ? crowdCounts(normalized) : null;
       if (crowd && crowd.riding > 0) {
@@ -91,10 +94,10 @@ export function classifyPeopleCounts(frame: LiveFrame): PeopleModeCounts {
       }
     }
     const total = Math.round(walk + bike + transit + car);
-    return { walk: Math.round(walk), bike: Math.round(bike), transit: Math.round(transit), car: Math.round(car), total, hasProfileSplit: true };
+    return { walk: Math.round(walk), bike: Math.round(bike), transit: Math.round(transit), car: Math.round(car), unclassified: 0, total, hasProfileSplit: true };
   }
 
-  let walk = 0, bike = 0, transit = 0, car = 0;
+  let walk = 0, bike = 0, transit = 0, car = 0, unclassified = 0;
   let recordedCohort = 0;
   let cohortTransit = 0;
   for (const agent of frame.agents) {
@@ -115,18 +118,14 @@ export function classifyPeopleCounts(frame: LiveFrame): PeopleModeCounts {
   const normalized = normalizeLiveFrame(frame);
   const crowd = normalized ? crowdCounts(normalized) : null;
   if (crowd) {
-    if (crowd.moving > recordedCohort) {
-      walk += crowd.moving - recordedCohort;
-    }
-    if (crowd.riding > cohortTransit) {
-      const shift = Math.min(walk, crowd.riding - cohortTransit);
-      transit += shift;
-      walk -= shift;
-    }
+    const extraMoving = Math.max(0, crowd.moving - recordedCohort);
+    const extraRiding = Math.min(extraMoving, Math.max(0, crowd.riding - cohortTransit));
+    transit += extraRiding;
+    unclassified += extraMoving - extraRiding;
   }
 
-  const total = walk + bike + transit + car;
-  return { walk, bike, transit, car, total, hasProfileSplit: false };
+  const total = walk + bike + transit + car + unclassified;
+  return { walk, bike, transit, car, unclassified, total, hasProfileSplit: false };
 }
 
 export function classifyVehicleCounts(frame: LiveFrame): VehicleCounts {
@@ -158,26 +157,19 @@ export function weatherPointOf(weather: LiveWeather | undefined, phase: string |
   };
 }
 
-export function estimateWeatherTempC(point: TimelineWeatherPoint, minute: number): number {
-  if (point.tempC !== undefined) return point.tempC;
-  const hour = wrapMinute(minute) / 60;
-  const diurnal = 11.5 + 4.8 * Math.sin(((hour - 8.5) / 24) * Math.PI * 2);
-  return Math.round((diurnal - point.rain * 2.4 - point.cloud * 1.1) * 10) / 10;
-}
-
 export function estimateJumpSeconds(deltaTicks: number, supportsCoarse: boolean): number {
   const ticks = Math.max(0, Math.abs(deltaTicks));
   const rate = supportsCoarse ? 1400 : 260;
   return Math.max(0.2, Math.round((ticks / rate) * 10) / 10);
 }
 
-export function weatherLabelAt(point: TimelineWeatherPoint | undefined, minute: number): { headline: string; detail: string } {
+export function weatherLabelAt(point: TimelineWeatherPoint | undefined): { headline: string; detail: string } {
   if (!point) return { headline: "No weather data", detail: "Weather inactive in this world" };
   const label = weatherText({ cloud: point.cloud, rain: point.rain, wind: point.wind, sun: point.sun, wet: point.wet, direction: 0 }, point.phase);
-  const temp = Math.round(estimateWeatherTempC(point, minute));
-  const cloudPct = Math.round(point.cloud * 100);
-  const windKmh = Math.round(point.wind * 38);
-  return { headline: `${label} · ${temp}C`, detail: `Cld ${cloudPct}% · ${windKmh} km/h` };
+  const headline = point.tempC !== undefined ? `${label} · ${Math.round(point.tempC)}°C` : label;
+  const parts = [`Cloud ${Math.round(point.cloud * 100)}%`, `Wind ${Math.round(point.wind * 100)}%`];
+  if (point.rain >= 0.05) parts.push(`Rain ${Math.round(point.rain * 100)}%`);
+  return { headline, detail: parts.join(" · ") };
 }
 
 export function fidelityBadgeLabel(level: LiveFidelity): string {
