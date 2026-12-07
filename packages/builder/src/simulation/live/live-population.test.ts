@@ -88,14 +88,16 @@ for (const city of CITIES) {
 
     // Step the compiled world in the Simfile 0.2 browser engine through 08:00 local time.
     const input = sessionInput(files);
-    const tickAt0800 = Math.round((480 - input.settings.startMinute) / input.minutesPerTick);
+    const minutesPerTick = input.minutesPerTick;
+    assert.ok(minutesPerTick);
+    const tickAt0800 = Math.round((480 - input.settings.startMinute) / minutesPerTick);
     const session = createSession(input);
     assert.deepEqual(session.warnings, []);
 
     let tick0Ms = 0;
     let totalMs = 0;
     let rushMs = 0;
-    const rushStart = Math.max(1, tickAt0800 - Math.round(30 / input.minutesPerTick));
+    const rushStart = Math.max(1, tickAt0800 - Math.round(30 / minutesPerTick));
     let last: LiveStep | undefined;
     for (let i = 0; i <= tickAt0800; i++) {
       const start = performance.now();

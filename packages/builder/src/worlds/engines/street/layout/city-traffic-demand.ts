@@ -6,7 +6,7 @@ import type { CityTrafficProfile } from "./city-traffic-config.ts";
 export interface DemandWorld {
   actors?: Record<string, Record<string, unknown>>;
   cohorts?: Record<string, SimCohort>;
-  places?: Record<string, Record<string, unknown>>;
+  places?: Record<string, { rest_capacity?: Record<string, number>; [field: string]: unknown }>;
   presence?: Record<string, string>;
   navigation?: {
     nodes?: number[][];
@@ -134,6 +134,45 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       }
     }
   };
+  // A random choice of starting lot can overfill it before a single trip has run.
+  // Reserve the curbside cohorts' shared parking supply when their starts are assigned.
+  const occupied = new Map<string, number>();
+  const placeDrivers = (id: string, cohort: SimCohort, origins: readonly string[]): number => {
+    const start = cohort.start;
+    const count = cohort.count ?? 0;
+    if (!start || !origins.length || count <= 0) return 0;
+    const slots = origins.map(place => {
+      const capacity = world.places?.[place]?.rest_capacity?.["car"] ?? Infinity;
+      return { place, free: Math.max(0, capacity - (occupied.get(place) ?? 0)), assigned: 0 };
+    });
+    if (slots.every(slot => slot.free === Infinity)) {
+      world.cohorts![id] = { ...cohort, anchors: { ...cohort.anchors, [start]: [...origins] } };
+      return count;
+    }
+
+    let assigned = 0;
+    while (assigned < count) {
+      const before = assigned;
+      for (const slot of slots) {
+        if (slot.assigned >= slot.free) continue;
+        slot.assigned++;
+        assigned++;
+        if (assigned === count) break;
+      }
+      if (before === assigned) break;
+    }
+    let serial = 0;
+    for (const slot of slots) {
+      if (!slot.assigned) continue;
+      const key = serial++ === 0 ? id : id.replace(/-drivers$/u, "") + "-" + serial + "-drivers";
+      world.cohorts![key] = {
+        ...cohort, count: slot.assigned, seed: serial === 1 ? (cohort.seed ?? id) : `${cohort.seed ?? id}-${serial}`,
+        anchors: { ...cohort.anchors, [start]: [slot.place] },
+      };
+      occupied.set(slot.place, (occupied.get(slot.place) ?? 0) + slot.assigned);
+    }
+    return assigned;
+  };
   let splitDrivers = 0;
   if (existingCohorts.length > 0 && profile.carShare > 0) {
     for (const [cohortId, cohort] of existingCohorts) {
@@ -148,14 +187,12 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       const curbHomes = startPlaces.filter((pid) => ensureHomeCurb(pid));
       const driverStarts = curbHomes.length ? curbHomes : parkingIds;
       if (!driverStarts.length) continue;
-      cohort.count = count - driverCount;
       const driverCohort: SimCohort = {
         ...structuredClone(cohort),
         count: driverCount,
         seed: `${cohort.seed ?? cohortId}-car`,
         access: "driver-planner",
         policy: "driver-policy",
-        anchors: { ...structuredClone(cohort.anchors), [startKey]: [...driverStarts] },
       };
       // Stagger cloned commuter drivers off tick 0 so none plan before their start gate opens.
       if (Array.isArray(driverCohort.goals) && driverCohort.goals.length > 0) {
@@ -172,8 +209,9 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
         delete driverCohort.params.walk_speed;
         delete (driverCohort.params as Record<string, unknown>).speed;
       }
-      world.cohorts[`${cohortId}-drivers`] = driverCohort;
-      splitDrivers++;
+      const placed = placeDrivers(`${cohortId}-drivers`, driverCohort, driverStarts);
+      cohort.count = count - placed;
+      if (placed > 0) splitDrivers++;
     }
     const isNamedPlace = (id: string): boolean => !/^(map|hub|park|depot|taxi-rank)-/u.test(id) && typeof world.places?.[id]?.at === "number";
     const placePos = (id: string): number[] | undefined => { const n = world.places?.[id]?.at, p = typeof n === "number" ? nav.nodes?.[n] : undefined; return Array.isArray(p) && p.length >= 3 ? p : undefined; };
@@ -197,8 +235,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       : (bakedWork.length >= 4 ? bakedWork : commercial).filter((id) => !rushOrigins.includes(id));
     const rushCount = Math.max(110, Math.min(420, Math.round(1150 * profile.carShare)));
     if (rushOrigins.length >= 2 && rushDests.length >= 2) {
-      carveFromCrowd(rushCount);
-      world.cohorts["rush-drivers"] = {
+      const placed = placeDrivers("rush-drivers", {
         count: rushCount,
         seed: `${cityId}-rush-cars`,
         policy: "driver-policy",
@@ -211,7 +248,8 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
           { at: "stop2", by: shiftRange(514, 548, startMinute), early: "20m", stay: { uniform: ["2h", "4h"] }, late: "30m", give_up: "2h" },
           { at: "origin", not_before: shiftRange(960, 1050, startMinute), by: shiftRange(1060, 1140, startMinute), late: "30m", give_up: "2h" },
         ],
-      };
+      }, rushOrigins);
+      carveFromCrowd(placed);
     }
     // Small morning errand pool starting & returning to a named actor place with a swept-lane-clear
     // curb link, paired with a distant named society building near a parking lot so park, reclaim,
@@ -244,8 +282,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
     if (bestErrand) {
       if (clearActorOrigins.includes(bestErrand.origin)) ensureHomeCurb(bestErrand.origin, true, curbRadius);
       const errandCount = 6;
-      carveFromCrowd(errandCount);
-      world.cohorts["curb-errands"] = {
+      const placed = placeDrivers("curb-errands", {
         count: errandCount,
         seed: `${cityId}-curb-errands`,
         policy: "driver-policy",
@@ -257,7 +294,8 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
           { at: "shop", by: shiftRange(405, 430, startMinute), early: "25m", stay: { uniform: ["4m", "8m"] }, late: "20m", give_up: "2h" },
           { at: "home", not_before: shiftRange(462, 472, startMinute), by: shiftRange(476, 488, startMinute), early: "15m", stay: { uniform: ["20m", "40m"] }, late: "25m", give_up: "2h" },
         ],
-      };
+      }, [bestErrand.origin]);
+      carveFromCrowd(placed);
     }
   } else if (profile.carShare > 0) {
     const allPlaces = Object.entries(world.places)

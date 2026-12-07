@@ -28,12 +28,12 @@ await writeFile(moduleFile, engineModule());
 const { createSession } = (await import(pathToFileURL(moduleFile).href)) as EngineModule;
 
 const CITIES = [
-  { ref: "society/amsterdam", id: "amsterdam", driveSide: "right", minTramVia: 1, ticks: 2280, minDrawnAt0810: 35 },
-  { ref: "society/berlin", id: "berlin", driveSide: "right", minTramVia: 1, ticks: 1920, minDrawnAt0810: 55 },
-  { ref: "society/paris", id: "paris", driveSide: "right", minTramVia: 0, ticks: 2280, minDrawnAt0810: 45 },
-  { ref: "society/tokyo", id: "tokyo", driveSide: "left", minTramVia: 0, ticks: 1560, minDrawnAt0810: 30 },
+  { ref: "society/amsterdam", id: "amsterdam", driveSide: "right", minTramVia: 1, minDrawnAt0810: 35 },
+  { ref: "society/berlin", id: "berlin", driveSide: "right", minTramVia: 1, minDrawnAt0810: 55 },
+  { ref: "society/paris", id: "paris", driveSide: "right", minTramVia: 0, minDrawnAt0810: 45 },
+  { ref: "society/tokyo", id: "tokyo", driveSide: "left", minTramVia: 0, minDrawnAt0810: 30 },
   // Florence's legacy tram stub sits inside the stop-cleared SMN plaza; Amsterdam & Berlin enforce real tram-road crossings.
-  { ref: "society/florence", id: "florence", driveSide: "right", minTramVia: 0, ticks: 1560, minDrawnAt0810: 25 },
+  { ref: "society/florence", id: "florence", driveSide: "right", minTramVia: 0, minDrawnAt0810: 25 },
 ] as const;
 
 describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
@@ -47,6 +47,9 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
       preparedByCity.set(spec.id, prepared);
       assert.ok(prepared.input, `${spec.id} compiled cleanly: ${prepared.error ?? ""}`);
       const input = prepared.input;
+      const minutesPerTick = input.minutesPerTick;
+      assert.ok(minutesPerTick);
+      const rushTick = Math.round((490 - input.settings.startMinute) / minutesPerTick);
       const bytes = utf8ByteLength(input.world);
       assert.ok(bytes > 0 && bytes <= MAX_WORLD_UTF8_BYTES, `${spec.id} Simfile ${bytes} bytes exceeds 1 MB`);
       assert.equal(input.settings.trafficDriveSide, spec.driveSide);
@@ -137,7 +140,7 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
       let lastFrame = runA.step().frame;
       const prevRoad = new Map<string, { x: number; z: number; waiting: boolean }>();
       const t0 = performance.now();
-      const remaining = spec.ticks - 41;
+      const remaining = rushTick - 41;
       for (let t = 0; t < remaining; t++) {
         const step = runA.step();
         lastFrame = step.frame;
@@ -191,7 +194,7 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
         parkedAt: lastFrame.parkedAt,
         flowsByProfile: bpEnd,
         seed: spec.id,
-      }, [-10_000, 10_000, -10_000, 10_000], spec.ticks, 0.5, spec.id);
+      }, [-10_000, 10_000, -10_000, 10_000], rushTick, 0.5, spec.id);
       const movingDrawnEnd = drawnEnd.filter((p) => !p.parked && (p.mode === "car" || p.mode === "van" || p.mode === "taxi"));
       assert.ok(
         movingDrawnEnd.length >= spec.minDrawnAt0810 && movingDrawnEnd.length <= sessionMovingTotal,
@@ -204,11 +207,11 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
       assert.ok(parkedSwitches >= 1, `${spec.id} parks vehicles and switches to walk (${parkedSwitches})`);
       assert.ok(maxParkedAt >= 1, `${spec.id} reports real parked counts in frame.parkedAt (peak ${maxParkedAt})`);
       assert.ok(reclaimedSwitches >= 1, `${spec.id} reclaims parked vehicles (${reclaimedSwitches})`);
-      assert.ok(signalWaitTicks >= 5, `${spec.id} queues vehicles at red signals (${signalWaitTicks} ticks)`);
-      // Vehicles resume smoothly on green (never teleporting > 25 world units in one 5s tick).
-      assert.ok(maxPostWaitStep <= 25, `${spec.id} resumes smoothly on green (max post-wait step ${maxPostWaitStep.toFixed(2)})`);
-      // 60x playback at 5s/tick requires >= 12 ticks/s (<= 83.3 ms/tick).
-      assert.ok(msPerTick <= 83.3, `${spec.id} meets 60x playback budget (${msPerTick.toFixed(1)} ms/tick)`);
+      assert.ok(signalWaitTicks * minutesPerTick * 60 >= 25, `${spec.id} queues vehicles at red signals (${signalWaitTicks} ticks)`);
+      // Keep post-wait motion below five scene units per simulated second.
+      assert.ok(maxPostWaitStep <= 5 * minutesPerTick * 60, `${spec.id} resumes smoothly on green (max post-wait step ${maxPostWaitStep.toFixed(2)})`);
+      // At 60x the engine has one wall-clock second per simulated minute.
+      assert.ok(msPerTick <= minutesPerTick * 1000, `${spec.id} meets 60x playback budget (${msPerTick.toFixed(1)} ms/tick)`);
     }, 180_000);
   }
 
