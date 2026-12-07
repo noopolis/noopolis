@@ -243,6 +243,13 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       world.cohorts[`${cohortId}-drivers`] = driverCohort;
       splitDrivers++;
     }
+    const isNamedPlace = (id: string): boolean => !/^(map|hub|park|depot|taxi-rank)-/u.test(id) && typeof world.places?.[id]?.at === "number";
+    const placePos = (id: string): number[] | undefined => { const n = world.places?.[id]?.at, p = typeof n === "number" ? nav.nodes?.[n] : undefined; return Array.isArray(p) && p.length >= 3 ? p : undefined; };
+    const presenceHomes = new Set<string>(Object.values(world.presence ?? {})), actorPlaceSet = new Set<string>(presenceHomes);
+    for (const a of Object.values(world.actors)) for (const g of (a.goals as { at?: string }[] | undefined) ?? []) if (g.at) actorPlaceSet.add(g.at);
+    const nonStationNamed = (id: string): boolean => isNamedPlace(id) && !/bahnhof|centraal|station|gare/u.test(id);
+    const clearPresenceOrigins = [...presenceHomes].filter(nonStationNamed).sort().filter((id) => ensureHomeCurb(id, false));
+    const clearTight = clearPresenceOrigins.length ? clearPresenceOrigins : [...actorPlaceSet].filter(nonStationNamed).sort().filter((id) => ensureHomeCurb(id, false));
     // Morning rush cross-town car commuters carved from ungrouped crowd using baked work/gate anchors
     // (staying in cohort streams so recordedAgents remains lean while flows.byProfile carries rush traffic).
     const bakedWork = Object.keys(world.places)
@@ -251,10 +258,11 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
     const rushHomes = Object.keys(world.places)
       .filter((id) => (id.startsWith("map-home-") || id.startsWith("map-gate-")) && typeof world.places![id]?.at === "number")
       .sort().slice(0, 16).filter((id) => ensureHomeCurb(id));
-    const rushOrigins = rushHomes.length >= 2 ? rushHomes : parkingIds;
-    const rushDests = rushHomes.length >= 2
-      ? (bakedWork.length >= 4 ? bakedWork : commercial).filter((id) => !rushOrigins.includes(id))
-      : [...parkingIds];
+    const pedestrianCore = rushHomes.length < 2 && !clearTight.length, halfPark = Math.max(2, Math.floor(parkingIds.length / 2));
+    const rushOrigins = rushHomes.length >= 2 ? rushHomes : (pedestrianCore ? parkingIds.slice(0, halfPark) : parkingIds);
+    const rushDests = pedestrianCore
+      ? parkingIds.slice(halfPark)
+      : (bakedWork.length >= 4 ? bakedWork : commercial).filter((id) => !rushOrigins.includes(id));
     const rushCount = Math.max(110, Math.min(420, Math.round(1150 * profile.carShare)));
     if (rushOrigins.length >= 2 && rushDests.length >= 2) {
       carveFromCrowd(rushCount);
@@ -276,13 +284,6 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
     // Small morning errand pool starting & returning to a named actor place with a swept-lane-clear
     // curb link, paired with a distant named society building near a parking lot so park, reclaim,
     // and red-signal waits are naturally recorded without any probe or off-road building overlap.
-    const isNamedPlace = (id: string): boolean => !/^(map|hub|park|depot|taxi-rank)-/u.test(id) && typeof world.places?.[id]?.at === "number";
-    const placePos = (id: string): number[] | undefined => { const n = world.places?.[id]?.at, p = typeof n === "number" ? nav.nodes?.[n] : undefined; return Array.isArray(p) && p.length >= 3 ? p : undefined; };
-    const presenceHomes = new Set<string>(Object.values(world.presence ?? {})), actorPlaceSet = new Set<string>(presenceHomes);
-    for (const a of Object.values(world.actors)) for (const g of (a.goals as { at?: string }[] | undefined) ?? []) if (g.at) actorPlaceSet.add(g.at);
-    const nonStationNamed = (id: string): boolean => isNamedPlace(id) && !/bahnhof|centraal|station|gare/u.test(id);
-    const clearPresenceOrigins = [...presenceHomes].filter(nonStationNamed).sort().filter((id) => ensureHomeCurb(id, false));
-    const clearTight = clearPresenceOrigins.length ? clearPresenceOrigins : [...actorPlaceSet].filter(nonStationNamed).sort().filter((id) => ensureHomeCurb(id, false));
     const curbRadius = clearTight.length ? 36 : 45;
     const clearActorOrigins = clearTight.length ? clearTight : [...actorPlaceSet].filter(nonStationNamed).sort().filter((id) => ensureHomeCurb(id, false, 45));
     const presenceTargets = [...presenceHomes].filter(nonStationNamed).sort();
