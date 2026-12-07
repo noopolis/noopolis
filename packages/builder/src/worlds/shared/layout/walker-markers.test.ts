@@ -32,6 +32,14 @@ describe("walker far markers", () => {
     assert.ok(Math.abs(mid.dotAlpha + mid.robotAlpha - 1) < 1e-6);
   });
 
+  it("keeps a wider pedestrian marker until the crowd body has enough screen height", () => {
+    assert.deepEqual(walkerLod(7, true), { dotAlpha: 1, robotAlpha: 0 });
+    assert.deepEqual(walkerLod(14, true), { dotAlpha: 0, robotAlpha: 1 });
+    const pixels = new Float32Array(DOT_INSTANCE_FLOATS);
+    writeDotInstance(pixels, 0, 0, 1, 0, "blue", 1, false, false, 1, false, true);
+    assert.ok(pixels[3]! >= 5);
+  });
+
   it("keeps dot sizes within 2 to 4 px and gives each group a distinct colour and shape cue", () => {
     assert.ok(CROWD_DOT_PX >= 2 && CROWD_DOT_PX <= 4);
     assert.ok(NAMED_DOT_PX >= 2 && NAMED_DOT_PX <= 4);

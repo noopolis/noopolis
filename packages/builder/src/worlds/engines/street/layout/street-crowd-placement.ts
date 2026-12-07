@@ -117,7 +117,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
   let placed = 0;
 
   const unrecorded = Math.max(0, crowd.travelling - recordedMoving);
-  if (unrecorded > 0 && index.totalLength > 0) {
+  if (unrecorded > 0 && index.totalWeight > 0) {
     const bands = index.groupBands?.length ? index.groupBands : DEFAULT_GROUP_BANDS;
     const tourBands = bands.filter((b) => b.kind === "tour" && b.weight > 0);
     const smallBands = bands.filter((b) => b.kind !== "tour" && b.weight > 0);
@@ -166,11 +166,11 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
     }
 
     const regularUnrecorded = Math.max(0, unrecorded - tourBudget);
-    const density = regularUnrecorded / index.totalLength;
+    const density = regularUnrecorded / index.totalWeight;
     for (let p = 0; p < index.polylines.length && placed < maxTotal; p++) {
       const poly = index.polylines[p]!;
       if (poly.maxX < minX || poly.minX > maxX || poly.maxZ < minZ || poly.minZ > maxZ) continue;
-      const expected = density * poly.length;
+      const expected = density * poly.weight;
       const whole = Math.floor(expected);
       const frac = expected - whole;
       const rand = seededRng(mixSeed(seedHash, poly.index, 1));

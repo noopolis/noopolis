@@ -1,6 +1,5 @@
 // Pure LOD, group colour and non-colour shape cues for far-distance walkers.
-// Below WALKER_FAR_FULL_PX, walkers draw as constant-screen-size dots (2 to 4 CSS px);
-// between WALKER_FAR_FULL_PX and WALKER_NEAR_FULL_PX they crossfade smoothly to 3D robots.
+// Far walkers use screen-size markers and crossfade to 3D bodies when the bodies are large enough to read.
 import { personColor, type Society } from "@noopolis/model";
 import { smooth } from "../../contract/live-frame.ts";
 import { screenToPlane, type AxisView } from "./scene-camera.ts";
@@ -9,12 +8,16 @@ export type GroupColorKey = "blue" | "coral" | "green" | "gold";
 
 // Standing robot screen height thresholds in CSS pixels (1.2 * scale * camera.scale).
 export const WALKER_FAR_FULL_PX = 2.5;
-export const WALKER_NEAR_FULL_PX = 5.0;
+export const WALKER_NEAR_FULL_PX = 5;
+const CROWD_FAR_FULL_PX = 8;
+const CROWD_NEAR_FULL_PX = 13;
 
-// Constant screen diameters in CSS pixels (2 to 4 px for solo walkers; slightly larger for linked groups).
+// Constant screen diameters in CSS pixels. People keep a wider colour core than transport dots.
 export const CROWD_DOT_PX = 3.5;
 export const NAMED_DOT_PX = 4.0;
 export const GROUP_DOT_MAX_PX = 6.2;
+const PEDESTRIAN_DOT_PX = 5.25;
+export const PEDESTRIAN_SHAPE_OFFSET = 4;
 
 /** Constant screen diameter in CSS pixels: linked groups draw slightly bigger than solo walkers. */
 export function groupDotPx(groupSize: number, named: boolean, selected = false): number {
@@ -50,14 +53,16 @@ export interface WalkerLod {
 }
 
 /** Crossfade opacities between a far screen-space dot and a 3D robot for a given robot CSS height. */
-export function walkerLod(robotPixels: number): WalkerLod {
-  if (!Number.isFinite(robotPixels) || robotPixels <= WALKER_FAR_FULL_PX) {
+export function walkerLod(robotPixels: number, crowd = false): WalkerLod {
+  const far = crowd ? CROWD_FAR_FULL_PX : WALKER_FAR_FULL_PX;
+  const near = crowd ? CROWD_NEAR_FULL_PX : WALKER_NEAR_FULL_PX;
+  if (!Number.isFinite(robotPixels) || robotPixels <= far) {
     return { dotAlpha: 1, robotAlpha: 0 };
   }
-  if (robotPixels >= WALKER_NEAR_FULL_PX) {
+  if (robotPixels >= near) {
     return { dotAlpha: 0, robotAlpha: 1 };
   }
-  const t = smooth(WALKER_FAR_FULL_PX, WALKER_NEAR_FULL_PX, robotPixels);
+  const t = smooth(far, near, robotPixels);
   return { dotAlpha: 1 - t, robotAlpha: t };
 }
 
@@ -131,17 +136,19 @@ export function writeDotInstance(
   selected = false,
   groupSize = 1,
   guide = false,
+  pedestrian = false,
 ): number {
   const rgb = GROUP_MARKER_RGB[group];
   out[offset] = x;
   out[offset + 1] = y;
   out[offset + 2] = z;
-  out[offset + 3] = groupDotPx(groupSize, named, selected);
+  const size = groupDotPx(groupSize, named, selected);
+  out[offset + 3] = pedestrian ? Math.max(PEDESTRIAN_DOT_PX, size) : size;
   out[offset + 4] = rgb[0];
   out[offset + 5] = rgb[1];
   out[offset + 6] = rgb[2];
   out[offset + 7] = alpha;
-  out[offset + 8] = GROUP_MARKER_SHAPE[group];
+  out[offset + 8] = GROUP_MARKER_SHAPE[group] + (pedestrian ? PEDESTRIAN_SHAPE_OFFSET : 0);
   out[offset + 9] = named || selected || guide ? 1 : 0;
   return offset + DOT_INSTANCE_FLOATS;
 }

@@ -17,10 +17,10 @@ describe("street walkers LOD and crowd assembly", () => {
   const city = cityMapScene(project, false, false);
   const walkers = createStreetWalkers(city, project);
 
-  it("draws walkers as far dots at 100% and 400% zoom and as 3D robots at 2000% zoom", () => {
+  it("draws walkers as far dots at 100% and 400% zoom and as individual 3D robots at street zoom", () => {
     const cam100 = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: 1, orbitPan: { x: 0, y: 0 } }, 1280, 800);
     const cam400 = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: 4, orbitPan: { x: 0, y: 0 } }, 1280, 800);
-    const cam2000 = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: 20, orbitPan: { x: 0, y: 0 } }, 1280, 800);
+    const streetCamera = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: 40, orbitPan: { x: 0, y: 0 } }, 1280, 800);
 
     const sampleCrowd = { at: { "dam-square": 40 }, travelling: 600 };
     const at100 = walkers.prepare({
@@ -38,11 +38,12 @@ describe("street walkers LOD and crowd assembly", () => {
     assert.equal(at400.drawnRobots, 0);
     assert.ok(at400.drawnWalkers < at100.drawnWalkers, "view culling drops off-screen walkers when zoomed in");
 
-    const at2000 = walkers.prepare({
-      camera: cam2000, walkers: [], crowd: { at: {}, travelling: 2000 }, recordedCohortMoving: 0, renderTick: 100, overlay: undefined, selectedId: null,
+    const street = walkers.prepare({
+      camera: streetCamera, walkers: [], crowd: { at: {}, travelling: 2000 }, recordedCohortMoving: 0, renderTick: 100, overlay: undefined, selectedId: null,
     });
-    assert.equal(at2000.drawnDots, 0, "no far dots at 2000% zoom");
-    assert.equal(at2000.drawnRobots, at2000.drawnWalkers);
+    assert.equal(street.drawnDots, 0, "street zoom draws bodies");
+    assert.ok(street.drawnRobots > 0);
+    assert.equal(street.drawnRobots, street.drawnWalkers);
   });
 
   it("handles 5,000 crowd dots within a few milliseconds", () => {
