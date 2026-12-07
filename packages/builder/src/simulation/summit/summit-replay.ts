@@ -106,10 +106,24 @@ export function evianReplay(): SummitReplay {
   });
   const delegations = world.teams.slice();
   const leaders = world.people.slice();
+  const pressCentre: Team = {
+    ...teamFields("palais-lumiere", "Palais Lumière · Press Centre", null, "coral"),
+    groupType: "Organization",
+    mapSymbol: "office",
+    buildingUse: "press",
+    description: "1902 Belle Epoque palace on Quai Besson in Évian-les-Bains hosting the G7 International Press Centre and newsroom replay.",
+    mode: "swarm",
+    leadId: null,
+    dynamics: "The summit newsroom files dated dispatches from the Palais Lumière press hall to each delegation desk and policy commission.",
+  };
   const s = Object.assign(world, {
     id: "evian-newsroom",
     name: "G7 newsroom replay",
-    description: "Évian, 15 June 2026. Use a week of news to forecast what the leaders will say.",
+    description: "Évian, 15 June 2026, inside the Palais Lumière press centre. Use a week of news to forecast what the leaders will say.",
+    projectType: "organization" as const,
+    rootGroupId: pressCentre.id,
+    sceneRenderer: "evian",
+    worldLayout: "evian",
     newsReplay: {
       edition,
       cutoff: "2026-06-15",
@@ -119,15 +133,16 @@ export function evianReplay(): SummitReplay {
       forecasts: {},
     },
     prompt:
-      "# Évian G7 simulation\n\nIt is 15 June 2026. The input window closed at the end of 14 June UTC. The newsroom issues a brief from its local archive. A delegation representative selects reports, a policy commission prepares advice and its leader drafts a possible public statement. Keep all discussion on the simulation's local wire. Cite dispatch IDs and mark predictions as hypothetical.\n\n[Programme](" +
+      "# Évian G7 simulation\n\nIt is 15 June 2026 at the Palais Lumière press centre in Évian-les-Bains. The input window closed at the end of 14 June UTC. The newsroom issues a brief from its local archive. A delegation representative selects reports, a policy commission prepares advice and its leader drafts a possible public statement. Keep all discussion on the simulation's local wire. Cite dispatch IDs and mark predictions as hypothetical.\n\n[Programme](" +
       programme +
       ") · [Sherpa preparations](" +
       sherpas +
       ")\n",
   });
+  for (const g of delegations) g.parentId = pressCentre.id;
   const press: Team = {
-    ...teamFields("newsroom", "Summit newsroom", null, "coral"),
-    summitRole:"press",
+    ...teamFields("newsroom", "Summit newsroom", pressCentre.id, "coral"),
+    summitRole: "press",
     groupType: "Organization",
     description: "A simulated newsroom reporting on the seven days before Évian.",
     mode: "hierarchical",
@@ -156,7 +171,7 @@ export function evianReplay(): SummitReplay {
   editor.seed = newsroomPacket();
   wireAgent(reporter, ["press"]);
   wireAgent(editor, ["press"]);
-  s.teams.unshift(press);
+  s.teams.unshift(pressCentre, press);
   s.people.push(reporter, editor);
   tie(s, reporter.id, "Files with", editor.id, "File verified reports from the preceding week.");
   for (const [i, g] of delegations.entries()) {

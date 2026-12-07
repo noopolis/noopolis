@@ -17,7 +17,7 @@ import { romeSociety } from "./rome-society.ts";
 import { tokyoSociety } from "./tokyo-society.ts";
 import type { PlacementFocus, RegistrySource, Template } from "./catalog-types.ts";
 import { applyDailyRoutines } from "../world/index.ts";
-import { summitWorld, evianReplay } from "../summit/index.ts";
+import { evianReplay, evianG7Summit, evianTownSummit, doralG20Summit } from "../summit/index.ts";
 
 const registry: RegistrySource = { organizationExamples, registryEntries, registryProjects };
 
@@ -42,7 +42,8 @@ const generators: Record<string, (params: GeneratorParams) => Society> = {
   pompeii: () => pompeiiSociety(),
   rome: () => romeSociety(),
   tokyo: () => tokyoSociety(),
-  "summit-world": (params) => summitWorld(forum(params)),
+  "summit-world": (params) => (forum(params) === "G7" ? evianG7Summit() : doralG20Summit()),
+  "evian-town": () => evianTownSummit(),
   "evian-replay": () => evianReplay(),
   "common-ground": () => demo(),
 };

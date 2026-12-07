@@ -1,16 +1,19 @@
 {
   "kind": "society",
   "slug": "g20-world",
-  "name": "G20 world",
-  "description": "19 countries, the European Union and the African Union. Officeholders on 20 October 2026.",
+  "name": "G20 Summit, Trump National Doral",
+  "description": "21st G20 Leaders' Summit at Trump National Doral, Miami (14 to 15 December 2026). 19 countries, the European Union and the African Union. Officeholders on 20 October 2026.",
   "version": "0.1.0",
   "order": 50,
   "tags": [
     "summit",
-    "procedural"
+    "city",
+    "doral",
+    "miami"
   ],
-  "skin": "skin/summit",
-  "layout": "layout/summit",
+  "skin": "skin/doral",
+  "layout": "layout/doral",
+  "behavior": "behavior/modern-city",
   "world": {
     "generator": "summit-world",
     "params": {

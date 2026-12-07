@@ -72,22 +72,27 @@ test("dropping two teams makes distinct, editable shared rooms for their members
   assert.deepEqual(Object.values(must(input.settings.anchors)).sort(), [commonArea(first), commonArea(second)].sort());
 });
 
-test("a summit delegate finds a host in its actual room and returns to the original delegation", () => {
+test("paired G7 leaders meet at the Hôtel Ermitage and ride back to their own rooms in the Hôtel Royal", () => {
   const project = preset("society-g7-world");
   assert.ok(project.teams.every(g => g.groupType !== "Household"));
-  const visitor = find(project.people, p => p.teamIds.includes("canada"));
-  const room = tripsOf(visitor)[0].to, host = find(project.people, p => p.teamIds.includes(room));
+  const visitor = find(project.people, p => p.teamIds.includes("canada")), host = find(project.people, p => p.teamIds.includes("france"));
+  const room = tripsOf(visitor)[0].to;
+  assert.equal(room, "hotel-ermitage");
+  assert.equal(tripsOf(host)[0].to, room);
   const input = sessionInput(projectFiles(project)), session = createSession(input);
+  assert.deepEqual(input.settings.warnings, []);
   let together = false, nativePath = false, back = false;
   for (let t = 0; t < input.settings.ticks; t++) {
     const { sample, events } = session.step();
-    const present = must(sample.occupancy[room]);
+    const present = sample.occupancy[room] ?? [];
     together ||= present.includes(visitor.id) && present.includes(host.id);
-    nativePath ||= sample.transit.some(a => a.agent === visitor.id && (a.trail?.length ?? 0) > 1);
+    // The leader rides a car on a compiled road route.
+    nativePath ||= sample.transit.some(a => a.agent === visitor.id && a.mode === "car" && !!a.route);
     back ||= events.some(e => e.actor === visitor.id && e.kind === "presence.arrived" && e.payload.place === visitor.teamIds[0]);
   }
-  assert.ok(together, "the visitor and host share the delegation room");
-  assert.ok(nativePath && back);
+  assert.ok(together, "the two leaders share the bilateral venue");
+  assert.ok(nativePath, "the visitor rides a routed car");
+  assert.ok(back, "the visitor returns to its delegation room");
 });
 
 test("Roman residents commute through Rome using historical travel modes", () => {
