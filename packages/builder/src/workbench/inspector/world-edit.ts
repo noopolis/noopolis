@@ -35,7 +35,7 @@ export function applyWorldEdit(s: Society, node: Society | Team, edit: WorldEdit
   }
   if (edit.district && !isProject(s, node)) editDistrict(s, node.id, edit.district);
   if (edit.mapArea !== undefined && isProject(s, node) && edit.mapArea !== "drawn") {
-    if (edit.mapArea) s.mapArea = { area: edit.mapArea };
+    if (edit.mapArea) s.mapArea = { area: edit.mapArea, ...(s.mapArea?.crop ? { crop: true } : {}) };
     else delete s.mapArea;
   }
 }

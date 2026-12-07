@@ -220,6 +220,7 @@ export function installPopulationCohorts(
     streets?.city.districts,
     observers,
     transitHubPoints(world, session, streets),
+    project.mapArea,
   );
   const bakedById = new Map(baked.map((p) => [p.id, p]));
   const outdoorIds = new Set((project.outdoorPlaces ?? []).map((p) => p.id));

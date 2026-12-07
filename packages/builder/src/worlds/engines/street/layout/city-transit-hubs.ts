@@ -1,8 +1,11 @@
 // Station hub grouping and track polyline slicing for baked real-city public transport lines.
 // Pure layout geometry (no DOM, no three.js).
 import type { Society, TransitLineSpec } from "@noopolis/model";
+import { areaRing } from "./city-map-area.ts";
+import { mapAreaCropKey } from "./city-map-crop.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
 import { cityById, cityOfProject } from "./city-registry.ts";
+import { clipTransitToArea } from "./city-transit-crop.ts";
 import { cityTransit } from "./city-transit-data.ts";
 import type { DecodedTransitEntrance, DecodedTransitLine, DecodedTransitStop, DecodedUndergroundStation } from "./city-transit-format.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -62,7 +65,8 @@ export function resolveCityTransit(project: Society): ResolvedTransitNetwork | u
   if (!city) return undefined;
   const baked = cityTransit(city.id);
   if (!baked?.lines.length) return undefined;
-  const cacheKey = city.id + ":" + declared.map((line) => line.id).join(",");
+  const cropKey = mapAreaCropKey(project.mapArea);
+  const cacheKey = city.id + ":" + cropKey + ":" + declared.map((line) => line.id).join(",");
   const cached = resolvedCache.get(project);
   if (cached && cached.key === cacheKey && cached.baked === baked) return cached.result;
 
@@ -90,7 +94,10 @@ export function resolveCityTransit(project: Society): ResolvedTransitNetwork | u
   // When a society (e.g. Berlin) is relocated onto another city with baked transit (e.g. Amsterdam),
   // adopt the host city's real lines so transit continues to work on the new map.
   const active = matched.length ? matched : baked.lines;
-  const result = groupStationHubs(city.id, active, baked.entrances, baked.stations);
+  const scoped = cropKey && project.mapArea
+    ? clipTransitToArea(active, baked.entrances, areaRing(city, project.mapArea), baked.stations)
+    : { lines: active, entrances: baked.entrances, stations: baked.stations };
+  const result = groupStationHubs(city.id, scoped.lines, scoped.entrances, scoped.stations);
   resolvedCache.set(project, { key: cacheKey, baked, result });
   return result;
 }
@@ -110,6 +117,7 @@ function groupStationHubs(
   for (const line of lines) {
     const ids: string[] = [];
     for (const stop of line.stops) {
+      if (stop.edge) { ids.push(""); continue; }
       const clean = baseStationName(stop.name) || stop.name;
       const key = slug(clean) || stop.id;
       const accessAt = stop.entrance ?? stop.at;
@@ -154,6 +162,7 @@ function groupStationHubs(
   // Resolve each stop to its matched hub id.
   const resolvedLines: ResolvedTransitLine[] = lines.map((line) => {
     const hubIds = line.stops.map((stop) => {
+      if (stop.edge) return "";
       const clean = baseStationName(stop.name) || stop.name;
       const key = slug(clean) || stop.id;
       const accessAt = stop.entrance ?? stop.at;
@@ -180,7 +189,7 @@ function groupStationHubs(
 export function hubLineCounts(network: ResolvedTransitNetwork): Map<string, number> {
   const counts = new Map<string, number>();
   for (const line of network.lines) {
-    for (const hubId of new Set(line.hubIds)) counts.set(hubId, (counts.get(hubId) ?? 0) + 1);
+    for (const hubId of new Set(line.hubIds)) if (hubId) counts.set(hubId, (counts.get(hubId) ?? 0) + 1);
   }
   return counts;
 }

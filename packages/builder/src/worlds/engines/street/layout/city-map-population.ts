@@ -1,7 +1,8 @@
 // Deterministic residential, workplace and transit-gateway places drawn from a real city's baked OSM map
 // for statistical crowd cohorts, placed outside named characters' interiors so adaptive foot detail stays fast.
-import type { PlaceAffordance, PopulationPlace } from "@noopolis/model";
-import { cityMap, cityMapLoaded, type MapBuilding } from "./city-map-data.ts";
+import type { MapArea, PlaceAffordance, PopulationPlace } from "@noopolis/model";
+import { cityMapFor, croppedMapInfo } from "./city-map-crop.ts";
+import { cityMapLoaded, type MapBuilding } from "./city-map-data.ts";
 
 export interface BakedPopulationPlace extends PopulationPlace {
   label: string;
@@ -181,9 +182,12 @@ export function bakedPopulationPlaces(
   districtsMap: ReadonlyMap<string, DistrictBounds> | undefined,
   avoidPoints: readonly (readonly [number, number])[],
   transitPoints: readonly (readonly [number, number])[] = [],
+  mapArea?: MapArea,
 ): BakedPopulationPlace[] {
   if (!cityId || !cityMapLoaded(cityId)) return [];
-  const map = cityMap(cityId);
+  const map = cityMapFor(cityId, mapArea);
+  const compact = Boolean(croppedMapInfo(map));
+  const spacingScale = compact ? 0.55 : 1;
   const districts = [...(districtsMap?.entries() ?? [])].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const out: BakedPopulationPlace[] = [];
   const taken: [number, number][] = [];
@@ -216,7 +220,7 @@ export function bakedPopulationPlaces(
     const candidates = homesByDistrict.get(district) ?? [];
     const remaining = MAX_HOMES - homeCount;
     if (remaining <= 0) break;
-    const picked = pickSpread(candidates, (b) => b.centre, Math.min(homeQuota, remaining), 55, 28, avoidPoints, taken);
+    const picked = pickSpread(candidates, (b) => b.centre, Math.min(homeQuota, remaining), 55 * spacingScale, 28 * spacingScale, avoidPoints, taken);
     const labelBase = districtsMap?.get(district)?.name ?? district;
     picked.forEach((b, idx) => {
       homeCount += 1;
@@ -242,7 +246,7 @@ export function bakedPopulationPlaces(
     const remaining = MAX_WORKS - workCount;
     if (remaining <= 0) break;
     const quota = Math.min(MAX_WORKS_PER_DISTRICT, Math.ceil(remaining / Math.max(1, districtKeys.length - districtKeys.indexOf(district))));
-    const picked = pickSpread(candidates, (b) => b.centre, quota, 75, 35, avoidPoints, taken);
+    const picked = pickSpread(candidates, (b) => b.centre, quota, 75 * spacingScale, 35 * spacingScale, avoidPoints, taken);
     const labelBase = districtsMap?.get(district)?.name ?? district;
     picked.forEach((b, idx) => {
       const profile = WORK_KINDS[workCount % WORK_KINDS.length] ?? WORK_KINDS[0];
@@ -269,8 +273,8 @@ export function bakedPopulationPlaces(
   );
   const byKindStop = [...map.stops].sort((a, b) => (stopOrder[a.kind] ?? 9) - (stopOrder[b.kind] ?? 9));
   const pickedStops = [
-    ...pickSpread(byTransitStop, (s) => s.at, transitPoints.length ? 1 : 0, 80, 32, avoidPoints, taken),
-    ...pickSpread(byKindStop, (s) => s.at, MAX_GATES - (transitPoints.length ? 1 : 0), 140, 50, avoidPoints, taken),
+    ...pickSpread(byTransitStop, (s) => s.at, transitPoints.length ? 1 : 0, 80 * spacingScale, 32 * spacingScale, avoidPoints, taken),
+    ...pickSpread(byKindStop, (s) => s.at, MAX_GATES - (transitPoints.length ? 1 : 0), 140 * spacingScale, 50 * spacingScale, avoidPoints, taken),
   ];
   pickedStops.forEach((stop, idx) => {
     const district = districtForPoint(stop.at[0], stop.at[1], districts);

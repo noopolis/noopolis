@@ -1,7 +1,7 @@
 // The shapes of a built street scene, as metropolisScene, neighborhoodScene and cityMapScene return it.
 // Every street file that reads a scene imports these names instead of declaring a private view.
 import type { Steps } from "../../../contract/steps.ts";
-import type { authoredPublicServices, Person, RailService, Society, Team, TrainModel, TransportKindId, VehicleModel } from "@noopolis/model";
+import type { authoredPublicServices, MapArea, Person, RailService, Society, Team, TrainModel, TransportKindId, VehicleModel } from "@noopolis/model";
 import type { CityDistrict, CityLayout, CityPlace, PlacePlan } from "../../../shared/layout/city-layout.ts";
 import type { ParcelShell } from "../../../shared/layout/city-layout-types.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
@@ -173,6 +173,8 @@ export interface StreetTransit {
   hubs?: Map<string, SessionTransitHubMeta>;
   /** Baked real-city stop poses keyed by service id -> stop id -> [x, y, z]. */
   stopPoses?: Map<string, Map<string, Point3>>;
+  /** Synthetic boundary-portal stop ids keyed by service id for cropped map areas. */
+  edgeStops?: Map<string, Set<string>>;
 }
 
 // What every street skin returns. Each skin fills the fields of its own layout. The view's scenes carry a
@@ -226,6 +228,7 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   // A real-map world: the city it is laid out on, and the map buildings the scene draws itself as places; the view
   // draws every other one.
   mapCity?: string;
+  mapArea?: MapArea;
   mapSkip?: ReadonlySet<number>;
   // The credit a real map's data asks for, shown over the view.
   attribution?: string;
@@ -243,4 +246,4 @@ export const drawnMetropolis = (layout: LaidOutMetropolis): MetropolisLayout => 
 
 // The fields of a built street scene that routing reads. A scene fits.
 export type RouterCity = Pick<StreetScene, "bounds" | "mesh" | "streetPaths"> &
-  Partial<Pick<StreetScene, "id" | "residentScale" | "buildings" | "places" | "transit" | "mapCity">>;
+  Partial<Pick<StreetScene, "id" | "residentScale" | "buildings" | "places" | "transit" | "mapCity" | "mapArea">>;

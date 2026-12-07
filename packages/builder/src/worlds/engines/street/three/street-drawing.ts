@@ -10,7 +10,7 @@ import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
 import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
 import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
 import type { TrafficItem } from "../../../shared/three/scene-input.ts";
-import { cityMap } from "../layout/city-map-data.ts";
+import { cityMapFor } from "../layout/city-map-crop.ts";
 import { hasLandmarkNightEffects } from "../layout/city-map-landmarks.ts";
 import { mapVisits, type MapVisits } from "../layout/city-map-visit.ts";
 import { streetMesh } from "../layout/city-blocks.ts";
@@ -45,7 +45,7 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
   const drawn: DrawnStreetScene = Object.assign(scene, { mesh: asMesh(scene.mesh) });
   if (drawn.mapSkip && drawn.mapCity) {
     yield;
-    const map = cityMap(drawn.mapCity);
+    const map = cityMapFor(drawn.mapCity, drawn.mapArea);
     drawn.mesh.backdrop = cityBackdrop(map, drawn.mapSkip);
     drawn.visits = mapVisits(map, drawn.mapSkip, (b) => shellPaint(b, map.city));
     yield;

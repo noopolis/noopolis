@@ -267,8 +267,11 @@ export const newsReplaySchema = z.looseObject({
 });
 
 export const mapAreaSchema = z.union([
-  z.strictObject({ area: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) }),
-  z.strictObject({ polygon: z.array(z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)])).min(3) }),
+  z.strictObject({ area: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/), crop: z.boolean().optional() }),
+  z.strictObject({
+    polygon: z.array(z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)])).min(3),
+    crop: z.boolean().optional(),
+  }),
 ]);
 
 export const societySchema = z.looseObject({

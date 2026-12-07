@@ -1,7 +1,7 @@
 // Lowers baked real-city public transport lines into Simfile 0.2 services, bodies, station hub places
 // and directed ride routes so residents and population cohorts ride real lines through the route planner.
 import { CITY_UNIT, type Society } from "@noopolis/model";
-import { cityMap } from "./city-map-data.ts";
+import { cityMapFor } from "./city-map-crop.ts";
 import { PLATFORM_OVER_TRACK, RAIL_Y, ROAD_Y, TRACK_Y, WALK_Y, WATER_Y } from "./city-map-levels.ts";
 import { resolveRealTransitStops } from "./city-stop-real.ts";
 import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-format.ts";
@@ -40,6 +40,7 @@ interface LowerSession {
   transitHubs?: Record<string, SessionTransitHubMeta> | undefined;
   transitStopLabels?: Record<string, Record<string, string>> | undefined;
   transitStopPoses?: Record<string, Record<string, [number, number, number]>> | undefined;
+  transitEdgeStops?: Record<string, string[]> | undefined;
   [key: string]: unknown;
 }
 
@@ -185,7 +186,7 @@ export function installCityTransitLines(
   const corridorCount = new Map<string, number>();
   const built: BuiltLine[] = [];
   const laneOffset = 1.05 * residentScale;
-  const map = cityMap(network.cityId);
+  const map = cityMapFor(network.cityId, project.mapArea);
   const placedReal = resolveRealTransitStops(map, network, residentScale);
   let undergroundIndex = 0;
 
@@ -216,6 +217,7 @@ export function installCityTransitLines(
       dwellTicks: number;
       travelTicks: number;
       path: number[][];
+      edge?: boolean | undefined;
     }
     const lineOffset = tramCircuit ? 0 : isSurfaceRail ? 0.55 * residentScale : laneOffset;
     const circuit: CircuitEntry[] = [];
@@ -229,7 +231,7 @@ export function installCityTransitLines(
       const dwellTicks = stop.dwellSeconds ? Math.max(1, Math.round(stop.dwellSeconds / tickSeconds)) : baseDwell;
       circuit.push({
         stopId: stop.id, name: stop.name, hubId: line.hubIds[i]!, at: stop.at,
-        dwellTicks, travelTicks, path: buildCourse(seg, heightAt),
+        dwellTicks, travelTicks, path: buildCourse(seg, heightAt), ...(stop.edge && { edge: true }),
       });
     }
     for (let i = k - 1; i >= 1; i--) {
@@ -244,7 +246,7 @@ export function installCityTransitLines(
       const dwellTicks = stop.dwellSeconds ? Math.max(1, Math.round(stop.dwellSeconds / tickSeconds)) : baseDwell;
       circuit.push({
         stopId: i === k - 1 ? stop.id : `${stop.id}-r`, name: stop.name, hubId: line.hubIds[i]!, at: stop.at,
-        dwellTicks, travelTicks, path: buildCourse(seg, heightAt),
+        dwellTicks, travelTicks, path: buildCourse(seg, heightAt), ...(stop.edge && { edge: true }),
       });
     }
 
@@ -277,6 +279,8 @@ export function installCityTransitLines(
       id: line.id, ref: line.ref, name: line.name, mode: line.mode, colour: line.colour,
       vehicleModel: line.vehicleModel, capacity: line.capacity, ...(line.underground ? { underground: true } : {}),
     };
+    const edgeIds = circuit.filter((entry) => entry.edge).map((entry) => entry.stopId);
+    if (edgeIds.length) (session.transitEdgeStops ??= {})[serviceId] = edgeIds;
     const labels: Record<string, string> = {};
     const poses: Record<string, [number, number, number]> = {};
     const placedLinePoses = placedReal.stopPoses.get(serviceId);
@@ -304,7 +308,7 @@ export function installCityTransitLines(
           const prevC = circuit[indices[b - 1]!]!;
           const toEntry = circuit[indices[b]!]!;
           ticks += prevC.travelTicks + (b > a + 1 ? prevC.dwellTicks : 0);
-          if (fromEntry.hubId === toEntry.hubId) continue;
+          if (!fromEntry.hubId || !toEntry.hubId || fromEntry.edge || toEntry.edge || fromEntry.hubId === toEntry.hubId) continue;
           const origI = dir === "o" ? a : k - 1 - a;
           const origJ = dir === "o" ? b : k - 1 - b;
           if (!keepStop(origI) || !keepStop(origJ)) continue;
@@ -329,7 +333,11 @@ export function installCityTransitLines(
     for (const item of built) {
       if (round >= item.targetFleet) continue;
       const radius = Math.hypot((item.bodySize[0] ?? 1) / 2, (item.bodySize[2] ?? 1) / 2);
-      const preferred = (Math.floor((round * item.stops.length) / item.targetFleet) + item.stagger) % item.stops.length;
+      const edgeSet = new Set(session.transitEdgeStops?.[item.serviceId] ?? []);
+      const realOffset = item.stops.findIndex((s) => !edgeSet.has(s.id));
+      const preferred = realOffset >= 0 && round === 0
+        ? (realOffset + item.stagger) % item.stops.length
+        : (Math.floor((round * item.stops.length) / item.targetFleet) + item.stagger) % item.stops.length;
       for (let offset = 0; offset < item.stops.length; offset++) {
         const stop = item.stops[(preferred + offset) % item.stops.length]!;
         const at = stop.path[0]!.slice(1);
