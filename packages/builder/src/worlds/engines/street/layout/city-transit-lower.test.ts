@@ -25,8 +25,9 @@ test("Berlin, Amsterdam, Paris and Tokyo lower baked OSM transit networks to val
     assert.ok(utf8ByteLength(simfile) <= MAX_WORLD_UTF8_BYTES, city + " under 1 MB");
 
     const world = parseProjectWorld(files, "preview/Simfile").world;
-    const services = Object.entries(world.services ?? {});
-    assert.ok(services.length >= minLines, `${city} has ${services.length} services`);
+    // Building lifts (the Fernsehturm's, the Eiffel Tower's) are services too; the real lines are the session's transitLines.
+    const services = Object.entries(world.services ?? {}).filter(([id]) => session.transitLines?.[id]);
+    assert.ok(services.length >= minLines, `${city} has ${services.length} real lines`);
     for (const [, svc] of services) {
       assert.ok((svc.capacity ?? 0) >= 50, "every real line declares vehicle capacity");
       assert.ok(svc.stops.length >= 2, "every real line has ordered stops");
