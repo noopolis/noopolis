@@ -22,8 +22,8 @@ const SQUARES = [
   { ref: "society/amsterdam", square: "dam-square", busy: 60 },
   { ref: "society/berlin-alexanderplatz", square: "marx-engels-forum", busy: 10 },
 ] as const;
-// Ticks are five sim seconds: a person may stand still at most five sim minutes.
-const MAX_STILL_TICKS = 60;
+// The view animates in five-second steps whatever the session's tick: a person may stand still at most five sim minutes.
+const STEP_SECONDS = 5, MAX_STILL_STEPS = 60;
 // What a viewer at street zoom can see: a step, a turn or a gesture.
 const MOVED = 0.25, TURNED = 0.26, GESTURE = 0.3;
 
@@ -41,11 +41,12 @@ describe("people staying on a busy square", () => {
     assert.ok(session.seekCoarse, "the session samples a day coarsely");
 
     // One sample a sim minute: who stays on the square, counted and named.
+    const tickSeconds = (input.minutesPerTick ?? STEP_SECONDS / 60) * 60, steps = tickSeconds / STEP_SECONDS;
     const minutes: { tick: number; crowd: number; named: string[] }[] = [];
     session.seekCoarse(input.settings.ticks, 0, (step: LiveStep) => {
       minutes.push({ tick: step.frame.tick, crowd: step.frame.crowd?.at[SQUARE] ?? 0,
         named: step.frame.agents.filter(agent => agent.place === SQUARE).map(agent => agent.id) });
-    }, 12);
+    }, Math.max(1, Math.round(60 / tickSeconds)));
     assert.ok(minutes.length > 1000, `a day of minute samples (${minutes.length})`);
     const busiest = Math.max(...minutes.map(m => m.crowd + m.named.length));
     assert.ok(busiest >= busy, `${SQUARE} gets busy (${busiest} at most)`);
@@ -63,7 +64,8 @@ describe("people staying on a busy square", () => {
       // The street view hands people staying at a place to the walkers where their place puts them.
       const staying: StreetPose[] = named.map(id => ({ id, siteId: SQUARE, at: [at[0] ?? 0, at[1] ?? 0, at[2] ?? 0], heading: 0,
         mode: "walk", moving: false, scale }));
-      for (let t = tick; t < next; t++) {
+      // The street view hands the walkers its render tick in five-second steps (street-live.ts).
+      for (let t = Math.round(tick * steps); t < next * steps; t++) {
         const renderTick = t + 0.37;
         const { robots } = walkers.prepare({ camera, walkers: staying, crowd: { at: { [SQUARE]: crowd }, travelling: 0 },
           recordedCohortMoving: 0, renderTick, overlay: undefined, selectedId: null });
@@ -83,7 +85,7 @@ describe("people staying on a busy square", () => {
           const turned = Math.abs(Math.atan2(Math.sin(heading - last.heading), Math.cos(heading - last.heading)));
           if (robot.moving || gesture >= GESTURE || Math.hypot(x - last.x, z - last.z) >= MOVED * scale || turned >= TURNED) {
             Object.assign(last, { x, z, heading, since: t });
-          } else if (t - last.since > MAX_STILL_TICKS) {
+          } else if (t - last.since > MAX_STILL_STEPS) {
             frozen.set(id, Math.max(frozen.get(id) ?? 0, t - last.since));
           }
         }
@@ -91,7 +93,7 @@ describe("people staying on a busy square", () => {
       }
     }
     assert.ok(drawn > busy * 1000, `the square was drawn busy through the day (${drawn} people-ticks)`);
-    const worst = [...frozen].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, ticks]) => `${id} ${ticks} ticks`);
-    assert.equal(frozen.size, 0, `people stood frozen for over five sim minutes: ${frozen.size} (${worst.join(", ")})`);
+    const worst = [...frozen].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, still]) => `${id} ${still}`);
+    assert.equal(frozen.size, 0, `people stood frozen for over five sim minutes: ${frozen.size} (${worst.join(", ")} in five-second steps)`);
   }, 600_000);
 });
