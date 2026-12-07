@@ -44,8 +44,9 @@ const GOLDEN: Record<string, string | number> = {
   // Errand drivers never take an open square as their home curb, and its visitors stand on spots around its middle.
   // Car links carry class r, so the compiled session is larger.
   // Lines run their peak-headway fleets and a quarter of planners keep to trams and buses.
-  sessionBytes: 1110123,
-  session: "64340c69a87e09b8",
+  // Every city with cohorts runs them as group flows (navigation.flow_groups).
+  sessionBytes: 1110144,
+  session: "f2cb436a5f5ef9ab",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
