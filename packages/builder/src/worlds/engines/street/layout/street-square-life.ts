@@ -5,21 +5,48 @@
 import { liveNoise } from "../../../contract/live-frame.ts";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
 
+interface RoadSeg { ax: number; az: number; bx: number; bz: number; limit: number }
+
+const roadIndex = new WeakMap<object, (x: number, z: number) => boolean>();
+const CELL = 16;
+
+// A point is on a carriageway when it falls inside a road's width. Roads are binned so a square
+// asks only the segments near each standing spot, and the same road list keeps that index.
 export function carriagewayBlock(roads: readonly { points: readonly (readonly number[])[]; halfWidth: number }[]): (x: number, z: number) => boolean {
-  return (x, z) => {
-    for (const road of roads) {
-      const limit = road.halfWidth + 0.85;
-      const pts = road.points;
-      for (let i = 1; i < pts.length; i++) {
-        const a = pts[i - 1]!, b = pts[i]!;
-        const ax = a[0] ?? 0, az = a[2] ?? 0, bx = b[0] ?? 0, bz = b[2] ?? 0;
-        const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz;
-        const t = len2 < 1e-6 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
-        if (Math.hypot(x - (ax + dx * t), z - (az + dz * t)) <= limit) return true;
-      }
+  const known = roadIndex.get(roads);
+  if (known) return known;
+  const buckets = new Map<string, RoadSeg[]>();
+  const keep = (seg: RoadSeg, ix: number, iz: number): void => {
+    const key = `${ix}:${iz}`;
+    const list = buckets.get(key);
+    if (list) list.push(seg);
+    else buckets.set(key, [seg]);
+  };
+  for (const road of roads) {
+    const limit = road.halfWidth + 0.85;
+    const pts = road.points;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1]!, b = pts[i]!;
+      const seg = { ax: a[0] ?? 0, az: a[2] ?? 0, bx: b[0] ?? 0, bz: b[2] ?? 0, limit };
+      const minX = Math.floor((Math.min(seg.ax, seg.bx) - limit) / CELL);
+      const maxX = Math.floor((Math.max(seg.ax, seg.bx) + limit) / CELL);
+      const minZ = Math.floor((Math.min(seg.az, seg.bz) - limit) / CELL);
+      const maxZ = Math.floor((Math.max(seg.az, seg.bz) + limit) / CELL);
+      for (let ix = minX; ix <= maxX; ix++) for (let iz = minZ; iz <= maxZ; iz++) keep(seg, ix, iz);
+    }
+  }
+  const test = (x: number, z: number): boolean => {
+    const list = buckets.get(`${Math.floor(x / CELL)}:${Math.floor(z / CELL)}`);
+    if (!list) return false;
+    for (const seg of list) {
+      const dx = seg.bx - seg.ax, dz = seg.bz - seg.az, len2 = dx * dx + dz * dz;
+      const t = len2 < 1e-6 ? 0 : Math.max(0, Math.min(1, ((x - seg.ax) * dx + (z - seg.az) * dz) / len2));
+      if (Math.hypot(x - (seg.ax + dx * t), z - (seg.az + dz * t)) <= seg.limit) return true;
     }
     return false;
   };
+  roadIndex.set(roads, test);
+  return test;
 }
 
 // What a person on the square visibly does. The robot body animates each one (robot-body-motion.ts).
@@ -62,12 +89,16 @@ const EASE_TICKS = 4;
 interface Slot { x: number; z: number; angle: number }
 
 const slotCache = new Map<string, readonly Slot[]>();
+const blockedSlotCache = new WeakMap<(x: number, z: number) => boolean, Map<string, readonly Slot[]>>();
 
 // Gathering spots spread over the square on a jittered grid, in a seeded order: a quiet square opens the first
 // few, a busy one more.
 function squareSlots(area: CrowdPlaceArea, seed: string, scale: number, blocked?: (x: number, z: number) => boolean): readonly Slot[] {
-  const key = blocked ? "" : `${seed}|${area.id}|${area.x}|${area.z}|${area.halfW}|${area.halfD}|${scale}`;
-  const cached = key ? slotCache.get(key) : undefined;
+  const key = `${seed}|${area.id}|${area.x}|${area.z}|${area.halfW}|${area.halfD}|${scale}`;
+  const cache = blocked
+    ? blockedSlotCache.get(blocked) ?? blockedSlotCache.set(blocked, new Map()).get(blocked)!
+    : slotCache;
+  const cached = cache.get(key);
   if (cached) return cached;
   const spacing = SLOT_SPACING * scale, margin = EDGE_MARGIN * scale;
   const w = Math.max(0, area.halfW - margin), d = Math.max(0, area.halfD - margin);
@@ -91,10 +122,8 @@ function squareSlots(area: CrowdPlaceArea, seed: string, scale: number, blocked?
   // A quiet square opens the middle first, then spots far from ones already open, so knots stay apart.
   // A full square uses every spot. The order does not depend on how many people are here.
   const ranked = spreadSlots(slots, area);
-  if (key) {
-    if (slotCache.size > 256) slotCache.clear();
-    slotCache.set(key, ranked);
-  }
+  if (cache.size > 256) cache.clear();
+  cache.set(key, ranked);
   return ranked;
 }
 

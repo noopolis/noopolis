@@ -154,6 +154,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const { seed, groupCycle, groupBands } = populationVisuals(project);
   const scale = city.residentScale ?? 1;
   const outdoor = outdoorAreas(city);
+  const roads = city.carriageways?.length ? city.carriageways
+    : city.streetPaths?.roads.length ? city.streetPaths.roads
+    : city.streetPaths?.road.edges.map(edge => ({ points: [edge.from, edge.to], halfWidth: 2.4 })) ?? [];
+  const offCarriageway = carriagewayBlock(roads);
   let crowdIndex: CrowdWalkIndex | null = null;
   let dotCapacity = INITIAL_DOT_CAPACITY;
   let dotBuffer = new Float32Array(dotCapacity * DOT_INSTANCE_FLOATS);
@@ -266,7 +270,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           stride: square.stride, step: undefined, activity: square.activity };
         pushWalker(square.x, square.y, square.z, square.heading, square.stride, group, square.id, !square.id.includes("."), square.moving, pose,
           square.groupSize, false, false, square.activity);
-      }, squareMemories, carriagewayBlock(city.carriageways?.length ? city.carriageways : city.streetPaths?.roads.length ? city.streetPaths.roads : city.streetPaths?.road.edges.map(edge => ({ points: [edge.from, edge.to], halfWidth: 2.4 })) ?? []));
+      }, squareMemories, offCarriageway);
       for (const pose of formedWalkers) {
         if (staying.has(pose.id)) continue;
         const at = pose.at;
