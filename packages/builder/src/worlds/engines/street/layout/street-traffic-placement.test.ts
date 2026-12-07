@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
-import { parse } from "yaml";
-import { validateSociety } from "@noopolis/model";
+import { parseWorldSource, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { prepareSession } from "../../../../simulation/live/index.ts";
 import { trafficInstances } from "../../../shared/three/traffic-models.ts";
@@ -113,7 +112,7 @@ describe("session-driven street traffic placement", () => {
       }
 
       // Every road link in the compiled world clears swept vehicle lanes against buildings, stops, waiting poses, and rails.
-      const doc = parse(prepared.input.world) as { navigation?: { nodes?: number[][]; links?: unknown[][] } };
+      const doc = parseWorldSource(prepared.input.world, prepared.input.worldFiles) as { navigation?: { nodes?: number[][]; links?: unknown[][] } };
       for (const link of doc.navigation?.links ?? []) {
         const opts = typeof link[2] === "object" ? (link[2] as { classes?: string[] }) : (link[3] as { classes?: string[] } | undefined);
         if (!opts?.classes?.includes("r")) continue;

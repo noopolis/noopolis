@@ -150,7 +150,7 @@ function pointHitsRail(clearance: StopClearanceIndex, x: number, z: number, kind
   return hit.dist < bed + margin;
 }
 
-/** Lateral lane shift matching `laneOffsetXZ` (`0.56 * scale` right in Europe, left in Tokyo). */
+/** Lateral lane shift matching `laneOffsetXZ` (`0.56 * scale`, right on right-hand drive, left on left-hand drive). */
 export const TRAFFIC_LANE_OFFSET_M = 0.56;
 /** Maximum road vehicle half-width in model metres (delivery van `1.10 / 2 = 0.55`). */
 export const TRAFFIC_VEHICLE_HALF_WIDTH_M = 0.55;

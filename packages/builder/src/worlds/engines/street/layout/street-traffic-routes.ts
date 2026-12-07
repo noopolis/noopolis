@@ -80,7 +80,7 @@ export function signalPhaseAt(signal: RoadSignalTiming, tick: number): RoadSigna
   return "red";
 }
 
-/** Right-hand (or Tokyo left-hand) lateral lane offset vector in world XZ for a heading. */
+/** Lateral lane offset vector in world XZ for a heading and drive side. */
 export function laneOffsetXZ(heading: number, driveSide: RoadDriveSide, scale: number): readonly [number, number] {
   const side = driveSide === "left" ? -1 : 1;
   const offset = 0.56 * scale * side;

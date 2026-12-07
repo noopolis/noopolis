@@ -16,67 +16,27 @@ const text = (v: unknown): string | undefined => (typeof v === "string" && v ? v
 const wrap = (n: number, size: number): number => ((n % size) + size) % size;
 
 export interface LiveAgent {
-  id: string;
-  moving: boolean;
-  offstage?: true;
-  awaitingPlace?: true;
-  navigation?: unknown;
-  place?: string | undefined;
-  from?: string;
-  to?: string;
-  progress?: number;
-  bend?: number;
-  mode?: string;
-  group?: string;
-  guide?: true;
-  physicalWalk?: true;
-  footMoving?: boolean;
-  at?: Pose4;
-  awaitingEntry?: true;
-  footStage?: unknown;
-  footProgress?: number;
-  route?: unknown;
-  departedAt?: number;
-  stage?: string;
-  stageProgress?: number;
-  service?: string | undefined;
-  board?: string | undefined;
-  alight?: string | undefined;
-  vehicleId?: unknown;
-  driver?: string | undefined;
-  fromParking?: string | undefined;
-  toParking?: string | undefined;
+  id: string; moving: boolean; offstage?: true; awaitingPlace?: true; navigation?: unknown;
+  place?: string | undefined; from?: string; to?: string; progress?: number; bend?: number;
+  mode?: string; group?: string; guide?: true; physicalWalk?: true; footMoving?: boolean;
+  at?: Pose4; awaitingEntry?: true; footStage?: unknown; footProgress?: number; route?: unknown;
+  departedAt?: number; stage?: string; stageProgress?: number;
+  service?: string | undefined; board?: string | undefined; alight?: string | undefined;
+  vehicleId?: unknown; driver?: string | undefined; fromParking?: string | undefined; toParking?: string | undefined;
 }
 // The six levels every forecast writes, and the climate generator's fog, gusts, deck, front and shower cells.
 export type LiveWeather = WeatherReading;
 export interface LiveDaylight { minute: number; light: number; phase: string | unknown }
-export interface LiveAgentVitals {
-  bodyId: string;
-  energy: number;
-  hunger: number;
-  social: number;
-  mood: number;
-  budget?: number | undefined;
-}
+export interface LiveAgentVitals { bodyId: string; energy: number; hunger: number; social: number; mood: number; budget?: number | undefined }
 export interface LiveEconomySummary {
-  bodyCount: number;
-  monetary: boolean;
-  totalCredits?: number | undefined;
-  averageCredits?: number | undefined;
-  averageEnergy: number;
-  averageMood: number;
+  bodyCount: number; monetary: boolean; totalCredits?: number | undefined; averageCredits?: number | undefined;
+  averageEnergy: number; averageMood: number;
 }
 export interface NormalizedCrowd {
-  at: Record<string, number>;
-  travelling: number;
-  groups?: number;
-  byProfile?: Record<string, number>;
-  byCorridor?: Record<string, number>;
+  at: Record<string, number>; travelling: number; groups?: number;
+  byProfile?: Record<string, number>; byCorridor?: Record<string, number>;
 }
-export interface NormalizedFlows {
-  byProfile: Record<string, number>;
-  byCorridor: Record<string, number>;
-}
+export interface NormalizedFlows { byProfile: Record<string, number>; byCorridor: Record<string, number> }
 export interface NormalizedLiveFrame {
   tick: number;
   physicalWalk?: true;

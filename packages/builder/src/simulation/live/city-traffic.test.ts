@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, it } from "vitest";
-import { parse, stringify } from "yaml";
-import { MAX_WORLD_UTF8_BYTES, utf8ByteLength, validateSociety } from "@noopolis/model";
+import { stringify } from "yaml";
+import { MAX_WORLD_UTF8_BYTES, parseWorldSource, utf8ByteLength, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../catalog/index.ts";
 import { appendRoadTrafficPoses, buildSessionRoadTraffic } from "../../worlds/contract/index.ts";
 import { engineModule } from "./live-engine.ts";
@@ -53,7 +53,7 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
       assert.ok((input.settings.trafficSignals?.length ?? 0) >= 20, `${spec.id} has OSM traffic signals`);
       assert.ok(Object.keys(input.settings.trafficPlaces ?? {}).length >= 10, `${spec.id} has parking, depots and ranks`);
 
-      const parsed = parse(input.world) as {
+      const parsed = parseWorldSource(input.world, input.worldFiles) as {
         movement_profiles?: Record<string, { yield_priority?: number; switch_to?: string[]; rest_classes?: string[] }>;
         navigation?: { openings?: unknown[]; links?: unknown[][] };
         places?: Record<string, { rest_capacity?: Record<string, number> }>;
@@ -84,19 +84,19 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
         }
       }
       // Named walking residents stagger their opening wake off tick 0 while keeping scheduled trip deadlines.
+      const goalActors = Object.entries(parsed.actors ?? {}).filter(([, a]) => Array.isArray(a.goals) && a.goals.length > 0);
       if (spec.id === "amsterdam" || spec.id === "berlin") {
-        const goalActors = Object.entries(parsed.actors ?? {}).filter(([, a]) => Array.isArray(a.goals) && a.goals.length > 0);
         assert.ok(goalActors.length >= 20, `${spec.id} has named goal actors (${goalActors.length})`);
-        for (const [actorId, actor] of goalActors) {
-          const home = parsed.presence?.[actorId];
-          const goals = actor.goals!;
-          assert.ok(goals.length >= 2 && goals[0]?.at === home && goals[0]?.not_before !== undefined,
-            `${spec.id} named resident ${actorId} staggers initial wake off tick 0`);
-          for (let gi = 1; gi < goals.length; gi++) {
-            assert.ok(goals[gi]?.by !== undefined, `${spec.id} named resident ${actorId} goal[${gi}] keeps deadline`);
-            if (goals[gi]?.at !== home) {
-              assert.equal(goals[gi]?.not_before, undefined, `${spec.id} named resident ${actorId} goal[${gi}] does not trigger tick-0 planning`);
-            }
+      }
+      for (const [actorId, actor] of goalActors) {
+        const home = parsed.presence?.[actorId];
+        const goals = actor.goals!;
+        assert.ok(goals.length >= 2 && goals[0]?.at === home && goals[0]?.not_before !== undefined,
+          `${spec.id} named resident ${actorId} staggers initial wake off tick 0`);
+        for (let gi = 1; gi < goals.length; gi++) {
+          assert.ok(goals[gi]?.by !== undefined, `${spec.id} named resident ${actorId} goal[${gi}] keeps deadline`);
+          if (goals[gi]?.at !== home) {
+            assert.equal(goals[gi]?.not_before, undefined, `${spec.id} named resident ${actorId} goal[${gi}] does not trigger tick-0 planning`);
           }
         }
       }
@@ -221,7 +221,7 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
   it("cars yield to pedestrians and trams at shared crossings and reclaim parked vehicles", () => {
     const amsterdam = (preparedByCity.get("amsterdam") ?? prepareSession(validateSociety(registryDocument("society/amsterdam")))).input;
     assert.ok(amsterdam, "Amsterdam prepared input available");
-    const lowered = parse(amsterdam.world) as { movement_profiles: Record<string, Record<string, unknown>> };
+    const lowered = parseWorldSource(amsterdam.world, amsterdam.worldFiles) as { movement_profiles: Record<string, Record<string, unknown>> };
     const profiles = lowered.movement_profiles;
 
     // Build a deterministic cross-intersection using the exact lowered Noopolis city profiles:

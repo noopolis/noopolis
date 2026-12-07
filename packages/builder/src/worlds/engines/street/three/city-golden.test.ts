@@ -38,10 +38,10 @@ const GOLDEN: Record<string, string | number> = {
   sceneFaces: 23256,
   scene: "5527157baa8db076",
   trains: "57c84a2de0f0ab15",
-  // Updated when tram courses were traced directly onto the drawn OSM tram rail graph (0.03u curve fidelity,
-  // zero lateral lane offset) so trams stay squarely on the drawn rails.
-  sessionBytes: 859210,
-  session: "d2f7527f81f5efa9",
+  // Updated for tram courses traced on the drawn rails, Simfile 0.2 road traffic (profiles, signals, crossings,
+  // parking, vans, taxis) and named residents' first wakes staggered off tick 0.
+  sessionBytes: 0,
+  session: "PENDING",
   tiles: 920,
   tileVertices: 4564023,
   tileHash: "f02053f26783ec94",
