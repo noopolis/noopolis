@@ -269,7 +269,9 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       return best;
     };
     let bestErrand: { origin: string; shop: string; score: number } | undefined;
-    const originPool = clearActorOrigins.length ? clearActorOrigins : parkingIds.slice(0, 2);
+    // Nobody lives on an open square: errand drivers parked at home would stand there all night.
+    const homes = clearActorOrigins.filter((id) => world.places?.[id]?.kind !== "square");
+    const originPool = homes.length ? homes : parkingIds.slice(0, 2);
     for (const orig of originPool) {
       const op = placePos(orig);
       if (!op) continue;
@@ -284,7 +286,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       }
     }
     if (bestErrand) {
-      if (clearActorOrigins.includes(bestErrand.origin)) ensureHomeCurb(bestErrand.origin, true, curbRadius);
+      if (homes.includes(bestErrand.origin)) ensureHomeCurb(bestErrand.origin, true, curbRadius);
       const errandCount = 6;
       const placed = placeDrivers("curb-errands", {
         count: errandCount,
