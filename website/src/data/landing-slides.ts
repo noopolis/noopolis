@@ -13,10 +13,10 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
   {
     id: "berlin-tv-tower",
     kind: "video",
-    shotLabel: "Aerial",
+    shotLabel: "Street pass",
     city: "Berlin",
-    location: "Fernsehturm & Alexanderplatz",
-    alt: "Morning rush pass near the Berlin TV tower with S-Bahn trains on the viaduct, trams, buses, cars and commuters.",
+    location: "Karl-Liebknecht-Straße & Marx-Engels-Forum",
+    alt: "Street pass along Karl-Liebknecht-Straße in Berlin with BVG buses, trams, cars and pedestrians beside St. Marienkirche.",
     osmCredit: true,
   },
   {
@@ -24,8 +24,8 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     kind: "video",
     shotLabel: "Street pass",
     city: "Amsterdam",
-    location: "Muntplein & Rokin Canal",
-    alt: "Low street pass along the Amsterdam canal with GVB trams curving past Munttoren, car traffic and commuters.",
+    location: "Dam Square & Rokin",
+    alt: "Street pass across Dam Square and Rokin in Amsterdam with GVB trams curving past the Royal Palace and sunlit square crowds.",
     osmCredit: true,
   },
   {
@@ -34,7 +34,7 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     shotLabel: "Street pass",
     city: "Paris",
     location: "Tour Eiffel & Champ de Mars",
-    alt: "Low pass at the Eiffel Tower with Parisians walking and gathering on Champ de Mars below the iron arches.",
+    alt: "Street pass along Champ de Mars beneath the Eiffel Tower arches with crowds and RATP Bus 42 crossing.",
     osmCredit: true,
   },
   {
@@ -42,8 +42,8 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     kind: "video",
     shotLabel: "Street pass",
     city: "Florence",
-    location: "Ponte Vecchio & Piazza della Signoria",
-    alt: "Close pass over the Ponte Vecchio and Piazza della Signoria with pedestrians crossing the bridge and standing outside shops.",
+    location: "Piazza della Signoria & Palazzo Vecchio",
+    alt: "Close pass across Piazza della Signoria in Florence with pedestrians walking and standing outside Palazzo Vecchio and shops.",
     osmCredit: true,
   },
   {
@@ -60,8 +60,8 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     kind: "still",
     shotLabel: "Still",
     city: "Classical Athens",
-    location: "Agora & Pnyx",
-    alt: "Morning still across the Athenian Agora as citizens walk and gather around the Stoa and Pnyx.",
+    location: "Agora & Stoa",
+    alt: "Morning still across the Athenian Agora as citizens walk and gather around the Tholos and Stoa.",
     osmCredit: false,
   },
   {
@@ -69,8 +69,8 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     kind: "still",
     shotLabel: "Still",
     city: "Berlin",
-    location: "Karl-Liebknecht-Straße",
-    alt: "Street-level morning rush in Berlin with a yellow tram, double-decker bus, car traffic, cyclists and pedestrians.",
+    location: "Fernsehturm & Alexanderplatz",
+    alt: "Morning rush overview near the Berlin TV tower with S-Bahn trains on the viaduct, trams, buses, cars and commuters.",
     osmCredit: true,
   },
 ];
