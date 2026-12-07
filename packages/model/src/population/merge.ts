@@ -12,6 +12,7 @@ import {
   type SpeedSpread,
   type TraitCategory,
   type TravelGroupShare,
+  type PopulationOuting,
   type VisitorStream,
 } from "./schema.ts";
 import { validatePopulation } from "./validate.ts";
@@ -115,6 +116,8 @@ export function mergePopulation(
   const categories = mergeById<TraitCategory>(preset?.categories, own?.categories);
   const groups = mergeById<PopulationGroup>(preset?.groups, own?.groups, mergeGroupEntry);
   const visitors = mergeById<VisitorStream>(preset?.visitors, own?.visitors);
+  const outings = mergeById<PopulationOuting>(preset?.outings, own?.outings);
+  const sources = own?.sources ?? preset?.sources;
   const planner = preset?.planner || own?.planner ? { ...preset?.planner, ...own?.planner } : undefined;
   const excluded: Record<string, number[]> = {};
   for (const id of new Set([...Object.keys(preset?.excluded ?? {}), ...Object.keys(own?.excluded ?? {})])) {
@@ -133,6 +136,8 @@ export function mergePopulation(
     ...(categories ? { categories } : {}),
     ...(groups ? { groups } : {}),
     ...(visitors ? { visitors } : {}),
+    ...(outings ? { outings } : {}),
+    ...(sources ? { sources } : {}),
     ...(Object.keys(excluded).length ? { excluded } : {}),
   };
 }

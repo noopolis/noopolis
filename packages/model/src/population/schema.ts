@@ -243,6 +243,24 @@ export const visitorStreamSchema = z.strictObject({
 });
 export type VisitorStream = z.infer<typeof visitorStreamSchema>;
 
+/**
+ * A share of each home-and-work pair of places that steps out for a while each day beyond its routine: lunch, an
+ * evening out, a night shift. Arrivals centre on `at`, spread `spreadMinutes` either side; `from` is where it sets
+ * out from (`home`, the default, or `work`).
+ */
+export const populationOutingSchema = z.strictObject({
+  id: populationIdSchema,
+  label: z.string().min(1),
+  share: z.number().finite().positive().max(1),
+  at: populationClockSchema,
+  spreadMinutes: z.number().finite().min(0),
+  stayMinutes: z.number().finite().positive(),
+  from: z.enum(["home", "work"]).optional(),
+  /** Where the outing's share and hour come from: published figures, one citation each. */
+  sources: z.array(z.string().min(1)).min(1).optional(),
+});
+export type PopulationOuting = z.infer<typeof populationOutingSchema>;
+
 export const populationSettingsSchema = z.strictObject({
   seed: z.string().min(1).optional(),
   scale: z.number().finite().positive().optional(),
@@ -253,6 +271,10 @@ export const populationSettingsSchema = z.strictObject({
   categories: z.array(traitCategorySchema).optional(),
   groups: z.array(populationGroupSchema).optional(),
   visitors: z.array(visitorStreamSchema).optional(),
+  /** The city's daily rhythm beyond each group's routine. Without it, nobody steps out but for their routine. */
+  outings: z.array(populationOutingSchema).optional(),
+  /** Where the population's size comes from: published figures, one citation each. */
+  sources: z.array(z.string().min(1)).min(1).optional(),
   excluded: z.record(populationIdSchema, z.array(z.number().int().nonnegative())).optional(),
 });
 export type PopulationSettings = z.infer<typeof populationSettingsSchema>;

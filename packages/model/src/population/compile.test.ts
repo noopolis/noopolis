@@ -222,3 +222,22 @@ test("lowers travelGroups into Simfile cohort group_size, cohesion, split, rejoi
   assert.ok(first.crowdGroups?.some((g) => g.cohort === "tours" && g.kind === "tour" && g.guide === true));
   assert.ok(first.crowdGroups?.some((g) => g.cohort === "independent-families" && g.kind === "family"));
 });
+
+test("lowers a population's outings to Simfile navigation outings, setting out from work as from away", () => {
+  const plain = compilePopulation({ settings, places, availableModes: ["walk"] });
+  assert.deepEqual(plain.outings, [], "a population without outings sends nobody out beyond its routines");
+  const compiled = compilePopulation({
+    settings: {
+      ...settings,
+      outings: [
+        { id: "lunch", label: "Lunch out", share: 0.2, at: "12:10", spreadMinutes: 50, stayMinutes: 25, from: "work" },
+        { id: "night-carts", label: "Carts by night", share: 0.03, at: "01:30", spreadMinutes: 60, stayMinutes: 90, sources: ["a law"] },
+      ],
+    },
+    places, availableModes: ["walk"],
+  });
+  assert.deepEqual(compiled.outings, [
+    { id: "lunch", share: 0.2, at: "12:10", spread_minutes: 50, stay_minutes: 25, from: "away" },
+    { id: "night-carts", share: 0.03, at: "01:30", spread_minutes: 60, stay_minutes: 90 },
+  ]);
+});
