@@ -170,13 +170,17 @@ export function auditCityJunctions(city: string): JunctionAudit {
   const raised = !!palette.raisedSidewalks, kerbW = raised ? KERB_WIDTH * 1.85 : KERB_WIDTH;
   let corners = 0;
   for (const core of cores.all) {
-    // Holes in the road surface inside the junction.
-    const [l, r, n, f] = core.box;
-    let gap = false;
+    // Holes in the road surface inside the junction: on any street's own carriageway between the middle and its mouth.
+    const [l, r, n, f] = core.box, [ax, az] = core.at;
+    const onArm = (x: number, z: number): boolean => core.arms.some(({ heading: [hx, hz], effectiveHalf }, k) => {
+      const t = (x - ax) * hx + (z - az) * hz, w = (z - az) * hx - (x - ax) * hz;
+      return t >= 0 && t <= core.mouths[k]! && Math.abs(w) <= effectiveHalf - 0.08;
+    });
+    let gap: Point2 | null = null;
     for (let x = l + 0.125; x < r && !gap; x += 0.25)
       for (let z = n + 0.125; z < f && !gap; z += 0.25)
-        if (insideRing(core.road, x, z) && !road.has(x, z) && ringDistance(core.road, [x, z]) > 0.08) gap = true;
-    if (gap) note("roadGaps", core.at);
+        if (onArm(x, z) && !road.has(x, z)) gap = [x, z];
+    if (gap) note("roadGaps", gap);
 
     core.corners.forEach((corner, i) => {
       const fillet = corner?.fillet;
