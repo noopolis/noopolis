@@ -24,6 +24,7 @@ import tokyoTraffic from "@noopolis/registry/cities/tokyo/traffic.json?url";
 import romeMap from "@noopolis/registry/cities/rome/map.json?url";
 import romeSettled from "@noopolis/registry/cities/rome/settled.json?url";
 import type { CityMapFile } from "./city-map-format.ts";
+import { parseJsonSliced } from "./city-map-json.ts";
 import type { CityMapFiles, SettledMap } from "./city-map-settled.ts";
 import type { BakedCityTrafficFile } from "./city-traffic-format.ts";
 import type { CityTransitFile } from "./city-transit-format.ts";
@@ -54,9 +55,12 @@ export function provideCityMapFiles(id: string, text: string): void {
   pending.set(id, Promise.resolve(files));
 }
 
+const isMainThread = (): boolean => !("importScripts" in globalThis) && "addEventListener" in globalThis;
+
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url);
   if (!response.ok) throw Error("Could not fetch city map asset (" + response.status + "): " + url);
+  if (isMainThread()) return await parseJsonSliced<T>(await response.text());
   return await response.json() as T;
 }
 
@@ -65,18 +69,11 @@ export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
   if (known) return known;
   const embedded = offlineCityMapText(id);
   const loading = embedded !== null
-    ? new Promise<CityMapFiles>((resolve, reject) => {
-      setTimeout(() => {
-        try {
-          const files = JSON.parse(embedded) as CityMapFiles;
-          loaded.set(id, files);
-          resolve(files);
-        } catch (error) {
-          pending.delete(id);
-          reject(error instanceof Error ? error : Error(String(error)));
-        }
-      }, 0);
-    })
+    ? (isMainThread() ? parseJsonSliced<CityMapFiles>(embedded) : Promise.resolve().then(() => JSON.parse(embedded) as CityMapFiles))
+      .then(
+        (files) => { loaded.set(id, files); return files; },
+        (error: unknown) => { pending.delete(id); throw error instanceof Error ? error : Error(String(error)); },
+      )
     : (() => {
       const urls = assetUrls[id];
       if (!urls) return Promise.reject(Error("No baked map for " + id + "."));
