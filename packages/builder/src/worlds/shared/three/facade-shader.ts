@@ -145,23 +145,35 @@ void main(){
   }
   float col=floor(along),x=(fract(along)-.5)*bay,y=up-y0;
   float hw=min(.29,.34*bay),lo=.3,hi=1.12;
-  bool door=false,arch=false,taberna=false;
+  bool door=false,arch=false,taberna=false,shutterClosed=false,shutterOpen=false;
   if(classical){
     if(style<2.5){
-      // Roman multi-storey insula: wide arched/linteled ground-floor tabernae + 4-6 rows of shuttered cenacula windows.
-      if(k<.5){lo=0.;hi=1.3;hw=min(.44,.4*bay);taberna=true;arch=rand(seed,col,19.)<.45;}
-      else{hw=min(.24,.28*bay);lo=.22;hi=.92;arch=rand(seed,col,k+41.)<.22;}
+      // Classical multi-storey insula: wide arched street tabernae + smaller shuttered upper windows.
+      if(k<.5){
+        lo=0.;hi=1.32;hw=min(.43,.39*bay);taberna=true;arch=rand(seed,col,19.)<.82;
+        shutterClosed=rand(seed,col,31.)<.34;
+      }else{
+        hw=min(.16,.20*bay);lo=.28;hi=.86;arch=rand(seed,col,k+41.)<.18;
+        float wr=rand(seed,col,k+23.);
+        if(wr>.78){lo=1.;hi=0.;}
+        else{shutterClosed=wr<.24;shutterOpen=!shutterClosed&&wr<.68;}
+      }
     }else if(style<3.5){
-      // Courtyard Roman domus outer street wall: solid plastered/brick wall with occasional fauces portal & high upper slits.
-      if(k<.5){lo=0.;hi=1.24;hw=min(.26,.3*bay);door=rand(seed,col,91.)<.18;if(!door){lo=1.;hi=0.;}}
-      else{hw=min(.18,.22*bay);lo=.45;hi=.92;if(rand(seed,col,k+11.)>.42){lo=1.;hi=0.;}}
+      // Courtyard domus outer street wall: solid plastered/brick wall with framed timber fauces & sparse shuttered slits.
+      if(k<.5){lo=0.;hi=1.24;hw=min(.26,.3*bay);door=rand(seed,col,91.)<.16;if(!door){lo=1.;hi=0.;}}
+      else{
+        hw=min(.13,.17*bay);lo=.50;hi=.88;
+        float dr=rand(seed,col,k+11.);
+        if(dr>.34){lo=1.;hi=0.;}
+        else{shutterClosed=dr<.14;shutterOpen=!shutterClosed;}
+      }
     }else if(style<4.5){
       hw=min(.36,.28*bay);lo=1.;hi=min(roof-1.,7.5);arch=true;
     }else if(style<6.5){
-      // Horrea warehouse: high narrow slit openings under relieving lintels.
-      hw=min(.18,.2*bay);lo=.55;hi=.98;arch=true;
+      // Warehouse: high narrow arched ventilation slits under relieving lintels.
+      hw=min(.14,.18*bay);lo=.52;hi=.96;arch=true;
     }else{
-      hw=min(.24,.28*bay);lo=.26;hi=.9;
+      hw=min(.20,.24*bay);lo=.28;hi=.88;
     }
   }else if(style<1.5){
     if(k<.5){lo=.5;hi=1.4;hw=min(.3,.36*bay);door=rand(seed,col,91.)<.28;}
@@ -187,10 +199,10 @@ void main(){
   if(style>1.5&&style<2.5&&k<.5)share=.85;
   if(classical)share=taberna?.72:(k>=1.?.32:.15);
   if(style>3.5&&!classical)share=style<4.5?.3:style<5.5?.55:curtain?(k<.5?.72:.42+.2*rand(seed,k,13.)):.2;
-  bool lit=rand(seed,col,k)<share&&!door;
+  bool lit=rand(seed,col,k)<share&&!door&&!shutterClosed;
   bool redLit=red&&k<.5&&house&&!door&&!classical;
   vec3 warm=classical?vec3(.98,.64,.26)*(.8+.2*rand(seed,col,k+57.)):mix(vec3(1.,.74,.4),vec3(1.,.9,.72),rand(seed,col,k+31.))*(.82+.18*rand(seed,col,k+57.));
-  vec3 day=classical?(taberna?vec3(.11,.08,.06):vec3(.13,.10,.08)):vec3(.11,.135,.17)+.08*clamp((y-lo)/max(hi-lo,.01),0.,1.);
+  vec3 day=classical?(taberna?vec3(.12,.085,.06):vec3(.14,.105,.08)):vec3(.11,.135,.17)+.08*clamp((y-lo)/max(hi-lo,.01),0.,1.);
   if(style>3.5&&style<4.5)day=vec3(.1,.09,.12);
   if(curtain&&!classical)day=vec3(.14,.19,.26)+.09*clamp((y-lo)/max(hi-lo,.01),0.,1.);
   vec3 glow=lit?warm:vec3(0.);
@@ -204,10 +216,12 @@ void main(){
     dayGlass+=sunColor*(.08+.18*sunGrade.y)*sunFace*shadowVis*(1.-nightGlow);
   }
   vec3 glass=mix(dayGlass,glow,lit||redLit?nightGlow:0.);
-  vec3 trim=sunShadeWith((classical?(taberna?vec3(.82,.77,.67):vec3(.76,.68,.57)):house?vec3(.86,.84,.78):curtain?vec3(.24,.27,.31):vec3(.32,.31,.3))*shade,sunFace,shadowVis);
-  if(door)glass=sunShadeWith((classical?vec3(.26,.18,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);
+  vec3 trim=sunShadeWith((classical?(taberna?vec3(.82,.77,.67):vec3(.78,.71,.60)):house?vec3(.86,.84,.78):curtain?vec3(.24,.27,.31):vec3(.32,.31,.3))*shade,sunFace,shadowVis);
+  vec3 wood=sunShadeWith((taberna?vec3(.38,.24,.15):vec3(.42,.27,.17))*(.88+.2*rand(seed,col,k+73.))*shade,sunFace,shadowVis);
+  if(door)glass=sunShadeWith((classical?vec3(.28,.19,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);
+  if(classical&&shutterClosed)glass=mix(wood,glass,taberna?step(hi-hw*.75,y):0.);
   float f=curtain&&!classical?.032:(classical?.048:.055);
-  float outer=0.,pane=0.,sill=0.;
+  float outer=0.,pane=0.,sill=0.,shutterSide=0.;
   if(shows){
     if(arch){
       float r=length(vec2(x,max(y-(hi-hw),0.)));
@@ -220,8 +234,12 @@ void main(){
       sill=span(x,-hw-.05,hw+.05,wx)*span(y,lo-.07,lo,wy);
     }
     if(classical&&!door&&!taberna){
-      // Travertine sill & lintel bar, no modern crossbars.
-      sill=span(x,-hw-.04,hw+.04,wx)*span(y,lo-.06,lo,wy);
+      // Travertine sill & lintel bar plus flanking hinged timber shutters.
+      sill=max(span(x,-hw-.05,hw+.05,wx)*span(y,lo-.06,lo,wy),span(x,-hw-.05,hw+.05,wx)*span(y,hi,hi+.06,wy));
+      if(shutterOpen&&!arch){
+        float sw=min(hw*.85,.13);
+        shutterSide=max(span(x,-hw-sw-.01,-hw-.01,wx),span(x,hw+.01,hw+sw+.01,wx))*span(y,lo+.01,hi-.01,wy);
+      }
     }
     if(arch&&!classical)pane*=1.-span(x,-.018,.018,wx);
   }
@@ -232,10 +250,13 @@ void main(){
   // The street lamps and accent windows below light the wall's foot.
   vec3 base=color+wallAlbedo*lampLight(lightAt(point))*nightGlow;
   if(classical){
-    // Subtle Roman brick-course / travertine stringcourse (marcapiano) between ground tabernae and upper floors.
+    // Subtle masonry course texture + travertine marcapiano stringcourses and rustic domus plinth.
+    float brickBand=sin(up*18.+seed*3.1)*.022;
+    base*=1.+brickBand*fine;
     float course=span(up,ground-.06,ground+.06,wy);
-    float upperCourse=k>=1.?span(y,0.,0.06,wy)*0.45:0.;
-    base=mix(base,trim,max(course*0.75,upperCourse)*fine);
+    float upperCourse=k>=1.?span(y,0.,0.055,wy)*(mod(k,2.)<.5?.6:.3):0.;
+    float plinth=style>2.5&&style<3.5?span(up,0.,.36,wy)*.55:0.;
+    base=mix(base,trim,max(max(course*0.8,upperCourse),plinth)*fine);
   }
   if(redLit)base+=vec3(.7,.04,.12)*tint*nightGlow*.45*(1.-smoothstep(0.,ground,y));
   ${detailed ? `if(obs>.001){
@@ -249,6 +270,7 @@ void main(){
   }` : ""}
   vec3 detail=base;
   if(house)detail=mix(detail,trim,span(up,roof-.14,roof+1.,wy)*fine);
+  detail=mix(detail,wood,shutterSide*fine);
   detail=mix(detail,trim,max(sill,outer)*fine);
   detail=mix(detail,glass,mix(window,pane,fine));
   float cover=shows?2.*hw*(hi-lo)/(bay*h):0.;

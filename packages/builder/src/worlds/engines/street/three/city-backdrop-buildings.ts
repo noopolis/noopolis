@@ -4,6 +4,7 @@ import { GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { drawLandmark, drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
+import { ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { PartyWalls } from "./city-backdrop-party.ts";
 import { blankWall, facadeStyle, facadeWall, type FacadeWall } from "./city-backdrop-facades.ts";
@@ -13,6 +14,7 @@ import { drawNeonSigns } from "./city-backdrop-neon.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { drawPlatformRoof, resolveDataDrivenRoof, type PlatformRoof } from "./city-backdrop-roofs.ts";
 import { drawZakkyoBuildingDetails, modernFacadeStyle, zakkyoPitchedRoof, type ExposedEdge } from "./city-backdrop-zakkyo.ts";
+import { drawClassicalBuildingDetails, drawClassicalMonument, isClassicalMonument } from "./city-backdrop-ancient.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { FacadeStyle, type FacadeStyleId } from "../../../shared/three/facade-shader.ts";
 import type { TileSpan } from "../../../shared/three/map-tiles.ts";
@@ -105,14 +107,6 @@ function wallColor(building: MapBuilding, seed: number, city = "amsterdam", size
   if (use === "civic") return year >= 1800 && year < 1930 ? pick(PLASTER, seed) : pick(seed % 2 ? STONE : PLASTER, seed >>> 1);
   return year >= 1820 && year < 1920 && seed % 7 === 0 ? pick(PLASTER, seed >>> 3) : pick(BRICKS, seed >>> 3);
 }
-const area = (ring: readonly Point2[]): number => {
-  let sum = 0;
-  for (let i = 0; i < ring.length; i++) {
-    const p = ring[i]!, q = ring[(i + 1) % ring.length]!;
-    sum += p[0] * q[1] - q[0] * p[1];
-  }
-  return sum / 2;
-};
 
 // The ridge of a gabled house along the long side of its smallest enclosing rectangle.
 function gableOf(outer: readonly Point2[], top: number, floor: number, steep = false, lowPitch = false): Gable | undefined {
@@ -161,7 +155,7 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   const capped = maxTop !== undefined && !boat && building.top > maxTop;
   const top = boat ? WATER_Y + Math.min(1.3, Math.max(0.7, building.top - building.base))
     : GROUND_Y + Math.max(capped ? maxTop : building.top, building.base + 0.4);
-  const outer = building.rings[0] ?? [], size = Math.abs(area(outer));
+  const outer = building.rings[0] ?? [], size = Math.abs(ringArea(outer));
   const streetscape = cityStreetscape(city), classical = streetscape?.buildingDressing === "classical-masonry";
   const lower = !boat && (building.base === 0 || (classical && !part)) && ["house", "shop", "works"].includes(outline.use);
   if (capped) return { building, floor, top, capped: true, wall: wallColor(outline, seed, city, size), style: facadeStyle(outline),
@@ -223,18 +217,19 @@ export interface WallSinks { facades: FacadeSink; red: ReadonlyMap<number, Reado
  *  landmark of the `map` draws as its own model in the tile of its first part. */
 export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: readonly MapBuilding[], around: readonly MapBuilding[],
   outlineOf: OutlineOf, options: BuildingOptions = {}, map?: CityMap): void {
-  const city = map?.city ?? "amsterdam";
+  const city = map?.city ?? "amsterdam", dressing = cityStreetscape(city)?.buildingDressing, classical = dressing === "classical-masonry";
   const elev = map ? cityRailElevation(map) : undefined;
   const shell = (b: MapBuilding): Shell => shellOf(b, outlineOf(b), city, elev?.buildingCap(b.index));
+  const recordFlat = (index: number, fn: () => void): void => {
+    const flats = sink.floats / 6, facades = walled.facades.floats / 10;
+    fn();
+    walled.spans?.set(index, [flats, sink.floats / 6, facades, facades]);
+  };
   const plain = owned.filter((b) => {
     const whole = map && landmarkOwner(map, b, outlineOf(b));
-    if (!whole || !map) return true;
-    if (drawsLandmark(b, whole)) {
-      const flats = sink.floats / 6, facades = walled.facades.floats / 10;
-      drawLandmark(sink, map, whole);
-      walled.spans?.set(b.index, [flats, sink.floats / 6, facades, facades]);
-    }
-    return false;
+    if (whole && map) { if (drawsLandmark(b, whole)) recordFlat(b.index, () => drawLandmark(sink, map, whole)); return false; }
+    if (classical && map && isClassicalMonument(b)) { recordFlat(b.index, () => drawClassicalMonument(sink, map, b)); return false; }
+    return true;
   });
   const drawn = plain.filter((b) => (b.rings[0]?.length ?? 0) >= 3).map(shell);
   const party = new PartyWalls<Shell>();
@@ -244,13 +239,16 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
       party.add(s, s.building.rings, s.group);
   }
   const signatureRed = cityPalette(map?.city).signatureRedWindows;
-  const dressing = cityStreetscape(city)?.buildingDressing;
   for (const s of drawn) {
-    const flats = sink.floats / 6, facades = walled.facades.floats / 10, exposed = dressing === "zakkyo" ? [] as ExposedEdge[] : undefined;
+    const flats = sink.floats / 6, facades = walled.facades.floats / 10;
+    const exposed = dressing === "zakkyo" || classical ? [] as ExposedEdge[] : undefined;
     const covered = walls(walled, s, party, signatureRed, exposed);
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
     roof(sink, s, covered);
-    if (exposed) drawZakkyoBuildingDetails(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
+    if (exposed) {
+      if (classical) drawClassicalBuildingDetails(sink, s, exposed);
+      else drawZakkyoBuildingDetails(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
+    }
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);
   }
 }

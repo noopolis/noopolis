@@ -11,12 +11,16 @@ export interface RomeLandmarkLook {
   brick: string;
   trim: string;
   roof: string;
+  roofRib: string;
+  timber: string;
+  shutter: string;
   dark: string;
   sand: string;
   water: string;
   gold: string;
   lamp: string;
   accent: string;
+  foliage: string;
   finish: InteriorFinish;
 }
 
@@ -44,28 +48,28 @@ const BRICK_FINISH: InteriorFinish = {
 
 export const ROME_TRAVERTINE_LOOK: RomeLandmarkLook = {
   wall: "#dfd4be", stone: "#cfc1a6", marble: "#f0eae0", brick: "#be7252",
-  trim: "#e8e0cf", roof: "#b25b3d", dark: "#45372d", sand: "#d9c298",
-  water: "#5d8e8c", gold: "#d4a442", lamp: "#f5b04c", accent: "#8c362e",
+  trim: "#e8e0cf", roof: "#b25b3d", roofRib: "#8c432b", timber: "#6e4b30", shutter: "#563822",
+  dark: "#3b2f26", sand: "#d9c298", water: "#5d8e8c", gold: "#d4a442", lamp: "#f5b04c", accent: "#8c362e", foliage: "#5c7848",
   finish: MARBLE_FINISH,
 };
 
 export const ROME_MARBLE_LOOK: RomeLandmarkLook = {
   wall: "#eee7da", stone: "#d9ceba", marble: "#f5f0e6", brick: "#c27858",
-  trim: "#e5dccb", roof: "#b85f40", dark: "#4b3b30", sand: "#dcc59e",
-  water: "#5e9290", gold: "#dfb048", lamp: "#f6b450", accent: "#923a30",
+  trim: "#e5dccb", roof: "#b85f40", roofRib: "#91452c", timber: "#6e4b30", shutter: "#563822",
+  dark: "#3e3027", sand: "#dcc59e", water: "#5e9290", gold: "#dfb048", lamp: "#f6b450", accent: "#923a30", foliage: "#5c7848",
   finish: MARBLE_FINISH,
 };
 
 export const ROME_BRICK_LOOK: RomeLandmarkLook = {
   wall: "#c27654", stone: "#cfc1a6", marble: "#eee7da", brick: "#b66848",
-  trim: "#e2d7c2", roof: "#a85236", dark: "#48362c", sand: "#d8c096",
-  water: "#5a8e8d", gold: "#d4a442", lamp: "#f5ab48", accent: "#7c342b",
+  trim: "#e2d7c2", roof: "#a85236", roofRib: "#843c26", timber: "#6b472d", shutter: "#533520",
+  dark: "#3b2c23", sand: "#d8c096", water: "#5a8e8d", gold: "#d4a442", lamp: "#f5ab48", accent: "#7c342b", foliage: "#5b7747",
   finish: BRICK_FINISH,
 };
 
 export const ROME_TUFF_LOOK: RomeLandmarkLook = {
   wall: "#968a78", stone: "#857a6a", marble: "#ebe3d5", brick: "#bc7050",
-  trim: "#d8cdb8", roof: "#a65438", dark: "#3f362e", sand: "#d5be96",
-  water: "#5d8c8a", gold: "#cfa042", lamp: "#f5ad4a", accent: "#7b392e",
+  trim: "#d8cdb8", roof: "#a65438", roofRib: "#823d27", timber: "#69462d", shutter: "#523521",
+  dark: "#352d26", sand: "#d5be96", water: "#5d8c8a", gold: "#cfa042", lamp: "#f5ad4a", accent: "#7b392e", foliage: "#5a7446",
   finish: BRICK_FINISH,
 };
