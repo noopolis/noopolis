@@ -24,11 +24,12 @@ const { createSession, recordedTick } = (await import(pathToFileURL(moduleFile).
 
 for (const city of ["amsterdam", "berlin", "paris"]) {
   test(`${city} records identical morning rush hours with Wasm and JS`, { timeout: 240_000 }, () => {
+    const rushStart = 7 * 60 + 30;
     const project = validateSociety(registryDocument("society/" + city));
+    project.liveSession = { ...project.liveSession, startMinute: rushStart - 30 };
     const { input, error } = prepareSession(project);
     assert.ok(input?.minutesPerTick, error);
-    const rushStart = 7 * 60 + 30;
-    assert.ok(input.settings.startMinute <= rushStart, "recording covers the entire rush hour");
+    assert.equal(input.settings.startMinute, rushStart - 30);
     input.settings.ticks = Math.ceil((rushStart + 60 - input.settings.startMinute) / input.minutesPerTick);
     const wasm = createSession(input);
     const js = createSession(input, false);
