@@ -15,6 +15,7 @@ import {
 } from "./city-ground-layers.ts";
 import { drawTerrainLand, drawTerrainPolygon, terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { drawGroundWays, drawJunctions, type CoverAt, type Junction } from "./city-ground-ways.ts";
+import { drawnRailPoints } from "./city-rail-drawn.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 const QUAY_SHADOW_WIDTH = 0.4, COPING_WIDTH = 0.26, PIT_HALF = 0.32;
@@ -108,11 +109,11 @@ function rails(sink: GroundSink, map: CityMap, railIndices: readonly number[], p
       band(sink, Layer.track, rail.points, metres(2.8), 0, GROUND_Y + 0.006, palette.ballast);
       continue;
     }
-    const y = TRAM_Y + (rail.flags & WAY_BRIDGE ? BRIDGE_Y - WAY_Y : 0);
-    band(sink, Layer.track, rail.points, metres(1.4), 0, y, palette.tramBed);
+    const y = TRAM_Y + (rail.flags & WAY_BRIDGE ? BRIDGE_Y - WAY_Y : 0), line = drawnRailPoints(map.rails, rail);
+    band(sink, Layer.track, line, metres(1.4), 0, y, palette.tramBed);
     for (const side of [1, -1]) {
-      band(sink, Layer.paint, rail.points, metres(0.035), side * HALF_GAUGE, y, palette.steel);
-      band(sink, Layer.paint, rail.points, metres(0.022), side * (HALF_GAUGE - metres(0.055)), y, palette.groove);
+      band(sink, Layer.paint, line, metres(0.035), side * HALF_GAUGE, y, palette.steel);
+      band(sink, Layer.paint, line, metres(0.022), side * (HALF_GAUGE - metres(0.055)), y, palette.groove);
     }
   }
 }

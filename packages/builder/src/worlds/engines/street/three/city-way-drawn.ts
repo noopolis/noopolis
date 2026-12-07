@@ -13,7 +13,8 @@ const MAX_TANGENT = 4, SHARE = 0.45, MIN_TURN = 0.04, ARC_STEP = 0.12;
 /** Whether a way is a carriageway the ground draws with kerbs (not a tunnel). */
 export const isCarriageway = (way: MapWay): boolean => !(way.flags & WAY_TUNNEL) && way.points.length > 1 && CARRIAGE_KINDS.has(way.kind);
 
-const pointKey = ([x, z]: Point2): number => (Math.round(x * 10) + 131072) * 262144 + (Math.round(z * 10) + 131072);
+/** A point's key, to a tenth of a unit. */
+export const pointKey = ([x, z]: Point2): number => (Math.round(x * 10) + 131072) * 262144 + (Math.round(z * 10) + 131072);
 const sharedCache = new WeakMap<readonly MapWay[], Map<number, number>>();
 const drawnCache = new WeakMap<MapWay, readonly Point2[]>();
 
@@ -30,35 +31,49 @@ function sharedPoints(ways: readonly MapWay[]): Map<number, number> {
   return counts;
 }
 
+/** A line without repeated points. */
+export const deduped = (points: readonly Point2[]): Point2[] =>
+  points.filter((p, i) => i === 0 || p[0] !== points[i - 1]![0] || p[1] !== points[i - 1]![1]);
+
+/** The points of a quadratic Bezier from `start` past corner `p` to `end`, for t from t0 to t1 in `steps` pieces. */
+export function bend(start: Point2, p: Point2, end: Point2, t0: number, t1: number, steps: number): Point2[] {
+  return Array.from({ length: steps + 1 }, (_, k): Point2 => {
+    const t = t0 + ((t1 - t0) * k) / steps, s = 1 - t;
+    return [s * s * start[0] + 2 * s * t * p[0] + t * t * end[0], s * s * start[1] + 2 * s * t * p[1] + t * t * end[1]];
+  });
+}
+
+/** The arc rounding the bend at p between pieces from a and to b: its two tangent points and pieces, or null where the
+ *  bend is too slight to round or turns back on itself. */
+export function bendArc(a: Point2, p: Point2, b: Point2): { start: Point2; end: Point2; steps: number } | null {
+  const ux = p[0] - a[0], uz = p[1] - a[1], vx = b[0] - p[0], vz = b[1] - p[1], lu = Math.hypot(ux, uz), lv = Math.hypot(vx, vz);
+  if (lu < 1e-6 || lv < 1e-6) return null;
+  const turn = Math.acos(Math.max(-1, Math.min(1, (ux * vx + uz * vz) / (lu * lv))));
+  if (turn < MIN_TURN || turn > Math.PI - 0.3) return null;
+  // As far along each piece as the bend may take; a quadratic Bezier through the corner is tangent to both.
+  const tangent = Math.min(MAX_TANGENT, lu * SHARE, lv * SHARE);
+  return { start: [p[0] - (ux / lu) * tangent, p[1] - (uz / lu) * tangent], end: [p[0] + (vx / lv) * tangent, p[1] + (vz / lv) * tangent],
+    steps: Math.max(2, Math.ceil(turn / ARC_STEP)) };
+}
+
+/** A line with each inner bend rounded, but at the points `fixed` keeps. */
+export function roundBends(points: readonly Point2[], fixed: (p: Point2) => boolean): Point2[] {
+  if (points.length < 3) return [...points];
+  const out: Point2[] = [points[0]!];
+  for (let i = 1; i + 1 < points.length; i++) {
+    const p = points[i]!, arc = fixed(p) ? null : bendArc(points[i - 1]!, p, points[i + 1]!);
+    out.push(...(arc ? bend(arc.start, p, arc.end, 0, 1, arc.steps) : [p]));
+  }
+  out.push(points.at(-1)!);
+  return out;
+}
+
 /** The points a way of `ways` is drawn along. */
 export function drawnPoints(ways: readonly MapWay[], way: MapWay): readonly Point2[] {
   const cached = drawnCache.get(way);
   if (cached) return cached;
-  const points = way.points.filter((p, i) => i === 0 || p[0] !== way.points[i - 1]![0] || p[1] !== way.points[i - 1]![1]);
-  let out: Point2[] = points;
-  if (isCarriageway(way) && !(way.flags & WAY_BRIDGE) && points.length > 2) {
-    const shared = sharedPoints(ways);
-    out = [points[0]!];
-    for (let i = 1; i + 1 < points.length; i++) {
-      const a = points[i - 1]!, p = points[i]!, b = points[i + 1]!;
-      const ux = p[0] - a[0], uz = p[1] - a[1], vx = b[0] - p[0], vz = b[1] - p[1], lu = Math.hypot(ux, uz), lv = Math.hypot(vx, vz);
-      const turn = Math.acos(Math.max(-1, Math.min(1, (ux * vx + uz * vz) / (lu * lv))));
-      if (turn < MIN_TURN || turn > Math.PI - 0.3 || (shared.get(pointKey(p)) ?? 0) > 1) {
-        out.push(p);
-        continue;
-      }
-      // An arc tangent to both pieces, as far along each as the bend may take.
-      const tangent = Math.min(MAX_TANGENT, lu * SHARE, lv * SHARE), steps = Math.max(2, Math.ceil(turn / ARC_STEP));
-      const start: Point2 = [p[0] - (ux / lu) * tangent, p[1] - (uz / lu) * tangent], end: Point2 = [p[0] + (vx / lv) * tangent, p[1] + (vz / lv) * tangent];
-      // A quadratic Bezier through the corner is tangent to both pieces at its ends.
-      for (let k = 0; k <= steps; k++) {
-        const t = k / steps, s = 1 - t;
-        out.push([s * s * start[0] + 2 * s * t * p[0] + t * t * end[0], s * s * start[1] + 2 * s * t * p[1] + t * t * end[1]]);
-      }
-    }
-    out.push(points.at(-1)!);
-  }
+  const points = deduped(way.points), shared = sharedPoints(ways);
+  const out = isCarriageway(way) && !(way.flags & WAY_BRIDGE) ? roundBends(points, (p) => (shared.get(pointKey(p)) ?? 0) > 1) : points;
   drawnCache.set(way, out);
   return out;
 }
-
