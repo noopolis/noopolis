@@ -107,7 +107,7 @@ test("three households follow their exported school, work and park routines in M
   assert.equal(ticks[0]?.sample.variables["local_minute"], 449.75);
   assert.equal(at("13:00"), ticks.at(-1));
 
-  function journey(id: string, from: string, to: string, mode: string, depart: string) {
+  function journey(id: string, from: string, to: string, mode: string, depart: string, sampleMode = mode) {
     const start = at(depart).frame.tick, first = resident(need(ticks[start]).frame, id);
     const route = world.routes[need(first.route)];
     assert.ok(route, id + " departed on a route defined in the exported Simfile");
@@ -120,9 +120,11 @@ test("three households follow their exported school, work and park routines in M
     for (let i = start; i < end; i++) {
       const tick = need(ticks[i]), observed = resident(tick.frame, id);
       const native = need(tick.sample.transit.find(trip => trip.agent === id));
-      assert.deepEqual([native.from, native.to, native.mode, native.route], [from, to, mode, first.route]);
-      assert.deepEqual([observed.from, observed.to, observed.mode, observed.route, observed.departedAt],
-        [from, to, mode, first.route, start]);
+      assert.deepEqual([native.from, native.to, native.route], [from, to, first.route]);
+      assert.deepEqual([observed.from, observed.to, observed.route, observed.departedAt], [from, to, first.route, start]);
+      // A guarded escort is walk until the group links, then the generated profile gp0.
+      const liveMode = sampleMode === mode ? [mode] : [mode, sampleMode];
+      assert.ok(liveMode.includes(native.mode) && liveMode.includes(String(observed.mode)), id + " mode");
       assert.equal(observed.progress, native.progress);
       assert.ok(need(observed.progress) >= previous);
       previous = need(observed.progress);
@@ -138,8 +140,9 @@ test("three households follow their exported school, work and park routines in M
     }
   }
 
-  const escort = journey(parent, "home-1", school, "walk", "07:30");
-  const toSchool = journey(child, "home-1", school, "walk", "07:30");
+  // A guarded school escort is drawn on the generated walk profile gp0.
+  const escort = journey(parent, "home-1", school, "walk", "07:30", "gp0");
+  const toSchool = journey(child, "home-1", school, "walk", "07:30", "gp0");
   assert.equal(toSchool.route, escort.route);
   const shared = need(Object.values(world.rules).flatMap(rule => rule.do).find(action => action.route === escort.route));
   assert.equal(shared.agent, parent);
