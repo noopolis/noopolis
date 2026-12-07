@@ -94,19 +94,12 @@ for (const city of CITIES) {
     const session = createSession(input);
     assert.deepEqual(session.warnings, []);
 
-    let tick0Ms = 0;
-    let totalMs = 0;
-    let rushMs = 0;
-    const rushStart = Math.max(1, tickAt0800 - Math.round(30 / minutesPerTick));
+    const opening = session.step();
+    const rushStart = Math.max(1, tickAt0800 - Math.round(5 / minutesPerTick));
+    assert.ok(session.seekCoarse, "the browser supports jumping to rush hour");
+    session.seekCoarse(rushStart);
     let last: LiveStep | undefined;
-    for (let i = 0; i <= tickAt0800; i++) {
-      const start = performance.now();
-      last = session.step();
-      const dt = performance.now() - start;
-      if (i === 0) tick0Ms = dt;
-      totalMs += dt;
-      if (i >= rushStart) rushMs += dt;
-    }
+    while (session.tick <= tickAt0800) last = session.step();
     assert.ok(last);
 
     const localMinute = Math.round(last.sample.variables["local_minute"] ?? 0);
@@ -118,14 +111,8 @@ for (const city of CITIES) {
     const ridingEntries = last.sample.transit.filter((t) => t.agent.includes(".") && Boolean(t.service));
     const servicesUsed = [...new Set(ridingEntries.map((t) => t.service).filter(Boolean))].sort();
 
-    console.log(
-      `${city.name} (${totalCrowd}): bytes=${bytes}, cohorts=${cohorts.length}, planner=${plannerUsers}/${totalCrowd}, ` +
-      `tick0=${tick0Ms.toFixed(0)}ms, mean=${(totalMs / (tickAt0800 + 1)).toFixed(2)}ms/t, ` +
-      `rush=${(rushMs / (tickAt0800 - rushStart + 1)).toFixed(2)}ms/t, ` +
-      `@08:00 trav=${travelling}, groups=${activeGroups}, recordedAgents=${recordedAgents}, riders=${ridingEntries.length} [${servicesUsed.join(", ")}]`,
-    );
-
     assert.ok(travelling > 300, `${city.name} crowd travelling at 08:00 (got ${travelling})`);
+    assert.ok(travelling > (opening.frame.crowd?.travelling ?? 0), `${city.name} adds more outdoor activity at rush hour`);
     assert.ok(activeGroups > 10, `${city.name} active travel groups at 08:00 (got ${activeGroups})`);
     assert.ok(recordedAgents < totalCrowd / 20, `${city.name} keeps recorded frame agents lean under trip_detail=crowd (got ${recordedAgents})`);
     assert.ok(ridingEntries.length > 0, `${city.name} crowd riding city transit at 08:00 (got ${ridingEntries.length})`);
