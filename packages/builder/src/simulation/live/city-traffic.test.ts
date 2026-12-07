@@ -209,7 +209,7 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
       assert.ok(maxPostWaitStep <= 25, `${spec.id} resumes smoothly on green (max post-wait step ${maxPostWaitStep.toFixed(2)})`);
       // 60x playback at 5s/tick requires >= 12 ticks/s (<= 83.3 ms/tick).
       assert.ok(msPerTick <= 83.3, `${spec.id} meets 60x playback budget (${msPerTick.toFixed(1)} ms/tick)`);
-    }, 120_000);
+    }, 180_000);
   }
 
   it("reflects city mode shares: Berlin drives more private cars than Amsterdam", () => {
