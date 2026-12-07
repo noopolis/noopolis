@@ -10,7 +10,15 @@ export type Point = readonly number[];
 export type Bounds = readonly number[];
 export interface ScreenPoint { x: number; y: number; depth: number }
 
+export interface EyeProjection {
+  eye: Point;
+  focal: number;
+  near: number;
+  far: number;
+}
+
 export interface AxisView {
+  perspective?: EyeProjection | undefined;
   right: Vec3;
   down: Vec3;
   front: Vec3;
@@ -38,7 +46,7 @@ export interface SceneCamera extends AxisView {
   project(point: Point): ScreenPoint;
 }
 
-const dot = (a: Point, b: Vec3): number => (a[0] ?? 0) * b[0] + (a[1] ?? 0) * b[1] + (a[2] ?? 0) * b[2];
+export const dot = (a: Point, b: Vec3): number => (a[0] ?? 0) * b[0] + (a[1] ?? 0) * b[1] + (a[2] ?? 0) * b[2];
 
 function axes(yaw: number, tilt: number): Pick<AxisView, "right" | "down" | "front"> {
   const c = Math.cos(yaw), s = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt);
@@ -59,9 +67,25 @@ export function sceneCamera(bounds: Bounds, height: number, u: CameraPose, w: nu
   return projected({ ...a, scale, fit, center, ox, oy, w, h });
 }
 
+// The locked capture views use a camera at an actual point in the world.
+export function eyeCamera(eye: Point, yaw: number, tilt: number, fov: number, w: number, h: number): SceneCamera {
+  const basis = axes(yaw, tilt);
+  const focal = h / (2 * Math.tan(fov * Math.PI / 360));
+  const perspective = { eye, focal, near: 0.08, far: 240 };
+  const scale = focal / 18;
+  return { ...basis, perspective, w, h, ox: w / 2, oy: h / 2, scale, fit: scale, center: eye,
+    project(point) {
+      const depth = dot(eye, basis.front) - dot(point, basis.front);
+      if (depth < perspective.near || depth > perspective.far) return { x: Infinity, y: Infinity, depth: -Infinity };
+      return { x: w / 2 + (dot(point, basis.right) - dot(eye, basis.right)) * focal / depth,
+        y: h / 2 + (dot(point, basis.down) - dot(eye, basis.down)) * focal / depth, depth: -depth };
+    },
+  };
+}
+
 /** A camera's projection as text (scale, origin, screen axes), for checks that the framing never changed. */
-export const cameraKey = ({ w, h, scale, ox, oy, right, down }: SceneCamera): string =>
-  [w, h, scale, ox, oy, ...right, ...down].map((n) => (Math.abs(n) < 5e-7 ? 0 : n).toFixed(6)).join(" ");
+export const cameraKey = ({ w, h, scale, ox, oy, right, down, perspective }: SceneCamera): string =>
+  [w, h, scale, ox, oy, ...right, ...down, ...(perspective ? [...perspective.eye, perspective.focal] : [])].map((n) => (Math.abs(n) < 5e-7 ? 0 : n).toFixed(6)).join(" ");
 
 function projected(view: Omit<SceneCamera, "project">): SceneCamera {
   const { ox, oy, scale, right, down, front } = view;
@@ -70,6 +94,14 @@ function projected(view: Omit<SceneCamera, "project">): SceneCamera {
 
 // The world point on a horizontal plane (y = planeY) that projects to screen pixel (sx, sy).
 export function screenToPlane(camera: AxisView, sx: number, sy: number, planeY = 0): [number, number, number] {
+  const eye = camera.perspective;
+  if (eye) {
+    const u = (sx - camera.w / 2) / eye.focal, v = (sy - camera.h / 2) / eye.focal;
+    const ray = camera.front.map((n, i) => -n + u * (camera.right[i] ?? 0) + v * (camera.down[i] ?? 0));
+    const distance = (planeY - (eye.eye[1] ?? 0)) / (ray[1] || 1e-8);
+    const depth = distance > eye.near ? Math.min(distance, eye.far) : eye.far;
+    return [(eye.eye[0] ?? 0) + (ray[0] ?? 0) * depth, planeY, (eye.eye[2] ?? 0) + (ray[2] ?? 0) * depth];
+  }
   const c = camera.right[0], s = -camera.right[2];
   const ct = -camera.down[1], st = camera.front[1];
   const u = (sx - camera.ox) / camera.scale;
