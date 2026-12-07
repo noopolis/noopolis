@@ -1,15 +1,19 @@
 {
   "kind": "society",
-  "slug": "evening-edition",
-  "name": "Evening edition",
-  "description": "A local newsroom and its neighbouring transit cooperative.",
+  "slug": "new-york-times-square",
+  "name": "Times Square, New York",
+  "description": "The evening newsroom inside the New York Times Building on Eighth Avenue and its neighbouring Port Authority transit cooperative across Times Square.",
   "version": "0.1.0",
-  "order": 70,
+  "order": 7,
   "tags": [
     "newsroom",
-    "transit"
+    "transit",
+    "new-york"
   ],
-  "skin": "skin/city",
+  "skin": "skin/new-york",
+  "layout": "layout/new-york",
+  "behavior": "behavior/modern-city",
+  "population": "population/new-york-times-square",
   "world": {
     "file": "project.json",
     "includes": [
@@ -20,6 +24,13 @@
     ],
     "overrides": {
       "teams": {
+        "local-newsroom": {
+          "name": "New York Times Newsroom",
+          "description": "The evening news desk and field reporters inside the New York Times Building at 620 Eighth Avenue, following transit and civic stories from tip to bulletin.",
+          "mapSymbol": "office",
+          "buildingUse": "press",
+          "cityDistrict": "times-square"
+        },
         "news-desk": {
           "networks": [
             {

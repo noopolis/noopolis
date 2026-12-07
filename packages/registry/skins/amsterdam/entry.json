@@ -61,6 +61,9 @@
     },
     "tram": {
       "name": "GVB tram"
+    },
+    "ferry": {
+      "name": "GVB ferry"
     }
   },
   "networks": {},

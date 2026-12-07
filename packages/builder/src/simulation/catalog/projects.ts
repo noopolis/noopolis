@@ -1,7 +1,7 @@
-import { applyBlueprint, chosenSkin, emptySociety, knownBlueprint, ownLayout, reidProject, setLayout, setSkin, teamFields, uid, validateSociety } from "@noopolis/model";
+import { applyBlueprint, blueprintRegistry, chosenSkin, emptySociety, knownBlueprint, ownLayout, reidProject, setLayout, setSkin, teamFields, uid, validateSociety } from "@noopolis/model";
 import type { Society, Team } from "@noopolis/model";
 import type { IconName } from "../../ui/index.ts";
-import { presets, societyPresets, registryEntry, registryTemplate } from "./presets.ts";
+import { presets, previewTemplate, societyPresets, registryEntry, registryTemplate } from "./presets.ts";
 import { captureTemplate } from "./templates.ts";
 import type { LibraryItem, ProjectLibrary, Template } from "./catalog-types.ts";
 
@@ -110,9 +110,9 @@ export function registryDocument(ref: string): Society {
   const entry = registryEntry(ref);
   if (entry.kind === "layout" || entry.kind === "behavior" || entry.kind === "population") throw Error(ref + " makes no project; apply it to one.");
   const preview = entry.kind === "blueprint" ? registryEntry(entry.skin) : entry;
-  const project = projectFromTemplate(registryTemplate(preview.kind === "skin" ? preview.preview : ref));
-  if (entry.kind === "blueprint") applyBlueprint(project, project, entry.slug);
-  else if (entry.kind === "skin" && knownBlueprint(entry.slug)) applyBlueprint(project, project, entry.slug);
+  const blueprint = entry.kind === "blueprint" || entry.kind === "skin" ? blueprintRegistry.get(entry.slug) : undefined;
+  const project = projectFromTemplate(preview.kind === "skin" ? previewTemplate(preview.preview, blueprint?.layout) : registryTemplate(ref));
+  if (blueprint) applyBlueprint(project, project, blueprint.id);
   else if (entry.kind === "skin") setSkin(project, project, entry.slug);
   return reidProject(project, entry.kind + "-" + entry.slug);
 }

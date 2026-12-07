@@ -149,9 +149,8 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   the agenda (`civicEventOf`, `civicRecording`).
 - In the registry, Imperial Rome seats the Senate of Rome in the Curia
   (consul, senator, praetor, aedile, vigil, citizen; four laws; a grain dole enacted,
-  a light scale reported and the cart law amended in the run), and Dense Metropolis Grid
-  (`government: true`) seats the Municipal Council in City Hall with the default roles
-  and three civic laws. Their exports
+  a light scale reported and the cart law amended in the run), and Midtown Manhattan
+  seats Manhattan Community Board 5 with the default roles and three civic laws. Their exports
   gain the civic docs, the rulebook tool and bundle, the law variables and the
   agenda decisions; the roles match the outfits their workplaces already gave,
   so nothing drawn changes. Every other entry compiles as before.

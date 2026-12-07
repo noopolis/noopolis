@@ -1,0 +1,20 @@
+{
+  "kind": "society",
+  "slug": "new-york",
+  "name": "Midtown Manhattan, New York",
+  "description": "57 residents in 20 households across Midtown Manhattan from Empire State Building and Herald Square to Bryant Park, Times Square, Chrysler Building, Grand Central and Rockefeller Center. Follow MTA subways, crosstown buses, yellow cabs and civic governance.",
+  "version": "0.1.0",
+  "order": 6,
+  "tags": [
+    "city",
+    "new-york",
+    "civic"
+  ],
+  "skin": "skin/new-york",
+  "layout": "layout/new-york",
+  "behavior": "behavior/modern-city",
+  "population": "population/new-york-midtown",
+  "world": {
+    "generator": "new-york"
+  }
+}

@@ -80,5 +80,7 @@ test("old kind names, package names and former societies still resolve", async (
   assert.equal(ref("skins", "@noopolis/skin-city"), "skin/city");
   assert.equal(ref("society", "press-shift"), "organization/press-shift");
   assert.equal(ref("society", "@noopolis/society-evian-newsroom"), "organization/evian-newsroom");
+  assert.equal(ref("society", "evening-edition"), "society/new-york-times-square");
+  assert.equal(ref("society", "@noopolis/society-common-ground"), "society/amsterdam-ndsm");
   assert.throws(() => findEntry(index, "society", "local-newsroom"), /No society named local-newsroom/);
 });

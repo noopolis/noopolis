@@ -8,7 +8,7 @@ import { robotHardware } from "../../worlds/contract/index.ts";
 import { projectFiles } from "../export/index.ts";
 import { must, textFile } from "./catalog-test-support.ts";
 
-const edition = registryWorld("society/evening-edition");
+const edition = registryWorld("society/new-york-times-square");
 const reader = must(edition.people.find((p) => p.id === "dial")), producer = must(edition.people.find((p) => p.id === "kit"));
 
 test("the newsroom preset has call signs and different chassis, displays, antennas and finishes", () => {

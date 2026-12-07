@@ -135,7 +135,7 @@ test("saved teams place fresh copies inside another project's actual root", () =
 });
 
 test("society starts keep world and media settings while group placement remaps local room members", () => {
-  const evening = must(societyPresets().find((p) => p.id === "society-evening-edition"));
+  const evening = must(societyPresets().find((p) => p.id === "society-new-york-times-square"));
   const first = projectFromTemplate(evening),
     second = projectFromTemplate(evening);
   assert.notEqual(first.id, second.id);
@@ -143,7 +143,7 @@ test("society starts keep world and media settings while group placement remaps 
   assert.equal(parse(textFile(projectFiles(first), "Simfile")).name, first.id);
   at(first.people, 0).instructions = "Edited";
   assert.notEqual(at(first.people, 0).instructions, at(second.people, 0).instructions);
-  const original = registryWorld("society/evening-edition");
+  const original = registryWorld("society/new-york-times-square");
   const group = captureTemplate(
     original,
     must(original.teams.find((t) => t.id === "local-newsroom")),

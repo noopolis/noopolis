@@ -1,4 +1,4 @@
-// The registry's governments: the Senate of Rome in the Curia and the Municipal Council in Dense Metropolis Grid.
+// The registry's governments: the Senate of Rome in the Curia and the Municipal Council in the neutral Metropolis grid sample.
 // Each compiles its roles and rulebook tool to Spawnfile and its laws to Simfile, and its agenda plays in the
 // deterministic browser run as world.act events. Amsterdam stays without one.
 import { test } from "vitest";
@@ -8,7 +8,7 @@ import { civicEventOf, validateSociety, type Society } from "@noopolis/model";
 import { projectFiles } from "../export/index.ts";
 import { sessionInput } from "../live/index.ts";
 import { loadEngine, must, textFile } from "./world-test-support.ts";
-import { registryWorld } from "../catalog/index.ts";
+import { metropolisGridPreview, registryWorld } from "../catalog/index.ts";
 
 interface Decision { id: string; agent: string; tick: number }
 interface AgentManifest { environment?: { mcp_servers?: { name: string; tools?: string[] }[] } }
@@ -54,7 +54,7 @@ test("the Senate of Rome sits in the Curia and plays its agenda as Simfile acts"
 });
 
 test("the Municipal Council sits in City Hall; Amsterdam has no government", { timeout: 120_000 }, async () => {
-  const metro = validateSociety(registryWorld("society/metropolis-grid"));
+  const metro = validateSociety(metropolisGridPreview());
   const civics = must(metro.civics, "civics");
   assert.equal(civics.government?.seat, "city-hall");
   const mayor = must(metro.people.find((p) => p.civicRole === "mayor"), "a mayor");

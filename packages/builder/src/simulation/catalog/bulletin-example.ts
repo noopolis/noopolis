@@ -18,17 +18,17 @@ export interface BoardWorld {
   [field: string]: unknown;
 }
 
-// The registry's evening edition is authored data; a missing part is a broken registry.
+// The registry's Times Square newsroom is authored data; a missing part is a broken registry.
 function present<T>(value: T | null | undefined, what: string): T {
-  if (value === undefined || value === null) throw Error("The evening edition has no " + what + ".");
+  if (value === undefined || value === null) throw Error("The Times Square newsroom has no " + what + ".");
   return value;
 }
 const isFollow = (value: unknown): value is Follow =>
   typeof value === "object" && value !== null && "id" in value && typeof value.id === "string";
 
-// The evening edition society (packages/registry/societies/evening-edition) and the parts the
+// The Times Square society (packages/registry/societies/new-york-times-square) and the parts the
 // Bulletin page explains: the newsroom's public room, its follower and the bus-stop board.
-export const bulletinSociety = registryWorld("society/evening-edition");
+export const bulletinSociety = registryWorld("society/new-york-times-square");
 export const origin: Network = present(bulletinSociety.teams.find((t) => t.id === "news-desk")?.networks?.[0], "news desk network");
 export const room = present(origin.rooms?.[0], "bulletin room");
 export const producer: Person = present(bulletinSociety.people.find((p) => p.id === room.members?.[0]), "producer");
@@ -39,7 +39,7 @@ export const reader: Person = present(bulletinSociety.people.find((p) => Object.
 export const yamlText = (value: unknown): string => stringify(value, { lineWidth: 0 });
 
 export function bulletinFiles(): ProjectFiles {
-  const design = registryWorld("society/evening-edition");
+  const design = registryWorld("society/new-york-times-square");
   return {
     ...designFiles(design),
     ...newsroomChecks(),

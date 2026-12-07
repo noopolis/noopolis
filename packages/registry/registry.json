@@ -63,6 +63,26 @@
     },
     {
       "kind": "society",
+      "slug": "new-york",
+      "name": "Midtown Manhattan, New York",
+      "description": "57 residents in 20 households across Midtown Manhattan from Empire State Building and Herald Square to Bryant Park, Times Square, Chrysler Building, Grand Central and Rockefeller Center. Follow MTA subways, crosstown buses, yellow cabs and civic governance.",
+      "version": "0.1.0",
+      "order": 6,
+      "tags": [
+        "city",
+        "new-york",
+        "civic"
+      ],
+      "skin": "skin/new-york",
+      "behavior": "behavior/modern-city",
+      "layout": "layout/new-york",
+      "population": "population/new-york-midtown",
+      "world": {
+        "generator": "new-york"
+      }
+    },
+    {
+      "kind": "society",
       "slug": "paris",
       "name": "Paris",
       "description": "68 residents in 22 households across Ile de la Cite, Louvre & Les Halles, Le Marais, the Quartier Latin, Bastille & Gare de Lyon and Champs-Elysees & Tour Eiffel. Follow commutes, school runs and evenings out across the Seine.",
@@ -139,6 +159,152 @@
       "population": "population/berlin-alexanderplatz",
       "world": {
         "file": "project.json"
+      }
+    },
+    {
+      "kind": "society",
+      "slug": "new-york-times-square",
+      "name": "Times Square, New York",
+      "description": "The evening newsroom inside the New York Times Building on Eighth Avenue and its neighbouring Port Authority transit cooperative across Times Square.",
+      "version": "0.1.0",
+      "order": 7,
+      "tags": [
+        "newsroom",
+        "transit",
+        "new-york"
+      ],
+      "skin": "skin/new-york",
+      "behavior": "behavior/modern-city",
+      "layout": "layout/new-york",
+      "population": "population/new-york-times-square",
+      "world": {
+        "file": "project.json",
+        "includes": [
+          {
+            "ref": "organization/local-newsroom",
+            "at": "start"
+          }
+        ],
+        "overrides": {
+          "teams": {
+            "local-newsroom": {
+              "name": "New York Times Newsroom",
+              "description": "The evening news desk and field reporters inside the New York Times Building at 620 Eighth Avenue, following transit and civic stories from tip to bulletin.",
+              "mapSymbol": "office",
+              "buildingUse": "press",
+              "cityDistrict": "times-square"
+            },
+            "news-desk": {
+              "networks": [
+                {
+                  "id": "press-wire",
+                  "name": "Press wire",
+                  "provider": "moltnet",
+                  "server": {
+                    "mode": "managed",
+                    "url": "http://127.0.0.1:48161",
+                    "listen": {
+                      "bind": "127.0.0.1",
+                      "port": 48161
+                    },
+                    "store": {
+                      "kind": "memory"
+                    },
+                    "auth": {
+                      "mode": "bearer",
+                      "public_read": true,
+                      "agent_registration": "disabled",
+                      "client": {
+                        "token_id": "producer"
+                      },
+                      "tokens": [
+                        {
+                          "id": "producer",
+                          "secret": "PRESS_PRODUCER_TOKEN",
+                          "scopes": [
+                            "write",
+                            "attach"
+                          ],
+                          "agents": [
+                            "kit"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "rooms": [
+                    {
+                      "id": "bulletin",
+                      "name": "Evening bulletin",
+                      "visibility": "public",
+                      "write_policy": "members",
+                      "members": [
+                        "kit"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "people": {
+            "kit": {
+              "surfaces": {
+                "moltnet": [
+                  {
+                    "network": "press-wire",
+                    "rooms": {
+                      "bulletin": {
+                        "wake": "never"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "kind": "society",
+      "slug": "amsterdam-ndsm",
+      "name": "NDSM Wharf, Amsterdam",
+      "description": "A cooperative studio for engineering, design and field research inside the converted NDSM-loods shipyard hall in Amsterdam-Noord, reached by the free GVB ferry across the IJ from Centraal.",
+      "version": "0.1.0",
+      "order": 8,
+      "tags": [
+        "studio",
+        "amsterdam",
+        "waterfront"
+      ],
+      "skin": "skin/amsterdam",
+      "behavior": "behavior/amsterdam-cycle",
+      "layout": "layout/amsterdam-ndsm",
+      "population": "population/amsterdam-ndsm",
+      "world": {
+        "generator": "amsterdam-ndsm"
+      }
+    },
+    {
+      "kind": "society",
+      "slug": "berlin-zehlendorf",
+      "name": "Zehlendorf, Berlin",
+      "description": "57 residents in 20 detached-house households across leafy Berlin-Zehlendorf around S-Bahnhof Mexikoplatz, Waldsee, Beerenstraße and Schlachtensee. Follow school runs, gardens, high-street errands and BVG transit.",
+      "version": "0.1.0",
+      "order": 8,
+      "tags": [
+        "city",
+        "european",
+        "suburb",
+        "berlin"
+      ],
+      "skin": "skin/berlin",
+      "behavior": "behavior/modern-city",
+      "layout": "layout/berlin-zehlendorf",
+      "population": "population/berlin-zehlendorf",
+      "world": {
+        "generator": "berlin-zehlendorf"
       }
     },
     {
@@ -244,150 +410,6 @@
       "layout": "layout/evian",
       "world": {
         "generator": "evian-town"
-      }
-    },
-    {
-      "kind": "society",
-      "slug": "evening-edition",
-      "name": "Evening edition",
-      "description": "A local newsroom and its neighbouring transit cooperative.",
-      "version": "0.1.0",
-      "order": 70,
-      "tags": [
-        "newsroom",
-        "transit"
-      ],
-      "skin": "skin/city",
-      "world": {
-        "file": "project.json",
-        "includes": [
-          {
-            "ref": "organization/local-newsroom",
-            "at": "start"
-          }
-        ],
-        "overrides": {
-          "teams": {
-            "news-desk": {
-              "networks": [
-                {
-                  "id": "press-wire",
-                  "name": "Press wire",
-                  "provider": "moltnet",
-                  "server": {
-                    "mode": "managed",
-                    "url": "http://127.0.0.1:48161",
-                    "listen": {
-                      "bind": "127.0.0.1",
-                      "port": 48161
-                    },
-                    "store": {
-                      "kind": "memory"
-                    },
-                    "auth": {
-                      "mode": "bearer",
-                      "public_read": true,
-                      "agent_registration": "disabled",
-                      "client": {
-                        "token_id": "producer"
-                      },
-                      "tokens": [
-                        {
-                          "id": "producer",
-                          "secret": "PRESS_PRODUCER_TOKEN",
-                          "scopes": [
-                            "write",
-                            "attach"
-                          ],
-                          "agents": [
-                            "kit"
-                          ]
-                        }
-                      ]
-                    }
-                  },
-                  "rooms": [
-                    {
-                      "id": "bulletin",
-                      "name": "Evening bulletin",
-                      "visibility": "public",
-                      "write_policy": "members",
-                      "members": [
-                        "kit"
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-          },
-          "people": {
-            "kit": {
-              "surfaces": {
-                "moltnet": [
-                  {
-                    "network": "press-wire",
-                    "rooms": {
-                      "bulletin": {
-                        "wake": "never"
-                      }
-                    }
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "kind": "society",
-      "slug": "common-ground",
-      "name": "Common Ground",
-      "description": "A cooperative studio for engineering, design and field research.",
-      "version": "0.1.0",
-      "order": 80,
-      "tags": [
-        "studio"
-      ],
-      "skin": "skin/city",
-      "world": {
-        "generator": "common-ground"
-      }
-    },
-    {
-      "kind": "society",
-      "slug": "city-grid",
-      "name": "Open City Grid",
-      "description": "20 households across four generic quarters on the open City street grid.",
-      "version": "0.1.0",
-      "order": 85,
-      "tags": [
-        "city",
-        "grid"
-      ],
-      "skin": "skin/city",
-      "layout": "layout/city",
-      "world": {
-        "generator": "city-grid"
-      }
-    },
-    {
-      "kind": "society",
-      "slug": "metropolis-grid",
-      "name": "Dense Metropolis Grid",
-      "description": "20 households across four generic quarters with civic buildings and transit on the Metropolis street grid.",
-      "version": "0.1.0",
-      "order": 90,
-      "tags": [
-        "city",
-        "grid",
-        "civic"
-      ],
-      "skin": "skin/metropolis",
-      "layout": "layout/metropolis",
-      "world": {
-        "generator": "metropolis-grid"
       }
     },
     {
@@ -719,6 +741,50 @@
     },
     {
       "kind": "layout",
+      "slug": "new-york",
+      "name": "New York",
+      "description": "The real street grid of Midtown Manhattan from OpenStreetMap: places take real towers and storefronts between 32nd and 52nd Street, with MTA subways, crosstown buses and yellow cabs.",
+      "version": "0.1.0",
+      "order": 23,
+      "tags": [
+        "street",
+        "modern",
+        "map"
+      ],
+      "engine": "street"
+    },
+    {
+      "kind": "layout",
+      "slug": "amsterdam-ndsm",
+      "name": "Amsterdam NDSM Wharf",
+      "description": "The real map of Amsterdam's NDSM shipyard wharf in Noord across the IJ to Centraal from OpenStreetMap: the converted shipyard hall, Kraanspoor, Noord cycleways and the free GVB ferry.",
+      "version": "0.1.0",
+      "order": 24,
+      "tags": [
+        "street",
+        "european",
+        "waterfront",
+        "map"
+      ],
+      "engine": "street"
+    },
+    {
+      "kind": "layout",
+      "slug": "berlin-zehlendorf",
+      "name": "Berlin-Zehlendorf",
+      "description": "The real map of leafy Berlin-Zehlendorf around S-Bahnhof Mexikoplatz from OpenStreetMap: detached villas with gardens, local schools, high-street shops, Waldsee and the S1 commuter rail line.",
+      "version": "0.1.0",
+      "order": 24,
+      "tags": [
+        "street",
+        "european",
+        "suburb",
+        "map"
+      ],
+      "engine": "street"
+    },
+    {
+      "kind": "layout",
       "slug": "athens",
       "name": "Classical Athens (400 BC)",
       "description": "Classical Athens around 400 BC: Acropolis rock and sanctuaries, Athenian Agora, Panathenaic Way, Pnyx, Areopagus, Kerameikos, Dipylon Gate, Themistoclean Wall and courtyard house quarters.",
@@ -940,7 +1006,7 @@
         "tab": "City",
         "icon": "home"
       },
-      "preview": "society/city-grid",
+      "preview": "society/berlin-zehlendorf",
       "vocabulary": {},
       "transport": {
         "walk": {
@@ -1114,6 +1180,9 @@
         },
         "tram": {
           "name": "GVB tram"
+        },
+        "ferry": {
+          "name": "GVB ferry"
         }
       },
       "networks": {},
@@ -1548,6 +1617,148 @@
         "plaza": {
           "name": "Piazza",
           "model": "town-square"
+        }
+      },
+      "characters": {
+        "roles": {
+          "civilian": {
+            "outfit": "plain"
+          },
+          "police": {
+            "outfit": "police-uniform"
+          },
+          "government": {
+            "outfit": "suit"
+          },
+          "judge": {
+            "outfit": "judge-robe"
+          }
+        },
+        "places": {
+          "police-station": "police-uniform",
+          "courthouse": "judge-robe",
+          "city-hall": "suit",
+          "bank": "suit"
+        }
+      }
+    },
+    {
+      "kind": "skin",
+      "slug": "new-york",
+      "name": "New York",
+      "description": "Art Deco limestone setbacks, glass curtain-wall towers, dark asphalt avenues, bright Times Square signage, MTA subways and yellow cabs.",
+      "version": "0.1.0",
+      "order": 36,
+      "tags": [
+        "street",
+        "modern",
+        "new-york"
+      ],
+      "look": {
+        "engine": "street",
+        "artSet": "modern"
+      },
+      "picker": {
+        "tab": "New York",
+        "icon": "org"
+      },
+      "preview": "society/new-york",
+      "vocabulary": {
+        "district": "neighborhood",
+        "neighborhood": "block",
+        "street": "avenue",
+        "plaza": "square",
+        "shop": "bodega",
+        "cafe": "deli"
+      },
+      "transport": {
+        "walk": {
+          "name": "Walk"
+        },
+        "bicycle": {
+          "name": "Bike"
+        },
+        "car": {
+          "name": "Yellow cab"
+        },
+        "boat": {
+          "name": "Ferry"
+        },
+        "bus": {
+          "name": "MTA bus"
+        },
+        "train": {
+          "name": "Commuter rail"
+        },
+        "tram": {
+          "name": "Streetcar"
+        },
+        "subway": {
+          "name": "Subway",
+          "color": "#0039a6"
+        }
+      },
+      "networks": {},
+      "places": {
+        "city-hall": {
+          "name": "Municipal building",
+          "model": "civic-center-tower"
+        },
+        "courthouse": {
+          "name": "Courthouse",
+          "model": "justice-tower"
+        },
+        "police-station": {
+          "name": "Precinct",
+          "model": "precinct-tower"
+        },
+        "fire-station": {
+          "name": "FDNY firehouse",
+          "model": "hose-tower-firehouse"
+        },
+        "hospital": {
+          "name": "Medical center",
+          "model": "medical-tower"
+        },
+        "post-office": {
+          "name": "Post office",
+          "model": "mail-center"
+        },
+        "temple": {
+          "name": "Cathedral",
+          "model": "cathedral"
+        },
+        "theater": {
+          "name": "Broadway theater",
+          "model": "opera-house"
+        },
+        "stadium": {
+          "name": "Arena",
+          "model": "arena-dome"
+        },
+        "baths": {
+          "name": "Bathhouse",
+          "model": "spa-tower"
+        },
+        "bank": {
+          "name": "Bank tower",
+          "model": "bank-tower"
+        },
+        "museum": {
+          "name": "Museum",
+          "model": "museum-atrium"
+        },
+        "library": {
+          "name": "Public library",
+          "model": "library-tower"
+        },
+        "archive": {
+          "name": "Archive",
+          "model": "archive-vault"
+        },
+        "plaza": {
+          "name": "Public plaza",
+          "model": "civic-plaza"
         }
       },
       "characters": {
@@ -2672,7 +2883,7 @@
         "tab": "Metropolis",
         "icon": "org"
       },
-      "preview": "society/metropolis-grid",
+      "preview": "society/new-york",
       "vocabulary": {},
       "transport": {
         "walk": {
@@ -10452,6 +10663,1108 @@
       }
     },
     {
+      "kind": "population",
+      "slug": "new-york-midtown",
+      "name": "Midtown Manhattan, New York",
+      "description": "5,000 statistical inhabitants across Midtown Manhattan from 32nd to 52nd Street: office workers pouring out of Grand Central and Port Authority, local residents, MTA subway and bus riders, and visitors between Empire State, Chrysler Building, Rockefeller Center and Times Square (1 in 10).",
+      "version": "0.1.0",
+      "order": 10,
+      "tags": [
+        "city",
+        "new-york",
+        "modern"
+      ],
+      "settings": {
+        "seed": "new-york-midtown",
+        "scale": 10,
+        "planner": {
+          "id": "planner",
+          "latencyMinutes": 5,
+          "refreshMinutes": 30,
+          "errorMinutes": 0
+        },
+        "footDetail": "adaptive",
+        "categories": [
+          {
+            "id": "planning",
+            "label": "Trip planning",
+            "pick": "one",
+            "values": [
+              {
+                "id": "route-planner",
+                "label": "Uses MTA planner",
+                "share": 0.35,
+                "usePlanner": true
+              },
+              {
+                "id": "local-habit",
+                "label": "Goes by local habit",
+                "share": 0.65,
+                "usePlanner": false
+              }
+            ]
+          },
+          {
+            "id": "pace",
+            "label": "Walking pace",
+            "pick": "one",
+            "values": [
+              {
+                "id": "brisk",
+                "label": "New York brisk",
+                "share": 0.48,
+                "walkSpeedMultiplier": 1.18
+              },
+              {
+                "id": "steady",
+                "label": "Steady walker",
+                "share": 0.38,
+                "walkSpeedMultiplier": 1.02
+              },
+              {
+                "id": "unhurried",
+                "label": "Sightseeing pace",
+                "share": 0.14,
+                "walkSpeedMultiplier": 0.85
+              }
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "residents",
+            "label": "Midtown & Murray Hill residents",
+            "size": {
+              "count": 2200
+            },
+            "home": {
+              "affordance": "home",
+              "weightBy": "even"
+            },
+            "walkSpeed": {
+              "mean": 1.46,
+              "sd": 0.14
+            },
+            "marginMinutes": {
+              "from": 3,
+              "to": 7
+            },
+            "learn": 0.55,
+            "modes": {
+              "walk": 1.2,
+              "subway": 2.4,
+              "bus": 1.7,
+              "car": 0.8
+            },
+            "replan": true
+          },
+          {
+            "id": "office-workers",
+            "label": "Tower office staff",
+            "parent": "residents",
+            "size": {
+              "share": 0.55
+            },
+            "work": {
+              "affordance": "work",
+              "kinds": [
+                "office",
+                "bank",
+                "city-hall",
+                "courthouse",
+                "press"
+              ]
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "work",
+                  "need": "work",
+                  "at": "work",
+                  "start": {
+                    "from": "07:45",
+                    "to": "09:15"
+                  },
+                  "stay": {
+                    "from": 480,
+                    "to": 540
+                  },
+                  "earlyMinutes": 15,
+                  "lateMinutes": 10,
+                  "takes": {
+                    "about": 14,
+                    "error": 4
+                  }
+                },
+                {
+                  "id": "home",
+                  "need": "home",
+                  "at": "home",
+                  "start": "18:30",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "17:00",
+                    "to": "18:30"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "retail-and-dining",
+            "label": "Deli, theater and shop staff",
+            "parent": "residents",
+            "size": {
+              "share": 0.45
+            },
+            "work": {
+              "affordance": "work",
+              "kinds": [
+                "cafe",
+                "market",
+                "theater",
+                "library",
+                "clinic"
+              ]
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "work",
+                  "need": "work",
+                  "at": "work",
+                  "start": {
+                    "from": "08:00",
+                    "to": "10:00"
+                  },
+                  "stay": {
+                    "from": 440,
+                    "to": 510
+                  },
+                  "earlyMinutes": 12,
+                  "lateMinutes": 10,
+                  "takes": {
+                    "about": 12,
+                    "error": 4
+                  }
+                },
+                {
+                  "id": "home",
+                  "need": "home",
+                  "at": "home",
+                  "start": "19:00",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "17:15",
+                    "to": "19:00"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "commuters",
+            "label": "Grand Central & Port Authority commuters",
+            "size": {
+              "count": 1900
+            },
+            "home": {
+              "affordance": "work",
+              "kinds": [
+                "depot"
+              ]
+            },
+            "work": {
+              "affordance": "work",
+              "kinds": [
+                "office",
+                "bank",
+                "city-hall",
+                "press",
+                "market",
+                "cafe"
+              ]
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "work",
+                  "need": "work",
+                  "at": "work",
+                  "start": {
+                    "from": "07:30",
+                    "to": "09:15"
+                  },
+                  "stay": {
+                    "from": 480,
+                    "to": 540
+                  },
+                  "earlyMinutes": 15,
+                  "lateMinutes": 10,
+                  "takes": {
+                    "about": 15,
+                    "error": 4
+                  }
+                },
+                {
+                  "id": "depart",
+                  "need": "home",
+                  "at": "home",
+                  "start": "18:15",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "16:45",
+                    "to": "18:15"
+                  }
+                }
+              ]
+            },
+            "walkSpeed": {
+              "mean": 1.5,
+              "sd": 0.12
+            },
+            "marginMinutes": {
+              "from": 3,
+              "to": 6
+            },
+            "learn": 0.65,
+            "modes": {
+              "walk": 1.1,
+              "subway": 2.5,
+              "bus": 1.8,
+              "car": 0.7
+            },
+            "replan": true
+          },
+          {
+            "id": "visitors",
+            "label": "Midtown & Times Square visitors",
+            "size": {
+              "count": 900
+            },
+            "home": {
+              "affordance": "work",
+              "kinds": [
+                "depot"
+              ]
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "morning-sight",
+                  "need": "leisure",
+                  "at": {
+                    "affordance": [
+                      "leisure",
+                      "social",
+                      "shopping"
+                    ]
+                  },
+                  "start": {
+                    "from": "08:30",
+                    "to": "11:30"
+                  },
+                  "stay": {
+                    "from": 75,
+                    "to": 120
+                  },
+                  "lateMinutes": 20
+                },
+                {
+                  "id": "afternoon-dining",
+                  "need": "eating",
+                  "at": {
+                    "affordance": [
+                      "eating",
+                      "social",
+                      "shopping"
+                    ]
+                  },
+                  "start": {
+                    "from": "13:00",
+                    "to": "16:00"
+                  },
+                  "stay": {
+                    "from": 60,
+                    "to": 100
+                  },
+                  "lateMinutes": 20
+                },
+                {
+                  "id": "depart",
+                  "need": "home",
+                  "at": "home",
+                  "start": "19:30",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "17:30",
+                    "to": "19:30"
+                  }
+                }
+              ]
+            },
+            "walkSpeed": {
+              "mean": 1.18,
+              "sd": 0.12
+            },
+            "marginMinutes": {
+              "from": 2,
+              "to": 6
+            },
+            "learn": 0.3,
+            "modes": {
+              "walk": 1.2,
+              "subway": 2.1,
+              "bus": 1.6
+            },
+            "replan": true,
+            "travelGroups": [
+              {
+                "id": "couples",
+                "kind": "couple",
+                "share": 0.32,
+                "size": 2,
+                "cohesion": 3.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "families",
+                "kind": "family",
+                "share": 0.2,
+                "size": {
+                  "from": 3,
+                  "to": 5
+                },
+                "cohesion": 4.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "population",
+      "slug": "new-york-times-square",
+      "name": "Times Square & Eighth Avenue, New York",
+      "description": "1,400 statistical inhabitants scaled to the Times Square and Eighth Avenue corridor: newsroom staff, Port Authority bus commuters, subway riders and Broadway pedestrians (1 in 10).",
+      "version": "0.1.0",
+      "order": 11,
+      "tags": [
+        "city",
+        "new-york",
+        "modern"
+      ],
+      "settings": {
+        "seed": "new-york-times-square",
+        "scale": 10,
+        "planner": {
+          "id": "planner",
+          "latencyMinutes": 5,
+          "refreshMinutes": 30,
+          "errorMinutes": 0
+        },
+        "footDetail": "adaptive",
+        "categories": [
+          {
+            "id": "planning",
+            "label": "Trip planning",
+            "pick": "one",
+            "values": [
+              {
+                "id": "route-planner",
+                "label": "Uses MTA planner",
+                "share": 0.35,
+                "usePlanner": true
+              },
+              {
+                "id": "local-habit",
+                "label": "Goes by local habit",
+                "share": 0.65,
+                "usePlanner": false
+              }
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "commuters",
+            "label": "Port Authority & Times Sq subway commuters",
+            "size": {
+              "count": 2400
+            },
+            "home": {
+              "affordance": "work",
+              "kinds": [
+                "depot",
+                "office"
+              ]
+            },
+            "work": {
+              "affordance": "work",
+              "kinds": [
+                "office",
+                "press",
+                "depot"
+              ]
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "work",
+                  "need": "work",
+                  "at": "work",
+                  "start": {
+                    "from": "08:45",
+                    "to": "10:15"
+                  },
+                  "stay": {
+                    "from": 460,
+                    "to": 520
+                  },
+                  "earlyMinutes": 15,
+                  "lateMinutes": 10,
+                  "takes": {
+                    "about": 14,
+                    "error": 4
+                  }
+                },
+                {
+                  "id": "depart",
+                  "need": "home",
+                  "at": "home",
+                  "start": "18:15",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "16:45",
+                    "to": "18:15"
+                  }
+                }
+              ]
+            },
+            "walkSpeed": {
+              "mean": 1.48,
+              "sd": 0.13
+            },
+            "marginMinutes": {
+              "from": 3,
+              "to": 7
+            },
+            "learn": 0.6,
+            "modes": {
+              "walk": 1.2,
+              "subway": 2.4,
+              "bus": 1.8
+            },
+            "replan": true
+          },
+          {
+            "id": "visitors",
+            "label": "Times Square & Broadway crowds",
+            "size": {
+              "count": 3600
+            },
+            "home": {
+              "affordance": "work",
+              "kinds": [
+                "depot",
+                "office"
+              ]
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "morning-stroll",
+                  "need": "social",
+                  "at": {
+                    "affordance": [
+                      "work",
+                      "social",
+                      "leisure"
+                    ]
+                  },
+                  "start": {
+                    "from": "09:00",
+                    "to": "11:30"
+                  },
+                  "stay": {
+                    "from": 75,
+                    "to": 120
+                  },
+                  "lateMinutes": 20
+                },
+                {
+                  "id": "afternoon-visit",
+                  "need": "leisure",
+                  "at": {
+                    "affordance": [
+                      "work",
+                      "social",
+                      "leisure"
+                    ]
+                  },
+                  "start": {
+                    "from": "13:00",
+                    "to": "16:30"
+                  },
+                  "stay": {
+                    "from": 60,
+                    "to": 110
+                  },
+                  "lateMinutes": 20
+                },
+                {
+                  "id": "depart",
+                  "need": "home",
+                  "at": "home",
+                  "start": "19:30",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "17:30",
+                    "to": "19:30"
+                  }
+                }
+              ]
+            },
+            "walkSpeed": {
+              "mean": 1.2,
+              "sd": 0.12
+            },
+            "marginMinutes": {
+              "from": 2,
+              "to": 6
+            },
+            "learn": 0.3,
+            "modes": {
+              "walk": 1.3,
+              "subway": 2.1,
+              "bus": 1.6
+            },
+            "replan": true,
+            "travelGroups": [
+              {
+                "id": "couples",
+                "kind": "couple",
+                "share": 0.34,
+                "size": 2,
+                "cohesion": 3.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.2,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "population",
+      "slug": "berlin-zehlendorf",
+      "name": "Zehlendorf & Mexikoplatz, Berlin",
+      "description": "1,200 statistical inhabitants across leafy Zehlendorf around Mexikoplatz and Waldsee: villa households, schoolchildren, cyclists, S1 commuters and high-street shoppers (1 in 10).",
+      "version": "0.1.0",
+      "order": 12,
+      "tags": [
+        "city",
+        "berlin",
+        "suburb"
+      ],
+      "settings": {
+        "seed": "berlin-zehlendorf",
+        "scale": 10,
+        "planner": {
+          "id": "planner",
+          "latencyMinutes": 5,
+          "refreshMinutes": 30,
+          "errorMinutes": 0
+        },
+        "footDetail": "adaptive",
+        "categories": [
+          {
+            "id": "planning",
+            "label": "Trip planning",
+            "pick": "one",
+            "values": [
+              {
+                "id": "route-planner",
+                "label": "Uses BVG planner",
+                "share": 0.25,
+                "usePlanner": true
+              },
+              {
+                "id": "local-habit",
+                "label": "Goes by local habit",
+                "share": 0.75,
+                "usePlanner": false
+              }
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "residents",
+            "label": "Zehlendorf villa households",
+            "size": {
+              "count": 900
+            },
+            "home": {
+              "affordance": "home",
+              "weightBy": "even"
+            },
+            "walkSpeed": {
+              "mean": 1.35,
+              "sd": 0.14
+            },
+            "marginMinutes": {
+              "from": 3,
+              "to": 8
+            },
+            "learn": 0.5,
+            "modes": {
+              "walk": 1.1,
+              "bicycle": 1.6,
+              "train": 2.3,
+              "bus": 1.7,
+              "car": 1.1
+            },
+            "replan": true
+          },
+          {
+            "id": "commuters",
+            "label": "Mexikoplatz S1 commuters",
+            "parent": "residents",
+            "size": {
+              "share": 0.45
+            },
+            "work": {
+              "affordance": "work",
+              "kinds": [
+                "office",
+                "depot",
+                "press",
+                "clinic",
+                "workshop"
+              ]
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "work",
+                  "need": "work",
+                  "at": "work",
+                  "start": {
+                    "from": "07:30",
+                    "to": "09:00"
+                  },
+                  "stay": {
+                    "from": 450,
+                    "to": 510
+                  },
+                  "earlyMinutes": 15,
+                  "lateMinutes": 10,
+                  "takes": {
+                    "about": 14,
+                    "error": 4
+                  }
+                },
+                {
+                  "id": "home",
+                  "need": "home",
+                  "at": "home",
+                  "start": "18:00",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "16:30",
+                    "to": "18:00"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "local-life",
+            "label": "High-street shoppers and walkers",
+            "parent": "residents",
+            "size": {
+              "share": 0.55
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "morning-errand",
+                  "need": "shopping",
+                  "at": {
+                    "affordance": [
+                      "shopping",
+                      "eating",
+                      "social"
+                    ]
+                  },
+                  "start": {
+                    "from": "08:00",
+                    "to": "10:30"
+                  },
+                  "stay": {
+                    "from": 60,
+                    "to": 120
+                  },
+                  "lateMinutes": 15
+                },
+                {
+                  "id": "afternoon-walk",
+                  "need": "leisure",
+                  "at": {
+                    "affordance": [
+                      "leisure",
+                      "social",
+                      "worship"
+                    ]
+                  },
+                  "start": {
+                    "from": "13:30",
+                    "to": "16:00"
+                  },
+                  "stay": {
+                    "from": 75,
+                    "to": 120
+                  },
+                  "lateMinutes": 15
+                },
+                {
+                  "id": "home",
+                  "need": "home",
+                  "at": "home",
+                  "start": "18:15",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "16:45",
+                    "to": "18:15"
+                  }
+                }
+              ]
+            },
+            "travelGroups": [
+              {
+                "id": "couples",
+                "kind": "couple",
+                "share": 0.26,
+                "size": 2,
+                "cohesion": 3.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
+          },
+          {
+            "id": "visitors",
+            "label": "Waldsee and Mexikoplatz visitors",
+            "size": {
+              "count": 300
+            },
+            "home": {
+              "affordance": "work",
+              "kinds": [
+                "depot"
+              ]
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "morning-visit",
+                  "need": "leisure",
+                  "at": {
+                    "affordance": [
+                      "leisure",
+                      "eating",
+                      "shopping"
+                    ]
+                  },
+                  "start": {
+                    "from": "09:00",
+                    "to": "11:30"
+                  },
+                  "stay": {
+                    "from": 90,
+                    "to": 140
+                  },
+                  "lateMinutes": 20
+                },
+                {
+                  "id": "depart",
+                  "need": "home",
+                  "at": "home",
+                  "start": "18:30",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "17:00",
+                    "to": "18:30"
+                  }
+                }
+              ]
+            },
+            "walkSpeed": {
+              "mean": 1.24,
+              "sd": 0.12
+            },
+            "marginMinutes": {
+              "from": 3,
+              "to": 7
+            },
+            "learn": 0.4,
+            "modes": {
+              "walk": 1.1,
+              "train": 2.2,
+              "bus": 1.6
+            },
+            "replan": true
+          }
+        ]
+      }
+    },
+    {
+      "kind": "population",
+      "slug": "amsterdam-ndsm",
+      "name": "NDSM Wharf, Amsterdam",
+      "description": "1,100 statistical inhabitants across NDSM Wharf in Amsterdam-Noord and the IJ ferry crossing to Centraal: makers, studio workers, cyclists and free GVB ferry commuters (1 in 10).",
+      "version": "0.1.0",
+      "order": 13,
+      "tags": [
+        "city",
+        "amsterdam",
+        "waterfront"
+      ],
+      "settings": {
+        "seed": "amsterdam-ndsm",
+        "scale": 10,
+        "planner": {
+          "id": "planner",
+          "latencyMinutes": 5,
+          "refreshMinutes": 30,
+          "errorMinutes": 0
+        },
+        "footDetail": "adaptive",
+        "categories": [
+          {
+            "id": "planning",
+            "label": "Trip planning",
+            "pick": "one",
+            "values": [
+              {
+                "id": "route-planner",
+                "label": "Checks GVB ferry times",
+                "share": 0.35,
+                "usePlanner": true
+              },
+              {
+                "id": "local-habit",
+                "label": "Rides by habit",
+                "share": 0.65,
+                "usePlanner": false
+              }
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "ferry-commuters",
+            "label": "IJ ferry and Noord studio commuters",
+            "size": {
+              "count": 650
+            },
+            "home": {
+              "affordance": "work",
+              "kinds": [
+                "office",
+                "depot",
+                "workshop"
+              ]
+            },
+            "work": {
+              "affordance": "work",
+              "kinds": [
+                "office",
+                "workshop",
+                "cafe"
+              ]
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "work",
+                  "need": "work",
+                  "at": "work",
+                  "start": {
+                    "from": "08:00",
+                    "to": "09:45"
+                  },
+                  "stay": {
+                    "from": 450,
+                    "to": 510
+                  },
+                  "earlyMinutes": 15,
+                  "lateMinutes": 10,
+                  "takes": {
+                    "about": 16,
+                    "error": 4
+                  }
+                },
+                {
+                  "id": "depart",
+                  "need": "home",
+                  "at": "home",
+                  "start": "18:15",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "16:45",
+                    "to": "18:15"
+                  }
+                }
+              ]
+            },
+            "walkSpeed": {
+              "mean": 1.38,
+              "sd": 0.13
+            },
+            "marginMinutes": {
+              "from": 3,
+              "to": 8
+            },
+            "learn": 0.6,
+            "modes": {
+              "walk": 1.1,
+              "bicycle": 2,
+              "ferry": 2.4,
+              "bus": 1.5
+            },
+            "replan": true
+          },
+          {
+            "id": "wharf-visitors",
+            "label": "NDSM cyclists and waterfront visitors",
+            "size": {
+              "count": 450
+            },
+            "home": {
+              "affordance": "work",
+              "kinds": [
+                "office",
+                "depot",
+                "cafe"
+              ]
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "morning-wharf",
+                  "need": "social",
+                  "at": {
+                    "affordance": [
+                      "work",
+                      "eating",
+                      "social",
+                      "leisure"
+                    ]
+                  },
+                  "start": {
+                    "from": "08:30",
+                    "to": "11:30"
+                  },
+                  "stay": {
+                    "from": 75,
+                    "to": 120
+                  },
+                  "lateMinutes": 20
+                },
+                {
+                  "id": "afternoon-waterfront",
+                  "need": "leisure",
+                  "at": {
+                    "affordance": [
+                      "eating",
+                      "social",
+                      "leisure"
+                    ]
+                  },
+                  "start": {
+                    "from": "13:30",
+                    "to": "16:30"
+                  },
+                  "stay": {
+                    "from": 75,
+                    "to": 120
+                  },
+                  "lateMinutes": 20
+                },
+                {
+                  "id": "depart",
+                  "need": "home",
+                  "at": "home",
+                  "start": "19:00",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "17:30",
+                    "to": "19:00"
+                  }
+                }
+              ]
+            },
+            "walkSpeed": {
+              "mean": 1.24,
+              "sd": 0.12
+            },
+            "marginMinutes": {
+              "from": 2,
+              "to": 6
+            },
+            "learn": 0.35,
+            "modes": {
+              "walk": 1.2,
+              "bicycle": 1.8,
+              "ferry": 2.2,
+              "bus": 1.4
+            },
+            "replan": true,
+            "travelGroups": [
+              {
+                "id": "couples",
+                "kind": "couple",
+                "share": 0.3,
+                "size": 2,
+                "cohesion": 3.5,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              },
+              {
+                "id": "friends",
+                "kind": "friends",
+                "share": 0.2,
+                "size": {
+                  "from": 2,
+                  "to": 4
+                },
+                "cohesion": 4,
+                "split": "on_capacity",
+                "rejoin": "at_destination"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "kind": "blueprint",
       "slug": "city",
       "name": "City",
@@ -10574,6 +11887,53 @@
       "layout": "layout/pompeii",
       "skin": "skin/pompeii",
       "behavior": "behavior/pompeii-ad79"
+    },
+    {
+      "kind": "blueprint",
+      "slug": "new-york",
+      "name": "New York",
+      "description": "Midtown Manhattan looks on the real street grid with MTA subways, buses and yellow cabs.",
+      "version": "0.1.0",
+      "order": 42,
+      "tags": [
+        "street",
+        "modern"
+      ],
+      "layout": "layout/new-york",
+      "skin": "skin/new-york",
+      "behavior": "behavior/modern-city"
+    },
+    {
+      "kind": "blueprint",
+      "slug": "berlin-zehlendorf",
+      "name": "Berlin-Zehlendorf",
+      "description": "Berlin looks on the real map of leafy Zehlendorf around Mexikoplatz with S-Bahn and BVG buses.",
+      "version": "0.1.0",
+      "order": 43,
+      "tags": [
+        "street",
+        "european",
+        "suburb"
+      ],
+      "layout": "layout/berlin-zehlendorf",
+      "skin": "skin/berlin",
+      "behavior": "behavior/modern-city"
+    },
+    {
+      "kind": "blueprint",
+      "slug": "amsterdam-ndsm",
+      "name": "Amsterdam NDSM Wharf",
+      "description": "Amsterdam looks on the real map of NDSM Wharf in Noord with the free IJ ferry to Centraal.",
+      "version": "0.1.0",
+      "order": 44,
+      "tags": [
+        "street",
+        "european",
+        "waterfront"
+      ],
+      "layout": "layout/amsterdam-ndsm",
+      "skin": "skin/amsterdam",
+      "behavior": "behavior/amsterdam-cycle"
     },
     {
       "kind": "blueprint",

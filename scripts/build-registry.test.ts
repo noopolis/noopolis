@@ -42,9 +42,11 @@ test("every entry creates a valid project drawn in the skin and laid out on the 
     assert.equal(sceneKind(project), skin, ref);
     assert.equal(chosenSkin(project), skin, ref + " names its skin instead of relying on a default");
     if (entry.kind !== "skin") assert.equal(sceneLayout(project), entry.layout ? parseEntryRef(entry.layout).slug : skinLayout(skin), ref);
-    const named = entry.kind === "skin" ? entries.find((e) => entryRef(e) === entry.preview) : entry;
     // A skin's preview runs by its own behavior, else by the world preset of the skin's name (as the Library applies it).
-    const preset = entry.kind === "skin" ? blueprintRegistry.get(entry.slug)?.behavior : undefined;
+    // On a generic grid it previews with the neutral grid sample, which carries no behavior of its own.
+    const blueprint = entry.kind === "skin" ? blueprintRegistry.get(entry.slug) : undefined, preset = blueprint?.behavior;
+    const sampled = blueprint?.layout === "city" || blueprint?.layout === "metropolis";
+    const named = entry.kind === "skin" ? sampled ? undefined : entries.find((e) => entryRef(e) === entry.preview) : entry;
     assert.equal(project.behavior, (named && "behavior" in named ? named.behavior : undefined) ?? preset, ref);
   }
 });
@@ -52,16 +54,16 @@ test("every entry creates a valid project drawn in the skin and laid out on the 
 test("skin entries join the model's skin rules in registry order", async () => {
   const catalog = registrySkinCatalog(JSON.parse(await registryJson()));
   assert.deepEqual(catalog.all.map((skin) => skin.id),
-    ["mind", "summit", "city", "amsterdam", "berlin", "florence", "paris", "tokyo", "pompeii", "athens", "evian", "doral", "metropolis", "rome", "building", "hierarchy"]);
+    ["mind", "summit", "city", "amsterdam", "berlin", "florence", "new-york", "paris", "tokyo", "pompeii", "athens", "evian", "doral", "metropolis", "rome", "building", "hierarchy"]);
   assert.equal(catalog.get("rome")?.vocabulary.car, "cart");
   assert.equal(catalog.get("city")?.transport.bus?.name, "Bus");
 });
 
 test("layout and blueprint entries join the model's rules: every street layout, every world preset", async () => {
   const index: unknown = JSON.parse(await registryJson());
-  assert.deepEqual(registryLayoutCatalog(index).forEngine("street").map((layout) => layout.id), ["city", "amsterdam", "berlin", "tokyo", "florence", "paris", "athens", "pompeii", "evian", "doral", "metropolis", "rome"]);
+  assert.deepEqual(registryLayoutCatalog(index).forEngine("street").map((layout) => layout.id), ["city", "amsterdam", "berlin", "tokyo", "florence", "paris", "new-york", "amsterdam-ndsm", "berlin-zehlendorf", "athens", "pompeii", "evian", "doral", "metropolis", "rome"]);
   const blueprints = registryBlueprintCatalog(index);
-  assert.deepEqual(blueprints.all.map((blueprint) => blueprint.id), ["city", "amsterdam", "florence", "paris", "berlin", "rome", "tokyo", "pompeii", "athens", "evian", "doral", "metropolis"]);
+  assert.deepEqual(blueprints.all.map((blueprint) => blueprint.id), ["city", "amsterdam", "florence", "paris", "berlin", "rome", "tokyo", "pompeii", "new-york", "berlin-zehlendorf", "amsterdam-ndsm", "athens", "evian", "doral", "metropolis"]);
   assert.deepEqual([blueprints.get("amsterdam")?.layout, blueprints.get("amsterdam")?.skin], ["amsterdam", "amsterdam"]);
 });
 

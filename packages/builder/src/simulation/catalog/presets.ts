@@ -1,16 +1,19 @@
 // The Library's built-in templates, read from the registry (packages/registry) through #registry.
 import { organizationExamples, registryEntries, registryProjects } from "#registry";
-import { demo, entryRef, parseEntryRef, setLayout, setSkin } from "@noopolis/model";
+import { entryRef, legacySocietySlugs, parseEntryRef, setLayout, setSkin } from "@noopolis/model";
 import type {
   AuthoredWorld, Include, OrganizationEntry, RegistryEntry, Relation, Society, SocietyEntry, Team, TeamEntry, World,
 } from "@noopolis/model";
 import { captureTemplate } from "./templates.ts";
 import { amsterdamAssembly } from "./amsterdam-assembly.ts";
+import { amsterdamNdsmSociety } from "./amsterdam-ndsm-society.ts";
 import { cityGridPreview, metropolisGridPreview } from "./grid-sample.ts";
 import { amsterdamSociety } from "./amsterdam-society.ts";
 import { athensSociety } from "./athens-society.ts";
 import { berlinSociety } from "./berlin-society.ts";
+import { berlinZehlendorfSociety } from "./berlin-zehlendorf-society.ts";
 import { florenceSociety } from "./florence-society.ts";
+import { newYorkSociety } from "./new-york-society.ts";
 import { parisSociety } from "./paris-society.ts";
 import { pompeiiSociety } from "./pompeii-society.ts";
 import { romeSociety } from "./rome-society.ts";
@@ -32,12 +35,13 @@ function forum(params: GeneratorParams): "G7" | "G20" {
 // Procedural worlds: the registry stores the generator name and its inputs, the builder expands them.
 const generators: Record<string, (params: GeneratorParams) => Society> = {
   "amsterdam-assembly": () => amsterdamAssembly(),
-  "city-grid": () => cityGridPreview(),
-  "metropolis-grid": () => metropolisGridPreview(),
+  "amsterdam-ndsm": () => amsterdamNdsmSociety(),
   amsterdam: () => amsterdamSociety(),
   athens: () => athensSociety(),
   berlin: () => berlinSociety(),
+  "berlin-zehlendorf": () => berlinZehlendorfSociety(),
   florence: () => florenceSociety(),
+  "new-york": () => newYorkSociety(),
   paris: () => parisSociety(),
   pompeii: () => pompeiiSociety(),
   rome: () => romeSociety(),
@@ -45,14 +49,14 @@ const generators: Record<string, (params: GeneratorParams) => Society> = {
   "summit-world": (params) => (forum(params) === "G7" ? evianG7Summit() : doralG20Summit()),
   "evian-town": () => evianTownSummit(),
   "evian-replay": () => evianReplay(),
-  "common-ground": () => demo(),
 };
 
 const byRef = new Map(registry.registryEntries.map((entry) => [entryRef(entry), entry]));
 const examples = new Map(registry.organizationExamples.map(({ slug, design }) => [slug, design]));
 export const registryEntry = (ref: string): RegistryEntry => {
   const { kind, slug } = parseEntryRef(ref);
-  const entry = byRef.get(kind + "/" + slug);
+  const resolvedSlug = kind === "society" ? legacySocietySlugs[slug] ?? slug : slug;
+  const entry = byRef.get(kind + "/" + resolvedSlug);
   if (!entry) throw Error("The registry has no " + ref + ".");
   return entry;
 };
@@ -178,6 +182,26 @@ export const societyPresets = (): Template[] => builtSocietyPresets ??= registry
   template.libraryKind = entry.kind;
   return template;
 });
+
+// A real place's name only sits on its real map: a preview on the generic City or Metropolis grid shows a neutral
+// sample instead of the skin's preview entry.
+const gridSamples: Record<string, () => Society> = { city: cityGridPreview, metropolis: metropolisGridPreview };
+const gridTemplates = new Map<string, Template>();
+
+/** The Library template a skin previews with on `layout`: the neutral sample on a generic grid, else `preview`. */
+export function previewTemplate(preview: string, layout: string | null | undefined): Template {
+  const sample = layout ? gridSamples[layout] : undefined;
+  if (!layout || !sample) return registryTemplate(preview);
+  const built = gridTemplates.get(layout);
+  if (built) return built;
+  const s = sample();
+  setSkin(s, s, layout);
+  s.projectType = "society";
+  applyDailyRoutines(s);
+  const template = captureTemplate(s, s, "society-" + s.id);
+  gridTemplates.set(layout, template);
+  return template;
+}
 
 /** The Library template of a society, organization or team entry. */
 export function registryTemplate(ref: string): Template {

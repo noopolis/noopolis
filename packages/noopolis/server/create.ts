@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import {
-  FORMAT, compileProject, entryRef, kindAliases, parseRegistryIndex, registryKinds, stripWorldSidecars, uid, validateSociety, reidProject,
+  FORMAT, compileProject, entryRef, kindAliases, legacySocietySlugs, parseRegistryIndex, registryKinds, stripWorldSidecars, uid, validateSociety, reidProject,
   type ProjectFiles, type RegistryEntry, type RegistryIndex, type Society,
 } from "@noopolis/model";
 import { BoundaryError, cleanRelative } from "@noopolis/model/folder";
@@ -23,7 +23,12 @@ export async function registryIndex(): Promise<RegistryIndex> {
 export function findEntry(index: RegistryIndex, kindName: string, name: string): RegistryEntry {
   const kind = kindAliases[kindName] ?? kindName;
   if (!projectKinds.includes(kind)) throw new BoundaryError(`Choose a kind: ${projectKinds.join(", ")}.`);
-  const named = (e: RegistryEntry, as: string) => e.slug === name || name === "@noopolis/" + oldPrefixes[as] + "-" + e.slug;
+  // Society presets remade as real places keep answering to their old slugs.
+  const current = (slug: string): string => (kind === "society" ? legacySocietySlugs[slug] ?? slug : slug);
+  const named = (e: RegistryEntry, as: string) => {
+    const prefix = "@noopolis/" + oldPrefixes[as] + "-";
+    return e.slug === current(name.startsWith(prefix) ? name.slice(prefix.length) : name);
+  };
   const entry = index.entries.find((e) => e.kind === kind && named(e, kind))
     // Newsrooms that used to be listed as societies are organizations carrying their default world.
     ?? index.entries.find((e) => kind === "society" && e.kind === "organization" && !!e.world && named(e, "society"));
