@@ -217,7 +217,7 @@ export class BackdropIndex {
     cityRailElevation(map);
     yield;
     // A junction's corners reach a carriageway and its sidewalk past the point.
-    for (const junction of yield* junctionsInSteps(map.ways, groundPalette(map.city))) ground(boxOf([junction.at], 6)).junctions.push(junction);
+    for (const junction of yield* junctionsInSteps(map.ways, groundPalette(map.city), map.city)) ground(boxOf([junction.at], 6)).junctions.push(junction);
     yield;
     // A crown reaches 1.7 units round its trunk.
     for (let i = 0; i < map.trees.length; i++) {

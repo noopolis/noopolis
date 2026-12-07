@@ -71,25 +71,63 @@ export function paintPiece(sink: GroundSink, left: readonly Point2[], right: rea
     surfaceOf(look.surface, Math.atan2(l1[1] - l0[1], l1[0] - l0[0])));
 }
 
-// Paint along a line at an offset, solid or dashed (`dash` on, `dash` off), over the given segments.
-function paintLine(sink: GroundSink, line: Line, segments: readonly number[], offset: number, y: number, look: Look, dash = 0,
-  elev?: (x: number, z: number) => number): void {
+// Paint along a line at an offset, solid or dashed (`dash` on, `dash` off), over the given segments,
+// stopping cleanly where the paint line crosses another carriageway at a junction.
+function paintLine(sink: GroundSink, index: DetailIndex, wayIndex: number, half: number, line: Line, segments: readonly number[],
+  offset: number, y: number, look: Look, dash = 0, elev?: (x: number, z: number) => number): void {
   const [left, right] = ribbonEdges(line.points, LINE, offset);
-  for (const i of segments)
-    if (!dash) paintPiece(sink, left, right, i, 0, 1, y, look, elev);
-    else for (const [t0, t1, k] of pieces(line.at, i, dash)) if (k % 2 === 0) paintPiece(sink, left, right, i, t0, t1, y, look, elev);
+  const crossesRoad = (x: number, z: number, ux: number, uz: number): boolean => {
+    const road = index.nearestRoad(x, z, 4, wayIndex);
+    if (!road) return false;
+    const align = Math.abs(road.along[0] * ux + road.along[1] * uz);
+    return align < 0.85 && road.distance < wayProfile(index.ways[road.line]!).half - 0.02;
+  };
+  for (const i of segments) {
+    const p0 = line.points[i], p1 = line.points[i + 1];
+    if (!p0 || !p1) continue;
+    const dx = p1[0] - p0[0], dz = p1[1] - p0[1], len = Math.hypot(dx, dz) || 1;
+    const ux = dx / len, uz = dz / len;
+    const mid = lerp2(p0, p1, 0.5);
+    const nearJunction = index.meetsNear(mid[0], mid[1], len / 2 + half + 3);
+    const l0 = left[i], l1 = left[i + 1], r0 = right[i], r1 = right[i + 1];
+    if (!l0 || !l1 || !r0 || !r1) continue;
+    if (!dash) {
+      if (!nearJunction) { paintPiece(sink, left, right, i, 0, 1, y, look, elev); continue; }
+      const cuts = Math.max(1, Math.ceil(len / 0.6));
+      let from = -1;
+      for (let j = 0; j <= cuts; j++) {
+        const at = j < cuts ? lerp2(lerp2(l0, r0, 0.5), lerp2(l1, r1, 0.5), (j + 0.5) / cuts) : null;
+        const open = !!at && !crossesRoad(at[0], at[1], ux, uz);
+        if (open && from < 0) from = j;
+        if (!open && from >= 0) {
+          paintPiece(sink, left, right, i, from / cuts, j / cuts, y, look, elev);
+          from = -1;
+        }
+      }
+    } else {
+      for (const [t0, t1, k] of pieces(line.at, i, dash)) {
+        if (k % 2 !== 0) continue;
+        if (nearJunction) {
+          const tm = (t0 + t1) / 2;
+          const m = lerp2(lerp2(l0, r0, 0.5), lerp2(l1, r1, 0.5), tm);
+          if (crossesRoad(m[0], m[1], ux, uz)) continue;
+        }
+        paintPiece(sink, left, right, i, t0, t1, y, look, elev);
+      }
+    }
+  }
 }
 
 // Lane lines of a main road or bus lane, and the dashed edges of the cycle lanes along it.
-function markings(sink: GroundSink, way: MapWay, profile: WayProfile, line: Line, segments: readonly number[], look: Look,
+function markings(sink: GroundSink, index: DetailIndex, wayIndex: number, way: MapWay, profile: WayProfile, line: Line, segments: readonly number[], look: Look,
   elev?: (x: number, z: number) => number): void {
   const { half, cycle, paint, lanes, oneway } = profile;
-  if (cycle) for (const side of [1, -1]) paintLine(sink, line, segments, side * (half - cycle), paint, look, 0.5, elev);
+  if (cycle) for (const side of [1, -1]) paintLine(sink, index, wayIndex, half, line, segments, side * (half - cycle), paint, look, 0.5, elev);
   if (way.kind !== "main" && way.kind !== "busway") return;
-  if (half > 1 && !cycle) for (const side of [1, -1]) paintLine(sink, line, segments, side * (half - 0.12), paint, look, 0, elev);
+  if (half > 1 && !cycle) for (const side of [1, -1]) paintLine(sink, index, wayIndex, half, line, segments, side * (half - 0.12), paint, look, 0, elev);
   const inner = half - cycle;
-  if (!oneway && lanes >= 2) paintLine(sink, line, segments, 0, paint, look, 1.2, elev);
-  else for (let lane = 1; lane < lanes; lane++) paintLine(sink, line, segments, -inner + (2 * inner * lane) / lanes, paint, look, 1.2, elev);
+  if (!oneway && lanes >= 2) paintLine(sink, index, wayIndex, half, line, segments, 0, paint, look, 1.2, elev);
+  else for (let lane = 1; lane < lanes; lane++) paintLine(sink, index, wayIndex, half, line, segments, -inner + (2 * inner * lane) / lanes, paint, look, 1.2, elev);
 }
 
 // Stone step treads along sloped `steps` ways (e.g. Roman clivi climbing hills).
@@ -151,7 +189,7 @@ export function drawDetailWays(sink: BackdropSink, ground: GroundSink, index: De
     const way = index.ways[n]!, line = index.wayLines[n]!, profile = wayProfile(way);
     if (way.kind === "steps") { clivusSteps(sink, index, way, line, segments, pal.detail.kerb); continue; }
     if (!DRIVABLE.has(way.kind)) continue;
-    if (!noPaint) markings(ground, way, profile, line, segments, pal.ground.paint, paintElev);
+    if (!noPaint) markings(ground, index, n, way, profile, line, segments, pal.ground.paint, paintElev);
     kerbFaces(sink, index, n, profile, line, segments, pal.detail.kerbFace);
   }
 }
