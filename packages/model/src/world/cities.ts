@@ -279,6 +279,8 @@ export const cityDefinitionSchema = z.strictObject({
   transport: z.strictObject({
     tram: z.boolean(),
     bus: z.boolean(),
+    // Cars drive the streets between every place's door (a summit's motorcades), not only the bus circuit.
+    drive: z.boolean().optional(),
     lines: z.array(transitLineSpecSchema).optional(),
     trains: z.strictObject({
       from: latLon, to: latLon, count: z.number().int().positive(), headway: z.number().positive(),

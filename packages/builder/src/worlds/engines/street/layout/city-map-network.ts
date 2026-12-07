@@ -108,11 +108,13 @@ export interface MapNetworkInput {
   roadPins: [way: number, segment: number, t: number, at: Point2][];
   track?: StreetGraph;
   map?: CityMap;
+  // Cars also drive the streets between every door, so a trip from place to place has a route.
+  driveBetweenDoors?: boolean;
   // Optional terrain ground offset lookup (units above flat datum); omitted on flat maps.
   elevAt?: (x: number, z: number) => number;
 }
 
-export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, roadPins, track, map, elevAt }: MapNetworkInput): StreetNetwork {
+export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, roadPins, track, map, driveBetweenDoors, elevAt }: MapNetworkInput): StreetNetwork {
   const walkAt = new Pins(), roadAt = new Pins();
   for (const [w, s, t, p] of walkPins) walkAt.add(w, s, t, p);
   for (const [w, s, t, p] of roadPins) roadAt.add(w, s, t, p);
@@ -280,6 +282,7 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
   const busRides = stops.filter((stop) => stop.mode === "bus").map(rideOf), gateRide = gate.ride ? [at(gate.ride, roadY(gate.ride))] : [];
   const circuit = keepCircuit(road, busRides);
   for (const edge of keepJoiningEdges(road, [...gateRide, ...busRides.slice(0, 1)])) circuit.add(edge);
+  if (driveBetweenDoors) for (const edge of keepJoiningEdges(road, rides)) circuit.add(edge);
   const drives = prunedGraph(road, circuit), cycles = prunedGraph(bike, keepJoiningEdges(bike, rides));
   const admitted = new Set(drives.edges.map((edge) => edge.section));
 
