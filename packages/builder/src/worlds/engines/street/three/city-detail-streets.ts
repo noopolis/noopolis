@@ -19,6 +19,7 @@ import { FILLET_STEPS, filletArc, type CoreArm, type CornerFillet } from "./city
 import { Layer, PAINT, type Look } from "./city-ground-layers.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { surfaceOf } from "../../../shared/three/ground-shader.ts";
+import { onTramBed } from "./city-tram-beds.ts";
 
 export interface WayProfile {
   // Half the carriageway (or path) width, in units.
@@ -91,11 +92,17 @@ function paintLine(sink: GroundSink, index: DetailIndex, wayIndex: number, half:
     const ux = dx / len, uz = dz / len;
     const mid = lerp2(p0, p1, 0.5);
     const nearJunction = index.meetsNear(mid[0], mid[1], len / 2 + half + 3);
+    // Lane paint keeps off a tram track's bed.
+    const lineMid = lerp2(m0, m1, 0.5), nearTram = onTramBed(index.map, lineMid[0], lineMid[1], Math.hypot(m1[0] - m0[0], m1[1] - m0[1]) / 2 + 0.1);
+    const cut = nearJunction || nearTram;
     const spans = index.junctionCores.outside(m0, m1);
-    const open = (t: number): boolean => !nearJunction || !crossesRoad(...lerp2(m0, m1, t), ux, uz);
+    const open = (t: number): boolean => {
+      const [x, z] = lerp2(m0, m1, t);
+      return (!nearJunction || !crossesRoad(x, z, ux, uz)) && !(nearTram && onTramBed(index.map, x, z, 0.05));
+    };
     if (!dash) {
       for (const [s0, s1] of spans) {
-        const cuts = nearJunction ? Math.max(1, Math.ceil((len * (s1 - s0)) / 1.2)) : 1, at = (j: number): number => s0 + ((s1 - s0) * j) / cuts;
+        const cuts = cut ? Math.max(1, Math.ceil((len * (s1 - s0)) / 1.2)) : 1, at = (j: number): number => s0 + ((s1 - s0) * j) / cuts;
         let from = -1;
         for (let j = 0; j <= cuts; j++) {
           const on = j < cuts && open(at(j + 0.5));
