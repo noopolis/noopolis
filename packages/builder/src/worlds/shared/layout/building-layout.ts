@@ -121,9 +121,8 @@ export function buildingLayout(s: Society, { embedRooms = false }: { embedRooms?
         depth: depths.get(group.id)!,
         path: [...ancestors.get(group.id)!, group.id],
         delegation:
-          summit &&
-          (isDelegation(group) ||
-            (!declaredDelegations && depths.get(group.id) === 1 && group.summitRole !== "press")),
+          isDelegation(group) ||
+          (summit && !declaredDelegations && depths.get(group.id) === 1 && group.summitRole !== "press"),
         chamber: mind && !portal && !people.length,
         shortLabel: group.shortLabel as string | undefined,
         title: group.name + (office ? " · " + office : ""),

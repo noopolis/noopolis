@@ -2425,6 +2425,46 @@
         "plaza": {
           "name": "Place",
           "model": "town-square"
+        },
+        "courthouse": {
+          "name": "Courthouse",
+          "model": "columned-courthouse"
+        },
+        "fire-station": {
+          "name": "Fire station",
+          "model": "bay-door-firehouse"
+        },
+        "hospital": {
+          "name": "Hospital",
+          "model": "glass-hospital"
+        },
+        "post-office": {
+          "name": "Post office",
+          "model": "post-office"
+        },
+        "theater": {
+          "name": "Theater",
+          "model": "playhouse"
+        },
+        "stadium": {
+          "name": "Stadium",
+          "model": "stadium-bowl"
+        },
+        "baths": {
+          "name": "Bath house",
+          "model": "bathhouse"
+        },
+        "bank": {
+          "name": "Bank",
+          "model": "bank-hall"
+        },
+        "library": {
+          "name": "Library",
+          "model": "reading-library"
+        },
+        "archive": {
+          "name": "Records hall",
+          "model": "records-hall"
         }
       },
       "characters": {
@@ -2437,11 +2477,16 @@
           },
           "government": {
             "outfit": "suit"
+          },
+          "judge": {
+            "outfit": "judge-robe"
           }
         },
         "places": {
           "police-station": "police-uniform",
-          "city-hall": "suit"
+          "city-hall": "suit",
+          "courthouse": "judge-robe",
+          "bank": "suit"
         }
       }
     },
@@ -2535,6 +2580,54 @@
         "plaza": {
           "name": "Plaza",
           "model": "town-square"
+        },
+        "courthouse": {
+          "name": "Courthouse",
+          "model": "columned-courthouse"
+        },
+        "fire-station": {
+          "name": "Fire station",
+          "model": "bay-door-firehouse"
+        },
+        "hospital": {
+          "name": "Hospital",
+          "model": "glass-hospital"
+        },
+        "post-office": {
+          "name": "Post office",
+          "model": "post-office"
+        },
+        "temple": {
+          "name": "Temple",
+          "model": "spire-temple"
+        },
+        "theater": {
+          "name": "Theater",
+          "model": "playhouse"
+        },
+        "stadium": {
+          "name": "Stadium",
+          "model": "stadium-bowl"
+        },
+        "baths": {
+          "name": "Bath house",
+          "model": "bathhouse"
+        },
+        "bank": {
+          "name": "Bank",
+          "model": "bank-hall"
+        },
+        "museum": {
+          "name": "Museum",
+          "model": "gallery-museum"
+        },
+        "library": {
+          "name": "Library",
+          "model": "reading-library"
+        },
+        "archive": {
+          "name": "Records hall",
+          "model": "records-hall"
         }
       },
       "characters": {
@@ -2547,11 +2640,16 @@
           },
           "government": {
             "outfit": "suit"
+          },
+          "judge": {
+            "outfit": "judge-robe"
           }
         },
         "places": {
           "police-station": "police-uniform",
-          "city-hall": "suit"
+          "city-hall": "suit",
+          "courthouse": "judge-robe",
+          "bank": "suit"
         }
       }
     },
