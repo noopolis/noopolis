@@ -11,6 +11,7 @@ import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
+import { spareProgram, type RoomName } from "./landmark-program.ts";
 import { STOPERA_LOOK as L } from "./skin-amsterdam-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
@@ -50,7 +51,7 @@ function dressMarbleFoyer(m: CitySolids, part: MapBuilding, y0: number, y1: numb
           y: wy,
           width: w,
           height: h,
-          head: "flat",
+          head: "square",
           glass: illuminated(L.glass, (i + row + part.index) % 2 === 0),
           frame: L.lead,
           mullions: 1,
@@ -81,7 +82,7 @@ function dressCivicVolume(m: CitySolids, part: MapBuilding, y0: number, y1: numb
           y: y1 - 1.25,
           width: Math.min(e.length * 0.68, 6.5),
           height: 0.55,
-          head: "flat",
+          head: "square",
           glass: illuminated(L.glass, false),
           frame: L.trim,
         });
@@ -102,7 +103,7 @@ function dressCivicVolume(m: CitySolids, part: MapBuilding, y0: number, y1: numb
           y: wy,
           width: w,
           height: 0.95,
-          head: "flat",
+          head: "square",
           glass: illuminated(L.glass, (i + t + part.index) % 3 === 0),
           frame: L.trim,
           mullions: 1,
@@ -183,44 +184,32 @@ function stoperaFixtures(frame: PlaceFrame): FloorFixtures[] {
     }
   }
 
-  // Floor 1: Raadzaal (Council Chamber) - warm oak horseshoe council seating, presiding dais & speaker lectern.
-  const f1 = citySolids();
-  const rOuter = Math.min(spanZ * 0.42, spanX * 0.26, 4.2);
-  const rInner = rOuter * 0.56;
-  const daisX = cx - rOuter * 0.72;
-  if (inside(cx, mid)) {
-    f1.oval(cx, FLOOR_Y + 0.006, mid, rOuter + 0.5, rOuter + 0.5, L.finish.floors!["council"]!, 24);
-  }
-  // Semicircular tiered council benches facing the presiding dais and public hearing lectern.
-  for (const [tier, r] of [[0, rInner], [1, (rInner + rOuter) * 0.52], [2, rOuter * 0.94]] as const) {
-    const steps = 9 + tier * 2;
-    for (let i = 0; i <= steps; i++) {
-      const a = -Math.PI * 0.62 + (Math.PI * 1.24 * i) / steps;
-      const bx = cx + Math.cos(a) * r;
-      const bz = mid + Math.sin(a) * r;
+  // Floor 1: the hearing circle in the upper foyer, where citizens address the council's committees: tiers of oak
+  // seats in a horseshoe round the speakers' lectern, facing the chair's dais. Seats at the interior scale.
+  const f1 = citySolids(), k = layout.scale;
+  const rOuter = Math.min(spanZ * 0.46, spanX * 0.3), rInner = rOuter * 0.45;
+  const daisX = cx - rOuter * 0.95;
+  if (inside(cx, mid)) f1.oval(cx, FLOOR_Y + 0.006, mid, rOuter + 0.4 * k, rOuter + 0.4 * k, L.finish.floors!["council"]!, 32);
+  for (let tier = 0, r = rInner; r <= rOuter + 1e-6; tier++, r += 1.1 * k) {
+    const arc = Math.PI * 1.3, seats = Math.max(5, Math.floor((arc * r) / (0.75 * k)));
+    for (let i = 0; i <= seats; i++) {
+      const a = -arc / 2 + (arc * i) / seats;
+      const bx = cx + Math.cos(a) * r, bz = mid + Math.sin(a) * r;
       if (!inside(bx, bz)) continue;
-      const elev = FLOOR_Y + tier * 0.12;
-      f1.box(bx, elev, bz, 0.56, 0.42, 0.34, L.oak, -a);
-      f1.box(bx, elev + 0.42, bz, 0.6, 0.06, 0.38, L.plaster, -a);
-      f1.box(bx + Math.cos(a) * 0.26, elev, bz + Math.sin(a) * 0.26, 0.34, 0.32, 0.28, L.bench, -a);
+      const elev = FLOOR_Y + tier * 0.12 * k, yaw = -a;
+      f1.box(bx, elev, bz, 0.5 * k, 0.45 * k, 0.5 * k, L.bench, yaw);
+      f1.box(bx + Math.cos(a) * 0.3 * k, elev, bz + Math.sin(a) * 0.3 * k, 0.12 * k, 0.9 * k, 0.55 * k, L.oak, yaw);
     }
   }
-  // Presiding dais (Mayor & Council Clerk) and central public speaker's lectern.
   if (inside(daisX, mid)) {
-    f1.box(daisX, FLOOR_Y, mid, 1.35, 0.24, Math.min(3.4, spanZ * 0.48), L.oak);
-    f1.box(daisX + 0.18, FLOOR_Y + 0.24, mid, 0.72, 0.52, Math.min(2.8, spanZ * 0.4), L.oak);
-    f1.box(daisX + 0.18, FLOOR_Y + 0.76, mid, 0.78, 0.07, Math.min(2.88, spanZ * 0.42), L.marble);
+    f1.box(daisX, FLOOR_Y, mid, 1.2 * k, 0.3 * k, 4.2 * k, L.oak);
+    f1.box(daisX + 0.2 * k, FLOOR_Y + 0.3 * k, mid, 0.8 * k, 0.75 * k, 3.6 * k, L.oak);
+    f1.box(daisX + 0.2 * k, FLOOR_Y + 1.05 * k, mid, 0.86 * k, 0.05 * k, 3.7 * k, L.marble);
   }
-  const lecternX = cx - rOuter * 0.16;
+  const lecternX = cx - rInner * 0.4;
   if (inside(lecternX, mid)) {
-    f1.box(lecternX, FLOOR_Y, mid, 0.46, 0.76, 0.52, L.oak);
-    f1.box(lecternX, FLOOR_Y + 0.76, mid, 0.54, 0.07, 0.6, L.gold);
-  }
-  // Acoustic timber wall ribs along the council chamber edges.
-  for (let x = x0 + 1.0; x < x1 - 0.8; x += 1.4) {
-    for (const z of [z0 + 0.14, z1 - 0.14]) {
-      if (inside(x, z)) f1.box(x, FLOOR_Y, z, 0.22, 2.2, 0.14, L.oak);
-    }
+    f1.box(lecternX, FLOOR_Y, mid, 0.5 * k, 1.1 * k, 0.6 * k, L.oak);
+    f1.box(lecternX, FLOOR_Y + 1.1 * k, mid, 0.6 * k, 0.06 * k, 0.7 * k, L.gold);
   }
 
   // Floor 2: Upper press gallery & committee overlooking balustrade.
@@ -237,7 +226,7 @@ function stoperaFixtures(frame: PlaceFrame): FloorFixtures[] {
     {
       faces: f1.faces,
       labels: [
-        { name: "Raadzaal (Council Chamber)", at: [cx, 0.9, mid + rOuter * 0.6] },
+        { name: "Public Hearing Circle", at: [cx, 0.9, mid + rOuter * 0.6] },
         { name: "Public Lectern", at: [lecternX, 1.1, mid] },
       ],
     },
@@ -245,31 +234,13 @@ function stoperaFixtures(frame: PlaceFrame): FloorFixtures[] {
   ];
 }
 
-const STOPERA_SPARE: readonly (readonly (readonly [string, string])[])[] = [
-  [
-    ["reception", "Burgerloket (Public Desk)"],
-    ["lobby", "Amstelfoyer"],
-    ["meeting", "Hearing Registration"],
-    ["cafe", "Foyer Espresso Bar"],
-    ["archive", "Public Dossier Desk"],
-  ],
-  [
-    ["meeting", "Committee Room Amstel"],
-    ["meeting", "Committee Room Waterlooplein"],
-    ["office", "Council Secretariat"],
-    ["meeting", "Heritage & Canals Panel"],
-    ["meeting", "Bridges & Transit Panel"],
-  ],
-  [
-    ["meeting", "Press Briefing Room"],
-    ["archive", "Municipal Archive"],
-    ["office", "Clerk's Chambers"],
-    ["breakroom", "Amstel Terrace Lounge"],
-  ],
+const STOPERA_SPARE: readonly (readonly RoomName[])[] = [
+  [["meeting", "Hearing Registration"], ["archive", "Public Dossier Desk"], ["office", "Burgerzaken Counter"]],
+  [["meeting", "Committee Room Blauwbrug"], ["office", "Council Secretariat"], ["meeting", "Committee Room Zwanenburgwal"],
+    ["office", "Fraction Room"]],
+  [["meeting", "Press Briefing Room"], ["office", "Clerk's Chambers"], ["office", "Fraction Room"]],
 ];
 
-const cycle = (names: readonly (readonly [string, string])[]) => (_floor: number, slot: number): StreetRoom =>
-  room(...names[slot % names.length]!);
 
 const PANEL_NAMES = [
   "Committee Room Amstel",
@@ -286,7 +257,7 @@ function placeOwnRooms(own: readonly (readonly StreetRoom[])[]): { ground: Stree
   const populated = own.flat().filter((r) => r.people.length > 0);
   const named = populated.map((r, i) => ({
     ...r,
-    type: r.type === "office" ? "meeting" : r.type,
+    type: r.type === "office" || !r.type ? "meeting" : r.type,
     name: PANEL_NAMES[i % PANEL_NAMES.length]!,
   }));
   const mid = Math.ceil(named.length * 0.55);
@@ -308,7 +279,7 @@ export const STOPERA: MapLandmark = {
     const { ground, council, upper } = placeOwnRooms(own);
     return {
       floors: [ground, council, upper],
-      spare: (floor, slot) => cycle(STOPERA_SPARE[Math.min(floor, 2)]!)(floor, slot),
+      spare: spareProgram(STOPERA_SPARE),
       storeys: 3,
       eave: metres(18),
       axis,
