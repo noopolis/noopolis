@@ -39,11 +39,21 @@ test("every door is a port on one connected walk network, and the networks stay 
   assert.ok(scene.streetPaths.road.nodes.size < 2000, scene.streetPaths.road.nodes.size + " road nodes");
 });
 
-test("trams run on the real tram tracks, buses stop in bays and trains pass Centraal", () => {
-  const { stops, track } = scene.streetPaths;
-  assert.ok((stops.rail?.length ?? 0) >= 4 && track.edges.length > 20);
-  assert.ok((stops.bus?.length ?? 0) >= 4);
-  for (const stop of stops.bus ?? []) assert.ok(scene.streetPaths.road.nodeAt(stop.ride), stop.id + " is on the road graph");
+test("trams run on the real tram tracks, buses stop at street stops and trains pass Centraal", () => {
+  const transit = scene.transit;
+  assert.ok(transit?.lines && transit.stations);
+  const lines = [...transit.lines.values()];
+  const stations = [...transit.stations.values()];
+  assert.ok(lines.filter((line) => line.mode === "tram").length >= 4, "baked real tram lines");
+  assert.ok(lines.filter((line) => line.mode === "bus").length >= 2, "baked real bus lines");
+  const tramStops = stations.filter((stop) => stop.mode === "tram");
+  const busStops = stations.filter((stop) => stop.mode === "bus");
+  assert.ok(tramStops.length >= 4, tramStops.length + " tram stops");
+  assert.ok(busStops.length >= 4, busStops.length + " bus stops");
+  const tramRails = map.rails.filter((rail) => rail.kind === "tram").flatMap((rail) => rail.points);
+  for (const stop of tramStops) {
+    assert.ok(tramRails.some(([x, z]) => Math.hypot(x - stop.ride[0], z - stop.ride[2]) < 15), stop.id + " sits by real tram tracks");
+  }
   const centraal = named("Centraal Station");
   assert.ok((scene.scenery?.length ?? 0) >= 2);
   for (const train of scene.scenery ?? []) assert.ok(train.path.legs.some((leg) =>
