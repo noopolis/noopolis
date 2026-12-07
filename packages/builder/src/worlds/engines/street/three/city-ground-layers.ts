@@ -254,16 +254,17 @@ const PALETTES: Readonly<Record<string, GroundPalette>> = {
 const derivedGround = new Map<string, GroundPalette>();
 
 function buildGroundPalette(g: CityPaletteConfig["ground"], ancient: boolean): GroundPalette {
-  const road = ancient ? Surface.setts : Surface.asphalt;
+  const road = g.roadSurface === "gravel" ? Surface.gravel : g.roadSurface === "setts" ? Surface.setts : g.roadSurface === "asphalt" ? Surface.asphalt : ancient ? Surface.setts : Surface.asphalt;
+  const square = g.squareSurface === "gravel" ? Surface.gravel : g.squareSurface === "setts" ? Surface.setts : g.squareSurface === "slabs" ? Surface.slabs : ancient ? Surface.slabs : Surface.setts;
   const foot = ancient ? Surface.gravel : Surface.tiles;
-  const walk = ancient ? Surface.slabs : Surface.tiles;
+  const walk = ancient ? (g.squareSurface === "gravel" ? Surface.gravel : Surface.slabs) : Surface.tiles;
   return {
     land: look(g.land, Surface.plain),
     water: look(g.water, Surface.water),
     quayShadow: look(g.quayShadow, Surface.water),
     coping: look(g.coping, Surface.coping),
     cover: {
-      square: look(g.cover.square, ancient ? Surface.slabs : Surface.setts),
+      square: look(g.cover.square, square),
       parking: look(g.cover.parking, ancient ? Surface.gravel : Surface.asphalt),
       grass: look(g.cover.grass, Surface.grass),
       garden: look(g.cover.garden, Surface.grass),
@@ -282,16 +283,16 @@ function buildGroundPalette(g: CityPaletteConfig["ground"], ancient: boolean): G
     parkPath: look(g.parkPath, Surface.gravel),
     steps: look(g.steps, Surface.slabs),
     cycle: look(g.cycle, ancient ? Surface.gravel : Surface.cycle),
-    clinker: look(g.clinker, Surface.setts),
-    service: look(g.service, Surface.setts),
-    pedestrian: look(g.pedestrian, Surface.setts),
+    clinker: look(g.clinker, g.roadSurface === "gravel" ? Surface.gravel : Surface.setts),
+    service: look(g.service, g.roadSurface === "gravel" ? Surface.gravel : Surface.setts),
+    pedestrian: look(g.pedestrian, g.roadSurface === "gravel" ? Surface.gravel : Surface.setts),
     asphalt: look(g.asphalt, road),
     busway: look(g.busway, road),
     deck: look(g.deck, Surface.setts),
     tramBed: look(g.tramBed, Surface.slabs),
     ballast: look(g.ballast, Surface.gravel),
     pit: look(g.pit, Surface.pit),
-    paint: look(g.paint, ancient ? Surface.setts : Surface.paint),
+    paint: look(g.paint, ancient ? (g.roadSurface === "gravel" ? Surface.gravel : Surface.setts) : Surface.paint),
     steel: STEEL,
     groove: GROOVE,
   };

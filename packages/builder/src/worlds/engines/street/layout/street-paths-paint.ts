@@ -116,15 +116,19 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
   roman = !!paths.roman, dressing?: StreetDressing): void {
   mesh.tag(null);
   const baseFoot = footPaint[networkSurface(dressing, "foot", roman)];
-  const foot = dressing?.architecture === "amsterdam"
-    ? { walk: AMSTERDAM_WALK, crossing: AMSTERDAM_CROSSING, bay: "#c7beb0" }
-    : dressing?.architecture === "florence"
-      ? { walk: FLORENCE_WALK, crossing: FLORENCE_CROSSING, bay: "#8d867a" }
-      : dressing?.architecture === "berlin"
-      ? { walk: BERLIN_FLAGSTONE, crossing: "#e4e0d5", bay: "#c9c3b6" }
-      : dressing?.architecture === "tokyo"
-        ? { walk: TOKYO_SIDEWALK, crossing: TOKYO_CROSSING, bay: TOKYO_BAY }
-        : baseFoot;
+  const footColor = dressing?.networks?.foot?.color;
+  const roadColor = dressing?.networks?.road?.color;
+  const foot = footColor
+    ? { walk: footColor, crossing: roadColor ?? footColor, bay: footColor }
+    : dressing?.architecture === "amsterdam"
+      ? { walk: AMSTERDAM_WALK, crossing: AMSTERDAM_CROSSING, bay: "#c7beb0" }
+      : dressing?.architecture === "florence"
+        ? { walk: FLORENCE_WALK, crossing: FLORENCE_CROSSING, bay: "#8d867a" }
+        : dressing?.architecture === "berlin"
+          ? { walk: BERLIN_FLAGSTONE, crossing: "#e4e0d5", bay: "#c9c3b6" }
+          : dressing?.architecture === "tokyo"
+            ? { walk: TOKYO_SIDEWALK, crossing: TOKYO_CROSSING, bay: TOKYO_BAY }
+            : baseFoot;
   const trackScale = metro ? 1 : .7;
   const levelCrossings = new Set<string>();
   let crossingStyle: FurnitureStyle<"crossing"> | undefined;

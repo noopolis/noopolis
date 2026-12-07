@@ -25,7 +25,7 @@ export function paletteWallHex(walls: CityPaletteConfig["walls"], building: MapB
 
 /** Roof hex colour derived from a city's configured palette. */
 export function paletteRoofHex(roofs: CityPaletteConfig["roofs"], building: MapBuilding, seed: number, pitched: boolean): string {
-  if (building.use === "church") return pick(roofs.pitched, seed >>> 4);
+  if (building.use === "church") return pick(roofs.temple ?? roofs.pitched, seed >>> 4);
   return pitched ? pick(roofs.pitched, seed >>> 5) : pick(roofs.flat, seed >>> 5);
 }
 

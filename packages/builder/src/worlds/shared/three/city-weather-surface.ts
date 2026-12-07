@@ -58,12 +58,19 @@ export function* streetWeatherSurfaceInSteps(city: WeatherCity): Generator<void,
   }
   const flats = city.mesh.backdrop?.land;
   let land: ((x: number, z: number) => boolean) | undefined;
+  let surfaceHeight = height;
   if (flats?.length) {
     yield;
     land = landOf(city.bounds, flats);
+    let maxLandY = base;
+    for (let i = 1; i < flats.length; i += 6) {
+      const y = flats[i] ?? base;
+      if (y > maxLandY) maxLandY = y;
+    }
+    if (maxLandY > base + 4) surfaceHeight = Math.max(surfaceHeight, maxLandY + 24);
   }
   return {
-    bounds: city.bounds, ground: base, height,
+    bounds: city.bounds, ground: base, height: surfaceHeight,
     inside: (x, z) => Number.isFinite(sample(x, z, true)),
     groundAt: (x, z) => at(x, z, true),
     roofAt: (x, z) => at(x, z, false),

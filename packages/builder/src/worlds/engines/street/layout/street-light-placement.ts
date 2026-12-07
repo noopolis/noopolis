@@ -10,6 +10,7 @@ import { florenceLantern } from "./skin-florence.ts";
 import { drawBerlinLamp } from "./skin-berlin.ts";
 import { parisLantern } from "./skin-paris.ts";
 import { tokyoLampPost } from "./skin-tokyo.ts";
+import { classicalBrazier } from "./classical-street-architecture.ts";
 import type { FurnitureStyle } from "@noopolis/model";
 
 // The blocks and lot grid the lights follow. A metropolis lists sized blocks; a neighborhood lists its grid columns and rows.
@@ -46,23 +47,28 @@ function clearance(mesh: CitySolids, paths: StreetNetwork, scale: number): Parki
 }
 
 function drawStreetLamp(mesh: CitySolids, lamp: StreetLamp, scale: number, nx: number, nz: number, style: FurnitureStyle<"lamp">, architecture?: string): void {
-  if (architecture === "amsterdam" && style !== "torch") {
+  const flame = style === "torch" || style === "brazier";
+  if (style === "brazier") {
+    classicalBrazier(mesh, lamp, scale);
+    return;
+  }
+  if (architecture === "amsterdam" && !flame) {
     amsterdamLantern(mesh, lamp, scale, nx, nz);
     return;
   }
-  if (architecture === "florence" && style !== "torch") {
+  if (architecture === "florence" && !flame) {
     florenceLantern(mesh, lamp, scale, nx, nz);
     return;
   }
-  if (architecture === "paris" && style !== "torch") {
+  if (architecture === "paris" && !flame) {
     parisLantern(mesh, lamp, scale, nx, nz);
     return;
   }
-  if (architecture === "berlin" && style !== "torch") {
+  if (architecture === "berlin" && !flame) {
     drawBerlinLamp(mesh, lamp.base, scale, nx, nz);
     return;
   }
-  if (architecture === "tokyo" && style !== "torch") {
+  if (architecture === "tokyo" && !flame) {
     tokyoLampPost(mesh, lamp.base, scale, nx, nz);
     return;
   }
@@ -90,7 +96,7 @@ function drawStreetLamp(mesh: CitySolids, lamp: StreetLamp, scale: number, nx: n
 // `style` is the lamp drawn: placement follows the layout, so a dressed scene keeps its lamps where the layout put them.
 export function placeStreetLights(mesh: CitySolids, paths: StreetNetwork, city: LightCity, metro?: boolean,
   style: FurnitureStyle<"lamp"> = paths.roman ? "torch" : "lamp-post", architecture?: string): void {
-  const scale = metro ? 1 : .7, roman = paths.roman, torch = style === "torch";
+  const scale = metro ? 1 : .7, roman = paths.roman, torch = style === "torch" || style === "brazier";
   const blocked = clearance(mesh, paths, scale), ground = lampSurfaces(mesh);
   const lamps = paths.lamps;
   const xs = city.xs ?? [];

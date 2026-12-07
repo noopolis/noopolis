@@ -8,10 +8,9 @@
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import { cap, polygon, prism, pyramid } from "./amsterdam-landmark-kit.ts";
 import {
-  colonnadeRow, crepidoma, frameOf, landmarkElevation, local2, localRect, m2u,
+  colonnadeRow, crepidoma, frameOf, groundYAt, landmarkElevation, local2, localRect, m2u,
   pedimentRoof, precinctOliveTree, scaleRing,
 } from "./athens-landmark-kit.ts";
-import { groundYAt } from "./city-landscape.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { ATHENS_LOOK } from "./skin-athens-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";

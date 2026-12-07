@@ -282,9 +282,30 @@ export function bakedPopulationPlaces(
       kind: "depot",
       isHome: false,
       affordances: GATE_AFFORDANCES,
-      at: [stop.at[0], 0, stop.at[1]],
+      at: [stop.at[0], map.groundOffset(stop.at[0], stop.at[1]), stop.at[1]],
     });
   });
+
+  // Historical or transit-free cities without modern stops anchor visitors at city gates (e.g. Dipylon, Porta).
+  if (!pickedStops.length) {
+    const gateBuildings = map.buildings
+      .filter((b) => !b.hidden && !b.outline && b.name && /\b(gate|porta)\b/i.test(b.name))
+      .sort((a, b) => a.index - b.index)
+      .slice(0, MAX_GATES);
+    gateBuildings.forEach((b, idx) => {
+      const district = districtForPoint(b.centre[0], b.centre[1], districts);
+      out.push({
+        id: `map-gate-${idx + 1}`,
+        label: b.name || `City gate ${idx + 1}`,
+        district,
+        use: "depot",
+        kind: "depot",
+        isHome: false,
+        affordances: GATE_AFFORDANCES,
+        at: [b.centre[0], map.groundOffset(b.centre[0], b.centre[1]), b.centre[1]],
+      });
+    });
+  }
 
   return out;
 }

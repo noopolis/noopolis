@@ -63,7 +63,10 @@ export const typologyOf = (city: City, b: MapBuilding): CityTypology | undefined
 
 /** The typology a map building's home is laid out as, or undefined for one no typology takes or too small for rooms of its own. */
 export function homeTypology(city: City, b: MapBuilding, grid: FootprintGrid): CityTypology | undefined {
-  return grid.cells < 2 || grid.storeys < 2 ? undefined : typologyOf(city, b);
+  const typology = typologyOf(city, b);
+  if (!typology) return undefined;
+  if (typology.program === "courtyard-house") return typology;
+  return grid.cells >= 2 && grid.storeys >= 2 ? typology : undefined;
 }
 
 const dressed = (base: StreetRoom, extra: Partial<StreetRoom>): StreetRoom => ({ ...base, ...extra });
@@ -87,6 +90,7 @@ export function homePlan(city: City, b: MapBuilding, grid: FootprintGrid, househ
   if (typology.program === "palazzina") return palazzinaFlats(typology, grid, b.index, bedrooms);
   if (typology.program === "atrium-domus") return domusHome(typology, grid, bedrooms);
   if (typology.program === "insula") return insulaHome(typology, grid, bedrooms);
+  if (typology.program === "courtyard-house") return courtyardHouse(typology, grid, bedrooms);
   return flats(typology, grid, b.index, bedrooms);
 }
 
@@ -328,5 +332,33 @@ function insulaHome(typology: CityTypology, { storeys, cells }: FootprintGrid, b
     spare: (floor, slot) => floor === 0
       ? (slot % 2 ? room("storage", "Taberna") : room("storage", "Horreum"))
       : (slot % 2 ? room("bedroom", "Cubiculum") : dressed(room("living", "Cenaculum"), { set: "front" })),
+  };
+}
+
+// Classical Mediterranean courtyard house: ground prothyron entry around an open inner courtyard (aule),
+// men's dining hall (andron), hearth kitchen and store; upper women's and family quarters (gynaikeion, thalamos).
+function courtyardHouse(typology: CityTypology, { storeys, cells }: FootprintGrid, bedrooms: readonly StreetRoom[]): HomePlan {
+  const rest = [...bedrooms], cap = Math.max(2, cells), floors: StreetRoom[][] = [];
+  const ground: StreetRoom[] = [
+    dressed(room("living", "Andron (Dining Hall)"), { set: "dining" }),
+    dressed(room("kitchen", "Aule & Oikos Hearth"), { set: "diner" }),
+  ];
+  if (cap >= 3) ground.push(dressed(room("living", "Pastas Portico"), { set: "front" }));
+  if (cap >= 4) ground.push(room("storage", "Tamieion (Store)"));
+  if (storeys <= 1) ground.push(...rest.splice(0, Math.max(0, cap - ground.length)));
+  floors.push(ground);
+  for (let f = 1; f < storeys; f++) {
+    const own = rest.splice(0, Math.max(1, cap - 1));
+    floors.push([
+      dressed(room("living", "Gynaikeion"), { set: "study" }),
+      ...(own.length ? own : [room("bedroom", "Thalamos")]),
+    ]);
+  }
+  if (rest.length) floors.at(-1)!.push(...rest);
+  return {
+    type: typology.id, floors, what: typology.what ?? "A courtyard house around an open inner aule with andron, hearth and upper chambers",
+    spare: (floor, slot) => floor === 0
+      ? (slot % 2 ? dressed(room("living", "Pastas Portico"), { set: "study" }) : room("storage", "Tamieion (Store)"))
+      : (slot % 2 ? room("bedroom", "Thalamos") : dressed(room("living", "Loom Room"), { set: "study" })),
   };
 }

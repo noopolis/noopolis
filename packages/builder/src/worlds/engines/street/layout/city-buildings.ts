@@ -12,6 +12,7 @@ import { florenceHouse, florenceWorkplace, isFlorenceArt } from "./skin-florence
 import { berlinHouse, berlinWorkplace } from "./skin-berlin.ts";
 import { isParisArt, parisHouse, parisWorkplace } from "./skin-paris.ts";
 import { tokyoHouse, tokyoWorkplace } from "./skin-tokyo.ts";
+import { classicalColonnadeWorkplace, classicalCourtyardHouse } from "./classical-street-architecture.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 import { workplaceDetails } from "./workplace-details.ts";
@@ -46,6 +47,10 @@ export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressin
   }
   if (isBerlinArt(dressing)) {
     berlinHouse(m, p, dressing);
+    return;
+  }
+  if (dressing?.houseType === "classical-courtyard") {
+    classicalCourtyardHouse(m, p, dressing);
     return;
   }
   const k = seed(p.id),
@@ -215,6 +220,10 @@ export function workplace(m: CitySolids, p: StreetBuilding, dressing?: StreetDre
   }
   if (isParisArt(dressing)) {
     parisWorkplace(m, p, dressing);
+    return;
+  }
+  if (dressing?.houseType === "classical-courtyard") {
+    classicalColonnadeWorkplace(m, p, dressing);
     return;
   }
   const trim = civic?.trim ?? (school ? "#dfb761" : "#c97d61"),
