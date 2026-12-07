@@ -19,6 +19,7 @@ import { inside, lineOf, type DetailIndex } from "./city-detail-index.ts";
 import { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y, wayProfile } from "./city-detail-streets.ts";
 import { AMSTERDAM_GROUND, Layer, type GroundPalette, type Look } from "./city-ground-layers.ts";
 import { drawSmoothJunctions, type JunctionArm } from "./city-ground-junctions.ts";
+import type { JunctionCores } from "./city-junction-cores.ts";
 import { taperedLine, variableRibbonEdges, wayAdjustmentsInSteps, wayAdjustmentsOf, type WayAdjustment } from "./city-ground-tapers.ts";
 
 const carriageLook = (palette: GroundPalette): Partial<Record<MapWay["kind"], Look>> => ({
@@ -115,6 +116,36 @@ function variableRibbon(sink: GroundSink, layer: number, pts: readonly Point2[],
   emitRibbon(sink, layer, pts, left, right, y, look, keep, map, isBridge);
 }
 
+// The runs of a line (with its half-widths) whose offset line lies outside every junction core.
+function outsideCores(cores: JunctionCores, points: readonly Point2[], halfs: readonly number[], offsetAt: (h: number) => number):
+  { points: Point2[]; halfs: number[] }[] {
+  const [offset] = variableRibbonEdges(points, halfs, () => 0, offsetAt), runs: { points: Point2[]; halfs: number[] }[] = [];
+  let run: { points: Point2[]; halfs: number[] } | null = null;
+  const close = (): void => {
+    if (run && run.points.length > 1) runs.push(run);
+    run = null;
+  };
+  const at = (i: number, t: number): [Point2, number] =>
+    [[points[i]![0] + (points[i + 1]![0] - points[i]![0]) * t, points[i]![1] + (points[i + 1]![1] - points[i]![1]) * t], halfs[i]! + (halfs[i + 1]! - halfs[i]!) * t];
+  for (let i = 0; i + 1 < points.length; i++) {
+    const spans = cores.outside(offset[i]!, offset[i + 1]!);
+    if (!spans.length) close();
+    for (const [t0, t1] of spans) {
+      if (!run || t0 > 0) {
+        close();
+        const [p, h] = at(i, t0);
+        run = { points: [p], halfs: [h] };
+      }
+      const [p, h] = at(i, t1);
+      run.points.push(p);
+      run.halfs.push(h);
+      if (t1 < 1) close();
+    }
+  }
+  close();
+  return runs;
+}
+
 // The line without repeated points.
 const cleaned = (points: readonly Point2[]): Point2[] =>
   points.filter((p, i) => i === 0 || p[0] !== points[i - 1]![0] || p[1] !== points[i - 1]![1]);
@@ -145,7 +176,7 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
   }
   if (profile.cycle) {
     const cyclePts = tapered ? tapered.points : lineOf(line).points;
-    const cycleHalfs = tapered?.halfs;
+    const cycleHalfs = tapered?.halfs ?? cyclePts.map(() => half);
     for (const side of [1, -1]) {
       const keepCycle = (a: Point2, b: Point2): boolean => {
         const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
@@ -159,12 +190,11 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
         const align = Math.abs(hit.along[0] * (dx / len) + hit.along[1] * (dz / len));
         return align > 0.85 || hit.distance >= wayProfile(detail.ways[hit.line]!).half - 0.04;
       };
-      if (cycleHalfs) {
-        variableRibbon(sink, Layer.lane, cyclePts, cycleHalfs, (h) => Math.min(profile.cycle, h * 0.45) / 2,
-          (h) => side * (h - Math.min(profile.cycle, h * 0.45) / 2), y, palette.cycle, keepCycle, map, bridge);
-      } else {
-        ribbon(sink, Layer.lane, cyclePts, profile.cycle / 2, side * (half - profile.cycle / 2), y, palette.cycle, keepCycle, map, bridge);
-      }
+      const widthAt = (h: number): number => (tapered ? Math.min(profile.cycle, h * 0.45) : profile.cycle) / 2;
+      const offsetAt = (h: number): number => side * (h - widthAt(h));
+      // The lane ends at the mouth of each junction it runs into.
+      for (const run of outsideCores(detail.junctionCores, cyclePts, cycleHalfs, offsetAt))
+        variableRibbon(sink, Layer.lane, run.points, run.halfs, widthAt, offsetAt, y, palette.cycle, keepCycle, map, bridge);
     }
   }
   [1, -1].forEach((side, n) => {

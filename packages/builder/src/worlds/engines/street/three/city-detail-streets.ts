@@ -70,11 +70,11 @@ export function paintPiece(sink: GroundSink, left: readonly Point2[], right: rea
     surfaceOf(look.surface, Math.atan2(l1[1] - l0[1], l1[0] - l0[0])));
 }
 
-// Paint along a line at an offset, solid or dashed (`dash` on, `dash` off), over the given segments,
-// stopping cleanly where the paint line crosses another carriageway at a junction.
+// Paint along a line at an offset, solid or dashed (`dash` on, `dash` off), over the given segments, ending at the
+// mouths of the junctions it reaches (their cores) and stopping cleanly where it crosses another carriageway.
 function paintLine(sink: GroundSink, index: DetailIndex, wayIndex: number, half: number, line: Line, segments: readonly number[],
   offset: number, y: number, look: Look, dash = 0, elev?: (x: number, z: number) => number): void {
-  const [left, right] = ribbonEdges(line.points, LINE, offset);
+  const [left, right] = ribbonEdges(line.points, LINE, offset), [middle] = ribbonEdges(line.points, 0, offset);
   const crossesRoad = (x: number, z: number, ux: number, uz: number): boolean => {
     if (!index.meetsNear(x, z, half + 3.5)) return false;
     const road = index.nearestRoad(x, z, 4, wayIndex);
@@ -83,36 +83,36 @@ function paintLine(sink: GroundSink, index: DetailIndex, wayIndex: number, half:
     return align < 0.85 && road.distance < wayProfile(index.ways[road.line]!).half - 0.02;
   };
   for (const i of segments) {
-    const p0 = line.points[i], p1 = line.points[i + 1];
-    if (!p0 || !p1) continue;
+    const p0 = line.points[i], p1 = line.points[i + 1], m0 = middle[i], m1 = middle[i + 1];
+    if (!p0 || !p1 || !m0 || !m1) continue;
     const dx = p1[0] - p0[0], dz = p1[1] - p0[1], len = Math.hypot(dx, dz) || 1;
     const ux = dx / len, uz = dz / len;
     const mid = lerp2(p0, p1, 0.5);
     const nearJunction = index.meetsNear(mid[0], mid[1], len / 2 + half + 3);
-    const l0 = left[i], l1 = left[i + 1], r0 = right[i], r1 = right[i + 1];
-    if (!l0 || !l1 || !r0 || !r1) continue;
+    const spans = index.junctionCores.outside(m0, m1);
+    const open = (t: number): boolean => !nearJunction || !crossesRoad(...lerp2(m0, m1, t), ux, uz);
     if (!dash) {
-      if (!nearJunction) { paintPiece(sink, left, right, i, 0, 1, y, look, elev); continue; }
-      const cuts = Math.max(1, Math.ceil(len / 1.2));
-      let from = -1;
-      for (let j = 0; j <= cuts; j++) {
-        const at = j < cuts ? lerp2(lerp2(l0, r0, 0.5), lerp2(l1, r1, 0.5), (j + 0.5) / cuts) : null;
-        const open = !!at && !crossesRoad(at[0], at[1], ux, uz);
-        if (open && from < 0) from = j;
-        if (!open && from >= 0) {
-          paintPiece(sink, left, right, i, from / cuts, j / cuts, y, look, elev);
-          from = -1;
+      for (const [s0, s1] of spans) {
+        const cuts = nearJunction ? Math.max(1, Math.ceil((len * (s1 - s0)) / 1.2)) : 1, at = (j: number): number => s0 + ((s1 - s0) * j) / cuts;
+        let from = -1;
+        for (let j = 0; j <= cuts; j++) {
+          const on = j < cuts && open(at(j + 0.5));
+          if (on && from < 0) from = j;
+          if (!on && from >= 0) {
+            paintPiece(sink, left, right, i, at(from), at(j), y, look, elev);
+            from = -1;
+          }
         }
       }
     } else {
       for (const [t0, t1, k] of pieces(line.at, i, dash)) {
         if (k % 2 !== 0) continue;
-        if (nearJunction) {
-          const tm = (t0 + t1) / 2;
-          const m = lerp2(lerp2(l0, r0, 0.5), lerp2(l1, r1, 0.5), tm);
-          if (crossesRoad(m[0], m[1], ux, uz)) continue;
+        for (const [s0, s1] of spans) {
+          const a = Math.max(t0, s0), b = Math.min(t1, s1);
+          // No stub of a dash shorter than a fifth of it.
+          if ((b - a) * len < dash * 0.2 || !open((a + b) / 2)) continue;
+          paintPiece(sink, left, right, i, a, b, y, look, elev);
         }
-        paintPiece(sink, left, right, i, t0, t1, y, look, elev);
       }
     }
   }
