@@ -7,7 +7,7 @@ import { validateSociety } from "../project/validation.ts";
 import { blueprintRegistry, knownBlueprint } from "./blueprints.ts";
 import { resolvedLayout } from "./axes.ts";
 import { editDistrict } from "./districts.ts";
-import { isStreetLayout, knownLayout, layoutEngine, layoutRegistry } from "./layouts.ts";
+import { isStreetLayout, knownLayout, layoutEngine, layoutRegistry, layoutRules } from "./layouts.ts";
 
 const town = (): Society => {
   const s = emptySociety("Town");
@@ -30,8 +30,9 @@ const rejects = (edit: (s: Society) => void): void => {
 };
 
 test("layouts are their own registry: street and non-street layouts with their engines", () => {
+  assert.deepEqual(layoutRegistry.all.map((layout) => layout.id), layoutRules.map((rule) => rule.id));
   assert.deepEqual(layoutRegistry.all.filter((layout) => isStreetLayout(layout.id)).map((layout) => layout.id),
-    ["city", "amsterdam", "florence", "paris", "berlin", "tokyo", "rome", "athens", "pompeii", "metropolis"]);
+    layoutRules.filter((rule) => rule.engine === "street").map((rule) => rule.id));
   assert.deepEqual(["building", "hierarchy", "graph"].map(layoutEngine), ["building", "hierarchy", "hierarchy"]);
   assert.equal(knownLayout("tokyo"), true);
   assert.equal(knownLayout("atlantis"), false);
