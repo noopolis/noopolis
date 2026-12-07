@@ -191,7 +191,8 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       const startPlaces = Array.isArray(startRaw) ? startRaw : Object.keys(startRaw);
       // People who enter at a portal came on the line that serves it, not by car.
       if (startPlaces.every((pid) => pid.startsWith("map-portal-"))) continue;
-      const curbHomes = startPlaces.filter((pid) => ensureHomeCurb(pid));
+      // Nobody lives on an open square: a commuter's car there would stand on the walkway all night.
+      const curbHomes = startPlaces.filter((pid) => world.places?.[pid]?.kind !== "square" && ensureHomeCurb(pid));
       const driverStarts = curbHomes.length ? curbHomes : parkingIds;
       if (!driverStarts.length) continue;
       const driverCohort: SimCohort = {
