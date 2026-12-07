@@ -8,7 +8,7 @@ import { entity, type Society } from "@noopolis/model";
 import { count } from "../../ui/index.ts";
 import { Action, CanvasIcon } from "../../ui/components.ts";
 import { hasSession } from "../../simulation/live/index.ts";
-import { skins } from "../../worlds/contract/index.ts";
+import { skins, streetOnMap } from "../../worlds/contract/index.ts";
 
 const editSections = [
   ["population", "Population"],
@@ -97,7 +97,7 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
       )}
     </div>
     <p>{[count(s.people.length, "agent"), count(s.teams.length, "group")].join(" · ")}</p>
-    {live && <PendingKpis hasCrowd={Boolean(s.population)} />}</header>;
+    {live && <PendingKpis hasCrowd={Boolean(s.population || s.populationSettings) || streetOnMap(s)} />}</header>;
   const actions = !previewTitle ? <div className="world-hud-actions">
     <div className="world-hud-mode-switch" role="group" aria-label="World mode">
       <button

@@ -43,6 +43,8 @@ export function streetSceneModelInSteps(kind: string): StreetSceneSteps | undefi
 
 // Layouts drawn on a real map need its data, a lazy chunk in browsers. Await this before building such a scene.
 const mapped = (project: Society): string | undefined => cityOfLayout(sceneLayout(project))?.id;
+/** Whether the world runs on a real city's map (its road traffic then brings a crowd). */
+export const streetOnMap = (project: Society): boolean => mapped(project) !== undefined;
 export const streetDataReady = (project: Society): boolean => {
   const city = mapped(project);
   return !city || cityMapLoaded(city);
