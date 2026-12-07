@@ -109,11 +109,16 @@ export function applyGroupFormations<T extends GroupWalkerPose>(walkers: readonl
     const fx = Math.cos(heading), fz = Math.sin(heading);
     const rx = -fz, rz = fx;
     const isTour = Boolean(leader.guide) || cohesive.length >= 7;
+    const rawOffsets = cohesive.map((idx, rank) => groupFormationOffset(rank, cohesive.length, isTour, walkers[idx]!.id));
+    // Simfile walks leaders in the right-hand sidewalk lane (+rx); bias group spread inward (-rx) so
+    // companions step toward the sidewalk centre instead of off the kerb into the carriageway.
+    const maxSide = rawOffsets.reduce((m, [, s]) => Math.max(m, s), 0);
 
     for (let rank = 0; rank < cohesive.length; rank++) {
       const idx = cohesive[rank]!;
       const pose = walkers[idx]!;
-      const [along, side] = groupFormationOffset(rank, cohesive.length, isTour, pose.id);
+      const [along, rawSide] = rawOffsets[rank]!;
+      const side = rawSide - maxSide;
       const x = ax + (fx * along + rx * side) * scale;
       const z = az + (fz * along + rz * side) * scale;
       const y = pose.at?.[1] ?? ay;

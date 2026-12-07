@@ -24,6 +24,7 @@ export interface WalkPolyline {
   readonly points: Float32Array;
   readonly cumLen: Float32Array;
   readonly length: number;
+  readonly halfWidth: number;
   readonly minX: number;
   readonly maxX: number;
   readonly minZ: number;
@@ -116,7 +117,17 @@ interface ChainEdge {
   a: readonly [number, number, number];
   b: readonly [number, number, number];
   len: number;
+  halfWidth: number;
   used: boolean;
+}
+
+const SKIP_CROWD_SURFACES = new Set(["crossing", "entrance", "doorway"]);
+function crowdHalfWidth(surface: string | undefined): number {
+  if (surface === "pavement") return 0.85;
+  if (surface === "park-path" || surface === "courtyard") return 0.55;
+  if (surface === "bridge") return 0.05;
+  if (surface === "sidewalk") return 0.16;
+  return 0.14;
 }
 
 /**
@@ -134,14 +145,14 @@ export function buildCrowdWalkIndex(
   const adj = new Map<string, number[]>();
 
   for (const edge of edges) {
-    if (edge.length < 1e-4) continue;
+    if (edge.length < 1e-4 || edge.transfer || (edge.surface && SKIP_CROWD_SURFACES.has(edge.surface))) continue;
     const ak = ptKey(edge.from), bk = ptKey(edge.to);
     if (ak === bk) continue;
     const pair = ak < bk ? ak + "|" + bk : bk + "|" + ak;
     if (seen.has(pair)) continue;
     seen.add(pair);
     const idx = unique.length;
-    unique.push({ aKey: ak, bKey: bk, a: edge.from, b: edge.to, len: edge.length, used: false });
+    unique.push({ aKey: ak, bKey: bk, a: edge.from, b: edge.to, len: edge.length, halfWidth: crowdHalfWidth(edge.surface), used: false });
     let listA = adj.get(ak);
     if (!listA) adj.set(ak, (listA = []));
     listA.push(idx);
@@ -153,7 +164,7 @@ export function buildCrowdWalkIndex(
   const polylines: WalkPolyline[] = [];
   let totalLength = 0;
 
-  const pushPolyline = (pts: (readonly [number, number, number])[]): void => {
+  const pushPolyline = (pts: (readonly [number, number, number])[], halfWidth: number): void => {
     if (pts.length < 2) return;
     const points = new Float32Array(pts.length * 3);
     const cumLen = new Float32Array(pts.length);
@@ -174,7 +185,7 @@ export function buildCrowdWalkIndex(
       cumLen[i] = dist;
     }
     if (dist < 1e-4) return;
-    polylines.push({ index: polylines.length, points, cumLen, length: dist, minX, maxX, minZ, maxZ });
+    polylines.push({ index: polylines.length, points, cumLen, length: dist, halfWidth, minX, maxX, minZ, maxZ });
     totalLength += dist;
   };
 
@@ -186,7 +197,7 @@ export function buildCrowdWalkIndex(
     while (true) {
       const nextList = adj.get(curKey);
       if (!nextList || nextList.length !== 2) break;
-      const nextIdx = nextList.find((idx) => !unique[idx]!.used);
+      const nextIdx = nextList.find((idx) => !unique[idx]!.used && unique[idx]!.halfWidth === first.halfWidth);
       if (nextIdx === undefined) break;
       const next = unique[nextIdx]!;
       next.used = true;
@@ -198,7 +209,7 @@ export function buildCrowdWalkIndex(
         curKey = next.aKey;
       }
     }
-    pushPolyline(pts);
+    pushPolyline(pts, first.halfWidth);
   };
 
   // Trace open chains from junctions (degree != 2) first, then remaining closed loops.
@@ -295,7 +306,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
           const phase = rand();
           const dir = rand() < 0.5 ? 1 : -1;
           const speed = baseSpeed * 0.86;
-          const lateral = (rand() - 0.5) * 0.35 * residentScale;
+          const lateral = (rand() - 0.5) * Math.min(0.35 * residentScale, poly.halfWidth * 0.6);
           const travel = renderTick * speed;
           const inBounds = !(poly.maxX < minX || poly.minX > maxX || poly.maxZ < minZ || poly.minZ > maxZ);
           if (inBounds) {
@@ -303,7 +314,8 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
               const id = `crowd-tour.${tourIdx}.${m}`;
               const [along, side] = groupFormationOffset(m, size, true, id);
               const dist = ((phase * poly.length + dir * (travel + along * residentScale)) % poly.length + poly.length) % poly.length;
-              const [x, y, z, heading] = samplePolyline(poly, dist, dir, lateral + side * residentScale * dir);
+              const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, lateral + side * residentScale * dir));
+              const [x, y, z, heading] = samplePolyline(poly, dist, dir, lat);
               if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
                 emit(x, y, z, heading, travel, "blue", id, true, size, m === 0, false);
                 placed++;
@@ -333,7 +345,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
         const phase = rand();
         const dir = rand() < 0.5 ? 1 : -1;
         const speed = baseSpeed * (0.85 + rand() * 0.30);
-        const lateral = (rand() - 0.5) * lateralRange;
+        const lateral = (rand() - 0.5) * Math.min(lateralRange, poly.halfWidth * 1.6);
         const group = groups[Math.floor(rand() * groupCount)] ?? "coral";
         let chosen: CrowdGroupBand | undefined;
         let roll = rand();
@@ -349,7 +361,8 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
           const id = `crowd.${poly.index}.${i + m}`;
           const [along, side] = cluster > 1 ? groupFormationOffset(m, cluster, false, id) : [0, 0];
           const dist = ((phase * len + dir * (travel + along * residentScale)) % len + len) % len;
-          const [x, y, z, heading] = samplePolyline(poly, dist, dir, lateral + side * residentScale * dir);
+          const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, lateral + side * residentScale * dir));
+          const [x, y, z, heading] = samplePolyline(poly, dist, dir, lat);
           if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
             const isChild = chosen?.kind === "family" && cluster >= 3 && m >= 2;
             emit(x, y, z, heading, travel, group, id, true, cluster, false, isChild);

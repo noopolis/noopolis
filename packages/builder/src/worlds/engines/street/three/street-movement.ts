@@ -206,7 +206,8 @@ function cohortPose(agent: StreetAgent, router: StreetRoute, scale: number, door
     return { id: agent.id, moving: true, mode: "walk", scale, child: false, at: mix(a.at, b.at, progress), heading, stride: dist * progress };
   }
   const step = path.at(progress);
-  const lateral = (liveNoise(agent.id, "lane") - 0.5) * 0.9 * scale;
+  const spread = step.surface === "pavement" ? 0.9 : step.surface === "bridge" ? 0.14 : 0.36;
+  const lateral = (liveNoise(agent.id, "lane") - 0.5) * spread * scale;
   const heading = step.heading ?? 0;
   const at = [step.at[0] - Math.sin(heading) * lateral, step.at[1], step.at[2] + Math.cos(heading) * lateral];
   return { ...step, at, id: agent.id, moving: true, mode: "walk", scale, child: false, stride: progress * path.length };
