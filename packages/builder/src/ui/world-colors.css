@@ -312,4 +312,37 @@
   --sentiment-annoyed: var(--series-6);
   --sentiment-doubtful: var(--brand);
   --sentiment-sad: var(--series-2);
+  /* Timeline Variant 1C drawer and Traffic Heatmap 2A overlay tokens. */
+  --tl-panel-bg: var(--glass-strong);
+  --tl-panel-line: var(--glass-line-hover);
+  --tl-deck-bg: var(--surface-panel);
+  --tl-now-bg: var(--surface-chrome);
+  --tl-tile-bg: var(--surface-panel);
+  --tl-rail-bg: var(--surface-base);
+  --tl-live: var(--positive);
+  --tl-live-soft: color-mix(in srgb, var(--positive) 16%, transparent);
+  --tl-live-line: color-mix(in srgb, var(--positive) 42%, transparent);
+  --tl-amber: var(--warning);
+  --tl-amber-soft: color-mix(in srgb, var(--warning) 16%, transparent);
+  --tl-amber-line: color-mix(in srgb, var(--warning) 48%, transparent);
+  --tl-coral: var(--negative);
+  --tl-coral-line: color-mix(in srgb, var(--negative) 52%, transparent);
+  --tl-blue: var(--brand);
+  --tl-cyan: var(--series-2);
+  --tl-violet: var(--series-7);
+  --tl-walk-fill: color-mix(in srgb, var(--positive) 52%, transparent);
+  --tl-bike-fill: color-mix(in srgb, var(--series-2) 48%, transparent);
+  --tl-transit-fill: color-mix(in srgb, var(--brand) 46%, transparent);
+  --tl-car-fill: color-mix(in srgb, var(--warning) 42%, transparent);
+  --tl-future-mask: color-mix(in srgb, var(--surface-base) 68%, transparent);
+  --tl-weather-night: color-mix(in srgb, var(--brand-fill) 78%, var(--surface-base));
+  --tl-weather-dawn: color-mix(in srgb, var(--brand-fill) 90%, var(--surface-panel));
+  --tl-weather-clear: color-mix(in srgb, var(--group-green-fill) 92%, var(--surface-panel));
+  --tl-weather-rain: color-mix(in srgb, var(--brand-fill) 95%, var(--surface-base));
+  --tl-weather-dusk: color-mix(in srgb, var(--group-gold-fill) 92%, var(--surface-panel));
+  --tl-coarse-stripe-a: color-mix(in srgb, var(--warning) 26%, transparent);
+  --tl-coarse-stripe-b: color-mix(in srgb, var(--warning) 10%, transparent);
+  --tl-summary-stripe-a: color-mix(in srgb, var(--text-faint) 18%, transparent);
+  --tl-summary-stripe-b: color-mix(in srgb, var(--surface-panel) 55%, transparent);
+  --tl-full-seg: color-mix(in srgb, var(--positive) 28%, transparent);
 }

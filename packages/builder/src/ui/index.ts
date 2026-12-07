@@ -4,4 +4,4 @@ export { drawIcons, esc, iconMarkup, iconPaths, paintIcon, type IconName } from 
 export { count, palettes, robotFaces } from "./text.ts";
 export { tones, worldActionTone, type Tone } from "./tones.ts";
 export { applyTheme, isTheme, readTheme, THEME_STORAGE_KEY, themes, toggleTheme, type Theme } from "./theme.ts";
-export { layoutPreviewTones, minimapTones, type MinimapPalette } from "./canvas-colors.ts";
+export { layoutPreviewTones, minimapTones, trafficHeatmapTones, type MinimapPalette, type TrafficHeatmapPalette } from "./canvas-colors.ts";

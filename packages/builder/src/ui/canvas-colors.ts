@@ -67,3 +67,62 @@ export const minimapTones: Readonly<Record<"dark" | "light", MinimapPalette>> = 
     agentRing: "#ffffff",
   },
 };
+
+export interface TrafficHeatmapPalette {
+  peopleLow: string;
+  peopleMid: string;
+  peopleHigh: string;
+  peopleGlowLow: string;
+  peopleGlowMid: string;
+  peopleGlowHigh: string;
+  vehiclesLow: string;
+  vehiclesMid: string;
+  vehiclesHigh: string;
+  vehiclesGlow: string;
+  transitPulse: string;
+  transitStopRing: string;
+  transitStopFill: string;
+  hotspotHigh: string;
+  hotspotMid: string;
+  plazaGlow: string;
+}
+
+/** Dual-ribbon street traffic heatmap canvas colours, matching Mock 2A and colors.css roles. */
+export const trafficHeatmapTones: Readonly<Record<"dark" | "light", TrafficHeatmapPalette>> = {
+  dark: {
+    peopleLow: "#57c9a2",
+    peopleMid: "#e6b46c",
+    peopleHigh: "#e47a7a",
+    peopleGlowLow: "rgb(87 201 162 / 0.34)",
+    peopleGlowMid: "rgb(230 180 108 / 0.36)",
+    peopleGlowHigh: "rgb(228 122 122 / 0.42)",
+    vehiclesLow: "#6ea8fe",
+    vehiclesMid: "#a78bfa",
+    vehiclesHigh: "#f4f4f6",
+    vehiclesGlow: "rgb(110 168 254 / 0.38)",
+    transitPulse: "#eef2ff",
+    transitStopRing: "#6ea8fe",
+    transitStopFill: "rgb(110 168 254 / 0.22)",
+    hotspotHigh: "#e47a7a",
+    hotspotMid: "#e6b46c",
+    plazaGlow: "rgb(230 180 108 / 0.22)",
+  },
+  light: {
+    peopleLow: "#007375",
+    peopleMid: "#c77600",
+    peopleHigh: "#bc4217",
+    peopleGlowLow: "rgb(0 115 117 / 0.26)",
+    peopleGlowMid: "rgb(199 118 0 / 0.28)",
+    peopleGlowHigh: "rgb(188 66 23 / 0.34)",
+    vehiclesLow: "#2b54bd",
+    vehiclesMid: "#6c52c9",
+    vehiclesHigh: "#171920",
+    vehiclesGlow: "rgb(43 84 189 / 0.28)",
+    transitPulse: "#ffffff",
+    transitStopRing: "#2b54bd",
+    transitStopFill: "rgb(43 84 189 / 0.16)",
+    hotspotHigh: "#bc4217",
+    hotspotMid: "#c77600",
+    plazaGlow: "rgb(199 118 0 / 0.16)",
+  },
+};

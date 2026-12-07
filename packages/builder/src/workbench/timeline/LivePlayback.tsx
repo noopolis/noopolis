@@ -3,17 +3,17 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { civicEventOf, mergeRoadChanges, type Society } from "@noopolis/model";
-import { saveDownload } from "../../simulation/export/index.ts";
 import { checkWorldInput, compileSession, frameTransition, loadEngine, openWorldWorker, type LiveFrame } from "../../simulation/live/index.ts";
-import { SkyDial } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
-import { LawPanel, lawLogLine, type LawEntry } from "./LawPanel.tsx";
-import { LiveSettings } from "./LiveSettings.tsx";
+import { lawLogLine, type LawEntry } from "./LawPanel.tsx";
+import { LiveStripDock } from "./LiveStripDock.tsx";
 import { SessionActivitySidebar, type SessionActivitySavedState } from "./SessionActivitySidebar.tsx";
+import { TimelineDrawer } from "./TimelineDrawer.tsx";
+import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { defaultPlaybackSpeed, stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
-import { afterLayers, LoadProgress, trackLayer, worldsSettled } from "../shared/index.ts";
+import { afterLayers, trackLayer, worldsSettled } from "../shared/index.ts";
 import { enrichLiveFrame, recordLiveFrame } from "../inspector/agent-pov.ts";
-import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
+import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 
 // The world the dock draws into.
 export interface LiveView { setLiveFrame(frame: object | null, animate?: boolean): void }
@@ -65,7 +65,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     }, () => {});
     return () => { open = false; warm.current?.terminate(); warm.current = null; };
   }, []);
-  const [stepping, setStepping] = React.useState(false), [seekingLabel, setSeekingLabel] = React.useState("");
+  const [stepping, setStepping] = React.useState(false), [seekingLabel, setSeekingLabel] = React.useState(""), [seeking, setSeeking] = React.useState(false);
   const seekTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null), pendingSeek = React.useRef<number | null>(null), seekTargetText = React.useRef("");
   const clearSeekTimer = (): void => { if (seekTimer.current) { clearTimeout(seekTimer.current); seekTimer.current = null; } };
   const pending = (on: boolean): void => { busy.current = on; setStepping(on); };
@@ -76,10 +76,16 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     });
     if (!jump.restart && jump.tick === tick) return;
     pending(true);
+    setSeeking(true);
     clearSeekTimer();
     seekTargetText.current = timeText(targetMin);
     seekTimer.current = setTimeout(() => setSeekingLabel(`Jumping to ${seekTargetText.current}…`), 100);
-    w.postMessage({ type: "seek", tick: jump.tick, restart: jump.restart });
+    w.postMessage({ type: "seek", tick: jump.tick, restart: jump.restart, fidelity: "coarse", targetMinute: targetMin });
+  };
+  const cancelSeek = (): void => {
+    if (!worker.current || !seeking) return;
+    pendingSeek.current = null;
+    worker.current.postMessage({ type: "cancel-seek" });
   };
   const recorder = React.useRef<Worker | null>(null);
   const [recording, setRecording] = React.useState(false);
@@ -118,31 +124,38 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     }
   }, [project, prepared?.input]);
   const [panel, setPanel] = React.useState<"" | "settings" | "laws">("");
-  const [localActivity, setLocalActivity] = React.useState(false);
+  const [timelineOpen, setTimelineOpen] = React.useState(false), [localActivity, setLocalActivity] = React.useState(false);
+  const timelineHistory = React.useRef(new TimelineHistory());
+  const [timelineSnap, setTimelineSnap] = React.useState<TimelineSnapshot>(() => timelineHistory.current.snapshot());
   const activityState = React.useRef<SessionActivitySavedState>({ tab: "feed", timeInput: null, scrollByTab: {}, vehicleSearch: "" });
   const showActivity = onActivityChange ? !!activityOpen : localActivity;
   const setActivity = (open: boolean): void => { if (open) setPanel(""); if (onActivityChange) onActivityChange(open); else setLocalActivity(open); };
   const togglePanel = (next: "settings" | "laws"): void => { if (showActivity) setActivity(false); setPanel(panel === next ? "" : next); };
-  const stepMs = stepIntervalMs(prepared?.input?.minutesPerTick, speed);
-  const timing = weatherTiming(prepared?.input?.minutesPerTick, speed);
-  const [entries, setEntries] = React.useState<LogLine[]>([]);
-  const [laws, setLaws] = React.useState<LawEntry[]>([]);
+  const stepMs = stepIntervalMs(prepared?.input?.minutesPerTick, speed), timing = weatherTiming(prepared?.input?.minutesPerTick, speed);
+  const [entries, setEntries] = React.useState<LogLine[]>([]), [laws, setLaws] = React.useState<LawEntry[]>([]);
   const trigger = React.useRef<HTMLButtonElement>(null), settingsTrigger = React.useRef<HTMLButtonElement>(null), heading = React.useRef<HTMLHeadingElement>(null);
   const projectRef = React.useRef(project);
   projectRef.current = project;
   React.useEffect(() => {
-    const panel = target?.closest<HTMLElement>(".map-panel");
-    if (!panel) return;
-    panelRef.current = panel;
+    const panelEl = target?.closest<HTMLElement>(".map-panel");
+    if (!panelEl) return;
+    panelRef.current = panelEl;
     const changeRoad = (event: Event): void => {
       if (!(event instanceof CustomEvent)) return;
       const detail: unknown = event.detail;
       if (typeof detail === "object" && detail !== null && "id" in detail && "closed" in detail)
         worker.current?.postMessage({ type: "road", id: detail.id, closed: detail.closed });
     };
-    panel.addEventListener("noopolis-road-change", changeRoad);
-    return () => { panel.removeEventListener("noopolis-road-change", changeRoad); panelRef.current = null; };
-  }, [target]);
+    const onCancelSeek = (): void => { cancelSeek(); };
+    panelEl.addEventListener("noopolis-road-change", changeRoad);
+    panelEl.addEventListener("noopolis-cancel-seek", onCancelSeek);
+    return () => { panelEl.removeEventListener("noopolis-road-change", changeRoad); panelEl.removeEventListener("noopolis-cancel-seek", onCancelSeek); delete panelEl.dataset["timelineExpanded"]; panelRef.current = null; };
+  }, [target, seeking]);
+  React.useEffect(() => {
+    if (!panelRef.current) return;
+    if (timelineOpen) panelRef.current.dataset["timelineExpanded"] = "true";
+    else delete panelRef.current.dataset["timelineExpanded"];
+  }, [timelineOpen]);
   function show(frame: LiveFrame | null | undefined, animate?: boolean): void {
     if (!frame) { handle.current?.setLiveFrame(null, animate); return; }
     const preview = roads.current.preview, rt = frame.renderTick ?? frame.tick;
@@ -151,6 +164,9 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   React.useEffect(() => {
     setOutput(null); setError(""); setEntries([]); setLaws([]); previousFrame.current = null; frameRef.current = null; playback.current = {};
     roads.current = { edits: [], preview: null };
+    timelineHistory.current.reset(prepared?.input?.settings.startMinute ?? 0);
+    setTimelineSnap(timelineHistory.current.snapshot());
+    setSeeking(false);
     const input = prepared?.input;
     if (!prepared) return;
     if (!input) { handle.current?.setLiveFrame(null); return; }
@@ -180,9 +196,17 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         if (data.type === "seek-progress") {
           const at = data.localMinute !== undefined ? ` (${timeText(data.localMinute)})` : "";
           setSeekingLabel(`Jumping to ${seekTargetText.current}${at}…`);
+          if (data.frame) {
+            const coarseFrame = !data.frame.daylight && Number.isFinite(data.localMinute)
+              ? { ...data.frame, localMinute: data.localMinute ?? 0 }
+              : data.frame;
+            setTimelineSnap(timelineHistory.current.record(coarseFrame, data.localMinute, data.events ?? [], input, "coarse"));
+            show(coarseFrame);
+          }
           return;
         }
         pending(false);
+        setSeeking(false);
         clearSeekTimer();
         setSeekingLabel("");
         engines();
@@ -195,12 +219,12 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         const prevTick = frameRef.current?.tick ?? -1, resetLog = tick === 0 || (!!data.sought && tick < prevTick);
         previousFrame.current = data.sought ? null : frameRef.current; frameRef.current = data.frame;
         if (data.sought || tick === 0 || tick < prevTick) skyEpoch.current++;
-        // Law changes are world.act events in the ledger; the history keeps every one, the log its line.
         const passed = data.events.flatMap((e): LawEntry[] => { const law = civicEventOf(design, e); return law ? [{ tick, event: law }] : []; });
         const time = frameTime(data, input);
         const lines = [...eventLines(data, design, input), ...passed.map((law) => lawLogLine(design, law, time))];
         setEntries(old => [...(resetLog ? [] : old), ...lines].slice(-80));
         setLaws(old => (resetLog ? passed : passed.length ? [...old, ...passed] : old));
+        setTimelineSnap(timelineHistory.current.record(data.frame, data.localMinute, data.events, input));
         recordLiveFrame(data, design, input);
         setOutput(data);
         if (pendingSeek.current !== null) {
@@ -310,19 +334,11 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   }
   function downloadRun(): void {
     if (recorder.current) return;
-    const runner = openWorldWorker(), chunks: string[] = [];
-    recorder.current = runner;
     setRecording(true);
-    const finish = (): void => { runner.terminate(); recorder.current = null; setRecording(false); };
-    runner.onmessage = (event) => {
-      const data = replyOf(event);
-      if (data.type === "chunk") { chunks.push(data.chunk); return; }
-      if (data.type === "complete") saveDownload(project.id + "-session.jsonl", new Blob(chunks), "application/x-ndjson");
-      else if ("message" in data) setError(data.message);
-      finish();
-    };
-    runner.onerror = (e) => { setError(e.message || "The recording could not finish."); finish(); };
-    runner.postMessage({ type: "record", input: prepared?.input, roadChanges: roads.current.edits });
+    recorder.current = startSessionRecording(project.id, prepared?.input, roads.current.edits, setError, () => {
+      recorder.current = null;
+      setRecording(false);
+    });
   }
   if (!target || (prepared ? !prepared.input && !prepared.error : !hasSession(project))) return null;
   const input = prepared?.input;
@@ -342,58 +358,17 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     setRunning(true);
   }
   const sidebarHost = target.closest(".shell") ?? document.body;
+  const drawerHost = target.closest<HTMLElement>(".map-panel") ?? target;
+  const toggleRun = (): void => {
+    autoPausedByEdit.current = false;
+    if (!running && output?.done) command("restart");
+    setRunning(!running);
+  };
   return <>
-    {createPortal(<div
-      className="live-dock"
-      aria-label="Live simulation"
-      aria-busy={stepping || compiling}
-      data-live-tick={output?.frame.tick}
-      data-live-loop={output?.frame.loop}
-      data-live-speed={speed}
-      data-live-step-ms={Math.round(stepMs)}
-    >
-      <div className="live-strip">
-        {!failure && <button type="button" className="live-play" aria-label={running ? "Pause live simulation" : "Play live simulation"} onClick={() => {
-          autoPausedByEdit.current = false;
-          if (!running && output?.done) command("restart");
-          setRunning(!running);
-        }}><span aria-hidden="true">{running ? "Ⅱ" : "▶"}</span></button>}
-        <button type="button" ref={trigger} aria-label="Show session activity" aria-expanded={showActivity} onClick={() => setActivity(!showActivity)}>
-          {/* Before the first frame the dial and the sky line keep their places, so the clock never moves. */}
-          {minute !== undefined && !failure ? <SkyDial face={face} state={{ minute, cloud: w?.cloud ?? 0, rain: w?.rain ?? 0, wind: w?.wind ?? 0 }} />
-            : !output && !failure && <span className="sky-dial sky-dial-pending" aria-hidden="true" />}
-          <span className="live-clock"><span className="live-time"><span className={"live-dot" + (running && !failure ? " on" : "")} />
-            {failure ? "Session issue" : minute !== undefined ? timeText(minute) : "Opening"}</span>
-          {(sky || (!output && !failure)) && <span className="live-sky">{sky || " "}</span>}</span></button>
-        {project.civics && <button type="button" className="live-laws" aria-label="Show law history" aria-expanded={panel === "laws"} onClick={() => togglePanel("laws")}>Laws</button>}
-        <button type="button" ref={settingsTrigger} aria-label="Edit live session" aria-expanded={panel === "settings"} onClick={() => togglePanel("settings")}>Session</button>
-      </div>
-      {panel && <section className="live-popover" role="region" aria-label={titles[panel] ?? panel}>
-        <header><h2 tabIndex={-1} ref={heading}>{titles[panel]}</h2><button type="button" aria-label="Close session panel" onClick={close}>×</button></header>
-        {failure && <p role="alert">{failure}</p>}
-        {panel === "laws" && <LawPanel project={project} live={laws} tick={output?.frame.tick} />}
-        {panel === "settings" && input && <LiveSettings project={project} input={input} onSave={save} close={close} />}
-      </section>}
-      {!panel && !showActivity && <LoadProgress />}
-    </div>, target)}
-    {showActivity && createPortal(
-      <SessionActivitySidebar
-        project={project} input={input} output={output} previousFrame={previousFrame.current} selectedId={selectedId} target={target} failure={failure}
-        running={running} speed={speed} recording={recording} weather={w} minute={minute} savedState={activityState}
-        entries={entries} headingRef={heading} seekingLabel={seekingLabel}
-        onToggleRun={() => { if (!running && output?.done) command("restart"); setRunning(!running); }}
-        onSpeedChange={setSpeed}
-        onSeekToMinute={seekToMinute}
-        onRestart={() => command("restart")}
-        onOpenSettings={() => { setActivity(false); setPanel("settings"); }}
-        onDownload={downloadRun}
-        close={close}
-      />,
-      sidebarHost,
-    )}
+    {createPortal(<LiveStripDock project={project} input={input} output={output} failure={failure} stepping={stepping} compiling={compiling} running={running} speed={speed} stepMs={stepMs} minute={minute} sky={sky} weather={w} face={face} panel={panel} showActivity={showActivity} timelineOpen={timelineOpen} laws={laws} triggerRef={trigger} settingsTriggerRef={settingsTrigger} headingRef={heading} onToggleRun={toggleRun} onToggleActivity={() => setActivity(!showActivity)} onExpandTimeline={() => { setPanel(""); setTimelineOpen(true); }} onTogglePanel={togglePanel} onClosePanel={close} onSaveSettings={save} />, target)}
+    {timelineOpen && input && !failure && createPortal(<TimelineDrawer snapshot={timelineSnap} input={input} currentTick={output?.frame.tick ?? 0} running={running} speed={speed} seeking={seeking} seekingLabel={seekingLabel} supportsCoarseSeek={false} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onCancelSeek={cancelSeek} onCollapse={() => setTimelineOpen(false)} />, drawerHost)}
+    {showActivity && createPortal(<SessionActivitySidebar project={project} input={input} output={output} previousFrame={previousFrame.current} selectedId={selectedId} target={target} failure={failure} running={running} speed={speed} recording={recording} weather={w} minute={minute} savedState={activityState} entries={entries} headingRef={heading} seekingLabel={seekingLabel} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onRestart={() => command("restart")} onOpenSettings={() => { setActivity(false); setPanel("settings"); }} onDownload={downloadRun} close={close} />, sidebarHost)}
   </>;
 }
-
-const titles: Readonly<Record<string, string>> = { activity: "Session activity", settings: "Session settings", laws: "Law history" };
 
 type FrameRoadEdits = ReturnType<typeof mergeRoadChanges>;
