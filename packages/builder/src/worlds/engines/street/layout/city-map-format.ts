@@ -77,6 +77,19 @@ export interface CityMapFile {
   // Optional DEM elevation grid covering `bounds` [left, right, near, far]: row-major (z near->far, x left->right)
   // delta-coded decimetres above the city's base datum. Omitted on flat cities.
   terrain?: { cols: number; rows: number; heights: number[] };
+  // Optional far regional horizon heightfield beyond `bounds` (distant mountains, river plain, ancient coastline):
+  // row-major (z near->far, x left->right) delta-coded metres above datum and RLE-encoded biome tags.
+  horizon?: CityHorizonFile;
+}
+
+export interface CityHorizonFile {
+  bounds: readonly number[];
+  cols: number;
+  rows: number;
+  // Delta-coded elevation in metres above city datum (GROUND_Y = 0 m).
+  heights: number[];
+  // RLE pairs [value, count, ...]: 0=plain, 1=sea, 2=river, 3=foothill/vineyard, 4=forest/scrub, 5=rock/ash, 6=cliff.
+  biomes: number[];
 }
 
 /** Delta-codes row-major elevation heights (decimetres above datum) into a compact terrain payload. */
@@ -102,6 +115,53 @@ export function decodeTerrain(terrain: { cols: number; rows: number; heights: re
     out[i] = dm * scale;
   }
   return out;
+}
+
+/** Encodes a far-horizon height grid (metres above city datum) and biome tags into a compact file payload. */
+export function encodeHorizon(
+  bounds: readonly [number, number, number, number],
+  cols: number,
+  rows: number,
+  metres: readonly number[],
+  biomes: readonly number[],
+): CityHorizonFile {
+  const heights: number[] = [];
+  let prev = 0;
+  for (let i = 0; i < cols * rows; i++) {
+    const q = Math.round(metres[i] ?? 0);
+    heights.push(q - prev);
+    prev = q;
+  }
+  const rle: number[] = [];
+  for (let i = 0; i < biomes.length;) {
+    const v = biomes[i] ?? 0;
+    let n = 1;
+    while (i + n < biomes.length && biomes[i + n] === v) n++;
+    rle.push(v, n);
+    i += n;
+  }
+  return { bounds, cols, rows, heights, biomes: rle };
+}
+
+/** Decodes a far-horizon payload into scene-unit heights (offset above GROUND_Y) and flat biome tags. */
+export function decodeHorizon(file: CityHorizonFile): { heights: Float32Array; biomes: Uint8Array } {
+  const count = Math.max(0, file.cols * file.rows);
+  const heights = new Float32Array(count);
+  let m = 0;
+  const scale = 1 / CITY_UNIT;
+  for (let i = 0; i < count; i++) {
+    m += file.heights[i] ?? 0;
+    heights[i] = m * scale;
+  }
+  const biomes = new Uint8Array(count);
+  let at = 0;
+  for (let i = 0; i + 1 < file.biomes.length && at < count; i += 2) {
+    const v = file.biomes[i] ?? 0, n = file.biomes[i + 1] ?? 0;
+    const end = Math.min(count, at + n);
+    biomes.fill(v, at, end);
+    at = end;
+  }
+  return { heights, biomes };
 }
 
 /** Delta-codes points (in units) into quantised integers, appending to `out`. */

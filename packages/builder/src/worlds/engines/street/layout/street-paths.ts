@@ -200,7 +200,7 @@ export function createStreetRouter(city: RouterCity): StreetRoute {
     end = physicalSite(end);
     const mode = modes.get(String(value).toLowerCase());
     let spaces: (StreetParkingBay | null)[] | undefined;
-    if (options && (mode === "drive" || mode === "cart" || mode === "cycle")) {
+    if (options && network?.parking.size && (mode === "drive" || mode === "cart" || mode === "cycle")) {
       const origin = assigned(start, options.fromParking, options.vehicleId);
       const destination = assigned(end, options.toParking, options.vehicleId, origin ? new Set([origin.id]) : undefined);
       spaces = [origin, destination];

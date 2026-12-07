@@ -43,6 +43,8 @@ export interface Backdrop {
   readonly hasTerrain?: boolean;
   // Facade shader style mode (0 = default, 1 = classical Roman brick/stucco masonry with ground tabernae).
   readonly facadeMode?: number;
+  // Optional far regional horizon terrain drawn before the city in its own depth pass.
+  horizon?(): { readonly vertices: Float32Array; readonly reach: number } | null;
 }
 // The open floor of a building in the cutaway: its footprint (x, z), the floor's height, optional sub-regions for
 // multi-hall underground cutaways, and optionally a focused agent point.

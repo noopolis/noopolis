@@ -101,6 +101,12 @@ export interface TileDraw {
   facades: readonly Span[];
 }
 
+// Far regional horizon terrain drawn before the city with its own clip reach (ten-float terrainGroundLayout).
+export interface HorizonDraw {
+  readonly vertices: Vertices;
+  readonly reach: number;
+}
+
 // The backdrop's tiles in view, those dropped since the last frame, and the buildings drawn as ghosts after the
 // scene: their spans of their tiles, faint, and their contours as line segments.
 export interface BackdropDraw {
@@ -111,6 +117,7 @@ export interface BackdropDraw {
   ghosts: { tiles: readonly TileDraw[]; lines: Vertices | null } | null;
   hasTerrain?: boolean;
   facadeMode?: number;
+  horizon?: HorizonDraw | null;
 }
 
 // Stencil mask cutting a hole in the map's ground for an underground cutaway: `cavity` opens the hole

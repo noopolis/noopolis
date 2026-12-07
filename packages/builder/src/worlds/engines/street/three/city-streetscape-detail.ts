@@ -12,6 +12,7 @@ import { beam, block, post, seedAt, spots } from "./city-detail-parts.ts";
 import { wayFrame, wayProfile } from "./city-detail-streets.ts";
 import type { DetailIndex, Line, TileItems } from "./city-detail-index.ts";
 import { drawTokyoViaducts } from "./city-viaduct.ts";
+import { drawClassicalStreetscapeDetail } from "./city-classical-detail.ts";
 
 const POLE_CONCRETE = rgb("#8f8e8b");
 const POLE_STEEL = rgb("#3a3f45");
@@ -269,6 +270,9 @@ export function drawStreetscapeDetail(
   const cityId = index.map.city;
   const cfg = cityStreetscape(cityId);
   if (!cfg) return;
+  if (cfg.wheelRuts || cfg.streetFountains || cfg.shopCounters || cfg.electionNotices) {
+    drawClassicalStreetscapeDetail(sink, index, items);
+  }
   if (cfg.viaductShops?.length) drawTokyoViaducts(sink, facades, index, items.rails);
 
   const quiet = new Set(cfg.quietDistricts ?? []);

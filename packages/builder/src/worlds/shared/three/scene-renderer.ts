@@ -69,6 +69,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   let nextTileId = 1;
   let light: { map: LightMap; texture: DataTexture; rows: number } | null = null;
   const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [], sharp: Object3D[] = [], casters: ShadowCaster[] = [];
+  const horizonMesh = fresh(new Mesh());
   // Empty meshes, one per program, from warm() until use().
   const programs = new Scene(), useBatch = new Scene(), empty = new BufferGeometry();
   const pendingUse: Mesh[] = [];
@@ -289,28 +290,22 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
-      const state = looks.beginScene(look, frame.view, frame.ratio);
-      if (state.snapped) camera.set(state.snapped.view, frame.reach);
-      scene.clear();
-      if (list.length) scene.add(...list);
-      renderer.render(scene, camera);
+      const state = looks.beginScene(look, frame.view, frame.ratio), activeView = state.snapped?.view ?? frame.view;
+      const horizon = frame.backdrop?.horizon;
+      if (horizon && horizon.vertices.length >= terrainGroundFloats * 3) {
+        camera.set(activeView, Math.max(frame.reach, horizon.reach));
+        horizonMesh.geometry = model(horizon.vertices, terrainGroundLayout).range(0, horizon.vertices.length / terrainGroundFloats);
+        horizonMesh.material = materials.groundTerrain(detailedLook);
+        scene.clear(); scene.add(horizonMesh); renderer.render(scene, camera); renderer.clearDepth();
+        camera.set(activeView, frame.reach);
+      } else if (state.snapped) camera.set(state.snapped.view, frame.reach);
+      scene.clear(); if (list.length) scene.add(...list); renderer.render(scene, camera);
       looks.finishScene(state, frame.view, frame.reach, frame.lighting.glow);
-      if (sharp.length) {
-        camera.set(frame.view, frame.reach);
-        scene.clear();
-        scene.add(...sharp);
-        renderer.render(scene, camera);
-      }
-      // Models no frame has drawn for a while give their buffers back; a later frame uploads them again.
-      // A short grace keeps a hover or a cutaway that toggles a model from uploading it every time.
+      if (sharp.length) { camera.set(frame.view, frame.reach); scene.clear(); scene.add(...sharp); renderer.render(scene, camera); }
       for (const [vertices, ranges] of models) {
         const frames = drawn.has(vertices) ? 0 : (idle.get(vertices) ?? 0) + 1;
         if (frames <= keptFrames) idle.set(vertices, frames);
-        else {
-          ranges.release();
-          models.delete(vertices);
-          idle.delete(vertices);
-        }
+        else { ranges.release(); models.delete(vertices); idle.delete(vertices); }
       }
       bodies.end();
     },
