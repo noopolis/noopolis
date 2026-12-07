@@ -76,6 +76,30 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor();
   await page.locator('.city-minimap[data-minimap-ready="true"]').waitFor();
 
+  // Assert minimap sits in the bottom-left corner without overlapping other HUD controls.
+  const minimapCheck = await page.evaluate(() => {
+    const paneRect = document.querySelector(".orbit-pane")!.getBoundingClientRect();
+    const mapRect = document.querySelector(".city-minimap")!.getBoundingClientRect();
+    const overlaps = (a: DOMRect, b: DOMRect): boolean =>
+      !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+    const others = [".stage-tools", ".stage-bottom", ".view-dock", ".live-strip", ".map-credit", ".world-hud"];
+    const collisions: string[] = [];
+    for (const sel of others) {
+      const el = document.querySelector(sel);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && overlaps(mapRect, r)) collisions.push(sel);
+    }
+    return {
+      isLeft: mapRect.left < paneRect.left + paneRect.width * 0.35,
+      isBottom: mapRect.top > paneRect.top + paneRect.height * 0.5,
+      collisions,
+    };
+  });
+  assert.equal(minimapCheck.isLeft, true, "minimap must sit on the left side of the world view");
+  assert.equal(minimapCheck.isBottom, true, "minimap must sit in the bottom half of the world view");
+  assert.deepEqual(minimapCheck.collisions, [], "minimap must not overlap other HUD controls");
+
   // 1. Zoom in on Oude Kerk first, then follow a far-away resident to trigger a full fly-to arc.
   await choosePlace(page, "oude-kerk");
   await page.waitForFunction(() => !document.querySelector<HTMLElement>(".orbit-pane")?.dataset["cameraTransition"]);
