@@ -9,6 +9,7 @@ import type { Anchor, Placed } from "./live-anchor-types.ts";
 import { metropolisScene, neighborhoodScene } from "../../engines/street/layout/street-models.ts";
 import type { StreetScene } from "../../engines/street/layout/street-scene.ts";
 import { streetNavigation } from "./street-site-navigation.ts";
+import { floorVisitorSpaces, visitorReservations } from "./visitor-spaces.ts";
 
 const need = <T>(value: T | null | undefined): T => {
   assert.ok(value !== undefined && value !== null);
@@ -98,4 +99,20 @@ test("visitors find separate clear spots in a furnished home and leave assigned 
   }
   for (const [i, guest] of [...guests.entries()].reverse())
     assert.deepEqual(stage(reverse("home-1", guest.id)).at, need(visitors[i]).at);
+});
+
+test("guest floors get ready in steps before anyone is placed; a full room offers its floor's other rooms in order", () => {
+  const project = gridSociety(3, { layout: "metropolis" });
+  const city: StreetScene = metropolisScene(project), floor = floorInWorld(need(city.places.get("north-press")).building, 0);
+  let built = 0;
+  const rooms = floorVisitorSpaces(floor, function* () { built++; yield; yield; return floor.faces; });
+  const [first, ...others] = floor.passages, room = rooms(need(first));
+  assert.ok(others.length > 0);
+  visit(project, "Press room");
+  const reserve = visitorReservations(project, (key) => key === "Press room" ? room : undefined);
+  assert.ok([...reserve.ready()].length >= 3, "the floor is built over several steps");
+  assert.equal(built, 1);
+  for (const person of project.people) assert.ok(reserve(room, person.id));
+  assert.equal(built, 1, "placing the guests builds nothing more");
+  assert.deepEqual([...need(room.extra)()], others.flatMap((passage) => rooms(passage).points()));
 });

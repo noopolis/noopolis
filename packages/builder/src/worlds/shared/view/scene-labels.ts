@@ -6,6 +6,24 @@ export interface LabelOptions { person?: boolean; anchor?: number; room?: boolea
 
 // Name measurements survive camera movement and zoom.
 const measurements = new WeakMap<HTMLElement, { key: string; w: number; h: number }>();
+const measureKey = (el: HTMLElement, view: Pick<SceneCamera, "w">): string =>
+  [view.w, el.textContent, el.classList.contains("short-delegation"), document.fonts?.status].join("/");
+const measure = (el: HTMLElement, key: string): { key: string; w: number; h: number } => {
+  const item = { key, w: el.offsetWidth, h: el.offsetHeight };
+  measurements.set(el, item);
+  return item;
+};
+
+/** Measures the labels not measured yet in one layout: shows them all, then reads them all. Measuring each as it is
+ *  placed lays the page out again for every label, which a floor of a hundred rooms cannot afford in a frame. */
+export function measureLabels(els: readonly HTMLElement[], view: Pick<SceneCamera, "w">): void {
+  const stale = els.flatMap((el) => {
+    const key = measureKey(el, view);
+    return measurements.get(el)?.key === key ? [] : [[el, key] as const];
+  });
+  for (const [el] of stale) if (el.hidden) el.hidden = false;
+  for (const [el, key] of stale) measure(el, key);
+}
 
 export function placeLabel(
   el: HTMLElement,
@@ -14,12 +32,11 @@ export function placeLabel(
   occupied: Occupied[],
   { person = false, anchor = 0.82, room = false, landing = false }: LabelOptions = {},
 ): void {
-  const key = [view.w, el.textContent, el.classList.contains("short-delegation"), document.fonts?.status].join("/");
+  const key = measureKey(el, view);
   let item = measurements.get(el);
   if (item?.key !== key) {
     if (el.hidden) el.hidden = false;
-    item = { key, w: el.offsetWidth, h: el.offsetHeight };
-    measurements.set(el, item);
+    item = measure(el, key);
   }
   const tryAt = (dx: number, dy: number): boolean => {
     const { w, h } = item;

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "vitest";
 import { gridSociety } from "../../../simulation/catalog/index.ts";
-import { summitNeighborhood } from "../../../simulation/catalog/index.ts";
-import { sceneBranch } from "@noopolis/model";
+import { registryDocument, summitNeighborhood } from "../../../simulation/catalog/index.ts";
+import { sceneBranch, validateSociety } from "@noopolis/model";
+import { cityMapScene } from "../../engines/street/layout/city-map-scene.ts";
 import { cityLayout } from "../layout/city-layout.ts";
 import { streetMesh } from "../../engines/street/layout/city-blocks.ts";
 import { cutawayBuilder } from "./city-cutaway.ts";
@@ -129,4 +131,17 @@ test("a building with a hierarchy view opens onto its team and staff in the city
   assert.equal(layerOf(floor, 2).alpha, 0);
   assert.deepEqual(floor.inside.labels.map((n) => n.name), ["Terminal operations"]);
   assert.deepEqual(floor.inside.seats.map((n) => n.p.id).sort(), airport.members.map((p) => p.id).sort());
+});
+
+test("a hall of studios opens over many short slices, and draws the cut built at once", () => {
+  const scene = cityMapScene(validateSociety(registryDocument("society/amsterdam-ndsm")), false, false);
+  const hall = need(scene.places.get("ndsm-studio"), "ndsm-studio").building;
+  let clock = 0, slices = 1;
+  const sliced = cutawayBuilder(scene.mesh, () => (clock += 4));
+  while (!sliced.ready(hall, [0], 0)) slices++;
+  assert.ok(slices > 10, "the NDSM-loods ground floor takes " + slices + " slices");
+  const ready = need(sliced(hall, 0, 1, 0), "the sliced cut"), once = need(cutawayBuilder(scene.mesh)(hall, 0, 1, 0), "the cut at once");
+  assert.ok(ready.mesh.deriveVertices(0), "its buffers are derived before it is drawn");
+  const digest = (mesh: CityMesh): string => createHash("sha1").update(new Float64Array(mesh.vertices)).digest("hex");
+  assert.equal(digest(ready.mesh), digest(once.mesh));
 });

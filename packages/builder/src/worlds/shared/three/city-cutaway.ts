@@ -4,7 +4,8 @@ import type { AxisView, Point, ScreenPoint } from "../layout/scene-camera.ts";
 import type { WalkFloor } from "../layout/indoor-walk.ts";
 import type { CutawayPlace, Edge, Point3 } from "../layout/interior-types.ts";
 import { floorFacing, floorWalls } from "../layout/floor-architecture.ts";
-import { floorInWorld } from "../layout/city-floors.ts";
+import { floorInWorld, floorInWorldInSteps } from "../layout/city-floors.ts";
+import type { WorkSteps } from "../../contract/steps.ts";
 import type { FullWorldFloor } from "../layout/city-floors.ts";
 import { inFootprint, wallEdges } from "../layout/footprint-geometry.ts";
 import type { Point2 } from "../layout/footprint-geometry.ts";
@@ -241,37 +242,70 @@ export interface CutLayer { mesh: CityMesh; alpha: number; floor?: number }
 // The solids of the buildings a cutaway can open, by id.
 export interface CutawayOwners { owners: { get(id: string): MeshOwner | undefined } }
 
-export function cutawayBuilder(street: CutawayOwners) {
+// The time a frame gives to building floors before the cut shows them, checked every so many faces' buffers.
+const FLOOR_SLICE_MS = 6, FACES_A_SLICE = 1500;
+
+export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.performance.now()) {
   let building: CutawayPlace | undefined, sides: string | undefined;
   const floors = new Map<number, FullWorldFloor>(),
-    models = new Map<number, Section>();
+    models = new Map<number, Section>(), pending = new Map<number, WorkSteps<FullWorldFloor>>();
+  const adopt = (place: CutawayPlace): void => {
+    if (building === place) return;
+    floors.clear();
+    models.clear();
+    pending.clear();
+    building = place;
+  };
   // Lets go of the floors kept for a building that has closed for good.
   const forget = (id: string): void => {
     if (building?.id !== id) return;
     building = sides = undefined;
     floors.clear();
     models.clear();
+    pending.clear();
   };
-  return Object.assign((place: CutawayPlace | null | undefined, index: number, amount: number, yaw: number, plan = false) => {
-    if (!place || amount <= 0) return null;
-    const facing = facingOf(place, yaw, plan), key = facing.key;
-    if (building !== place) {
-      floors.clear();
+  const facingFor = (place: CutawayPlace, yaw: number, plan: boolean): ReturnType<typeof facingOf> => {
+    const facing = facingOf(place, yaw, plan);
+    adopt(place);
+    if (sides !== facing.key) {
       models.clear();
-      building = place;
+      sides = facing.key;
     }
-    if (sides !== key) {
-      models.clear();
-      sides = key;
-    }
-    let floor = floors.get(index);
-    if (!floor) floors.set(index, (floor = floorInWorld(place, index)));
+    return facing;
+  };
+  const modelOf = (place: CutawayPlace, index: number, floor: FullWorldFloor, facing: ReturnType<typeof facingOf>): Section => {
     let model = models.get(index);
     if (!model) {
       const owner = street.owners.get(place.id);
       if (!owner) throw new Error("No street model for " + place.id);
       models.set(index, (model = section(place, floor, owner, facing)));
     }
+    return model;
+  };
+  // Builds the floors a cut is about to read and their buffers, a time slice a call; true once they are all in.
+  const ready = (place: CutawayPlace, indices: readonly number[], yaw: number, plan = false): boolean => {
+    const facing = facingFor(place, yaw, plan), until = now() + FLOOR_SLICE_MS;
+    for (const index of indices) {
+      let floor = floors.get(index);
+      if (!floor) {
+        let steps = pending.get(index);
+        if (!steps) pending.set(index, steps = floorInWorldInSteps(place, index));
+        for (let next = steps.next(); !floor; next = steps.next()) {
+          if (next.done) { floors.set(index, floor = next.value); pending.delete(index); }
+          else if (now() > until) return false;
+        }
+      }
+      const { mesh, front, roof } = modelOf(place, index, floor, facing);
+      for (const part of [mesh, front, roof]) while (!part.deriveVertices(FACES_A_SLICE)) if (now() > until) return false;
+    }
+    return true;
+  };
+  return Object.assign((place: CutawayPlace | null | undefined, index: number, amount: number, yaw: number, plan = false) => {
+    if (!place || amount <= 0) return null;
+    const facing = facingFor(place, yaw, plan);
+    let floor = floors.get(index);
+    if (!floor) floors.set(index, (floor = floorInWorld(place, index)));
+    const model = modelOf(place, index, floor, facing);
     // First remove the ceiling, then let the near facades give way to their outline.
     const roofAlpha = Math.max(0, 1 - amount / 0.5),
       frontAlpha = Math.min(1, 2 * (1 - amount));
@@ -287,7 +321,7 @@ export function cutawayBuilder(street: CutawayOwners) {
       outlineOpacity: 1 - frontAlpha,
       layers,
     };
-  }, { forget });
+  }, { forget, ready });
 }
 
 // Pivoting on a new landmark must leave its current screen position unchanged.

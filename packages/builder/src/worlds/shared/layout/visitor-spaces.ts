@@ -1,5 +1,6 @@
 import type { Society } from "@noopolis/model";
 import { nativeWorld } from "@noopolis/model";
+import { finishSteps, type WorkSteps } from "../../contract/steps.ts";
 import { citySurfaceIndex } from "./city-surfaces.ts";
 import type { SurfaceFace, SurfaceIndex } from "./city-surfaces.ts";
 import { seatExitLanes } from "./indoor-walk.ts";
@@ -15,8 +16,10 @@ export interface VisitorArea<S extends object> {
   // Areas of one scope share their spots: every room of a floor, say.
   scope?: object | undefined;
   points(): S[];
-  // Free places elsewhere in the scope, and standing room off its edge.
-  extra?(): S[];
+  // Free places elsewhere in the scope, in order and lazily: a full room looks no further than its first free spot.
+  extra?(): Iterable<S>;
+  // The heavy part of points() in steps, run before the first frame so booking guests stays short.
+  ready?(): WorkSteps<void>;
   outside?(id: string): S | undefined;
 }
 // A standing place in a furnished room and the walk from the door to it.
@@ -57,10 +60,20 @@ function plannedVisits(project: Society, visit: (place: string, person: string) 
   }
 }
 
+function firstFree<S>(spots: Iterable<S>, claimed: ReadonlySet<S>): S | undefined {
+  for (const spot of spots) if (!claimed.has(spot)) return spot;
+  return undefined;
+}
+
+export type VisitorReservations<S extends object> = ((area: VisitorArea<S>, id: string) => S | undefined) & {
+  // Readies every area a planned guest will be given, a step at a time.
+  ready(): WorkSteps<void>;
+};
+
 // Reserve planned guests by identity so compiling and seeking do not depend
 // on who asked for the room first. The same group of slots serves all aliases.
 export function visitorReservations<S extends object>(project: Society,
-  describe: (place: string, person: string) => VisitorArea<S> | undefined): (area: VisitorArea<S>, id: string) => S | undefined {
+  describe: (place: string, person: string) => VisitorArea<S> | undefined): VisitorReservations<S> {
   let intended: Map<VisitorArea<S>, Set<string>> | undefined;
   const booked = new WeakMap<VisitorArea<S>, Map<string, S>>(), occupied = new WeakMap<object, Set<S>>();
   function book(area: VisitorArea<S>, id: string, overflow: boolean): S | undefined {
@@ -71,28 +84,30 @@ export function visitorReservations<S extends object>(project: Society,
     const claimed = taken;
     if (!people.has(id)) {
       const point = area.points().find(p => !claimed.has(p)) ||
-        (overflow ? area.extra?.().find(p => !claimed.has(p)) || area.outside?.(id) : undefined);
+        (overflow ? firstFree(area.extra?.() ?? [], claimed) || area.outside?.(id) : undefined);
       if (point) { people.set(id, point); taken.add(point); }
     }
     return people.get(id);
   }
-  return (area, id) => {
-    if (!intended) {
-      const found = new Map<VisitorArea<S>, Set<string>>();
-      intended = found;
-      plannedVisits(project, (key, person) => {
-        const space = describe(key, person);
-        if (!space) return;
-        let guests = found.get(space);
-        if (!guests) found.set(space, guests = new Set());
-        guests.add(person);
-      });
-    }
+  function planned(): Map<VisitorArea<S>, Set<string>> {
+    if (intended) return intended;
+    const found = new Map<VisitorArea<S>, Set<string>>();
+    intended = found;
+    plannedVisits(project, (key, person) => {
+      const space = describe(key, person);
+      if (!space) return;
+      let guests = found.get(space);
+      if (!guests) found.set(space, guests = new Set());
+      guests.add(person);
+    });
+    return found;
+  }
+  const reserve = (area: VisitorArea<S>, id: string): S | undefined => {
     const scope = area.scope || area;
     if (!occupied.has(scope)) {
       occupied.set(scope, new Set());
       const visits: [VisitorArea<S>, string][] = [];
-      for (const [space, guests] of intended) if ((space.scope || space) === scope) {
+      for (const [space, guests] of planned()) if ((space.scope || space) === scope) {
         booked.set(space, new Map());
         for (const guest of [...guests].sort()) visits.push([space, guest]);
       }
@@ -103,6 +118,9 @@ export function visitorReservations<S extends object>(project: Society,
     if (!booked.has(area)) booked.set(area, new Map());
     return book(area, id, true);
   };
+  return Object.assign(reserve, { *ready(): WorkSteps<void> {
+    for (const area of planned().keys()) if (area.ready) { yield* area.ready(); yield; }
+  } });
 }
 
 // A full park or floor can use standing room off the public footway. Share
@@ -174,20 +192,23 @@ function pickTableNext(pool: GridNode[], placed: readonly RoomSpot[], [gx, gz, r
   return best < 0 ? undefined : pool.splice(best, 1)[0];
 }
 
-export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => readonly SurfaceFace[]):
+// The floor's geometry comes in steps: a big floor's furniture is too much for one frame.
+export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps<readonly SurfaceFace[]>):
   (passage: WalkPassage) => VisitorArea<RoomSpot> {
   const { base, sy, passages, seats } = floor;
   const rooms = new Map<WalkPassage, VisitorArea<RoomSpot>>();
   let prepared: { surface: SurfaceIndex; exits: [Point3, Point3][] } | undefined;
+  function* surfaceSteps(): WorkSteps<{ surface: SurfaceIndex; exits: [Point3, Point3][] }> {
+    if (prepared) return prepared;
+    const limits = passages.map(p => p.bounds);
+    const bounds = [Math.min(...limits.map(b => b[0])), Math.max(...limits.map(b => b[1])),
+      Math.min(...limits.map(b => b[2])), Math.max(...limits.map(b => b[3]))];
+    const faces = yield* geometry();
+    yield;
+    return prepared ??= { surface: citySurfaceIndex(bounds, faces), exits: seatExitLanes(floor) };
+  }
   function prepare(passage: WalkPassage): RoomSpot[] {
-    if (!prepared) {
-      const limits = passages.map(p => p.bounds);
-      const bounds = [Math.min(...limits.map(b => b[0])), Math.max(...limits.map(b => b[1])),
-        Math.min(...limits.map(b => b[2])), Math.max(...limits.map(b => b[3]))];
-      const surface = citySurfaceIndex(bounds, geometry());
-      prepared = { surface, exits: seatExitLanes(floor) };
-    }
-    const { surface, exits } = prepared;
+    const { surface, exits } = finishSteps(surfaceSteps());
     const [left, right, back, front] = passage.bounds, [doorX, , doorZ] = passage.door;
     const side = Math.sign((front + back) / 2 - doorZ), step = .39 * sy, radius = .23 * sy;
     const entry: Point3 = [doorX, base, doorZ + side * (radius + .12 * sy)];
@@ -291,7 +312,8 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => readonly 
     if (!area) {
       let points: RoomSpot[] | undefined;
       area = { scope: floor, points: () => points ??= prepare(passage),
-        extra: () => passages.filter(other => other !== passage).flatMap(other => room(other).points()) };
+        *extra() { for (const other of passages) if (other !== passage) yield* room(other).points(); },
+        *ready() { yield* surfaceSteps(); } };
       rooms.set(passage, area);
     }
     return area;

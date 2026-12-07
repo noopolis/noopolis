@@ -1,6 +1,6 @@
 import { buildingFloor } from "./building-floor.ts";
-import { floorInPlan, floorInPlanInSteps } from "./city-floors.ts";
-import { finishSteps, type Steps, type WorkSteps } from "../../contract/steps.ts";
+import { floorInPlanInSteps } from "./city-floors.ts";
+import { finishSteps, inOneStep, type Steps, type WorkSteps } from "../../contract/steps.ts";
 import type { WorldFloor } from "./city-floors.ts";
 import { indoorWalk, projectWalkFloor } from "./indoor-walk.ts";
 import type { WalkFloor, WalkPoint } from "./indoor-walk.ts";
@@ -67,7 +67,9 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
       // Floors, seats and guest places are worked out in the building's plan; anchors leave it turned into the world.
       const drawn = yield* floorInPlanInSteps(building, floor, anchorsOnly);
       // A floor asked for at once meanwhile keeps the one it got.
-      scene = interiors.get(key) ?? { ...drawn, guestArea: floorVisitorSpaces(drawn, () => floorInPlan(building, floor).faces) };
+      scene = interiors.get(key) ?? { ...drawn, guestArea: floorVisitorSpaces(drawn, function* () {
+        return (yield* floorInPlanInSteps(building, floor, undefined)).faces;
+      }) };
       interiors.set(key, scene);
     }
     return scene;
@@ -117,7 +119,7 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
     area.outside ??= () => outdoors(building.entrance);
     return area;
   }
-  const reserve: GuestSpots = visitorReservations(project, (key: string, id: string) => {
+  const reserve = visitorReservations(project, (key: string, id: string) => {
     const common = commonAreaGroup(key);
     const group = common ? null : roomGroup(key, groups);
     const { site, room } = resolve(common || group || key, group ? key : undefined);
@@ -201,6 +203,7 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
         yield;
       }
     }
+    yield* reserve.ready();
   };
   return locate;
 }
@@ -220,8 +223,8 @@ export function buildingLocator(b: BuildingLayout, project: Society,
       const walk: BuildingScene = {
         ...projectWalkFloor(walkable(floor), index, deck + .16, 1, ([x, y, z]) => [x, deck + y, z]), seats: floor.seats,
       };
-      scene = { ...walk, guestArea: floorVisitorSpaces(walk, () => buildingFloor(b, index, { embedded: true }).mesh.faces.map(face =>
-        ({ ...face, points: face.points.map(([x = 0, y = 0, z = 0]) => [x, y + deck, z]) }))) };
+      scene = { ...walk, guestArea: floorVisitorSpaces(walk, () => inOneStep(() => buildingFloor(b, index, { embedded: true }).mesh.faces
+        .map(face => ({ ...face, points: face.points.map(([x = 0, y = 0, z = 0]): Point3 => [x, y + deck, z]) })))) };
       floors.set(index, scene);
     }
     return scene;
