@@ -3,14 +3,19 @@ import * as React from "react";
 import { Icon, ToggleSwitch } from "../ui/components.ts";
 import {
   effectiveCameraTransition,
+  lookChoices,
+  onLookChange,
   onPreferencesChange,
   prefersReducedMotion,
   qualityChoice,
   readPreferences,
+  renderLook,
   setQualityChoice,
+  setRenderLook,
   updatePreferences,
   type CameraTransition,
   type QualityChoice,
+  type RenderLook,
   type UserPreferences,
 } from "../worlds/contract/index.ts";
 import { Kicker, openDialog } from "../workbench/shared/index.ts";
@@ -49,15 +54,18 @@ function handleRadioKey<T extends string>(
 function SettingsDialog(): React.JSX.Element {
   const [prefs, setPrefs] = React.useState<UserPreferences>(() => readPreferences());
   const [quality, setQuality] = React.useState<QualityChoice>(() => qualityChoice());
+  const [look, setLook] = React.useState<RenderLook>(() => renderLook());
   const reducedMotion = prefersReducedMotion();
   const activeTransition = effectiveCameraTransition(prefs, reducedMotion);
 
   React.useEffect(() => {
     const offPrefs = onPreferencesChange((next) => setPrefs(next));
+    const offLook = onLookChange((next) => setLook(next));
     const syncQuality = (): void => setQuality(qualityChoice());
     window.addEventListener("noopolis-quality", syncQuality);
     return () => {
       offPrefs();
+      offLook();
       window.removeEventListener("noopolis-quality", syncQuality);
     };
   }, []);
@@ -75,6 +83,12 @@ function SettingsDialog(): React.JSX.Element {
     setQuality(next);
     setQualityChoice(next);
     window.dispatchEvent(new CustomEvent("noopolis-quality"));
+  }
+
+  function selectLook(next: RenderLook): void {
+    if (next === look) return;
+    setLook(next);
+    setRenderLook(next);
   }
 
   function close(node: Element): void {
@@ -134,6 +148,30 @@ function SettingsDialog(): React.JSX.Element {
             checked={prefs.showMinimap}
             onCheckedChange={toggleMinimap}
           />
+        </section>
+
+        <section className="app-settings-card">
+          <Kicker>Render look</Kicker>
+          <div className="sim-segmented app-settings-three" role="radiogroup" aria-label="Render look">
+            {lookChoices.map((option) => {
+              const active = look === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  tabIndex={active ? 0 : -1}
+                  className={"sim-segment" + (active ? " is-active" : "")}
+                  onClick={() => selectLook(option.id)}
+                  onKeyDown={(e) => handleRadioKey(e, lookChoices, look, selectLook)}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="app-settings-note">{lookChoices.find((o) => o.id === look)?.detail}</p>
         </section>
 
         <section className="app-settings-card">

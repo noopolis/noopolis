@@ -28,6 +28,7 @@ import { actorId, actorPose, floorCamera, labelInside, required, roomFocus, trac
 import type { ActorPose, FollowEntry, Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
 import { bindStreetWorldInput } from "./street-world-input.ts";
 import { renderRatio } from "../../../shared/three/quality.ts";
+import { onLookChange } from "../../../contract/look.ts";
 import { mountMapCredit } from "./map-credit.ts";
 
 const still = { x: 0, y: 0 };
@@ -62,6 +63,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const positionLabels = streetWorldLabels(layer, project, ui, city, districtViews, agentPose, () => live.vitals, () => live.hoveredAgent, () => live.sentiments);
   const { toolbar, finderButton, planToggle } = streetToolbar(pane, ui.cityPlan, ui);
   const abort = new AbortController(), { signal } = abort;
+  onLookChange(() => draw(), signal);
   mountMapCredit(space, city.attribution, signal);
   const showRooms = roomLocator(toolbar, ui, go, signal);
   const flight = cameraFlight(signal, pane);
