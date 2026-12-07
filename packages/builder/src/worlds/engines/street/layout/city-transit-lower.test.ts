@@ -146,10 +146,11 @@ test("Paris named residents ride real Metro, RER and bus lines on morning commut
   assert.ok(modesUsed.has("subway") || modesUsed.has("train"), `expected named Paris residents on Metro or RER (got ${[...modesUsed].join(", ")})`);
 }, 120_000);
 
+// Which modes they ride, after the morning ramp, is city-mode-share.test.ts.
 test("Berlin and Amsterdam crowds and residents ride multiple real lines at 08:00 rush hour", () => {
-  for (const [city, society, requiredModes] of [
-    ["berlin", berlinSociety(), ["train", "subway", "tram", "bus"]],
-    ["amsterdam", amsterdamSociety(), ["tram", "subway", "bus"]],
+  for (const [city, society] of [
+    ["berlin", berlinSociety()],
+    ["amsterdam", amsterdamSociety()],
   ] as const) {
     const copy = structuredClone(society);
     copy.liveSession = { ...copy.liveSession, startMinute: 465 };
@@ -161,7 +162,6 @@ test("Berlin and Amsterdam crowds and residents ride multiple real lines at 08:0
     const run = createSession(input);
     const ticksTo800 = Math.round(15 / (input.minutesPerTick ?? 1));
 
-    const modesRidden = new Set<string>();
     const linesRidden = new Set<string>();
     let crowdBoardings = 0;
     let at800Riders = 0;
@@ -176,7 +176,6 @@ test("Berlin and Amsterdam crowds and residents ride multiple real lines at 08:0
         if (!meta) continue;
         const pax = body.passengers ?? [];
         if (!pax.length) continue;
-        modesRidden.add(meta.mode);
         linesRidden.add(meta.ref);
         for (const p of pax) {
           if (p.includes(".")) crowdBoardings++;
@@ -191,16 +190,14 @@ test("Berlin and Amsterdam crowds and residents ride multiple real lines at 08:0
       }
     }
 
-    for (const mode of requiredModes) {
-      assert.ok(modesRidden.has(mode), `${city} should have riders on ${mode} (saw ${[...modesRidden].join(", ")})`);
-    }
     assert.ok(linesRidden.size >= 5, `${city} should have riders across >= 5 lines (saw ${linesRidden.size})`);
     assert.ok(crowdBoardings > 0 && at800CrowdRiders > 0, `${city} crowd must ride real lines at 08:00`);
     assert.ok(at800Riders >= 10 && at800Lines.size >= 4, `${city} at 08:00: ${at800Riders} riders across ${at800Lines.size} lines`);
   }
 }, 120_000);
 
-test("Paris crowd rides Metro, RER and RATP buses across multiple real lines at 08:00 rush hour", () => {
+// Which modes it rides, after the morning ramp, is city-mode-share.test.ts.
+test("Paris crowd rides multiple real lines at 08:00 rush hour", () => {
   const copy = structuredClone(parisSociety());
   copy.liveSession = { ...copy.liveSession, startMinute: 465 };
   const files = compileProject(validateSociety(copy), liveSessionFiles);
@@ -211,7 +208,6 @@ test("Paris crowd rides Metro, RER and RATP buses across multiple real lines at 
   const run = createSession(input);
   const ticksTo800 = Math.round(15 / (input.minutesPerTick ?? 1));
 
-  const modesRidden = new Set<string>();
   const linesRidden = new Set<string>();
   let at800Riders = 0;
   let at800CrowdRiders = 0;
@@ -225,7 +221,6 @@ test("Paris crowd rides Metro, RER and RATP buses across multiple real lines at 
       if (!meta) continue;
       const pax = body.passengers ?? [];
       if (!pax.length) continue;
-      modesRidden.add(meta.mode);
       linesRidden.add(meta.ref);
       if (tick === ticksTo800) {
         at800Riders += pax.length;
@@ -235,9 +230,6 @@ test("Paris crowd rides Metro, RER and RATP buses across multiple real lines at 
     }
   }
 
-  for (const mode of ["train", "subway", "bus"]) {
-    assert.ok(modesRidden.has(mode), `paris should have riders on ${mode} (saw ${[...modesRidden].join(", ")})`);
-  }
   assert.ok(linesRidden.size >= 8, `paris should have riders across >= 8 lines (saw ${[...linesRidden].join(", ")})`);
   assert.ok(at800CrowdRiders > 50, `paris crowd riders at 08:00 clearly above 33 (got ${at800CrowdRiders})`);
   assert.ok(at800Riders >= 50 && at800Lines.size >= 5, `paris at 08:00: ${at800Riders} riders across ${at800Lines.size} lines`);
