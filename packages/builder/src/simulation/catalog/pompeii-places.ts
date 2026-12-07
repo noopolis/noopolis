@@ -38,7 +38,12 @@ export const pompeiiPlaces: readonly PompeiiPlace[] = [
   // Regio VII: Forum, Temples, Markets, Baths, Bakery
   { id: "forum-pompeii", name: "Forum of Pompeii", district: "regio-vii", use: "park", outdoor: true,
     description: "The travertine pedestrian civic plaza framed by two-storey colonnades, closed to carts by stone blocks.",
-    affordances: [offer("social", ["social", "leisure"], ["05:30", "21:30"]), offer("rest", ["energy", "leisure"], ["05:30", "21:30"])] },
+    affordances: [
+      offer("social", ["social", "leisure"], ["05:30", "21:30"]),
+      offer("adjudicate", ["adjudicate", "errands", "shopping"], ["06:45", "16:00"]),
+      offer("care", ["care", "errands"], ["05:30", "20:00"]),
+      offer("rest", ["energy", "leisure"], ["05:30", "21:30"]),
+    ] },
   { id: "temple-of-jupiter", name: "Temple of Jupiter", district: "regio-vii", use: "temple",
     description: "The Capitoline temple presiding over the northern Forum with Vesuvius rising behind its pediment.",
     affordances: [offer("worship", ["worship"], ["06:00", "18:30"], "ideological"), work(["06:00", "18:00"], "ideological")] },
@@ -47,7 +52,11 @@ export const pompeiiPlaces: readonly PompeiiPlace[] = [
     affordances: [offer("worship", ["worship"], ["06:00", "18:30"], "ideological"), work(["06:00", "18:00"], "ideological")] },
   { id: "building-of-eumachia", name: "Building of Eumachia", district: "regio-vii", use: "museum",
     description: "Monumental porticoed hall dedicated by the priestess Eumachia for the fullers' guild and wool trade.",
-    affordances: [offer("social", ["social", "shopping"], ["07:00", "17:30"], "economic"), work(["07:00", "17:00"], "economic")] },
+    affordances: [
+      offer("social", ["social", "shopping"], ["06:30", "17:30"], "economic"),
+      offer("store_goods", ["store_goods", "shopping", "errands"], ["06:30", "17:30"], "economic"),
+      work(["06:30", "17:00"], "economic"),
+    ] },
   { id: "macellum", name: "Macellum", district: "regio-vii", use: "market",
     description: "The central food market with its 12-columned fish tholos, meat stalls and bankers' tables.",
     affordances: [offer("store_goods", ["store_goods", "shopping"], ["06:00", "17:00"], "economic"),
@@ -65,10 +74,10 @@ export const pompeiiPlaces: readonly PompeiiPlace[] = [
   // Regio VIII: Basilica, Curia, Theatres, Gladiators, Isis
   { id: "basilica", name: "Basilica of Pompeii", district: "regio-viii", use: "courthouse",
     description: "Monumental 28-column law court and commercial exchange where magistrates hear suits from the western tribunal.",
-    affordances: [work(["07:30", "15:00"], "governance"), offer("adjudicate", ["adjudicate", "errands", "social"], ["08:00", "14:30"], "governance")] },
+    affordances: [work(["06:45", "15:00"], "governance"), offer("adjudicate", ["adjudicate", "errands", "social"], ["07:00", "14:30"], "governance")] },
   { id: "curia", name: "Curia of Pompeii", district: "regio-viii", use: "city-hall",
     description: "Council hall at the southern end of the Forum where the ordo decurionum and duoviri govern the colony.",
-    affordances: [work(["07:30", "15:00"], "governance"), offer("errands", ["errands", "adjudicate"], ["08:00", "14:30"], "governance")] },
+    affordances: [work(["06:45", "15:00"], "governance"), offer("adjudicate", ["adjudicate", "errands"], ["07:00", "14:30"], "governance")] },
   { id: "large-theatre", name: "Large Theatre", district: "regio-viii", use: "theater",
     description: "Five-thousand-seat semicircular stone theatre hosting Atellan farces, pantomimes and civic assemblies.",
     affordances: [offer("leisure", ["leisure", "social"], ["13:00", "19:30"], "ideological"), work(["10:00", "19:30"], "ideological")] },
@@ -83,20 +92,24 @@ export const pompeiiPlaces: readonly PompeiiPlace[] = [
     affordances: [offer("worship", ["worship"], ["06:00", "18:00"], "ideological"), work(["05:30", "18:30"], "ideological")] },
   { id: "triangular-forum", name: "Triangular Forum", district: "regio-viii", use: "park", outdoor: true,
     description: "Elevated southern terrace overlooking the Bay of Naples and Sarno valley around the archaic Doric temple.",
-    affordances: [offer("social", ["social", "leisure"], ["06:00", "21:00"]), offer("rest", ["energy", "leisure"], ["06:00", "21:00"])] },
+    affordances: [
+      offer("social", ["social", "leisure"], ["06:00", "21:00"]),
+      offer("care", ["care", "errands"], ["05:30", "20:30"]),
+      offer("rest", ["energy", "leisure"], ["06:00", "21:00"]),
+    ] },
 
   // Regio VI: Water Infrastructure
   { id: "castellum-aquae", name: "Castellum Aquae", district: "regio-vi", use: "workshop",
     description: "Aqua Augusta water distributor at Porta Vesuvio splitting Serino spring water into three lead mains feeding 42 street fountains.",
-    affordances: [work(["06:00", "18:00"], "governance"), offer("errands", ["errands"], ["06:00", "18:00"], "governance")] },
+    affordances: [work(["06:00", "18:00"], "governance"), offer("care", ["care", "errands"], ["05:30", "20:00"], "governance")] },
 
   // Regio I: Fullonica & Thermopolium
   { id: "fullonica-stephanus", name: "Fullonica of Stephanus", district: "regio-i", use: "workshop",
     description: "Busy Via dell'Abbondanza cloth fullery with stepped treading basins, cloth press and upper drying terrace.",
-    affordances: [work(["06:00", "17:00"], "economic"), offer("store_goods", ["store_goods", "shopping"], ["07:00", "17:00"], "economic")] },
+    affordances: [work(["06:00", "17:00"], "economic"), offer("store_goods", ["store_goods", "shopping", "errands"], ["06:30", "17:00"], "economic")] },
   { id: "thermopolium-placidus", name: "Thermopolium of Vetutius Placidus", district: "regio-i", use: "market",
     description: "Lively Via dell'Abbondanza hot-food counter with terracotta dolia of spiced stews, lentils and warm wine.",
-    affordances: [offer("eating", ["eating", "hunger", "social"], ["06:30", "21:30"], "economic"), work(["06:00", "21:30"], "economic")] },
+    affordances: [offer("eating", ["eating", "hunger", "social", "shopping"], ["06:00", "21:30"], "economic"), work(["06:00", "21:30"], "economic")] },
 
   // Regio II: Amphitheatre, Palaestra, Vineyard
   { id: "amphitheatre", name: "Amphitheatre of Pompeii", district: "regio-ii", use: "stadium",

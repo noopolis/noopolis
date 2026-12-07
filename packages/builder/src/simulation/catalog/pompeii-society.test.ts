@@ -19,7 +19,7 @@ const moduleFile = path.join(dir, "engine.mjs");
 await writeFile(moduleFile, engineModule());
 const { createSession } = (await import(pathToFileURL(moduleFile).href)) as Engine;
 
-test("Pompeii AD 79 society validates, covers every Pompeian role, moves at 07:30/08:00 and compiles under 1 MB", { timeout: 120000 }, () => {
+test("Pompeii AD 79 society validates, covers every Pompeian role, moves across 07:00-09:00 and compiles under 1 MB", { timeout: 180000 }, () => {
   const society = validateSociety(pompeiiSociety());
   assert.equal(society.worldLayout, "pompeii");
   assert.equal(society.sceneRenderer, "pompeii");
@@ -57,27 +57,33 @@ test("Pompeii AD 79 society validates, covers every Pompeian role, moves at 07:3
   assert.ok(cartRoutes.length >= 20, `compiled cart routes present (got ${cartRoutes.length})`);
   assert.equal(cartRoutes.filter((r) => Object.values(r.clearance ?? {}).some((c) => c.blocked)).length, 0, "no cart routes blocked by missing parking bays");
 
-  // Run the live session through 07:30 and 08:00 to verify active named residents and crowd movement.
+  // Run the live session through 07:00, 07:30, 08:00 and 09:00 to verify authentic morning activity and zero stuck agents.
   const input = sessionInput(files);
   const session = createSession(input);
   assert.deepEqual(session.warnings, []);
   const namedIds = new Set(society.people.map((p) => p.id));
+  const targetMinutes = [420, 450, 480, 540] as const;
   const samples = new Map<number, { crowd: number; named: number }>();
   for (let tick = 0; tick <= 3500; tick++) {
     const step = session.step();
     const minute = Math.floor(step.sample.variables["local_minute"] ?? 0);
-    if ((minute === 450 || minute === 480) && !samples.has(minute)) {
+    if ((targetMinutes as readonly number[]).includes(minute) && !samples.has(minute)) {
       const crowd = step.frame.crowd?.travelling ?? 0;
       const named = step.sample.transit.filter((t) => namedIds.has(t.agent)).length;
       samples.set(minute, { crowd, named });
     }
-    if (samples.size === 2) break;
+    if (samples.size === targetMinutes.length) break;
   }
-  for (const [minute, label] of [[450, "07:30"], [480, "08:00"]] as const) {
+  for (const [minute, label, minCrowd] of [
+    [420, "07:00", 200],
+    [450, "07:30", 250],
+    [480, "08:00", 250],
+    [540, "09:00", 250],
+  ] as const) {
     const sample = samples.get(minute);
     assert.ok(sample, `sampled Pompeii at ${label}`);
     console.log(`Pompeii ${label}: crowd moving=${sample.crowd}, named moving=${sample.named}/${namedIds.size}`);
-    assert.ok(sample.crowd >= 40, `expected active crowd at ${label}, got ${sample.crowd}`);
+    assert.ok(sample.crowd >= minCrowd, `expected active crowd (>= ${minCrowd}) at ${label}, got ${sample.crowd}`);
     assert.ok(sample.named >= 4, `expected active named residents at ${label}, got ${sample.named}`);
   }
 });

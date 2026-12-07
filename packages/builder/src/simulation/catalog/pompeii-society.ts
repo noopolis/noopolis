@@ -239,14 +239,27 @@ export function pompeiiSociety(): Society {
     else s.teams.push(placeGroup(place));
   }
   const days: Day[] = [];
+  const salutatioHomes = new Set([
+    "house-of-the-faun", "house-of-the-vettii", "house-of-the-menander",
+    "domus-iucundi", "domus-cuspii", "domus-holconii",
+  ]);
   for (const home of pompeiiHouseholds) {
     const title = home.id === "house-of-the-faun" ? "House of the Faun"
       : home.id === "house-of-the-vettii" ? "House of the Vettii"
         : home.id === "house-of-the-menander" ? "House of the Menander"
           : home.surname + " household";
-    s.teams.push(group(home.id, title, home.district, "gold", "Household",
+    const hh = group(home.id, title, home.district, "gold", "Household",
       "A Pompeian household of " + home.members.length + " at " + home.address + ".",
-      "Family, freedmen and stewards coordinate morning salutatio, water fetching and evening cena."));
+      "Family, freedmen and stewards coordinate morning salutatio, water fetching and evening cena.");
+    if (salutatioHomes.has(home.id)) {
+      Object.assign(hh, {
+        affordances: [
+          { kind: "home", satisfies: ["home", "rest", "energy"], hours: [0, 1440] },
+          { kind: "salutatio", satisfies: ["salutatio", "social"], hours: [minuteOf("06:00"), minuteOf("08:15")] },
+        ],
+      });
+    }
+    s.teams.push(hh);
     const members = home.members.map((member, mIdx) => resident(home, member, days.length + mIdx));
     s.relations.push(...householdTies(members, home.surname, home.address));
     days.push(...members);
