@@ -143,15 +143,17 @@ export function* furnishTransitInSteps<C extends TransitCity>(
       const anchors = furnishPlacedStop(city.mesh, placement.center, placement.facing, walk, ride, cluster.mode, placement.form, scale, cluster.key, dressing);
       stations.set(cluster.key, { ...anchors, name: cluster.name, mode: cluster.mode, terminal: cluster.terminal, id: cluster.key, stop: cluster.stopId, line: cluster.lineId });
     }
-    // Draw every mapped street-level entrance of baked underground stations at its exact OSM coordinate so
-    // entrances are visible in the closed street view and clicking any entrance opens the underground cutaway.
+    // Draw every mapped street-level entrance of baked underground stations at its OSM coordinate, or the nearest clear
+    // spot when the stairwell would sit on a track, tree or wall there, so entrances are visible in the closed street
+    // view and clicking any entrance opens the underground cutaway.
     for (const station of bakedStations) {
       const accent = station.signAccent ?? "#005aa0";
       for (const ent of station.entrances) {
         const key = `@station/subway/${ent.id}`;
-        drawStreetEntrance(city.mesh, ent, accent, key);
-        const walk: Point3 = [ent.at[0], WALK_Y, ent.at[1]];
-        const at: Point3 = [ent.at[0], WALK_Y + 1.5, ent.at[1]];
+        const mouth = placedReal?.stationEntrances.get(ent.id) ?? ent.at;
+        drawStreetEntrance(city.mesh, { ...ent, at: mouth }, accent, key);
+        const walk: Point3 = [mouth[0], WALK_Y, mouth[1]];
+        const at: Point3 = [mouth[0], WALK_Y + 1.5, mouth[1]];
         const label = ent.ref ? `${station.name} (${ent.ref})` : station.name;
         stations.set(key, { at, walk, ride: walk, name: label, mode: "subway", terminal: true, id: key, stop: ent.id, line: `underground-${station.id}` });
       }

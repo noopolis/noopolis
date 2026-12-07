@@ -9,6 +9,7 @@ import { berlinSociety } from "../../../../simulation/catalog/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { cutawayBuilder } from "../../../shared/three/city-cutaway.ts";
 import { asMesh } from "../../../shared/three/city-mesh.ts";
+import { ENTRANCE_MAX_SHIFT } from "./city-entrance-settle.ts";
 import { cityMap } from "./city-map-data.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
@@ -253,13 +254,14 @@ describe("Underground metro station cutaway and track alignment", () => {
     });
     assert.equal(scope.subtitle, "Underground station (U2, U8, U5) · 4 levels · 28 riders");
 
-    // Closed street scene renders all 9 mapped entrances (H..Q) at their exact OSM spots.
+    // Closed street scene renders all 9 mapped entrances (H..Q) at their OSM spots, or the nearest clear spot (at most
+    // ENTRANCE_MAX_SHIFT away) where the drawn stairwell would sit on a tram bed, a tree or a wall at the mapped node.
     const scene = cityMapScene(validateSociety(berlinSociety()), true, true);
     for (const ent of station.entrances) {
       const key = `@station/subway/${ent.id}`;
       const reg = scene.transit?.stations.get(key);
       assert.ok(reg, `closed street registers entrance ${ent.ref ?? ent.id}`);
-      assert.ok(Math.hypot(reg.walk[0] - ent.at[0], reg.walk[2] - ent.at[1]) < 0.01, `entrance ${ent.ref} sits at exact OSM spot`);
+      assert.ok(Math.hypot(reg.walk[0] - ent.at[0], reg.walk[2] - ent.at[1]) <= ENTRANCE_MAX_SHIFT, `entrance ${ent.ref} sits within reach of its OSM spot`);
       assert.ok((scene.mesh.owners.get(key)?.faces.length ?? 0) > 10, `entrance ${ent.ref} has drawn 3D stairwell structure`);
     }
   });
