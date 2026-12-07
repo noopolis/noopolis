@@ -236,10 +236,21 @@ test("Paris crowd rides multiple real lines at 08:00 rush hour", () => {
   assert.ok(at800Riders >= 50 && at800Lines.size >= 5, `paris at 08:00: ${at800Riders} riders across ${at800Lines.size} lines`);
 }, 120_000);
 
+// A fixture commuter from Kabutocho (Hibiya, Tozai, Ginza and Asakusa lines) to Jinbocho (Shinjuku, Hanzomon and Mita
+// lines): no line serves both ends, so the route planner sends them across a transfer.
+const FIXTURE_COMMUTER = "kenta-ono";
+
 test("named Tokyo residents ride real JR and subway lines via the route planner during morning rush", () => {
   const society = validateSociety(tokyoSociety());
   society.liveSession = { ...society.liveSession, startMinute: 420 };
   delete society.population;
+  const template = society.people.find((person) => person.id === "makoto-hayashi");
+  assert.ok(template, "the Hayashi household of Kabutocho");
+  const [home, work] = ["home-hayashi", "jinbocho-books"];
+  const trip = (id: string, from: string, to: string, departure: string) => ({ id, from, to, departure, minutes: 30, mode: "Walk", channels: [] });
+  society.people.push({ ...template, id: FIXTURE_COMMUTER, name: "Kenta Ono", role: "Archivist", teamIds: [home, work],
+    story: "Kenta Ono lives in Nihonbashi-Kabutocho and works at the Jinbocho bookshops.",
+    trips: [trip("out", home, work, "07:45"), trip("back", work, home, "17:00")] });
   const files = compileProject(society, liveSessionFiles);
   const session = JSON.parse(String(files["live-session.json"])) as {
     transitLines?: Record<string, { ref: string; mode: string }>;
@@ -268,11 +279,11 @@ test("named Tokyo residents ride real JR and subway lines via the route planner 
 
   const modes = new Set([...actorRides.values()].flatMap((r) => r.map((x) => x.mode)));
   const lines = new Set([...actorRides.values()].flatMap((r) => r.map((x) => x.ref)));
-  const transfers = [...actorRides.values()].filter((r) => new Set(r.map((x) => x.lineId)).size >= 2);
+  const commuterLines = new Set((actorRides.get(FIXTURE_COMMUTER) ?? []).map((ride) => ride.ref));
   assert.ok(actorRides.size >= 8, `expected >= 8 named Tokyo residents riding transit (got ${actorRides.size})`);
   assert.ok(modes.has("train") && modes.has("subway"), `expected both train and subway rides (saw ${[...modes].join(", ")})`);
   assert.ok(lines.size >= 5, `expected >= 5 real Tokyo lines ridden by named residents (got ${lines.size})`);
-  assert.ok(transfers.length >= 1, `expected at least one named Tokyo resident transferring between lines`);
+  assert.ok(commuterLines.size >= 2, `expected the Kabutocho to Jinbocho commuter to transfer between lines (rode ${[...commuterLines].join(", ") || "nothing"})`);
 }, 120_000);
 
 test("Tokyo crowd and residents ride real JR and subway lines across 08:00 rush hour", () => {
