@@ -6,6 +6,7 @@ import { WAY_TUNNEL } from "../layout/city-map-format.ts";
 import type { CityMap, MapBarrier, MapBox, MapCover, MapFurniture, MapRail, MapWay } from "../layout/city-map-data.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { JunctionCores } from "./city-junction-cores.ts";
+import { drawnRailPoints } from "./city-rail-drawn.ts";
 import { drawnPoints } from "./city-way-drawn.ts";
 import { wayHalfWidth } from "../layout/city-map-way-width.ts";
 
@@ -144,7 +145,7 @@ export class DetailIndex {
   private *file(): WorkSteps<void> {
     const { map } = this, lines = (from: readonly { points: Point2[] }[], into: Line[]) => paced(from, (item) => into.push(lineOf(item.points)));
     yield* paced(this.ways, (way) => this.wayLines.push(lineOf(drawnPoints(map.ways, way))));
-    yield* lines(this.rails, this.railLines);
+    yield* paced(this.rails, (rail) => this.railLines.push(lineOf(drawnRailPoints(map.rails, rail))));
     yield* lines(this.barriers, this.barrierLines);
     for (const rings of map.water)
       rings.forEach((ring, i) => {
