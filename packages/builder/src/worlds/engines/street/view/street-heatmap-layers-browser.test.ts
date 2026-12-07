@@ -11,18 +11,23 @@ import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const appUrl = new URL("../../../../../dist/offline.html", import.meta.url);
 
-async function nonEmptyOverlayPixels(page: Page): Promise<number> {
+async function overlayStats(page: Page): Promise<{ nonEmpty: number; coveragePct: number }> {
   return page.evaluate(() => {
     const canvas = document.querySelector<HTMLCanvasElement>(".traffic-heatmap-canvas");
-    if (!canvas || canvas.hidden || canvas.width === 0 || canvas.height === 0) return 0;
+    if (!canvas || canvas.hidden || canvas.width === 0 || canvas.height === 0) return { nonEmpty: 0, coveragePct: 0 };
     const ctx = canvas.getContext("2d");
-    if (!ctx) return 0;
+    if (!ctx) return { nonEmpty: 0, coveragePct: 0 };
     const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    let count = 0;
+    let nonEmpty = 0;
+    let tinted = 0;
+    let sampled = 0;
     for (let i = 3; i < data.length; i += 16) {
-      if ((data[i] ?? 0) > 8) count++;
+      sampled++;
+      const a = data[i] ?? 0;
+      if (a > 8) nonEmpty++;
+      if (a >= 32) tinted++;
     }
-    return count;
+    return { nonEmpty, coveragePct: sampled > 0 ? (tinted / sampled) * 100 : 0 };
   });
 }
 
@@ -58,7 +63,7 @@ test("amsterdam: Transit and Activity heatmaps toggle on/off, paint pixels, and 
   // Initially no heatmap overlay is shown.
   assert.equal(await pane.getAttribute("data-show-transit"), "false");
   assert.equal(await pane.getAttribute("data-show-activity"), "false");
-  assert.equal(await nonEmptyOverlayPixels(page), 0);
+  assert.equal((await overlayStats(page)).nonEmpty, 0);
 
   // 1. Toggle Transit ON and verify data attribute, legend, and non-empty overlay pixels.
   await layersTrigger.click();
@@ -71,8 +76,8 @@ test("amsterdam: Transit and Activity heatmaps toggle on/off, paint pixels, and 
   assert.equal(await pane.getAttribute("data-heatmap-layers"), "transit");
   assert.equal(await page.locator('[data-legend-section="transit"]').isVisible(), true);
   assert.equal(await page.locator('[data-legend-section="activity"]').isVisible(), false);
-  const transitPixels = await nonEmptyOverlayPixels(page);
-  assert.ok(transitPixels > 50, `expected non-empty Transit heatmap pixels, got ${transitPixels}`);
+  const transitStats = await overlayStats(page);
+  assert.ok(transitStats.nonEmpty > 50, `expected non-empty Transit heatmap pixels, got ${transitStats.nonEmpty}`);
 
   // 2. Toggle Transit OFF and verify overlay disappears.
   await layersTrigger.click();
@@ -81,9 +86,9 @@ test("amsterdam: Transit and Activity heatmaps toggle on/off, paint pixels, and 
   await page.locator('.orbit-pane[data-show-transit="false"]').waitFor();
   await painted(page);
   assert.equal(await page.locator(".traffic-heatmap-canvas").isVisible(), false);
-  assert.equal(await nonEmptyOverlayPixels(page), 0);
+  assert.equal((await overlayStats(page)).nonEmpty, 0);
 
-  // 3. Toggle Activity ON and verify data attribute, legend, and non-empty overlay pixels.
+  // 3. Toggle Activity ON and verify data attribute, legend, and visible density-field coverage (>= 4% of canvas).
   await layersTrigger.click();
   await activityToggle.click();
   await layersTrigger.click();
@@ -93,8 +98,9 @@ test("amsterdam: Transit and Activity heatmaps toggle on/off, paint pixels, and 
   assert.equal(await pane.getAttribute("data-heatmap-layers"), "activity");
   assert.equal(await page.locator('[data-legend-section="activity"]').isVisible(), true);
   assert.equal(await page.locator('[data-legend-section="transit"]').isVisible(), false);
-  const activityPixels = await nonEmptyOverlayPixels(page);
-  assert.ok(activityPixels > 50, `expected non-empty Activity heatmap pixels, got ${activityPixels}`);
+  const activityStats = await overlayStats(page);
+  assert.ok(activityStats.nonEmpty > 50, `expected non-empty Activity heatmap pixels, got ${activityStats.nonEmpty}`);
+  assert.ok(activityStats.coveragePct >= 4, `expected Activity density field to tint >= 4% of viewport, got ${activityStats.coveragePct.toFixed(2)}%`);
 
   // 4. Trigger a jump while Activity is enabled: the jump must show Activity (not override with Traffic) and keep it on after.
   await page.getByRole("button", { name: "Expand timeline", exact: true }).click();
@@ -106,8 +112,8 @@ test("amsterdam: Transit and Activity heatmaps toggle on/off, paint pixels, and 
   assert.equal(await pane.getAttribute("data-heatmap-layers"), "activity");
   assert.equal(await page.locator('[data-legend-section="activity"]').isVisible(), true);
   assert.equal(await page.locator('[data-legend-section="traffic"]').isVisible(), false);
-  const jumpPixels = await nonEmptyOverlayPixels(page);
-  assert.ok(jumpPixels > 50, `expected non-empty Activity pixels during jump, got ${jumpPixels}`);
+  const jumpStats = await overlayStats(page);
+  assert.ok(jumpStats.coveragePct >= 4, `expected Activity density field during jump >= 4%, got ${jumpStats.coveragePct.toFixed(2)}%`);
 
   // Stop jump and verify Activity remains on until switched off.
   await page.locator(".traffic-jb-stop").click();
@@ -117,7 +123,8 @@ test("amsterdam: Transit and Activity heatmaps toggle on/off, paint pixels, and 
 
   assert.equal(await pane.getAttribute("data-show-activity"), "true");
   assert.equal(await pane.getAttribute("data-heatmap-layers"), "activity");
-  assert.ok(await nonEmptyOverlayPixels(page) > 50, "Activity layer must stay on after jump completes");
+  const afterJumpStats = await overlayStats(page);
+  assert.ok(afterJumpStats.coveragePct >= 4, `Activity layer must stay visible after jump (${afterJumpStats.coveragePct.toFixed(2)}%)`);
 
   // Turn Activity OFF and verify overlay disappears.
   await layersTrigger.click();
@@ -126,5 +133,5 @@ test("amsterdam: Transit and Activity heatmaps toggle on/off, paint pixels, and 
   await page.locator('.orbit-pane[data-show-activity="false"]').waitFor();
   await painted(page);
   assert.equal(await page.locator(".traffic-heatmap-canvas").isVisible(), false);
-  assert.equal(await nonEmptyOverlayPixels(page), 0);
+  assert.equal((await overlayStats(page)).nonEmpty, 0);
 });

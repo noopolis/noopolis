@@ -193,13 +193,14 @@ export function aggregateTransitLoads(
   return { lines, stops, corridors, totalRiders: Math.round(totalRiders), activeVehicles, activeLines, activeStops };
 }
 
-/** Aggregates resident and crowd presence at homes, workplaces, squares, venues, and active street clusters. */
+/** Aggregates resident and crowd presence at homes, workplaces, squares, venues, busy streets, and active hubs. */
 export function aggregateActivityLoads(
   scene: HeatmapSceneIndex,
   input: {
     crowd?: LiveCrowdSample | undefined;
     agents?: readonly LiveAgent[] | undefined;
     walkers: readonly TrafficWalkerSample[];
+    trafficLoad?: TrafficLoadSnapshot | null | undefined;
   },
 ): ActivityLoadSnapshot {
   const n = scene.places.length;
@@ -230,15 +231,46 @@ export function aggregateActivityLoads(
     hasLiveCounts = true;
   }
 
-  const walkCells = new Map<string, { x: number; y: number; z: number; count: number }>();
-  for (const w of input.walkers) {
-    if (!w.at || w.at.length < 3) continue;
-    const x = w.at[0] ?? 0, y = w.at[1] ?? 0, z = w.at[2] ?? 0;
+  const walkCells = new Map<string, { x: number; y: number; z: number; count: number; fieldOnly: boolean }>();
+  const addWalkPoint = (x: number, y: number, z: number, weight: number, fieldOnly = false): void => {
     const key = `${Math.floor(x / WALK_CELL_SIZE)},${Math.floor(z / WALK_CELL_SIZE)}`;
     const cell = walkCells.get(key);
-    if (cell) { cell.x += x; cell.y += y; cell.z += z; cell.count++; }
-    else walkCells.set(key, { x, y, z, count: 1 });
-    hasLiveCounts = true;
+    if (cell) {
+      const next = cell.count + weight;
+      cell.x = (cell.x * cell.count + x * weight) / next;
+      cell.y = (cell.y * cell.count + y * weight) / next;
+      cell.z = (cell.z * cell.count + z * weight) / next;
+      cell.count = next;
+      if (!fieldOnly) cell.fieldOnly = false;
+    } else {
+      walkCells.set(key, { x, y, z, count: weight, fieldOnly });
+    }
+    if (!fieldOnly) hasLiveCounts = true;
+  };
+
+  for (const w of input.walkers) {
+    if (!w.at || w.at.length < 3) continue;
+    addWalkPoint(w.at[0] ?? 0, w.at[1] ?? 0, w.at[2] ?? 0, 1, false);
+  }
+
+  // Feed busy pedestrian corridors and major transit hubs into the visual density field
+  // without double-counting them into the legend's headcount totals.
+  for (const item of input.trafficLoad?.corridors ?? []) {
+    if (item.people <= 0) continue;
+    const weight = Math.max(2, item.people * 0.45);
+    addWalkPoint(item.corridor.midpoint[0], item.corridor.midpoint[1], item.corridor.midpoint[2], weight, true);
+    const poly = item.corridor.polylines[0];
+    if (poly && poly.length >= 2) {
+      const a = poly[0]!, b = poly[poly.length - 1]!;
+      addWalkPoint(a[0], a[1], a[2], weight * 0.6, true);
+      addWalkPoint(b[0], b[1], b[2], weight * 0.6, true);
+    }
+  }
+  if (input.trafficLoad) {
+    for (const stop of scene.transitStops) {
+      if (!stop.hub) continue;
+      addWalkPoint(stop.at[0], stop.at[1], stop.at[2], Math.max(4, stop.lineIds.length * 4), true);
+    }
   }
 
   if (!hasLiveCounts) {
@@ -260,7 +292,7 @@ export function aggregateActivityLoads(
     const count = Math.round(counts[i] ?? 0);
     if (count <= 0) continue;
     const place = scene.places[i]!;
-    const intensity = Math.min(1, Math.sqrt(count / norm));
+    const intensity = Math.min(1, Math.pow(count / norm, 0.45));
     points.push({ id: place.id, label: place.label, at: place.at, category: place.category, count, intensity, radius: place.radius });
     totalPeople += count;
     if (place.category === "home") atHomes += count;
@@ -270,14 +302,18 @@ export function aggregateActivityLoads(
   }
 
   for (const [key, cell] of walkCells) {
-    const intensity = Math.min(1, Math.sqrt(cell.count / norm));
+    const count = Math.round(cell.count);
+    if (count <= 0) continue;
+    const intensity = Math.min(1, Math.pow(cell.count / norm, 0.45));
     points.push({
       id: `walk:${key}`, label: "Street crowd",
-      at: [cell.x / cell.count, cell.y / cell.count, cell.z / cell.count],
-      category: "square", count: cell.count, intensity, radius: 13,
+      at: [cell.x, cell.y, cell.z],
+      category: "square", count, intensity, radius: 18,
     });
-    totalPeople += cell.count;
-    atSquares += cell.count;
+    if (!cell.fieldOnly) {
+      totalPeople += count;
+      atSquares += count;
+    }
   }
 
   return { points, totalPeople, atHomes, atWork, atSquares, atVenues };
