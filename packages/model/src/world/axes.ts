@@ -61,11 +61,10 @@ export function resolvedSkin(s: Society, node: GraphNode | null | undefined = s)
 export const resolvedArtSet = (s: Society, node: GraphNode | null | undefined = s): string =>
   rendererRegistry.get(resolvedSkin(s, node))?.artSet ?? rendererRegistry.resolve(null).artSet;
 
-// The layout a skin's world is laid out on when nothing chooses one: the engine's default layout, except that a
-// building or hierarchy skin with a layout of its own name (summit, mind) is laid out on it.
+// The layout a skin's engine uses when the world has not chosen one. A skin never names the layout.
 export function skinLayout(skin: string | null | undefined): string {
   const rule = rendererRegistry.get(skin) ?? rendererRegistry.resolve(null);
-  return rule.engine !== "street" && layoutEngine(rule.id) === rule.engine ? rule.id : engineLayouts[rule.engine];
+  return engineLayouts[rule.engine];
 }
 
 /** The layout a node's geometry follows: the nearest chosen layout its skin's engine can draw, else the default. */
@@ -101,16 +100,10 @@ function keepBlueprint(at: AxisNode): void {
     delete at.blueprint;
 }
 
-/** Changes only a node's skin (looks). A layout already in effect is pinned first, so a namesake layout such as summit or mind does not follow the new skin. */
+/** Changes only a node's skin (looks). The layout stays whatever the world already chose. */
 export function setSkin(s: Society, node: GraphNode, id: string | null | undefined): void {
   if (id && !knownSkin(id)) throw Error("Choose a skin from the Library.");
   const at = holder(s, node);
-  // Pin the layout actually being drawn. A stored layout from another engine is not in effect, so a
-  // namesake layout such as summit must stay when the skin changes to another skin of that engine.
-  const drawn = resolvedLayout(s, at);
-  const chosen = ownLayout(s, at);
-  const nextEngine = id ? rendererRegistry.get(id)?.engine : undefined;
-  if (!chosen || (nextEngine && layoutEngine(chosen) !== nextEngine && layoutEngine(drawn) === nextEngine)) at.worldLayout = drawn;
   if (id) at.sceneRenderer = id;
   else delete at.sceneRenderer;
   if (at === s) delete rootOf(s)?.sceneRenderer;
