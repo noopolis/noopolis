@@ -8,7 +8,7 @@ import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
-import { berlinGrid } from "../catalog/index.ts";
+import { metropolisGrid } from "../catalog/index.ts";
 import { emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
 import type { SimBody } from "../live/index.ts";
 import { must } from "./world-test-support.ts";
@@ -27,7 +27,7 @@ interface SessionRow { sample: { bodies: Bus[] } }
 test("a city can install a bus fleet, change rail, download its running day and remove the stations", {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 65000,
 }, async t => {
-  const project: Society = berlinGrid(2), session = must(project.liveSession);
+  const project: Society = metropolisGrid(2), session = must(project.liveSession);
   session.publicTransport = {};
   session.ticks = 80;
   const browser = await launchChrome();

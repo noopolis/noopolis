@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import type { WalkWorld } from "../../../shared/layout/street-walk-routes.ts";
 import type { PathEdge, Point3 } from "./street-path-types.ts";
@@ -24,7 +24,7 @@ function distanceToPath(p: readonly number[], { from: a, to: b }: { from: Point3
 }
 
 test("the train forecourt holds a 19-person crowd beside the platform with an open boarding aisle", () => {
-  const city = metropolisScene(amsterdamGrid(20, { layout: "metropolis" })), router = must(city.streetRouter);
+  const city = metropolisScene(gridSociety(20, { layout: "metropolis" })), router = must(city.streetRouter);
   const stop = must(must(router.railLines[0]).stops[0]);
   const spots = Array.from({ length: 19 }, (_, i) => must(router.waitingPlace("train", stop, i)));
   for (const [i, spot] of spots.entries()) {
@@ -41,7 +41,7 @@ test("the train forecourt holds a 19-person crowd beside the platform with an op
 
 test("rail crowds fill distinct walkable places on the station side, then spill onto connected footways", () => {
   for (const build of [metropolisScene, neighborhoodScene]) {
-    const city = build(amsterdamGrid(2, { layout: "metropolis" })), router = must(city.streetRouter);
+    const city = build(gridSociety(2, { layout: "metropolis" })), router = must(city.streetRouter);
     const stop = must(must(router.railLines[0]).stops[0]), scale = must(city.residentScale);
     const spots = Array.from({ length: 48 }, (_, index) => must(router.waitingPlace("train", stop, index)));
     const near = spots.slice(0, 5);
@@ -58,7 +58,7 @@ test("rail crowds fill distinct walkable places on the station side, then spill 
 });
 
 test("opposite visits and renamed services share one platform without moving a waiting passenger", () => {
-  const project = amsterdamGrid(2, { layout: "metropolis" }), router = must(metropolisScene(project).streetRouter);
+  const project = gridSociety(2, { layout: "metropolis" }), router = must(metropolisScene(project).streetRouter);
   const stops = must(router.railLines[0]).stops, stop = must(stops[0]), far = must(stops[1]);
   const service = (board: string, alight: string) => ({ mode: "train", stops: [
     { id: board, path: [[0, ...stop.ride, 0]] }, { id: alight, path: [[0, ...far.ride, 0]] },

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { dressedArchitecture, setSkin } from "@noopolis/model";
-import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { skins } from "../../../contract/index.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import { neighborhoodScene } from "./street-models.ts";
@@ -17,13 +17,13 @@ test("amsterdam skin resolves in the catalog and street scene registry", () => {
   assert.equal(skin.name, "Amsterdam");
   assert.ok(streetSceneModel("amsterdam"), "streetSceneModel resolves amsterdam");
 
-  const project = amsterdamGrid(20);
+  const project = gridSociety(20);
   setSkin(project, project, "amsterdam");
   assert.equal(dressedArchitecture(project, skin.artSet), "amsterdam");
 });
 
 test("amsterdam skin paints gabled canal houses, houseboats, and red bike lanes without altering layout or default city", () => {
-  const project = amsterdamGrid(20);
+  const project = gridSociety(20);
   const plain = neighborhoodScene(project, false, false, letters);
   const amsterdam = neighborhoodScene(project, false, false, { ...letters, architecture: "amsterdam" });
 

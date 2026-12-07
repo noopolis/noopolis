@@ -8,7 +8,7 @@ import { startNoopolis } from "../server/server.ts";
 import type { Society } from "@noopolis/model";
 import { closed, driver, launch, type Box } from "./browser.ts";
 import { FORMAT } from "@noopolis/model";
-import { projectFromTemplate, presets } from "@noopolis/builder/presets";
+import { projectFromTemplate, registryTemplate } from "@noopolis/builder/presets";
 
 const bounds = (page: Page): Promise<Record<string, Box>> =>
   page.locator(".orbit-hit:visible").evaluateAll((nodes: HTMLElement[]) =>
@@ -28,7 +28,7 @@ test(
   async (t) => {
     const folder = await mkdtemp(path.join(tmpdir(), "noopolis-canvas-"));
     t.onTestFinished(() => rm(folder, { recursive: true, force: true }));
-    const s = projectFromTemplate(presets.find((p: { id: string }) => p.id === "preset-amsterdam-assembly")) as Society;
+    const s = projectFromTemplate(registryTemplate("organization/amsterdam-assembly")) as Society;
     s.sceneRenderer = "hierarchy";
     await writeFile(path.join(folder, "noopolis.json"), JSON.stringify({ format: FORMAT, society: s }));
     const { server, url } = await startNoopolis({ folder });
@@ -49,7 +49,7 @@ test(
       await page.setViewportSize({ width, height });
       await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
       const panels = page.locator('[data-frame="amsterdam-assembly"] [data-frame]');
-      assert.equal(await panels.count(), 5);
+      assert.equal(await panels.count(), 8);
       assert.ok(parseInt(await page.locator("[data-zoom]").innerText()) >= 85);
       const rootTitle = page.locator('[data-frame="amsterdam-assembly"] > .group-head .group-title b');
       assert.ok(await rootTitle.evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth + 1));
@@ -75,12 +75,12 @@ test(
     const deWallenCount = s.people.filter((p) => p.teamIds?.includes("de-wallen")).length;
     await page.getByRole("button", { name: "Open De Wallen", exact: true }).click();
     assert.equal(await page.locator(".actor").count(), deWallenCount);
-    await page.getByRole("button", { name: "Back to Amsterdam Civic Assembly", exact: true }).click();
-    assert.equal(await page.locator(".group-summary").count(), 5);
+    await page.getByRole("button", { name: "Back to Stopera Public Hearing", exact: true }).click();
+    assert.equal(await page.locator(".group-summary").count(), 8);
     await page.getByRole("button", { name: "World", exact: true }).click();
     const models = page.locator("[data-orbit-id]"),
       cam = page.locator(".orbit-space");
-    assert.equal(await models.count(), 6);
+    assert.equal(await models.count(), 9);
     assert.equal(await page.locator(".orbit-hit.is-person, .cast-strip").count(), 0);
     const initial = await bounds(page),
       area = await cam.boundingBox(),
@@ -139,7 +139,7 @@ test(
       await page.mouse.wheel(0, 120);
       await settle();
     }
-    assert.equal(await models.count(), 6);
+    assert.equal(await models.count(), 9);
     assert.equal(await page.locator(".orbit-hit.is-person").count(), 0);
     await page.locator('[data-orbit-id="centrum"]').press("Enter");
     assert.equal(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.orbitId), "centrum");

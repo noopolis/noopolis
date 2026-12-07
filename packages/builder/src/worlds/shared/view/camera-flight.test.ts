@@ -2,7 +2,7 @@ import { choosePlace, openPlaceFinder } from "../../../../scripts/place-finder-d
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { framingPose } from "./camera-flight.ts";
-import { amsterdamGrid } from "../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../simulation/catalog/index.ts";
 import { sceneCamera as cityCamera, moveCamera } from "../layout/scene-camera.ts";
 import { emptyWorkspace } from "@noopolis/model";
 import { launchChrome } from "../../../../scripts/chrome-driver.ts";
@@ -44,7 +44,7 @@ test("district and house clicks ease on the same split-view canvas and hand back
     const browser = await launchChrome();
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1500, height: 940 } });
-    const s = amsterdamGrid(12), errors: string[] = [];
+    const s = gridSociety(12), errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     const url = new URL("../../../../dist/offline.html", import.meta.url);
     url.search = new URLSearchParams({ page: "canvas", project: s.id }).toString();
@@ -84,10 +84,10 @@ test("district and house clicks ease on the same split-view canvas and hand back
     await finder.getByRole("combobox").press("Escape");
     assert.equal(await zoom(), held);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await choosePlace(world, "home-bakker");
+    await choosePlace(world, "home-2");
     assert.ok(await zoom() > middle);
-    assert.equal(await world.locator(".city-pane").getAttribute("data-cutaway"), "home-bakker");
-    assert.equal(new URL(page.url()).searchParams.get("place"), "home-bakker");
+    assert.equal(await world.locator(".city-pane").getAttribute("data-cutaway"), "home-2");
+    assert.equal(new URL(page.url()).searchParams.get("place"), "home-2");
     assert.ok(await city.evaluate(c => c === window.originalCityCanvas));
     assert.deepEqual(errors, []);
   });

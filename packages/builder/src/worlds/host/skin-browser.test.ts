@@ -8,7 +8,7 @@ import type { Locator } from "playwright-core";
 import { emptySociety, STORAGE, teamFields, sceneBranch, type Society } from "@noopolis/model";
 import { must } from "../shared/layout/layout-test-support.ts";
 import { options, open, signPoint } from "./skin-browser-test-support.ts";
-import { amsterdamGrid, registryWorld } from "../../simulation/catalog/index.ts";
+import { gridSociety, registryWorld } from "../../simulation/catalog/index.ts";
 import { cityLayout } from "../shared/layout/city-layout.ts";
 import { drawnMetropolisScene as metropolisScene } from "../engines/street/three/street-drawing.ts";
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
@@ -306,7 +306,7 @@ test("a delegation reveals its own commission and lets you inspect an adviser", 
 });
 
 test("roof and park lettering can be found in the world, by keyboard and on the phone street plan", options, async t => {
-  const project = amsterdamGrid(1, { layout: "metropolis" }), id = "zeedijk-press", name = "Zeedijk Press Gazette";
+  const project = gridSociety(1, { layout: "metropolis" }), id = "zeedijk-press", name = "Zeedijk Press Gazette";
   project.outdoorPlaces = [{ id: "de-wallen-park", name: "De Wallen Park", district: "de-wallen", kind: "park" }];
   must(project.teams.find(t => t.id === id)).name = name;
   const city = metropolisScene(project), sign = must(city.buildings.get(id)).roofSign;

@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { compileProject, parseProjectWorld, prefixSidecarFiles, validateSociety } from "@noopolis/model";
 import { liveSessionFiles, prepareSession } from "../../../../simulation/live/index.ts";
-import { amsterdamGrid, amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety, amsterdamSociety } from "../../../../simulation/catalog/index.ts";
 import type { NavWorld } from "./navigation-test-support.ts";
 
 test("crowd-enabled grid worlds keep public walk and ride courses out of private interiors and off the vehicle door node", () => {
-  const society = amsterdamGrid(3, { layout: "metropolis" });
+  const society = gridSociety(3, { layout: "metropolis" });
   if (society.people[0]?.trips?.[0]) society.people[0].trips[0].mode = "Bus";
   society.population = "population/amsterdam-centre";
   const project = validateSociety(society);

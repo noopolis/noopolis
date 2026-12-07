@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Society } from "@noopolis/model";
-import { amsterdamGrid, amsterdamJordaan, registryWorld } from "../../../../simulation/catalog/index.ts";
+import { gridSociety, registryWorld } from "../../../../simulation/catalog/index.ts";
 import { romanEmpireScene } from "./roman-empire-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { createStreetRouter } from "./street-paths.ts";
@@ -25,7 +25,7 @@ const route = (router: ReturnType<typeof createStreetRouter>, from: string, to: 
 test("walkers and drivers stay clear of walls and open canal water in both city skins", () => {
   for (const make of [metropolisScene, neighborhoodScene]) {
     const metro = make === metropolisScene;
-    const city = make(amsterdamGrid(20)),
+    const city = make(gridSociety(20)),
       router = createStreetRouter(city),
       network = city.streetPaths;
     const waterX = need(metro ? city.canalX : city.channelX, "water"),
@@ -86,10 +86,10 @@ test("walkers and drivers stay clear of walls and open canal water in both city 
 });
 
 test("a bus and a train board at marked stops and services close on connected lanes", () => {
-  const city = metropolisScene(amsterdamGrid(12)),
+  const city = metropolisScene(gridSociety(12)),
     router = createStreetRouter(city);
-  const a = need(city.places.get("home-de-vries")).building.id,
-    b = need(city.places.get("zeedijk-press")).building.id;
+  const a = need(city.places.get("home-1")).building.id,
+    b = need(city.places.get("north-press")).building.id;
   for (const [choice, mode, surface] of [
     ["Bus", "bus", "lane"],
     ["Train", "rail", "track"],
@@ -117,12 +117,12 @@ test("a bus and a train board at marked stops and services close on connected la
 });
 
 test("the park gate and bench share a walkable path", () => {
-  const project = amsterdamJordaan({ layout: "metropolis" });
+  const project = gridSociety(8, { layout: "metropolis" });
   for (const make of [metropolisScene, neighborhoodScene]) {
     const city = make(project),
       router = createStreetRouter(city);
     const park = need([...city.buildings.values()].find((b) => b.kind === "park"));
-    const office = need(city.buildings.get("herengracht-bank"));
+    const office = need(city.buildings.get("north-press"));
     const p = route(router, office.id, park.id, "Walk");
     assert.ok(samePoint(p.at(1).at, park.stay));
     assert.equal(p.legs.at(-1)?.surface, "park-path");
@@ -133,23 +133,23 @@ test("the park gate and bench share a walkable path", () => {
 });
 
 test("a district visit begins and ends on the same public sidewalk in both city skins", () => {
-  const project = amsterdamGrid(3, { layout: "metropolis" });
+  const project = gridSociety(3, { layout: "metropolis" });
   for (const make of [metropolisScene, neighborhoodScene]) {
     const city = make(project), router = createStreetRouter(city);
     const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
-    const here = locate("de-wallen", need(project.people[0]).id);
+    const here = locate("north", need(project.people[0]).id);
     const siteId = need(here.siteId);
-    const way = route(router, "zeedijk-press", siteId, "Walk");
+    const way = route(router, "north-press", siteId, "Walk");
     assert.ok(samePoint(way.at(1).at, here.at));
     assert.ok(need(city.streetPaths.stops.bus).some(stop => samePoint(stop.walk, here.at)));
   }
 });
 
 test("neighborhood park paths circle the ornamental pond", () => {
-  const project: Society = amsterdamGrid(1);
+  const project: Society = gridSociety(1);
   project.outdoorPlaces = [];
-  const district = need(project.teams.find(t => t.id === "de-wallen"));
-  const home = need(project.teams.find(t => t.id === "home-de-vries"));
+  const district = need(project.teams.find(t => t.id === "north"));
+  const home = need(project.teams.find(t => t.id === "home-1"));
   for (let i = 0; i < 3; i++) project.teams.push(
     { ...district, id: "district-" + i, name: "District " + i },
     { ...home, id: "house-" + i, parentId: "district-" + i });

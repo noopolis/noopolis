@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Society } from "@noopolis/model";
-import { amsterdamGrid } from "../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../simulation/catalog/index.ts";
 import { floorInWorld } from "./city-floors.ts";
 import { citySurfaceIndex } from "./city-surfaces.ts";
 import { streetLocator } from "./live-anchors.ts";
@@ -29,12 +29,12 @@ const visit = (project: Society, place: string, people = project.people): void =
 
 test("park visitors occupy different reachable bays, clear of the benches and through paths", () => {
   for (const render of [metropolisScene, neighborhoodScene]) {
-    const project = amsterdamGrid(8, { layout: "metropolis" });
+    const project = gridSociety(8, { layout: "metropolis" });
     const sample = project.people.slice(0, 8);
-    visit(project, "Dam Square", sample);
-    const city: StreetScene = render(project), park = need(city.places.get("dam-square")).building;
+    visit(project, "North Park", sample);
+    const city: StreetScene = render(project), park = need(city.places.get("north-park")).building;
     const locate = locator(city, project), reverse = locator(city, project);
-    const visitors = sample.map(p => stage(locate("dam-square", p.id)));
+    const visitors = sample.map(p => stage(locate("north-park", p.id)));
     for (const [i, visitor] of visitors.entries()) {
       const path = need(visitor.parkPath);
       assert.deepEqual(need(path[0]).from, park.stay);
@@ -44,16 +44,16 @@ test("park visitors occupy different reachable bays, clear of the benches and th
       for (const other of visitors.slice(0, i)) assert.ok(gap(visitor.at, other.at) > .8 * (city.residentScale ?? 1));
     }
     for (const [i, p] of [...sample.entries()].reverse())
-      assert.deepEqual(stage(reverse("dam-square", p.id)).at, need(visitors[i]).at);
+      assert.deepEqual(stage(reverse("north-park", p.id)).at, need(visitors[i]).at);
   }
 });
 
 test("when the park fills, visitors stand on reachable public ground away from transit stops", () => {
-  const project = amsterdamGrid(12, { layout: "metropolis" });
-  visit(project, "Dam Square");
-  const city: StreetScene = metropolisScene(project), park = need(city.places.get("dam-square")).building;
+  const project = gridSociety(12, { layout: "metropolis" });
+  visit(project, "North Park");
+  const city: StreetScene = metropolisScene(project), park = need(city.places.get("north-park")).building;
   const surface = citySurfaceIndex(city.bounds, city.mesh.faces), stops = Object.values(city.streetPaths.stops).flat();
-  const locate = locator(city, project), visitors = project.people.map(p => stage(locate("dam-square", p.id)));
+  const locate = locator(city, project), visitors = project.people.map(p => stage(locate("north-park", p.id)));
   assert.equal(visitors.filter(v => v.outside).length, visitors.length - need(park.rest).length);
   assert.ok(visitors.some(v => v.outside));
   for (const [i, visitor] of visitors.entries()) {
@@ -70,15 +70,15 @@ test("when the park fills, visitors stand on reachable public ground away from t
 });
 
 test("visitors find separate clear spots in a furnished home and leave assigned resident positions available", () => {
-  const project = amsterdamGrid(3, { layout: "metropolis" }), residents = project.people.filter(p => p.teamIds.includes("home-de-vries"));
+  const project = gridSociety(3, { layout: "metropolis" }), residents = project.people.filter(p => p.teamIds.includes("home-1"));
   const guests = project.people.filter(p => !residents.includes(p));
-  visit(project, "de Vries household", guests);
-  const city: StreetScene = metropolisScene(project), building = need(city.places.get("home-de-vries")).building;
+  visit(project, "Household 1", guests);
+  const city: StreetScene = metropolisScene(project), building = need(city.places.get("home-1")).building;
   const floor = floorInWorld(building, 0), geometry = citySurfaceIndex(city.bounds, floor.faces);
   const locate = locator(city, project), reverse = locator(city, project);
-  const visitors = guests.map(p => stage(locate("home-de-vries", p.id)));
+  const visitors = guests.map(p => stage(locate("home-1", p.id)));
   const seats = residents.map(p => {
-    const position = stage(locate("home-de-vries", p.id)), seat = need(floor.seats.find(s => s.p.id === p.id));
+    const position = stage(locate("home-1", p.id)), seat = need(floor.seats.find(s => s.p.id === p.id));
     assert.ok(position.seated);
     assert.deepEqual(position.at, [seat.at[0], floor.base, seat.at[2]]);
     return position.at;
@@ -97,5 +97,5 @@ test("visitors find separate clear spots in a furnished home and leave assigned 
     }
   }
   for (const [i, guest] of [...guests.entries()].reverse())
-    assert.deepEqual(stage(reverse("home-de-vries", guest.id)).at, need(visitors[i]).at);
+    assert.deepEqual(stage(reverse("home-1", guest.id)).at, need(visitors[i]).at);
 });

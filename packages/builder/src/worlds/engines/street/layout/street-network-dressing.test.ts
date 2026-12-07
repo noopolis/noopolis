@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import type { MeshFace } from "../../../shared/layout/city-solids.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import { metropolisScene } from "./street-models.ts";
@@ -9,7 +9,7 @@ const letters: StreetDressing = { roofName() {}, parkName() {}, boardName() {} }
 const track = (faces: readonly MeshFace[]) => faces.filter((face) => face.owner === "@track/tram");
 
 test("a skin that dresses rail as water draws a canal along the same track, and the trams keep their path", () => {
-  const project = amsterdamGrid(1, { layout: "metropolis" });
+  const project = gridSociety(1, { layout: "metropolis" });
   project.liveSession = { ...project.liveSession, publicTransport: { rail: { mode: "tram" } } };
   const rails = metropolisScene(project, true, false, letters);
   const canal = metropolisScene(project, true, false, { ...letters, networks: { rail: { drawAs: "water" } } });
@@ -28,7 +28,7 @@ test("a skin that dresses rail as water draws a canal along the same track, and 
 });
 
 test("a skin lays a track as cart ruts in stone on the same faces, and lists what it dressed", () => {
-  const project = amsterdamGrid(1, { layout: "metropolis" });
+  const project = gridSociety(1, { layout: "metropolis" });
   project.liveSession = { ...project.liveSession, publicTransport: { rail: { mode: "tram" }, buses: {} } };
   const rails = metropolisScene(project, true, false, letters);
   const inventory = new Set<string>();
@@ -50,7 +50,7 @@ test("a skin lays a track as cart ruts in stone on the same faces, and lists wha
 });
 
 test("Roman artwork keeps every Metropolis entrance and route in its layout position", () => {
-  const project = amsterdamGrid(3, { layout: "metropolis" });
+  const project = gridSociety(3, { layout: "metropolis" });
   const modern = metropolisScene(project, false);
   const roman = metropolisScene(project, false, false, { ...letters, architecture: "roman" });
   const doors = (scene: typeof modern) => [...scene.buildings.values()].map(({ id, entrance }) => [id, entrance]);

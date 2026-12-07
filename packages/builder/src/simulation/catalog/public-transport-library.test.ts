@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { berlinGrid } from "./city-slices.ts";
+import { metropolisGrid } from "./grid-sample.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
@@ -8,7 +8,7 @@ import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 test("the offline library and canvas palette install and remove public transport on the saved city", {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 30000,
 }, async t => {
-  const project = berlinGrid(1);
+  const project = metropolisGrid(1);
   project.liveSession = { ...project.liveSession, publicTransport: {} };
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());

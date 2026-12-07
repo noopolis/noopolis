@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamAssembly, berlinGrid, registryWorld } from "../catalog/index.ts";
+import { amsterdamAssembly, metropolisGrid, registryWorld } from "../catalog/index.ts";
 import { cityLayout } from "../../worlds/contract/index.ts";
 import { designFiles, projectFiles } from "../export/index.ts";
 import { sessionInput } from "../live/index.ts";
@@ -55,7 +55,7 @@ test("new inhabitants of Rome and Ostia join local houses and workplaces in the 
 });
 
 test("a real-city grid can grow its houses and residents and still open in the bundled browser engine", () => {
-  const original: Society = berlinGrid(20), beforeHomes = original.teams.filter((t) => t.groupType === "Household").length;
+  const original: Society = metropolisGrid(20), beforeHomes = original.teams.filter((t) => t.groupType === "Household").length;
   const expanded = resizeWorldPopulation(original, { houses: beforeHomes + 2, agents: original.people.length + 4 });
   assert.deepEqual(expanded.people.slice(0, original.people.length), original.people);
   assert.deepEqual(expanded.teams.slice(0, original.teams.length), original.teams);

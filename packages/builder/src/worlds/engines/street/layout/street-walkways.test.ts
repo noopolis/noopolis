@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamGrid, amsterdamJordaan, registryWorld } from "../../../../simulation/catalog/index.ts";
+import { gridSociety, registryWorld } from "../../../../simulation/catalog/index.ts";
 import { pedestrianGraph, platformWalk } from "./indoor-navigation.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { installStreetNavigation } from "./street-navigation.ts";
@@ -58,15 +58,15 @@ function streetGraph(world: NavWorld) {
 }
 
 test("the school escort has a real sidewalk detour and no alternate entrance to its house", () => {
-  const project = amsterdamJordaan({ layout: "metropolis" });
-  const walker = must(project.people.find((p) => p.teamIds.includes("home-van-dijk") && p.teamIds.includes("prinsengracht-school")));
+  const project = gridSociety(4, { layout: "metropolis" });
+  const walker = must(project.people.find((p) => p.teamIds.includes("home-1") && p.householdRole === "adult"));
   walker.trips = [
-    { id: "school-walk", from: "home-van-dijk", to: "prinsengracht-school", departure: "08:00", minutes: 10, mode: "Walk", channels: [] },
-    { id: "lunch-park", from: "prinsengracht-school", to: "karthuizer-hofje", departure: "12:15", minutes: 10, mode: "Walk", channels: [] },
-    { id: "home-walk", from: "karthuizer-hofje", to: "home-van-dijk", departure: "15:00", minutes: 10, mode: "Walk", channels: [] },
+    { id: "school-walk", from: "home-1", to: "north-school", departure: "08:00", minutes: 10, mode: "Walk", channels: [] },
+    { id: "lunch-park", from: "north-school", to: "north-park", departure: "12:15", minutes: 10, mode: "Walk", channels: [] },
+    { id: "home-walk", from: "north-park", to: "home-1", departure: "15:00", minutes: 10, mode: "Walk", channels: [] },
   ];
   const { world } = exportWorld(project), graph = streetGraph(world);
-  const route = must(Object.values(world.routes).find(r => r.from === "home-van-dijk" && r.to === "prinsengracht-school"));
+  const route = must(Object.values(world.routes).find(r => r.from === "home-1" && r.to === "north-school"));
   const { via } = must(route.walk), start = must(via[0])[1], end = must(via.at(-1))[1];
   assert.equal(must(via[0])[0], 0);
   assert.equal(must(via.at(-1))[0], 1);
@@ -82,7 +82,7 @@ test("the school escort has a real sidewalk detour and no alternate entrance to 
   const busNode = must(must(must(bus.stops[0]).via[0])[1]);
   assert.ok(!graph.reachable(start, null).has(busNode), "a walker cannot jump from a crossing to the traffic network");
   assert.ok(!graph.reachable(busNode, null).has(start));
-  const lunch = must(Object.values(world.routes).find(r => r.to === "karthuizer-hofje")), lunchWalk = must(lunch.walk);
+  const lunch = must(Object.values(world.routes).find(r => r.to === "north-park")), lunchWalk = must(lunch.walk);
   const bench = must(lunchWalk.via.at(-1)), benchPath = must(graph.sections(lunchWalk.via).at(-1));
   assert.equal(bench[0], 1);
   assert.ok(benchPath.startsWith("walk/park-path/"));
@@ -90,7 +90,7 @@ test("the school escort has a real sidewalk detour and no alternate entrance to 
 });
 
 test("sidewalk edits cover signed bus and rail transfers and the actual path to private bays", () => {
-  const project = amsterdamGrid(3, { layout: "metropolis" });
+  const project = gridSociety(3, { layout: "metropolis" });
   if (project.people[0]?.trips?.[0]) project.people[0].trips[0].mode = "Car";
   if (project.people[1]?.trips?.[0]) project.people[1].trips[0].mode = "Bus";
   if (project.people[2]?.trips?.[0]) project.people[2].trips[0].mode = "Train";
@@ -127,7 +127,7 @@ test("sidewalk edits cover signed bus and rail transfers and the actual path to 
 });
 
 test("all city skins expose stable foot sections, including scaled provincial tracks, park paths and crossings", () => {
-  const town = amsterdamGrid(12, { layout: "metropolis" }), roman = registryWorld("society/roman-empire");
+  const town = gridSociety(12, { layout: "metropolis" }), roman = registryWorld("society/roman-empire");
   for (const project of [town, { ...town, sceneRenderer: "city" }, roman]) {
     const map = must(streetContext(project)()).city.streetPaths, { world } = exportWorld(project);
     const names = new Set(), ids = new Set();
@@ -154,7 +154,7 @@ test("all city skins expose stable foot sections, including scaled provincial tr
 });
 
 test("an old road-only export acquires pedestrian bindings while a custom navigation graph remains authoritative", () => {
-  const project = amsterdamGrid(3, { layout: "metropolis" }), { world, session } = exportWorld(project), getStreets = streetsOf(project);
+  const project = gridSociety(3, { layout: "metropolis" }), { world, session } = exportWorld(project), getStreets = streetsOf(project);
   const original = structuredClone(world);
   const firstFoot = Math.min(...world.navigation.links.filter(link => link[2]?.startsWith("walk/")).flatMap(([a, b]) => [a, b]));
   world.navigation.links = world.navigation.links.filter(([from, to]) => from < firstFoot && to < firstFoot);
@@ -205,7 +205,7 @@ test("a platform waiting bay joins the approach before the train door in both di
 });
 
 test("a two-way train route boards from a waiting bay and alights at the train door in either direction", () => {
-  const project = amsterdamGrid(3, { layout: "metropolis" });
+  const project = gridSociety(3, { layout: "metropolis" });
   if (project.people[0]?.trips?.[0]) project.people[0].trips[0].mode = "Train";
   const { world, session } = exportWorld(project), streets = streetsOf(project);
   const entry = must(Object.entries(world.routes).find(([, r]) => r.mode === "train" && r.ride?.line));
@@ -243,7 +243,7 @@ test("a two-way train route boards from a waiting bay and alights at the train d
 });
 
 test("unvisited park standing spots stay out of the compiled world and grid walks mirror in both directions", () => {
-  const project = amsterdamGrid(20, { layout: "metropolis", venues: true });
+  const project = gridSociety(20, { layout: "metropolis", venues: true });
   const { city, router } = must(streetContext(project)());
   const parks = [...city.buildings.values()].filter((b) => b.kind === "park");
   assert.ok(parks.length >= 3);

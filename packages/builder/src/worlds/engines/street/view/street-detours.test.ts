@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { RoadChange } from "@noopolis/model";
+import { parseWorldSource, type RoadChange } from "@noopolis/model";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import type { FrameAgent, FrameVehicle, LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
-import { parse } from "yaml";
-import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { verifyClearance } from "../../../../../scripts/verify-clearance.mjs";
 
 // A session as these tests drive it: its sample is the clearance check's own shape.
@@ -38,17 +37,19 @@ function observe(input: SessionInput, change: RoadChange | null, ticks: number):
   return frames;
 }
 
-test("an active Amsterdam driver reaches the same bay by a different avenue after a live closure", () => {
-  const project = amsterdamGrid(20, { layout: "metropolis" });
+test("an active grid driver reaches the same bay by a different avenue after a live closure", () => {
+  const project = gridSociety(20, { layout: "metropolis" });
   delete project.liveSession?.publicTransport; // Original exported bay assignments.
-  for (const person of project.people.filter(p => p.householdRole !== "child").slice(0, 8)) {
-    person.trips = [{ id: "cross-town", from: person.teamIds[0]!, to: "plantage-library", departure: "08:00", minutes: 15, mode: "Car", channels: [] }];
+  for (const id of ["nora-lin", "samir-patel", "clara-silva", "david-okafor"]) {
+    const p = found(project.people.find(person => person.id === id));
+    p.teamIds = [p.teamIds[0]!, "south-library"];
+    p.trips = [{ id: "cross-town", from: p.teamIds[0]!, to: "south-library", departure: "08:00", minutes: 15, mode: "Car", channels: [] }];
   }
-  const driverPerson = found(project.people.find(p => p.id === "greet-jansen"));
+  const driverPerson = found(project.people.find(p => p.id === "clara-silva"));
   const home = found(driverPerson.teamIds[0]);
   project.liveSession = { ...project.liveSession, startMinute: 479.75 };
   const input = sessionInput(projectFiles(project));
-  const world = parse(input.world) as {
+  const world = parseWorldSource(input.world, input.worldFiles) as unknown as {
     navigation: { links: [number, number, string | undefined][] };
     routes: Record<string, { clearance?: Record<string, { via?: [number, number][] }> }>;
   };
@@ -66,7 +67,7 @@ test("an active Amsterdam driver reaches the same bay by a different avenue afte
   for (const section of roadSections) {
     const trial = observe(input, { tick: departure, section, closed: true }, open.length);
     const cars = track(trial);
-    if (cars.some(car => car.navigation === "detour") && cars.at(-1)?.place === "plantage-library") {
+    if (cars.some(car => car.navigation === "detour") && cars.at(-1)?.place === "south-library") {
       interrupted = trial;
       detour = cars;
       break;
@@ -81,9 +82,9 @@ test("an active Amsterdam driver reaches the same bay by a different avenue afte
   assert.ok(detour.some(car => car.navigation === "detour"));
   assert.ok(detour.some((car, tick) =>
     Math.hypot(at(pose(at(direct, tick)), 0) - at(pose(car), 0), at(pose(at(direct, tick)), 2) - at(pose(car), 2)) > 6));
-  const arrival = (frames: LiveFrame[]): number => frames.findIndex(frame => driver(frame).place === "plantage-library");
+  const arrival = (frames: LiveFrame[]): number => frames.findIndex(frame => driver(frame).place === "south-library");
   assert.ok(arrival(open) > departure && arrival(interrupted) > departure);
-  const parked = detour.findIndex(car => car.place === "plantage-library");
+  const parked = detour.findIndex(car => car.place === "south-library");
   assert.equal(driver(at(interrupted, parked)).footStage, "egress");
   assert.deepEqual(at(direct, -1).at, at(detour, -1).at);
   assert.equal(at(direct, -1).parking, at(detour, -1).parking);
@@ -91,10 +92,10 @@ test("an active Amsterdam driver reaches the same bay by a different avenue afte
 });
 
 test("the scheduled buses detour and keep visiting their original signed stops", () => {
-  const project = amsterdamGrid(12, { layout: "metropolis" });
+  const project = gridSociety(12, { layout: "metropolis" });
   for (const person of project.people) if (person.trips?.[0]) {
     person.trips[0].mode = "Bus";
-    person.trips[0].departure = "08:01";
+    person.trips[0].departure = "08:00";
   }
   project.liveSession = { ...project.liveSession, startMinute: 479.75 };
   const input = sessionInput(projectFiles(project));

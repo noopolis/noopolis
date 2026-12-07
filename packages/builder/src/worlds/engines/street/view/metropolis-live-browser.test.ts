@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { test } from "vitest";
-import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace, type Person, type Society } from "@noopolis/model";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
@@ -15,7 +15,7 @@ const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("a metropolis resident is visible in the apartment, on the commute and at work", {
   skip: !driver, timeout: 35000,
 }, async t => {
-  const project: Society = amsterdamGrid(1, { layout: "metropolis" });
+  const project: Society = gridSociety(1, { layout: "metropolis" });
   // Keep one resident commuting while another stays home, and keep weather clear so pixels reveal any duplicate avatar.
   const [worker, , student] = [must(project.people[0]), must(project.people[1]), must(project.people[2])];
   project.people = [worker, student];

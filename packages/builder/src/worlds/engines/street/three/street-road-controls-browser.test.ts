@@ -34,12 +34,12 @@ import "../../../../../styles/main.css";
 import { renderWorldPane } from "../../../../workbench/world-pane/index.ts";
 import {mountScene} from "../../../manifest.ts";
 import { initialView } from "../../../../workbench/shared/index.ts";
-import {amsterdamGrid} from "../../../../simulation/catalog/city-slices.ts";
+import {gridSociety} from "../../../../simulation/catalog/city-slices.ts";
 import {drawnMetropolisScene as metropolisScene} from "./street-drawing.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import {streetFaceDepth} from "./street-vehicle-picking.ts";
 
-const p = amsterdamGrid(2, { layout: "metropolis" }), city = metropolisScene(p), ui = initialView(p);
+const p = gridSociety(2, { layout: "metropolis" }), city = metropolisScene(p), ui = initialView(p);
 const physical = city.streetPaths.roads;
 const [north, south, west] = physical;
 const entrance = city.streetPaths.walkways.find(s => s.label === "De Wallen apartments · entrance");

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { beforeAll, describe, test } from "vitest";
-import { amsterdamGrid, registryWorld } from "../../../../simulation/catalog/index.ts";
+import { gridSociety, registryWorld } from "../../../../simulation/catalog/index.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { emptyWorkspace, cityHome } from "@noopolis/model";
@@ -26,7 +26,7 @@ function must<T>(value: T | null | undefined, what = "value"): T {
 type Spot = [number, number];
 
 function smallTown(): Society {
-  const project = amsterdamGrid(8, { layout: "metropolis" });
+  const project = gridSociety(8, { layout: "metropolis" });
   const homes = new Map<string | null, string>();
   for (const t of project.teams) {
     if (t.groupType === "Household" && !homes.has(t.parentId)) homes.set(t.parentId, t.id);
@@ -124,7 +124,7 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
     return () => launched.close();
   }, 75000);
   for (const variant of ["town", "metropolis", "phone"] as const) test(variant, { timeout: 75000 }, async t => {
-    const mobile = variant === "phone", project = mobile ? registryWorld("society/european-summit-district") : variant === "metropolis" ? amsterdamGrid(20, { layout: "metropolis" }) : smallTown();
+    const mobile = variant === "phone", project = mobile ? registryWorld("society/european-summit-district") : variant === "metropolis" ? gridSociety(20, { layout: "metropolis" }) : smallTown();
     if (variant === "metropolis") assert.equal(project.people.length, 63);
     const city = project.sceneRenderer === "city" ? neighborhoodScene(project) : metropolisScene(project);
     const page = await must(browser).newPage({ viewport: mobile ? { width: 390, height: 760 } : { width: 1380, height: 860 },

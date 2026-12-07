@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamGrid, amsterdamJordaan, registryTemplate, blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../../../simulation/catalog/index.ts";
+import { gridSociety, registryTemplate, blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../../../simulation/catalog/index.ts";
 import { hasCity } from "@noopolis/model";
 import { cityLayout, floorPlan } from "./city-layout.ts";
 import { streetMesh } from "../../engines/street/layout/city-blocks.ts";
@@ -19,16 +19,16 @@ import { must } from "./layout-test-support.ts";
 const plan = (place: CityPlace): FloorPlan => place.plan as FloorPlan;
 
 test("a home and school share the actual resident, including designs saved before household roles", () => {
-  const s = amsterdamJordaan({ layout: "city" }),
-    homeTeam = must(s.teams.find((t) => t.id === "home-kaya")),
+  const s = gridSociety(3),
+    homeTeam = must(s.teams.find((t) => t.id === "home-1")),
     homeMembers = s.people.filter((p) => p.teamIds.includes(homeTeam.id)),
     child = must(homeMembers.find((p) => p.householdRole === "child"));
   for (const p of s.people) delete p.householdRole;
   child.role = "Student";
   for (const t of s.teams) delete t.cityDistrict;
   const c = cityLayout(s),
-    house = must(c.places.get("home-kaya")),
-    school = must(c.places.get("prinsengracht-school"));
+    house = must(c.places.get("home-1")),
+    school = must(c.places.get("north-school"));
   assert.ok(c.blocks.length >= 1);
   assert.deepEqual(house.members, homeMembers);
   assert.ok(school.members.includes(child));
@@ -44,20 +44,20 @@ test("a home and school share the actual resident, including designs saved befor
   assert.equal(empty.bedrooms, 0);
 });
 
-test("the full Amsterdam grid maps every building and distinct public workplace across five districts", () => {
-  const s = amsterdamGrid(20),
+test("the full neutral grid maps every building and distinct public workplace across four quarters", () => {
+  const s = gridSociety(20),
     c = cityLayout(s);
-  assert.equal(c.districts.size, 5);
+  assert.equal(c.districts.size, 4);
   const expectedBuildings = 20 + s.teams.filter((t) => t.groupType === "Organization").length + (s.outdoorPlaces?.length ?? 0);
   assert.equal(c.places.size, expectedBuildings);
   assert.equal(new Set([...c.places.values()].map((p) => p.x + "/" + p.z)).size, expectedBuildings);
   const uses = new Set([...c.places.values()].filter((p) => p.kind === "office").map((p) => p.use));
   for (const use of ["market", "press", "library", "workshop", "depot"]) assert.ok(uses.has(use), "includes " + use);
   for (const d of c.districts.values()) {
-    assert.equal(d.places.filter((p) => p.kind === "house").length, 4);
+    assert.equal(d.places.filter((p) => p.kind === "house").length, 5);
     assert.ok(d.places.filter((p) => p.kind === "office").length >= 1);
   }
-  const office = must(c.places.get("plantage-library"));
+  const office = must(c.places.get("south-library"));
   const initialCount = office.members.length;
   assert.equal(new Set(office.plan.floors.flat(2).flatMap((r) => r.people)).size, initialCount);
   const extra = { ...teamFields("editors", "Editors", office.id), groupType: "Team" };
@@ -68,7 +68,7 @@ test("the full Amsterdam grid maps every building and distinct public workplace 
   person.teamIds = person.teamIds.filter((id) => id !== office.id);
   assert.ok(must(cityLayout(s).places.get(office.id)).members.includes(person));
   const withoutDistrict = { ...s, teams: s.teams.map((g) => Object.fromEntries(Object.entries(g).filter(([key]) => key !== "cityDistrict")) as Team) };
-  assert.equal(must(cityLayout(withoutDistrict).places.get("plantage-library")).district, "plantage");
+  assert.equal(must(cityLayout(withoutDistrict).places.get("south-library")).district, "south");
 });
 
 test("reusable families carry room assignments, and location references stay in their own copy", () => {
@@ -96,11 +96,11 @@ test("reusable families carry room assignments, and location references stay in 
     assert.equal(typeof content, "string");
     assert.doesNotMatch(content as string, /householdRole|cityDistrict|buildingUse|bedroom/);
   }
-  const slice = amsterdamGrid(1);
+  const slice = gridSociety(1);
   const nested = placeTemplate(s, captureTemplate(slice, slice));
-  const inserted = must(s.teams.find((g) => g.name === "Zeedijk Print & Bookshop"));
+  const inserted = must(s.teams.find((g) => g.name === "North Printshop"));
   const location = must(s.teams.find((g) => g.id === inserted.cityDistrict));
-  assert.equal(location.name, "De Wallen");
+  assert.equal(location.name, "North");
   assert.equal(location.parentId, nested);
   assert.equal(must(captureTemplate(s, inserted).teams[0]).cityDistrict, undefined);
   dropNode(s, location);
@@ -109,16 +109,16 @@ test("reusable families carry room assignments, and location references stay in 
 });
 
 test("visible roofs and desks can be picked in orthographic city and floor projection", () => {
-  const c = cityLayout(amsterdamGrid(3)),
+  const c = cityLayout(gridSociety(3)),
     mesh = streetMesh(c);
   const cam: CameraPose = { yaw: -0.65, tilt: 0.64, zoom: 1, orbitPan: { x: 0, y: 0 } };
-  const building = must(c.places.get("home-de-vries")) as CityPlace & { anchor: Point };
+  const building = must(c.places.get("home-1")) as CityPlace & { anchor: Point };
   for (const plan of [false, true]) {
     const camera = cityCamera(c.bounds, 5.1, cam, 960, 640, plan),
       roof = camera.project(building.anchor);
     assert.equal(placeAt(mesh, camera, roof.x, roof.y), building.id);
   }
-  const office = must(c.places.get("oude-kerk")),
+  const office = must(c.places.get("north-press")),
     inside = interiorMesh(office as unknown as InteriorPlace, 0);
   const camera = cityCamera(inside.bounds, inside.height, cam, 960, 640, true);
   for (const { p, x, z } of inside.seats) {

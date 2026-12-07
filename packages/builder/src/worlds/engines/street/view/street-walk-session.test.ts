@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { amsterdamGrid, amsterdamJordaan } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import type { FrameAgent, FrameVehicle, LiveFrame, LiveSession, SessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
@@ -61,30 +61,24 @@ const pose = (body: { at?: number[] | undefined }): number[] => {
 };
 
 test("a school run can detour around a blocked sidewalk and waits for its only closed door", () => {
-  const project = amsterdamJordaan({ layout: "metropolis" });
-  const keepHomes = new Set(["home-van-dijk"]);
-  project.people = project.people.filter(p => keepHomes.has(p.teamIds[0] ?? ""));
-  const keptTeams = new Set(["negen-straatjes", "home-van-dijk", "prinsengracht-school", "herengracht-bank"]);
-  project.teams = project.teams.filter(t => keptTeams.has(t.id));
-  for (const t of project.teams) if (t.networks?.[0]?.rooms) t.networks[0].rooms = t.networks[0].rooms.filter(r => r.id !== undefined && keptTeams.has(r.id));
-  project.relations = project.relations.filter(r => project.people.some(p => p.id === r.from) && project.people.some(p => p.id === r.to));
+  const project = gridSociety(1, { layout: "metropolis" });
   for (const person of project.people) {
     person.trips = [];
-    if (person.id === "maarten-van-dijk" || person.id === "femke-van-dijk") {
-      person.trips = [{ id: "escort", from: "home-van-dijk", to: "prinsengracht-school", departure: "08:00", minutes: 10, mode: "Walk", party: "escort", channels: [] }];
+    if (person.id === "nora-lin" || person.id === "mina-lin") {
+      person.trips = [{ id: "escort", from: "home-1", to: "north-school", departure: "08:00", minutes: 10, mode: "Walk", party: "escort", channels: [] }];
     }
   }
   project.liveSession = { ...project.liveSession, startMinute: 479.75 };
   const input = sessionInput(projectFiles(project));
   const open = morning(input, null, null, 32);
-  const sidewalks = [...new Set(walkSections(input, "home-van-dijk", "prinsengracht-school").filter(s => s.startsWith("walk/sidewalk/")))];
+  const sidewalks = [...new Set(walkSections(input, "home-1", "north-school").filter(s => s.startsWith("walk/sidewalk/")))];
   const sidewalk = sidewalks[Math.floor(sidewalks.length / 2)];
   assert.ok(sidewalk, "the school run uses a mid-route sidewalk section");
   const detour = morning(input, sidewalk, null, 32);
-  const stopped = morning(input, homeEntrance(input, "home-van-dijk", "prinsengracht-school"), 6, 32);
-  for (const id of ["maarten-van-dijk", "femke-van-dijk"]) {
+  const stopped = morning(input, homeEntrance(input, "home-1", "north-school"), 6, 32);
+  for (const id of ["nora-lin", "mina-lin"]) {
     const direct = open.map(frame => agentOf(frame, id)), alternate = detour.map(frame => agentOf(frame, id)), waiting = stopped.map(frame => agentOf(frame, id));
-    const firstArrival = (route: FrameAgent[]): number => route.findIndex(a => a.place === "prinsengracht-school" || a.from === "prinsengracht-school");
+    const firstArrival = (route: FrameAgent[]): number => route.findIndex(a => a.place === "north-school" || a.from === "north-school");
     assert.ok(firstArrival(direct) >= 0);
     assert.ok(alternate.some(frame => frame.navigation === "detour"));
     assert.ok(alternate.some((frame, tick) => {
@@ -103,21 +97,21 @@ test("a school run can detour around a blocked sidewalk and waits for its only c
 });
 
 test("a closed entrance delays the bus rider and holds the driver's physical car in its home bay until the walk reopens", () => {
-  const project = amsterdamGrid(3, { layout: "metropolis" });
+  const project = gridSociety(3, { layout: "metropolis" });
   delete project.liveSession?.publicTransport; // A saved city with the original one-tick bus stop.
   for (const person of project.people) person.trips = [];
-  const walker = project.people.find(p => p.id === "pieter-de-vries")!;
-  const driverPerson = project.people.find(p => p.id === "marco-bakker")!;
-  const riderPerson = project.people.find(p => p.id === "wim-jansen")!;
-  walker.trips = [{ id: "walk", from: "home-de-vries", to: "zeedijk-press", departure: "08:00", minutes: 10, mode: "Walk", channels: [] }];
-  driverPerson.trips = [{ id: "drive", from: "home-bakker", to: "zeedijk-press", departure: "08:00", minutes: 10, mode: "Car", channels: [] }];
-  riderPerson.trips = [{ id: "bus", from: "home-jansen", to: "zeedijk-press", departure: "08:00", minutes: 20, mode: "Bus", channels: [] }];
+  const walker = project.people.find(p => p.id === "nora-lin")!;
+  const driverPerson = project.people.find(p => p.id === "samir-patel")!;
+  const riderPerson = project.people.find(p => p.id === "clara-silva")!;
+  walker.trips = [{ id: "walk", from: "home-1", to: "north-press", departure: "08:00", minutes: 10, mode: "Walk", channels: [] }];
+  driverPerson.trips = [{ id: "drive", from: "home-2", to: "north-press", departure: "08:00", minutes: 10, mode: "Car", channels: [] }];
+  riderPerson.trips = [{ id: "bus", from: "home-3", to: "north-press", departure: "08:00", minutes: 20, mode: "Bus", channels: [] }];
   project.liveSession = { ...project.liveSession, startMinute: 479.75 };
   const input = sessionInput(projectFiles(project));
-  const closed = morning(input, homeEntrance(input, "home-de-vries", "zeedijk-press"), 7, 48);
-  const cars = closed.map(frame => carOf(frame, "car:marco-bakker"));
-  const rider = closed.map(frame => agentOf(frame, "wim-jansen"));
-  const driver = closed.map(frame => agentOf(frame, "marco-bakker"));
+  const closed = morning(input, homeEntrance(input, "home-1", "north-press"), 7, 48);
+  const cars = closed.map(frame => carOf(frame, "car:samir-patel"));
+  const rider = closed.map(frame => agentOf(frame, "clara-silva"));
+  const driver = closed.map(frame => agentOf(frame, "samir-patel"));
   const blockedTick = driver.findIndex(frame => frame.navigation === "blocked");
   assert.ok(blockedTick >= 0 && blockedTick < 7);
   for (let tick = blockedTick; tick < 7; tick++) {
@@ -132,7 +126,7 @@ test("a closed entrance delays the bus rider and holds the driver's physical car
   const drove = cars.findIndex(car => pose(car).some((n, i) => n !== start[i]));
   const boarded = rider.findIndex(a => a.stage === "riding");
   assert.ok(drove >= 7 && boarded >= 7);
-  assert.equal(cars.at(-1)?.place, "zeedijk-press");
-  assert.equal(driver.at(-1)?.place, "zeedijk-press");
-  assert.equal(rider.at(-1)?.place, "zeedijk-press");
+  assert.equal(cars.at(-1)?.place, "north-press");
+  assert.equal(driver.at(-1)?.place, "north-press");
+  assert.equal(rider.at(-1)?.place, "north-press");
 });

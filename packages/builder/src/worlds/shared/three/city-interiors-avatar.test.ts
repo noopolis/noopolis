@@ -4,7 +4,7 @@ import { buildingLayout } from "../layout/building-layout.ts";
 import { metropolisScene, neighborhoodScene } from "../../engines/street/layout/street-models.ts";
 import { buildingMesh } from "./building-mesh.ts";
 import { buildingFloor } from "../layout/building-floor.ts";
-import { amsterdamJordaan, registryWorld } from "../../../simulation/catalog/index.ts";
+import { gridSociety, registryWorld } from "../../../simulation/catalog/index.ts";
 import { cutawayBuilder } from "./city-cutaway.ts";
 import { floorInWorld } from "../layout/city-floors.ts";
 import { anchorsOnly, materialRgb } from "./city-mesh.ts";
@@ -53,10 +53,10 @@ function center(face: MeshFace): Point3 {
 }
 
 test("a resident's body follows the actual home, desk and school chair with its portrait and working surface", () => {
-  const project = amsterdamJordaan({ layout: "city" }), city = neighborhoodScene(project, false, false);
+  const project = gridSociety(4), city = neighborhoodScene(project, false, false);
   const cut = cutawayBuilder(city.mesh);
   const locate = streetLocator(city, project, key => ({ site: city.places.get(key) }));
-  const sample = project.people.filter(p => p.id === "daan-hoekstra" || p.id === "jip-hoekstra");
+  const sample = project.people.filter(p => p.id === "nora-lin" || p.id === "mina-lin");
   assert.ok(sample.some(p => p.householdRole === "child") && sample.some(p => p.householdRole !== "child"));
   for (const person of sample) {
     const child = person.householdRole === "child", size = child ? .77 : 1;

@@ -5,7 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { test, type TestContext } from "vitest";
 import { parse, stringify } from "yaml";
-import { berlinGrid } from "@noopolis/builder/presets";
+import { metropolisGrid } from "@noopolis/builder/presets";
 import { liveChecks, projectFiles } from "@noopolis/builder/export";
 import { liveSessionFiles, sessionInput } from "@noopolis/builder/live";
 import { FORMAT, type Society } from "@noopolis/model";
@@ -40,10 +40,10 @@ const input = (exported: Files): Input => sessionInput(exported) as Input;
 const json = <T>(text: string | undefined): T => JSON.parse(text ?? "null") as T;
 const readWorld = (text: string | undefined): World => parse(text ?? "") as World;
 
-const driverId = "lukas-hoffmann", car = "car:" + driverId, home = "home-hoffmann", work = "reichstag";
+const driverId = "nora-lin", car = "car:" + driverId, home = "home-1", work = "north-press";
 
 function drivingCity(): Society {
-  const project = berlinGrid(2) as Society;
+  const project = metropolisGrid(2) as Society;
   const driver = project.people.find((p) => p.id === driverId);
   assert.ok(driver?.trips?.length);
   for (const trip of driver.trips) {

@@ -8,7 +8,7 @@ import type { TestContext } from "vitest";
 import type { Page } from "playwright-core";
 import { parse, stringify } from "yaml";
 import type { PublicTransport, Society } from "@noopolis/model";
-import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
@@ -41,8 +41,8 @@ const options = (mode?: string): PublicTransport => mode === "bus" ? { buses:{co
 const close = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.slice(0,3).map((v,i) => v-(b[i] ?? NaN))) < .001;
 
 function fixture(mode?: string) {
-  const project = amsterdamGrid(2, { layout: "metropolis" }), home = need(project.teams.find(t => t.id === "home-de-vries")).name;
-  const office = need(project.teams.find(t => t.id === "zeedijk-press")).name;
+  const project = gridSociety(2, { layout: "metropolis" }), home = need(project.teams.find(t => t.id === "home-1")).name;
+  const office = need(project.teams.find(t => t.id === "north-press")).name;
   project.liveSession = { ...project.liveSession, publicTransport:options(mode), startMinute:479.5, ticks:48, weather:false, daylight:false };
   for (const actor of project.people) actor.trips = [];
   need(project.people[0]).trips = [{ id:"to-work", from:home, to:office, departure:"08:00", minutes:30, mode:mode || "bus", channels:[] }];
@@ -77,7 +77,7 @@ test("stations, tracks and waiting riders occupy the actual signed terminal, inc
     assert.ok(pose.onboard && close(need(pose.at),need(bodies[index]).at));
     assert.equal(pose.mode,mode);
     const waiting=streetPose({...agent,stage:"waiting",moving:true},locate,router,rider);
-    const board=need(router.transitJourney(mode,"home-de-vries","zeedijk-press",{line:agent.service,board:agent.board,alight:agent.alight})).board;
+    const board=need(router.transitJourney(mode,"home-1","north-press",{line:agent.service,board:agent.board,alight:agent.alight})).board;
     assert.ok(close(need(waiting.at),board.walk));
     assert.equal(waiting.surface,mode==="bus" ? "bus-stop" : "platform");
     delete need(project.liveSession).publicTransport;
@@ -189,7 +189,7 @@ test("at a focused station the physical service can be inspected at rest, depart
 test("finding the train station in Amsterdam Metropolis brings its waiting riders into view", {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 45000,
 }, async t => {
-  const project = amsterdamGrid(20, { layout: "metropolis" });
+  const project = gridSociety(20, { layout: "metropolis" });
   const city = metropolisScene(project);
   const railLine = need(city.streetRouter?.railLines[0]);
   const [boardStop, alightStop] = railLine.stops;

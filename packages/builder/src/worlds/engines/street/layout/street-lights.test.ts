@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamGrid, registryWorld } from "../../../../simulation/catalog/index.ts";
+import { gridSociety, registryWorld } from "../../../../simulation/catalog/index.ts";
 import { romanEmpireScene } from "./roman-empire-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { upperGround } from "./street-light-surfaces.ts";
@@ -22,7 +22,7 @@ function separation(p: Point3, e: { from: Point3; to: Point3 }): number {
 
 test("modern posts and Roman oil lamps stand beside sidewalk crossings, outside all walking and bus paths", () => {
   for (const scene of [metropolisScene, neighborhoodScene]) for (const era of ["modern", "roman"]) {
-    const project = amsterdamGrid(2, { layout: "metropolis" });
+    const project = gridSociety(2, { layout: "metropolis" });
     project.worldLayout = era === "roman" ? "roman-empire" : "city";
     const city = scene(project), paths = city.streetPaths, lamps = paths.lamps;
     assert.ok(lamps.length >= 2);
@@ -50,7 +50,7 @@ test("modern posts and Roman oil lamps stand beside sidewalk crossings, outside 
 });
 
 test("each warm gradient follows the uppermost pavement and responds only to observed darkness", () => {
-  const city = metropolisScene(amsterdamGrid(3, { layout: "metropolis" }));
+  const city = metropolisScene(gridSociety(3, { layout: "metropolis" }));
   const sample = streetLampPools(city);
   assert.equal(streetLampPools(city), sample);
   assert.equal(sample().count, 0);
@@ -84,7 +84,7 @@ test("each warm gradient follows the uppermost pavement and responds only to obs
 });
 
 test("nested cities transform every pool, emission height and radius into the same space as their street mesh", () => {
-  const child = neighborhoodScene(amsterdamGrid(1, { layout: "metropolis" })), region = streetNetwork(), world = streetNetwork();
+  const child = neighborhoodScene(gridSociety(1, { layout: "metropolis" })), region = streetNetwork(), world = streetNetwork();
   const place = ([x, y, z]: Point3): Point3 => [25 - 2 * z, 3 + 2 * y, 11 + 2 * x], offset = ([x, y, z]: Point3): Point3 => [x + 6, y + 7, z - 9];
   composeStreetNetwork(region, child.streetPaths, "town", place);
   composeStreetNetwork(world, region, "province", offset);

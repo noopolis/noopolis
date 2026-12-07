@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync } from "fflate";
-import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace } from "@noopolis/model";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { idleFor, painted } from "../../../../../scripts/time-driver.ts";
@@ -15,7 +15,7 @@ import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 // One row of the recorded session: the bodies and variables of a sample.
 interface Sample { bodies: { id: string; passengers: unknown[]; lap: number }[]; variables: Record<string, number> }
 test("the offline editor keeps an older city's empty bus on the street across dusk, pause and restart", { skip: !driver, timeout: 30000 }, async t => {
-  const project = amsterdamGrid(1, { layout: "metropolis" });
+  const project = gridSociety(1, { layout: "metropolis" });
   assert.ok(project.liveSession);
   const session = { ...project.liveSession, startMinute: 1125, ticks: 22 };
   delete session.publicTransport;

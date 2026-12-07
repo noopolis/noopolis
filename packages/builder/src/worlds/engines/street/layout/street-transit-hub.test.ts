@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parseWorldSource } from "@noopolis/model";
-import { amsterdamGrid } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import type { FrameVehicle, LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
@@ -61,7 +61,7 @@ function overlap(A: [number, number][], B: [number, number][]): boolean {
 }
 
 test("every bus can move straight between the bay and its own stall without touching another parked bus", () => {
-  for (const [scene, project] of [[metropolisScene, amsterdamGrid(12, { layout: "metropolis" })], [neighborhoodScene, amsterdamGrid(12)]] as const) {
+  for (const [scene, project] of [[metropolisScene, gridSociety(12, { layout: "metropolis" })], [neighborhoodScene, gridSociety(12)]] as const) {
     const city = scene(project), hub = city.hub!;
     assert.ok(hub, "the scene installs a transit hub");
     const size = transitSize("bus", hub.scale);
@@ -81,7 +81,7 @@ test("every bus can move straight between the bay and its own stall without touc
 });
 
 test("the terminal joins the bus circuit as a one-way loop, and its driveway keeps the city's street names", () => {
-  const project = amsterdamGrid(12, { layout: "metropolis" }), city = metropolisScene(project), input = sessionInput(projectFiles(project)), world = parseWorldSource(input.world, input.worldFiles) as unknown as WorldData;
+  const project = gridSociety(12, { layout: "metropolis" }), city = metropolisScene(project), input = sessionInput(projectFiles(project)), world = parseWorldSource(input.world, input.worldFiles) as unknown as WorldData;
   const roads = city.streetPaths.roads.map(r => r.id).filter(id => !id.startsWith("walk/"));
   assert.deepEqual(roads.filter(id => id.startsWith("terminal/")), ["terminal/1", "terminal/2", "terminal/3"]);
   const plain = metropolisScene({ ...project, liveSession: { ...project.liveSession, publicTransport: { rail: { mode: "train" } } } });
@@ -102,7 +102,7 @@ test("outside service hours every bus parks in its own stall, and riders use the
   const near = (a: number[], b: number[]) => Math.hypot(a[0]! - b[0]!, a[2]! - b[2]!) < 0.05;
 
   // Outside service hours (23:30), every bus sits parked in its own depot stall.
-  const night = amsterdamGrid(12, { layout: "metropolis" });
+  const night = gridSociety(12, { layout: "metropolis" });
   night.liveSession = { ...night.liveSession, startMinute: 23 * 60 + 30 };
   const nightInput = sessionInput(projectFiles(night)), nightWorld = parseWorldSource(nightInput.world, nightInput.worldFiles) as unknown as WorldData;
   const nightBuses = Object.entries(nightWorld.bodies).filter(([, b]) => b.service?.line?.startsWith("bus"));
@@ -118,24 +118,32 @@ test("outside service hours every bus parks in its own stall, and riders use the
   assert.equal(parkedAll, 12, "the whole fleet sits in its stalls outside service hours");
 
   // During the 18:00 evening commute, riders board and alight in the terminal bay.
-  const day = amsterdamGrid(20, { layout: "metropolis" });
+  const day = gridSociety(20, { layout: "metropolis" });
   day.liveSession = { ...day.liveSession, startMinute: 18 * 60 - 1 };
   const dayScene = metropolisScene(day);
   const router = dayScene.streetRouter!;
+  const teamIds = new Set(day.teams.map((t) => t.id));
   const places = [...dayScene.places.keys()];
-  const hubPair = places.flatMap((a) => places.map((b) => [a, b] as const)).find(([a, b]) => {
-    const out = a !== b ? router.busJourney(a, b) : null;
-    const back = a !== b ? router.busJourney(b, a) : null;
-    return out?.board.id === HUB_STOP && out.alight.id !== HUB_STOP && back?.board.id !== HUB_STOP && back?.alight.id === HUB_STOP;
+  const boardPair = places.flatMap((a) => places.map((b) => [a, b] as const)).find(([a, b]) => {
+    const out = a !== b && teamIds.has(a) ? router.busJourney(a, b) : null;
+    return out?.board.id === HUB_STOP && out.alight.id !== HUB_STOP;
   })!;
-  const [atHub, farPlace] = hubPair;
+  const alightPair = places.flatMap((a) => places.map((b) => [a, b] as const)).find(([a, b]) => {
+    const back = a !== b && teamIds.has(b) ? router.busJourney(a, b) : null;
+    return back?.board.id !== HUB_STOP && back?.alight.id === HUB_STOP;
+  })!;
+  const [boardFrom, boardTo] = boardPair;
+  const [alightFrom, alightTo] = alightPair;
   for (const person of day.people) person.trips = [];
-  const boarder = day.people.find((p) => p.teamIds.includes(atHub)) ?? day.people[0]!;
-  const alighter = day.people.find((p) => p.id !== boarder.id && p.teamIds.includes(farPlace)) ?? day.people[1]!;
-  boarder.teamIds = [atHub, farPlace];
-  alighter.teamIds = [farPlace, atHub];
-  boarder.trips = [{ id: "board-hub", from: atHub, to: farPlace, departure: "18:00", minutes: 20, mode: "Bus", channels: [] }];
-  alighter.trips = [{ id: "alight-hub", from: farPlace, to: atHub, departure: "18:00", minutes: 20, mode: "Bus", channels: [] }];
+  const boarder = day.people.find((p) => p.teamIds.includes(boardFrom)) ?? day.people[0]!;
+  const alighter = day.people.find((p) => p.id !== boarder.id && p.teamIds.includes(alightTo)) ?? day.people[1]!;
+  boarder.teamIds = [boardFrom, teamIds.has(boardTo) ? boardTo : boarder.teamIds[1]!];
+  alighter.teamIds = [alightTo, alighter.teamIds[1] ?? boardFrom];
+  boarder.trips = [{ id: "board-hub", from: boardFrom, to: boardTo, departure: "18:00", minutes: 20, mode: "Bus", channels: [] }];
+  alighter.trips = [
+    { id: "to-stop", from: alightTo, to: alightFrom, departure: "17:00", minutes: 10, mode: "Walk", channels: [] },
+    { id: "alight-hub", from: alightFrom, to: alightTo, departure: "18:00", minutes: 20, mode: "Bus", channels: [] },
+  ];
   const dayInput = sessionInput(projectFiles(day));
   const dayRun = createSession(dayInput);
   let boarded = 0, alighted = 0;
@@ -154,10 +162,10 @@ test("outside service hours every bus parks in its own stall, and riders use the
 
 test("the bus terminal sits on plotted city land with flank blocks covering every western row", () => {
   for (const [label, city] of [
-    ["Amsterdam grid (20)", neighborhoodScene(amsterdamGrid(20))],
-    ["Amsterdam grid (12)", neighborhoodScene(amsterdamGrid(12))],
-    ["Amsterdam metropolis (12)", metropolisScene(amsterdamGrid(12, { layout: "metropolis" }))],
-    ["Amsterdam metropolis (20)", metropolisScene(amsterdamGrid(20, { layout: "metropolis" }))],
+    ["Amsterdam grid (20)", neighborhoodScene(gridSociety(20))],
+    ["Amsterdam grid (12)", neighborhoodScene(gridSociety(12))],
+    ["Amsterdam metropolis (12)", metropolisScene(gridSociety(12, { layout: "metropolis" }))],
+    ["Amsterdam metropolis (20)", metropolisScene(gridSociety(20, { layout: "metropolis" }))],
   ] as const) {
     const hub = city.hub!;
     const rowCount = city.zs ? city.zs.length : new Set((city.blocks ?? []).map((b) => Math.round(b.z * 10))).size;

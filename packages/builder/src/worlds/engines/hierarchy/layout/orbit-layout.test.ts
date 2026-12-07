@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { amsterdamAssembly, amsterdamGrid } from "../../../../simulation/catalog/index.ts";
+import { amsterdamAssembly, gridSociety } from "../../../../simulation/catalog/index.ts";
 import { teamFields, floorPoint, homeOrbit, projectOrbit } from "@noopolis/model";
 import { landmarkKind, orbitScope } from "@noopolis/model";
 import { orbitLayout, labelPriority, placeLabels } from "./orbit-layout.ts";
@@ -10,7 +10,7 @@ const must = <T>(value: T | undefined): T => {
   return value;
 };
 
-test("the assembly opens on its five actual panels and reveals a district roster one level down", () => {
+test("the assembly opens on its eight actual panels and reveals a district roster one level down", () => {
   const s = amsterdamAssembly(),
     overview = orbitScope(s);
   assert.deepEqual(
@@ -18,7 +18,7 @@ test("the assembly opens on its five actual panels and reveals a district roster
     s.teams.map((t) => t.id),
   );
   assert.equal(must(overview.nodes[0]).count, s.people.length);
-  assert.ok(overview.nodes.slice(1).every((n) => n.type === "team" && (n.count ?? 0) >= 12));
+  assert.ok(overview.nodes.slice(1).every((n) => n.type === "team" && (n.count ?? 0) >= 4));
   const branch = orbitScope(s, "centrum");
   assert.deepEqual(
     branch.trail.map((n) => n.id),
@@ -49,17 +49,17 @@ test("the assembly opens on its five actual panels and reveals a district roster
 });
 
 test("societies, parent companies, schools, workplaces, families and people have distinct forms", () => {
-  const s = amsterdamGrid(),
+  const s = gridSociety(),
     get = (id: string) => must(s.teams.find((n) => n.id === id));
   assert.equal(must(orbitScope(s).nodes[0]).type, "society");
-  assert.equal(landmarkKind(s, get("de-wallen")), "district");
-  assert.equal(landmarkKind(s, get("jordaan-school")), "school");
-  assert.equal(landmarkKind(s, { ...get("jordaan-school"), mapSymbol: undefined }), "office", "a name never makes a school");
-  assert.equal(landmarkKind(s, get("zeedijk-press")), "office");
-  assert.equal(landmarkKind(s, get("home-de-vries")), "house");
+  assert.equal(landmarkKind(s, get("north")), "district");
+  assert.equal(landmarkKind(s, get("north-school")), "school");
+  assert.equal(landmarkKind(s, { ...get("north-school"), mapSymbol: undefined }), "office", "a name never makes a school");
+  assert.equal(landmarkKind(s, get("north-press")), "office");
+  assert.equal(landmarkKind(s, get("home-1")), "house");
   assert.equal(landmarkKind(s, must(s.people[0])), "person");
-  assert.equal(landmarkKind(s, { ...get("de-wallen"), groupType: "Organization" }), "campus");
-  assert.equal(orbitScope(s, "zeedijk-press").nodes.length, s.people.filter((p) => p.teamIds.includes("zeedijk-press")).length + 1);
+  assert.equal(landmarkKind(s, { ...get("north"), groupType: "Organization", mapSymbol: undefined }), "campus");
+  assert.equal(orbitScope(s, "north-press").nodes.length, s.people.filter((p) => p.teamIds.includes("north-press")).length + 1);
 });
 
 test("a small organization shows shared people once and a large direct roster opens as a group", () => {

@@ -2,7 +2,7 @@ import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { summitWorld } from "../../../../simulation/summit/index.ts";
-import { presets, projectFromTemplate, registryWorld } from "../../../../simulation/catalog/index.ts";
+import { registryTemplate, projectFromTemplate, registryWorld } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace, type Society } from "@noopolis/model";
 import type { Browser } from "playwright-core";
 import { buildingLayout } from "../../../shared/layout/building-layout.ts";
@@ -121,8 +121,8 @@ test(
 );
 
 const fiveFloorAssembly = (): Society => {
-  const s = projectFromTemplate(presets.find((p) => p.id === "preset-amsterdam-assembly"));
-  const panels = s.teams.slice(1), teams = [s.teams[0]!], people: Society["people"] = [];
+  const s = projectFromTemplate(registryTemplate("organization/amsterdam-assembly"));
+  const panels = s.teams.slice(1, 6), teams = [s.teams[0]!], people: Society["people"] = [];
   for (const panel of panels) {
     const members = s.people.filter((p) => p.teamIds.includes(panel.id));
     for (let k = 1; k <= 5; k++) {

@@ -10,7 +10,7 @@ import { readAgentSettings } from "../../workbench/shared/index.ts";
 import { designFiles } from "./io.ts";
 import { validateSociety } from "@noopolis/model";
 import type { ProjectFiles, Society } from "@noopolis/model";
-import { amsterdamAssembly, projectFromTemplate, projectTemplates, templateType } from "../catalog/index.ts";
+import { amsterdamAssembly, projectFromTemplate, registryTemplate, templateType } from "../catalog/index.ts";
 
 const exec = promisify(execFile);
 
@@ -35,13 +35,13 @@ function text(files: Readonly<ProjectFiles>, name: string): string {
 }
 const manifest = (files: Readonly<ProjectFiles>, name: string): Manifest => parse(text(files, name)) as Manifest;
 
-// Expands the five Amsterdam district panels past Spawnfile's 128-agent single-project limit so multi-unit splitting is exercised.
+// Expands the eight Stopera hearing panels past Spawnfile's 128-agent single-project limit so multi-unit splitting is exercised.
 function largeAssembly(): Society {
   const base = amsterdamAssembly();
   const people: Society["people"] = [];
   for (const panel of base.teams.slice(1)) {
     const members = base.people.filter((p) => p.teamIds.includes(panel.id));
-    for (let copy = 0; copy < 3; copy++) {
+    for (let copy = 0; copy < 5; copy++) {
       for (const member of members) {
         people.push(copy === 0 ? structuredClone(member) : { ...structuredClone(member), id: `${member.id}-${copy + 1}`, name: `${member.name} ${copy + 1}` });
       }
@@ -50,8 +50,8 @@ function largeAssembly(): Society {
   return { ...base, people, relations: [] };
 }
 
-test("the assembly is one editable organization with 63 Amsterdam speakers and splits cleanly past the 128-agent limit", () => {
-  const preset = must(projectTemplates({ societies: [], favourites: [] }).find((p) => p.id === "preset-amsterdam-assembly"));
+test("the assembly is one editable organization with 38 Amsterdam speakers and splits cleanly past the 128-agent limit", () => {
+  const preset = registryTemplate("organization/amsterdam-assembly");
   assert.equal(templateType(preset), "organization");
   const project = projectFromTemplate(preset);
   const edit = new FormData();
@@ -73,7 +73,7 @@ test("the assembly is one editable organization with 63 Amsterdam speakers and s
 
   const largeFiles = designFiles(largeAssembly());
   const large = JSON.parse(text(largeFiles, "rehearsal.json")) as Rehearsal;
-  assert.equal(large.units.length, 5);
+  assert.equal(large.units.length, 8);
   const largeRoot = manifest(largeFiles, "Spawnfile");
   for (const { source, speakers } of large.units) {
     const team = manifest(largeFiles, source + "/Spawnfile");
