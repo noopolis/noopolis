@@ -361,6 +361,8 @@
     "maxDepots": 2,
     "signalCycleTicks": 14,
     "signalOpenTicks": 7,
+    "kerbRadiusM": 3.5,
+    "mergeTaperRatio": 4.0,
     "vehicles": {
       "carForm": "compact-hatchback",
       "carPalette": ["#c8c4bc", "#6f7780", "#8e4e4a", "#4a5662", "#b3a592", "#556873", "#d8d4cc", "#3e464f"],

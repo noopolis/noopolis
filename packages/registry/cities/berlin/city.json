@@ -632,6 +632,8 @@
     "maxDepots": 2,
     "signalCycleTicks": 16,
     "signalOpenTicks": 8,
+    "kerbRadiusM": 6.0,
+    "mergeTaperRatio": 5.0,
     "vehicles": {
       "carForm": "sedan",
       "carPalette": ["#3c434d", "#7c858f", "#27313d", "#b8bfc7", "#5c6773", "#8a4648", "#3d5669", "#9ba3ab"],
