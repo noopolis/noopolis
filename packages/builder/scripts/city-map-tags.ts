@@ -52,9 +52,12 @@ export function heights(t: Tags, use: BuildingUse, areaUnits = 0, hasCourtyard =
 export const underground = (t: Tags): boolean =>
   (t["location"] === "underground" && !((metres(t["building:levels"]) ?? 0) > 0)) || (Number.parseInt(t["layer"] ?? "0", 10) || 0) < 0;
 export const skipBuilding = (t: Tags): boolean => underground(t) || t["man_made"] === "stele" || t["memorial"] === "stele";
+// Water under a vault (a canal run underground, as the Canal Saint-Martin beneath Boulevard Richard-Lenoir) is not
+// open water: the street or square over it is the ground.
 export const isWater = (t: Tags): boolean =>
-  t["natural"] === "water" || t["waterway"] === "riverbank" || t["landuse"] === "basin" ||
-  t["golf"] === "water_hazard" || t["golf"] === "lateral_water_hazard";
+  (t["natural"] === "water" || t["waterway"] === "riverbank" || t["landuse"] === "basin" ||
+    t["golf"] === "water_hazard" || t["golf"] === "lateral_water_hazard") &&
+  !underground(t) && !(t["tunnel"] && t["tunnel"] !== "no") && t["covered"] !== "yes";
 export function coverKind(t: Tags): CoverKind | null {
   if (t["building"] || isWater(t)) return null;
   if (t["man_made"] === "bridge") return "bridge";
