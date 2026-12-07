@@ -253,3 +253,18 @@ data:
     /Unsupported world project file/,
   );
 });
+
+test("parseProjectWorld caps YAML alias expansion at maxAliasCount 50 in YAML sidecars", () => {
+  // 8 * 8 = 64 alias expansions: accepted by yaml's default 100, rejected by our maxAliasCount: 50 cap.
+  const yamlAliases = [
+    "a: &a [1, 2]",
+    "b: &b [*a, *a, *a, *a, *a, *a, *a, *a]",
+    "c: [*b, *b, *b, *b, *b, *b, *b, *b]",
+    "",
+  ].join("\n");
+  const simfile = `simfile_version: "0.2"\nname: alias-cap\nclock: { seed: s, tick: 1s }\ndata:\n  places: { path: ./places.yaml, sha256: ${sha256Hex(yamlAliases)} }\n`;
+  assert.throws(
+    () => parseProjectWorld({ Simfile: simfile, "places.yaml": yamlAliases }, "Simfile"),
+    /Excessive alias count/,
+  );
+});

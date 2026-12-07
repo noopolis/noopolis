@@ -221,7 +221,7 @@ export function parseProjectWorld(
   }
 
   const cachedMain = writtenWorld(source);
-  const mainWorld = cachedMain ? cloneNormalized(cachedMain) : (parse(source) as SimWorld);
+  const mainWorld = cachedMain ? cloneNormalized(cachedMain) : (parse(source, { maxAliasCount: 50 }) as SimWorld);
   if (!isRecord(mainWorld) || mainWorld.data === undefined) {
     return { world: mainWorld, sidecars: {} };
   }
