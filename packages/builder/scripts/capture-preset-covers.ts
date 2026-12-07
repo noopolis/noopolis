@@ -1,6 +1,7 @@
 // Repeatable headless cover capture script for preset chooser and Library cards.
 // Usage:
 //   node --conditions=noopolis-source packages/builder/scripts/capture-preset-covers.ts [--shot=<id,id2>]
+// CAPTURE_PORT=<port> serves the build on another port.
 import { mkdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -13,7 +14,7 @@ import { serveDist } from "./static-site-driver.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const outDir = path.resolve(here, "../public/covers");
-const CAPTURE_PORT = 56041;
+const CAPTURE_PORT = Number(process.env["CAPTURE_PORT"]) || 56041;
 const WIDTH = 720;
 const HEIGHT = 450;
 const MAX_COVER_BYTES = 40_000;

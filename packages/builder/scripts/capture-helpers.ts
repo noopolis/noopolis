@@ -40,6 +40,8 @@ export interface CaptureCamera {
   readonly tilt?: number;
   readonly zoom?: number;
   readonly orbitPan?: { readonly x: number; readonly y: number };
+  // The building to open (its place id, also the view's focus) and the floor it shows.
+  readonly floor?: { readonly place: string; readonly index: number };
 }
 
 export interface OpenCaptureOptions {
@@ -130,7 +132,7 @@ export async function openWorldForCapture(
     view: "3d",
     cityVersion: 2,
     canvasLayout: 2,
-    focus: project.id,
+    focus: camera?.floor?.place ?? project.id,
     selected: project.rootGroupId || project.id,
     orbitPan: camera?.orbitPan ?? { x: 0, y: 0 },
     outline: false,
@@ -141,6 +143,7 @@ export async function openWorldForCapture(
     ...(camera?.yaw !== undefined ? { yaw: camera.yaw } : {}),
     ...(camera?.tilt !== undefined ? { tilt: camera.tilt } : {}),
     ...(camera?.zoom !== undefined ? { zoom: camera.zoom } : {}),
+    ...(camera?.floor ? { cityFloorPlace: camera.floor.place, cityFloor: camera.floor.index } : {}),
   };
   await page.addInitScript(
     ({ key, value }) => {

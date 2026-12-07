@@ -155,18 +155,18 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     camera: { zoom: 1.7, tilt: 0.34 },
   },
 
-  // Organizations: their building, hall or street workplace.
+  // Organizations: the working floor of their real building, opened.
   {
     id: "society-amsterdam-assembly",
     ref: "organization/amsterdam-assembly",
     seed: 42,
-    camera: { zoom: 1.25 },
+    camera: { floor: { place: "amsterdam-assembly", index: 1 }, anchor: [228, 5, 262], zoom: 1.8, tilt: 0.45 },
   },
   {
     id: "society-press-shift",
     ref: "organization/press-shift",
     seed: 42,
-    camera: { zoom: 1.55, tilt: 0.4 },
+    camera: { floor: { place: "desk", index: 1 }, zoom: 1.8, tilt: 0.42 },
   },
   {
     id: "society-evian-newsroom",
@@ -178,63 +178,63 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     id: "preset-clank-and-slop",
     ref: "organization/clank-and-slop",
     seed: 42,
-    camera: { zoom: 1.35 },
+    camera: { floor: { place: "clank-and-slop", index: 1 }, anchor: [400.5, 3.1, -283.5], zoom: 2.3, tilt: 0.42, yaw: 3.8 },
   },
   {
     id: "preset-local-newsroom",
     ref: "organization/local-newsroom",
     seed: 42,
-    camera: { zoom: 1.35 },
+    camera: { floor: { place: "local-newsroom", index: 1 }, zoom: 1.5, tilt: 0.4 },
   },
   {
     id: "preset-product-studio",
     ref: "organization/product-studio",
     seed: 42,
-    camera: { zoom: 1.35 },
+    camera: { floor: { place: "product-studio", index: 1 }, zoom: 1.4, tilt: 0.45 },
   },
 
-  // Teams, households and minds: their rooms, home or inner council in the world view.
+  // Teams and households: their rooms on the opened floor of their building or home; minds: their inner council.
   {
     id: "preset-news-desk",
     ref: "team/news-desk",
     seed: 42,
-    camera: { zoom: 1.45 },
+    camera: { floor: { place: "news-desk", index: 1 }, anchor: [572, 5.9, 592], zoom: 2, tilt: 0.55 },
   },
   {
     id: "preset-field-reporting",
     ref: "team/field-reporting",
     seed: 42,
-    camera: { zoom: 1.45 },
+    camera: { floor: { place: "field-reporting", index: 1 }, anchor: [585, 5.9, 598], zoom: 2, tilt: 0.55, yaw: 2.2 },
   },
   {
     id: "preset-development",
     ref: "team/development",
     seed: 42,
-    camera: { zoom: 1.45 },
+    camera: { floor: { place: "development", index: 1 }, anchor: [-144.5, 5.9, -70.1], zoom: 2.2, tilt: 0.45 },
   },
   {
     id: "preset-design-research",
     ref: "team/design-research",
     seed: 42,
-    camera: { zoom: 1.45 },
+    camera: { floor: { place: "design-research", index: 1 }, anchor: [-144.3, 5.9, -70.4], zoom: 2.6, tilt: 0.55 },
   },
   {
     id: "preset-quill-household",
     ref: "team/quill-household",
     seed: 42,
-    camera: { zoom: 1.8, tilt: 0.42 },
+    camera: { floor: { place: "quill-household", index: 2 }, anchor: [-114, 4.1, -282], zoom: 1.25, tilt: 0.5, yaw: 3.4 },
   },
   {
     id: "preset-moss-household",
     ref: "team/moss-household",
     seed: 42,
-    camera: { zoom: 1.8, tilt: 0.42 },
+    camera: { floor: { place: "moss-household", index: 1 }, zoom: 1.4, tilt: 0.5 },
   },
   {
     id: "preset-lumen-household",
     ref: "team/lumen-household",
     seed: 42,
-    camera: { zoom: 1.8, tilt: 0.42 },
+    camera: { floor: { place: "lumen-household", index: 1 }, zoom: 1.4, tilt: 0.5 },
   },
   {
     id: "preset-luna-mind",
