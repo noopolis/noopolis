@@ -27,7 +27,8 @@ import { warmLandmarks } from "./city-backdrop-landmarks.ts";
 import { drawBlocks } from "./city-backdrop-blocks.ts";
 import { backdropGhosts, ghostLines } from "./city-backdrop-ghosts.ts";
 import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts";
-import { drawParapets, drawTrees } from "./city-backdrop-lines.ts";
+import { drawTrees } from "./city-backdrop-lines.ts";
+import { drawParapets } from "./city-bridge-parapets.ts";
 import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import { drawTerrainFallbackLand } from "./city-backdrop-terrain.ts";
 import { buildHorizonDraw } from "./city-backdrop-horizon.ts";
@@ -141,7 +142,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
 function groundTile(map: CityMap, index: BackdropIndex, key: number): TileData {
   const items = index.ground.get(key), sink = new BackdropSink(items?.rails.length ? 1 << 14 : 1 << 12);
   if (!items || !index.detail) return { flats: sink.result() };
-  drawParapets(sink, items.ways.map((i) => map.ways[i]!), map.city, map);
+  drawParapets(sink, items.ways.map((i) => map.ways[i]!), map.city, map, items.cover.map((i) => map.cover[i]!));
   drawRailViaducts(sink, map, items.rails, items.cover, index.detail);
   return { flats: sink.result(), ...drawGround(map, index.detail, items, index.coverAt) };
 }

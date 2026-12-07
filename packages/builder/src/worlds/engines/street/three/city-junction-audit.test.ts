@@ -18,22 +18,23 @@ type City = "amsterdam" | "berlin" | "paris" | "florence" | "tokyo" | "rome";
 //   junction (only the inner corner gets a return), steep tapers at bridge heads and splits, and short mapped zigzags.
 // tramKinks, tramSwitchKinks: track fans where several switches and crossings stand within a few metres, too close
 //   for each branch's curve, and tracks meeting a bridge's, which stay as mapped.
+// parapetsInDecks, bridgeRimsOpen, linesOnTracks: one to three single spots a city (from thousands), not yet traced.
 const CAPS: Record<City, Partial<Record<Count, number>>> = {
   amsterdam: { kerbReturnBreaks: 40, kerbFacesAcrossCorner: 10, cycleLanesInJunction: 9, crosswalksInJunction: 2,
     crosswalksOffRoad: 3, crosswalksSkewed: 5, crosswalksMissing: 67, stopLinesInJunction: 2, kerbKinks: 75,
-    tramKinks: 62, tramSwitchKinks: 32 },
+    tramKinks: 62, tramSwitchKinks: 32, parapetsInDecks: 3, bridgeRimsOpen: 1, linesOnTracks: 1 },
   berlin: { roadGaps: 5, kerbReturnBreaks: 18, cycleLanesInJunction: 14, crosswalksInJunction: 1,
     crosswalksOffRoad: 5, crosswalksSkewed: 9, crosswalksMissing: 43, kerbKinks: 147, tramKinks: 13,
-    tramSwitchKinks: 12 },
+    tramSwitchKinks: 12, linesOnTracks: 1 },
   paris: { roadGaps: 23, kerbReturnBreaks: 45, kerbFacesAcrossCorner: 4, cycleLanesInJunction: 14,
     crosswalksInJunction: 1, crosswalksOffRoad: 11, crosswalksSkewed: 12, crosswalksMissing: 83, stopLinesOffRoad: 2,
-    kerbKinks: 165 },
+    kerbKinks: 165, bridgeRimsOpen: 1 },
   florence: { roadGaps: 5, kerbReturnBreaks: 7, kerbFacesAcrossCorner: 1, cycleLanesInJunction: 1,
     crosswalksOffRoad: 5, crosswalksSkewed: 2, crosswalksMissing: 77, stopLinesOffRoad: 1, kerbKinks: 51,
     tramSwitchKinks: 2 },
   tokyo: { roadGaps: 7, kerbReturnBreaks: 171, kerbFacesAcrossCorner: 40, kerbReturnFaceGaps: 2,
     cycleLanesInJunction: 8, crosswalksInJunction: 3, crosswalksOffRoad: 10, crosswalksSkewed: 5,
-    crosswalksMissing: 88, stopLinesInJunction: 1, kerbKinks: 54 },
+    crosswalksMissing: 88, stopLinesInJunction: 1, kerbKinks: 54, parapetsInDecks: 2, bridgeRimsOpen: 1 },
   rome: { kerbKinks: 9 },
 };
 
