@@ -247,6 +247,8 @@ export function installResidentGoals(
   const startMinute = session.startMinute;
   const plannedByPerson = new Map(people.map((person) => [person.id, orderedTrips(person, sites, startMinute)]));
   const namedGroups = resolveNamedTravelGroups(project, plannedByPerson, startMinute, speedScale);
+  const groupWakeMin = new Map<string, number>();
+  let wakeSlot = 0;
   for (const person of people) {
     const rawTrips = plannedByPerson.get(person.id) ?? [];
     if (!rawTrips.length) continue;
@@ -268,20 +270,44 @@ export function installResidentGoals(
       replan: true,
     });
 
+    const home = world.presence?.[person.id];
+    const firstDep = (minutesOf(trips[0]!.departure) - startMinute + 1440) % 1440;
+    const firstNotBefore = Math.max(1, Math.min(firstDep, Math.max(1, firstDep - 15)));
+    const canStagger = Boolean(home && trips[0]!.to !== home);
     const goals: Record<string, unknown>[] = [];
+    if (canStagger && home) {
+      // Stagger each resident's initial planner wake across opening minutes (matching cohort wake gates)
+      // while `stay` preserves the exact opening minute of the first trip.
+      const groupId = namedGroups.groupByActor.get(person.id);
+      let wakeMin = groupId ? groupWakeMin.get(groupId) : undefined;
+      if (wakeMin === undefined) {
+        const cap = Math.min(55, Math.max(1, firstNotBefore - 1));
+        wakeMin = firstNotBefore <= 1 ? 1 : 1 + (wakeSlot++ % cap);
+        if (groupId) groupWakeMin.set(groupId, wakeMin);
+      } else {
+        wakeMin = Math.min(wakeMin, Math.max(1, firstNotBefore));
+      }
+      const holdMin = firstNotBefore - wakeMin;
+      goals.push({
+        at: home,
+        not_before: formatClock(wakeMin),
+        ...(holdMin > 0 ? { stay: `${holdMin}m` } : {}),
+      });
+    }
     let prevSimMin = 1;
     for (let i = 0; i < trips.length; i++) {
       const trip = trips[i]!;
       const depOffset = (minutesOf(trip.departure) - startMinute + 1440) % 1440;
       const travelAllowance = Math.max(15, trip.minutes);
       const notBeforeMin = i === 0
-        ? Math.max(1, Math.min(depOffset, Math.max(1, depOffset - 15)))
+        ? firstNotBefore
         : Math.max(prevSimMin + 2, depOffset - 2);
       const byMin = Math.min(1435, Math.max(notBeforeMin + 5, depOffset + travelAllowance));
       prevSimMin = byMin;
+      const keepNotBefore = !canStagger || trip.to === home;
       const goal: Record<string, unknown> = {
         at: trip.to,
-        not_before: formatClock(notBeforeMin),
+        ...(keepNotBefore ? { not_before: formatClock(notBeforeMin) } : {}),
         by: formatClock(byMin),
         early: "20m",
         late: "25m",
