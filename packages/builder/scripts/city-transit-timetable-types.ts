@@ -24,7 +24,20 @@ export interface CityLineTimetable {
 
 export type SubwayEntranceMode = "hub" | "stop" | "none";
 
+export interface StopNameRule {
+  /** RegExp pattern matched against a stop name during cleanup. */
+  pattern: string;
+  /** RegExp flags (defaults to `"i"`). */
+  flags?: string;
+  /** Replacement string (defaults to `""`). */
+  replace?: string;
+}
+
 export interface CityTransitBakeOptions {
+  /** Per-city stop-name cleanup rules applied in order before generic whitespace trimming. */
+  stopNameRules?: readonly StopNameRule[];
+  /** Extra case-insensitive RegExp patterns for local platform/track labels that are not stop names. */
+  ignoreStopPatterns?: readonly string[];
   /** Strip a trailing " Station" suffix when OSM English translations append it to station names. */
   stripStationSuffix?: boolean;
   /** Additional OSM tag for romanized stop names when `name` is non-Latin (e.g. "name:ja-Latn"). */

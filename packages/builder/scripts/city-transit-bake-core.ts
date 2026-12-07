@@ -25,17 +25,10 @@ export const baseStopKey = (name: string): string =>
   slug(name.replace(/^(s\+u|s|u)\s+/i, "").replace(/\/.*$/, ""));
 
 export function cleanStopName(rawName: string, options: CityTransitBakeOptions = {}): string {
-  let cleaned = rawName
-    .replace(/^Amsterdam,\s*/i, "")
-    .replace(/^Berlin\s+/i, "")
-    .replace(/\bstr\./gi, "straße")
-    .replace(/\s*\(tief\)$/i, "")
-    .replace(/\s*\(Invalidenstraße\)$/i, "")
-    .replace(/\s*\(RER\)$/i, "")
-    .replace(/\/(Memhardstraße|Gontardstraße|Dircksenstraße|Grunerstraße|Washingtonplatz)$/i, "")
-    .replace(/\s*[\u2013\u2014]\s*/g, " - ")
-    .replace(/^Paris Austerlitz$/i, "Gare d'Austerlitz")
-    .replace(/\s*〈[^〉]*〉/g, "");
+  let cleaned = rawName.replace(/\s*[\u2013\u2014]\s*/g, " - ");
+  for (const rule of options.stopNameRules ?? []) {
+    cleaned = cleaned.replace(new RegExp(rule.pattern, rule.flags ?? "i"), rule.replace ?? "");
+  }
   if (options.stripStationSuffix) {
     cleaned = cleaned.replace(/\s*\bStation$/i, "");
   }
@@ -202,6 +195,7 @@ export function bakeCityTransit({
   };
 
   const entranceMode = options.subwayEntrances ?? "hub";
+  const ignoreStopRes = (options.ignoreStopPatterns ?? []).map((pattern) => new RegExp(pattern, "i"));
   const { project: projectLatLon } = cityProjection(origin);
   const nodes = new Map<number, RawElement>();
   const ways = new Map<number, RawElement>();
@@ -243,7 +237,7 @@ export function bakeCityTransit({
       const name = rawStopName(el.tags, nativeToEn, options) ?? fallback;
       if (!name) continue;
       const cleaned = cleanStopName(name, options);
-      if (!cleaned || /^spoor\s+\d|^\d+[ab]?$|\bplatform\b|番線/i.test(cleaned)) continue;
+      if (!cleaned || /^\d+[ab]?$|\bplatform\b/i.test(cleaned) || ignoreStopRes.some((re) => re.test(cleaned))) continue;
       const prev = current.at(-1);
       const prevSlug = prev ? slug(prev.name) : "";
       const curSlug = slug(cleaned);
