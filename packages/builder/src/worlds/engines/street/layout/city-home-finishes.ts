@@ -9,6 +9,8 @@ import { tokyoInteriorFinishes } from "./skin-tokyo-interiors.ts";
 import { romeInteriorFinishes } from "./skin-rome-interiors.ts";
 import { athensInteriorFinishes } from "./skin-athens-interiors.ts";
 import { pompeiiInteriorFinishes } from "./skin-pompeii-interiors.ts";
+import { evianInteriorFinishes } from "./skin-evian-interiors.ts";
+import { doralInteriorFinishes } from "./skin-doral-interiors.ts";
 
 const finishes: Readonly<Record<string, InteriorFinish>> = {
   ...amsterdamInteriorFinishes,
@@ -19,6 +21,8 @@ const finishes: Readonly<Record<string, InteriorFinish>> = {
   ...romeInteriorFinishes,
   ...athensInteriorFinishes,
   ...pompeiiInteriorFinishes,
+  ...evianInteriorFinishes,
+  ...doralInteriorFinishes,
 };
 
 /** The finish of a typology's homes, if a skin dresses them. */
