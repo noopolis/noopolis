@@ -67,7 +67,6 @@ function societyForCity(city: LandingCityId, shot: LandingShot): Society {
   project.liveSession = {
     ...project.liveSession,
     seed: shot.seed,
-    startMinute: shot.startMinute,
     speed: shot.speed,
   };
   project.liveWeather = { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0 };
@@ -144,17 +143,41 @@ async function openShotPage(page: Page, origin: string, shot: LandingShot): Prom
 
   const url = `${origin}canvas/?project=${encodeURIComponent(project.id)}&quality=high#world`;
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
-  await page.addStyleTag({ content: CAPTURE_CSS });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 60000 });
   await page.locator(".load-progress").waitFor({ state: "detached", timeout: 60000 }).catch(() => {});
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 60000 });
 
-  // Let the live simulation warm up to the requested tick so trains, trams, cars and walkers populate streets.
+  // Jump via the real Session Activity time-jump control to the target morning-rush minute so
+  // rush-hour car cohorts, delivery vans, taxis, trams, S-Bahn trains and commuters are all active.
+  const activityBtn = page.getByRole("button", { name: "Show session activity" });
+  await activityBtn.click();
+  const timeInput = page.locator(".activity-time-input");
+  await timeInput.waitFor({ timeout: 15000 });
+  await timeInput.fill(shot.targetTime);
+  await page.locator(".activity-jump-btn").click();
+  const [th = 8, tm = 0] = shot.targetTime.split(":").map(Number);
+  const targetMinutes = th * 60 + tm;
   await page.waitForFunction(
-    (minTick) => {
-      const pane = document.querySelector<HTMLElement>(".orbit-pane");
-      return Number(pane?.dataset["liveTick"] ?? -1) >= minTick;
+    (wantMin) => {
+      const dock = document.querySelector<HTMLElement>(".live-dock");
+      if (dock?.getAttribute("aria-busy") !== "false") return false;
+      const match = /(\d{2}):(\d{2})/.exec(dock.querySelector(".live-time")?.textContent ?? "");
+      if (!match) return false;
+      const curMin = Number(match[1]) * 60 + Number(match[2]);
+      return curMin >= wantMin - 5 && curMin <= wantMin + 10;
     },
-    shot.warmupTicks,
+    targetMinutes,
+    { timeout: 120000, polling: 150 },
+  );
+  // Close the activity sidebar, then expand the WebGL canvas full-screen cleanly.
+  await activityBtn.click();
+  await page.addStyleTag({ content: CAPTURE_CSS });
+
+  // Advance a few live ticks so traffic, trams and walkers settle cleanly into smooth motion.
+  const arrivedTick = await page.evaluate(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"] ?? 0));
+  await page.waitForFunction(
+    (minTick) => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"] ?? 0) >= minTick,
+    arrivedTick + shot.settleTicks,
     { timeout: 60000, polling: 100 },
   );
   // Wait for map tiles in the 1920x1080 frustum to finish streaming in.
@@ -267,7 +290,10 @@ async function captureShot(
       return {
         tick: pane?.dataset["liveTick"],
         walkers: pane?.dataset["drawnWalkers"],
+        robots: pane?.dataset["drawnWalkerRobots"],
+        dots: pane?.dataset["drawnWalkerDots"],
         vehicles: pane?.dataset["liveVehicles"],
+        driving: pane?.dataset["liveCarsDriving"],
         trams: pane?.dataset["liveTrams"],
         trains: pane?.dataset["liveTrains"],
         buses: pane?.dataset["liveBuses"],
