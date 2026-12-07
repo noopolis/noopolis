@@ -4,7 +4,7 @@ import type { MapLandmark } from "./city-landmark-types.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";
 import {
-  CIRCUS_TOP, COLOSSEUM_TOP, drawCircusMaximus, drawColosseum, drawTheatreMarcellus, THEATRE_MARCELLUS_TOP,
+  CIRCUS_TOP, COLOSSEUM_TOP, colosseumSeats, drawCircusMaximus, drawColosseum, drawTheatreMarcellus, THEATRE_MARCELLUS_TOP,
 } from "./rome-landmark-arena.ts";
 import {
   BASILICA_AEMILIA_TOP, BASILICA_JULIA_TOP, BASILICA_MAXENTIUS_TOP, CURIA_TOP, drawBasilicaAemilia,
@@ -33,7 +33,7 @@ function axisOf(b: MapBuilding): { axis: Point2; width: number } {
 }
 
 const COLOSSEUM: MapLandmark = {
-  draw: drawColosseum, top: COLOSSEUM_TOP, noRoofName: true,
+  draw: drawColosseum, top: COLOSSEUM_TOP, noRoofName: true, seats: colosseumSeats,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {

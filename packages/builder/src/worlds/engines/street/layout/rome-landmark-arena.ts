@@ -9,6 +9,8 @@ import {
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { ROME_MARBLE_LOOK, ROME_TRAVERTINE_LOOK } from "./skin-rome-landmarks.ts";
+import { GROUND_Y } from "./city-map-levels.ts";
+import { bowlFrame, drawBowl, FLAVIAN_BOWL, poseOnFrame } from "./stadium-bowl.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
@@ -46,9 +48,19 @@ function ovalRiser(m: CitySolids, ring: readonly Point2[], y0: number, y1: numbe
   }
 }
 
-/** Flavian Amphitheatre (Colosseum): 189 x 156 m, 48.5 m tall, 80 travertine arcade bays per tier (Tuscan, Ionic,
- *  Corinthian), attic with pilasters, bronze clipei, 240 corbels and mast sockets, sloped cavea with praecinctiones,
- *  and 83 x 48 m arena floor with visible hypogeum corridor walls. */
+/** Flavian Amphitheatre (Colosseum): Platner 188 x 156 m, 48.50 m tall, 80 arcade bays (Tuscan, Ionic,
+ *  Corinthian), attic, and a Platner 86 x 54 m arena with the hypogeum. Seats come from the shared bowl. */
+
+/** Seat sample on the cavea. The full house is counted in bowlFrame. This list is only the places a frame may draw. */
+export function colosseumSeats(b: MapBuilding): { x: number; y: number; z: number }[] {
+  const f = landmarkFrame(b.rings[0] ?? []);
+  const y0 = GROUND_Y + b.base;
+  return bowlFrame(FLAVIAN_BOWL, 1, 96).drawn.filter((pose) => pose.seated).map((pose) => {
+    const at = poseOnFrame(f, y0, FLAVIAN_BOWL, pose);
+    return { x: at.x, y: at.y, z: at.z };
+  });
+}
+
 export function drawColosseum(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = ROME_TRAVERTINE_LOOK, f = landmarkFrame(b.rings[0] ?? []), y0 = landmarkBaseY(map, b);
   const rx = f.halfU, rz = f.halfV, bays = 80;
@@ -121,27 +133,12 @@ export function drawColosseum(m: CitySolids, map: CityMap, b: MapBuilding): numb
   const porticusInner = ovalRing(f, rx * 0.85, rz * 0.85, 40);
   ovalSlopedBand(m, ovalRing(f, rx * 0.92, rz * 0.92, 40), porticusInner, topH - metres(0.9), topH - metres(1.6), L.roof, 0.88);
 
-  // Sloped marble cavea (summa, media, ima cavea) separated by distinct vertical praecinctiones retaining walls & aisles.
+  // Stepped cavea from the shared bowl: Platner arena 86 x 54 m, podium about 4 m.
   const caveaSides = 40;
-  const arenaRx = metres(41.5), arenaRz = metres(24.0), podiumTop = y0 + metres(4.2);
-  const bands: readonly [rOut: number, rIn: number, yOut: number, yIn: number, praecH: number][] = [
-    // Summa cavea (upper sloped seating bank) -> praecinctio wall
-    [0.85, 0.71, topH - metres(5.5), y0 + metres(26.5), metres(2.8)],
-    // Media cavea (middle sloped seating bank) -> praecinctio wall
-    [0.69, 0.56, y0 + metres(23.7), y0 + metres(14.8), metres(2.4)],
-    // Ima cavea (senatorial & equestrian sloped marble seating) -> podium parapet
-    [0.54, 0.45, y0 + metres(12.4), podiumTop + metres(1.4), metres(1.4)],
-  ];
-  for (const [fOut, fIn, yOut, yIn, pH] of bands) {
-    const rOut = ovalRing(f, rx * fOut, rz * fOut, caveaSides);
-    const rIn = ovalRing(f, rx * fIn, rz * fIn, caveaSides);
-    const rWalk = ovalRing(f, rx * (fIn - 0.02), rz * (fIn - 0.02), caveaSides);
-    ovalSlopedBand(m, rOut, rIn, yOut, yIn, L.marble, 0.91);
-    ovalSlopedBand(m, rIn, rWalk, yIn, yIn, L.stone, 0.86); // Praecinctio aisle walkway
-    ovalRiser(m, rWalk, yIn - pH, yIn, L.trim); // Vertical praecinctio retaining wall
-  }
+  const arenaRx = metres(FLAVIAN_BOWL.arenaA / 2), arenaRz = metres(FLAVIAN_BOWL.arenaB / 2), podiumTop = y0 + metres(4);
+  drawBowl(m, f, y0, FLAVIAN_BOWL, L.marble, L.stone);
 
-  // Senatorial marble podium wall (4.2 m) ringing the 83 x 48 m oval arena floor.
+  // Podium wall at the cited 4 m, around Platner's 86 x 54 m arena.
   const arenaRing = ovalRing(f, arenaRx, arenaRz, caveaSides);
   const pitY = y0 + metres(0.35), deckY = y0 + metres(1.35);
   ovalRiser(m, arenaRing, deckY, podiumTop, L.marble);
