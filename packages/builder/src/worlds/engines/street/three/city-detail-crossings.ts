@@ -53,9 +53,27 @@ function onArm(core: JunctionCore, index: number, distance: number): { at: Point
   return { at: [core.at[0] + hx * distance, core.at[1] + hz * distance], arm, along: arm.forward ? [hx, hz] : [-hx, -hz] };
 }
 
-// The ground's narrowest half-width over a stretch of a way, where it tapers under a crossing.
-const narrowest = (index: DetailIndex, line: number, [x, z]: Point2, [dx, dz]: Point2, halfLen: number): number =>
-  Math.min(...[-1, 0, 1].map((s) => index.groundHalf(line, x + dx * s * halfLen, z + dz * s * halfLen)));
+// How far a crossing reaches each way from its kerb-to-kerb middle: as far as the way's ground does wherever its
+// stripes and stop bars stand, where it tapers or bends beneath them.
+function narrowest(index: DetailIndex, line: number, [x, z]: Point2, [dx, dz]: Point2, halfLen: number): number {
+  const reach = halfLen + STOP_CLEAR + STOP_WIDTH, points = index.wayLines[line]!.points;
+  let half = Infinity;
+  for (const s of [-1, -0.5, 0, 0.5, 1]) {
+    const cx = x + dx * s * reach, cz = z + dz * s * reach, h = index.groundHalf(line, cx, cz);
+    // A stripe's end straight across from here, measured against the way's own middle line.
+    for (const w of [-1, 1]) {
+      const ex = cx - dz * w * h, ez = cz + dx * w * h;
+      let d = Infinity;
+      for (let i = 0; i + 1 < points.length; i++) {
+        const a = points[i]!, b = points[i + 1]!, sx = b[0] - a[0], sz = b[1] - a[1], length2 = sx * sx + sz * sz || 1;
+        const t = Math.max(0, Math.min(1, ((ex - a[0]) * sx + (ez - a[1]) * sz) / length2));
+        d = Math.min(d, Math.hypot(ex - a[0] - sx * t, ez - a[1] - sz * t));
+      }
+      half = Math.min(half, h - Math.max(0, d - h));
+    }
+  }
+  return half;
+}
 
 /** Where the crossing mapped at a point is drawn, or null where no carriageway is near or no room is left on its arm:
  *  a crossing reaching into a junction moves out along its arm to just past the mouth, its stripes shortened to fit
