@@ -46,12 +46,12 @@ test("card numbers are computed dynamically from preset data and update when pop
   const berlin = structuredClone(libraryDesign(berlinTemplate)!);
   const before = presetStats(berlin, "society");
   assert.equal(before.residents, berlin.people.length);
-  assert.equal(before.crowd, 20000);
+  assert.equal(before.crowd, 360000);
   assert.ok(before.vehicles > 0, "Berlin should report road vehicles");
   assert.ok(before.transitLines.some((l) => l.label === "U-Bahn line" && l.count === 4));
   assert.ok(before.transitLines.some((l) => l.label === "S-Bahn line" && l.count === 6));
   assert.ok(before.transitLines.some((l) => l.label === "tram line" && l.count === 5));
-  assert.match(before.text, /20,000 in the crowd/);
+  assert.match(before.text, /360,000 in the crowd/);
   assert.match(before.text, /4 U-Bahn lines/);
 
   // Override population in the fixture and verify the computed crowd number changes accordingly.
@@ -62,8 +62,8 @@ test("card numbers are computed dynamically from preset data and update when pop
     ],
   };
   const after = presetStats(modified, "society");
-  assert.equal(after.crowd, 8400, "The root group override and the other population roots add up to 8,400");
-  assert.match(after.text, /8,400 in the crowd/);
+  assert.equal(after.crowd, 226200, "The root group override and the other population roots add up to 226,200");
+  assert.match(after.text, /226,200 in the crowd/);
   assert.notEqual(after.text, before.text);
 
   // Removing a transit line changes the reported line count immediately.

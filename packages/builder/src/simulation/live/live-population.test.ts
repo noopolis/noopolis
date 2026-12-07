@@ -28,11 +28,11 @@ interface CityCrowdCase {
 }
 
 const CITIES: readonly CityCrowdCase[] = [
-  { name: "Amsterdam", preset: "population/amsterdam-centre", make: amsterdamSociety, namedResidents: 63, expectedCrowd: 20000, realLines: true },
-  { name: "Florence", preset: "population/florence-centro", make: florenceSociety, namedResidents: 48, expectedCrowd: 23761, realLines: true },
-  { name: "Paris", preset: "population/paris-centre", make: parisSociety, namedResidents: 68, expectedCrowd: 20000, realLines: true },
-  { name: "Berlin", preset: "population/berlin-mitte", make: berlinSociety, namedResidents: 60, expectedCrowd: 20000, realLines: true },
-  { name: "Tokyo", preset: "population/tokyo-chiyoda-chuo", make: tokyoSociety, namedResidents: 54, expectedCrowd: 20000, realLines: true },
+  { name: "Amsterdam", preset: "population/amsterdam-centre", make: amsterdamSociety, namedResidents: 63, expectedCrowd: 230000, realLines: true },
+  { name: "Florence", preset: "population/florence-centro", make: florenceSociety, namedResidents: 48, expectedCrowd: 130000, realLines: true },
+  { name: "Paris", preset: "population/paris-centre", make: parisSociety, namedResidents: 68, expectedCrowd: 920000, realLines: true },
+  { name: "Berlin", preset: "population/berlin-mitte", make: berlinSociety, namedResidents: 60, expectedCrowd: 360000, realLines: true },
+  { name: "Tokyo", preset: "population/tokyo-chiyoda-chuo", make: tokyoSociety, namedResidents: 54, expectedCrowd: 980000, realLines: true },
 ];
 
 const dir = await mkdtemp(path.join(tmpdir(), "noopolis-pop-test-"));

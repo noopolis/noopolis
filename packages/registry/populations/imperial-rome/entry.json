@@ -93,7 +93,7 @@
         "id": "slaves-and-freedmen",
         "label": "Domestic slaves and freedmen (dawn fountain water runs and staggered morning market errands)",
         "parent": "citizens",
-        "size": { "share": 0.26 },
+        "size": { "share": 0.23 },
         "work": { "affordance": "errands", "kinds": ["market", "granary", "workshop", "archive"] },
         "routine": {
           "activities": [
@@ -136,6 +136,25 @@
             { "id": "return-barracks", "need": "home", "at": "home", "start": "23:45", "notBefore": { "from": "23:00", "to": "23:55" }, "stay": 0 }
           ]
         }
+      },
+      {
+        "id": "night-carters",
+        "label": "Carters and loaders hauling goods in by night, when wagons may use the streets",
+        "parent": "citizens",
+        "size": { "share": 0.03 },
+        "work": { "affordance": "errands", "kinds": ["market", "granary", "workshop"] },
+        "routine": {
+          "activities": [
+            { "id": "night-haul", "need": "work", "at": "work", "start": { "from": "22:45", "to": "23:59" }, "stay": { "from": 60, "to": 150 }, "earlyMinutes": 10, "lateMinutes": 20 },
+            { "id": "home-before-dawn", "need": "home", "at": "home", "start": "03:15", "notBefore": { "from": "01:30", "to": "03:00" }, "stay": 0 }
+          ]
+        },
+        "sources": [
+          "Tabula Heracleensis (the so-called Lex Iulia Municipalis, 45 BC), clause 14, tr. Johnson, Coleman-Norton and Bourne, Ancient Roman Statutes no. 113: no one shall drive a wagon along the streets of Rome or the built-up suburbs after sunrise or before the tenth hour of the day, but for temple building, public works and demolition rubbish. https://web.archive.org/web/20101205010349/http://webu2.upmf-grenoble.fr/Haiti/Cours/Ak/Anglica/heracleensis_johnson.html",
+          "Same, clause 16: ox or donkey wagons driven into the city by night may go out empty, or carry out dung, after sunrise until the tenth hour; so carters bring loads in by night.",
+          "Juvenal, Satire 3.236-238: the wagons passing in the narrow, winding streets would rob even a Drusus of sleep; 3.268 on the other dangers of the night, which kept others indoors. https://www.thelatinlibrary.com/juvenal/3.shtml",
+          "The 3% share of the people who haul by night is an estimate; no ancient count survives."
+        ]
       }
     ]
   }
