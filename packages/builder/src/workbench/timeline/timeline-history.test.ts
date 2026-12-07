@@ -7,6 +7,7 @@ import {
   classifyVehicleCounts,
   nearestEventAt,
   TimelineHistory,
+  weatherLabelAt,
 } from "./timeline-history.ts";
 
 describe("timeline-history", () => {
@@ -21,10 +22,10 @@ describe("timeline-history", () => {
       },
     };
     const counts = classifyPeopleCounts(frame);
-    assert.deepEqual(counts, { walk: 120, bike: 65, transit: 40, car: 15, total: 240, hasProfileSplit: true });
+    assert.deepEqual(counts, { walk: 120, bike: 65, transit: 40, car: 15, unclassified: 0, total: 240, hasProfileSplit: true });
   });
 
-  test("falls back to live agents + crowd totals when byProfile is absent", () => {
+  test("falls back to live agents + crowd totals without mislabelling unsplit crowd as walk", () => {
     const frame: LiveFrame = {
       tick: 10,
       loop: 0,
@@ -47,10 +48,23 @@ describe("timeline-history", () => {
     assert.equal(people.bike, 1);
     assert.equal(people.car, 1);
     assert.equal(people.transit, 3);
-    assert.equal(people.walk, 19);
+    assert.equal(people.walk, 1);
+    assert.equal(people.unclassified, 18);
 
     const vehicles = classifyVehicleCounts(frame);
     assert.deepEqual(vehicles, { transit: 1, cars: 1, total: 2 });
+  });
+
+  test("weatherLabelAt reports only engine-provided values and units", () => {
+    const noTemp = weatherLabelAt({ cloud: 0.2, rain: 0, wind: 0.3, sun: 0.9, wet: 0, phase: "day" });
+    assert.equal(noTemp.headline, "Sunny");
+    assert.equal(noTemp.detail, "Cloud 20% · Wind 30%");
+    assert.equal(noTemp.headline.includes("C"), false);
+    assert.equal(noTemp.detail.includes("km/h"), false);
+
+    const withTemp = weatherLabelAt({ cloud: 0.7, rain: 0.4, wind: 0.5, sun: 0.2, wet: 0.6, phase: "day", tempC: 14.2 });
+    assert.equal(withTemp.headline, "Rain · 14°C");
+    assert.equal(withTemp.detail, "Cloud 70% · Wind 50% · Rain 40%");
   });
 
   test("tracks full vs coarse fidelity spans, weather, and events across a day", () => {

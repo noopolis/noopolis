@@ -77,8 +77,8 @@ export function TimelineDrawer({
 
   const bucket = bucketAtMinute(snapshot, displayMinute);
   const fidelity = seeking ? "coarse" : bucket?.fidelity ?? snapshot.currentFidelity;
-  const weatherInfo = weatherLabelAt(bucket?.weather, displayMinute);
-  const people = bucket?.people ?? { walk: 0, bike: 0, transit: 0, car: 0, total: 0, hasProfileSplit: false };
+  const weatherInfo = weatherLabelAt(bucket?.weather);
+  const people = bucket?.people ?? { walk: 0, bike: 0, transit: 0, car: 0, unclassified: 0, total: 0, hasProfileSplit: false };
   const vehicles = bucket?.vehicles ?? { transit: 0, cars: 0, total: 0 };
   const nearEvent = nearestEventAt(snapshot, displayMinute);
   const segments = speedSegments(speed);
@@ -94,9 +94,25 @@ export function TimelineDrawer({
     onSeekToMinute(minute);
   };
 
+  const peopleParts: string[] = [];
+  if (people.hasProfileSplit) {
+    if (people.walk > 0) peopleParts.push(`Walk ${people.walk}`);
+    if (people.bike > 0) peopleParts.push(`Bike ${people.bike}`);
+    if (people.transit > 0) peopleParts.push(`Transit ${people.transit}`);
+    if (people.car > 0) peopleParts.push(`Car ${people.car}`);
+  }
   const peopleSub = people.hasProfileSplit
-    ? `Walk ${people.walk} · Bike ${people.bike} · Transit ${people.transit} · Car ${people.car}`
-    : `Walk ${people.walk} · Bike ${people.bike} · Transit ${people.transit} · Car ${people.car}`;
+    ? (peopleParts.length > 0 ? peopleParts.join(" · ") : "No movers reported")
+    : people.total === 0
+      ? "No movers reported"
+      : people.transit > 0
+        ? `${people.transit} riding transit · mode split not reported`
+        : "Mode split not reported";
+  const vehiclesSub = vehicles.total === 0
+    ? "No active vehicles"
+    : vehicles.cars > 0
+      ? `${vehicles.transit} transit · ${vehicles.cars} cars`
+      : `${vehicles.transit} transit`;
 
   return (
     <section className="timeline-drawer" role="region" aria-label="Expanded timeline" data-fidelity={fidelity}>
@@ -159,7 +175,7 @@ export function TimelineDrawer({
               className="tl-jump-cta"
               onClick={() => triggerJump(activeTarget)}
             >
-              Jump to {formatTimeAt(activeTarget)} (coarse · ~{jumpEstSec.toFixed(1)}s)
+              Jump to {formatTimeAt(activeTarget)} ({supportsCoarseSeek ? "coarse" : "step"} · ~{jumpEstSec.toFixed(1)}s)
             </button>
           )}
           <button
@@ -200,7 +216,7 @@ export function TimelineDrawer({
             <div className="tl-now-tile">
               <div className="tl-now-k">Vehicles</div>
               <div className="tl-now-v">{vehicles.total} moving</div>
-              <div className="tl-now-s">{vehicles.transit} transit · {vehicles.cars} cars</div>
+              <div className="tl-now-s">{vehiclesSub}</div>
             </div>
             <div className="tl-now-tile tl-now-tile-wide">
               <div className="tl-now-k">People travelling</div>

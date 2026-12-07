@@ -2,7 +2,6 @@
 import * as React from "react";
 import {
   DAY_MINUTES,
-  estimateWeatherTempC,
   formatTimeAt,
   type FidelitySpan,
   type TimelineBucket,
@@ -195,26 +194,43 @@ export function TimelineTracks({
     seeking,
   );
 
-  // People stacked series: walk -> +bike -> +transit -> +car
+  // People stacked series when profile split is reported, otherwise total moving only.
   const maxPeople = Math.max(10, ...buckets.map((b) => b.people.total));
   const yPeople = (val: number): number => 42 - (val / maxPeople) * 38;
+  const totalPeoplePts: [number, number][] = buckets.map((b) => [xOf(b.minute), yPeople(b.people.total)]);
   const walkPts: [number, number][] = buckets.map((b) => [xOf(b.minute), yPeople(b.people.walk)]);
   const bikePts: [number, number][] = buckets.map((b) => [xOf(b.minute), yPeople(b.people.walk + b.people.bike)]);
   const transitPts: [number, number][] = buckets.map((b) => [xOf(b.minute), yPeople(b.people.walk + b.people.bike + b.people.transit)]);
   const carPts: [number, number][] = buckets.map((b) => [xOf(b.minute), yPeople(b.people.total)]);
 
-  // Vehicles: transit bars + car polyline
-  const maxTransitVeh = Math.max(4, ...buckets.map((b) => b.vehicles.transit));
+  // Vehicles: transit bars aggregated into distinct 20-minute visual bins + car polyline only when cars exist.
+  const VEH_BIN_MINUTES = 20;
+  const vehBins = new Map<number, { sum: number; count: number }>();
+  for (const b of buckets) {
+    const bin = Math.floor(b.minute / VEH_BIN_MINUTES);
+    const cur = vehBins.get(bin);
+    if (cur) { cur.sum += b.vehicles.transit; cur.count += 1; }
+    else vehBins.set(bin, { sum: b.vehicles.transit, count: 1 });
+  }
+  const transitBars = [...vehBins.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([bin, acc]) => ({ bin, minute: bin * VEH_BIN_MINUTES, transit: acc.sum / acc.count }));
+  const maxTransitVeh = Math.max(4, ...transitBars.map((b) => b.transit));
+  const hasCars = buckets.some((b) => b.vehicles.cars > 0);
   const maxCarVeh = Math.max(6, ...buckets.map((b) => b.vehicles.cars));
-  const carLinePts: [number, number][] = buckets.map((b) => [xOf(b.minute), 32 - (b.vehicles.cars / maxCarVeh) * 26]);
+  const carLinePts: [number, number][] = hasCars
+    ? buckets.map((b) => [xOf(b.minute), 32 - (b.vehicles.cars / maxCarVeh) * 26])
+    : [];
 
-  // Weather: sky bands + rain bars + temp polyline
+  // Weather: sky bands + rain bars + temperature polyline only when the engine reports temperature.
   const weatherBuckets = buckets.filter((b) => b.weather !== undefined);
-  const tempPts: [number, number][] = weatherBuckets.map((b) => {
-    const temp = estimateWeatherTempC(b.weather!, b.minute);
-    const y = Math.max(5, Math.min(31, 30 - ((temp - 2) / 24) * 22));
-    return [xOf(b.minute), y];
-  });
+  const tempPts: [number, number][] = weatherBuckets
+    .filter((b) => b.weather?.tempC !== undefined)
+    .map((b) => {
+      const temp = b.weather!.tempC!;
+      const y = Math.max(5, Math.min(31, 30 - ((temp - 2) / 24) * 22));
+      return [xOf(b.minute), y];
+    });
 
   return (
     <div className="tl-tracks-col" onPointerDown={(event) => startScrub(event, false)}>
@@ -310,18 +326,27 @@ export function TimelineTracks({
 
       <div className="tl-track-row">
         <span className="tl-row-label"><span className="tl-dot tl-dot-live" />People</span>
-        <svg className="tl-svg" viewBox="0 0 1000 44" height="44" preserveAspectRatio="none" aria-label="People moving by mode">
-          {carPts.length > 0 && (
-            <>
-              <polygon points={areaPolygon(carPts, 42)} className="tl-area-car" />
-              <polyline points={polylinePoints(carPts)} className="tl-line-car" />
-              <polygon points={areaPolygon(transitPts, 42)} className="tl-area-transit" />
-              <polyline points={polylinePoints(transitPts)} className="tl-line-transit" />
-              <polygon points={areaPolygon(bikePts, 42)} className="tl-area-bike" />
-              <polyline points={polylinePoints(bikePts)} className="tl-line-bike" />
-              <polygon points={areaPolygon(walkPts, 42)} className="tl-area-walk" />
-              <polyline points={polylinePoints(walkPts)} className="tl-line-walk" />
-            </>
+        <svg className="tl-svg" viewBox="0 0 1000 44" height="44" preserveAspectRatio="none" aria-label={snapshot.hasProfileSplit ? "People moving by mode" : "People moving"}>
+          {snapshot.hasProfileSplit ? (
+            carPts.length > 0 && (
+              <>
+                <polygon points={areaPolygon(carPts, 42)} className="tl-area-car" />
+                <polyline points={polylinePoints(carPts)} className="tl-line-car" />
+                <polygon points={areaPolygon(transitPts, 42)} className="tl-area-transit" />
+                <polyline points={polylinePoints(transitPts)} className="tl-line-transit" />
+                <polygon points={areaPolygon(bikePts, 42)} className="tl-area-bike" />
+                <polyline points={polylinePoints(bikePts)} className="tl-line-bike" />
+                <polygon points={areaPolygon(walkPts, 42)} className="tl-area-walk" />
+                <polyline points={polylinePoints(walkPts)} className="tl-line-walk" />
+              </>
+            )
+          ) : (
+            totalPeoplePts.length > 0 && (
+              <>
+                <polygon points={areaPolygon(totalPeoplePts, 42)} className="tl-area-walk" />
+                <polyline points={polylinePoints(totalPeoplePts)} className="tl-line-walk" />
+              </>
+            )
           )}
           {horizonX < SVG_W && <rect x={horizonX} y="0" width={SVG_W - horizonX} height="44" className="tl-future-veil" />}
         </svg>
@@ -330,12 +355,12 @@ export function TimelineTracks({
       <div className="tl-track-row">
         <span className="tl-row-label"><span className="tl-dot tl-dot-cyan" />Vehicles</span>
         <svg className="tl-svg" viewBox="0 0 1000 34" height="34" preserveAspectRatio="none" aria-label="Vehicles moving over the day">
-          {buckets.map((b, i) => {
-            const h = (b.vehicles.transit / maxTransitVeh) * 24;
+          {transitBars.map((b) => {
+            const h = (b.transit / maxTransitVeh) * 24;
             if (h <= 0.5) return null;
-            return <rect key={b.tick + "-v-" + i} x={xOf(b.minute)} y={32 - h} width="10" height={h} rx="1.5" className="tl-veh-transit-bar" />;
+            return <rect key={b.bin} x={xOf(b.minute) + 2} y={32 - h} width="9.5" height={h} rx="1.5" className="tl-veh-transit-bar" />;
           })}
-          {carLinePts.length > 0 && <polyline points={polylinePoints(carLinePts)} className="tl-veh-car-line" />}
+          {hasCars && carLinePts.length > 0 && <polyline points={polylinePoints(carLinePts)} className="tl-veh-car-line" />}
           {horizonX < SVG_W && <rect x={horizonX} y="0" width={SVG_W - horizonX} height="34" className="tl-future-veil" />}
         </svg>
       </div>
