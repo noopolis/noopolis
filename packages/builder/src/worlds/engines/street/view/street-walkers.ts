@@ -87,13 +87,16 @@ function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
   for (const building of city.buildings.values()) {
     if (building.kind !== "park") continue;
     const y = building.stay?.[1] ?? building.entrance[1] ?? 0.33;
+    const halfW = Math.max(2, building.shell.width * 0.42), halfD = Math.max(2, building.shell.depth * 0.42);
+    const seats = (city.bleachers ?? []).filter((seat) => Math.abs(seat.x - building.x) <= halfW + 8 && Math.abs(seat.z - building.z) <= halfD + 8);
     areas.push({
       id: building.id,
       x: building.x,
       y,
       z: building.z,
-      halfW: Math.max(2, building.shell.width * 0.42),
-      halfD: Math.max(2, building.shell.depth * 0.42),
+      halfW,
+      halfD,
+      ...(seats.length ? { seats } : {}),
     });
   }
   return areas;
@@ -263,7 +266,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           stride: square.stride, step: undefined, activity: square.activity };
         pushWalker(square.x, square.y, square.z, square.heading, square.stride, group, square.id, !square.id.includes("."), square.moving, pose,
           square.groupSize, false, false, square.activity);
-      }, squareMemories, carriagewayBlock(city.streetPaths?.roads ?? []));
+      }, squareMemories, carriagewayBlock(city.carriageways?.length ? city.carriageways : city.streetPaths?.roads.length ? city.streetPaths.roads : city.streetPaths?.road.edges.map(edge => ({ points: [edge.from, edge.to], halfWidth: 2.4 })) ?? []));
       for (const pose of formedWalkers) {
         if (staying.has(pose.id)) continue;
         const at = pose.at;
