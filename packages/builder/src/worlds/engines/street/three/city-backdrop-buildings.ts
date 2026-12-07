@@ -1,9 +1,5 @@
-// The buildings of the Amsterdam backdrop: walls extruded from every footprint edge, party walls cut down to what
-// shows above the neighbour, flat roofs, and gables along the long axis of small houses so canal houses show their
-// gables to the street. Colours vary by use, year and a hash of the building's index. Walls go to the facade sink,
-// whose shader draws their windows; party walls that show above a neighbour stay blank. The parts of one mapped
-// building (a church's nave, aisles and towers) share its colours and windows, take their mapped roof shapes
-// (gables, spires) and, where two overlap along one wall, only the taller draws it.
+// Backdrop buildings: walls extruded from footprint edges, party walls cut down to what shows above neighbours,
+// flat roofs and gables. Walls use the facade shader; landmarks draw as their own models.
 import { GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
@@ -17,7 +13,8 @@ import { drawNeonSigns } from "./city-backdrop-neon.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { drawPlatformRoof, resolveDataDrivenRoof, type PlatformRoof } from "./city-backdrop-roofs.ts";
 import { drawZakkyoBuildingDetails, modernFacadeStyle, zakkyoPitchedRoof, type ExposedEdge } from "./city-backdrop-zakkyo.ts";
-import type { FacadeStyleId } from "../../../shared/three/facade-shader.ts";
+import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
+import { FacadeStyle, type FacadeStyleId } from "../../../shared/three/facade-shader.ts";
 import type { TileSpan } from "../../../shared/three/map-tiles.ts";
 
 // A roof ridge: the long axis (ux, uz), the ridge's place vc along the short axis, the half width, eave and rise.
@@ -165,7 +162,8 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   const top = boat ? WATER_Y + Math.min(1.3, Math.max(0.7, building.top - building.base))
     : GROUND_Y + Math.max(capped ? maxTop : building.top, building.base + 0.4);
   const outer = building.rings[0] ?? [], size = Math.abs(area(outer));
-  const lower = !boat && building.base === 0 && ["house", "shop", "works"].includes(outline.use);
+  const streetscape = cityStreetscape(city), classical = streetscape?.buildingDressing === "classical-masonry";
+  const lower = !boat && (building.base === 0 || (classical && !part)) && ["house", "shop", "works"].includes(outline.use);
   if (capped) return { building, floor, top, capped: true, wall: wallColor(outline, seed, city, size), style: facadeStyle(outline),
     seed, area: size, group: part ? outline.index : -1, roof: pick(FLATS, seed >>> 5), band: lower ? floor + STOREY : -Infinity };
   const driven = resolveDataDrivenRoof(city, building, outline, floor, top, size, seed);
@@ -179,7 +177,7 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
     };
   }
   const spire = part && POINTED.has(building.roof) ? spireOf(outer, top, floor, size) : undefined;
-  const streetscape = cityStreetscape(city), dressed = !!streetscape?.buildingDressing, pal = cityPalette(city);
+  const dressed = !!streetscape?.buildingDressing, pal = cityPalette(city);
   const florence = city === "florence", paris = city === "paris", custom = !!pal.customWallRoof;
   const ridged = part ? RIDGED.has(building.roof)
     : custom || florence ? (building.use === "house" || building.use === "shop" || building.use === "civic") && building.roof !== "flat" && size < (pal.roofPitchAreaLimit ?? 400)
@@ -187,9 +185,10 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
     : dressed ? zakkyoPitchedRoof(city, building) && size < GABLE_AREA
     : building.use === "house" && (building.roof === "unknown" || building.roof === "gabled") && size < GABLE_AREA;
   const gable = ridged && building.rings.length === 1 ? gableOf(outer, top, floor, part, (florence || dressed || !!pal.lowPitchRoofs) && !part) : undefined;
+  const style = classical && outline.use === "house" && outline.rings.length > 1 ? FacadeStyle.block
+    : streetscape?.modernFacades ? modernFacadeStyle(city, outline) : facadeStyle(outline);
   return {
-    building, floor, top, ...(gable && { gable }), ...(spire && { spire }), wall: wallColor(outline, seed, city, size),
-    style: streetscape?.modernFacades ? modernFacadeStyle(city, outline) : facadeStyle(outline),
+    building, floor, top, ...(gable && { gable }), ...(spire && { spire }), wall: wallColor(outline, seed, city, size), style,
     seed, area: size, group: part ? outline.index : -1,
     roof: boat ? pick(BOAT_ROOF, seed)
       : (dressed || custom) ? pal.roofColor(building, seed, !!(gable || spire))
@@ -249,6 +248,7 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
   for (const s of drawn) {
     const flats = sink.floats / 6, facades = walled.facades.floats / 10, exposed = dressing === "zakkyo" ? [] as ExposedEdge[] : undefined;
     const covered = walls(walled, s, party, signatureRed, exposed);
+    if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
     roof(sink, s, covered);
     if (exposed) drawZakkyoBuildingDetails(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);

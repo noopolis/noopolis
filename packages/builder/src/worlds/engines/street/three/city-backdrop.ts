@@ -14,6 +14,7 @@
 import { WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { BRIDGE_Y, GROUND_Y, VIADUCT_TRACK_Y } from "../layout/city-map-levels.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
+import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { mapBuildingIndex } from "../layout/city-map-visit.ts";
 import type { Backdrop } from "../../../shared/three/city-mesh.ts";
 import type { TileData, TileSpan, TileSource } from "../../../shared/three/map-tiles.ts";
@@ -23,6 +24,7 @@ import { backdropGhosts, ghostLines } from "./city-backdrop-ghosts.ts";
 import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts";
 import { drawParapets, drawTrees } from "./city-backdrop-lines.ts";
 import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
+import { drawTerrainFallbackLand } from "./city-backdrop-terrain.ts";
 import { cityDetail } from "./city-detail.ts";
 import { drawGround } from "./city-ground.ts";
 import { groundPalette } from "./city-ground-layers.ts";
@@ -39,9 +41,11 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const index = new BackdropIndex(map, skip);
   const top = index.top;
   const [l, r, n, f] = map.bounds;
+  const maxTerrain = map.maxGroundOffset;
   const hasBridgeRail = map.rails.some((rail) => rail.kind === "rail" && (rail.flags & WAY_BRIDGE));
-  const groundCeiling = hasBridgeRail ? Math.max(BRIDGE_Y + 0.4, VIADUCT_TRACK_Y + 2.5) : BRIDGE_Y + 0.4;
-  const detailCeiling = hasBridgeRail ? Math.max(GROUND_Y + 3.6, VIADUCT_TRACK_Y + 5.5) : undefined;
+  const groundCeiling = (hasBridgeRail ? Math.max(BRIDGE_Y + 0.4, VIADUCT_TRACK_Y + 2.5) : BRIDGE_Y + 0.4) + maxTerrain + (map.hasTerrain ? 1.2 : 0);
+  const detailCeiling = hasBridgeRail ? Math.max(GROUND_Y + 3.6, VIADUCT_TRACK_Y + 5.5) + maxTerrain : (map.hasTerrain ? GROUND_Y + 3.6 + maxTerrain : undefined);
+  const facadeMode = cityStreetscape(map.city)?.buildingDressing === "classical-masonry" ? 1 : 0;
   const tiles: TileSource = {
     left: index.left, near: index.near, width: index.width, depth: index.depth,
     prepare: () => index.prepare(),
@@ -62,7 +66,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         },
       },
       {
-        size: HOUSE_TILE, from: HOUSES_FROM, standIn: 1, floor: GROUND_Y, ceiling: GROUND_Y + Math.max(top, CROWN),
+        size: HOUSE_TILE, from: HOUSES_FROM, standIn: 1, floor: GROUND_Y, ceiling: GROUND_Y + Math.max(top, CROWN + maxTerrain),
         box: (column, row) => index.houseBoxes.get(index.keyAt(HOUSE_TILE, column, row)) ?? null,
         build: (column, row) => houseTile(map, index, index.keyAt(HOUSE_TILE, column, row), options),
       },
@@ -73,11 +77,14 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ],
   };
   const land = new BackdropSink(1 << 10);
-  land.polygon([map.outline], GROUND_Y, groundPalette(map.city).land.color);
+  if (map.hasTerrain) drawTerrainFallbackLand(land, map, groundPalette(map.city).land.color);
+  else land.polygon([map.outline], GROUND_Y, groundPalette(map.city).land.color);
   return {
     tiles,
     land: land.result(),
-    reach: Math.max(-l, r) + Math.max(-n, f) + GROUND_Y + top,
+    reach: Math.max(-l, r) + Math.max(-n, f) + GROUND_Y + top + maxTerrain,
+    ...(map.hasTerrain && { hasTerrain: true }),
+    ...(facadeMode && { facadeMode }),
     buildingsOf(id) {
       const building = index.building(mapBuildingIndex(id) ?? -1);
       return building ? [building.index, ...building.parts ?? []] : [];
@@ -91,7 +98,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
 function groundTile(map: CityMap, index: BackdropIndex, key: number): TileData {
   const items = index.ground.get(key), sink = new BackdropSink(items?.rails.length ? 1 << 14 : 1 << 12);
   if (!items || !index.detail) return { flats: sink.result() };
-  drawParapets(sink, items.ways.map((i) => map.ways[i]!), map.city);
+  drawParapets(sink, items.ways.map((i) => map.ways[i]!), map.city, map);
   drawRailViaducts(sink, map, items.rails, items.cover, index.detail);
   return { flats: sink.result(), ...drawGround(map, index.detail, items, index.coverAt) };
 }
@@ -105,6 +112,6 @@ function houseTile(map: CityMap, index: BackdropIndex, key: number, options: Bui
     const around = index.housesIn([x0 - 0.1, x1 + 0.1, z0 - 0.1, z1 + 0.1]);
     drawBuildings(sink, { facades, red: index.red, spans }, owned, around, index.outlineOf, options, map);
   }
-  drawTrees(sink, map.trees, index.trees.get(key) ?? [], map.city);
+  drawTrees(sink, map.trees, index.trees.get(key) ?? [], map.city, map);
   return { flats: sink.result(), facades: facades.result(), spans };
 }

@@ -6,6 +6,7 @@ import { earClip, orientedBox, ringArea } from "../../../shared/layout/footprint
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { drawRidgeRoof, ridgeOver } from "./city-map-roofs.ts";
+import { subdivideTriangle } from "./city-map-terrain.ts";
 import { drawWindows } from "./city-map-windows.ts";
 import { amsterdamBrick } from "./skin-amsterdam.ts";
 import { florenceIntonaco, florenceTerracotta, FLORENCE_PIETRA_FORTE, FLORENCE_PIETRA_SERENA } from "./skin-florence.ts";
@@ -35,17 +36,25 @@ function gable(b: MapBuilding, city = "amsterdam"): number | null {
 /** The height of a map building's walls: its top, less the gable a small house wears. */
 export const eaveOf = (b: MapBuilding, city = "amsterdam"): number => b.top - (gable(b, city) ?? 0);
 
-/** One map building's walls and roof. */
-export function drawMapBuilding(m: CitySolids, b: MapBuilding, wall: Material, roof: Material = slate, city = "amsterdam"): void {
+/** One map building's walls and roof (plus retaining foundation skirt when sitting on sloped terrain). */
+export function drawMapBuilding(m: CitySolids, b: MapBuilding, wall: Material, roof: Material = slate, city = "amsterdam", map?: CityMap): void {
   const outer = b.rings[0] ?? [];
   if (outer.length < 3) return;
-  const rise = gable(b, city), eave = b.top - (rise ?? 0);
+  const lift = map?.hasTerrain ? GROUND_Y : 0;
+  const base = b.base + lift, top = b.top + lift;
+  const rise = gable(b, city), eave = top - (rise ?? 0);
   for (const ring of b.rings) for (let i = 0; i < ring.length; i++) {
     const [ax, az] = ring[i]!, [bx, bz] = ring[(i + 1) % ring.length]!;
-    m.face([[ax, b.base, az], [bx, b.base, bz], [bx, eave, bz], [ax, eave, az]], wall);
+    m.face([[ax, base, az], [bx, base, bz], [bx, eave, bz], [ax, eave, az]], wall);
+    if (map?.hasTerrain && ring === outer) {
+      const ga = GROUND_Y + map.groundOffset(ax, az) - 0.25, gb = GROUND_Y + map.groundOffset(bx, bz) - 0.25;
+      if (ga < base - 0.02 || gb < base - 0.02) {
+        m.face([[ax, Math.min(ga, base), az], [bx, Math.min(gb, base), bz], [bx, base, bz], [ax, base, az]], "#9d917e");
+      }
+    }
   }
   if (rise === null) {
-    for (const [a, c, d] of earClip(outer)) m.face([[a[0], b.top, a[1]], [c[0], b.top, c[1]], [d[0], b.top, d[1]]], roof);
+    for (const [a, c, d] of earClip(outer)) m.face([[a[0], top, a[1]], [c[0], top, c[1]], [d[0], top, d[1]]], roof);
     return;
   }
   // The eave plate closes the footprint under the roof, which stands on the footprint alone.
@@ -73,14 +82,15 @@ export function drawPlaceBuilding(m: CitySolids, map: CityMap, b: MapBuilding, i
     : florence ? florenceTerracotta(seed)
       : paris ? (b.use === "church" || b.use === "civic" ? "#4c5259" : "#677280")
         : (b.use === "church" ? "#3f4a4c" : slate);
-  let top = b.top;
+  const lift = map.hasTerrain ? GROUND_Y : 0;
+  let top = b.top + lift;
   m.tag(id);
   const pieces = b.parts?.length ? b.parts.map((index) => map.buildings[index]!) : [b];
   for (const piece of pieces) {
-    drawMapBuilding(m, piece, wall, roof, map.city);
-    top = Math.max(top, piece.top);
+    drawMapBuilding(m, piece, wall, roof, map.city, map);
+    top = Math.max(top, piece.top + lift);
   }
-  drawWindows(m, map, b, pieces.map((piece) => ({ piece, eave: eaveOf(piece, map.city) })), levels, seed, door);
+  drawWindows(m, map, b, pieces.map((piece) => ({ piece, eave: eaveOf(piece, map.city) + lift })), levels, seed, door);
   return top;
 }
 
@@ -96,8 +106,16 @@ export function drawDoor(m: CitySolids, at: Point2, normal: Point2, base: number
 
 /** An open place (a square or garden): its ground, tagged so it can be picked, a hair under the map's ground, which
  *  draws its paving or grass over it. */
-export function drawOpenGround(m: CitySolids, ring: readonly Point2[], id: string, paint: Material): void {
+export function drawOpenGround(m: CitySolids, ring: readonly Point2[], id: string, paint: Material, map?: CityMap): void {
   m.tag(id);
   const y = GROUND_Y - .004;
+  if (map?.hasTerrain) {
+    const tris: [Point2, Point2, Point2][] = [];
+    for (const [a, b, c] of earClip(ring)) subdivideTriangle(a, b, c, 8, tris);
+    for (const [a, b, c] of tris) {
+      m.face([[a[0], y + map.groundOffset(a[0], a[1]), a[1]], [b[0], y + map.groundOffset(b[0], b[1]), b[1]], [c[0], y + map.groundOffset(c[0], c[1]), c[1]]], paint);
+    }
+    return;
+  }
   for (const [a, b, c] of earClip(ring)) m.face([[a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]]], paint);
 }

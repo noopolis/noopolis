@@ -9,6 +9,7 @@ import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import type { TileSpan } from "../../../shared/three/map-tiles.ts";
 import { facadeWall } from "./city-backdrop-facades.ts";
 import { hashOf, triangulate, wallLight, type BackdropSink, type FacadeSink } from "./city-backdrop-sink.ts";
+import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { shellOf, type OutlineOf } from "./city-backdrop-buildings.ts";
 
 // How far an inward-cut corner may stray from the chord between its neighbours, in units (~1 px at HOUSES_FROM),
@@ -134,6 +135,7 @@ export function drawBlocks(sink: BackdropSink, facades: FacadeSink, buildings: r
         vertex(a, top);
       }
     }
+    if (map?.hasTerrain) drawBuildingPlinth(facades, rings, floor, seed, map);
     for (const [a, b, c] of triangulate(rings)) sink.triangle([a[0], top, a[1]], [b[0], top, b[1]], [c[0], top, c[1]], shell.roof);
     spans.set(building.index, [flats, sink.floats / 6, walls, facades.floats / 10]);
   }

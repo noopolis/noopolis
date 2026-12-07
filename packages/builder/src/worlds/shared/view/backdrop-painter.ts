@@ -68,7 +68,12 @@ export function backdropPainter(): BackdropPainter {
         ghostKey = key;
         lines = ghosts.size && backdrop.ghostLines ? backdrop.ghostLines([...ghosts]) : null;
       }
-      return { tiles: draws, released: gone, ghosts: faint.length || lines ? { tiles: faint, lines } : null, light: backdrop.light?.() ?? null };
+      return {
+        tiles: draws, released: gone, ghosts: faint.length || lines ? { tiles: faint, lines } : null,
+        light: backdrop.light?.() ?? null,
+        ...(backdrop.hasTerrain && { hasTerrain: true }),
+        ...(backdrop.facadeMode && { facadeMode: backdrop.facadeMode }),
+      };
     },
     // A frame that hid the backdrop leaves nothing to build.
     stats: () => tiles && (shown ? tiles.stats() : { ...tiles.stats(), pending: 0 }),

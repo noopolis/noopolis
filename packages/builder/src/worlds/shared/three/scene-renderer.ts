@@ -124,10 +124,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     for (const ranges of tiles.get(tile) ?? []) ranges?.release();
     tiles.delete(tile);
   }
-  // The ground of every tile in view, a layer at a time: a later layer covers an earlier one where they meet, so the
-  // layers go down from the top and each pixel keeps the first.
-  function backdropGround(draws: readonly TileDraw[]): void {
-    const material = materials.ground(), layers = Math.max(0, ...draws.map(({ tile }) => tile.layers.length - 1));
+  // The ground of every tile in view, a layer at a time: flat maps use stencil top-layer-first, while hilly terrain
+  // maps use depth testing so hills properly occlude valleys and streets behind them.
+  function backdropGround(draws: readonly TileDraw[], hasTerrain = false): void {
+    const material = hasTerrain ? materials.groundTerrain() : materials.ground();
+    const layers = Math.max(0, ...draws.map(({ tile }) => tile.layers.length - 1));
     for (let layer = layers - 1; layer >= 0; layer--)
       for (const { tile } of draws) {
         const ground = tileRanges(tile)?.[2], from = tile.layers[layer] ?? 0, to = tile.layers[layer + 1] ?? from;
@@ -244,8 +245,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       let tileSig = 0;
       nightLight(frame.backdrop?.light);
       if (frame.backdrop) {
+        materials.setFacadeMode(frame.backdrop.facadeMode ?? 0);
         for (const tile of frame.backdrop.released) dropTile(tile);
-        backdropGround(frame.backdrop.tiles);
+        backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain);
         backdropTiles(frame.backdrop.tiles);
         for (const draw of frame.backdrop.tiles) {
           let id = tileIds.get(draw.tile);

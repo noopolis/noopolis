@@ -8,10 +8,12 @@ import {
 } from "../layout/city-map-format.ts";
 import type { MapWay } from "../layout/city-map-data.ts";
 import { CYCLE_LANE_WIDTH, SIDEWALK_WIDTH, wayHalfWidth } from "../layout/city-map-way-width.ts";
+import { cityStreetscape } from "../layout/city-streetscape.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { type BackdropSink, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
-import { edgeFace, lerp2, pieces } from "./city-detail-parts.ts";
+import { terrainLayerLift } from "./city-backdrop-terrain.ts";
+import { block, edgeFace, lerp2, pieces } from "./city-detail-parts.ts";
 import { DRIVABLE, type DetailIndex, type Line, type TileItems } from "./city-detail-index.ts";
 import { Layer, PAINT, type Look } from "./city-ground-layers.ts";
 import { cityPalette } from "./city-palettes.ts";
@@ -60,31 +62,52 @@ export function wayProfile(way: MapWay): WayProfile {
 
 // A strip of paint along segment i of a ribbon, from fraction t0 to t1.
 export function paintPiece(sink: GroundSink, left: readonly Point2[], right: readonly Point2[], i: number, t0: number, t1: number,
-  y: number, look: Look = PAINT): void {
+  y: number, look: Look = PAINT, elev?: (x: number, z: number) => number): void {
   const l0 = left[i], l1 = left[i + 1], r0 = right[i], r1 = right[i + 1];
   if (!l0 || !l1 || !r0 || !r1) return;
   const a = lerp2(l0, l1, t0), b = lerp2(l0, l1, t1), c = lerp2(r0, r1, t1), d = lerp2(r0, r1, t0);
-  sink.quad(Layer.paint, [a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], [d[0], y, d[1]], look.color,
+  const h = (p: Point2): number => y + (elev ? elev(p[0], p[1]) : 0);
+  sink.quad(Layer.paint, [a[0], h(a), a[1]], [b[0], h(b), b[1]], [c[0], h(c), c[1]], [d[0], h(d), d[1]], look.color,
     surfaceOf(look.surface, Math.atan2(l1[1] - l0[1], l1[0] - l0[0])));
 }
 
 // Paint along a line at an offset, solid or dashed (`dash` on, `dash` off), over the given segments.
-function paintLine(sink: GroundSink, line: Line, segments: readonly number[], offset: number, y: number, look: Look, dash = 0): void {
+function paintLine(sink: GroundSink, line: Line, segments: readonly number[], offset: number, y: number, look: Look, dash = 0,
+  elev?: (x: number, z: number) => number): void {
   const [left, right] = ribbonEdges(line.points, LINE, offset);
   for (const i of segments)
-    if (!dash) paintPiece(sink, left, right, i, 0, 1, y, look);
-    else for (const [t0, t1, k] of pieces(line.at, i, dash)) if (k % 2 === 0) paintPiece(sink, left, right, i, t0, t1, y, look);
+    if (!dash) paintPiece(sink, left, right, i, 0, 1, y, look, elev);
+    else for (const [t0, t1, k] of pieces(line.at, i, dash)) if (k % 2 === 0) paintPiece(sink, left, right, i, t0, t1, y, look, elev);
 }
 
 // Lane lines of a main road or bus lane, and the dashed edges of the cycle lanes along it.
-function markings(sink: GroundSink, way: MapWay, profile: WayProfile, line: Line, segments: readonly number[], look: Look): void {
+function markings(sink: GroundSink, way: MapWay, profile: WayProfile, line: Line, segments: readonly number[], look: Look,
+  elev?: (x: number, z: number) => number): void {
   const { half, cycle, paint, lanes, oneway } = profile;
-  if (cycle) for (const side of [1, -1]) paintLine(sink, line, segments, side * (half - cycle), paint, look, 0.5);
+  if (cycle) for (const side of [1, -1]) paintLine(sink, line, segments, side * (half - cycle), paint, look, 0.5, elev);
   if (way.kind !== "main" && way.kind !== "busway") return;
-  if (half > 1 && !cycle) for (const side of [1, -1]) paintLine(sink, line, segments, side * (half - 0.12), paint, look);
+  if (half > 1 && !cycle) for (const side of [1, -1]) paintLine(sink, line, segments, side * (half - 0.12), paint, look, 0, elev);
   const inner = half - cycle;
-  if (!oneway && lanes >= 2) paintLine(sink, line, segments, 0, paint, look, 1.2);
-  else for (let lane = 1; lane < lanes; lane++) paintLine(sink, line, segments, -inner + (2 * inner * lane) / lanes, paint, look, 1.2);
+  if (!oneway && lanes >= 2) paintLine(sink, line, segments, 0, paint, look, 1.2, elev);
+  else for (let lane = 1; lane < lanes; lane++) paintLine(sink, line, segments, -inner + (2 * inner * lane) / lanes, paint, look, 1.2, elev);
+}
+
+// Stone step treads along sloped `steps` ways (e.g. Roman clivi climbing hills).
+function clivusSteps(sink: BackdropSink, index: DetailIndex, way: MapWay, line: Line, segments: readonly number[], color: Rgb): void {
+  if (!index.map.hasTerrain) return;
+  const profile = wayProfile(way), w = profile.half * 2, lift = terrainLayerLift(Layer.path);
+  for (const i of segments) {
+    const a = line.points[i], b = line.points[i + 1];
+    if (!a || !b) continue;
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+    if (len < 0.4) continue;
+    const yaw = Math.atan2(dz, dx), count = Math.max(2, Math.round(len / 0.55));
+    for (let s = 0; s < count; s++) {
+      const t = (s + 0.5) / count, x = a[0] + dx * t, z = a[1] + dz * t;
+      const y = SIDEWALK_Y + lift + index.map.groundOffset(x, z);
+      block(sink, x, y, z, 0.34, 0.11, w, color, yaw);
+    }
+  }
 }
 
 // The upright face of each kerb, from the carriageway up to the sidewalk, in runs that stop where the kerb crosses
@@ -110,7 +133,9 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
         const at = j < count ? lerp2(a, b, (j + 0.5) / count) : null, open = !!at && (count === 1 || !across(at[0], at[1]));
         if (open && from < 0) from = j;
         if (!open && from >= 0) {
-          edgeFace(sink, [lerp2(a, b, from / count), lerp2(a, b, j / count)], 0, y, SIDEWALK_Y, kerbFace);
+          const p0 = lerp2(a, b, from / count), p1 = lerp2(a, b, j / count);
+          const dh = index.map.hasTerrain ? index.map.groundOffset((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2) + terrainLayerLift(Layer.sidewalk) : 0;
+          edgeFace(sink, [p0, p1], 0, y + dh, SIDEWALK_Y + dh, kerbFace);
           from = -1;
         }
       }
@@ -118,13 +143,15 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
   });
 }
 
-/** What the detail adds to the ways of one tile: paint on the ground, the kerbs' faces as solids. */
+/** What the detail adds to the ways of one tile: paint on the ground, the kerbs' faces as solids, and sloped steps. */
 export function drawDetailWays(sink: BackdropSink, ground: GroundSink, index: DetailIndex, items: TileItems): void {
-  const pal = cityPalette(index.map.city);
+  const pal = cityPalette(index.map.city), noPaint = !!cityStreetscape(index.map.city)?.noRoadPaint;
+  const paintElev = index.map.hasTerrain ? (x: number, z: number): number => index.map.groundOffset(x, z) + terrainLayerLift(Layer.paint) : undefined;
   for (const { line: n, segments } of items.ways) {
     const way = index.ways[n]!, line = index.wayLines[n]!, profile = wayProfile(way);
+    if (way.kind === "steps") { clivusSteps(sink, index, way, line, segments, pal.detail.kerb); continue; }
     if (!DRIVABLE.has(way.kind)) continue;
-    markings(ground, way, profile, line, segments, pal.ground.paint);
+    if (!noPaint) markings(ground, way, profile, line, segments, pal.ground.paint, paintElev);
     kerbFaces(sink, index, n, profile, line, segments, pal.detail.kerbFace);
   }
 }

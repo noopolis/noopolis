@@ -59,6 +59,7 @@ export interface LightTexture {
 export class SceneMaterials {
   private readonly gain: Uniform<number[]> = { value: [1, 1, 1] };
   private readonly glow: Uniform<number> = { value: 0 };
+  private readonly facadeModeUniform: Uniform<number> = { value: 0 };
   private readonly fixed = new Map<string, RawShaderMaterial>();
   private readonly blends: RawShaderMaterial[] = [];
   private usedBlends = 0;
@@ -104,6 +105,19 @@ export class SceneMaterials {
       side: DoubleSide, depthFunc: AlwaysDepth, transparent: false, blending: NoBlending,
       stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilRef: 1, stencilZPass: ReplaceStencilOp,
     }));
+  }
+
+  // Terrain ground for hilly maps: normal depth testing so hills properly occlude valleys and roads behind them.
+  groundTerrain(): RawShaderMaterial {
+    return this.cached("ground-terrain", () => new RawShaderMaterial({
+      vertexShader: groundVertexShader, fragmentShader: groundFragmentShader, glslVersion: GLSL3,
+      uniforms: { daylightGain: this.gain, nightGlow: this.glow, ...this.sky },
+      side: DoubleSide, depthFunc: LessEqualDepth, depthWrite: true, transparent: false, blending: NoBlending,
+    }));
+  }
+
+  setFacadeMode(mode: number): void {
+    this.facadeModeUniform.value = mode;
   }
 
   // Models (traffic false) or instanced bodies (traffic true) in one pass; alpha is the blend opacity.
@@ -152,7 +166,10 @@ export class SceneMaterials {
   facade(ghost = false): RawShaderMaterial {
     return this.cached("facade/" + ghost, () => new RawShaderMaterial({
       vertexShader: facadeVertexShader, fragmentShader: facadeFragmentShader, glslVersion: GLSL3,
-      uniforms: { daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, ...this.sky },
+      uniforms: {
+        daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 },
+        facadeMode: this.facadeModeUniform, ...this.sky,
+      },
       side: DoubleSide, depthFunc: LessEqualDepth, transparent: false, ...ghost ? GHOST_BLEND : { blending: NoBlending },
     }));
   }

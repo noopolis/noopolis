@@ -3,7 +3,8 @@
 import { DECK_WIDTHS } from "../layout/city-map-way-width.ts";
 import { BRIDGE_Y, GROUND_Y } from "../layout/city-map-levels.ts";
 import { WAY_BRIDGE, WAY_TUNNEL, type WayKind } from "../layout/city-map-format.ts";
-import type { MapWay } from "../layout/city-map-data.ts";
+import type { CityMap, MapWay } from "../layout/city-map-data.ts";
+import { bridgeOffset, subdivideLine } from "../layout/city-map-terrain.ts";
 import { amsterdamElmColor } from "../layout/skin-amsterdam.ts";
 import { parisPlaneTreeColor } from "../layout/skin-paris.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
@@ -55,7 +56,7 @@ export function ribbonEdges(line: readonly Point2[], half: number, offset = 0, c
 }
 
 // The parapets of every bridge among the ways.
-export function drawParapets(sink: BackdropSink, ways: readonly MapWay[], city = "amsterdam"): void {
+export function drawParapets(sink: BackdropSink, ways: readonly MapWay[], city = "amsterdam", map?: CityMap): void {
   const pal = cityPalette(city);
   const color = city === "florence" ? FLORENCE_PARAPET
     : city === "paris" ? PARIS_PARAPET
@@ -63,34 +64,41 @@ export function drawParapets(sink: BackdropSink, ways: readonly MapWay[], city =
   for (const way of ways) {
     if (!(way.flags & WAY_BRIDGE) || way.flags & WAY_TUNNEL || way.points.length < 2) continue;
     const half = backdropWayWidth(way.kind) / 2;
-    for (const side of [1, -1]) parapet(sink, way.points, side * (half - PARAPET_THICK / 2), color);
+    for (const side of [1, -1]) parapet(sink, way.points, side * (half - PARAPET_THICK / 2), color, map);
   }
 }
 
 // A low wall along one edge of a bridge deck: two faces and a cap.
-function parapet(sink: BackdropSink, line: readonly Point2[], offset: number, color = PARAPET): void {
-  const [left, right] = ribbonEdges(line, PARAPET_THICK / 2, offset), top = BRIDGE_Y + PARAPET_HEIGHT;
+function parapet(sink: BackdropSink, line: readonly Point2[], offset: number, color = PARAPET, map?: CityMap): void {
+  const terrain = !!map?.hasTerrain;
+  const pts = terrain ? subdivideLine(line, 6) : line;
+  const [left, right] = ribbonEdges(pts, PARAPET_THICK / 2, offset);
+  const start = pts[0]!, end = pts.at(-1)!, nSeg = Math.max(1, pts.length - 1);
+  const baseAt = (i: number): number => BRIDGE_Y + (terrain && map ? 0.1 + bridgeOffset(start, end, i / nSeg, map.groundOffset, 0.55) : 0);
   for (const edge of [left, right])
     for (let i = 0; i + 1 < edge.length; i++) {
       const a = edge[i]!, b = edge[i + 1]!, dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1;
-      sink.quad([a[0], BRIDGE_Y, a[1]], [b[0], BRIDGE_Y, b[1]], [b[0], top, b[1]], [a[0], top, a[1]], color,
+      const ya = baseAt(i), yb = baseAt(i + 1);
+      sink.quad([a[0], ya, a[1]], [b[0], yb, b[1]], [b[0], yb + PARAPET_HEIGHT, b[1]], [a[0], ya + PARAPET_HEIGHT, a[1]], color,
         wallLight(Math.abs(dz) / length, Math.abs(dx) / length));
     }
   for (let i = 0; i + 1 < left.length; i++) {
     const a = left[i]!, b = left[i + 1]!, c = right[i + 1]!, d = right[i]!;
-    sink.quad([a[0], top, a[1]], [b[0], top, b[1]], [c[0], top, c[1]], [d[0], top, d[1]], color);
+    const ta = baseAt(i) + PARAPET_HEIGHT, tb = baseAt(i + 1) + PARAPET_HEIGHT;
+    sink.quad([a[0], ta, a[1]], [b[0], tb, b[1]], [c[0], tb, c[1]], [d[0], ta, d[1]], color);
   }
 }
 
 const CROWN_SIDES = 6;
 
 // A tree: Amsterdam elms, Florence plane trees and cypresses, Paris planes, or Tokyo zelkova/ginkgo; `which` picks the ones drawn.
-export function drawTrees(sink: BackdropSink, trees: readonly Point2[], which: readonly number[], city = "amsterdam"): void {
+export function drawTrees(sink: BackdropSink, trees: readonly Point2[], which: readonly number[], city = "amsterdam", map?: CityMap): void {
   const florence = city === "florence", pal = cityPalette(city);
   const custom = pal.customWallRoof || city === "tokyo";
   const trunkColor = custom ? pal.trunk : TRUNK;
   for (const index of which) {
     const [x, z] = trees[index]!;
+    const groundY = GROUND_Y + (map?.hasTerrain ? map.groundOffset(x, z) : 0);
     const seed = hashOf(index + 7919), size = 0.85 + (seed % 31) / 100, turn = (seed >>> 8) % 360 * Math.PI / 180;
     const med = pal.treeStyle === "mediterranean";
     const cypress = (florence || med) && (seed >>> 2) % 3 === 0;
@@ -99,11 +107,11 @@ export function drawTrees(sink: BackdropSink, trees: readonly Point2[], which: r
       : custom ? (cypress && pal.cypressColor ? pal.cypressColor(seed >>> 4) : pal.treeColor(seed >>> 4))
         : city === "paris" ? rgb(parisPlaneTreeColor(seed >>> 4)) : rgb(amsterdamElmColor(seed >>> 4));
     const r = (cypress ? 0.65 : 1.7) * size, t = cypress ? 0.1 : 0.14;
-    const trunkTop = GROUND_Y + (cypress ? 1.0 : 2.2) * size;
+    const trunkTop = groundY + (cypress ? 1.0 : 2.2) * size;
     for (let i = 0; i < 3; i++) {
       const s0 = turn + i * 2 * Math.PI / 3, s1 = s0 + 2 * Math.PI / 3, mid = (s0 + s1) / 2;
       const a: Point2 = [x + Math.cos(s0) * t, z + Math.sin(s0) * t], b: Point2 = [x + Math.cos(s1) * t, z + Math.sin(s1) * t];
-      sink.quad([a[0], GROUND_Y, a[1]], [b[0], GROUND_Y, b[1]], [b[0], trunkTop, b[1]], [a[0], trunkTop, a[1]], trunkColor,
+      sink.quad([a[0], groundY, a[1]], [b[0], groundY, b[1]], [b[0], trunkTop, b[1]], [a[0], trunkTop, a[1]], trunkColor,
         wallLight(Math.cos(mid), Math.sin(mid)));
     }
     const bottom = trunkTop - (cypress ? 0.2 : 0.5) * size;

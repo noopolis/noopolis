@@ -204,7 +204,10 @@ void main(){
     c*=.85+.3*fine;
   }
   float shadowVis=1.;
-  vec3 lit=sunShade(c,vec3(0.,1.,0.),true,shadowVis);
+  vec3 rawN=cross(dFdx(world),dFdy(world));
+  float lenN=length(rawN);
+  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);
+  vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);
   vec2 lamp=lightAt(world);
   if(code>.5&&code<1.5){
     lit=waterSunReflection(lit,waveDx,waveDz,viewAway,viewTilt,shadowVis);

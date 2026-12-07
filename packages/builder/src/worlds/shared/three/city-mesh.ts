@@ -39,6 +39,10 @@ export interface Backdrop {
   ghostLines?(buildings: readonly number[]): Float32Array;
   // The night light of its lamps and windows, once baked.
   light?(): LightMap | null;
+  // True when the map carries 3D terrain elevation (uses depth-tested ground rendering instead of flat stencil).
+  readonly hasTerrain?: boolean;
+  // Facade shader style mode (0 = default, 1 = classical Roman brick/stucco masonry with ground tabernae).
+  readonly facadeMode?: number;
 }
 // The open floor of a building in the cutaway: its footprint (x, z), the floor's height, and optionally a focused agent point.
 export interface BackdropFocus {

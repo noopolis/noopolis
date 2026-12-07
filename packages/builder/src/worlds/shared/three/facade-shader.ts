@@ -92,6 +92,7 @@ flat in float shade;
 uniform vec3 daylightGain;
 uniform float nightGlow;
 uniform float opacity;
+uniform float facadeMode;
 out vec4 fragColor;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
@@ -118,9 +119,10 @@ void main(){
     vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),albedo*1.45,nightGlow):color+albedo*lampLight(lightAt(point))*nightGlow;
     fragColor=vec4(skyTint(outColor),opacity);return;
   }
+  bool classical=facadeMode>.5;
   bool house=style<3.5;
   bool curtain=style>6.5;
-  float ground=style>5.5&&!curtain?1.6:1.65,storey=style>5.5&&!curtain?1.6:1.3;
+  float ground=classical?1.55:(style>5.5&&!curtain?1.6:1.65),storey=classical?1.18:(style>5.5&&!curtain?1.6:1.3);
   float k=0.,y0=0.,h=roof;
   if(style<3.5||style>5.5){
     k=up<ground?0.:1.+floor((up-ground)/storey);
@@ -129,8 +131,25 @@ void main(){
   }
   float col=floor(along),x=(fract(along)-.5)*bay,y=up-y0;
   float hw=min(.29,.34*bay),lo=.3,hi=1.12;
-  bool door=false,arch=false;
-  if(style<1.5){
+  bool door=false,arch=false,taberna=false;
+  if(classical){
+    if(style<2.5){
+      // Roman multi-storey insula: wide arched/linteled ground-floor tabernae + 4-6 rows of shuttered cenacula windows.
+      if(k<.5){lo=0.;hi=1.3;hw=min(.44,.4*bay);taberna=true;arch=rand(seed,col,19.)<.45;}
+      else{hw=min(.24,.28*bay);lo=.22;hi=.92;arch=rand(seed,col,k+41.)<.22;}
+    }else if(style<3.5){
+      // Courtyard Roman domus outer street wall: solid plastered/brick wall with occasional fauces portal & high upper slits.
+      if(k<.5){lo=0.;hi=1.24;hw=min(.26,.3*bay);door=rand(seed,col,91.)<.18;if(!door){lo=1.;hi=0.;}}
+      else{hw=min(.18,.22*bay);lo=.45;hi=.92;if(rand(seed,col,k+11.)>.42){lo=1.;hi=0.;}}
+    }else if(style<4.5){
+      hw=min(.36,.28*bay);lo=1.;hi=min(roof-1.,7.5);arch=true;
+    }else if(style<6.5){
+      // Horrea warehouse: high narrow slit openings under relieving lintels.
+      hw=min(.18,.2*bay);lo=.55;hi=.98;arch=true;
+    }else{
+      hw=min(.24,.28*bay);lo=.26;hi=.9;
+    }
+  }else if(style<1.5){
     if(k<.5){lo=.5;hi=1.4;hw=min(.3,.36*bay);door=rand(seed,col,91.)<.28;}
   }else if(style<2.5){
     if(k<.5){lo=.16;hi=1.38;hw=.43*bay;}
@@ -145,21 +164,22 @@ void main(){
   }else{
     hw=.44*bay;lo=k<.5?.12:.22;hi=k<.5?1.46:1.06;
   }
-  if(door){lo=0.;hi=1.3;hw=min(.24,.3*bay);}
+  if(door&&!classical){lo=0.;hi=1.3;hw=min(.24,.3*bay);}
   vec2 gu=vec2(dFdx(along),dFdy(along)),gr=vec2(dFdx(roof),dFdy(roof));
   float slope=dot(gu,gu)>1e-12?clamp(dot(gr,gu)/dot(gu,gu),-8.,8.):0.;
   float roofHere=roof+(col+.5-along)*slope-abs(slope)*hw/bay;
-  bool shows=hi>lo+.15&&y0+hi+(house?.22:.12)<=roofHere&&(style<5.5||curtain||rand(seed,col,k)<.55)&&(style!=5.||roof>.55);
+  bool shows=hi>lo+.15&&y0+hi+(classical?.16:(house?.22:.12))<=roofHere&&(classical||style<5.5||curtain||rand(seed,col,k)<.55)&&(style!=5.||roof>.55);
   float wx=fwidth(along)*bay+1e-4,wy=fwidth(up)+1e-4;
   float share=.35+.2*rand(seed,1.,1.)+.3*(rand(seed,k,7.)-.5);
   if(style>1.5&&style<2.5&&k<.5)share=.85;
-  if(style>3.5)share=style<4.5?.3:style<5.5?.55:curtain?(k<.5?.72:.42+.2*rand(seed,k,13.)):.2;
+  if(classical)share=taberna?.72:(k>=1.?.32:.15);
+  if(style>3.5&&!classical)share=style<4.5?.3:style<5.5?.55:curtain?(k<.5?.72:.42+.2*rand(seed,k,13.)):.2;
   bool lit=rand(seed,col,k)<share&&!door;
-  bool redLit=red&&k<.5&&house&&!door;
-  vec3 warm=mix(vec3(1.,.74,.4),vec3(1.,.9,.72),rand(seed,col,k+31.))*(.82+.18*rand(seed,col,k+57.));
-  vec3 day=vec3(.11,.135,.17)+.08*clamp((y-lo)/max(hi-lo,.01),0.,1.);
+  bool redLit=red&&k<.5&&house&&!door&&!classical;
+  vec3 warm=classical?vec3(.98,.64,.26)*(.8+.2*rand(seed,col,k+57.)):mix(vec3(1.,.74,.4),vec3(1.,.9,.72),rand(seed,col,k+31.))*(.82+.18*rand(seed,col,k+57.));
+  vec3 day=classical?(taberna?vec3(.11,.08,.06):vec3(.13,.10,.08)):vec3(.11,.135,.17)+.08*clamp((y-lo)/max(hi-lo,.01),0.,1.);
   if(style>3.5&&style<4.5)day=vec3(.1,.09,.12);
-  if(curtain)day=vec3(.14,.19,.26)+.09*clamp((y-lo)/max(hi-lo,.01),0.,1.);
+  if(curtain&&!classical)day=vec3(.14,.19,.26)+.09*clamp((y-lo)/max(hi-lo,.01),0.,1.);
   vec3 glow=lit?warm:vec3(0.);
   if(style>3.5&&style<4.5)glow*=.55;
   // Accent windows keep Amsterdam's exact reds and tint them by the city's accent.
@@ -167,13 +187,13 @@ void main(){
   if(redLit){day=mix(day,vec3(.55,.05,.1)*tint,.5);glow=vec3(1.,.08,.2)*tint;}
   float sunFace=max(dot(N,sunDir),0.);
   vec3 dayGlass=sunShadeWith(day,sunFace,shadowVis);
-  if(sunShadowParams.x>=-0.5&&!door&&shadowVis>.05){
+  if(sunShadowParams.x>=-0.5&&!door&&!classical&&shadowVis>.05){
     dayGlass+=sunColor*(.08+.18*sunGrade.y)*sunFace*shadowVis*(1.-nightGlow);
   }
   vec3 glass=mix(dayGlass,glow,lit||redLit?nightGlow:0.);
-  vec3 trim=sunShadeWith((house?vec3(.86,.84,.78):curtain?vec3(.24,.27,.31):vec3(.32,.31,.3))*shade,sunFace,shadowVis);
-  if(door)glass=sunShadeWith(vec3(.16,.2,.15)*shade,sunFace,shadowVis);
-  float f=curtain?.032:.055;
+  vec3 trim=sunShadeWith((classical?(taberna?vec3(.82,.77,.67):vec3(.76,.68,.57)):house?vec3(.86,.84,.78):curtain?vec3(.24,.27,.31):vec3(.32,.31,.3))*shade,sunFace,shadowVis);
+  if(door)glass=sunShadeWith((classical?vec3(.26,.18,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);
+  float f=curtain&&!classical?.032:(classical?.048:.055);
   float outer=0.,pane=0.,sill=0.;
   if(shows){
     if(arch){
@@ -181,12 +201,16 @@ void main(){
       outer=span(y,lo,1e3,wy)*clamp((hw-r)/wx+.5,0.,1.);
       pane=span(y,lo+f,1e3,wy)*clamp((hw-f-r)/wx+.5,0.,1.);
     }else{outer=span(x,-hw,hw,wx)*span(y,lo,hi,wy);pane=span(x,-hw+f,hw-f,wx)*span(y,lo+f,hi-f,wy);}
-    if(house&&!door){
+    if(house&&!door&&!classical){
       float bars=(1.-span(x,-.022,.022,wx))*(1.-span(y,lo+(hi-lo)*.6-.022,lo+(hi-lo)*.6+.022,wy));
       pane*=k<.5&&style>1.5?1.:bars;
       sill=span(x,-hw-.05,hw+.05,wx)*span(y,lo-.07,lo,wy);
     }
-    if(arch)pane*=1.-span(x,-.018,.018,wx);
+    if(classical&&!door&&!taberna){
+      // Travertine sill & lintel bar, no modern crossbars.
+      sill=span(x,-hw-.04,hw+.04,wx)*span(y,lo-.06,lo,wy);
+    }
+    if(arch&&!classical)pane*=1.-span(x,-.018,.018,wx);
   }
   // Thin trim fades out first; once a window is under a pixel or two the wall shows its average glass instead.
   // Foreshortened walls keep their windows longer: the box filter averages a storey's height, not its width.
@@ -194,13 +218,19 @@ void main(){
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
   // The street lamps and red windows below light the wall's foot.
   vec3 base=color+albedo*lampLight(lightAt(point))*nightGlow;
+  if(classical){
+    // Subtle Roman brick-course / travertine stringcourse (marcapiano) between ground tabernae and upper floors.
+    float course=span(up,ground-.06,ground+.06,wy);
+    float upperCourse=k>=1.?span(y,0.,0.06,wy)*0.45:0.;
+    base=mix(base,trim,max(course*0.75,upperCourse)*fine);
+  }
   if(redLit)base+=vec3(.7,.04,.12)*tint*nightGlow*.45*(1.-smoothstep(0.,ground,y));
   vec3 detail=base;
   if(house)detail=mix(detail,trim,span(up,roof-.14,roof+1.,wy)*fine);
   detail=mix(detail,trim,max(sill,outer)*fine);
   detail=mix(detail,glass,mix(window,pane,fine));
   float cover=shows?2.*hw*(hi-lo)/(bay*h):0.;
-  vec3 mean=mix(dayGlass,redLit?glow:vec3(1.,.8,.5)*share*1.3,nightGlow);
+  vec3 mean=mix(dayGlass,redLit?glow:(classical?vec3(.95,.62,.26):vec3(1.,.8,.5))*share*1.3,nightGlow);
   vec3 far=mix(base,mean,clamp(cover,0.,.6));
   fragColor=vec4(skyTint(mix(far,detail,cell)),opacity);
 }`;

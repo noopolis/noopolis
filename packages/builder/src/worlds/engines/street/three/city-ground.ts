@@ -13,6 +13,7 @@ import type { DetailIndex } from "./city-detail-index.ts";
 import {
   groundPalette, LAYERS, Layer, type GroundPalette, type Look,
 } from "./city-ground-layers.ts";
+import { drawTerrainLand, drawTerrainPolygon, terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { drawGroundWays, drawJunctions, type CoverAt, type Junction } from "./city-ground-ways.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
@@ -43,17 +44,19 @@ const signedArea = (ring: readonly Point2[]): number => {
 
 // A band along a line (closed or not) at an offset, each piece laid along its segment.
 function band(sink: GroundSink, layer: number, line: readonly Point2[], half: number, offset: number, y: number, look: Look,
-  closed = false): void {
+  closed = false, elev?: (x: number, z: number) => number): void {
   const [left, right] = ribbonEdges(line, half, offset, closed), points = closed ? [...line, line[0]!] : line;
+  const h = (p: Point2): number => y + (elev ? elev(p[0], p[1]) : 0);
   for (let i = 0; i + 1 < left.length; i++) {
     const a = points[i] ?? left[i]!, b = points[i + 1] ?? left[i + 1]!, angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
     const l0 = left[i]!, l1 = left[i + 1]!, r1 = right[i + 1]!, r0 = right[i]!;
-    sink.quad(layer, [l0[0], y, l0[1]], [l1[0], y, l1[1]], [r1[0], y, r1[1]], [r0[0], y, r0[1]], look.color, surfaceOf(look.surface, angle));
+    sink.quad(layer, [l0[0], h(l0), l0[1]], [l1[0], h(l1), l1[1]], [r1[0], h(r1), r1[1]], [r0[0], h(r0), r0[1]], look.color, surfaceOf(look.surface, angle));
   }
 }
 
 // The water, the shadow of the quay wall on its side of every bank and the coping stones on the bank side.
-function canals(sink: GroundSink, water: readonly MapRings[], palette: GroundPalette): void {
+function canals(sink: GroundSink, water: readonly MapRings[], palette: GroundPalette, map: CityMap): void {
+  const elev = map.hasTerrain ? (x: number, z: number): number => map.groundOffset(x, z) + terrainLayerLift(Layer.quay) : undefined;
   for (const rings of water) {
     sink.polygon(Layer.water, rings, WATER_Y, palette.water.color, surfaceOf(palette.water.surface));
     rings.forEach((ring, i) => {
@@ -61,7 +64,7 @@ function canals(sink: GroundSink, water: readonly MapRings[], palette: GroundPal
       // The left of a ring with positive area is its inside; water is inside the outline and outside its islands.
       const inward = (signedArea(ring) > 0) === (i === 0) ? 1 : -1;
       band(sink, Layer.water, ring, QUAY_SHADOW_WIDTH / 2, inward * QUAY_SHADOW_WIDTH / 2, WATER_Y, palette.quayShadow, true);
-      band(sink, Layer.quay, ring, COPING_WIDTH / 2, -inward * COPING_WIDTH / 2, GROUND_Y + 0.006, palette.coping, true);
+      band(sink, Layer.quay, ring, COPING_WIDTH / 2, -inward * COPING_WIDTH / 2, GROUND_Y + 0.006, palette.coping, true, elev);
     });
   }
 }
@@ -114,15 +117,16 @@ function rails(sink: GroundSink, map: CityMap, railIndices: readonly number[], p
 }
 
 // A square of bare earth round each street tree, unless it stands in a park or garden or in a building's court.
-function pits(sink: GroundSink, trees: readonly Point2[], which: readonly number[], coverAt: CoverAt, detail: DetailIndex,
+function pits(sink: GroundSink, map: CityMap, which: readonly number[], coverAt: CoverAt, detail: DetailIndex,
   palette: GroundPalette): void {
+  const lift = map.hasTerrain ? terrainLayerLift(Layer.pit) : 0;
   for (const index of which) {
-    const [x, z] = trees[index]!, cover = coverAt(x, z);
+    const [x, z] = map.trees[index]!, cover = coverAt(x, z);
     if (cover && PARK.has(cover.kind)) continue;
     if (detail.inBuilding(x, z)) continue;
     const road = detail.nearestRoad(x, z, 4);
     const angle = road ? Math.atan2(road.along[1], road.along[0]) : 0, c = Math.cos(angle) * PIT_HALF, s = Math.sin(angle) * PIT_HALF;
-    const y = GROUND_Y + 0.03;
+    const y = GROUND_Y + 0.03 + lift + map.groundOffset(x, z);
     sink.quad(Layer.pit, [x - c + s, y, z - s - c], [x + c + s, y, z + s - c], [x + c - s, y, z + s + c], [x - c - s, y, z - s + c],
       palette.pit.color, surfaceOf(palette.pit.surface, angle));
   }
@@ -131,16 +135,20 @@ function pits(sink: GroundSink, trees: readonly Point2[], which: readonly number
 /** The ground of one tile. */
 export function drawGround(map: CityMap, detail: DetailIndex, parts: GroundParts, coverAt: CoverAt): { ground: Float32Array; layers: number[] } {
   const sink = new GroundSink(LAYERS), palette = groundPalette(map.city), elev = cityRailElevation(map);
-  if (parts.outline) sink.polygon(Layer.land, [map.outline], GROUND_Y, palette.land.color, surfaceOf(palette.land.surface));
-  canals(sink, parts.water.map((i) => map.water[i]!), palette);
+  if (parts.outline) {
+    if (map.hasTerrain) drawTerrainLand(sink, Layer.land, map, map.bounds, palette.land);
+    else sink.polygon(Layer.land, [map.outline], GROUND_Y, palette.land.color, surfaceOf(palette.land.surface));
+  }
+  canals(sink, parts.water.map((i) => map.water[i]!), palette, map);
   for (const i of parts.cover) {
     const cover = map.cover[i]!, look = palette.cover[cover.kind];
     if (cover.kind === "platform" && elev.platformYAt(cover) !== undefined) continue;
-    sink.polygon(Layer.cover, cover.rings, coverY(cover.kind), look.color, surfaceOf(look.surface, Math.PI / 4));
+    if (map.hasTerrain) drawTerrainPolygon(sink, Layer.cover, cover.rings, coverY(cover.kind), look.color, surfaceOf(look.surface, Math.PI / 4), map);
+    else sink.polygon(Layer.cover, cover.rings, coverY(cover.kind), look.color, surfaceOf(look.surface, Math.PI / 4));
   }
-  drawGroundWays(sink, detail, parts.ways.map((i) => map.ways[i]!), coverAt, palette);
-  drawJunctions(sink, detail, parts.junctions, palette);
+  drawGroundWays(sink, detail, parts.ways.map((i) => map.ways[i]!), coverAt, palette, map);
+  drawJunctions(sink, detail, parts.junctions, palette, map);
   rails(sink, map, parts.rails, palette);
-  pits(sink, map.trees, parts.trees, coverAt, detail, palette);
+  pits(sink, map, parts.trees, coverAt, detail, palette);
   return sink.result();
 }

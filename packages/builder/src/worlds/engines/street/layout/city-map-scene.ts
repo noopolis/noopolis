@@ -31,7 +31,9 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     if (index % PLACES_PER_STEP === PLACES_PER_STEP - 1) yield;
     const { place, ring } = site;
     const first = mesh.vertexCount;
-    let top = 1.2, noRoofName = false;
+    const baseLift = map.hasTerrain && site.building ? site.building.base : 0;
+    const shellBase = .34 + baseLift;
+    let top = 1.2 + baseLift, noRoofName = false;
     if (site.building) {
       const landmark = mapLandmark(map, site.building);
       if (landmark) {
@@ -40,18 +42,19 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
         top = landmark.draw(mesh, map, site.building);
         noRoofName = !!landmark.noRoofName;
       } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at);
-      drawDoor(mesh, face.at, face.normal, .31);
-    } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4");
+      drawDoor(mesh, face.at, face.normal, .31 + baseLift);
+    } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4", map);
     const [width, depth] = innerBox(ring, stay ?? centre);
     const at = stay ?? centre;
+    const stayY = WALK_Y + (stay && map.hasTerrain ? map.groundOffset(stay[0], stay[1]) + 0.06 : 0);
     const building: StreetBuilding = {
       id: place.id, name: place.name, kind: place.kind, use: place.use, members: place.members,
       plan: footprint ? { ...plan, get floors() { return footprint.floors(); } } : plan, ...(footprint && { frame: footprint.frame, planning: footprint.planning }),
       district: place.district, x: at[0], z: at[1], side: 1, ...(place.group && { group: place.group }),
       ...(place.cityArchitecture && { cityArchitecture: place.cityArchitecture }), childSkin: place.childSkin ?? null,
-      shell: { width, depth, base: .34, height: Math.max(1, top - .34), first, end: mesh.vertexCount },
+      shell: { width, depth, base: shellBase, height: Math.max(1, top - shellBase), first, end: mesh.vertexCount },
       entrance, anchor: [at[0], top + .4, at[1]], unitSites: [], ...(finish && { finish }),
-      ...(stay && { stay: [stay[0], WALK_Y, stay[1]] as Point3, rest: [], parkPaths: [] }),
+      ...(stay && { stay: [stay[0], stayY, stay[1]] as Point3, rest: [], parkPaths: [] }),
     };
     if (site.building && !noRoofName) dressing?.roofName(mesh, building);
     building.shell.end = mesh.vertexCount;
@@ -72,7 +75,9 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
       [Infinity, -Infinity, Infinity, -Infinity]);
     const bounds: StreetBounds = [l, r, n, f];
     streetDistricts.set(id, { id, name: district.name, bounds, places: own.map((site) => siteOf.get(site.place.id)!).filter(Boolean) });
-    footprints.set(id, { id, name: district.name, loops: [loop], bounds, labelBounds: bounds, anchor: ringCentre(loop), groundY: .3,
+    const anchor = ringCentre(loop);
+    footprints.set(id, { id, name: district.name, loops: [loop], bounds, labelBounds: bounds, anchor,
+      groundY: .3 + (map.hasTerrain ? map.groundOffset(anchor[0], anchor[1]) + 0.1 : 0),
       roofY: Math.max(...own.map((site) => buildings.get(site.place.id)?.anchor[1] ?? 1)) });
   }
 
