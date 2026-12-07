@@ -29,22 +29,22 @@ const GOLDEN: Record<string, string | number> = {
   buildings: 17292,
   hidden: 47,
   decoded: "6983dd8213171415",
-  // Updated for sidewalk-projected walk networks and junction crossings (city-map-sidewalks.ts).
-  layoutParts: "6df6ffdb60c98eeb",
+  // Updated for two-sided sidewalks, OSM crossing links, shared-street lanes,
+  // 0.12 walk-way simplification tolerance, and corrected OSM left/right kerb sign.
+  layoutParts: "e2864d6ecc2656a5",
   finishes: "e9cc0c6ae6a375e1",
-  floors: "48263163b13e6bc0",
+  floors: "375d943862a87099",
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
   // clear of lanes, rails, buildings and trees, and sidewalk-offset waiting poses.
-  sceneFaces: 23256,
-  scene: "5527157baa8db076",
+  sceneFaces: 23258,
+  scene: "28bcfd0684f62d4e",
   trains: "57c84a2de0f0ab15",
-  // Updated for width-scaled road simplification, per-link lane offsets and local road norms in trafficRoad,
-  // plus kerb-to-kerb junction fillets, rounded outer corners, tapered width merges and clean intersection markings.
-  sessionBytes: 978894,
-  session: "f49e6644d7171b9a",
+  // Two-sided sidewalk routing, mapped crossings, and traffic sidecars.
+  sessionBytes: 1072455,
+  session: "1af85ba11a73d7e3",
   tiles: 920,
-  tileVertices: 4564023,
-  tileHash: "5c4001f29d17a73f",
+  tileVertices: 4564911,
+  tileHash: "671e4e03ade88255",
   sheds: "8cb1c379efa199e8",
   // Every map building's typology (homeType on main, the city's first matching typology now).
   typologies: "9dfb441f85e6afc0",
