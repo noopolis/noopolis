@@ -6,6 +6,7 @@ import { WAY_TUNNEL } from "../layout/city-map-format.ts";
 import type { CityMap, MapBarrier, MapBox, MapCover, MapFurniture, MapRail, MapWay } from "../layout/city-map-data.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { JunctionCores } from "./city-junction-cores.ts";
+import { wayHalfWidth } from "../layout/city-map-way-width.ts";
 
 export const TILE = 48;
 // The ways cars use.
@@ -255,6 +256,21 @@ export class DetailIndex {
   nearestRoad(x: number, z: number, reach: number, skip = -1): NearestSegment | null {
     this.indexRoads();
     return this.nearestIn(this.roads, this.wayLines, x, z, reach, skip);
+  }
+
+  // Whether a point lies on a carriageway, more than `margin` inside its kerbs.
+  onCarriageway(x: number, z: number, margin: number): boolean {
+    this.indexRoads();
+    const ci = Math.floor(x / ROAD_CELL), cj = Math.floor(z / ROAD_CELL);
+    for (let i = ci - 1; i <= ci + 1; i++)
+      for (let j = cj - 1; j <= cj + 1; j++)
+        for (const [line, segment] of this.roads.get(cellKey(i, j)) ?? []) {
+          const points = this.wayLines[line]!.points, a = points[segment]!, b = points[segment + 1]!;
+          const dx = b[0] - a[0], dz = b[1] - a[1], length2 = dx * dx + dz * dz || 1;
+          const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / length2));
+          if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < wayHalfWidth(this.ways[line]!) - margin) return true;
+        }
+    return false;
   }
 
   // Whether a canal's edge runs within `reach` of a point.

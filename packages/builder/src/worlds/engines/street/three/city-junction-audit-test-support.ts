@@ -10,7 +10,7 @@ import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 import { BackdropSink, GroundSink, type Rgb } from "./city-backdrop-sink.ts";
 import { DetailIndex, type TileItems } from "./city-detail-index.ts";
 import { drawDetailFurniture } from "./city-detail-furniture.ts";
-import { KERB_WIDTH, SIDEWALK_WIDTH, drawDetailWays } from "./city-detail-streets.ts";
+import { KERB_WIDTH, SIDEWALK_WIDTH, drawDetailWays, kerbedReturn } from "./city-detail-streets.ts";
 import { LAYERS, Layer, groundPalette } from "./city-ground-layers.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { coverLookup, drawGroundWays, drawJunctions, junctionsOf, type Arm } from "./city-ground-ways.ts";
@@ -102,10 +102,8 @@ const ringDistance = (ring: readonly Point2[], p: Point2): number => {
 };
 
 // Whether a point lies inside a core by more than a margin.
-const deepIn = (cores: JunctionCores<Arm>, p: Point2, margin = 0.05): JunctionCore<Arm> | undefined => {
-  const core = cores.coreAt(p[0], p[1]);
-  return core && ringDistance(core.ring, p) > margin ? core : undefined;
-};
+const deepIn = (cores: JunctionCores<Arm>, p: Point2, margin = 0.05): JunctionCore<Arm> | undefined =>
+  cores.near(p[0], p[0], p[1], p[1]).find((core) => insideRing(core.ring, p[0], p[1]) && ringDistance(core.ring, p) > margin);
 
 // The paint quads of a ground sink in one colour, as corner quadruples (each quad is two triangles a-b-c, a-c-d).
 function paintQuads(ground: Float32Array, layers: readonly number[], color: Rgb): Point2[][] {
@@ -181,9 +179,8 @@ export function auditCityJunctions(city: string): JunctionAudit {
     core.corners.forEach((corner, i) => {
       const fillet = corner?.fillet;
       const a = core.arms[i]!, b = core.arms[(i + 1) % core.arms.length]!;
-      if (!corner || !fillet || !a.ccw || !b.cw) return;
+      if (!corner || !fillet || !kerbedReturn(detail, a, b, fillet)) return;
       const mid = filletArc(fillet, 2)[1]!;
-      if (!a.mapped && !b.mapped && detail.nearQuay(mid[0], mid[1], 0.9)) return;
       corners++;
       // The kerb band and the sidewalk behind it run round the return, and the road fills the corner up to it.
       const onKerb = filletArc(fillet, 6, fillet.r - kerbW / 2).slice(1, -1);
@@ -274,5 +271,5 @@ export function auditCityJunctions(city: string): JunctionAudit {
     if (item.kind === "crossing") check(item, "crosswalks");
     else if (item.kind === "signals") check(item, "stopLines");
   }
-  return { city, junctions: cores.all.length, corners, crossings, stopLines, counts, examples };
+  return { city, junctions: cores.all.filter((core) => !core.link).length, corners, crossings, stopLines, counts, examples };
 }
