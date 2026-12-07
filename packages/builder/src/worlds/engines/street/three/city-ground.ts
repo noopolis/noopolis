@@ -15,7 +15,7 @@ import {
 } from "./city-ground-layers.ts";
 import { drawTerrainLand, drawTerrainPolygon, terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { drawGroundWays, drawJunctions, type CoverAt, type Junction } from "./city-ground-ways.ts";
-import { drawnRailPoints } from "./city-rail-drawn.ts";
+import { drawnRailPoints } from "../layout/city-rail-drawn.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 const QUAY_SHADOW_WIDTH = 0.4, COPING_WIDTH = 0.26, PIT_HALF = 0.32;
