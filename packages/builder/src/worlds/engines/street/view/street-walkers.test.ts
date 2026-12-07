@@ -75,7 +75,8 @@ describe("street walkers LOD and crowd assembly", () => {
       const file = join(dir, "engine.mjs");
       await writeFile(file, engineModule());
       const { createSession } = await import(pathToFileURL(file).href) as { createSession(input: SessionInput): LiveSession };
-      const input = sessionInput(compileProject(project, liveSessionFiles));
+      const rushProject = { ...project, liveSession: { ...project.liveSession, startMinute: 450 } };
+      const input = sessionInput(compileProject(rushProject, liveSessionFiles));
       const minutesPerTick = input.minutesPerTick;
       assert.ok(minutesPerTick);
       const start = Math.round((480 - input.settings.startMinute) / minutesPerTick);
