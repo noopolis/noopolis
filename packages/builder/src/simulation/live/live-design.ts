@@ -141,9 +141,9 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
   );
   const hasResidentGoals = realTransit && !worldOnly && installResidentGoals(project, world, session, getStreets);
   const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
-  const hasPopulation = !authored && installPopulationCohorts(project, world, session, getStreets);
+  const gatewayAliases = authored ? undefined : installPopulationCohorts(project, world, session, getStreets);
   const hasRoadTraffic = !authored && !worldOnly && installCityTraffic(
-    project, world, session, behavior, getStreets()?.city.residentScale ?? 1, getStreets(),
+    project, world, session, behavior, getStreets()?.city.residentScale ?? 1, getStreets(), gatewayAliases,
   );
   finalizeGroupProfiles(world);
   if (world.navigation) {
@@ -157,7 +157,7 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
     if (classes.length) session.corridors = resolvedCorridorTable(classes, behavior);
   }
   const roadsChanged = installRoadChanges(world, session, settings.roadChanges);
-  const rebuildSource = path !== "Simfile" || worldOnly || civicChanged || installedStreetService || hasClearance || hasService || hasNavigation || hasPedestrian || hasRealTransit || hasResidentGoals || hasPopulation || hasRoadTraffic || roadsChanged;
+  const rebuildSource = path !== "Simfile" || worldOnly || civicChanged || installedStreetService || hasClearance || hasService || hasNavigation || hasPedestrian || hasRealTransit || hasResidentGoals || gatewayAliases || hasRoadTraffic || roadsChanged;
   const packaged = rebuildSource ? streetWorldPackage(world) : undefined;
   const outputSource = packaged ? packaged.source : addedPopulation && sourceWithPopulation(source, addedPopulation);
   const sidecarFiles = packaged ? prefixSidecarFiles(path, packaged.files) : {};

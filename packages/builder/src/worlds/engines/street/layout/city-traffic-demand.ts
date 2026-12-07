@@ -24,11 +24,10 @@ const shiftRange = (fromMin: number, toMin: number, startMinute: number): { unif
   return a < b ? { uniform: [formatClock(a), formatClock(b)] } : { uniform: ["00:05", formatClock(Math.max(15, b))] };
 };
 
-function commercialTargets(world: DemandWorld): string[] {
+function commercialTargets(world: DemandWorld, mapGate: readonly string[]): string[] {
   const places = world.places ?? {};
   const homes = new Set(Object.values(world.presence ?? {}));
   const mapWork = Object.keys(places).filter((id) => id.startsWith("map-work-") && typeof places[id]?.at === "number").sort();
-  const mapGate = Object.keys(places).filter((id) => id.startsWith("map-gate-") && typeof places[id]?.at === "number").sort();
   if (mapWork.length >= 4) {
     // Mix a few named venues (observer anchors so real fleet park/reclaim events record naturally
     // without exceeding adaptive recorded-agent caps) with baked commercial destinations.
@@ -36,6 +35,7 @@ function commercialTargets(world: DemandWorld): string[] {
       .filter((id) =>
         typeof places[id]?.at === "number"
         && !homes.has(id)
+        && !mapGate.includes(id)
         && !id.startsWith("map-")
         && !id.startsWith("park-")
         && !id.startsWith("depot-")
@@ -72,11 +72,12 @@ export interface TrafficDemandInput {
   readonly depotIds: readonly string[];
   readonly rankIds: readonly string[];
   readonly ensureHomeCurb: (placeId: string, commit?: boolean, maxDist?: number) => boolean;
+  readonly gatewayAliases?: ReadonlyMap<string, string> | undefined;
 }
 
 /** Installs driving residents, driving crowd cohorts, delivery vans, and taxis onto `world`. */
 export function installTrafficDemand(input: TrafficDemandInput): void {
-  const { cityId, profile, world, startMinute, parkingIds, depotIds, rankIds, ensureHomeCurb } = input;
+  const { cityId, profile, world, startMinute, parkingIds, depotIds, rankIds, ensureHomeCurb, gatewayAliases } = input;
   const nav = world.navigation;
   if (!nav?.nodes) return;
   world.actors ??= {};
@@ -96,7 +97,11 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
 
   // 1. Split morning commuter crowd cohorts into car drivers (park + walk via switch_to),
   //    or add a compact commuter driver cohort for cities without population presets.
-  const commercial = commercialTargets(world);
+  const gateKeys = new Set(gatewayAliases?.keys());
+  for (const id of Object.keys(world.places)) if (id.startsWith("map-gate-")) gateKeys.add(id);
+  const mapGate = [...new Set([...gateKeys].sort().map((id) => gatewayAliases?.get(id) ?? id))]
+    .filter((id) => typeof world.places?.[id]?.at === "number");
+  const commercial = commercialTargets(world, mapGate);
   const existingCohorts = Object.entries(world.cohorts).sort(([aId, a], [bId, b]) => {
     const aNight = /evening|night|tour-group/u.test(aId) ? 1 : 0;
     const bNight = /evening|night|tour-group/u.test(bId) ? 1 : 0;
@@ -222,12 +227,11 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
     const clearTight = clearPresenceOrigins.length ? clearPresenceOrigins : [...actorPlaceSet].filter(nonStationNamed).sort().filter((id) => ensureHomeCurb(id, false));
     // Morning rush cross-town car commuters carved from ungrouped crowd using baked work/gate anchors
     // (staying in cohort streams so recordedAgents remains lean while flows.byProfile carries rush traffic).
-    const bakedWork = Object.keys(world.places)
-      .filter((id) => (id.startsWith("map-work-") || id.startsWith("map-gate-")) && typeof world.places![id]?.at === "number")
-      .sort();
-    const rushHomes = Object.keys(world.places)
-      .filter((id) => (id.startsWith("map-home-") || id.startsWith("map-gate-")) && typeof world.places![id]?.at === "number")
-      .sort().slice(0, 16).filter((id) => ensureHomeCurb(id));
+    const bakedWork = [...mapGate, ...Object.keys(world.places)
+      .filter((id) => id.startsWith("map-work-") && typeof world.places![id]?.at === "number").sort()];
+    const rushHomes = [...mapGate, ...Object.keys(world.places)
+      .filter((id) => id.startsWith("map-home-") && typeof world.places![id]?.at === "number").sort()]
+      .slice(0, 16).filter((id) => ensureHomeCurb(id));
     const pedestrianCore = rushHomes.length < 2 && !clearTight.length, halfPark = Math.max(2, Math.floor(parkingIds.length / 2));
     const rushOrigins = rushHomes.length >= 2 ? rushHomes : (pedestrianCore ? parkingIds.slice(0, halfPark) : parkingIds);
     const rushDests = pedestrianCore
