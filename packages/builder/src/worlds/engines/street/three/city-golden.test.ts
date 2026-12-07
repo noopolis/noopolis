@@ -39,10 +39,9 @@ const GOLDEN: Record<string, string | number> = {
   sceneFaces: 23258,
   scene: "28bcfd0684f62d4e",
   trains: "57c84a2de0f0ab15",
-  // Two-sided sidewalk routing, mapped crossings, and traffic sidecars. Updated for common areas in a workplace
-  // gathering in its meeting room (the Oude Kerk's Chapter house) rather than its first room.
-  sessionBytes: 1072456,
-  session: "9bc2ca528d400edd",
+  // The 20,000-person preset with a 15-second simulated tick and workplace meeting rooms.
+  sessionBytes: 1074850,
+  session: "5514107a69782225",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles.
   tileVertices: 4597353,

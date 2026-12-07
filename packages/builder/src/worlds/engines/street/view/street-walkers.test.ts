@@ -6,9 +6,7 @@ import { pathToFileURL } from "node:url";
 import { describe, it } from "vitest";
 import { cityHome, compileProject, validateSociety } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
-import { engineModule, liveSessionFiles, sessionInput } from "../../../../simulation/live/index.ts";
-import { recordedTick, type LiveSession } from "../../../../simulation/live/live-runtime.ts";
-import type { SessionInput } from "../../../../simulation/live/live-types.ts";
+import { engineModule, liveSessionFiles, recordedTick, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
 import { sceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { countRecordedCohortWalkers } from "./street-live.ts";
@@ -63,7 +61,7 @@ describe("street walkers LOD and crowd assembly", () => {
   });
 
   it("draws more than the old 5,000-person cap when the crowd fills the overview", () => {
-    const camera = sceneCamera(city.bounds, city.height, cityHome, 1440, 900);
+    const camera = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: 1, orbitPan: { x: 0, y: 0 } }, 1440, 900);
     const result = walkers.prepare({
       camera, walkers: [], crowd: { at: {}, travelling: 20_000 }, recordedCohortMoving: 0,
       renderTick: 11, overlay: undefined, selectedId: null,
@@ -78,7 +76,9 @@ describe("street walkers LOD and crowd assembly", () => {
       await writeFile(file, engineModule());
       const { createSession } = await import(pathToFileURL(file).href) as { createSession(input: SessionInput): LiveSession };
       const input = sessionInput(compileProject(project, liveSessionFiles));
-      const start = Math.round((480 - input.settings.startMinute) / input.minutesPerTick);
+      const minutesPerTick = input.minutesPerTick;
+      assert.ok(minutesPerTick);
+      const start = Math.round((480 - input.settings.startMinute) / minutesPerTick);
       const record = (pan: boolean) => {
         const session = createSession(input);
         assert.ok(session.seekCoarse);
@@ -87,7 +87,8 @@ describe("street walkers LOD and crowd assembly", () => {
         const outcomes: string[] = [], dots: number[] = [];
         for (let i = 0; i < 8; i++) {
           const step = session.step();
-          const pose = pan ? { ...cityHome, zoom: 4, orbitPan: { x: 120 * i, y: 80 } } : cityHome;
+          const pose = pan ? { ...cityHome, zoom: 4, orbitPan: { x: 120 * i, y: 80 } }
+            : { ...cityHome, zoom: 1, orbitPan: { x: 0, y: 0 } };
           const camera = sceneCamera(city.bounds, city.height, pose, 1440, 900);
           const frame = view.prepare({ camera, walkers: [], crowd: step.frame.crowd, recordedCohortMoving: 0,
             renderTick: step.frame.tick, overlay: undefined, selectedId: null });
