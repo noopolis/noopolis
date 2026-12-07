@@ -13,6 +13,7 @@ export { installStreetNavigation } from "../engines/street/layout/street-navigat
 export { installStreetService } from "../engines/street/layout/street-service.ts";
 export { installTransitServices } from "../engines/street/layout/street-transit-service.ts";
 export { vehicleDescription, vehicleDisplay, vehicleNames } from "../engines/street/layout/vehicle-inspection.ts";
+export { citySummaryInfo, type CitySummaryInfo, type CityTransitLine } from "../engines/street/layout/city-summary.ts";
 export * from "./services.ts";
 export { skins } from "./skins.ts";
 export { qualityChoice, qualityChoices, qualityProfiles, setQualityChoice, type QualityChoice, type QualityProfile, type QualityTier } from "./quality.ts";

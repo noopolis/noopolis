@@ -1,18 +1,34 @@
-// A still picture of a project in one skin, drawn when it scrolls into view, and a skin's example picture.
+// A still picture of a project in one skin: prefers a lazily loaded real capture when available and
+// falls back to the drawn thumbnail when no capture exists or an image fails to load.
 import * as React from "react";
 import type { SkinDefinition, Society } from "@noopolis/model";
 import { skins } from "../../worlds/contract/index.ts";
-import { skinPreviewUrl } from "./routes.ts";
+import { coverUrl, skinPreviewUrl } from "./routes.ts";
 import { withWorlds } from "./worlds.ts";
 
 const scenes: Partial<Record<string, string>> = { city: "Neighborhood", house: "Household", summit: "Summit hall" };
 
-export interface WorldCoverProps { project: Society | undefined; kind: string; label?: string | undefined }
+export interface WorldCoverProps {
+  project: Society | undefined;
+  kind: string;
+  label?: string | undefined;
+  coverId?: string | undefined;
+}
 
-export function WorldCover({ project, kind, label }: WorldCoverProps): React.JSX.Element {
+export function WorldCover({ project, kind, label, coverId }: WorldCoverProps): React.JSX.Element {
   const host = React.useRef<HTMLSpanElement>(null);
   const [url, setUrl] = React.useState("");
+  const [failed, setFailed] = React.useState(false);
+
   React.useEffect(() => {
+    setFailed(false);
+  }, [coverId]);
+
+  const useCapture = Boolean(coverId && !failed);
+  const alt = label ?? ((scenes[kind] || skins.get(kind)?.name || "World") + (project ? " view of " + project.name : " view"));
+
+  React.useEffect(() => {
+    if (useCapture) return;
     const target = host.current;
     if (!project || !target) return;
     const observer = new IntersectionObserver(([entry]) => {
@@ -22,16 +38,41 @@ export function WorldCover({ project, kind, label }: WorldCoverProps): React.JSX
     }, { rootMargin: "120px" });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [project, kind]);
-  return <span ref={host} className={"world-cover " + kind} data-cover={kind}>
-    {url && project ? <img src={url} alt={label ?? ((scenes[kind] || skins.get(kind)?.name) + " view of " + project.name)} draggable={false} />
-      : <span className="cover-placeholder" aria-hidden="true" />}
-  </span>;
+  }, [project, kind, useCapture]);
+
+  if (useCapture && coverId) {
+    return (
+      <span ref={host} className={"world-cover is-capture " + kind} data-cover={kind} data-cover-source="capture">
+        <img
+          src={coverUrl(coverId)}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onError={() => setFailed(true)}
+        />
+      </span>
+    );
+  }
+
+  return (
+    <span ref={host} className={"world-cover " + kind} data-cover={kind} data-cover-source="drawn">
+      {url && project
+        ? <img src={url} alt={alt} draggable={false} />
+        : <span className="cover-placeholder" aria-hidden="true" />}
+    </span>
+  );
 }
 
 // The example world a skin is previewed with. simulation/catalog's skinExample finds it; this barrel never
 // imports the catalog, whose registry loader is Node-only when a test bundles shared modules.
-export interface SkinPreviewExample { skin: SkinDefinition; project: Society; label: string; caption: string }
+export interface SkinPreviewExample {
+  skin: SkinDefinition;
+  project: Society;
+  label: string;
+  caption: string;
+  coverId?: string | undefined;
+}
 export type FindSkinExample = (id: string, layout?: string) => SkinPreviewExample | undefined;
 
 export interface SkinPreviewProps {
@@ -45,7 +86,15 @@ export interface SkinPreviewProps {
 export function SkinPreview({ id, findExample, layout, caption = false, decorative = false }: SkinPreviewProps): React.JSX.Element | null {
   const example = React.useMemo(() => findExample(id, layout), [findExample, id, layout]);
   if (!example) return null;
-  const art = <WorldCover key={id} project={example.project} kind={id} label={decorative ? "" : example.label} />;
+  const art = (
+    <WorldCover
+      key={id}
+      project={example.project}
+      kind={id}
+      coverId={example.coverId}
+      label={decorative ? "" : example.label}
+    />
+  );
   return caption ? <figure className="skin-sample">{art}<figcaption>
     {example.caption}<SkinPreviewLink id={id} name={example.skin.name} layout={layout} />
   </figcaption></figure> : art;

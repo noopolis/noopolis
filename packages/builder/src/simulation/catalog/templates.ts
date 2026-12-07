@@ -139,12 +139,14 @@ export function libraryDesign(item: LibraryItem): Society | undefined {
     projectType: root.groupType === "Organization" || item.marketplaceSlug ? "organization" : "team",
     rootGroupId: root.id, teams: item.teams, people: item.people ?? [], relations: item.relations ?? [],
   };
-  const sceneRenderer = root.sceneRenderer || settings?.sceneRenderer;
+  const sceneRenderer = root.sceneRenderer || settings?.sceneRenderer || item.skin;
   const cityLandscape = (typeof root.cityLandscape === "string" && root.cityLandscape) || settings?.cityLandscape;
-  const worldLayout = root.worldLayout || settings?.worldLayout, blueprint = root.blueprint || settings?.blueprint;
+  const worldLayout = root.worldLayout || settings?.worldLayout || item.layout, blueprint = root.blueprint || settings?.blueprint;
+  const behavior = settings?.behavior || item.behavior;
   if (sceneRenderer) design.sceneRenderer = sceneRenderer;
   if (worldLayout) design.worldLayout = worldLayout;
   if (blueprint) design.blueprint = blueprint;
+  if (behavior) design.behavior = behavior;
   if (cityLandscape) design.cityLandscape = cityLandscape;
   return design;
 }
