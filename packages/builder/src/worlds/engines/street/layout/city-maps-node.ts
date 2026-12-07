@@ -10,9 +10,15 @@ import { files as athens } from "./city-map-files-athens.ts";
 import { files as pompeii } from "./city-map-files-pompeii.ts";
 import { files as evian } from "./city-map-files-evian.ts";
 import { files as doral } from "./city-map-files-doral.ts";
+import { files as newYork } from "./city-map-files-new-york.ts";
+import { files as berlinZehlendorf } from "./city-map-files-berlin-zehlendorf.ts";
+import { files as amsterdamNdsm } from "./city-map-files-amsterdam-ndsm.ts";
 import type { CityMapFiles } from "./city-map-settled.ts";
 
-const files: Readonly<Record<string, CityMapFiles>> = { amsterdam, florence, paris, berlin, tokyo, rome, athens, pompeii, evian, doral };
+const files: Readonly<Record<string, CityMapFiles>> = {
+  amsterdam, florence, paris, berlin, tokyo, rome, athens, pompeii, evian, doral,
+  "new-york": newYork, "berlin-zehlendorf": berlinZehlendorf, "amsterdam-ndsm": amsterdamNdsm,
+};
 
 export const cityMapFiles = (id: string): CityMapFiles | undefined => files[id];
 export const offlineCityMapText: (id: string) => string | null = () => null;

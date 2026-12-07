@@ -1,0 +1,15 @@
+{
+  "kind": "blueprint",
+  "slug": "new-york",
+  "name": "New York",
+  "description": "Midtown Manhattan looks on the real street grid with MTA subways, buses and yellow cabs.",
+  "version": "0.1.0",
+  "order": 42,
+  "tags": [
+    "street",
+    "modern"
+  ],
+  "layout": "layout/new-york",
+  "skin": "skin/new-york",
+  "behavior": "behavior/modern-city"
+}

@@ -1,0 +1,14 @@
+{
+  "kind": "layout",
+  "slug": "new-york",
+  "name": "New York",
+  "description": "The real street grid of Midtown Manhattan from OpenStreetMap: places take real towers and storefronts between 32nd and 52nd Street, with MTA subways, crosstown buses and yellow cabs.",
+  "version": "0.1.0",
+  "order": 23,
+  "tags": [
+    "street",
+    "modern",
+    "map"
+  ],
+  "engine": "street"
+}

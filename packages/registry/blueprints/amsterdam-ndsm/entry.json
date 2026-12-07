@@ -1,0 +1,16 @@
+{
+  "kind": "blueprint",
+  "slug": "amsterdam-ndsm",
+  "name": "Amsterdam NDSM Wharf",
+  "description": "Amsterdam looks on the real map of NDSM Wharf in Noord with the free IJ ferry to Centraal.",
+  "version": "0.1.0",
+  "order": 44,
+  "tags": [
+    "street",
+    "european",
+    "waterfront"
+  ],
+  "layout": "layout/amsterdam-ndsm",
+  "skin": "skin/amsterdam",
+  "behavior": "behavior/amsterdam-cycle"
+}

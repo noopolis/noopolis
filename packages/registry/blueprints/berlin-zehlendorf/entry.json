@@ -1,0 +1,16 @@
+{
+  "kind": "blueprint",
+  "slug": "berlin-zehlendorf",
+  "name": "Berlin-Zehlendorf",
+  "description": "Berlin looks on the real map of leafy Zehlendorf around Mexikoplatz with S-Bahn and BVG buses.",
+  "version": "0.1.0",
+  "order": 43,
+  "tags": [
+    "street",
+    "european",
+    "suburb"
+  ],
+  "layout": "layout/berlin-zehlendorf",
+  "skin": "skin/berlin",
+  "behavior": "behavior/modern-city"
+}

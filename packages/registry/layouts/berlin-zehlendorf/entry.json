@@ -1,0 +1,15 @@
+{
+  "kind": "layout",
+  "slug": "berlin-zehlendorf",
+  "name": "Berlin-Zehlendorf",
+  "description": "The real map of leafy Berlin-Zehlendorf around S-Bahnhof Mexikoplatz from OpenStreetMap: detached villas with gardens, local schools, high-street shops, Waldsee and the S1 commuter rail line.",
+  "version": "0.1.0",
+  "order": 24,
+  "tags": [
+    "street",
+    "european",
+    "suburb",
+    "map"
+  ],
+  "engine": "street"
+}

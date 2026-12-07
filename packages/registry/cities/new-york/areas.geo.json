@@ -1,0 +1,177 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "midtown",
+      "properties": {
+        "role": "extent",
+        "name": "Midtown Manhattan from 32nd Street to 52nd Street"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-73.9960, 40.7460],
+            [-73.9660, 40.7460],
+            [-73.9660, 40.7615],
+            [-73.9960, 40.7615],
+            [-73.9960, 40.7460]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "times-square",
+      "properties": {
+        "role": "district",
+        "name": "Times Square & Eighth Avenue"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-73.9950, 40.7538],
+            [-73.9815, 40.7538],
+            [-73.9815, 40.7610],
+            [-73.9950, 40.7610],
+            [-73.9950, 40.7538]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "midtown-east",
+      "properties": {
+        "role": "district",
+        "name": "Midtown East & Grand Central"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-73.9815, 40.7505],
+            [-73.9675, 40.7505],
+            [-73.9675, 40.7610],
+            [-73.9815, 40.7610],
+            [-73.9815, 40.7505]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "garment-herald",
+      "properties": {
+        "role": "district",
+        "name": "Herald Square & Bryant Park"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-73.9950, 40.7465],
+            [-73.9815, 40.7465],
+            [-73.9815, 40.7538],
+            [-73.9950, 40.7538],
+            [-73.9950, 40.7465]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "murray-hill",
+      "properties": {
+        "role": "district",
+        "name": "Murray Hill & Tudor City"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-73.9815, 40.7465],
+            [-73.9675, 40.7465],
+            [-73.9675, 40.7505],
+            [-73.9815, 40.7505],
+            [-73.9815, 40.7465]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "empire-state",
+      "properties": {
+        "role": "landmark",
+        "name": "Empire State Building"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-73.98597, 40.74853]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "chrysler",
+      "properties": {
+        "role": "landmark",
+        "name": "Chrysler Building"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-73.97529, 40.75151]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "rockefeller",
+      "properties": {
+        "role": "landmark",
+        "name": "30 Rockefeller Plaza"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-73.97959, 40.75914]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "nyt-building",
+      "properties": {
+        "role": "landmark",
+        "name": "The New York Times Building"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-73.98991, 40.75600]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "one-times-square",
+      "properties": {
+        "role": "landmark",
+        "name": "One Times Square"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-73.98652, 40.75622]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "grand-central",
+      "properties": {
+        "role": "landmark",
+        "name": "Grand Central Terminal"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-73.97772, 40.75259]
+      }
+    }
+  ]
+}

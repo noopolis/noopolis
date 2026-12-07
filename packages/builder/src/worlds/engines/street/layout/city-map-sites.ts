@@ -17,6 +17,10 @@ const homely = (b: MapBuilding): boolean => (b.use === "house" || b.use === "sho
 const civic = (b: MapBuilding): boolean => b.use !== "houseboat" && b.use !== "ruin" && b.use !== "works" && !b.outline &&
   b.partOf === undefined && b.top > 3 && ringArea(b.rings[0] ?? []) > 12;
 
+// A building raised off the ground (a tower's setback section, a room over a passage) has no street door of its own.
+const grounded = (map: CityMap, b: MapBuilding): boolean =>
+  b.base - (map.hasTerrain ? map.groundOffset(b.centre[0], b.centre[1]) : 0) < 1;
+
 export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, descriptions: (place: CityPlace) => string,
   mapArea?: MapArea): Map<string, MapSite> {
   const sites = new Map<string, MapSite>(), taken = new Set<number>(), anchors = city.definition.anchors;
@@ -133,7 +137,7 @@ export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, 
         continue;
       }
     }
-    const fits = place.kind === "house" ? homely : civic;
+    const kind = place.kind === "house" ? homely : civic, fits = (b: MapBuilding): boolean => kind(b) && grounded(map, b);
     // Inside an area a place takes the nearest free building of its own kind that holds its rooms, else any that holds
     // them, else any; a whole map keeps the nearest free building of its kind.
     const holds = (b: MapBuilding): boolean => fits(b) && within(b.centre) && holdsRooms(place, b);

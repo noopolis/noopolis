@@ -1,0 +1,257 @@
+{
+  "format": "noopolis.city.v1",
+  "id": "berlin-zehlendorf",
+  "name": "Berlin-Zehlendorf",
+  "layout": "berlin-zehlendorf",
+  "skin": "berlin",
+  "behavior": "modern-city",
+  "climate": "berlin",
+  "timeZone": "Europe/Berlin",
+  "map": {
+    "origin": [52.4372, 13.2325],
+    "fetch": [
+      [52.4300, 13.2185, 52.4375, 13.2330],
+      [52.4300, 13.2330, 52.4375, 13.2475],
+      [52.4375, 13.2185, 52.4450, 13.2330],
+      [52.4375, 13.2330, 52.4450, 13.2475],
+      [52.4300, 13.2110, 52.4450, 13.2185]
+    ],
+    "clip": "extent",
+    "maxBytes": 3000000
+  },
+  "arrival": [52.4372, 13.2325],
+  "numbering": [52.4372, 13.2325],
+  "quarters": [
+    [52.4405, 13.2320],
+    [52.4385, 13.2410],
+    [52.4335, 13.2355],
+    [52.4365, 13.2245]
+  ],
+  "labels": {
+    "aliases": {},
+    "skip": "^(garage|carport|schuppen|parking)\\b|\\d{3}"
+  },
+  "anchors": {
+    "haus-am-waldsee": { "building": "Haus am Waldsee" },
+    "johanneskirche": { "building": "Johanneskirche" },
+    "halvorsen-schule": { "building": "Gail-S.-Halvorsen-Integrierte Sekundarschule (Filiale)" },
+    "radsport-mexikoplatz": { "building": "Radsport am Mexikoplatz" },
+    "mexikoplatz-garten": { "cover": "Mexikoplatz" },
+    "paul-mebes-park": { "cover": "Paul-Mebes-Park" },
+    "jugendstilpark": { "cover": "Jugendstilpark" },
+    "paul-ernst-park": { "cover": "Paul-Ernst-Park" }
+  },
+  "typologies": [
+    {
+      "id": "zehlendorf-villa",
+      "program": "narrow-house",
+      "shower": true,
+      "roof": "hipped",
+      "when": { "maxArea": 320, "maxHeight": 13 },
+      "what": "A leafy Zehlendorf detached villa with hipped terracotta roof, timber veranda and garden"
+    },
+    {
+      "id": "gruenderzeit-altbau",
+      "program": "flats",
+      "shower": true,
+      "roof": "berliner-dach",
+      "when": { "uses": ["house", "shop"] },
+      "what": "A Zehlendorf garden-suburb apartment block with stucco facade and pitched tiled roof"
+    }
+  ],
+  "roofs": {
+    "typologyUses": ["house", "shop", "civic"],
+    "byUse": {
+      "house": "hipped",
+      "shop": "gabled",
+      "civic": "hipped",
+      "church": "gabled",
+      "works": "flat",
+      "station": "hipped"
+    }
+  },
+  "palette": {
+    "ground": {
+      "land": "#97a08a",
+      "water": "#3b5b66",
+      "quayShadow": "#2c454e",
+      "coping": "#9a958b",
+      "cover": {
+        "square": "#bfb6a4",
+        "parking": "#8c8982",
+        "grass": "#739359",
+        "garden": "#6c8c54",
+        "trees": "#4e6d40",
+        "flowerbed": "#849c60",
+        "playground": "#c9b38f",
+        "pitch": "#62864d",
+        "platform": "#aba69d",
+        "pier": "#8f755a",
+        "bridge": "#928d84",
+        "construction": "#b4a792"
+      },
+      "sidewalk": "#bfb8aa",
+      "kerb": "#a19c92",
+      "footway": "#b9b09f",
+      "parkPath": "#c4b498",
+      "steps": "#bbb3a5",
+      "cycle": "#a66454",
+      "clinker": "#8c7f72",
+      "service": "#7c7974",
+      "pedestrian": "#bfb7a8",
+      "asphalt": "#55585c",
+      "busway": "#626468",
+      "deck": "#686b6e",
+      "tramBed": "#6e6c68",
+      "ballast": "#6a645d",
+      "pit": "#2d3136",
+      "paint": "#ebe6da"
+    },
+    "parapet": "#8a8378",
+    "trunk": "#483a2f",
+    "trees": ["#3e5f36", "#4b6f3f", "#345430", "#597c46", "#44653a", "#66844b"],
+    "walls": {
+      "brick": ["#b57c64", "#c99b7c", "#9e6350", "#c28c6e"],
+      "plaster": ["#e6decb", "#ddd0b8", "#ebe5d8", "#d7c4a5", "#cfc8b8", "#e2cfb8"],
+      "stone": ["#d1c8b6", "#c2b8a5", "#dad2c1"],
+      "marble": ["#e3dcd0", "#d4ccbe"],
+      "ruin": ["#847e75"],
+      "trim": "#efeae0"
+    },
+    "roofs": {
+      "pitched": ["#9e4f38", "#8c4532", "#a85a3e", "#6e4236", "#544c47", "#7c4234"],
+      "flat": ["#5e5b57", "#6b6863", "#504e4b"]
+    },
+    "detail": {
+      "style": "amsterdam",
+      "bollard": "#3d4240",
+      "bollardCap": "#c8c4b8",
+      "wood": "#8a6846",
+      "iron": "#2e3432",
+      "bin": "#d4722a",
+      "binLid": "#35393c",
+      "hoop": "#888d90",
+      "signalPole": "#4a4e50",
+      "signalHead": "#24282a",
+      "fence": "#3b4738",
+      "railing": "#484e4a",
+      "wall": "#b8a894",
+      "wallCap": "#cec2b0",
+      "kerb": "#b2aba0",
+      "kerbFace": "#908a80",
+      "coping": "#9a948a",
+      "quayWall": "#756a5d",
+      "quayBollards": false,
+      "platform": "#aba69d",
+      "platformSide": "#8d8880",
+      "tactile": "#e4dcce"
+    }
+  },
+  "landmarks": {
+    "johanneskirche": "berlin-zehlendorf/johanneskirche",
+    "haus-am-waldsee": "berlin-zehlendorf/haus-am-waldsee"
+  },
+  "transport": {
+    "tram": false,
+    "bus": true,
+    "lines": [
+      {
+        "id": "s1",
+        "name": "S1 Wannseebahn",
+        "ref": "S1",
+        "mode": "train",
+        "colour": "#D474AE",
+        "operator": "S-Bahn Berlin",
+        "headway": {
+          "peak": 10,
+          "offPeak": 10,
+          "night": 20
+        },
+        "dwellSeconds": 25,
+        "hours": {
+          "from": "04:30",
+          "to": "01:30"
+        },
+        "speedKmh": 42,
+        "vehicleModel": "sbahn-br481",
+        "capacity": 400
+      },
+      {
+        "id": "bus-118",
+        "name": "Bus 118 Mexikoplatz",
+        "ref": "118",
+        "mode": "bus",
+        "colour": "#95276E",
+        "operator": "BVG",
+        "headway": {
+          "peak": 10,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:00",
+          "to": "00:30"
+        },
+        "speedKmh": 18,
+        "vehicleModel": "double-decker-bus",
+        "capacity": 80
+      },
+      {
+        "id": "bus-622",
+        "name": "Bus 622 Krumme Lanke",
+        "ref": "622",
+        "mode": "bus",
+        "colour": "#F68712",
+        "operator": "BVG",
+        "headway": {
+          "peak": 15,
+          "offPeak": 20
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "23:30"
+        },
+        "speedKmh": 18,
+        "vehicleModel": "double-decker-bus",
+        "capacity": 75
+      }
+    ]
+  },
+  "night": {
+    "windows": [
+      {
+        "streets": [
+          "Mexikoplatz",
+          "Beerenstraße",
+          "Lindenthaler Allee",
+          "Limastraße",
+          "Argentinische Allee"
+        ],
+        "uses": ["house", "shop"],
+        "frontReach": 8
+      }
+    ]
+  },
+  "traffic": {
+    "driveSide": "right",
+    "carShare": 0.34,
+    "speedKmh": 30,
+    "walkSpeedMs": 1.38,
+    "vanCount": 24,
+    "taxiCount": 18,
+    "maxParkingPlaces": 8,
+    "maxTaxiRanks": 3,
+    "maxDepots": 2,
+    "signalCycleTicks": 16,
+    "signalOpenTicks": 8,
+    "kerbRadiusM": 5.5,
+    "mergeTaperRatio": 5.0,
+    "vehicles": {
+      "carForm": "sedan",
+      "carPalette": ["#3c434d", "#7c858f", "#27313d", "#b8bfc7", "#5c6773", "#8a4648", "#3d5669", "#9ba3ab"],
+      "van": { "main": "#efc622", "stripe": "#c42b28", "trim": "#2d3238" },
+      "taxi": { "body": "#e6d8a8", "sign": "#ffd538" }
+    }
+  }
+}

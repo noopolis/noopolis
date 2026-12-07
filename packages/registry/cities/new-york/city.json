@@ -1,0 +1,441 @@
+{
+  "format": "noopolis.city.v1",
+  "id": "new-york",
+  "name": "New York",
+  "layout": "new-york",
+  "skin": "new-york",
+  "behavior": "modern-city",
+  "climate": "new-york",
+  "timeZone": "America/New_York",
+  "map": {
+    "origin": [40.7536, -73.9832],
+    "fetch": [
+      [40.7455, -73.9970, 40.7538, -73.9815],
+      [40.7455, -73.9815, 40.7538, -73.9655],
+      [40.7538, -73.9970, 40.7622, -73.9815],
+      [40.7538, -73.9815, 40.7622, -73.9655]
+    ],
+    "clip": "extent",
+    "maxBytes": 3000000
+  },
+  "arrival": [40.7527, -73.9772],
+  "numbering": [40.7465, -73.9832],
+  "quarters": [
+    [40.7570, -73.9868],
+    [40.7545, -73.9755],
+    [40.7495, -73.9885],
+    [40.7490, -73.9770]
+  ],
+  "labels": {
+    "aliases": {
+      "The New York Times Building": "New York Times Building",
+      "30 Rockefeller Plaza": "Rockefeller Center",
+      "Comcast Building": "30 Rockefeller Plaza"
+    },
+    "skip": "^(garage|parking|hotel|motel|inn)\\b|\\d{4}"
+  },
+  "anchors": {
+    "empire-state": { "building": "Empire State Building" },
+    "chrysler-building": { "building": "Chrysler Building" },
+    "rockefeller-center": { "building": "30 Rockefeller Plaza" },
+    "nyt-building": { "building": "The New York Times Building" },
+    "local-newsroom": { "building": "The New York Times Building" },
+    "grand-central": { "building": "Grand Central Terminal" },
+    "port-authority": { "building": "Port Authority Bus Terminal" },
+    "transit": { "building": "Port Authority Bus Terminal" },
+    "snfl-library": { "building": "Stavros Niarchos Foundation Library" },
+    "bryant-park": { "cover": "Bryant Park" },
+    "times-square-plaza": { "cover": "Times Square" },
+    "tudor-city-greens": { "cover": "Tudor City Greens - North Park" },
+    "herald-square": { "cover": "Herald Square" }
+  },
+  "typologies": [
+    {
+      "id": "manhattan-brownstone",
+      "program": "narrow-house",
+      "shower": true,
+      "roof": "flat",
+      "when": { "maxWidth": 10.5, "maxHeight": 22 },
+      "what": "A Midtown Manhattan townhouse or brownstone with stoop entry and parlour floor"
+    },
+    {
+      "id": "manhattan-prewar",
+      "program": "flats",
+      "shower": true,
+      "roof": "flat",
+      "when": { "builtBefore": 1950 },
+      "what": "A prewar Manhattan apartment house with brick and limestone facade and high-ceilinged rooms"
+    },
+    {
+      "id": "manhattan-tower",
+      "program": "flats",
+      "shower": true,
+      "roof": "flat",
+      "when": { "minHeight": 35 },
+      "what": "A Midtown high-rise tower with setback terraces and steel-and-glass curtain wall"
+    },
+    {
+      "id": "manhattan-midrise",
+      "program": "flats",
+      "shower": true,
+      "roof": "flat",
+      "when": { "uses": ["house", "shop"] },
+      "what": "A Manhattan mid-rise walk-up or elevator apartment block over ground-floor storefronts"
+    }
+  ],
+  "roofs": {
+    "typologyUses": ["house", "shop", "civic"],
+    "byUse": {
+      "house": "flat",
+      "shop": "flat",
+      "civic": "flat",
+      "works": "flat",
+      "station": "flat",
+      "church": "gabled"
+    }
+  },
+  "streetscape": {
+    "corporateDistricts": ["midtown-east", "garment-herald"],
+    "commercialDistricts": ["times-square", "garment-herald", "midtown-east"],
+    "quietDistricts": ["murray-hill"],
+    "modernFacades": true,
+    "shedStyle": "vault"
+  },
+  "palette": {
+    "ground": {
+      "land": "#95938d",
+      "water": "#334d5c",
+      "quayShadow": "#263844",
+      "coping": "#8e8c86",
+      "cover": {
+        "square": "#a8a49c",
+        "parking": "#66686c",
+        "grass": "#6d8858",
+        "garden": "#678454",
+        "trees": "#557144",
+        "flowerbed": "#7c915d",
+        "playground": "#b8a789",
+        "pitch": "#628050",
+        "platform": "#8e8d88",
+        "pier": "#827c74",
+        "bridge": "#84827d",
+        "construction": "#a49a86"
+      },
+      "sidewalk": "#b5b2aa",
+      "kerb": "#999790",
+      "footway": "#aba8a0",
+      "parkPath": "#b7ae9c",
+      "steps": "#b4b0a6",
+      "cycle": "#4f7a64",
+      "clinker": "#7e7872",
+      "service": "#5a5c60",
+      "pedestrian": "#adaaa2",
+      "asphalt": "#3f4348",
+      "busway": "#783c36",
+      "deck": "#505458",
+      "tramBed": "#5a5c60",
+      "ballast": "#585550",
+      "pit": "#24282e",
+      "paint": "#e6dfcb"
+    },
+    "parapet": "#75736e",
+    "trunk": "#433830",
+    "trees": ["#425c39", "#4f6a40", "#3a5234", "#5b7647", "#48613c"],
+    "walls": {
+      "brick": ["#8b5644", "#9c624e", "#74493b", "#a8745e", "#7d5142"],
+      "plaster": ["#c6beb0", "#b8b0a3", "#cfc7b9", "#aeb4ba", "#95a3b0"],
+      "stone": ["#cfc5b4", "#bfb5a4", "#d8cfc0", "#b3aa9c", "#a3aeb8", "#8d9aa6"],
+      "marble": ["#dcd4c4", "#cec5b4"],
+      "ruin": ["#78726c"],
+      "trim": "#d8d1c4"
+    },
+    "roofs": {
+      "pitched": ["#484d52", "#5a5652", "#3e4449"],
+      "flat": ["#525559", "#606367", "#46494d", "#6d6f72"]
+    },
+    "detail": {
+      "style": "tokyo",
+      "bollard": "#3c4044",
+      "bollardCap": "#d4a62a",
+      "wood": "#6b5440",
+      "iron": "#282c30",
+      "bin": "#2f4739",
+      "binLid": "#22342a",
+      "hoop": "#7a8086",
+      "signalPole": "#3a3f44",
+      "signalHead": "#e4b222",
+      "fence": "#35393e",
+      "railing": "#484d52",
+      "wall": "#8e877c",
+      "wallCap": "#aea89d",
+      "kerb": "#a8a59e",
+      "kerbFace": "#84817b",
+      "coping": "#8c8982",
+      "quayWall": "#65615c",
+      "quayBollards": false,
+      "platform": "#8e8d88",
+      "platformSide": "#74736e",
+      "tactile": "#e4be28"
+    }
+  },
+  "landmarks": {
+    "empire-state": "new-york/empire-state",
+    "chrysler": "new-york/chrysler",
+    "rockefeller": "new-york/rockefeller",
+    "nyt-building": "new-york/nyt-building",
+    "one-times-square": "new-york/one-times-square",
+    "grand-central": "new-york/grand-central"
+  },
+  "transport": {
+    "tram": false,
+    "bus": true,
+    "lines": [
+      {
+        "id": "mta-1",
+        "name": "1 Broadway-Seventh Ave",
+        "ref": "1",
+        "mode": "subway",
+        "colour": "#D82233",
+        "operator": "MTA",
+        "headway": {
+          "peak": 4,
+          "offPeak": 6,
+          "night": 15
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 34,
+        "vehicleModel": "train",
+        "capacity": 420,
+        "underground": true
+      },
+      {
+        "id": "mta-a",
+        "name": "A Eighth Ave Express",
+        "ref": "A",
+        "mode": "subway",
+        "colour": "#0062CF",
+        "operator": "MTA",
+        "headway": {
+          "peak": 5,
+          "offPeak": 8,
+          "night": 15
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 38,
+        "vehicleModel": "train",
+        "capacity": 450,
+        "underground": true
+      },
+      {
+        "id": "mta-e",
+        "name": "E Eighth Ave Local",
+        "ref": "E",
+        "mode": "subway",
+        "colour": "#0062CF",
+        "operator": "MTA",
+        "headway": {
+          "peak": 5,
+          "offPeak": 8,
+          "night": 15
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 34,
+        "vehicleModel": "train",
+        "capacity": 420,
+        "underground": true
+      },
+      {
+        "id": "mta-f",
+        "name": "F Sixth Ave Local",
+        "ref": "F",
+        "mode": "subway",
+        "colour": "#EB6800",
+        "operator": "MTA",
+        "headway": {
+          "peak": 5,
+          "offPeak": 8,
+          "night": 15
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 34,
+        "vehicleModel": "train",
+        "capacity": 420,
+        "underground": true
+      },
+      {
+        "id": "mta-q",
+        "name": "Q Broadway Express",
+        "ref": "Q",
+        "mode": "subway",
+        "colour": "#F6BC26",
+        "operator": "MTA",
+        "headway": {
+          "peak": 5,
+          "offPeak": 8,
+          "night": 15
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 36,
+        "vehicleModel": "train",
+        "capacity": 420,
+        "underground": true
+      },
+      {
+        "id": "mta-6",
+        "name": "6 Lexington Ave Local",
+        "ref": "6",
+        "mode": "subway",
+        "colour": "#009952",
+        "operator": "MTA",
+        "headway": {
+          "peak": 4,
+          "offPeak": 6,
+          "night": 15
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 34,
+        "vehicleModel": "train",
+        "capacity": 420,
+        "underground": true
+      },
+      {
+        "id": "mta-7",
+        "name": "7 Flushing Local",
+        "ref": "7",
+        "mode": "subway",
+        "colour": "#9A38A1",
+        "operator": "MTA",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 12
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 34,
+        "vehicleModel": "train",
+        "capacity": 420,
+        "underground": true
+      },
+      {
+        "id": "bus-m42",
+        "name": "M42 42nd St Crosstown",
+        "ref": "M42",
+        "mode": "bus",
+        "colour": "#0039A6",
+        "operator": "MTA",
+        "headway": {
+          "peak": 5,
+          "offPeak": 8,
+          "night": 20
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "bus",
+        "capacity": 80
+      },
+      {
+        "id": "bus-m15",
+        "name": "M15 First & Second Ave",
+        "ref": "M15",
+        "mode": "bus",
+        "colour": "#006CB7",
+        "operator": "MTA",
+        "headway": {
+          "peak": 6,
+          "offPeak": 8,
+          "night": 20
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "bus",
+        "capacity": 85
+      }
+    ]
+  },
+  "night": {
+    "windows": [
+      {
+        "streets": [
+          "Broadway",
+          "7th Avenue",
+          "8th Avenue",
+          "West 42nd Street",
+          "West 44th Street",
+          "West 45th Street",
+          "West 46th Street",
+          "West 47th Street",
+          "5th Avenue",
+          "West 34th Street"
+        ],
+        "uses": ["house", "shop"],
+        "frontReach": 7.5
+      }
+    ],
+    "accent": [1.0, 0.84, 0.42],
+    "streetLight": {
+      "neonDistricts": ["times-square"],
+      "avenueSpacing": 18,
+      "alleySpacing": 16,
+      "lampReach": 4.8,
+      "neonReach": 5.5
+    }
+  },
+  "traffic": {
+    "driveSide": "right",
+    "preferArterial": true,
+    "carShare": 0.22,
+    "speedKmh": 26,
+    "walkSpeedMs": 1.48,
+    "vanCount": 56,
+    "taxiCount": 140,
+    "maxParkingPlaces": 8,
+    "maxTaxiRanks": 6,
+    "maxDepots": 2,
+    "signalCycleTicks": 16,
+    "signalOpenTicks": 8,
+    "kerbRadiusM": 5.5,
+    "mergeTaperRatio": 4.8,
+    "vehicles": {
+      "carForm": "sedan",
+      "carPalette": ["#2d333b", "#59636e", "#8f98a2", "#1f242b", "#b6bdc4", "#465564", "#6e534a", "#3a4540"],
+      "van": { "main": "#f0f2f4", "stripe": "#2a5d9e", "trim": "#2c3138" },
+      "taxi": { "body": "#f5bd1f", "sign": "#fff2a8", "stripe": "#1e2124" }
+    }
+  }
+}

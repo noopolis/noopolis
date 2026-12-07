@@ -1,0 +1,129 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "zehlendorf-mexikoplatz",
+      "properties": {
+        "role": "extent",
+        "name": "Berlin-Zehlendorf around Mexikoplatz, Waldsee and Schlachtensee"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [13.2125, 52.4305],
+            [13.2465, 52.4305],
+            [13.2465, 52.4445],
+            [13.2125, 52.4445],
+            [13.2125, 52.4305]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "mexikoplatz",
+      "properties": {
+        "role": "district",
+        "name": "Mexikoplatz & Lindenthaler Allee"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [13.2265, 52.4355],
+            [13.2375, 52.4355],
+            [13.2375, 52.4440],
+            [13.2265, 52.4440],
+            [13.2265, 52.4355]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "waldsee",
+      "properties": {
+        "role": "district",
+        "name": "Waldsee & Argentinische Allee"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [13.2375, 52.4355],
+            [13.2460, 52.4355],
+            [13.2460, 52.4440],
+            [13.2375, 52.4440],
+            [13.2375, 52.4355]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "beerenstrasse",
+      "properties": {
+        "role": "district",
+        "name": "Beerenstraße & Limastraße"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [13.2300, 52.4310],
+            [13.2460, 52.4310],
+            [13.2460, 52.4355],
+            [13.2300, 52.4355],
+            [13.2300, 52.4310]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "schlachtensee",
+      "properties": {
+        "role": "district",
+        "name": "Schlachtensee & Spanische Allee"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [13.2130, 52.4310],
+            [13.2300, 52.4310],
+            [13.2300, 52.4440],
+            [13.2130, 52.4440],
+            [13.2130, 52.4310]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "johanneskirche",
+      "properties": {
+        "role": "landmark",
+        "name": "Johanneskirche"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.21938, 52.43771]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "haus-am-waldsee",
+      "properties": {
+        "role": "landmark",
+        "name": "Haus am Waldsee"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.23845, 52.44205]
+      }
+    }
+  ]
+}

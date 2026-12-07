@@ -25,6 +25,12 @@ import evianCity from "@noopolis/registry/cities/evian/city.json" with { type: "
 import evianAreas from "@noopolis/registry/cities/evian/areas.geo.json" with { type: "json" };
 import doralCity from "@noopolis/registry/cities/doral/city.json" with { type: "json" };
 import doralAreas from "@noopolis/registry/cities/doral/areas.geo.json" with { type: "json" };
+import newYorkCity from "@noopolis/registry/cities/new-york/city.json" with { type: "json" };
+import newYorkAreas from "@noopolis/registry/cities/new-york/areas.geo.json" with { type: "json" };
+import berlinZehlendorfCity from "@noopolis/registry/cities/berlin-zehlendorf/city.json" with { type: "json" };
+import berlinZehlendorfAreas from "@noopolis/registry/cities/berlin-zehlendorf/areas.geo.json" with { type: "json" };
+import amsterdamNdsmCity from "@noopolis/registry/cities/amsterdam-ndsm/city.json" with { type: "json" };
+import amsterdamNdsmAreas from "@noopolis/registry/cities/amsterdam-ndsm/areas.geo.json" with { type: "json" };
 import type { Point2 } from "./street-path-types.ts";
 
 const sources: Readonly<Record<string, readonly [config: unknown, areas: unknown]>> = {
@@ -38,6 +44,9 @@ const sources: Readonly<Record<string, readonly [config: unknown, areas: unknown
   pompeii: [pompeiiCity, pompeiiAreas],
   evian: [evianCity, evianAreas],
   doral: [doralCity, doralAreas],
+  "new-york": [newYorkCity, newYorkAreas],
+  "berlin-zehlendorf": [berlinZehlendorfCity, berlinZehlendorfAreas],
+  "amsterdam-ndsm": [amsterdamNdsmCity, amsterdamNdsmAreas],
 };
 
 /** A city ready for laying out: its configuration, projection, areas and configured points in scene units. */

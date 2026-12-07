@@ -1,0 +1,350 @@
+{
+  "version": 1,
+  "attribution": "Map data © OpenStreetMap contributors (ODbL)",
+  "city": "berlin-zehlendorf",
+  "unit": 2.4,
+  "origin": [
+    52.4372,
+    13.2325
+  ],
+  "lines": [
+    {
+      "id": "s1",
+      "ref": "S1",
+      "name": "S1 Wannseebahn",
+      "mode": "train",
+      "colour": "#D474AE",
+      "operator": "S-Bahn Berlin",
+      "stops": [
+        {
+          "id": "mexikoplatz",
+          "name": "Mexikoplatz",
+          "at": [
+            21.6,
+            18.2
+          ]
+        },
+        {
+          "id": "schlachtensee",
+          "name": "Schlachtensee",
+          "at": [
+            -500.5,
+            -131.7
+          ]
+        }
+      ],
+      "path": [
+        23,
+        216,
+        182,
+        -234,
+        -162,
+        -240,
+        -172,
+        -432,
+        -258,
+        -977,
+        -687,
+        -274,
+        -188,
+        -121,
+        -78,
+        -125,
+        -72,
+        -98,
+        -52,
+        -218,
+        -91,
+        -115,
+        -39,
+        -134,
+        -36,
+        -134,
+        -28,
+        -120,
+        -17,
+        -122,
+        -12,
+        -174,
+        -9,
+        -165,
+        3,
+        -233,
+        22,
+        -181,
+        29,
+        -93,
+        19,
+        -174,
+        44,
+        -214,
+        66,
+        -643,
+        219
+      ],
+      "headway": {
+        "peak": 10,
+        "offPeak": 10,
+        "night": 20
+      },
+      "dwellSeconds": 25,
+      "hours": {
+        "from": "04:30",
+        "to": "01:30"
+      },
+      "speedKmh": 42,
+      "capacity": 400,
+      "vehicleModel": "sbahn-br481"
+    },
+    {
+      "id": "bus-118",
+      "ref": "118",
+      "name": "Bus 118 Mexikoplatz",
+      "mode": "bus",
+      "colour": "#95276E",
+      "operator": "BVG",
+      "stops": [
+        {
+          "id": "u-krumme-lanke",
+          "name": "U Krumme Lanke",
+          "at": [
+            222.2,
+            -273.1
+          ]
+        },
+        {
+          "id": "forststrasse",
+          "name": "Forststraße",
+          "at": [
+            112.7,
+            -142.3
+          ]
+        },
+        {
+          "id": "s-mexikoplatz",
+          "name": "S Mexikoplatz",
+          "at": [
+            -12.4,
+            -10.5
+          ]
+        },
+        {
+          "id": "niklasstrasse",
+          "name": "Niklasstraße",
+          "at": [
+            -81.4,
+            173.6
+          ]
+        },
+        {
+          "id": "potsdamer-chaussee-lindenthaler-allee",
+          "name": "Potsdamer Chaussee/Lindenthaler Allee",
+          "at": [
+            -76.6,
+            272.4
+          ]
+        }
+      ],
+      "path": [
+        29,
+        2222,
+        -2731,
+        -206,
+        380,
+        -108,
+        159,
+        -116,
+        146,
+        -143,
+        158,
+        -128,
+        127,
+        -223,
+        203,
+        -171,
+        135,
+        -384,
+        289,
+        -120,
+        98,
+        -167,
+        158,
+        -245,
+        281,
+        -100,
+        133,
+        -13,
+        52,
+        -222,
+        307,
+        -93,
+        125,
+        -94,
+        82,
+        -46,
+        72,
+        -118,
+        243,
+        -115,
+        270,
+        -68,
+        190,
+        -44,
+        144,
+        -49,
+        207,
+        -21,
+        113,
+        -31,
+        224,
+        -11,
+        171,
+        -2,
+        133,
+        14,
+        296,
+        36,
+        559
+      ],
+      "headway": {
+        "peak": 10,
+        "offPeak": 10
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "05:00",
+        "to": "00:30"
+      },
+      "speedKmh": 18,
+      "capacity": 80,
+      "vehicleModel": "double-decker-bus"
+    },
+    {
+      "id": "bus-622",
+      "ref": "622",
+      "name": "Bus 622 Krumme Lanke",
+      "mode": "bus",
+      "colour": "#F68712",
+      "operator": "BVG",
+      "stops": [
+        {
+          "id": "potsdamer-chaussee-lindenthaler-allee",
+          "name": "Potsdamer Chaussee/Lindenthaler Allee",
+          "at": [
+            -74,
+            248.3
+          ]
+        },
+        {
+          "id": "niklasstrasse",
+          "name": "Niklasstraße",
+          "at": [
+            -73.8,
+            139.6
+          ]
+        },
+        {
+          "id": "s-mexikoplatz",
+          "name": "S Mexikoplatz",
+          "at": [
+            -20.2,
+            0.2
+          ]
+        },
+        {
+          "id": "forststrasse",
+          "name": "Forststraße",
+          "at": [
+            104.8,
+            -131.4
+          ]
+        },
+        {
+          "id": "u-krumme-lanke",
+          "name": "U Krumme Lanke",
+          "at": [
+            218.9,
+            -266.9
+          ]
+        }
+      ],
+      "path": [
+        31,
+        -740,
+        2483,
+        -22,
+        -289,
+        -10,
+        -283,
+        5,
+        -201,
+        12,
+        -161,
+        17,
+        -153,
+        30,
+        -175,
+        42,
+        -177,
+        34,
+        -125,
+        59,
+        -174,
+        42,
+        -107,
+        58,
+        -127,
+        89,
+        -179,
+        65,
+        -118,
+        53,
+        -85,
+        49,
+        -109,
+        15,
+        -18,
+        300,
+        -414,
+        47,
+        -32,
+        208,
+        -254,
+        130,
+        -150,
+        159,
+        -153,
+        125,
+        -107,
+        281,
+        -206,
+        277,
+        -215,
+        225,
+        -203,
+        246,
+        -260,
+        -4,
+        -54,
+        116,
+        -146,
+        108,
+        -159,
+        173,
+        -318
+      ],
+      "headway": {
+        "peak": 15,
+        "offPeak": 20
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "05:30",
+        "to": "23:30"
+      },
+      "speedKmh": 18,
+      "capacity": 75,
+      "vehicleModel": "double-decker-bus"
+    }
+  ]
+}

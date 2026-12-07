@@ -189,7 +189,9 @@ function landmarks(city: City, map: CityMap, check: Add, human: Human): void {
       builder + (feature ? " on " + feature.name : ", no area"));
   }
   if (city.definition.era !== "ancient" && city.definition.transport.trains) {
-    check("Landmarks", "a main station with platforms", map.buildings.some(grandStation) && map.cover.some((cover) => cover.kind === "platform"));
+    const hasStation = map.buildings.some(grandStation)
+      || (map.buildings.some((b) => b.use === "station" && !b.hidden) && map.stops.some((s) => s.kind === "station"));
+    check("Landmarks", "a main station with platforms", hasStation && map.cover.some((cover) => cover.kind === "platform"));
   }
   human("Landmarks", "each landmark outside and inside at real dimensions against freely licensed references");
 }
@@ -231,9 +233,11 @@ function transport(city: City, map: CityMap, project: Society | undefined, check
   if (project && (config.tram || config.bus || config.lines?.length)) {
     const scene = cityMapScene(project, true, false);
     const audit = auditSceneStops(map, scene);
+    // Ferry piers are mapped quays with no street shelters to audit.
+    const ferryOnly = !!config.lines?.length && config.lines.every((line) => line.mode === "ferry");
     const sample = audit.violations.slice(0, 3).map((v) => `${v.id}(${v.reasons.join(",") || "reach"})`).join("; ");
     check("Transport", "transit stops sit clear of roads, rails, crossings and buildings",
-      audit.total > 0 && audit.violations.length === 0,
+      (audit.total > 0 || ferryOnly) && audit.violations.length === 0,
       audit.violations.length ? `${audit.violations.length}/${audit.total} violations: ${sample}` : `${audit.total} stops, 0 violations`);
   }
   const skin = parseRegistryIndex(registry).entries.find((e) => e.kind === "skin" && e.slug === city.definition.skin);

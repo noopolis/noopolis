@@ -31,6 +31,18 @@ import evianMap from "@noopolis/registry/cities/evian/map.json?url";
 import evianSettled from "@noopolis/registry/cities/evian/settled.json?url";
 import doralMap from "@noopolis/registry/cities/doral/map.json?url";
 import doralSettled from "@noopolis/registry/cities/doral/settled.json?url";
+import newYorkMap from "@noopolis/registry/cities/new-york/map.json?url";
+import newYorkSettled from "@noopolis/registry/cities/new-york/settled.json?url";
+import newYorkTransit from "@noopolis/registry/cities/new-york/transit.json?url";
+import newYorkTraffic from "@noopolis/registry/cities/new-york/traffic.json?url";
+import berlinZehlendorfMap from "@noopolis/registry/cities/berlin-zehlendorf/map.json?url";
+import berlinZehlendorfSettled from "@noopolis/registry/cities/berlin-zehlendorf/settled.json?url";
+import berlinZehlendorfTransit from "@noopolis/registry/cities/berlin-zehlendorf/transit.json?url";
+import berlinZehlendorfTraffic from "@noopolis/registry/cities/berlin-zehlendorf/traffic.json?url";
+import amsterdamNdsmMap from "@noopolis/registry/cities/amsterdam-ndsm/map.json?url";
+import amsterdamNdsmSettled from "@noopolis/registry/cities/amsterdam-ndsm/settled.json?url";
+import amsterdamNdsmTransit from "@noopolis/registry/cities/amsterdam-ndsm/transit.json?url";
+import amsterdamNdsmTraffic from "@noopolis/registry/cities/amsterdam-ndsm/traffic.json?url";
 import type { CityMapFile } from "./city-map-format.ts";
 import { parseJsonSliced } from "./city-map-json.ts";
 import type { CityMapFiles, SettledMap } from "./city-map-settled.ts";
@@ -49,6 +61,9 @@ const assetUrls: Readonly<Record<string, { map: string; settled: string; transit
   pompeii: { map: pompeiiMap, settled: pompeiiSettled },
   evian: { map: evianMap, settled: evianSettled },
   doral: { map: doralMap, settled: doralSettled },
+  "new-york": { map: newYorkMap, settled: newYorkSettled, transit: newYorkTransit, traffic: newYorkTraffic },
+  "berlin-zehlendorf": { map: berlinZehlendorfMap, settled: berlinZehlendorfSettled, transit: berlinZehlendorfTransit, traffic: berlinZehlendorfTraffic },
+  "amsterdam-ndsm": { map: amsterdamNdsmMap, settled: amsterdamNdsmSettled, transit: amsterdamNdsmTransit, traffic: amsterdamNdsmTraffic },
 };
 
 const loaded = new Map<string, CityMapFiles>(), pending = new Map<string, Promise<CityMapFiles>>();
