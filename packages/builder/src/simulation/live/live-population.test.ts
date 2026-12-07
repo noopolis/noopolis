@@ -24,16 +24,15 @@ interface CityCrowdCase {
   make: () => Society;
   namedResidents: number;
   expectedCrowd: number;
-  tickAt0800: number;
   realLines?: boolean;
 }
 
 const CITIES: readonly CityCrowdCase[] = [
-  { name: "Amsterdam", preset: "population/amsterdam-centre", make: amsterdamSociety, namedResidents: 63, expectedCrowd: 5000, tickAt0800: 2163, realLines: true },
-  { name: "Florence", preset: "population/florence-centro", make: florenceSociety, namedResidents: 48, expectedCrowd: 5000, tickAt0800: 1443, realLines: true },
-  { name: "Paris", preset: "population/paris-centre", make: parisSociety, namedResidents: 68, expectedCrowd: 5000, tickAt0800: 2163, realLines: true },
-  { name: "Berlin", preset: "population/berlin-mitte", make: berlinSociety, namedResidents: 60, expectedCrowd: 5000, tickAt0800: 1803, realLines: true },
-  { name: "Tokyo", preset: "population/tokyo-chiyoda-chuo", make: tokyoSociety, namedResidents: 54, expectedCrowd: 5000, tickAt0800: 1443, realLines: true },
+  { name: "Amsterdam", preset: "population/amsterdam-centre", make: amsterdamSociety, namedResidents: 63, expectedCrowd: 20000, realLines: true },
+  { name: "Florence", preset: "population/florence-centro", make: florenceSociety, namedResidents: 48, expectedCrowd: 20000, realLines: true },
+  { name: "Paris", preset: "population/paris-centre", make: parisSociety, namedResidents: 68, expectedCrowd: 20000, realLines: true },
+  { name: "Berlin", preset: "population/berlin-mitte", make: berlinSociety, namedResidents: 60, expectedCrowd: 20000, realLines: true },
+  { name: "Tokyo", preset: "population/tokyo-chiyoda-chuo", make: tokyoSociety, namedResidents: 54, expectedCrowd: 20000, realLines: true },
 ];
 
 const dir = await mkdtemp(path.join(tmpdir(), "noopolis-pop-test-"));
@@ -88,15 +87,17 @@ for (const city of CITIES) {
     assert.ok(plannerUsers > city.expectedCrowd * 0.2, `${city.name} planner users (${plannerUsers}/${city.expectedCrowd})`);
 
     // Step the compiled world in the Simfile 0.2 browser engine through 08:00 local time.
-    const session = createSession(sessionInput(files));
+    const input = sessionInput(files);
+    const tickAt0800 = Math.round((480 - input.settings.startMinute) / input.minutesPerTick);
+    const session = createSession(input);
     assert.deepEqual(session.warnings, []);
 
     let tick0Ms = 0;
     let totalMs = 0;
     let rushMs = 0;
-    const rushStart = Math.max(1, city.tickAt0800 - 360);
+    const rushStart = Math.max(1, tickAt0800 - Math.round(30 / input.minutesPerTick));
     let last: LiveStep | undefined;
-    for (let i = 0; i <= city.tickAt0800; i++) {
+    for (let i = 0; i <= tickAt0800; i++) {
       const start = performance.now();
       last = session.step();
       const dt = performance.now() - start;
@@ -117,14 +118,14 @@ for (const city of CITIES) {
 
     console.log(
       `${city.name} (${totalCrowd}): bytes=${bytes}, cohorts=${cohorts.length}, planner=${plannerUsers}/${totalCrowd}, ` +
-      `tick0=${tick0Ms.toFixed(0)}ms, mean=${(totalMs / (city.tickAt0800 + 1)).toFixed(2)}ms/t, ` +
-      `rush=${(rushMs / (city.tickAt0800 - rushStart + 1)).toFixed(2)}ms/t, ` +
+      `tick0=${tick0Ms.toFixed(0)}ms, mean=${(totalMs / (tickAt0800 + 1)).toFixed(2)}ms/t, ` +
+      `rush=${(rushMs / (tickAt0800 - rushStart + 1)).toFixed(2)}ms/t, ` +
       `@08:00 trav=${travelling}, groups=${activeGroups}, recordedAgents=${recordedAgents}, riders=${ridingEntries.length} [${servicesUsed.join(", ")}]`,
     );
 
     assert.ok(travelling > 300, `${city.name} crowd travelling at 08:00 (got ${travelling})`);
     assert.ok(activeGroups > 10, `${city.name} active travel groups at 08:00 (got ${activeGroups})`);
-    assert.ok(recordedAgents < 250, `${city.name} keeps recorded frame agents lean under trip_detail=crowd (got ${recordedAgents})`);
+    assert.ok(recordedAgents < totalCrowd / 20, `${city.name} keeps recorded frame agents lean under trip_detail=crowd (got ${recordedAgents})`);
     assert.ok(ridingEntries.length > 0, `${city.name} crowd riding city transit at 08:00 (got ${ridingEntries.length})`);
     if (city.realLines) {
       assert.ok(servicesUsed.some((s) => s?.startsWith("line-")), `${city.name} crowd rides real transit lines (${servicesUsed.join(", ")})`);

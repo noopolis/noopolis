@@ -122,7 +122,7 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
     presence[person.id] = start;
     places[start] = definition(start);
   }
-  if (journeys.size && !project.worldFiles?.Simfile) world.clock.sim_per_tick = DEFAULT_STREET_TICK;
+  if (journeys.size && !project.worldFiles?.Simfile) world.clock.sim_per_tick ??= DEFAULT_STREET_TICK;
   const step = tickMinutes(world.clock);
   const stepSec = step * 60;
   const earliest = [...journeys.values()].reduce((first, trips) => Math.min(first, minutesOf(trips[0]?.departure ?? "")), 1440);

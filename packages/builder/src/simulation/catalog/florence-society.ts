@@ -146,7 +146,7 @@ export function florenceSociety(): Society {
   const s: Society = {
     id: "florence", name: "Florence", projectType: "society", description: "",
     // A minute a second: the real map spans the historic centre across the Arno.
-    liveSession: { speed: 60, publicTransport: { lines: cityTransitLineSpecs("florence") } },
+    liveSession: { speed: 60, simSecondsPerTick: 15, publicTransport: { lines: cityTransitLineSpecs("florence") } },
     liveWeather: { mode: "climate", preset: "florence" },
     teams: [], people: [], relations: [], outdoorPlaces: [],
     polities: [{ id: polityId, name: "Comune di Firenze" }],

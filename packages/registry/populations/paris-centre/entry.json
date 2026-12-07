@@ -2,13 +2,13 @@
   "kind": "population",
   "slug": "paris-centre",
   "name": "Paris Centre and Quartier Latin",
-  "description": "5,000 statistical inhabitants across Ile de la Cite, Louvre & Les Halles, Le Marais, Quartier Latin and Bastille & Gare de Lyon: Parisian office rhythms, late brasserie dinners, lycee students, Gare de Lyon commuters and Seine visitors (1 in 20).",
+  "description": "20,000 statistical inhabitants across Ile de la Cite, Louvre & Les Halles, Le Marais, Quartier Latin and Bastille & Gare de Lyon: Parisian office rhythms, late brasserie dinners, lycee students, Gare de Lyon commuters and Seine visitors.",
   "version": "0.1.0",
   "order": 3,
   "tags": ["city", "paris", "modern"],
   "settings": {
     "seed": "paris-centre",
-    "scale": 20,
+    "scale": 5,
     "footDetail": "adaptive",
     "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 0 },
     "categories": [
@@ -64,7 +64,7 @@
       {
         "id": "residents",
         "label": "Central Paris residents",
-        "size": { "count": 3100 },
+        "size": { "count": 12400 },
         "home": { "affordance": "home", "weightBy": "even" },
         "walkSpeed": { "mean": 1.36, "sd": 0.14 },
         "marginMinutes": { "from": 3, "to": 8 },
@@ -155,7 +155,7 @@
       {
         "id": "commuters",
         "label": "Gare de Lyon commuters",
-        "size": { "count": 1100 },
+        "size": { "count": 4400 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.42, "sd": 0.12 },
         "marginMinutes": { "from": 3, "to": 7 },
@@ -196,7 +196,7 @@
       {
         "id": "tourists",
         "label": "Seine and museum visitors",
-        "size": { "count": 800 },
+        "size": { "count": 3200 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.18, "sd": 0.12 },
         "marginMinutes": { "from": 2, "to": 6 },

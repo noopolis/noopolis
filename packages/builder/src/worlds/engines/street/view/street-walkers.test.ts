@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, it } from "vitest";
-import { cityHome, validateSociety } from "@noopolis/model";
+import { cityHome, compileProject, validateSociety } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { engineModule, liveSessionFiles, sessionInput } from "../../../../simulation/live/index.ts";
+import { recordedTick, type LiveSession } from "../../../../simulation/live/live-runtime.ts";
+import type { SessionInput } from "../../../../simulation/live/live-types.ts";
 import { sceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { countRecordedCohortWalkers } from "./street-live.ts";
@@ -54,6 +61,46 @@ describe("street walkers LOD and crowd assembly", () => {
     assert.ok(res.drawnDots > 3000, `expected >3000 dots in overview (got ${res.drawnDots})`);
     assert.ok(elapsed < 25, `5,000-dot assembly took ${elapsed.toFixed(2)} ms`);
   });
+
+  it("draws more than the old 5,000-person cap when the crowd fills the overview", () => {
+    const camera = sceneCamera(city.bounds, city.height, cityHome, 1440, 900);
+    const result = walkers.prepare({
+      camera, walkers: [], crowd: { at: {}, travelling: 20_000 }, recordedCohortMoving: 0,
+      renderTick: 11, overlay: undefined, selectedId: null,
+    });
+    assert.ok(result.drawnDots > 5_000 && result.drawnDots <= 20_000, `drew ${result.drawnDots} crowd dots`);
+  });
+
+  it("records identical outcomes with a fixed overview and a camera panning across the morning crowd", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "noopolis-crowd-replay-"));
+    try {
+      const file = join(dir, "engine.mjs");
+      await writeFile(file, engineModule());
+      const { createSession } = await import(pathToFileURL(file).href) as { createSession(input: SessionInput): LiveSession };
+      const input = sessionInput(compileProject(project, liveSessionFiles));
+      const start = Math.round((480 - input.settings.startMinute) / input.minutesPerTick);
+      const record = (pan: boolean) => {
+        const session = createSession(input);
+        assert.ok(session.seekCoarse);
+        session.seekCoarse(start - 4);
+        const view = createStreetWalkers(city, project);
+        const outcomes: string[] = [], dots: number[] = [];
+        for (let i = 0; i < 8; i++) {
+          const step = session.step();
+          const pose = pan ? { ...cityHome, zoom: 4, orbitPan: { x: 120 * i, y: 80 } } : cityHome;
+          const camera = sceneCamera(city.bounds, city.height, pose, 1440, 900);
+          const frame = view.prepare({ camera, walkers: [], crowd: step.frame.crowd, recordedCohortMoving: 0,
+            renderTick: step.frame.tick, overlay: undefined, selectedId: null });
+          dots.push(frame.drawnDots);
+          outcomes.push(recordedTick(step));
+        }
+        return { outcomes, dots };
+      };
+      const fixed = record(false), panned = record(true);
+      assert.notDeepEqual(fixed.dots, panned.dots);
+      assert.deepEqual(fixed.outcomes, panned.outcomes);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }, 180_000);
 
   it("draws far dots for riders inside vehicles using passenger lists and numeric rider counts", () => {
     const cam100 = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: 1, orbitPan: { x: 0, y: 0 } }, 1280, 800);

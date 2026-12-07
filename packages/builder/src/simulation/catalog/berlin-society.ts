@@ -148,7 +148,7 @@ export function berlinSociety(): Society {
     worldLayout: "berlin",
     behavior: "behavior/modern-city",
     // A minute a second: the real map is kilometres across, and in real time nothing moves before seven.
-    liveSession: { speed: 60, publicTransport: { lines: cityTransitLineSpecs("berlin") } },
+    liveSession: { speed: 60, simSecondsPerTick: 15, publicTransport: { lines: cityTransitLineSpecs("berlin") } },
     population: "population/berlin-mitte",
     // Weather drawn from the climate calibrated to DWD Berlin-Tempelhof normals.
     liveWeather: { mode: "climate", preset: "berlin" },

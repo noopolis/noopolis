@@ -2,13 +2,13 @@
   "kind": "population",
   "slug": "tokyo-chiyoda-chuo",
   "name": "Tokyo Chiyoda and Chuo",
-  "description": "5,000 statistical inhabitants across Marunouchi, Nihonbashi, Ginza, Kanda, Ningyocho and Kokyo: large Tokyo Station daytime commuter surge (2020 Census Chiyoda 13.6x / Chuo 3.7x), late office hours, yokocho after-work stops and shitamachi residents.",
+  "description": "20,000 statistical inhabitants across Marunouchi, Nihonbashi, Ginza, Kanda, Ningyocho and Kokyo: large Tokyo Station daytime commuter surge (2020 Census Chiyoda 13.6x / Chuo 3.7x), late office hours, yokocho after-work stops and shitamachi residents.",
   "version": "0.1.0",
   "order": 5,
   "tags": ["city", "tokyo", "asian", "modern"],
   "settings": {
     "seed": "tokyo-chiyoda-chuo",
-    "scale": 100,
+    "scale": 25,
     "footDetail": "adaptive",
     "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 0 },
     "categories": [
@@ -56,7 +56,7 @@
       {
         "id": "residents",
         "label": "Chiyoda and Chuo residents",
-        "size": { "count": 2250 },
+        "size": { "count": 9000 },
         "home": { "affordance": "home", "weightBy": "even" },
         "walkSpeed": { "mean": 1.38, "sd": 0.12 },
         "marginMinutes": { "from": 4, "to": 8 },
@@ -147,7 +147,7 @@
       {
         "id": "commuters",
         "label": "Tokyo Station commuters",
-        "size": { "count": 2150 },
+        "size": { "count": 8600 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.44, "sd": 0.12 },
         "marginMinutes": { "from": 4, "to": 8 },
@@ -190,7 +190,7 @@
       {
         "id": "tourists",
         "label": "Imperial Palace and Ginza visitors",
-        "size": { "count": 600 },
+        "size": { "count": 2400 },
         "home": { "affordance": "work", "kinds": ["depot"] },
         "walkSpeed": { "mean": 1.2, "sd": 0.12 },
         "marginMinutes": { "from": 2, "to": 6 },

@@ -137,7 +137,8 @@ export function configureWeather(s: Society, input: Forecast | null | undefined)
   const state = forecastState(s, config);
   if (state.mode === "native") throw Error("Edit the custom weather variables in your Simfile.");
   const previous = state.forecast && weatherDeclarations(state.forecast, state.linked, weatherClock(config));
-  if (!s.worldFiles?.Simfile && s.people.some(person => person.trips?.length)) doc.setIn(["clock", "sim_per_tick"], DEFAULT_STREET_TICK);
+  if (!config.clock.sim_per_tick && !s.worldFiles?.Simfile && s.people.some(person => person.trips?.length))
+    doc.setIn(["clock", "sim_per_tick"], DEFAULT_STREET_TICK);
   const added = next && weatherDeclarations(next, config.variables?.daylight_light?.scope === "global", weatherClock(doc.toJS() as SimWorld));
   for (const section of ["variables", "generators"] as const) {
     const declared: Record<string, unknown> = added?.[section] ?? {};
