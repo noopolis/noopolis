@@ -64,7 +64,8 @@
   },
   "landmarks": {
     "ndsm-loods": "amsterdam-ndsm/ndsm-loods",
-    "kraanspoor": "amsterdam-ndsm/kraanspoor"
+    "kraanspoor": "amsterdam-ndsm/kraanspoor",
+    "faralda-crane": "amsterdam-ndsm/faralda-crane"
   },
   "transport": {
     "tram": false,

@@ -84,6 +84,18 @@
         "type": "Point",
         "coordinates": [4.88743, 52.40467]
       }
+    },
+    {
+      "type": "Feature",
+      "id": "faralda-crane",
+      "properties": {
+        "role": "landmark",
+        "name": "Faralda Crane"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [4.8948, 52.39937]
+      }
     }
   ]
 }

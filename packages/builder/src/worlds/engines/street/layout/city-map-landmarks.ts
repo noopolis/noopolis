@@ -2,6 +2,7 @@
 // city.json names each landmark's builder, and its areas.geo.json the mapped name the builder is found by. A builder
 // draws the exterior and, when the building is opened, lays its floors out by its own program, its great hall as the
 // plan's spine (amsterdam-landmark-builders.ts).
+import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
 import { landmarkBuilders } from "./city-landmark-builders.ts";
 import type { MapLandmark, ShedFrame } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
@@ -31,9 +32,28 @@ function cityLandmarks(id: string): ReadonlyMap<string, MapLandmark> {
   return found;
 }
 
-/** The landmark a map building is, by its mapped name: an outline drawn by its parts, or a building of its own. */
+// The landmarks OpenStreetMap leaves unnamed (the NDSM wharf's Faralda crane), by map building index: the unnamed
+// building their area's point stands in, when no building carries the area's name.
+const unnamed = new WeakMap<CityMap, ReadonlyMap<number, MapLandmark>>();
+function unnamedLandmarks(map: CityMap): ReadonlyMap<number, MapLandmark> {
+  let found = unnamed.get(map);
+  if (found) return found;
+  const city = cityById(map.city), byIndex = new Map<number, MapLandmark>(), names = new Set(map.buildings.map((b) => b.name));
+  for (const [area, builder] of Object.entries(city.definition.landmarks)) {
+    const feature = city.areas.find((a) => a.id === area && a.role === "landmark"), landmark = landmarkBuilders[builder];
+    if (!feature || !landmark || names.has(feature.name)) continue;
+    const b = map.buildings.find((b) => !b.name && !b.hidden && b.partOf === undefined && inFootprint(feature.at, b.rings));
+    if (b) byIndex.set(b.index, landmark);
+  }
+  unnamed.set(map, found = byIndex);
+  return found;
+}
+
+/** The landmark a map building is, by its mapped name (or, unnamed, by its area's point): an outline drawn by its
+ *  parts, or a building of its own. */
 export const mapLandmark = (map: CityMap, b: MapBuilding | undefined): MapLandmark | undefined =>
-  b?.name && !b.hidden && b.partOf === undefined ? cityLandmarks(map.city).get(b.name) : undefined;
+  !b || b.hidden || b.partOf !== undefined ? undefined
+  : b.name ? cityLandmarks(map.city).get(b.name) : unnamedLandmarks(map).get(b.index);
 
 /** True when any landmark builder registered for `city` declares dynamic night effects. */
 export function hasLandmarkNightEffects(city: string): boolean {
