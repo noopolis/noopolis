@@ -9,6 +9,7 @@ import { readFile } from "node:fs/promises";
 import { inflateSync } from "node:zlib";
 import { CITY_UNIT, insideRing, type CityProjection } from "@noopolis/model";
 import { encodeHorizon, encodeTerrain, type CityHorizonFile } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { bakePompeiiAgerFeatures } from "./city-map-bake-pompeii-ager.ts";
 
 interface DecodedPng { width: number; height: number; bpp: number; data: Uint8Array }
 
@@ -326,6 +327,16 @@ export async function bakePompeiiTerrainAndHorizon(
     }
   }
 
-  const horizon = encodeHorizon(hBounds, hCols, hRows, metres, biomes);
+  const isBuildableLand = (x: number, z: number): boolean => {
+    if (x <= hx0 + 80 || x >= hx1 - 80 || z <= hz0 + 80 || z >= hz1 - 80) return false;
+    const c = Math.round(((x - hx0) / (hx1 - hx0)) * (hCols - 1));
+    const r = Math.round(((z - hz0) / (hz1 - hz0)) * (hRows - 1));
+    const idx = Math.max(0, Math.min(hRows - 1, r)) * hCols + Math.max(0, Math.min(hCols - 1, c));
+    const b = biomes[idx]!;
+    if (b === 1 || b === 2 || b === 5 || b === 6) return false;
+    return !insideRing([x, z], outline) && distToRing(x, z, outline) > 10;
+  };
+  const features = bakePompeiiAgerFeatures(proj, isBuildableLand);
+  const horizon: CityHorizonFile = { ...encodeHorizon(hBounds, hCols, hRows, metres, biomes), features };
   return { terrain, horizon };
 }
