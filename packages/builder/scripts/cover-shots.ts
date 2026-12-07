@@ -75,7 +75,7 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     targetTime: "08:20",
     speed: 20,
     settleTicks: 8,
-    camera: { anchor: [268, 26, -98], yaw: -0.44, tilt: 0.19, zoom: 6.0, orbitPan: { x: -88, y: 14 } },
+    camera: { anchor: [228, 26, -68], yaw: -0.54, tilt: 0.20, zoom: 1.68, orbitPan: { x: 72, y: 60 } },
   },
   {
     id: "society-pompeii",

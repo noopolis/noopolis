@@ -9,7 +9,11 @@ import type { StreetCut } from "./street-playback-types.ts";
 import { townAt } from "../../../shared/view/street-world-navigation.ts";
 
 // The view state the district names follow: the plan toggle and the district the view is scoped to.
-export interface DistrictUi { cityPlan?: boolean | undefined; cityScope?: string | null | undefined }
+export interface DistrictUi {
+  cityPlan?: boolean | undefined;
+  cityScope?: string | null | undefined;
+  hideDistrictTitles?: boolean | undefined;
+}
 
 export interface DistrictControls {
   // The screen boxes the names take, for labels to avoid.
@@ -142,7 +146,7 @@ export function streetDistrictControls(canvas: HTMLCanvasElement, city: DrawnStr
       if (camera !== nextCamera || options?.interior !== interior || options?.plan !== !!ui.cityPlan || options?.focusId !== ui.cityScope) {
         camera = nextCamera; cut = nextCut; previousHit = null;
         const town = city.regions && townAt(city.regions, camera);
-        const visibleIds = city.regions ? neighborhoods.get(town?.id) || empty : null;
+        const visibleIds = ui.hideDistrictTitles ? empty : city.regions ? neighborhoods.get(town?.id) || empty : null;
         options = { plan: !!ui.cityPlan, focusId: ui.cityScope, interior, visibleIds };
         frame = view.prepare(camera, frameOptions(options));
         placeButtons();
