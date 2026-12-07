@@ -33,6 +33,7 @@ export const CITY_TRANSIT_OPTIONS: Readonly<Record<string, CityTransitBakeOption
       { pattern: "\\s*\\(Invalidenstraße\\)$" },
       { pattern: "/(Memhardstraße|Gontardstraße|Dircksenstraße|Grunerstraße|Washingtonplatz)$" },
     ],
+    stopKeyRules: [{ pattern: "^(s\\+u|s|u)\\s+" }],
   },
   paris: {
     stopNameRules: [

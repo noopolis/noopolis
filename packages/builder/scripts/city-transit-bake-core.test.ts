@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CityMapFile } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { encodeRun } from "../src/worlds/engines/street/layout/city-transit-format.ts";
-import { bakeCityTransit, cleanStopName, rawStopName } from "./city-transit-bake-core.ts";
+import { bakeCityTransit, baseStopKey, cleanStopName, rawStopName } from "./city-transit-bake-core.ts";
 import { buildTransitFetchBatches } from "./city-transit-fetch.ts";
 import { CITY_TIMETABLES, CITY_TRANSIT_OPTIONS, type CityLineTimetable } from "./city-transit-timetables.ts";
 import type { RawElement } from "./city-transit-trace.ts";
@@ -72,6 +72,14 @@ describe("city-transit-bake-core", () => {
 
     expect(cleanStopName("Tokyo 〈JR〉")).toBe("Tokyo 〈JR〉");
     expect(cleanStopName("Tokyo 〈JR〉 Station", CITY_TRANSIT_OPTIONS["tokyo"])).toBe("Tokyo");
+  });
+
+  it("strips transit prefixes in baseStopKey only when configured by per-city options", () => {
+    expect(baseStopKey("S+U Alexanderplatz")).toBe("s-u-alexanderplatz");
+    expect(baseStopKey("S+U Alexanderplatz", CITY_TRANSIT_OPTIONS["berlin"])).toBe("alexanderplatz");
+    expect(baseStopKey("U Stadtmitte", CITY_TRANSIT_OPTIONS["berlin"])).toBe("stadtmitte");
+    expect(baseStopKey("S Friedrichstraße", CITY_TRANSIT_OPTIONS["berlin"])).toBe("friedrichstrasse");
+    expect(baseStopKey("U Stadtmitte", CITY_TRANSIT_OPTIONS["amsterdam"])).toBe("u-stadtmitte");
   });
 
   it("reads the romanized-name tag from per-city options instead of hardcoding name:ja-Latn", () => {
