@@ -1,0 +1,124 @@
+{
+  "format": "noopolis.city.v1",
+  "id": "rome",
+  "name": "Imperial Rome (AD 320)",
+  "layout": "roman-empire",
+  "skin": "roman-empire",
+  "behavior": "historical-rome",
+  "climate": "rome",
+  "historical": true,
+  "timeZone": "Europe/Rome",
+  "map": {
+    "origin": [41.8925, 12.4853],
+    "fetch": [
+      [41.8832, 12.4738, 41.8982, 12.4988]
+    ],
+    "clip": "extent",
+    "maxBytes": 2000000
+  },
+  "arrival": [41.8922, 12.4853],
+  "numbering": [41.8925, 12.4853],
+  "quarters": [
+    [41.8926, 12.4850],
+    [41.8950, 12.4910],
+    [41.8906, 12.4932],
+    [41.8880, 12.4855]
+  ],
+  "labels": {
+    "aliases": {
+      "Amphitheatrum Flavium": "Colosseum · Amphitheatrum Flavium",
+      "Basilica Maxentii": "Basilica of Maxentius & Constantine",
+      "Thermae Traiani": "Baths of Trajan",
+      "Domus Augustana": "Palatine Imperial Palace",
+      "Arcus Neroniani": "Arcus Neroniani (Aqua Claudia)"
+    },
+    "skip": "^(insula|taberna|domus\\s+\\d|horrea\\s+\\d)\\b"
+  },
+  "anchors": {
+    "rome-curia": { "building": "Curia Julia" },
+    "rome-basilica": { "building": "Basilica Julia" },
+    "rome-temple": { "building": "Temple of Saturn" },
+    "rome-workplace": { "building": "Tabularium" },
+    "temple-jupiter": { "building": "Temple of Jupiter Optimus Maximus" },
+    "basilica-ulpia": { "building": "Basilica Ulpia" },
+    "basilica-aemilia": { "building": "Basilica Aemilia" },
+    "rome-forum": { "cover": "Forum Romanum" },
+    "forum-trajan": { "cover": "Forum of Trajan" },
+    "basilica-maxentius": { "building": "Basilica Maxentii" },
+    "vigiles-subura": { "building": "Statio Vigilum Subura" },
+    "subura-macellum": { "building": "Macellum Suburae" },
+    "subura-fullonica": { "building": "Fullonica Clivi Suburani" },
+    "subura-pistrinum": { "building": "Pistrinum Argileti" },
+    "subura-lacus": { "cover": "Compitum Suburae" },
+    "rome-amphitheater": { "building": "Amphitheatrum Flavium" },
+    "rome-thermae": { "building": "Thermae Traiani" },
+    "ludus-magnus": { "building": "Ludus Magnus" },
+    "temple-venus-roma": { "building": "Temple of Venus and Roma" },
+    "colosseum-plaza": { "cover": "Area Colossei" },
+    "palatine-palace": { "building": "Domus Augustana" },
+    "circus-maximus": { "building": "Circus Maximus" },
+    "theatre-marcellus": { "building": "Theatre of Marcellus" },
+    "portus-horrea": { "building": "Horrea Portus Tiberini" },
+    "forum-boarium": { "cover": "Forum Boarium" }
+  },
+  "typologies": [
+    {
+      "id": "roman-domus",
+      "program": "domus",
+      "when": { "hasCourtyard": true },
+      "what": "An imperial Roman domus: fauces entry, atrium with impluvium, tablinum, triclinium and peristyle garden"
+    },
+    {
+      "id": "roman-domus",
+      "program": "domus",
+      "when": { "minArea": 360, "maxHeight": 11.5 },
+      "what": "A senatorial Roman domus: columned atrium, tablinum reception hall, triclinium and household cubicula"
+    },
+    {
+      "id": "roman-insula",
+      "program": "insula",
+      "when": { "uses": ["house", "shop"] },
+      "what": "A Roman brick insula tenement: ground-floor tabernae opening to the street with stacked cenacula flats above"
+    }
+  ],
+  "landmarks": {
+    "colosseum": "rome/colosseum",
+    "circus-maximus": "rome/circus-maximus",
+    "curia-julia": "rome/curia-julia",
+    "basilica-julia": "rome/basilica-julia",
+    "basilica-aemilia": "rome/basilica-aemilia",
+    "basilica-maxentius": "rome/basilica-maxentius",
+    "temple-saturn": "rome/temple-saturn",
+    "temple-jupiter": "rome/temple-jupiter",
+    "tabularium": "rome/tabularium",
+    "basilica-ulpia": "rome/basilica-ulpia",
+    "temple-mars-ultor": "rome/temple-mars-ultor",
+    "temple-venus-roma": "rome/temple-venus-roma",
+    "palatine-palace": "rome/palatine-palace",
+    "baths-of-trajan": "rome/baths-of-trajan",
+    "theatre-marcellus": "rome/theatre-marcellus",
+    "arcus-neroniani": "rome/arcus-neroniani"
+  },
+  "transport": {
+    "tram": false,
+    "bus": false
+  },
+  "night": {
+    "windows": [
+      {
+        "streets": [
+          "Via Sacra",
+          "Argiletum",
+          "Clivus Suburanus",
+          "Vicus Patricius",
+          "Vicus Tuscus",
+          "Vicus Iugarius",
+          "Via Triumphalis",
+          "Via Nova"
+        ],
+        "uses": ["house", "shop", "civic", "church"]
+      }
+    ],
+    "accent": [0.98, 0.62, 0.22]
+  }
+}

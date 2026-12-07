@@ -1,0 +1,206 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "extent",
+      "properties": { "role": "extent", "name": "Imperial Rome (AD 320)" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [12.4738, 41.8832],
+          [12.4988, 41.8832],
+          [12.4988, 41.8982],
+          [12.4738, 41.8982],
+          [12.4738, 41.8832]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "forum-capitoline",
+      "properties": { "role": "district", "name": "Forum Romanum & Capitoline" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [12.4795, 41.8908],
+          [12.4878, 41.8908],
+          [12.4878, 41.8976],
+          [12.4795, 41.8976],
+          [12.4795, 41.8908]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "subura",
+      "properties": { "role": "district", "name": "Subura & Velia" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [12.4872, 41.8910],
+          [12.4984, 41.8910],
+          [12.4984, 41.8979],
+          [12.4872, 41.8979],
+          [12.4872, 41.8910]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "colosseum-oppian",
+      "properties": { "role": "district", "name": "Colosseum & Oppian" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [12.4884, 41.8842],
+          [12.4984, 41.8842],
+          [12.4984, 41.8938],
+          [12.4884, 41.8938],
+          [12.4884, 41.8842]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "palatine-circus",
+      "properties": { "role": "district", "name": "Palatine, Circus Maximus & Tiber" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [12.4742, 41.8836],
+          [12.4896, 41.8836],
+          [12.4896, 41.8932],
+          [12.4742, 41.8932],
+          [12.4742, 41.8836]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "imperial-fora",
+      "properties": { "role": "neighbourhood", "name": "Imperial Fora", "district": "forum-capitoline" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [12.4836, 41.8930],
+          [12.4882, 41.8930],
+          [12.4882, 41.8968],
+          [12.4836, 41.8968],
+          [12.4836, 41.8930]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "forum-boarium-area",
+      "properties": { "role": "neighbourhood", "name": "Forum Boarium & Tiber Island", "district": "palatine-circus" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [12.4754, 41.8860],
+          [12.4828, 41.8860],
+          [12.4828, 41.8926],
+          [12.4754, 41.8926],
+          [12.4754, 41.8860]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "colosseum",
+      "properties": { "role": "landmark", "name": "Amphitheatrum Flavium" },
+      "geometry": { "type": "Point", "coordinates": [12.4922, 41.8902] }
+    },
+    {
+      "type": "Feature",
+      "id": "circus-maximus",
+      "properties": { "role": "landmark", "name": "Circus Maximus" },
+      "geometry": { "type": "Point", "coordinates": [12.4856, 41.8859] }
+    },
+    {
+      "type": "Feature",
+      "id": "curia-julia",
+      "properties": { "role": "landmark", "name": "Curia Julia" },
+      "geometry": { "type": "Point", "coordinates": [12.4854, 41.89295] }
+    },
+    {
+      "type": "Feature",
+      "id": "basilica-julia",
+      "properties": { "role": "landmark", "name": "Basilica Julia" },
+      "geometry": { "type": "Point", "coordinates": [12.4848, 41.8920] }
+    },
+    {
+      "type": "Feature",
+      "id": "basilica-aemilia",
+      "properties": { "role": "landmark", "name": "Basilica Aemilia" },
+      "geometry": { "type": "Point", "coordinates": [12.48615, 41.89265] }
+    },
+    {
+      "type": "Feature",
+      "id": "basilica-maxentius",
+      "properties": { "role": "landmark", "name": "Basilica Maxentii" },
+      "geometry": { "type": "Point", "coordinates": [12.4883, 41.8917] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-saturn",
+      "properties": { "role": "landmark", "name": "Temple of Saturn" },
+      "geometry": { "type": "Point", "coordinates": [12.48415, 41.89255] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-jupiter",
+      "properties": { "role": "landmark", "name": "Temple of Jupiter Optimus Maximus" },
+      "geometry": { "type": "Point", "coordinates": [12.4819, 41.8921] }
+    },
+    {
+      "type": "Feature",
+      "id": "tabularium",
+      "properties": { "role": "landmark", "name": "Tabularium" },
+      "geometry": { "type": "Point", "coordinates": [12.4834, 41.8929] }
+    },
+    {
+      "type": "Feature",
+      "id": "basilica-ulpia",
+      "properties": { "role": "landmark", "name": "Basilica Ulpia" },
+      "geometry": { "type": "Point", "coordinates": [12.4847, 41.8958] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-mars-ultor",
+      "properties": { "role": "landmark", "name": "Temple of Mars Ultor" },
+      "geometry": { "type": "Point", "coordinates": [12.4869, 41.8943] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-venus-roma",
+      "properties": { "role": "landmark", "name": "Temple of Venus and Roma" },
+      "geometry": { "type": "Point", "coordinates": [12.4897, 41.8908] }
+    },
+    {
+      "type": "Feature",
+      "id": "palatine-palace",
+      "properties": { "role": "landmark", "name": "Domus Augustana" },
+      "geometry": { "type": "Point", "coordinates": [12.4872, 41.8888] }
+    },
+    {
+      "type": "Feature",
+      "id": "baths-of-trajan",
+      "properties": { "role": "landmark", "name": "Thermae Traiani" },
+      "geometry": { "type": "Point", "coordinates": [12.4956, 41.8920] }
+    },
+    {
+      "type": "Feature",
+      "id": "theatre-marcellus",
+      "properties": { "role": "landmark", "name": "Theatre of Marcellus" },
+      "geometry": { "type": "Point", "coordinates": [12.4799, 41.8919] }
+    },
+    {
+      "type": "Feature",
+      "id": "arcus-neroniani",
+      "properties": { "role": "landmark", "name": "Arcus Neroniani" },
+      "geometry": { "type": "Point", "coordinates": [12.4945, 41.8868] }
+    }
+  ]
+}
