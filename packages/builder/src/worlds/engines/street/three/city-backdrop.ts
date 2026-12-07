@@ -22,6 +22,7 @@ import type { Backdrop } from "../../../shared/three/city-mesh.ts";
 import { terrainGroundFloats } from "../../../shared/three/ground-shader.ts";
 import type { TileData, TileSpan, TileSource } from "../../../shared/three/map-tiles.ts";
 import { drawBuildings, type BuildingOptions } from "./city-backdrop-buildings.ts";
+import { drawClassicalNearDetails } from "./city-backdrop-ancient.ts";
 import { drawBlocks } from "./city-backdrop-blocks.ts";
 import { backdropGhosts, ghostLines } from "./city-backdrop-ghosts.ts";
 import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts";
@@ -29,6 +30,7 @@ import { drawParapets, drawTrees } from "./city-backdrop-lines.ts";
 import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import { drawTerrainFallbackLand } from "./city-backdrop-terrain.ts";
 import { cityDetail } from "./city-detail.ts";
+import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
 import { drawGround } from "./city-ground.ts";
 import { groundPalette } from "./city-ground-layers.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
@@ -49,6 +51,17 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const groundCeiling = (hasBridgeRail ? Math.max(BRIDGE_Y + 0.4, VIADUCT_TRACK_Y + 2.5) : BRIDGE_Y + 0.4) + maxTerrain + (map.hasTerrain ? 1.2 : 0);
   const detailCeiling = hasBridgeRail ? Math.max(GROUND_Y + 3.6, VIADUCT_TRACK_Y + 5.5) + maxTerrain : (map.hasTerrain ? GROUND_Y + 3.6 + maxTerrain : undefined);
   const facadeMode = cityStreetscape(map.city)?.buildingDressing === "classical-masonry" ? 1 : 0;
+  const effectiveDetailCeiling = facadeMode ? GROUND_Y + top : detailCeiling;
+  const classicalDetail = facadeMode
+    ? (sink: BackdropSink, column: number, row: number, spans: Map<number, TileSpan>): void => {
+      const x0 = index.left + column * DETAIL_TILE, z0 = index.near + row * DETAIL_TILE;
+      const x1 = x0 + DETAIL_TILE, z1 = z0 + DETAIL_TILE;
+      const tileBuildings = index.housesIn([x0, x1, z0, z1]).filter(
+        (b) => b.centre[0] >= x0 && b.centre[0] < x1 && b.centre[1] >= z0 && b.centre[1] < z1,
+      );
+      if (tileBuildings.length) drawClassicalNearDetails(sink, map, tileBuildings, spans);
+    }
+    : undefined;
   const tiles: TileSource = {
     left: index.left, near: index.near, width: index.width, depth: index.depth,
     ...(map.hasTerrain && { groundFloats: terrainGroundFloats }),
@@ -77,7 +90,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       cityDetail(() => {
         if (!index.detail) throw new Error("The backdrop's index is still being built");
         return index.detail;
-      }, detailCeiling),
+      }, effectiveDetailCeiling, classicalDetail),
     ],
   };
   const land = new BackdropSink(1 << 10);

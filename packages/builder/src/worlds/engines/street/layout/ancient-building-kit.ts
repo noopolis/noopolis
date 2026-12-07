@@ -185,7 +185,7 @@ export function ancientBasilica(
   const colR = Math.min(m2u(0.58), Math.max(m2u(0.36), inset * 0.28));
 
   for (const e of edgesOf(colRing)) {
-    const bays = Math.max(4, Math.round(e.length / m2u(5.2)));
+    const bays = Math.max(4, Math.round(e.length / m2u(6.2)));
     const yaw = Math.atan2(e.u[1], e.u[0]);
     ancientColumnRow(m, e.a, e.b, bays + 1, podium, floorH, colR, order, look.marble, look.trim, yaw);
     for (let i = 0; i < bays; i++) {

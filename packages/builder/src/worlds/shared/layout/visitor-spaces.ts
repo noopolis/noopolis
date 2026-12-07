@@ -191,23 +191,31 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => readonly 
     const [left, right, back, front] = passage.bounds, [doorX, , doorZ] = passage.door;
     const side = Math.sign((front + back) / 2 - doorZ), step = .39 * sy, radius = .23 * sy;
     const entry: Point3 = [doorX, base, doorZ + side * (radius + .12 * sy)];
-    const gap = (a: Point3, b: Point3): number => Math.hypot(a[0] - b[0], a[2] - b[2]);
+    const seatR2 = (.7 * sy) ** 2;
+    const gap2 = (ax: number, az: number, bx: number, bz: number): number => {
+      const dx = ax - bx, dz = az - bz;
+      return dx * dx + dz * dz;
+    };
     function clear(at: Point3): boolean {
       const [x, , z] = at;
-      if (x < left + radius || x > right - radius || z < back + radius || z > front - radius ||
-          seats.some(s => gap(s.at, at) < .7 * sy)) return false;
+      if (x < left + radius || x > right - radius || z < back + radius || z > front - radius) return false;
+      for (let i = 0; i < seats.length; i++) {
+        const s = seats[i]!.at;
+        if (gap2(s[0], s[2], x, z) < seatR2) return false;
+      }
       for (const dx of [-radius, 0, radius]) for (const dz of [-radius, 0, radius]) {
         const y = surface.sample(x + dx, z + dz, false, base + 1.5 * sy);
         if (y < base - .08 * sy || y > base + .23 * sy) return false;
       }
       return true;
     }
+    const cellKey = (x: number, z: number): number => ((x + 0x4000) * 0x8000) + (z + 0x4000);
     const root: GridNode = { x: 0, z: 0, at: entry, depth: 0, branches: 0 };
-    const queue: GridNode[] = [root], seen = new Set(["0/0"]);
+    const queue: GridNode[] = [root], seen = new Set<number>([cellKey(0, 0)]);
     const moves: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
     for (const node of queue) {
       for (const [dx, dz] of moves) {
-        const x = node.x + dx, z = node.z + dz, key = x + "/" + z;
+        const x = node.x + dx, z = node.z + dz, key = cellKey(x, z);
         if (z < 0 || seen.has(key)) continue;
         const at: Point3 = [doorX + x * step, base, entry[2] + side * z * step];
         if (!clear(at)) { seen.add(key); continue; }
@@ -218,27 +226,50 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => readonly 
         queue.push({ x, z, at, depth: node.depth + 1, branches: 0, prev: node });
       }
     }
-    const spots: RoomSpot[] = [], lanes: Point3[] = [];
-    const clearance = .8 * sy;
+    const spots: RoomSpot[] = [];
+    const clearance = .8 * sy, clearance2 = clearance * clearance, invClear = 1 / clearance;
+    const laneGrid = new Map<number, Point3[]>(), spotGrid = new Map<number, Point3[]>();
+    const addToGrid = (grid: Map<number, Point3[]>, p: Point3): void => {
+      const k = cellKey(Math.floor(p[0] * invClear), Math.floor(p[2] * invClear));
+      const bucket = grid.get(k);
+      if (bucket) bucket.push(p); else grid.set(k, [p]);
+    };
+    const nearGrid = (grid: Map<number, Point3[]>, p: Point3): boolean => {
+      const cx = Math.floor(p[0] * invClear), cz = Math.floor(p[2] * invClear);
+      for (let gx = cx - 1; gx <= cx + 1; gx++) {
+        for (let gz = cz - 1; gz <= cz + 1; gz++) {
+          const bucket = grid.get(cellKey(gx, gz));
+          if (!bucket) continue;
+          for (let i = 0; i < bucket.length; i++) {
+            const q = bucket[i]!;
+            if (gap2(p[0], p[2], q[0], q[2]) < clearance2) return true;
+          }
+        }
+      }
+      return false;
+    };
     const place = (node: GridNode): void => {
-      if (gap(node.at, entry) < clearance || lanes.some(p => gap(p, node.at) < clearance) ||
-          spots.some(s => gap(s.at, node.at) < clearance)) return;
-      const blocksChair = exits.some(([a, b]) => {
+      if (gap2(node.at[0], node.at[2], entry[0], entry[2]) < clearance2 || nearGrid(laneGrid, node.at) ||
+          nearGrid(spotGrid, node.at)) return;
+      for (let i = 0; i < exits.length; i++) {
+        const [a, b] = exits[i]!;
         const dx = b[0] - a[0], dz = b[2] - a[2];
         const t = Math.max(0, Math.min(1, ((node.at[0] - a[0]) * dx + (node.at[2] - a[2]) * dz) / (dx * dx + dz * dz || 1)));
-        return Math.hypot(node.at[0] - a[0] - t * dx, node.at[2] - a[2] - t * dz) < clearance;
-      });
-      if (blocksChair) return;
+        if (gap2(node.at[0], node.at[2], a[0] + t * dx, a[2] + t * dz) < clearance2) return;
+      }
       const path: Point3[] = [];
-      for (let n: GridNode | undefined = node; n; n = n.prev) path.push(n.at);
-      if (spots.some(s => path.some(p => gap(p, s.at) < clearance))) return;
-      lanes.push(...path.slice(1));
+      for (let n: GridNode | undefined = node; n; n = n.prev) {
+        if (nearGrid(spotGrid, n.at)) return;
+        path.push(n.at);
+      }
+      for (let i = 1; i < path.length; i++) addToGrid(laneGrid, path[i]!);
       const waypoints: Point3[] = [passage.door];
       for (const p of path.reverse()) {
         const a = waypoints.at(-2), b = waypoints.at(-1);
         if (a && b && ((a[0] === b[0] && b[0] === p[0]) || (a[2] === b[2] && b[2] === p[2]))) waypoints.pop();
         waypoints.push(p);
       }
+      addToGrid(spotGrid, node.at);
       spots.push({ at: node.at, guestPath: waypoints });
     };
     if (passage.gather) {

@@ -57,27 +57,17 @@ export function ancientColumn(
   yaw = 0,
 ): void {
   const hasBase = order !== "doric";
-  const baseH = hasBase ? Math.min(r * 0.9, h * 0.08) : 0;
-  const capH = order === "corinthian" ? Math.min(r * 1.65, h * 0.14) : Math.min(r * 1.15, h * 0.11);
+  const baseH = hasBase ? Math.min(r * 0.85, h * 0.08) : 0;
+  const capH = order === "corinthian" ? Math.min(r * 1.55, h * 0.14) : Math.min(r * 1.1, h * 0.11);
   const topY = y + h;
   const neckY = topY - capH;
   const profile: [number, number][] = hasBase
-    ? [[r * 1.28, y], [r * 1.18, y + baseH], [r * 0.96, y + baseH], [r * 0.82, neckY]]
-    : [[r, y], [r * 0.8, neckY]];
-  if (order === "corinthian") {
-    profile.push([r * 1.24, topY - capH * 0.28]);
-  } else if (order === "doric" || order === "tuscan") {
-    profile.push([r * 1.1, topY - capH * 0.42]);
-  }
+    ? [[r * 1.24, y], [r * 0.96, y + baseH], [r * 0.82, neckY], [r * (order === "corinthian" ? 1.22 : 1.08), topY - capH * 0.32]]
+    : [[r, y], [r * 0.8, neckY], [r * 1.1, topY - capH * 0.4]];
   lathe(m, x, z, profile, 6, shaft);
-  if (order === "ionic") {
-    m.box(x, neckY, z, r * 2.55, capH * 0.62, r * 1.75, capColor, yaw);
-    m.box(x, topY - capH * 0.38, z, r * 2.15, capH * 0.38, r * 2.15, capColor, yaw);
-  } else {
-    const abH = order === "corinthian" ? capH * 0.3 : capH * 0.42;
-    const abW = order === "corinthian" ? r * 2.45 : r * 2.2;
-    m.box(x, topY - abH, z, abW, abH, abW, capColor, yaw);
-  }
+  const abH = order === "corinthian" ? capH * 0.32 : capH * 0.42;
+  const abW = order === "ionic" ? r * 2.45 : order === "corinthian" ? r * 2.4 : r * 2.2;
+  m.box(x, topY - abH, z, abW, abH, order === "ionic" ? r * 1.8 : abW, capColor, yaw);
 }
 
 /** Evenly spaced row of freestanding classical columns from world point a to b. */
