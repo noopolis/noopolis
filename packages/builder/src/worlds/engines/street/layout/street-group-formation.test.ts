@@ -46,4 +46,38 @@ describe("street group formations", () => {
     assert.deepEqual(formed[2]?.at, [10, 0.3, 0], "distant split member is not pulled to leader");
     assert.equal(formed[2]?.groupSize, undefined);
   });
+
+  it("keeps couples, families, and tours inside a 0.36 half-width sidewalk in both directions", () => {
+    const centerZ = -2.0;
+    const halfWidth = 0.36;
+    const scale = 0.7;
+    const sizes = [2, 4, 15];
+    for (const heading of [0, Math.PI, Math.PI / 4, -3 * Math.PI / 4]) {
+      const rxZ = Math.sign(Math.cos(heading));
+      for (const leaderShift of [0, 0.25 * rxZ]) {
+        for (const size of sizes) {
+          const walkers: GroupWalkerPose[] = Array.from({ length: size }, (_, i) => ({
+            id: `grp-${size}.${i}`,
+            at: [20, 0.33, centerZ + leaderShift],
+            heading,
+            moving: true,
+            surface: "sidewalk",
+            group: `g-${size}`,
+            ...(size >= 7 && i === 0 ? { guide: true } : {}),
+          }));
+          const formed = applyGroupFormations(walkers, scale, () => ({
+            cx: 20, cz: centerZ, nx: 0, nz: 1, halfWidth, along: [-0.5, 0.5],
+          }));
+          for (const member of formed) {
+            const [x, , z] = member.at!;
+            assert.ok(x! >= 19.5 && x! <= 20.5, "group member stays within the sidewalk segment");
+            assert.ok(
+              z! >= centerZ - halfWidth - 1e-6 && z! <= centerZ + halfWidth + 1e-6,
+              `heading=${heading} shift=${leaderShift.toFixed(2)} size=${size} member ${member.id} z=${z!.toFixed(3)} left sidewalk [${centerZ - halfWidth}, ${centerZ + halfWidth}]`,
+            );
+          }
+        }
+      }
+    }
+  });
 });
