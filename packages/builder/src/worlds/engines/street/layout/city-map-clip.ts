@@ -82,6 +82,27 @@ export function clipPolygonPieces(subject: readonly Point2[], clip: readonly Poi
     const one = clipConvexPolygon(subject, clip);
     return one.length >= 3 ? [one] : [];
   }
+  const pieces = tracePieces(subject, clip);
+  if (pieces) return pieces;
+  if (pointInRing(subject[0]!, clip)) return [[...subject]];
+  if (pointInRing(clip[0]!, subject)) return [[...clip]];
+  return [];
+}
+
+/** A counter-clockwise polygon less a counter-clockwise cut (any simple shape): the pieces left, and the cut itself as
+ *  a hole when it lies wholly inside. */
+export function subtractPolygon(subject: readonly Point2[], cut: readonly Point2[]): { pieces: Point2[][]; hole?: Point2[] } {
+  if (subject.length < 3 || cut.length < 3) return { pieces: [[...subject]] };
+  // Inside the cut turned clockwise is outside the cut, so tracing their overlap traces the difference.
+  const pieces = tracePieces(subject, [...cut].reverse());
+  if (pieces) return { pieces };
+  if (pointInRing(subject[0]!, cut)) return { pieces: [] };
+  return pointInRing(cut[0]!, subject) ? { pieces: [[...subject]], hole: [...cut] } : { pieces: [[...subject]] };
+}
+
+// The pieces of a polygon inside a simple outline, traced along their crossings (Greiner-Hormann): null where the
+// two never cross.
+function tracePieces(subject: readonly Point2[], clip: readonly Point2[]): Point2[][] | null {
   const cRing: Point2[] = clip.map(([x, z], i) => [x + ((i * 7 + 3) % 11 - 5) * 1.1e-7, z + ((i * 13 + 5) % 11 - 5) * 1.3e-7]);
   interface Node { p: Point2; xing: boolean; entry: boolean; visited: boolean; next?: Node; twin?: Node }
   const sLists: { t: number; node: Node }[][] = subject.map(() => []);
@@ -104,11 +125,7 @@ export function clipPolygonPieces(subject: readonly Point2[], clip: readonly Poi
       crossings++;
     }
   }
-  if (crossings === 0) {
-    if (pointInRing(subject[0]!, cRing)) return [[...subject]];
-    if (pointInRing(cRing[0]!, subject)) return [[...clip]];
-    return [];
-  }
+  if (crossings === 0) return null;
   const buildLoop = (ring: readonly Point2[], lists: { t?: number; u?: number; node: Node }[][]): Node[] => {
     const nodes: Node[] = [];
     for (let i = 0; i < ring.length; i++) {
