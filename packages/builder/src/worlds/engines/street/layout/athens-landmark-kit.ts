@@ -67,7 +67,7 @@ export function landmarkElevation(map: CityMap, b: MapBuilding): { baseY: number
     if (h > max) max = h;
   }
   const baseY = GROUND_Y + centre + b.base;
-  const skirtY = GROUND_Y + min - (map.hasTerrain ? m2u(1.4) : 0);
+  const skirtY = GROUND_Y + min - (map.hasTerrain ? m2u(0.45) : 0);
   return { baseY, skirtY, maxY: GROUND_Y + max };
 }
 
@@ -122,7 +122,7 @@ export function crepidoma(
   const sh = totalH / steps;
   const bottomRing = expandRing(stylobateRing, (steps - 1) * tread);
   if (skirtY !== undefined && skirtY < y0 - 0.02) {
-    prism(m, expandRing(bottomRing, m2u(0.25)), skirtY, y0, ATHENS_LOOK.limestoneDark, ATHENS_LOOK.limestone);
+    prism(m, expandRing(bottomRing, m2u(0.22)), skirtY, y0, ATHENS_LOOK.limestone, ATHENS_LOOK.limestone);
   }
   for (let i = 0; i < steps; i++) {
     const extra = (steps - 1 - i) * tread;

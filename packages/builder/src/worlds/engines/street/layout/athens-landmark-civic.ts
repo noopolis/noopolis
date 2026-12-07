@@ -202,31 +202,113 @@ export function drawPeristyleHall(m: CitySolids, map: CityMap, b: MapBuilding, s
   return styleY + wallH + m2u(1.8);
 }
 
-/** Theatre of Dionysos (Classical c. 400 BC phase): rectilinear/trapezoidal timber-benched koilon rising up the Acropolis south slope. */
+/**
+ * Theatre of Dionysos on the Acropolis south slope: semicircular horseshoe cavea (koilon) cut directly
+ * into the rising south hillside (matching the Pnyx's terrain-driven hillside carving), with sunken
+ * circular orchestra, marble thymele altar, concentric limestone & timber seating tiers divided by
+ * radial stairways (klimakes), analemma wing retaining walls, and classical skene stage house.
+ */
 export function drawTheatreDionysos(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
-  const [ox, oz] = local2(f, 0, f.wid * 0.16);
-  const orchY = groundYAt(map, ox, oz);
-  const orch = polygon(ox, oz, m2u(10.5), 16);
-  prism(m, orch, orchY - m2u(1.5), orchY + m2u(0.4), L.limestone, L.sand);
-  m.box(ox, orchY + m2u(0.4), oz, m2u(1.8), m2u(1.2), m2u(1.8), L.marble, f.yaw);
-  const tiers = 7;
-  let peakY = orchY + m2u(11.5);
-  for (let i = 0; i < tiers; i++) {
-    const frac = i / (tiers - 1);
-    const span = f.len * (0.44 + frac * 0.42);
-    const [tx, tz] = local2(f, 0, -f.wid * 0.04 - frac * f.wid * 0.38);
-    const gHere = groundYAt(map, tx, tz);
-    const topTier = Math.max(orchY + m2u(1.1) + frac * m2u(9.4), gHere + m2u(1.0));
-    const foot = Math.min(orchY, gHere - m2u(1.5));
-    m.box(tx, foot, tz, span, topTier - foot, f.wid * 0.068, i % 2 === 0 ? L.timber : L.limestone, f.yaw);
-    if (topTier > peakY) peakY = topTier;
+  // Measure real DEM slope along +-v so uphill always points INTO the rising Acropolis south slope.
+  const posPt = local2(f, 0, f.wid * 0.42), negPt = local2(f, 0, -f.wid * 0.42);
+  const posY = groundYAt(map, posPt[0], posPt[1]), negY = groundYAt(map, negPt[0], negPt[1]);
+  const uphill: 1 | -1 = posY >= negY ? 1 : -1;
+  const downhill = -uphill;
+
+  // 1. Sunken circular orchestra & marble thymele altar on the lower (downhill) south terrace.
+  const orchT = downhill * f.wid * 0.24;
+  const [ox, oz] = local2(f, 0, orchT);
+  const orchY = groundYAt(map, ox, oz) + m2u(0.35);
+  const orchR = m2u(10.0);
+  const orchRing = polygon(ox, oz, orchR, 20);
+  const euripos = polygon(ox, oz, orchR + m2u(1.2), 20);
+  prism(m, euripos, orchY - m2u(3.2), orchY - m2u(0.12), L.limestone, L.marbleShade);
+  prism(m, orchRing, orchY - m2u(2.0), orchY + m2u(0.08), L.limestone, L.sand);
+  // Central marble thymele (altar of Dionysos) in the orchestra.
+  m.box(ox, orchY + m2u(0.08), oz, m2u(2.2), m2u(0.45), m2u(2.2), L.marbleShade, f.yaw);
+  m.box(ox, orchY + m2u(0.53), oz, m2u(1.4), m2u(1.05), m2u(1.4), L.marble, f.yaw);
+
+  // 2. Semicircular/horseshoe cavea (koilon) carved into the rising Acropolis south hillside.
+  const tiers = 10;
+  const arcSpan = Math.PI * 1.06; // ~190-degree horseshoe wrapping around the orchestra
+  const arcHalf = arcSpan / 2;
+  const segs = 14;
+  const innerR = orchR + m2u(1.5);
+  const outerR = Math.min(f.len * 0.49, m2u(30.5));
+  const tierDepth = (outerR - innerR) / tiers;
+  const highY = Math.max(posY, negY);
+  const riseTotal = Math.max(m2u(11.5), highY - orchY + m2u(2.6));
+  let peakY = orchY + riseTotal;
+
+  for (let ti = 0; ti < tiers; ti++) {
+    const frac = (ti + 0.5) / tiers;
+    const r = innerR + frac * (outerR - innerR);
+    const baseTierY = orchY + m2u(0.6) + (ti / (tiers - 1)) * riseTotal;
+    const segArc = (arcSpan * r) / segs + m2u(0.35);
+    for (let k = 0; k < segs; k++) {
+      const theta = -arcHalf + ((k + 0.5) / segs) * arcSpan;
+      // theta = 0 points straight uphill (+uphill * v); +-pi/2 points east/west (+-u).
+      const s = Math.sin(theta) * r;
+      const t = orchT + uphill * Math.cos(theta) * r * 0.92;
+      const [tx, tz] = local2(f, s, t);
+      const gHere = groundYAt(map, tx, tz);
+      const tierTop = Math.max(baseTierY, gHere + m2u(0.85));
+      const foot = Math.min(orchY - m2u(0.8), gHere - m2u(2.4));
+      const yaw = f.yaw - theta * uphill;
+      const benchColor = ti === 0 ? L.marble : ti % 2 === 0 ? L.limestone : L.marbleShade;
+      m.box(tx, foot, tz, segArc, tierTop - foot, tierDepth + m2u(0.3), benchColor, yaw);
+      if (tierTop > peakY) peakY = tierTop;
+    }
   }
-  const [sx, sz] = local2(f, 0, f.wid * 0.38);
-  const skeneFoot = groundYAt(map, sx, sz) - m2u(1.5);
-  m.box(sx, skeneFoot, sz, m2u(22), (orchY - skeneFoot) + m2u(5.2), m2u(6.4), L.limestone, f.yaw);
-  m.box(sx, orchY + m2u(5.2), sz, m2u(23), m2u(0.8), m2u(7.0), L.terracotta, f.yaw);
-  return peakY;
+
+  // 3. Radial stone stairways (klimakes) dividing the cavea into five seating wedges (kerkides).
+  for (const frac of [-0.72, -0.36, 0, 0.36, 0.72]) {
+    const theta = frac * arcHalf;
+    for (let ti = 0; ti < tiers; ti++) {
+      const r = innerR + ((ti + 0.5) / tiers) * (outerR - innerR);
+      const [sx, sz] = local2(f, Math.sin(theta) * r, orchT + uphill * Math.cos(theta) * r * 0.92);
+      const stepTop = Math.max(orchY + m2u(0.75) + (ti / (tiers - 1)) * riseTotal, groundYAt(map, sx, sz) + m2u(1.0));
+      m.box(sx, stepTop - m2u(0.6), sz, m2u(1.1), m2u(0.72), tierDepth + m2u(0.25), L.marbleShade, f.yaw - theta * uphill);
+    }
+  }
+
+  // 4. Flanking ashlar analemma retaining walls framing the east and west parodoi wings.
+  for (const side of [-1, 1] as const) {
+    const wallSteps = 5;
+    for (let i = 0; i < wallSteps; i++) {
+      const frac = (i + 0.5) / wallSteps;
+      const r = innerR + frac * (outerR - innerR);
+      const [wx, wz] = local2(f, side * r, orchT - uphill * m2u(1.6));
+      const gHere = groundYAt(map, wx, wz);
+      const wallTop = Math.max(orchY + m2u(1.2) + frac * riseTotal * 0.85, gHere + m2u(1.2));
+      const foot = Math.min(orchY - m2u(1.2), gHere - m2u(2.2));
+      m.box(wx, foot, wz, (outerR - innerR) / wallSteps + 0.25, wallTop - foot, m2u(2.0), L.limestone, f.yaw);
+    }
+  }
+
+  // 5. Classical skene stage house & Doric proskenion colonnade on the downhill (south) edge of the orchestra.
+  const skeneT = orchT + downhill * (orchR + m2u(4.4));
+  const [sx, sz] = local2(f, 0, skeneT);
+  const skeneFoot = Math.min(orchY - m2u(1.5), groundYAt(map, sx, sz) - m2u(2.0));
+  const skeneTop = orchY + m2u(5.2);
+  m.box(sx, skeneFoot, sz, m2u(24), skeneTop - skeneFoot, m2u(6.4), L.limestone, f.yaw);
+  colonnadeRow(
+    m,
+    local2(f, -m2u(10.5), skeneT + uphill * m2u(3.6)),
+    local2(f, m2u(10.5), skeneT + uphill * m2u(3.6)),
+    8,
+    orchY,
+    m2u(4.2),
+    m2u(0.28),
+    "doric",
+    L.marble,
+  );
+  const skeneRing = localRect(f, -m2u(12.2), m2u(12.2), skeneT - m2u(3.4), skeneT + m2u(3.4));
+  pedimentRoof(m, skeneRing, skeneTop, m2u(1.8), L.terracotta, L.limestone, {
+    acroteria: false, sculptures: false, tympanumColor: L.redFrieze, ribColor: L.terracottaRib,
+  });
+  return peakY + m2u(0.8);
 }
 
 /** Odeion of Pericles (c. 440 BC): square hypostyle music hall crowned by a sweeping pyramidal timber-and-tile roof. */

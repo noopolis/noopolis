@@ -147,14 +147,14 @@ export function addFortificationLine(
       const cx = a[0] + dx * t, cz = a[1] + dz * t;
       distAcc += stepLen;
       const isTower = distAcc >= options.towerEvery;
-      const w = isTower ? towerSize : Math.max(1.2, stepLen - 0.55);
+      const w = isTower ? towerSize : Math.max(1.2, stepLen - 0.14);
       const d = isTower ? towerSize : thick;
       const ring = rectRing(cx, cz, w, d, yaw);
-      if (ringHitsWays(ring, ways, 0.9) || ringHitsBuildings(ring, buildings, 0.35)) continue;
+      if (ringHitsWays(ring, ways, 0.9) || ringHitsBuildings(ring, buildings, 0.08)) continue;
       if (isTower) distAcc = 0;
       buildings.push({
         rings: [ring],
-        use: "works",
+        use: "civic",
         roof: "flat",
         heightM: isTower ? towerH : wallH,
       });
@@ -208,4 +208,34 @@ export function populateCourtyardQuarters(
       }
     }
   }
+}
+
+export interface RawDemGrid {
+  bounds: [number, number, number, number];
+  cols: number;
+  rows: number;
+  baseMeters: number;
+  heightsDm: number[];
+}
+
+/** Bilinearly resamples a DEM grid in decimetres onto exact map `bounds` [left, right, near, far]. */
+export function resampleDem(demRaw: RawDemGrid, bounds: readonly [number, number, number, number]): number[] {
+  const [bl, br, bn, bf] = bounds;
+  const [dl, dr, dn, df] = demRaw.bounds;
+  const out: number[] = [];
+  for (let r = 0; r < demRaw.rows; r++) {
+    const z = bn + (bf - bn) * (r / Math.max(1, demRaw.rows - 1));
+    const fz = Math.max(0, Math.min(demRaw.rows - 1, ((z - dn) / (df - dn)) * (demRaw.rows - 1)));
+    const r0 = Math.min(demRaw.rows - 2, Math.floor(fz)), tr = fz - r0;
+    for (let c = 0; c < demRaw.cols; c++) {
+      const x = bl + (br - bl) * (c / Math.max(1, demRaw.cols - 1));
+      const fx = Math.max(0, Math.min(demRaw.cols - 1, ((x - dl) / (dr - dl)) * (demRaw.cols - 1)));
+      const c0 = Math.min(demRaw.cols - 2, Math.floor(fx)), tc = fx - c0;
+      const i0 = r0 * demRaw.cols + c0, i1 = i0 + demRaw.cols;
+      const h00 = demRaw.heightsDm[i0] ?? 0, h10 = demRaw.heightsDm[i0 + 1] ?? 0;
+      const h01 = demRaw.heightsDm[i1] ?? 0, h11 = demRaw.heightsDm[i1 + 1] ?? 0;
+      out.push(Math.round((h00 * (1 - tc) + h10 * tc) * (1 - tr) + (h01 * (1 - tc) + h11 * tc) * tr));
+    }
+  }
+  return out;
 }
