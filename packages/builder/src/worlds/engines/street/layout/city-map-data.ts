@@ -2,7 +2,7 @@
 // await loadCityMap(id) before laying out a world on it; in Node it is there at once.
 import { cityMapFiles, loadCityMapFiles } from "#city-maps";
 import {
-  CITY_UNIT, BARRIER_KINDS, BUILDING_USES, COVER_KINDS, FURNITURE_KINDS, type BarrierKind, type FurnitureKind, RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_KINDS, decodeRuns,
+  CITY_UNIT, BARRIER_KINDS, BUILDING_USES, COVER_KINDS, FURNITURE_KINDS, type BarrierKind, type FurnitureKind, RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_KINDS, decodeHorizon, decodeRuns,
   eachRingGroup, eachRun,
   type CityMapFile, type CoverKind, type RailKind, type StopKind, type WayKind,
 } from "./city-map-format.ts";
@@ -23,6 +23,13 @@ export interface MapBarrier { kind: BarrierKind; points: Point2[] }
 export interface MapRail { kind: RailKind; flags: number; points: Point2[] }
 export interface MapCanal { name?: string; points: Point2[] }
 export interface MapStop { kind: StopKind; name: string; at: Point2 }
+export interface MapHorizon {
+  readonly bounds: MapBox;
+  readonly cols: number;
+  readonly rows: number;
+  readonly heights: Float32Array;
+  readonly biomes: Uint8Array;
+}
 export interface CityMap {
   // The city it maps.
   city: string;
@@ -47,6 +54,7 @@ export interface CityMap {
   groundOffset(x: number, z: number): number;
   groundNormal(x: number, z: number): readonly [number, number, number];
   terrainPlateaus: readonly TerrainPlateauSpec[];
+  horizon?: MapHorizon;
 }
 
 // Loads a city's map, then decodes it a few milliseconds a task, so none is a long task and laying out finds it
@@ -303,12 +311,21 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
     barriers: runs(file.barriers.points).map((points, i) => ({ kind: BARRIER_KINDS[file.barriers.kind[i] ?? 0] ?? "fence", points })),
     buildingsNear: (x: number, z: number, reach = 0) => inBox([x - reach, x + reach, z - reach, z + reach]),
   };
+  const horizon: MapHorizon | undefined = file.horizon
+    ? {
+      bounds: [file.horizon.bounds[0] ?? 0, file.horizon.bounds[1] ?? 0, file.horizon.bounds[2] ?? 0, file.horizon.bounds[3] ?? 0],
+      cols: file.horizon.cols,
+      rows: file.horizon.rows,
+      ...decodeHorizon(file.horizon),
+    }
+    : undefined;
   Object.defineProperties(map, {
     hasTerrain: { value: terrain.hasTerrain, enumerable: false },
     maxGroundOffset: { value: terrain.maxOffset, enumerable: false },
     groundOffset: { value: terrain.offsetAt, enumerable: false },
     groundNormal: { value: terrain.normalAt, enumerable: false },
     terrainPlateaus: { value: terrain.plateaus, enumerable: false },
+    ...(horizon && { horizon: { value: horizon, enumerable: false } }),
   });
   return map as CityMap;
 }

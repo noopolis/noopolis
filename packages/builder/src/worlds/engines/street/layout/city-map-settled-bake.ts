@@ -7,6 +7,13 @@ import { settledChanges, type CityMapFiles, type SettledMap } from "./city-map-s
 
 export function cityMapSettlement(id: string, files: CityMapFiles | undefined = cityMapFiles(id)): SettledMap {
   if (!files) throw new Error("No baked map for " + id);
-  const before = decodeCityMap(id, files, "none").buildings, after = decodeCityMap(id, files, "here").buildings;
+  // Diff pre-terrain buildings so terrain seating (which runs after settling) is not baked into `base` without `top`.
+  let flat: CityMapFiles = files;
+  if (files.map.terrain) {
+    const map = { ...files.map };
+    delete map.terrain;
+    flat = { ...files, map };
+  }
+  const before = decodeCityMap(id, flat, "none").buildings, after = decodeCityMap(id, flat, "here").buildings;
   return settledChanges(before, after, files.map.buildings.rings.length);
 }

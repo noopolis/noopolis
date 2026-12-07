@@ -74,6 +74,7 @@ export function backdropPainter(): BackdropPainter {
         light: backdrop.light?.() ?? null,
         ...(backdrop.hasTerrain && { hasTerrain: true }),
         ...(backdrop.facadeMode && { facadeMode: backdrop.facadeMode }),
+        ...(backdrop.horizon && { horizon: backdrop.horizon() }),
       };
     },
     // A frame that hid the backdrop leaves nothing to build.

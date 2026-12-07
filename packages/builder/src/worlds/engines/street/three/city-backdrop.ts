@@ -29,6 +29,7 @@ import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts
 import { drawParapets, drawTrees } from "./city-backdrop-lines.ts";
 import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import { drawTerrainFallbackLand } from "./city-backdrop-terrain.ts";
+import { buildHorizonDraw } from "./city-backdrop-horizon.ts";
 import { cityDetail } from "./city-detail.ts";
 import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
 import { drawGround } from "./city-ground.ts";
@@ -96,12 +97,14 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const land = new BackdropSink(1 << 10);
   if (map.hasTerrain) drawTerrainFallbackLand(land, map, groundPalette(map.city).land.color);
   else land.polygon([map.outline], GROUND_Y, groundPalette(map.city).land.color);
+  let builtHorizon: ReturnType<typeof buildHorizonDraw> | undefined;
   return {
     tiles,
     land: land.result(),
     reach: Math.max(-l, r) + Math.max(-n, f) + GROUND_Y + top + maxTerrain,
     ...(map.hasTerrain && { hasTerrain: true }),
     ...(facadeMode && { facadeMode }),
+    ...(map.horizon && { horizon: () => (builtHorizon === undefined ? (builtHorizon = buildHorizonDraw(map)) : builtHorizon) }),
     buildingsOf(id) {
       if (id.startsWith(UNDERGROUND_PREFIX)) {
         const station = findUndergroundStation(map.city, { stationId: id });

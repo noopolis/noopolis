@@ -68,6 +68,8 @@ export function installStreetClearance(project: Society, world: ClearanceWorld, 
   const streets = getStreets();
   if (!streets) return false;
   const { city, router: route, locate } = streets;
+  // Real-city maps without parking bays route carts and vehicles door-to-door instead of marking them blocked.
+  if (!city.streetPaths.parking?.size) return false;
   const absent = new Set(settings.unmapped || []),
     counts = new Map<string, number>(),
     destCounts = new Map<string, number>(),
