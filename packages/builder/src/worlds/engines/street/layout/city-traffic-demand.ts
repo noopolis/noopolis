@@ -110,8 +110,8 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
     const donors = [...existingCohorts]
       .filter(([, c]) => !isGroupedCohort(c))
       .sort(([aId, a], [bId, b]) => (aId.endsWith("-planner") ? 1 : 0) - (bId.endsWith("-planner") ? 1 : 0) || (b.count ?? 0) - (a.count ?? 0));
-    // Carve proportionally across all ungrouped cohorts (preserving planner bus riders on compact cities
-    // like Florence while keeping Berlin's planner budget and recordedAgents balanced).
+    // Carve proportionally across all ungrouped cohorts (preserving planner transit riders on compact cities
+    // while keeping large cities' planner budget and recordedAgents balanced).
     const avail = donors.map(([, c]) => Math.max(0, (c.count ?? 0) - 24));
     const totalAvail = avail.reduce((sum, n) => sum + n, 0);
     if (totalAvail <= 0) return;

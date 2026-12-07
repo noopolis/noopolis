@@ -31,14 +31,8 @@ export type DrawnModel = VehicleModel | "sbahn-br481" | "at-minibus" | "ratp-bus
 export type VehicleModels = Readonly<Partial<Record<TransportKindId, VehicleModel>>>;
 // What one traffic body is drawn from: the mode it serves, the model it is drawn as and the finish.
 interface Style {
-  mode: TrafficMode;
-  hardware: RobotHardware;
-  enamel: string;
-  body: string;
-  parked: boolean | undefined;
-  bare: boolean;
-  roadVehicles: RoadVehicleStyle | undefined;
-  braking: boolean;
+  mode: TrafficMode; hardware: RobotHardware; enamel: string; body: string;
+  parked: boolean | undefined; bare: boolean; roadVehicles: RoadVehicleStyle | undefined; braking: boolean;
 }
 
 // One moving body as the street's live frame describes it: a walker, rider, vehicle or passenger.
