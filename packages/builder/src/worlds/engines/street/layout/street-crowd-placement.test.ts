@@ -47,9 +47,10 @@ describe("view-only crowd placement", () => {
       westLater.filter((w) => w.moving).map((w) => [w.x, w.z]),
       "moving crowd advances with renderTick",
     );
-    assert.ok(westA.length >= 40, "west view places west travellers and park crowd");
+    assert.ok(westA.length >= 40, "west view places west travellers");
+    assert.ok(westA.every((w) => !w.id.startsWith("crowd-at.")), "people staying in parks gather there instead (street-square-life.ts)");
     assert.ok(westA.every((w) => w.x <= 120), "west view places nobody in east");
-    assert.ok(eastOnly.length >= 40, "east view places east travellers and park crowd");
+    assert.ok(eastOnly.length >= 40, "east view places east travellers");
     assert.ok(eastOnly.every((w) => w.x >= 380), "east view places nobody in west");
   });
 

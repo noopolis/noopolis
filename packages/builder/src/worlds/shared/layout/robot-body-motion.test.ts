@@ -82,3 +82,32 @@ test("both levels of detail lie face up on the same mattress and pillow", () => 
     assert.ok(Math.abs(center - robotPillowOffset) < 1e-8);
   }
 });
+
+test("a standing body on a square talks with its hands, listens with its head and browses around", () => {
+  const sample = (activity: string): BodyMotion[] => Array.from({ length: 160 }, (_, i) => {
+    const motion = robotBodyMotion(id, "standing", i / 8, activity);
+    assert.ok(motion);
+    return motion;
+  });
+  const lift = (m: BodyMotion): number => Math.max(-m.deformation[2], m.deformation[1]);
+  const talking = sample("talking"), listening = sample("listening"), browsing = sample("browsing");
+  assert.ok(talking.some(m => lift(m) > .6), "a talker raises a forearm well up");
+  assert.ok(talking.some(m => m.deformation[1] > .2), "the other hand joins in now and then");
+  assert.ok(listening.some(m => Math.abs(m.headYaw) > .3), "a listener glances between the others");
+  assert.ok(browsing.some(m => Math.abs(m.headYaw) > .45) && browsing.some(m => lift(m) > .5), "a browser looks around and points");
+  for (const m of [...talking, ...listening, ...browsing]) assert.ok(m.deformation[2] < 0 && Math.abs(m.headYaw) < .6);
+  assert.equal(robotBodyMotion(id, "seated", 3, "talking")?.deformation[2], 0, "only standing bodies gesture");
+  assert.equal(robotBodyMotion(id, "standing", 3, "dancing")?.deformation[2], 0, "unknown activities keep the idle glance");
+});
+
+test("a gesture swings the forearm forward and up and leaves the body, legs and head in place", () => {
+  const gesture = [.01, .5, -.9];
+  const rightHand = robotMotionPoint([.035, .40, .27], gesture), leftHand = robotMotionPoint([.035, .40, -.27], gesture);
+  assert.ok((rightHand[0] ?? 0) > .2 && (rightHand[1] ?? 0) > .45, "the right hand comes forward and up");
+  assert.ok((leftHand[0] ?? 0) > .1 && (leftHand[1] ?? 0) > .42, "the left hand comes up too");
+  assert.ok((leftHand[1] ?? 0) < (rightHand[1] ?? 0), "the right hand rises further");
+  for (const still of [[.02, .65, .27], [0, .2, .136], [0, .9, 0], [.04, .012, .13]]) {
+    const moved = robotMotionPoint(still, gesture);
+    assert.ok(Math.abs((moved[0] ?? 0) - (still[0] ?? 0)) < .02 && Math.abs((moved[1] ?? 0) - (still[1] ?? 0)) < .02, `${still} stays`);
+  }
+});
