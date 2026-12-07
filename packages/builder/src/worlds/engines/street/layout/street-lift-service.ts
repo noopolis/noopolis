@@ -64,39 +64,43 @@ function remapVia(via: readonly GateMark[], toStart: number, toEnd: number): Gat
   });
 }
 
-// Fans waiting riders across an open arc in front of the lift doors so every arriving rider has an
-// unobstructed approach from the lobby entry and reaches stage "waiting" without blocking behind others.
+// Each rider peels off the door axis onto a private lane. The sideways step is behind
+// every waiting spot, and the spot itself is never on the axis another rider walks.
+const LOBBY_COLS = 4;
 function withLobbySlot(legs: WalkLeg[], slotIndex: number, streetScale: number): WalkLeg[] {
   if (!legs.length) return legs;
-  const start = legs[0]!.from, end = legs.at(-1)!.to;
-  const dx = (end[0] ?? 0) - (start[0] ?? 0), dz = (end[2] ?? 0) - (start[2] ?? 0);
-  const totalLen = Math.hypot(dx, dz);
-  if (totalLen < 1e-4) return legs;
-  const spacing = pedestrianDiameter * streetScale * 1.45;
-  const perArc = Math.max(5, Math.min(14, Math.floor(totalLen * 1.2 / spacing) | 1));
-  const row = Math.floor(slotIndex / perArc);
-  const rank = slotIndex % perArc;
-  // Spiral outward from centre: 0, -1, +1, -2, +2, ... so small queues cluster near the lift doors.
-  const signed = rank === 0 ? 0 : (rank % 2 === 1 ? -1 : 1) * Math.ceil(rank / 2);
-  const lateral = signed * spacing;
-  const back = Math.min(totalLen * .5, row * spacing * 1.3 + Math.abs(signed) * spacing * .12);
-  const ux = dx / totalLen, uz = dz / totalLen;
-  const waitAt = [
-    (end[0] ?? 0) - ux * back - uz * lateral,
-    end[1] ?? 0,
-    (end[2] ?? 0) - uz * back + ux * lateral,
+  const end = legs.at(-1)!.to;
+  const prev = legs.at(-1)!.from;
+  let dx = (end[0] ?? 0) - (prev[0] ?? 0), dz = (end[2] ?? 0) - (prev[2] ?? 0);
+  let along = Math.hypot(dx, dz);
+  if (along < 1e-4) { dx = 0; dz = 1; along = 1; }
+  const pack = pedestrianDiameter * streetScale * 1.5;
+  const col = slotIndex % LOBBY_COLS;
+  const row = Math.floor(slotIndex / LOBBY_COLS);
+  const lateral = (col - (LOBBY_COLS - 1) / 2) * pack;
+  const ux = dx / along, uz = dz / along;
+  const px = -uz, pz = ux;
+  const at = (behind: number, side: number): number[] => [
+    (end[0] ?? 0) - ux * behind + px * side, end[1] ?? 0, (end[2] ?? 0) - uz * behind + pz * side,
   ];
+  const waitDepth = pack * (1.2 + row * 2.4);
+  const backDepth = waitDepth + pack;
+  const waitAt = at(waitDepth, lateral);
+  const rear = at(backDepth, lateral);
+  const stem = at(backDepth, 0);
+  const dist = (p: number[]) => Math.hypot((p[0] ?? 0) - (end[0] ?? 0), (p[2] ?? 0) - (end[2] ?? 0));
   let keep = legs.length - 1;
-  while (keep > 1) {
-    const pt = legs[keep]!.from;
-    const dist = Math.hypot((pt[0] ?? 0) - (end[0] ?? 0), (pt[2] ?? 0) - (end[2] ?? 0));
-    if (dist > back + spacing * 1.6) break;
-    keep--;
-  }
-  const branch = legs[keep]!;
-  const legLen = Math.hypot(waitAt[0]! - (branch.from[0] ?? 0), waitAt[1]! - (branch.from[1] ?? 0), waitAt[2]! - (branch.from[2] ?? 0));
-  if (legLen < 1e-4) return legs;
-  return [...legs.slice(0, keep), { ...branch, single: undefined, to: waitAt, length: legLen }];
+  while (keep > 0 && dist(legs[keep]!.from) < backDepth) keep--;
+  const branch = legs[keep] ?? legs[0]!;
+  const from = branch.from;
+  const span = Math.max(dist(from), 1e-4);
+  const t = Math.min(1, backDepth / span);
+  const cut = [0, 1, 2].map((i) => (end[i] ?? 0) + ((from[i] ?? 0) - (end[i] ?? 0)) * t);
+  // The cut stays on the incoming leg. Only then do we step onto the axis, so the
+  // path never chords across a spot that is already taken.
+  const hop = (a: number[], b: number[]) => Math.hypot((b[0] ?? 0) - (a[0] ?? 0), (b[1] ?? 0) - (a[1] ?? 0), (b[2] ?? 0) - (a[2] ?? 0));
+  const leg = (a: number[], b: number[]): WalkLeg => ({ ...branch, single: undefined, from: a, to: b, length: Math.max(hop(a, b), 0.01) });
+  return [...legs.slice(0, keep), { ...branch, single: undefined, to: cut, length: hop(from, cut) }, leg(cut, stem), leg(stem, rear), leg(rear, waitAt)];
 }
 
 function ensureLiftService(
@@ -246,17 +250,22 @@ export function bindLiftRoute(ctx: LiftRouteContext): boolean {
     let exit: { via: GateMark[]; length: number };
     if (sameBuilding) {
       const legs = indoorEdges(from, to), idx = legs.findIndex(l => l.lift);
-      const before = idx >= 0 ? withLobbySlot(legs.slice(0, idx), slot, streetScale) : legs;
+      const raw = idx >= 0 ? legs.slice(0, idx) : legs;
+      const before = idx >= 0 ? withLobbySlot(raw, slot, streetScale) : raw;
       const after = idx >= 0 ? legs.slice(idx + 1) : [];
       access = joinSegment(graph, navigation, undefined, before, []);
       exit = joinSegment(graph, navigation, undefined, [], after);
     } else {
       const fLegs = indoorEdges(from), tLegs = indoorEdges(undefined, to), idx = tLegs.findIndex(l => l.lift);
-      const beforeLift = idx >= 0 ? withLobbySlot(tLegs.slice(0, idx), slot, streetScale) : tLegs;
+      const raw = idx >= 0 ? tLegs.slice(0, idx) : tLegs;
+      const beforeLift = idx >= 0 ? withLobbySlot(raw, slot, streetScale) : raw;
       const afterLift = idx >= 0 ? tLegs.slice(idx + 1) : [];
       access = joinSegment(graph, navigation, outdoorVia, fLegs, beforeLift);
       exit = joinSegment(graph, navigation, undefined, [], afterLift);
     }
+    // The probe compiles every resident, so a late slot's spur is long. Keep that length
+    // in the departure budget: the ride itself uses a short spur, and the spare time is
+    // what lets the same party arrive together once the city is in the way.
     maxAccessLen = Math.max(maxAccessLen, access.length);
     maxExitLen = Math.max(maxExitLen, exit.length);
     accessEntries.push({ id, via: access.via });

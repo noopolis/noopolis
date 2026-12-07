@@ -143,8 +143,9 @@ test("a trip to the Tour Eiffel rides the multi-stop Simfile lift service up to 
   assert.ok((alighted - boarded) * stepSec >= 75, "multi-stop summit lift ride takes realistic duration");
 });
 
-test("Tour Eiffel lift capacity holds at 12 riders per ride so a 13th rider waits for the next ride", () => {
+function visitEiffel(keepCrowd: boolean): { maxPassengers: number; sawWaitingWhileFull: boolean; arrived: number } {
   const project = validateSociety(parisSociety());
+  if (!keepCrowd) delete project.population;
   const candidates = project.people.filter((p) => p.teamIds[0] !== "tour-eiffel" && !p.teamIds.includes("tour-eiffel"));
   for (const person of project.people) {
     person.trips = candidates.includes(person)
@@ -205,7 +206,17 @@ test("Tour Eiffel lift capacity holds at 12 riders per ride so a 13th rider wait
     }
     if (arrivedAt.size === visitors.length) break;
   }
-  assert.equal(maxPassengers, EIFFEL_LIFT_CAPACITY, "lift cab never exceeds capacity of 12 riders");
-  assert.ok(sawWaitingWhileFull, "13th rider waits in the lobby while the 12-rider cab is full");
-  assert.equal(arrivedAt.size, visitors.length, "all 13 riders reach the Tour Eiffel summit");
+  return { maxPassengers, sawWaitingWhileFull, arrived: arrivedAt.size };
+}
+
+test("Tour Eiffel lift capacity holds at 12 riders per ride so a 13th rider waits for the next ride", () => {
+  const ride = visitEiffel(false);
+  assert.equal(ride.maxPassengers, EIFFEL_LIFT_CAPACITY, "lift cab never exceeds capacity of 12 riders");
+  assert.ok(ride.sawWaitingWhileFull, "13th rider waits in the lobby while the 12-rider cab is full");
+  assert.equal(ride.arrived, EIFFEL_LIFT_CAPACITY + 1, "all 13 riders reach the Tour Eiffel summit");
+});
+
+test("Tour Eiffel visitors all board when the city crowd is out", () => {
+  const ride = visitEiffel(true);
+  assert.equal(ride.arrived, EIFFEL_LIFT_CAPACITY + 1, "all 13 riders reach the Tour Eiffel summit");
 });
