@@ -1,0 +1,15 @@
+{
+  "kind": "layout",
+  "slug": "evian",
+  "name": "Évian-les-Bains",
+  "description": "The real map of Évian-les-Bains on Lake Geneva from OpenStreetMap: Hôtel Royal and Hôtel Ermitage on the wooded hillside above the Palais Lumière, Casino, ferry pier and Rue Nationale.",
+  "version": "0.1.0",
+  "order": 28,
+  "tags": [
+    "street",
+    "lake",
+    "summit",
+    "map"
+  ],
+  "engine": "street"
+}

@@ -1,0 +1,222 @@
+{
+  "format": "noopolis.city.v1",
+  "id": "evian",
+  "name": "Évian-les-Bains",
+  "layout": "evian",
+  "skin": "evian",
+  "behavior": "modern-city",
+  "climate": "evian",
+  "timeZone": "Europe/Paris",
+  "map": {
+    "origin": [46.399, 6.5915],
+    "fetch": [
+      [46.3915, 6.5745, 46.4065, 6.59],
+      [46.3915, 6.59, 46.4065, 6.605]
+    ],
+    "clip": "extent",
+    "maxBytes": 2500000
+  },
+  "arrival": [46.402, 6.5917],
+  "numbering": [46.4015, 6.591],
+  "quarters": [
+    [46.3967, 6.5938],
+    [46.4012, 6.5912],
+    [46.3998, 6.5885],
+    [46.3982, 6.5825]
+  ],
+  "labels": {
+    "aliases": {
+      "Ermitage": "Hôtel Ermitage",
+      "Évian-les-Bains": "Gare d'Évian-les-Bains"
+    },
+    "skip": "^(bâtiment|batiment|parking|garage|annexe|remise|poste|abri)\\b"
+  },
+  "anchors": {
+    "hotel-royal": { "building": "Hôtel Royal" },
+    "hotel-ermitage": { "building": "Ermitage" },
+    "palais-lumiere": { "building": "Palais Lumière" },
+    "press-centre": { "building": "Palais Lumière" },
+    "casino-evian": { "building": "Casino d'Évian" },
+    "theatre-casino": { "building": "Théâtre du Casino" },
+    "mairie-evian": { "building": "Mairie d'Évian-les-Bains" },
+    "eglise-evian": { "building": "Église Notre-Dame-de-l'Assomption" },
+    "maison-gribaldi": { "building": "Maison Gribaldi" },
+    "gare-evian": { "building": "Évian-les-Bains" },
+    "ecole-centre": { "building": "École élémentaire du Centre" }
+  },
+  "typologies": [
+    {
+      "id": "belle-epoque-villa",
+      "program": "flats",
+      "shower": true,
+      "roof": "hipped",
+      "what": "A Belle Epoque hillside villa overlooking Lake Geneva with timber balconies and slate hipped roof",
+      "when": {
+        "minArea": 240,
+        "uses": ["house"]
+      }
+    },
+    {
+      "id": "savoyard-townhouse",
+      "program": "narrow-house",
+      "roof": "gabled",
+      "what": "A Haute-Savoie town house along Rue Nationale with ground-floor shopfront and steep pitched roof",
+      "when": {
+        "maxWidth": 12.5,
+        "uses": ["house"]
+      }
+    },
+    {
+      "id": "lakefront-apartments",
+      "program": "flats",
+      "shower": true,
+      "roof": "hipped",
+      "what": "An Evian lakefront apartment house with pale ochre plaster, shuttered tall windows and lake views",
+      "when": {
+        "uses": ["house"]
+      }
+    }
+  ],
+  "roofs": {
+    "byUse": {
+      "house": "gabled",
+      "shop": "hipped",
+      "civic": "hipped",
+      "church": "gabled",
+      "works": "gabled"
+    },
+    "typologyUses": ["house"]
+  },
+  "terrain": {
+    "style": {
+      "baseColor": "#86917c",
+      "midColor": "#637f54",
+      "rockColor": "#7f7b72",
+      "cliffSlope": 0.45
+    },
+    "landmarkStep": 3
+  },
+  "palette": {
+    "ground": {
+      "land": "#7b8c6b",
+      "water": "#2e6487",
+      "quayShadow": "#1d4560",
+      "coping": "#cfc9bd",
+      "cover": {
+        "square": "#c2b9a9",
+        "parking": "#686663",
+        "grass": "#5a8248",
+        "garden": "#4d7640",
+        "trees": "#3e6238",
+        "flowerbed": "#6e5642",
+        "playground": "#c5b394",
+        "pitch": "#528244",
+        "platform": "#b8b2a6",
+        "pier": "#8f7d66",
+        "bridge": "#9c9487",
+        "construction": "#a89b85"
+      },
+      "sidewalk": "#b4ada0",
+      "kerb": "#cbc5b8",
+      "footway": "#a69e90",
+      "parkPath": "#c2b499",
+      "steps": "#bfb8ab",
+      "cycle": "#886f62",
+      "clinker": "#7d7770",
+      "service": "#6e6b68",
+      "pedestrian": "#b8ae9e",
+      "asphalt": "#535252",
+      "busway": "#5c5a59",
+      "deck": "#8f887d",
+      "tramBed": "#7b756e",
+      "ballast": "#787067",
+      "pit": "#4d3e30",
+      "paint": "#ece8dd",
+      "squareSurface": "setts",
+      "roadSurface": "asphalt"
+    },
+    "parapet": "#b5aea0",
+    "trunk": "#534031",
+    "trees": ["#476d3b", "#3d6134", "#557a44", "#35552d"],
+    "treeStyle": "broad",
+    "walls": {
+      "brick": ["#d4c5ae", "#ccbaa0", "#c4b094", "#dfd2be"],
+      "plaster": ["#ede6d6", "#e6dcc8", "#e2d4b8", "#dfd7c7", "#d9ccb2", "#f0eadc"],
+      "stone": ["#dad3c5", "#cec6b6", "#c5bca9", "#e3ddd0"],
+      "marble": ["#efeae0", "#e6e0d4", "#ddd6c7"],
+      "ruin": ["#a59e90", "#958e80", "#b2ab9d"],
+      "trim": "#ede8dc"
+    },
+    "roofs": {
+      "pitched": ["#4c5662", "#58626e", "#8e553f", "#7e4b38", "#434c57"],
+      "flat": ["#697078", "#7c8187", "#5c636b"],
+      "pitchAreaLimit": 850
+    },
+    "detail": {
+      "style": "amsterdam",
+      "bollard": "#3d444c",
+      "bollardCap": "#c8b37a",
+      "wood": "#7c5b3e",
+      "iron": "#353c44",
+      "bin": "#464d54",
+      "binLid": "#353b42",
+      "hoop": "#5a6169",
+      "signalPole": "#444a50",
+      "signalHead": "#2d3238",
+      "fence": "#6b543e",
+      "railing": "#3d4650",
+      "wall": "#c4bcb0",
+      "wallCap": "#ddd6c8",
+      "kerb": "#cbc5b8",
+      "kerbFace": "#8f897d",
+      "coping": "#cfc9bd",
+      "quayWall": "#9e9688",
+      "quayBollards": true,
+      "platform": "#b8b2a6",
+      "platformSide": "#8d877c",
+      "tactile": "#d8d1c2"
+    }
+  },
+  "landmarks": {
+    "hotel-royal": "evian/hotel-royal",
+    "hotel-ermitage": "evian/hotel-ermitage",
+    "palais-lumiere": "evian/palais-lumiere",
+    "casino-evian": "evian/casino-evian"
+  },
+  "transport": {
+    "tram": false,
+    "bus": true,
+    "drive": true
+  },
+  "night": {
+    "windows": [
+      {
+        "streets": ["Rue Nationale", "Quai Charles-Albert Besson", "Rue du Port", "Quai Baron de Blonay", "Boulevard du Royal"],
+        "uses": ["shop", "house"]
+      }
+    ],
+    "accent": [248, 212, 142],
+    "streetLight": {
+      "avenueSpacing": 13,
+      "alleySpacing": 18,
+      "lampReach": 3.5
+    }
+  },
+  "traffic": {
+    "driveSide": "right",
+    "carShare": 0.25,
+    "speedKmh": 28,
+    "walkSpeedMs": 1.32,
+    "vanCount": 14,
+    "taxiCount": 18,
+    "maxParkingPlaces": 6,
+    "maxTaxiRanks": 3,
+    "maxDepots": 2,
+    "vehicles": {
+      "carForm": "sedan",
+      "carPalette": ["#1f242b", "#262d36", "#1a1f26", "#343d48", "#48525e", "#c9ced4"],
+      "van": { "main": "#e4e7ea", "stripe": "#2a4a72", "trim": "#2b333c" },
+      "taxi": { "body": "#242b34", "sign": "#f0c850" }
+    }
+  }
+}

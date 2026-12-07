@@ -1,0 +1,215 @@
+{
+  "format": "noopolis.city.v1",
+  "id": "doral",
+  "name": "Trump National Doral, Miami",
+  "layout": "doral",
+  "skin": "doral",
+  "behavior": "modern-city",
+  "climate": "doral",
+  "timeZone": "America/New_York",
+  "map": {
+    "origin": [25.814, -80.3355],
+    "fetch": [
+      [25.8055, -80.3485, 25.8245, -80.331],
+      [25.8055, -80.331, 25.8245, -80.313]
+    ],
+    "clip": "extent",
+    "maxBytes": 2500000
+  },
+  "arrival": [25.8126, -80.3374],
+  "numbering": [25.809, -80.3374],
+  "quarters": [
+    [25.8126, -80.3388],
+    [25.8146, -80.3390],
+    [25.8210, -80.3340],
+    [25.8098, -80.3260]
+  ],
+  "labels": {
+    "aliases": {
+      "Legends Ballroom": "Donald J. Trump Grand Ballroom",
+      "TPC Blue Monster": "Blue Monster Golf Course"
+    },
+    "skip": "^(building|parking|garage|storage|utility|shed)\\b"
+  },
+  "anchors": {
+    "trump-doral": { "building": "Trump National Doral Miami" },
+    "legends-ballroom": { "building": "Legends Ballroom" },
+    "trump-spa": { "building": "The Trump Spa at Doral" },
+    "lodge-1": { "building": "Lodge 1" },
+    "lodge-2": { "building": "Lodge 2" },
+    "lodge-3": { "building": "Lodge 3" },
+    "lodge-4": { "building": "Lodge 4" },
+    "lodge-5": { "building": "Lodge 5" },
+    "lodge-6": { "building": "Lodge 6" },
+    "lodge-7": { "building": "Lodge 7" },
+    "lodge-8": { "building": "Lodge 8" },
+    "lodge-10": { "building": "Lodge 10" },
+    "camp-doral": { "building": "Camp Doral" },
+    "doral-city-hall": { "building": "Doral City Hall" },
+    "marriott-villas": { "building": "Marriott's Villas at Doral" },
+    "provident-doral": { "building": "Provident Doral At The Blue" },
+    "courtyard-doral": { "building": "Courtyard Miami Airport West/Doral" },
+    "hyatt-doral": { "building": "Hyatt Place Miami Airport-West/Doral" }
+  },
+  "typologies": [
+    {
+      "id": "resort-lodge",
+      "program": "flats",
+      "shower": true,
+      "roof": "hipped",
+      "what": "A South Florida golf resort villa lodge with pale stucco walls, shaded balconies and terracotta barrel-tile roof",
+      "when": {
+        "minArea": 350,
+        "uses": ["house"]
+      }
+    },
+    {
+      "id": "florida-suburban",
+      "program": "flats",
+      "shower": true,
+      "roof": "hipped",
+      "what": "A Doral Mediterranean-revival residence with sunlit cream stucco and red clay tile roof",
+      "when": {
+        "uses": ["house"]
+      }
+    }
+  ],
+  "roofs": {
+    "byUse": {
+      "house": "hipped",
+      "shop": "flat",
+      "civic": "hipped",
+      "works": "flat"
+    },
+    "typologyUses": ["house"]
+  },
+  "streetscape": {
+    "modernFacades": true,
+    "corporateDistricts": ["doral-corridor", "downtown-doral"]
+  },
+  "palette": {
+    "ground": {
+      "land": "#729958",
+      "water": "#2e7e99",
+      "quayShadow": "#1d586e",
+      "coping": "#dfd8cb",
+      "cover": {
+        "square": "#d9d1c2",
+        "parking": "#68696c",
+        "grass": "#539144",
+        "garden": "#3d7d34",
+        "trees": "#386834",
+        "flowerbed": "#7a5e44",
+        "playground": "#dfd3b8",
+        "pitch": "#45873b",
+        "platform": "#c8c4bc",
+        "pier": "#99856a",
+        "bridge": "#a8a49c",
+        "construction": "#bfb399"
+      },
+      "sidewalk": "#d4cec3",
+      "kerb": "#e2ddd4",
+      "footway": "#cbc5b9",
+      "parkPath": "#d8ccb2",
+      "steps": "#d2ccc0",
+      "cycle": "#7e858c",
+      "clinker": "#8c877f",
+      "service": "#6a6b6e",
+      "pedestrian": "#cec7ba",
+      "asphalt": "#4d4f54",
+      "busway": "#56585e",
+      "deck": "#9a9894",
+      "tramBed": "#7b7975",
+      "ballast": "#857e74",
+      "pit": "#574636",
+      "paint": "#f2efe6",
+      "squareSurface": "slabs",
+      "roadSurface": "asphalt"
+    },
+    "parapet": "#d8d1c4",
+    "trunk": "#695542",
+    "trees": ["#427c3a", "#386d32", "#4e8a42", "#2f602c"],
+    "treeStyle": "mediterranean",
+    "walls": {
+      "brick": ["#efe9dc", "#e8e0cf", "#e2d7c3", "#f3efe5"],
+      "plaster": ["#f4f0e6", "#ede7da", "#e8dfc9", "#f0ece2", "#e5dac4"],
+      "stone": ["#e4ddd0", "#d9d1c2", "#eee8dc"],
+      "marble": ["#f6f3ec", "#ede8de", "#e5dfd3"],
+      "ruin": ["#b8b1a4", "#a9a295"],
+      "trim": "#f5f2ea"
+    },
+    "roofs": {
+      "pitched": ["#b85b3a", "#c46542", "#a85032", "#bd603e"],
+      "flat": ["#b9b4aa", "#c8c3b9", "#a4a098"],
+      "lowPitch": true,
+      "pitchAreaLimit": 1200
+    },
+    "detail": {
+      "style": "amsterdam",
+      "bollard": "#50545a",
+      "bollardCap": "#d4b464",
+      "wood": "#8a6847",
+      "iron": "#3a3f46",
+      "bin": "#54585e",
+      "binLid": "#3d4147",
+      "hoop": "#646970",
+      "signalPole": "#5a5f66",
+      "signalHead": "#2f3338",
+      "fence": "#7d6850",
+      "railing": "#484e56",
+      "wall": "#ded7ca",
+      "wallCap": "#ede8dc",
+      "kerb": "#e2ddd4",
+      "kerbFace": "#a8a399",
+      "coping": "#dfd8cb",
+      "quayWall": "#b5aea1",
+      "quayBollards": false,
+      "platform": "#c8c4bc",
+      "platformSide": "#99958d",
+      "tactile": "#e0d6b8"
+    }
+  },
+  "landmarks": {
+    "trump-doral": "doral/clubhouse",
+    "legends-ballroom": "doral/ballroom",
+    "trump-spa": "doral/spa"
+  },
+  "transport": {
+    "tram": false,
+    "bus": true,
+    "drive": true
+  },
+  "night": {
+    "windows": [
+      {
+        "streets": ["Northwest 87th Avenue", "Northwest 36th Street", "Northwest 53rd Street", "Northwest 53rd Terrace", "Northwest 84th Avenue", "Northwest 93rd Doral Court"],
+        "uses": ["shop", "house"],
+        "frontReach": 28
+      }
+    ],
+    "accent": [250, 222, 160],
+    "streetLight": {
+      "avenueSpacing": 16,
+      "alleySpacing": 22,
+      "lampReach": 4
+    }
+  },
+  "traffic": {
+    "driveSide": "right",
+    "preferArterial": true,
+    "carShare": 0.48,
+    "speedKmh": 42,
+    "walkSpeedMs": 1.35,
+    "vanCount": 24,
+    "taxiCount": 36,
+    "maxParkingPlaces": 10,
+    "maxTaxiRanks": 4,
+    "maxDepots": 3,
+    "vehicles": {
+      "carForm": "sedan",
+      "carPalette": ["#14171c", "#1c2128", "#232932", "#101318", "#2e3540", "#d8dce0"],
+      "van": { "main": "#1d2229", "stripe": "#c8a850", "trim": "#12151a" },
+      "taxi": { "body": "#1b2028", "sign": "#f0c84b" }
+    }
+  }
+}

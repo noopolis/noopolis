@@ -1,0 +1,89 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "extent",
+      "properties": { "role": "extent", "name": "Évian-les-Bains" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [6.5755, 46.3925],
+          [6.6040, 46.3925],
+          [6.6040, 46.4055],
+          [6.5755, 46.4055],
+          [6.5755, 46.3925]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "evian-resort",
+      "properties": { "role": "district", "name": "Évian Resort Hillside" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [6.5880, 46.3930],
+          [6.6030, 46.3930],
+          [6.6030, 46.3990],
+          [6.5880, 46.3990],
+          [6.5880, 46.3930]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "evian-lakefront",
+      "properties": { "role": "district", "name": "Quai Besson & Lakefront" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [6.5865, 46.3990],
+          [6.6030, 46.3990],
+          [6.6030, 46.4045],
+          [6.5865, 46.4045],
+          [6.5865, 46.3990]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "evian-centre",
+      "properties": { "role": "district", "name": "Centre-Ville & Gare" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [6.5760, 46.3945],
+          [6.5880, 46.3945],
+          [6.5880, 46.4035],
+          [6.5760, 46.4035],
+          [6.5760, 46.3945]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "hotel-royal",
+      "properties": { "role": "landmark", "name": "Hôtel Royal" },
+      "geometry": { "type": "Point", "coordinates": [6.59377, 46.39674] }
+    },
+    {
+      "type": "Feature",
+      "id": "hotel-ermitage",
+      "properties": { "role": "landmark", "name": "Ermitage" },
+      "geometry": { "type": "Point", "coordinates": [6.59624, 46.39447] }
+    },
+    {
+      "type": "Feature",
+      "id": "palais-lumiere",
+      "properties": { "role": "landmark", "name": "Palais Lumière" },
+      "geometry": { "type": "Point", "coordinates": [6.59158, 46.40119] }
+    },
+    {
+      "type": "Feature",
+      "id": "casino-evian",
+      "properties": { "role": "landmark", "name": "Casino d'Évian" },
+      "geometry": { "type": "Point", "coordinates": [6.58945, 46.40147] }
+    }
+  ]
+}

@@ -27,6 +27,10 @@ import athensMap from "@noopolis/registry/cities/athens/map.json?url";
 import athensSettled from "@noopolis/registry/cities/athens/settled.json?url";
 import pompeiiMap from "@noopolis/registry/cities/pompeii/map.json?url";
 import pompeiiSettled from "@noopolis/registry/cities/pompeii/settled.json?url";
+import evianMap from "@noopolis/registry/cities/evian/map.json?url";
+import evianSettled from "@noopolis/registry/cities/evian/settled.json?url";
+import doralMap from "@noopolis/registry/cities/doral/map.json?url";
+import doralSettled from "@noopolis/registry/cities/doral/settled.json?url";
 import type { CityMapFile } from "./city-map-format.ts";
 import { parseJsonSliced } from "./city-map-json.ts";
 import type { CityMapFiles, SettledMap } from "./city-map-settled.ts";
@@ -43,6 +47,8 @@ const assetUrls: Readonly<Record<string, { map: string; settled: string; transit
   rome: { map: romeMap, settled: romeSettled },
   athens: { map: athensMap, settled: athensSettled },
   pompeii: { map: pompeiiMap, settled: pompeiiSettled },
+  evian: { map: evianMap, settled: evianSettled },
+  doral: { map: doralMap, settled: doralSettled },
 };
 
 const loaded = new Map<string, CityMapFiles>(), pending = new Map<string, Promise<CityMapFiles>>();

@@ -1,0 +1,98 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "extent",
+      "properties": { "role": "extent", "name": "Trump National Doral & Doral" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-80.3475, 25.8065],
+          [-80.3140, 25.8065],
+          [-80.3140, 25.8235],
+          [-80.3475, 25.8235],
+          [-80.3475, 25.8065]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "doral-resort",
+      "properties": { "role": "district", "name": "Trump National Doral Resort" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-80.3435, 25.8105],
+          [-80.3365, 25.8105],
+          [-80.3365, 25.8168],
+          [-80.3435, 25.8168],
+          [-80.3435, 25.8105]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "blue-monster",
+      "properties": { "role": "district", "name": "Blue Monster & Golf Courses" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-80.3470, 25.8168],
+          [-80.3365, 25.8168],
+          [-80.3365, 25.8230],
+          [-80.3470, 25.8230],
+          [-80.3470, 25.8168]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "downtown-doral",
+      "properties": { "role": "district", "name": "Downtown Doral" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-80.3365, 25.8168],
+          [-80.3240, 25.8168],
+          [-80.3240, 25.8230],
+          [-80.3365, 25.8230],
+          [-80.3365, 25.8168]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "doral-corridor",
+      "properties": { "role": "district", "name": "NW 36th St & Palmetto Corridor" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-80.3365, 25.8070],
+          [-80.3150, 25.8070],
+          [-80.3150, 25.8168],
+          [-80.3365, 25.8168],
+          [-80.3365, 25.8070]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "trump-doral",
+      "properties": { "role": "landmark", "name": "Trump National Doral Miami" },
+      "geometry": { "type": "Point", "coordinates": [-80.33879, 25.81263] }
+    },
+    {
+      "type": "Feature",
+      "id": "legends-ballroom",
+      "properties": { "role": "landmark", "name": "Legends Ballroom" },
+      "geometry": { "type": "Point", "coordinates": [-80.33929, 25.81180] }
+    },
+    {
+      "type": "Feature",
+      "id": "trump-spa",
+      "properties": { "role": "landmark", "name": "The Trump Spa at Doral" },
+      "geometry": { "type": "Point", "coordinates": [-80.34092, 25.81182] }
+    }
+  ]
+}

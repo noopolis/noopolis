@@ -1,0 +1,68 @@
+{
+  "kind": "skin",
+  "slug": "evian",
+  "name": "Évian-les-Bains",
+  "description": "Belle Epoque palace facades, blue-grey slate roofs, alpine lakeside promenades and Lake Geneva waters.",
+  "version": "0.1.0",
+  "order": 39,
+  "tags": [
+    "street",
+    "modern",
+    "european",
+    "summit"
+  ],
+  "look": {
+    "engine": "street",
+    "artSet": "evian"
+  },
+  "picker": {
+    "tab": "Évian-les-Bains",
+    "icon": "globe"
+  },
+  "preview": "society/g7-world",
+  "vocabulary": {
+    "district": "quartier",
+    "neighborhood": "secteur",
+    "canal": "quai",
+    "bicycle": "vélo",
+    "boat": "bateau CGN",
+    "tram": "funiculaire"
+  },
+  "transport": {
+    "walk": { "name": "Walk" },
+    "bicycle": { "name": "Vélo" },
+    "car": { "name": "Motorcade" },
+    "boat": { "name": "CGN Ferry" },
+    "bus": { "name": "ÉVA'D bus" },
+    "train": { "name": "SNCF TER" }
+  },
+  "networks": {},
+  "corridorArt": {
+    "alley": { "color": "#a8a196", "surface": "stone-paving" },
+    "quay": { "color": "#bfb8ab", "surface": "stone-paving" },
+    "shared-street": { "color": "#8f8a82", "surface": "stone-paving" },
+    "bike-path": { "color": "#7b6d62" },
+    "bike-bridge": { "color": "#9b9387", "surface": "stone-paving" },
+    "tram-street": { "color": "#64676b", "surface": "asphalt" },
+    "ring-road": { "color": "#55585c", "surface": "asphalt" },
+    "waterway": { "color": "#2e6487", "surface": "canal" }
+  },
+  "places": {
+    "city-hall": { "name": "Mairie", "model": "clock-tower-hall" },
+    "police-station": { "name": "Gendarmerie", "model": "police-station" },
+    "museum": { "name": "Palais", "model": "gallery-museum" },
+    "temple": { "name": "Église", "model": "spire-temple" },
+    "plaza": { "name": "Place", "model": "town-square" }
+  },
+  "characters": {
+    "roles": {
+      "civilian": { "outfit": "plain" },
+      "police": { "outfit": "police-uniform" },
+      "government": { "outfit": "suit" }
+    },
+    "places": {
+      "police-station": "police-uniform",
+      "city-hall": "suit"
+    }
+  }
+}
