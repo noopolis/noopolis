@@ -44,6 +44,8 @@ function rushHourCity(bicycles = true) {
       first.mode = "Car";
       first.departure = "08:00";
       drivenHomes.add(home);
+      // A driver who cycles home would keep a bicycle at the door beside the car.
+      if (!bicycles) for (const trip of person.trips ?? []) if (trip.mode === "Bicycle") trip.mode = "Walk";
     } else if (!bicycles) {
       for (const trip of person.trips ?? []) if (trip.mode === "Bicycle" || trip.mode === "Car") trip.mode = "Walk";
     } else if (first.mode === "Car") {
@@ -103,6 +105,8 @@ test("Amsterdam rush hour clears the junction and every driver's car reaches its
 
 test("the offline city shows a real queue, then ten parked cars at their morning destinations", { skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 45000 }, async t => {
   const project = rushHourCity(false);
+  // Playback defaults to real time; ten times faster still draws every tick of the queue.
+  project.liveSession = { ...project.liveSession, speed: 10 };
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1360, height: 820 }, reducedMotion: "reduce" });
@@ -116,7 +120,7 @@ test("the offline city shows a real queue, then ten parked cars at their morning
   const pane = page.locator(".orbit-pane");
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveCarsParked"]) === 10);
   await page.getByRole("button", { name: "Show session activity" }).click();
-  await page.locator(".live-fleet summary").click();
+  await page.getByRole("tab", { name: "Transit", exact: true }).click();
   const fleet = page.locator(".live-fleet li");
   await fleet.first().waitFor();
   assert.equal(await fleet.count(), 10);
@@ -144,7 +148,7 @@ test("the offline city shows a real queue, then ten parked cars at their morning
     const pane = document.querySelector<HTMLElement>(".orbit-pane");
     const parked = [...document.querySelectorAll<HTMLElement>(".live-fleet li[data-vehicle-state='parked']")];
     return Number(pane?.dataset["liveCarsParked"]) === 10 && parked.length === 10 &&
-      parked.every(row => !!row.querySelector("span")?.textContent?.startsWith("Parked at " + stops[row.dataset["vehicle"] ?? ""]));
+      parked.every(row => !!row.querySelector(".activity-row-sub")?.textContent?.startsWith("Parked at " + stops[row.dataset["vehicle"] ?? ""]));
   }, firstStops);
   await page.getByRole("button", { name: "Pause live simulation" }).click();
   assert.equal(await pane.getAttribute("data-live-cars-waiting"), "0");
