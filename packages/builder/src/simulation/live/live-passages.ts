@@ -7,6 +7,15 @@ export interface PassageDisc { node: number; radius: number; approach: number; a
 
 const JOG = 1.5, RADIUS = 6, APPROACH = 16, ALTERNATE = 6;
 
+/**
+ * Adds the narrow passages' discs to a navigation whose crowd streams flow in groups. It runs once the walk links are
+ * final: road traffic cuts the walk links short of its own discs, and these must not be cut after routes use them.
+ */
+export function addNarrowPassages(navigation: { nodes?: unknown; links?: unknown; conflicts?: unknown; flow_groups?: unknown }): void {
+  const passages = navigation.flow_groups ? narrowPassages(navigation) : [];
+  if (passages.length) navigation.conflicts = [...(Array.isArray(navigation.conflicts) ? navigation.conflicts : []), ...passages];
+}
+
 /** One alternating disc at each short crossing of `navigation`, centred on its lower node, unless that node has a disc already. */
 export function narrowPassages(navigation: { nodes?: unknown; links?: unknown; conflicts?: unknown }): PassageDisc[] {
   const nodes = Array.isArray(navigation.nodes) ? navigation.nodes as unknown[] : [];
