@@ -25,6 +25,11 @@ jobs:
       # Corepack installs the pnpm version pinned in package.json's packageManager field.
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      # The exported Amsterdam pilot compiles with the Spawnfile CLI, at the version the browser engine bundles.
+      - run: |
+          version=$(node -p 'require("./packages/builder/src/simulation/live/browser-engine-payload.json").provenance.find((p) => p.name === "spawnfile").version')
+          npm install --prefix "$RUNNER_TEMP/spawnfile" --no-audit --no-fund "spawnfile@$version"
+          echo "$RUNNER_TEMP/spawnfile/node_modules/.bin" >> "$GITHUB_PATH"
       # Browser tests run against the built offline page.
       - run: pnpm build
       # Every workspace test plus the headless Chrome tests; the runner has Google Chrome installed. WebGL draws on
