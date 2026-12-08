@@ -41,6 +41,11 @@ for (const remake of REMAKES)
     assert.deepEqual(session.warnings, []);
     let riders = 0;
     // Times Square opens at 09:00, after the first wave, so its riders board later in the morning.
-    for (let tick = 0; tick <= 1500 && riders === 0; tick++) riders = session.step().sample.transit.filter((t) => !!t.service).length;
+    // A crowd that runs as flows rides as passengers on the line's vehicles rather than as transit rows of its own.
+    for (let tick = 0; tick <= 1500 && riders === 0; tick++) {
+      const { transit, bodies } = session.step().sample;
+      riders = transit.filter((t) => !!t.service).length
+        + (bodies ?? []).reduce((sum, body) => sum + (body.service ? body.passengers?.length ?? 0 : 0), 0);
+    }
     assert.ok(riders > 0, remake.name + " residents ride its lines");
   });
