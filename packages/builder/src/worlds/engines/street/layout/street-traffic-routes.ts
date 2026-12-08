@@ -76,7 +76,7 @@ function seededRng(seed: number): () => number {
 /** Computes a cyclic signal's live green / amber / red phase from the current tick. */
 export function signalPhaseAt(signal: RoadSignalTiming, tick: number): RoadSignalPhase {
   const cycle = Math.max(2, signal.cycleTicks);
-  const phase = wrap(Math.floor(tick) + signal.offsetTicks, cycle);
+  const phase = wrap(Math.floor(tick) - signal.offsetTicks, cycle);
   if (phase < Math.max(1, signal.openTicks - AMBER_TICKS)) return "green";
   if (phase < signal.openTicks) return "amber";
   return "red";
@@ -221,7 +221,7 @@ export function signalControlledDistance(
     const cycle = Math.max(2, sig.cycleTicks);
     const open = Math.max(1, Math.min(cycle - 1, sig.openTicks));
     const redDur = cycle - open;
-    const phase = wrap(renderTick + sig.offsetTicks, cycle);
+    const phase = wrap(renderTick - sig.offsetTicks, cycle);
     if (phase >= open) {
       const elapsedRed = phase - open;
       const pastStop = wrap(rawPos - stopLine, len);
