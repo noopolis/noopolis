@@ -10,6 +10,8 @@ import { driver, launchChrome } from "./chrome-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 const KEY = "sk-test-secret-do-not-log";
+const HOME = "home-1";
+const MARKET = "east-market";
 const SHOTS = process.env.NOOPOLIS_SHOTS ?? tmpdir();
 const shot = (name: string): string => path.join(SHOTS, name);
 
@@ -52,6 +54,13 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await profile(page, thinker.id, thinker.name);
   await page.getByRole("tab", { name: "LLM agent" }).click();
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
+  // The choices are kept: after a reload the world runs with the LLM agent and the seeded body as its own walkers.
+  await page.reload();
+  await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
+  await profile(page, thinker.id, thinker.name);
+  await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
+  const now = page.locator("#inspector [data-mind-now]");
+  await now.and(page.locator("[data-place='" + HOME + "']")).waitFor({ timeout: 30000 });
 
   const before = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
   await page.getByRole("button", { name: "Open mind run" }).click();
@@ -63,11 +72,28 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.locator("[data-mind-lines]", { hasText: "“" }).waitFor({ timeout: 60000 });
   await page.getByRole("button", { name: "Close mind run" }).click();
 
+  // The LLM agent decided to walk to the market: its own walker leaves home, moves on over ticks and arrives.
+  await now.and(page.locator("[data-to='" + MARKET + "']")).waitFor({ timeout: 60000 });
+  const read = async () => ({ tick: Number(await now.getAttribute("data-tick")), place: await now.getAttribute("data-place"), progress: Number(await now.getAttribute("data-progress") || 0) });
+  const leaving = await read();
+  assert.equal(leaving.place, "");
+  await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Follow " + thinker.name }).click();
+  await page.waitForFunction((start) => {
+    const el = document.querySelector<HTMLElement>("#inspector [data-mind-now]");
+    return Number(el?.dataset["progress"] || 0) >= 0.5 && Number(el?.dataset["tick"]) > start.tick;
+  }, leaving, { timeout: 120000 });
+  const walking = await read();
+  assert.ok(walking.tick > leaving.tick && walking.progress > leaving.progress, JSON.stringify([leaving, walking]));
+  await page.screenshot({ path: shot("mind-llm-walking-1280.png"), animations: "disabled" });
+  await now.and(page.locator("[data-place='" + MARKET + "']")).waitFor({ timeout: 180000 });
+  assert.ok(Number(await now.getAttribute("data-tick")) > walking.tick);
+
   // The LLM agent's message and the contact it talked to, from the in-browser Moltnet.
-  await page.locator("#inspector [data-mind-messages]", { hasText: "meet me at the market" }).waitFor({ timeout: 60000 });
+  await page.locator("#inspector [data-mind-messages]", { hasText: "meet me at East Market" }).waitFor({ timeout: 60000 });
   await page.locator("#inspector [data-mind-contacts]", { hasText: plain.name }).waitFor();
-  const noted = "Asked " + plain.name + " to meet at the market at noon.";
+  const noted = "Asked " + plain.name + " to meet at East Market.";
   await page.locator(".mind-memory", { hasText: noted }).waitFor({ timeout: 60000 });
+  assert.match(await page.locator("#inspector [data-export-memory]").innerText(), /^When this society is exported, Mneme memory is (on|off) for /);
   await page.screenshot({ path: shot("mind-profile-1280.png"), animations: "disabled" });
 
   // The city never waited: ticks moved while the mind ran.
@@ -79,8 +105,9 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Follow " + narrated.name }).click();
   const bubble = page.locator(".city-sentiment-bubble.is-voice[data-sentiment-agent='" + narrated.id + "']:not([hidden])");
   await bubble.waitFor({ timeout: 60000 });
-  assert.match(await bubble.innerText(), /, since /);
-  const clipped = await bubble.evaluate((el) => !el.firstElementChild || el.firstElementChild.scrollWidth > el.firstElementChild.clientWidth);
+  assert.match(await bubble.innerText(), /^At \d\d:\d\d Tomas (stays at|walks from|keeps walking to) [A-Z][^,]+, since the routine says so\.$/);
+  const clipped = await bubble.evaluate((el) => !el.firstElementChild || el.firstElementChild.scrollWidth > el.firstElementChild.clientWidth
+    || el.firstElementChild.scrollHeight > el.firstElementChild.clientHeight);
   assert.equal(clipped, false);
   assert.equal(await page.locator(".city-sentiment-bubble.is-voice[data-sentiment-agent='" + plain.id + "']:not([hidden])").count(), 0);
   await page.waitForFunction((id) => {
@@ -92,7 +119,7 @@ test("profiles set each agent's body and voice, and show its messages and memori
 
   // A memory edited in the profile goes through Daimon's memory tools into Mneme's IndexedDB ledger.
   await profile(page, thinker.id, thinker.name);
-  const edited = "Asked " + plain.name + " to meet at the bakery at noon.";
+  const edited = "Asked " + plain.name + " to meet at North Bakery.";
   await page.getByRole("button", { name: "Edit memory: " + noted }).click();
   await page.getByRole("textbox", { name: "Memory text" }).fill(edited);
   await page.getByRole("button", { name: "Save memory" }).click();
