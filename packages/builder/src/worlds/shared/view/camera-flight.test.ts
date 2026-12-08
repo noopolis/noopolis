@@ -62,13 +62,13 @@ test("district and house clicks ease on the same split-view canvas and hand back
     await city.evaluate(c => { window.originalCityCanvas = c; });
     const clickNode = (id: string) => world.locator('[data-orbit-id="' + id + '"]').evaluate(button => { if (button instanceof HTMLElement) button.click(); });
     const overview = await zoom();
-    await clickNode("centrum");
+    await clickNode("north");
     const start = await zoom();
     await page.clock.runFor(256);
     const middle = await zoom();
     assert.equal(start, overview);
     assert.ok(middle > start, JSON.stringify([start, middle]));
-    await clickNode("home-visser");
+    await clickNode("home-1");
     const redirected = await zoom();
     await page.clock.runFor(192);
     assert.ok(await zoom() > redirected);
@@ -76,7 +76,7 @@ test("district and house clicks ease on the same split-view canvas and hand back
     const interrupted = await zoom();
     await page.clock.runFor(1000);
     assert.equal(await zoom(), interrupted);
-    await choosePlace(world, "de-wallen");
+    await choosePlace(world, "east");
     await page.clock.runFor(80);
     const finder = await openPlaceFinder(world);
     const held = await zoom();
