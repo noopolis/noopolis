@@ -1,7 +1,6 @@
 // Real local probes for machine hardware, live resource stats, CLI availability, local auth, and Spawnfile runs.
 // Uses execFile (never a shell) with strict timeouts and never invents Connected or Running states.
 import os from "node:os";
-import path from "node:path";
 import { parse } from "yaml";
 import { readContained } from "@noopolis/model/folder";
 import { runExec, type ExecResult } from "./live-run-exec.ts";
@@ -176,26 +175,6 @@ async function probeOllama(): Promise<AuthProbe> {
     ? models.length ? `Ollama ready (${models.length})` : "Ollama ready"
     : installed ? "Ollama stopped" : "Not installed";
   return { id: "ollama", label: "Ollama", installed, loggedIn: running, running, models, detail };
-}
-
-export async function resolveProjectSpawnfileDir(root: string): Promise<string | null> {
-  for (const name of ["Spawnfile", "Spawnfile.yaml", "Spawnfile.yml", "spawnfile.yaml", "spawnfile.yml"]) {
-    if (await readContained(root, name, 64_000)) return root;
-  }
-  const pointer = await readContained(root, ".noopolis/current.json", 64_000);
-  if (pointer) {
-    try {
-      const parsed = JSON.parse(pointer.toString("utf8")) as { revision?: unknown };
-      if (typeof parsed.revision === "string" && /^[a-f0-9]{64}$/.test(parsed.revision)) {
-        const revRel = ".noopolis/revisions/" + parsed.revision;
-        const manifest = await readContained(root, revRel + "/Spawnfile", 64_000);
-        if (manifest) return path.join(root, revRel);
-      }
-    } catch {
-      // Ignore corrupt pointer.
-    }
-  }
-  return null;
 }
 
 const LOOPBACK_LISTEN = /^(?:127\.0\.0\.1|localhost|\[::1\]):(\d{1,5})$/i;

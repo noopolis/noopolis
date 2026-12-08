@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { parse } from "yaml";
 import { demo, readAgentModel, setAgentModel, setAgentRuntime } from "@noopolis/model";
 import { sha256 } from "@noopolis/model/folder";
-import { resolveProjectSpawnfileDir } from "./live-run-probes.ts";
+import { resolveProjectSpawnfileDir } from "./live-run-project-paths.ts";
 import { stubProbes, tempFolder } from "./live-run-test-support.ts";
 import { startNoopolis } from "./server.ts";
 import { loadWorkspace, saveWorkspace } from "./workspace.ts";

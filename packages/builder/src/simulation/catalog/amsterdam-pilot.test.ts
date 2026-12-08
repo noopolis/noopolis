@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { validatePopulation, validateSociety } from "@noopolis/model";
 import { populations } from "../../worlds/contract/index.ts";
-import { designFiles } from "../export/io.ts";
+import { designFiles } from "../export/index.ts";
 import { readAgentModel } from "@noopolis/model";
 import { amsterdamPilotSociety } from "./amsterdam-pilot.ts";
 import { registryDocument } from "./projects.ts";

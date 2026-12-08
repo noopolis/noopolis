@@ -230,7 +230,7 @@ export function createNoopolisServer({ root, indexPath = INDEX_HTML, token = ran
     const headers = isLibraryFile(name) ? { "Access-Control-Allow-Origin": "*", "Cross-Origin-Resource-Policy": "cross-origin" } : {};
     if (route) {
       const meta = `<meta name="noopolis-folder" content="connected"><meta name="noopolis-token" content="${token}">`;
-      return send(res, 200, body.toString().replace("<head>", "<head>" + meta),
+      return send(res, 200, body.toString().replace(/<head\b[^>]*>/i, (open) => open + meta),
         "text/html; charset=utf-8", headers);
     }
     return send(res, 200, body, type, headers);
