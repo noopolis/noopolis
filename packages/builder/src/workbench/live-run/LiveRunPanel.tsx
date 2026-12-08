@@ -1,4 +1,4 @@
-// Floating right-hand Live Run panel over the 3D world (local CLI launcher only).
+// Live Run panel drawn inside the world view (local CLI launcher only).
 import * as React from "react";
 import {
   defaultRunTargets,
@@ -24,6 +24,7 @@ import {
 import { Icon } from "../../ui/components.ts";
 import { getSessionStats, subscribeSessionStats, type BrowserSessionStats } from "../shared/index.ts";
 import { LiveRunAgents } from "./LiveRunAgents.tsx";
+import { LiveRunReplay } from "./LiveRunReplay.tsx";
 import { LiveRunStats } from "./LiveRunStats.tsx";
 import { LiveRunTargets } from "./LiveRunTargets.tsx";
 
@@ -309,6 +310,7 @@ export function LiveRunPanel({ project, onAgentSaved, close }: LiveRunPanelProps
           auth={status?.auth ?? []}
           savingAgentId={savingAgentId}
           ready={status !== null}
+          granted={status?.world?.affordances}
           onChangeAgent={(id, patch) => void handleAgentChange(id, patch)}
         />
 
@@ -321,6 +323,8 @@ export function LiveRunPanel({ project, onAgentSaved, close }: LiveRunPanelProps
           runState={runState}
           moltnet={stats?.moltnet ?? status?.moltnet ?? null}
         />
+
+        <LiveRunReplay runActive={runState?.running === true} />
       </div>
     </aside>
   );

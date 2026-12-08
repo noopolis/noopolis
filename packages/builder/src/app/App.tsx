@@ -77,7 +77,14 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
         {ui.page === "agents" ? (
           <Agents project={project} ui={ui} />
         ) : (
-          <EditorSurface project={project} ui={ui} {...editor} />
+          <EditorSurface project={project} ui={ui} {...editor} overlay={liveRun ? (
+            <LazyLiveRunPanel
+              key={project.id}
+              project={project}
+              onAgentSaved={editor.tools.syncLiveRunAgent}
+              close={() => editor.tools.setLiveRun(false)}
+            />
+          ) : null} />
         )}
       </main>
       {palette ? (
@@ -88,13 +95,6 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
           project={project}
           persist={editor.tools.persist}
           close={() => editor.tools.setWorldBuilder(false)}
-        />
-      ) : liveRun ? (
-        <LazyLiveRunPanel
-          key={project.id}
-          project={project}
-          onAgentSaved={editor.tools.syncLiveRunAgent}
-          close={() => editor.tools.setLiveRun(false)}
         />
       ) : inspector ? (
         <Inspector data={data} project={project} ui={ui} />

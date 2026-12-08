@@ -1,4 +1,4 @@
-// Code-split entry for the floating Live Run drawer so website builds and closed sessions pay zero cost.
+// Code-split entry for the in-world Live Run panel so website builds and closed sessions pay zero cost.
 import * as React from "react";
 import type { LiveRunPanelProps } from "./LiveRunPanel.tsx";
 

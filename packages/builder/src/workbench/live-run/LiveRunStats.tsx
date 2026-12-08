@@ -54,6 +54,14 @@ export function LiveRunStats({
     ["Spawnfile", formatSpawnfileState(runState)],
   ];
 
+  const composed = runState?.composedTick !== undefined && runState.composedTick >= 0;
+  const simRunRows: readonly [string, string][] = [
+    ["Sim tick", composed ? String(runState?.composedTick) : "--"],
+    ["Sim speed", composed && runState?.composedSimSpeed ? `${runState.composedSimSpeed.toFixed(1)}x` : "--"],
+    ["Run tick rate", composed && runState?.composedTicksPerSecond !== undefined ? `${runState.composedTicksPerSecond.toFixed(2)} / s` : "--"],
+    ["Organization", runState?.organizationReady ? "Ready" : runState?.running || runState?.state === "starting" ? "Starting..." : "Stopped"],
+  ];
+
   const tickRateText = sessionStats.active ? `${sessionStats.tickRate.toFixed(1)} / s` : "0.0 / s";
   const awakeText = sessionStats.active
     ? `${sessionStats.agentsAwake} / ${sessionStats.agentsTotal}`
@@ -117,6 +125,23 @@ export function LiveRunStats({
           </div>
         )}
       </section>
+
+      {isLocalTarget && (
+        <section className="lr-section" aria-label="Simulation run stats">
+          <div className="lr-sec-head">
+            <span className="lr-sec-label">Simulation run</span>
+            <span className="lr-sec-hint">Simfile clock</span>
+          </div>
+          <div className="lr-stats-table" data-testid="live-run-sim-stats">
+            {simRunRows.map(([label, value]) => (
+              <div key={label} className="lr-stat-row">
+                <span className="lr-stat-k">{label}</span>
+                <span className="lr-stat-v">{value}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="lr-section" aria-label="Browser preview stats">
         <div className="lr-sec-head">
