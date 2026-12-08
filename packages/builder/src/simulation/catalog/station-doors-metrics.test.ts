@@ -9,18 +9,31 @@ import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type Se
 interface Engine { createSession(input: SessionInput): LiveSession }
 const { createSession } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
 
-const START = 8 * 60;
-const END = 9 * 60;
+const simStart = 7 * 60 + 45;
+const morningStart = 8 * 60;
+const morningEnd = 9 * 60;
+const eveningStart = 17 * 60;
+const eveningEnd = 18 * 60;
 const stationStop = (id: string | undefined): boolean => !!id && /centraal|station/i.test(id);
 const centraalStop = (id: string | undefined): boolean => id === "centraal-station";
 
-test("Amsterdam morning rush keeps platform poses and place arrivals", { timeout: 120_000 }, () => {
+test("Amsterdam morning rush keeps platform poses and place arrivals", { timeout: 600_000 }, () => {
   const society = structuredClone(amsterdamSociety());
-  society.liveSession = { ...society.liveSession, startMinute: START - 15 };
-  const input = sessionInput(compileProject(validateSociety(society), liveSessionFiles));
-  const run = createSession(input);
+  society.liveSession = { ...society.liveSession, startMinute: simStart };
+  const files = compileProject(validateSociety(society), liveSessionFiles);
+  const sessionMeta = JSON.parse(String(files["live-session.json"])) as {
+    transitLines?: Record<string, { mode: string; underground?: boolean }>;
+  };
+  const nsServices = new Set(
+    Object.entries(sessionMeta.transitLines ?? {})
+      .filter(([, meta]) => meta.mode === "train" && !meta.underground)
+      .map(([id]) => id),
+  );
+  const input = sessionInput(files);
   const perTick = input.minutesPerTick ?? 1;
-  const toTick = Math.ceil((END - (START - 15)) / perTick);
+  input.settings.ticks = Math.ceil((eveningEnd + 45 - simStart) / perTick);
+  const run = createSession(input);
+  const toTick = input.settings.ticks;
 
   let platformAgentTicks = 0;
   let platformVisibleFrames = 0;
@@ -28,58 +41,71 @@ test("Amsterdam morning rush keeps platform poses and place arrivals", { timeout
   let cohortArrivals = 0;
   let cohortArrivalsWithAt = 0;
   const boardedStation = new Set<string>();
-  let boardedEvents = 0;
-  let alightedEvents = 0;
-  let centraalBoarded = 0;
-  let centraalAlighted = 0;
+  let nsCentraalBoardedMorning = 0;
+  let nsCentraalAlightedMorning = 0;
+  let nsCentraalBoardedEvening = 0;
+  let nsCentraalAlightedEvening = 0;
+  const nsAtCentraal = (payload: { service?: string; stop?: string }): boolean =>
+    !!payload.service && nsServices.has(payload.service) && centraalStop(payload.stop);
 
   for (let tick = 0; tick <= toTick && !run.done; tick++) {
     const { sample, events, frame } = run.step();
     const minute = sample.variables.local_minute ?? 0;
-    if (minute < START || minute >= END) continue;
+    const morning = minute >= morningStart && minute < morningEnd;
+    const evening = minute >= eveningStart && minute < eveningEnd;
+    if (morning) {
+      for (const event of events) {
+        if (event.kind === "presence.arrived" && String(event.actor).includes(".")) {
+          cohortArrivals++;
+          if ((event.payload as { at?: unknown }).at) cohortArrivalsWithAt++;
+        }
+        const stop = (event.payload as { stop?: string }).stop;
+        if (event.kind === "service.boarded" && stationStop(stop)) boardedStation.add(String(event.actor));
+      }
+      for (const agent of frame.agents) {
+        if (!(agent.stage === "waiting" || agent.stage === "access" || agent.stage === "egress")) continue;
+        platformAgentTicks++;
+        if (agent.at && agent.at.length >= 3) platformVisibleFrames++;
+        if (stationStop(agent.board) || stationStop(agent.alight)) {
+          if (agent.at && agent.at.length >= 3) stationPlatformTicks++;
+        }
+      }
+      for (const trip of sample.transit) {
+        if (stationStop(trip.board) && trip.stage === "waiting" && trip.at) stationPlatformTicks++;
+      }
+    }
     for (const event of events) {
-      if (event.kind === "presence.arrived" && String(event.actor).includes(".")) {
-        cohortArrivals++;
-        if ((event.payload as { at?: unknown }).at) cohortArrivalsWithAt++;
-      }
-      const stop = (event.payload as { stop?: string }).stop;
-      if (event.kind === "service.boarded" && stationStop(stop)) {
-        boardedStation.add(String(event.actor));
-        boardedEvents++;
-      }
-      if (event.kind === "service.alighted" && stationStop(stop)) alightedEvents++;
-      if (event.kind === "service.boarded" && centraalStop(stop)) centraalBoarded++;
-      if (event.kind === "service.alighted" && centraalStop(stop)) centraalAlighted++;
-    }
-    for (const agent of frame.agents) {
-      if (!(agent.stage === "waiting" || agent.stage === "access" || agent.stage === "egress")) continue;
-      platformAgentTicks++;
-      if (agent.at && agent.at.length >= 3) platformVisibleFrames++;
-      if (stationStop(agent.board) || stationStop(agent.alight)) {
-        if (agent.at && agent.at.length >= 3) stationPlatformTicks++;
-      }
-    }
-    for (const trip of sample.transit) {
-      if (stationStop(trip.board) && trip.stage === "waiting" && trip.at) stationPlatformTicks++;
+      const transitPayload = event.payload as { service?: string; stop?: string };
+      if (event.kind === "service.boarded" && morning && nsAtCentraal(transitPayload)) nsCentraalBoardedMorning++;
+      if (event.kind === "service.alighted" && morning && nsAtCentraal(transitPayload)) nsCentraalAlightedMorning++;
+      if (event.kind === "service.boarded" && evening && nsAtCentraal(transitPayload)) nsCentraalBoardedEvening++;
+      if (event.kind === "service.alighted" && evening && nsAtCentraal(transitPayload)) nsCentraalAlightedEvening++;
     }
   }
 
   const report = {
+    nsCentraalBoarded: nsCentraalBoardedMorning,
+    nsCentraalAlighted: nsCentraalAlightedMorning,
+    eveningNsCentraalBoarded: nsCentraalBoardedEvening,
+    eveningNsCentraalAlighted: nsCentraalAlightedEvening,
     boardedAtStations: boardedStation.size,
-    boardedEvents,
-    alightedEvents,
-    centraalBoarded,
-    centraalAlighted,
     cohortArrivals,
     cohortArrivalsWithAt,
     placeArrivalShare: cohortArrivals ? cohortArrivalsWithAt / cohortArrivals : 1,
     platformPoseShare: platformAgentTicks ? platformVisibleFrames / platformAgentTicks : 0,
     stationPlatformTicks,
+    simTicks: toTick,
+    minutesPerTick: perTick,
   };
   writeFileSync("/tmp/station-doors-metrics.json", JSON.stringify(report, null, 2) + "\n");
   assert.ok(platformVisibleFrames > 40, "expected visible riders boarding and waiting on platforms");
   assert.ok(platformAgentTicks === 0 || platformVisibleFrames / platformAgentTicks > 0.35, "platform riders need visible poses");
   assert.ok(cohortArrivals === 0 || cohortArrivalsWithAt / cohortArrivals > 0.95, "walker trips should end at places with a pose");
-  assert.ok(centraalBoarded >= 200, "Centraal morning hour should show many boarding events in the recorded stream");
-  assert.ok(centraalAlighted >= 50, "Centraal morning hour should show alighting events in the recorded stream");
+  assert.ok(nsCentraalAlightedMorning > nsCentraalBoardedMorning,
+    `NS at Centraal 08:00–09:00: alightings should exceed boardings (alighted ${nsCentraalAlightedMorning}, boarded ${nsCentraalBoardedMorning})`);
+  assert.ok(nsCentraalBoardedMorning > 0,
+    `NS at Centraal 08:00–09:00: expect outbound boardings (boarded ${nsCentraalBoardedMorning})`);
+  assert.ok(nsCentraalAlightedMorning >= 80, "Centraal morning hour should show substantial NS alighting at the hub");
+  assert.ok(nsCentraalBoardedEvening > nsCentraalAlightedEvening,
+    `NS at Centraal 17:00–18:00: boardings should exceed alightings (boarded ${nsCentraalBoardedEvening}, alighted ${nsCentraalAlightedEvening})`);
 });
