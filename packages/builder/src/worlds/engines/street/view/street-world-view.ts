@@ -56,6 +56,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const heading = required(pane.closest(".map-panel")?.querySelector<HTMLElement>(".canvas-heading"), "heading"),
     subtitle = heading.closest("header")?.querySelector("p") ?? null;
   const badge = required(stage.querySelector("[data-zoom]"), "zoom badge"), breadcrumb = required(pane.querySelector<HTMLElement>(".orbit-path"), "breadcrumb");
+  // The last step: everything below changes the pane, so nothing shows before the first frame.
+  yield;
   pane.classList.add("city-pane", "street-pane");
   pane.dataset["frameHeight"] = String(city.height); // the layout preview frames by it on the next visit
   const agentPose = (id: string): ActorPose | undefined => actorPose(live.agentPose(id));
@@ -364,7 +366,6 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     ui.cityFloorPlace = initial.building.id;
     ui.cityFloor = resolve(ui.focus, ui.buildingRoom ?? undefined).room?.floor ?? metropolisFloor(initial, ui.selected);
   }
-  yield;
   setScope(ui.focus === project.id && initial ? initial.id : ui.focus);
   draw();
   if (previous && camera && previous !== initial) {

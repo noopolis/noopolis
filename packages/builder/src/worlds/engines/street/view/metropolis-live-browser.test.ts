@@ -20,13 +20,14 @@ test("a metropolis resident is visible in the apartment, on the commute and at w
   const [worker, , student] = [must(project.people[0]), must(project.people[1]), must(project.people[2])];
   project.people = [worker, student];
   const [home, workplace] = [must(worker.teamIds[0]), must(worker.teamIds[1])];
-  const keptTeams = new Set(["de-wallen", home, workplace, must(student.teamIds[1])]);
+  const keptTeams = new Set(["north", home, workplace, must(student.teamIds[1])]);
   project.teams = project.teams.filter(team => keptTeams.has(team.id));
   for (const team of project.teams) if (team.networks?.[0]?.rooms) team.networks[0].rooms = team.networks[0].rooms.filter(r => r.id !== undefined && keptTeams.has(r.id));
   project.relations = project.relations.filter(r => [worker.id, student.id].includes(r.from) && [worker.id, student.id].includes(r.to));
   worker.trips = [{ id: "commute", from: home, to: workplace, departure: "08:00", minutes: 5, mode: "Walk", channels: [] }];
   student.trips = [];
-  project.liveSession = { ...project.liveSession, startMinute: 479.75, weather: false };
+  // Live playback defaults to real time; at 10x a 5 s street tick takes 500 ms, so the commute fits the test.
+  project.liveSession = { ...project.liveSession, startMinute: 479.75, weather: false, speed: 10 };
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 } });
@@ -93,7 +94,7 @@ test("the city preset opens from Welcome, shows walkable paths and sleeps when h
   await page.clock.install();
   await page.goto(new URL("../../../../../dist/offline.html", import.meta.url).href);
   await page.getByRole("button", { name: "Use a preset", exact: true }).click();
-  await page.getByRole("button", { name: /^Amsterdam\b/ }).click();
+  await page.locator('[data-action="start-template"][data-id="society-amsterdam"]').click();
   const city = page.locator('.orbit-pane[data-skin="amsterdam"]');
   const dock = page.locator(".live-dock");
   await page.waitForFunction(() => document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"] === "0");

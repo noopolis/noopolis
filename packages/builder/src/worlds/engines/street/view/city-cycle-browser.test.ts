@@ -17,12 +17,13 @@ interface Sample { bodies: { id: string; passengers: unknown[]; lap: number }[];
 test("the offline editor keeps an older city's empty bus on the street across dusk, pause and restart", { skip: !driver, timeout: 30000 }, async t => {
   const project = gridSociety(1, { layout: "metropolis" });
   assert.ok(project.liveSession);
-  const session = { ...project.liveSession, startMinute: 1125, ticks: 22 };
+  // Five-minute ticks carry 22 ticks from dusk into night; at 600x each one takes 500 ms.
+  const session = { ...project.liveSession, startMinute: 1125, ticks: 22, simSecondsPerTick: 300, speed: 600 };
   delete session.publicTransport;
   project.liveSession = session;
   project.liveWeather = { mode: "scripted", pattern: ["sun", "rain"], interval: 3 };
   for (const person of project.people) person.trips = [];
-  for (const person of project.people.slice(0, 2)) person.trips = [{ id: "evening-bus", from: "home-de-vries", to: "zeedijk-press",
+  for (const person of project.people.slice(0, 2)) person.trips = [{ id: "evening-bus", from: "home-1", to: "north-press",
     departure: "18:50", minutes: 15, mode: "Bus", channels: [] }];
   const browser = await launch();
   t.onTestFinished(() => browser.close());
@@ -38,10 +39,13 @@ test("the offline editor keeps an older city's empty bus on the street across du
   await page.waitForSelector('.orbit-pane[data-day-phase="dusk"][data-live-buses="1"]');
   const initial = await sky.textContent();
   await page.getByRole("button", { name: "Show session activity" }).click();
-  await page.locator(".live-buses summary").click();
-  const bus = page.locator(".live-buses li");
+  await page.getByRole("tab", { name: "Transit", exact: true }).click();
+  const bus = page.locator("li[data-bus]");
+  const lap = async (): Promise<string> => (await bus.locator("strong").textContent()) ?? "";
   const id = await bus.getAttribute("data-bus");
-  assert.match((await bus.textContent()) ?? "", /Lap 1.*Stop \d+.*0 aboard/);
+  assert.match(await lap(), /· Lap 1$/);
+  assert.equal(await bus.locator(".activity-badge").textContent(), "0 aboard");
+  assert.match((await bus.locator(".activity-row-sub").textContent()) ?? "", /Stop \d+/);
   await page.getByRole("button", { name: "Play live simulation" }).click();
   await page.waitForSelector('.orbit-pane[data-day-phase="night"][data-live-buses="1"]');
   await page.getByRole("button", { name: "Pause live simulation" }).click();
@@ -78,7 +82,7 @@ test("the offline editor keeps an older city's empty bus on the street across du
   await page.getByRole("button", { name: "Restart" }).click();
   await page.waitForSelector('.orbit-pane[data-live-tick="0"][data-day-phase="dusk"][data-live-buses="1"]');
   assert.equal(await sky.textContent(), initial);
-  assert.match((await bus.textContent()) ?? "", /Lap 1/);
+  assert.match(await lap(), /· Lap 1$/);
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-city-day-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const download = async (button: string, file: string): Promise<Buffer> => {

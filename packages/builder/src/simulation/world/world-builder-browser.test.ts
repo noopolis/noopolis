@@ -27,7 +27,7 @@ test("the offline world builder places homes, residents and transit, then reopen
   await page.goto(new URL("../../../dist/offline.html", import.meta.url).href);
   await button("New society").click();
   await page.getByLabel("Society name").fill("Union Square");
-  await page.getByLabel("Visual skin").selectOption("metropolis");
+  await page.getByRole("combobox", { name: "World", exact: true }).selectOption("metropolis");
   await button("Create society").click();
   await button("Edit world").click();
   await drawer.getByLabel("Houses", { exact: true }).fill("2");

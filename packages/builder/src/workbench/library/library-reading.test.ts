@@ -3,7 +3,7 @@ import { choosePlace } from "../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
-import { personalLibrary, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { personalLibrary, skinCoverId, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
@@ -38,7 +38,7 @@ test("each skin card opens its own interactive World renderer offline without a 
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.goto(offline);
-  await page.getByRole("button", { name: /Visual skins/ }).click();
+  await page.getByRole("button", { name: /^Worlds\b/ }).click();
   const saved = () => page.evaluate(key => localStorage.getItem(key), STORAGE);
   const before = await saved();
   const images = new Set<string>();
@@ -51,14 +51,22 @@ test("each skin card opens its own interactive World renderer offline without a 
     const cover = card.locator(`[data-cover="${skin.id}"]`);
     assert.equal(await cover.count(), 1, skin.name);
     await cover.scrollIntoViewIfNeeded();
-    const img = cover.getByRole("img", { name: new RegExp(skin.name) });
+    const img = cover.getByRole("img", { name: new RegExp(skin.name.replace(/[()]/g, "\\$&")) });
     const image = await img.evaluate(measureArt);
     assert.ok(image.colors > 40, skin.name);
-    const [left = 0, right = 0, top = 0, bottom = 0] = image.margins;
-    assert.ok(image.margins.every(n => n >= 5), skin.name);
-    assert.ok(Math.abs(left - right) <= 5 && Math.abs(top - bottom) <= 5, skin.name);
+    // A committed capture fills its frame; a drawn thumbnail sits centred with a margin.
+    const coverId = skinCoverId(skin.id);
+    assert.equal(await cover.getAttribute("data-cover-source"), coverId ? "capture" : "drawn", skin.name);
+    if (coverId) {
+      assert.ok(image.url.endsWith("/covers/" + coverId + ".avif"), skin.name);
+      assert.deepEqual(image.margins, [0, 0, 0, 0], skin.name);
+    } else {
+      const [left = 0, right = 0, top = 0, bottom = 0] = image.margins;
+      assert.ok(image.margins.every(n => n >= 5), skin.name);
+      assert.ok(Math.abs(left - right) <= 5 && Math.abs(top - bottom) <= 5, skin.name);
+    }
     images.add(image.url);
-    const preview = card.getByRole("button", { name: "Preview skin" });
+    const preview = card.getByRole("button", { name: "Preview " + skin.name, exact: true });
     if (index === 0) {
       const bounds = await img.boundingBox();
       assert.ok(bounds, skin.name);
@@ -105,17 +113,28 @@ test("the City preview follows the same resident between home and work", { skip:
   await viewer.getByRole("status").getByText("Printer").waitFor();
   const resident = viewer.locator(".city-resident.chosen");
   assert.equal(await resident.getAttribute("data-orbit-id"), "nora-lin");
-  await viewer.getByRole("button", { name: "North Printshop", exact: true }).click();
+  // An open interior hides the other buildings: step back to the quarter to open the workplace, and again for home.
+  // Building signs let the map take pointer input, so they open from the keyboard. Leaving a place clears the
+  // selection; the same resident has a desk at work and a bed at home.
+  const quarter = viewer.getByRole("button", { name: "Back to North", exact: true });
+  const nora = viewer.getByRole("button", { name: "Inspect Nora Lin", exact: true });
+  await quarter.click();
+  await viewer.getByRole("button", { name: "Open North Printshop", exact: true }).press("Enter");
+  await viewer.locator('.city-pane[data-city-scope="north-press"]').waitFor();
   assert.match(await summary.innerText(), /\d+ agents · \d+ desks · \d+ floor/);
+  await nora.click();
+  await viewer.getByRole("status").getByText("Printer").waitFor();
   assert.equal(await resident.getAttribute("data-orbit-id"), "nora-lin");
-  await viewer.getByRole("button", { name: "Household 1", exact: true }).click();
-  assert.equal(await viewer.locator(".city-pane").getAttribute("data-city-scope"), "home-1");
+  await quarter.click();
+  await viewer.getByRole("button", { name: "Open Household 1", exact: true }).press("Enter");
+  await viewer.locator('.city-pane[data-city-scope="home-1"]').waitFor();
+  await nora.click();
   assert.equal(await resident.getAttribute("data-orbit-id"), "nora-lin");
   assert.equal(page.url(), address.href);
   await viewer.getByRole("button", { name: "Back to Library" }).click();
   await page.waitForURL(offline);
   const card = page.getByRole("article", { name: "City", exact: true });
-  await card.getByRole("button", { name: /Preview skin/ }).click();
+  await card.getByRole("button", { name: "Preview City", exact: true }).click();
   await page.waitForURL(address.href);
   await page.goBack();
   await viewer.waitFor({ state: "detached" });
@@ -138,12 +157,13 @@ test("Library illustrations fit their cards and entries open independently at la
   const art = first.locator(".world-cover img");
   await art.waitFor();
   assert.ok(((await first.boundingBox())?.width ?? 0) >= 350);
-  assert.equal(await first.locator("h2").evaluate(el => getComputedStyle(el).fontSize), "22px");
-  assert.equal(await first.locator(".preset-info p").first().evaluate(el => getComputedStyle(el).fontSize), "16px");
-  const { margins } = await art.evaluate(measureArt);
-  assert.ok(margins.every(n => n >= 5));
-  const [left = 0, right = 0, top = 0, bottom = 0] = margins;
-  assert.ok(Math.abs(left - right) <= 2 && Math.abs(top - bottom) <= 2);
+  assert.equal(await first.locator("h2").evaluate(el => getComputedStyle(el).fontSize), "16px");
+  assert.equal(await first.locator(".preset-info p").first().evaluate(el => getComputedStyle(el).fontSize), "14px");
+  // Built-in entries show their committed capture, which fills the frame.
+  assert.equal(await first.locator(".world-cover").getAttribute("data-cover-source"), "capture");
+  const { url, margins } = await art.evaluate(measureArt);
+  assert.match(url, /\/covers\/[^/]+\.avif$/);
+  assert.deepEqual(margins, [0, 0, 0, 0]);
   const open = first.getByRole("button", { name: "View details" });
   await open.click();
   await page.getByRole("heading", { name: "Groups and agents" }).waitFor();
@@ -154,8 +174,8 @@ test("Library illustrations fit their cards and entries open independently at la
   const picker = page.getByLabel("Library category");
   await picker.selectOption("teams");
   const team = page.getByRole("article", { name: "News desk", exact: true });
-  await team.locator(".chart-tie").getByText("Reports to").waitFor();
-  assert.ok(await team.locator(".team-chart p").isVisible());
+  // A built-in team shows its committed capture instead of a drawn team chart.
+  await team.locator('.world-cover[data-cover-source="capture"]').getByRole("img", { name: "News desk", exact: true }).waitFor();
   assert.ok(await team.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   await team.getByRole("button", { name: "View details" }).click();
   await page.getByRole("dialog").locator("summary").filter({ hasText: "Relationships" }).click();

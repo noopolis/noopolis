@@ -57,9 +57,9 @@ test("the Add dock and world HUD fit long names at laptop sizes and show rendere
     await page.locator('.palette-entry[data-id="weather"] .dock-card-art svg').waitFor();
     await page.locator('.palette-entry[data-id="bus-service"] .model-portrait img').waitFor();
     assert.deepEqual(await crowding(page), [], viewport.width + " simulation");
-    await page.getByRole("tab", { name: "Skins" }).click();
+    await page.getByRole("tab", { name: "Worlds" }).click();
     assert.deepEqual(await crowding(page), [], viewport.width + " skins");
-    // Applying a skin says so in a message that clears the docks along the bottom of the world.
+    // Applying a world says so in a message that clears the docks along the bottom of the world.
     await page.locator('.palette-entry[data-skin-item="rome"]').click();
     await page.locator("#toast.show").waitFor();
     assert.deepEqual(await page.evaluate(() => {
@@ -72,7 +72,9 @@ test("the Add dock and world HUD fit long names at laptop sizes and show rendere
     // The outline's selects show their whole choice.
     await page.getByRole("button", { name: "Show project outline" }).click();
     const outline = page.getByRole("complementary", { name: "Project outline" });
-    for (const name of ["Skin", "Behavior"]) {
+    // A world preset keeps layout, looks and behavior in the closed Customize disclosure.
+    await outline.locator(".outline-customize > summary").click();
+    for (const name of ["World", "Looks", "Behavior"]) {
       const cut = await outline.getByLabel(name, { exact: true }).evaluate((select: HTMLSelectElement) => {
         const ctx = document.createElement("canvas").getContext("2d");
         if (!ctx) return true;

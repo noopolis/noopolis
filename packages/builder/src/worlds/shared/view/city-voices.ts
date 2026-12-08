@@ -1,20 +1,15 @@
 // Narrator lines from the mind run, shown in an agent's bubble where its sentiment glyph would be.
 const SHOWN_MS = 12000;
 const lines = new Map<string, { text: string; at: number }>();
-let listening = false;
 
-function listen(): void {
-  if (listening || typeof window === "undefined") return;
-  listening = true;
-  window.addEventListener("noopolis-mind-voice", (event: Event) => {
-    const detail = (event as CustomEvent<{ agent?: string; text?: string }>).detail;
-    if (detail.agent && detail.text) lines.set(detail.agent, { text: detail.text, at: performance.now() });
-  });
-}
+// One page-wide listener, added when the module loads: a world mount never owns it, so disposing one leaves it be.
+if (typeof window !== "undefined") window.addEventListener("noopolis-mind-voice", (event: Event) => {
+  const detail = (event as CustomEvent<{ agent?: string; text?: string }>).detail;
+  if (detail.agent && detail.text) lines.set(detail.agent, { text: detail.text, at: performance.now() });
+});
 
 /** The agent's narrator line while it is fresh. */
 export function voiceOf(agentId: string): string | undefined {
-  listen();
   const line = lines.get(agentId);
   if (!line) return undefined;
   if (performance.now() - line.at > SHOWN_MS) {
@@ -24,10 +19,7 @@ export function voiceOf(agentId: string): string | undefined {
   return line.text;
 }
 
-export const hasVoices = (): boolean => {
-  listen();
-  return lines.size > 0;
-};
+export const hasVoices = (): boolean => lines.size > 0;
 
 const VOICE_MAX_W = 320, VOICE_LINE_H = 14;
 const drawnWidth = (text: string): number => 20 + text.length * 5.6;
