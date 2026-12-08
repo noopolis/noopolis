@@ -1,4 +1,4 @@
-import { openIntervene } from "../../../../../scripts/world-toolbox-driver.ts";
+import { openIntervene, planProjector } from "../../../../../scripts/world-toolbox-driver.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -70,16 +70,11 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
     if (await plan.getAttribute("aria-pressed") !== "true") await plan.click();
   }
   // Where on screen to point at a section: the point nearest its middle that the world toolbox and other panels
-  // leave uncovered, through the plan camera the view reports (cameraKey: size, scale, origin, right and down axes).
+  // leave uncovered.
   async function spotOf(section: RoadSection): Promise<[number, number] | undefined> {
-    const box = must(await pane.locator("#orbit").boundingBox());
-    const [, , scale = 0, ox = 0, oy = 0, ...axes] = must(await pane.getAttribute("data-camera")).split(" ").map(Number);
+    const project = await planProjector(pane);
     const first = must(section.points[0]), last = must(section.points.at(-1));
-    const screen = (t: number): [number, number] => {
-      const at = first.map((n, i) => n + ((last[i] ?? 0) - n) * t);
-      const along = (axis: number[]) => at.reduce((sum, n, i) => sum + n * (axis[i] ?? 0), 0);
-      return [box.x + ox + along(axes.slice(0, 3)) * scale, box.y + oy + along(axes.slice(3, 6)) * scale];
-    };
+    const screen = (t: number) => project(first.map((n, i) => n + ((last[i] ?? 0) - n) * t));
     const spots = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9].map(screen);
     const open = await page.evaluate((points) => points.findIndex(([px, py]) => !!document.elementFromPoint(px, py)?.closest(".orbit-space")), spots);
     return spots[open];

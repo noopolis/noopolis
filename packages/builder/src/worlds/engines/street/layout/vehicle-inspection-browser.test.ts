@@ -3,14 +3,12 @@ import { test } from "vitest";
 import { parse } from "yaml";
 import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
-import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { sessionInput } from "../../../../simulation/live/index.ts";
 import { emptyWorkspace } from "@noopolis/model";
 import { projectFiles } from "../../../../simulation/export/index.ts";
-import { metropolisScene } from "./street-models.ts";
-import type { CameraPose } from "../../../shared/layout/scene-camera.ts";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
+import { planProjector } from "../../../../../scripts/world-toolbox-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("World identifies the same car in its parking space, on the road and at work", { skip: !driver, timeout: 30000 }, async t => {
@@ -22,7 +20,6 @@ test("World identifies the same car in its parking space, on the road and at wor
   const original = must(must(input.privateVehicles).parked[0]), body = native.bodies[original.id];
   const label = (id: string): string => (input.places[id] as { label: string }).label;
   const name = must(project.people.find(p => p.id === original.driver)).name;
-  const city = metropolisScene(project);
   const url = process.env.NOOPOLIS_VEHICLE_PROOF_URL ? new URL(process.env.NOOPOLIS_VEHICLE_PROOF_URL)
     : new URL("../../../../../dist/offline.html", import.meta.url);
   if (url.protocol === "file:") url.searchParams.set("page", "canvas");
@@ -40,20 +37,17 @@ test("World identifies the same car in its parking space, on the road and at wor
   const pane = page.locator("[data-pane=world] .orbit-pane");
   await page.waitForSelector(".orbit-pane[data-live-cars-parked='1']");
   await button("Show session activity").click();
-  await page.locator(".live-fleet summary").click();
+  await page.getByRole("tab", { name: "Transit", exact: true }).click();
   const row = page.locator(".live-fleet li[data-vehicle='" + original.id + "']");
   assert.match(await row.innerText(), new RegExp(name));
   assert.ok((await row.innerText()).includes("Parked at " + label(body.place)));
   await button("Close session panel").click();
   await button("Street plan").click();
-  const space = await pane.locator(".orbit-space").boundingBox();
-  assert.ok(space);
-  const cam = cityCamera(city.bounds, city.height, { zoom: 1, orbitPan: { x: 0, y: 0 } } as CameraPose, space.width, space.height, true);
+  const toScreen = await planProjector(pane);
   const tip = pane.locator(".city-tip[data-vehicle='" + original.id + "']");
   // Leave the car's center clear of any nearby map label in the top-down plan.
   for (const dx of [0, -.6, .65, -.9, .95]) {
-    const p = cam.project([body.at[0] + dx, body.at[1] + .6, body.at[2]]);
-    await page.mouse.move(space.x + p.x, space.y + p.y);
+    await page.mouse.move(...toScreen([body.at[0] + dx, body.at[1] + .6, body.at[2]]));
     try { await tip.waitFor({ state: "visible", timeout: 320 }); break; } catch { /* try the next offset */ }
   }
   assert.ok(await tip.isVisible());
@@ -64,7 +58,9 @@ test("World identifies the same car in its parking space, on the road and at wor
   assert.ok(await pane.getByRole("button", { name: "Follow " + name + "’s car", exact: true }).isVisible());
   await button("Close inspector").click();
   await button("Show session activity").click();
-  await page.locator(".live-fleet summary").click();
+  await page.getByRole("tab", { name: "Transit", exact: true }).click();
+  // Playback runs in real time by default, which waits 20 s for the drive; 10x still shows each tick.
+  await page.getByRole("radio", { name: /^10×/ }).click();
   await button("Play live simulation").click();
   await page.waitForSelector(".live-fleet li[data-vehicle-state='driving']");
   assert.equal(await pane.getAttribute("data-live-cars-driving"), "1");
