@@ -18,7 +18,7 @@
   opacity: var(--world-moon-opacity, 0.85);
   rotate: var(--world-moon-limb, 0rad);
   background:
-    radial-gradient(circle at calc(50% + (0.5 - var(--world-moon-phase, 1)) * 70%) 50%, #0e1428 0 48%, #e8ecff 49% 100%);
+    radial-gradient(circle at calc(50% + (0.5 - var(--world-moon-phase, 1)) * 70%) 50%, #e8ecff 0 48%, #0e1428 49% 100%);
   box-shadow: 0 0 calc(var(--world-moon-r, 3%) * 1.8) rgb(210 220 255 / 0.35);
 }
 .city-wall-contours { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
