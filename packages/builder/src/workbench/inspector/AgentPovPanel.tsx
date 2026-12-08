@@ -68,8 +68,8 @@ export function AgentPovPanel({ society, person }: AgentPovPanelProps): React.JS
             <strong className="t-clip" title={pov.activity}>{pov.activity}</strong>
             <span className="pov-mood-pill">{pov.mood}</span>
           </div>
-          <p className="pov-desire-line t-clip" title={`${pov.desire} (utility ${Math.round(pov.utility.score)})`}>
-            <span className="pov-desire-tag">Desire</span>
+          <p className="pov-desire-line" title={`${pov.desire} (utility ${Math.round(pov.utility.score)})`}>
+            <span className="pov-desire-tag">Wants</span>
             {pov.desire}
           </p>
           <div className="pov-needs-strip" aria-label="Agent needs and budget">
@@ -95,13 +95,17 @@ export function AgentPovPanel({ society, person }: AgentPovPanelProps): React.JS
               })}
             </div>
             {hasBudget && (
-              <span
-                className="pov-budget-badge"
-                data-tone-level={budgetTone(budgetCr)}
-                title={`Budget: ${budgetCr} cr (earned +${Math.round(needs.earnedToday ?? 0)}, spent -${Math.round(needs.spentToday ?? 0)} today)`}
-              >
-                {budgetCr} cr
-              </span>
+              <div className="pov-budget-row">
+                <span>Budget</span>
+                <small>{Math.round(needs.earnedToday ?? 0)} earned · {Math.round(needs.spentToday ?? 0)} spent today</small>
+                <span
+                  className="pov-budget-badge"
+                  data-tone-level={budgetTone(budgetCr)}
+                  title={`Budget: ${budgetCr} cr (earned +${Math.round(needs.earnedToday ?? 0)}, spent -${Math.round(needs.spentToday ?? 0)} today)`}
+                >
+                  {budgetCr} cr
+                </span>
+              </div>
             )}
           </div>
           {(pov.nearby.length > 0 || pov.tools.length > 0 || pov.repos.length > 0) && (

@@ -10,7 +10,21 @@ export interface RoutineMonthViewProps {
   selectedDayIndex: number;
   onSelectDay(dayIndex: number): void;
   onOpenDay(dayIndex: number): void;
-  onShiftMonth(delta: number): void;
+}
+
+// The month's title between previous and next, pinned above the grid in the Routine tab's head.
+export function RoutineMonthBar({ label, onShiftMonth }: { label: string; onShiftMonth(delta: number): void }): React.JSX.Element {
+  return (
+    <div className="routine-month-bar">
+      <button type="button" className="icon-btn routine-nav-btn" aria-label="Previous month" onClick={() => onShiftMonth(-1)}>
+        <Icon name="left" />
+      </button>
+      <h3 className="routine-month-title">{label}</h3>
+      <button type="button" className="icon-btn routine-nav-btn" aria-label="Next month" onClick={() => onShiftMonth(1)}>
+        <Icon name="right" />
+      </button>
+    </div>
+  );
 }
 
 const WEEKDAY_HEADERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
@@ -29,7 +43,6 @@ export function RoutineMonthView({
   selectedDayIndex,
   onSelectDay,
   onOpenDay,
-  onShiftMonth,
 }: RoutineMonthViewProps): React.JSX.Element {
   const gridRef = React.useRef<HTMLDivElement>(null);
   const selectedDay = month.days.find((d) => d.dayIndex === selectedDayIndex) ?? month.days.find((d) => d.isToday) ?? month.days.find((d) => d.inMonth) ?? month.days[0];
@@ -48,16 +61,6 @@ export function RoutineMonthView({
 
   return (
     <div className="routine-month">
-      <div className="routine-month-bar">
-        <button type="button" className="icon-btn routine-nav-btn" aria-label="Previous month" onClick={() => onShiftMonth(-1)}>
-          <Icon name="left" />
-        </button>
-        <h3 className="routine-month-title">{month.label}</h3>
-        <button type="button" className="icon-btn routine-nav-btn" aria-label="Next month" onClick={() => onShiftMonth(1)}>
-          <Icon name="right" />
-        </button>
-      </div>
-
       <div className="routine-legend" aria-label="Calendar key">
         <span className="routine-legend-item" data-pattern="weekday"><i aria-hidden="true">W</i> Weekday</span>
         <span className="routine-legend-item" data-pattern="weekend"><i aria-hidden="true">O</i> Weekend / Off</span>

@@ -7,7 +7,8 @@ import { subscribeAgentPov } from "./agent-pov.ts";
 import { buildRoutineCalendar, parseIsoDate } from "./routine-calendar.ts";
 import { getRoutineSessionSnapshot } from "./routine-session.ts";
 import { RoutineDayView } from "./RoutineDayView.tsx";
-import { RoutineMonthView } from "./RoutineMonthView.tsx";
+import { TabFrame } from "./kit.tsx";
+import { RoutineMonthBar, RoutineMonthView } from "./RoutineMonthView.tsx";
 import type { RoutineWeekday } from "./routine-calendar-types.ts";
 
 type CalendarView = "day" | "month";
@@ -67,8 +68,11 @@ export function Routine({ society, person }: { society: Society; person: Person 
     setView("day");
   }
 
+  const addTrip = <Action action="new-trip" label="Add daily trip" icon="plus" className="button outline routine-add-btn" id={person.id} canvas />;
+
   if (model.mode === "goals-only") {
     return (
+      <TabFrame label="Routine" foot={model.editableTrips ? addTrip : undefined}>
       <section className="routine-panel routine-goals-only" aria-label="Agent goals">
         <div className="routine-header">
           <Kicker>{model.personKind === "crowd" ? "Crowd member goals" : "Goals"}</Kicker>
@@ -113,15 +117,13 @@ export function Routine({ society, person }: { society: Society; person: Person 
         ) : (
           <p className="routine-empty-note">No goals recorded.</p>
         )}
-        {model.editableTrips && (
-          <Action action="new-trip" label="Add daily trip" icon="plus" className="button outline routine-add-btn" id={person.id} canvas />
-        )}
       </section>
+      </TabFrame>
     );
   }
 
-  return (
-    <section className="routine-panel" data-view={view} aria-label="Routine calendar">
+  const head = (
+    <div className="routine-head" data-view={view}>
       <div className="routine-top">
         <SegmentedTabs
           value={view}
@@ -132,72 +134,43 @@ export function Routine({ society, person }: { society: Society; person: Person 
         />
         {model.originLabel && <span className="routine-origin-chip">{model.originLabel}</span>}
       </div>
-
-      {view === "day" && (
-        <>
-          <div className="routine-day-nav">
-            <button
-              type="button"
-              className="icon-btn routine-nav-btn"
-              aria-label="Previous day"
-              onClick={() => setDayOffset(activeDayIndex - 1)}
-            >
-              <Icon name="left" />
-            </button>
-            <div className="routine-day-heading">
-              <strong>{formatShortDate(activeDay.dateIso, activeDay.weekday)}</strong>
-              <small>
-                {activeDay.isToday ? "Today" : activeDay.dayIndex >= 0 ? `Day ${activeDay.dayIndex + 1}` : activeDay.dateIso}
-                {" · "}
-                {activeDay.patternLabel}
-              </small>
-            </div>
-            {!activeDay.isToday && (
-              <button
-                type="button"
-                className="button quiet routine-today-btn"
-                onClick={() => setDayOffset(null)}
-              >
-                Today
-              </button>
-            )}
-            <button
-              type="button"
-              className="icon-btn routine-nav-btn"
-              aria-label="Next day"
-              onClick={() => setDayOffset(activeDayIndex + 1)}
-            >
-              <Icon name="right" />
-            </button>
+      {view === "day" ? (
+        <div className="routine-day-nav">
+          <button type="button" className="icon-btn routine-nav-btn" aria-label="Previous day" onClick={() => setDayOffset(activeDayIndex - 1)}>
+            <Icon name="left" />
+          </button>
+          <div className="routine-day-heading">
+            <strong>{formatShortDate(activeDay.dateIso, activeDay.weekday)}</strong>
+            <small>
+              {activeDay.isToday ? "Today" : activeDay.dayIndex >= 0 ? `Day ${activeDay.dayIndex + 1}` : activeDay.dateIso}
+              {" · "}
+              {activeDay.patternLabel}
+            </small>
           </div>
-          <RoutineDayView
-            day={activeDay}
-            comparison={model.comparison}
-            currentMinute={model.currentMinute}
-            editableTrips={model.editableTrips}
-          />
-        </>
-      )}
-
-      {view === "month" && monthData && (
-        <RoutineMonthView
-          month={monthData}
-          selectedDayIndex={activeDayIndex}
-          onSelectDay={handleSelectMonthDay}
-          onOpenDay={handleOpenDay}
-          onShiftMonth={shiftMonth}
-        />
-      )}
-
-      {model.editableTrips && (
-        <div className="routine-footer">
-          <Action action="new-trip" label="Add daily trip" icon="plus" className="button outline routine-add-btn" id={person.id} canvas />
+          {!activeDay.isToday && (
+            <button type="button" className="button quiet routine-today-btn" onClick={() => setDayOffset(null)}>Today</button>
+          )}
+          <button type="button" className="icon-btn routine-nav-btn" aria-label="Next day" onClick={() => setDayOffset(activeDayIndex + 1)}>
+            <Icon name="right" />
+          </button>
         </div>
-      )}
-    </section>
+      ) : monthData && <RoutineMonthBar label={monthData.label} onShiftMonth={shiftMonth} />}
+    </div>
+  );
+
+  return (
+    <TabFrame label="Routine" head={head} foot={model.editableTrips ? addTrip : undefined}>
+      <section className="routine-panel" data-view={view} aria-label="Routine calendar">
+        {view === "day" && (
+          <RoutineDayView day={activeDay} comparison={model.comparison} currentMinute={model.currentMinute} editableTrips={model.editableTrips} />
+        )}
+        {view === "month" && monthData && (
+          <RoutineMonthView month={monthData} selectedDayIndex={activeDayIndex} onSelectDay={handleSelectMonthDay} onOpenDay={handleOpenDay} />
+        )}
+      </section>
+    </TabFrame>
   );
 }
-
 export function tripForm(p: Person, trip: Trip | null | undefined, persist: () => void): void {
   const modes = [...new Set([...TRAVEL_MODES, trip?.mode].filter((m): m is string => !!m))];
   const plain = { maxLength: null };
