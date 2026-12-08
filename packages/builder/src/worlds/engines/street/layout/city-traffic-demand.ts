@@ -140,15 +140,16 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
     }
   };
   // A random choice of starting lot can overfill it before a single trip has run.
-  // Reserve the curbside cohorts' shared parking supply when their starts are assigned.
+  // Reserve the curbside cohorts' shared parking supply when their starts are assigned. `share` caps how much of
+  // each lot's capacity this cohort's kind may fill in all.
   const occupied = new Map<string, number>();
-  const placeDrivers = (id: string, cohort: SimCohort, origins: readonly string[]): number => {
+  const placeDrivers = (id: string, cohort: SimCohort, origins: readonly string[], share = 1): number => {
     const start = cohort.start;
     const count = cohort.count ?? 0;
     if (!start || !origins.length || count <= 0) return 0;
     const slots = origins.map(place => {
       const capacity = world.places?.[place]?.rest_capacity?.["car"] ?? Infinity;
-      return { place, free: Math.max(0, capacity - (occupied.get(place) ?? 0)), assigned: 0 };
+      return { place, free: Math.max(0, Math.floor(capacity * share) - (occupied.get(place) ?? 0)), assigned: 0 };
     });
     if (slots.every(slot => slot.free === Infinity)) {
       world.cohorts![id] = { ...cohort, anchors: { ...cohort.anchors, [start]: [...origins] } };
@@ -217,7 +218,9 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
         delete driverCohort.params.walk_speed;
         delete (driverCohort.params as Record<string, unknown>).speed;
       }
-      const placed = placeDrivers(`${cohortId}-drivers`, driverCohort, driverStarts);
+      // Commuters with no kerb at home start parked in the city's lots; at a city's real size they would fill
+      // every space and leave the cross-town traffic below nowhere to start or park, so they take half of each lot.
+      const placed = placeDrivers(`${cohortId}-drivers`, driverCohort, driverStarts, curbHomes.length ? 1 : 0.5);
       cohort.count = count - placed;
       if (placed > 0) splitDrivers++;
     }
