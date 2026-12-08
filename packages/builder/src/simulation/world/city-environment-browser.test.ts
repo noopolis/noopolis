@@ -30,9 +30,10 @@ test("the offline city editor saves daylight and weather independently and downl
     await session.waitFor({ state: "hidden" });
   }
   await button("Edit live session").click();
-  assert.equal(await field("Weather").inputValue(), "scripted");
+  // A generated city draws its weather from the temperate climate.
+  assert.equal(await field("Weather").inputValue(), "climate");
   assert.equal(await field("Day and night").inputValue(), "on");
-  assert.equal(await page.getByLabel("Session ticks").inputValue(), "288");
+  assert.equal(await page.getByLabel("Session ticks").inputValue(), "17280"); // one day of 5 s ticks
   await field("Weather").selectOption("off");
   await save();
   await page.reload();
@@ -54,7 +55,7 @@ test("the offline city editor saves daylight and weather independently and downl
   const files = unzipSync(await readFile(await (await incoming).path()));
   const text = (name: string) => new TextDecoder().decode(files[name]);
   const settings = JSON.parse(text("live-session.json")), world = parse(text(settings.world));
-  assert.equal(settings.ticks, 288);
+  assert.equal(settings.ticks, 17280);
   assert.equal(settings.environment.daylight, false);
   assert.equal(settings.environment.weather.chance, 88);
   assert.equal(world.variables.daylight_light, undefined);
