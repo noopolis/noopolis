@@ -1,4 +1,5 @@
 // Flow, per-link load, temporal fidelity, and coarse-jump progress normalization for live frames.
+import { CYCLE_ROW_STRIDE } from "../engines/street/layout/street-cycle-riders.ts";
 
 export type LiveFidelity = "full" | "coarse" | "summary";
 
@@ -127,6 +128,12 @@ export function normalizeSeekState(raw: unknown): LiveSeekState | undefined {
 }
 
 /** Walk link rows (from x, from z, to x, to z, walkers) when the array is whole and finite; otherwise none. */
+/** Riders per cycle link (`CYCLE_ROW_STRIDE` numbers a link), when the frame carries them. */
+export function normalizeCycleLinks(raw: unknown): number[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length % CYCLE_ROW_STRIDE !== 0) return undefined;
+  return raw.every(num) ? raw : undefined;
+}
+
 export function normalizeWalkLinks(raw: unknown): number[] | undefined {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length % 5 !== 0) return undefined;
   return raw.every(num) ? raw : undefined;

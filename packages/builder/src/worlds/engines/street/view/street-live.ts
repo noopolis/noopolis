@@ -362,7 +362,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         walkers: platformFlows(visibleWalkers, frameVehicles, renderTick),
         vehicles: terraceTables.length ? [...frameVehicles, ...terraceTables] : frameVehicles,
         crowd: layer.frame?.crowd,
-        walkLinks: layer.frame?.walkLinks,
+        walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,
         recordedCohortMoving,
         renderTick: crowdClock(renderTick, layer.frame?.tickSeconds),
         overlay,

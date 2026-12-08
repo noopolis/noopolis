@@ -1,8 +1,7 @@
 // View-only walker LOD and on-demand crowd assembly for the street engine:
 // combines outdoor named walkers, recorded cohort walkers and unrecorded/park crowd into a
 // single zero-allocation instanced DotDraw when far and culled 3D robot poses when close.
-import { projectPopulation, resolvePopulationGroups, type Society } from "@noopolis/model";
-import { populations } from "../../../contract/populations.ts";
+import type { Society } from "@noopolis/model";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import {
   DOT_INSTANCE_FLOATS, projectWalkerGroups, visibleGroundBounds,
@@ -18,7 +17,10 @@ import { applyGroupFormations } from "../layout/street-group-formation.ts";
 import { carriagewayBlock, squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 import type { StreetPose } from "../three/street-movement.ts";
+import { placeRiders } from "../layout/street-cycle-riders.ts";
+import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
+import { populationVisuals } from "./street-walker-visuals.ts";
 
 export interface PreparedWalkers {
   readonly dots: DotDraw | null;
@@ -36,6 +38,8 @@ export interface WalkerFrameInput {
   readonly crowd: CrowdSnapshot | undefined;
   /** Walkers per walk link from the live frame, so the crowd follows its real routes. */
   readonly walkLinks?: ArrayLike<number> | undefined;
+  /** Riders per cycle link from the live frame (`LiveFrame.cycleLinks`). */
+  readonly cycleLinks?: ArrayLike<number> | undefined;
   readonly recordedCohortMoving: number;
   readonly renderTick: number;
   readonly overlay: StreetCut | undefined;
@@ -48,41 +52,6 @@ export interface StreetWalkers {
 
 const MAX_CROWD_DRAW = 20_000;
 const INITIAL_DOT_CAPACITY = 128;
-
-function populationVisuals(project: Society): { seed: string; groupCycle: GroupColorKey[]; groupBands?: CrowdGroupBand[] } {
-  const seed = project.population ? `${project.id}:${project.population}` : project.id;
-  const groupCycle: GroupColorKey[] = ["coral", "coral", "gold", "green", "blue"];
-  try {
-    const settings = projectPopulation(project, populations.preset);
-    if (!settings) return { seed, groupCycle };
-    const leaves = resolvePopulationGroups(settings);
-    const total = leaves.reduce((sum, leaf) => sum + leaf.count, 0);
-    if (total <= 0) return { seed, groupCycle };
-    const byKind = new Map<CrowdGroupBand["kind"], { weight: number; minSize: number; maxSize: number; guide: boolean }>();
-    for (const leaf of leaves) {
-      for (const spec of leaf.travelGroups ?? []) {
-        const w = (leaf.count / total) * spec.share;
-        const minSize = typeof spec.size === "number" ? spec.size : spec.size.from;
-        const maxSize = typeof spec.size === "number" ? spec.size : spec.size.to;
-        const prev = byKind.get(spec.kind);
-        if (prev) {
-          prev.weight += w;
-          prev.minSize = Math.min(prev.minSize, minSize);
-          prev.maxSize = Math.max(prev.maxSize, maxSize);
-          prev.guide ||= Boolean(spec.guide || spec.kind === "tour");
-        } else {
-          byKind.set(spec.kind, { weight: w, minSize, maxSize, guide: Boolean(spec.guide || spec.kind === "tour") });
-        }
-      }
-    }
-    const groupBands: CrowdGroupBand[] = [...byKind.entries()].map(([kind, entry]) => ({
-      kind, weight: entry.weight, minSize: entry.minSize, maxSize: entry.maxSize, ...(entry.guide ? { guide: true } : {}),
-    }));
-    return { seed, groupCycle, ...(groupBands.length ? { groupBands } : {}) };
-  } catch {
-    return { seed, groupCycle };
-  }
-}
 
 function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
   const areas: CrowdPlaceArea[] = [];
@@ -198,7 +167,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const squareMemories = new Map<string, SquareMemory>();
 
   return {
-    prepare({ camera, walkers, vehicles, crowd, walkLinks, recordedCohortMoving, renderTick, overlay, selectedId }) {
+    prepare({ camera, walkers, vehicles, crowd, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId }) {
       const robotPx = 1.2 * scale * camera.scale;
       const namedLod = walkerLod(robotPx);
       const crowdLod = walkerLod(robotPx, true);
@@ -362,7 +331,11 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
 
       const openArea = cutawayArea(city, overlay);
       const byProfile = crowd && "byProfile" in crowd ? (crowd as { byProfile?: Readonly<Record<string, number>> }).byProfile : undefined;
-      const drivingCrowd = (byProfile?.["car"] ?? 0) + (byProfile?.["van"] ?? 0) + (byProfile?.["taxi"] ?? 0);
+      // Riders draw along their cycle links as people on bikes, and leave the walking crowd.
+      const riders = cycleLinks ? placeRiders({ rows: cycleLinks, bounds: visibleGroundBounds(camera, ROAD_Y, 12), clock: renderTick, residentScale: scale,
+        y: ROAD_Y, maxTotal: MAX_CROWD_DRAW - drawnWalkers }, (x, y, z, heading, moving, id) => pushWalker(x, y, z, heading, 0, "green", id, false, moving,
+        { id, mode: "cycle", at: [x, y, z], heading, scale, moving, driver: id })) : 0;
+      const drivingCrowd = (byProfile?.["car"] ?? 0) + (byProfile?.["van"] ?? 0) + (byProfile?.["taxi"] ?? 0) + riders;
       const walkCrowd = crowd ? { ...crowd, travelling: Math.max(0, crowd.travelling - drivingCrowd) } : undefined;
       const needStreets = Boolean(walkCrowd && walkCrowd.travelling > recordedCohortMoving);
       if (walkCrowd && (needStreets || (openArea && !outdoorIds.has(openArea.id) && (walkCrowd.at[openArea.id] ?? 0) > 0))) {

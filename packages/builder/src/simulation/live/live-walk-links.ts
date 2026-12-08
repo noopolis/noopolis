@@ -1,6 +1,7 @@
 // Turns the simulation's per-link walking load into positioned rows the street view can draw along.
 // The session input keeps each navigation node's ground position; the page adds the loaded links to each frame.
-import type { FlowSample, LiveFrame } from "./live-types.ts";
+import { cycleLinkRows } from "./live-cycle-links.ts";
+import type { FlowSample, LiveFrame, SessionSettings } from "./live-types.ts";
 
 /** Ground positions of the navigation nodes, two numbers (x, z) a node, from the world's `navigation.nodes`. */
 export function walkNodePositions(nodes: unknown): number[] | undefined {
@@ -25,8 +26,11 @@ export function walkLinkRows(flows: FlowSample | undefined, nodes: readonly numb
   return rows.length ? rows : undefined;
 }
 
-/** The frame with its walk links placed, when the simulation reported loads per link. */
-export function withWalkLinks<T extends LiveFrame>(frame: T, nodes: readonly number[] | undefined): T {
+/** The frame with its walk and cycle links placed, when the simulation reported loads per link. */
+export function withWalkLinks<T extends LiveFrame>(
+  frame: T, nodes: readonly number[] | undefined, settings?: Pick<SessionSettings, "trafficCycle" | "trafficSignals">,
+): T {
   const walkLinks = walkLinkRows(frame.flows, nodes);
-  return walkLinks ? { ...frame, walkLinks } : frame;
+  const cycleLinks = cycleLinkRows(frame.flows, nodes, frame.tick, settings?.trafficCycle, settings?.trafficSignals);
+  return walkLinks || cycleLinks ? { ...frame, ...(walkLinks && { walkLinks }), ...(cycleLinks && { cycleLinks }) } : frame;
 }

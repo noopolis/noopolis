@@ -244,7 +244,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
           if (data.frame) {
             const coarseFrame = withWalkLinks(!data.frame.daylight && Number.isFinite(data.localMinute)
               ? { ...data.frame, localMinute: data.localMinute ?? 0 }
-              : data.frame, input.walkNodes);
+              : data.frame, input.walkNodes, input.settings);
             setTimelineSnap(timelineHistory.current.record(coarseFrame, data.localMinute, data.events ?? [], input, "coarse"));
             show(coarseFrame);
           }
@@ -260,7 +260,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         roads.current.preview = null;
         if (!data.frame.daylight && Number.isFinite(data.localMinute)) data.frame = { ...data.frame, localMinute: data.localMinute ?? 0 };
         const design = projectRef.current, tick = data.frame.tick;
-        data.frame = withWalkLinks(enrichLiveFrame(design, data.frame, input.settings.anchors), input.walkNodes);
+        data.frame = withWalkLinks(enrichLiveFrame(design, data.frame, input.settings.anchors), input.walkNodes, input.settings);
         const prevTick = frameRef.current?.tick ?? -1, resetLog = tick === 0 || (!!data.sought && tick < prevTick);
         previousFrame.current = data.sought ? null : frameRef.current; frameRef.current = data.frame;
         if (data.sought || tick === 0 || tick < prevTick) skyEpoch.current++;
