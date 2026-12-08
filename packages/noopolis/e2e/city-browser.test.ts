@@ -185,9 +185,7 @@ test(
     assert.equal(await page.locator(".canvas-heading").innerText(), "Lumen household");
     assert.equal(await text(), "4 residents · 3 bedrooms · 1 floor");
     await page.locator(".city-resident").first().click();
-    await page.getByRole("button", { name: "Edit profile", exact: true }).click();
     await page.getByLabel("Household role").selectOption("child");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
     assert.equal(await text(), "4 residents · 4 bedrooms · 2 floors");
     await page.reload();
     await page.locator(".city-pane").waitFor();

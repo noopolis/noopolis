@@ -1,0 +1,159 @@
+// An agent's Profile tab: who the agent is, edited in place. Identity, portrait, personality, goal and story, and the
+// places and groups it belongs to. Long text opens the focused editor. Runtime settings live in the Mind tab.
+import * as React from "react";
+import { dropNode, entity, isHousehold, portraitOf, tone, traitsOf, type Person, type Society, type Team } from "@noopolis/model";
+import { robotFaces } from "../../ui/index.ts";
+import { CanvasIcon, Icon } from "../../ui/components.ts";
+import { householdRole } from "../../worlds/contract/index.ts";
+import { Portrait, confirmChange, editProject, groupIcon, openTextEditor } from "../shared/index.ts";
+import { Card, DocRow, Empty, InlineText, Row, Section, TabFrame } from "./kit.tsx";
+
+// Applies a change to this agent in the open project.
+const editAgent = (id: string, change: (person: Person, society: Society) => string | void): void =>
+  editProject((society) => {
+    const person = society.people.find((p) => p.id === id);
+    if (!person) throw Error("This agent is no longer in the project.");
+    return change(person, society);
+  });
+
+function PortraitPicker({ person }: { person: Person }): React.JSX.Element | null {
+  if (robotFaces) return null;
+  const current = portraitOf(person);
+  return (
+    <div className="insp-portraits" role="radiogroup" aria-label="Portrait">
+      {Array.from({ length: 10 }, (_, i) => {
+        const index = i - 1, title = i ? "Portrait " + i : "Initials";
+        return (
+          <button key={index} type="button" role="radio" aria-checked={index === current} aria-label={title} title={title}
+            onClick={() => editAgent(person.id, (p) => { p.portrait = index; })}>
+            <Portrait agent={{ id: "portrait-" + index, name: person.name || "Aa", portrait: index }} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Traits({ person }: { person: Person }): React.JSX.Element {
+  const traits = traitsOf(person);
+  const [draft, setDraft] = React.useState("");
+  const save = (next: string[]): void => editAgent(person.id, (p) => { p.traits = [...new Set(next)]; });
+  const add = (): void => {
+    const words = draft.split(",").map((t) => t.trim()).filter(Boolean);
+    if (words.length) save([...traits, ...words]);
+    setDraft("");
+  };
+  return (
+    <div className="insp-chips" role="list" aria-label="Personality traits">
+      {traits.map((trait) => (
+        <span key={trait} role="listitem" className="insp-chip">
+          {trait}
+          <button type="button" aria-label={"Remove trait " + trait} onClick={() => save(traits.filter((t) => t !== trait))}><Icon name="x" /></button>
+        </span>
+      ))}
+      <input className="insp-chip-input" aria-label="Add a trait" placeholder={traits.length ? "Add" : "Add a trait"} value={draft}
+        onChange={(event) => setDraft(event.target.value)} onBlur={add}
+        onKeyDown={(event) => { if (event.key === "Enter" || event.key === ",") { event.preventDefault(); add(); } }} />
+    </div>
+  );
+}
+
+const placeLabel = (team: Team): string => (isHousehold(team) ? "Home" : team.groupType || "Team");
+
+function Memberships({ society, person }: { society: Society; person: Person }): React.JSX.Element {
+  const joined = person.teamIds.map((id) => entity(society, id)).filter((team): team is Team => !!team && "parentId" in team);
+  const open = society.teams.filter((team) => !person.teamIds.includes(team.id));
+  function change(next: string[]): void {
+    editAgent(person.id, (p, s) => {
+      const first = p.teamIds[0];
+      p.teamIds = next.length ? next : s.rootGroupId ? [s.rootGroupId] : [];
+      // A new first group moves the agent there on the canvas, as the edit form did.
+      if (p.teamIds[0] !== first) delete p.position;
+      if (p.toolContext && p.toolContext !== "@none" && !p.teamIds.includes(p.toolContext)) p.toolContext = "@none";
+    });
+  }
+  return (
+    <>
+      {joined.length ? (
+        <ul className="insp-list" aria-label="Groups">
+          {joined.map((team) => (
+            <li key={team.id} className="insp-item">
+              <i className={"insp-glyph " + tone(society, team)}><CanvasIcon name={groupIcon(team)} /></i>
+              <button type="button" className="insp-item-main" data-action="select" data-id={team.id}>
+                <b className="t-clip">{team.name}</b><small>{placeLabel(team)}</small>
+              </button>
+              <button type="button" className="icon-btn insp-item-x" aria-label={"Leave " + team.name}
+                onClick={() => change(person.teamIds.filter((id) => id !== team.id))}><Icon name="x" /></button>
+            </li>
+          ))}
+        </ul>
+      ) : <Empty icon="people">Independent: not in any group.</Empty>}
+      {open.length > 0 && (
+        <select className="insp-add-select" aria-label="Join a group" value=""
+          onChange={(event) => { if (event.target.value) change([...person.teamIds, event.target.value]); }}>
+          <option value="">Join a place or group…</option>
+          {open.map((team) => <option key={team.id} value={team.id}>{team.name} · {placeLabel(team)}</option>)}
+        </select>
+      )}
+    </>
+  );
+}
+
+const prose = (person: Person, field: "goal" | "story" | "instructions", title: string, hint: string): void => {
+  openTextEditor({
+    title, subtitle: person.name, value: person[field], hint,
+    onSave: (text) => editAgent(person.id, (p) => { p[field] = text.trim(); }),
+  });
+};
+
+export function ProfileTab({ society, person }: { society: Society; person: Person }): React.JSX.Element {
+  const households = society.teams.some(isHousehold);
+  const remove = (): void => {
+    confirmChange("Remove " + person.name + "?", "This removes the agent from every team in this society and removes their relationships.", "Remove",
+      () => editProject((s) => {
+        const node = s.people.find((p) => p.id === person.id);
+        if (node) dropNode(s, node);
+        return person.name + " removed.";
+      }));
+  };
+  return (
+    <TabFrame label="Profile" foot={
+      <button type="button" className="button quiet insp-remove" onClick={remove}><Icon name="trash" />Remove agent</button>
+    }>
+      <Section title="Identity">
+        <Card>
+          <Row label={robotFaces ? "Call sign" : "Name"} htmlFor="agent-name">
+            <InlineText id="agent-name" label={robotFaces ? "Call sign or name" : "Full name"} value={person.name} required
+              onCommit={(name) => editAgent(person.id, (p) => { p.name = name; })} />
+          </Row>
+          <Row label="Role" htmlFor="agent-role">
+            <InlineText id="agent-role" label="Role" value={person.role} placeholder="Lead editor, researcher…"
+              onCommit={(role) => editAgent(person.id, (p) => { p.role = role; })} />
+          </Row>
+          {households && (
+            <Row label="Household" htmlFor="agent-household">
+              <select id="agent-household" className="insp-inline" aria-label="Household role" value={householdRole(person, society.relations)}
+                onChange={(event) => editAgent(person.id, (p) => { p.householdRole = event.target.value; })}>
+                <option value="adult">Adult</option>
+                <option value="child">Child</option>
+              </select>
+            </Row>
+          )}
+        </Card>
+        <PortraitPicker person={person} />
+      </Section>
+      <Section title="Personality"><Traits person={person} /></Section>
+      <Section title="Purpose">
+        <Card className="insp-docs">
+          <DocRow title="Current goal" preview={person.goal} empty="No goal yet. What is this agent working toward now?"
+            onEdit={() => prose(person, "goal", "Current goal", "Written into the agent's AGENTS.md under Goal.")} />
+          <DocRow title="Storyline" preview={person.story} empty="No storyline yet. Background and perspective."
+            onEdit={() => prose(person, "story", "Storyline", "Written into the agent's AGENTS.md under Story.")} />
+          <DocRow title="Operating instructions" preview={person.instructions} empty="No standing instructions."
+            onEdit={() => prose(person, "instructions", "Operating instructions", "Written into the agent's AGENTS.md under Instructions.")} />
+        </Card>
+      </Section>
+      <Section title="Places and groups"><Memberships society={society} person={person} /></Section>
+    </TabFrame>
+  );
+}
