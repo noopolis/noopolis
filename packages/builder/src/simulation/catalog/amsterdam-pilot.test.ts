@@ -50,8 +50,8 @@ test("the exported Dam pilot compiles with Spawnfile", async () => {
   execFileSync("spawnfile", ["compile", "./Spawnfile", "--out", "./.compiled"], { cwd: dir, stdio: "pipe" });
 });
 
-test("the exported Dam pilot runs one local Simfile tick", { skip: !process.env.SIMFILE_BIN }, async () => {
+test("the exported Dam pilot runs one local Simfile tick", { skip: !process.env.SIMFILE_BIN, timeout: 120_000 }, async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "amsterdam-pilot-"));
   await writePilotExport(dir);
   execFileSync(process.env.SIMFILE_BIN!, ["run", "./Simfile", "--local", "--ticks", "1", "--run-id", "pilot", "--out", "pilot-run"], { cwd: dir, stdio: "pipe" });
-}, 120_000);
+});
