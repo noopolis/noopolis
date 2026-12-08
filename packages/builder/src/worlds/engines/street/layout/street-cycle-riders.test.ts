@@ -5,7 +5,7 @@ import { CYCLE_ROW_STRIDE, placeRiders } from "./street-cycle-riders.ts";
 const bounds = [-100, 100, -100, 100] as const;
 const run = (rows: number[], maxTotal = 1000, clock = 0) => {
   const out: { x: number; z: number; moving: boolean }[] = [];
-  const total = placeRiders({ rows, bounds, clock, residentScale: 0.7, y: 0, maxTotal }, (x, _y, z, _h, moving) => out.push({ x, z, moving }));
+  const total = placeRiders({ rows, bounds, clock, residentScale: 0.7, y: 0, maxTotal }, (at, moving) => out.push({ x: at[0]!, z: at[2]!, moving }));
   return { total, out };
 };
 

@@ -22,7 +22,13 @@ export interface RiderPlacementInput {
   readonly maxTotal: number;
 }
 
-export type RiderEmit = (x: number, y: number, z: number, heading: number, moving: boolean, id: string) => void;
+/**
+ * One placed rider. `pose` holds x, y, z, heading and a stride of 0 and is the same array every call, so read it
+ * before returning: numbers handed over one by one would each be a heap number.
+ */
+export type RiderEmit = (pose: Float64Array, moving: boolean, id: string) => void;
+
+const placed = new Float64Array(5);
 
 const fraction = (n: number): number => n - Math.floor(n);
 const hash = (a: number, b: number): number => fraction(Math.sin(a * 127.1 + b * 311.7) * 43758.5453);
@@ -59,7 +65,8 @@ export function placeRiders(input: RiderPlacementInput, emit: RiderEmit): number
         side = ((k % 3) - 1) * across * 0.7 + (hash(k, linkSeed) - 0.5) * across * 0.3;
       }
       const x = ax + ux * along + nx * (offset + side), z = az + uz * along + nz * (offset + side);
-      emit(x, y, z, heading, !held, `cycle.${linkSeed}.${k}`);
+      placed[0] = x; placed[1] = y; placed[2] = z; placed[3] = heading; placed[4] = 0;
+      emit(placed, !held, `cycle.${linkSeed}.${k}`);
       drawn++;
     }
   }
