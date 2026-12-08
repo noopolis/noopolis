@@ -317,24 +317,41 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
     if (cosH > -0.7) return dx * dx + dz * dz < (maxLen * 0.98) ** 2;
     return false;
   };
-  const placedFlows: { x: number; z: number; heading: number; len: number }[] = [];
+  // Every vehicle a flow vehicle could touch sits in a grid of cells as wide as the farthest reach, so a candidate
+  // tests only the 3 by 3 cells around it. Which vehicles conflict is unchanged.
+  interface Held { x: number; z: number; heading: number; len: number; parked: boolean }
+  const held: Held[] = [];
+  for (const pk of parked) if (pk.at) held.push({ x: pk.at[0]!, z: pk.at[2]!, heading: 0, len: roadVehicleLength(pk.mode, scale), parked: true });
+  for (const rec of recordedMoving) {
+    held.push({ x: rec.at![0]!, z: rec.at![2]!, heading: rec.heading ?? 0, len: roadVehicleLength(rec.mode, rec.scale ?? scale), parked: false });
+  }
+  let longest = roadVehicleLength("van", scale);
+  for (const h of held) longest = Math.max(longest, h.len);
+  const cell = Math.max(1e-3, Math.hypot(longest * 1.15, 0.9 * scale));
+  const grid = new Map<number, Held[]>();
+  const cellKey = (ix: number, iz: number): number => ix * 0x100000 + iz;
+  const hold = (h: Held): void => {
+    const key = cellKey(Math.floor(h.x / cell), Math.floor(h.z / cell));
+    const list = grid.get(key);
+    if (list) list.push(h);
+    else grid.set(key, [h]);
+  };
+  for (const h of held) hold(h);
   const acceptFlow = (x: number, z: number, heading: number, mode: "car" | "van" | "taxi"): boolean => {
     const lenF = roadVehicleLength(mode, scale);
-    for (const pk of parked) {
-      if (!pk.at) continue;
-      const minGap = Math.max(lenF, roadVehicleLength(pk.mode, scale)) * 0.95;
-      const dx = x - pk.at[0]!, dz = z - pk.at[2]!;
-      if (dx * dx + dz * dz < minGap * minGap) return false;
-    }
-    for (const rec of recordedMoving) {
-      if (conflictsWith(x, z, heading, lenF, rec.at![0]!, rec.at![2]!, rec.heading ?? 0, roadVehicleLength(rec.mode, rec.scale ?? scale))) {
-        return false;
+    const ix = Math.floor(x / cell), iz = Math.floor(z / cell);
+    for (let gx = ix - 1; gx <= ix + 1; gx++) for (let gz = iz - 1; gz <= iz + 1; gz++) {
+      const list = grid.get(cellKey(gx, gz));
+      if (!list) continue;
+      for (const h of list) {
+        if (h.parked) {
+          const minGap = Math.max(lenF, h.len) * 0.95;
+          const dx = x - h.x, dz = z - h.z;
+          if (dx * dx + dz * dz < minGap * minGap) return false;
+        } else if (conflictsWith(x, z, heading, lenF, h.x, h.z, h.heading, h.len)) return false;
       }
     }
-    for (const prev of placedFlows) {
-      if (conflictsWith(x, z, heading, lenF, prev.x, prev.z, prev.heading, prev.len)) return false;
-    }
-    placedFlows.push({ x, z, heading, len: lenF });
+    hold({ x, z, heading, len: lenF, parked: false });
     return true;
   };
   const flows = visibleFlowVehicles(
