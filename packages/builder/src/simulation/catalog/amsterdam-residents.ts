@@ -12,7 +12,7 @@ const pupil = (given: string, school: string, mode: string, trait: string): Resi
 export const amsterdamHouseholds: readonly Household[] = [
   // De Wallen: Oudezijds Voorburgwal and the Zeedijk
   { id: "home-de-vries", surname: "de Vries", district: "de-wallen", address: "Oudezijds Voorburgwal 14", members: [
-    ["Pieter", "A", "Printer", "zeedijk-press", "Walk", "Methodical"],
+    ["Pieter", "A", "Window host", "raam-achterburgwal", "Walk", "Methodical", ["11:00", "02:30"]],
     ["Anneke", "A", "Nurse", "warmoesstraat-care", "Walk", "Patient", ["07:30", "16:30"]],
     pupil("Sem", "prinsengracht-school", "Bicycle", "Curious"),
   ] },
@@ -27,7 +27,7 @@ export const amsterdamHouseholds: readonly Household[] = [
     ["Greet", "E", "Verger", "oude-kerk", "Walk", "Observant"],
   ] },
   { id: "home-chen", surname: "Chen", district: "de-wallen", address: "Zeedijk 81", members: [
-    ["Li Wei", "A", "Bookseller", "zeedijk-press", "Walk", "Curious"],
+    ["Li Wei", "A", "Window host", "raam-molensteeg", "Walk", "Curious", ["12:00", "02:30"]],
     ["Mei", "A", "Pharmacist", "plantage-clinic", "Tram", "Practical"],
     pupil("Daniel", "jordaan-school", "Bicycle", "Playful"),
   ] },

@@ -121,6 +121,14 @@
       "street": "Zeedijk",
       "number": 63
     },
+    "raam-achterburgwal": {
+      "street": "Oudezijds Achterburgwal",
+      "number": 22
+    },
+    "raam-molensteeg": {
+      "street": "Molensteeg",
+      "number": 8
+    },
     "zeedijk-press": {
       "street": "Zeedijk",
       "number": 40

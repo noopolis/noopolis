@@ -37,7 +37,7 @@ function placeGroup(place: AmsterdamPlace): Team {
     place.school ? "Pupils and teachers share questions and plan the school day." : "Colleagues share what they saw and coordinate the day's work."),
   // A school is drawn by its map symbol; every other place by its building use.
   mapSymbol: place.school ? "school" : "office", ...(!place.school && { buildingUse: place.use }), cityDistrict: place.district,
-  affordances: structuredClone(place.affordances) };
+  affordances: structuredClone(place.affordances), ...(place.frontage && { frontage: structuredClone(place.frontage) }) };
 }
 
 function outdoorPlace(place: AmsterdamPlace): OutdoorPlace {

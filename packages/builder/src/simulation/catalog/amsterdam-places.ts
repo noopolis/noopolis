@@ -14,6 +14,10 @@ export interface AmsterdamPlace {
   school?: true;
   description: string;
   affordances: PlaceAffordance[];
+  frontage?: {
+    window?: { color: string; from: string; to: string; slots?: number };
+    terrace?: { seats: number; from: string; to: string };
+  };
 }
 
 export const amsterdamDistricts: readonly AmsterdamDistrict[] = [
@@ -45,9 +49,18 @@ export const amsterdamPlaces: readonly AmsterdamPlace[] = [
     affordances: [offer("worship", ["worship"], ["09:00", "21:00"], "ideological"),
       offer("social", ["social", "leisure"], ["10:00", "22:00"], "ideological"), work(["08:00", "21:00"], "ideological")] },
   { id: "cafe-t-mandje", name: "Café 't Mandje", district: "de-wallen", use: "cafe",
-    description: "A tiny brown café on the Zeedijk where the neighborhood gathers in the evening.",
+    description: "A tiny brown café on the Zeedijk where the neighborhood gathers in the evening. Terrace: Zeedijk 63, amenity=cafe with outdoor seating (OpenStreetMap key outdoor_seating, https://wiki.openstreetmap.org/wiki/Key:outdoor_seating).",
+    frontage: { terrace: { seats: 6, from: "16:00", to: "01:00" } },
     affordances: [offer("eating", ["eating", "hunger", "social"], ["16:00", "24:00"], "economic"),
       offer("social", ["social", "leisure"], ["16:00", "24:00"], "economic"), work(["15:00", "24:00"], "economic")] },
+  { id: "raam-achterburgwal", name: "Achterburgwal windows", district: "de-wallen", use: "window",
+    description: "Street-facing windows on Oudezijds Achterburgwal, one of De Wallen's window streets. People stand in the lit glass as a passer-by sees them. Streets listed on the city's night windows, which follow the published window streets.",
+    frontage: { window: { color: "#9c1c2e", from: "11:00", to: "03:00", slots: 4 } },
+    affordances: [work(["11:00", "03:00"], "economic")] },
+  { id: "raam-molensteeg", name: "Molensteeg windows", district: "de-wallen", use: "window",
+    description: "Street-facing windows on Molensteeg, a short window alley off the Oudezijds Achterburgwal. The same lit-window shift as the canal, late morning until about three.",
+    frontage: { window: { color: "#9c1c2e", from: "11:00", to: "03:00", slots: 3 } },
+    affordances: [work(["11:00", "03:00"], "economic")] },
   { id: "zeedijk-press", name: "Zeedijk Print & Bookshop", district: "de-wallen", use: "press",
     description: "A letterpress workshop behind a bookshop that prints the neighborhood's posters and pamphlets.",
     affordances: [work(["07:00", "19:00"], "ideological"), offer("shopping", ["shopping", "errands"], ["10:00", "18:00"], "economic")] },
