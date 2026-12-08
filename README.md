@@ -233,8 +233,8 @@ In the organization presets, **Clank & Slop** opens a portable editorial newsroo
 
 **Amsterdam Civic Assembly** is an organization preset for rehearsing a public
 hearing on the Magere Brug restoration with 63 scripted Amsterdam residents across
-five district panels. Open a resident's **Edit profile** and change **Speaking lines**
-to write their testimony and proposal. **Export** includes the scripts, nested Spawnfiles
+five district panels. Open a resident's **Mind** tab, show its export settings and edit
+**Speaking lines** to write their testimony and proposal. **Export** includes the scripts, nested Spawnfiles
 and a local Node harness. Open **REHEARSAL.md** in the ZIP to compile the
 district panels and run the roll call. Each transcript entry names the round,
 speaker and line. The rehearsal uses no model or account.
