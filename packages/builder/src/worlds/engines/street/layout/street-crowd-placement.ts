@@ -29,12 +29,12 @@ export interface VisibleCrowdInput {
   readonly openCutaway?: CrowdPlaceArea | undefined;
   readonly maxTotal?: number | undefined;
   readonly maxPerPlace?: number | undefined;
+  /**
+   * Called once per placed walker. `pose` holds its x, y, z, heading and stride and is the same array every call,
+   * so read it before returning: a number handed to a function call each is a heap number, five per walker.
+   */
   readonly emit: (
-    x: number,
-    y: number,
-    z: number,
-    heading: number,
-    stride: number,
+    pose: Float64Array,
     group: GroupColorKey,
     id: string,
     moving: boolean,
@@ -88,6 +88,18 @@ function seededDraws(seed: number, count: number): Float64Array {
     draws[i] = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
   return draws;
+}
+
+// The walker handed to `emit`: x, y, z, heading and stride.
+const placedPose = new Float64Array(5);
+
+function pose(x: number, y: number, z: number, heading: number, stride: number): Float64Array {
+  placedPose[0] = x;
+  placedPose[1] = y;
+  placedPose[2] = z;
+  placedPose[3] = heading;
+  placedPose[4] = stride;
+  return placedPose;
 }
 
 // The sampled point, its heading and the path's left normal, written into one reused array.
@@ -201,7 +213,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
               const at = samplePolyline(poly, segmentFlatLengths(poly), dist, dir, lat);
               const x = at[0]!, y = at[1]!, z = at[2]!, heading = at[3]!;
               if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
-                emit(x, y, z, heading, travel, "blue", id, true, size, m === 0, false);
+                emit(pose(x, y, z, heading, travel), "blue", id, true, size, m === 0, false);
                 placed++;
               }
             }
@@ -287,7 +299,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
           }
           if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
             const isChild = chosen?.kind === "family" && cluster >= 3 && m >= 2;
-            emit(x, y, z, heading, travel, group, `crowd.${poly.index}.${i + m}`, true, cluster, false, isChild);
+            emit(pose(x, y, z, heading, travel), group, `crowd.${poly.index}.${i + m}`, true, cluster, false, isChild);
             placed++;
           }
         }
@@ -309,7 +321,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
       const heading = rand() * Math.PI * 2;
       const group = groups[Math.floor(rand() * groupCount)] ?? "blue";
       if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
-      emit(x, area.y, z, heading, 0, group, `crowd-at.${area.id}.${i}`, false);
+      emit(pose(x, area.y, z, heading, 0), group, `crowd-at.${area.id}.${i}`, false);
       placed++;
     }
   };

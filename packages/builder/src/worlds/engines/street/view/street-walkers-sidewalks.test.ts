@@ -50,7 +50,8 @@ describe("street crowd stays off carriageways", () => {
             renderTick: ((from + minute) * 60) / secondsPerTick,
             residentScale: scene.residentScale ?? 0.7,
             maxTotal: 1500,
-            emit: (x, _y, z) => {
+            emit: (at) => {
+              const x = at[0]!, z = at[2]!;
               total++;
               if (audit.isCarriagewayHit(x, z)) onRoad++;
             },

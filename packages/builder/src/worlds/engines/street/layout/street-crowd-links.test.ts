@@ -19,7 +19,7 @@ function drawnPerStreet(walkLinks: readonly number[] | undefined): { busy: numbe
   placeVisibleCrowd({
     index, bounds: [-10, 90, -10, 110], crowd: { at: {}, travelling: 63 }, recordedMoving: 0,
     seed: "routes", renderTick: 40, residentScale: 0.7, ...(walkLinks && { walkLinks }),
-    emit: (_x, _y, z) => { if (z < 50) out.busy++; else out.quiet++; },
+    emit: (at) => { if (at[2]! < 50) out.busy++; else out.quiet++; },
   });
   return out;
 }

@@ -29,7 +29,7 @@ describe("view-only crowd placement", () => {
         seed,
         renderTick,
         residentScale: 0.7,
-        emit: (x, _y, z, _h, _s, _g, id, moving) => out.push({ id, x, z, moving }),
+        emit: (at, _g, id, moving) => out.push({ id, x: at[0]!, z: at[2]!, moving }),
       });
       return out;
     };
@@ -66,7 +66,7 @@ describe("view-only crowd placement", () => {
         seed: "stable",
         renderTick: 7.5,
         residentScale: 0.7,
-        emit: (x, _y, z, _h, _s, _g, id) => byId.set(id, [x, z]),
+        emit: (at, _g, id) => byId.set(id, [at[0]!, at[2]!]),
       });
       return byId;
     };
@@ -84,7 +84,7 @@ describe("view-only crowd placement", () => {
     const total = placeVisibleCrowd({
       index, bounds: [-10, 340, -10, 10], crowd: { at: {}, travelling: 380 }, recordedMoving: 0,
       seed: "busy-station", renderTick: 10, residentScale: 0.7,
-      emit: x => { if (x < 100) near++; },
+      emit: (at) => { if (at[0]! < 100) near++; },
     });
     assert.equal(total, 380);
     assert.equal(near, 280);
@@ -109,7 +109,7 @@ describe("view-only crowd placement", () => {
       seed: "tour-herd",
       renderTick: 25,
       residentScale: 0.7,
-      emit: (_x, _y, _z, _h, _s, _g, id, _m, groupSize = 1, guide = false, child = false) => {
+      emit: (_at, _g, id, _m, groupSize = 1, guide = false, child = false) => {
         emitted.push({ id, groupSize, guide, child });
       },
     });
@@ -141,7 +141,7 @@ describe("view-only crowd placement", () => {
       placeVisibleCrowd({
         index, bounds, crowd: { at: { plaza: 30 }, travelling }, recordedMoving: 25, seed: "exact", renderTick, residentScale: 0.8,
         walkLinks: [0, 0, 40, 10, 60, 30, -60, 35, 140, 80],
-        emit: (...args) => { count++; for (const value of args) mix(value); },
+        emit: (at, ...rest) => { count++; for (const value of [...at, ...rest]) mix(value); },
       });
     }
     assert.equal(count, 3337);

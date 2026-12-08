@@ -21,7 +21,7 @@ function positions(realSeconds: number, speed: number): Map<string, number> {
   placeVisibleCrowd({
     index, bounds: [-10, 4010, -10, 10], crowd: { at: {}, travelling: 400 }, recordedMoving: 0, seed: "pace",
     renderTick: crowdClock(renderTick, TICK_SECONDS), residentScale: RESIDENT_SCALE, maxTotal: 400,
-    emit: (x, _y, _z, _h, _s, _g, id) => { out.set(id, x); },
+    emit: (at, _g, id) => { out.set(id, at[0]!); },
   });
   return out;
 }
