@@ -94,11 +94,21 @@ function offsetAtUtcMs(timeZone: string, utcMs: number): number {
   return Math.round((localAsUtcMs - utcMs) / 60_000);
 }
 
+// The last offset asked of each zone. The live view asks every frame, and a clock changes only on a whole minute,
+// so one Intl lookup serves every frame within the same local minute.
+const lastOffsets = new Map<string, { year: number; doy: number; minute: number; offset: number }>();
+
 /** Local clock UTC offset in minutes for an IANA time zone on a given date and local minute, handling DST. */
 export function timeZoneUtcOffsetMinutes(timeZone: string, year: number, doy: number, minute: number): number {
-  const nominalUtcMs = Date.UTC(year, 0, 1, 0, 0, 0) + ((doy - 1) * 1440 + minute) * 60_000;
+  const whole = Math.floor(minute);
+  const last = lastOffsets.get(timeZone);
+  if (last && last.year === year && last.doy === doy && last.minute === whole) return last.offset;
+  const nominalUtcMs = Date.UTC(year, 0, 1, 0, 0, 0) + ((doy - 1) * 1440 + whole) * 60_000;
   const guess = offsetAtUtcMs(timeZone, nominalUtcMs);
-  return offsetAtUtcMs(timeZone, nominalUtcMs - guess * 60_000);
+  const offset = offsetAtUtcMs(timeZone, nominalUtcMs - guess * 60_000);
+  if (last) Object.assign(last, { year, doy, minute: whole, offset });
+  else lastOffsets.set(timeZone, { year, doy, minute: whole, offset });
+  return offset;
 }
 
 // NOAA atmospheric refraction correction in degrees for geometric elevation `el` (degrees).

@@ -89,6 +89,24 @@ describe("solarPosition", () => {
     near(zonedSummer.azimuth, utcSummer.azimuth, 1e-4, "DST summer azimuth matches UTC");
   });
 
+  test("looks a zone's offset up once per local minute however often a frame asks", () => {
+    const dstDay = dayOfYear(2026, 3, 29);
+    const formatToParts = Intl.DateTimeFormat.prototype.formatToParts;
+    let lookups = 0;
+    Intl.DateTimeFormat.prototype.formatToParts = function (this: Intl.DateTimeFormat, date) { lookups++; return formatToParts.call(this, date); };
+    try {
+      const frames = Array.from({ length: 60 }, (_, i) => timeZoneUtcOffsetMinutes("Europe/Paris", 2026, dstDay, 600 + i / 60));
+      assert.deepEqual(new Set(frames), new Set([120]));
+      assert.equal(lookups, 2, "one minute of frames costs one two-step lookup");
+    } finally {
+      Intl.DateTimeFormat.prototype.formatToParts = formatToParts;
+    }
+    // Either side of the spring-forward minute still resolves its own offset.
+    assert.equal(timeZoneUtcOffsetMinutes("Europe/Paris", 2026, dstDay, 119.9), 60);
+    assert.equal(timeZoneUtcOffsetMinutes("Europe/Paris", 2026, dstDay, 180.5), 120);
+    assert.equal(timeZoneUtcOffsetMinutes("Europe/Paris", 2026, dstDay, 90.25), 60);
+  });
+
   test("maps azimuth and elevation to Noopolis world axes (+X east, +Y up, +Z south)", () => {
     const doy = dayOfYear(2026, 3, 20);
     const morning = solarPosition({ ...BERLIN, dayOfYear: doy, minute: 420, utcOffsetMinutes: 60 });
