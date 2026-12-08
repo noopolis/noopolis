@@ -20,6 +20,9 @@ uniform vec3 sunColor;
 uniform vec3 sunAmbient;
 uniform vec4 sunGrade;
 uniform vec3 sunSkyTint;
+uniform highp vec3 moonDir;
+uniform vec3 moonColor;
+uniform float moonShadowStrength;
 in highp vec4 sunShadowCoord;
 
 float sunShadowAt(float ndl){
@@ -52,11 +55,18 @@ vec3 sunToneGrade(vec3 c){
   return min(c,vec3(0.92))+over/(vec3(1.0)+over*1.4);
 }
 
-vec3 sunShadeWith(vec3 base,float ndl,float shadowVis){
+vec3 sunShadeWithN(vec3 base,float ndl,float shadowVis,vec3 N){
   if(sunShadowParams.x<-0.5)return base*daylightGain;
   float litMask=mix(1.0,shadowVis,sunGrade.x);
-  vec3 light=sunAmbient+sunColor*(ndl*litMask);
+  float mndl=max(dot(N,moonDir),0.0);
+  float moonLit=moonColor.r+moonColor.g+moonColor.b;
+  float moonMask=moonLit>0.0001?mix(1.0,0.78, moonShadowStrength*(1.0-mndl)):1.0;
+  vec3 light=sunAmbient+sunColor*(ndl*litMask)+moonColor*mndl*moonMask;
   return sunToneGrade(base*light*sunGrade.w);
+}
+
+vec3 sunShadeWith(vec3 base,float ndl,float shadowVis){
+  return sunShadeWithN(base,ndl,shadowVis,vec3(0.,1.,0.));
 }
 
 vec3 sunShade(vec3 base,vec3 normal,bool isGround,out float shadowVis){
@@ -68,7 +78,8 @@ vec3 sunShade(vec3 base,vec3 normal,bool isGround,out float shadowVis){
   }else if(ndl<=0.001){
     shadowVis=0.0;
   }
-  return sunShadeWith(base,ndl,shadowVis);
+  vec3 N=isGround?vec3(0.,1.,0.):normal;
+  return sunShadeWithN(base,ndl,shadowVis,N);
 }
 
 vec3 waterSunReflection(vec3 baseLit,float waveDx,float waveDz,vec2 away,float tilt,float shadowVis){

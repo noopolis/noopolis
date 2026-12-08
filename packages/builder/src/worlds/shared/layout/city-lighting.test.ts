@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { cityLighting } from "./city-lighting.ts";
 import { dayOfYear, type SunContext } from "./sun-position.ts";
+import { lunarPositionAtDate } from "./moon-position.ts";
 
 const APRIL_15 = dayOfYear(2026, 4, 15);
 const TOKYO: SunContext = { lat: 35.68124, lon: 139.76712, dayOfYear: APRIL_15, timeZone: "Asia/Tokyo" };
@@ -50,5 +51,24 @@ describe("cityLighting solar model", () => {
     assert.equal(night.sun.shadowStrength, 0);
     assert.deepEqual(night.sun.color, [0, 0, 0]);
     assert.deepEqual(night.sun.ambient, [0.36, 0.45, 0.66]);
+  });
+
+  test("adds cool moonlight when the moon is up and nearly full after dusk", () => {
+    const doy = dayOfYear(2026, 1, 29);
+    const minute = 22 * 60;
+    const moonUp = lunarPositionAtDate(AMSTERDAM.lat, AMSTERDAM.lon, new Date("2026-01-29T21:00:00Z"));
+    assert.ok(moonUp.elevation > 20 && moonUp.illuminated > 0.8, "fixture moon is high and bright");
+    const lit = cityLighting({ minute, light: 0 }, CLEAR, { ...AMSTERDAM, dayOfYear: doy });
+    assert.ok(lit.moon?.visible, "near-full night carries moon light");
+    const sum = lit.moon!.color[0] + lit.moon!.color[1] + lit.moon!.color[2];
+    assert.ok(sum > 0.05, "moon directional tint is non-zero");
+    assert.ok(lit.moon!.color[2]! > lit.moon!.color[0]!, "moon light is cool blue");
+    assert.ok(lit.gain[2]! > 0.5, "night gain picks up moon fill");
+  });
+
+  test("omits moon light on a new moon night", () => {
+    const doy = dayOfYear(2026, 1, 18);
+    const lit = cityLighting({ minute: 20 * 60, light: 0 }, CLEAR, { ...AMSTERDAM, dayOfYear: doy });
+    assert.equal(lit.moon, undefined);
   });
 });

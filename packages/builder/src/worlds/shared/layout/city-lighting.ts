@@ -1,5 +1,6 @@
 import { lamplight } from "./scene-light.ts";
 import type { Vec3 } from "./scene-camera.ts";
+import { lunarPosition } from "./moon-position.ts";
 import { solarPosition, type SunContext } from "./sun-position.ts";
 
 export type { SunContext };
@@ -30,9 +31,23 @@ export interface SunLight {
   skyTint: Vec3;
 }
 
+/** Moon as a cool directional night source and sky disc; absent when below the horizon or nearly new. */
+export interface MoonLight {
+  direction: Vec3;
+  elevation: number;
+  azimuth: number;
+  /** Cool directional RGB scaled by altitude, phase and weather (zero when invisible). */
+  color: Vec3;
+  /** Soft shadow contrast 0..1 (no shadow map; broad self-shading only). */
+  shadowStrength: number;
+  illuminated: number;
+  brightLimb: number;
+  visible: boolean;
+}
+
 // One lighting palette drives the streets, interiors, shadows and sky in both painters.
 // `center` and `edge` are the sky's CSS colours; the neutral light has none.
-export interface CityLight { gain: Vec3; glow: number; center?: string; edge?: string; sun?: SunLight }
+export interface CityLight { gain: Vec3; glow: number; center?: string; edge?: string; sun?: SunLight; moon?: MoonLight }
 export interface DaylightLevel { light?: number | undefined; minute?: number | undefined }
 export interface CloudCover { cloud: number; sun: number; rain?: number | undefined; fog?: number | undefined }
 
@@ -163,11 +178,6 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
 
   // Effective average gain for the 2D software fallback painter.
   const avgSun = 0.55 * smoothstep(0.0, 35.0, el) + 0.35 * sunAbove;
-  const gain: Vec3 = [
-    clamp((ambient[0] + sunColor[0] * avgSun) * exposure, 0.25, 1.15),
-    clamp((ambient[1] + sunColor[1] * avgSun) * exposure, 0.25, 1.15),
-    clamp((ambient[2] + sunColor[2] * avgSun) * exposure, 0.25, 1.15),
-  ];
 
   const sun: SunLight = {
     direction: pos.direction,
@@ -182,5 +192,55 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
     exposure,
     skyTint,
   };
-  return { gain, glow, center: rgbCss(cCenter), edge: rgbCss(cEdge), sun };
+
+  const moonPos = lunarPosition({
+    lat: sunContext.lat,
+    lon: sunContext.lon,
+    dayOfYear: sunContext.dayOfYear,
+    minute: daylight.minute,
+    ...(sunContext.utcOffsetMinutes !== undefined ? { utcOffsetMinutes: sunContext.utcOffsetMinutes } : {}),
+    ...(sunContext.timeZone ? { timeZone: sunContext.timeZone } : {}),
+  });
+  const moonUp = smoothstep(-1.0, 5.0, moonPos.elevation);
+  const nightSky = smoothstep(2.0, -4.0, el);
+  const moonLit = moonPos.illuminated;
+  const moonVisible = moonUp > 0.04 && moonLit > 0.04;
+  const moonPower = nightSky * moonUp * moonLit * clearness;
+  const moonHue: Vec3 = [0.52, 0.58, 0.78];
+  const moonAltBoost = mix(0.35, 1.0, smoothstep(4.0, 35.0, moonPos.elevation));
+  const moonColor: Vec3 = [
+    moonHue[0] * moonPower * moonAltBoost * 0.42,
+    moonHue[1] * moonPower * moonAltBoost * 0.42,
+    moonHue[2] * moonPower * moonAltBoost * 0.42,
+  ];
+  const moonShadowStrength = moonVisible ? moonPower * 0.22 * smoothstep(6.0, 28.0, moonPos.elevation) : 0;
+  const moonAmbientLift: Vec3 = [
+    moonColor[0] * 0.22,
+    moonColor[1] * 0.22,
+    moonColor[2] * 0.26,
+  ];
+  const ambientWithMoon: Vec3 = [
+    ambient[0] + moonAmbientLift[0],
+    ambient[1] + moonAmbientLift[1],
+    ambient[2] + moonAmbientLift[2],
+  ];
+  sun.ambient = ambientWithMoon;
+  const gainWithMoon: Vec3 = [
+    clamp((ambientWithMoon[0] + sunColor[0] * avgSun + moonColor[0]) * exposure, 0.25, 1.15),
+    clamp((ambientWithMoon[1] + sunColor[1] * avgSun + moonColor[1]) * exposure, 0.25, 1.15),
+    clamp((ambientWithMoon[2] + sunColor[2] * avgSun + moonColor[2]) * exposure, 0.25, 1.15),
+  ];
+
+  const moon: MoonLight | undefined = moonVisible ? {
+    direction: [...moonPos.direction],
+    elevation: moonPos.elevation,
+    azimuth: moonPos.azimuth,
+    color: moonColor,
+    shadowStrength: moonShadowStrength,
+    illuminated: moonLit,
+    brightLimb: moonPos.brightLimb,
+    visible: true,
+  } : undefined;
+
+  return { gain: gainWithMoon, glow, center: rgbCss(cCenter), edge: rgbCss(cEdge), sun, ...(moon ? { moon } : {}) };
 }
