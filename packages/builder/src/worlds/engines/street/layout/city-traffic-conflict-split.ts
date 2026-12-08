@@ -14,7 +14,7 @@ function part(from: number, to: number, section: string | undefined, options: { 
 export function splitConflictApproaches(nav: ConflictNav, linked: Set<string>): unknown[][] {
   const zones = new Map<number, number>();
   for (const zone of nav.conflicts ?? []) zones.set(zone.node, zone.radius);
-  if (!zones.size) return;
+  if (!zones.size) return nav.links;
   const kept: unknown[][] = [];
   for (const link of nav.links) {
     const row = link as unknown[];
