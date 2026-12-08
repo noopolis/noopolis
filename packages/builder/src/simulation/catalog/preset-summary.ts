@@ -45,7 +45,7 @@ export interface PresetStats {
   readonly text: string;
 }
 
-const STANDALONE_SKIN_COVERS = new Set(["hierarchy", "city", "metropolis"]);
+const STANDALONE_SKIN_COVERS = new Set(["hierarchy", "city", "metropolis", "summit"]);
 
 function templateIdForEntry(entry: RegistryEntry): string | undefined {
   if (entry.kind === "society") return "society-" + entry.slug;
