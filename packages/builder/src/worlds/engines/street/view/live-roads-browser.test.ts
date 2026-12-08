@@ -10,7 +10,6 @@ import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
 import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
-import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
 import type { RoadSection } from "../layout/street-path-types.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
@@ -32,21 +31,25 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 60000,
 }, async t => {
   const project = gridSociety(2, { layout: "metropolis" });
-  const walker = must(project.people.find(p => p.id === "pieter-de-vries"));
+  const walker = must(project.people.find(p => p.id === "mina-lin"));
   for (const person of project.people) person.trips = [];
-  walker.trips = [{ id: "walk-work", from: "home-de-vries", to: "zeedijk-press", departure: "08:00", minutes: 10, mode: "Walk", channels: [] }];
+  walker.trips = [{ id: "walk-work", from: "home-1", to: "north-school", departure: "08:00", minutes: 10, mode: "Walk", channels: [] }];
   project.liveSession = { ...project.liveSession, startMinute: 479.75, ticks: 18 };
   const { city } = must(streetContext(project)());
   const compiled = parse(must(liveSessionFiles(project, {})["preview/Simfile"])) as {
     navigation: { links: [number, number, string | undefined][] };
     routes: Record<string, { from: string; to: string; walk?: { via: [number, number][] } }>;
+    services: Record<string, { mode: string; stops: { via?: [number, number][] }[] }>;
   };
-  const walkVia = must(Object.values(compiled.routes).find(r => r.from === "home-de-vries" && r.to === "zeedijk-press")?.walk?.via);
+  const walkVia = must(Object.values(compiled.routes).find(r => r.from === "home-1" && r.to === "north-school")?.walk?.via);
   const edgeMap = new Map(compiled.navigation.links.map(([a, b, s]) => [`${a}/${b}`, s]));
-  const walkSidewalkId = must(walkVia.slice(1).map(([, b], i) => edgeMap.get(`${must(walkVia[i])[1]}/${b}`)).find(s => s?.startsWith("walk/sidewalk/")));
-  const road = city.streetPaths.roads.find(section => section.id === "avenue/2/1") ?? city.streetPaths.roads.find(s => !s.id.startsWith("terminal/"));
-  const walkway = city.streetPaths.walkways.find(section => section.id === walkSidewalkId);
-  assert.ok(road && walkway);
+  const sidewalkIds = walkVia.slice(1).map(([, b], i) => edgeMap.get(`${must(walkVia[i])[1]}/${b}`)).filter(s => s?.startsWith("walk/sidewalk/"));
+  // The first street the bus drives out of its terminal: closing it holds the bus.
+  const busVia = must(Object.values(compiled.services).find(service => service.mode === "bus")?.stops[0]?.via);
+  const busRoad = busVia.slice(1).map(([, b], i) => edgeMap.get(`${must(busVia[i])[1]}/${b}`)).find(id => id && !id.startsWith("terminal/"));
+  const road = city.streetPaths.roads.find(section => section.id === busRoad);
+  const sidewalks = sidewalkIds.map(id => city.streetPaths.walkways.find(section => section.id === id)).filter(section => section !== undefined);
+  assert.ok(road && sidewalks.length);
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-road-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const browser = await launchChrome();
@@ -66,16 +69,27 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
     const plan = button("Street plan");
     if (await plan.getAttribute("aria-pressed") !== "true") await plan.click();
   }
+  // Where on screen to point at a section: the point nearest its middle that the world toolbox and other panels
+  // leave uncovered, through the plan camera the view reports (cameraKey: size, scale, origin, right and down axes).
+  async function spotOf(section: RoadSection): Promise<[number, number] | undefined> {
+    const box = must(await pane.locator("#orbit").boundingBox());
+    const [, , scale = 0, ox = 0, oy = 0, ...axes] = must(await pane.getAttribute("data-camera")).split(" ").map(Number);
+    const first = must(section.points[0]), last = must(section.points.at(-1));
+    const screen = (t: number): [number, number] => {
+      const at = first.map((n, i) => n + ((last[i] ?? 0) - n) * t);
+      const along = (axis: number[]) => at.reduce((sum, n, i) => sum + n * (axis[i] ?? 0), 0);
+      return [box.x + ox + along(axes.slice(0, 3)) * scale, box.y + oy + along(axes.slice(3, 6)) * scale];
+    };
+    const spots = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9].map(screen);
+    const open = await page.evaluate((points) => points.findIndex(([px, py]) => !!document.elementFromPoint(px, py)?.closest(".orbit-space")), spots);
+    return spots[open];
+  }
   async function toggle(section: RoadSection, closed: boolean) {
     const kind = section.kind;
     await openIntervene(page);
     const tool = button("Close " + kind);
     if (await tool.getAttribute("aria-pressed") !== "true") await tool.click();
-    const box = must(await pane.locator("#orbit").boundingBox());
-    const camera = cityCamera(city.bounds, city.height, { yaw: 0, tilt: 0, zoom: 1, orbitPan: { x: 0, y: 0 } }, box.width, box.height, true);
-    const first = must(section.points[0]), last = must(section.points.at(-1));
-    const point = camera.project(first.map((n, i) => (n + (last[i] ?? 0)) / 2));
-    const x = box.x + point.x, y = box.y + point.y;
+    const [x, y] = must(await spotOf(section));
     await page.mouse.move(x, y);
     await page.waitForFunction((id: string) => document.querySelector<HTMLElement>(".orbit-pane")?.dataset["highlightedSection"] === id, section.id);
     await page.mouse.click(x, y);
@@ -85,6 +99,17 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
     return status;
   }
   await planView();
+  await openIntervene(page);
+  // The world toolbox covers the west of the plan, where the walk starts: drag the plan east to clear it.
+  const canvas = must(await pane.locator("#orbit").boundingBox());
+  await page.mouse.move(canvas.x + canvas.width * 0.6, canvas.y + canvas.height * 0.4);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + canvas.width * 0.6 + 260, canvas.y + canvas.height * 0.4, { steps: 8 });
+  await page.mouse.up();
+  // A sidewalk past the front door, so the walk can go round it; the front door's own sidewalk has no way round.
+  let walkway: RoadSection | undefined;
+  for (const section of sidewalks.slice(1)) if (!walkway && await spotOf(section)) walkway = section;
+  assert.ok(walkway, "a sidewalk on the walk to school is in view");
   await toggle(road, true);
   await toggle(walkway, true);
   assert.equal(await pane.getAttribute("data-live-tick"), "0");
@@ -115,9 +140,10 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   const rows: Row[] = recording.toString().trim().split("\n").map(row => JSON.parse(row));
   assert.deepEqual(rows.map(row => row.sample.closedSections ?? []),
     rows.map((_, tick) => tick >= 1 && tick <= held ? [road.id, walkway.id] : []));
-  assert.ok(rows.some(row => row.sample.transit.some(trip => trip.agent === "pieter-de-vries" && trip.navigation === "detour")));
-  assert.ok(rows.some(row => row.sample.occupancy["zeedijk-press"]?.includes("pieter-de-vries")));
-  assert.ok(rows.some(row => row.sample.bodies.some(body => body.service && body.navigation === "blocked")));
+  assert.ok(rows.some(row => row.sample.transit.some(trip => trip.agent === "mina-lin" && trip.navigation === "detour")));
+  assert.ok(rows.some(row => row.sample.occupancy["north-school"]?.includes("mina-lin")));
+  // A grid street always has a way round, so the bus line detours while its street is closed.
+  assert.ok(rows.slice(1, held + 1).some(row => row.sample.bodies.some(body => body.service && body.navigation === "detour")));
   assert.ok(rows.slice(held + 1).some(row => row.sample.bodies.some(body => body.service && (body.lap ?? 0) > 0)));
   for (const [name, bytes] of Object.entries(files)) {
     const local = path.join(dir, name);
@@ -137,10 +163,9 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   }
   await page.reload();
   await button("Show session activity").click();
-  await page.getByLabel("Loop", { exact: true }).uncheck();
-  await page.getByLabel("Speed").selectOption("4");
+  await page.getByRole("radio", { name: /^10×/ }).click();
   await button("Close session panel").click();
-  // At speed 4 a tick shows for under a second, about one Playwright polling interval on a slow runner, so record
+  // At speed 10 a tick shows for under a second, about one Playwright polling interval on a slow runner, so record
   // every tick and closure the pane shows instead of sampling them.
   const record = () => page.evaluateHandle(() => {
     const pane = document.querySelector<HTMLElement>(".orbit-pane"), seen: string[] = [];
