@@ -10,7 +10,7 @@ import {
   bridgeOffset, dist2, evaluateCorridorSide, isSharedStreet, mitredPoints, nudgeParallelFootway,
   ptKey, segNormal, SidewalkObstacles,
 } from "./city-map-sidewalk-obstacles.ts";
-import { shiftOffRails } from "./city-map-rail-walk.ts";
+import { shiftNetworkOffRails } from "./city-map-rail-walk.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export interface KeptWalkRun {
@@ -328,7 +328,6 @@ export function buildSidewalkNetwork(
     if (dist2(a, b) > 0.25) crossings.push([a, b]);
   }
 
-  for (const d of drafts) shiftOffRails(d.shifted, obstacles);
   const rawCorridors: SidewalkCorridor[] = drafts.map((d) => ({
     way: d.way,
     surface: d.surface,
@@ -336,17 +335,18 @@ export function buildSidewalkNetwork(
     halfWidth: corridorHalfWidth(d.surface, d.half),
   }));
   const merged = mergeContinuationCorridors(rawCorridors, crossings, shiftedByKey, pinTargets, obstacles);
+  const moved = shiftNetworkOffRails(merged.corridors, merged.crossings, obstacles);
 
   const resolvePin = (curb: Point2, toward: Point2): Point2 => {
     const candidates = shiftedByKey.get(ptKey(curb));
     if (!candidates?.length) return curb;
-    if (candidates.length === 1) return candidates[0]!;
+    if (candidates.length === 1) return moved.get(ptKey(candidates[0]!)) ?? candidates[0]!;
     let best = candidates[0]!, bestD = dist2(best, toward);
     for (let i = 1; i < candidates.length; i++) {
       const d = dist2(candidates[i]!, toward);
       if (d < bestD) { bestD = d; best = candidates[i]!; }
     }
-    return best;
+    return moved.get(ptKey(best)) ?? best;
   };
 
   return { corridors: merged.corridors, crossings: merged.crossings, resolvePin };

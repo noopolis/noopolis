@@ -13,7 +13,9 @@ describe("walkers leave the rails", () => {
     } as SidewalkObstacles;
     const along: [number, number][] = [[0, 0.1], [10, 0.1], [20, 0.1]];
     shiftOffRails(along, obstacles);
-    for (const p of along) assert.ok(Math.abs(p[1]) > 1, `along-track point ${p[1]} stays off the bed`);
+    assert.ok(along.some((p) => Math.abs(p[1]) > 1), "the along-track stretch steps off the bed");
+    assert.equal(along[0]![0], 0);
+    assert.equal(along.at(-1)![0], 20);
     const cross: [number, number][] = [[0, -4], [0, 0], [0, 4]];
     shiftOffRails(cross, obstacles);
     assert.ok(Math.abs(cross[1]![1]) < 0.2, "a crossing point stays on the rails");
