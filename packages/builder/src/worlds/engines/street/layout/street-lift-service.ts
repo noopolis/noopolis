@@ -109,8 +109,8 @@ function ensureLiftService(
   const serviceId = liftServiceId(lift.building, lift.id);
   const bodyId = liftBodyId(lift.building, lift.id);
   const poseOf = (at: readonly number[]): number[] => [r4(at[0] ?? 0), r4(at[1] ?? 0), r4(at[2] ?? 0), 0];
-  // A coarse city tick samples a hop once, at halfway. Reach the deck before that sample.
-  const hop = (from: number[], to: number[]): number[][] => [[0, ...from], [0.4, ...to], [1, ...to]];
+  // The cab runs at one speed the whole ride; a coarse tick just samples it less often.
+  const hop = (from: number[], to: number[]): number[][] => [[0, ...from], [1, ...to]];
   world.services ??= {};
   if (!world.services[serviceId]) {
     if (lift.stops && lift.stops.length > 2) {
