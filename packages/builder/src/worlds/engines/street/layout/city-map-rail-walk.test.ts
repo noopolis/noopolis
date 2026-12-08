@@ -5,12 +5,14 @@ import { shiftOffRails } from "./city-map-rail-walk.ts";
 
 describe("walkers leave the rails", () => {
   it("shifts a walk that runs along a tram bed and keeps a crossing", () => {
+    const nearestRail = (x: number, z: number) => Math.abs(z) > 1.5
+      ? undefined
+      : { foot: [x, 0] as [number, number], half: 1.4, nx: 0, nz: 1, dist: Math.abs(z), dx: 1, dz: 0 };
     const obstacles = {
-      nearestRail(x: number, z: number) {
-        if (Math.abs(z) > 1.5) return undefined;
-        return { foot: [x, 0] as [number, number], half: 1.4, nx: 0, nz: 1, dist: Math.abs(z), dx: 1, dz: 0 };
-      },
-    } as SidewalkObstacles;
+      nearestRail,
+      alongRail: (x: number, z: number, dx: number, dz: number) => Math.abs(dx) >= 0.72 * Math.hypot(dx, dz) ? nearestRail(x, z) : undefined,
+      inOtherRoad: () => false,
+    } as unknown as SidewalkObstacles;
     const along: [number, number][] = [[0, 0.1], [10, 0.1], [20, 0.1]];
     shiftOffRails(along, obstacles);
     assert.ok(along.some((p) => Math.abs(p[1]) > 1), "the along-track stretch steps off the bed");
