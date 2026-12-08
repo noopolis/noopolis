@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cityMap } from "../layout/city-map-data.ts";
 import { nightWindowFronts } from "../layout/city-map-night-windows.ts";
 import { facadeFloats } from "../../../shared/three/facade-shader.ts";
+import { streetDetailCeiling } from "./city-backdrop.ts";
 import { bakeLight } from "./city-backdrop-light.ts";
 import { cityDetail } from "./city-detail.ts";
 import { DetailIndex, TILE } from "./city-detail-index.ts";
@@ -10,7 +11,8 @@ import { SIGN_CODE } from "./city-backdrop-neon.ts";
 describe("tokyo-detail, viaducts and night light", () => {
   const map = cityMap("tokyo");
   const index = new DetailIndex(map);
-  const detail = cityDetail(() => index);
+  // The ceiling the backdrop gives Tokyo's detail, which reaches up to the Yurakucho viaduct decks.
+  const detail = cityDetail(() => index, streetDetailCeiling(map));
   const [left, , near] = map.bounds;
 
   const tileFor = (x: number, z: number) => {
