@@ -36,7 +36,7 @@ export interface SocietyModule {
 }
 
 const need = (raw: Record<string, unknown>, name: string): unknown => {
-  if (raw[name] === undefined) throw Error("The mind payload has no " + name + ". Rebuild it with the Daimon tools checkout.");
+  if (raw[name] === undefined) throw Error("The mind payload has no " + name + ". Rebuild it with scripts/build-mind-payload.ts.");
   return raw[name];
 };
 
