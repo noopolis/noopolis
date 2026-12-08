@@ -4,8 +4,10 @@ import { pointBesideRail } from "./city-map-rail-walk.ts";
 import type { SidewalkObstacles } from "./city-map-sidewalk-obstacles.ts";
 
 interface BendNav { nodes: number[][]; links: unknown[][] }
+// A walk link keeps all its options, its walkable width among them, when it is bent.
+type WalkOptions = { classes: string[]; lanes?: number; width?: number };
 
-function part(from: number, to: number, section: string | undefined, options: { classes: string[]; lanes?: number }): unknown[] {
+function part(from: number, to: number, section: string | undefined, options: WalkOptions): unknown[] {
   return section ? [from, to, section, options] : [from, to, options];
 }
 
@@ -20,13 +22,13 @@ function clips(obstacles: SidewalkObstacles, ax: number, az: number, bx: number,
 
 export function bendClippingWalkLinks(nav: BendNav, linked: Set<string>, obstacles: SidewalkObstacles): unknown[][] {
   const kept: unknown[][] = [];
-  const add = (from: number, to: number, section: string | undefined, opts: { classes: string[]; lanes?: number }): void => {
+  const add = (from: number, to: number, section: string | undefined, opts: WalkOptions): void => {
     const key = `${from}>${to}`;
     if (from === to || linked.has(key)) return;
     linked.add(key);
     kept.push(part(from, to, section, opts));
   };
-  const bend = (from: number, to: number, section: string | undefined, opts: { classes: string[]; lanes?: number }, depth: number): void => {
+  const bend = (from: number, to: number, section: string | undefined, opts: WalkOptions, depth: number): void => {
     const a = nav.nodes[from], b = nav.nodes[to];
     if (!a || !b || depth > 8) { add(from, to, section, opts); return; }
     const ax = a[0] ?? 0, az = a[2] ?? 0, bx = b[0] ?? 0, bz = b[2] ?? 0;
@@ -60,10 +62,10 @@ export function bendClippingWalkLinks(nav: BendNav, linked: Set<string>, obstacl
     if (typeof from !== "number" || typeof to !== "number") { kept.push(row); continue; }
     const third = row[2], fourth = row[3];
     const section = typeof third === "string" ? third : undefined;
-    const options = (typeof third === "object" && third ? third : fourth) as { classes?: string[]; lanes?: number } | undefined;
+    const options = (typeof third === "object" && third ? third : fourth) as Partial<WalkOptions> | undefined;
     const classes = options?.classes ?? [];
     const walk = classes.includes("w") || (section?.startsWith("walk/") ?? false);
-    const opts = { classes: classes.length ? [...classes] : ["w", "x"], ...(options?.lanes ? { lanes: options.lanes } : {}) };
+    const opts = { ...options, classes: classes.length ? [...classes] : ["w", "x"] };
     if (!walk) { kept.push(row); continue; }
     linked.delete(`${from}>${to}`);
     bend(from, to, section, opts, 0);
