@@ -94,6 +94,15 @@ export const anchorSpecSchema = z.strictObject({
 });
 export type AnchorSpec = z.infer<typeof anchorSpecSchema>;
 
+/** Inbound riders alight at `hub` after boarding at an off-map `edge` stop on `lines`. */
+export const railOriginSchema = z.strictObject({
+  hub: populationIdSchema,
+  edge: populationIdSchema,
+  lines: z.array(populationIdSchema).min(1),
+  sources: z.array(z.string().min(1)).min(1).optional(),
+});
+export type RailOrigin = z.infer<typeof railOriginSchema>;
+
 export const placeChoiceSchema = z.strictObject({
   affordance: z.array(z.string().min(1)).min(1),
   maxMinutes: z.number().finite().positive().optional(),
@@ -208,6 +217,7 @@ export const populationGroupSchema = z.strictObject({
   size: groupSizeSchema,
   traits: z.record(populationIdSchema, z.record(populationIdSchema, z.number().finite().min(0).max(1))).optional(),
   home: anchorSpecSchema.optional(),
+  railOrigin: railOriginSchema.optional(),
   work: anchorSpecSchema.optional(),
   routine: groupRoutineSchema.optional(),
   dress: populationIdSchema.optional(),
