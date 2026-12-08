@@ -164,13 +164,16 @@ function liftPlatformCanopies(buildings: MapBuilding[], cover: readonly MapCover
   }
 }
 const PACE = 800;
+// Squares are cut off the water as they decode, which costs far more a shape than a plain copy: a few dozen a step keep
+// each step a few milliseconds in a city on a river (Paris's took 250 ms at PACE).
+const COVER_PACE = 40;
 
-// Maps each item, pausing every PACE items.
-function* paced<T, U>(items: Iterable<T>, map: (item: T, index: number) => U): Generator<void, U[], void> {
+// Maps each item, pausing every `pace` items.
+function* paced<T, U>(items: Iterable<T>, map: (item: T, index: number) => U, pace = PACE): Generator<void, U[], void> {
   const out: U[] = [];
   for (const item of items) {
     out.push(map(item, out.length));
-    if (out.length % PACE === 0) yield;
+    if (out.length % pace === 0) yield;
   }
   return out;
 }
@@ -252,10 +255,11 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
   for (const [key, list] of grid) grid.set(key, list.filter((building) => !building.hidden));
   const water = yield* paced(eachRingGroup(file.water.rings), (rings) => rings);
   const banks = water.map((rings) => ({ rings, box: boxOf(rings[0] ?? []) }));
+  yield;
   const cover = (yield* paced(eachRingGroup(file.cover.rings), (rings, i): MapCover[] => {
     const kind = COVER_KINDS[file.cover.kind[i] ?? 0] ?? "square", label = name(file.cover.name[i]);
     return (kind === "square" ? ringsOffWater(rings, banks) : [rings]).map((piece) => ({ kind, ...(label && { name: label }), rings: piece, box: boxOf(piece[0] ?? []) }));
-  })).flat();
+  }, COVER_PACE)).flat();
   liftPlatformCanopies(buildings, cover);
   const ways = yield* paced(eachRun(file.ways.points), (points, i): MapWay => ({ kind: WAY_KINDS[file.ways.kind[i] ?? 0] ?? "footway",
     flags: file.ways.flags[i] ?? 0, layer: file.ways.layer[i] ?? 0, ...(name(file.ways.name[i]) && { name: name(file.ways.name[i])! }),
