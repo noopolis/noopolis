@@ -191,32 +191,6 @@ export class SidewalkObstacles {
   }
 }
 
-/** Splits a walk so a chord that cuts through a carriageway steps out to the kerb. */
-export function liftOffCarriageway(points: readonly Point2[], obstacles: SidewalkObstacles): Point2[] {
-  if (points.length < 2) return points.map((p) => [p[0], p[1]]);
-  const out: Point2[] = [[points[0]![0], points[0]![1]]];
-  for (let i = 1; i < points.length; i++) {
-    const a = out[out.length - 1]!, b = points[i]!;
-    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
-    const steps = Math.max(1, Math.ceil(len));
-    for (let s = 1; s <= steps; s++) {
-      let x = a[0] + dx * (s / steps), z = a[1] + dz * (s / steps);
-      if (s !== steps) {
-        for (let hop = 0; hop < 5; hop++) {
-          const hit = obstacles.roadHit(x, z, -1, -0.05);
-          if (!hit) break;
-          let vx = x - hit.foot[0], vz = z - hit.foot[1], vd = Math.hypot(vx, vz);
-          if (vd < 1e-3) { vx = -dz / len; vz = dx / len; vd = 1; }
-          x = hit.foot[0] + (vx / vd) * (hit.half + 0.36);
-          z = hit.foot[1] + (vz / vd) * (hit.half + 0.36);
-        }
-      }
-      out.push([x, z]);
-    }
-  }
-  return out;
-}
-
 export function mitredPoints(points: readonly Point2[], signedOffset: number): Point2[] {
   const n = points.length;
   if (!signedOffset || n < 2) return points.map((p) => [p[0], p[1]]);
@@ -313,21 +287,6 @@ export function evaluateCorridorSide(
     if (anyHits === 0) break;
   }
   return best!;
-}
-
-/** True when a drivable corridor has no drawn sidewalks or is a narrow lane flanked by buildings with no sidewalk room. */
-export function isSharedStreet(
-  corridor: ScoreableCorridor,
-  pos: SideEvaluation,
-  neg: SideEvaluation,
-): boolean {
-  if (corridor.bridge) return false;
-  if (!corridor.kerbs[0] && !corridor.kerbs[1]) return true;
-  if (corridor.way.kind === "main") return false;
-  const bothBlocked = !pos.clear && !neg.clear;
-  const buildingFlanked = pos.buildingBlocked && neg.buildingBlocked;
-  const narrowFlanked = corridor.half <= 0.85 && bothBlocked && (pos.buildingBlocked || neg.buildingBlocked);
-  return buildingFlanked || narrowFlanked;
 }
 
 /** Moves a kerb point that landed in another carriageway back to the near kerb of that carriageway. */
