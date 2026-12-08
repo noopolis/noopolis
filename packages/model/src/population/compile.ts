@@ -2,7 +2,7 @@
 // Traits stay in Noopolis (decision 7): Simfile receives only genre-neutral instruments, access sets,
 // policies, cohorts, numeric parameters, anchors and goals (decisions 6 & 8).
 import type { SimAccessSet, SimCohort, SimCohortGroupSize, SimInstrument, SimOuting, SimPolicy } from "../project/simfile.ts";
-import { drawMemberTraitsPrepared, prepareTraitCategories, type DrawnMemberTraits } from "./draws.ts";
+import { memberTraitDrawer, prepareTraitCategories, type DrawnMemberTraits } from "./draws.ts";
 import {
   formatDurationMinutes,
   lowerDurationSpread,
@@ -242,28 +242,30 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
     const buckets = new Map<string, Bucket>();
     const modeVariants = new Map<string, number>();
 
+    // Members who draw the same traits share one result, so what it decides is worked out once for each.
+    const draw = memberTraitDrawer(preparedCategories, leaf, seed);
+    const decided = new Map<DrawnMemberTraits, { usePlanner: boolean; activeIds: string[]; conditionalMatched: string[]; modeKey: string; sig: string; likes: [string, number][] }>();
     for (let i = 0; i < leaf.count; i++) {
-      const drawn = drawMemberTraitsPrepared(preparedCategories, leaf, i, seed);
-      const usePlanner = hasPlanner && drawn.usePlanner === true;
-      let activeIds = allActivityIds;
-      const conditionalMatched: string[] = [];
-      if (hasConditionals) {
-        activeIds = [];
-        for (const activity of leaf.activities) {
-          if (matchesWhen(activity, drawn)) {
-            activeIds.push(activity.id);
-            if (activity.when !== undefined) conditionalMatched.push(activity.id);
+      const drawn = draw(i);
+      let decision = decided.get(drawn);
+      if (!decision) {
+        const usePlanner = hasPlanner && drawn.usePlanner === true;
+        let activeIds = allActivityIds;
+        const conditionalMatched: string[] = [];
+        if (hasConditionals) {
+          activeIds = [];
+          for (const activity of leaf.activities) {
+            if (matchesWhen(activity, drawn)) {
+              activeIds.push(activity.id);
+              if (activity.when !== undefined) conditionalMatched.push(activity.id);
+            }
           }
         }
+        const modeKey = Object.entries(drawn.modes).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join(",");
+        decided.set(drawn, decision = { usePlanner, activeIds, conditionalMatched, modeKey, sig: `${usePlanner ? "1" : "0"}|${conditionalMatched.join(",")}|${modeKey}`, likes: Object.entries(drawn.likes) });
       }
-      const modeEntries = Object.entries(drawn.modes);
-      const modeKey = modeEntries.length === 0
-        ? ""
-        : modeEntries.length === 1
-          ? `${modeEntries[0]![0]}=${modeEntries[0]![1]}`
-          : modeEntries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join(",");
+      const { usePlanner, activeIds, conditionalMatched, modeKey, sig } = decision;
       if (modeKey && !modeVariants.has(modeKey)) modeVariants.set(modeKey, modeVariants.size + 1);
-      const sig = `${usePlanner ? "1" : "0"}|${conditionalMatched.join(",")}|${modeKey}`;
       let bucket = buckets.get(sig);
       if (!bucket) {
         bucket = {
@@ -286,7 +288,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
         bucket.marginSum += drawn.marginMinutes;
         bucket.marginCount += 1;
       }
-      for (const [tag, bonus] of Object.entries(drawn.likes)) bucket.likesSum[tag] = (bucket.likesSum[tag] ?? 0) + bonus;
+      for (const [tag, bonus] of decision.likes) bucket.likesSum[tag] = (bucket.likesSum[tag] ?? 0) + bonus;
       bucket.aversionSum += drawn.crowdAversion;
     }
 
