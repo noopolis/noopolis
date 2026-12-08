@@ -32,6 +32,7 @@ export interface SocietyModule {
   createAssistantMessageEventStream: () => EventStream;
   fauxAssistantMessage: (content: unknown) => unknown;
   streamSimple: StreamFn;
+  Type: { Object: (properties: object) => unknown; String: (options?: object) => unknown };
 }
 
 const need = (raw: Record<string, unknown>, name: string): unknown => {
@@ -55,6 +56,7 @@ export function societyModule(raw: Record<string, unknown>): SocietyModule {
     createAssistantMessageEventStream: need(raw, "createAssistantMessageEventStream") as SocietyModule["createAssistantMessageEventStream"],
     fauxAssistantMessage: need(raw, "fauxAssistantMessage") as SocietyModule["fauxAssistantMessage"],
     streamSimple: need(raw, "streamSimple") as StreamFn,
+    Type: need(raw, "Type") as SocietyModule["Type"],
   };
 }
 
