@@ -1,4 +1,5 @@
 import { roundRoadTurns, sampleTurn } from "./street-turns.ts";
+import { IndexHeap } from "./street-search-heap.ts";
 import type { Point3, RoadLeg, TurnPose } from "./street-turns.ts";
 
 export type Point2 = [number, number];
@@ -40,6 +41,8 @@ export interface SampledPath {
 const keyOf = ([x, , z]: Point3) => Math.round(x * 10000) + "/" + Math.round(z * 10000);
 const distance = (a: Point3, b: Point3) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
 
+interface PackedAdjacency { version: number; first: Int32Array; to: Int32Array; edges: StreetEdge[]; byIndex: StreetNode[] }
+
 export class StreetGraph {
   nodes: Map<string, StreetNode>;
   edges: StreetEdge[];
@@ -60,6 +63,7 @@ export class StreetGraph {
     if (!node) {
       node = { at: point, out: new Map(), index: this.nodes.size };
       this.nodes.set(key, node);
+      this.version++;
     }
     return node;
   }
@@ -75,105 +79,88 @@ export class StreetGraph {
     start.out.set(end, edge);
     if (!this.directed) end.out.set(start, { ...edge, from: end.at, to: start.at });
     this.edges.push(edge);
+    this.version++;
+  }
+  // The adjacency in flat arrays, in each node's insertion order, rebuilt whenever a node or link was added.
+  private packed: PackedAdjacency | undefined;
+  private version = 0;
+  private adjacency(): PackedAdjacency {
+    if (this.packed?.version === this.version) return this.packed;
+    const byIndex: StreetNode[] = new Array(this.nodes.size);
+    let links = 0;
+    for (const node of this.nodes.values()) { byIndex[node.index] = node; links += node.out.size; }
+    const first = new Int32Array(byIndex.length + 1), to = new Int32Array(links), edges: StreetEdge[] = new Array(links);
+    let k = 0;
+    for (let i = 0; i < byIndex.length; i++) {
+      first[i] = k;
+      for (const [next, edge] of byIndex[i]!.out) { to[k] = next.index; edges[k++] = edge; }
+    }
+    first[byIndex.length] = k;
+    return this.packed = { version: this.version, first, to, edges, byIndex };
   }
   paths(startPoint: Point3, mode?: string, vesselHeight = boatHeight): StreetPaths {
     const canonical = mode === "drive" ? "car" : mode === "cycle" ? "bicycle" : mode;
     const start = this.nodeAt(startPoint);
-    const size = this.nodes.size, costs = new Float64Array(size).fill(Infinity), via: { node: StreetNode; edge: StreetEdge }[] = [];
+    const { first, to: targets, edges, byIndex } = this.adjacency();
+    const size = byIndex.length, costs = new Float64Array(size).fill(Infinity);
+    const viaNode = new Int32Array(size), viaEdge: StreetEdge[] = new Array(size);
     const cost = (node: StreetNode | undefined): number => node ? costs[node.index] ?? Infinity : Infinity;
-    const queue: StreetNode[] = [];
+    const queue: number[] = [];
     if (start) {
       costs[start.index] = 0;
-      queue.push(start);
+      queue.push(start.index);
     }
     // Small city graphs scan their queue in insertion order; mid-size graphs use an order-preserving heap that
     // breaks equal-cost ties identically to the queue scan; >4000-node real-city graphs use a cost-only heap.
-    const heap = size > 500 ? new NodeHeap(size <= 4000) : null;
+    const heap = size > 500 ? new IndexHeap(size <= 4000, size) : null;
     const order = heap && size <= 4000 ? new Int32Array(size) : null;
     let nextOrder = 0;
     if (heap && start) {
       if (order) order[start.index] = nextOrder++;
-      heap.push(start, 0, 0);
+      heap.push(start.index, 0, 0);
     }
-    const next = (): StreetNode | undefined => {
+    const next = (): number => {
       if (heap) {
-        for (let item = heap.pop(); item; item = heap.pop()) if (item.cost === costs[item.node.index]) return item.node;
-        return undefined;
+        for (let item = heap.pop(); item >= 0; item = heap.pop()) if (heap.popped === costs[item]) return item;
+        return -1;
       }
-      if (!queue.length) return undefined;
+      if (!queue.length) return -1;
       let best = 0;
-      for (let i = 1; i < queue.length; i++) if (costs[queue[i]!.index]! < costs[queue[best]!.index]!) best = i;
-      return queue.splice(best, 1)[0];
+      for (let i = 1; i < queue.length; i++) if (costs[queue[i]!]! < costs[queue[best]!]!) best = i;
+      return queue.splice(best, 1)[0]!;
     };
-    for (let node = next(); node; node = next()) {
-      for (const [to, edge] of node.out) {
+    for (let node = next(); node >= 0; node = next()) {
+      const base = costs[node]!;
+      for (let k = first[node]!, end = first[node + 1]!; k < end; k++) {
+        const edge = edges[k]!, to = targets[k]!;
         if (canonical === "walk" && edge.transfer === "boarding") continue;
         if (canonical && edge.modes && !edge.modes.includes(canonical)) continue;
         if (mode === "boat" && edge.bridgeClearance !== undefined) {
-          const reverse = this.directed ? undefined : to.out.get(node)?.bridgeClearance;
+          const reverse = this.directed ? undefined : byIndex[to]!.out.get(byIndex[node]!)?.bridgeClearance;
           if (Math.min(edge.bridgeClearance, reverse ?? Infinity) < vesselHeight) continue;
         }
-        const reached = costs[node.index]! + edge.length, known = costs[to.index]!;
+        const reached = base + edge.length, known = costs[to]!;
         if (reached >= known) continue;
         if (known === Infinity) {
-          if (order) order[to.index] = nextOrder++;
+          if (order) order[to] = nextOrder++;
           else if (!heap) queue.push(to);
         }
-        if (heap) heap.push(to, reached, order ? order[to.index]! : 0);
-        costs[to.index] = reached;
-        via[to.index] = { node, edge };
+        if (heap) heap.push(to, reached, order ? order[to]! : 0);
+        costs[to] = reached;
+        viaNode[to] = node;
+        viaEdge[to] = edge;
       }
     }
     return {
       distance: (end) => cost(this.nodeAt(end)),
       to: (end) => {
-        let node = this.nodeAt(end)!;
-        if (cost(node) === Infinity) return null;
+        const node = this.nodeAt(end);
+        if (!node || !start || cost(node) === Infinity) return null;
         const legs: StreetEdge[] = [];
-        while (node !== start) {
-          const step = via[node.index]!;
-          legs.push(step.edge);
-          node = step.node;
-        }
+        for (let i = node.index; i !== start.index; i = viaNode[i]!) legs.push(viaEdge[i]!);
         return legs.reverse();
       },
     };
-  }
-}
-
-// A binary min-heap of nodes by cost (and optional first-insertion order for exact queue-scan equivalence);
-// stale entries are skipped by the caller.
-class NodeHeap {
-  private readonly items: { node: StreetNode; cost: number; order: number }[] = [];
-  private readonly ordered: boolean;
-  constructor(ordered = false) { this.ordered = ordered; }
-  private less(a: { cost: number; order: number }, b: { cost: number; order: number }): boolean {
-    return a.cost < b.cost || (this.ordered && a.cost === b.cost && a.order < b.order);
-  }
-  push(node: StreetNode, cost: number, order = 0): void {
-    const items = this.items;
-    items.push({ node, cost, order });
-    for (let i = items.length - 1; i > 0;) {
-      const parent = (i - 1) >> 1;
-      if (!this.less(items[i]!, items[parent]!)) break;
-      [items[parent], items[i]] = [items[i]!, items[parent]!];
-      i = parent;
-    }
-  }
-  pop(): { node: StreetNode; cost: number } | undefined {
-    const items = this.items, top = items[0], last = items.pop();
-    if (!top || !last || !items.length) return top;
-    items[0] = last;
-    for (let i = 0; ;) {
-      const l = 2 * i + 1, r = l + 1;
-      let least = i;
-      if (l < items.length && this.less(items[l]!, items[least]!)) least = l;
-      if (r < items.length && this.less(items[r]!, items[least]!)) least = r;
-      if (least === i) break;
-      [items[least], items[i]] = [items[i]!, items[least]!];
-      i = least;
-    }
-    return top;
   }
 }
 
