@@ -3937,6 +3937,91 @@
             "replan": true
           },
           {
+            "id": "outbound-rail",
+            "label": "Residents commuting out via NS",
+            "size": {
+              "count": 3200
+            },
+            "traits": {
+              "planning": {
+                "route-planner": 0.55,
+                "surface-planner": 0.18,
+                "local-habit": 0.27
+              }
+            },
+            "home": {
+              "affordance": "home",
+              "districts": [
+                "centrum",
+                "jordaan",
+                "negen-straatjes",
+                "de-wallen"
+              ]
+            },
+            "railDepart": {
+              "hub": "centraal-station",
+              "alight": "ns-west-edge",
+              "portal": "west-rail",
+              "lines": [
+                "ic-direct",
+                "sprinter-zaandam",
+                "ic-schiphol"
+              ],
+              "sources": [
+                "CBS StatLine 84708NED (ODiN 2023), outbound rail from Amsterdam on weekday mornings",
+                "NS dienstregeling 2025 (Centraal outbound intercity and sprinter headways)"
+              ]
+            },
+            "work": {
+              "affordance": "work",
+              "kinds": [
+                "portal-west-rail"
+              ]
+            },
+            "routine": {
+              "activities": [
+                {
+                  "id": "work",
+                  "need": "work",
+                  "at": "work",
+                  "start": {
+                    "from": "07:20",
+                    "to": "08:45"
+                  },
+                  "stay": {
+                    "from": 450,
+                    "to": 510
+                  },
+                  "earlyMinutes": 12,
+                  "lateMinutes": 8,
+                  "takes": {
+                    "about": 25,
+                    "error": 6
+                  }
+                },
+                {
+                  "id": "home",
+                  "need": "home",
+                  "at": "home",
+                  "start": "20:45",
+                  "stay": 0,
+                  "notBefore": {
+                    "from": "20:00",
+                    "to": "21:30"
+                  }
+                }
+              ]
+            },
+            "modes": {
+              "walk": 1,
+              "tram": 1.5,
+              "bus": 1.4,
+              "subway": 1.5,
+              "train": 2.8,
+              "ferry": 1.2
+            }
+          },
+          {
             "id": "office-workers",
             "label": "Office and civic workers",
             "parent": "residents",
@@ -4290,7 +4375,7 @@
             "id": "commuters",
             "label": "Centraal station commuters",
             "size": {
-              "count": 84000
+              "count": 62000
             },
             "traits": {
               "planning": {
@@ -4299,10 +4384,18 @@
                 "local-habit": 0.45
               }
             },
-            "home": {
-              "affordance": "work",
-              "kinds": [
-                "depot"
+            "railOrigin": {
+              "hub": "centraal-station",
+              "board": "ns-west-edge",
+              "portal": "west-rail",
+              "lines": [
+                "ic-direct",
+                "sprinter-zaandam",
+                "ic-schiphol"
+              ],
+              "sources": [
+                "NS dienstregeling 2025 (Amsterdam Centraal morning intercity and sprinter headways)",
+                "OVapi GTFS (stop Amsterdam Centraal, NS operator services)"
               ]
             },
             "walkSpeed": {
@@ -4368,11 +4461,11 @@
                   "id": "depart",
                   "need": "home",
                   "at": "home",
-                  "start": "18:45",
+                  "start": "17:30",
                   "stay": 0,
                   "notBefore": {
                     "from": "17:00",
-                    "to": "18:45"
+                    "to": "18:00"
                   }
                 }
               ]
@@ -4457,10 +4550,17 @@
                 "local-habit": 0.75
               }
             },
-            "home": {
-              "affordance": "work",
-              "kinds": [
-                "depot"
+            "railOrigin": {
+              "hub": "centraal-station",
+              "board": "ns-west-edge",
+              "portal": "west-rail",
+              "lines": [
+                "ic-direct",
+                "ic-schiphol"
+              ],
+              "sources": [
+                "NS dienstregeling 2025 (airport and intercity arrivals at Centraal)",
+                "OVapi GTFS (Amsterdam Centraal)"
               ]
             },
             "walkSpeed": {
@@ -4535,11 +4635,11 @@
                   "id": "depart",
                   "need": "home",
                   "at": "home",
-                  "start": "19:00",
+                  "start": "17:45",
                   "stay": 0,
                   "notBefore": {
                     "from": "17:00",
-                    "to": "18:45"
+                    "to": "18:15"
                   }
                 }
               ]
@@ -4643,11 +4743,11 @@
                   "id": "depart",
                   "need": "home",
                   "at": "home",
-                  "start": "17:45",
+                  "start": "18:45",
                   "stay": 0,
                   "notBefore": {
-                    "from": "16:30",
-                    "to": "17:45"
+                    "from": "18:15",
+                    "to": "19:15"
                   }
                 }
               ]

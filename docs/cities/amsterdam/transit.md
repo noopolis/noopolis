@@ -19,6 +19,9 @@ Baked into `packages/registry/cities/amsterdam/transit.json` from OpenStreetMap 
 | Bus 18 | bus | GVB | Centraal Station to Marnixplein via Haarlemmerplein | 8 | 10 | 20 | 06:00-00:30 | 75 | `bus` |
 | Bus 22 | bus | GVB | Centraal Station to Nassauplein via Haarlemmerplein | 10 | 10 | 20 | 06:00-00:30 | 75 | `bus` |
 | Bus 42 | bus | GVB | Centraal Station to Oostenburgergracht via Prins Hendrikkade | 10 | 10 | 20 | 06:00-00:30 | 75 | `bus` |
+| IC Direct | train | NS | West corridor through Amsterdam Centraal toward Schiphol and Rotterdam | 15 | 20 | 45 | 05:00-01:00 | 500 | `icng` |
+| Sprinter 4800 | train | NS | Zaandam corridor through Amsterdam Centraal | 15 | 20 | 30 | 05:00-01:00 | 400 | `sprinter-sng` |
+| IC Schiphol | train | NS | West corridor Amsterdam Centraal – Schiphol Airport | 10 | 15 | 40 | 05:00-01:00 | 450 | `intercity` |
 
 ## Notes
 
