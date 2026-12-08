@@ -78,9 +78,11 @@ test("Vite runs the React source before a build, keeps browser history and refre
   await page.goBack();
   await page.getByRole("heading", { name: "Agent roster" }).waitFor();
   await page.goForward();
-  await page.getByRole("heading", { name: "Library", exact: true }).waitFor();
+  // The Library page heads each category with its own name, so its category list marks the page.
+  const library = page.getByRole("navigation", { name: "Library categories" });
+  await library.waitFor();
   assert.equal(await page.evaluate(() => (window as Named).nameOfThisDocument), documentId);
   await page.reload();
-  await page.getByRole("heading", { name: "Library", exact: true }).waitFor();
+  await library.waitFor();
   assert.equal(await page.locator(".project-nameplate").innerText(), "Night shift");
 });
