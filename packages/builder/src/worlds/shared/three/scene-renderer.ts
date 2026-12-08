@@ -24,6 +24,7 @@ import { facadeLayout } from "./facade-shader.ts";
 import { groundLayout, terrainGroundFloats, terrainGroundLayout, topFirstGround } from "./ground-shader.ts";
 import { renderLook } from "../../contract/look.ts";
 import { LookPipeline } from "./look-pipeline.ts";
+import { MoonDisc } from "./moon-disc.ts";
 import { noteFrame } from "./quality.ts";
 
 export interface SceneRenderer {
@@ -61,7 +62,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer);
   const looks = new LookPipeline(renderer);
   const materials = new SceneMaterials({ ...sky.uniforms, ...sun.uniforms });
-  const bodies = new BodyDraws(), dots = new DotDraws(), weather = new AtmosphereDraws();
+  const bodies = new BodyDraws(), dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc();
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
   type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null];
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
@@ -290,6 +291,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
+      moon.sync(frame, list, canvas);
       const state = looks.beginScene(look, frame.view, frame.ratio), activeView = state.snapped?.view ?? frame.view;
       const horizon = frame.backdrop?.horizon;
       if (horizon && horizon.vertices.length >= terrainGroundFloats * 3) {
@@ -323,7 +325,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       pendingUse.length = 0;
       shadowPrepared = false;
       for (const material of [materials.model(false, "solid"), materials.ground(), materials.groundTerrain(), materials.facade(),
-        ...sky.materials(), ...sun.materials(), ...looks.warmMaterials(renderLook(), materials)]) {
+        ...sky.materials(), ...sun.materials(), ...moon.materials(), ...looks.warmMaterials(renderLook(), materials)]) {
         const probe = fresh(new Mesh(empty, material));
         programs.add(probe);
         pendingUse.push(probe);
@@ -368,7 +370,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       light?.texture.dispose();
       light = null;
       idle.clear();
-      for (const part of [bodies, dots, weather, sky, sun, looks, materials, empty]) part.dispose();
+      for (const part of [bodies, dots, weather, sky, sun, moon, looks, materials, empty]) part.dispose();
       programs.clear(); useBatch.clear(); pendingUse.length = 0;
       surface.dispose(scene);
     },

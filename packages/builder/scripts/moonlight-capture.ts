@@ -1,11 +1,6 @@
-// Shared ephemeris instants, camera aim and luminance reads for moonlight browser verification.
+// Shared instants, camera aim and luminance reads for moonlight browser verification.
 import type { Page } from "playwright-core";
-import { dayOfYear } from "../src/worlds/shared/layout/sun-position.ts";
-import { lunarPosition, type LunarPosition } from "../src/worlds/shared/layout/moon-position.ts";
-import { moonSkyPlace } from "../src/worlds/shared/layout/moon-sky.ts";
 import type { CaptureCamera } from "./capture-helpers.ts";
-
-const AMSTERDAM = { lat: 52.3731, lon: 4.8929, timeZone: "Europe/Amsterdam" };
 
 export type MoonPhaseShot = "full" | "half" | "new";
 
@@ -15,73 +10,38 @@ export interface MoonShotInstant {
   readonly day: number;
   readonly hour: number;
   readonly minute: number;
+  readonly dayOffset: number;
   readonly file: string;
   readonly label: string;
 }
 
 export const moonShotInstants: Record<MoonPhaseShot, MoonShotInstant> = {
   full: {
-    year: 2026, month: 2, day: 1, hour: 23, minute: 9,
+    year: 2026, month: 2, day: 1, hour: 23, minute: 9, dayOffset: 31,
     file: "amsterdam-night-full-moon.png",
     label: "2026-02-01 23:09 Europe/Amsterdam (full moon)",
   },
   half: {
-    year: 2026, month: 1, day: 26, hour: 21, minute: 0,
+    year: 2026, month: 1, day: 26, hour: 21, minute: 0, dayOffset: 25,
     file: "amsterdam-night-half-moon.png",
     label: "2026-01-26 21:00 Europe/Amsterdam (first quarter)",
   },
   new: {
-    year: 2026, month: 1, day: 18, hour: 21, minute: 0,
+    year: 2026, month: 1, day: 18, hour: 21, minute: 0, dayOffset: 17,
     file: "amsterdam-night-new-moon.png",
     label: "2026-01-18 21:00 Europe/Amsterdam (new moon)",
   },
 };
 
-const streetAnchor: readonly [number, number, number] = [-252, 16, -64];
+const streetAnchor: readonly [number, number, number] = [-252, 8, -64];
 
 export function weatherDayOffset(instant: MoonShotInstant): number {
-  return dayOfYear(instant.year, instant.month, instant.day) - 1;
+  return instant.dayOffset;
 }
 
-export function ephemerisAt(instant: MoonShotInstant): LunarPosition {
-  return lunarPosition({
-    ...AMSTERDAM,
-    dayOfYear: dayOfYear(instant.year, instant.month, instant.day),
-    minute: instant.hour * 60 + instant.minute,
-  });
-}
-
-function axisView(yaw: number, tilt: number) {
-  const c = Math.cos(yaw), s = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt);
-  return { right: [c, 0, -s] as const, down: [s * st, -ct, c * st] as const, front: [s * ct, st, c * ct] as const };
-}
-
-/** Aim the orbit camera so the moon sits in the upper sky while keeping street context in frame. */
-export function cameraForMoonShot(phase: MoonPhaseShot, ephem: LunarPosition): CaptureCamera {
-  if (phase === "new") {
-    return { cityAnchor: [...streetAnchor], yaw: -0.14, tilt: 0.24, zoom: 14.5 };
-  }
-  const yaw = Math.atan2(ephem.direction[0], ephem.direction[2]);
-  const moonLight = {
-    direction: [...ephem.direction] as [number, number, number],
-    elevation: ephem.elevation,
-    azimuth: ephem.azimuth,
-    color: [0.1, 0.12, 0.2] as [number, number, number],
-    shadowStrength: 0.1,
-    illuminated: ephem.illuminated,
-    brightLimb: ephem.brightLimb,
-    visible: true,
-  };
-  let best: { tilt: number; y: number } | null = null;
-  for (let tilt = 0.48; tilt <= 0.92; tilt += 0.02) {
-    const place = moonSkyPlace(axisView(yaw, tilt), moonLight);
-    if (!place) continue;
-    if (place.y >= 0.14 && place.y <= 0.48 && (!best || place.y < best.y)) best = { tilt, y: place.y };
-  }
-  if (best) {
-    return { cityAnchor: [...streetAnchor], yaw, tilt: best.tilt, zoom: 14.5, captureFov: 48 };
-  }
-  return { cityAnchor: [...streetAnchor], yaw, tilt: 0.78, zoom: 14.5, captureFov: 48 };
+/** One low-orbit framing for every phase, so luminance is comparable and the sky stays in frame. */
+export function moonShotCamera(): CaptureCamera {
+  return { anchor: [...streetAnchor], yaw: -0.06, tilt: 1, zoom: 0.42, orbitPan: { x: 0, y: 190 } };
 }
 
 export async function meanCanvasLuminance(page: Page): Promise<number> {
