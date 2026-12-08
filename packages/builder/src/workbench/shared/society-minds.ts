@@ -1,5 +1,7 @@
 // Each agent's mind as its profile sets it, and the one mind worker per society that runs them.
 // The profile choice is a browser setting; memories live in Mneme inside the worker; messages in its Moltnet.
+// The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
+import type { Society } from "@noopolis/model";
 export type MindBody = "mechanical" | "custom" | "llm";
 export type MindRules = "deterministic" | "stochastic";
 
@@ -13,6 +15,8 @@ export const defaultMind: AgentMind = { body: "mechanical", rules: "deterministi
 
 export interface MindEvent {
   kind: "act" | "voice" | "state";
+  go?: { to: string; act_id: string };
+  time?: string;
   agent?: string;
   text?: string;
   reason?: string;
@@ -29,6 +33,48 @@ export interface MindHistory {
 }
 
 export interface MindMemory { id: string; text: string }
+
+export interface Whereabouts { id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number }
+interface LiveFrameNote { projectId: string; tick: number; time: string; agents: Whereabouts[] }
+
+const frames = new Map<string, LiveFrameNote>();
+const running = new Set<string>();
+const frameListeners = new Set<(note: LiveFrameNote) => void>();
+const minuteOf = (time: string): number => {
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+};
+
+let listening = false;
+// Installed on first use, so loading this module changes nothing until a mind feature asks.
+function listen(): void {
+  if (listening) return;
+  listening = true;
+  window.addEventListener("noopolis-live-frame", onFrame);
+}
+const onFrame = (event: Event): void => {
+  if (!(event instanceof CustomEvent)) return;
+  const note = event.detail as LiveFrameNote;
+  frames.set(note.projectId, note);
+  for (const listener of frameListeners) listener(note);
+  if (running.has(note.projectId)) {
+    workers.get(note.projectId)?.postMessage({ type: "society-world", observation: { time: note.time, minute: minuteOf(note.time), agents: note.agents } });
+  }
+};
+
+/** Where an agent was on the last live frame, and at which tick. */
+export function liveWhereabouts(projectId: string, agentId: string): { tick: number; time: string; where: Whereabouts | undefined } | undefined {
+  listen();
+  const note = frames.get(projectId);
+  return note && { tick: note.tick, time: note.time, where: note.agents.find((agent) => agent.id === agentId) };
+}
+
+export function onLiveFrame(listener: (projectId: string) => void): () => void {
+  listen();
+  const wrapped = (note: LiveFrameNote): void => listener(note.projectId);
+  frameListeners.add(wrapped);
+  return () => frameListeners.delete(wrapped);
+}
 
 const storeKey = (projectId: string): string => "noopolis-minds/" + projectId;
 
@@ -53,6 +99,16 @@ export function saveAgentMind(projectId: string, agentId: string, mind: AgentMin
   window.dispatchEvent(new CustomEvent("noopolis-mind-profile", { detail: { projectId, agentId } }));
 }
 
+/** A mind steers its agent through the live world, except the mechanical body on fixed rules: the world's own routine. */
+export const steers = (mind: AgentMind): boolean => mind.body !== "mechanical" || mind.rules === "stochastic";
+
+/** The society with the agents its minds steer named in the live session, so the world lets their acts move them. */
+export function withSteeredAgents(project: Society): Society {
+  const agents = Object.entries(agentMinds(project.id)).filter(([id, mind]) => steers({ ...defaultMind, ...mind })
+    && project.people.some((person) => person.id === id)).map(([id]) => id).sort();
+  return agents.length ? { ...project, liveSession: { ...project.liveSession, agents } } : project;
+}
+
 const workers = new Map<string, Worker>();
 const listeners = new Set<(projectId: string, event: MindEvent) => void>();
 const waiting = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
@@ -74,6 +130,7 @@ export function mindWorker(projectId: string): Worker {
       }
       if (data.kind !== "act" && data.kind !== "voice" && data.kind !== "state") return;
       const event = data as MindEvent;
+      if (event.kind === "act" && event.go && event.agent) window.dispatchEvent(new CustomEvent("noopolis-mind-go", { detail: { actor: event.agent, ...event.go } }));
       if (event.kind === "voice") window.dispatchEvent(new CustomEvent("noopolis-mind-voice", { detail: { agent: event.agent, text: event.text } }));
       if (event.kind === "state") window.dispatchEvent(new CustomEvent("noopolis-mind-hold", { detail: event.holding === true }));
       for (const listener of listeners) listener(projectId, event);
@@ -102,14 +159,33 @@ export function askMind(projectId: string, request: Ask): Promise<unknown> {
   });
 }
 
+const SHOP = /market|bakery|pharmacy|grocery|shop|store|cafe/i;
+
+/** The places a mind may go: homes, shops, parks and workplaces, as the live world names them. */
+function mindPlaces(project: Society): { id: string; name: string; kind: "home" | "shop" | "park" | "work" }[] {
+  const teams = project.teams.filter((team) => team.groupType !== "Circle" && team.id !== project.rootGroupId).map((team) => ({
+    id: team.id, name: team.name, kind: team.groupType === "Household" ? "home" as const : SHOP.test(team.name) ? "shop" as const : "work" as const,
+  }));
+  return [...teams, ...(project.outdoorPlaces ?? []).map((place) => ({ id: place.id, name: place.name, kind: "park" as const }))];
+}
+
 /** Starts every agent whose mind was set in its profile. The city clock keeps running unless `wait` is set. */
-export function startProfileRun(projectId: string, people: readonly { id: string; name: string }[], options: { key: string; model: string; wait: boolean }): number {
-  const minds = agentMinds(projectId);
-  const agents = people.filter((person) => minds[person.id]).map((person) => ({ id: person.id, name: person.name, ...defaultMind, ...minds[person.id] }));
-  mindWorker(projectId).postMessage({ type: "society", agents, key: options.key, model: options.model, wait: options.wait, seed: projectId, beatMs: 1500 });
+export function startProfileRun(project: Society, options: { key: string; model: string; wait: boolean }): number {
+  const minds = agentMinds(project.id);
+  const homes = new Set(project.teams.filter((team) => team.groupType === "Household").map((team) => team.id));
+  const agents = project.people.filter((person) => minds[person.id]).map((person) => ({
+    id: person.id, name: person.name, ...defaultMind, ...minds[person.id],
+    home: person.trips?.[0]?.from ?? person.teamIds?.find((id) => homes.has(id)) ?? "",
+  }));
+  listen();
+  running.add(project.id);
+  mindWorker(project.id).postMessage({ type: "society", agents, places: mindPlaces(project), key: options.key, model: options.model, wait: options.wait, seed: project.id, beatMs: 1500 });
+  const note = frames.get(project.id);
+  if (note) workers.get(project.id)?.postMessage({ type: "society-world", observation: { time: note.time, minute: minuteOf(note.time), agents: note.agents } });
   return agents.length;
 }
 
 export function stopProfileRun(projectId: string): void {
+  running.delete(projectId);
   workers.get(projectId)?.postMessage({ type: "society-stop" });
 }

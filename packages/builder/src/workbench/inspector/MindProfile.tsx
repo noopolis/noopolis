@@ -2,7 +2,7 @@
 import * as React from "react";
 import type { Person, Society } from "@noopolis/model";
 import { SegmentedTabs, SelectField, ToggleSwitch } from "../../ui/components.ts";
-import { Kicker, agentMinds, askMind, defaultMind, onMindEvent, saveAgentMind, type AgentMind, type MindBody, type MindHistory, type MindMemory } from "../shared/index.ts";
+import { Kicker, agentMinds, askMind, defaultMind, liveWhereabouts, onLiveFrame, onMindEvent, saveAgentMind, type AgentMind, type MindBody, type MindHistory, type MindMemory } from "../shared/index.ts";
 
 const BODIES = [
   { value: "mechanical", label: "Mechanical" },
@@ -40,6 +40,22 @@ function MemoryRow({ memory, onSave }: { memory: MindMemory; onSave: (text: stri
         <button type="button" className="button outline" onClick={() => { setText(memory.text); setEditing(false); }}>Cancel</button>
       </span>
     </li>
+  );
+}
+
+// Where the agent is in the running city, from the last live frame.
+function Now({ society, person }: { society: Society; person: Person }): React.JSX.Element {
+  const [, redraw] = React.useReducer((n: number) => n + 1, 0);
+  React.useEffect(() => onLiveFrame((projectId) => { if (projectId === society.id) redraw(); }), [society.id]);
+  const seen = liveWhereabouts(society.id, person.id);
+  const where = seen?.where;
+  const name = (id: string | undefined): string =>
+    [...society.teams, ...(society.outdoorPlaces ?? [])].find((place) => place.id === id)?.name ?? id ?? "";
+  const text = !where ? "Not in the running city." : where.place ? "At " + name(where.place)
+    : "Walking to " + name(where.to) + (where.progress !== undefined ? " (" + Math.round(where.progress * 100) + "%)" : "");
+  return (
+    <p data-mind-now data-tick={seen?.tick ?? ""} data-place={where?.place ?? ""} data-to={where?.to ?? ""}
+      data-progress={where?.progress ?? ""}>{seen?.time ? seen.time + " \u00b7 " : ""}{text}</p>
   );
 }
 
@@ -103,6 +119,8 @@ export function MindProfile({ society, person }: { society: Society; person: Per
           onChange={(event) => change({ rules: event.target.value === "stochastic" ? "stochastic" : "deterministic" })}
         />
       )}
+      <Kicker>Now</Kicker>
+      <Now society={society} person={person} />
       <Kicker>Voice</Kicker>
       <ToggleSwitch
         label="Narrator voice"
@@ -120,7 +138,7 @@ export function MindProfile({ society, person }: { society: Society; person: Per
           ? history.messages.map((message, index) => <li key={message.room + index}><span>{nameOf(message.from)}</span>{message.text}</li>)
           : <li>No messages in this run.</li>}
       </ul>
-      <Kicker>Memories</Kicker>
+      <Kicker>Memories in this browser</Kicker>
       <ul className="mind-memories" data-mind-memories={memories === null ? "loading" : String(memories.length)}>
         {memories?.map((memory) => <MemoryRow key={memory.id} memory={memory} onSave={(text) => saveMemory(memory.id, text)} />)}
         {memories?.length === 0 && <li>No memories yet.</li>}

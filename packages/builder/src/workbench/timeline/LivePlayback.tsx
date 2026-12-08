@@ -15,6 +15,7 @@ import { SpeedMeter } from "./live-speed-meter.ts";
 import { afterLayers, attachComposedWorld, composedWorld, enrichLiveFrame, recordLiveFrame, trackLayer, worldsSettled } from "../shared/index.ts";
 import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, mindHoldsClock, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
+import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
 
 // The world the dock draws into.
 function isLiveFrame(frame: object): frame is LiveFrame {
@@ -44,20 +45,20 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   // The session input compiles on a worker once the world's layout is in, while the meshes mount: the main thread
   // stays free, and a large city's compile (a second or more) no longer waits for the mount to start.
   // The dock reads as busy while an input compiles, so a test or a script knows a restart may still come.
-  const [prepared, setPrepared] = React.useState<PreparedInput | null>(null), [compiling, setCompiling] = React.useState(true);
+  const [prepared, setPrepared] = React.useState<PreparedInput | null>(null), [compiling, setCompiling] = React.useState(true), world = useSteeredProject(project);
   React.useEffect(() => {
     // The last input stays until the new one is ready, so an edit with the same input keeps the session playing.
     let open = true;
     const done = trackLayer("session");
     setCompiling(true);
-    void afterLayers(["layout"]).then(() => compileSession(project)).then((input) => {
+    void afterLayers(["layout"]).then(() => compileSession(world)).then((input) => {
       if (!open) return;
       setPrepared(input);
       setCompiling(false);
       done();
     });
     return () => { open = false; done(); };
-  }, [project, revision]);
+  }, [world, revision]);
   const worker = React.useRef<Worker | null>(null), busy = React.useRef(false);
   // The engines download once the world's own chunk is in, and a worker starts reading them while the main
   // thread compiles the input; the session then opens on that worker.
@@ -99,13 +100,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const roads = React.useRef<{ edits: FrameRoadEdits; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], preview: null });
   const panelRef = React.useRef<HTMLElement | null>(null);
   const [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
+  const mindHold = useMindBridge(worker, project.id, output, prepared?.input);
   const [running, setRunning] = React.useState(() => !captureMode() && !reducedMotion());
-  const [mindHold, setMindHold] = React.useState(false);
-  React.useEffect(() => {
-    const onHold = (event: Event): void => setMindHold((event as CustomEvent<boolean>).detail === true);
-    window.addEventListener("noopolis-mind-hold", onHold);
-    return () => window.removeEventListener("noopolis-mind-hold", onHold);
-  }, []);
   const runningRef = React.useRef(running), autoPausedByEdit = React.useRef(false);
   runningRef.current = running;
   const commandRef = React.useRef<(type: "step" | "loop" | "restart") => void>(() => {});

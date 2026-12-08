@@ -62,7 +62,9 @@ export {
   agentMinds,
   askMind,
   defaultMind,
+  liveWhereabouts,
   mindWorker,
+  onLiveFrame,
   onMindEvent,
   saveAgentMind,
   startProfileRun,
@@ -73,4 +75,6 @@ export {
   type MindHistory,
   type MindMemory,
   type MindRules,
+  type Whereabouts,
+  withSteeredAgents,
 } from "./society-minds.ts";

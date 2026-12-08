@@ -1,5 +1,6 @@
 // Mind run settings. The key stays in this form and the worker. It is never written to storage.
 import * as React from "react";
+import type { Society } from "@noopolis/model";
 import models from "./mind-models.json" with { type: "json" };
 import { mindWorker, onMindEvent, startProfileRun, stopProfileRun } from "../shared/index.ts";
 
@@ -19,9 +20,8 @@ const groups = models.reduce<Record<string, string[]>>((all, model) => {
 
 type Recorded = { agent: string; asked: number; applied: number };
 
-type Person = { id: string; name: string };
-
-export function MindRunPanel({ projectId, cityTick, people }: { projectId: string; cityTick: number; people: readonly Person[] }): React.JSX.Element {
+export function MindRunPanel({ project, cityTick }: { project: Society; cityTick: number }): React.JSX.Element {
+  const projectId = project.id, people = project.people;
   const keyRef = React.useRef<HTMLInputElement>(null);
   const city = React.useRef(cityTick);
   city.current = cityTick;
@@ -74,7 +74,7 @@ export function MindRunPanel({ projectId, cityTick, people }: { projectId: strin
     pending.current = [];
     setRecords([]);
     if (mode === "profiles") {
-      const count = startProfileRun(projectId, people, { key, model: String(model ?? "faux/faux-1"), wait });
+      const count = startProfileRun(project, { key, model: String(model ?? "faux/faux-1"), wait });
       setStatus({ phase: "running", agent: "", tick: 0, holding: false, lines: [], note: count ? "started" : "no profiles" });
       return;
     }
