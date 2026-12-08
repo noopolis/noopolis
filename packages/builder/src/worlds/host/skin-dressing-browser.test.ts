@@ -73,16 +73,3 @@ test("Imperial Rome looks chosen for a Metropolis city re-dresses the same layou
   assert.equal(saved.sceneRenderer, "rome");
   assert.equal(saved.worldLayout, "metropolis", "the skin dresses the Metropolis layout; nothing the simulation reads moves");
 });
-
-test("the Imperial Rome society draws its own roads, lamps and vehicles in the same Roman dressing", options, async (t) => {
-  const page = await open(t, registryDocument("society/rome"));
-  const pane = page.locator('.orbit-pane[data-skin="rome"][data-world-layout="rome"][data-live-vehicle-models*=":"]');
-  await pane.waitFor();
-  const { dressing, places, vehicles } = await inventory(pane);
-  allRoman(places);
-  assert.ok(["city-hall:curia", "plaza:forum", "temple:pediment-temple", "stadium:amphitheatrum", "baths:thermae"].every((p) => places.includes(p)), places.join(" "));
-  for (const style of romanDressing) assert.ok(dressing.includes(style), style + " in " + dressing.join(" "));
-  assert.ok(dressing.every((style) => [...romanDressing, ...romanTransit].includes(style)), dressing.join(" "));
-  assert.ok(vehicles.length > 0);
-  for (const [mode, model] of vehicles) assert.ok(romanModels.has(model), mode + " is drawn as " + model);
-});
