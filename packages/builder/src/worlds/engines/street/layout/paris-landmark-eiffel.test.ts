@@ -120,12 +120,14 @@ test("a trip to the Tour Eiffel rides the multi-stop Simfile lift service up to 
   assert.equal(route?.ride?.alight, "floor-3");
 
   const session = createSession(input);
-  let boarded = -1, alighted = -1, arrived = -1, maxCabY = 0;
+  let boarded = -1, alighted = -1, arrived = -1, maxCabY = 0, cabId: string | undefined;
   for (let i = 0; i < (route?.travel_ticks ?? 220) + 120; i++) {
     const step = session.step();
     const agent = step.frame.agents.find((a) => a.id === guest.id);
-    if (agent?.stage === "riding" && typeof agent.vehicleId === "string") {
-      const cab = step.frame.vehicles?.find((v) => v.id === agent.vehicleId);
+    if (agent?.stage === "riding" && typeof agent.vehicleId === "string") cabId = agent.vehicleId;
+    // A coarse tick may sample the last leg only halfway up; the cab stands at the summit the tick the visitor alights.
+    if (cabId && alighted < 0) {
+      const cab = step.frame.vehicles?.find((v) => v.id === cabId);
       maxCabY = Math.max(maxCabY, (cab?.at?.[1] ?? 0) * CITY_UNIT);
     }
     if (step.events.some((e) => e.kind === "service.boarded" && e.actor === guest.id)) boarded = step.frame.tick;
