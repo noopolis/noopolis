@@ -47,6 +47,23 @@ test("the composed binding carries no absolute path", () => {
   }
 });
 
+test("the recorded world checkpoint omits the ledger secret so sealed evidence replays secret-free", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "noopolis-composed-evidence-"));
+  try {
+    await writeFile(path.join(dir, "evidence.mjs"), String(files["composed/world/evidence.mjs"]));
+    const { checkpointBytes } = await import(pathToFileURL(path.join(dir, "evidence.mjs")).href) as {
+      checkpointBytes: (checkpoint: unknown) => Uint8Array };
+    const checkpoint = { action_result_ledger: { issuer: "a".repeat(32), secret: "b".repeat(64) },
+      dynamics: { next_tick: 0 }, version: "simfile.world-checkpoint.v1" };
+    const recorded = JSON.parse(new TextDecoder().decode(checkpointBytes(checkpoint))) as Record<string, unknown>;
+    assert.deepEqual(recorded.action_result_ledger, { issuer: "a".repeat(32) });
+    assert.deepEqual(recorded.dynamics, { next_tick: 0 });
+    assert.equal(checkpoint.action_result_ledger.secret.length, 64, "the live checkpoint is not mutated");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test.skipIf(simfileRoot === undefined)("simfile loads the exported composed project binding", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-composed-load-"));
   try {

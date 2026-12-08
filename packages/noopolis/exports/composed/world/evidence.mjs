@@ -21,7 +21,15 @@ export const acceptedActionsBytes = (runId) => jsonBytes({
   actions: [], run_id: runId, version: "simfile.accepted-strategic-actions.v1",
 });
 export const actionStreamBytes = () => new Uint8Array();
-export const checkpointBytes = (checkpoint) => jsonBytes(checkpoint);
+// A world checkpoint carries the action-result ledger's HMAC secret. Sealed evidence must stay secret-free (replay
+// rejects any `secret` field) and replay restores only the dynamics, so the recorded copy omits the field.
+const withoutLedgerSecret = (checkpoint) => {
+  const ledger = checkpoint?.action_result_ledger;
+  if (ledger === null || typeof ledger !== "object" || !("secret" in ledger)) return checkpoint;
+  const { secret: _secret, ...rest } = ledger;
+  return { ...checkpoint, action_result_ledger: rest };
+};
+export const checkpointBytes = (checkpoint) => jsonBytes(withoutLedgerSecret(checkpoint));
 export const framesBytes = (snapshots) => encoder.encode(snapshots.map(
   (dynamics) => JSON.stringify(normalized({
     dynamics, next_tick: dynamics.next_tick,
