@@ -10,7 +10,7 @@ import {
   toggleReplayPlaying,
 } from "../shared/index.ts";
 
-export function LiveRunReplay({ runActive }: { runActive: boolean }): React.JSX.Element {
+export function LiveRunReplay({ refreshKey }: { refreshKey: string }): React.JSX.Element {
   const world = React.useSyncExternalStore(composedWorld.subscribe, composedWorld.get);
   const [error, setError] = React.useState("");
   React.useEffect(() => {
@@ -19,7 +19,7 @@ export function LiveRunReplay({ runActive }: { runActive: boolean }): React.JSX.
       if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Could not list sealed runs.");
     });
     return () => controller.abort();
-  }, [runActive]);
+  }, [refreshKey]);
   const replay = world.replay;
   const live = world.mode === "live";
   return (

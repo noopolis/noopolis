@@ -1,8 +1,8 @@
 // The local-runs pilot: one Grok agent on Daimon, and a crowd of 200 around the Dam.
 import { applyBlueprint, teamFields } from "@noopolis/model";
-import type { Person, Society, Team } from "@noopolis/model";
+import type { Person, Society } from "@noopolis/model";
 import { cityTransitLineSpecs } from "../../worlds/contract/index.ts";
-import { amsterdamPlace, type AmsterdamPlace } from "./amsterdam-places.ts";
+import { amsterdamPlace } from "./amsterdam-places.ts";
 
 const polityId = "gemeente-amsterdam";
 
