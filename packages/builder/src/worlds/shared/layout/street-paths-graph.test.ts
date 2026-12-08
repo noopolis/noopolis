@@ -109,3 +109,31 @@ test("order-preserving heap in StreetGraph.paths matches linear queue scan on 50
     }
   }
 });
+
+test("StreetGraph.paths answers each query as if it had searched the whole graph", () => {
+  // Small (queue scan), mid-size (ordered heap) and city-size (cost-only heap) graphs.
+  for (const [cols, rows] of [[18, 20], [25, 24], [70, 64]] as const) {
+    for (const directed of [false, true]) {
+      const { graph, points } = buildTiedGraph(77 + cols + (directed ? 1 : 0), cols, rows, directed);
+      const island: Point3 = [-50, 0, -50];
+      graph.node(island);
+      const rand = mulberry32(cols * rows);
+      for (let trial = 0; trial < 4; trial++) {
+        const start = points[Math.floor(rand() * points.length)]!;
+        const whole = graph.paths(start);
+        assert.equal(whole.distance(island), Infinity, "the unreachable island forces the whole search");
+        const partial = graph.paths(start);
+        // Nearest first, then the rest shuffled, so the partial search pauses and resumes many times.
+        const queries = [...points].sort((a, b) => Math.hypot(a[0] - start[0], a[2] - start[2]) - Math.hypot(b[0] - start[0], b[2] - start[2]));
+        for (let i = queries.length - 1; i > queries.length / 2; i--) {
+          const j = Math.floor(queries.length / 2 + rand() * (i - queries.length / 2));
+          [queries[i], queries[j]] = [queries[j]!, queries[i]!];
+        }
+        for (const end of queries) {
+          assert.equal(partial.distance(end), whole.distance(end));
+          assert.deepEqual(partial.to(end)?.map((e) => [...e.from, ...e.to]) ?? null, whole.to(end)?.map((e) => [...e.from, ...e.to]) ?? null);
+        }
+      }
+    }
+  }
+});

@@ -104,7 +104,6 @@ export class StreetGraph {
     const { first, to: targets, edges, byIndex } = this.adjacency();
     const size = byIndex.length, costs = new Float64Array(size).fill(Infinity);
     const viaNode = new Int32Array(size), viaEdge: StreetEdge[] = new Array(size);
-    const cost = (node: StreetNode | undefined): number => node ? costs[node.index] ?? Infinity : Infinity;
     const queue: number[] = [];
     if (start) {
       costs[start.index] = 0;
@@ -129,7 +128,7 @@ export class StreetGraph {
       for (let i = 1; i < queue.length; i++) if (costs[queue[i]!]! < costs[queue[best]!]!) best = i;
       return queue.splice(best, 1)[0]!;
     };
-    for (let node = next(); node >= 0; node = next()) {
+    const relax = (node: number): void => {
       const base = costs[node]!;
       for (let k = first[node]!, end = first[node + 1]!; k < end; k++) {
         const edge = edges[k]!, to = targets[k]!;
@@ -150,12 +149,26 @@ export class StreetGraph {
         viaNode[to] = node;
         viaEdge[to] = edge;
       }
-    }
+    };
+    // The search settles nodes in cost order only as far as a query needs and resumes from there for the next
+    // one, so a walk to the next corner no longer pays for the whole city. Pausing between settles keeps the
+    // order, and so every cost and route, exactly that of a search run to the end.
+    const settled = new Uint8Array(size);
+    let done = false;
+    const reach = (node: StreetNode | undefined): number => {
+      if (!node || node.index >= size) return Infinity;
+      while (!settled[node.index] && !done) {
+        const item = next();
+        if (item < 0) done = true;
+        else { settled[item] = 1; relax(item); }
+      }
+      return costs[node.index]!;
+    };
     return {
-      distance: (end) => cost(this.nodeAt(end)),
+      distance: (end) => reach(this.nodeAt(end)),
       to: (end) => {
         const node = this.nodeAt(end);
-        if (!node || !start || cost(node) === Infinity) return null;
+        if (!node || !start || reach(node) === Infinity) return null;
         const legs: StreetEdge[] = [];
         for (let i = node.index; i !== start.index; i = viaNode[i]!) legs.push(viaEdge[i]!);
         return legs.reverse();
