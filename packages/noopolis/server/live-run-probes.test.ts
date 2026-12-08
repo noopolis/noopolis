@@ -6,6 +6,7 @@ import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "vitest";
+import { writeComposedRunState } from "./composed-run-state.ts";
 import { createDefaultProbes } from "./live-run-probes.ts";
 import { stubProbes, tempFolder } from "./live-run-test-support.ts";
 import { startNoopolis } from "./server.ts";
@@ -139,6 +140,13 @@ test("probeRun parses real spawnfile.status.v1 deployments array including exit 
   const root = await tempFolder(t);
   const binDir = await tempFolder(t);
   await writeFile(path.join(root, "Spawnfile"), 'spawnfile_version: "0.1"\nkind: agent\nname: desk\nruntime: openclaw\n');
+  await writeFile(path.join(root, "Simfile"), 'simfile_version: "0.2"\nname: desk\nspawnfile: ./Spawnfile\n');
+  // A composed run whose simfile process is alive and whose journal reached organization_ready.
+  await writeComposedRunState(root, {
+    version: 1, pid: process.pid, startedAt: Date.now(), projectDir: root, simfilePath: path.join(root, "Simfile"),
+    runId: "probe", supportRoot: path.join(root, ".noopolis", "support"), journalPath: path.join(root, "none.json"),
+    runOutDir: path.join(root, ".noopolis", "runs", "probe"), dockerContext: "default", organizationReady: true,
+  });
 
   const statusPayloadPath = path.join(binDir, "status.json");
   const statusExitPath = path.join(binDir, "exit.txt");
@@ -189,7 +197,7 @@ test("probeRun parses real spawnfile.status.v1 deployments array including exit 
   assert.equal(runningState.running, true);
   assert.equal(runningState.state, "running");
   assert.equal(runningState.detail, "Running");
-  assert.equal(runningState.moltnet?.reachable, true);
+  assert.equal(runningState.organizationReady, true);
 
   // Exit code 1 (e.g. Moltnet unreachable error) while container unit is still running -> still Running, Moltnet Offline.
   await writeFile(
@@ -217,31 +225,13 @@ test("probeRun parses real spawnfile.status.v1 deployments array including exit 
   const degradedState = await probeRun(root, true);
   assert.equal(degradedState.running, true);
   assert.equal(degradedState.state, "running");
-  assert.equal(degradedState.moltnet?.reachable, false);
 
-  // Stopped deployment (unit running: false) -> Stopped.
-  await writeFile(
-    statusPayloadPath,
-    JSON.stringify({
-      version: "spawnfile.status.v1",
-      live: { requested: true, context: null, deploymentName: null, logs: false, recover: false },
-      deployments: [
-        {
-          name: "local",
-          target: "docker host",
-          units: [
-            {
-              id: "desk",
-              kind: "container",
-              live: { checked: true, exists: true, running: false, status: "exited", severity: "error", message: "exited" },
-            },
-          ],
-        },
-      ],
-      observations: [],
-    }),
-  );
-  await writeFile(statusExitPath, "1");
+  // A composed run whose process has ended is Stopped, whatever the units say.
+  await writeComposedRunState(root, {
+    version: 1, pid: 2 ** 22 + 12345, startedAt: Date.now(), projectDir: root, simfilePath: path.join(root, "Simfile"),
+    runId: "probe", supportRoot: path.join(root, ".noopolis", "support"), journalPath: path.join(root, "none.json"),
+    runOutDir: path.join(root, ".noopolis", "runs", "probe"), dockerContext: "default", organizationReady: true,
+  });
   const stoppedState = await probeRun(root, true);
   assert.equal(stoppedState.running, false);
   assert.equal(stoppedState.state, "stopped");
@@ -256,31 +246,34 @@ function pidAlive(pid: number): boolean {
   }
 }
 
-test("SIGTERM kills in-flight spawnfile child processes and closes keep-alive sockets promptly", async (t) => {
+test("SIGTERM kills in-flight simfile child processes and closes keep-alive sockets promptly", async (t) => {
   const root = await tempFolder(t);
   const binDir = await tempFolder(t);
   await mkdir(path.join(root, "agents"), { recursive: true });
   await writeFile(path.join(root, "Spawnfile"), 'spawnfile_version: "0.1"\nkind: agent\nname: desk\nruntime: openclaw\n');
 
   const pidFile = path.join(binDir, "spawnfile-up.pid");
+  await writeFile(path.join(root, "Simfile"), 'simfile_version: "0.2"\nname: desk\nspawnfile: ./Spawnfile\n');
   const fakeSpawnfile = path.join(binDir, "spawnfile");
+  await writeFile(fakeSpawnfile, ["#!/bin/sh", 'if [ "$1" = "--version" ]; then echo "0.2.0"; exit 0; fi', 'echo "{}"', "exit 0", ""].join("\n"));
+  await chmod(fakeSpawnfile, 0o755);
+  const fakeSimfile = path.join(binDir, "simfile");
   await writeFile(
-    fakeSpawnfile,
+    fakeSimfile,
     [
       "#!/bin/sh",
       'if [ "$1" = "--version" ]; then echo "0.2.0"; exit 0; fi',
-      'if [ "$1" = "up" ]; then',
+      'if [ "$1" = "run" ]; then',
       // A background grandchild: only a process-group kill reaches it.
       "  sleep 30 &",
       `  echo $! > "${pidFile}"`,
       "  wait",
       "fi",
-      'echo "{}"',
       "exit 0",
       "",
     ].join("\n"),
   );
-  await chmod(fakeSpawnfile, 0o755);
+  await chmod(fakeSimfile, 0o755);
 
   const cli = spawn(
     process.execPath,
@@ -334,7 +327,7 @@ test("SIGTERM kills in-flight spawnfile child processes and closes keep-alive so
     keepAliveSocket.once("error", reject);
   });
 
-  // Start an in-flight `spawnfile up` child process.
+  // Start an in-flight `simfile run` child process.
   const startRes = await fetch(new URL("api/live-run/start", url), {
     method: "POST",
     headers: {
@@ -346,7 +339,7 @@ test("SIGTERM kills in-flight spawnfile child processes and closes keep-alive so
   });
   assert.equal(startRes.status, 202);
 
-  // Wait for the fake spawnfile up process to record its PID.
+  // Wait for the fake simfile run process to record its PID.
   const deadline = Date.now() + 3000;
   while (Date.now() < deadline) {
     const raw = await readFile(pidFile, "utf8").catch(() => "");
@@ -356,7 +349,7 @@ test("SIGTERM kills in-flight spawnfile child processes and closes keep-alive so
     }
     await new Promise((r) => setTimeout(r, 25));
   }
-  assert.ok(childPid && pidAlive(childPid), "spawnfile up child should be running");
+  assert.ok(childPid && pidAlive(childPid), "simfile run child should be running");
 
   // Send SIGTERM to the launcher: it must close keep-alive sockets and kill the child promptly.
   const exitPromise = new Promise<number | null>((resolve) => cli.once("exit", (code) => resolve(code)));
@@ -371,5 +364,5 @@ test("SIGTERM kills in-flight spawnfile child processes and closes keep-alive so
   while (Date.now() < killDeadline && pidAlive(childPid)) {
     await new Promise((r) => setTimeout(r, 25));
   }
-  assert.equal(pidAlive(childPid), false, "in-flight spawnfile child must be killed on SIGTERM");
+  assert.equal(pidAlive(childPid), false, "in-flight simfile child must be killed on SIGTERM");
 });
