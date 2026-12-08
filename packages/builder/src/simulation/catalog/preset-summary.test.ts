@@ -40,6 +40,11 @@ test("every society, organization, team and world preset in the registry has a s
   assert.ok(registryCoverIds().size >= allTemplates.length);
 });
 
+test("each World card shows its own cover, even when two skins preview the same preset", () => {
+  const skinCovers = skins.all.map((skin) => skinCoverId(skin.id));
+  assert.equal(new Set(skinCovers).size, skinCovers.length, skinCovers.join(", "));
+});
+
 test("card numbers are computed dynamically from preset data and update when population or structure changes", () => {
   const berlinTemplate = societyPresets().find((t) => t.id === "society-berlin");
   assert.ok(berlinTemplate);

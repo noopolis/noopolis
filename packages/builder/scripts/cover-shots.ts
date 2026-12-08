@@ -151,7 +151,13 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     camera: { anchor: [-150, 0, 80], yaw: 2.2, tilt: 0.3, zoom: 10 },
   },
 
-  // Non-map societies: grid neighborhoods.
+  // Non-map worlds: the summit hall and grid neighborhoods.
+  {
+    id: "skin-summit",
+    ref: "skin/summit",
+    seed: 42,
+    camera: { zoom: 1.15 },
+  },
   {
     id: "society-european-summit-district",
     ref: "society/european-summit-district",
