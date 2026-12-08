@@ -46,7 +46,13 @@ const trackingCity = () => {
 };
 
 const designs = {
-  city: () => gridSociety(3),
+  // No daylight package: the open home is lit the same before and during its frames, and its residents keep their
+  // seats instead of following the hour through their rooms.
+  city: () => {
+    const design = gridSociety(3);
+    design.liveSession = { ...design.liveSession, daylight: false };
+    return design;
+  },
   "small-city": () => gridSociety(1, { layout: "metropolis" }),
   "tracking-city": () => trackingCity(),
   "full-city": () => gridSociety(20, { layout: "metropolis" }),
