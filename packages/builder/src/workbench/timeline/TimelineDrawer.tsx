@@ -8,6 +8,7 @@ import {
   speedSegments,
   targetTickForTime,
 } from "./live-speed.ts";
+import { speedLabel } from "./live-speed-meter.ts";
 import {
   bucketAtMinute,
   estimateJumpSeconds,
@@ -25,6 +26,8 @@ export interface TimelineDrawerProps {
   currentTick: number;
   running: boolean;
   speed: number;
+  /** The speed the clock really runs at, when slower than `speed`. */
+  runningSpeed?: number | undefined;
   seeking: boolean;
   seekingLabel: string;
   supportsCoarseSeek: boolean;
@@ -41,6 +44,7 @@ export function TimelineDrawer({
   currentTick,
   running,
   speed,
+  runningSpeed,
   seeking,
   seekingLabel,
   supportsCoarseSeek,
@@ -129,18 +133,18 @@ export function TimelineDrawer({
           <span className="tl-clock">{formatTimeAt(displayMinute)}</span>
           <div className="tl-speed-strip" role="radiogroup" aria-label="Playback speed">
             {segments.map((rate) => {
-              const active = rate === speed;
+              const active = rate === speed, limited = active && runningSpeed !== undefined;
               return (
                 <button
                   key={rate}
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  aria-label={formatSpeedOption(rate)}
-                  className={"tl-speed-btn" + (active ? " is-active" : "")}
+                  aria-label={active ? speedLabel(rate, runningSpeed) : formatSpeedOption(rate)}
+                  className={"tl-speed-btn" + (active ? " is-active" : "") + (limited ? " is-limited" : "")}
                   onClick={() => onSpeedChange(rate)}
                 >
-                  {formatSpeedShort(rate)}
+                  {limited ? `${runningSpeed}×` : formatSpeedShort(rate)}
                 </button>
               );
             })}

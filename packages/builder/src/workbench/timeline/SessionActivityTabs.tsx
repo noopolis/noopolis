@@ -7,7 +7,7 @@ import { CopyButton, Icon, SkyDial } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { FeedText, Portrait } from "../shared/index.ts";
 import { timeText, weatherText, type FrameReply, type LogLine } from "./live-log.ts";
-import { formatSpeedOption } from "./live-speed.ts";
+import { speedLabel } from "./live-speed-meter.ts";
 import { LiveTransit, LiveVehicles } from "./LiveVehicles.tsx";
 import { SessionEconomyStrip } from "./SessionEconomyStrip.tsx";
 
@@ -287,12 +287,13 @@ export interface SessionSystemsTabProps {
   output: FrameReply;
   running: boolean;
   speed: number;
+  runningSpeed?: number | undefined;
   weather: LiveWeather | undefined;
   getStateJson?: (() => string) | undefined;
   onOpenSettings(): void;
 }
 
-export function SessionSystemsTab({ project, input, output, running, speed, weather, getStateJson, onOpenSettings }: SessionSystemsTabProps): React.JSX.Element {
+export function SessionSystemsTab({ project, input, output, running, speed, runningSpeed, weather, getStateJson, onOpenSettings }: SessionSystemsTabProps): React.JSX.Element {
   const bodies = output.frame.vehicles ?? [];
   const transitActive = bodies.length > 0 || Boolean(input.settings.publicTransport?.buses?.count || input.settings.publicTransport?.rail);
   const daylight = output.frame.daylight;
@@ -312,7 +313,7 @@ export function SessionSystemsTab({ project, input, output, running, speed, weat
       id: "clock",
       name: "Clock & cadence",
       active: running && !output.done,
-      detail: `${formatTickStep(input.minutesPerTick)} · ${formatSpeedOption(speed)}`,
+      detail: `${formatTickStep(input.minutesPerTick)} · ${speedLabel(speed, runningSpeed)}`,
     },
     {
       id: "weather",

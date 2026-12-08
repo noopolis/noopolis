@@ -96,6 +96,9 @@
   background: var(--surface-hover);
   color: var(--ink-strong);
 }
+.tl-speed-btn.is-limited {
+  font-style: italic;
+}
 
 .tl-live-return {
   padding: 3px 8px;

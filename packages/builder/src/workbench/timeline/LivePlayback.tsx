@@ -11,6 +11,7 @@ import { SessionActivitySidebar, type SessionActivitySavedState } from "./Sessio
 import { TimelineDrawer } from "./TimelineDrawer.tsx";
 import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { defaultPlaybackSpeed, stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
+import { SpeedMeter } from "./live-speed-meter.ts";
 import { afterLayers, enrichLiveFrame, recordLiveFrame, trackLayer, worldsSettled } from "../shared/index.ts";
 import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
@@ -140,6 +141,10 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const setActivity = (open: boolean): void => { if (open) setPanel(""); if (onActivityChange) onActivityChange(open); else setLocalActivity(open); };
   const togglePanel = (next: "settings" | "laws"): void => { if (showActivity) setActivity(false); setPanel(panel === next ? "" : next); };
   const stepMs = stepIntervalMs(prepared?.input?.minutesPerTick, speed), timing = weatherTiming(prepared?.input?.minutesPerTick, speed);
+  // The speed the clock really runs at when the engine steps slower than chosen; the controls show it.
+  const meter = React.useRef(new SpeedMeter()), [runningSpeed, setRunningSpeed] = React.useState<number | undefined>();
+  React.useEffect(() => { meter.current.reset(); setRunningSpeed(undefined); }, [speed, running]);
+  React.useEffect(() => { if (running && output) setRunningSpeed(meter.current.record(performance.now(), output.frame.tick, output.frame.loop ?? 0, prepared?.input?.minutesPerTick, speed)); }, [output]);
   const [entries, setEntries] = React.useState<LogLine[]>([]), [laws, setLaws] = React.useState<LawEntry[]>([]);
   const trigger = React.useRef<HTMLButtonElement>(null), settingsTrigger = React.useRef<HTMLButtonElement>(null), heading = React.useRef<HTMLHeadingElement>(null);
   const projectRef = React.useRef(project);
@@ -382,9 +387,9 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     setRunning(!running);
   };
   return <>
-    {createPortal(<LiveStripDock project={project} input={input} output={output} failure={failure} stepping={stepping} compiling={compiling} running={running} speed={speed} stepMs={stepMs} minute={minute} sky={sky} weather={w} face={face} panel={panel} showActivity={showActivity} timelineOpen={timelineOpen} laws={laws} triggerRef={trigger} settingsTriggerRef={settingsTrigger} headingRef={heading} onToggleRun={toggleRun} onToggleActivity={() => setActivity(!showActivity)} onExpandTimeline={() => { setPanel(""); setTimelineOpen(true); }} onTogglePanel={togglePanel} onClosePanel={close} onSaveSettings={save} />, target)}
-    {timelineOpen && input && !failure && createPortal(<TimelineDrawer snapshot={timelineSnap} input={input} currentTick={output?.frame.tick ?? 0} running={running} speed={speed} seeking={seeking} seekingLabel={seekingLabel} supportsCoarseSeek={Boolean(output?.supportsCoarseSeek)} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onCancelSeek={cancelSeek} onCollapse={() => setTimelineOpen(false)} />, drawerHost)}
-    {showActivity && createPortal(<SessionActivitySidebar project={project} input={input} output={output} previousFrame={previousFrame.current} selectedId={selectedId} target={target} failure={failure} running={running} speed={speed} recording={recording} weather={w} minute={minute} savedState={activityState} entries={entries} headingRef={heading} seekingLabel={seekingLabel} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onRestart={() => command("restart")} onOpenSettings={() => { setActivity(false); setPanel("settings"); }} onDownload={downloadRun} close={close} />, sidebarHost)}
+    {createPortal(<LiveStripDock project={project} input={input} output={output} failure={failure} stepping={stepping} compiling={compiling} running={running} speed={speed} runningSpeed={runningSpeed} stepMs={stepMs} minute={minute} sky={sky} weather={w} face={face} panel={panel} showActivity={showActivity} timelineOpen={timelineOpen} laws={laws} triggerRef={trigger} settingsTriggerRef={settingsTrigger} headingRef={heading} onToggleRun={toggleRun} onToggleActivity={() => setActivity(!showActivity)} onExpandTimeline={() => { setPanel(""); setTimelineOpen(true); }} onTogglePanel={togglePanel} onClosePanel={close} onSaveSettings={save} />, target)}
+    {timelineOpen && input && !failure && createPortal(<TimelineDrawer snapshot={timelineSnap} input={input} currentTick={output?.frame.tick ?? 0} running={running} speed={speed} runningSpeed={runningSpeed} seeking={seeking} seekingLabel={seekingLabel} supportsCoarseSeek={Boolean(output?.supportsCoarseSeek)} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onCancelSeek={cancelSeek} onCollapse={() => setTimelineOpen(false)} />, drawerHost)}
+    {showActivity && createPortal(<SessionActivitySidebar project={project} input={input} output={output} previousFrame={previousFrame.current} selectedId={selectedId} target={target} failure={failure} running={running} speed={speed} runningSpeed={runningSpeed} recording={recording} weather={w} minute={minute} savedState={activityState} entries={entries} headingRef={heading} seekingLabel={seekingLabel} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onRestart={() => command("restart")} onOpenSettings={() => { setActivity(false); setPanel("settings"); }} onDownload={downloadRun} close={close} />, sidebarHost)}
   </>;
 }
 
