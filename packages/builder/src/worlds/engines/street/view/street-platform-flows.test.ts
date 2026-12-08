@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { MapCover } from "./city-map-data.ts";
-import { PLATFORM_OVER_TRACK, TRACK_Y } from "./city-map-levels.ts";
+import type { MapCover } from "../layout/city-map-data.ts";
+import { PLATFORM_OVER_TRACK, TRACK_Y } from "../layout/city-map-levels.ts";
 import { MAX_PLATFORM_FLOW, platformFlowWalkers, platformSide, type PlatformSide } from "./street-platform-flows.ts";
 
 // A platform along the x axis on the train's -z side, from 1 to 3 units off the track's middle.

@@ -1,7 +1,7 @@
 // Resolves population rail portal edge stops to scene poses from the city's baked transit network.
 import { resolvePopulationGroups, type CompilePopulationOptions, type PopulationSettings, type RailOrigin } from "@noopolis/model";
 import { mergedPopulationSettings } from "./rail-origin-routes.ts";
-import type { ResolvedTransitNetwork } from "../../worlds/engines/street/layout/city-transit-hubs.ts";
+import type { ResolvedTransitNetwork } from "../../worlds/contract/index.ts";
 
 type RailBoardPlace = NonNullable<CompilePopulationOptions["railBoardPlaces"]>[number];
 

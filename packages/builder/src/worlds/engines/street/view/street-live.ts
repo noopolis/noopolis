@@ -32,7 +32,7 @@ import { streetPose, streetServices, walkwayMesh, type CohortDoor, type Recorded
 import { streetFleet } from "../layout/street-vehicles.ts";
 import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
 import { waitingRiders } from "../layout/street-platform-crowd.ts";
-import { createPlatformFlows } from "../layout/street-platform-flows.ts";
+import { createPlatformFlows } from "./street-platform-flows.ts";
 import { trafficInstances, type TrafficInstance, type TrafficPose } from "../../../shared/three/traffic-models.ts";
 import { createCityWeather, type WeatherStreams } from "../../../shared/layout/city-weather.ts";
 import { streetWeatherSurface, streetWeatherSurfaceInSteps } from "../../../shared/three/city-weather-surface.ts";
