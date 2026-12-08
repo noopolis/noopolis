@@ -294,7 +294,10 @@ test("one bus persists between rides and the preview follows each physical board
   const rows = Array.from({ length: input.settings.ticks }, () => session.step());
   for (const { sample, frame } of rows) {
     assert.equal(frame.vehicles?.length, 1);
-    assert.deepEqual(at(frame.vehicles, 0), at(sample.bodies, 0));
+    // The frame shows the body as the world moves it, plus who stepped off and on at the stop it stands at.
+    const { alighting, boarding, dwellSince, ...body } = at(frame.vehicles, 0);
+    assert.deepEqual(body, at(sample.bodies, 0));
+    if (dwellSince !== undefined) assert.ok((alighting ?? 0) + (boarding ?? 0) > 0 && dwellSince <= sample.tick && body.stop);
     assert.deepEqual(at(frame.vehicles, 0).passengers, frame.agents.filter(a => a.vehicleId === "bus:circle").map(a => a.id));
   }
   const between = (i: number, amount: number) => at(sampler(at(rows, i).frame, rows[i + 1]?.frame)(amount).agents, 0);
