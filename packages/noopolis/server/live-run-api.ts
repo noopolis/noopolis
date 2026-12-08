@@ -16,6 +16,10 @@ import {
   type SpawnfileRunState,
 } from "./live-run-probes.ts";
 import { loadWorkspace } from "./workspace.ts";
+import { readComposedRunState } from "./composed-run-state.ts";
+import { listSealedRuns, readReplayFrame } from "./composed-replay.ts";
+import { parseWorldAct, queueWorldAct, readWorldGrants, type WorldGrants } from "./composed-world-act.ts";
+import { streamWorldFrames } from "./composed-world-stream.ts";
 
 export interface LiveRunAgentFileInfo {
   file: string;
@@ -31,6 +35,8 @@ export interface LiveRunStatusResponse {
   moltnet: MoltnetProbe;
   rooms: RoomSummary[];
   agentFiles: Record<string, LiveRunAgentFileInfo>;
+  /** Affordances each agent is granted in the session world, and whether acts are queued rather than forwarded. */
+  world: WorldGrants;
 }
 
 export interface LiveRunStatsResponse extends MachineStats {
@@ -167,6 +173,7 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
           moltnet,
           rooms: workspace?.view.outlets ?? [],
           agentFiles,
+          world: await readWorldGrants(root),
         };
         deps.send(res, 200, payload);
         return true;
@@ -185,6 +192,56 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
         const moltnet = await resolveMoltnetState(run);
         const payload: LiveRunStatsResponse = { ...stats, run, moltnet };
         deps.send(res, 200, payload);
+        return true;
+      }
+
+      if (pathname === "/api/live-run/world-frames/stream") {
+        if (req.method !== "GET") {
+          deps.send(res, 405, { error: "Method not allowed" });
+          return true;
+        }
+        await streamWorldFrames(root, req, res);
+        return true;
+      }
+
+      if (pathname === "/api/live-run/replay/runs") {
+        if (req.method !== "GET") {
+          deps.send(res, 405, { error: "Method not allowed" });
+          return true;
+        }
+        deps.send(res, 200, { runs: await listSealedRuns(root) });
+        return true;
+      }
+
+      if (pathname === "/api/live-run/replay/frame") {
+        if (req.method !== "GET") {
+          deps.send(res, 405, { error: "Method not allowed" });
+          return true;
+        }
+        const query = new URL(req.url ?? "", "http://127.0.0.1").searchParams;
+        const tick = Number(query.get("tick") ?? "0");
+        if (!Number.isInteger(tick) || tick < 0) {
+          deps.send(res, 400, { error: "tick must be a non-negative integer" });
+          return true;
+        }
+        const line = await readReplayFrame(root, query.get("run"), tick);
+        if (!line) {
+          deps.send(res, 404, { error: "This run recorded no world frames" });
+          return true;
+        }
+        deps.send(res, 200, { tick: line.tick, frame: line.frame });
+        return true;
+      }
+
+      if (pathname === "/api/live-run/world-act") {
+        if (req.method !== "POST") {
+          deps.send(res, 405, { error: "Method not allowed" });
+          return true;
+        }
+        if (!checkWriteHeaders(req, res)) return true;
+        const act = parseWorldAct(await deps.readBody(req), await readWorldGrants(root));
+        const queued = await queueWorldAct(root, act, (await readComposedRunState(root))?.runId);
+        deps.send(res, 202, queued);
         return true;
       }
 
