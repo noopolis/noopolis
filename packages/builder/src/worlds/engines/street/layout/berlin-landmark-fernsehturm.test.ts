@@ -96,7 +96,8 @@ test("Fernsehturm lays out 3 walkable levels at real elevations with a 40 s lift
 test("a trip to the Fernsehturm cafe rides the vertical lift service and takes its ~40 s ride time in the live session", () => {
   const project = validateSociety(berlinSociety());
   project.population = undefined;
-  project.liveSession = { ...project.liveSession, publicTransport: undefined };
+  // The lift is checked tick by tick at the 5 s street tick; Berlin's preset runs its rush at a coarser one.
+  project.liveSession = { ...project.liveSession, simSecondsPerTick: 5, publicTransport: undefined };
   const guest = project.people.find((p) => p.teamIds[0] !== "fernsehturm" && p.trips?.some((t) => t.to === "fernsehturm"))!;
   assert.ok(guest, "a resident has a trip to fernsehturm");
   const coffeeTrip = guest.trips!.find((t) => t.to === "fernsehturm")!;
@@ -156,7 +157,8 @@ test("a trip to the Fernsehturm cafe rides the vertical lift service and takes i
 test("lift capacity holds at 12 riders per ride so a 13th rider waits in the lobby for the next ride", () => {
   const project = validateSociety(berlinSociety());
   project.population = undefined;
-  project.liveSession = { ...project.liveSession, publicTransport: undefined };
+  // Departures are timed in 5 s ticks (12 a minute) around the lift's 20-tick cycle.
+  project.liveSession = { ...project.liveSession, simSecondsPerTick: 5, publicTransport: undefined };
   project.relations = [];
   const sample = project.people.find((p) => !p.teamIds.includes("fernsehturm") && p.trips?.some((t) => t.to === "fernsehturm"))!;
   const templateTrip = sample.trips!.find((t) => t.to === "fernsehturm")!;
