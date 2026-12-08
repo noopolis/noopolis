@@ -29,6 +29,18 @@ const fauxStream = (mind: MindModule) => {
   };
 };
 
+const agentTools = (mind: MindModule, transport: object, agentId: string, token: string, wake: string) => {
+  if (!mind.createBrowserMoltnetTools || !mind.memoryToolReceiptStore || !mind.browserHash) return mind.roomTools(transport, token, agentId);
+  return mind.createBrowserMoltnetTools({
+    agentId,
+    engineKind: "pi",
+    hash: mind.browserHash,
+    receipts: mind.memoryToolReceiptStore(),
+    wakeContext: { current: wake },
+    moltnet: { transport, token, networks: [{ id: "local", rooms: ["floor"], dms: false }] },
+  });
+};
+
 export async function runMindSociety(options: { live: boolean; key: string; provider?: string; model?: string }): Promise<MindSocietyReport> {
   const mind = await loadMindModule();
   const transport = mind.memoryTransport({
@@ -91,7 +103,7 @@ export async function runMindSociety(options: { live: boolean; key: string; prov
     model: await resolveModel({ provider, model: modelId }),
     streamFn,
     systemPrompt: "You are Mara.",
-    tools: mind.roomTools(transport, "mara-token", "mara"),
+    tools: agentTools(mind, transport, "mara", "mara-token", "mara-speak"),
   });
   await session.prompt("Wake.");
   const sent = await transport.roomMessages("floor", { limit: 10 }, { token: "kit-token" });
@@ -99,7 +111,7 @@ export async function runMindSociety(options: { live: boolean; key: string; prov
   settle("mara-speak", [{ type: "say", network: "local", room: "floor", text: TEXT }]);
   const second = step();
   if (!second.holding || tick !== 1) throw Error("barrier did not hold for Kit");
-  const read = mind.roomTools(transport, "kit-token", "kit").find((tool) => tool.name === "moltnet_read");
+  const read = agentTools(mind, transport, "kit", "kit-token", "kit-act").find((tool) => tool.name === "moltnet_read");
   if (read === undefined) throw Error("moltnet_read missing");
   const page = await read.execute("read-1", { network: "local", target: "room:floor" });
   if (!page.details.messages?.some((message) => message.parts.some((part) => part.text === TEXT))) throw Error("Kit's read missed the message");

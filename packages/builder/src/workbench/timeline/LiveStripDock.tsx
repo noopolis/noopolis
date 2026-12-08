@@ -70,6 +70,7 @@ export function LiveStripDock({
   onClosePanel,
   onSaveSettings,
 }: LiveStripDockProps): React.JSX.Element {
+  const [Mind, setMind] = React.useState<React.ComponentType<{ projectId: string }> | null>(null);
   return (
     <div
       className="live-dock"
@@ -136,6 +137,13 @@ export function LiveStripDock({
         )}
         <button
           type="button"
+          aria-label="Open mind run"
+          onClick={() => { void import("./MindRunPanel.tsx").then((mod) => setMind(() => mod.MindRunPanel)); }}
+        >
+          Mind
+        </button>
+        <button
+          type="button"
           ref={settingsTriggerRef}
           aria-label="Edit live session"
           aria-expanded={panel === "settings"}
@@ -155,6 +163,7 @@ export function LiveStripDock({
           {panel === "settings" && input && <LiveSettings project={project} input={input} onSave={onSaveSettings} close={onClosePanel} />}
         </section>
       )}
+      {Mind && <Mind projectId={project.id} />}
       {!panel && !showActivity && !timelineOpen && <LoadProgress />}
     </div>
   );
