@@ -163,15 +163,26 @@ export class SidewalkObstacles {
   }
 
   nearestRail(x: number, z: number): { foot: Point2; half: number; nx: number; nz: number; dist: number; dx: number; dz: number } | undefined {
+    return this.pickRail(x, z, 0.05, () => true);
+  }
+
+  /** A rail under the point that runs with the walk, even when a crossing rail is closer. */
+  alongRail(x: number, z: number, dx: number, dz: number): { foot: Point2; half: number; nx: number; nz: number; dist: number; dx: number; dz: number } | undefined {
+    const len = Math.hypot(dx, dz) || 1;
+    return this.pickRail(x, z, 0, (rail) => Math.abs((dx * rail.dx + dz * rail.dz) / len) >= 0.72);
+  }
+
+  private pickRail(x: number, z: number, pad: number, take: (rail: { dx: number; dz: number }) => boolean): { foot: Point2; half: number; nx: number; nz: number; dist: number; dx: number; dz: number } | undefined {
     const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
     let best: { foot: Point2; half: number; nx: number; nz: number; dist: number; dx: number; dz: number } | undefined;
     for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
       for (const seg of this.rails.get(cellKey(cx + ox, cz + oz)) ?? []) {
         const hit = projectOnSegment([x, z], seg.a, seg.b);
-        if (hit.distance >= seg.half + 0.05) continue;
-        if (best && hit.distance >= best.dist) continue;
-        const dx = seg.b[0] - seg.a[0], dz = seg.b[1] - seg.a[1], len = Math.hypot(dx, dz) || 1;
-        best = { foot: hit.at, half: seg.half, nx: -dz / len, nz: dx / len, dist: hit.distance, dx: dx / len, dz: dz / len };
+        if (hit.distance >= seg.half + pad) continue;
+        const sdx = seg.b[0] - seg.a[0], sdz = seg.b[1] - seg.a[1], len = Math.hypot(sdx, sdz) || 1;
+        const rail = { foot: hit.at, half: seg.half, nx: -sdz / len, nz: sdx / len, dist: hit.distance, dx: sdx / len, dz: sdz / len };
+        if (!take(rail) || (best && hit.distance >= best.dist)) continue;
+        best = rail;
       }
     }
     return best;
