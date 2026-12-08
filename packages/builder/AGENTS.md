@@ -217,7 +217,8 @@ one, so a 4-core CI runner runs one at a time. Reproduce a slow CI runner with `
 test:browser` (and `NOOPOLIS_SWIFTSHADER=1` for software WebGL; golden renders then differ from the macOS baselines;
 `NOOPOLIS_GPU=1` draws on a Linux machine's GPU through ANGLE's Vulkan backend, like the 4090 CI runner),
 or for real in an Ubuntu 24.04 container with Google Chrome on 4 cores at `--cpus=1.6`, which matches GitHub's
-`ubuntu-latest` and its Linux baselines. Under software GL every drawn frame is expensive: a page clock that runs
+`ubuntu-latest` and its Linux baselines. The golden renders launch with `launchChrome({}, "software")` on Linux,
+so their baselines stay SwiftShader images even when the run draws on the GPU. Under software GL every drawn frame is expensive: a page clock that runs
 animation frames draws each one, so run it only for the moment a test must freeze. Use the drivers in `scripts/`:
 
 - `launchChrome()` (`chrome-driver.ts`) starts Chrome; never call `chromium.launch` yourself. It keeps `file://`
