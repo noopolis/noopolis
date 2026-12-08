@@ -33,29 +33,40 @@ export const moonShotInstants: Record<MoonPhaseShot, MoonShotInstant> = {
   },
 };
 
-const streetAnchor: readonly [number, number, number] = [-252, 8, -64];
-
 export function weatherDayOffset(instant: MoonShotInstant): number {
   return instant.dayOffset;
 }
 
-/** One low-orbit framing for every phase, so luminance is comparable and the sky stays in frame. */
-export function moonShotCamera(): CaptureCamera {
-  return { anchor: [...streetAnchor], yaw: -0.06, tilt: 1, zoom: 0.42, orbitPan: { x: 0, y: 190 } };
+export interface MoonStreetCamera extends CaptureCamera {
+  readonly captureFov: number;
 }
 
+// Street eyes aimed at each moon's azimuth. Full and new share one eye so the city crop is comparable.
+// Half looks the other way, toward the south-west moon. The Westertoren sits just left of the full disc.
+export function moonShotCamera(phase: MoonPhaseShot): MoonStreetCamera {
+  if (phase === "half") {
+    return { anchor: [-257.8, 7, -92.7], yaw: 2.31, tilt: -0.3, captureFov: 82 };
+  }
+  return { anchor: [-275.8, 10, -76.3], yaw: -2.4, tilt: -0.3, captureFov: 82 };
+}
+
+/** Mean luminance of the city band only (below the sky). */
 export async function meanCanvasLuminance(page: Page): Promise<number> {
   const shot = await page.locator(".map-stage").screenshot({ type: "png" });
   const encoded = shot.toString("base64");
   return page.evaluate(async (imageBase64: string) => {
     const blob = await fetch(`data:image/png;base64,${imageBase64}`).then((r) => r.blob());
     const bitmap = await createImageBitmap(blob);
-    const sampleW = Math.min(480, bitmap.width);
-    const sampleH = Math.min(300, bitmap.height);
+    const x0 = Math.floor(bitmap.width * 0.2);
+    const y0 = Math.floor(bitmap.height * 0.48);
+    const cropW = Math.floor(bitmap.width * 0.6);
+    const cropH = Math.floor(bitmap.height * 0.44);
+    const sampleW = Math.min(480, cropW);
+    const sampleH = Math.min(300, cropH);
     const canvas = new OffscreenCanvas(sampleW, sampleH);
     const ctx = canvas.getContext("2d");
     if (!ctx) return 0;
-    ctx.drawImage(bitmap, 0, 0, sampleW, sampleH);
+    ctx.drawImage(bitmap, x0, y0, cropW, cropH, 0, 0, sampleW, sampleH);
     const { data } = ctx.getImageData(0, 0, sampleW, sampleH);
     let sum = 0;
     let count = 0;

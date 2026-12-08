@@ -209,11 +209,11 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
   const moonHue: Vec3 = [0.52, 0.58, 0.78];
   const moonAltBoost = mix(0.35, 1.0, smoothstep(4.0, 35.0, moonPos.elevation));
   const moonColor: Vec3 = [
-    moonHue[0] * moonPower * moonAltBoost * 0.42,
-    moonHue[1] * moonPower * moonAltBoost * 0.42,
-    moonHue[2] * moonPower * moonAltBoost * 0.42,
+    moonHue[0] * moonPower * moonAltBoost * 1.55,
+    moonHue[1] * moonPower * moonAltBoost * 1.55,
+    moonHue[2] * moonPower * moonAltBoost * 1.55,
   ];
-  const moonShadowStrength = moonVisible ? moonPower * 0.22 * smoothstep(6.0, 28.0, moonPos.elevation) : 0;
+  const moonShadowStrength = moonVisible ? moonPower * 0.4 * smoothstep(6.0, 28.0, moonPos.elevation) : 0;
   const moonGlow = moonPower * 26;
   const skyCenter: Vec3 = [cCenter[0] + moonGlow * 0.55, cCenter[1] + moonGlow * 0.7, cCenter[2] + moonGlow];
   const skyEdge: Vec3 = [cEdge[0] + moonGlow * 0.35, cEdge[1] + moonGlow * 0.45, cEdge[2] + moonGlow * 0.7];
