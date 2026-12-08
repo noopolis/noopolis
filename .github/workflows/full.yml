@@ -1,6 +1,7 @@
 name: Full verify
 # The whole suite (build, dependency rules, lint, types, unit and browser tests, golden renders) costs about 45
-# runner minutes, so it runs only when started by hand. Every push runs compile.yml instead.
+# runner minutes. test.yml runs the tests on every pull request and push to main; this one adds dependency rules,
+# lint and types in one pass and can refresh the Linux golden renders, started by hand.
 on:
   workflow_dispatch:
     inputs:
