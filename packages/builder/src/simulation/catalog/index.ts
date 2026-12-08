@@ -3,6 +3,7 @@
 export * from "./amsterdam-assembly.ts";
 export * from "./amsterdam-places.ts";
 export * from "./amsterdam-residents.ts";
+export * from "./amsterdam-pilot.ts";
 export * from "./amsterdam-society.ts";
 export * from "./athens-places.ts";
 export { athensHouseholds } from "./athens-residents.ts";

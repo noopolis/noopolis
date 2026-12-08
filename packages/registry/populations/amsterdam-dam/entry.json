@@ -1,0 +1,31 @@
+{
+  "kind": "population",
+  "slug": "amsterdam-dam",
+  "name": "Dam pilot crowd",
+  "description": "200 statistical inhabitants who live and work around Dam Square. A fixed seed, so the same people take the same paths every run.",
+  "version": "0.1.0",
+  "order": 20,
+  "tags": ["city", "amsterdam", "pilot"],
+  "settings": {
+    "seed": "amsterdam-dam",
+    "footDetail": "adaptive",
+    "groups": [
+      {
+        "id": "residents",
+        "label": "People around the Dam",
+        "size": { "count": 200 },
+        "home": { "affordance": "home", "districts": ["centrum"], "weightBy": "even" },
+        "work": { "affordance": "work", "kinds": ["city-hall"], "districts": ["centrum"] },
+        "walkSpeed": { "mean": 1.34, "sd": 0.1 },
+        "modes": { "walk": 1 },
+        "routine": {
+          "activities": [
+            { "id": "work", "need": "work", "at": "work", "start": { "from": "08:00", "to": "09:00" }, "stay": { "from": 420, "to": 480 }, "earlyMinutes": 10, "lateMinutes": 10 },
+            { "id": "home", "need": "home", "at": "home", "start": "17:30", "notBefore": { "from": "17:00", "to": "18:00" }, "stay": 0 }
+          ]
+        },
+        "sources": ["Pilot crowd. About 200 people, the size of a small block around the Dam, not the daytime peak of the whole centre."]
+      }
+    ]
+  }
+}

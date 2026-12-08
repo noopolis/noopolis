@@ -8,6 +8,7 @@ import { captureTemplate } from "./templates.ts";
 import { amsterdamAssembly } from "./amsterdam-assembly.ts";
 import { amsterdamNdsmSociety } from "./amsterdam-ndsm-society.ts";
 import { cityGridPreview, metropolisGridPreview } from "./grid-sample.ts";
+import { amsterdamPilotSociety } from "./amsterdam-pilot.ts";
 import { amsterdamSociety } from "./amsterdam-society.ts";
 import { athensSociety } from "./athens-society.ts";
 import { berlinSociety } from "./berlin-society.ts";
@@ -37,6 +38,7 @@ const generators: Record<string, (params: GeneratorParams) => Society> = {
   "amsterdam-assembly": () => amsterdamAssembly(),
   "amsterdam-ndsm": () => amsterdamNdsmSociety(),
   amsterdam: () => amsterdamSociety(),
+  "amsterdam-pilot": () => amsterdamPilotSociety(),
   athens: () => athensSociety(),
   berlin: () => berlinSociety(),
   "berlin-zehlendorf": () => berlinZehlendorfSociety(),
