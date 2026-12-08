@@ -5,6 +5,14 @@ type Wake = { decision_id: string; agent: string; tick: number };
 
 const TEXT = "Please print the evening edition.";
 const post = (message: object): void => self.postMessage(message);
+let stopped = false;
+
+type Line = { agent: string; text: string };
+const spoken = (action: Action): Line | null => {
+  if (action.type === "say") return { agent: "mara", text: action.text };
+  if (action.type === "set") return { agent: "kit", text: "Set " + action.variable + " to " + action.value };
+  return null;
+};
 
 const scripted = (mode: Mode): unknown[] => [
   { agent: "mara", choices: [{ action: { type: "say", network: "local", room: "floor", text: TEXT }, weight: mode === "stochastic" ? 3 : 1 }], id: "mara-speak", tick: 0 },
@@ -18,7 +26,7 @@ const minds = (): unknown[] => [
   { type: "mind", agent: "kit", id: "kit-act", tick: 1, when: { message: { network: "local", room: "floor", from: "mara" } } },
 ];
 
-async function runScripted(mode: Mode, key: string): Promise<void> {
+async function runScripted(mode: Mode, key: string, wait: boolean): Promise<void> {
   const mind = await import("./mind-payload-browser.ts").then((mod) => mod.loadMindModule());
   const organization = (mind.createBrowserOrganization as (files: object, options: object) => {
     step: (tick: number) => { actions: Action[]; wakes: Wake[] };
@@ -26,18 +34,24 @@ async function runScripted(mode: Mode, key: string): Promise<void> {
   })((mind.pilotFiles as (decisions: unknown[]) => object)(mode === "llm" ? minds() : scripted(mode)), { seed: "evening" });
   let tick = 0;
   let held: { actions: Action[]; wakes: Wake[] } | null = null;
-  const emit = (holding: boolean, note: string): void => post({ type: "status", holding, tick, note, mode });
+  const lines: Line[] = [];
+  const emit = (phase: "idle" | "running" | "waiting", holding: boolean, note: string, agent = ""): void => {
+    if (stopped) return;
+    post({ phase, agent, holding: wait && holding, tick, note, lines: lines.slice() });
+  };
   const step = (): void => {
-    if (held) { emit(true, "holding"); return; }
+    if (stopped) return;
+    if (held) { emit("waiting", true, "holding", held.wakes[0]?.agent ?? ""); return; }
     const result = organization.step(tick);
-    if (result.wakes.length > 0) { held = result; emit(true, "holding"); return; }
+    for (const action of result.actions) { const line = spoken(action); if (line) lines.push(line); }
+    if (result.wakes.length > 0) { held = result; emit("waiting", true, "holding", result.wakes[0]?.agent ?? ""); return; }
     tick += 1;
-    emit(false, result.actions.map((action) => action.type).join(" "));
+    emit("running", false, result.actions.map((action) => action.type).join(" "));
   };
   if (mode !== "llm") {
     step();
     step();
-    emit(false, "done");
+    emit("idle", false, "done");
     return;
   }
   step();
@@ -49,7 +63,7 @@ async function runScripted(mode: Mode, key: string): Promise<void> {
       const message = (mind.fauxAssistantMessage as (content: unknown) => unknown)(turn === 1
         ? [{ type: "toolCall", id: "call-send", name: "moltnet_send", arguments: { network: "local", target: "room:floor", text: TEXT } }]
         : [{ type: "text", text: "sent" }]);
-      queueMicrotask(() => { stream.push({ type: "done", reason: "stop", message }); stream.end(message); });
+      setTimeout(() => { stream.push({ type: "done", reason: "stop", message }); stream.end(message); }, turn === 1 ? 2500 : 0);
       return stream;
     };
   })();
@@ -80,29 +94,41 @@ async function runScripted(mode: Mode, key: string): Promise<void> {
   await session.prompt("Wake.");
   const sent = await transport.roomMessages("floor", { limit: 10 }, { token: "kit-token" });
   if (!sent.messages.some((message) => message.parts.some((part) => part.text === TEXT))) throw Error("Moltnet did not deliver Mara's message");
+  if (stopped) return;
   organization.resolve("mara-speak", [{ type: "say", network: "local", room: "floor", text: TEXT }], tick);
+  lines.push({ agent: "mara", text: TEXT });
   held = null;
   tick += 1;
-  emit(false, "mara said");
+  emit("running", false, "mara said", "mara");
   step();
   const read = toolsFor("kit", "kit-token", "kit-act").find((tool) => tool.name === "moltnet_read");
   const page = await read?.execute("read-1", { network: "local", target: "room:floor" });
   if (!page?.details.messages?.some((message) => message.parts.some((part) => part.text === TEXT))) throw Error("Kit missed the message");
+  if (stopped) return;
   organization.resolve("kit-act", [{ type: "set", variable: "printed", value: 1 }], tick);
+  lines.push({ agent: "kit", text: "Set printed to 1" });
   held = null;
   tick += 1;
-  emit(false, "kit printed");
+  emit("running", false, "kit printed", "kit");
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+  emit("idle", false, "done");
 }
 
 const workers = new Map<string, Promise<void>>();
-self.onmessage = (event: MessageEvent<{ type: "start"; societyId: string; mode: Mode; key: string }>) => {
+self.onmessage = (event: MessageEvent<{ type: "start" | "stop"; societyId: string; mode: Mode; key: string; wait?: boolean }>) => {
+  if (event.data.type === "stop") {
+    stopped = true;
+    workers.clear();
+    post({ phase: "idle", agent: "", holding: false, tick: 0, note: "stopped", lines: [] });
+    return;
+  }
   if (event.data.type !== "start") return;
   const { societyId, mode } = event.data;
-  if (workers.has(societyId)) { post({ type: "status", holding: false, tick: 0, note: "already running", mode }); return; }
+  if (workers.has(societyId)) { post({ phase: "running", agent: "", holding: false, tick: 0, note: "already running", lines: [] }); return; }
   const key = event.data.key;
-  const run = runScripted(mode, key).catch((error: unknown) => {
+  const run = runScripted(mode, key, event.data.wait === true).catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
-    post({ type: "status", holding: false, tick: 0, note: key ? message.split(key).join("[redacted]") : message, mode });
+    post({ phase: "idle", agent: "", holding: false, tick: 0, note: key ? message.split(key).join("[redacted]") : message, lines: [] });
   });
   workers.set(societyId, run);
 };

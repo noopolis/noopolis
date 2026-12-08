@@ -100,6 +100,12 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const panelRef = React.useRef<HTMLElement | null>(null);
   const [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
   const [running, setRunning] = React.useState(() => !captureMode() && !reducedMotion());
+  const [mindHold, setMindHold] = React.useState(false);
+  React.useEffect(() => {
+    const onHold = (event: Event): void => setMindHold((event as CustomEvent<boolean>).detail === true);
+    window.addEventListener("noopolis-mind-hold", onHold);
+    return () => window.removeEventListener("noopolis-mind-hold", onHold);
+  }, []);
   const runningRef = React.useRef(running), autoPausedByEdit = React.useRef(false);
   runningRef.current = running;
   const commandRef = React.useRef<(type: "step" | "loop" | "restart") => void>(() => {});
@@ -352,7 +358,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     );
   }
   React.useEffect(() => {
-    if (!visible || !target || !running || !output || error || composedActive) return;
+    if (!visible || !target || !running || !output || error || composedActive || mindHold) return;
     if (output.done) {
       if (!busy.current) setRunning(false);
       return;
@@ -363,7 +369,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     const delay = immediate ? 0 : Math.max(0, stepMs - (stepSentAt.current ? performance.now() - stepSentAt.current : 0));
     const clock = setTimeout(() => { if (!mindHoldsClock()) command("step"); }, delay);
     return () => clearTimeout(clock);
-  }, [target, running, output, stepMs, error, visible, composedActive]);
+  }, [target, running, output, stepMs, error, visible, composedActive, mindHold]);
   const activeSurface = showActivity ? "activity" : panel;
   React.useEffect(() => {
     if (!activeSurface) return;
