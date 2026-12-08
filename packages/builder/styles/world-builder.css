@@ -90,6 +90,47 @@
   gap: var(--space-2);
 }
 
+/* The Population tab's placement preview. The finder atlas fills its host absolutely, so the host must be a
+   sized, positioned frame or the map covers the whole drawer. */
+.placement-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.placement-toolbar button {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--world-builder-button-line);
+  border-radius: var(--radius-sm);
+  color: var(--world-builder-button-ink);
+  font-size: var(--text-xs);
+}
+
+.placement-toolbar button[aria-pressed="true"] {
+  color: var(--world-builder-button-ink-2);
+  border-color: var(--world-builder-button-line-2);
+  background: var(--world-builder-button-fill);
+}
+
+.placement-atlas {
+  position: relative;
+  min-width: 0;
+  height: clamp(170px, 32dvh, 305px);
+  border: var(--border-width) solid var(--world-builder-builder-placement-line);
+  border-radius: var(--radius-sm);
+  background: var(--world-builder-builder-placement-fill);
+  overflow: hidden;
+}
+
+.placement-caption,
+.placement-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
 .world-builder-drawer .field {
   margin: 0;
   min-width: 0;

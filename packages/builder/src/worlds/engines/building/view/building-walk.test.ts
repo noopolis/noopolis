@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { test, type TestContext } from "vitest";
-import { emptyWorkspace, teamFields, validateSociety, type Society } from "@noopolis/model";
+import { emptyWorkspace, setLayout, teamFields, validateSociety, type Society } from "@noopolis/model";
 import { buildingLayout, type BuildingLayout } from "../../../shared/layout/building-layout.ts";
 import { buildingFloor } from "../../../shared/layout/building-floor.ts";
 import { buildingLocator } from "../../../shared/layout/live-anchors.ts";
@@ -62,6 +62,8 @@ function walk(pose: AgentPose): Walk {
 
 async function visit(t: TestContext, skin: string, count: number) {
   const project = blankProject("Untitled", "organization", skin);
+  // A skin never names the layout, so the summit visit chooses the summit layout as well as its skin.
+  if (skin === "summit") setLayout(project, project, "summit");
   project.name = "Kestrel Cartography";
   const root = project.teams[0];
   assert.ok(root);
@@ -273,6 +275,8 @@ test("the offline editor keeps a paused delegate on screen through pointer-cente
   });
   assert.ok(step && step > 0);
   trip.minutes = count * 5;
+  // Ticks of five minutes, as the walk above stepped them, played at 600x so each takes 500 ms of the page clock.
+  project.liveSession = { ...project.liveSession, simSecondsPerTick: 300, speed: 600 };
   const browser = await launchChrome();
   ui.onTestFinished(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 } });

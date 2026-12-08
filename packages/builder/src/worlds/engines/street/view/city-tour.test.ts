@@ -206,6 +206,8 @@ test(
 test("every street tool remains tappable beside Add in a phone, landscape and split World view", options, async (t) => {
   const { page } = await openTown(t, { phone: true });
   const world = page.locator('[data-pane="world"]');
+  // The street tools mount with the town, after its first frame.
+  await page.locator('[data-tour="idle"]').waitFor();
   await openIntervene(world);
   await world.getByRole("button", { name: "Close road", exact: true }).waitFor();
   async function checkTools(width: number, height: number, extra: string): Promise<void> {

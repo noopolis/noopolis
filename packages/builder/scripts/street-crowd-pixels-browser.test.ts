@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { PNG } from "pngjs";
 import { test } from "vitest";
-import { emptyWorkspace, projectPopulation } from "@noopolis/model";
+import { emptyWorkspace, projectPopulation, resolvePopulationGroups } from "@noopolis/model";
 import type { Page } from "playwright-core";
 import { amsterdamSociety } from "../src/simulation/catalog/index.ts";
 import { PEDESTRIAN_SHAPE_OFFSET, populations } from "../src/worlds/contract/index.ts";
@@ -75,6 +75,8 @@ async function damPixels(page: Page, origin: string, quarterCrowd: boolean): Pro
     project.populationSettings = { groups: settings.groups.flatMap(group => "count" in group.size
       ? [{ id: group.id, label: group.label, size: { count: group.size.count / 4 } }] : []) };
   }
+  const crowd = projectPopulation(project, populations.preset);
+  assert.ok(crowd);
   project.liveSession = { ...project.liveSession, speed: 1 };
   await page.addInitScript(installPedestrianMask, PEDESTRIAN_SHAPE_OFFSET);
   await page.addInitScript(id => sessionStorage.setItem("noopolis.view.v2." + id, JSON.stringify({
@@ -89,7 +91,7 @@ async function damPixels(page: Page, origin: string, quarterCrowd: boolean): Pro
   await jumpToClockTime(page, "08:00");
   if (await pause.count()) await pause.click();
   await page.locator(".live-time").filter({ hasText: "08:00" }).waitFor();
-  assert.equal(await pane.getAttribute("data-crowd-total"), quarterCrowd ? "57500" : "230000");
+  assert.equal(await pane.getAttribute("data-crowd-total"), String(resolvePopulationGroups(crowd).reduce((sum, group) => sum + group.count, 0)));
   await page.addStyleTag({ content: CAPTURE_CSS });
   await page.evaluate(detail => {
     window.dispatchEvent(new Event("resize"));
@@ -110,7 +112,7 @@ async function damPixels(page: Page, origin: string, quarterCrowd: boolean): Pro
   return visiblePixels(withPeople, withoutPeople, await capture(true));
 }
 
-test("Dam Square at 08:00 has visibly more pedestrian pixels at 230,000 than at 57,500", {
+test("Dam Square at 08:00 has visibly more pedestrian pixels with the full crowd than with a quarter of it", {
   skip: !driver, timeout: 180_000,
 }, async (t) => {
   const browser = await launchChrome(), site = await serveDist();

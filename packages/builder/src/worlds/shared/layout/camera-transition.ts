@@ -33,6 +33,8 @@ const clamp = (value: number, lo: number, hi: number): number => Math.max(lo, Ma
 // Travel beyond this many viewport spans at the lower zoom level warrants a zoom-out arc.
 const FLY_THRESHOLD_SCREENS = 0.85;
 const CUT_DURATION_MS = 280;
+// The longest a glide between nearby views lasts; a camera that glides has arrived by then.
+export const GLIDE_MAX_MS = 1100;
 const CUT_SWAP_T = 0.46;
 
 export const easeSmooth = (t: number): number => {
@@ -80,7 +82,7 @@ export function planCameraTransition(input: TransitionInput): TransitionPlan {
     return { kind: "fly", durationMs, distance, travelScreens, cruiseScale, arcDepth };
   }
 
-  const durationMs = Math.round(clamp(640 + travelScreens * 350 + Math.log(zoomRatio) * 80, 640, 1100));
+  const durationMs = Math.round(clamp(640 + travelScreens * 350 + Math.log(zoomRatio) * 80, 640, GLIDE_MAX_MS));
   return { kind: "glide", durationMs, distance, travelScreens, cruiseScale: lowScale, arcDepth: 0 };
 }
 

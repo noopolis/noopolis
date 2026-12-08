@@ -22,8 +22,10 @@ test("the offline library and canvas palette install and remove public transport
   await page.getByRole("button", { name: /Simulation packages/ }).click();
   const buses = page.getByRole("article", { name: "City buses", exact: true });
   await buses.getByRole("button", { name: "View details" }).click();
-  assert.match(await page.getByRole("dialog").innerText(), /bus station/);
-  await page.getByRole("button", { name: "Close details" }).click();
+  const details = page.getByRole("dialog", { name: "City buses" });
+  assert.match(await details.innerText(), /bus station/);
+  await details.getByRole("button", { name: "Close City buses" }).click();
+  await details.waitFor({ state: "hidden" });
   const shelf = page.getByRole("button", { name: "Add node" });
   // Adding opens the city in the editor, a new document on file://; read storage once that page is up.
   const opened = async () => { await page.waitForURL(/[?&]page=canvas/); await shelf.waitFor(); };
