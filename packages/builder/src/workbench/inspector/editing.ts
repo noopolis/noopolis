@@ -2,10 +2,11 @@
 // preset (layout and skin together), a skin (looks only) or a layout, each to the chosen group or the project.
 import {
   applyBlueprint, chosenSkin, civicPlaces, dropNode, entity, isCivicPlaceKind, kind, ownLayout, repairLeads, sceneHash, setLayout, setSkin, teamFields,
-  uid, type GraphNode, type Person, type Relation, type Society, type Team,
+  suggestCallSign, uid, type GraphNode, type Person, type Relation, type Society, type Team,
 } from "@noopolis/model";
+import { robotFaces } from "../../ui/index.ts";
 import { blueprints, layouts, skins } from "../../worlds/contract/index.ts";
-import { confirmChange, pageUrl, personForm, sceneUrl, type ViewState } from "../shared/index.ts";
+import { confirmChange, pageUrl, sceneUrl, type ViewState } from "../shared/index.ts";
 import { relationForm, societyForm, teamForm } from "./forms.tsx";
 import { tripForm } from "./Routine.tsx";
 import { applyWorldEdit, saveGroup } from "./world-edit.ts";
@@ -67,11 +68,9 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
     toast(previous ? "Changes saved." : node.name + " added.");
   }
 
-  function savePerson(edit: Person, previous: Person | null): void {
-    const s = society(), person: Person = { ...previous, ...edit };
-    if (previous) s.people[s.people.indexOf(previous)] = person;
-    else s.people.push(person);
-    saved(person, previous);
+  function addPerson(person: Person): void {
+    society().people.push(person);
+    saved(person, null);
   }
   function saveRelation(edit: Relation, previous: Relation | null): void {
     const s = society(), relation: Relation = { ...previous, ...edit };
@@ -157,11 +156,20 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
         );
         break;
       }
-      case "new-person":
+      case "new-person": {
+        // A new agent goes straight into the sidebar's Profile tab, its name ready to type over.
+        const parent = n ? (n.id === s.id ? s.rootGroupId || null : n.id) : selectedParent();
+        const name = robotFaces ? suggestCallSign(s.people.map((p) => p.name)) : "New agent";
+        const teamIds = parent ? [parent] : s.rootGroupId ? [s.rootGroupId] : [];
+        addPerson({ id: uid(name), name, role: "", portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [], runtime: "openclaw", memory: [], teamIds });
+        requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#inspector #agent-name")?.select());
+        break;
+      }
       case "edit-person": {
-        const p = action === "edit-person" && isPerson(n) ? n : null,
-          parent = action === "new-person" && n ? (n.id === s.id ? s.rootGroupId || null : n.id) : selectedParent();
-        personForm(s, p, parent, (v) => savePerson(v, p), () => p && removeNode(p));
+        if (!isPerson(n)) return;
+        ui.selected = n.id;
+        ui.tab = "about";
+        persist();
         break;
       }
       case "new-trip":

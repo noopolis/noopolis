@@ -5,8 +5,11 @@ import { entity, kind, type GraphNode, type Person, type Relation, type Society,
 import { Action, Icon } from "../../ui/components.ts";
 import { Portrait, groupIcon, type InspectorTab, type ViewState } from "../shared/index.ts";
 import { AgentPovPanel } from "./AgentPovPanel.tsx";
-import { Memory, Overview, Relationships } from "./Overview.tsx";
+import { TabFrame } from "./kit.tsx";
+import { Overview } from "./Overview.tsx";
+import { ProfileTab } from "./ProfileTab.tsx";
 import { Routine } from "./Routine.tsx";
+import { TiesTab } from "./TiesTab.tsx";
 import { SimulationPanel } from "./SimulationPanel.tsx";
 import { ToolsPanel } from "./ToolsPanel.tsx";
 
@@ -18,21 +21,19 @@ const savedFrom = (list: unknown[], source: string): boolean =>
 
 interface ContentProps { s: Society; n: GraphNode; ui: ViewState; type: "society" | "person" | "team"; relations: Relation[] }
 
+// Each tab renders its own frame (pinned head, one scrolling body, docked footer); plain panels get the default one.
 function Content({ s, n, ui, type, relations }: ContentProps): React.JSX.Element {
   const person = type === "person" ? n as Person : null;
-  if (ui.tab === "simulation" && (n === s || n.id === s.rootGroupId)) return <SimulationPanel s={s} />;
-  if (ui.tab === "tools") return <ToolsPanel s={s} n={n} />;
-  if (ui.tab === "relations") return <Relationships s={s} n={n} relations={relations} />;
-  if (ui.tab === "memory" && person) {
-    return (
-      <>
-        <React.Suspense fallback={<p aria-busy="true">Loading mind</p>}><MindProfile society={s} person={person} /></React.Suspense>
-        <Memory n={person} ui={ui} />
-      </>
-    );
-  }
+  if (ui.tab === "live" && person) return <AgentPovPanel society={s} person={person} />;
+  if (ui.tab === "relations") return <TiesTab s={s} n={n} relations={relations} />;
   if (ui.tab === "routine" && person) return <Routine society={s} person={person} />;
-  return <Overview s={s} n={n} folder={ui.folder} showInterior={ui.view !== "map"} />;
+  if (ui.tab === "memory" && person) {
+    return <React.Suspense fallback={<TabFrame><p aria-busy="true">Loading mind</p></TabFrame>}><MindProfile society={s} person={person} ui={ui} /></React.Suspense>;
+  }
+  if (person && ui.tab !== "tools") return <ProfileTab society={s} person={person} />;
+  if (ui.tab === "simulation" && (n === s || n.id === s.rootGroupId)) return <TabFrame><SimulationPanel s={s} /></TabFrame>;
+  if (ui.tab === "tools") return <TabFrame><ToolsPanel s={s} n={n} /></TabFrame>;
+  return <TabFrame><Overview s={s} n={n} folder={ui.folder} showInterior={ui.view !== "map"} /></TabFrame>;
 }
 
 export function Inspector({ data, project, ui }: { data: Workspace; project: Society; ui: ViewState }): React.JSX.Element {
@@ -60,7 +61,6 @@ export function Inspector({ data, project, ui }: { data: Workspace; project: Soc
   const noun = agent ? "agent" : group ? (group.groupType || "group").toLowerCase() : "society";
   const subtitle = person ? person.role || "Agent" : group ? group.groupType || "Team" : "Society";
   const isFollowing = Boolean(person && followingId === person.id);
-  const isLive = ui.tab === "live" && !!person;
 
   const tabs: [InspectorTab, string][] = [
     ["about", agent ? "Profile" : "Overview"],
@@ -104,13 +104,7 @@ export function Inspector({ data, project, ui }: { data: Workspace; project: Soc
               <span>{isFollowing ? "Following" : "Follow"}</span>
             </button>
           )}
-          <Action
-            action={team ? "edit-team" : agent ? "edit-person" : "edit-society"}
-            label={agent ? "Edit profile" : "Edit " + noun}
-            icon="edit"
-            id={node.id}
-            only
-          />
+          {!agent && <Action action={team ? "edit-team" : "edit-society"} label={"Edit " + noun} icon="edit" id={node.id} only />}
           <Action
             action={agent ? "save-agent" : "favourite"}
             id={node.id}
@@ -129,15 +123,7 @@ export function Inspector({ data, project, ui }: { data: Workspace; project: Soc
           </button>
         ))}
       </div>
-      {isLive ? (
-        <AgentPovPanel society={project} person={person} />
-      ) : (
-        <div className="inspect-scroll">
-          <div className="inspect-content">
-            <Content s={project} n={node} ui={ui} type={type} relations={relations} />
-          </div>
-        </div>
-      )}
+      <Content s={project} n={node} ui={ui} type={type} relations={relations} />
     </aside>
   );
 }

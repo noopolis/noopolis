@@ -1,8 +1,8 @@
-// The inspector's Overview, Ties and Memory tabs.
+// The inspector's Overview tab for groups and the society, and the Mind tab's recall packet.
 import * as React from "react";
-import { children, descendants, entity, roomSummaries, tone, traitsOf, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
+import { children, descendants, entity, roomSummaries, tone, type GraphNode, type Person, type Society, type Team } from "@noopolis/model";
 import { Action, CanvasIcon } from "../../ui/components.ts";
-import { Avatar, Kicker, bulletinUrl, groupIcon, memorySettings, runtimeLabel, runtimeName, type FolderState, type ViewState } from "../shared/index.ts";
+import { Avatar, Kicker, bulletinUrl, groupIcon, type FolderState, type ViewState } from "../shared/index.ts";
 import { isDistrictGroup } from "./world-edit.ts";
 
 const isPerson = (n: GraphNode): n is Person => "teamIds" in n;
@@ -71,37 +71,13 @@ function Distribution({ s, n, folder }: { s: Society; n: GraphNode; folder: Fold
   );
 }
 
-function AgentOverview({ s, n }: { s: Society; n: Person }): React.JSX.Element {
-  const traits = traitsOf(n);
-  const m = memorySettings(n);
-  const dreaming = m.dreams ? (runtimeName(n) === "daimon" ? "Dream request every " : "Dreams every ") + m.interval : "Dreaming off";
-  return (
-    <>
-      <section className="runtime-summary"><Kicker>Agent settings</Kicker><b>{runtimeLabel(n)}</b><p>Mneme {m.enabled ? "on" : "off"} · {dreaming}</p></section>
-      {traits.length > 0 && <section><Kicker>Personality</Kicker><div className="trait-list">{traits.map((t) => <span key={t}>{t}</span>)}</div></section>}
-      <section className="goal"><div className="section-label"><CanvasIcon name="target" /><Kicker>Current goal</Kicker></div><p>{n.goal || "Add a goal in this agent’s profile."}</p></section>
-      <section><Kicker>Storyline</Kicker><p>{n.story || "Add a storyline in this agent’s profile."}</p></section>
-      <section>
-        <Kicker>Groups</Kicker>
-        {n.teamIds.length ? n.teamIds.map((id) => {
-          const group = entity(s, id);
-          return group && <MemberRow key={id} s={s} n={group} />;
-        }) : <p>Independent</p>}
-      </section>
-      {n.instructions && <section><Kicker>Operating instructions</Kicker><p>{n.instructions}</p></section>}
-      {n.tools.length > 0 && <section><Kicker>Tools</Kicker><p>{n.tools.map((t) => t.name).join(", ")}</p></section>}
-    </>
-  );
-}
-
 export function Overview({ s, n, folder, showInterior = false }: { s: Society; n: GraphNode; folder: FolderState | null | undefined; showInterior?: boolean }): React.JSX.Element {
-  if (isPerson(n)) return <AgentOverview s={s} n={n} />;
   const team = isTeam(n) ? n : null;
   const members = children(s, n.id);
   const lead = team?.leadId ? entity(s, team.leadId) : undefined;
   return (
     <>
-      {n.description && <section><Kicker>Purpose</Kicker><p>{n.description}</p></section>}
+      {!isPerson(n) && n.description && <section><Kicker>Purpose</Kicker><p>{n.description}</p></section>}
       {team && (
         <section>
           <Kicker>Group dynamics</Kicker><p>{team.dynamics || "Describe how this group works together."}</p>
@@ -127,39 +103,24 @@ export function Overview({ s, n, folder, showInterior = false }: { s: Society; n
   );
 }
 
-export function Relationships({ s, n, relations }: { s: Society; n: GraphNode; relations: Relation[] }): React.JSX.Element {
-  return (
-    <section>
-      <Kicker>Relationships</Kicker>
-      {relations.length ? relations.map((r) => (
-        <button key={r.id} className="tie-row" data-action="edit-relation" data-id={r.id}>
-          <small>{entity(s, r.from)?.name}<i>→</i>{r.type}</small><b>{entity(s, r.to)?.name}</b>{r.note && <p>{r.note}</p>}
-        </button>
-      )) : <p>No relationships recorded.</p>}
-      {n.id !== s.id && <Action action="new-relation" label="Add relationship" icon="plus" className="button outline" id={n.id} canvas />}
-    </section>
-  );
-}
-
-export function Memory({ n, ui }: { n: Person; ui: ViewState }): React.JSX.Element {
+// A prepared Mneme memory packet: what this agent could recall, opened from a file.
+export function RecallPacket({ n, ui }: { n: Person; ui: ViewState }): React.JSX.Element {
   const record = ui.memories.get(ui.societyId + "/" + n.id);
   return (
-    <section>
-      <Kicker>In the exported project</Kicker>
-      <p data-export-memory={memorySettings(n).enabled ? "on" : "off"}>
-        When this society is exported, Mneme memory is {memorySettings(n).enabled ? "on" : "off"} for {n.name}. The memories above
-        belong to this browser's runs only.
-      </p>
+    <section className="insp-section" aria-label="Recall packet">
+      <header className="insp-section-head">
+        <Kicker>Recall packet</Kicker>
+        <Action action="memory-file" label={record ? "Open another" : "Open packet"} icon="open" className="insp-link" id={n.id} canvas />
+      </header>
       {record ? (
-        <>
+        <div className="insp-card insp-packet">
           <div className="memory-scope"><CanvasIcon name="memory" />{record.scope}</div>
-          <p>{record.source}</p>
+          <p className="insp-note">{record.source}</p>
           {record.sections.length ? record.sections.map((b, i) => (
             <article key={i} className="memory-entry"><b>{b.heading}</b><p>{b.text}</p></article>
-          )) : <p>No recalled sections.</p>}
-        </>
-      ) : <p>Open a prepared Mneme memory packet for <b>{n.name}</b> to see what this agent could recall.</p>}
-      <Action action="memory-file" label={record ? "Open another packet" : "Open memory packet"} icon="open" className="button outline" id={n.id} canvas />
+          )) : <p className="insp-note">No recalled sections.</p>}
+        </div>
+      ) : <p className="insp-note">Open a prepared Mneme memory packet to see what {n.name} could recall.</p>}
     </section>
   );
 }
