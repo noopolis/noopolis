@@ -1,15 +1,17 @@
 // Measures where drawn riders are on a real-city map: on a cycleway or a painted cycle lane, on a carriageway
-// shared with cars, on a pavement (a sidewalk band or a footway), on a tram bed outside a crossing, or elsewhere.
+// shared with cars (`beside` when a cycle path runs alongside it, so the rider could have taken it), on a pavement (a sidewalk band or a footway), on a tram bed outside a crossing, or elsewhere.
 // Each ridden stretch is sampled along the line riders keep (its centre line moved by its offset). Pure geometry.
-import type { MapArea } from "@noopolis/model";
+import { CITY_UNIT, type MapArea } from "@noopolis/model";
 import { cityMapFor } from "./city-map-crop.ts";
 import type { CityMap, MapWay } from "./city-map-data.ts";
 import { WAY_AREA, WAY_CYCLE_LANE } from "./city-map-format.ts";
 import { CYCLE_LANE_WIDTH, DRIVABLE_WAYS, SIDEWALK_WIDTH, TRAM_BED_HALF, wayHalfWidth, waySidewalkKerbs } from "./city-map-way-width.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-export type CycleSurface = "cycle" | "road" | "pavement" | "track" | "other";
-export const CYCLE_SURFACES: readonly CycleSurface[] = ["cycle", "road", "pavement", "track", "other"];
+export type CycleSurface = "cycle" | "road" | "beside" | "pavement" | "track" | "other";
+export const CYCLE_SURFACES: readonly CycleSurface[] = ["cycle", "road", "beside", "pavement", "track", "other"];
+/** A cycle path this close (25 m) and running the same way makes a car lane one a rider could have kept off. */
+const BESIDE_REACH = 25 / CITY_UNIT;
 
 /** A ridden stretch from a to b with riders `offset` to the right of it, weighted by `riders`. */
 export interface RiddenStretch { readonly a: Point2; readonly b: Point2; readonly offset: number; readonly riders: number }
@@ -74,14 +76,23 @@ export function cycleSurfaces(map: CityMap): (p: Point2, heading: Point2) => Cyc
       const along = Math.abs(rx * heading[0] + rz * heading[1]) / (Math.hypot(rx, rz) || 1);
       if (along > 0.7) return "track";
     }
-    return road ? "road" : pavement ? "pavement" : "other";
+    if (road) {
+      for (const [segment] of grid.near(p, BESIDE_REACH)) {
+        const way = ways[segment.line]!;
+        if (way.kind !== "cycleway" && !lane(way, halves[segment.line]!)) continue;
+        const rx = segment.b[0] - segment.a[0], rz = segment.b[1] - segment.a[1];
+        if (Math.abs(rx * heading[0] + rz * heading[1]) / (Math.hypot(rx, rz) || 1) > 0.9) return "beside";
+      }
+      return "road";
+    }
+    return pavement ? "pavement" : "other";
   };
 }
 
 /** Riders on each surface, summed over the stretches sampled every half unit and weighted by riders and length. */
 export function auditCycleRides(map: CityMap, stretches: readonly RiddenStretch[]): Record<CycleSurface, number> {
   const surface = cycleSurfaces(map);
-  const out: Record<CycleSurface, number> = { cycle: 0, road: 0, pavement: 0, track: 0, other: 0 };
+  const out: Record<CycleSurface, number> = { cycle: 0, road: 0, beside: 0, pavement: 0, track: 0, other: 0 };
   for (const { a, b, offset, riders } of stretches) {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (length < 1e-3 || riders <= 0) continue;

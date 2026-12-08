@@ -1,6 +1,7 @@
 // The 08:00 to 09:00 rush in Amsterdam, Berlin and Paris, run headlessly: each city's riders make about the share of
 // trips its cited source gives, ride on cycleways, painted lanes and streets shared with cars but never along a
-// pavement or a tram bed, and never cross a stop line while the signal there shows red.
+// pavement or a tram bed, keep to a cycle path where one runs along their way rather than ride among the cars,
+// and never cross a stop line while the signal there shows red.
 import assert from "node:assert/strict";
 import { appendFileSync } from "node:fs";
 import { test } from "vitest";
@@ -72,6 +73,8 @@ async function rush(city: string) {
     riderTicksByLink: Object.fromEntries(KINDS.map((kind, i) => [kind, Math.round(onKind[i]!)])),
     surfaceShare: Object.fromEntries(Object.entries(surfaces).map(([surface, n]) => [surface, n / samples])),
     pavementOrTrack: (surfaces.pavement + surfaces.track) / samples, entries, redEntries,
+    // Of the samples where a cycle path runs along the way, the share ridden on it rather than among the cars beside it.
+    onPathWherePath: surfaces.cycle / Math.max(1e-9, surfaces.cycle + surfaces.beside),
   };
   // CYCLE_RUSH_OUT names a file the report is appended to, one JSON line per city.
   if (process.env["CYCLE_RUSH_OUT"]) appendFileSync(process.env["CYCLE_RUSH_OUT"], JSON.stringify(report) + "\n");
@@ -85,5 +88,6 @@ for (const [city, low, high] of [["amsterdam", 0.28, 0.38], ["berlin", 0.12, 0.2
     assert.ok(report.entries > 0, "riders ride");
     assert.equal(report.redEntries, 0, "no rider enters a link from a stop line on red");
     assert.ok(report.pavementOrTrack <= 0.001, `pavement and tram bed share ${report.pavementOrTrack} at most 0.1%`);
+    assert.ok(report.onPathWherePath >= 0.75, `riders keep to the cycle path where one runs along their way (${report.onPathWherePath})`);
   });
 }

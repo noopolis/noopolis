@@ -8,9 +8,9 @@ const way = (kind: MapWay["kind"], z: number, flags = 0, x0 = -50, x1 = 50): Map
 const testMap = (ways: MapWay[], rails: MapRail[] = []): CityMap => ({ ways, rails, furniture: [] }) as unknown as CityMap;
 
 // A two-way street at z 0 (half 1.05 with pavements), a road with cycle lanes at z 20 (half 1.92),
-// a two-way cycleway at z 40 (half 0.55), a footway at z 60 and tram rails at z 80.
+// a two-way cycleway at z 40 (half 0.55) with a street beside it at z 36, a footway at z 60 and tram rails at z 80.
 const town = testMap(
-  [way("street", 0), { ...way("main", 20, WAY_CYCLE_LANE), lanes: 2 }, way("cycleway", 40), way("footway", 60)],
+  [way("street", 0), { ...way("main", 20, WAY_CYCLE_LANE), lanes: 2 }, way("cycleway", 40), way("street", 36), way("footway", 60)],
   [{ kind: "tram", flags: 0, points: [[-50, 80], [50, 80]] }],
 );
 
@@ -19,8 +19,12 @@ describe("cycleSurfaces", () => {
   it("tells cycleways and painted lanes from the carriageway", () => {
     expect(surface([0, 40.3], east)).toBe("cycle");
     expect(surface([0, 21.6], east)).toBe("cycle");
-    expect(surface([0, 20], east)).toBe("road");
+    expect(surface([0, 20], east)).toBe("beside");
     expect(surface([0, 0.6], east)).toBe("road");
+  });
+  it("tells a car lane with a cycle path alongside from one without", () => {
+    expect(surface([0, 36], east)).toBe("beside");
+    expect(surface([0, 36], north)).toBe("road");
   });
   it("finds riders on a sidewalk or a footway", () => {
     expect(surface([0, 1.4], east)).toBe("pavement");
