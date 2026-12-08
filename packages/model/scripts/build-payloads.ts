@@ -1,5 +1,5 @@
 // Usage: node scripts/build-payloads.ts
-// Writes the generated files the export embeds: the packaged MCP tool filter and the scripted voice harness.
+// Writes the generated files the export embeds: the packaged MCP tool filter, the scripted voice harness, the rulebook server and the composed-run world.
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -66,4 +66,14 @@ async function buildRulebook(): Promise<void> {
     JSON.stringify({ "rulebook-mcp.mjs": server }, null, 2) + "\n");
 }
 
-await Promise.all([buildFilter(), buildHarness(), buildRulebook()]);
+// The composed-run world (binding, kernel, stage and the dynamics provider) ships as plain .mjs files in the CLI's
+// exports/composed/ folder; exports copy them under composed/ so `simfile run --view` can load the Simfile's binding.
+async function buildComposed(): Promise<void> {
+  const root = new URL("../../noopolis/exports/composed/", import.meta.url);
+  const files: Record<string, string> = {};
+  for (const name of ["binding.mjs", "binding-world.mjs", "stage.mjs", "world/composer.mjs", "world/evidence.mjs", "world/provider.mjs", "world/surface.mjs"])
+    files["composed/" + name] = await readFile(new URL(name, root), "utf8");
+  await writeIfChanged(new URL("../src/export/composed-payload.json", import.meta.url), JSON.stringify(files, null, 2) + "\n");
+}
+
+await Promise.all([buildFilter(), buildHarness(), buildRulebook(), buildComposed()]);

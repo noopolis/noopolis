@@ -4,6 +4,7 @@ import { validTrip } from "../project/model-schema.ts";
 import { agentSource, teamDirectory, worldFiles, yamlText } from "../project/project-config.ts";
 import type { MemoryBinding, Network, Person, ProjectFiles, Society, Trip } from "../project/schema.ts";
 import { filterArchive, filterTar } from "../project/tool-wiring.ts";
+import { composedMembers, withComposedWorld } from "./composed-world.ts";
 import { addScriptedHarness } from "./scripted-export.ts";
 import { civicOrderDoc, civicRoleDoc, civicsBundle, civicsTar, wireRulebook } from "../civics/civics-spawnfile.ts";
 import { civicSimfile } from "../civics/civics-simfile.ts";
@@ -341,7 +342,7 @@ export const compileProject = (society: Society, liveSession: LiveSessionFiles):
   }
   addScriptedHarness(files, society, teams, teams.get(society.rootGroupId ?? "") || rootTeam);
   Object.assign(files, liveSession(society, files));
-  return files;
+  return withComposedWorld(files, society, composedMembers([...people.keys()], teams, society.rootGroupId));
 };
 export function promptPreview(s: Society, id: string): string {
   try {
