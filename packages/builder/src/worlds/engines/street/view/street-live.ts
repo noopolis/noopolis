@@ -32,6 +32,7 @@ import { streetPose, streetServices, walkwayMesh, type CohortDoor, type Recorded
 import { streetFleet } from "../layout/street-vehicles.ts";
 import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
 import { waitingRiders } from "../layout/street-platform-crowd.ts";
+import { createPlatformFlows } from "../layout/street-platform-flows.ts";
 import { trafficInstances, type TrafficInstance, type TrafficPose } from "../../../shared/three/traffic-models.ts";
 import { createCityWeather, type WeatherStreams } from "../../../shared/layout/city-weather.ts";
 import { streetWeatherSurface, streetWeatherSurfaceInSteps } from "../../../shared/three/city-weather-surface.ts";
@@ -129,7 +130,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const scale = city.residentScale ?? 1;
   const driveSide = cityDriveSide(city.mapCity);
   const streetLamps = streetLampPools(city);
-  const walkers = createStreetWalkers(city, project);
+  const walkers = createStreetWalkers(city, project), platformFlows = createPlatformFlows(city);
   const cohortDoor: CohortDoor = (placeId) => {
     if (!placeId) return undefined;
     const building = city.places.get(placeId)?.building ?? city.buildings.get(placeId);
@@ -358,7 +359,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         : baseVehicles;
       const prepared = walkers.prepare({
         camera,
-        walkers: visibleWalkers,
+        walkers: platformFlows(visibleWalkers, frameVehicles, renderTick),
         vehicles: terraceTables.length ? [...frameVehicles, ...terraceTables] : frameVehicles,
         crowd: layer.frame?.crowd,
         walkLinks: layer.frame?.walkLinks,

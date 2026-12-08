@@ -1,8 +1,7 @@
-import { sampleWeather, sampleDaylight, mergeRoadChanges } from "@noopolis/model";
-import type { RoadChange } from "@noopolis/model";
+import { sampleWeather, sampleDaylight, mergeRoadChanges, type RoadChange } from "@noopolis/model";
 import { parse } from "yaml";
-import { trackPrivateVehicles, vehicleDeclarations } from "./live-fleet.ts";
-import type { FleetWorld } from "./live-fleet.ts";
+import { trackPrivateVehicles, vehicleDeclarations, type FleetWorld } from "./live-fleet.ts";
+import { stopFlowTracker } from "./live-stop-flows.ts";
 import type { BrowserEngines, BrowserOrganization, EventPayload, FootObservation, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveWeather,
   SessionInput, SimEvent, SimSample, SimTrip, WorkerPort } from "./live-types.ts";
 
@@ -59,7 +58,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   const anchor = (id: string | undefined): string | undefined => (id === undefined ? id : settings.anchors?.[id] || id);
   const missing = new Set(settings.unmapped || []);
   const plan = input.privateVehicles === undefined ? vehicleDeclarations(parse(source) as FleetWorld) : input.privateVehicles;
-  const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking);
+  const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking), stopFlows = stopFlowTracker();
   const parkedByPlace = new Map<string, Map<string, number>>();
   const sessionTraffic = settings.trafficSignals?.length || settings.trafficRoad || (settings.trafficPlaces && Object.keys(settings.trafficPlaces).length)
     ? {
@@ -156,7 +155,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
         ...(missing.has(from) || missing.has(to) ? { offstage: true } : {}) });
     }
     const vehicles: FrameVehicle[] = fleet?.(events, agents, sample) ?? [];
-    for (const body of sample.bodies ?? []) if (body.service) vehicles.push(body);
+    vehicles.push(...stopFlows((sample.bodies ?? []).filter((body) => body.service), events, sample.tick));
     const trafficDistance = sample.variables.street_traffic_distance;
     const daylight = sampleDaylight(sample.variables);
     const crowd = sample.crowd

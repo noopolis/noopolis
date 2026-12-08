@@ -78,6 +78,10 @@ export interface FrameVehicle extends Journey {
   passengers?: string[] | undefined;
   stop?: string | undefined;
   lap?: number | undefined;
+  /** Riders who stepped off and on at `stop`, and the tick the vehicle reached it. */
+  alighting?: number | undefined;
+  boarding?: number | undefined;
+  dwellSince?: number | undefined;
 }
 
 export type CrowdSample = LiveCrowdSample;
