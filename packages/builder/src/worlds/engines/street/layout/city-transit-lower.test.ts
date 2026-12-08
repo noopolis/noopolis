@@ -11,7 +11,7 @@ const { createSession } = (await import("data:text/javascript;base64," + Buffer.
 test("Berlin, Amsterdam, Paris and Tokyo lower baked OSM transit networks to valid Simfile 0.2 services under 1 MB", () => {
   for (const [city, society, minLines, expectedHubs] of [
     ["berlin", berlinSociety(), 15, ["hub-friedrichstrasse", "hub-hauptbahnhof", "hub-alexanderplatz", "hub-unter-den-linden"]],
-    ["amsterdam", amsterdamSociety(), 12, ["hub-centraal-station", "hub-dam", "hub-waterlooplein"]],
+    ["amsterdam", amsterdamSociety(), 15, ["hub-centraal-station", "hub-dam", "hub-waterlooplein"]],
     ["paris", parisSociety(), 20, ["hub-chatelet", "hub-chatelet-les-halles", "hub-gare-de-lyon", "hub-charles-de-gaulle-etoile"]],
     ["tokyo", tokyoSociety(), 15, ["hub-tokyo", "hub-kanda", "hub-yurakucho", "hub-akihabara", "hub-ginza", "hub-otemachi", "hub-nihombashi"]],
   ] as const) {
