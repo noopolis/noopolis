@@ -39,7 +39,7 @@ export interface LiveStripDockProps {
   onSaveSettings(next: Society): Promise<void>;
 }
 
-const titles: Readonly<Record<string, string>> = { settings: "Session settings", laws: "Law history" };
+const titles: Readonly<Record<string, string>> = { settings: "Session settings", laws: "Law history", mind: "Mind run" };
 
 export function LiveStripDock({
   project,
@@ -70,7 +70,15 @@ export function LiveStripDock({
   onClosePanel,
   onSaveSettings,
 }: LiveStripDockProps): React.JSX.Element {
-  const [Mind, setMind] = React.useState<React.ComponentType<{ projectId: string }> | null>(null);
+  const [Mind, setMind] = React.useState<React.ComponentType<{ projectId: string; cityTick: number }> | null>(null);
+  const [mindOpen, setMindOpen] = React.useState(false);
+  React.useEffect(() => { if (panel) setMindOpen(false); }, [panel]);
+  function toggleMind(): void {
+    if (mindOpen) { setMindOpen(false); return; }
+    onClosePanel();
+    setMindOpen(true);
+    if (!Mind) void import("./MindRunPanel.tsx").then((mod) => setMind(() => mod.MindRunPanel));
+  }
   return (
     <div
       className="live-dock"
@@ -137,8 +145,10 @@ export function LiveStripDock({
         )}
         <button
           type="button"
+          className="live-mind"
           aria-label="Open mind run"
-          onClick={() => { void import("./MindRunPanel.tsx").then((mod) => setMind(() => mod.MindRunPanel)); }}
+          aria-expanded={mindOpen}
+          onClick={toggleMind}
         >
           Mind
         </button>
@@ -163,8 +173,16 @@ export function LiveStripDock({
           {panel === "settings" && input && <LiveSettings project={project} input={input} onSave={onSaveSettings} close={onClosePanel} />}
         </section>
       )}
-      {Mind && <Mind projectId={project.id} />}
-      {!panel && !showActivity && !timelineOpen && <LoadProgress />}
+      {mindOpen && Mind && (
+        <section className="live-popover" role="region" aria-label="Mind run">
+          <header>
+            <h2>Mind run</h2>
+            <button type="button" aria-label="Close mind run" onClick={() => setMindOpen(false)}>×</button>
+          </header>
+          <Mind projectId={project.id} cityTick={output?.frame.tick ?? 0} />
+        </section>
+      )}
+      {!panel && !mindOpen && !showActivity && !timelineOpen && <LoadProgress />}
     </div>
   );
 }

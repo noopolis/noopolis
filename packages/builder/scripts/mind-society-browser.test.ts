@@ -1,4 +1,4 @@
-// The mind run in the built app: three actor kinds, one headless Chrome each.
+// The mind run in the built app: three actor kinds, and both clock modes, in headless Chrome.
 import assert from "node:assert/strict";
 import { emptyWorkspace, validateSociety } from "@noopolis/model";
 import { test } from "vitest";
@@ -6,36 +6,94 @@ import { driver, launchChrome } from "./chrome-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 const KEY = "sk-test-secret-do-not-log";
+const ACTORS: Record<string, string> = { deterministic: "Deterministic", stochastic: "Stochastic", llm: "Model" };
+const DESKTOP = { width: 1280, height: 800 };
+const PHONE = { width: 390, height: 844 };
 
-async function open(mode: string): Promise<{ page: import("playwright-core").Page; close: () => Promise<void> }> {
+async function open(mode: string, viewport: { width: number; height: number }, wait: boolean): Promise<{ page: import("playwright-core").Page; close: () => Promise<void> }> {
   const { registryDocument } = await import("../src/simulation/catalog/index.ts");
   const society = validateSociety(registryDocument("skin/metropolis"));
+  society.liveSession = { ...society.liveSession, speed: 30 };
   const browser = await launchChrome();
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const page = await browser.newPage({ viewport });
   const url = new URL("../dist/offline.html?page=canvas&project=" + society.id + "#world", import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: society.id, societies: [society] });
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
+  const play = page.getByRole("button", { name: "Play live simulation" });
+  if (await play.count()) await play.click();
   await page.getByRole("button", { name: "Open mind run" }).click();
   await page.locator("form[aria-label='Mind run']").waitFor();
-  await page.locator("select[name=mode]").selectOption(mode);
+  await page.getByRole("radio", { name: ACTORS[mode] ?? mode }).click();
+  if (wait) await page.locator("input[name=wait]").check();
   await page.locator("input[name=key]").fill(KEY);
   return { page, close: () => browser.close() };
 }
 
-for (const mode of ["deterministic", "stochastic", "llm"] as const) {
-  test(mode + " actors run the same three-agent society", { skip: !driver, timeout: 180000 }, async (t) => {
-    const { page, close } = await open(mode);
+async function clockCovered(page: import("playwright-core").Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const bar = document.querySelector(".live-time")?.getBoundingClientRect();
+    const pop = document.querySelector("section.live-popover")?.getBoundingClientRect();
+    if (!bar || !pop) return true;
+    return !(pop.bottom <= bar.top || pop.top >= bar.bottom || pop.right <= bar.left || pop.left >= bar.right);
+  });
+}
+
+for (const mode of ["deterministic", "stochastic"] as const) {
+  test(mode + " actors run without stopping the clock", { skip: !driver, timeout: 180000 }, async (t) => {
+    const { page, close } = await open(mode, DESKTOP, false);
     t.onTestFinished(close);
-    if (mode === "llm") await page.locator("form[aria-label='Mind run']").screenshot({ path: "/tmp/mind-panel.png" });
-    const before = await page.locator(".live-dock").getAttribute("data-live-tick");
     await page.getByRole("button", { name: "Start mind run" }).click();
-    if (mode === "llm") {
-      await page.locator("[data-mind-holding='true']").waitFor({ timeout: 60000 });
-      assert.equal(await page.locator(".live-dock").getAttribute("data-live-tick"), before);
-      await page.screenshot({ path: "/tmp/mind-city.png" });
-    }
-    await page.locator("[data-mind-log]", { hasText: mode === "llm" ? "kit printed" : "done" }).waitFor({ timeout: 60000 });
+    await page.locator("[data-mind-log]", { hasText: "done" }).waitFor({ timeout: 60000 });
     const leaked = await page.evaluate((secret) => (JSON.stringify(localStorage) + location.href + document.body.innerText).includes(secret), KEY);
     assert.equal(leaked, false);
   });
 }
+
+test("model actors let the clock advance while they think", { skip: !driver, timeout: 180000 }, async (t) => {
+  const { page, close } = await open("llm", DESKTOP, false);
+  t.onTestFinished(close);
+  await page.locator("section[aria-label='Mind run']").screenshot({ path: "/tmp/mind-panel-1280.png" });
+  const before = Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
+  await page.getByRole("button", { name: "Start mind run" }).click();
+  await page.waitForFunction((start) => {
+    const now = Number(document.querySelector(".live-dock")?.getAttribute("data-live-tick"));
+    return now > start;
+  }, before, { timeout: 60000 });
+  await page.locator("[data-mind-lines]", { hasText: "Please print the evening edition." }).waitFor({ timeout: 60000 });
+  await page.locator("[data-mind-lines]", { hasText: "Set printed to 1" }).waitFor({ timeout: 60000 });
+  await page.locator("[data-mind-status='running']").waitFor({ timeout: 60000 });
+  const stamps = await page.locator("[data-asked-tick]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-asked-tick") + "->" + row.getAttribute("data-applied-tick")));
+  const asked = Number(stamps[0]?.split("->")[0]);
+  const applied = Number(stamps[stamps.length - 1]?.split("->")[1]);
+  assert.ok(applied > asked, stamps.join(" "));
+  assert.equal(await clockCovered(page), false);
+  assert.match(await page.locator(".live-time").innerText(), /\d\d:\d\d/);
+  await page.screenshot({ path: "/tmp/mind-city-1280.png" });
+  await page.locator("[data-mind-log]", { hasText: "done" }).waitFor({ timeout: 60000 });
+  const leaked = await page.evaluate((secret) => (JSON.stringify(localStorage) + location.href + document.body.innerText).includes(secret), KEY);
+  assert.equal(leaked, false);
+});
+
+test("wait for agents holds the clock until the mind answers", { skip: !driver, timeout: 180000 }, async (t) => {
+  const { page, close } = await open("llm", DESKTOP, true);
+  t.onTestFinished(close);
+  const before = await page.locator(".live-dock").getAttribute("data-live-tick");
+  await page.getByRole("button", { name: "Start mind run" }).click();
+  await page.locator("[data-mind-lines]", { hasText: "Set printed to 1" }).waitFor({ timeout: 60000 });
+  assert.equal(await page.locator(".live-dock").getAttribute("data-live-tick"), before);
+  const applied = await page.locator("[data-applied-tick]").last().getAttribute("data-applied-tick");
+  const asked = await page.locator("[data-asked-tick]").first().getAttribute("data-asked-tick");
+  assert.equal(applied, asked);
+});
+
+test("the mind panel fits a phone without covering the clock", { skip: !driver, timeout: 180000 }, async (t) => {
+  const { page, close } = await open("llm", PHONE, false);
+  t.onTestFinished(close);
+  await page.locator("section[aria-label='Mind run']").screenshot({ path: "/tmp/mind-panel-390.png" });
+  await page.getByRole("button", { name: "Start mind run" }).click();
+  await page.locator("[data-mind-lines]", { hasText: "Set printed to 1" }).waitFor({ timeout: 60000 });
+  await page.locator("[data-mind-status='running']").waitFor({ timeout: 60000 });
+  assert.equal(await clockCovered(page), false);
+  assert.match(await page.locator(".live-time").innerText(), /\d\d:\d\d/);
+  await page.screenshot({ path: "/tmp/mind-city-390.png" });
+});
