@@ -19,6 +19,27 @@ function hubForStop(network: ResolvedTransitNetwork, stopId: string): string | u
   return undefined;
 }
 
+// Where a portal's named edge stop lies, so each line can leave the map through its own edge stop nearest it.
+function stopAt(network: ResolvedTransitNetwork, stopId: string): readonly number[] | undefined {
+  for (const line of network.lines) {
+    const stop = line.stops.find((item) => item.id === stopId);
+    if (stop) return stop.at;
+  }
+  return undefined;
+}
+
+function lineEdge(line: ResolvedTransitNetwork["lines"][number], named: string, at: readonly number[] | undefined): string | undefined {
+  if (line.stops.some((stop) => stop.id === named)) return named;
+  if (!at) return undefined;
+  let best: string | undefined, gap = Infinity;
+  for (const stop of line.stops) {
+    if (!stop.edge) continue;
+    const d = Math.hypot(stop.at[0] - (at[0] ?? 0), stop.at[1] - (at[1] ?? 0));
+    if (d < gap) { gap = d; best = stop.id; }
+  }
+  return best;
+}
+
 function collectPortalRails(settings: PopulationSettings | undefined): PortalRail[] {
   if (!settings?.groups?.length) return [];
   const byPortal = new Map<string, PortalRail>();
@@ -63,9 +84,8 @@ export function installRailOriginRoutes(
     for (const lineId of portalRail.lines) {
       const line = network.lines.find((item) => item.id === lineId);
       if (!line || line.mode !== "train") continue;
-      const board = line.stops.some((s) => s.id === portalRail.edge);
-      const alight = line.stops.some((s) => s.id === portalRail.hub);
-      if (!board || !alight) continue;
+      const edge = lineEdge(line, portalRail.edge, stopAt(network, portalRail.edge));
+      if (!edge || !line.stops.some((s) => s.id === portalRail.hub)) continue;
       const serviceId = `line-${lineId}`;
       const baseTicks = Math.max(6, Math.round((line.headway.peak * 60) / 4 / 15));
       world.routes[`rail-in-${portalRail.portal}-${lineId}`] = {
@@ -74,7 +94,7 @@ export function installRailOriginRoutes(
         mode: "train",
         direction: "one_way",
         travel_ticks: baseTicks,
-        ride: { line: serviceId, board: portalRail.edge, alight: portalRail.hub, access_ticks: 0, exit_ticks: 2 },
+        ride: { line: serviceId, board: edge, alight: portalRail.hub, access_ticks: 0, exit_ticks: 2 },
       };
       world.routes[`rail-out-${portalRail.portal}-${lineId}`] = {
         from: hubId,
@@ -82,7 +102,7 @@ export function installRailOriginRoutes(
         mode: "train",
         direction: "one_way",
         travel_ticks: baseTicks,
-        ride: { line: serviceId, board: portalRail.hub, alight: portalRail.edge, access_ticks: 2, exit_ticks: 0 },
+        ride: { line: serviceId, board: portalRail.hub, alight: edge, access_ticks: 2, exit_ticks: 0 },
       };
     }
   }

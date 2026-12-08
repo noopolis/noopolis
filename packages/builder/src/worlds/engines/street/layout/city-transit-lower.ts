@@ -283,7 +283,10 @@ export function installCityTransitLines(
     }));
     world.services[serviceId] = { mode: line.mode, terminal: stops[0]!.id, capacity: line.capacity, stops };
 
-    const corridorKey = `${line.mode}:${line.hubIds[0]}:${line.hubIds[k - 1]}`;
+    // A corridor runs between a line's first and last hubs on the map: lines that differ only in where they leave
+    // the map share one, so their bodies start staggered instead of reaching the same platforms together.
+    const mapped = line.hubIds.filter((_, i) => !line.stops[i]!.edge);
+    const corridorKey = `${line.mode}:${mapped[0] ?? line.hubIds[0]}:${mapped.at(-1) ?? line.hubIds[k - 1]}`;
     const stagger = corridorCount.get(corridorKey) ?? 0;
     corridorCount.set(corridorKey, stagger + 1);
     built.push({ line, serviceId, stops, targetFleet, bodySize: sizeForMode(line.mode, residentScale, line.underground), stagger });

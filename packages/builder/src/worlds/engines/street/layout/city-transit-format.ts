@@ -25,6 +25,8 @@ export interface BakedTransitStop {
   entrance?: readonly number[] | undefined;
   /** Optional platform/stop dwell override in seconds. */
   dwellSeconds?: number | undefined;
+  /** True for an off-map portal where a corridor line leaves the map. */
+  edge?: boolean | undefined;
 }
 
 export interface BakedTransitEntrance {
@@ -245,6 +247,7 @@ export function decodeCityTransit(file: CityTransitFile): CityTransit {
         at: [s.at[0] ?? 0, s.at[1] ?? 0],
         ...(s.entrance ? { entrance: [s.entrance[0] ?? 0, s.entrance[1] ?? 0] as [number, number] } : {}),
         ...(s.dwellSeconds !== undefined ? { dwellSeconds: s.dwellSeconds } : {}),
+        ...(s.edge ? { edge: true } : {}),
       }));
       const mode: BakedTransitMode = (BAKED_TRANSIT_MODES as readonly string[]).includes(line.mode)
         ? (line.mode as BakedTransitMode)
