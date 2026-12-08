@@ -51,8 +51,8 @@ const GOLDEN: Record<string, string | number> = {
   // The preset runs the centre's real daytime 230,000 with its outings declared as data (CBS ODiN hours), and
   // commuters who arrive on a square park their cars in garages. A tram turning at a terminus crosses to its other
   // track along the rails, so its courses keep those points.
-  sessionBytes: 1522687,
-  session: "38fbb5a366f1b3ca",
+  sessionBytes: 1525963,
+  session: "ea5cfdf048850af2",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.

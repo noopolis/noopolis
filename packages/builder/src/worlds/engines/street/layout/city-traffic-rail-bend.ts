@@ -10,13 +10,10 @@ function part(from: number, to: number, section: string | undefined, options: { 
 }
 
 function clips(obstacles: SidewalkObstacles, ax: number, az: number, bx: number, bz: number): boolean {
-  const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz) || 1;
-  const steps = Math.max(2, Math.ceil(len));
+  const dx = bx - ax, dz = bz - az;
+  const steps = Math.max(2, Math.ceil(Math.hypot(dx, dz) || 1));
   for (let s = 1; s < steps; s++) {
-    const x = ax + dx * (s / steps), z = az + dz * (s / steps);
-    const rail = obstacles.nearestRail(x, z);
-    if (!rail || rail.dist >= rail.half) continue;
-    if (Math.abs((dx * rail.dx + dz * rail.dz) / len) >= 0.72) return true;
+    if (obstacles.alongRail(ax + dx * (s / steps), az + dz * (s / steps), dx, dz)) return true;
   }
   return false;
 }
@@ -31,16 +28,16 @@ export function bendClippingWalkLinks(nav: BendNav, linked: Set<string>, obstacl
   };
   const bend = (from: number, to: number, section: string | undefined, opts: { classes: string[]; lanes?: number }, depth: number): void => {
     const a = nav.nodes[from], b = nav.nodes[to];
-    if (!a || !b || depth > 5) { add(from, to, section, opts); return; }
+    if (!a || !b || depth > 8) { add(from, to, section, opts); return; }
     const ax = a[0] ?? 0, az = a[2] ?? 0, bx = b[0] ?? 0, bz = b[2] ?? 0;
     const len = Math.hypot(bx - ax, bz - az);
-    if (len < 0.35 || !clips(obstacles, ax, az, bx, bz)) { add(from, to, section, opts); return; }
+    if (len < 0.12 || !clips(obstacles, ax, az, bx, bz)) { add(from, to, section, opts); return; }
     const steps = Math.max(2, Math.ceil(len));
     let at: [number, number] | undefined;
     let best = 0;
     for (let s = 1; s < steps; s++) {
       const sample: [number, number] = [ax + (bx - ax) * (s / steps), az + (bz - az) * (s / steps)];
-      const rail = obstacles.nearestRail(sample[0], sample[1]);
+      const rail = obstacles.alongRail(sample[0], sample[1], bx - ax, bz - az) ?? obstacles.nearestRail(sample[0], sample[1]);
       let beside = pointBesideRail(sample, obstacles);
       if (rail && rail.dist < rail.half) {
         const sign = (sample[0] - rail.foot[0]) * rail.nx + (sample[1] - rail.foot[1]) * rail.nz < 0 ? -1 : 1;
