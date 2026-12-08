@@ -11,6 +11,9 @@ import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 const options = { skip: !driver, timeout: 90000 };
 
 async function openCity(page: Page, society: Society): Promise<void> {
+  // The background crowd (hundreds of thousands of commuters) takes longer to start than a wait allows and is not
+  // what these tests cover: the named residents, their homes and floors stay.
+  delete society.population;
   const url = new URL("../../../../../dist/offline.html?page=canvas&project=" + society.id + "#world", import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: society.id, societies: [society] });
   await page.locator('.orbit-pane[data-world-layer="meshes"]').waitFor();
@@ -140,14 +143,19 @@ test("closing the agent sidebar returns to the timeline in the same tab, scroll 
     const timeInput = timeline.locator(".activity-time-input");
     await timeInput.fill("14:15");
     const scrollBox = timeline.locator(".activity-scroll");
-    const targetScroll = await scrollBox.evaluate((el) => {
-      el.scrollTop = 220;
-      return el.scrollTop;
+    const akira = timeline.getByRole("button", { name: "Inspect Akira Tanaka", exact: true });
+    // Scroll the list until Akira's row sits just below its top, as a person would before clicking it; a click on a
+    // row out of view would scroll the list itself.
+    const targetScroll = await akira.evaluate((row) => {
+      const list = row.closest(".activity-scroll");
+      if (!list) throw new Error("No activity list");
+      list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - 120;
+      return list.scrollTop;
     });
     assert.ok(targetScroll >= 100, "scrolled the timeline list before clicking an agent (" + targetScroll + ")");
 
     // Click first agent: opens agent Inspector sidebar and follows them indoors.
-    await timeline.getByRole("button", { name: "Inspect Akira Tanaka", exact: true }).click();
+    await akira.click();
     await page.locator('#inspector[data-entity="akira-tanaka"]').waitFor();
     await page.locator('.orbit-pane[data-following="akira-tanaka"][data-cutaway="home-tanaka"]').waitFor();
     assert.equal(await timeline.isVisible(), false);
