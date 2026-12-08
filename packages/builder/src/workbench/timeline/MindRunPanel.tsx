@@ -82,7 +82,7 @@ export function MindRunPanel({ projectId, cityTick }: { projectId: string; cityT
         <input name="wait" type="checkbox" role="switch" checked={wait} onChange={(event) => { setWait(event.target.checked); holdClock(event.target.checked); }} />
       </label>
       <label>Model
-        <select name="model" defaultValue="faux/faux-1">
+        <select className="mind-model" name="model" defaultValue="faux/faux-1">
           {Object.entries(groups).map(([provider, ids]) => (
             <optgroup key={provider} label={provider}>{ids.map((id) => <option key={provider + id} value={provider + "/" + id}>{id}</option>)}</optgroup>
           ))}
