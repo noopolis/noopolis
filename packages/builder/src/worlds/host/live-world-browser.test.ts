@@ -157,6 +157,8 @@ test("an opened home hides the seat of an agent who left and keeps the rain outs
   await page.waitForFunction(() => window.readWorld().cutaway && window.readWorld().seats.length > 0);
   const baseline = await read(page);
   assert.ok(baseline.seats.includes(home.person));
+  const label = page.locator('.city-resident[data-orbit-id="' + home.person + '"]');
+  const atSeat = await label.boundingBox();
   const furnished = await mesh(page);
   await keep(page, "city-home-baseline");
   await frame(page, { tick: 1, loop: 0, agents: [{ id: home.person, place: "home-2" }], weather: storm });
@@ -173,8 +175,9 @@ test("an opened home hides the seat of an agent who left and keeps the rain outs
   await keep(page, "city-home-seated-storm");
   await frame(page, { tick: 2, loop: 0, agents: [{ id: home.person, from: "home-2", to: home.other, progress: 0.07, bend: 0.3 }], weather: storm });
   const away = await read(page);
-  assert.ok(!away.seats.includes(home.person), "the seat label goes with the agent");
-  assert.deepEqual(away.seats, baseline.seats.filter((id) => id !== home.person));
+  // The agent walks through its home to the door, its name with it.
+  assert.deepEqual(away.seats, baseline.seats);
+  assert.notDeepEqual(await label.boundingBox(), atSeat, "the seat label goes with the agent");
   assert.equal(away.agents, 1);
   assert.notEqual(await mesh(page), furnished, "the empty seat has no second robot");
   await keep(page, "city-home-away-storm");
