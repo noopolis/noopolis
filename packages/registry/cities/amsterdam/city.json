@@ -673,6 +673,7 @@
     "signalCycleTicks": 14,
     "signalOpenTicks": 7,
     "kerbRadiusM": 4.0,
+    "cycling": {"share": 0.33, "speedKmh": 15, "contraflow": true, "source": {"title": "Gemeente Amsterdam, Onderzoek en Statistiek: Verkeer in cijfers 2024 (about a third of trips by bike, 2022)", "url": "https://onderzoek.amsterdam.nl/artikel/verkeer-in-cijfers-2024", "year": 2024}},
     "mergeTaperRatio": 4.5,
     "vehicles": {
       "carForm": "hatchback",
