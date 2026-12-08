@@ -9,7 +9,7 @@ import { unzipSync } from "fflate";
 import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace } from "@noopolis/model";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
-import { idleFor, painted } from "../../../../../scripts/time-driver.ts";
+import { idleFor, painted, playToTick } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 // One row of the recorded session: the bodies and variables of a sample.
@@ -46,15 +46,18 @@ test("the offline editor keeps an older city's empty bus on the street across du
   assert.match(await lap(), /· Lap 1$/);
   assert.equal(await bus.locator(".activity-badge").textContent(), "0 aboard");
   assert.match((await bus.locator(".activity-row-sub").textContent()) ?? "", /Stop \d+/);
-  await page.getByRole("button", { name: "Play live simulation" }).click();
-  await page.waitForSelector('.orbit-pane[data-day-phase="night"][data-live-buses="1"]');
-  await page.getByRole("button", { name: "Pause live simulation" }).click();
+  // Night falls at tick 3, in rain until tick 6 and clear from tick 7. Clicking Pause once night shows lands a
+  // tick or more late under load, past the rain; stepping to tick 3 pauses there.
+  await playToTick(page, 3);
+  await page.waitForSelector('.orbit-pane[data-live-tick="3"][data-day-phase="night"][data-live-buses="1"]');
   assert.match((await sky.textContent()) ?? "", /Night · (Rain|Drizzle)/);
   assert.equal(await bus.getAttribute("data-bus"), id);
   await page.locator('.live-dock[aria-busy="false"]').waitFor();
   const held = await pane.getAttribute("data-live-tick");
-  // Floating panels sit over the render; mask them so only the paused city is compared.
-  const overlays = page.locator(".world-hud, .live-mount, .live-popover, .view-picker, .add-wrap, .stage-bottom, .stage-tools, .orbit-tools, .view-layers");
+  // Floating panels sit over the render; mask them so only the paused city is compared. The activity sidebar is
+  // glass over the canvas: under load Chrome composites it again a few seconds after the pause, with no new frame
+  // or DOM change, and its control edges come out several colour levels apart.
+  const overlays = page.locator(".world-hud, .live-mount, .live-popover, .live-activity-sidebar, .view-picker, .add-wrap, .stage-bottom, .stage-tools, .orbit-tools, .view-layers");
   const picture = () => page.locator("#orbit").screenshot({ mask: [overlays] });
   // The view draws the paused frame on its next animation frame; two frames later it is on screen.
   await painted(page);
