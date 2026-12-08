@@ -38,7 +38,8 @@ const fileOrigin = ["--allow-file-access-from-files"];
 
 export async function launchChrome(options: LaunchOptions = {}): Promise<Browser> {
   const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
-  const args = [...options.args ?? [], ...fileOrigin, ...softwareGl ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []];
+  const args = ["--use-mock-keychain", "--password-store=basic", ...options.args ?? [], ...fileOrigin,
+    ...softwareGl ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []];
   const features = disabledFeatures.length ? {
     ignoreDefaultArgs: ["--disable-features=" + playwrightDisabledFeatures.join(",")],
     args: [...args, "--disable-features=" + disabledFeatures.join(",")],
