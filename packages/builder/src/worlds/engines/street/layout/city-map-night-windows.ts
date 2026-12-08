@@ -99,8 +99,11 @@ export function nightWindowFronts(map: CityMap): Map<number, Set<number>> {
 export function* nightWindowFrontsInSteps(map: CityMap): WorkSteps<Map<number, Set<number>>> {
   const fronts = new Map<number, Set<number>>(), groups = cityById(map.city).definition.night.windows;
   for (let group = 0; group < groups.length; group++) {
+    yield;
     const win = groups[group]!;
-    yield* frontsOf(map, nightWindowSegments(map, group), new Set(win.uses), fronts, win.frontReach ?? FRONT_REACH);
+    const segments = nightWindowSegments(map, group);
+    yield;
+    yield* frontsOf(map, segments, new Set(win.uses), fronts, win.frontReach ?? FRONT_REACH);
   }
   return fronts;
 }
@@ -133,7 +136,7 @@ export function* frontsOf(
         if (list) list.push(si);
         else grid.set(key, [si]);
       }
-    if (si % 600 === 599) yield;
+    if (si % 10 === 9) yield;
   }
   const near = (b: MapBuilding): boolean => b.box[0] <= r + reach && b.box[1] >= l - reach && b.box[2] <= f + reach && b.box[3] >= n - reach;
   const seen = new Uint32Array(segments.length);
@@ -141,7 +144,7 @@ export function* frontsOf(
   let stamp = 0;
   yield;
   for (const [index, building] of map.buildings.entries()) {
-    if (index % 500 === 499) yield;
+    if (index % 4 === 3) yield;
     if ((uses && !uses.has(building.use)) || building.outline || building.hidden || !near(building)) continue;
     const ring = building.rings[0] ?? [];
     const [bl, br, bn, bf] = building.box;
