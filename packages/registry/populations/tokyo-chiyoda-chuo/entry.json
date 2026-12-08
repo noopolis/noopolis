@@ -36,9 +36,9 @@
         "label": "After-work habit",
         "pick": "one",
         "values": [
-          { "id": "izakaya-regular", "label": "Yokocho after-work drinks", "share": 0.36, "likes": { "eating": 1.2, "social": 0.8 } },
+          { "id": "izakaya-regular", "label": "Yokocho after-work drinks", "share": 0.15, "likes": { "eating": 1.2, "social": 0.8 } },
           { "id": "sento-goer", "label": "Evening sento bathhouse", "share": 0.14, "likes": { "rest": 1.2, "leisure": 0.6 } },
-          { "id": "straight-home", "label": "Straight home after overtime", "share": 0.5 }
+          { "id": "straight-home", "label": "Straight home after overtime", "share": 0.71 }
         ]
       },
       {
@@ -57,13 +57,13 @@
       "Noopolis real-scale study (2026-12-06), daytime peak inside the map's extent polygon (packages/registry/cities/<id>/areas.geo.json): 980,000 people on a weekday: about 65% of Chiyoda's daytime population (590,000) and 60% of Chuo's (380,000) fall inside the 9.29 km2 extent, plus about 50,000 shoppers and travellers; residents about 75,000. Commuters are 980,000 less 75,000 residents and 50,000 visitors."
     ],
     "outings": [
-      {"id": "early-errand", "label": "An early errand", "share": 0.06, "at": "07:00", "spreadMinutes": 40, "stayMinutes": 30, "sources": ["FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"]},
-      {"id": "errands", "label": "Morning errands from home", "share": 0.22, "at": "10:45", "spreadMinutes": 80, "stayMinutes": 35, "sources": ["FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"]},
-      {"id": "lunch", "label": "Lunch out from work", "share": 0.22, "at": "12:15", "spreadMinutes": 55, "stayMinutes": 25, "from": "work", "sources": ["FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"]},
-      {"id": "shop", "label": "A short shop from home", "share": 0.14, "at": "14:00", "spreadMinutes": 80, "stayMinutes": 30, "sources": ["FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"]},
-      {"id": "after-school", "label": "After-school and after-work errands", "share": 0.16, "at": "16:40", "spreadMinutes": 40, "stayMinutes": 30, "sources": ["FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"]},
-      {"id": "pickup", "label": "School pickup from work", "share": 0.1, "at": "17:20", "spreadMinutes": 35, "stayMinutes": 25, "from": "work", "sources": ["FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"]},
-      {"id": "nightlife", "label": "Bars and clubs", "share": 0.01, "at": "23:30", "spreadMinutes": 60, "stayMinutes": 60, "sources": ["FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"]}
+      {"id": "early-errand", "label": "An early errand", "share": 0.06, "at": "07:00", "spreadMinutes": 40, "stayMinutes": 30, "sources": ["Statistics Bureau of Japan, 2021 Survey on Time Use and Leisure Activities, Questionnaire B, Table 10: participation rate in each 15-minute slot, weekdays, people 15 and over, Japan; travel is commuting, school trips and every travel activity. Tokyo's outings and its evening-shift commuters are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.e-stat.go.jp/stat-search/files?stat_infid=000032261706"]},
+      {"id": "errands", "label": "Morning errands from home", "share": 0.1, "at": "10:45", "spreadMinutes": 80, "stayMinutes": 35, "sources": ["Statistics Bureau of Japan, 2021 Survey on Time Use and Leisure Activities, Questionnaire B, Table 10: participation rate in each 15-minute slot, weekdays, people 15 and over, Japan; travel is commuting, school trips and every travel activity. Tokyo's outings and its evening-shift commuters are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.e-stat.go.jp/stat-search/files?stat_infid=000032261706"]},
+      {"id": "lunch", "label": "Lunch out from work", "share": 0.22, "at": "12:15", "spreadMinutes": 55, "stayMinutes": 25, "from": "work", "sources": ["Statistics Bureau of Japan, 2021 Survey on Time Use and Leisure Activities, Questionnaire B, Table 10: participation rate in each 15-minute slot, weekdays, people 15 and over, Japan; travel is commuting, school trips and every travel activity. Tokyo's outings and its evening-shift commuters are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.e-stat.go.jp/stat-search/files?stat_infid=000032261706"]},
+      {"id": "shop", "label": "A short shop from home", "share": 0.08, "at": "14:00", "spreadMinutes": 80, "stayMinutes": 30, "sources": ["Statistics Bureau of Japan, 2021 Survey on Time Use and Leisure Activities, Questionnaire B, Table 10: participation rate in each 15-minute slot, weekdays, people 15 and over, Japan; travel is commuting, school trips and every travel activity. Tokyo's outings and its evening-shift commuters are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.e-stat.go.jp/stat-search/files?stat_infid=000032261706"]},
+      {"id": "after-school", "label": "After-school and after-work errands", "share": 0.16, "at": "16:40", "spreadMinutes": 40, "stayMinutes": 30, "sources": ["Statistics Bureau of Japan, 2021 Survey on Time Use and Leisure Activities, Questionnaire B, Table 10: participation rate in each 15-minute slot, weekdays, people 15 and over, Japan; travel is commuting, school trips and every travel activity. Tokyo's outings and its evening-shift commuters are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.e-stat.go.jp/stat-search/files?stat_infid=000032261706"]},
+      {"id": "pickup", "label": "School pickup from work", "share": 0.1, "at": "17:20", "spreadMinutes": 35, "stayMinutes": 25, "from": "work", "sources": ["Statistics Bureau of Japan, 2021 Survey on Time Use and Leisure Activities, Questionnaire B, Table 10: participation rate in each 15-minute slot, weekdays, people 15 and over, Japan; travel is commuting, school trips and every travel activity. Tokyo's outings and its evening-shift commuters are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.e-stat.go.jp/stat-search/files?stat_infid=000032261706"]},
+      {"id": "nightlife", "label": "Bars and clubs", "share": 0.01, "at": "23:30", "spreadMinutes": 60, "stayMinutes": 60, "sources": ["Statistics Bureau of Japan, 2021 Survey on Time Use and Leisure Activities, Questionnaire B, Table 10: participation rate in each 15-minute slot, weekdays, people 15 and over, Japan; travel is commuting, school trips and every travel activity. Tokyo's outings and its evening-shift commuters are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.e-stat.go.jp/stat-search/files?stat_infid=000032261706"]}
     ],
     "groups": [
       {
@@ -90,7 +90,7 @@
           "activities": [
             { "id": "work", "need": "work", "at": "work", "start": { "from": "08:00", "to": "09:30" }, "stay": { "from": 540, "to": 630 }, "earlyMinutes": 12, "lateMinutes": 5, "takes": { "about": 18, "error": 4 } },
             { "id": "yokocho", "need": "eating", "at": { "affordance": ["eating", "social"] }, "start": { "from": "19:30", "to": "20:45" }, "stay": { "from": 75, "to": 105 }, "lateMinutes": 15, "when": { "after-work": ["izakaya-regular"] } },
-            { "id": "home", "need": "home", "at": "home", "start": "20:30", "notBefore": { "from": "18:45", "to": "20:30" }, "stay": 0, "when": { "after-work": ["straight-home", "sento-goer"] } },
+            { "id": "home", "need": "home", "at": "home", "start": "19:30", "notBefore": { "from": "17:30", "to": "19:30" }, "stay": 0, "when": { "after-work": ["straight-home", "sento-goer"] } },
             { "id": "late-home", "need": "home", "at": "home", "start": "23:00", "notBefore": { "from": "21:30", "to": "23:00" }, "stay": 0, "when": { "after-work": ["izakaya-regular"] } }
           ]
         }
@@ -173,7 +173,7 @@
         "id": "marunouchi-salarymen",
         "label": "Marunouchi and Nihonbashi salarymen",
         "parent": "commuters",
-        "size": { "share": 0.78 },
+        "size": { "share": 0.9 },
         "work": { "affordance": "work", "kinds": ["bank", "city-hall", "museum", "clinic", "press", "market"] },
         "travelGroups": [
           { "id": "colleagues", "kind": "friends", "share": 0.18, "size": { "from": 2, "to": 3 }, "cohesion": 4, "split": "on_capacity", "rejoin": "at_destination" }
@@ -182,7 +182,7 @@
           "activities": [
             { "id": "work", "need": "work", "at": "work", "start": { "from": "07:45", "to": "09:30" }, "stay": { "from": 540, "to": 640 }, "earlyMinutes": 12, "lateMinutes": 5, "takes": { "about": 20, "error": 4 } },
             { "id": "yokocho-afterwork", "need": "eating", "at": { "affordance": ["eating", "social"] }, "start": { "from": "19:30", "to": "20:45" }, "stay": { "from": 75, "to": 105 }, "lateMinutes": 15, "when": { "after-work": ["izakaya-regular"] } },
-            { "id": "depart", "need": "home", "at": "home", "start": "20:45", "notBefore": { "from": "18:45", "to": "20:45" }, "stay": 0, "when": { "after-work": ["straight-home", "sento-goer"] } },
+            { "id": "depart", "need": "home", "at": "home", "start": "19:30", "notBefore": { "from": "17:30", "to": "19:30" }, "stay": 0, "when": { "after-work": ["straight-home", "sento-goer"] } },
             { "id": "late-depart", "need": "home", "at": "home", "start": "23:00", "notBefore": { "from": "21:30", "to": "23:00" }, "stay": 0, "when": { "after-work": ["izakaya-regular"] } }
           ]
         }
@@ -191,12 +191,12 @@
         "id": "evening-commuters",
         "label": "Evening shift commuters",
         "parent": "commuters",
-        "size": { "share": 0.22 },
+        "size": { "share": 0.1 },
         "work": { "affordance": "work", "kinds": ["cafe", "theater", "market", "baths"] },
         "routine": {
           "activities": [
-            { "id": "work", "need": "work", "at": "work", "start": { "from": "11:30", "to": "16:00" }, "stay": { "from": 420, "to": 480 }, "earlyMinutes": 12, "lateMinutes": 5, "takes": { "about": 18, "error": 4 } },
-            { "id": "depart", "need": "home", "at": "home", "start": "23:15", "notBefore": { "from": "21:30", "to": "23:15" }, "stay": 0 }
+            { "id": "work", "need": "work", "at": "work", "start": { "from": "11:00", "to": "13:00" }, "stay": { "from": 420, "to": 480 }, "earlyMinutes": 12, "lateMinutes": 5, "takes": { "about": 18, "error": 4 } },
+            { "id": "depart", "need": "home", "at": "home", "start": "21:00", "notBefore": { "from": "19:00", "to": "21:00" }, "stay": 0 }
           ]
         }
       },

@@ -9011,7 +9011,7 @@
               {
                 "id": "izakaya-regular",
                 "label": "Yokocho after-work drinks",
-                "share": 0.36,
+                "share": 0.15,
                 "likes": {
                   "eating": 1.2,
                   "social": 0.8
@@ -9029,7 +9029,7 @@
               {
                 "id": "straight-home",
                 "label": "Straight home after overtime",
-                "share": 0.5
+                "share": 0.71
               }
             ]
           },
@@ -9160,11 +9160,11 @@
                   "id": "home",
                   "need": "home",
                   "at": "home",
-                  "start": "20:30",
+                  "start": "19:30",
                   "stay": 0,
                   "notBefore": {
-                    "from": "18:45",
-                    "to": "20:30"
+                    "from": "17:30",
+                    "to": "19:30"
                   },
                   "when": {
                     "after-work": [
@@ -9522,7 +9522,7 @@
             "label": "Marunouchi and Nihonbashi salarymen",
             "parent": "commuters",
             "size": {
-              "share": 0.78
+              "share": 0.9
             },
             "work": {
               "affordance": "work",
@@ -9584,11 +9584,11 @@
                   "id": "depart",
                   "need": "home",
                   "at": "home",
-                  "start": "20:45",
+                  "start": "19:30",
                   "stay": 0,
                   "notBefore": {
-                    "from": "18:45",
-                    "to": "20:45"
+                    "from": "17:30",
+                    "to": "19:30"
                   },
                   "when": {
                     "after-work": [
@@ -9635,7 +9635,7 @@
             "label": "Evening shift commuters",
             "parent": "commuters",
             "size": {
-              "share": 0.22
+              "share": 0.1
             },
             "work": {
               "affordance": "work",
@@ -9653,8 +9653,8 @@
                   "need": "work",
                   "at": "work",
                   "start": {
-                    "from": "11:30",
-                    "to": "16:00"
+                    "from": "11:00",
+                    "to": "13:00"
                   },
                   "stay": {
                     "from": 420,
@@ -9671,11 +9671,11 @@
                   "id": "depart",
                   "need": "home",
                   "at": "home",
-                  "start": "23:15",
+                  "start": "21:00",
                   "stay": 0,
                   "notBefore": {
-                    "from": "21:30",
-                    "to": "23:15"
+                    "from": "19:00",
+                    "to": "21:00"
                   }
                 }
               ]
@@ -9911,18 +9911,18 @@
             "spreadMinutes": 40,
             "stayMinutes": 30,
             "sources": [
-              "FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"
+              "Statistics Bureau of Japan, 2021 Survey on Time Use and Leisure Activities, Questionnaire B, Table 10: participation rate in each 15-minute slot, weekdays, people 15 and over, Japan; travel is commuting, school trips and every travel activity. Tokyo's outings and its evening-shift commuters are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.e-stat.go.jp/stat-search/files?stat_infid=000032261706"
             ]
           },
           {
             "id": "errands",
             "label": "Morning errands from home",
-            "share": 0.22,
+            "share": 0.1,
             "at": "10:45",
             "spreadMinutes": 80,
             "stayMinutes": 35,
             "sources": [
-              "FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"
+              "Statistics Bureau of Japan, 2021 Survey on Time Use and Leisure Activities, Questionnaire B, Table 10: participation rate in each 15-minute slot, weekdays, people 15 and over, Japan; travel is commuting, school trips and every travel activity. Tokyo's outings and its evening-shift commuters are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.e-stat.go.jp/stat-search/files?stat_infid=000032261706"
             ]
           },
           {
@@ -9934,18 +9934,18 @@
             "stayMinutes": 25,
             "from": "work",
             "sources": [
-              "FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"
+              "Statistics Bureau of Japan, 2021 Survey on Time Use and Leisure Activities, Questionnaire B, Table 10: participation rate in each 15-minute slot, weekdays, people 15 and over, Japan; travel is commuting, school trips and every travel activity. Tokyo's outings and its evening-shift commuters are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.e-stat.go.jp/stat-search/files?stat_infid=000032261706"
             ]
           },
           {
             "id": "shop",
             "label": "A short shop from home",
-            "share": 0.14,
+            "share": 0.08,
             "at": "14:00",
             "spreadMinutes": 80,
             "stayMinutes": 30,
             "sources": [
-              "FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"
+              "Statistics Bureau of Japan, 2021 Survey on Time Use and Leisure Activities, Questionnaire B, Table 10: participation rate in each 15-minute slot, weekdays, people 15 and over, Japan; travel is commuting, school trips and every travel activity. Tokyo's outings and its evening-shift commuters are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.e-stat.go.jp/stat-search/files?stat_infid=000032261706"
             ]
           },
           {
@@ -9956,7 +9956,7 @@
             "spreadMinutes": 40,
             "stayMinutes": 30,
             "sources": [
-              "FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"
+              "Statistics Bureau of Japan, 2021 Survey on Time Use and Leisure Activities, Questionnaire B, Table 10: participation rate in each 15-minute slot, weekdays, people 15 and over, Japan; travel is commuting, school trips and every travel activity. Tokyo's outings and its evening-shift commuters are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.e-stat.go.jp/stat-search/files?stat_infid=000032261706"
             ]
           },
           {
@@ -9968,7 +9968,7 @@
             "stayMinutes": 25,
             "from": "work",
             "sources": [
-              "FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"
+              "Statistics Bureau of Japan, 2021 Survey on Time Use and Leisure Activities, Questionnaire B, Table 10: participation rate in each 15-minute slot, weekdays, people 15 and over, Japan; travel is commuting, school trips and every travel activity. Tokyo's outings and its evening-shift commuters are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.e-stat.go.jp/stat-search/files?stat_infid=000032261706"
             ]
           },
           {
@@ -9979,7 +9979,7 @@
             "spreadMinutes": 60,
             "stayMinutes": 60,
             "sources": [
-              "FHWA, Summary of Travel Trends: 2017 NHTS, Table 29 (p. 86), person trips by start time: the outings are set so the share of the day's travel in each window follows it, as a proxy: no Tokyo hourly table was found; Tokyo's own routines keep its later return home (Noopolis hourly check, 2026-12-08). https://nhts.ornl.gov/assets/2017_nhts_summary_travel_trends.pdf"
+              "Statistics Bureau of Japan, 2021 Survey on Time Use and Leisure Activities, Questionnaire B, Table 10: participation rate in each 15-minute slot, weekdays, people 15 and over, Japan; travel is commuting, school trips and every travel activity. Tokyo's outings and its evening-shift commuters are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.e-stat.go.jp/stat-search/files?stat_infid=000032261706"
             ]
           }
         ],
