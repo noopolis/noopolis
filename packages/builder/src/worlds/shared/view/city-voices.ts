@@ -30,4 +30,4 @@ export const hasVoices = (): boolean => {
 };
 
 /** An estimate of the line's drawn width, for placing it clear of labels. */
-export const voiceWidth = (text: string): number => Math.min(240, Math.round(18 + text.length * 6.4));
+export const voiceWidth = (text: string): number => Math.min(320, Math.round(20 + text.length * 5.6));

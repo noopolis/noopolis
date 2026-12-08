@@ -1,0 +1,131 @@
+// Each agent's mind from its profile, in the built app: a mechanical body, a mechanical body with a narrator
+// voice and an LLM agent on a fake model stream, run together in headless Chrome.
+import assert from "node:assert/strict";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
+import type { Page } from "playwright-core";
+import { test } from "vitest";
+import { driver, launchChrome } from "./chrome-driver.ts";
+import { openWithWorkspace } from "./workspace-driver.ts";
+
+const KEY = "sk-test-secret-do-not-log";
+const SHOTS = process.env.NOOPOLIS_SHOTS ?? tmpdir();
+const shot = (name: string): string => path.join(SHOTS, name);
+
+async function society(): Promise<Society> {
+  const { registryDocument } = await import("../src/simulation/catalog/index.ts");
+  const loaded = validateSociety(registryDocument("skin/metropolis"));
+  loaded.liveSession = { ...loaded.liveSession, speed: 30 };
+  return loaded;
+}
+
+async function open(page: Page, project: Society): Promise<void> {
+  const url = new URL("../dist/offline.html?page=canvas&project=" + project.id + "#world", import.meta.url);
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
+  await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
+}
+
+async function profile(page: Page, id: string, name: string): Promise<void> {
+  await page.getByRole("button", { name: "Find a place" }).click();
+  await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(name);
+  await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + id + "']").click();
+  await page.locator("#inspector[data-entity='" + id + "']").waitFor();
+  await page.locator("#inspector button[data-action='tab'][data-id='memory']").click();
+  await page.locator("section[aria-label='Mind of " + name + "'] [data-mind-memories]:not([data-mind-memories='loading'])").waitFor({ timeout: 60000 });
+}
+
+test("profiles set each agent's body and voice, and show its messages and memories", { skip: !driver, timeout: 300000 }, async (t) => {
+  const project = await society();
+  const [plain, narrated, thinker] = project.people;
+  assert.ok(plain && narrated && thinker);
+  const browser = await launchChrome();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await open(page, project);
+
+  await profile(page, plain.id, plain.name);
+  await page.getByRole("combobox", { name: "Rules" }).selectOption("stochastic");
+  await profile(page, narrated.id, narrated.name);
+  await page.getByRole("switch", { name: "Narrator voice" }).click();
+  await page.locator(".mind-profile[data-mind-voice='narrator']").waitFor();
+  await profile(page, thinker.id, thinker.name);
+  await page.getByRole("tab", { name: "LLM agent" }).click();
+  await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
+
+  const before = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
+  await page.getByRole("button", { name: "Open mind run" }).click();
+  await page.getByRole("radio", { name: "Profiles" }).waitFor();
+  assert.equal(await page.getByRole("radio", { name: "Profiles" }).getAttribute("aria-checked"), "true");
+  assert.equal(await page.locator("input[name=wait]").isChecked(), false);
+  await page.locator("input[name=key]").fill(KEY);
+  await page.getByRole("button", { name: "Start mind run" }).click();
+  await page.locator("[data-mind-lines]", { hasText: "“" }).waitFor({ timeout: 60000 });
+  await page.getByRole("button", { name: "Close mind run" }).click();
+
+  // The LLM agent's message and the contact it talked to, from the in-browser Moltnet.
+  await page.locator("#inspector [data-mind-messages]", { hasText: "meet me at the market" }).waitFor({ timeout: 60000 });
+  await page.locator("#inspector [data-mind-contacts]", { hasText: plain.name }).waitFor();
+  const noted = "Asked " + plain.name + " to meet at the market at noon.";
+  await page.locator(".mind-memory", { hasText: noted }).waitFor({ timeout: 60000 });
+  await page.screenshot({ path: shot("mind-profile-1280.png"), animations: "disabled" });
+
+  // The city never waited: ticks moved while the mind ran.
+  const after = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
+  assert.ok(after > before, before + " -> " + after);
+
+  // The narrator line shows in the bubble over the agent with the voice.
+  await profile(page, narrated.id, narrated.name);
+  await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Follow " + narrated.name }).click();
+  const bubble = page.locator(".city-sentiment-bubble.is-voice[data-sentiment-agent='" + narrated.id + "']:not([hidden])");
+  await bubble.waitFor({ timeout: 60000 });
+  assert.match(await bubble.innerText(), /, since /);
+  const clipped = await bubble.evaluate((el) => !el.firstElementChild || el.firstElementChild.scrollWidth > el.firstElementChild.clientWidth);
+  assert.equal(clipped, false);
+  assert.equal(await page.locator(".city-sentiment-bubble.is-voice[data-sentiment-agent='" + plain.id + "']:not([hidden])").count(), 0);
+  await page.waitForFunction((id) => {
+    const line = document.querySelector(".city-sentiment-bubble.is-voice[data-sentiment-agent='" + id + "']:not([hidden])")?.getBoundingClientRect();
+    const hud = document.querySelector(".world-hud")?.getBoundingClientRect();
+    return !!line && (!hud || line.left >= hud.right || line.top >= hud.bottom);
+  }, narrated.id, { timeout: 30000 });
+  await page.screenshot({ path: shot("mind-city-narrator-1280.png"), animations: "disabled" });
+
+  // A memory edited in the profile goes through Daimon's memory tools into Mneme's IndexedDB ledger.
+  await profile(page, thinker.id, thinker.name);
+  const edited = "Asked " + plain.name + " to meet at the bakery at noon.";
+  await page.getByRole("button", { name: "Edit memory: " + noted }).click();
+  await page.getByRole("textbox", { name: "Memory text" }).fill(edited);
+  await page.getByRole("button", { name: "Save memory" }).click();
+  await page.getByRole("button", { name: "Edit memory: " + edited }).waitFor({ timeout: 30000 }).catch(async (error: unknown) => {
+    throw Error(String(error) + " " + await page.locator(".mind-profile").innerText());
+  });
+  assert.equal(await page.locator(".mind-memory", { hasText: noted }).count(), 0);
+  await page.reload();
+  await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
+  await profile(page, thinker.id, thinker.name);
+  await page.locator(".mind-memory", { hasText: edited }).waitFor({ timeout: 30000 });
+  assert.equal(await page.locator(".mind-memory", { hasText: noted }).count(), 0);
+  assert.equal(await page.locator(".mind-profile").getAttribute("data-mind-body"), "llm");
+
+  const leaked = await page.evaluate((secret) => (JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + location.href + document.body.innerText).includes(secret), KEY);
+  assert.equal(leaked, false);
+});
+
+test("the mind profile fits a phone", { skip: !driver, timeout: 180000 }, async (t) => {
+  const project = await society();
+  const thinker = project.people[2];
+  assert.ok(thinker);
+  const browser = await launchChrome();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await open(page, project);
+  await profile(page, thinker.id, thinker.name);
+  await page.getByRole("tab", { name: "LLM agent" }).click();
+  await page.getByRole("switch", { name: "Narrator voice" }).click();
+  await page.locator(".mind-profile[data-mind-voice='narrator'][data-mind-body='llm'] .ui-switch[data-checked]").waitFor();
+  const box = await page.locator(".mind-profile").boundingBox();
+  assert.ok(box && box.x >= 0 && box.x + box.width <= 390, JSON.stringify(box));
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(wide <= 390, String(wide));
+  await page.screenshot({ path: shot("mind-profile-390.png"), animations: "disabled" });
+});
