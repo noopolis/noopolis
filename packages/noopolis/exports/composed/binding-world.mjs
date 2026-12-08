@@ -51,7 +51,7 @@ export const simfileModule = async (name) => {
 const { loadDynamicsSession } = await simfileModule("dynamics");
 const { parseSimfileSource, worldAccess } = await simfileModule("schema");
 const { captureWorldCheckpoint, createWorldServiceContract } = await simfileModule("world-artifact");
-const { composeWorldRuntimeInput, createWorldRuntime, parseWorldCheckpoint } = await simfileModule("world");
+const { composeWorldRuntimeInput, createWorldRuntime } = await simfileModule("world");
 const { parseWorldSurfaceDefinition } = await simfileModule("world-surface");
 
 /** The people and tick budget of this export, from composed/run-meta.json or live-session.json. */
@@ -108,9 +108,10 @@ export const loadKernel = async (simfilePath, runId, seed, participants) => {
 
 export const replayAdapter = (input) => Object.freeze({
   async restore(rawCheckpoint) {
-    const checkpoint = parseWorldCheckpoint(rawCheckpoint);
+    // The recorded checkpoint omits the ledger secret (see evidence.mjs), so it is not a full world checkpoint:
+    // replay restores the dynamics, which the session validates itself.
     const kernel = await loadKernel(input.simfile_path, input.run_id, input.seed, input.participants);
-    kernel.session.restore(checkpoint.dynamics);
+    kernel.session.restore(rawCheckpoint.dynamics);
     return Object.freeze({ session: kernel.session });
   },
   async inject() {
