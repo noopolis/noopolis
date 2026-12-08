@@ -148,7 +148,7 @@ async function rush(page: Page, project: Society): Promise<RushSample> {
   const play = page.getByRole("button", { name: "Play live simulation" });
   if (await play.count()) await play.click();
   await dragUntil(page, 7 * 60 + 45);
-  const sample = await page.evaluate(() => window.__rushRead());
+  const sample = await page.evaluate((): RushSample => window.__rushRead());
   const over = sample.work.some((ms) => ms >= workMaxLimit) || sample.tasks.some((task) => task[1] > 100);
   assert.ok(over || await clockMinutes(page) >= 7 * 60 + 45, "the clock never reached 07:45");
   return sample;

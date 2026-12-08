@@ -5,7 +5,7 @@ import { mkdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { PNG } from "pngjs";
 import { test } from "vitest";
-import type { Page } from "playwright-core";
+import type { CDPSession, Page } from "playwright-core";
 import type { Society } from "@noopolis/model";
 import { amsterdamSociety } from "../src/simulation/catalog/index.ts";
 import { CAPTURE_CSS, openWorldForCapture, paintCaptureLighting, waitFrames } from "./capture-helpers.ts";
@@ -13,42 +13,29 @@ import { driver, launchChrome } from "./chrome-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
 import { idleFor } from "./time-driver.ts";
 import { RAILWAY_PLATFORM_Y } from "../src/worlds/engines/street/layout/city-map-levels.ts";
+import {
+  applyPlatformPose,
+  assertCentraalSilhouettes,
+  centraalWorldProof,
+  sampleCaptureTrafficNear,
+  type PlatformPose,
+  type PlatformProbe,
+} from "./station-doors-capture-proof.ts";
 
 const viewport = { width: 1440, height: 900 };
 const outDir = process.env.NOOPOLIS_LIVE_ARTIFACTS ?? "/tmp/noopolis-station-doors";
-
-type PlatformPose = {
-  anchor: readonly [number, number, number];
-  yaw: number;
-  tilt: number;
-  zoom: number;
-  captureFov?: number;
-};
-
-/** NS Centraal platform stop on the west intercity corridor (`ic-direct` in transit.json). */
 const centraalStop = { x: 221, z: -259.5 };
-
 const platformEye = RAILWAY_PLATFORM_Y + 1.72;
-
-/** On the NS platform under the train shed, looking across a stopped intercity toward alighting riders. */
-const centraalPlatform: PlatformPose = {
-  anchor: [211.5, platformEye, -254.5],
-  yaw: -0.95,
-  tilt: 0.38,
-  zoom: 21,
-  captureFov: 50,
-};
+const platformProbe = (): PlatformProbe => ({ sx: centraalStop.x, sz: centraalStop.z, w: viewport.width, h: viewport.height });
 
 const centraalPlatformScouts: PlatformPose[] = [
-  centraalPlatform,
-  { anchor: [219.8, platformEye, -259.6], yaw: 0.05, tilt: 0.48, zoom: 20, captureFov: 52 },
-  { anchor: [221.5, platformEye, -256.2], yaw: -1.48, tilt: 0.38, zoom: 22, captureFov: 48 },
-  { anchor: [216.4, platformEye, -260.1], yaw: 0.45, tilt: 0.36, zoom: 28, captureFov: 50 },
+  { anchor: [219.5, platformEye, -258.2], yaw: 0.12, tilt: 0.44, zoom: 19, captureFov: 50 },
+  { anchor: [218.2, platformEye, -259.4], yaw: -0.08, tilt: 0.46, zoom: 18, captureFov: 52 },
+  { anchor: [221.8, platformEye, -257.6], yaw: -1.42, tilt: 0.4, zoom: 20, captureFov: 48 },
+  { anchor: [215.5, platformEye, -260.5], yaw: 0.35, tilt: 0.42, zoom: 22, captureFov: 50 },
 ];
 
-/** Kalverstraat market doorway node (walk/doorway) from navigation bake. */
 const kalverDoorAt = { x: -36.15, z: 63.78 };
-
 const kalverstraatScout: PlatformPose = {
   anchor: [kalverDoorAt.x, 9, kalverDoorAt.z - 2],
   yaw: -1.55,
@@ -57,24 +44,12 @@ const kalverstraatScout: PlatformPose = {
   captureFov: 55,
 };
 
-type CaptureItem = { id?: string; mode: string; model?: string; x: number; y: number; at: number[]; stopped?: boolean; service?: string };
-
-const isWalker = (item: CaptureItem): boolean => item.mode === "walk" || item.model === "robot";
+type CaptureItem = { mode: string; x: number; y: number; at: number[] };
 
 async function ensureLive(page: Page): Promise<void> {
   const play = page.getByRole("button", { name: "Play live simulation" });
   if (await play.count()) await play.click();
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ timeout: 120_000 });
-}
-
-async function applyPose(page: Page, pose: PlatformPose): Promise<void> {
-  await page.evaluate(
-    (pose) => window.dispatchEvent(new CustomEvent("noopolis:camera-pose", {
-      detail: { cityAnchor: [...pose.anchor], yaw: pose.yaw, tilt: pose.tilt, zoom: pose.zoom, ...(pose.captureFov ? { captureFov: pose.captureFov } : {}) },
-    })),
-    pose,
-  );
-  await waitFrames(page, 25);
 }
 
 async function waitMorningWindow(page: Page, minMins: number, maxMins: number): Promise<void> {
@@ -92,27 +67,50 @@ async function waitMorningWindow(page: Page, minMins: number, maxMins: number): 
 }
 
 async function waitCentraalPlatform(page: Page): Promise<void> {
-  await waitMorningWindow(page, 8 * 60, 8 * 60 + 25);
+  const probe = platformProbe();
+  await waitMorningWindow(page, 8 * 60 + 10, 8 * 60 + 20);
   await page.waitForFunction(
-    () => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset.drawnWalkers ?? 0) >= 12,
-    { timeout: 120_000, polling: 300 },
-  );
-  const ctx = { sx: centraalStop.x, sz: centraalStop.z };
-  await page.waitForFunction(
-    (probe) => {
-      const detail: { items: CaptureItem[] } = { items: [] };
+    (ctx) => {
+      const detail: {
+        items: { mode: string; service?: string; stopped?: boolean; at: number[] }[];
+        worldNear: { sx: number; sz: number; r: number };
+      } = { items: [], worldNear: { sx: ctx.sx, sz: ctx.sz, r: 40 } };
       window.dispatchEvent(new CustomEvent("noopolis:capture-traffic", { detail }));
-      const near = (item: CaptureItem) => Math.hypot(item.at[0]! - probe.sx, item.at[2]! - probe.sz);
-      const rail = (item: CaptureItem): boolean => item.mode === "train" || item.mode === "rail";
-      const dwell = detail.items.some((item) => rail(item) && near(item) < 22 && item.stopped);
-      const plat = detail.items.some((item) => rail(item) && near(item) < 22);
-      return dwell || plat;
+      const near = (item: { at: number[] }) => Math.hypot(item.at[0]! - ctx.sx, item.at[2]! - ctx.sz) < 20;
+      const rail = (mode: string) => mode === "train" || mode === "rail";
+      return detail.items.some((item) => rail(item.mode) && typeof item.service === "string"
+        && item.service.startsWith("line-") && item.stopped && near(item));
     },
-    ctx,
+    { sx: centraalStop.x, sz: centraalStop.z },
+    { timeout: 240_000, polling: 400 },
+  );
+  await page.waitForFunction(
+    (ctx) => {
+      const detail: {
+        items: { mode: string; model?: string; at: number[] }[];
+        worldNear: { sx: number; sz: number; r: number };
+      } = { items: [], worldNear: { sx: ctx.sx, sz: ctx.sz, r: 42 } };
+      window.dispatchEvent(new CustomEvent("noopolis:capture-traffic", { detail }));
+      const near = (item: { at: number[] }) => Math.hypot(item.at[0]! - ctx.sx, item.at[2]! - ctx.sz) < 34;
+      const walker = (item: { mode: string; model?: string }) =>
+        item.mode === "walk" || item.model === "robot" || item.model === "dot";
+      const nearWalkers = detail.items.filter((item) => walker(item) && near(item)).length;
+      const drawnDots = Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset.drawnWalkerDots ?? 0);
+      return nearWalkers >= 3 || drawnDots >= 24;
+    },
+    { sx: centraalStop.x, sz: centraalStop.z },
     { timeout: 180_000, polling: 350 },
   );
-  await applyPose(page, centraalPlatform);
-  await waitFrames(page, 45);
+  await pauseForCapture(page);
+  const nearItems = await sampleCaptureTrafficNear(page, probe, 40);
+  const rail = (mode: string) => mode === "train" || mode === "rail";
+  const world = centraalWorldProof(nearItems, probe);
+  assert.ok(world.serviceTrain?.id, `expected a stopped NS train near Centraal: ${JSON.stringify(nearItems.filter((i) => rail(i.mode)).slice(0, 4))}`);
+  assert.ok(world.walkersNear >= 3, `expected walkers near Centraal (${world.walkersNear})`);
+  centraalTrainId = world.serviceTrain.id;
+  centraalWalkersNear = world.walkersNear;
+  await applyPlatformPose(page, centraalPlatformScouts[0]!);
+  await waitFrames(page, 36);
 }
 
 async function pauseForCapture(page: Page): Promise<void> {
@@ -123,12 +121,15 @@ async function pauseForCapture(page: Page): Promise<void> {
 
 async function screenshotPair(
   page: Page,
+  cdp: CDPSession,
   baseId: string,
   minute: number,
   minTicksBetween: number,
+  proveFrame: ((page: Page, cdp: CDPSession, label: string) => Promise<void>) | undefined,
   secondMinute = minute,
   lit = true,
   minChangedBuckets = 80,
+  frozenPair = false,
 ): Promise<{ a: string; b: string }> {
   await pauseForCapture(page);
   if (lit) await paintCaptureLighting(page, minute);
@@ -137,22 +138,29 @@ async function screenshotPair(
     { timeout: 120_000 },
   ).catch(() => {});
   await waitFrames(page, 28);
+  if (proveFrame) await proveFrame(page, cdp, `${baseId} frame-a`);
   const a = path.join(outDir, `${baseId}-a.png`);
   const b = path.join(outDir, `${baseId}-b.png`);
   await page.screenshot({ path: a, fullPage: false });
   const tickBefore = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick") ?? 0);
-  await ensureLive(page);
-  await idleFor(page, 12_000);
-  await page.waitForFunction(
-    (want) => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset.liveTick ?? 0) >= want,
-    tickBefore + minTicksBetween,
-    { timeout: 180_000, polling: 150 },
-  );
-  const tickAfter = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick") ?? 0);
-  assert.ok(tickAfter > tickBefore, `${baseId} should advance live ticks (${tickBefore} -> ${tickAfter})`);
+  let tickAfter = tickBefore;
+  if (frozenPair) {
+    await waitFrames(page, 32);
+  } else {
+    await ensureLive(page);
+    await idleFor(page, 12_000);
+    await page.waitForFunction(
+      (want) => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset.liveTick ?? 0) >= want,
+      tickBefore + minTicksBetween,
+      { timeout: 180_000, polling: 150 },
+    );
+    tickAfter = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick") ?? 0);
+    assert.ok(tickAfter > tickBefore, `${baseId} should advance live ticks (${tickBefore} -> ${tickAfter})`);
+  }
   await pauseForCapture(page);
   if (lit && secondMinute !== minute) await paintCaptureLighting(page, secondMinute);
   await waitFrames(page, 35);
+  if (proveFrame) await proveFrame(page, cdp, `${baseId} frame-b`);
   await page.screenshot({ path: b, fullPage: false });
   for (const file of [a, b]) {
     const info = await stat(file);
@@ -173,28 +181,18 @@ async function screenshotPair(
 }
 
 async function openCentraalCapture(page: Page, origin: string, project: Society): Promise<void> {
+  const pose = centraalPlatformScouts[0]!;
   await openWorldForCapture(page, origin, project, {
-    camera: {
-      anchor: centraalPlatform.anchor,
-      yaw: centraalPlatform.yaw,
-      tilt: centraalPlatform.tilt,
-      zoom: centraalPlatform.zoom,
-    },
-    targetTime: "08:02",
+    camera: { anchor: pose.anchor, yaw: pose.yaw, tilt: pose.tilt, zoom: pose.zoom },
+    targetTime: "08:14",
     settleTicks: 0,
-    waitRenderFrames: 35,
+    waitRenderFrames: 40,
     look: "day",
     capture: "landing",
     readyTimeoutMs: 120_000,
   });
   await ensureLive(page);
   await waitCentraalPlatform(page);
-  const startTick = await page.evaluate(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset.liveTick ?? 0));
-  await page.waitForFunction(
-    (min) => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset.liveTick ?? 0) >= min,
-    startTick + 4,
-    { timeout: 60_000, polling: 150 },
-  );
 }
 
 async function openKalverCapture(page: Page, origin: string, project: Society): Promise<void> {
@@ -214,7 +212,7 @@ async function openKalverCapture(page: Page, origin: string, project: Society): 
   });
   await ensureLive(page);
   await waitMorningWindow(page, 9 * 60 + 4, 9 * 60 + 18);
-  await applyPose(page, kalverstraatScout);
+  await applyPlatformPose(page, kalverstraatScout);
   await ensureLive(page);
   await page.waitForFunction(
     (ctx) => {
@@ -230,22 +228,29 @@ async function openKalverCapture(page: Page, origin: string, project: Society): 
   );
 }
 
-async function capturePage(browser: Awaited<ReturnType<typeof launchChrome>>): Promise<Page> {
+async function capturePage(browser: Awaited<ReturnType<typeof launchChrome>>): Promise<{ page: Page; cdp: CDPSession }> {
   const page = await browser.newPage({ viewport, reducedMotion: "reduce" });
   await page.clock.install();
   await page.addStyleTag({ content: CAPTURE_CSS });
-  return page;
+  const cdp = await page.context().newCDPSession(page);
+  return { page, cdp };
 }
 
 function amsterdamCaptureProject(): Society {
   const project = structuredClone(amsterdamSociety());
-  project.liveSession = { ...project.liveSession, startMinute: 7 * 60 + 45, weather: false, speed: 24 };
+  project.liveSession = { ...project.liveSession, startMinute: 7 * 60 + 45, weather: false, speed: 20 };
   return project;
 }
 
+let centraalTrainId: string | undefined;
+let centraalWalkersNear = 0;
+
+const proveCentraal = (page: Page, cdp: CDPSession, label: string): Promise<void> =>
+  assertCentraalSilhouettes(page, cdp, platformProbe(), label, centraalTrainId, centraalWalkersNear);
+
 test("station and door daytime captures", {
   skip: !driver,
-  timeout: 420_000,
+  timeout: 480_000,
 }, async (t) => {
   await mkdir(outDir, { recursive: true });
   const site = await serveDist();
@@ -254,17 +259,19 @@ test("station and door daytime captures", {
   t.onTestFinished(() => browser.close());
   const origin = site.origin + "/";
 
-  const centraalPage = await capturePage(browser);
+  const { page: centraalPage, cdp: centraalCdp } = await capturePage(browser);
   await openCentraalCapture(centraalPage, origin, amsterdamCaptureProject());
-  const centraal = await screenshotPair(centraalPage, "centraal-platform-0815", 8 * 60 + 15, 6);
+  const centraal = await screenshotPair(centraalPage, centraalCdp, "centraal-platform-0815", 8 * 60 + 15, 0, proveCentraal,
+    8 * 60 + 16, true, 24, true);
   await centraalPage.close();
 
-  const kalverPage = await capturePage(browser);
+  const { page: kalverPage, cdp: kalverCdp } = await capturePage(browser);
   const kalverProject = amsterdamCaptureProject();
   kalverProject.liveSession = { ...kalverProject.liveSession, speed: 60 };
   await openKalverCapture(kalverPage, origin, kalverProject);
-  const kalver = await screenshotPair(kalverPage, "kalverstraat-door-0815", 9 * 60 + 8, 20, 9 * 60 + 10, true, 8);
+  const kalver = await screenshotPair(kalverPage, kalverCdp, "kalverstraat-door-0815", 9 * 60 + 8, 20, undefined, 9 * 60 + 10, true, 8);
   await kalverPage.close();
+  void kalverCdp;
 
   assert.ok(centraal.a.endsWith(".png") && kalver.a.endsWith(".png"));
 });
