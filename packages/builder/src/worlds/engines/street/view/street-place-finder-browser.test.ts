@@ -41,7 +41,7 @@ test("the finder takes a map pin, a typed name and a resident to their real plac
 
   finder = await openPlaceFinder(city);
   await filters.getByRole("button", { name: "Transit" }).click();
-  await search.fill("de wallen train station");
+  await search.fill("north train station");
   const train = finder.getByRole("option", { name: "Train station", exact: true });
   assert.equal(await finder.getByRole("option").count(), 1);
   const trainId = await train.getAttribute("data-place-id");
