@@ -149,9 +149,9 @@ test("an opened home hides the seat of an agent who left and keeps the rain outs
   const page = await open(t);
   await page.evaluate(() => window.mountWorld("city"));
   const home = await page.evaluate(() => {
-    const person = window.world.project.people.find((p) => p.teamIds.includes("home-bakker"));
-    const other = window.world.project.teams.find((g) => g.groupType === "Household" && g.id !== "home-bakker")?.id;
-    window.world.graph.focus("home-bakker");
+    const person = window.world.project.people.find((p) => p.teamIds.includes("home-2"));
+    const other = window.world.project.teams.find((g) => g.groupType === "Household" && g.id !== "home-2")?.id;
+    window.world.graph.focus("home-2");
     return { person: person?.id, other };
   });
   await page.waitForFunction(() => window.readWorld().cutaway && window.readWorld().seats.length > 0);
@@ -159,19 +159,19 @@ test("an opened home hides the seat of an agent who left and keeps the rain outs
   assert.ok(baseline.seats.includes(home.person));
   const furnished = await mesh(page);
   await keep(page, "city-home-baseline");
-  await frame(page, { tick: 1, loop: 0, agents: [{ id: home.person, place: "home-bakker" }], weather: storm });
+  await frame(page, { tick: 1, loop: 0, agents: [{ id: home.person, place: "home-2" }], weather: storm });
   const seated = await read(page);
   assert.ok(seated.seats.includes(home.person), "an agent at its own seat keeps the static figure");
   assert.equal(seated.agents, 0);
   const rainy = await mesh(page);
   assert.notEqual(rainy, furnished, "rain outside the open home shares its depth-tested canvas");
   assert.equal(seated.layer, false);
-  await frame(page, { tick: 1, agents: [{ id: home.person, place: "home-bakker" }] });
+  await frame(page, { tick: 1, agents: [{ id: home.person, place: "home-2" }] });
   assert.equal(await mesh(page), furnished, "a seated agent keeps the original furnished room");
-  await frame(page, { tick: 1, agents: [{ id: home.person, place: "home-bakker" }], weather: storm });
+  await frame(page, { tick: 1, agents: [{ id: home.person, place: "home-2" }], weather: storm });
   assert.equal(await mesh(page), rainy);
   await keep(page, "city-home-seated-storm");
-  await frame(page, { tick: 2, loop: 0, agents: [{ id: home.person, from: "home-bakker", to: home.other, progress: 0.07, bend: 0.3 }], weather: storm });
+  await frame(page, { tick: 2, loop: 0, agents: [{ id: home.person, from: "home-2", to: home.other, progress: 0.07, bend: 0.3 }], weather: storm });
   const away = await read(page);
   assert.ok(!away.seats.includes(home.person), "the seat label goes with the agent");
   assert.deepEqual(away.seats, baseline.seats.filter((id) => id !== home.person));
@@ -187,16 +187,16 @@ test("a resident with two apartments appears only on the occupied floor", option
   const page = await open(t);
   const design = await page.evaluate(() => window.mountWorld("metropolis"));
   const id = must(design.people[0]).id;
-  await frame(page, { tick: 0, agents: [{ id, place: "home-de-vries" }] });
-  await page.evaluate(() => window.world.graph.focus("home-de-vries"));
+  await frame(page, { tick: 0, agents: [{ id, place: "home-1" }] });
+  await page.evaluate(() => window.world.graph.focus("home-1"));
   const seat = page.locator('.city-resident[data-orbit-id="' + id + '"]');
   await seat.waitFor({ state: "visible" });
-  await page.evaluate(() => window.world.graph.focus("home-bakker"));
-  const bakkerResident = must(design.people.find((p) => p.id !== id && p.teamIds.includes("home-bakker")));
-  await page.locator('.city-resident[data-orbit-id="' + bakkerResident.id + '"]').waitFor({ state: "attached" });
+  await page.evaluate(() => window.world.graph.focus("home-2"));
+  const neighbor = must(design.people.find((p) => p.id !== id && p.teamIds.includes("home-2")));
+  await page.locator('.city-resident[data-orbit-id="' + neighbor.id + '"]').waitFor({ state: "attached" });
   assert.equal(await seat.isVisible(), false);
   const unoccupied = await mesh(page);
-  await frame(page, { tick: 1, agents: [{ id, place: "home-bakker" }] });
+  await frame(page, { tick: 1, agents: [{ id, place: "home-2" }] });
   await seat.waitFor({ state: "visible" });
   assert.notEqual(await mesh(page), unoccupied);
 });
@@ -279,7 +279,7 @@ test("the camera follows a real commute from indoors onto a bus, and can follow 
   ]);
   const { createSession, sessionInput } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
   const design = gridSociety(3, { layout: "metropolis" });
-  const driverPerson = design.people[0], busPerson = design.people.find((p) => p.teamIds[0] === "home-bakker");
+  const driverPerson = design.people[0], busPerson = design.people.find((p) => p.teamIds[0] === "home-2");
   for (const [p, mode] of [[driverPerson, "Car"], [busPerson, "Bus"]] as const) {
     for (const t of p?.trips ?? []) if (t.id === "out" || t.id === "back") { t.mode = mode; if (t.id === "out") t.departure = "07:30"; }
   }
@@ -289,7 +289,7 @@ test("the camera follows a real commute from indoors onto a bus, and can follow 
   const trip = must(day.find(f => f.agents.some(a => a.stage === "riding" && a.mode === "bus")));
   const rider = must(trip.agents.find(a => a.stage === "riding" && a.mode === "bus"));
   const person = must(design.people.find(p => p.id === rider.id));
-  const car = must(first.vehicles?.find(v => v.driver));
+  const car = must(first.vehicles?.find(v => v.driver && v.mode === "car"));
   const bus = must(trip.vehicles?.find(v => v.id === rider.vehicleId));
   const carAt = (f: LiveFrame, id: string): number[] => must(must(f.vehicles?.find(v => v.id === id)).at);
   const page = await open(t);
@@ -318,7 +318,7 @@ test("the camera follows a real commute from indoors onto a bus, and can follow 
   assert.notDeepEqual(ground(sleeping), ground(awake), "the resident has moved to their mattress");
   assert.ok(await pane.getByRole("button", { name: "Inspect " + person.name, exact: true }).isVisible());
   await keep(page, "follow-agent-in-bed");
-  const neighbor = { ...night, agents: night.agents.map(a => a.id === person.id ? { ...a, place: "home-de-vries" } : a) };
+  const neighbor = { ...night, agents: night.agents.map(a => a.id === person.id ? { ...a, place: "home-1" } : a) };
   await frame(page, neighbor);
   assert.notDeepEqual(ground(await position()), ground(sleeping), "a neighbor in the same building has a separate home");
   await frame(page, first);
