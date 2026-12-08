@@ -286,8 +286,8 @@ export function installPopulationCohorts(
     if (compiled.flowGroups || Object.keys(compiled.cohorts).length > 0) world.navigation.flow_groups = true;
     if (compiled.outings.length && world.navigation.flow_groups) world.navigation.outings = compiled.outings;
     // Crowd streams take narrow passages in turns instead of meeting head on inside them.
-    const passages = world.navigation.flow_groups ? narrowPassages(world.navigation) : [];
-    if (passages.length) world.navigation.conflicts = passages;
+    const passages = world.navigation.flow_groups ? narrowPassages(world.navigation) : [], discs = world.navigation.conflicts;
+    if (passages.length) world.navigation.conflicts = [...(Array.isArray(discs) ? discs : []), ...passages];
     const spacing = typeof world.navigation["foot_spacing"] === "number" ? world.navigation["foot_spacing"] : 0;
     if (compiled.footDetail === "adaptive" && spacing > 0 && world.navigation.detail_radius === undefined) {
       world.navigation.detail_radius = round3(spacing * 3);

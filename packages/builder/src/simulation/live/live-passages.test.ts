@@ -13,5 +13,7 @@ describe("narrow passages", () => {
     ];
     assert.deepEqual(narrowPassages({ nodes, links }), [{ node: 0, radius: 6, approach: 16, alternate: 6 }]);
     assert.deepEqual(narrowPassages({}), []);
+    // A crossing that already has a disc, such as one over a road, keeps it.
+    assert.deepEqual(narrowPassages({ nodes, links, conflicts: [{ node: 0, radius: 1.6, approach: 14 }] }), []);
   });
 });
