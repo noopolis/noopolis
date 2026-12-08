@@ -33,7 +33,7 @@ const GOLDEN: Record<string, string | number> = {
   // Updated for two-sided sidewalks, OSM crossing links, shared-street lanes,
   // 0.12 walk-way simplification tolerance, and corrected OSM left/right kerb sign.
   // The packed layout also includes an empty station entrance map for Amsterdam, and open places their standing spots.
-  layoutParts: "6923cb2265935492",
+  layoutParts: "c4d9cba42d452a81",
   finishes: "e9cc0c6ae6a375e1",
   floors: "375d943862a87099",
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
@@ -51,8 +51,8 @@ const GOLDEN: Record<string, string | number> = {
   // The preset runs the centre's real daytime 230,000 with its outings declared as data (CBS ODiN hours), and
   // commuters who arrive on a square park their cars in garages. A tram turning at a terminus crosses to its other
   // track along the rails, so its courses keep those points.
-  sessionBytes: 1530079,
-  session: "38bc1d37953c3d1e",
+  sessionBytes: 2041684,
+  session: "c27b6a9612cbfe96",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
