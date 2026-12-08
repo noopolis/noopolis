@@ -193,14 +193,11 @@ export async function openWorldForCapture(
   });
 
   if (settleTicks > 0) {
-    const play = page.getByRole("button", { name: "Play live simulation" });
-    if (await play.count()) await play.click();
-    await page.locator('.live-dock[aria-busy="false"]').waitFor({ timeout: readyTimeoutMs });
     const arrivedTick = await page.evaluate(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"] ?? 0));
     await page.waitForFunction(
       (minTick) => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"] ?? 0) >= minTick,
       arrivedTick + settleTicks,
-      { timeout: readyTimeoutMs, polling: 100 },
+      { timeout: 60000, polling: 100 },
     );
   }
   await waitFrames(page, waitRenderFrames);
