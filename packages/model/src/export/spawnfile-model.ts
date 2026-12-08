@@ -1,7 +1,7 @@
 // The normalized design a Spawnfile export walks: teams with their members, children and relations.
 import type { Connection, GitResource, MemoryBinding, Network, Person, Relation, Trip } from "../project/schema.ts";
 
-export interface ExportRelation { id: string; from: string; to: string; type: string; note: string }
+export interface ExportRelation { id: string; from: string; to: string; type: string; note: string; strength?: number | undefined }
 export interface ExportTeam {
   id: string;
   parentId: string | null;

@@ -69,3 +69,15 @@ test("legacy designs load and an edited daily trip survives a design round trip"
   maya.trips[0] = { ...trip, departure: "24:13" };
   assert.throws(() => validateSociety(s));
 });
+
+test("a relationship's strength is a whole number from 1 to 5, kept through validation", () => {
+  const s = demo();
+  const [a, b] = s.people;
+  if (!a || !b) throw Error("The demo needs two agents.");
+  s.relations = [{ id: "tie-strength", from: a.id, to: b.id, type: "Trusts", note: "", strength: 3 }];
+  assert.equal(validateSociety(structuredClone(s)).relations[0]?.strength, 3);
+  for (const strength of [0, 6, 2.5]) {
+    s.relations = [{ id: "tie-strength", from: a.id, to: b.id, type: "Trusts", note: "", strength }];
+    assert.throws(() => validateSociety(structuredClone(s)));
+  }
+});

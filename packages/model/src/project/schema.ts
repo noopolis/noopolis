@@ -185,6 +185,8 @@ export const relationSchema = z.looseObject({
   to: z.string(),
   type: z.string(),
   note: z.string(),
+  // How strong the tie is, from 1 (faint) to 5 (strong). Omitted means unrated.
+  strength: z.number().int().min(1).max(5).optional(),
 });
 
 export const roadChangeSchema = z.object({ tick: z.number(), section: z.string(), closed: z.boolean() });

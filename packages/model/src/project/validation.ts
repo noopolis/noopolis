@@ -201,7 +201,8 @@ export function validateSociety(input: unknown): Society {
       r.from === r.to ||
       !str(r.type) ||
       !r.type.trim() ||
-      !str(r.note)
+      !str(r.note) ||
+      (r.strength !== undefined && (!Number.isInteger(r.strength) || Number(r.strength) < 1 || Number(r.strength) > 5))
     )
       fail();
     ties.add(r.id);
