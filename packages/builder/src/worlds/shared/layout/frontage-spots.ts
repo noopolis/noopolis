@@ -1,0 +1,148 @@
+// Street frontage: staff stand in a place's lit windows, and a share of its visitors
+// sit on the terrace. The share matches simfile's terraceShare. Nothing here is city-specific.
+import type { Team } from "@noopolis/model";
+import { liveNoise } from "../../contract/live-frame.ts";
+import type { PlaceFrame } from "./place-frame.ts";
+import { fromOrigin, headingToWorld, toWorld } from "./place-frame.ts";
+import type { Point2 } from "./footprint-geometry.ts";
+import type { Point3 } from "./street-turns.ts";
+
+export interface WindowFrontage { color: string; from: string; to: string; slots?: number }
+export interface TerraceFrontage { seats: number; from: string; to: string }
+export interface PlaceFrontage { window?: WindowFrontage; terrace?: TerraceFrontage }
+
+const minuteOf = (clock: string): number => {
+  const [h = 0, m = 0] = clock.split(":").map(Number);
+  return h * 60 + m;
+};
+
+/** Whether `minute` falls in a span that may cross midnight. */
+export function frontageOpen(minute: number, from: string, to: string): boolean {
+  const start = minuteOf(from), end = minuteOf(to), now = ((minute % 1440) + 1440) % 1440;
+  if (start === end) return true;
+  return start < end ? now >= start && now < end : now >= start || now < end;
+}
+
+export function terraceShare(minute: number, terrace: TerraceFrontage, rain: number, temperature: number, weekend: boolean): number {
+  if (!frontageOpen(minute, terrace.from, terrace.to)) return 0;
+  if (rain >= 0.35) return 0.04;
+  const hour = ((minute % 1440) + 1440) % 1440 / 60;
+  const evening = hour >= 17 || hour < 1 ? 1 : hour >= 12 ? 0.45 : 0.2;
+  const warm = temperature >= 18 ? 1 : temperature >= 12 ? 0.65 : 0.35;
+  return Math.min(1, evening * warm * (weekend ? 1.25 : 1));
+}
+
+export interface FrontageSpot { at: Point3; heading: number; posture?: "seated" | "standing"; glow?: string }
+
+interface FaceFrame { x: number; z: number; yaw: number; rings: Point2[][] }
+interface SpotBuilding { frame?: FaceFrame | undefined; entrance: Point3 }
+
+/** Points along the street face. `outside` is the terrace; otherwise the lit window. */
+export function streetFaceSpots(building: SpotBuilding, count: number, outside: boolean): FrontageSpot[] {
+  if (count <= 0) return [];
+  const frame = building.frame;
+  if (!frame) {
+    const [x, y, z] = building.entrance;
+    return Array.from({ length: count }, (_, i) => ({
+      at: [x + (i - (count - 1) / 2) * 0.7, outside ? y : y + 0.85, z + (outside ? 1.25 : -0.35)],
+      heading: 0,
+      ...(outside ? { posture: i % 2 ? "seated" as const : "standing" as const } : {}),
+    }));
+  }
+  const ring = frame.rings[0] ?? [];
+  let minX = Infinity;
+  for (const p of ring) if (p[0] < minX) minX = p[0];
+  let z0 = Infinity, z1 = -Infinity;
+  for (const p of ring) if (p[0] < minX + 0.6) { z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+  if (!Number.isFinite(z0)) { z0 = -1; z1 = 1; }
+  const span = Math.max(0.8, z1 - z0);
+  const x = minX + (outside ? -1.15 : -0.2);
+  const plan = frame as PlaceFrame;
+  const heading = headingToWorld(plan, Math.PI);
+  return Array.from({ length: count }, (_, i) => {
+    const z = z0 + span * ((i + 1) / (count + 1));
+    const at = toWorld(plan, fromOrigin(plan, [x, z], outside ? 0.02 : 1.05));
+    return { at, heading, ...(outside ? { posture: i % 2 ? "seated" as const : "standing" as const } : {}) };
+  });
+}
+
+interface FrontMember { id: string }
+interface FrontSite {
+  id: string;
+  members: readonly FrontMember[];
+  building: SpotBuilding;
+  group?: Team | undefined;
+}
+interface FrontAgent { id: string; moving: boolean; offstage?: boolean; place?: string | undefined }
+interface FrontPose { id: string }
+
+const spotCache = new WeakMap<SpotBuilding, { windows: FrontageSpot[]; terrace: FrontageSpot[] }>();
+
+function spotsFor(site: FrontSite, frontage: PlaceFrontage): { windows: FrontageSpot[]; terrace: FrontageSpot[] } {
+  let cached = spotCache.get(site.building);
+  if (!cached) {
+    const glow = frontage.window?.color;
+    cached = {
+      windows: streetFaceSpots(site.building, frontage.window?.slots ?? 4, false).map((spot) => ({ ...spot, ...(glow && { glow }) })),
+      terrace: streetFaceSpots(site.building, frontage.terrace?.seats ?? 0, true),
+    };
+    spotCache.set(site.building, cached);
+  }
+  return cached;
+}
+
+/**
+ * Moves people who are at a fronted place onto its windows and terrace.
+ * Staff take windows while the shift is open. Visitors take terrace seats by the weather.
+ */
+export function applyFrontage<P extends FrontPose>(
+  poses: readonly P[],
+  agents: readonly FrontAgent[],
+  places: ReadonlyMap<string, FrontSite>,
+  minute: number | undefined,
+  weather: { rain?: number; temperature?: number } | null | undefined,
+  weekend: boolean,
+): (P & { at?: number[]; inside?: unknown; posture?: string })[] {
+  if (minute === undefined) return [...poses];
+  const byId = new Map(agents.map((agent) => [agent.id, agent]));
+  const posted = new Map<string, FrontageSpot>();
+  const groups = new Map<string, FrontAgent[]>();
+  for (const agent of agents) {
+    if (agent.moving || agent.offstage || !agent.place) continue;
+    const list = groups.get(agent.place);
+    if (list) list.push(agent);
+    else groups.set(agent.place, [agent]);
+  }
+  for (const [placeId, here] of groups) {
+    const site = places.get(placeId);
+    const frontage = site?.group?.frontage as PlaceFrontage | undefined;
+    if (!site || !frontage) continue;
+    const memberIds = new Set(site.members.map((member) => member.id));
+    const staff = here.filter((agent) => memberIds.has(agent.id));
+    const windows = frontage.window && frontageOpen(minute, frontage.window.from, frontage.window.to)
+      ? spotsFor(site, frontage).windows : [];
+    const extras = frontage.terrace ? [] : here.filter((agent) => !memberIds.has(agent.id));
+    const windowPeople = (staff.length ? [...staff, ...extras] : here).slice(0, windows.length);
+    windows.forEach((spot, i) => { const person = windowPeople[i]; if (person) posted.set(person.id, spot); });
+    if (!frontage.terrace) continue;
+    const rain = weather?.rain ?? 0;
+    const temperature = weather?.temperature ?? (rain > 0 ? 8 : 16);
+    const share = terraceShare(minute, frontage.terrace, rain, temperature, weekend);
+    const seats = spotsFor(site, frontage).terrace;
+    let seat = 0;
+    for (const agent of here) {
+      if (posted.has(agent.id) || seat >= seats.length) continue;
+      if (liveNoise(agent.id, "terrace") >= share) continue;
+      posted.set(agent.id, seats[seat]!);
+      seat += 1;
+    }
+  }
+  if (!posted.size) return poses.map((pose) => pose);
+  return poses.map((pose) => {
+    const spot = posted.get(pose.id);
+    const agent = byId.get(pose.id);
+    if (!spot || !agent) return pose;
+    return { ...pose, at: [...spot.at], heading: spot.heading, inside: undefined, offstage: false, moving: false,
+      mode: "walk", posture: spot.posture ?? "standing", ...(spot.glow ? { glow: spot.glow } : {}) };
+  });
+}

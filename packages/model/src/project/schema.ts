@@ -127,6 +127,21 @@ export const teamSchema = z.looseObject({
   groupType: z.string().optional(),
   mapSymbol: z.string().optional(),
   buildingUse: z.string().optional(),
+  // Street frontage. A window is staff standing in a lit street window. A terrace
+  // is outdoor seats filled from the place's visitors.
+  frontage: z.object({
+    window: z.object({
+      color: z.string(),
+      from: z.string(),
+      to: z.string(),
+      slots: z.number().int().positive().max(12).optional(),
+    }).optional(),
+    terrace: z.object({
+      seats: z.number().int().positive().max(24),
+      from: z.string(),
+      to: z.string(),
+    }).optional(),
+  }).optional(),
   // Explicit multi-function place affordances; an explicit [] is authoritative and suppresses defaults.
   affordances: z.array(placeAffordanceSchema).optional(),
   cityDistrict: z.string().optional(),

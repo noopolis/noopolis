@@ -26,6 +26,7 @@ import type { DotDraw } from "../../../shared/three/scene-frame.ts";
 import type { LiveAgentVitals, NormalizedLiveFrame } from "../../../contract/live-frame.ts";
 import { createSentimentTracker, deriveFrameSentiments, type LiveAgentSentiment } from "../../../contract/live-sentiment.ts";
 import { createStreetRouter } from "../layout/street-paths.ts";
+import { applyFrontage } from "../../../shared/layout/frontage-spots.ts";
 import { streetPose, streetServices, walkwayMesh, type CohortDoor, type RecordedPlaces, type StreetPose } from "../three/street-movement.ts";
 import { streetFleet } from "../layout/street-vehicles.ts";
 import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
@@ -209,6 +210,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         if (pose.mode === "walk" && !pose.offstage && pose.moving && pose["surface"] !== "lift") pose = { ...pose, step };
         return pose;
       });
+      const clock = typeof minute === "number" ? minute : layer.frame?.daylight?.minute;
+      poses = applyFrontage(poses, agents, city.places, clock, layer.frame?.weather, false);
       byId.clear();
       residents.clear();
       for (const pose of poses) {

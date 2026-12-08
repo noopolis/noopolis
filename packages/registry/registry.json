@@ -4084,7 +4084,8 @@
                 "cafe",
                 "cinema",
                 "temple",
-                "museum"
+                "museum",
+                "window"
               ]
             },
             "routine": {
@@ -4404,7 +4405,8 @@
                 "cafe",
                 "cinema",
                 "market",
-                "museum"
+                "museum",
+                "window"
               ]
             },
             "routine": {

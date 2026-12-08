@@ -19,6 +19,7 @@ export const BUILDING_USES: Record<string, string> = {
   mall: "Shopping mall",
   restaurant: "Restaurant",
   cafe: "Cafe",
+  window: "Window workplace",
   cinema: "Cinema",
   gym: "Gym",
   clinic: "Clinic",
