@@ -259,7 +259,8 @@ describe("city-map sidewalk projection", () => {
       seed: "sidewalk-clamp",
       renderTick: 100,
       residentScale: 0.7,
-      emit: (_x, _y, z) => {
+      emit: (at) => {
+        const z = at[2]!;
         total++;
         if (Math.abs(z) < roadHalf) onRoad++;
       },

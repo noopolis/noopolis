@@ -51,6 +51,12 @@ export interface StreetWalkers {
 }
 
 const MAX_CROWD_DRAW = 20_000;
+// One walker's x, y, z, heading and stride, as pushWalker takes them.
+const spotPose = new Float64Array(5);
+const spot = (x: number, y: number, z: number, heading: number, stride: number): Float64Array => {
+  spotPose[0] = x; spotPose[1] = y; spotPose[2] = z; spotPose[3] = heading; spotPose[4] = stride;
+  return spotPose;
+};
 const INITIAL_DOT_CAPACITY = 128;
 
 function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
@@ -181,22 +187,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const [rx, ry, rz] = camera.right, [dx, dy, dz] = camera.down;
       const { ox, oy, scale: pixelsPerUnit, w, h } = camera;
 
-      const pushWalker = (
-        x: number,
-        y: number,
-        z: number,
-        heading: number,
-        stride: number,
-        group: GroupColorKey,
-        id: string,
-        named: boolean,
-        moving: boolean,
-        existing?: StreetPose,
-        groupSize = 1,
-        guide = false,
-        child = false,
-        activity?: string,
-      ): void => {
+      // `at` holds x, y, z, heading and stride: numbers handed over one by one would each be a heap number.
+      const pushWalker = (at: ArrayLike<number>, group: GroupColorKey, id: string, named: boolean, moving: boolean,
+        existing?: StreetPose, groupSize = 1, guide = false, child = false, activity?: string): void => {
+        const x = at[0]!, y = at[1]!, z = at[2]!;
         const perspective = camera.perspective && camera.project([x, y, z]);
         const screenX = perspective?.x ?? ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
         if (screenX < -margin || screenX > w + margin) return;
@@ -218,10 +212,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
               id,
               mode: "walk",
               at: [x, y, z],
-              heading,
+              heading: at[3]!,
               scale,
               moving,
-              stride,
+              stride: at[4]!,
               ...(child && { child: true }),
               ...(guide && { guide: true }),
               ...(activity && { activity }),
@@ -245,14 +239,14 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const group = existing ? walkerGroupColor(square.id, namedGroups) : (groupCycle[hashId(square.id) % groupCycle.length] ?? "blue");
         const pose = existing && { ...existing, at: [square.x, square.y, square.z], heading: square.heading, moving: square.moving,
           stride: square.stride, step: undefined, activity: square.activity };
-        pushWalker(square.x, square.y, square.z, square.heading, square.stride, group, square.id, !square.id.includes("."), square.moving, pose,
+        pushWalker(spot(square.x, square.y, square.z, square.heading, square.stride), group, square.id, !square.id.includes("."), square.moving, pose,
           square.groupSize, false, false, square.activity);
       }, squareMemories, offCarriageway);
       const bowl = city.bleachers;
       if (bowl) for (let i = 0; i < bowl.length; i++) {
         const seat = bowl[i]!, sitting = seat.kind === "seat";
         if (seat.kind !== "seat" && seat.kind !== "stair" && seat.kind !== "gate") continue;
-        pushWalker(seat.x, seat.y, seat.z, seat.heading ?? 0, sitting ? 0 : 0.55, groupCycle[i % groupCycle.length] ?? "coral", `bowl.${i}`, false, !sitting, undefined, 1, false, false, sitting ? "sitting" : "walking");
+        pushWalker(spot(seat.x, seat.y, seat.z, seat.heading ?? 0, sitting ? 0 : 0.55), groupCycle[i % groupCycle.length] ?? "coral", `bowl.${i}`, false, !sitting, undefined, 1, false, false, sitting ? "sitting" : "walking");
       }
       for (const pose of formedWalkers) {
         if (staying.has(pose.id)) continue;
@@ -262,7 +256,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
         const named = !pose.id.includes(".");
         const group = walkerGroupColor(pose.id, namedGroups);
-        pushWalker(x, y, z, pose.heading ?? 0, pose.stride ?? 0, group, pose.id, named, Boolean(pose.moving), pose,
+        pushWalker(spot(x, y, z, pose.heading ?? 0, pose.stride ?? 0), group, pose.id, named, Boolean(pose.moving), pose,
           pose.groupSize ?? 1, Boolean(pose.guide), Boolean(pose.child));
       }
 
@@ -333,7 +327,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const byProfile = crowd && "byProfile" in crowd ? (crowd as { byProfile?: Readonly<Record<string, number>> }).byProfile : undefined;
       // Riders draw along their cycle links as people on bikes, and leave the walking crowd.
       const riders = cycleLinks ? placeRiders({ rows: cycleLinks, bounds: visibleGroundBounds(camera, ROAD_Y, 12), clock: renderTick, residentScale: scale,
-        y: ROAD_Y, maxTotal: MAX_CROWD_DRAW - drawnWalkers }, (x, y, z, heading, moving, id) => pushWalker(x, y, z, heading, 0, "green", id, false, moving,
+        y: ROAD_Y, maxTotal: MAX_CROWD_DRAW - drawnWalkers }, (x, y, z, heading, moving, id) => pushWalker(spot(x, y, z, heading, 0), "green", id, false, moving,
         { id, mode: "cycle", at: [x, y, z], heading, scale, moving, driver: id })) : 0;
       const drivingCrowd = (byProfile?.["car"] ?? 0) + (byProfile?.["van"] ?? 0) + (byProfile?.["taxi"] ?? 0) + riders;
       const walkCrowd = crowd ? { ...crowd, travelling: Math.max(0, crowd.travelling - drivingCrowd) } : undefined;
@@ -353,8 +347,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           residentScale: scale,
           openCutaway: openArea,
           maxTotal: Math.max(0, MAX_CROWD_DRAW - drawnWalkers),
-          emit: (x, y, z, heading, stride, group, id, moving, groupSize, guide, child) => {
-            pushWalker(x, y, z, heading, stride, group, id, false, moving, undefined, groupSize ?? 1, Boolean(guide), Boolean(child));
+          emit: (at, group, id, moving, groupSize, guide, child) => {
+            pushWalker(at, group, id, false, moving, undefined, groupSize ?? 1, Boolean(guide), Boolean(child));
           },
         });
       }
