@@ -46,6 +46,8 @@ export interface EditorSurfaceProps {
   keepWorld: boolean;
   inspect: InspectNode;
   onMount(editor: EditorHandle | null): void;
+  // A panel drawn over the world view (the Live run panel), or over the canvas when the world is hidden.
+  overlay?: React.ReactNode;
 }
 
 const hidden = (view: CanvasView | undefined, pane: Pane): boolean => view !== "split" && view !== (pane === "canvas" ? "map" : "3d");
@@ -53,7 +55,7 @@ const hidden = (view: CanvasView | undefined, pane: Pane): boolean => view !== "
 // A new project, view state or action set mounts both panes afresh.
 let decks = 0;
 
-export function EditorSurface({ project, ui, tools, revision, liveRevision, keepWorld, inspect, onMount }: EditorSurfaceProps): React.JSX.Element {
+export function EditorSurface({ project, ui, tools, revision, liveRevision, keepWorld, inspect, onMount, overlay }: EditorSurfaceProps): React.JSX.Element {
   const deck = React.useMemo(() => String(++decks), [project, ui, inspect, tools, onMount]);
   const panes = React.useRef<{ canvas: CanvasGraph | null; world: WorldMount | null; frame: object | null }>({ canvas: null, world: null, frame: null });
   const handle = React.useRef<EditorHandle | null>(null);
@@ -107,9 +109,11 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
       <section className="map-panel" data-pane="world" aria-label="World view" hidden={worldHidden}>
         {!worldHidden && <WorldPane key={deck} project={project} ui={ui} revision={revision} keepWorld={keepWorld} inspect={inspect}
           actions={tools} onMount={onWorld} />}
+        {!worldHidden && overlay}
       </section>
       <section className="map-panel" data-pane="canvas" aria-label="Canvas view" hidden={canvasHidden}>
         {!canvasHidden && <CanvasPane key={deck} project={project} ui={ui} revision={revision} actions={tools} onGraph={onCanvas} />}
+        {!canvasHidden && worldHidden && overlay}
       </section>
     </div>
     <LivePlayback

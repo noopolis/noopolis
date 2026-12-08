@@ -1,4 +1,4 @@
-/* Floating Live Run toggle in the top bar and right-hand glass drawer over the world (local launcher only). */
+/* Live Run toggle in the top bar and the glass panel drawn inside the world view (local launcher only). */
 .header-actions .live-run-toggle {
   display: inline-flex;
   align-items: center;
@@ -24,18 +24,19 @@
 .header-actions .live-run-toggle .live-run-btn-dot,
 .lr-dot.running { background: var(--positive); }
 
-/* Keep right-aligned world controls clear of the floating Live Run drawer on desktop. */
+/* Keep right-aligned world controls clear of the in-world Live Run panel on desktop. */
 .shell.live-run-open[data-page="map"] .map-stage .add-wrap,
 .shell.live-run-open[data-page="map"] .editor-deck [data-pane="world"] .live-mount {
   right: calc(384px + 24px);
 }
 
+/* Drawn inside the map panel (a layout container), so it floats over the world and not over the page chrome. */
 .live-run-drawer {
-  position: fixed;
-  top: calc(var(--header-height, 58px) + 12px);
+  position: absolute;
+  top: 12px;
   right: 12px;
   width: 384px;
-  max-height: calc(100dvh - var(--header-height, 58px) - 24px);
+  max-height: calc(100% - 24px);
   z-index: 18;
   display: flex;
   flex-direction: column;
@@ -392,3 +393,25 @@
 }
 @media (max-width: 600px) { .header-actions .live-run-toggle { padding: 5px 7px; gap: 4px; } }
 @media (max-width: 360px) { .header-actions .live-run-toggle span:last-child { display: none; } }
+
+/* Replay of a sealed run: pick a run, play it, scrub the recorded frames. */
+.lr-replay-runs { display: flex; flex-direction: column; gap: 4px; }
+.lr-replay-run {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  font-family: var(--mono);
+  font-size: 11px;
+  cursor: pointer;
+  text-align: left;
+}
+.lr-replay-run[aria-pressed="true"] { border-color: var(--positive); }
+.lr-replay-run:disabled { opacity: 0.45; cursor: not-allowed; }
+.lr-replay-controls { display: flex; align-items: center; gap: 8px; }
+.lr-replay-scrub { flex: 1; min-width: 0; accent-color: var(--positive); }

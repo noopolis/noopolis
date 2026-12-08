@@ -10,12 +10,14 @@ export interface LiveRunAgentsProps {
   auth: readonly LiveRunAuthProbe[];
   savingAgentId: string | null;
   ready?: boolean;
+  /** Affordances each agent is granted in the session world, shown as "Can: go". */
+  granted?: Readonly<Record<string, readonly string[]>> | undefined;
   onChangeAgent(personId: string, patch: { runtime?: string; model?: ExecutionModelTarget }): void;
 }
 
 const INITIAL_VISIBLE = 12;
 
-export function LiveRunAgents({ people, auth, savingAgentId, ready = true, onChangeAgent }: LiveRunAgentsProps): React.JSX.Element {
+export function LiveRunAgents({ people, auth, savingAgentId, ready = true, granted, onChangeAgent }: LiveRunAgentsProps): React.JSX.Element {
   const [query, setQuery] = React.useState("");
   const [limit, setLimit] = React.useState(INITIAL_VISIBLE);
   const trimmed = query.trim().toLowerCase();
@@ -72,6 +74,11 @@ export function LiveRunAgents({ people, auth, savingAgentId, ready = true, onCha
                   <div className="lr-agent-id">
                     <span className="lr-agent-name">{person.name}</span>
                     {person.role && <span className="lr-agent-role">{person.role}</span>}
+                    {granted?.[person.id]?.length ? (
+                      <span className="lr-agent-role" data-testid="lr-agent-grants">
+                        Can: {granted[person.id]!.map((a) => a.replace(/^affordance:/u, "")).join(", ")}
+                      </span>
+                    ) : null}
                   </div>
                   {(busy || badge) && (
                     <span className={`lr-auth-pill ${badge?.tone ?? "muted"}`} title={badge?.title ?? "Saving change"}>
