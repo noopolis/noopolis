@@ -159,11 +159,20 @@ export class SidewalkObstacles {
   }
 
   inRail(x: number, z: number): boolean {
+    return this.nearestRail(x, z) !== undefined;
+  }
+
+  nearestRail(x: number, z: number): { foot: Point2; half: number; nx: number; nz: number; dist: number; dx: number; dz: number } | undefined {
     const k = cellKey(Math.floor(x / CELL), Math.floor(z / CELL));
+    let best: { foot: Point2; half: number; nx: number; nz: number; dist: number; dx: number; dz: number } | undefined;
     for (const seg of this.rails.get(k) ?? []) {
-      if (projectOnSegment([x, z], seg.a, seg.b).distance < seg.half) return true;
+      const hit = projectOnSegment([x, z], seg.a, seg.b);
+      if (hit.distance >= seg.half + 0.05) continue;
+      if (best && hit.distance >= best.dist) continue;
+      const dx = seg.b[0] - seg.a[0], dz = seg.b[1] - seg.a[1], len = Math.hypot(dx, dz) || 1;
+      best = { foot: hit.at, half: seg.half, nx: -dz / len, nz: dx / len, dist: hit.distance, dx: dx / len, dz: dz / len };
     }
-    return false;
+    return best;
   }
 }
 

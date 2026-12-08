@@ -197,6 +197,8 @@ export function installCityRoadTraffic(
     bridgedCrossings++;
     addLink(nav.links, linked, w1, rNode, { classes: ["w", "x"], lanes: 3 });
     addLink(nav.links, linked, rNode, w1, { classes: ["w", "x"], lanes: 3 });
+    const conflicts = (nav as { conflicts?: { node: number; radius: number; approach: number }[] }).conflicts ??= [];
+    conflicts.push({ node: rNode, radius: 3.2, approach: 14 });
     const p1 = nav.nodes[w1]!;
     const dx1 = p1[0]! - crossing.at[0], dz1 = p1[2]! - crossing.at[2];
     let w2: number | undefined, bestD2 = 64;

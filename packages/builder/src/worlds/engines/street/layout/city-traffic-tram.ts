@@ -20,6 +20,7 @@ export interface TramBindingWorld {
   navigation?: {
     nodes?: number[][];
     links?: unknown[][];
+    conflicts?: { node: number; radius: number; approach: number }[];
   };
 }
 
@@ -159,6 +160,8 @@ export function bindTramRoadCrossings(
         const ek = bestEdge.from < bestEdge.to ? `${bestEdge.from}|${bestEdge.to}` : `${bestEdge.to}|${bestEdge.from}`;
         usedRoadLink.add(ek);
         crossings.push({ p, node: crossNode });
+        nav.conflicts ??= [];
+        nav.conflicts.push({ node: crossNode, radius: 3.2, approach: 16 });
         boundCount++;
       }
 
