@@ -16,6 +16,8 @@ export interface RoadSection {
   kind: string;
   points: Point3[];
   halfWidth: number;
+  /** A walkway's walkable width in scene units, when known; navigation lanes keep to it. */
+  walkWidth?: number;
   lanes?: number;
   surface?: string;
 }
