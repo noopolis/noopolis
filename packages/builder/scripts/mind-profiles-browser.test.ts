@@ -93,7 +93,7 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.locator("#inspector [data-mind-contacts]", { hasText: plain.name }).waitFor();
   const noted = "Asked " + plain.name + " to meet at East Market.";
   await page.locator(".mind-memory", { hasText: noted }).waitFor({ timeout: 60000 });
-  assert.match(await page.locator("#inspector [data-export-memory]").innerText(), /^When this society is exported, Mneme memory is (on|off) for /);
+  assert.match(await page.locator("#inspector [data-export-memory]").innerText(), /^Exports on \S+ with Mneme memory (on|off)\./);
   await page.screenshot({ path: shot("mind-profile-1280.png"), animations: "disabled" });
 
   // The city never waited: ticks moved while the mind ran.
@@ -121,8 +121,8 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await profile(page, thinker.id, thinker.name);
   const edited = "Asked " + plain.name + " to meet at North Bakery.";
   await page.getByRole("button", { name: "Edit memory: " + noted }).click();
-  await page.getByRole("textbox", { name: "Memory text" }).fill(edited);
-  await page.getByRole("button", { name: "Save memory" }).click();
+  await page.getByRole("textbox", { name: "Memory", exact: true }).fill(edited);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Edit memory: " + edited }).waitFor({ timeout: 30000 }).catch(async (error: unknown) => {
     throw Error(String(error) + " " + await page.locator(".mind-profile").innerText());
   });

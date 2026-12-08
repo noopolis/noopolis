@@ -88,38 +88,53 @@ export function MindRunPanel({ project, cityTick }: { project: Society; cityTick
     holdClock(false);
   }
 
-  const waitingOn = status.phase === "waiting" && status.agent ? status.agent : "none";
-  const label = status.phase === "idle" ? "Idle · tick " + status.tick : "Running · tick " + status.tick + " · waiting on " + waitingOn;
+  const running = status.phase !== "idle";
+  const waitingOn = status.phase === "waiting" && status.agent ? names.get(status.agent) ?? status.agent : "";
   return (
-    <form className="live-settings" aria-label="Mind run" data-mind-tick={status.tick} data-mind-holding={status.holding} data-mind-mode={mode} data-mind-status={status.phase} data-mind-note={status.note} onSubmit={start}>
-      <p data-mind-log>{label}</p>
-      <div className="mind-actors" role="radiogroup" aria-label="Actors">
-        {([["profiles", "Profiles"], ["deterministic", "Deterministic"], ["stochastic", "Stochastic"], ["llm", "Model"]] as const).map(([value, text]) => (
-          <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => setMode(value)}>{text}</button>
-        ))}
+    <form className="live-settings mind-run" aria-label="Mind run" data-mind-tick={status.tick} data-mind-holding={status.holding} data-mind-mode={mode} data-mind-status={status.phase} data-mind-note={status.note} onSubmit={start}>
+      <div className="mind-run-status" data-mind-log data-phase={running ? "running" : "idle"}>
+        <span className="mind-now-dot" aria-hidden="true" />
+        <b>{running ? "Running" : "Idle"}</b>
+        <span className="t-clip">{running ? (waitingOn ? "Waiting on " + waitingOn : "Not waiting") : "Start a run to wake the minds"}</span>
+        <time>tick {status.tick}</time>
       </div>
-      <label className="mind-switch">Wait for agents
-        <input name="wait" type="checkbox" role="switch" checked={wait} onChange={(event) => { setWait(event.target.checked); holdClock(event.target.checked); }} />
-      </label>
-      <label>Model
-        <select className="mind-model" name="model" defaultValue="faux/faux-1">
-          {Object.entries(groups).map(([provider, ids]) => (
-            <optgroup key={provider} label={provider}>{ids.map((id) => <option key={provider + id} value={provider + "/" + id}>{id}</option>)}</optgroup>
+      <div className="mind-run-group">
+        <span className="mind-run-caption">Who decides</span>
+        <div className="mind-actors" role="radiogroup" aria-label="Actors">
+          {([["profiles", "Profiles"], ["deterministic", "Deterministic"], ["stochastic", "Stochastic"], ["llm", "Model"]] as const).map(([value, text]) => (
+            <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => setMode(value)}>{text}</button>
           ))}
-        </select>
-      </label>
-      <label>Key
-        <span className="live-fields">
-          <input ref={keyRef} name="key" type={showKey ? "text" : "password"} autoComplete="off" />
-          <button type="button" className="button outline" onClick={() => setShowKey((shown) => !shown)}>{showKey ? "Hide" : "Show"}</button>
-        </span>
-      </label>
-      {status.phase === "idle"
-        ? <button type="submit" className="button ink">Start mind run</button>
-        : <button type="button" className="button outline" onClick={stop}>Stop</button>}
-      <ul className="live-log" data-mind-lines>
-        {status.lines.map((line, index) => <li key={line.agent + index}><span>{line.agent}</span>{line.text}</li>)}
-        {records.map((row) => <li key={row.agent + row.asked} data-asked-tick={row.asked} data-applied-tick={row.applied}><span>{row.agent}</span>asked {row.asked}, applied {row.applied}</li>)}
+        </div>
+      </div>
+      <div className="mind-run-card">
+        <label className="mind-switch">
+          <span><b>Wait for agents</b><small>Hold the city clock until each mind answers.</small></span>
+          <input name="wait" type="checkbox" role="switch" checked={wait} onChange={(event) => { setWait(event.target.checked); holdClock(event.target.checked); }} />
+        </label>
+        <label className="mind-run-row">
+          <span>Model</span>
+          <select className="mind-model" name="model" defaultValue="faux/faux-1">
+            {Object.entries(groups).map(([provider, ids]) => (
+              <optgroup key={provider} label={provider}>{ids.map((id) => <option key={provider + id} value={provider + "/" + id}>{id}</option>)}</optgroup>
+            ))}
+          </select>
+        </label>
+        <label className="mind-run-row">
+          <span>Key</span>
+          <span className="mind-run-key">
+            <input ref={keyRef} name="key" type={showKey ? "text" : "password"} autoComplete="off" placeholder="Provider API key" />
+            <button type="button" className="button quiet" onClick={() => setShowKey((shown) => !shown)}>{showKey ? "Hide" : "Show"}</button>
+          </span>
+        </label>
+      </div>
+      <small className="mind-run-note">The key stays in this panel and the mind worker. It is never saved.</small>
+      {running
+        ? <button type="button" className="button outline" onClick={stop}>Stop</button>
+        : <button type="submit" className="button ink">Start mind run</button>}
+      {(status.lines.length > 0 || records.length > 0) && <span className="mind-run-caption">Activity</span>}
+      <ul className="live-log mind-run-log" data-mind-lines>
+        {status.lines.map((line, index) => <li key={line.agent + index}><b>{line.agent}</b><span>{line.text}</span></li>)}
+        {records.map((row) => <li key={row.agent + row.asked} data-asked-tick={row.asked} data-applied-tick={row.applied}><b>{row.agent}</b><span>asked {row.asked}, applied {row.applied}</span></li>)}
       </ul>
     </form>
   );
