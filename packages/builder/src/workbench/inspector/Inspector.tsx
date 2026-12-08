@@ -10,6 +10,8 @@ import { Routine } from "./Routine.tsx";
 import { SimulationPanel } from "./SimulationPanel.tsx";
 import { ToolsPanel } from "./ToolsPanel.tsx";
 
+const MindProfile = React.lazy(() => import("./MindProfile.tsx").then((module) => ({ default: module.MindProfile })));
+
 interface SavedEntry { source?: unknown }
 const savedFrom = (list: unknown[], source: string): boolean =>
   list.some((entry) => !!entry && typeof entry === "object" && (entry as SavedEntry).source === source);
@@ -23,6 +25,7 @@ function Content({ s, n, ui, type, relations }: ContentProps): React.JSX.Element
   if (ui.tab === "relations") return <Relationships s={s} n={n} relations={relations} />;
   if (ui.tab === "memory" && person) return <Memory n={person} ui={ui} />;
   if (ui.tab === "routine" && person) return <Routine society={s} person={person} />;
+  if (ui.tab === "mind" && person) return <React.Suspense fallback={<p aria-busy="true">Loading mind</p>}><MindProfile society={s} person={person} /></React.Suspense>;
   return <Overview s={s} n={n} folder={ui.folder} showInterior={ui.view !== "map"} />;
 }
 
@@ -60,7 +63,7 @@ export function Inspector({ data, project, ui }: { data: Workspace; project: Soc
     ["tools", "Tools"],
   ];
   if (node === project || node.id === project.rootGroupId) tabs.push(["simulation", "Simulation"]);
-  if (agent) tabs.push(["routine", "Routine"], ["memory", "Memory"]);
+  if (agent) tabs.push(["routine", "Routine"], ["memory", "Memory"], ["mind", "Mind"]);
 
   function toggleFollow(): void {
     if (!person) return;

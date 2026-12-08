@@ -70,7 +70,7 @@ export function LiveStripDock({
   onClosePanel,
   onSaveSettings,
 }: LiveStripDockProps): React.JSX.Element {
-  const [Mind, setMind] = React.useState<React.ComponentType<{ projectId: string; cityTick: number }> | null>(null);
+  const [Mind, setMind] = React.useState<React.ComponentType<{ projectId: string; cityTick: number; people: readonly { id: string; name: string }[] }> | null>(null);
   const [mindOpen, setMindOpen] = React.useState(false);
   React.useEffect(() => { if (panel) setMindOpen(false); }, [panel]);
   function toggleMind(): void {
@@ -179,7 +179,7 @@ export function LiveStripDock({
             <h2>Mind run</h2>
             <button type="button" aria-label="Close mind run" onClick={() => setMindOpen(false)}>×</button>
           </header>
-          <Mind projectId={project.id} cityTick={output?.frame.tick ?? 0} />
+          <Mind projectId={project.id} cityTick={output?.frame.tick ?? 0} people={project.people} />
         </section>
       )}
       {!panel && !mindOpen && !showActivity && !timelineOpen && <LoadProgress />}

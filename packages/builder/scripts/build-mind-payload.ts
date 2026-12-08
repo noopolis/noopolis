@@ -36,11 +36,13 @@ const daimon = (relative: string): string => quote(file(daimonDir, relative));
 const spawnfile = (relative: string): string => quote(file(spawnfileDir, relative));
 const lines = [
   `export { PiBrowserSession as SessionPiBrowserSession, PiBrowserSession as HarnessPiBrowserSession, createPiBrowserMind, resolveBrowserModel } from ${daimon("src/pi/browser/index.ts")};`,
-  `export { RunBudget, createBrowserMoltnetTools, memoryToolReceiptStore, browserHash } from ${daimon("src/browser/index.ts")};`,
+  `export { RunBudget, createBrowserMoltnetTools, memoryToolReceiptStore, browserHash, openBrowserMemory } from ${daimon("src/browser/index.ts")};`,
+  `export { createMemoryAgentTools, createMemoryToolBinding } from ${daimon("src/pi/memoryToolSpecs.ts")};`,
+  `export { readMemoryContext } from "@noopolis/mneme/core";`,
   `export { memoryTransport } from "@noopolis/moltnet";`,
   `export { createBrowserOrganization } from ${spawnfile("src/browser/createBrowserOrganization.ts")};`,
   `export { pilotFiles } from ${spawnfile("src/browser/pilot.test-helper.ts")};`,
-  `export { createAssistantMessageEventStream, fauxAssistantMessage, registerFauxProvider, streamSimple } from "@earendil-works/pi-ai/base";`,
+  `export { createAssistantMessageEventStream, fauxAssistantMessage, registerFauxProvider, streamSimple, Type } from "@earendil-works/pi-ai/base";`,
 ];
 
 const result = await build({

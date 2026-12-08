@@ -1,6 +1,7 @@
 // One worker for a society. Every actor kind loads the organization from the payload.
 // `tick` is the organization's decision tick: it moves on once that tick's minds answer. The city clock is apart
 // and runs on while a mind thinks; `holding` asks it to stop only when the run waits for agents.
+import { handleSociety, type SocietyRequest } from "./society-worker.ts";
 type Mode = "deterministic" | "stochastic" | "llm";
 type Action = { type: "say"; network: string; room: string; text: string } | { type: "set"; variable: string; value: number } | { type: "wait" };
 type Wake = { decision_id: string; agent: string; tick: number };
@@ -117,18 +118,21 @@ async function runScripted(mode: Mode, key: string, wait: boolean): Promise<void
 }
 
 const workers = new Map<string, Promise<void>>();
-self.onmessage = (event: MessageEvent<{ type: "start" | "stop"; societyId: string; mode: Mode; key: string; wait?: boolean }>) => {
-  if (event.data.type === "stop") {
+type Start = { type: "start" | "stop"; societyId: string; mode: Mode; key: string; wait?: boolean };
+self.onmessage = (event: MessageEvent<Start | SocietyRequest>) => {
+  if (handleSociety(event.data, post)) return;
+  const data = event.data as Start;
+  if (data.type === "stop") {
     stopped = true;
     workers.clear();
     post({ phase: "idle", agent: "", holding: false, tick: 0, note: "stopped", lines: [] });
     return;
   }
-  if (event.data.type !== "start") return;
-  const { societyId, mode } = event.data;
+  if (data.type !== "start") return;
+  const { societyId, mode } = data;
   if (workers.has(societyId)) { post({ phase: "running", agent: "", holding: false, tick: 0, note: "already running", lines: [] }); return; }
-  const key = event.data.key;
-  const run = runScripted(mode, key, event.data.wait === true).catch((error: unknown) => {
+  const key = data.key;
+  const run = runScripted(mode, key, data.wait === true).catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
     post({ phase: "idle", agent: "", holding: false, tick: 0, note: key ? message.split(key).join("[redacted]") : message, lines: [] });
   });
