@@ -13,7 +13,7 @@ import { summitNeighborhood } from "../../simulation/catalog/index.ts";
 import { cityLayout } from "../shared/layout/city-layout.ts";
 import { drawnMetropolisScene as metropolisScene } from "../engines/street/three/street-drawing.ts";
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
-import { sceneCamera as cityCamera } from "../shared/layout/scene-camera.ts";
+import { dot, type Point, type Vec3 } from "../shared/layout/scene-camera.ts";
 test("architecture previews and saves independently of the Metropolis layout", options, async t => {
   const page = await open(t);
   await page.getByRole("button", { name: "New society", exact: true }).click();
@@ -307,8 +307,9 @@ test("a delegation reveals its own commission and lets you inspect an adviser", 
 });
 
 test("roof and park lettering can be found in the world, by keyboard and on the phone street plan", options, async t => {
-  const project = gridSociety(1, { layout: "metropolis" }), id = "zeedijk-press", name = "Zeedijk Press Gazette";
-  project.outdoorPlaces = [{ id: "de-wallen-park", name: "De Wallen Park", district: "de-wallen", kind: "park" }];
+  // The clinic's roof name stays clear of the North district name on the phone street plan.
+  const project = gridSociety(1, { layout: "metropolis" }), id = "north-clinic", name = "North Health Centre";
+  project.outdoorPlaces = [{ id: "north-park", name: "North Park", district: "north", kind: "park" }];
   must(project.teams.find(t => t.id === id)).name = name;
   const city = metropolisScene(project), sign = must(city.buildings.get(id)).roofSign;
   assert.equal(sign?.name, name);
@@ -318,15 +319,18 @@ test("roof and park lettering can be found in the world, by keyboard and on the 
   const appearance = (el: Locator) => el.evaluate((n: Element) => [getComputedStyle(n).opacity, getComputedStyle(n).pointerEvents]);
   await roof.waitFor();
   assert.deepEqual(await appearance(roof), ["0", "none"]);
-  const park = button("Open De Wallen Park");
+  const park = button("Open North Park");
   assert.deepEqual(await appearance(park), ["0", "none"]);
   const space = pane.locator(".orbit-space"), bounds = must(await space.boundingBox());
-  const camera = cityCamera(city.bounds, city.height, { yaw: -.65, tilt: .64, zoom: 1, orbitPan: {x:0,y:0} }, bounds.width, bounds.height);
-  const parkBuilding = must([...city.buildings.values()].find(b => b.name === "De Wallen Park"));
+  // The projection the street view drew with, as it stamps it on the pane (cameraKey: size, scale, origin, axes).
+  const [, , scale = 0, ox = 0, oy = 0, ...axes] = must(await pane.getAttribute("data-camera")).split(" ").map(Number);
+  const [right, down] = [axes.slice(0, 3), axes.slice(3, 6)] as unknown as [Vec3, Vec3];
+  const camera = { project: (p: Point) => ({ x: ox + dot(p, right) * scale, y: oy + dot(p, down) * scale }) };
+  const parkBuilding = must([...city.buildings.values()].find(b => b.name === "North Park"));
   const letter = must(city.mesh.faces[must(parkBuilding.parkSign).firstFace]);
   const parkAt = camera.project([0,1,2].map(axis => letter.points.reduce((sum, p) => sum + (p[axis] ?? 0), 0) / letter.points.length));
   await page.mouse.move(parkAt.x + bounds.x, parkAt.y + bounds.y);
-  await pane.locator(".city-tip").filter({ hasText: "De Wallen Park" }).waitFor();
+  await pane.locator(".city-tip").filter({ hasText: "North Park" }).waitFor();
   await page.mouse.click(parkAt.x + bounds.x, parkAt.y + bounds.y);
   await page.locator('[data-city-scope="' + parkBuilding.id + '"]').waitFor();
   await fit.click();
