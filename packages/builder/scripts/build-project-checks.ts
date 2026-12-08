@@ -25,6 +25,7 @@ export async function buildProjectChecks(): Promise<void> {
         'export { simfileAgentIds, upgradeSimfileWorld } from "./src/project/simfile.ts";',
         'export { simulationSource, teamDirectory } from "./src/project/project-config.ts";',
         'export { parseProjectWorld, referencedWorldFiles, worldDirectoryPrefix } from "./src/export/world-sidecars.ts";',
+        'export { stripComposedWorld } from "./src/export/composed-world.ts";',
       ].join("\n"),
       // The model's source, read as data: the checks carry the same functions the export used.
       resolveDir: path.dirname(createRequire(import.meta.url).resolve("@noopolis/model/package.json")),
