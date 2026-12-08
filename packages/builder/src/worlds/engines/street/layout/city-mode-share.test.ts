@@ -53,6 +53,10 @@ function boardingsByMode(society: Society): Record<string, number> {
   return boardings;
 }
 
+/** Boardings on one operator's modes only, so its published shares compare like with like. */
+const onModes = (boardings: Record<string, number>, modes: readonly string[]): Record<string, number> =>
+  Object.fromEntries(Object.entries(boardings).filter(([mode]) => modes.includes(mode)));
+
 const shares = (boardings: Record<string, number>): Record<string, number> => {
   const total = Object.values(boardings).reduce((sum, n) => sum + n, 0);
   return Object.fromEntries(Object.entries(boardings).map(([mode, n]) => [mode, n / Math.max(1, total)]));
@@ -74,9 +78,11 @@ test("Berlin trips after the morning ramp use the U-Bahn, S-Bahn, trams and buse
 }, 600_000);
 
 // Amsterdam's three centre bus lines run from Centraal to Haarlemmerplein and the eastern islands, where the
-// crowd has no home or work place yet, so only trams and the metro are held here.
+// crowd has no home or work place yet, so only trams and the metro are held here. The shares are GVB's, so NS
+// trains into Centraal are left out of the count.
 test("Amsterdam trips after the morning ramp ride trams most, with the metro in its place", () => {
-  expectShares("amsterdam", boardingsByMode(amsterdamSociety()), { tram: [0.6, 0.97], subway: [0.03, 0.4] });
+  const gvb = onModes(boardingsByMode(amsterdamSociety()), ["tram", "bus", "subway"]);
+  expectShares("amsterdam", gvb, { tram: [0.6, 0.97], subway: [0.03, 0.4] });
 }, 600_000);
 
 test("Paris trips after the morning ramp ride the metro most, the RER and buses carrying real shares", () => {
