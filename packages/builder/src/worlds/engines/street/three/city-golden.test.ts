@@ -56,9 +56,10 @@ const GOLDEN: Record<string, string | number> = {
   // A third of the trips go by bike (onderzoek.amsterdam.nl 2024): riders ride OSM cycleways, cycle lanes and
   // residential streets, stop at the signals there and park at OSM bike racks and kerbside stands. Links carry their
   // cycle kind so riders keep to cycleways, which now stay ridden wherever they clear a tram bed by a rider's width.
-  // The walk network from before the kerb series keeps far fewer walk nodes in the session.
-  sessionBytes: 2403974,
-  session: "6fcf8e4412214608",
+  // The walk network from before the kerb series keeps far fewer walk nodes in the session; the road plan is
+  // baked against the regional rail stops.
+  sessionBytes: 2409191,
+  session: "f7a3a8be6c17f442",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
