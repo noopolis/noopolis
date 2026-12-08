@@ -324,7 +324,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       programs.clear();
       pendingUse.length = 0;
       shadowPrepared = false;
-      for (const material of [materials.model(false, "solid"), materials.ground(), materials.groundTerrain(), materials.facade(),
+      for (const material of [materials.model(false, "solid"), materials.model(true, "solid"),
+        materials.model(false, "depth"), materials.model(true, "depth"), materials.model(false, "blend"), materials.model(true, "blend"),
+        materials.ground(), materials.groundTerrain(), materials.facade(), materials.weather(1), materials.weather(2),
         ...sky.materials(), ...sun.materials(), ...moon.materials(), ...looks.warmMaterials(renderLook(), materials)]) {
         const probe = fresh(new Mesh(empty, material));
         programs.add(probe);
