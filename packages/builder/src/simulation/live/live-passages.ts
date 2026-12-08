@@ -1,0 +1,25 @@
+// Marks the narrow passages of the pedestrian graph for Simfile's alternating conflict discs.
+// A crossing shorter than a stride or two is a jog between two walkways side by side: two
+// streams meeting head on there cannot pass, so one way waits while the other goes, in turns.
+
+/** A Simfile 0.2 `navigation.conflicts` disc that alternates between the two ways through it. */
+export interface PassageDisc { node: number; radius: number; approach: number; alternate: number }
+
+const JOG = 1.5, RADIUS = 6, APPROACH = 16, ALTERNATE = 6;
+
+/** One alternating disc at each short crossing of `navigation`, centred on its lower node. */
+export function narrowPassages(navigation: { nodes?: unknown; links?: unknown }): PassageDisc[] {
+  const nodes = Array.isArray(navigation.nodes) ? navigation.nodes as unknown[] : [];
+  const links = Array.isArray(navigation.links) ? navigation.links as unknown[] : [];
+  const at = (id: unknown): number[] | undefined => {
+    const node = typeof id === "number" ? nodes[id] : undefined;
+    return Array.isArray(node) && typeof node[0] === "number" && typeof node[2] === "number" ? node as number[] : undefined;
+  };
+  const centres = new Set<number>();
+  for (const link of links) {
+    if (!Array.isArray(link) || typeof link[2] !== "string" || !link[2].startsWith("walk/crossing/")) continue;
+    const a = at(link[0]), b = at(link[1]);
+    if (a && b && Math.hypot(a[0]! - b[0]!, a[2]! - b[2]!) < JOG) centres.add(Math.min(link[0] as number, link[1] as number));
+  }
+  return [...centres].sort((x, y) => x - y).map((node) => ({ node, radius: RADIUS, approach: APPROACH, alternate: ALTERNATE }));
+}
