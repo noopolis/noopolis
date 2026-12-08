@@ -3,7 +3,7 @@ import { createMindRunConfig } from "../src/simulation/live/index.ts";
 import { runMindSociety } from "./mind-society-run.ts";
 
 describe("mind society", () => {
-  it("runs three agents on the bundled session, harness and Moltnet", async () => {
+  it("runs three agents on the bundled session, harness and Moltnet while the clock runs on", async () => {
     const config = createMindRunConfig("faux-1");
     config.setKey("sk-test-secret-do-not-log");
     expect(JSON.stringify(config.snapshot())).not.toContain("sk-test-secret");
@@ -16,8 +16,19 @@ describe("mind society", () => {
       model: "fake-stream",
     });
     expect(report.provenance.map((source) => source.commit).every((commit) => commit === null || /^[0-9a-f]{40}$/.test(commit))).toBe(true);
-    expect(report.tick).toBe(2);
+    expect(report.decisions).toEqual([
+      { decision_id: "mara-speak", agent: "mara", asked: 0, applied: 3 },
+      { decision_id: "kit-act", agent: "kit", asked: 3, applied: 5 },
+    ]);
+    expect(report.tick).toBe(6);
     expect(report.messages).toBeGreaterThan(0);
+    expect(report.frames[5]).toMatchObject([{ actor: "kit", variable: "printed", value: 1 }]);
+  });
+
+  it("holds the clock for each mind only when the run waits for agents", async () => {
+    const report = await runMindSociety({ live: false, key: "sk-test", wait: true });
+    expect(report.decisions.map(({ asked, applied }) => [asked, applied])).toEqual([[0, 0], [1, 1]]);
+    expect(report.tick).toBe(2);
     expect(report.frames[1]).toMatchObject([{ actor: "kit", variable: "printed", value: 1 }]);
   });
 
@@ -28,7 +39,7 @@ describe("mind society", () => {
     if (!key || !provider || !model) throw Error("NOOPOLIS_MIND_KEY, NOOPOLIS_MIND_PROVIDER and NOOPOLIS_MIND_MODEL are required");
     const report = await runMindSociety({ live: true, key, provider, model });
     expect(report.layers.model).toBe("streamSimple");
-    expect(report.tick).toBe(2);
+    expect(report.decisions).toHaveLength(2);
     expect(report.messages).toBeGreaterThan(0);
   });
 });

@@ -1,6 +1,6 @@
 // One worker for the whole society. The key lives here and never appears in a reply.
 import { promptDigest, type MindProvenance } from "./mind-provenance.ts";
-import type { MindAction, MindWake } from "./mind-barrier.ts";
+import type { MindAction, MindWake } from "./mind-clock.ts";
 
 export interface MindCompletion {
   actions: MindAction[];

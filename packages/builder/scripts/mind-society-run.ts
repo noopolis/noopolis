@@ -1,4 +1,5 @@
 // One society on the bundled session, harness, Moltnet and Spawnfile. The model stream is fake unless live.
+import { createMindClock, type MindDecision, type MindOrganization } from "../src/simulation/live/index.ts";
 import { loadMindModule, mindProvenance, type MindModule } from "./mind-payload.ts";
 
 const TEXT = "Please print the evening edition.";
@@ -8,6 +9,7 @@ export interface MindSocietyReport {
   layers: Record<string, string>;
   tick: number;
   frames: unknown[][];
+  decisions: MindDecision[];
   messages: number;
   provenance: ReturnType<typeof mindProvenance>;
 }
@@ -29,19 +31,17 @@ const fauxStream = (mind: MindModule) => {
   };
 };
 
-const agentTools = (mind: MindModule, transport: object, agentId: string, token: string, wake: string) => {
-  if (!mind.createBrowserMoltnetTools || !mind.memoryToolReceiptStore || !mind.browserHash) return mind.roomTools(transport, token, agentId);
-  return mind.createBrowserMoltnetTools({
-    agentId,
-    engineKind: "pi",
-    hash: mind.browserHash,
-    receipts: mind.memoryToolReceiptStore(),
-    wakeContext: { current: wake },
-    moltnet: { transport, token, networks: [{ id: "local", rooms: ["floor"], dms: false }] },
-  });
-};
+const agentTools = (mind: MindModule, transport: object, agentId: string, token: string, wake: string) => mind.createBrowserMoltnetTools({
+  agentId,
+  engineKind: "pi",
+  hash: mind.browserHash,
+  receipts: mind.memoryToolReceiptStore(),
+  wakeContext: { current: wake },
+  moltnet: { transport, token, networks: [{ id: "local", rooms: ["floor"], dms: false }] },
+});
 
-export async function runMindSociety(options: { live: boolean; key: string; provider?: string; model?: string }): Promise<MindSocietyReport> {
+/** The sim clock runs on while Mara thinks, unless `wait` asks it to hold. */
+export async function runMindSociety(options: { live: boolean; key: string; wait?: boolean; provider?: string; model?: string }): Promise<MindSocietyReport> {
   const mind = await loadMindModule();
   const transport = mind.memoryTransport({
     networkId: "local",
@@ -55,35 +55,11 @@ export async function runMindSociety(options: { live: boolean; key: string; prov
     { type: "mind", agent: "mara", id: "mara-speak", tick: 0 },
     { agent: "ivy", choices: [{ action: { type: "wait" }, weight: 1 }], id: "ivy-holds", tick: 0 },
     { type: "mind", agent: "kit", id: "kit-act", tick: 1, when: { message: { network: "local", room: "floor", from: "mara" } } },
-  ]), { seed: "evening" });
+  ]), { seed: "evening" }) as MindOrganization;
   const frames: unknown[][] = [];
-  let tick = 0;
-  let held: { actions: unknown[]; messages: unknown[]; wakes: { decision_id: string }[] } | null = null;
-  const step = () => {
-    if (held) return { holding: true as const, tick };
-    const result = organization.step(tick);
-    if (result.wakes.length > 0) { held = result; return { holding: true as const, tick }; }
-    frames.push(result.actions);
-    tick += 1;
-    return { holding: false as const, tick };
-  };
-  const settle = (id: string, actions: unknown[]) => {
-    if (!held) throw Error("no wake");
-    const answered = organization.resolve(id, actions, tick);
-    held = {
-      actions: [...held.actions, ...answered.actions],
-      messages: [...held.messages, ...answered.messages],
-      wakes: held.wakes.filter((wake) => wake.decision_id !== id),
-    };
-    if (held.wakes.length > 0) return { holding: true as const };
-    frames.push(held.actions);
-    held = null;
-    tick += 1;
-    return { holding: false as const };
-  };
-
-  const first = step();
-  if (!first.holding || first.tick !== 0) throw Error("clock moved before the mind answered");
+  const clock = createMindClock(organization, { step: (actions) => frames.push(actions) }, { wait: options.wait === true });
+  const first = clock.step();
+  if (first.open[0]?.decision_id !== "mara-speak" || first.holding !== (options.wait === true)) throw Error("Mara was not asked on tick 0");
   const budget = new mind.RunBudget({ maxTurns: 4 });
   budget.beginTurn();
   const provider = options.provider ?? "faux";
@@ -105,31 +81,37 @@ export async function runMindSociety(options: { live: boolean; key: string; prov
     systemPrompt: "You are Mara.",
     tools: agentTools(mind, transport, "mara", "mara-token", "mara-speak"),
   });
-  await session.prompt("Wake.");
+  const answer = session.prompt("Wake.");
+  // The model has not answered yet; the clock does not wait for it.
+  clock.step();
+  clock.step();
+  await answer;
   const sent = await transport.roomMessages("floor", { limit: 10 }, { token: "kit-token" });
   if (!sent.messages.some((message) => message.parts.some((part) => part.text === TEXT))) throw Error("Moltnet did not deliver Mara's message");
-  settle("mara-speak", [{ type: "say", network: "local", room: "floor", text: TEXT }]);
-  const second = step();
-  if (!second.holding || tick !== 1) throw Error("barrier did not hold for Kit");
+  clock.settle("mara-speak", [{ type: "say", network: "local", room: "floor", text: TEXT }]);
+  clock.step();
+  const second = clock.step();
+  if (second.open[0]?.decision_id !== "kit-act") throw Error("Kit was not asked after Mara spoke");
   const read = agentTools(mind, transport, "kit", "kit-token", "kit-act").find((tool) => tool.name === "moltnet_read");
   if (read === undefined) throw Error("moltnet_read missing");
   const page = await read.execute("read-1", { network: "local", target: "room:floor" });
   if (!page.details.messages?.some((message) => message.parts.some((part) => part.text === TEXT))) throw Error("Kit's read missed the message");
-  if (settle("kit-act", [{ type: "set", variable: "printed", value: 1 }]).holding) throw Error("clock still held");
+  if (clock.settle("kit-act", [{ type: "set", variable: "printed", value: 1 }]).holding) throw Error("clock still held");
+  if (!options.wait) clock.step();
   const published = JSON.stringify({ frames, budget: budget.snapshot() });
   if (published.includes(options.key)) throw Error("key leaked into the record");
-  const tools = mindProvenance().find((source) => source.name === "daimon-tools");
   return {
     ok: true,
     layers: {
       session: "PiBrowserSession",
       moltnet: "memoryTransport",
       harness: "createPiBrowserMind",
-      tools: tools?.commit ? "createBrowserMoltnetTools" : "roomTools",
+      tools: "createBrowserMoltnetTools",
       model: options.live ? "streamSimple" : "fake-stream",
     },
-    tick,
+    tick: clock.tick,
     frames,
+    decisions: clock.decisions(),
     messages: sent.messages.length,
     provenance: mindProvenance(),
   };

@@ -1,4 +1,6 @@
 // One worker for a society. Every actor kind loads the organization from the payload.
+// `tick` is the organization's decision tick: it moves on once that tick's minds answer. The city clock is apart
+// and runs on while a mind thinks; `holding` asks it to stop only when the run waits for agents.
 type Mode = "deterministic" | "stochastic" | "llm";
 type Action = { type: "say"; network: string; room: string; text: string } | { type: "set"; variable: string; value: number } | { type: "wait" };
 type Wake = { decision_id: string; agent: string; tick: number };
@@ -41,10 +43,10 @@ async function runScripted(mode: Mode, key: string, wait: boolean): Promise<void
   };
   const step = (): void => {
     if (stopped) return;
-    if (held) { emit("waiting", true, "holding", held.wakes[0]?.agent ?? ""); return; }
+    if (held) { emit("waiting", true, wait ? "holding" : "thinking", held.wakes[0]?.agent ?? ""); return; }
     const result = organization.step(tick);
     for (const action of result.actions) { const line = spoken(action); if (line) lines.push(line); }
-    if (result.wakes.length > 0) { held = result; emit("waiting", true, "holding", result.wakes[0]?.agent ?? ""); return; }
+    if (result.wakes.length > 0) { held = result; emit("waiting", true, wait ? "holding" : "thinking", result.wakes[0]?.agent ?? ""); return; }
     tick += 1;
     emit("running", false, result.actions.map((action) => action.type).join(" "));
   };

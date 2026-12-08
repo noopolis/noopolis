@@ -172,8 +172,11 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   the installed CLI loads them at runtime through `#registry`.
 - The live engine payload is built from the compiled public browser exports of
   Simfile and Spawnfile: `node scripts/build-browser-engines.ts <simfile> <spawnfile>`.
-  The mind payload is built the same way from pushed checkouts:
-  `node scripts/build-mind-payload.ts <daimon session> <daimon harness> <moltnet> <spawnfile> [daimon tools]`.
+  The mind payload is built the same way from Daimon, Spawnfile and Mneme checkouts on their pushed `origin/main`,
+  with dependencies installed (Moltnet comes from Daimon's installed `@noopolis/moltnet`):
+  `node scripts/build-mind-payload.ts <daimon> <spawnfile> <mneme>`. A mind run never holds the city clock unless
+  the run panel's "Wait for agents" is on; each answer records the tick it was asked on and the tick it was applied on
+  (`simulation/live/mind-clock.ts`).
 - Golden renders: `scripts/render-snapshots.test.ts` compares each skin preset
   with `scripts/__snapshots__/<skin>-<platform>.png`. After an intended visual
   change, run `NOOPOLIS_UPDATE_SNAPSHOTS=1 pnpm test:browser`, look at the new
