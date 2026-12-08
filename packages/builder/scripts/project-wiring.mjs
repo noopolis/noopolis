@@ -25,7 +25,7 @@ import * as nativeChecks from "./native.mjs";
  *   teamDirectory: typeof import("../src/core/project-config.js").teamDirectory,
  *   parseProjectWorld: (files: Readonly<Record<string, unknown>>, worldPath?: string) => { world: ParsedWorld, sidecars: Record<string, string> },
  *   referencedWorldFiles: (source: string) => string[],
- *   worldDirectoryPrefix: (worldPath: string) => string }} Support
+ *   worldDirectoryPrefix: (worldPath: string) => string, stripComposedWorld: (source: string) => string }} Support
  * @typedef {{ id: string, mode?: string, leadId?: string, parentId?: string | null, networks?: unknown[] }} Group
  * @typedef {{ id: string, ref: string }} Member
  */
@@ -33,7 +33,7 @@ const support = /** @type {Support} */ (bundled);
 const { native } = /** @type {typeof import("./native-checks.mjs")} */ (nativeChecks);
 
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
-const { parse, effectiveConnections, simfileAgentIds, upgradeSimfileWorld, simulationSource, teamDirectory, parseProjectWorld, referencedWorldFiles, worldDirectoryPrefix } = support;
+const { parse, effectiveConnections, simfileAgentIds, upgradeSimfileWorld, simulationSource, teamDirectory, parseProjectWorld, referencedWorldFiles, worldDirectoryPrefix, stripComposedWorld } = support;
 const { society } = JSON.parse(readFileSync(path.join(root, "noopolis.json"), "utf8"));
 const groups = society.rootGroupId ? society.teams : [society, ...society.teams];
 /** @param {Group} group */
@@ -203,10 +203,11 @@ function linkedAgents(base, ref) {
   return agents;
 }
 
-/** @param {string} name */
-function readWorld(name) {
+/** @param {string} name @param {boolean} [authored] leave out the composed-run blocks the export appends */
+function readWorld(name, authored = false) {
   const file = inside(root, name);
-  const source = readFileSync(file, "utf8");
+  const full = readFileSync(file, "utf8");
+  const source = authored ? stripComposedWorld(full) : full;
   /** @type {Record<string, string>} */
   const files = { [name]: source };
   const prefix = worldDirectoryPrefix(name);
@@ -218,7 +219,8 @@ function readWorld(name) {
 }
 
 for (const name of worldFiles) test(name + " binds its clock and world grants to the intended organization", () => {
-  const world = readWorld(name);
+  // The design is the world as authored; the composed run's actors are checked against the organization below.
+  const world = readWorld(name, true);
   const designSource = society.worldFiles?.[name] !== undefined
     ? society.worldFiles[name]
     : simulationSource(society);
@@ -270,7 +272,7 @@ for (const name of worldFiles) test(name + " binds its clock and world grants to
   assert.equal(world.spawnfile, design.spawnfile, "Linked organization changed");
   if (world.spawnfile !== undefined) {
     const agents = linkedAgents(path.dirname(inside(root, name)), world.spawnfile);
-    for (const id of simfileAgentIds(world))
+    for (const id of simfileAgentIds(readWorld(name)))
       assert.ok(agents.has(id), "World grant refers to an unknown agent: " + id);
   }
 });
