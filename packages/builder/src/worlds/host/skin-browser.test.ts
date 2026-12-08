@@ -48,7 +48,10 @@ test(
   "the same neighborhood contains its nested summit, hospital and residents",
   options,
   async (t) => {
-    const page = await open(t, summitNeighborhood());
+    // Live play runs in real time by default; a minute a second brings the 07:30 walk to the hospital in seconds.
+    const project = summitNeighborhood();
+    project.liveSession = { ...project.liveSession, speed: 60 };
+    const page = await open(t, project);
     const scope = (id: string) => page.locator('.city-pane[data-city-scope="' + id + '"]');
     await choosePlace(page, "lakeside");
     await scope("lakeside").waitFor();
@@ -62,10 +65,10 @@ test(
     assert.equal(await page.getByLabel("Find a room").inputValue(), "european-union/1");
     await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
     await choosePlace(page, "quill-household");
-    const resident = page.locator('[data-orbit-id="quill-3"]');
+    const resident = page.locator('.city-resident[data-orbit-id="quill-3"]');
     await resident.click();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "quill-3");
-    await page.locator('.city-connections [data-city-go="hospital"]').click();
+    await choosePlace(page, "hospital");
     await scope("hospital").waitFor();
     await page.getByLabel("Find a room").selectOption("clinical-team/1");
     await resident.waitFor({ state: "attached" });
@@ -75,8 +78,9 @@ test(
     await page.getByRole("button", { name: "Pause live simulation" }).click();
     await resident.click();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "quill-3");
-    await page.locator(".city-connections").getByRole("button", { name: "Quill household" }).click();
-    assert.equal(await page.locator(".city-pane").getAttribute("data-city-scope"), "quill-household");
+    // The inspected resident's household row travels there and keeps the resident inspected.
+    await page.locator("#inspector").getByRole("button", { name: /^Quill household/ }).click();
+    await scope("quill-household").waitFor();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "quill-3");
     await choosePlace(page, "hospital");
     await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
@@ -85,7 +89,7 @@ test(
     assert.match(await page.getByLabel("Find a room").innerText(), /Terminal operations/);
     await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
     await page.getByRole("button", { name: "Add node", exact: true }).click();
-    await page.getByRole("tab", { name: "Skins" }).click();
+    await page.getByRole("tab", { name: "Worlds" }).click();
     const airport = await signPoint(page.getByRole("button", { name: "Open Regional Airport", exact: true }));
     const street = page.locator(".city-pane .orbit-space"), bounds = must(await street.boundingBox());
     await page.locator('[data-skin-item="hierarchy"]').dragTo(street, {
@@ -208,7 +212,7 @@ test("new projects, the skin palette and settings edit the saved design offline"
   await page.getByRole("button", { name: "Create organization", exact: true }).click();
   await page.locator('.orbit-pane[data-skin="summit"]').waitFor();
   await page.getByRole("button", { name: "Add node", exact: true }).click();
-  await page.getByRole("tab", { name: "Skins" }).click();
+  await page.getByRole("tab", { name: "Worlds" }).click();
   assert.equal(await page.locator(".palette-entry:visible").count(), skins.all.length);
   assert.equal(new URL(must(await page.getByRole("link", { name: "Preview City skin in a new tab" }).getAttribute("href"))).searchParams.get("skin"), "city");
   for (const entry of await page.locator(".palette-entry:visible").all()) {
