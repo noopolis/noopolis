@@ -43,7 +43,7 @@ for (const mode of ["deterministic", "stochastic"] as const) {
     const { page, close } = await open(mode, DESKTOP, false);
     t.onTestFinished(close);
     await page.getByRole("button", { name: "Start mind run" }).click();
-    await page.locator("[data-mind-log]", { hasText: "done" }).waitFor({ timeout: 60000 });
+    await page.locator("[data-mind-note='done']").waitFor({ timeout: 60000 });
     const leaked = await page.evaluate((secret) => (JSON.stringify(localStorage) + location.href + document.body.innerText).includes(secret), KEY);
     assert.equal(leaked, false);
   });
@@ -69,7 +69,10 @@ test("model actors let the clock advance while they think", { skip: !driver, tim
   assert.equal(await clockCovered(page), false);
   assert.match(await page.locator(".live-time").innerText(), /\d\d:\d\d/);
   await page.screenshot({ path: "/tmp/mind-city-1280.png" });
-  await page.locator("[data-mind-log]", { hasText: "done" }).waitFor({ timeout: 60000 });
+  await page.locator("[data-mind-note='done']").waitFor({ timeout: 60000 });
+  const session = await page.getByRole("button", { name: "Edit live session" }).boundingBox();
+  assert.ok(session && session.x >= 0 && session.x + session.width <= 1272, session ? session.x + "+" + session.width : "missing");
+  assert.equal(await page.getByRole("button", { name: "Edit live session" }).innerText(), "Session");
   const leaked = await page.evaluate((secret) => (JSON.stringify(localStorage) + location.href + document.body.innerText).includes(secret), KEY);
   assert.equal(leaked, false);
 });
