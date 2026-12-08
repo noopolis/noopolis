@@ -6,19 +6,6 @@ import { amsterdamPlace, type AmsterdamPlace } from "./amsterdam-places.ts";
 
 const polityId = "gemeente-amsterdam";
 
-function placeTeam(place: AmsterdamPlace): Team {
-  return {
-    ...teamFields(place.id, place.name, place.district, "coral"),
-    groupType: "Organization",
-    description: place.description,
-    dynamics: "Colleagues share what they saw and coordinate the day's work.",
-    mapSymbol: "office",
-    buildingUse: place.use,
-    cityDistrict: place.district,
-    affordances: structuredClone(place.affordances),
-  };
-}
-
 /** A small Dam scene: four canal houses, the Stadhuis, and one agent who can be asked to go there. */
 export function amsterdamPilotSociety(): Society {
   const district = teamFields("centrum", "Centrum and Dam", null, "blue");
@@ -30,7 +17,7 @@ export function amsterdamPilotSociety(): Society {
     description: "A household a short walk from Dam Square. The crowd of 200 is anchored here.",
     dynamics: "The household shares the day's plans.",
   };
-  const stadhuis = amsterdamPlace("stadhuis");
+  const stadhuisPlace = amsterdamPlace("stadhuis");
   const agent: Person = {
     id: "dam-guide",
     name: "Dam guide",
@@ -38,9 +25,9 @@ export function amsterdamPilotSociety(): Society {
     story: "Lives in the first house on the Damrak and spends the day at the Stadhuis.",
     goal: "Be at Dam Square when asked, and say what you see there.",
     instructions: "Use world tools to move. Do not invent a path the crowd cannot take.",
-    teamIds: ["home-damrak", "stadhuis"],
+    teamIds: ["home-damrak"],
     tools: [],
-    runtime: { name: "daimon" },
+    runtime: { name: "daimon", options: { engine: "grok" } },
     execution: {
       model: {
         primary: { provider: "xai", name: "grok-4.6", auth: { method: "grok" }, reasoning_effort: "low" },
@@ -54,10 +41,11 @@ export function amsterdamPilotSociety(): Society {
     description: "One Grok agent on Daimon, and 200 people around Dam Square.",
     liveSession: { speed: 60, simSecondsPerTick: 15, publicTransport: { lines: cityTransitLineSpecs("amsterdam") } },
     liveWeather: { mode: "climate", preset: "amsterdam" },
-    teams: [{ ...district, groupType: "Circle", description: "The blocks around Dam Square.", dynamics: "Neighbors share the square." }, home, placeTeam(stadhuis)],
+    teams: [{ ...district, groupType: "Circle", description: "The blocks around Dam Square.", dynamics: "Neighbors share the square." }, home],
     people: [agent],
     relations: [],
-    outdoorPlaces: [],
+    outdoorPlaces: [{ id: stadhuisPlace.id, name: stadhuisPlace.name, kind: "park", district: stadhuisPlace.district,
+      affordances: structuredClone(stadhuisPlace.affordances) }],
     polities: [{ id: polityId, name: "Gemeente Amsterdam" }],
     districts: [{ id: "centrum", name: "Centrum and Dam", polityId }],
     population: "population/amsterdam-dam",

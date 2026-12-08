@@ -22,7 +22,9 @@ test("the Dam pilot is one Grok agent on Daimon plus a crowd of 200", () => {
   assert.equal(society.population, "population/amsterdam-dam");
   assert.equal(society.people.length, 1);
   const agent = society.people[0]!;
-  assert.equal(typeof agent.runtime === "string" ? agent.runtime : agent.runtime?.name, "daimon");
+  const runtime = agent.runtime;
+  assert.equal(typeof runtime === "string" ? runtime : runtime?.name, "daimon");
+  assert.equal(typeof runtime === "object" && runtime ? runtime.options?.engine : undefined, "grok");
   const model = readAgentModel(agent);
   assert.equal(model?.provider, "xai");
   assert.equal(model?.auth?.method, "grok");
@@ -32,8 +34,7 @@ test("the Dam pilot is one Grok agent on Daimon plus a crowd of 200", () => {
   assert.equal(fromRegistry.people.length, 1);
 });
 
-test("the exported Dam pilot compiles and runs locally", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "amsterdam-pilot-"));
+async function writePilotExport(dir: string): Promise<void> {
   const files = designFiles(validateSociety(amsterdamPilotSociety()));
   for (const [name, body] of Object.entries(files)) {
     if (typeof body !== "string") continue;
@@ -41,6 +42,16 @@ test("the exported Dam pilot compiles and runs locally", async () => {
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, body);
   }
+}
+
+test("the exported Dam pilot compiles with Spawnfile", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "amsterdam-pilot-"));
+  await writePilotExport(dir);
   execFileSync("spawnfile", ["compile", "./Spawnfile", "--out", "./.compiled"], { cwd: dir, stdio: "pipe" });
-  execFileSync("simfile", ["run", "./Simfile", "--local", "--ticks", "1", "--run-id", "pilot", "--out", "pilot-run"], { cwd: dir, stdio: "pipe" });
+});
+
+test("the exported Dam pilot runs one local Simfile tick", { skip: !process.env.SIMFILE_BIN }, async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "amsterdam-pilot-"));
+  await writePilotExport(dir);
+  execFileSync(process.env.SIMFILE_BIN!, ["run", "./Simfile", "--local", "--ticks", "1", "--run-id", "pilot", "--out", "pilot-run"], { cwd: dir, stdio: "pipe" });
 }, 120_000);
