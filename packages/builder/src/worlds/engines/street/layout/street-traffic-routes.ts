@@ -270,6 +270,37 @@ export function sampleRoadRoute(
   return [ax + dx * t + lx, ROAD_Y, az + dz * t + lz, heading];
 }
 
+// The last split of a count over each route list, so a frame only works one out when the count changes.
+const lastCounts = new WeakMap<readonly ViewRoadRoute[], Map<string, Int32Array>>();
+
+// Splits `count` vehicles over the routes in proportion to their length, by largest remainder.
+function routeCounts(routes: readonly ViewRoadRoute[], totalLength: number, count: number): Int32Array {
+  let known = lastCounts.get(routes);
+  if (!known) lastCounts.set(routes, (known = new Map()));
+  const key = `${totalLength}|${count}`;
+  const cached = known.get(key);
+  if (cached) return cached;
+  const counts = new Int32Array(routes.length);
+  const remainders: { idx: number; frac: number }[] = [];
+  let assigned = 0;
+  for (let r = 0; r < routes.length; r++) {
+    const expected = (count * routes[r]!.length) / totalLength;
+    const whole = Math.floor(expected);
+    counts[r] = whole;
+    assigned += whole;
+    remainders.push({ idx: r, frac: expected - whole });
+  }
+  const left = count - assigned;
+  if (left > 0) {
+    remainders.sort((a, b) => b.frac - a.frac || a.idx - b.idx);
+    for (let i = 0; i < left && i < remainders.length; i++) counts[remainders[i]!.idx]!++;
+  }
+  // Three modes each keep their current split and a few recent ones.
+  if (known.size >= 12) known.delete(known.keys().next().value!);
+  known.set(key, counts);
+  return counts;
+}
+
 const MODE_SPEED_FACTOR: Readonly<Record<"car" | "van" | "taxi", number>> = {
   car: 5.2,
   van: 4.5,
@@ -306,22 +337,7 @@ export function visibleFlowVehicles(
     const unrecorded = Math.max(0, total - recorded);
     if (unrecorded <= 0) continue;
 
-    // Distribute exact `unrecorded` count across routes proportionally to length using largest remainder.
-    const counts = new Int32Array(routes.length);
-    const remainders: { idx: number; frac: number }[] = [];
-    let assigned = 0;
-    for (let r = 0; r < routes.length; r++) {
-      const expected = (unrecorded * routes[r]!.length) / totalLength;
-      const whole = Math.floor(expected);
-      counts[r] = whole;
-      assigned += whole;
-      remainders.push({ idx: r, frac: expected - whole });
-    }
-    const left = unrecorded - assigned;
-    if (left > 0) {
-      remainders.sort((a, b) => b.frac - a.frac || a.idx - b.idx);
-      for (let i = 0; i < left && i < remainders.length; i++) counts[remainders[i]!.idx]!++;
-    }
+    const counts = routeCounts(routes, totalLength, unrecorded);
 
     const baseSpeed = MODE_SPEED_FACTOR[mode] * scale;
     for (let r = 0; r < routes.length; r++) {
