@@ -2,8 +2,9 @@
 // non-agent crowd counter both in the city panel and as `.orbit-pane` data attributes.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { emptyWorkspace } from "@noopolis/model";
+import { emptyWorkspace, projectPopulation, resolvePopulationGroups } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { populations } from "../../../contract/index.ts";
 import { driver, launchChrome } from "../../../../../scripts/chrome-driver.ts";
 import { painted } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
@@ -15,6 +16,11 @@ test("Amsterdam shows the crowd counter and draws walkers at overview zoom at 08
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const project = amsterdamSociety();
+  const settings = projectPopulation(project, populations.preset);
+  assert.ok(settings);
+  // The counter shows the whole statistical crowd the preset declares.
+  const crowd = resolvePopulationGroups(settings).reduce((sum, group) => sum + group.count, 0);
+  const shown = "Crowd " + crowd.toLocaleString("en-US");
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -30,8 +36,8 @@ test("Amsterdam shows the crowd counter and draws walkers at overview zoom at 08
   // Crowd counter is visible in the city panel and exposed on `.orbit-pane` right from tick 0.
   const counter = page.locator("[data-crowd-counter]");
   await counter.waitFor({ state: "visible" });
-  assert.equal(await pane.getAttribute("data-crowd-total"), "230000");
-  assert.match(String(await counter.textContent()), /Crowd 230,000 · \d+ on the move · \d+ riding/);
+  assert.equal(await pane.getAttribute("data-crowd-total"), String(crowd));
+  assert.match(String(await counter.textContent()), new RegExp(shown + " · \\d+ on the move · \\d+ riding"));
 
   // Pause playback, then jump to 08:30 through the Session activity sidebar.
   const pauseDock = page.getByRole("button", { name: "Pause live simulation" });
@@ -58,11 +64,11 @@ test("Amsterdam shows the crowd counter and draws walkers at overview zoom at 08
   const drawnDots = Number(await pane.getAttribute("data-drawn-walker-dots"));
   const drawnRobots = Number(await pane.getAttribute("data-drawn-walker-robots"));
 
-  assert.equal(crowdTotal, 230000);
+  assert.equal(crowdTotal, crowd);
   assert.ok(crowdMoving > 100, `expected >100 crowd moving at 08:30 (got ${crowdMoving})`);
   assert.ok(crowdRiding >= 0);
   assert.ok(crowdGroups > 0, `expected >0 active groups at 08:30 (got ${crowdGroups})`);
-  assert.match(String(await counter.textContent()), /Crowd 230,000 · [\d,]+ on the move · [\d,]+ riding · [\d,]+ groups?/);
+  assert.match(String(await counter.textContent()), new RegExp(shown + " · [\\d,]+ on the move · [\\d,]+ riding · [\\d,]+ groups?"));
   assert.ok(drawnWalkers > 100, `expected >100 drawn walkers at overview zoom (got ${drawnWalkers})`);
   assert.equal(drawnDots, drawnWalkers, "overview zoom draws all walkers as far dots");
   assert.equal(drawnRobots, 0, "overview zoom draws zero 3D robot meshes");
