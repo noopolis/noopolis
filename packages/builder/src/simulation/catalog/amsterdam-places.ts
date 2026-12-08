@@ -15,7 +15,7 @@ export interface AmsterdamPlace {
   description: string;
   affordances: PlaceAffordance[];
   frontage?: {
-    window?: { color: string; from: string; to: string; slots?: number };
+    window?: { tone: "red-light"; from: string; to: string; slots?: number };
     terrace?: { seats: number; from: string; to: string };
   };
 }
@@ -55,11 +55,11 @@ export const amsterdamPlaces: readonly AmsterdamPlace[] = [
       offer("social", ["social", "leisure"], ["16:00", "24:00"], "economic"), work(["15:00", "24:00"], "economic")] },
   { id: "raam-achterburgwal", name: "Achterburgwal windows", district: "de-wallen", use: "window",
     description: "Street-facing windows on Oudezijds Achterburgwal, one of De Wallen's window streets. People stand in the lit glass as a passer-by sees them. Streets listed on the city's night windows, which follow the published window streets.",
-    frontage: { window: { color: "#9c1c2e", from: "11:00", to: "03:00", slots: 4 } },
+    frontage: { window: { tone: "red-light", from: "11:00", to: "03:00", slots: 4 } },
     affordances: [work(["11:00", "03:00"], "economic")] },
   { id: "raam-molensteeg", name: "Molensteeg windows", district: "de-wallen", use: "window",
     description: "Street-facing windows on Molensteeg, a short window alley off the Oudezijds Achterburgwal. The same lit-window shift as the canal, late morning until about three.",
-    frontage: { window: { color: "#9c1c2e", from: "11:00", to: "03:00", slots: 3 } },
+    frontage: { window: { tone: "red-light", from: "11:00", to: "03:00", slots: 3 } },
     affordances: [work(["11:00", "03:00"], "economic")] },
   { id: "cafe-t-loosje", name: "Café 't Loosje", district: "de-wallen", use: "cafe",
     description: "A pub on the Nieuwmarkt with chairs on the pavement. OpenStreetMap node 251168509, amenity=pub, outdoor_seating=yes (https://wiki.openstreetmap.org/wiki/Key:outdoor_seating).",

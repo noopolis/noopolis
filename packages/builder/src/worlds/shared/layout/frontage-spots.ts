@@ -5,8 +5,9 @@ import type { PlaceFrame } from "./place-frame.ts";
 import { fromOrigin, headingToWorld, toWorld } from "./place-frame.ts";
 import type { Point2 } from "./footprint-geometry.ts";
 import type { Point3 } from "./street-turns.ts";
+import { windowToneColor } from "./window-tones.ts";
 
-export interface WindowFrontage { color: string; from: string; to: string; slots?: number }
+export interface WindowFrontage { tone: string; from: string; to: string; slots?: number }
 export interface TerraceFrontage { seats: number; from: string; to: string }
 export interface PlaceFrontage { window?: WindowFrontage; terrace?: TerraceFrontage }
 
@@ -160,7 +161,7 @@ export function terraceCrowd(
 function spotsFor(site: FrontSite, frontage: PlaceFrontage): { windows: FrontageSpot[]; terrace: FrontageSpot[] } {
   let cached = spotCache.get(site.building);
   if (!cached) {
-    const glow = frontage.window?.color;
+    const glow = frontage.window ? windowToneColor(frontage.window.tone) : undefined;
     cached = {
       windows: streetFaceSpots(site.building, frontage.window?.slots ?? 4, false).map((spot) => ({ ...spot, ...(glow && { glow }) })),
       terrace: streetFaceSpots(site.building, frontage.terrace?.seats ?? 0, true),

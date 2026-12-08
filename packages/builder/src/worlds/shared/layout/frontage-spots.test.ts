@@ -7,7 +7,7 @@ import { applyFrontage, frontageOpen, streetFaceSpots, terraceCrowd, terraceShar
 const building = { entrance: [0, 0.08, 0] as [number, number, number] };
 const group = {
   frontage: {
-    window: { color: "#9c1c2e", from: "11:00", to: "03:00", slots: 2 },
+    window: { tone: "red-light", from: "11:00", to: "03:00", slots: 2 },
     terrace: { seats: 4, from: "16:00", to: "01:00" },
   },
 } as Team;
@@ -26,6 +26,7 @@ test("window staff are on view at night and indoors in the morning", () => {
   const morning = applyFrontage(poses, agents, places, 10 * 60, { rain: 0, temperature: 20 }, true);
   const host = night.find((pose) => pose.id === "host");
   assert.equal(host?.inside, undefined);
+  assert.equal((host as { glow?: string }).glow, "var(--window-red)");
   assert.ok(host?.at && host.at[1]! > 0.5, "stands in the window");
   assert.equal(morning.find((pose) => pose.id === "host")?.inside && true, true);
 });

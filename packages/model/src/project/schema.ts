@@ -131,7 +131,7 @@ export const teamSchema = z.looseObject({
   // is outdoor seats filled from the place's visitors.
   frontage: z.object({
     window: z.object({
-      color: z.string(),
+      tone: z.enum(["red-light"]),
       from: z.string(),
       to: z.string(),
       slots: z.number().int().positive().max(12).optional(),
