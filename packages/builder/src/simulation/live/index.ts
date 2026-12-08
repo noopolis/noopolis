@@ -3,6 +3,7 @@ export * from "./mind-clock.ts";
 export * from "./mind-provenance.ts";
 export * from "./mind-run-config.ts";
 export * from "./mind-worker.ts";
+export type { GoRequest } from "./live-acts.ts";
 export * from "./live-atmosphere.ts";
 export * from "./live-design.ts";
 export * from "./live-engine.ts";

@@ -88,7 +88,7 @@ export function prepareGoalWorld(
   return { startMinute, ticks: Math.max(30, Math.ceil(1440 / step)) };
 }
 
-function bindAllPlaceWalkNodes(world: LiveWorld, session: SessionSettings, streets: LiveStreets | undefined): void {
+export function bindAllPlaceWalkNodes(world: LiveWorld, session: SessionSettings, streets: LiveStreets | undefined): void {
   const nav = world.navigation;
   const nodes = nav && Array.isArray(nav.nodes) ? (nav.nodes as number[][]) : undefined;
   const links = nav?.links;
