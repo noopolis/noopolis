@@ -1,0 +1,55 @@
+// Cuts the last stretch of a walk link at a conflict disc so waiting walkers stay outside it.
+// The short stub across the disc is the only piece that enters the radius.
+
+interface ConflictNav {
+  nodes: number[][];
+  links: unknown[][];
+  conflicts?: { node: number; radius: number }[];
+}
+
+function part(from: number, to: number, section: string | undefined, options: { classes: string[]; lanes?: number }): unknown[] {
+  return section ? [from, to, section, options] : [from, to, options];
+}
+
+export function splitConflictApproaches(nav: ConflictNav, linked: Set<string>): void {
+  const zones = new Map<number, number>();
+  for (const zone of nav.conflicts ?? []) zones.set(zone.node, zone.radius);
+  if (!zones.size) return;
+  const kept: unknown[][] = [];
+  for (const link of nav.links) {
+    const row = link as unknown[];
+    const from = row[0], to = row[1];
+    if (typeof from !== "number" || typeof to !== "number") { kept.push(row); continue; }
+    const third = row[2], fourth = row[3];
+    const section = typeof third === "string" ? third : undefined;
+    const options = (typeof third === "object" && third ? third : fourth) as { classes?: string[]; lanes?: number } | undefined;
+    const classes = options?.classes ?? [];
+    const walk = classes.includes("w") || (section?.startsWith("walk/") ?? false);
+    const radius = walk ? (zones.get(to) ?? zones.get(from)) : undefined;
+    if (radius === undefined) { kept.push(row); continue; }
+    const inward = zones.has(to);
+    const outer = inward ? from : to;
+    const inner = inward ? to : from;
+    const a = nav.nodes[outer], b = nav.nodes[inner];
+    if (!a || !b) { kept.push(row); continue; }
+    const dx = (a[0] ?? 0) - (b[0] ?? 0), dz = (a[2] ?? 0) - (b[2] ?? 0);
+    const len = Math.hypot(dx, dz);
+    const stop = radius + 0.5;
+    if (len < stop + 0.8) { kept.push(row); continue; }
+    const scale = stop / len;
+    const id = nav.nodes.length;
+    nav.nodes.push([(b[0] ?? 0) + dx * scale, b[1] ?? 0, (b[2] ?? 0) + dz * scale, b[3] ?? 0]);
+    linked.delete(`${from}>${to}`);
+    const opts = { classes: [...classes], ...(options?.lanes ? { lanes: options.lanes } : {}) };
+    const pair = inward
+      ? [part(outer, id, section, opts), part(id, inner, section, opts)]
+      : [part(inner, id, section, opts), part(id, outer, section, opts)];
+    for (const piece of pair) {
+      const key = `${piece[0]}>${piece[1]}`;
+      if (linked.has(key) || piece[0] === piece[1]) continue;
+      linked.add(key);
+      kept.push(piece);
+    }
+  }
+  nav.links = kept;
+}
