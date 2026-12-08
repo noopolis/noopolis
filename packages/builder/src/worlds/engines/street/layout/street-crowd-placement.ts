@@ -75,12 +75,10 @@ function seededRng(seed: number): () => number {
   };
 }
 
-function samplePolyline(
-  poly: WalkPolyline,
-  distance: number,
-  dir: number,
-  lateral: number,
-): [x: number, y: number, z: number, heading: number] {
+// The sampled point, its heading and the path's left normal, written into one reused array.
+const sampled = new Float64Array(6);
+
+function samplePolyline(poly: WalkPolyline, distance: number, dir: number, lateral: number): Float64Array {
   const { points, cumLen } = poly;
   const count = cumLen.length;
   let lo = 0, hi = count - 2;
@@ -98,11 +96,26 @@ function samplePolyline(
   const dx = bx - ax, dz = bz - az;
   const flatLen = Math.hypot(dx, dz) || 1;
   const nx = -dz / flatLen, nz = dx / flatLen;
-  const x = ax + dx * t + nx * lateral;
-  const y = ay + (by - ay) * t;
-  const z = az + dz * t + nz * lateral;
-  const heading = Math.atan2(dir * dz, dir * dx);
-  return [x, y, z, heading];
+  sampled[0] = ax + dx * t + nx * lateral;
+  sampled[1] = ay + (by - ay) * t;
+  sampled[2] = az + dz * t + nz * lateral;
+  sampled[3] = Math.atan2(dir * dz, dir * dx);
+  sampled[4] = nx;
+  sampled[5] = nz;
+  return sampled;
+}
+
+// The open squares each path's bounds touch, in the index's order, so a walker asks only those for the square
+// it crosses. Kept per index.
+const squaresByPath = new WeakMap<CrowdWalkIndex, (readonly CrowdPlaceArea[])[]>();
+
+function pathSquares(index: CrowdWalkIndex): (readonly CrowdPlaceArea[])[] {
+  const known = squaresByPath.get(index);
+  if (known) return known;
+  const lists = index.polylines.map((poly) => index.outdoorPlaces.filter((a) =>
+    a.x + a.halfW >= poly.minX && a.x - a.halfW <= poly.maxX && a.z + a.halfD >= poly.minZ && a.z - a.halfD <= poly.maxZ));
+  squaresByPath.set(index, lists);
+  return lists;
 }
 
 /**
@@ -155,7 +168,8 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
               const [along, side] = groupFormationOffset(m, size, true, id);
               const dist = ((phase * poly.length + dir * (travel + along * residentScale)) % poly.length + poly.length) % poly.length;
               const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, lateral + side * residentScale * dir));
-              const [x, y, z, heading] = samplePolyline(poly, dist, dir, lat);
+              const at = samplePolyline(poly, dist, dir, lat);
+              const x = at[0]!, y = at[1]!, z = at[2]!, heading = at[3]!;
               if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
                 emit(x, y, z, heading, travel, "blue", id, true, size, m === 0, false);
                 placed++;
@@ -175,6 +189,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
     const onRoutes = Math.min(regularUnrecorded, route.total);
     const routeShare = route.total > 0 ? onRoutes / route.total : 0;
     const density = (regularUnrecorded - onRoutes) / index.totalWeight;
+    const squares = pathSquares(index);
     for (let p = 0; p < index.polylines.length && placed < maxTotal; p++) {
       const poly = index.polylines[p]!;
       if (poly.maxX < minX || poly.minX > maxX || poly.maxZ < minZ || poly.minZ > maxZ) continue;
@@ -207,15 +222,15 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
         const abreast = (perRow - 1) * body;
         const center = (rand() - 0.5) * 2 * Math.max(0, poly.halfWidth * 0.92 - abreast / 2);
         for (let m = 0; m < cluster; m++) {
-          const id = `crowd.${poly.index}.${i + m}`;
           const row = Math.floor(m / perRow), col = m % perRow;
           const rowSize = Math.min(perRow, cluster - row * perRow);
           const along = (col - (rowSize - 1) / 2) * 0.15 - row * (body / residentScale);
           const slot = Math.floor(phase * Math.max(1, len / gap)) + i;
           const dist = ((slot * gap + dir * (travel + along * residentScale)) % len + len) % len;
           const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, center + (col - (rowSize - 1) / 2) * body));
-          const [cx, y, cz, heading] = samplePolyline(poly, dist, dir, 0);
-          const area = index.outdoorPlaces.find((a) => Math.abs(cx - a.x) <= a.halfW && Math.abs(cz - a.z) <= a.halfD);
+          const at = samplePolyline(poly, dist, dir, 0);
+          const cx = at[0]!, y = at[1]!, cz = at[2]!, heading = at[3]!;
+          const area = squares[p]!.find((a) => Math.abs(cx - a.x) <= a.halfW && Math.abs(cz - a.z) <= a.halfD);
           let x = cx;
           let z = cz;
           if (area) {
@@ -226,13 +241,13 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
             x = area.x - area.halfW + (col + 0.5) * ((area.halfW * 2) / cols);
             z = area.z - area.halfD + (row + 0.5) * ((area.halfD * 2) / rows);
           } else {
-            const shifted = samplePolyline(poly, dist, dir, lat);
-            x = shifted[0];
-            z = shifted[2];
+            // The same point moved across the path, as sampling it again at this lateral offset gives.
+            x = cx + at[4]! * lat;
+            z = cz + at[5]! * lat;
           }
           if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
             const isChild = chosen?.kind === "family" && cluster >= 3 && m >= 2;
-            emit(x, y, z, heading, travel, group, id, true, cluster, false, isChild);
+            emit(x, y, z, heading, travel, group, `crowd.${poly.index}.${i + m}`, true, cluster, false, isChild);
             placed++;
           }
         }
