@@ -16,6 +16,15 @@ export function amsterdamPilotSociety(): Society {
     cityDistrict: "centrum",
     description: "A household a short walk from Dam Square. The crowd of 200 is anchored here.",
     dynamics: "The household shares the day's plans.",
+    networks: [{
+      id: "dam-wire", name: "Dam wire", provider: "moltnet",
+      server: {
+        mode: "managed", listen: { bind: "127.0.0.1", port: 18790 },
+        auth: { mode: "none" }, store: { kind: "memory" },
+        human_ingress: false, direct_messages: false,
+      },
+      rooms: [{ id: "dam", members: ["dam-guide"], visibility: "public", write_policy: "registered_agents" }],
+    }],
   };
   const stadhuisPlace = amsterdamPlace("stadhuis");
   const agent: Person = {
@@ -27,6 +36,8 @@ export function amsterdamPilotSociety(): Society {
     instructions: "Use world tools to move. Do not invent a path the crowd cannot take.",
     teamIds: ["home-damrak"],
     tools: [],
+    // A composed run needs one Moltnet room, so its evidence export has a network to read.
+    surfaces: { moltnet: [{ network: "dam-wire", rooms: { dam: { wake: "mentions" } } }] },
     runtime: { name: "daimon", options: { engine: "grok" } },
     execution: {
       model: {
