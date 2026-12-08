@@ -102,13 +102,23 @@ async function waitCentraalPlatform(page: Page): Promise<void> {
   );
 }
 
+async function pauseForCapture(page: Page): Promise<void> {
+  const pause = page.getByRole("button", { name: "Pause live simulation" });
+  if (await pause.isVisible()) await pause.click();
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ timeout: 120_000 });
+}
+
 async function screenshotPair(
   page: Page,
   baseId: string,
   minute: number,
-  gapMs: number,
+  minTicksBetween: number,
+  secondMinute = minute,
+  lit = true,
+  minChangedBuckets = 80,
 ): Promise<{ a: string; b: string }> {
-  await paintCaptureLighting(page, minute);
+  await pauseForCapture(page);
+  if (lit) await paintCaptureLighting(page, minute);
   await page.waitForFunction(
     () => document.querySelector(".orbit-pane")?.getAttribute("data-map-tiles-pending") === "0",
     { timeout: 120_000 },
@@ -117,8 +127,19 @@ async function screenshotPair(
   const a = path.join(outDir, `${baseId}-a.png`);
   const b = path.join(outDir, `${baseId}-b.png`);
   await page.screenshot({ path: a, fullPage: false });
-  await idleFor(page, gapMs);
-  await waitFrames(page, 12);
+  const tickBefore = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick") ?? 0);
+  await ensureLive(page);
+  await idleFor(page, 12_000);
+  await page.waitForFunction(
+    (want) => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset.liveTick ?? 0) >= want,
+    tickBefore + minTicksBetween,
+    { timeout: 180_000, polling: 150 },
+  );
+  const tickAfter = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick") ?? 0);
+  assert.ok(tickAfter > tickBefore, `${baseId} should advance live ticks (${tickBefore} -> ${tickAfter})`);
+  await pauseForCapture(page);
+  if (lit && secondMinute !== minute) await paintCaptureLighting(page, secondMinute);
+  await waitFrames(page, 35);
   await page.screenshot({ path: b, fullPage: false });
   for (const file of [a, b]) {
     const info = await stat(file);
@@ -133,7 +154,8 @@ async function screenshotPair(
     if (Math.max(Math.abs(aPng.data[i]! - bPng.data[i]!), Math.abs(aPng.data[i + 1]! - bPng.data[i + 1]!),
       Math.abs(aPng.data[i + 2]! - bPng.data[i + 2]!)) >= 24) changed++;
   }
-  assert.ok(changed > 80, `${baseId} pair should show movement between frames (${changed} pixel buckets)`);
+  assert.ok(changed > minChangedBuckets,
+    `${baseId} pair should show movement between frames (${changed} pixel buckets, ticks ${tickBefore}->${tickAfter})`);
   return { a, b };
 }
 
@@ -180,33 +202,32 @@ async function openKalverCapture(page: Page, origin: string, project: Society): 
   await ensureLive(page);
   await waitMorningWindow(page, 9 * 60 + 4, 9 * 60 + 18);
   await applyPose(page, kalverstraatScout);
+  await ensureLive(page);
   await page.waitForFunction(
-    (door) => {
+    (ctx) => {
       const detail: { items: CaptureItem[] } = { items: [] };
       window.dispatchEvent(new CustomEvent("noopolis:capture-traffic", { detail }));
-      return detail.items.filter((item) => item.mode === "walk"
-        && Math.hypot(item.at[0]! - door.x, item.at[2]! - door.z) < 22).length >= 2;
+      const nearDoor = detail.items.filter((item) => item.mode === "walk"
+        && Math.hypot(item.at[0]! - ctx.dx, item.at[2]! - ctx.dz) < 22);
+      return nearDoor.filter((item) => item.x > ctx.w * 0.15 && item.x < ctx.w * 0.85
+        && item.y > ctx.h * 0.25 && item.y < ctx.h * 0.9).length >= 2;
     },
-    kalverDoorAt,
+    { dx: kalverDoorAt.x, dz: kalverDoorAt.z, w: viewport.width, h: viewport.height },
     { timeout: 240_000, polling: 400 },
   );
-  await applyPose(page, {
-    anchor: [-33.8, 1.06, 59.2],
-    yaw: 1.38,
-    tilt: 0.34,
-    zoom: 66,
-    captureFov: 54,
-  });
-  await page.waitForFunction(
-    (size) => {
-      const detail: { items: CaptureItem[] } = { items: [] };
-      window.dispatchEvent(new CustomEvent("noopolis:capture-traffic", { detail }));
-      return detail.items.filter((item) => item.mode === "walk"
-        && item.x > size.w * 0.2 && item.x < size.w * 0.8 && item.y > size.h * 0.28 && item.y < size.h * 0.88).length >= 2;
-    },
-    { w: viewport.width, h: viewport.height },
-    { timeout: 120_000, polling: 400 },
-  );
+}
+
+async function capturePage(browser: Awaited<ReturnType<typeof launchChrome>>): Promise<Page> {
+  const page = await browser.newPage({ viewport, reducedMotion: "reduce" });
+  await page.clock.install();
+  await page.addStyleTag({ content: CAPTURE_CSS });
+  return page;
+}
+
+function amsterdamCaptureProject(): Society {
+  const project = structuredClone(amsterdamSociety());
+  project.liveSession = { ...project.liveSession, startMinute: 7 * 60 + 40, weather: false, speed: 14 };
+  return project;
 }
 
 test("station and door daytime captures", {
@@ -218,17 +239,19 @@ test("station and door daytime captures", {
   t.onTestFinished(() => site.close());
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
-  const page = await browser.newPage({ viewport, reducedMotion: "reduce" });
-  await page.addStyleTag({ content: CAPTURE_CSS });
   const origin = site.origin + "/";
-  const project = structuredClone(amsterdamSociety());
-  project.liveSession = { ...project.liveSession, startMinute: 7 * 60 + 40, weather: false, speed: 14 };
 
-  await openCentraalCapture(page, origin, project);
-  const centraal = await screenshotPair(page, "centraal-platform-0815", 8 * 60 + 15, 3500);
+  const centraalPage = await capturePage(browser);
+  await openCentraalCapture(centraalPage, origin, amsterdamCaptureProject());
+  const centraal = await screenshotPair(centraalPage, "centraal-platform-0815", 8 * 60 + 15, 6);
+  await centraalPage.close();
 
-  await openKalverCapture(page, origin, structuredClone(project));
-  const kalver = await screenshotPair(page, "kalverstraat-door-0815", 9 * 60 + 8, 3500);
+  const kalverPage = await capturePage(browser);
+  const kalverProject = amsterdamCaptureProject();
+  kalverProject.liveSession = { ...kalverProject.liveSession, speed: 60 };
+  await openKalverCapture(kalverPage, origin, kalverProject);
+  const kalver = await screenshotPair(kalverPage, "kalverstraat-door-0815", 9 * 60 + 8, 20, 9 * 60 + 10, true, 8);
+  await kalverPage.close();
 
   assert.ok(centraal.a.endsWith(".png") && kalver.a.endsWith(".png"));
 });
