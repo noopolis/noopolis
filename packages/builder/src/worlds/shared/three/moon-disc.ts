@@ -1,10 +1,12 @@
-// A moon disc in the three.js scene, on the far depth plane at the sky position of the lunar direction.
-// Buildings drawn nearer hide it. The lit side faces the sun; a first-quarter moon is the half toward the sun.
+// A moon disc in world space, along the lunar direction from the eye. Turning away moves it off screen.
+// Buildings between the eye and the disc hide it. The lit side faces the sun.
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, GLSL3, LessEqualDepth, Mesh, NoBlending, RawShaderMaterial, type Object3D } from "three";
 import type { MoonLight } from "../layout/city-lighting.ts";
-import { moonSkyPlace } from "../layout/moon-sky.ts";
 import type { AxisView, Vec3 } from "../layout/scene-camera.ts";
 import type { SceneFrame } from "./scene-frame.ts";
+
+const DISTANCE = 150;
+const RADIUS = 7.2;
 
 const VERT = `precision highp float;
 in vec3 position;
@@ -58,7 +60,7 @@ export class MoonDisc {
     side: DoubleSide,
     depthFunc: LessEqualDepth,
     depthTest: true,
-    depthWrite: true,
+    depthWrite: false,
     transparent: false,
     blending: NoBlending,
   });
@@ -74,11 +76,10 @@ export class MoonDisc {
     return [this.material];
   }
 
-  // Puts the disc on the draw list when the moon is up, and records its screen place on the canvas.
   sync(frame: SceneFrame, list: Object3D[], canvas: HTMLCanvasElement): void {
     const moon = frame.lighting.moon;
-    const place = moon?.visible ? moonSkyPlace(frame.view, moon) : null;
-    if (!moon || !place || place.x < -0.02 || place.x > 1.02 || place.y < -0.02 || place.y > 1.02) {
+    const placed = moon?.visible ? placeOnSky(frame.view, moon.direction) : null;
+    if (!moon || !placed) {
       this.mesh.visible = false;
       delete canvas.dataset["moon"];
       delete canvas.dataset["moonPhase"];
@@ -86,65 +87,64 @@ export class MoonDisc {
       delete canvas.dataset["moonY"];
       return;
     }
-    const view = frame.view;
-    const radius = (place.radius * view.w) / Math.max(view.scale, 1e-4);
-    const sun = frame.lighting.sun?.direction;
-    this.orient(view, moon, sun, radius, frame.reach);
+    const [xAxis, yAxis] = litAxes(moon.direction, frame.lighting.sun?.direction ?? moon.direction);
+    this.mesh.matrix.set(
+      xAxis[0] * RADIUS, yAxis[0] * RADIUS, moon.direction[0], placed.origin[0],
+      xAxis[1] * RADIUS, yAxis[1] * RADIUS, moon.direction[1], placed.origin[1],
+      xAxis[2] * RADIUS, yAxis[2] * RADIUS, moon.direction[2], placed.origin[2],
+      0, 0, 0, 1,
+    );
+    this.mesh.matrixWorldNeedsUpdate = true;
     this.material.uniforms["phase"]!.value = moon.illuminated;
     this.mesh.visible = true;
-    list.unshift(this.mesh);
+    list.push(this.mesh);
     canvas.dataset["moon"] = "1";
     canvas.dataset["moonPhase"] = moon.illuminated.toFixed(4);
-    canvas.dataset["moonX"] = (place.x * 100).toFixed(2);
-    canvas.dataset["moonY"] = (place.y * 100).toFixed(2);
+    canvas.dataset["moonX"] = ((placed.x / frame.view.w) * 100).toFixed(2);
+    canvas.dataset["moonY"] = ((placed.y / frame.view.h) * 100).toFixed(2);
   }
 
   dispose(): void {
     this.geometry.dispose();
     this.material.dispose();
   }
+}
 
-  private orient(view: AxisView, moon: MoonLight, sun: Vec3 | undefined, radius: number, reach: number): void {
-    const sx = placeComponent(view, (sun ?? moon.direction), "right");
-    const sy = placeComponent(view, (sun ?? moon.direction), "down");
-    const len = Math.hypot(sx, sy) || 1;
-    const ux = sx / len;
-    const uy = sy / len;
-    const axis = add(scale(view.right, ux), scale(view.down, uy));
-    const bitan = add(scale(view.right, -uy), scale(view.down, ux));
-    const ru = (placeX(view, moon) - view.ox) / Math.max(view.scale, 1e-4);
-    const dv = (placeY(view, moon) - view.oy) / Math.max(view.scale, 1e-4);
-    const far = -Math.max(reach, 1) * 0.86;
-    const origin = add(add(scale(view.right, ru), scale(view.down, dv)), scale(view.front, far));
-    const ax = scale(axis, radius);
-    const by = scale(bitan, radius);
-    const fz = view.front;
-    this.mesh.matrix.set(
-      ax[0], by[0], fz[0], origin[0],
-      ax[1], by[1], fz[1], origin[1],
-      ax[2], by[2], fz[2], origin[2],
-      0, 0, 0, 1,
-    );
-    this.mesh.matrixWorldNeedsUpdate = true;
+function placeOnSky(view: AxisView, direction: Vec3): { origin: Vec3; x: number; y: number } | null {
+  const eye = view.perspective?.eye;
+  const focal = view.perspective?.focal;
+  if (!eye || !focal) return null;
+  const at: Vec3 = [eye[0] ?? 0, eye[1] ?? 0, eye[2] ?? 0];
+  const origin: Vec3 = [
+    at[0] + direction[0] * DISTANCE,
+    at[1] + direction[1] * DISTANCE,
+    at[2] + direction[2] * DISTANCE,
+  ];
+  const depth = dot(at, view.front) - dot(origin, view.front);
+  if (depth < 0.08 || depth > 240) return null;
+  const hit = {
+    x: view.w / 2 + (dot(origin, view.right) - dot(at, view.right)) * focal / depth,
+    y: view.h / 2 + (dot(origin, view.down) - dot(at, view.down)) * focal / depth,
+  };
+  if (!Number.isFinite(hit.x) || !Number.isFinite(hit.y)) return null;
+  if (hit.x < -40 || hit.x > view.w + 40 || hit.y < -40 || hit.y > view.h + 40) return null;
+  return { origin, x: hit.x, y: hit.y };
+}
+
+// Local +x points at the sun in the moon's plane, so the shader's lit half faces the sun.
+function litAxes(moonDir: Vec3, sun: Vec3): [Vec3, Vec3] {
+  const along = dot(sun, moonDir);
+  let x: Vec3 = [sun[0] - moonDir[0] * along, sun[1] - moonDir[1] * along, sun[2] - moonDir[2] * along];
+  let len = Math.hypot(x[0], x[1], x[2]);
+  if (len < 1e-4) {
+    x = [-moonDir[2], 0, moonDir[0]];
+    len = Math.hypot(x[0], x[1], x[2]) || 1;
   }
-}
-
-function placeComponent(view: AxisView, dir: Vec3, axis: "right" | "down"): number {
-  return dot(dir, view[axis]);
-}
-
-function placeX(view: AxisView, moon: MoonLight): number {
-  return (moonSkyPlace(view, moon)?.x ?? 0.5) * view.w;
-}
-
-function placeY(view: AxisView, moon: MoonLight): number {
-  return (moonSkyPlace(view, moon)?.y ?? 0.4) * view.h;
-}
-
-function scale(v: Vec3, k: number): [number, number, number] {
-  return [v[0] * k, v[1] * k, v[2] * k];
-}
-
-function add(a: [number, number, number], b: [number, number, number]): [number, number, number] {
-  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  x = [x[0] / len, x[1] / len, x[2] / len];
+  const y: Vec3 = [
+    moonDir[1] * x[2] - moonDir[2] * x[1],
+    moonDir[2] * x[0] - moonDir[0] * x[2],
+    moonDir[0] * x[1] - moonDir[1] * x[0],
+  ];
+  return [x, y];
 }
