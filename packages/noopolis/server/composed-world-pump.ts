@@ -9,6 +9,7 @@ import {
   readDynamicsTicks,
   WORLD_FRAMES_RELATIVE_PATH,
 } from "./composed-staging.ts";
+import { journalWorldTick, readComposedJournal } from "./composed-run-journal.ts";
 import { openWorldEngine, type OpenWorldEngine, type WorldEngine } from "./composed-world-engine.ts";
 
 export interface WorldPumpStatus {
@@ -43,6 +44,8 @@ interface PumpContext {
   error: string | undefined;
   runId: string | undefined;
   busy: boolean;
+  /** True once the run's staging holds dynamics frames; until then the phase journal supplies the tick. */
+  viewerTraceSeen: boolean;
 }
 
 const SPEED_WINDOW_MS = 8000;
@@ -63,7 +66,7 @@ const pumps = new Map<string, { ctx: PumpContext; timer: NodeJS.Timeout; deps: P
 function newContext(root: string): PumpContext {
   return {
     root, engine: null, engineFailed: false, offsetBytes: 0, simTick: -1, frameTick: -1, samples: [],
-    error: undefined, runId: undefined, busy: false,
+    error: undefined, runId: undefined, busy: false, viewerTraceSeen: false,
   };
 }
 
@@ -87,10 +90,13 @@ export async function pumpOnce(ctx: PumpContext, state: ComposedRunState | null,
   if (ctx.runId !== state.runId) Object.assign(ctx, newContext(ctx.root), { runId: state.runId, busy: ctx.busy });
   const staging = await findStagingDir(state.runOutDir);
   if (!staging) return true;
-  const ticks = await readDynamicsTicks(staging, ctx.offsetBytes, ctx.simTick);
+  const ticks = await readDynamicsTicks(staging, ctx.offsetBytes, ctx.viewerTraceSeen ? ctx.simTick : -1);
   ctx.offsetBytes = ticks.nextOffsetBytes;
-  if (ticks.maxTick > ctx.simTick) {
-    ctx.simTick = ticks.maxTick;
+  if (ticks.maxTick >= 0) ctx.viewerTraceSeen = true;
+  let tick = ticks.maxTick;
+  if (!ctx.viewerTraceSeen) tick = journalWorldTick(await readComposedJournal(state.journalPath), deps.now());
+  if (tick > ctx.simTick) {
+    ctx.simTick = tick;
     recordSample(ctx, deps.now(), ctx.simTick);
   }
   if (ctx.simTick < 0 || ctx.engineFailed) return true;
