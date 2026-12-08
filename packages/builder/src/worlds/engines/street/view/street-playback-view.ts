@@ -25,6 +25,16 @@ import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow } from "../../../shared/view/street-foot-flow.ts";
 import { mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/map-layers-picker.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
+import { DOT_INSTANCE_FLOATS } from "../../../shared/layout/walker-markers.ts";
+import type { DotDraw } from "../../../shared/three/scene-frame.ts";
+import { RAILWAY_PLATFORM_Y } from "../layout/city-map-levels.ts";
+
+const captureRailAt = (mode: string, at: readonly number[]): number[] => {
+  if (mode !== "train" && mode !== "rail") return at;
+  const surfaceY = at[1] ?? 0;
+  if (surfaceY > RAILWAY_PLATFORM_Y + 0.05) return at;
+  return [at[0]!, RAILWAY_PLATFORM_Y + 1.05, at[2]!];
+};
 
 // The view state the playback reads and the map layers picker writes.
 export interface PlaybackUi extends DistrictUi {
@@ -151,17 +161,40 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   }, { signal: hoverAbort.signal });
 
   let hiddenCaptureActors: Set<string> | undefined;
+  let captureWalkerDots: DotDraw | null = null;
   if (new URLSearchParams(location.search).get("capture") === "landing") {
     window.addEventListener("noopolis:capture-traffic", (event) => {
       if (!(event instanceof CustomEvent) || !camera) return;
       const view = camera;
+      const worldNear = (event.detail as { worldNear?: { sx: number; sz: number; r: number } }).worldNear;
+      const nearWorld = (at: number[]): boolean =>
+        !worldNear || Math.hypot(at[0]! - worldNear.sx, at[2]! - worldNear.sz) <= worldNear.r;
       const items = traffic.flatMap((item) => {
-        if (item.underground || item.parked) return [];
-        const { x, y, depth } = view.project(item.at);
-        if (x < 0 || y < 0 || x >= view.w || y >= view.h) return [];
-        return [{ id: item.id, mode: item.mode, x, y, depth, at: item.at, stopped: typeof item.stop === "string",
+        if (item.underground || item.parked || !nearWorld(item.at)) return [];
+        const captureAt = captureRailAt(item.mode, item.at);
+        const { x, y, depth } = view.project(captureAt);
+        if (!worldNear && (x < 0 || y < 0 || x >= view.w || y >= view.h)) return [];
+        return [{ id: item.id, mode: item.mode, x, y, depth, at: captureAt,
+          stopped: typeof item.stop === "string" || (typeof item.layoverUntil === "number" && item.layoverUntil > 0),
+          ...(typeof item.model === "string" && { model: item.model }),
           ...(typeof item.service === "string" && { service: item.service }) }];
       });
+      const dots = captureWalkerDots;
+      if (dots?.count) {
+        const data = dots.data;
+        for (let i = 0; i < dots.count; i++) {
+          const o = i * DOT_INSTANCE_FLOATS;
+          let at = [data[o]!, data[o + 1]!, data[o + 2]!];
+          if (!nearWorld(at)) continue;
+          if (worldNear && (at[1] ?? 0) < RAILWAY_PLATFORM_Y
+            && Math.hypot(at[0]! - worldNear.sx, at[2]! - worldNear.sz) <= worldNear.r + 10) {
+            at = [at[0]!, RAILWAY_PLATFORM_Y + 0.16, at[2]!];
+          }
+          const { x, y, depth } = view.project(at);
+          if (!worldNear && (x < 0 || y < 0 || x >= view.w || y >= view.h)) continue;
+          items.push({ id: `walker-dot/${i}`, mode: "walk", x, y, depth, at, stopped: false });
+        }
+      }
       (event.detail as { items: typeof items }).items = items;
     }, { signal: hoverAbort.signal });
     window.addEventListener("noopolis:capture-hide-actors", (event) => {
@@ -173,9 +206,13 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
 
   function paint(changedCamera = false): void {
     if (!camera) return;
+    const profile = (globalThis as { __rushProfile?: { traffic: number; painter: number; districts: number; total: number }[] }).__rushProfile;
+    const t0 = profile ? performance.now() : 0;
     live.prepare(cut);
     const drawn = live.traffic(cut, camera, ui.selected);
     traffic = drawn.items;
+    captureWalkerDots = drawn.dots;
+    const tTraffic = profile ? performance.now() : 0;
     const surfaceTraffic = traffic.filter(item => !item.underground);
     actors = surfaceTraffic.filter(isActor);
     if (pane.dataset.drawnWalkers !== String(drawn.drawnWalkers)) pane.dataset.drawnWalkers = String(drawn.drawnWalkers);
@@ -216,6 +253,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       if (pane.dataset[key] !== String(count)) pane.dataset[key] = String(count);
     canInspect = parked + driving + waiting + counts.liveBuses + counts.liveTrams + counts.liveTrains + counts.liveFerries > 0;
     const names = districts.prepare(camera, cut, !!detail || (cut?.amount ?? 0) > .72, roads.editing);
+    const tDistricts = profile ? performance.now() : 0;
     const visible = hiddenCaptureActors ? surfaceTraffic.filter(item => !hiddenCaptureActors?.has(item.id)) : surfaceTraffic;
     const figures = ui.showWalkways ? pedestrianFlow(visible) : visible;
     // The train sheds' glass goes over the trains and platforms under it: drawn with the traffic, after the solid bodies.
@@ -249,6 +287,15 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     else if (ui.showVitals || ui.showSentiments !== false) labels?.(districts.reserved, true);
     lastHidden = cut?.hidden; lastPhase = live.housePhase;
     notify?.(changedCamera);
+    if (profile && t0) {
+      const tEnd = performance.now();
+      profile.push({
+        traffic: tTraffic - t0,
+        districts: tDistricts - tTraffic,
+        painter: tEnd - tDistricts,
+        total: tEnd - t0,
+      });
+    }
   }
   function queue(cameraChanged = false): void {
     cameraDirty ||= cameraChanged;
