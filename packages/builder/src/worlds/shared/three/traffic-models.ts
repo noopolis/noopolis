@@ -77,6 +77,7 @@ export interface TrafficPose {
   nextStopName?: unknown;
   vehicleModel?: string | undefined;
   underground?: boolean | undefined;
+  roomLight?: number | undefined;
 }
 
 // The robot a traffic instance draws in detail: a walker, or the rider of a bicycle, cart or horse.
@@ -321,7 +322,6 @@ function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware,
   return mesh;
 }
 
-// `vehicles` is the skin's model per transport kind: the same pose, path and timing, drawn as that model.
 export function trafficInstances(poses: readonly TrafficPose[], architecture = "modern", vehicles: VehicleModels = {}, roadVehicles?: RoadVehicleStyle): TrafficInstance[] {
   const rides = new Set<string>(), instances: TrafficInstance[] = [];
   for (const pose of poses) {
@@ -384,6 +384,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       if (riders?.length) instance.riders = riders;
       instance.canopy = { mesh: vehicleCanopyMesh(model, mode), alpha: .20 };
     }
+    if (pose.roomLight) instance.roomLight = 1;
     if (pose.underground) instance.underground = true;
     if (pose.footFlow) instance.footFlow = pose.footFlow;
     if (pose.alpha !== undefined) instance.alpha = pose.alpha;

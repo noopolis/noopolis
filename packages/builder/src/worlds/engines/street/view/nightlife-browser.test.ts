@@ -30,6 +30,8 @@ async function jumpTo(page: import("playwright-core").Page, target: string): Pro
 
 const windows = { cityAnchor: [195.3, 1.4, -79.4], yaw: 0.6, tilt: 0.32, zoom: 130 };
 const terrace = { cityAnchor: [205.6, 0.55, -0.2], yaw: 1.02, tilt: 0.4, zoom: 135 };
+const closeWindows = { cityAnchor: [181, 1.15, -86], yaw: 0.6, tilt: 0.34, zoom: 240 };
+const sideWindows = { cityAnchor: [183.2, 1.15, -87.2], yaw: 1.75, tilt: 0.38, zoom: 380 };
 
 async function lookAt(page: import("playwright-core").Page, pose: typeof windows): Promise<void> {
   await page.evaluate((detail) => {
@@ -72,6 +74,12 @@ test("De Wallen shows window staff and a terrace at 22:00", { skip: !driver, tim
     await page.addStyleTag({ content: quiet });
     await lookAt(page, windows);
     await page.screenshot({ path: path.join(shots, `windows-${look}.png`) });
+    if (look === "current") {
+      await lookAt(page, closeWindows);
+      await page.screenshot({ path: path.join(shots, "windows-inside.png") });
+      await lookAt(page, sideWindows);
+      await page.screenshot({ path: path.join(shots, "windows-depth.png") });
+    }
     if (look === "current") {
       await lookAt(page, terrace);
       await page.screenshot({ path: path.join(shots, "terrace-current.png") });

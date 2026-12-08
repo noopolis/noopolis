@@ -277,6 +277,8 @@ void main(){
   float cover=shows?2.*hw*(hi-lo)/(bay*h):0.;
   vec3 mean=mix(dayGlass,redLit?glow:(classical?vec3(.95,.62,.26):vec3(1.,.8,.5))*share*1.3,nightGlow);
   vec3 far=mix(base,mean,clamp(cover,0.,.6));
+  // Close up, the red pane is open glass. Far off, the same pixels stay a red window.
+  if(redLit&&nightGlow>.4&&pane>.6&&wx<.4) discard;
   fragColor=vec4(skyTint(mix(far,detail,cell)),opacity);
 }`;
 }

@@ -19,6 +19,7 @@ import { drawPlatformRoof, resolveDataDrivenRoof, type PlatformRoof } from "./ci
 import { drawZakkyoBuildingDetails, modernFacadeStyle, zakkyoPitchedRoof, type ExposedEdge } from "./city-backdrop-zakkyo.ts";
 import { drawClassicalBuildingDetails, drawClassicalMonument, isClassicalMonument } from "./city-backdrop-ancient.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
+import { layRedRooms } from "./red-room-boxes.ts";
 import { FacadeStyle, type FacadeStyleId } from "../../../shared/three/facade-shader.ts";
 import type { TileSpan } from "../../../shared/three/map-tiles.ts";
 
@@ -246,6 +247,7 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
     const exposed = dressing === "zakkyo" ? [] as ExposedEdge[] : undefined;
     const covered = walls(walled, s, party, signatureRed, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
+    if (signatureRed) layRedRooms(sink, s.building, walled.red.get(s.building.index));
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
     roof(sink, s, covered);
     if (classical) drawClassicalBuildingDetails(sink, s);
@@ -383,7 +385,6 @@ function roof(sink: BackdropSink, shell: Shell, coveredOuter?: Uint8Array): void
     }
 }
 
-// The part of a triangle on one side of the ridge line.
 function clipSide(points: readonly Point2[], g: Gable, side: number): Point2[] {
   const out: Point2[] = [];
   const s = (p: Point2): number => side * (-p[0] * g.uz + p[1] * g.ux - g.vc);

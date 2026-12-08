@@ -22,6 +22,7 @@ export interface BodyInstance {
   turn: readonly [number, number];
   step: number;
   ink: Vec3;
+  roomLight?: number;
   deformation: Vec3 | null;
 }
 
