@@ -1,5 +1,5 @@
 // Lowers a real city's road network, OSM signals, pedestrian crossings, parking places (rest_capacity),
-// delivery depots, taxi ranks, and Simfile 0.2 movement_profiles (walk, car, van, taxi, tram) onto the world.
+// delivery depots, taxi ranks, Simfile 0.2 movement_profiles (walk, car, van, taxi, tram, bike) and the cycle network onto the world.
 import {
   worldUnitsPerMeter, type BehaviorSettings, type SimCohort, type SimMovementProfile, type SimOpening, type Society,
 } from "@noopolis/model";
@@ -9,6 +9,7 @@ import { buildCityRoadTrafficPlan, mainRoadComponent, type TrafficPlace } from "
 import { cityOfProject } from "./city-registry.ts";
 import { cityRoadNorms } from "./city-traffic-config.ts";
 import { installTrafficDemand } from "./city-traffic-demand.ts";
+import { installCityCycling, type SessionTrafficCycleMeta } from "./city-cycle-lower.ts";
 import { collectCityStopObstacles, sweptLaneClear, sweptLaneClearDirs, type StopSceneLike } from "./city-traffic-clearance.ts";
 import { SidewalkObstacles } from "./city-map-sidewalk-obstacles.ts";
 import { splitConflictApproaches } from "./city-traffic-conflict-split.ts";
@@ -58,7 +59,7 @@ interface LowerTrafficWorld {
 interface LowerTrafficSession {
   startMinute: number; anchors?: Record<string, string>;
   trafficPlaces?: Record<string, SessionTrafficPlaceMeta>; trafficSignals?: SessionTrafficSignalMeta[];
-  trafficRoad?: SessionTrafficRoadMeta; trafficDriveSide?: "left" | "right"; [key: string]: unknown;
+  trafficRoad?: SessionTrafficRoadMeta; trafficDriveSide?: "left" | "right"; trafficCycle?: SessionTrafficCycleMeta; [key: string]: unknown;
 }
 
 interface TrafficLocate {
@@ -220,13 +221,7 @@ export function installCityRoadTraffic(
     }
   }
 
-  // 4. Add bike-only lanes and separate tram-only tracks so their classes stay distinct from car roads.
-  for (const [a, b] of plan.bikeLinks) {
-    const na = nav.nodes.length, nb = na + 1;
-    nav.nodes.push([a[0], a[1], a[2], 0], [b[0], b[1], b[2], 0]);
-    addLink(nav.links, linked, na, nb, { classes: ["b"] });
-    addLink(nav.links, linked, nb, na, { classes: ["b"] });
-  }
+  // 4. Add separate tram-only tracks so their class stays distinct from car roads (cycle links come in step 8).
   for (const [a, b] of plan.tramOnlyLinks) {
     const na = nav.nodes.length, nb = na + 1;
     nav.nodes.push([a[0], a[1], a[2], 0], [b[0], b[1], b[2], 0]);
@@ -384,6 +379,13 @@ export function installCityRoadTraffic(
     return true;
   };
   installTrafficDemand({ cityId: city.id, profile: plan.profile, world, startMinute: session.startMinute, parkingIds, depotIds, rankIds, ensureHomeCurb, gatewayAliases });
+  // 8. The cycle network, bike parking and rider cohorts at the city's cited cycling share.
+  const cycle = installCityCycling({
+    world, map, cycling: city.definition.traffic?.cycling, behavior, driveSide: plan.profile.driveSide,
+    signals: plan.signals.map((sig) => ({ ...sig, node: roadOffset + sig.node })), walkNodes: walkAttachNodes,
+    speedScale, residentScale, addLink: (from, to, options) => addLink(nav.links!, linked, from, to, options),
+  });
+  if (cycle) session.trafficCycle = cycle;
   tagBoundaryWalkLinks(nav, homeCurbNodes);
   nav.foot_spacing ??= round3(0.65 * s); nav.foot_detail ??= "adaptive";
   return true;

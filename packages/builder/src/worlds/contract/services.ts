@@ -23,6 +23,7 @@ import {
   type SessionTrafficRoadMeta,
   type SessionTrafficSignalMeta,
 } from "../engines/street/layout/city-traffic-lower.ts";
+import type { SessionTrafficCycleMeta } from "../engines/street/layout/city-cycle-lower.ts";
 import {
   appendRoadTrafficPoses as appendRoadTraffic,
   buildSessionRoadTraffic as buildRoadTraffic,
@@ -38,6 +39,7 @@ import { wheelZoomStep as zoomStep } from "../shared/layout/zoom.ts";
 export type {
   StreetScene, StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter, TransitCapacity,
   SessionTransitLineMeta, SessionTransitHubMeta, SessionTrafficPlaceMeta, SessionTrafficRoadMeta, SessionTrafficSignalMeta,
+  SessionTrafficCycleMeta,
 };
 
 type SceneBuilder = (project: Society, furniture?: boolean, includeDistricts?: boolean) => StreetScene;
