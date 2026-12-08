@@ -9,7 +9,7 @@
     // project-wiring.mjs is copied into exports verbatim; its JSDoc still names the old ../src/core paths.
     "rootDirs": ["../src/core", "../../model/src/project"]
   },
-  "include": ["*.ts", "*.mjs", "../*.ts"],
+  "include": ["*.ts", "*.mjs", "../*.ts", "mind-payload.json"],
   "exclude": ["*-driver.ts"],
   "references": [{ "path": "../../model" }, { "path": ".." }, { "path": "../../../scripts" }]
 }
