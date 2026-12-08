@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { parse } from "yaml";
 import { readContained } from "@noopolis/model/folder";
-import { parseSpawnfileStatus, runExec, type ExecResult } from "./live-run-exec.ts";
+import { runExec, type ExecResult } from "./live-run-exec.ts";
 import { probeComposedRun, startComposedRun, stopComposedRun } from "./composed-run-service.ts";
 
 export interface DockerInfo { installed: boolean; running: boolean; version?: string | undefined }
@@ -31,6 +31,17 @@ export interface SpawnfileRunState {
   state: "running" | "stopped" | "starting" | "stopping" | "unavailable";
   running: boolean; detail: string; projectDir?: string | undefined;
   operation?: RunOperationStatus | undefined; moltnet?: MoltnetProbe | undefined;
+  /** The simfile run has reached organization_ready. */
+  organizationReady?: boolean | undefined;
+  /** Run folder of the last sealed composed run. */
+  sealedRunPath?: string | undefined;
+  /** Latest simfile dynamics tick, or -1 before the run ticks. */
+  composedTick?: number | undefined;
+  /** Dynamics ticks per real second and simulated seconds per real second while the run ticks. */
+  composedTicksPerSecond?: number | undefined;
+  composedSimSpeed?: number | undefined;
+  /** Why the world engine could not follow the run, when it could not. */
+  composedError?: string | undefined;
 }
 export interface ControlRunResult { ok: boolean; running: boolean; message: string }
 
@@ -278,15 +289,9 @@ export function createDefaultProbes(): LiveRunProbes {
         },
       };
     },
-    async probeRun(root, spawnfileInstalled, simfileInstalled = false) {
-      const composed = await probeComposedRun(root, spawnfileInstalled);
-      return {
-        state: composed.state,
-        running: composed.running,
-        detail: composed.detail,
-        ...(composed.projectDir ? { projectDir: composed.projectDir } : {}),
-        ...(!simfileInstalled && composed.state === "unavailable" ? {} : {}),
-      };
+    async probeRun(root, spawnfileInstalled) {
+      const { projectDir, ...composed } = await probeComposedRun(root, spawnfileInstalled);
+      return { ...composed, ...(projectDir ? { projectDir } : {}) };
     },
     async probeMoltnet(root, projectDir) {
       return probeLocalMoltnet(root, projectDir);

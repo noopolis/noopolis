@@ -13,6 +13,7 @@ import {
 } from "./composed-run-state.ts";
 import { journalOrganizationReady, journalRunId, readComposedJournal } from "./composed-run-journal.ts";
 import { resolveProjectSpawnfileDir } from "./live-run-probes.ts";
+import { ensureWorldPump, stopWorldPump, worldPumpStatus } from "./composed-world-pump.ts";
 
 let activeChild: ChildProcess | null = null;
 
@@ -61,12 +62,12 @@ export async function killActiveComposedRun(graceMs = 1500): Promise<void> {
     if (process.platform !== "win32") process.kill(-child.pid, "SIGTERM");
     else child.kill("SIGTERM");
   } catch { /* gone */ }
-  await new Promise((r) => setTimeout(r, graceMs));
+  const deadline = Date.now() + graceMs;
+  while (pidAlive(child.pid) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 25));
   try {
-    if (child.pid !== undefined && pidAlive(child.pid)) {
-      if (process.platform !== "win32") process.kill(-child.pid, "SIGKILL");
-      else child.kill("SIGKILL");
-    }
+    // Whatever the run left in its process group goes with it.
+    if (process.platform !== "win32") process.kill(-child.pid, "SIGKILL");
+    else if (pidAlive(child.pid)) child.kill("SIGKILL");
   } catch { /* gone */ }
 }
 
@@ -77,6 +78,10 @@ export async function probeComposedRun(root: string, spawnfileInstalled: boolean
   projectDir?: string;
   organizationReady?: boolean;
   sealedRunPath?: string;
+  composedTick?: number;
+  composedTicksPerSecond?: number;
+  composedSimSpeed?: number;
+  composedError?: string;
 }> {
   const projectDir = await resolveProjectSpawnfileDir(root);
   const simfilePath = await resolveSimfilePath(root);
@@ -93,6 +98,13 @@ export async function probeComposedRun(root: string, spawnfileInstalled: boolean
   stored = await refreshStateFromJournal(root, stored);
   const alive = pidAlive(stored.pid);
   if (alive) {
+    ensureWorldPump(root);
+    const pump = worldPumpStatus(root);
+    const ticks = {
+      ...(pump && pump.simTick >= 0 ? { composedTick: pump.simTick } : {}),
+      ...(pump?.active ? { composedTicksPerSecond: pump.ticksPerSecond, composedSimSpeed: pump.simSpeed } : {}),
+      ...(pump?.error ? { composedError: pump.error } : {}),
+    };
     const ready = stored.organizationReady === true;
     if (ready && projectDir) {
       const res = await runExec("spawnfile", ["status", projectDir, "--live", "--json", "--timeout", "1500"], 3000, root);
@@ -104,6 +116,7 @@ export async function probeComposedRun(root: string, spawnfileInstalled: boolean
           detail: "Running",
           projectDir,
           organizationReady: true,
+          ...ticks,
         };
       }
     }
@@ -113,8 +126,10 @@ export async function probeComposedRun(root: string, spawnfileInstalled: boolean
       detail: ready ? "Running" : "Starting composed run",
       projectDir: projectDir ?? root,
       organizationReady: ready,
+      ...ticks,
     };
   }
+  stopWorldPump(root);
   const sealed = stored.sealedRunPath ?? (await runManifestSealed(stored.runOutDir) ? stored.runOutDir : undefined);
   await clearComposedRunState(root);
   return {
@@ -189,6 +204,7 @@ export async function startComposedRun(root: string, spawnfileInstalled: boolean
     dockerContext: defaultDockerContext(),
   };
   await writeComposedRunState(root, state);
+  ensureWorldPump(root);
   child.once("exit", () => {
     if (activeChild === child) activeChild = null;
   });
@@ -219,6 +235,7 @@ export async function stopComposedRun(root: string): Promise<{ ok: boolean; runn
       else process.kill(pid, "SIGKILL");
     } catch { /* gone */ }
   }
+  stopWorldPump(root);
   await refreshStateFromJournal(root, state);
   if (await runManifestSealed(state.runOutDir)) {
     await clearComposedRunState(root);
