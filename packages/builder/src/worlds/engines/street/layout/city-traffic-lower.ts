@@ -190,14 +190,15 @@ export function installCityRoadTraffic(
   const sidewalkNodes = existingWalkNodes.filter((n) => !placeNodeSet.has(n));
   const walkAttachNodes = sidewalkNodes.length ? sidewalkNodes : existingWalkNodes;
   const signalNodeSet = new Set(plan.signals.map((sig) => sig.node));
-  let bridgedCrossings = 0;
-  for (const crossing of plan.crossings) {
-    if (bridgedCrossings >= 14) break;
-    if (signalNodeSet.has(crossing.node)) continue;
+  let bridgedCrossings = 0, signalBridged = 0;
+  const orderedCrossings = [...plan.crossings].sort((a, b) => Number(signalNodeSet.has(b.node)) - Number(signalNodeSet.has(a.node)));
+  for (const crossing of orderedCrossings) {
+    const signal = signalNodeSet.has(crossing.node);
+    if (signal ? signalBridged >= 28 : bridgedCrossings >= 14) continue;
     const rNode = roadOffset + crossing.node;
     const w1 = nearestNode(nav.nodes, walkAttachNodes, crossing.at[0], crossing.at[2], 7.0);
     if (w1 === undefined) continue;
-    bridgedCrossings++;
+    if (signal) signalBridged++; else bridgedCrossings++;
     addLink(nav.links, linked, w1, rNode, { classes: ["w", "x"], lanes: 3 });
     addLink(nav.links, linked, rNode, w1, { classes: ["w", "x"], lanes: 3 });
     const conflicts = (nav as { conflicts?: { node: number; radius: number; approach: number }[] }).conflicts ??= [];
@@ -236,10 +237,14 @@ export function installCityRoadTraffic(
   // 5. Add cyclic timed openings at real OSM signalised junctions and bind tram-road crossings.
   nav.openings = [
     ...(nav.openings ?? []),
-    ...plan.signals.map((sig): SimOpening => ({
-      node: roadOffset + sig.node, cycle_ticks: sig.cycleTicks, open_ticks: sig.openTicks,
-      offset_ticks: sig.offsetTicks, classes: ["r", "s", "u"],
-    })),
+    ...plan.signals.flatMap((sig): SimOpening[] => {
+      const node = roadOffset + sig.node;
+      const walkOpen = Math.max(3, sig.cycleTicks - sig.openTicks);
+      return [
+        { node, cycle_ticks: sig.cycleTicks, open_ticks: sig.openTicks, offset_ticks: sig.offsetTicks, classes: ["r", "s", "u"] },
+        { node, cycle_ticks: sig.cycleTicks, open_ticks: walkOpen, offset_ticks: (sig.offsetTicks + sig.openTicks) % sig.cycleTicks, classes: ["w"] },
+      ];
+    }),
   ];
   session.trafficSignals = plan.signals.map((sig) => ({
     id: sig.id, node: roadOffset + sig.node, at: [sig.at[0], sig.at[1], sig.at[2]],
