@@ -18,7 +18,7 @@ interface SessionRow {
   events: unknown[];
 }
 
-test("offline World plays, records, edits and loops the same project that it downloads", { skip: !driver, timeout: 65000 }, async t => {
+test("offline World plays, records, edits and ends the same project that it downloads", { skip: !driver, timeout: 65000 }, async t => {
   const userDir = process.env.NOOPOLIS_LIVE_PROOF;
   const dir = userDir || await mkdtemp(path.join(tmpdir(), "noopolis-browser-session-"));
   await mkdir(dir, { recursive: true });
@@ -77,11 +77,11 @@ test("offline World plays, records, edits and loops the same project that it dow
     const ledger = (await readFile(path.join(out, "ledger.jsonl"), "utf8")).trim().split("\n").map(s => JSON.parse(s) as unknown);
     assert.deepEqual(ledger, rows.flatMap(row => row.events));
   }
-  await page.getByLabel("Speed").selectOption("4");
+  await page.getByRole("radiogroup", { name: "Playback speed" }).getByRole("radio", { name: /^60×/ }).click();
   await button("Close session panel").click();
-  // At speed 4 a step comes every 163 ms, faster than a loaded runner can see the rain (ticks 8 to 11) and
+  // At 60x a 15 s tick comes every 250 ms, faster than a loaded runner can see the rain (ticks 8 to 11) and
   // click Pause.
-  await playToTick(page, 8, 163);
+  await playToTick(page, 8, 250);
   assert.match(await page.locator(".live-world-status").innerText(), /rain/);
   const storm = await picture();
   assert.ok(storm.length > 1500);
@@ -95,6 +95,7 @@ test("offline World plays, records, edits and loops the same project that it dow
   await button("Apply and restart").click();
   await page.getByRole("region", { name: "Session settings" }).waitFor({ state: "hidden" });
   assert.ok(await originalWorld.evaluate(node => node.isConnected), "A timing edit must preserve the world camera");
+  await page.locator('.live-dock[aria-busy="false"]').waitFor();
   await button("Pause live simulation").click();
   await button("Show session activity").click();
   const edited = await download("Download session", "edited-session.jsonl");
@@ -105,7 +106,11 @@ test("offline World plays, records, edits and loops the same project that it dow
   await button("Edit live session").click();
   await page.getByLabel("Session ticks").fill("4");
   await button("Apply and restart").click();
-  await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset.liveLoop) >= 1);
+  await page.getByRole("region", { name: "Session settings" }).waitFor({ state: "hidden" });
+  await page.locator('.live-dock[aria-busy="false"]').waitFor();
+  // Apply plays the new session, which stops at its end instead of looping.
+  await button("Play live simulation").waitFor();
+  assert.equal(await dock.getAttribute("data-live-tick"), "3");
   await page.reload();
   await button("Edit live session").click();
   assert.equal(await page.getByLabel("Session ticks").inputValue(), "4");
