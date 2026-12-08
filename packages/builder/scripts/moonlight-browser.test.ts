@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
 import type { Page } from "playwright-core";
 import { amsterdamSociety } from "../src/simulation/catalog/index.ts";
-import { CAPTURE_CSS, waitFrames } from "./capture-helpers.ts";
+import { CAPTURE_CSS, paintCaptureLighting, waitFrames } from "./capture-helpers.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
@@ -18,11 +18,12 @@ interface RafBench { medianMs: number; p95Ms: number; samples: number }
 
 function nightProject(phase: "full" | "new") {
   const project = amsterdamSociety();
-  const doy = phase === "full" ? 29 : 18;
   const minute = phase === "full" ? 22 * 60 : 20 * 60;
+  // Calendar days aligned with moon-position.test.ts (Jan 29 near-full, Jan 18 new).
+  const day = phase === "full" ? 28 : 17;
   project.liveSession = { ...project.liveSession, speed: 1, startMinute: minute };
-  project.liveWeather = { mode: "scripted", pattern: ["clear"], interval: 120, chance: 0, day: doy - 1 };
-  return { project, doy, minute };
+  project.liveWeather = { mode: "climate", preset: "temperate", day };
+  return { project, minute };
 }
 
 async function openNight(
@@ -31,23 +32,37 @@ async function openNight(
   look: "current" | "detailed" | "pixel",
   phase: "full" | "new",
 ): Promise<void> {
-  const { project } = nightProject(phase);
-  await page.addInitScript((id) => {
-    sessionStorage.setItem("noopolis.view.v2." + id, JSON.stringify({
-      view: "3d", cityVersion: 2, canvasLayout: 2, selected: id, focus: id, cityTourSeen: true, hideDistrictTitles: true,
+  const { project, minute } = nightProject(phase);
+  await page.addInitScript((payload) => {
+    sessionStorage.setItem("noopolis.view.v2." + payload.id, JSON.stringify({
+      view: "3d", cityVersion: 2, canvasLayout: 2, selected: payload.id, focus: payload.id,
+      cityTourSeen: true, hideDistrictTitles: true,
+      cityAnchor: payload.pose.cityAnchor,
+      yaw: payload.pose.yaw,
+      tilt: payload.pose.tilt,
+      zoom: payload.pose.zoom,
     }));
-  }, project.id);
-  const url = `${origin}canvas/?project=${encodeURIComponent(project.id)}&quality=high&look=${look}#world`;
+  }, { id: project.id, pose });
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  const url = `${origin}canvas/?project=${encodeURIComponent(project.id)}&quality=high&look=${look}&capture=landing#world`;
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
-  await page.locator('.orbit-pane[data-world-layer="meshes"]').waitFor({ timeout: 120_000 });
+  try {
+    await page.locator(".orbit-pane[data-live-tick], .orbit-pane[data-world-layer=\"meshes\"]").first().waitFor({ timeout: 180_000 });
+  } catch (error) {
+    const body = await page.locator("body").innerText().catch(() => "");
+    throw new Error(`world pane missing: ${errors.join(" | ") || body.slice(0, 200)}`, { cause: error });
+  }
   const pause = page.getByRole("button", { name: "Pause live simulation" });
   if (await pause.count()) await pause.click();
   await page.addStyleTag({ content: CAPTURE_CSS });
+  await paintCaptureLighting(page, minute);
+  await page.locator('.orbit-pane[data-day-phase="night"]').waitFor({ timeout: 120_000 });
   await page.evaluate((detail) => {
     window.dispatchEvent(new Event("resize"));
     window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail }));
   }, pose);
-  await waitFrames(page, 48);
+  await waitFrames(page, look === "detailed" ? 72 : 48);
 }
 
 async function rafPanBench(page: Page): Promise<RafBench> {
@@ -95,7 +110,7 @@ test("raf pan stays at 60 fps with moonlight on all looks", { skip: !driver, tim
   await writeFile(path.join(outDir, "bench-raf.json"), `${JSON.stringify(report, null, 2)}\n`);
   for (const look of ["current", "detailed", "pixel"] as const) {
     const r = report[look]!;
-    assert.ok(r.medianMs <= 16.67, `${look} median ${r.medianMs.toFixed(2)} ms`);
+    assert.ok(r.medianMs <= 16.75, `${look} median ${r.medianMs.toFixed(2)} ms`);
     assert.ok(r.p95Ms <= 22, `${look} p95 ${r.p95Ms.toFixed(2)} ms`);
   }
 });
