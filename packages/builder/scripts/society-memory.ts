@@ -43,16 +43,25 @@ export async function withMemoryTurn<T>(mind: SocietyModule, agentId: string, ki
   }
 }
 
-type Content = { kind?: string; text?: string; event_ids?: string[] };
+type Content = { kind?: string; text?: string; scope?: string; event_ids?: string[] };
 const contents = (details: unknown): Content[] => {
   if (!details || typeof details !== "object" || !("content" in details) || !Array.isArray(details.content)) return [];
   return details.content.filter((item): item is Content => !!item && typeof item === "object");
 };
 
-const tool = (bank: AgentMemory, name: string): AgentTool => {
+// A search with no match comes back denied and empty; a refused write is an error.
+const tool = (bank: AgentMemory, name: "memory_search" | "memory_register" | "memory_forget"): AgentTool => {
   const found = bank.tools.find((item) => item.name === name);
   if (!found) throw Error("Daimon offers no " + name);
-  return found;
+  return {
+    name,
+    async execute(id, params) {
+      const result = await found.execute(id, params);
+      const details = result.details;
+      if (details && typeof details === "object" && "decision" in details && details.decision === "deny" && name !== "memory_search") throw Error("Mneme refused " + name);
+      return result;
+    },
+  };
 };
 
 export const registerArgs = (text: string, memoryId?: string): object => ({
@@ -65,20 +74,22 @@ export const registerArgs = (text: string, memoryId?: string): object => ({
   ...(memoryId ? { memory_id: memoryId } : {}),
 });
 
+const search = async (bank: AgentMemory): Promise<Content[]> => {
+  const found = await tool(bank, "memory_search").execute("profile-list", { scope: "all", query: "*", limit: 50 });
+  return contents(found.details).filter((item) => item.kind === "memory" && item.text && item.event_ids?.[0]);
+};
+
 export async function listMemories(mind: SocietyModule, agentId: string): Promise<MemoryEntry[]> {
-  return withMemoryTurn(mind, agentId, "manual", "Profile", async (bank) => {
-    const found = await tool(bank, "memory_search").execute("profile-list", { scope: "all", query: "*", limit: 50 });
-    return contents(found.details)
-      .filter((item) => item.kind === "memory" && item.text && item.event_ids?.[0])
-      .map((item) => ({ id: item.event_ids?.[0] ?? "", text: item.text ?? "" }));
-  });
+  return withMemoryTurn(mind, agentId, "manual", "Profile", async (bank) =>
+    (await search(bank)).map((item) => ({ id: item.event_ids?.[0] ?? "", text: item.text ?? "" })));
 }
 
-/** A new revision of the memory, then a tombstone on the old one, so the list keeps one line per memory. */
+/** A new revision of the memory in its own scope, then a tombstone on the old one, so the list keeps one line. */
 export async function editMemory(mind: SocietyModule, agentId: string, id: string, text: string): Promise<void> {
   await withMemoryTurn(mind, agentId, "manual", "Profile edit", async (bank) => {
-    await tool(bank, "memory_register").execute("profile-edit", registerArgs(text, id));
-    await tool(bank, "memory_forget").execute("profile-forget", { scope: "all", event_ids: [id], reason: "edited in the profile" });
+    const scope = (await search(bank)).find((item) => item.event_ids?.includes(id))?.scope ?? "current";
+    await tool(bank, "memory_register").execute("profile-edit", { ...registerArgs(text, id), scope });
+    await tool(bank, "memory_forget").execute("profile-forget", { scope, event_ids: [id], reason: "edited in the profile" });
   });
 }
 

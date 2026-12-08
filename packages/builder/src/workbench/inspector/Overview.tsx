@@ -146,7 +146,7 @@ export function Memory({ n, ui }: { n: Person; ui: ViewState }): React.JSX.Eleme
   return (
     <section>
       <Kicker>Mneme recall</Kicker>
-      <p>Memory {memorySettings(n).enabled ? "enabled" : "disabled"} for this agent.</p>
+      <p>Memory {memorySettings(n).enabled ? "enabled" : "disabled"} for this agent in the exported project.</p>
       {record ? (
         <>
           <div className="memory-scope"><CanvasIcon name="memory" />{record.scope}</div>

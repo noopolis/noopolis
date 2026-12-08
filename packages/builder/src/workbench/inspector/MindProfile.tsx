@@ -72,7 +72,12 @@ export function MindProfile({ society, person }: { society: Society; person: Per
     saveAgentMind(society.id, person.id, updated);
   }
   async function saveMemory(id: string, text: string): Promise<void> {
-    await askMind(society.id, { op: "edit-memory", agent: person.id, memoryId: id, text });
+    try {
+      await askMind(society.id, { op: "edit-memory", agent: person.id, memoryId: id, text });
+      setError("");
+    } catch (failure) {
+      setError(String(failure));
+    }
     loadMemories();
   }
   async function addNote(event: React.FormEvent<HTMLFormElement>): Promise<void> {

@@ -75,6 +75,14 @@ export function citySentimentOverlay(
   const wallTrack = new Map<string, WallDisplayTrack>();
   const pane = layer.closest<HTMLElement>(".orbit-pane");
 
+  // The HUD card floats over the canvas; a narrator line placed under it could not be read.
+  const hudBox = (): Occupied | null => {
+    const card = pane?.querySelector<HTMLElement>(".world-hud");
+    if (!card || card.hidden) return null;
+    const a = card.getBoundingClientRect(), b = layer.getBoundingClientRect();
+    return a.width ? { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height } : null;
+  };
+
   const setCount = (n: number): void => {
     const text = String(n);
     if (pane && pane.dataset["visibleSentiments"] !== text) pane.dataset["visibleSentiments"] = text;
@@ -99,6 +107,7 @@ export function citySentimentOverlay(
     const nowMs = typeof performance !== "undefined" ? performance.now() : 0;
     const focusRadius = Math.min(w, h) * 0.44;
     const candidates: BubbleCandidate[] = [];
+    const hud = voices ? hudBox() : null;
 
     for (const person of society.people) {
       const voice = voices ? voiceOf(person.id) : undefined;
@@ -175,7 +184,7 @@ export function citySentimentOverlay(
       const bh = Math.round(BUBBLE_BASE_H * c.scale);
       const pad = 4;
       const fits = (tx: number, ty: number): boolean =>
-        !taken.some((b) => tx < b.x + b.w + pad && tx + bw > b.x - pad && ty < b.y + b.h + pad && ty + bh > b.y - pad);
+        !(c.voice && hud && tx < hud.x + hud.w && tx + bw > hud.x && ty < hud.y + hud.h && ty + bh > hud.y) && !taken.some((b) => tx < b.x + b.w + pad && tx + bw > b.x - pad && ty < b.y + b.h + pad && ty + bh > b.y - pad);
 
       // Anchor tail tip HEAD_GAP_PX above head top; strictly require fits() so labels and vitals stay clear.
       const offsets: readonly [number, number][] = c.focused || c.inOpenFloor
@@ -211,6 +220,13 @@ export function citySentimentOverlay(
           break;
         }
       }
+      if (!placed && c.voice) {
+        // A narrator line is what the viewer asked to hear: it sits above the head even when labels crowd it.
+        x = Math.max(4, Math.min(w - bw - 4, Math.round(c.x - bw / 2)));
+        y = Math.max(4, Math.round(c.y - bh - HEAD_GAP_PX - 14));
+        if (hud && x < hud.x + hud.w && y < hud.y + hud.h) x = Math.min(w - bw - 4, hud.x + hud.w + 6);
+        placed = true;
+      }
       if (!placed) continue;
 
       taken.push({ x, y, w: bw, h: bh });
@@ -238,10 +254,8 @@ export function citySentimentOverlay(
           line.className = "city-voice-line";
           line.textContent = voiceText;
           el.replaceChildren(line);
-          el.style.width = voiceWidth(voiceText) + "px";
         } else {
           delete el.dataset["voice"];
-          el.style.width = "";
           el.replaceChildren(createSentimentGlyph(c.entry.sentiment));
         }
       }

@@ -223,7 +223,7 @@ function render(keepWorld = false): void {
     if (!focused || isPerson(focused)) ui.focus = s.id;
     if (!entity(s, ui.selected)) ui.selected = ui.focus;
     const selected = entity(s, ui.selected);
-    if ((ui.tab === "memory" || ui.tab === "mind" || ui.tab === "routine" || ui.tab === "live") && !(selected && isPerson(selected))) ui.tab = "about";
+    if ((ui.tab === "memory" || ui.tab === "routine" || ui.tab === "live") && !(selected && isPerson(selected))) ui.tab = "about";
   }
   const focusable = "button[data-action],button[data-orbit-id],.orbit-space";
   const previousElement = document.activeElement?.closest<HTMLElement>(focusable);
