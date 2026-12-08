@@ -73,7 +73,7 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
   let activeOperation: RunOperationStatus | null = null;
   let lastOperation: RunOperationStatus | null = null;
 
-  async function resolveRunState(spawnfileInstalled: boolean): Promise<SpawnfileRunState> {
+  async function resolveRunState(spawnfileInstalled: boolean, simfileInstalled: boolean): Promise<SpawnfileRunState> {
     if (activeOperation) {
       return {
         state: activeOperation.action === "start" ? "starting" : "stopping",
@@ -82,7 +82,7 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
         operation: activeOperation,
       };
     }
-    const probed = await probes.probeRun(root, spawnfileInstalled);
+    const probed = await probes.probeRun(root, spawnfileInstalled, simfileInstalled);
     return lastOperation ? { ...probed, operation: lastOperation } : probed;
   }
 
@@ -156,7 +156,7 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
           if (ref.docName && !agentFiles[ref.docName]) agentFiles[ref.docName] = entry;
           if (ref.slot && !agentFiles[ref.slot]) agentFiles[ref.slot] = entry;
         }
-        const run = await resolveRunState(env.clis.spawnfile.installed);
+        const run = await resolveRunState(env.clis.spawnfile.installed, env.clis.simfile.installed);
         const moltnet = await resolveMoltnetState(run);
         const payload: LiveRunStatusResponse = {
           machine: env.machine,
@@ -180,7 +180,7 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
         const env = await readEnvironment();
         const [stats, run] = await Promise.all([
           probes.sampleStats(),
-          resolveRunState(env.clis.spawnfile.installed),
+          resolveRunState(env.clis.spawnfile.installed, env.clis.simfile.installed),
         ]);
         const moltnet = await resolveMoltnetState(run);
         const payload: LiveRunStatsResponse = { ...stats, run, moltnet };
@@ -246,7 +246,7 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
           action,
           state: "in_progress",
           startedAt: Date.now(),
-          message: action === "start" ? "Starting via Spawnfile CLI..." : "Stopping via Spawnfile CLI...",
+          message: action === "start" ? "Starting simfile run --view..." : "Stopping composed run...",
         };
         activeOperation = op;
         let handedOff = false;
@@ -269,9 +269,17 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
             });
             return true;
           }
+          if (!env.clis.simfile.installed) {
+            deps.send(res, 409, {
+              ok: false,
+              running: false,
+              message: "Simfile CLI not found.",
+            });
+            return true;
+          }
           handedOff = true;
           void Promise.resolve()
-            .then(() => probes.controlRun(root, action, true))
+            .then(() => probes.controlRun(root, action, true, true))
             .then((result) => {
               lastOperation = {
                 action,

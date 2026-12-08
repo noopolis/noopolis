@@ -72,6 +72,8 @@ function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
 
 /** Stops every in-flight child and its process group: SIGTERM, then SIGKILL after `graceMs`. */
 export async function killActiveProbeProcesses(graceMs = 1500): Promise<void> {
+  const { killActiveComposedRun } = await import("./composed-run-service.ts");
+  await killActiveComposedRun(graceMs);
   const children = [...activeChildren];
   activeChildren.clear();
   for (const child of children) signalGroup(child, "SIGTERM");
