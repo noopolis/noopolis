@@ -9,7 +9,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, it } from "vitest";
 import { stringify } from "yaml";
-import { MAX_WORLD_UTF8_BYTES, parseWorldSource, utf8ByteLength, validateSociety } from "@noopolis/model";
+import { MAX_WORLD_UTF8_BYTES, parseWorldSource, sidecarDigests, utf8ByteLength, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../catalog/index.ts";
 import { appendRoadTrafficPoses, buildSessionRoadTraffic } from "../../worlds/contract/index.ts";
 import { engineModule } from "./live-engine.ts";
@@ -26,6 +26,15 @@ afterAll(() => rm(dir, { recursive: true, force: true }));
 const moduleFile = path.join(dir, "engine.mjs");
 await writeFile(moduleFile, engineModule());
 const { createSession } = (await import(pathToFileURL(moduleFile).href)) as EngineModule;
+
+// The session with `navigation.trip_detail: everyone` in its navigation sidecar, re-pinned in the world.
+function listEveryTrip(input: SessionInput): SessionInput {
+  const file = "./world-data/navigation.json", text = input.worldFiles?.[file];
+  if (text === undefined) throw Error("Expected the navigation sidecar");
+  const body = JSON.stringify({ ...(JSON.parse(text) as object), trip_detail: "everyone" });
+  const [before, after] = [text, body].map((t) => sidecarDigests({ [file]: t })[file]!);
+  return { ...input, world: input.world.replace(before!, after!), worldFiles: { ...input.worldFiles, [file]: body } };
+}
 
 const CITIES = [
   { ref: "society/amsterdam", id: "amsterdam", driveSide: "right", minTramVia: 1, minDrawnAt0810: 35 },
@@ -117,9 +126,12 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
         .filter((st) => Array.isArray(st.via) && st.via.length >= 2).length;
       assert.ok(tramViaCount >= spec.minTramVia, `${spec.id} binds tram-road crossing via gates (${tramViaCount})`);
 
-      // Determinism check over opening window (two independent sessions produce identical frames).
-      const runA = createSession(input);
-      const runB = createSession(input);
+      // Determinism check over opening window (two independent sessions produce identical frames). At a city's real
+      // size the engine counts the crowd's car trips without listing them, so these runs list every trip to show
+      // each car that stops at a red light.
+      const listed = listEveryTrip(input);
+      const runA = createSession(listed);
+      const runB = createSession(listed);
       assert.deepEqual(runA.warnings, [], `${spec.id} has zero warnings`);
       const countParked = (parkedAt?: Readonly<Record<string, Readonly<Record<string, number>>>>): number =>
         Object.values(parkedAt ?? {}).reduce((sum, byMode) => sum + Object.values(byMode).reduce((s, n) => s + n, 0), 0);
