@@ -132,19 +132,26 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     camera: { anchor: [-75, 0, -20], yaw: 2.0, tilt: 0.3, zoom: 10 },
   },
 
-  // Non-map societies: summit halls and grid neighborhoods.
   {
     id: "society-g7-world",
     ref: "society/g7-world",
     seed: 42,
-    camera: { zoom: 1.25 },
+    targetTime: "09:00",
+    speed: 12,
+    settleTicks: 6,
+    camera: { anchor: [-30, 0, -110], yaw: 0.6, tilt: 0.3, zoom: 8 },
   },
   {
     id: "society-g20-world",
     ref: "society/g20-world",
     seed: 42,
-    camera: { zoom: 1.35 },
+    targetTime: "09:00",
+    speed: 12,
+    settleTicks: 6,
+    camera: { anchor: [-150, 0, 80], yaw: 2.2, tilt: 0.3, zoom: 10 },
   },
+
+  // Non-map societies: grid neighborhoods.
   {
     id: "society-european-summit-district",
     ref: "society/european-summit-district",
