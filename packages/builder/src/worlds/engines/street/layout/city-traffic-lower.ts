@@ -260,7 +260,7 @@ export function installCityRoadTraffic(
   );
   if (nav.nodes && nav.links) {
     const conflicts = (nav as { conflicts?: { node: number; radius: number }[] }).conflicts;
-    nav.links = splitConflictApproaches({ nodes: nav.nodes, links: nav.links, conflicts }, linked);
+    nav.links = splitConflictApproaches({ nodes: nav.nodes, links: nav.links, ...(conflicts ? { conflicts } : {}) }, linked);
     nav.links = bendClippingWalkLinks({ nodes: nav.nodes, links: nav.links }, linked, new SidewalkObstacles(map.ways, map));
   }
 
