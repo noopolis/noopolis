@@ -20,3 +20,21 @@ variables:
     range: 0..100000
     initial: 0
     fed_by: bo
+
+# noopolis composed world
+dynamics:
+  module: ./composed/world/provider.mjs
+  config:
+    participants: ["ada", "bo", "cy"]
+
+actors:
+  ada: { policy: agent, entity: "entity:ada", senses: ["sense:world"] }
+  bo: { policy: agent, entity: "entity:bo", senses: ["sense:world"] }
+  cy: { policy: agent, entity: "entity:cy", senses: ["sense:world"] }
+
+world:
+  id: "ward"
+
+world_sidecar:
+  binding: ./composed/binding.mjs
+  composer: ./composed/world/composer.mjs

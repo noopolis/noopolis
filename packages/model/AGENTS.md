@@ -19,7 +19,8 @@ both consume it. Strict TypeScript; the tsconfig has no DOM library.
 | `src/export/` | `compileProject`, the documents it writes, the scripted voice harness and the Simfile serializer. |
 | `src/folder/` | `@noopolis/model/folder`: contained paths, safe reads and writes, reading a Spawnfile folder and reading the registry folder. Node only. |
 | `src/civics/` | The civic order: role catalog, government and the versioned ADICO rulebook (schema, checks, law history), its Simfile variables and browser agent decisions, its Spawnfile docs and rulebook tool wiring, and editing helpers. Golden compile output in `golden/` (rewrite with `NOOPOLIS_UPDATE_GOLDEN=1`). |
-| `scripts/build-payloads.ts` | Writes the generated `filter-payload.ts`, `voice-payload.json` and `civics/rulebook-payload.json`. `pnpm build` runs it. |
+| `scripts/build-payloads.ts` | Writes the generated `filter-payload.ts`, `voice-payload.json`, `civics/rulebook-payload.json` and `export/composed-payload.json`. `pnpm build` runs it. |
+| `src/export/composed-world.ts` | Adds the composed-run world to an export whose root Simfile links its Spawnfile: `dynamics`, `actors`, `world` and `world_sidecar` blocks (after a marker line `stripComposedWorld` cuts at, so the browser engine still sees the world as authored), the portable `composed/` folder and `composed/run-meta.json` (people and last tick). |
 
 ```sh
 pnpm --filter @noopolis/model build   # payloads, then dist/ with tsup

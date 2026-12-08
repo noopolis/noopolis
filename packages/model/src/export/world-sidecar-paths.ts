@@ -13,7 +13,7 @@ const RESERVED_PROJECT_FILES: ReadonlySet<string> = new Set([
   "noopolis.json", "live-session.json", "browser-agents.json", "rehearsal.json",
   "Simfile", "board/Simfile", "reader/follows.yaml", "Spawnfile", "Moltnet", "SOURCE-NOTES.md",
 ]);
-const RESERVED_PROJECT_PREFIXES = ["agents/", "teams/", "checks/", "harness/", "infrastructure/", "briefing/"];
+const RESERVED_PROJECT_PREFIXES = ["agents/", "teams/", "checks/", "harness/", "infrastructure/", "briefing/", "composed/"];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
