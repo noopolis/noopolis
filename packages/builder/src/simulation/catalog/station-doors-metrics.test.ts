@@ -5,8 +5,7 @@ import { test } from "vitest";
 import { compileProject, validateSociety } from "@noopolis/model";
 import { amsterdamSociety } from "./amsterdam-society.ts";
 import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../live/index.ts";
-import { cityMap } from "../../worlds/engines/street/layout/city-map-data.ts";
-import { projectOnSegment } from "../../worlds/engines/street/layout/city-map-plane.ts";
+import { trackUnder, walkLinksOnTrack } from "./centraal-tracks.ts";
 
 interface Engine { createSession(input: SessionInput): LiveSession }
 const { createSession } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
@@ -18,24 +17,6 @@ const eveningStart = 17 * 60;
 const eveningEnd = 18 * 60;
 const stationStop = (id: string | undefined): boolean => !!id && /centraal|station/i.test(id);
 const centraalStop = (id: string | undefined): boolean => id === "centraal-station";
-
-/** Tram loop in front of Amsterdam Centraal (south of the concourse), not the NS platform shed. */
-const centraalForecourt = { xmin: 196, xmax: 230, zmin: -252.5, zmax: -236 };
-const onTramRail = (x: number, z: number, reach = 0.38): boolean => {
-  const map = cityMap("amsterdam");
-  for (const rail of map.rails) {
-    if (rail.kind !== "tram") continue;
-    const pts = rail.points;
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const d = projectOnSegment([x, z], pts[i]!, pts[i + 1]!).distance;
-      if (d < reach) return true;
-    }
-  }
-  return false;
-};
-const inForecourt = (x: number, z: number): boolean =>
-  x >= centraalForecourt.xmin && x <= centraalForecourt.xmax
-  && z >= centraalForecourt.zmin && z <= centraalForecourt.zmax;
 
 test("Amsterdam morning rush keeps platform poses and place arrivals", { timeout: 600_000 }, () => {
   const society = structuredClone(amsterdamSociety());
@@ -65,7 +46,7 @@ test("Amsterdam morning rush keeps platform poses and place arrivals", { timeout
   let nsCentraalAlightedMorning = 0;
   let nsCentraalBoardedEvening = 0;
   let nsCentraalAlightedEvening = 0;
-  let forecourtTrackWalkerSamples = 0;
+  let stationTrackWalkerSamples = 0;
   const nsAtCentraal = (payload: { service?: string; stop?: string }): boolean =>
     !!payload.service && nsServices.has(payload.service) && centraalStop(payload.stop);
 
@@ -94,13 +75,11 @@ test("Amsterdam morning rush keeps platform poses and place arrivals", { timeout
       for (const trip of sample.transit) {
         if (stationStop(trip.board) && trip.stage === "waiting" && trip.at) stationPlatformTicks++;
       }
-      for (const agent of frame.agents) {
-        if (agent.vehicleId || agent.mode !== "walk") continue;
-        const at = agent.at;
-        if (!at || at.length < 3) continue;
-        const x = at[0]!, z = at[2]!;
-        if (inForecourt(x, z) && onTramRail(x, z)) forecourtTrackWalkerSamples++;
-      }
+    }
+    for (const agent of frame.agents) {
+      const at = agent.at;
+      if (agent.vehicleId || agent.offstage || !at || at.length < 3 || (agent.mode && agent.mode !== "walk")) continue;
+      if (trackUnder(at[0]!, at[2]!) !== undefined) stationTrackWalkerSamples++;
     }
     for (const event of events) {
       const transitPayload = event.payload as { service?: string; stop?: string };
@@ -116,7 +95,8 @@ test("Amsterdam morning rush keeps platform poses and place arrivals", { timeout
     nsCentraalAlighted: nsCentraalAlightedMorning,
     eveningNsCentraalBoarded: nsCentraalBoardedEvening,
     eveningNsCentraalAlighted: nsCentraalAlightedEvening,
-    forecourtTrackWalkerSamples,
+    stationTrackWalkerSamples,
+    stationWalkLinksOnTrack: walkLinksOnTrack(),
     boardedAtStations: boardedStation.size,
     cohortArrivals,
     cohortArrivalsWithAt,
@@ -137,6 +117,9 @@ test("Amsterdam morning rush keeps platform poses and place arrivals", { timeout
   assert.ok(nsCentraalAlightedMorning >= 80, "Centraal morning hour should show substantial NS alighting at the hub");
   assert.ok(nsCentraalBoardedEvening > nsCentraalAlightedEvening,
     `NS at Centraal 17:00–18:00: boardings should exceed alightings (boarded ${nsCentraalBoardedEvening}, alighted ${nsCentraalAlightedEvening})`);
-  assert.ok(forecourtTrackWalkerSamples === 0,
-    `Centraal forecourt 08:00–09:00 should have no walker samples on tram rails (got ${forecourtTrackWalkerSamples})`);
+  // The check sees the NS track under the Sprinter at its Centraal stop, and the platform beside it as clear.
+  assert.notEqual(trackUnder(226.7, -269.7), undefined, "the NS track at Centraal counts as track");
+  assert.equal(trackUnder(226.7 + 2 * Math.sin(0.5403), -269.7 - 2 * Math.cos(0.5403)), undefined, "its platform does not");
+  assert.equal(report.stationTrackWalkerSamples, 0, "no walker at Centraal may stand on its tracks");
+  assert.equal(report.stationWalkLinksOnTrack, 0, "no walk link at Centraal may run along its tracks");
 });

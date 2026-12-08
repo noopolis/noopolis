@@ -47,7 +47,7 @@ export class TrafficCapture {
       // Cohorts can place coincident bodies. They contribute one visible silhouette.
       const ids = items.filter(item => item.mode === candidate.mode &&
         Math.hypot(...item.at.map((n, i) => n - (candidate.at[i] ?? 0))) < 0.03).map(item => item.id);
-        await hideCaptureActors(page, ids);
+      await hideCaptureActors(page, ids);
       try {
         const hidden = await screenshot(cdp);
         const ratio = await changedPixels(page, picture, hidden.data);
