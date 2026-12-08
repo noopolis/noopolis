@@ -68,17 +68,18 @@ export function MindRunPanel({ projectId, cityTick }: { projectId: string; cityT
     holdClock(false);
   }
 
-  const label = status.phase === "waiting" && status.agent ? "Waiting on " + status.agent : status.phase === "running" ? "Running" : "Idle";
+  const waitingOn = status.phase === "waiting" && status.agent ? status.agent : "none";
+  const label = status.phase === "idle" ? "Idle · tick " + status.tick : "Running · tick " + status.tick + " · waiting on " + waitingOn;
   return (
-    <form className="live-settings" aria-label="Mind run" data-mind-tick={status.tick} data-mind-holding={status.holding} data-mind-mode={mode} data-mind-status={status.phase} onSubmit={start}>
-      <p data-mind-log>{label} · tick {status.tick} {status.note}</p>
-      <div className="live-transport" role="radiogroup" aria-label="Actors">
+    <form className="live-settings" aria-label="Mind run" data-mind-tick={status.tick} data-mind-holding={status.holding} data-mind-mode={mode} data-mind-status={status.phase} data-mind-note={status.note} onSubmit={start}>
+      <p data-mind-log>{label}</p>
+      <div className="mind-actors" role="radiogroup" aria-label="Actors">
         {([["deterministic", "Deterministic"], ["stochastic", "Stochastic"], ["llm", "Model"]] as const).map(([value, text]) => (
           <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => setMode(value)}>{text}</button>
         ))}
       </div>
-      <label className="live-fields">Wait for agents
-        <input name="wait" type="checkbox" checked={wait} onChange={(event) => { setWait(event.target.checked); holdClock(event.target.checked); }} />
+      <label className="mind-switch">Wait for agents
+        <input name="wait" type="checkbox" role="switch" checked={wait} onChange={(event) => { setWait(event.target.checked); holdClock(event.target.checked); }} />
       </label>
       <label>Model
         <select name="model" defaultValue="faux/faux-1">

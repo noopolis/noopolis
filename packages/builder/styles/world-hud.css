@@ -726,10 +726,10 @@
 .orbit-pane:has(.city-minimap:not([hidden])) > .street-edit-status { left: 232px; }
 
 /* Playback dock: fixed width; play, the sky dial beside the clock, then session settings. */
-.editor-deck [data-pane="world"] .live-mount { top: auto; right: var(--space-4); bottom: var(--space-5); }
+.editor-deck [data-pane="world"] .live-mount { top: auto; right: 48px; bottom: var(--space-5); max-width: calc(100% - 64px); }
 .editor-deck [data-pane="world"] .live-strip {
-  display: flex; align-items: center; gap: var(--space-1);
-  width: max-content; max-width: calc(100vw - 32px); min-height: 56px; padding: var(--space-2); border-radius: var(--radius-lg); overflow: visible;
+  display: flex; align-items: center; gap: 4px;
+  width: max-content; max-width: 100%; min-height: 56px; padding: var(--space-2); border-radius: var(--radius-lg); overflow: visible;
 }
 .editor-deck [data-pane="world"] .live-strip button + button { border-left: 0; }
 .editor-deck [data-pane="world"] .live-strip button { border-radius: var(--radius-md); transition: background-color .15s, border-color .15s, color .15s; }
@@ -757,7 +757,7 @@
 .editor-deck [data-pane="world"] .live-strip [aria-label="Edit live session"],
 .editor-deck [data-pane="world"] .live-strip .live-laws,
 .editor-deck [data-pane="world"] .live-strip .live-mind {
-  flex: none; height: 34px; padding: 0 var(--space-3);
+  flex: none; height: 34px; padding: 0 10px; white-space: nowrap;
   border: 1px solid var(--glass-line); border-radius: var(--radius-md);
   background: var(--soft); color: var(--ink-strong); font-size: var(--text-sm); font-weight: var(--weight-medium);
 }
@@ -863,7 +863,7 @@
 /* A phone-width world pane keeps a compact playback dock above the camera row. */
 @container (max-width: 620px) {
   .editor-deck [data-pane="world"] .live-mount { bottom: 64px; right: 8px; }
-  .editor-deck [data-pane="world"] .live-strip { width: max-content; max-width: calc(100vw - 16px); min-height: 44px; padding: var(--space-1); }
+  .editor-deck [data-pane="world"] .live-strip { width: max-content; max-width: 100%; min-height: 44px; padding: var(--space-1); }
   .editor-deck [data-pane="world"] .live-strip .live-timeline-toggle { width: 58px; height: 30px; font-size: var(--text-xs); }
   .editor-deck [data-pane="world"] .live-strip .live-play { width: 36px; height: 36px; }
   .editor-deck [data-pane="world"] .live-strip [aria-label="Show session activity"] { height: 36px; }
