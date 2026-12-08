@@ -7,7 +7,7 @@ import { DRIVABLE_WAYS, wayHalfWidth, waySidewalkKerbs } from "./city-map-way-wi
 import { indexCrossingPoints, insertCrossingPoints, mergeContinuationCorridors, simplifySafe } from "./city-map-sidewalk-crossings.ts";
 import { resolveJunction, type JunctionArm } from "./city-map-sidewalk-junctions.ts";
 import {
-  bridgeOffset, dist2, evaluateCorridorSide, mitredPoints, nudgeParallelFootway,
+  bridgeOffset, clearOfOtherCarriageway, dist2, evaluateCorridorSide, liftOffCarriageway, mitredPoints, nudgeParallelFootway,
   ptKey, segNormal, SidewalkObstacles,
 } from "./city-map-sidewalk-obstacles.ts";
 import { shiftNetworkOffRails } from "./city-map-rail-walk.ts";
@@ -260,6 +260,11 @@ export function buildSidewalkNetwork(
     } else {
       d.shifted = d.points.map((p) => [p[0], p[1]]);
     }
+    if (d.drivable && d.side !== 0) {
+      for (let i = 0; i < d.shifted.length; i++) {
+        d.shifted[i] = clearOfOtherCarriageway(d.shifted[i]!, d.points[Math.min(i, d.points.length - 1)]!, d.half, d.wayIndex, obstacles);
+      }
+    }
     const roadHalf = d.drivable && d.surface !== "shared-street" ? d.half : 0;
     addArm(d.startKey, { draft: d, atStart: true, arm: { u: startVec.u, v: startV, segLen: startVec.segLen, roadHalf } });
     addArm(d.endKey, { draft: d, atStart: false, arm: { u: endVec.u, v: endV, segLen: endVec.segLen, roadHalf } });
@@ -300,6 +305,10 @@ export function buildSidewalkNetwork(
   }));
   const merged = mergeContinuationCorridors(rawCorridors, crossings, shiftedByKey, pinTargets, obstacles);
   const moved = shiftNetworkOffRails(merged.corridors, merged.crossings, obstacles);
+  for (const corridor of merged.corridors) {
+    if (corridor.surface === "crossing") continue;
+    corridor.points = liftOffCarriageway(corridor.points, obstacles);
+  }
 
   const resolvePin = (curb: Point2, toward: Point2): Point2 => {
     const candidates = shiftedByKey.get(ptKey(curb));
