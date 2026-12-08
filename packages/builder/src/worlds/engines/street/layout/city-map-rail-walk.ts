@@ -29,28 +29,51 @@ export function pointBesideRail(p: Point2, obstacles: SidewalkObstacles): Point2
   return stepOff(p, obstacles, (half) => half + 1.6);
 }
 
+// How much of a segment lies on a bed whose track runs with it, sampled every half unit so a short link counts too,
+// even where a crossing track is nearer.
+function lengthAlongRail(a: Point2, b: Point2, obstacles: SidewalkObstacles): number {
+  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), steps = Math.max(2, Math.ceil(len / 0.5));
+  let on = 0;
+  for (let s = 0; s <= steps; s++) {
+    const rail = obstacles.alongRail(a[0] + dx * s / steps, a[1] + dz * s / steps, dx, dz);
+    if (rail && rail.dist < rail.half - 0.05) on++;
+  }
+  return len * on / (steps + 1);
+}
+
+// A walk link runs along the rails when 2 units of it (about 5 m) lie on a bed that runs with it; a shorter brush
+// stays, as a kerb sidewalk beside a street-running tram touches its bed without walking on it.
+const ALONG_RAIL = 2;
+
+// Moves a whole along-track stretch sideways until no part of it, not only its ends, lies on a bed that runs with
+// it, so a walk over a bundle of tracks clears the neighbouring track too, without stepping onto a carriageway it
+// was not already on. Falls back to stepping each end off.
+function sideStep(a: Point2, b: Point2, obstacles: SidewalkObstacles, gap: (half: number) => number): [Point2, Point2] {
+  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1, nx = -dz / len, nz = dx / len;
+  const mid: Point2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], rail = obstacles.alongRail(mid[0], mid[1], dx, dz);
+  const onRoad = (p: Point2): boolean => obstacles.inOtherRoad(p[0], p[1], -1);
+  const offRoad = !onRoad(a) && !onRoad(mid) && !onRoad(b);
+  const lean = rail && (mid[0] - rail.foot[0]) * nx + (mid[1] - rail.foot[1]) * nz < 0 ? -1 : 1;
+  for (let off = 0.8; off <= 6.4; off += 0.8) {
+    for (const side of [lean, -lean]) {
+      const pa: Point2 = [a[0] + nx * off * side, a[1] + nz * off * side], pb: Point2 = [b[0] + nx * off * side, b[1] + nz * off * side];
+      if (clearOf(obstacles, pa[0], pa[1]) && clearOf(obstacles, pb[0], pb[1]) && lengthAlongRail(pa, pb, obstacles) === 0
+        && !(offRoad && [pa, [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2] as Point2, pb].some(onRoad))) return [pa, pb];
+    }
+  }
+  return [stepOff(a, obstacles, gap), stepOff(b, obstacles, gap)];
+}
+
 export function shiftOffRails(points: Point2[], obstacles: SidewalkObstacles): void {
   if (points.length < 2) return;
   const gap = (half: number) => half + 1.6;
   const out: Point2[] = [[points[0]![0], points[0]![1]]];
   for (let i = 1; i < points.length; i++) {
     const a = out[out.length - 1]!, b = points[i]!;
-    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
-    let parallel = false;
-    const steps = Math.max(1, Math.ceil(len / 4));
-    for (let s = 1; s < steps; s++) {
-      const f = s / steps;
-      const rail = obstacles.nearestRail(a[0] + dx * f, a[1] + dz * f);
-      if (!rail || rail.dist >= rail.half - 0.05) continue;
-      if (Math.abs((dx * rail.dx + dz * rail.dz) / len) < 0.72) continue;
-      parallel = true;
-      break;
-    }
-    if (parallel) {
-      const nudge = Math.min(0.35, len * 0.25);
-      const ux = dx / len, uz = dz / len;
-      out.push(stepOff([a[0] + ux * nudge, a[1] + uz * nudge], obstacles, gap));
-      out.push(stepOff([b[0] - ux * nudge, b[1] - uz * nudge], obstacles, gap));
+    if (lengthAlongRail(a, b, obstacles) >= ALONG_RAIL) {
+      const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
+      const nudge = Math.min(0.35, len * 0.25), ux = dx / len, uz = dz / len;
+      out.push(...sideStep([a[0] + ux * nudge, a[1] + uz * nudge], [b[0] - ux * nudge, b[1] - uz * nudge], obstacles, gap));
     }
     out.push([b[0], b[1]]);
   }
