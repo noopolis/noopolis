@@ -172,6 +172,8 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   the installed CLI loads them at runtime through `#registry`.
 - The live engine payload is built from the compiled public browser exports of
   Simfile and Spawnfile: `node scripts/build-browser-engines.ts <simfile> <spawnfile>`.
+  The mind payload is built the same way from pushed checkouts:
+  `node scripts/build-mind-payload.ts <daimon session> <daimon harness> <moltnet> <spawnfile> [daimon tools]`.
 - Golden renders: `scripts/render-snapshots.test.ts` compares each skin preset
   with `scripts/__snapshots__/<skin>-<platform>.png`. After an intended visual
   change, run `NOOPOLIS_UPDATE_SNAPSHOTS=1 pnpm test:browser`, look at the new
