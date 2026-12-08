@@ -18,7 +18,7 @@ function clips(obstacles: SidewalkObstacles, ax: number, az: number, bx: number,
   return false;
 }
 
-export function bendClippingWalkLinks(nav: BendNav, linked: Set<string>, obstacles: SidewalkObstacles): void {
+export function bendClippingWalkLinks(nav: BendNav, linked: Set<string>, obstacles: SidewalkObstacles): unknown[][] {
   const kept: unknown[][] = [];
   const add = (from: number, to: number, section: string | undefined, opts: { classes: string[]; lanes?: number }): void => {
     const key = `${from}>${to}`;
@@ -68,5 +68,5 @@ export function bendClippingWalkLinks(nav: BendNav, linked: Set<string>, obstacl
     linked.delete(`${from}>${to}`);
     bend(from, to, section, opts, 0);
   }
-  nav.links = kept;
+  return kept;
 }

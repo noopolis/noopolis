@@ -258,8 +258,11 @@ export function installCityRoadTraffic(
     world, linked, roadOffset, roadEnd,
     (ax, az, bx, bz) => sweptLaneClear(map, stopObstacles, ax, az, bx, bz, plan.profile.driveSide, residentScale, 0.5, true),
   );
-  splitConflictApproaches(nav as unknown as { nodes: number[][]; links: unknown[][]; conflicts?: { node: number; radius: number }[] }, linked);
-  bendClippingWalkLinks(nav as unknown as { nodes: number[][]; links: unknown[][] }, linked, new SidewalkObstacles(map.ways, map));
+  if (nav.nodes && nav.links) {
+    const conflicts = (nav as { conflicts?: { node: number; radius: number }[] }).conflicts;
+    nav.links = splitConflictApproaches({ nodes: nav.nodes, links: nav.links, conflicts }, linked);
+    nav.links = bendClippingWalkLinks({ nodes: nav.nodes, links: nav.links }, linked, new SidewalkObstacles(map.ways, map));
+  }
 
   // 6. Register parking places, depots and taxi ranks in world.places and bridge each to the walk graph.
   const mainLocal = mainRoadComponent(plan.links, plan.nodes.length);
