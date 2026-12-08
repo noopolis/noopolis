@@ -9,6 +9,8 @@ import { bridgeOffset, subdivideLine } from "./city-map-terrain.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
 import { keepCircuit, keepJoiningEdges, prunedGraph } from "./city-map-prune.ts";
 import { buildSidewalkNetwork, type KeptWalkRun, type PinTarget } from "./city-map-sidewalks.ts";
+import { shiftOffRails } from "./city-map-rail-walk.ts";
+import { SidewalkObstacles } from "./city-map-sidewalk-obstacles.ts";
 import { streetNetwork } from "./street-network.ts";
 import type { Point2, Point3, RoadSection, StreetNetwork, StreetPort, StreetStop } from "./street-path-types.ts";
 
@@ -183,6 +185,13 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, piers = [], gate,
     { curb: gate.curb, toward: [gate.door[0], gate.door[2]] },
   ];
   const sidewalk = buildSidewalkNetwork(keptRuns, ways, pinTargets, map);
+  const rails = map ? new SidewalkObstacles(ways, map) : undefined;
+  const besideRails = (points: Point2[]): Point2[] => {
+    if (!rails || points.length < 2) return points;
+    const copy = points.map((p): Point2 => [p[0], p[1]]);
+    shiftOffRails(copy, rails);
+    return copy;
+  };
 
   const walk = new StreetGraph(false, ["walk"]), walkways: RoadSection[] = [];
   let sectionSeq = 0;
@@ -208,8 +217,9 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, piers = [], gate,
   }
   for (const [a, b] of sidewalk.crossings) {
     const section = "walk/crossing/" + (sectionSeq++).toString(36);
-    walk.link(walkPointAt(a), walkPointAt(b), "crossing", section);
-    walkways.push({ id: section, label: "Crossing", kind: "walkway", surface: "crossing", points: [walkPointAt(a), walkPointAt(b)], halfWidth: 0.7 });
+    const poly = besideRails([a, b]).map((p) => walkPointAt(p));
+    for (let i = 1; i < poly.length; i++) walk.link(poly[i - 1]!, poly[i]!, "crossing", section);
+    walkways.push({ id: section, label: "Crossing", kind: "walkway", surface: "crossing", points: poly, halfWidth: 0.7 });
   }
 
   const ports = new Map<string, StreetPort>();
@@ -300,7 +310,8 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, piers = [], gate,
         walk.link(curbPoint, walkPoint, "sidewalk", "walk/sidewalk/" + stop.id);
       }
     }
-    walk.link(walkPoint, ride, "crossing", undefined, { transfer: "boarding" });
+    const board = besideRails([[walkPoint[0], walkPoint[2]], [ride[0], ride[2]]]);
+    for (let i = 1; i < board.length; i++) walk.link(walkPointAt(board[i - 1]!), i === board.length - 1 ? ride : walkPointAt(board[i]!), "crossing", undefined, { transfer: "boarding" });
     stopRows[stop.mode].push({ id: stop.id, walk: walkPoint, ride });
   }
   const network = streetNetwork({ walk, road: drives, roads: roads.filter((section) => admitted.has(section.id)), ports, stops: stopRows,
