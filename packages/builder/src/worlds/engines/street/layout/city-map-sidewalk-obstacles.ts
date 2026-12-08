@@ -308,8 +308,6 @@ export function nudgeParallelFootway(
   obstacles: SidewalkObstacles,
 ): { shifted: Point2[]; startV: Point2; endV: Point2; sharedStreet: boolean } {
   const out: Point2[] = points.map((p) => [p[0], p[1]]);
-  let roadOverlapCount = 0;
-  let unNudgeableNarrow = 0;
 
   const shiftPoint = (p: Point2, dirA: Point2, dirB: Point2): Point2 | undefined => {
     const hit = obstacles.roadHit(p[0], p[1]);
@@ -317,21 +315,19 @@ export function nudgeParallelFootway(
     const fx = dirB[0] - dirA[0], fz = dirB[1] - dirA[1], fl = Math.hypot(fx, fz) || 1;
     const rx = hit.b[0] - hit.a[0], rz = hit.b[1] - hit.a[1], rl = Math.hypot(rx, rz) || 1;
     if (Math.abs((fx * rx + fz * rz) / (fl * rl)) < 0.6) return undefined;
-    roadOverlapCount++;
     const dx = p[0] - hit.foot[0], dz = p[1] - hit.foot[1], d = Math.hypot(dx, dz);
     const [nx, nz] = d > 1e-3 ? [dx / d, dz / d] : segNormal(hit.a, hit.b);
+    let placed: Point2 | undefined;
     for (const margin of FOOTWAY_NUDGE_MARGINS) {
       const target = hit.half + margin;
       const cx = hit.foot[0] + nx * target, cz = hit.foot[1] + nz * target;
+      placed = [cx, cz];
       if (!obstacles.inBuilding(cx, cz) && !obstacles.inWater(cx, cz) && !obstacles.inOtherRoad(cx, cz, hit.wayIndex)) {
-        return [cx, cz];
+        return placed;
       }
     }
-    // Buildings abut this kerb: check whether the lane itself has no sidewalk room (narrow shared lane).
-    const oppX = hit.foot[0] - nx * (hit.half + 0.24), oppZ = hit.foot[1] - nz * (hit.half + 0.24);
-    const oppBlocked = obstacles.inBuilding(oppX, oppZ) || obstacles.inWater(oppX, oppZ);
-    if (hit.half <= 0.85 || oppBlocked) unNudgeableNarrow++;
-    return undefined;
+    // Last resort still leaves the carriageway, even when the kerb is built up.
+    return placed;
   };
 
   for (let i = 0; i < points.length; i++) {
@@ -340,7 +336,7 @@ export function nudgeParallelFootway(
     const moved = shiftPoint(points[i]!, dirA, dirB);
     if (moved) out[i] = moved;
   }
-  const sharedStreet = roadOverlapCount > 0 && unNudgeableNarrow * 2 >= roadOverlapCount;
+  const sharedStreet = false;
   const startV: Point2 = [out[0]![0] - points[0]![0], out[0]![1] - points[0]![1]];
   const last = points.length - 1;
   const endV: Point2 = [out[last]![0] - points[last]![0], out[last]![1] - points[last]![1]];
