@@ -10,7 +10,7 @@ import { WALKER_FAR_FULL_PX, WALKER_NEAR_FULL_PX } from "../layout/walker-marker
 import type { AgentPoseOf, CityLabelUi, LabelInside } from "./city-labels.ts";
 import type { Occupied } from "./scene-labels.ts";
 import { createSentimentGlyph } from "./sentiment-glyphs.ts";
-import { hasVoices, voiceOf, voiceWidth } from "./city-voices.ts";
+import { hasVoices, voiceExtraHeight, voiceOf, voiceWidth } from "./city-voices.ts";
 
 export type AgentSentimentsOf = () => Readonly<Record<string, LiveAgentSentiment>> | undefined;
 
@@ -75,9 +75,8 @@ export function citySentimentOverlay(
   const wallTrack = new Map<string, WallDisplayTrack>();
   const pane = layer.closest<HTMLElement>(".orbit-pane");
 
-  // The HUD card floats over the canvas; a narrator line placed under it could not be read.
-  const hudBox = (): Occupied | null => {
-    const card = pane?.querySelector<HTMLElement>(".world-hud");
+  // The HUD card and the inspector float over the canvas; a narrator line placed under one could not be read.
+  const cardBox = (card: HTMLElement | null | undefined): Occupied | null => {
     if (!card || card.hidden) return null;
     const a = card.getBoundingClientRect(), b = layer.getBoundingClientRect();
     return a.width ? { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height } : null;
@@ -107,7 +106,9 @@ export function citySentimentOverlay(
     const nowMs = typeof performance !== "undefined" ? performance.now() : 0;
     const focusRadius = Math.min(w, h) * 0.44;
     const candidates: BubbleCandidate[] = [];
-    const hud = voices ? hudBox() : null;
+    const hud = voices ? cardBox(pane?.querySelector<HTMLElement>(".world-hud")) : null;
+    const inspector = voices ? cardBox(document.querySelector<HTMLElement>("#inspector")) : null;
+    const right = inspector && inspector.x > w / 2 ? Math.min(w, inspector.x) : w;
 
     for (const person of society.people) {
       const voice = voices ? voiceOf(person.id) : undefined;
@@ -181,10 +182,10 @@ export function citySentimentOverlay(
     for (const c of candidates) {
       if (!c.focused && count >= maxCount) continue;
       const bw = Math.round((c.voice ? voiceWidth(c.voice) : BUBBLE_BASE_W) * c.scale);
-      const bh = Math.round(BUBBLE_BASE_H * c.scale);
+      const bh = Math.round((BUBBLE_BASE_H + (c.voice ? voiceExtraHeight(c.voice) : 0)) * c.scale);
       const pad = 4;
       const fits = (tx: number, ty: number): boolean =>
-        !(c.voice && hud && tx < hud.x + hud.w && tx + bw > hud.x && ty < hud.y + hud.h && ty + bh > hud.y) && !taken.some((b) => tx < b.x + b.w + pad && tx + bw > b.x - pad && ty < b.y + b.h + pad && ty + bh > b.y - pad);
+        !(c.voice && (tx + bw > right - 4 || (hud && tx < hud.x + hud.w && tx + bw > hud.x && ty < hud.y + hud.h && ty + bh > hud.y))) && !taken.some((b) => tx < b.x + b.w + pad && tx + bw > b.x - pad && ty < b.y + b.h + pad && ty + bh > b.y - pad);
 
       // Anchor tail tip HEAD_GAP_PX above head top; strictly require fits() so labels and vitals stay clear.
       const offsets: readonly [number, number][] = c.focused || c.inOpenFloor
@@ -222,9 +223,9 @@ export function citySentimentOverlay(
       }
       if (!placed && c.voice) {
         // A narrator line is what the viewer asked to hear: it sits above the head even when labels crowd it.
-        x = Math.max(4, Math.min(w - bw - 4, Math.round(c.x - bw / 2)));
+        x = Math.max(4, Math.min(right - bw - 4, Math.round(c.x - bw / 2)));
         y = Math.max(4, Math.round(c.y - bh - HEAD_GAP_PX - 14));
-        if (hud && x < hud.x + hud.w && y < hud.y + hud.h) x = Math.min(w - bw - 4, hud.x + hud.w + 6);
+        if (hud && x < hud.x + hud.w && y < hud.y + hud.h) x = Math.min(right - bw - 4, hud.x + hud.w + 6);
         placed = true;
       }
       if (!placed) continue;
