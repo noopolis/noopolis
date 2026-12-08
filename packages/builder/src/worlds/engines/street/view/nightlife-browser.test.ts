@@ -29,7 +29,7 @@ async function jumpTo(page: import("playwright-core").Page, target: string): Pro
 }
 
 const windows = { cityAnchor: [195.3, 1.4, -79.4], yaw: 0.6, tilt: 0.32, zoom: 130 };
-const terrace = { cityAnchor: [206.6, 0.8, -1.5], yaw: 1.2, tilt: 0.7, zoom: 120 };
+const terrace = { cityAnchor: [205.6, 0.55, -0.2], yaw: 1.02, tilt: 0.4, zoom: 135 };
 
 async function lookAt(page: import("playwright-core").Page, pose: typeof windows): Promise<void> {
   await page.evaluate((detail) => {

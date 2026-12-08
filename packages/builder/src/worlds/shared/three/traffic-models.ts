@@ -247,12 +247,14 @@ function cart(m: MeshSink, style: Style): void {
 }
 
 function cafeTable(m: MeshSink): void {
-  m.box(0, 0.72, 0, 0.72, 0.045, 0.72, "#6b4a32");
-  for (const x of [-0.28, 0.28]) for (const z of [-0.28, 0.28]) m.box(x, 0.36, z, 0.05, 0.7, 0.05, "#4d3828");
+  m.box(0, 0.46, 0, 0.7, 0.04, 0.7, "#d7b48a");
+  for (const x of [-0.28, 0.28]) for (const z of [-0.28, 0.28]) m.box(x, 0.22, z, 0.04, 0.42, 0.04, "#a67c52");
   for (const side of [-1, 1]) {
-    m.box(0, 0.46, side * 0.48, 0.42, 0.05, 0.42, "#8a623c");
-    m.box(0, 0.7, side * 0.66, 0.42, 0.4, 0.05, "#8a623c");
+    m.box(0, 0.32, side * 0.5, 0.36, 0.04, 0.36, "#c49a6c");
+    m.box(0, 0.42, side * 0.66, 0.32, 0.14, 0.04, "#c49a6c");
   }
+  m.box(0.16, 0.52, 0.12, 0.05, 0.08, 0.05, "#d7ecf5");
+  m.box(-0.12, 0.51, -0.1, 0.05, 0.06, 0.05, "#e7d2a8");
 }
 
 const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> = { car, van: (m, s) => { cityVan(m, s.roadVehicles, s.braking); },

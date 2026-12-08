@@ -94,7 +94,7 @@ function windowsNear(site: FrontSite, figures: readonly MapWindow[], claimed?: S
 
 export interface TerraceProp { id: string; at: Point3; heading: number }
 
-function pavementSet(building: SpotBuilding, count: number): { people: FrontageSpot[]; tables: TerraceProp[] } {
+function pavementSet(building: SpotBuilding, count: number, shift = 0): { people: FrontageSpot[]; tables: TerraceProp[] } {
   const people: FrontageSpot[] = [];
   const tables: TerraceProp[] = [];
   if (count <= 0) return { people, tables };
@@ -107,18 +107,25 @@ function pavementSet(building: SpotBuilding, count: number): { people: FrontageS
     oz = (ez - frame.z) / len;
   }
   const heading = Math.atan2(-oz, -ox);
+  const c = -ox, s = -oz;
   const tablesNeeded = Math.ceil(count / 2);
   for (let t = 0; t < tablesNeeded; t++) {
-    const along = (t - (tablesNeeded - 1) / 2) * 1.7;
-    const tx = ex + ox * 1.7 - oz * along;
-    const tz = ez + oz * 1.7 + ox * along;
+    const col = t % 3;
+    const row = Math.floor(t / 3);
+    const along = (col - 1) * 2.5 + shift;
+    const out = 2.3 + row * 2.4;
+    const tx = ex + ox * out - oz * along;
+    const tz = ez + oz * out + ox * along;
     tables.push({ id: "", at: [tx, ey, tz], heading });
     for (const side of [-1, 1]) {
       if (people.length >= count) break;
+      const standing = people.length % 5 === 0;
+      const lx = standing ? -1.15 : 0;
+      const lz = standing ? 0.7 : side * 0.55;
       people.push({
-        at: [tx - oz * side * 0.85, ey, tz + ox * side * 0.85],
-        heading: heading + (side > 0 ? 0 : Math.PI),
-        posture: people.length % 3 === 0 ? "standing" : "seated",
+        at: [tx + c * lx - s * lz, standing ? ey : ey - 0.026, tz + s * lx + c * lz],
+        heading: standing ? heading : Math.atan2(side * ox, -side * oz),
+        posture: standing ? "standing" : "seated",
       });
     }
   }
@@ -135,13 +142,15 @@ export function terraceCrowd(
   const people: (FrontageSpot & { id: string })[] = [];
   const tables: TerraceProp[] = [];
   if (minute === undefined) return { people, tables };
+  let band = 0;
   for (const site of places.values()) {
     const terrace = (site.group?.frontage as PlaceFrontage | undefined)?.terrace;
     if (!terrace) continue;
     const rain = weather?.rain ?? 0;
     const temperature = weather?.temperature ?? (rain > 0 ? 8 : 16);
     const count = Math.floor(terrace.seats * terraceShare(minute, terrace, rain, temperature, weekend));
-    const laid = pavementSet(site.building, count);
+    const laid = pavementSet(site.building, count, (band - 1) * 9);
+    band += 1;
     laid.people.forEach((spot, i) => people.push({ ...spot, id: "terrace." + site.id + "." + i }));
     laid.tables.forEach((table, i) => tables.push({ ...table, id: "table." + site.id + "." + i }));
   }

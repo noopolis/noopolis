@@ -63,7 +63,7 @@ const GOLDEN: Record<string, string | number> = {
   // it; a bridge's walls end where they come ashore. Squares keep off the water. Where two streets meet almost straight
   // on, the road between them turns at their kerbs' meeting point.
   tileVertices: 4979991,
-  tileHash: "ac0c17d248637c6c",
+  tileHash: "52c5b8a96eacb656",
   sheds: "8cb1c379efa199e8",
   // Every map building's typology (homeType on main, the city's first matching typology now).
   typologies: "9dfb441f85e6afc0",

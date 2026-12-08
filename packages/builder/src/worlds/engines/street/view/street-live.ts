@@ -222,7 +222,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const terrace = terraceCrowd(city.places, clock, layer.frame?.weather, false);
       for (const person of terrace.people) poses.push({ id: person.id, at: [...person.at], heading: person.heading, mode: "walk", posture: person.posture ?? "standing", moving: false, offstage: false });
       terraceTables = terrace.tables.map((table) => ({
-        id: table.id, mode: "cart", vehicleModel: "table", parked: true, at: [...table.at], heading: table.heading, scale: 1.4,
+        id: table.id, mode: "cart", vehicleModel: "table", parked: true, at: [...table.at], heading: table.heading, scale: 1,
       }));
       byId.clear();
       residents.clear();

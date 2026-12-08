@@ -7,7 +7,7 @@ test("Amsterdam's red windows are occupied at 22:00 and empty at 10:00", () => {
   const figures = redWindowFigures(cityMap("amsterdam"));
   const night = crowdWindowPoses(figures, new Set(), 22 * 60).length;
   const morning = crowdWindowPoses(figures, new Set(), 10 * 60).length;
-  assert.ok(figures.length > 20, "lit " + figures.length);
+  assert.ok(figures.length >= 200 && figures.length <= 320, "lit " + figures.length);
   assert.equal(night, figures.length);
   assert.equal(morning, 0);
 });
