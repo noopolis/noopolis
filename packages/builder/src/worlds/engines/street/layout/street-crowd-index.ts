@@ -64,7 +64,7 @@ export interface CorridorBounds {
 }
 
 const DEFAULT_GROUP_CYCLE: readonly GroupColorKey[] = ["coral", "coral", "gold", "green", "blue"];
-const SKIP_CROWD_SURFACES = new Set(["crossing", "entrance", "doorway"]);
+const SKIP_CROWD_SURFACES = new Set(["crossing"]);
 
 const xzKey = (x: number, z: number): string => `${Math.round(x * 100)},${Math.round(z * 100)}`;
 const ptKey = (p: readonly [number, number, number]): string => xzKey(p[0], p[2]);
