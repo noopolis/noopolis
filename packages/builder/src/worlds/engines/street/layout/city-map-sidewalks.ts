@@ -10,6 +10,7 @@ import {
   bridgeOffset, dist2, evaluateCorridorSide, isSharedStreet, mitredPoints, nudgeParallelFootway,
   ptKey, segNormal, SidewalkObstacles,
 } from "./city-map-sidewalk-obstacles.ts";
+import { shiftOffRails } from "./city-map-rail-walk.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export interface KeptWalkRun {
@@ -327,6 +328,7 @@ export function buildSidewalkNetwork(
     if (dist2(a, b) > 0.25) crossings.push([a, b]);
   }
 
+  for (const d of drafts) shiftOffRails(d.shifted, obstacles);
   const rawCorridors: SidewalkCorridor[] = drafts.map((d) => ({
     way: d.way,
     surface: d.surface,
