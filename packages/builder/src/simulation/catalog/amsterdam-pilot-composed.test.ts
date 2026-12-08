@@ -88,3 +88,61 @@ test.skipIf(simfileRoot === undefined)("simfile loads the exported composed proj
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+// Two agents, listed in each order. The second sorts before the pilot's, which an export must not depend on.
+const twoAgents = (reversed: boolean) => {
+  const society = amsterdamPilotSociety();
+  const guide = society.people[0]!;
+  const asker = { ...structuredClone(guide), id: "dam-asker", name: "Dam asker" };
+  society.people = reversed ? [asker, guide] : [guide, asker];
+  const room = (society.teams[1] as { networks: { rooms: { members: string[] }[] }[] }).networks[0]!.rooms[0]!;
+  room.members = ["dam-guide", "dam-asker"];
+  return projectFiles(validateSociety(society));
+};
+
+test("a two-person export names its composed participants in the same order however they were listed", () => {
+  const meta = [false, true].map((reversed) => JSON.parse(String(twoAgents(reversed)["composed/run-meta.json"])) as {
+    participants: { actor: string }[] });
+  assert.deepEqual(meta[0]!.participants, meta[1]!.participants);
+  assert.deepEqual(meta[0]!.participants.map(({ actor }) => actor), ["dam-asker", "dam-guide"]);
+});
+
+test.skipIf(simfileRoot === undefined)("simfile prepares a two-agent world however the people were listed", async () => {
+  const root = simfileRoot as string;
+  const load = (name: string): Promise<Record<string, (...args: never[]) => unknown>> =>
+    import(pathToFileURL(path.join(root, name)).href) as Promise<Record<string, (...args: never[]) => unknown>>;
+  const { parseSimfileSource } = await load("dist/schema/index.js");
+  const { loadComposedProjectBinding } = await load("dist/cli/composedProjectPreflight.js");
+  for (const reversed of [false, true]) {
+    const dir = await mkdtemp(path.join(tmpdir(), "noopolis-composed-two-"));
+    try {
+      const exported = twoAgents(reversed);
+      for (const [name, text] of Object.entries(exported)) {
+        if (typeof text !== "string") continue;
+        await mkdir(path.dirname(path.join(dir, name)), { recursive: true });
+        await writeFile(path.join(dir, name), text);
+      }
+      const simfilePath = path.join(dir, "Simfile");
+      const parsed = (parseSimfileSource as (text: string, options: { path: string }) => { simfile: unknown })(
+        String(exported.Simfile), { path: simfilePath });
+      const binding = await (loadComposedProjectBinding as (file: string, simfile: unknown) => Promise<{
+        prepareComposedProject: (input: Record<string, unknown>) => Promise<{ world_members: unknown[] }> }>)(
+        simfilePath, parsed.simfile);
+      const prepared = await binding.prepareComposedProject({
+        base_image_config_digest: `sha256:${"0".repeat(64)}`,
+        evidence_root: "/var/lib/simfile/evidence",
+        internal_port: 4070,
+        organization_container_name: "simfile-org-test",
+        platform: { architecture: "arm64", os: "linux" },
+        run_id: "two-agent-order",
+        secret_root: "/run/spawnfile-secrets",
+        seed: "1",
+        simfile_path: simfilePath,
+        spawnfile_path: path.join(dir, "Spawnfile"),
+      });
+      assert.equal(prepared.world_members.length, 2);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+}, 120_000);

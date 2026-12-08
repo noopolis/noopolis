@@ -41,7 +41,8 @@ export function composedMembers(
     if (path.length > MAX_DEPTH || !path.every((segment) => SEGMENT.test(segment))) return undefined;
     members.push({ actor, member: path.join(".") });
   }
-  return members;
+  // Simfile's world binding refuses participants whose `<actor>_world_token` names are out of code unit order.
+  return members.sort((left, right) => (`${left.actor}_world_token` < `${right.actor}_world_token` ? -1 : 1));
 }
 
 /** The live session's settings, when the project has a readable one. */
