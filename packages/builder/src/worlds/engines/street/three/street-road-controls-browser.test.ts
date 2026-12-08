@@ -22,6 +22,7 @@ interface Pilot {
   roof(): Point;
   unavailable(): Point;
   baseline(): Promise<void>;
+  frameBesideDock(): void;
   reject(id: string): void;
   colors(id: string, fractions?: number[]): Promise<number[][]>;
   difference(): Promise<[number, number]>;
@@ -40,11 +41,22 @@ import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.t
 import {streetFaceDepth} from "./street-vehicle-picking.ts";
 
 const p = gridSociety(2, { layout: "metropolis" }), city = metropolisScene(p), ui = initialView(p);
-const physical = city.streetPaths.roads;
+// The roads on the framed map; the bus station driveways run outside it.
+const [left, right, back, front] = city.frame || city.bounds;
+const inside = s => s.points.every(([x, , z]) => x >= left && x <= right && z >= back && z <= front);
+const physical = city.streetPaths.roads.filter(inside);
 const [north, south, west] = physical;
-const entrance = city.streetPaths.walkways.find(s => s.label === "De Wallen apartments · entrance");
+const entrance = city.streetPaths.walkways.find(s => s.label === "North apartments · entrance");
 const panel = document.querySelector(".map-panel");
 renderWorldPane(panel, p, ui.focus);
+// The app's world-mode action switches the dock between Live and Edit world; this page has no app, so it does the same.
+panel.addEventListener("click", e => {
+  const mode = e.target.closest('[data-action="world-mode"]'), hud = panel.querySelector(".world-hud");
+  if (!mode || !hud) return;
+  hud.dataset.worldMode = mode.dataset.id;
+  for (const each of hud.querySelectorAll('[data-action="world-mode"]')) each.setAttribute("aria-pressed", String(each === mode));
+  window.dispatchEvent(new CustomEvent("noopolis:world-mode", { detail: { mode: mode.dataset.id } }));
+});
 const canvas = panel.querySelector("#orbit"), space = canvas.parentElement;
 if (window.useSoftware) {
   const context = canvas.getContext.bind(canvas);
@@ -52,7 +64,10 @@ if (window.useSoftware) {
 } else if (!document.createElement("canvas").getContext("webgl2")) throw Error("WebGL unavailable");
 const inspected = [];
 const graph = mountScene(canvas, p, ui, id => inspected.push(id), { focusChanged() {}, visitScene() {} });
-const camera = () => cityCamera(city.bounds, city.height, ui, space.clientWidth, space.clientHeight, ui.cityPlan);
+// The world pane resizes the scene when the dock changes the space beside it; this page has no pane, so it does the same.
+new ResizeObserver(() => graph.resize()).observe(space);
+// The camera the street view draws with: its map frame, pivoting on the anchor an orbit sets.
+const camera = () => cityCamera(city.frame || city.bounds, city.height, ui, space.clientWidth, space.clientHeight, ui.cityPlan, ui.cityAnchor);
 const paths = city.streetPaths.walkways.filter(s => s.surface === "sidewalk").slice(0, 2);
 const sections = [north, south, ...paths, entrance];
 const events = [];
@@ -90,11 +105,22 @@ window.pilot = {
     const [door, curb] = entrance.points;
     const at = within(entrance, .8 / Math.hypot(curb[0] - door[0], curb[2] - door[2]));
     const view = camera(), { x, y, depth } = view.project(at);
-    const building = city.places.get("home-de-vries").building;
+    const building = city.places.get("home-1").building;
     const covered = city.mesh.owners.get(building.id).faces.some(face => streetFaceDepth(face, view, x, y) > depth + 1);
     return { point: canvasPoint(at), covered };
   },
   camera: () => [ui.orbitPan.x,ui.orbitPan.y,ui.yaw],
+  // The Edit world dock floats over the render (beside it on a wide page, above it on a phone), so the camera
+  // fits the street into the space the dock leaves free, where the pointer can reach every section.
+  frameBesideDock() {
+    const box = space.getBoundingClientRect(), wide = box.width > 600;
+    const covered = [...panel.querySelectorAll(".world-hud, [data-city-panel='act']")].map(e => e.getBoundingClientRect());
+    const free = wide ? { left: Math.max(...covered.map(r => r.right)) + 12, top: box.top, right: box.right, bottom: box.bottom }
+      : { left: box.left, top: Math.max(box.top, ...covered.map(r => r.bottom)) + 8, right: box.right, bottom: box.bottom };
+    const zoom = Math.min((free.right - free.left) / box.width, (free.bottom - free.top) / box.height);
+    Object.assign(ui, { zoom, orbitPan: { x: (free.left + free.right - box.left - box.right) / 2, y: (free.top + free.bottom - box.top - box.bottom) / 2 } });
+    graph.draw();
+  },
   roof: () => canvasPoint([firstBuilding.x, firstBuilding.shell.base + firstBuilding.shell.height, firstBuilding.z]),
   unavailable: () => canvasPoint(within(west)), baseline: async () => { image = await snapshot(); },
   reject: id => canvas.dispatchEvent(new CustomEvent("noopolis-road-error", { detail: { id, message: "Change declined." } })),
@@ -106,7 +132,8 @@ window.pilot = {
     });
   },
   async difference() {
-    const { pixels: next, view } = await snapshot(), mid = canvas.width / 2;
+    // Changes either side of the second road's middle: its two ends.
+    const { pixels: next, view } = await snapshot(), mid = camera().project(within(south)).x * canvas.width / space.clientWidth;
     if (view.some((n, i) => n !== image.view[i])) throw Error("Road edit moved or resized the camera: " + JSON.stringify([image.view, view]));
     const before = image.pixels;
     let left = 0, right = 0;
@@ -132,7 +159,7 @@ describe.skipIf(!driver)("direct street tools preview and toggle the physical ro
   return () => browser.close();
   }, 45000);
   for (const mobile of [false, true]) test(mobile ? "touch and software painter" : "keyboard, mouse and WebGL", { timeout: 45000 }, async t => {
-    const page = await browser.newPage({ hasTouch: mobile, viewport: mobile ? { width: 390, height: 700 } : { width: 1000, height: 720 },
+    const page = await browser.newPage({ hasTouch: mobile, viewport: mobile ? { width: 390, height: 844 } : { width: 1000, height: 720 },
       reducedMotion: "reduce", deviceScaleFactor: 1 });
     t.onTestFinished(() => page.close());
     const errors: string[] = [];
@@ -144,7 +171,7 @@ describe.skipIf(!driver)("direct street tools preview and toggle the physical ro
     await page.addScriptTag({ content: file(".js") });
     // Road tools live under Intervene and the street plan beside the camera; state reads include a closed list.
     const button = (name: string) => page.getByRole("button", { name, exact: true, includeHidden: true });
-    const plan = () => button("Street plan").click();
+    const plan = async () => { await button("Street plan").click(); await page.evaluate(() => window.pilot.frameBesideDock()); };
     const pane = page.locator(".orbit-pane"), road = button("Close road"), walk = button("Close walkway");
     const status = page.getByRole("status", { name: "Street edit status" });
     const ack = (ids: string[] | null, nextPass = false) => page.evaluate(([a, b]: [string[] | null, boolean]) => window.pilot.observe(a, b), [ids, nextPass] as [string[] | null, boolean]);
@@ -155,8 +182,8 @@ describe.skipIf(!driver)("direct street tools preview and toggle the physical ro
     const at = (id: string) => page.evaluate((value: string) => window.pilot.at(value), id);
     const colors = (id: string) => page.evaluate((value: string) => window.pilot.colors(value), id);
     const click = async (p: Point) => { if (mobile) await page.touchscreen.tap(p.x,p.y); else await page.mouse.click(p.x,p.y); };
-    // The list folds away after a pick, so the whole street stays reachable beside the toolbox.
-    const activate = async (btn: Locator) => { await openIntervene(page); if (mobile) await btn.tap(); else await btn.click(); await openIntervene(page, false); };
+    // Street tools work in Edit world mode, which keeps them beside the street while it stays reachable.
+    const activate = async (btn: Locator) => { await openIntervene(page); if (mobile) await btn.tap(); else await btn.click(); };
     const hover = async (s: Section) => { const p = await at(s.id); await page.mouse.move(p.x,p.y); await highlight(s.id); };
     async function highlight(id: string | null) {
       await page.waitForFunction((id: string | null) => (document.querySelector<HTMLElement>(".orbit-pane")?.dataset["highlightedSection"] || null) === id, id);
@@ -164,6 +191,7 @@ describe.skipIf(!driver)("direct street tools preview and toggle the physical ro
     await ack(null);
     assert.equal(await road.count(), 0); assert.equal(await walk.count(), 0);
     await ack([]);
+    await openIntervene(page);
     await plan();
     await page.evaluate(() => window.pilot.baseline());
     await activate(road);
@@ -250,7 +278,7 @@ describe.skipIf(!driver)("direct street tools preview and toggle the physical ro
     await plan();
     await hover(entrance); await click(await at(entrance.id)); await ack([entrance.id]);
     assert.deepEqual((await intents()).at(-1), { id: entrance.id, closed: true, fromCanvas: true });
-    assert.ok(String(await status.textContent()).includes("De Wallen apartments · entrance is closed."));
+    assert.ok(String(await status.textContent()).includes("North apartments · entrance is closed."));
     await click(await at(entrance.id)); await ack([]);
     assert.deepEqual((await intents()).at(-1), { id: entrance.id, closed: false, fromCanvas: true });
     await activate(walk); await plan();
@@ -262,7 +290,7 @@ describe.skipIf(!driver)("direct street tools preview and toggle the physical ro
       await page.waitForFunction((first: number[]) => window.pilot.camera().some((n,i) => n !== first[i]), first);
       await highlight(south.id);
       // The render fills the page, so leaving it means moving onto a floating tool.
-      const off = must(await page.locator(".city-search").boundingBox());
+      const off = must(await button("Street plan").boundingBox());
       await page.mouse.move(off.x + off.width / 2, off.y + off.height / 2, { steps: 3 }); await highlight(null);
       await page.mouse.move(position.x + 22, position.y + 16, { steps: 3 }); await highlight(south.id);
       await page.mouse.up();
