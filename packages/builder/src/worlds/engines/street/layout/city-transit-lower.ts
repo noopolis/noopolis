@@ -7,7 +7,7 @@ import { resolveRealTransitStops } from "./city-stop-real.ts";
 import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-format.ts";
 import {
   buildCourse, hubLineCounts, isDenseTransitNetwork, offsetPolyline, resolveCityTransit, routedHubIds, routedStopIndices,
-  sliceLineSegments, stitchCircuitPaths, type ResolvedTransitLine,
+  sliceLineSegments, stitchCircuitPaths, type ResolvedTransitLine, type ResolvedTransitNetwork,
 } from "./city-transit-hubs.ts";
 import { viaductProfile } from "./city-transit-elevation.ts";
 import { traceTramCircuitOnRails } from "./city-tram-track.ts";
