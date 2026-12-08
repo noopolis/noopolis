@@ -7,7 +7,7 @@ import { DRIVABLE_WAYS, wayHalfWidth, waySidewalkKerbs } from "./city-map-way-wi
 import { indexCrossingPoints, insertCrossingPoints, mergeContinuationCorridors, simplifySafe } from "./city-map-sidewalk-crossings.ts";
 import { resolveJunction, type JunctionArm } from "./city-map-sidewalk-junctions.ts";
 import {
-  bridgeOffset, dist2, evaluateCorridorSide, isSharedStreet, mitredPoints, nudgeParallelFootway,
+  bendFootwayOffRoads, bridgeOffset, dist2, evaluateCorridorSide, isSharedStreet, mitredPoints, nudgeParallelFootway,
   ptKey, segNormal, SidewalkObstacles,
 } from "./city-map-sidewalk-obstacles.ts";
 import { shiftNetworkOffRails } from "./city-map-rail-walk.ts";
@@ -328,12 +328,12 @@ export function buildSidewalkNetwork(
     if (dist2(a, b) > 0.25) crossings.push([a, b]);
   }
 
-  const rawCorridors: SidewalkCorridor[] = drafts.map((d) => ({
-    way: d.way,
-    surface: d.surface,
-    points: simplifySafe(d.shifted, d.protectedIdx, obstacles, d.surface !== "shared-street", 0.35),
-    halfWidth: corridorHalfWidth(d.surface, d.half),
-  }));
+  const rawCorridors: SidewalkCorridor[] = drafts.map((d) => {
+    const points = simplifySafe(d.shifted, d.protectedIdx, obstacles, d.surface !== "shared-street", 0.35);
+    // A footway's vertices stand clear of the road, but a chord between them can still cut along it.
+    const footway = !d.drivable && d.way.kind === "footway" && d.surface !== "shared-street";
+    return { way: d.way, surface: d.surface, points: footway ? bendFootwayOffRoads(points, obstacles) : points, halfWidth: corridorHalfWidth(d.surface, d.half) };
+  });
   const merged = mergeContinuationCorridors(rawCorridors, crossings, shiftedByKey, pinTargets, obstacles);
   const moved = shiftNetworkOffRails(merged.corridors, merged.crossings, obstacles);
 
