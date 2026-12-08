@@ -1,6 +1,6 @@
 import { vehicleDeclarations } from "./live-fleet.ts";
 import type { FleetWorld } from "./live-fleet.ts";
-import { parseProjectWorld, referencedWorldFiles, roadSections, simfileAgentIds, tickMinutes } from "@noopolis/model";
+import { parseProjectWorld, referencedWorldFiles, roadSections, simfileAgentIds, stripComposedWorld, tickMinutes } from "@noopolis/model";
 import type { ProjectFiles, SimActor, SimClock, SimCohort, SimGroup, SimNavigation } from "@noopolis/model";
 import type { SessionGroupMeta, SessionInput, SessionSettings } from "./live-types.ts";
 import { walkNodePositions } from "./live-walk-links.ts";
@@ -25,14 +25,16 @@ interface InputWorld extends FleetWorld {
 
 export function sessionInput(files: Readonly<ProjectFiles>): SessionInput {
   const settings = JSON.parse(String(files["live-session.json"])) as SessionSettings;
-  const world = files[settings.world];
-  if (typeof world !== "string") throw Error("The session world is missing from this project.");
+  const source = files[settings.world];
+  if (typeof source !== "string") throw Error("The session world is missing from this project.");
+  // The browser runs the world as authored: the composed-run blocks of an export are for `simfile run --view`.
+  const world = stripComposedWorld(source);
   const manifests = Object.fromEntries(Object.entries(files).filter((entry): entry is [string, string] => {
     const [path, text] = entry;
     return typeof text === "string" && (path === "browser-agents.json" || path === "Spawnfile" || path.endsWith("/Spawnfile"));
   }));
   // A world just compiled on this thread is the object its text was written from: no need to read it back.
-  const { world: resolvedWorld, sidecars } = parseProjectWorld(files, settings.world);
+  const { world: resolvedWorld, sidecars } = parseProjectWorld(world === source ? files : { ...files, [settings.world]: world }, settings.world);
   const parsed = resolvedWorld as InputWorld;
   if (settings.worldOnly && (parsed.spawnfile || manifests.Spawnfile || Object.keys(parsed.presence || {}).length || simfileAgentIds(parsed).length))
     throw Error("This world declares an organization. Include its Spawnfile in the session.");
