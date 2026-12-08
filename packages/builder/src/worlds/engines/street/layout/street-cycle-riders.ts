@@ -1,6 +1,7 @@
 // Places the riders a live frame reports per cycle link (`LiveFrame.cycleLinks`) along their links: spread out
-// and rolling at cycling pace, kept to their lane's offset, or queued two abreast behind the stop line while the
-// signal at the link's end shows red. Pure and view-only.
+// and rolling at cycling pace up to three abreast, kept to their lane's offset, or queued two abreast behind the
+// stop line while the signal at the link's end shows red. A link draws only the riders that fit on it. Pure and
+// view-only.
 import { worldUnitsPerMeter } from "@noopolis/model";
 import { CROWD_CLOCK_SECONDS } from "./street-walk-pace.ts";
 
@@ -42,8 +43,11 @@ export function placeRiders(input: RiderPlacementInput, emit: RiderEmit): number
     // Right of travel in the x/z plane, as the lowering offsets riders.
     const nx = -uz, nz = ux, heading = Math.atan2(dz, dx);
     const linkSeed = Math.round(ax * 7 + az * 13 + bx * 17 + bz * 19);
-    const count = Math.max(0, Math.min(MAX_RIDERS_PER_LINK, Math.round(riders), maxTotal - drawn));
     const stopAt = Math.max(0, length - Math.min(length * 0.35, 3.2 * metre));
+    // A link shows the riders that fit on it without overlapping: three abreast rolling, two abreast queued.
+    const room = held ? 2 * (Math.floor(stopAt / gap) + 1) : 3 * Math.max(1, Math.floor(length / gap));
+    const count = Math.max(0, Math.min(MAX_RIDERS_PER_LINK, room, Math.round(riders), maxTotal - drawn));
+    const start = hash(linkSeed, 0.5);
     for (let k = 0; k < count; k++) {
       let along: number, side: number;
       if (held) {
@@ -51,8 +55,8 @@ export function placeRiders(input: RiderPlacementInput, emit: RiderEmit): number
         side = (k % 2 === 0 ? -1 : 1) * across * 0.6;
         if (along < 0) break;
       } else {
-        along = fraction(hash(linkSeed, k) + (clock * step) / length) * length;
-        side = (hash(k, linkSeed) - 0.5) * across;
+        along = fraction(start + (Math.floor(k / 3) + 0.4 * hash(linkSeed, k)) * 3 / count + (clock * step) / length) * length;
+        side = ((k % 3) - 1) * across * 0.7 + (hash(k, linkSeed) - 0.5) * across * 0.3;
       }
       const x = ax + ux * along + nx * (offset + side), z = az + uz * along + nz * (offset + side);
       emit(x, y, z, heading, !held, `cycle.${linkSeed}.${k}`);
