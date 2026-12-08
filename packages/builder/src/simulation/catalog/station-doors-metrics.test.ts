@@ -12,6 +12,7 @@ const { createSession } = (await import("data:text/javascript;base64," + Buffer.
 const START = 8 * 60;
 const END = 9 * 60;
 const stationStop = (id: string | undefined): boolean => !!id && /centraal|station/i.test(id);
+const centraalStop = (id: string | undefined): boolean => id === "centraal-station";
 
 test("Amsterdam morning rush keeps platform poses and place arrivals", { timeout: 120_000 }, () => {
   const society = structuredClone(amsterdamSociety());
@@ -27,6 +28,10 @@ test("Amsterdam morning rush keeps platform poses and place arrivals", { timeout
   let cohortArrivals = 0;
   let cohortArrivalsWithAt = 0;
   const boardedStation = new Set<string>();
+  let boardedEvents = 0;
+  let alightedEvents = 0;
+  let centraalBoarded = 0;
+  let centraalAlighted = 0;
 
   for (let tick = 0; tick <= toTick && !run.done; tick++) {
     const { sample, events, frame } = run.step();
@@ -37,9 +42,14 @@ test("Amsterdam morning rush keeps platform poses and place arrivals", { timeout
         cohortArrivals++;
         if ((event.payload as { at?: unknown }).at) cohortArrivalsWithAt++;
       }
-      if (event.kind === "service.boarded" && stationStop((event.payload as { stop?: string }).stop)) {
+      const stop = (event.payload as { stop?: string }).stop;
+      if (event.kind === "service.boarded" && stationStop(stop)) {
         boardedStation.add(String(event.actor));
+        boardedEvents++;
       }
+      if (event.kind === "service.alighted" && stationStop(stop)) alightedEvents++;
+      if (event.kind === "service.boarded" && centraalStop(stop)) centraalBoarded++;
+      if (event.kind === "service.alighted" && centraalStop(stop)) centraalAlighted++;
     }
     for (const agent of frame.agents) {
       if (!(agent.stage === "waiting" || agent.stage === "access" || agent.stage === "egress")) continue;
@@ -56,6 +66,10 @@ test("Amsterdam morning rush keeps platform poses and place arrivals", { timeout
 
   const report = {
     boardedAtStations: boardedStation.size,
+    boardedEvents,
+    alightedEvents,
+    centraalBoarded,
+    centraalAlighted,
     cohortArrivals,
     cohortArrivalsWithAt,
     placeArrivalShare: cohortArrivals ? cohortArrivalsWithAt / cohortArrivals : 1,
@@ -66,4 +80,6 @@ test("Amsterdam morning rush keeps platform poses and place arrivals", { timeout
   assert.ok(platformVisibleFrames > 40, "expected visible riders boarding and waiting on platforms");
   assert.ok(platformAgentTicks === 0 || platformVisibleFrames / platformAgentTicks > 0.35, "platform riders need visible poses");
   assert.ok(cohortArrivals === 0 || cohortArrivalsWithAt / cohortArrivals > 0.95, "walker trips should end at places with a pose");
+  assert.ok(centraalBoarded >= 200, "Centraal morning hour should show many boarding events in the recorded stream");
+  assert.ok(centraalAlighted >= 50, "Centraal morning hour should show alighting events in the recorded stream");
 });
