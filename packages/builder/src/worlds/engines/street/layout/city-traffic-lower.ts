@@ -10,7 +10,9 @@ import { cityOfProject } from "./city-registry.ts";
 import { cityRoadNorms } from "./city-traffic-config.ts";
 import { installTrafficDemand } from "./city-traffic-demand.ts";
 import { collectCityStopObstacles, sweptLaneClear, sweptLaneClearDirs, type StopSceneLike } from "./city-traffic-clearance.ts";
+import { SidewalkObstacles } from "./city-map-sidewalk-obstacles.ts";
 import { splitConflictApproaches } from "./city-traffic-conflict-split.ts";
+import { bendClippingWalkLinks } from "./city-traffic-rail-bend.ts";
 import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
 import { ferryPiers, walkReach } from "../../../shared/layout/walk-reach.ts";
 import { packSessionTrafficRoad } from "./city-traffic-codec.ts";
@@ -252,6 +254,7 @@ export function installCityRoadTraffic(
     (ax, az, bx, bz) => sweptLaneClear(map, stopObstacles, ax, az, bx, bz, plan.profile.driveSide, residentScale, 0.5, true),
   );
   splitConflictApproaches(nav as unknown as { nodes: number[][]; links: unknown[][]; conflicts?: { node: number; radius: number }[] }, linked);
+  bendClippingWalkLinks(nav as unknown as { nodes: number[][]; links: unknown[][] }, linked, new SidewalkObstacles(map.ways, map));
 
   // 6. Register parking places, depots and taxi ranks in world.places and bridge each to the walk graph.
   const mainLocal = mainRoadComponent(plan.links, plan.nodes.length);
