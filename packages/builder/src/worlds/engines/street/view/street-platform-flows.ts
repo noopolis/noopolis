@@ -3,10 +3,10 @@
 import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
 import type { TrafficPose } from "../../../shared/three/traffic-models.ts";
 import type { StreetPose } from "../three/street-movement.ts";
-import { cityMapFor } from "./city-map-crop.ts";
-import { cityMapLoaded, type MapCover } from "./city-map-data.ts";
-import { PLATFORM_OVER_TRACK } from "./city-map-levels.ts";
-import type { StreetScene } from "./street-scene.ts";
+import { cityMapFor } from "../layout/city-map-crop.ts";
+import { cityMapLoaded, type MapCover } from "../layout/city-map-data.ts";
+import { PLATFORM_OVER_TRACK } from "../layout/city-map-levels.ts";
+import type { StreetScene } from "../layout/street-scene.ts";
 
 /** How many riders each way one stopped train draws at most. */
 export const MAX_PLATFORM_FLOW = 10;

@@ -18,6 +18,7 @@ export { vehicleDescription, vehicleDisplay, vehicleNames } from "../engines/str
 export { citySummaryInfo, type CitySummaryInfo, type CityTransitLine } from "../engines/street/layout/city-summary.ts";
 export { RESIDENT_SCALE } from "../engines/street/layout/city-map-levels.ts";
 export { cityMapScene } from "../engines/street/layout/city-map-scene.ts";
+export { resolveCityTransit, type ResolvedTransitNetwork } from "../engines/street/layout/city-transit-hubs.ts";
 export { cityMapLayout } from "../engines/street/layout/city-map-layout.ts";
 export { sceneCamera } from "../shared/layout/scene-camera.ts";
 export * from "./services.ts";

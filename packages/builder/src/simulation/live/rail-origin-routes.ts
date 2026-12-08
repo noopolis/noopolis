@@ -1,7 +1,6 @@
 // Planner routes from map-edge rail portals onto declared train services (population `railOrigin` / `railDepart`).
 import { resolvePopulationGroups, type PopulationSettings, type RailDepart, type RailOrigin } from "@noopolis/model";
-import type { ResolvedTransitNetwork } from "../../worlds/engines/street/layout/city-transit-hubs.ts";
-import { populations } from "../../worlds/contract/index.ts";
+import { populations, type ResolvedTransitNetwork } from "../../worlds/contract/index.ts";
 import type { LiveWorld } from "./live-routines.ts";
 
 interface PortalRail {

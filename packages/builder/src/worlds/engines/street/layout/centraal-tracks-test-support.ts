@@ -1,11 +1,11 @@
 // Where Amsterdam Centraal's surface tracks run, so station proofs can tell a walker on the rails from one on a
 // platform or a level crossing.
-import { amsterdamSociety } from "./amsterdam-society.ts";
-import { cityMap } from "../../worlds/engines/street/layout/city-map-data.ts";
-import { WAY_TUNNEL } from "../../worlds/engines/street/layout/city-map-format.ts";
-import { projectOnSegment } from "../../worlds/engines/street/layout/city-map-plane.ts";
-import { cityMapScene } from "../../worlds/engines/street/layout/city-map-scene.ts";
-import { inFootprint } from "../../worlds/shared/layout/footprint-geometry.ts";
+import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
+import { cityMap } from "./city-map-data.ts";
+import { WAY_TUNNEL } from "./city-map-format.ts";
+import { projectOnSegment } from "./city-map-plane.ts";
+import { cityMapScene } from "./city-map-scene.ts";
 
 // Amsterdam Centraal: the NS platforms and their tracks and the forecourt tram loop, short of the Stationsplein tram
 // stops beyond the forecourt.

@@ -1,5 +1,5 @@
 // Bakes map-edge rail corridor lines from a city's `transport.trains` geometry into its registry `transit.json`.
-// Run at authoring time only: `NODE_OPTIONS='--conditions=noopolis-source' pnpm exec tsx scripts/bake-rail-corridor-transit.ts <city-id>`
+// Run at authoring time only: `NODE_OPTIONS='--conditions=noopolis-source' pnpm exec tsx scripts/city-transit-bake-rail-corridors.ts <city-id>`
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,7 +48,7 @@ function nearestAlong(
 
 const cityId = process.argv[2];
 if (!cityId) {
-  console.error("Usage: bake-rail-corridor-transit.ts <city-id>");
+  console.error("Usage: city-transit-bake-rail-corridors.ts <city-id>");
   process.exit(1);
 }
 

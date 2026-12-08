@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { test } from "vitest";
 import { compileProject, validateSociety } from "@noopolis/model";
-import { amsterdamSociety } from "./amsterdam-society.ts";
-import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../live/index.ts";
-import { trackUnder, walkLinksOnTrack } from "./centraal-tracks.ts";
+import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
+import { trackUnder, walkLinksOnTrack } from "./centraal-tracks-test-support.ts";
 
 interface Engine { createSession(input: SessionInput): LiveSession }
 const { createSession } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;

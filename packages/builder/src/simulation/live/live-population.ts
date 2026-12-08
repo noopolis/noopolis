@@ -4,8 +4,7 @@ import {
   CITY_UNIT, compilePopulation, isHousehold, projectPopulation, resolvePlaceAffordances, worldUnitsPerMeter,
   type PopulationPlace, type Society,
 } from "@noopolis/model";
-import { resolveCityTransit } from "../../worlds/engines/street/layout/city-transit-hubs.ts";
-import { bakedPopulationPlaces, ferryPiers, populations, walkReach, type BakedPopulationPlace } from "../../worlds/contract/index.ts";
+import { bakedPopulationPlaces, ferryPiers, populations, resolveCityTransit, walkReach, type BakedPopulationPlace } from "../../worlds/contract/index.ts";
 import { installRailOriginRoutes, mergedPopulationSettings } from "./rail-origin-routes.ts";
 import { railBoardPlaces } from "./rail-board-places.ts";
 import type { LiveWorld } from "./live-routines.ts";

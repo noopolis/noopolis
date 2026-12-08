@@ -47,13 +47,13 @@ export class TrafficCapture {
       // Cohorts can place coincident bodies. They contribute one visible silhouette.
       const ids = items.filter(item => item.mode === candidate.mode &&
         Math.hypot(...item.at.map((n, i) => n - (candidate.at[i] ?? 0))) < 0.03).map(item => item.id);
-      await hideCaptureActors(page, ids);
+      await hide(page, ids);
       try {
         const hidden = await screenshot(cdp);
         const ratio = await changedPixels(page, picture, hidden.data);
         (observation.visible ??= []).push({ id: candidate.id, ratio, stopped: candidate.stopped });
       } finally {
-        await hideCaptureActors(page, null);
+        await hide(page, null);
       }
     }
   }
@@ -63,13 +63,13 @@ export class TrafficCapture {
   }
 }
 
-export async function hideCaptureActors(page: Page, ids: string[] | null): Promise<void> {
+async function hide(page: Page, ids: string[] | null): Promise<void> {
   await page.evaluate(detail => window.dispatchEvent(new CustomEvent("noopolis:capture-hide-actors", { detail })), ids);
 }
 
 // Render the same instant with and without one body. The difference measures pixels the body actually
 // covers, so a body behind the station canopy cannot pass based on its projected size.
-export async function changedPixels(page: Page, picture: string, background: string): Promise<number> {
+async function changedPixels(page: Page, picture: string, background: string): Promise<number> {
   return page.evaluate(async (images) => {
     const canvas = new OffscreenCanvas(480, 270), ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) throw Error("The pixel measurement canvas could not open.");
