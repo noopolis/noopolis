@@ -302,6 +302,47 @@ export function isSharedStreet(
   return buildingFlanked || narrowFlanked;
 }
 
+// Where a point on a road that runs with the walk a-b could stand at the kerb instead: the road it is on, the side it
+// is on, and the first spot past the kerb clear of buildings, water and other roads (none when every margin is taken).
+function kerbSpot(obstacles: SidewalkObstacles, p: Point2, a: Point2, b: Point2): { hit: RoadHit; nx: number; nz: number; at?: Point2 } | undefined {
+  const hit = obstacles.roadHit(p[0], p[1]);
+  if (!hit) return undefined;
+  const fx = b[0] - a[0], fz = b[1] - a[1], fl = Math.hypot(fx, fz) || 1;
+  const rx = hit.b[0] - hit.a[0], rz = hit.b[1] - hit.a[1], rl = Math.hypot(rx, rz) || 1;
+  if (Math.abs((fx * rx + fz * rz) / (fl * rl)) < 0.6) return undefined;
+  const dx = p[0] - hit.foot[0], dz = p[1] - hit.foot[1], d = Math.hypot(dx, dz);
+  const [nx, nz] = d > 1e-3 ? [dx / d, dz / d] : segNormal(hit.a, hit.b);
+  for (const margin of FOOTWAY_NUDGE_MARGINS) {
+    const target = hit.half + margin;
+    const cx = hit.foot[0] + nx * target, cz = hit.foot[1] + nz * target;
+    if (!obstacles.inBuilding(cx, cz) && !obstacles.inWater(cx, cz) && !obstacles.inOtherRoad(cx, cz, hit.wayIndex)) {
+      return { hit, nx, nz, at: [cx, cz] };
+    }
+  }
+  return { hit, nx, nz };
+}
+
+/** Bends each footway chord that cuts along a carriageway out to the kerb at its deepest point, a few corners at most. */
+export function bendFootwayOffRoads(points: readonly Point2[], obstacles: SidewalkObstacles): Point2[] {
+  if (points.length < 2) return [...points];
+  const out: Point2[] = [points[0]!];
+  const bend = (a: Point2, b: Point2, depth: number): void => {
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5);
+    let deepest: Point2 | undefined, most = 0;
+    for (let s = 1; s < n && depth < 4; s++) {
+      const p: Point2 = [a[0] + ((b[0] - a[0]) * s) / n, a[1] + ((b[1] - a[1]) * s) / n];
+      const hit = obstacles.roadHit(p[0], p[1]);
+      if (hit && hit.half - hit.dist > most) { deepest = p; most = hit.half - hit.dist; }
+    }
+    const corner = deepest && kerbSpot(obstacles, deepest, a, b)?.at;
+    if (!corner) { out.push(b); return; }
+    bend(a, corner, depth + 1);
+    bend(corner, b, depth + 1);
+  };
+  for (let i = 1; i < points.length; i++) bend(points[i - 1]!, points[i]!, 0);
+  return out;
+}
+
 /** Nudges footway corridors that run parallel inside a drivable carriageway out past its kerb, or flags shared-street lanes. */
 export function nudgeParallelFootway(
   points: readonly Point2[],
@@ -312,22 +353,12 @@ export function nudgeParallelFootway(
   let unNudgeableNarrow = 0;
 
   const shiftPoint = (p: Point2, dirA: Point2, dirB: Point2): Point2 | undefined => {
-    const hit = obstacles.roadHit(p[0], p[1]);
-    if (!hit) return undefined;
-    const fx = dirB[0] - dirA[0], fz = dirB[1] - dirA[1], fl = Math.hypot(fx, fz) || 1;
-    const rx = hit.b[0] - hit.a[0], rz = hit.b[1] - hit.a[1], rl = Math.hypot(rx, rz) || 1;
-    if (Math.abs((fx * rx + fz * rz) / (fl * rl)) < 0.6) return undefined;
+    const spot = kerbSpot(obstacles, p, dirA, dirB);
+    if (!spot) return undefined;
     roadOverlapCount++;
-    const dx = p[0] - hit.foot[0], dz = p[1] - hit.foot[1], d = Math.hypot(dx, dz);
-    const [nx, nz] = d > 1e-3 ? [dx / d, dz / d] : segNormal(hit.a, hit.b);
-    for (const margin of FOOTWAY_NUDGE_MARGINS) {
-      const target = hit.half + margin;
-      const cx = hit.foot[0] + nx * target, cz = hit.foot[1] + nz * target;
-      if (!obstacles.inBuilding(cx, cz) && !obstacles.inWater(cx, cz) && !obstacles.inOtherRoad(cx, cz, hit.wayIndex)) {
-        return [cx, cz];
-      }
-    }
+    if (spot.at) return spot.at;
     // Buildings abut this kerb: check whether the lane itself has no sidewalk room (narrow shared lane).
+    const { hit, nx, nz } = spot;
     const oppX = hit.foot[0] - nx * (hit.half + 0.24), oppZ = hit.foot[1] - nz * (hit.half + 0.24);
     const oppBlocked = obstacles.inBuilding(oppX, oppZ) || obstacles.inWater(oppX, oppZ);
     if (hit.half <= 0.85 || oppBlocked) unNudgeableNarrow++;
