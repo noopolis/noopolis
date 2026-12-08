@@ -3,52 +3,9 @@
 // browses alone. A pose is a function of the square, who is there, the run seed and the render tick only:
 // the camera, the actor's kind of mind and earlier frames never change it, and nothing here reaches the run.
 import { liveNoise } from "../../../contract/live-frame.ts";
+export { carriagewayBlock } from "./street-carriageway.ts";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
 import { unitsPerCrowdStep } from "./street-walk-pace.ts";
-
-interface RoadSeg { ax: number; az: number; bx: number; bz: number; limit: number }
-
-const roadIndex = new WeakMap<object, (x: number, z: number) => boolean>();
-const CELL = 16;
-
-// A point is on a carriageway when it falls inside a road's width. Roads are binned so a square
-// asks only the segments near each standing spot, and the same road list keeps that index.
-export function carriagewayBlock(roads: readonly { points: readonly (readonly number[])[]; halfWidth: number }[]): (x: number, z: number) => boolean {
-  const known = roadIndex.get(roads);
-  if (known) return known;
-  const buckets = new Map<string, RoadSeg[]>();
-  const keep = (seg: RoadSeg, ix: number, iz: number): void => {
-    const key = `${ix}:${iz}`;
-    const list = buckets.get(key);
-    if (list) list.push(seg);
-    else buckets.set(key, [seg]);
-  };
-  for (const road of roads) {
-    const limit = road.halfWidth + 0.85;
-    const pts = road.points;
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1]!, b = pts[i]!;
-      const seg = { ax: a[0] ?? 0, az: a[2] ?? 0, bx: b[0] ?? 0, bz: b[2] ?? 0, limit };
-      const minX = Math.floor((Math.min(seg.ax, seg.bx) - limit) / CELL);
-      const maxX = Math.floor((Math.max(seg.ax, seg.bx) + limit) / CELL);
-      const minZ = Math.floor((Math.min(seg.az, seg.bz) - limit) / CELL);
-      const maxZ = Math.floor((Math.max(seg.az, seg.bz) + limit) / CELL);
-      for (let ix = minX; ix <= maxX; ix++) for (let iz = minZ; iz <= maxZ; iz++) keep(seg, ix, iz);
-    }
-  }
-  const test = (x: number, z: number): boolean => {
-    const list = buckets.get(`${Math.floor(x / CELL)}:${Math.floor(z / CELL)}`);
-    if (!list) return false;
-    for (const seg of list) {
-      const dx = seg.bx - seg.ax, dz = seg.bz - seg.az, len2 = dx * dx + dz * dz;
-      const t = len2 < 1e-6 ? 0 : Math.max(0, Math.min(1, ((x - seg.ax) * dx + (z - seg.az) * dz) / len2));
-      if (Math.hypot(x - (seg.ax + dx * t), z - (seg.az + dz * t)) <= seg.limit) return true;
-    }
-    return false;
-  };
-  roadIndex.set(roads, test);
-  return test;
-}
 
 // What a person on the square visibly does. The robot body animates each one (robot-body-motion.ts).
 export type SquareActivity = "talking" | "listening" | "browsing" | "walking" | "sitting";
@@ -166,18 +123,39 @@ function offRoad(x: number, z: number, area: CrowdPlaceArea, blocked?: (x: numbe
 // What the view remembers of one square between frames: each person's choice for their current stay with a
 // gathering, so people arriving or leaving never move anyone else to another gathering. A run seeked to any tick
 // starts with none and draws the same choices from the seed.
-export interface SquareMemory { tick: number; picks: Map<string, { epoch: number; slot: number; previous: number }> }
-export const squareMemory = (): SquareMemory => ({ tick: NaN, picks: new Map() });
+// It also keeps each person's own draws from the seed (`traits`), which never change while they stay.
+export interface SquareMemory {
+  tick: number;
+  picks: Map<string, { epoch: number; slot: number; previous: number }>;
+  traits: Map<string, Traits>;
+  traitsOf: string;
+}
+export const squareMemory = (): SquareMemory => ({ tick: NaN, picks: new Map(), traits: new Map(), traitsOf: "" });
 
 const span = ([lo, hi]: readonly [number, number], roll: number): number => lo + Math.floor(roll * (hi - lo + 1));
 
-interface Plan { id: string; slot: number; previous: number; phase: number; dwell: number; angle: number }
+interface Traits { dwell: number; offset: number; angle: number; knot: number }
+interface Plan { id: string; slot: number; previous: number; phase: number; dwell: number; angle: number; knot: number }
+
+function traitsOf(id: string, seed: string, area: string, memory: SquareMemory | undefined): Traits {
+  const known = memory?.traits.get(id);
+  if (known) return known;
+  const dwell = span(STAY_TICKS, liveNoise(seed, area, id, "dwell"));
+  const traits = {
+    dwell,
+    offset: liveNoise(seed, area, id, "offset") * dwell,
+    angle: liveNoise(seed, area, id, "angle") * TAU,
+    // Knot index is a function of the person alone, so arrivals never move anyone into another knot.
+    knot: Math.floor(liveNoise(seed, area, id, "knot") * KNOTS),
+  };
+  memory?.traits.set(id, traits);
+  return traits;
+}
 
 // Each person keeps their own rhythm: how long they stay with a gathering, where in that stay they are now,
 // which gathering they chose this time and the one they came from. A choice is one of the `open` spots.
 function planOf(id: string, seed: string, area: string, open: number, tick: number, memory: SquareMemory | undefined): Plan {
-  const dwell = span(STAY_TICKS, liveNoise(seed, area, id, "dwell"));
-  const offset = liveNoise(seed, area, id, "offset") * dwell;
+  const { dwell, offset, angle, knot } = traitsOf(id, seed, area, memory);
   const epoch = Math.floor((tick + offset) / dwell);
   const draw = (stay: number): number => Math.min(open - 1, Math.floor(liveNoise(seed, area, id, "slot", stay) * open));
   const known = memory?.picks.get(id);
@@ -190,7 +168,8 @@ function planOf(id: string, seed: string, area: string, open: number, tick: numb
     previous: pick.previous,
     phase: tick + offset - epoch * dwell,
     dwell,
-    angle: liveNoise(seed, area, id, "angle") * TAU,
+    angle,
+    knot,
   };
 }
 
@@ -215,32 +194,41 @@ function ringSpots(members: readonly Member[], center: Slot, scale: number): Map
 }
 const smooth = (t: number): number => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
 
+// Everyone's choice of gathering at `renderTick`, kept in `memory`. A square nobody looks at still makes these
+// choices every frame, so where the camera looks never changes who stands where.
+function squarePlans(area: CrowdPlaceArea, ids: readonly string[], seed: string, renderTick: number, scale: number,
+  memory?: SquareMemory, blocked?: (x: number, z: number) => boolean): { slots: readonly Slot[]; plans: Plan[] } | undefined {
+  // A memory is good for playback: a jump, a step back or a square out of mind for a while starts afresh.
+  if (memory && !(renderTick >= memory.tick && renderTick - memory.tick <= 2)) memory.picks.clear();
+  if (memory) memory.tick = renderTick;
+  if (memory && memory.traitsOf !== seed + "|" + area.id) { memory.traits.clear(); memory.traitsOf = seed + "|" + area.id; }
+  if (!ids.length) return undefined;
+  const slots = squareSlots(area, seed, scale, blocked);
+  const open = Math.max(1, Math.min(slots.length, Math.ceil(ids.length / PER_GATHERING)));
+  const plans = ids.map(id => planOf(id, seed, area.id, open, renderTick, memory));
+  if (memory && memory.picks.size > ids.length * 2) {
+    const here = new Set(ids);
+    for (const id of memory.picks.keys()) if (!here.has(id)) { memory.picks.delete(id); memory.traits.delete(id); }
+  }
+  return { slots, plans };
+}
+
 /**
  * Poses for everyone staying on an open square at `renderTick`. `ids` lists who is there, in any order;
  * the result follows the same order.
  */
 export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: string, renderTick: number, scale: number,
   memory?: SquareMemory, blocked?: (x: number, z: number) => boolean): SquarePose[] {
-  // A memory is good for playback: a jump, a step back or a square out of mind for a while starts afresh.
-  if (memory && !(renderTick >= memory.tick && renderTick - memory.tick <= 2)) memory.picks.clear();
-  if (memory) memory.tick = renderTick;
-  if (!ids.length) return [];
-  const slots = squareSlots(area, seed, scale, blocked);
-  const open = Math.max(1, Math.min(slots.length, Math.ceil(ids.length / PER_GATHERING)));
-  const plans = ids.map(id => planOf(id, seed, area.id, open, renderTick, memory));
-  if (memory && memory.picks.size > ids.length * 2) {
-    const here = new Set(ids);
-    for (const id of memory.picks.keys()) if (!here.has(id)) memory.picks.delete(id);
-  }
+  const planned = squarePlans(area, ids, seed, renderTick, scale, memory, blocked);
+  if (!planned) return [];
+  const { slots, plans } = planned;
   // Someone still crossing to a new gathering has not joined it yet.
   const walkTicks = (plan: Plan): number => {
     if (plan.slot === plan.previous) return 0;
     const a = slots[plan.previous]!, b = slots[plan.slot]!;
     return Math.hypot(b.x - a.x, b.z - a.z) / unitsPerCrowdStep(scale, STROLL_MPS);
   };
-  // Knot index is a function of the person alone, so arrivals never move anyone into another knot.
-  const knotOf = (id: string): number => Math.floor(liveNoise(seed, area.id, id, "knot") * KNOTS);
-  const knotKey = (slot: number, id: string): number => slot * KNOTS + knotOf(id);
+  const knotKey = (slot: number, plan: Plan): number => slot * KNOTS + plan.knot;
   const knotCenter = (slot: number, knot: number): Slot => {
     const center = slots[slot]!;
     if (knot === 0) return center;
@@ -259,15 +247,15 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
   };
   for (const plan of plans) {
     const walk = walkTicks(plan), joins = Math.max(0, walk - EASE_TICKS);
-    if (plan.phase >= walk) add(bySlot, knotKey(plan.slot, plan.id), plan);
-    if (walk === 0 || plan.phase > joins) add(rings, knotKey(plan.slot, plan.id), { plan, room: walk === 0 ? 1 : smooth((plan.phase - joins) / EASE_TICKS) });
-    if (walk > 0 && plan.phase < EASE_TICKS) add(rings, knotKey(plan.previous, plan.id), { plan, room: 1 - smooth(plan.phase / EASE_TICKS) });
+    if (plan.phase >= walk) add(bySlot, knotKey(plan.slot, plan), plan);
+    if (walk === 0 || plan.phase > joins) add(rings, knotKey(plan.slot, plan), { plan, room: walk === 0 ? 1 : smooth((plan.phase - joins) / EASE_TICKS) });
+    if (walk > 0 && plan.phase < EASE_TICKS) add(rings, knotKey(plan.previous, plan), { plan, room: 1 - smooth(plan.phase / EASE_TICKS) });
   }
   const spots = new Map<string, [number, number]>(), leaving = new Map<string, [number, number]>();
   for (const [key, members] of rings) {
     const slot = Math.floor(key / KNOTS), knot = key % KNOTS;
     const at = ringSpots(members, knotCenter(slot, knot), scale);
-    for (const { plan } of members) (knotKey(plan.slot, plan.id) === key ? spots : leaving).set(plan.id, at.get(plan.id)!);
+    for (const { plan } of members) (knotKey(plan.slot, plan) === key ? spots : leaving).set(plan.id, at.get(plan.id)!);
   }
 
   const seatFor = new Map<string, { x: number; y: number; z: number }>();
@@ -286,20 +274,31 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
     const along = (x - area.x) * step.x + (z - area.z) * step.z;
     return area.y + (along > 0 ? Math.min(step.height, (along / Math.max(area.halfW, area.halfD)) * step.height) : 0);
   };
+  // Who holds the floor in each gathering, worked out once for all its members.
+  const talkers = new Map<number, Plan>();
+  const talkerOf = (knot: number, members: readonly Plan[]): Plan => {
+    const known = talkers.get(knot);
+    if (known) return known;
+    const order = [...members].sort((a, b) => (a.id < b.id ? -1 : 1));
+    const turn = span(TURN_TICKS, liveNoise(seed, area.id, knot, "turn"));
+    const talker = order[Math.floor((renderTick + liveNoise(seed, area.id, knot, "talk") * turn) / turn) % order.length]!;
+    talkers.set(knot, talker);
+    return talker;
+  };
   return plans.map((plan): SquarePose => {
-    const center = knotCenter(plan.slot, knotOf(plan.id));
+    const center = knotCenter(plan.slot, plan.knot);
     const walk = walkTicks(plan);
     if (plan.phase < walk) {
       // From the place this person held in the gathering they left to the one they will hold in the next, each
       // where it would be with them in that ring.
       const ringPlace = (slot: number, known: [number, number] | undefined): [number, number] => known ??
-        ringSpots([...(rings.get(knotKey(slot, plan.id)) ?? []), { plan, room: 1e-6 }], knotCenter(slot, knotOf(plan.id)), scale).get(plan.id) ?? [knotCenter(slot, knotOf(plan.id)).x, knotCenter(slot, knotOf(plan.id)).z];
+        ringSpots([...(rings.get(knotKey(slot, plan)) ?? []), { plan, room: 1e-6 }], knotCenter(slot, plan.knot), scale).get(plan.id) ?? [knotCenter(slot, plan.knot).x, knotCenter(slot, plan.knot).z];
       const [ax, az] = ringPlace(plan.previous, leaving.get(plan.id)), [bx, bz] = ringPlace(plan.slot, spots.get(plan.id)), t = plan.phase / walk;
       const wx = ax + (bx - ax) * t, wz = az + (bz - az) * t;
       return { id: plan.id, x: wx, y: tread(wx, wz), z: wz, heading: Math.atan2(bz - az, bx - ax), moving: true,
         stride: t * Math.hypot(bx - ax, bz - az), activity: "walking", groupSize: 1 };
     }
-    const members = bySlot.get(knotKey(plan.slot, plan.id)) ?? [plan];
+    const members = bySlot.get(knotKey(plan.slot, plan)) ?? [plan];
     const stood = spots.get(plan.id) ?? [center.x, center.z];
     const onSeat = seatFor.get(plan.id);
     const [x, z] = onSeat ? [onSeat.x, onSeat.z] : offRoad(stood[0], stood[1], area, blocked);
@@ -311,10 +310,7 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
         activity: onSeat ? "sitting" : "browsing", groupSize: 1 };
     }
     // Together: one member talks at a time and the others turn to them.
-    const order = [...members].sort((a, b) => (a.id < b.id ? -1 : 1));
-    const knot = knotKey(plan.slot, plan.id);
-    const turn = span(TURN_TICKS, liveNoise(seed, area.id, knot, "turn"));
-    const talker = order[Math.floor((renderTick + liveNoise(seed, area.id, knot, "talk") * turn) / turn) % order.length]!;
+    const talker = talkerOf(knotKey(plan.slot, plan), members);
     const middle = Math.atan2(center.z - z, center.x - x);
     if (talker.id === plan.id) {
       return { id: plan.id, x, y: yHere, z, heading: middle, moving: false, stride: 0, activity: onSeat ? "sitting" : "talking", groupSize: members.length };
@@ -365,8 +361,11 @@ export function squareOccupants<P extends { readonly id: string; readonly [detai
     const byId = new Map(people.map(person => [person.id, person]));
     const ids = [...byId.keys()].sort();
     for (let i = 0; i < crowd; i++) ids.push(`crowd-at.${area.id}.${i}`);
+    if (area.x + area.halfW < minX || area.x - area.halfW > maxX || area.z + area.halfD < minZ || area.z - area.halfD > maxZ) {
+      if (memory) squarePlans(area, ids, seed, renderTick, scale, memory, blocked);
+      continue;
+    }
     const poses = squareLife(area, ids, seed, renderTick, scale, memory, blocked);
-    if (area.x + area.halfW < minX || area.x - area.halfW > maxX || area.z + area.halfD < minZ || area.z - area.halfD > maxZ) continue;
     for (const pose of poses) emit(pose, byId.get(pose.id));
   }
 }

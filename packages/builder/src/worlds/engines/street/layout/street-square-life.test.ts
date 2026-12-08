@@ -112,6 +112,21 @@ describe("life on an open square", () => {
       "a seek forgets the memory and draws what a fresh run draws");
   });
 
+  it("keeps choosing on a square out of view, so looking away and back never moves anyone", () => {
+    const near = [0, 80, -40, 0] as const, away = [300, 500, 0, 100] as const;
+    const watched = new Map<string, ReturnType<typeof squareMemory>>(), glanced = new Map<string, ReturnType<typeof squareMemory>>();
+    const lay = (memories: typeof watched, tick: number, bounds: readonly [number, number, number, number]): SquarePose[] => {
+      const poses: SquarePose[] = [];
+      squareOccupants([square], [], { "dam-square": tick < 400.5 ? 10 : 16 }, "amsterdam", tick, 0.7, bounds, pose => poses.push(pose), memories);
+      return poses;
+    };
+    for (let tick = 300; tick <= 420; tick += 0.25) {
+      lay(watched, tick, near);
+      lay(glanced, tick, tick > 390 && tick < 420 ? away : near);
+    }
+    assert.deepEqual(lay(glanced, 420.25, near), lay(watched, 420.25, near));
+  });
+
   it("keeps a busy square in knots of at most five, off the carriageway", () => {
     const road = carriagewayBlock([{ points: [[20, 0, -29], [60, 0, -29]], halfWidth: 1.6 }]);
     const poses = squareLife(square, ids(240), "times-square", 4800, 0.7, undefined, road);
