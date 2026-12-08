@@ -14,6 +14,7 @@ import { openWithWorkspace } from "./workspace-driver.ts";
 
 interface RushSample {
   work: number[];
+  at: number[];
   gaps: number[];
   tasks: [number, number][];
 }
@@ -34,14 +35,19 @@ function percentile(values: number[], p: number): number {
 async function arm(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const work = new Map<number, number>();
+    const at = new Map<number, number>();
     const gaps: number[] = [];
     const tasks: [number, number][] = [];
     let open = false;
+    let openedAt = 0;
     const native = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (callback: FrameRequestCallback) => native((time) => {
       const started = performance.now();
       const result = callback(time);
-      if (open) work.set(time, (work.get(time) ?? 0) + (performance.now() - started));
+      if (open) {
+        work.set(time, (work.get(time) ?? 0) + (performance.now() - started));
+        at.set(time, performance.now() - openedAt);
+      }
       return result;
     });
     let last = 0;
@@ -56,8 +62,8 @@ async function arm(page: Page): Promise<void> {
       for (const entry of list.getEntries()) tasks.push([Math.round(entry.startTime), Math.round(entry.duration)]);
     }).observe({ type: "longtask", buffered: true });
     Object.assign(window, {
-      __rushBegin: () => { open = true; work.clear(); gaps.length = 0; tasks.length = 0; last = 0; },
-      __rushRead: (): RushSample => ({ work: [...work.values()], gaps: [...gaps], tasks: [...tasks] }),
+      __rushBegin: () => { open = true; openedAt = performance.now(); work.clear(); at.clear(); gaps.length = 0; tasks.length = 0; last = 0; },
+      __rushRead: (): RushSample => ({ work: [...work.values()], at: [...at.values()], gaps: [...gaps], tasks: [...tasks] }),
     });
   });
 }
@@ -88,6 +94,12 @@ async function jumpTo(page: Page, time: string): Promise<void> {
 const throttle = Math.max(1, Number(process.env.NOOPOLIS_CPU_THROTTLE) || 1);
 const workP95Limit = 16.7 * throttle;
 const workMaxLimit = 33 * throttle;
+// The first frames after Play compile shaders and upload the crowd. That spike is warm-up, not the rush.
+const WARMUP_MS = 2000;
+
+function steady(sample: RushSample): number[] {
+  return sample.work.filter((_, i) => (sample.at[i] ?? 0) >= WARMUP_MS);
+}
 
 async function dragUntil(page: Page, minute: number): Promise<void> {
   const box = await page.locator("#orbit").boundingBox();
@@ -103,10 +115,11 @@ async function dragUntil(page: Page, minute: number): Promise<void> {
     const dx = Math.sin(step / 7) * 90;
     const dy = Math.cos(step / 5) * 36;
     await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy);
-    const over = await page.evaluate((limit) => {
+    const over = await page.evaluate(({ limit, warm }) => {
       const sample = window.__rushRead();
-      return sample.work.some((ms) => ms >= limit) || sample.tasks.some((task) => task[1] > 100);
-    }, workMaxLimit);
+      const late = sample.work.some((ms, i) => (sample.at[i] ?? 0) >= warm && ms >= limit);
+      return late || sample.tasks.some((task) => task[1] > 100);
+    }, { limit: workMaxLimit, warm: WARMUP_MS });
     if (over) break;
   }
   await page.mouse.up();
@@ -115,15 +128,20 @@ async function dragUntil(page: Page, minute: number): Promise<void> {
 }
 
 function report(sample: RushSample): string {
-  const workP95 = percentile(sample.work, 0.95);
-  const workMax = Math.max(...sample.work);
+  const held = steady(sample);
+  const workP95 = percentile(held, 0.95);
+  const workMax = Math.max(...held);
+  const warmMax = Math.max(0, ...sample.work.filter((_, i) => (sample.at[i] ?? 0) < WARMUP_MS));
   const gapP95 = percentile(sample.gaps, 0.95);
   const gapMax = Math.max(...sample.gaps);
   const long = sample.tasks.filter((task) => task[1] > 100);
+  const maxAt = sample.at[sample.work.indexOf(Math.max(...sample.work))] ?? 0;
   return JSON.stringify({
-    frames: sample.work.length,
+    frames: held.length,
     workP95: Math.round(workP95 * 10) / 10,
     workMax: Math.round(workMax * 10) / 10,
+    warmMax: Math.round(warmMax * 10) / 10,
+    maxAtMs: Math.round(maxAt),
     gapP95: Math.round(gapP95 * 10) / 10,
     gapMax: Math.round(gapMax * 10) / 10,
     long: long.length,
@@ -141,17 +159,18 @@ async function rush(page: Page, project: Society): Promise<RushSample> {
   if (await play.count()) await play.click();
   await dragUntil(page, 7 * 60 + 45);
   const sample = await page.evaluate(() => window.__rushRead());
-  const over = sample.work.some((ms) => ms >= workMaxLimit) || sample.tasks.some((task) => task[1] > 100);
+  const over = steady(sample).some((ms) => ms >= workMaxLimit) || sample.tasks.some((task) => task[1] > 100);
   assert.ok(over || await clockMinutes(page) >= 7 * 60 + 45, "the clock never reached 07:45");
   return sample;
 }
 
 function limits(sample: RushSample, label: string): void {
+  const held = steady(sample);
   const text = label + " " + report(sample);
-  assert.ok(percentile(sample.work, 0.95) < workP95Limit, text);
-  assert.ok(Math.max(...sample.work) < workMaxLimit, text);
+  assert.ok(percentile(held, 0.95) < workP95Limit, text);
+  assert.ok(Math.max(...held) < workMaxLimit, text);
   assert.deepEqual(sample.tasks.filter((task) => task[1] > 100), [], text);
-  assert.ok(sample.work.length > 30, text);
+  assert.ok(held.length > 30, text);
 }
 
 // Measured on an M-series Mac: Amsterdam 25 s, Berlin 25 s, Paris 34 s from navigation through 07:45.
