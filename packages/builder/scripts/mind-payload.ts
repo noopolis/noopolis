@@ -1,5 +1,5 @@
-// Browser minds, bundled from the pushed Daimon, Moltnet and Spawnfile commits.
-// Rebuild: node scripts/build-mind-payload.ts <session> <harness> <moltnet> <spawnfile> [tools]
+// Browser minds, bundled from the pushed Daimon, Spawnfile and Mneme mains and the published Moltnet package.
+// Rebuild: node scripts/build-mind-payload.ts <daimon> <spawnfile> <mneme>
 import { gunzipSync } from "node:zlib";
 import payload from "./mind-payload.json" with { type: "json" };
 
@@ -20,10 +20,9 @@ export interface MindModule {
     resolve: (id: string, actions: unknown[], tick: number) => { actions: unknown[]; messages: unknown[] };
   };
   pilotFiles: (decisions: unknown[]) => Record<string, string>;
-  roomTools: (transport: object, token: string, agentId: string) => { name: string; execute: (id: string, params: object) => Promise<{ details: { messages?: { parts: { text?: string }[] }[] } }> }[];
-  createBrowserMoltnetTools?: (options: object) => { name: string; execute: (id: string, params: object) => Promise<{ details: { messages?: { parts: { text?: string }[] }[] } }> }[];
-  memoryToolReceiptStore?: () => unknown;
-  browserHash?: { sha256Hex: (text: string) => string };
+  createBrowserMoltnetTools: (options: object) => { name: string; execute: (id: string, params: object) => Promise<{ details: { messages?: { parts: { text?: string }[] }[] } }> }[];
+  memoryToolReceiptStore: () => unknown;
+  browserHash: { sha256Hex: (text: string) => string };
   registerFauxProvider: () => { getModel: () => unknown };
   createAssistantMessageEventStream: () => { push: (event: unknown) => void; end: (message: unknown) => void };
   fauxAssistantMessage: (content: unknown) => unknown;
