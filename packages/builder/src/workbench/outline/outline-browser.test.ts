@@ -40,7 +40,9 @@ test("the outline shows the skin, behavior and contents, and selects, renames, s
   const outline = page.getByRole("complementary", { name: "Project outline" });
   await outline.waitFor();
   assert.equal(await outline.getAttribute("data-skin"), "metropolis");
-  assert.equal(await outline.getByLabel("Skin", { exact: true }).inputValue(), "metropolis");
+  // Layout, looks and behavior sit in a Customize disclosure, closed while the looks match the layout.
+  await outline.locator(".outline-customize > summary").click();
+  assert.equal(await outline.getByLabel("Looks", { exact: true }).inputValue(), "metropolis");
   const section = (kind: string) => outline.locator('[data-section="' + kind + '"]');
   const count = (kind: string) => section(kind).locator(".outline-count").innerText();
   const orgCount = project.teams.filter((team) => team.groupType === "Organization").length;
@@ -65,10 +67,10 @@ test("the outline shows the skin, behavior and contents, and selects, renames, s
   const renamed = await saved(page);
   assert.equal(renamed.teams.find((team) => team.id === "north-school")?.name, "North Academy");
 
-  // Switch skin and behavior inline.
-  await outline.getByLabel("Skin", { exact: true }).selectOption("rome");
+  // Switch looks and behavior inline; the looks change keeps the layout.
+  await outline.getByLabel("Looks", { exact: true }).selectOption("rome");
   await page.locator('.orbit-pane[data-skin="rome"][data-art-set="roman"]').waitFor();
-  await outline.getByText("Imperial Rome (AD 320) art over the Metropolis layout.").waitFor();
+  await page.locator('.project-outline[data-skin="rome"][data-layout="metropolis"]').waitFor();
   await outline.getByLabel("Behavior", { exact: true }).selectOption("behavior/historical-rome");
   await page.locator('.project-outline[data-behavior="behavior/historical-rome"]').waitFor();
   await outline.locator(".outline-rules").getByText("Travel by walk, horse, cart and boat.").waitFor();
