@@ -13,6 +13,8 @@ import { cityMap } from "./city-map-data.ts";
 import { lineIndex } from "./city-map-plane.ts";
 import { drawnRailPoints, isTramTrack } from "./city-rail-drawn.ts";
 import { cityTransit } from "./city-transit-data.ts";
+import { pinToRail, railConnector, tramTrackGraph } from "./city-tram-graph.ts";
+import { TERMINUS_REACH } from "./city-tram-track.ts";
 
 interface EngineExports {
   createSession(input: SessionInput): LiveSession;
@@ -70,6 +72,13 @@ describe("Real-city trams run on drawn rails at every speed and after time jumps
 
       const railIdx = drawnTramIndex(cityId);
       const distToRail = (x: number, z: number): number => railIdx.near([x, z], 50)?.distance ?? Infinity;
+      // Where a line runs off the drawn map its two tracks never meet near the terminus: the tram changes track there
+      // as it turns off the map, a short step between rails the drawn track gives no way along.
+      const graph = tramTrackGraph(cityMap(cityId));
+      const offMapTurn = (p: number[], q: number[]): boolean => {
+        const a = pinToRail(graph, [p[1]!, p[3]!]), b = pinToRail(graph, [q[1]!, q[3]!]);
+        return !!a && !!b && Math.hypot(q[1]! - p[1]!, q[3]! - p[3]!) < 5 && !railConnector(graph, a, b, TERMINUS_REACH);
+      };
 
       const project = validateSociety(makeSociety());
       const files = compileProject(project, liveSessionFiles);
@@ -92,6 +101,7 @@ describe("Real-city trams run on drawn rails at every speed and after time jumps
             }
             if (i + 1 < stop.path.length) {
               const q = stop.path[i + 1]!;
+              if (i + 2 === stop.path.length && offMapTurn(p, q)) continue;
               const len = Math.hypot(q[1]! - p[1]!, q[3]! - p[3]!);
               const steps = Math.max(2, Math.ceil(len / 0.5));
               for (let s = 1; s < steps; s++) {
