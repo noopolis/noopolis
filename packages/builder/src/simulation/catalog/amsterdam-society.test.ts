@@ -51,7 +51,8 @@ test("Amsterdam declares five real districts, places with affordances, household
   for (const district of Object.keys(districtNames)) {
     assert.equal(homes.filter((h) => h.parentId === district).length, 4, district + " homes");
     const places = [...sites.filter((t) => t.cityDistrict === district), ...(s.outdoorPlaces ?? []).filter((p) => p.district === district)];
-    assert.equal(places.length, 4, district + " places");
+    // De Wallen adds its window streets and bar terraces to the four places every district has.
+    assert.equal(places.length, district === "de-wallen" ? 10 : 4, district + " places");
   }
   for (const place of [...sites, ...(s.outdoorPlaces ?? [])]) {
     const affordances = place.affordances ?? [];
