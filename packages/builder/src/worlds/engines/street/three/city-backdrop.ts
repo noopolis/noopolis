@@ -44,6 +44,12 @@ export { shellPaint, skippedBuilding } from "./city-backdrop-buildings.ts";
 export const HOUSES_FROM = 1.5;
 // The highest a tree reaches over the ground.
 const CROWN = 6.5;
+/** How high street detail reaches: the catenary masts, or an elevated viaduct deck where a rail bridge or viaduct shops stand. */
+export function streetDetailCeiling(map: CityMap): number {
+  const elevated = map.rails.some((rail) => rail.kind === "rail" && (rail.flags & WAY_BRIDGE)) || !!cityStreetscape(map.city)?.viaductShops?.length;
+  return (elevated ? Math.max(GROUND_Y + 3.6, VIADUCT_TRACK_Y + 5.5) : GROUND_Y + 3.6) + map.maxGroundOffset;
+}
+
 /** The map's backdrop, leaving out the buildings in `skip` (and any outline's parts when the outline is in it). */
 export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: BuildingOptions = {}): Backdrop {
   const index = new BackdropIndex(map, skip);
@@ -52,9 +58,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const maxTerrain = map.maxGroundOffset;
   const hasBridgeRail = map.rails.some((rail) => rail.kind === "rail" && (rail.flags & WAY_BRIDGE));
   const groundCeiling = (hasBridgeRail ? Math.max(BRIDGE_Y + 0.4, VIADUCT_TRACK_Y + 2.5) : BRIDGE_Y + 0.4) + maxTerrain + (map.hasTerrain ? 1.2 : 0);
-  // Street detail reaches the catenary masts, or an elevated viaduct deck where a rail bridge or viaduct shops stand.
-  const elevated = hasBridgeRail || !!cityStreetscape(map.city)?.viaductShops?.length;
-  const detailCeiling = (elevated ? Math.max(GROUND_Y + 3.6, VIADUCT_TRACK_Y + 5.5) : GROUND_Y + 3.6) + maxTerrain;
+  const detailCeiling = streetDetailCeiling(map);
   const facadeMode = cityStreetscape(map.city)?.buildingDressing === "classical-masonry" ? 1 : 0;
   const effectiveDetailCeiling = facadeMode ? GROUND_Y + top : detailCeiling;
   const classicalDetail = facadeMode
