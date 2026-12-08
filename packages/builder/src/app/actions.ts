@@ -1,6 +1,6 @@
 // The action dispatcher: every data-action click, canvas drop and key lands here and is routed to the
 // workbench feature that owns it.
-import { entity, isPerson, kind, sceneHash, setBehavior, setToolContext, type Society } from "@noopolis/model";
+import { entity, isPerson, kind, repairLeads, sceneHash, setBehavior, setToolContext, type Society } from "@noopolis/model";
 import { toggleTheme } from "../ui/index.ts";
 import { behaviors } from "../worlds/contract/index.ts";
 import { availableProjectName, portableItems, projectFromTemplate, projectTemplates } from "../simulation/catalog/index.ts";
@@ -10,7 +10,7 @@ import { togglePalette } from "../workbench/editor/index.ts";
 import { showStarter } from "../workbench/home/index.ts";
 import { changeAccess, createEditing, editSimulation, openRepoResourceForm } from "../workbench/inspector/index.ts";
 import { catalogAction, presetAction, saveAgent, useLibraryItem, type UseOptions } from "../workbench/library/index.ts";
-import { openUrl, type CanvasView, type InspectorTab } from "../workbench/shared/index.ts";
+import { openUrl, setProjectEditor, type CanvasView, type InspectorTab } from "../workbench/shared/index.ts";
 import { openReplay } from "../workbench/timeline/index.ts";
 import { fileAction } from "./file-actions.ts";
 import type { ProjectActions } from "./project-actions.ts";
@@ -42,6 +42,15 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
     return s;
   };
   const edit = createEditing({ society: current, ui, persist, toast, open: (href) => openUrl(href) });
+  // The sidebar's inline edits: apply the change to the open project, keep the selection valid, save and redraw.
+  setProjectEditor((change) => {
+    const s = current();
+    const note = change(s);
+    repairLeads(s);
+    if (ui.selected && !entity(s, ui.selected)) Object.assign(ui, { selected: s.id, focus: s.id, tab: "about" });
+    persist();
+    if (note) toast(note);
+  });
 
   async function action(name: string, id = "", options: ActionOptions = {}): Promise<void> {
     const s = society(),

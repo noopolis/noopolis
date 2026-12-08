@@ -26,7 +26,9 @@ function dialogRoot(dialog: HTMLDialogElement): Root {
   dialog.addEventListener("click", (event) => {
     if (event.target !== dialog || !roots.has(dialog) || !dialog.querySelector(":scope > form")) return;
     const r = dialog.getBoundingClientRect();
-    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close();
+    const outside = event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+    // A cancelable cancel event first, as Escape sends, so a form with unsaved changes can ask before it closes.
+    if (outside && dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
   });
   return root;
 }
