@@ -47,7 +47,7 @@ export interface WorldFieldsProps {
 
 // A world preset sets the layout and skin selects to its bundle; changing either one makes the world custom.
 export function WorldFields({ blueprint, layout, skin, behavior, inherited, nested, mapArea }: WorldFieldsProps): React.JSX.Element {
-  const [state, setState] = React.useState({ blueprint: blueprint ?? "", layout: layout ?? "", skin: skin ?? "" });
+  const [state, setState] = React.useState({ blueprint: blueprint ?? "", layout: layout ?? "", skin: skin ?? "", behavior: behavior ?? "" });
   const shownSkin = state.skin || inherited.skin;
   const engine = rendererRegistry.get(shownSkin)?.engine;
   const shownLayout = state.layout && layoutEngine(state.layout) === engine ? state.layout : inherited.layout;
@@ -59,7 +59,7 @@ export function WorldFields({ blueprint, layout, skin, behavior, inherited, nest
     ...skins.all.map((each): [string, string] => [each.id, each.name])];
   function preset(id: string): void {
     const chosen = blueprintRegistry.get(id);
-    setState(chosen ? { blueprint: id, layout: chosen.layout, skin: chosen.skin } : { ...state, blueprint: "" });
+    setState(chosen ? { ...state, blueprint: id, layout: chosen.layout, skin: chosen.skin } : { ...state, blueprint: "" });
   }
   return <fieldset className="world-fields" aria-label="World">
     <legend>World</legend>
@@ -70,8 +70,9 @@ export function WorldFields({ blueprint, layout, skin, behavior, inherited, nest
       onChange={(value) => setState({ ...state, skin: value, blueprint: "" })} />
     <SkinSample skin={shownSkin} layout={shownLayout} />
     {!nested && <MapAreaField layout={shownLayout} area={mapArea} />}
-    {behavior !== null && <Select title="Behavior" name="behavior" value={behavior ?? ""}
-      choices={nested ? [["", "Inherit from parent"], ...behaviors.choices.slice(1)] : behaviors.choices} />}
+    {behavior !== null && <Select title="Behavior" name="behavior" value={state.behavior}
+      choices={nested ? [["", "Inherit from parent"], ...behaviors.choices.slice(1)] : behaviors.choices}
+      onChange={(value) => setState({ ...state, behavior: value })} />}
   </fieldset>;
 }
 
