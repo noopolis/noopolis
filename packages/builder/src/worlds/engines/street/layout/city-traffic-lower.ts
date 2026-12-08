@@ -14,6 +14,7 @@ import { collectCityStopObstacles, sweptLaneClear, sweptLaneClearDirs, type Stop
 import { SidewalkObstacles } from "./city-map-sidewalk-obstacles.ts";
 import { splitConflictApproaches } from "./city-traffic-conflict-split.ts";
 import { bendClippingWalkLinks } from "./city-traffic-rail-bend.ts";
+import { rethreadWalkGates, type WalkChains } from "./city-traffic-walk-chains.ts";
 import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
 import { ferryPiers, walkReach } from "../../../shared/layout/walk-reach.ts";
 import { packSessionTrafficRoad } from "./city-traffic-codec.ts";
@@ -255,8 +256,12 @@ export function installCityRoadTraffic(
   );
   if (nav.nodes && nav.links) {
     const conflicts = (nav as { conflicts?: { node: number; radius: number }[] }).conflicts;
-    nav.links = splitConflictApproaches({ nodes: nav.nodes, links: nav.links, ...(conflicts ? { conflicts } : {}) }, linked);
-    nav.links = bendClippingWalkLinks({ nodes: nav.nodes, links: nav.links }, linked, new SidewalkObstacles(map.ways, map));
+    // Both passes replace walk links that compiled routes already step along, so the routes follow each one.
+    const cut: WalkChains = new Map(), bent: WalkChains = new Map();
+    nav.links = splitConflictApproaches({ nodes: nav.nodes, links: nav.links, ...(conflicts ? { conflicts } : {}) }, linked, cut);
+    rethreadWalkGates(world, nav.nodes, cut);
+    nav.links = bendClippingWalkLinks({ nodes: nav.nodes, links: nav.links }, linked, new SidewalkObstacles(map.ways, map), bent);
+    rethreadWalkGates(world, nav.nodes, bent);
   }
 
   // 6. Register parking places, depots and taxi ranks in world.places and bridge each to the walk graph.
