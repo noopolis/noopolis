@@ -6,8 +6,10 @@ interface ConflictNav {
   links: unknown[][];
   conflicts?: { node: number; radius: number }[];
 }
+// A walk link keeps all its options, its walkable width among them, when it is cut.
+type WalkOptions = { classes: string[]; lanes?: number; width?: number };
 
-function part(from: number, to: number, section: string | undefined, options: { classes: string[]; lanes?: number }): unknown[] {
+function part(from: number, to: number, section: string | undefined, options: WalkOptions): unknown[] {
   return section ? [from, to, section, options] : [from, to, options];
 }
 
@@ -22,7 +24,7 @@ export function splitConflictApproaches(nav: ConflictNav, linked: Set<string>): 
     if (typeof from !== "number" || typeof to !== "number") { kept.push(row); continue; }
     const third = row[2], fourth = row[3];
     const section = typeof third === "string" ? third : undefined;
-    const options = (typeof third === "object" && third ? third : fourth) as { classes?: string[]; lanes?: number } | undefined;
+    const options = (typeof third === "object" && third ? third : fourth) as Partial<WalkOptions> | undefined;
     const classes = options?.classes ?? [];
     const walk = classes.includes("w") || (section?.startsWith("walk/") ?? false);
     const radius = walk ? (zones.get(to) ?? zones.get(from)) : undefined;
@@ -40,7 +42,7 @@ export function splitConflictApproaches(nav: ConflictNav, linked: Set<string>): 
     const id = nav.nodes.length;
     nav.nodes.push([(b[0] ?? 0) + dx * scale, b[1] ?? 0, (b[2] ?? 0) + dz * scale, b[3] ?? 0]);
     linked.delete(`${from}>${to}`);
-    const opts = { classes: [...classes], ...(options?.lanes ? { lanes: options.lanes } : {}) };
+    const opts = { ...options, classes: [...classes] };
     const pair = inward
       ? [part(outer, id, section, opts), part(id, inner, section, opts)]
       : [part(inner, id, section, opts), part(id, outer, section, opts)];
