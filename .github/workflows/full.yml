@@ -43,6 +43,11 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      # The exported Amsterdam pilot compiles with the Spawnfile CLI, at the version the browser engine bundles.
+      - run: |
+          version=$(node -p 'require("./packages/builder/src/simulation/live/browser-engine-payload.json").provenance.find((p) => p.name === "spawnfile").version')
+          npm install --prefix "$RUNNER_TEMP/spawnfile" --no-audit --no-fund "spawnfile@$version"
+          echo "$RUNNER_TEMP/spawnfile/node_modules/.bin" >> "$GITHUB_PATH"
       # The self-hosted runner (the 4090 box) has Google Chrome, which the browser tests launch headless on its GPU.
       - run: pnpm test:browser
         env:
