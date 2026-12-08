@@ -1,7 +1,7 @@
 // A live frame is the whole input of a preview picture. Nothing here keeps time or draws chance.
 import type { WeatherReading } from "@noopolis/model";
 import { liveWeather } from "./live-weather.ts";
-import { normalizeCrowdSample, normalizeFidelity, normalizeFlows, normalizeSeekState, normalizeWalkLinks, type FlowSample, type LiveCrowdSample, type LiveFidelity, type LiveSeekState } from "./live-flows.ts";
+import { normalizeCrowdSample, normalizeFidelity, normalizeFlows, normalizeSeekState, normalizeWalkLinks, normalizeCycleLinks, type FlowSample, type LiveCrowdSample, type LiveFidelity, type LiveSeekState } from "./live-flows.ts";
 import { isAgentSentiment, type LiveAgentSentiment } from "./live-sentiment.ts";
 import type { Pose4, WalkPose } from "../shared/layout/indoor-walk.ts";
 import type { Point3 } from "../shared/layout/street-turns.ts";
@@ -50,6 +50,8 @@ export interface NormalizedLiveFrame {
   flows?: FlowSample | undefined;
   /** Walkers per walk link, five numbers a link: from x, from z, to x, to z, walkers. */
   walkLinks?: number[] | undefined;
+  /** Riders per cycle link, `CYCLE_ROW_STRIDE` numbers a link (street-cycle-riders.ts). */
+  cycleLinks?: number[] | undefined;
   fidelity?: LiveFidelity | undefined;
   seeking?: LiveSeekState | undefined;
   parkedAt?: Record<string, Record<string, number>> | undefined;
@@ -171,7 +173,7 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
   const economy = normalizeEconomy(frame.economy);
   const crowd = normalizeCrowdSample(frame.crowd);
   const flows = normalizeFlows(frame.flows);
-  const walkLinks = normalizeWalkLinks(frame.walkLinks);
+  const walkLinks = normalizeWalkLinks(frame.walkLinks), cycleLinks = normalizeCycleLinks(frame.cycleLinks);
   const fidelity = normalizeFidelity(frame.fidelity);
   const seeking = normalizeSeekState(frame.seeking);
   const rawParked = frame.parkedAt && typeof frame.parkedAt === "object" ? fields(frame.parkedAt) : undefined;
@@ -193,7 +195,7 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
     ...(num(frame.rainTime) ? { rainTime: frame.rainTime } : {}), ...(num(frame.cloudSecPerTick) ? { cloudSecPerTick: frame.cloudSecPerTick } : {}), ...(num(frame.tickSeconds) ? { tickSeconds: frame.tickSeconds } : {}), ...(num(frame.skyEpoch) ? { skyEpoch: frame.skyEpoch } : {}),
     loop: num(frame.loop) ? frame.loop : 0,
     trafficDistance: num(frame.trafficDistance) ? frame.trafficDistance : undefined,
-    agents, ...(crowd ? { crowd } : {}), ...(flows ? { flows } : {}), ...(walkLinks ? { walkLinks } : {}), ...(fidelity ? { fidelity } : {}), ...(seeking ? { seeking } : {}),
+    agents, ...(crowd ? { crowd } : {}), ...(flows ? { flows } : {}), ...(walkLinks ? { walkLinks } : {}), ...(cycleLinks ? { cycleLinks } : {}), ...(fidelity ? { fidelity } : {}), ...(seeking ? { seeking } : {}),
     ...(parkedAt ? { parkedAt } : {}), ...(frame.traffic && typeof frame.traffic === "object" ? { traffic: frame.traffic } : {}),
     ...(Array.isArray(frame.vehicles) ? { vehicles: frame.vehicles } : {}),
     ...(num(daylight.minute) && num(daylight.light)
