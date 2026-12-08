@@ -41,6 +41,8 @@
   /* Status (reserved for signals, always paired with a sign, icon or word). */
   --positive: #60ebd6;
   --negative: #e68c82;
+  /* Lit street window. A world signal, named by place data as tone "red-light". */
+  --window-red: #9c1c2e;
   --warning: #f5d16b;
   --info: #84b7ee;
   --error-surface: rgb(242 146 140 / 0.12);
@@ -149,6 +151,7 @@
   /* Status deepened for >= 4.5:1 on light surfaces and glass, CVD-safe. */
   --positive: #007375;
   --negative: #7d102a;
+  --window-red: #9c1c2e;
   --warning: #7a5e00;
   --info: #102678;
   --error-surface: rgb(181 43 43 / 0.09);
