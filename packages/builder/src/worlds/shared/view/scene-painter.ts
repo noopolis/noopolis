@@ -11,7 +11,6 @@ import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/
 import { qualityProfile } from "../three/quality.ts";
 import { trafficVisible } from "../layout/traffic-render.ts";
 import type { MoonLight, SunLight } from "../layout/city-lighting.ts";
-import { applyMoonStage } from "./moon-stage.ts";
 import type { AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span } from "../three/scene-frame.ts";
 import { sceneRenderer } from "../three/scene-renderer.ts";
 import type { TileStats } from "../three/map-tiles.ts";
@@ -201,7 +200,6 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
       };
       renderer.paint(frame);
-      applyMoonStage(canvas, c, lightingOf(lighting).moon);
       return bodies.idleVisible;
     },
     prepare: renderer.prepare,

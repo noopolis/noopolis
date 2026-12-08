@@ -214,6 +214,10 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
     moonHue[2] * moonPower * moonAltBoost * 0.42,
   ];
   const moonShadowStrength = moonVisible ? moonPower * 0.22 * smoothstep(6.0, 28.0, moonPos.elevation) : 0;
+  const moonGlow = moonPower * 26;
+  const skyCenter: Vec3 = [cCenter[0] + moonGlow * 0.55, cCenter[1] + moonGlow * 0.7, cCenter[2] + moonGlow];
+  const skyEdge: Vec3 = [cEdge[0] + moonGlow * 0.35, cEdge[1] + moonGlow * 0.45, cEdge[2] + moonGlow * 0.7];
+  sun.skyTint = [skyCenter[0] / 255, skyCenter[1] / 255, skyCenter[2] / 255];
   const moonAmbientLift: Vec3 = [
     moonColor[0] * 0.22,
     moonColor[1] * 0.22,
@@ -242,5 +246,5 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
     visible: true,
   } : undefined;
 
-  return { gain: gainWithMoon, glow, center: rgbCss(cCenter), edge: rgbCss(cEdge), sun, ...(moon ? { moon } : {}) };
+  return { gain: gainWithMoon, glow, center: rgbCss(skyCenter), edge: rgbCss(skyEdge), sun, ...(moon ? { moon } : {}) };
 }

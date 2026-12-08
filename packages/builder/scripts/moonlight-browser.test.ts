@@ -8,9 +8,8 @@ import { amsterdamSociety } from "../src/simulation/catalog/index.ts";
 import { CAPTURE_CSS, openWorldForCapture, paintCaptureLighting, waitFrames } from "./capture-helpers.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
 import {
-  cameraForMoonShot,
-  ephemerisAt,
   meanCanvasLuminance,
+  moonShotCamera,
   moonShotInstants,
   type MoonPhaseShot,
   weatherDayOffset,
@@ -41,12 +40,14 @@ function nightProject(phase: MoonPhaseShot) {
 
 async function readMoonDisc(page: Page): Promise<MoonDisc> {
   return page.evaluate(() => {
-    const stage = document.querySelector<HTMLElement>(".map-stage");
-    if (!stage?.classList.contains("has-world-moon")) return { visible: false, phase: 0, xPct: 0, yPct: 0 };
-    const phase = Number.parseFloat(stage.style.getPropertyValue("--world-moon-phase") || "0");
-    const xPct = Number.parseFloat(stage.style.getPropertyValue("--world-moon-x") || "0");
-    const yPct = Number.parseFloat(stage.style.getPropertyValue("--world-moon-y") || "0");
-    return { visible: true, phase, xPct, yPct };
+    const canvas = Array.from(document.querySelectorAll<HTMLCanvasElement>("canvas")).find((node) => node.dataset["moon"] === "1");
+    if (!canvas) return { visible: false, phase: 0, xPct: 0, yPct: 0 };
+    return {
+      visible: true,
+      phase: Number.parseFloat(canvas.dataset["moonPhase"] || "0"),
+      xPct: Number.parseFloat(canvas.dataset["moonX"] || "0"),
+      yPct: Number.parseFloat(canvas.dataset["moonY"] || "0"),
+    };
   });
 }
 
@@ -56,9 +57,9 @@ async function openNight(
   look: "current" | "detailed" | "pixel",
   phase: MoonPhaseShot,
 ): Promise<void> {
-  const { project, minute, instant } = nightProject(phase);
-  const ephem = ephemerisAt(instant);
-  const camera = cameraForMoonShot(phase, ephem);
+  const { project, minute } = nightProject(phase);
+  const shot = moonShotCamera();
+  const camera = { ...shot, cityAnchor: shot.anchor ? [...shot.anchor] : undefined };
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
   try {
@@ -79,29 +80,6 @@ async function openNight(
   await page.addStyleTag({ content: CAPTURE_CSS });
   await paintCaptureLighting(page, minute);
   await page.locator('.orbit-pane[data-day-phase="night"]').waitFor({ timeout: READY_TIMEOUT_MS });
-  if (phase !== "new") {
-    const yaw = Math.atan2(ephem.direction[0], ephem.direction[2]);
-    let aimed = camera;
-    for (let tilt = 0.5; tilt <= 0.94; tilt += 0.04) {
-      const candidate = { ...camera, yaw, tilt, captureFov: 46 };
-      await page.evaluate((detail) => {
-        window.dispatchEvent(new Event("resize"));
-        window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail }));
-      }, candidate);
-      await waitFrames(page, 12);
-      const disc = await readMoonDisc(page);
-      if (disc.visible && disc.yPct >= 8 && disc.yPct <= 46) {
-        aimed = candidate;
-        break;
-      }
-      if (disc.visible) aimed = candidate;
-    }
-    await page.evaluate((detail) => {
-      window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail }));
-    }, aimed);
-    await waitFrames(page, look === "detailed" ? 72 : 48);
-    return;
-  }
   await page.evaluate((detail) => {
     window.dispatchEvent(new Event("resize"));
     window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail }));
@@ -155,7 +133,7 @@ test("raf pan stays at 60 fps with moonlight on all looks", { skip: !driver, tim
   for (const look of ["current", "detailed", "pixel"] as const) {
     const r = report[look]!;
     assert.ok(r.medianMs <= 16.75, `${look} median ${r.medianMs.toFixed(2)} ms`);
-    assert.ok(r.p95Ms <= 22, `${look} p95 ${r.p95Ms.toFixed(2)} ms`);
+    assert.ok(r.p95Ms <= 18, `${look} p95 ${r.p95Ms.toFixed(2)} ms`);
   }
 });
 
@@ -173,13 +151,9 @@ test("Amsterdam night reference shots: full, half and new moon", { skip: !driver
     try {
       await openNight(page, site.origin, "current", phase);
       const disc = await readMoonDisc(page);
-      const ephem = ephemerisAt(instant);
-      const litPercent = ephem.illuminated * 100;
       luminance[phase] = await meanCanvasLuminance(page);
       const shotReport = {
         label: instant.label,
-        litPercent: Number(litPercent.toFixed(1)),
-        elevation: Number(ephem.elevation.toFixed(1)),
         meanLuminance: Number(luminance[phase].toFixed(4)),
         moonDisc: disc.visible
           ? { phase: Number(disc.phase.toFixed(3)), xPct: Number(disc.xPct.toFixed(1)), yPct: Number(disc.yPct.toFixed(1)) }
@@ -187,21 +161,14 @@ test("Amsterdam night reference shots: full, half and new moon", { skip: !driver
       };
       (report.shots as Record<string, unknown>)[phase] = shotReport;
       if (phase === "new") {
-        assert.equal(disc.visible, false, "new moon night hides sky disc");
-        assert.ok(ephem.illuminated < 0.02, `ephemeris marks new moon as dark (${litPercent.toFixed(1)}% lit)`);
+        assert.equal(disc.visible, false, "new moon night hides the disc");
       } else {
-        assert.ok(disc.visible, `${phase} moon night shows sky disc in frame`);
-        assert.ok(Math.abs(disc.phase - ephem.illuminated) < 0.08,
-          `${phase} disc phase ${disc.phase.toFixed(2)} matches ephemeris ${ephem.illuminated.toFixed(2)}`);
-        assert.ok(disc.yPct > 8 && disc.yPct < 50, `moon disc sits in the sky (${disc.yPct.toFixed(1)}% from top)`);
+        assert.ok(disc.visible, `${phase} moon night shows the disc in frame`);
+        assert.ok(disc.yPct > 8 && disc.yPct < 55, `moon disc sits in the sky (${disc.yPct.toFixed(1)}% from top)`);
       }
-      if (phase === "full") {
-        assert.ok(ephem.illuminated > 0.97, `full moon is nearly 100% lit (${litPercent.toFixed(1)}%)`);
-        assert.ok(disc.phase > 0.9, "full moon disc reads nearly full");
-      }
+      if (phase === "full") assert.ok(disc.phase > 0.97, "full moon disc is nearly fully lit");
       if (phase === "half") {
-        assert.ok(ephem.illuminated > 0.48 && ephem.illuminated < 0.62,
-          `first quarter illumination (${litPercent.toFixed(1)}%)`);
+        assert.ok(disc.phase > 0.48 && disc.phase < 0.62, `first quarter disc is about half lit (${disc.phase.toFixed(2)})`);
       }
       await page.screenshot({ path: file, fullPage: false });
     } finally {

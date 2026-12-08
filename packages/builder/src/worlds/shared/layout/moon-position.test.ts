@@ -24,6 +24,9 @@ describe("lunarPosition", () => {
     near(tokyoEvening.azimuth, 215.2, 2.0, "Tokyo near-full moon azimuth");
     near(tokyoEvening.illuminated, 0.85, 0.05, "Tokyo near-full illumination");
 
+    const quarter = lunarPositionAtDate(AMSTERDAM.lat, AMSTERDAM.lon, new Date("2026-01-26T04:47:00Z"));
+    near(quarter.illuminated, 0.5, 0.02, "Amsterdam first quarter illumination");
+
     const amsNew = lunarPositionAtDate(AMSTERDAM.lat, AMSTERDAM.lon, new Date("2026-01-18T20:00:00Z"));
     near(amsNew.elevation, -37.6, 2.5, "Amsterdam new moon below horizon");
     near(amsNew.illuminated, 0.001, 0.005, "Amsterdam new moon dark");
