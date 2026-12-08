@@ -277,6 +277,13 @@
   "transport": {
     "tram": true,
     "bus": true,
+    "portals": [
+      {
+        "id": "west-rail",
+        "name": "NS inbound corridor west of Amsterdam Centraal",
+        "stop": "NS corridor west"
+      }
+    ],
     "trains": {
       "from": [
         52.3731,
@@ -572,6 +579,48 @@
         "speedKmh": 15,
         "vehicleModel": "bus",
         "capacity": 75
+      },
+      {
+        "id": "ic-direct",
+        "name": "NS Intercity Amsterdam Centraal – Schiphol – Rotterdam",
+        "ref": "IC Direct",
+        "mode": "train",
+        "colour": "#003082",
+        "operator": "NS",
+        "headway": { "peak": 8, "offPeak": 12 },
+        "dwellSeconds": 35,
+        "hours": { "from": "05:00", "to": "01:00" },
+        "speedKmh": 100,
+        "vehicleModel": "icng",
+        "capacity": 700
+      },
+      {
+        "id": "sprinter-zaandam",
+        "name": "NS Sprinter 4800 Zaandam – Amsterdam Centraal",
+        "ref": "4800",
+        "mode": "train",
+        "colour": "#003082",
+        "operator": "NS",
+        "headway": { "peak": 8, "offPeak": 12 },
+        "dwellSeconds": 25,
+        "hours": { "from": "05:00", "to": "01:00" },
+        "speedKmh": 80,
+        "vehicleModel": "sprinter-sng",
+        "capacity": 550
+      },
+      {
+        "id": "ic-schiphol",
+        "name": "NS Intercity Amsterdam Centraal – Schiphol Airport",
+        "ref": "IC Schiphol",
+        "mode": "train",
+        "colour": "#003082",
+        "operator": "NS",
+        "headway": { "peak": 8, "offPeak": 12 },
+        "dwellSeconds": 30,
+        "hours": { "from": "05:00", "to": "01:00" },
+        "speedKmh": 90,
+        "vehicleModel": "intercity",
+        "capacity": 600
       }
     ]
   },
