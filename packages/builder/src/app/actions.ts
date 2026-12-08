@@ -19,7 +19,7 @@ import { openSettingsDialog } from "./SettingsDialog.tsx";
 import type { ActionOptions, Dispatch, Shell } from "./shell.ts";
 
 const views: readonly string[] = ["map", "3d", "split"];
-const tabs: readonly string[] = ["about", "live", "relations", "tools", "simulation", "routine", "memory"];
+const tabs: readonly string[] = ["about", "live", "relations", "tools", "simulation", "routine", "memory", "mind"];
 const isView = (id: string): id is CanvasView => views.includes(id);
 const isTab = (id: string): id is InspectorTab => tabs.includes(id);
 

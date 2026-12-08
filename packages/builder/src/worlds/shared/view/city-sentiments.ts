@@ -10,6 +10,7 @@ import { WALKER_FAR_FULL_PX, WALKER_NEAR_FULL_PX } from "../layout/walker-marker
 import type { AgentPoseOf, CityLabelUi, LabelInside } from "./city-labels.ts";
 import type { Occupied } from "./scene-labels.ts";
 import { createSentimentGlyph } from "./sentiment-glyphs.ts";
+import { hasVoices, voiceOf, voiceWidth } from "./city-voices.ts";
 
 export type AgentSentimentsOf = () => Readonly<Record<string, LiveAgentSentiment>> | undefined;
 
@@ -27,6 +28,7 @@ const MAX_PLAYING_WALL_MS = 5500;
 interface SentimentBubbleNode {
   el: HTMLButtonElement;
   lastSentiment: AgentSentiment | "";
+  lastVoice: string;
   lastTitle: string;
   lastTransform: string;
   lastOpacity: string;
@@ -41,6 +43,7 @@ interface WallDisplayTrack {
 interface BubbleCandidate {
   person: Person;
   entry: LiveAgentSentiment;
+  voice: string | undefined;
   x: number;
   y: number;
   scale: number;
@@ -58,7 +61,7 @@ function createBubbleNode(person: Person): SentimentBubbleNode {
   el.hidden = true;
   el.dataset["orbitId"] = person.id;
   el.dataset["sentimentAgent"] = person.id;
-  return { el, lastSentiment: "", lastTitle: "", lastTransform: "", lastOpacity: "" };
+  return { el, lastSentiment: "", lastVoice: "", lastTitle: "", lastTransform: "", lastOpacity: "" };
 }
 
 export function citySentimentOverlay(
@@ -80,7 +83,8 @@ export function citySentimentOverlay(
   return (camera, inside, reserved) => {
     const enabled = ui.showSentiments !== false;
     const sentimentsMap = enabled ? sentimentsOf?.() : undefined;
-    if (!enabled || !sentimentsMap) {
+    const voices = hasVoices();
+    if (!voices && (!enabled || !sentimentsMap)) {
       if (!layer.hidden) layer.hidden = true;
       setCount(0);
       return;
@@ -97,7 +101,12 @@ export function citySentimentOverlay(
     const candidates: BubbleCandidate[] = [];
 
     for (const person of society.people) {
-      const entry = sentimentsMap[person.id];
+      const voice = voices ? voiceOf(person.id) : undefined;
+      const felt = sentimentsMap?.[person.id];
+      // A narrator line takes the bubble while it is fresh, with or without a sentiment.
+      const entry: LiveAgentSentiment | undefined = voice
+        ? { sentiment: felt?.sentiment ?? "happy", visible: true, changedAtTick: currentTick, untilTick: currentTick, intensity: "strong", reason: "" }
+        : felt;
       if (!entry) {
         wallTrack.delete(person.id);
         continue;
@@ -107,7 +116,7 @@ export function citySentimentOverlay(
       // Wall-clock cap for slow 1x playback so unchanged bubbles hide after ~5.5 s while ticks advance,
       // while paused/sought ticks (currentTick === changedAtTick) remain deterministic.
       let visibleNow = entry.visible;
-      if (visibleNow) {
+      if (visibleNow && !voice) {
         let track = wallTrack.get(person.id);
         if (!track || track.changedAtTick !== entry.changedAtTick || track.sentiment !== entry.sentiment) {
           track = { changedAtTick: entry.changedAtTick, sentiment: entry.sentiment, shownAtMs: nowMs };
@@ -126,7 +135,7 @@ export function citySentimentOverlay(
       const inOpenFloor = Boolean(inside && pose.inside && pose.inside.id === inside.id && pose.inside.floor === inside.index);
       const outdoors = !pose.inside;
       // Only show indoor bubbles when that floor is open; never float indoor bubbles over closed roofs.
-      if (!outdoors && !inOpenFloor) continue;
+      if (!outdoors && !inOpenFloor && !(voice && focused)) continue;
       if (pose.posture === "sleeping" && entry.sentiment !== "tired") continue;
 
       const pScale = pose.scale ?? 1;
@@ -146,10 +155,10 @@ export function citySentimentOverlay(
       const opacity = focused || inOpenFloor || robotPx >= 9.5
         ? 1
         : 0.65 + smooth(WALKER_NEAR_FULL_PX, 9.5, robotPx) * 0.35;
-      const priority = focused ? 100 : inOpenFloor ? 70 : entry.intensity === "strong" ? 50 : 35;
+      const priority = focused ? 100 : voice ? 80 : inOpenFloor ? 70 : entry.intensity === "strong" ? 50 : 35;
 
       candidates.push({
-        person, entry, x: pt.x, y: pt.y, scale: bubbleScale,
+        person, entry, voice, x: pt.x, y: pt.y, scale: bubbleScale,
         priority, centerDist, focused, inOpenFloor, opacity,
       });
     }
@@ -162,7 +171,7 @@ export function citySentimentOverlay(
 
     for (const c of candidates) {
       if (!c.focused && count >= maxCount) continue;
-      const bw = Math.round(BUBBLE_BASE_W * c.scale);
+      const bw = Math.round((c.voice ? voiceWidth(c.voice) : BUBBLE_BASE_W) * c.scale);
       const bh = Math.round(BUBBLE_BASE_H * c.scale);
       const pad = 4;
       const fits = (tx: number, ty: number): boolean =>
@@ -217,17 +226,33 @@ export function citySentimentOverlay(
 
       const { el } = node;
       el.classList.toggle("is-focused", c.focused);
-      if (node.lastSentiment !== c.entry.sentiment) {
+      const voiceText = c.voice ?? "";
+      if (node.lastSentiment !== c.entry.sentiment || node.lastVoice !== voiceText) {
         node.lastSentiment = c.entry.sentiment;
+        node.lastVoice = voiceText;
         el.dataset["sentiment"] = c.entry.sentiment;
-        el.replaceChildren(createSentimentGlyph(c.entry.sentiment));
+        el.classList.toggle("is-voice", voiceText !== "");
+        if (voiceText) {
+          el.dataset["voice"] = voiceText;
+          const line = document.createElement("span");
+          line.className = "city-voice-line";
+          line.textContent = voiceText;
+          el.replaceChildren(line);
+          el.style.width = voiceWidth(voiceText) + "px";
+        } else {
+          delete el.dataset["voice"];
+          el.style.width = "";
+          el.replaceChildren(createSentimentGlyph(c.entry.sentiment));
+        }
       }
       if (el.dataset["sentimentReason"] !== c.entry.reason) {
         el.dataset["sentimentReason"] = c.entry.reason;
       }
 
       const meta = SENTIMENT_META[c.entry.sentiment];
-      const title = c.entry.reason
+      const title = c.voice
+        ? `${c.person.name}: ${c.voice}`
+        : c.entry.reason
         ? `${c.person.name}: ${meta.label} (${c.entry.reason})`
         : `${c.person.name}: ${meta.label}`;
       if (node.lastTitle !== title) {
@@ -237,7 +262,7 @@ export function citySentimentOverlay(
       }
 
       // Align scaled tail tip (baseTop + PILL_BASE_H + TAIL_BASE_H * scale) to bottom of (x, y, bw, bh).
-      const baseLeft = Math.round(x + (bw - BUBBLE_BASE_W) / 2);
+      const baseLeft = c.voice ? x : Math.round(x + (bw - BUBBLE_BASE_W) / 2);
       const baseTop = Math.round(y + bh - PILL_BASE_H - TAIL_BASE_H * c.scale);
       const transform = `translate3d(${baseLeft}px,${baseTop}px,0) scale(${c.scale.toFixed(2)})`;
       if (node.lastTransform !== transform) {

@@ -58,3 +58,19 @@ export {
   type ComposedWorldSnapshot,
   type ReplayView,
 } from "./composed-world-store.ts";
+export {
+  agentMinds,
+  askMind,
+  defaultMind,
+  mindWorker,
+  onMindEvent,
+  saveAgentMind,
+  startProfileRun,
+  stopProfileRun,
+  type AgentMind,
+  type MindBody,
+  type MindEvent,
+  type MindHistory,
+  type MindMemory,
+  type MindRules,
+} from "./society-minds.ts";

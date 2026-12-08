@@ -1,6 +1,7 @@
 // Mind run settings. The key stays in this form and the worker. It is never written to storage.
 import * as React from "react";
 import models from "./mind-models.json" with { type: "json" };
+import { mindWorker, onMindEvent, startProfileRun, stopProfileRun } from "../shared/index.ts";
 
 type Phase = "idle" | "running" | "waiting";
 type Line = { agent: string; text: string };
@@ -10,7 +11,7 @@ const holdClock = (holding: boolean): void => {
   window.dispatchEvent(new CustomEvent("noopolis-mind-hold", { detail: holding }));
 };
 
-const workers = new Map<string, Worker>();
+const hooked = new Set<string>();
 const groups = models.reduce<Record<string, string[]>>((all, model) => {
   (all[model.provider] ??= []).push(model.id);
   return all;
@@ -18,7 +19,9 @@ const groups = models.reduce<Record<string, string[]>>((all, model) => {
 
 type Recorded = { agent: string; asked: number; applied: number };
 
-export function MindRunPanel({ projectId, cityTick }: { projectId: string; cityTick: number }): React.JSX.Element {
+type Person = { id: string; name: string };
+
+export function MindRunPanel({ projectId, cityTick, people }: { projectId: string; cityTick: number; people: readonly Person[] }): React.JSX.Element {
   const keyRef = React.useRef<HTMLInputElement>(null);
   const city = React.useRef(cityTick);
   city.current = cityTick;
@@ -26,19 +29,30 @@ export function MindRunPanel({ projectId, cityTick }: { projectId: string; cityT
   const pending = React.useRef<{ agent: string; asked: number }[]>([]);
   const [records, setRecords] = React.useState<Recorded[]>([]);
   const [status, setStatus] = React.useState<Status>({ phase: "idle", agent: "", tick: 0, holding: false, lines: [], note: "" });
-  const [mode, setMode] = React.useState("llm");
+  const [mode, setMode] = React.useState("profiles");
+  const names = React.useMemo(() => new Map(people.map((person) => [person.id, person.name])), [people]);
+  React.useEffect(() => onMindEvent((project, event) => {
+    if (project !== projectId) return;
+    if (event.kind === "state") {
+      setStatus((old) => ({ ...old, phase: event.phase === "idle" ? "idle" : "running", holding: event.holding === true, note: event.note ?? "" }));
+      return;
+    }
+    const who = names.get(event.agent ?? "") ?? event.agent ?? "";
+    const text = event.kind === "voice" ? "\u201c" + (event.text ?? "") + "\u201d" : (event.text ?? "") + " (" + (event.reason ?? "") + ")";
+    setStatus((old) => ({ ...old, lines: [...old.lines, { agent: who, text }].slice(-30) }));
+  }), [projectId, names]);
   const [wait, setWait] = React.useState(false);
   const waitRef = React.useRef(wait);
   waitRef.current = wait;
   const [showKey, setShowKey] = React.useState(false);
 
   function worker(): Worker {
-    let current = workers.get(projectId);
-    if (!current) {
-      current = new Worker(new URL("../../../scripts/mind-session-worker.ts", import.meta.url), { type: "module" });
-      workers.set(projectId, current);
-      current.onmessage = (message: MessageEvent<Status>) => {
+    const current = mindWorker(projectId);
+    if (!hooked.has(projectId)) {
+      hooked.add(projectId);
+      current.addEventListener("message", (message: MessageEvent<Status & { kind?: string }>) => {
         const next = message.data;
+        if (next.kind) return;
         if (next.phase === "waiting" && next.agent && !pending.current.some((row) => row.agent === next.agent))
           pending.current.push({ agent: next.agent, asked: liveTick() });
         if (next.lines.length && pending.current.length) {
@@ -48,7 +62,7 @@ export function MindRunPanel({ projectId, cityTick }: { projectId: string; cityT
         }
         setStatus(next);
         holdClock(waitRef.current && next.phase !== "idle");
-      };
+      });
     }
     return current;
   }
@@ -59,11 +73,17 @@ export function MindRunPanel({ projectId, cityTick }: { projectId: string; cityT
     const model = new FormData(event.currentTarget).get("model");
     pending.current = [];
     setRecords([]);
+    if (mode === "profiles") {
+      const count = startProfileRun(projectId, people, { key, model: String(model ?? "faux/faux-1"), wait });
+      setStatus({ phase: "running", agent: "", tick: 0, holding: false, lines: [], note: count ? "started" : "no profiles" });
+      return;
+    }
     if (wait) holdClock(true);
     worker().postMessage({ type: "start", societyId: projectId, mode, key, wait, model: String(model ?? "faux-1") });
   }
 
   function stop(): void {
+    stopProfileRun(projectId);
     worker().postMessage({ type: "stop" });
     holdClock(false);
   }
@@ -74,7 +94,7 @@ export function MindRunPanel({ projectId, cityTick }: { projectId: string; cityT
     <form className="live-settings" aria-label="Mind run" data-mind-tick={status.tick} data-mind-holding={status.holding} data-mind-mode={mode} data-mind-status={status.phase} data-mind-note={status.note} onSubmit={start}>
       <p data-mind-log>{label}</p>
       <div className="mind-actors" role="radiogroup" aria-label="Actors">
-        {([["deterministic", "Deterministic"], ["stochastic", "Stochastic"], ["llm", "Model"]] as const).map(([value, text]) => (
+        {([["profiles", "Profiles"], ["deterministic", "Deterministic"], ["stochastic", "Stochastic"], ["llm", "Model"]] as const).map(([value, text]) => (
           <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => setMode(value)}>{text}</button>
         ))}
       </div>
