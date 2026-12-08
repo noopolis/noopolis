@@ -1,0 +1,37 @@
+name: Test
+# The whole test suite, unit and browser tests in headless Chrome with the golden renders, on every pull request and
+# every push to main, so a regression cannot land behind a green compile check.
+on:
+  push:
+    branches: [main]
+  pull_request:
+# Jobs run on the self-hosted runner on the 4090 box (label localgpu), which costs no GitHub minutes.
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: [self-hosted, localgpu]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      # Corepack installs the pnpm version pinned in package.json's packageManager field.
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      # Browser tests run against the built offline page.
+      - run: pnpm build
+      # Every workspace test plus the headless Chrome tests; the runner has Google Chrome installed.
+      - run: pnpm test:browser
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: snapshot-failures
+          path: packages/builder/scripts/__snapshots__/failures/
+          if-no-files-found: ignore

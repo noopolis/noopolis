@@ -25,7 +25,7 @@ working there.
 
 ```sh
 pnpm install
-pnpm verify          # the one pass/fail check; run it before pushing (CI only type-checks; "Full verify" runs it by hand)
+pnpm verify          # the one pass/fail check; run it before pushing (CI type-checks and runs every test with browser tests; "Full verify" runs it all by hand)
 pnpm verify:fast     # changed files only: types, ESLint and related tests
 pnpm test:browser    # every test plus headless Chrome tests and golden renders
 pnpm build           # model, builder, CLI and website

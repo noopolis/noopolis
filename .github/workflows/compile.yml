@@ -1,6 +1,6 @@
 name: Compile
 # The cheap check on every push and pull request: install, build the model package and type-check every workspace
-# (about 2 to 3 runner minutes). The full suite is the manual "Full verify" workflow.
+# (about 2 to 3 runner minutes). test.yml runs the test suite.
 on:
   push:
     branches: [main]
