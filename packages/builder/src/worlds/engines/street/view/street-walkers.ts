@@ -328,8 +328,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           if (p.x < -margin - 16 || p.x > camera.w + margin + 16 || p.y < -margin - 16 || p.y > camera.h + margin + 16) continue;
           const riders: string[] = [];
           if (typeof vehicle.driver === "string" && vehicle.driver) riders.push(vehicle.driver);
-          if (Array.isArray(vehicle.passengers)) {
-            for (const r of vehicle.passengers) if (typeof r === "string" && r && !riders.includes(r)) riders.push(r);
+          // Only the first MAX_VEHICLE_DOTS riders are drawn, and a full train lists hundreds.
+          if (Array.isArray(vehicle.passengers)) for (const r of vehicle.passengers) {
+            if (riders.length >= MAX_VEHICLE_DOTS) break;
+            if (typeof r === "string" && r && !riders.includes(r)) riders.push(r);
           }
           const reported = typeof vehicle.riderCount === "number" && Number.isFinite(vehicle.riderCount) ? Math.round(vehicle.riderCount)
             : typeof vehicle.crowdRiders === "number" && Number.isFinite(vehicle.crowdRiders) ? Math.round(vehicle.crowdRiders) : 0;
@@ -359,11 +361,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       }
 
       const openArea = cutawayArea(city, overlay);
-      const drivingCrowd = crowd && "byProfile" in crowd
-        ? (((crowd as { byProfile?: Readonly<Record<string, number>> }).byProfile?.["car"] ?? 0)
-          + ((crowd as { byProfile?: Readonly<Record<string, number>> }).byProfile?.["van"] ?? 0)
-          + ((crowd as { byProfile?: Readonly<Record<string, number>> }).byProfile?.["taxi"] ?? 0))
-        : 0;
+      const byProfile = crowd && "byProfile" in crowd ? (crowd as { byProfile?: Readonly<Record<string, number>> }).byProfile : undefined;
+      const drivingCrowd = (byProfile?.["car"] ?? 0) + (byProfile?.["van"] ?? 0) + (byProfile?.["taxi"] ?? 0);
       const walkCrowd = crowd ? { ...crowd, travelling: Math.max(0, crowd.travelling - drivingCrowd) } : undefined;
       const needStreets = Boolean(walkCrowd && walkCrowd.travelling > recordedCohortMoving);
       if (walkCrowd && (needStreets || (openArea && !outdoorIds.has(openArea.id) && (walkCrowd.at[openArea.id] ?? 0) > 0))) {
