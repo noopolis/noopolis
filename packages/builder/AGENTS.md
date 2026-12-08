@@ -177,6 +177,10 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   `node scripts/build-mind-payload.ts <daimon> <spawnfile> <mneme>`. A mind run never holds the city clock unless
   the run panel's "Wait for agents" is on; each answer records the tick it was asked on and the tick it was applied on
   (`simulation/live/mind-clock.ts`).
+  Each agent's mind is set in its profile (the inspector's Mind tab, `workbench/shared/society-minds.ts`): a body
+  (mechanical rules, a small habit model, or an LLM agent) and an optional narrator voice whose line takes the
+  agent's sentiment bubble. The run lives in the mind worker (`scripts/society-*.ts`); memories go only through
+  Daimon's memory tools into Mneme's IndexedDB ledger, and messages through the in-browser Moltnet.
 - Golden renders: `scripts/render-snapshots.test.ts` compares each skin preset
   with `scripts/__snapshots__/<skin>-<platform>.png`. After an intended visual
   change, run `NOOPOLIS_UPDATE_SNAPSHOTS=1 pnpm test:browser`, look at the new
