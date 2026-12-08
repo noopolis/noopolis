@@ -75,10 +75,40 @@ function seededRng(seed: number): () => number {
   };
 }
 
+// The first `count` numbers `seededRng(seed)` gives, written into a reused array by one loop. Drawn through the
+// closure, each number and the unsigned state behind it would be a fresh heap number: thousands a frame.
+let draws = new Float64Array(1024);
+function seededDraws(seed: number, count: number): Float64Array {
+  if (draws.length < count) draws = new Float64Array(2 ** Math.ceil(Math.log2(count)));
+  let state = seed >>> 0;
+  for (let i = 0; i < count; i++) {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    draws[i] = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  return draws;
+}
+
 // The sampled point, its heading and the path's left normal, written into one reused array.
 const sampled = new Float64Array(6);
 
-function samplePolyline(poly: WalkPolyline, distance: number, dir: number, lateral: number): Float64Array {
+// Each segment's length across the ground, worked out once per path: Math.hypot returns a fresh heap number.
+const flatLengths = new WeakMap<WalkPolyline, Float64Array>();
+
+function segmentFlatLengths(poly: WalkPolyline): Float64Array {
+  let flat = flatLengths.get(poly);
+  if (flat) return flat;
+  const { points } = poly;
+  flat = new Float64Array(Math.max(0, poly.cumLen.length - 1));
+  for (let i = 0; i < flat.length; i++) {
+    flat[i] = Math.hypot(points[(i + 1) * 3]! - points[i * 3]!, points[(i + 1) * 3 + 2]! - points[i * 3 + 2]!) || 1;
+  }
+  flatLengths.set(poly, flat);
+  return flat;
+}
+
+function samplePolyline(poly: WalkPolyline, flat: Float64Array, distance: number, dir: number, lateral: number): Float64Array {
   const { points, cumLen } = poly;
   const count = cumLen.length;
   let lo = 0, hi = count - 2;
@@ -94,7 +124,7 @@ function samplePolyline(poly: WalkPolyline, distance: number, dir: number, later
   const ax = points[i0]!, ay = points[i0 + 1]!, az = points[i0 + 2]!;
   const bx = points[i1]!, by = points[i1 + 1]!, bz = points[i1 + 2]!;
   const dx = bx - ax, dz = bz - az;
-  const flatLen = Math.hypot(dx, dz) || 1;
+  const flatLen = flat[lo]!;
   const nx = -dz / flatLen, nz = dx / flatLen;
   sampled[0] = ax + dx * t + nx * lateral;
   sampled[1] = ay + (by - ay) * t;
@@ -168,7 +198,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
               const [along, side] = groupFormationOffset(m, size, true, id);
               const dist = ((phase * poly.length + dir * (travel + along * residentScale)) % poly.length + poly.length) % poly.length;
               const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, lateral + side * residentScale * dir));
-              const at = samplePolyline(poly, dist, dir, lat);
+              const at = samplePolyline(poly, segmentFlatLengths(poly), dist, dir, lat);
               const x = at[0]!, y = at[1]!, z = at[2]!, heading = at[3]!;
               if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
                 emit(x, y, z, heading, travel, "blue", id, true, size, m === 0, false);
@@ -196,31 +226,36 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
       const expected = density * poly.weight + routeShare * route.loads[p]!;
       const whole = Math.floor(expected);
       const frac = expected - whole;
-      const rand = seededRng(mixSeed(seedHash, poly.index, 1));
-      const count = Math.min(whole + (rand() < frac ? 1 : 0), maxTotal - placed);
+      // The path draws one number, then each walker at most seven.
+      const stream = seededDraws(mixSeed(seedHash, poly.index, 1), 1 + 7 * Math.max(0, Math.min(whole + 1, maxTotal - placed)));
+      let next = 0;
+      const count = Math.min(whole + (stream[next++]! < frac ? 1 : 0), maxTotal - placed);
       if (count <= 0) continue;
       const len = poly.length;
+      const flat = segmentFlatLengths(poly);
       const gap = Math.max(0.65, 0.75 * residentScale);
       for (let i = 0; i < count; ) {
-        const phase = rand();
-        const dir = rand() < 0.5 ? 1 : -1;
-        const speed = baseSpeed * (0.85 + rand() * 0.30);
-        const group = groups[Math.floor(rand() * groupCount)] ?? "coral";
+        const phase = stream[next++]!;
+        const dir = stream[next++]! < 0.5 ? 1 : -1;
+        const speed = baseSpeed * (0.85 + stream[next++]! * 0.30);
+        const group = groups[Math.floor(stream[next++]! * groupCount)] ?? "coral";
         let chosen: CrowdGroupBand | undefined;
-        let roll = rand();
-        for (const band of smallBands) {
+        let roll = stream[next++]!;
+        // Indexed loops here and below: an array's for-of iterator was a fresh object for every walker.
+        for (let b = 0; b < smallBands.length; b++) {
+          const band = smallBands[b]!;
           if (roll < band.weight) { chosen = band; break; }
           roll -= band.weight;
         }
         const span = chosen ? Math.max(1, chosen.maxSize - chosen.minSize + 1) : 1;
-        const drawn = chosen ? chosen.minSize + Math.floor(rand() * span) : 1;
-        const cluster = chosen && count - i >= 2 ? Math.min(3, count - i, drawn) : 1;
+        const size = chosen ? chosen.minSize + Math.floor(stream[next++]! * span) : 1;
+        const cluster = chosen && count - i >= 2 ? Math.min(3, count - i, size) : 1;
         const travel = renderTick * speed;
         const body = Math.max(0.32, 0.42 * residentScale);
         // As many walk abreast as the path is wide; the rest follow behind.
         const perRow = Math.max(1, Math.min(cluster, Math.floor((poly.halfWidth * 2) / body) + 1));
         const abreast = (perRow - 1) * body;
-        const center = (rand() - 0.5) * 2 * Math.max(0, poly.halfWidth * 0.92 - abreast / 2);
+        const center = (stream[next++]! - 0.5) * 2 * Math.max(0, poly.halfWidth * 0.92 - abreast / 2);
         for (let m = 0; m < cluster; m++) {
           const row = Math.floor(m / perRow), col = m % perRow;
           const rowSize = Math.min(perRow, cluster - row * perRow);
@@ -228,9 +263,14 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
           const slot = Math.floor(phase * Math.max(1, len / gap)) + i;
           const dist = ((slot * gap + dir * (travel + along * residentScale)) % len + len) % len;
           const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, center + (col - (rowSize - 1) / 2) * body));
-          const at = samplePolyline(poly, dist, dir, 0);
+          const at = samplePolyline(poly, flat, dist, dir, 0);
           const cx = at[0]!, y = at[1]!, cz = at[2]!, heading = at[3]!;
-          const area = squares[p]!.find((a) => Math.abs(cx - a.x) <= a.halfW && Math.abs(cz - a.z) <= a.halfD);
+          let area: CrowdPlaceArea | undefined;
+          const near = squares[p]!;
+          for (let q = 0; q < near.length; q++) {
+            const a = near[q]!;
+            if (Math.abs(cx - a.x) <= a.halfW && Math.abs(cz - a.z) <= a.halfD) { area = a; break; }
+          }
           let x = cx;
           let z = cz;
           if (area) {

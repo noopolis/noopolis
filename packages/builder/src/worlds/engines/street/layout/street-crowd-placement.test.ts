@@ -120,6 +120,34 @@ describe("view-only crowd placement", () => {
     assert.ok(emitted.some((e) => e.child && e.groupSize >= 3), "family groups include child figures");
   });
 
+  it("draws a busy scene exactly as it was drawn before the placement stopped allocating per walker", () => {
+    // A bent street through a square, a long avenue with tours, crossing streets and group bands.
+    const index = buildCrowdWalkIndex(
+      [edge(0, 0, 40, 10), edge(40, 10, 90, -5), edge(90, -5, 160, 30), edge(-60, 80, 200, 80), edge(30, -60, 35, 140), edge(120, -70, 110, 150)],
+      [{ id: "plaza", x: 60, y: 0.33, z: 2, halfW: 12, halfD: 9 }, { id: "green", x: 100, y: 0.33, z: 80, halfW: 15, halfD: 6 }],
+      ["coral", "blue", "green", "gold"],
+      [
+        { kind: "couple", weight: 0.2, minSize: 2, maxSize: 2 },
+        { kind: "family", weight: 0.15, minSize: 3, maxSize: 5 },
+        { kind: "tour", weight: 0.1, minSize: 8, maxSize: 20, guide: true },
+      ],
+    );
+    let digest = 2166136261, count = 0;
+    const mix = (value: number | string | boolean | undefined): void => {
+      const text = typeof value === "number" ? value.toFixed(9) : String(value);
+      for (let i = 0; i < text.length; i++) digest = Math.imul(digest ^ text.charCodeAt(i), 16777619);
+    };
+    for (const [renderTick, travelling, bounds] of [[3, 400, [-80, 220, -80, 160]], [41.5, 900, [20, 140, -20, 90]], [97.25, 2500, [-80, 220, -80, 160]]] as const) {
+      placeVisibleCrowd({
+        index, bounds, crowd: { at: { plaza: 30 }, travelling }, recordedMoving: 25, seed: "exact", renderTick, residentScale: 0.8,
+        walkLinks: [0, 0, 40, 10, 60, 30, -60, 35, 140, 80],
+        emit: (...args) => { count++; for (const value of args) mix(value); },
+      });
+    }
+    assert.equal(count, 3337);
+    assert.equal(digest >>> 0, 1206358034);
+  });
+
   it("imports neither simulation nor three.js nor DOM modules (structural isolation)", async () => {
     const source = await readFile(new URL("./street-crowd-placement.ts", import.meta.url), "utf8");
     const imports = [...source.matchAll(/from\s+["']([^"']+)["']/gu)].map((m) => m[1]!);
