@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createMindRunConfig } from "./mind-run-config.ts";
+import { createMindRunConfig } from "../src/simulation/live/mind-run-config.ts";
 import { runMindSociety } from "./mind-society-run.ts";
 
 describe("mind society", () => {
