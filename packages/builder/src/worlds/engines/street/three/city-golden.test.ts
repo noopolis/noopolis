@@ -49,9 +49,10 @@ const GOLDEN: Record<string, string | number> = {
   // Every city with cohorts runs them as group flows (navigation.flow_groups).
   // Trams ride the drawn tracks' curves to within a centimetre, so their courses keep more points.
   // The preset runs the centre's real daytime 230,000 with its outings declared as data (CBS ODiN hours), and
-  // commuters who arrive on a square park their cars in garages.
-  sessionBytes: 1299930,
-  session: "c64241e63717b7cd",
+  // commuters who arrive on a square park their cars in garages. A tram turning at a terminus crosses to its other
+  // track along the rails, so its courses keep those points.
+  sessionBytes: 1319262,
+  session: "2a5f2223d3697750",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
