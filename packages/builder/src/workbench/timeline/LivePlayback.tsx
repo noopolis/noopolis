@@ -17,6 +17,10 @@ import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, message
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 
 // The world the dock draws into.
+function isLiveFrame(frame: object): frame is LiveFrame {
+  return typeof (frame as { tick?: unknown }).tick === "number";
+}
+
 export interface LiveView { setLiveFrame(frame: object | null, animate?: boolean): void }
 
 export interface LivePlaybackProps {
@@ -189,7 +193,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   React.useEffect(() => {
     const detach = attachComposedWorld();
     composedWorld.setSink((frame, tick) => {
-      showRef.current(frame as unknown as LiveFrame, true);
+      if (isLiveFrame(frame)) showRef.current(frame, true);
       const panelEl = panelRef.current;
       if (panelEl) panelEl.dataset["composedTick"] = String(tick);
     });

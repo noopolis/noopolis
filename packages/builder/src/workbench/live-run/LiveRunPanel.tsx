@@ -324,7 +324,7 @@ export function LiveRunPanel({ project, onAgentSaved, close }: LiveRunPanelProps
           moltnet={stats?.moltnet ?? status?.moltnet ?? null}
         />
 
-        <LiveRunReplay runActive={runState?.running === true} />
+        <LiveRunReplay refreshKey={`${runState?.running === true}:${runState?.state ?? ""}:${runState?.sealedRunPath ?? ""}`} />
       </div>
     </aside>
   );
