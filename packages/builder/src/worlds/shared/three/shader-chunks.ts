@@ -107,8 +107,9 @@ void main(){
   vec3 c=mix(shaded,emit,step(0.5,lampFlag)*nightGlow);
   if(lampFlag<0.5 && lightOn>0.) c+=inkBase*lampLight(lightAt(lightPoint))*nightGlow;
   if(lampFlag<0.5 && roomLampDir.y>0.1){
-    float ndl=max(0.,dot(N,roomLampDir));
-    c=inkBase*vec3(0.22,0.05,0.07)+vec3(0.95,0.1,0.14)*ndl;
+    float ndl=clamp(dot(N,roomLampDir),0.,1.);
+    vec3 warm=mix(vec3(.62,.34,.38),vec3(1.45,.62,.55),ndl);
+    c=shaded*warm+vec3(.28,.05,.06)*ndl;
   }
   fragColor=vec4(skyTint(c),opacity);
 }`;

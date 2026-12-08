@@ -259,7 +259,7 @@ void main(){
     float plinth=style>2.5&&style<3.5?span(up,0.,.36,wy)*.55:0.;
     base=mix(base,trim,max(max(course*0.8,upperCourse),plinth)*fine);
   }
-  if(redLit)base+=vec3(.7,.04,.12)*tint*nightGlow*.45*(1.-smoothstep(0.,ground,y));
+  if(redLit)base+=vec3(.2,.02,.04)*tint*nightGlow*.08*(1.-smoothstep(0.,ground,y));
   ${detailed ? `if(obs>.001){
     float contact=1.;
     if(shows&&house&&!door&&y<lo-.07&&y>lo-.22&&abs(x)<hw+.05)contact*=mix(.78,1.,smoothstep(lo-.07,lo-.22,y));
@@ -277,9 +277,10 @@ void main(){
   float cover=shows?2.*hw*(hi-lo)/(bay*h):0.;
   vec3 mean=mix(dayGlass,redLit?glow:(classical?vec3(.95,.62,.26):vec3(1.,.8,.5))*share*1.3,nightGlow);
   vec3 far=mix(base,mean,clamp(cover,0.,.6));
-  // Close up, the red pane is open glass. Far off, the same pixels stay a red window.
-  if(redLit&&nightGlow>.4&&pane>.6&&wx<.4) discard;
-  fragColor=vec4(skyTint(mix(far,detail,cell)),opacity);
+  vec3 colour=mix(far,detail,cell);
+  // The pane opens onto the red room drawn behind it. The frame and the distant red read stay.
+  if(redLit&&nightGlow>.4&&pane>.6) discard;
+  fragColor=vec4(skyTint(colour),opacity);
 }`;
 }
 
