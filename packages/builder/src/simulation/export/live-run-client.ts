@@ -54,6 +54,15 @@ export interface LiveRunProcessState {
   detail: string;
   projectDir?: string | undefined;
   operation?: LiveRunOperationStatus | undefined;
+  /** The simfile run reached organization_ready. */
+  organizationReady?: boolean | undefined;
+  /** Run folder of the last sealed composed run. */
+  sealedRunPath?: string | undefined;
+  /** Latest simfile dynamics tick, ticks per real second and simulated seconds per real second. */
+  composedTick?: number | undefined;
+  composedTicksPerSecond?: number | undefined;
+  composedSimSpeed?: number | undefined;
+  composedError?: string | undefined;
 }
 
 export interface LiveRunMoltnetProbe {
@@ -77,6 +86,8 @@ export interface LiveRunStatus {
   moltnet: LiveRunMoltnetProbe;
   rooms: RoomSummary[];
   agentFiles: Record<string, LiveRunAgentFileInfo>;
+  /** Affordances each agent is granted in the session world. Acts are queued until the live binding lands. */
+  world?: { affordances: Record<string, string[]>; actStub: boolean } | undefined;
 }
 
 export interface LiveRunMachineStats {
@@ -112,6 +123,10 @@ export function localSessionToken(): string | null {
 
 export function hasLocalLauncher(): boolean {
   return localSessionToken() !== null;
+}
+
+export function liveRunHeaders(write = false): Record<string, string> {
+  return authHeaders(write);
 }
 
 function authHeaders(write = false): Record<string, string> {
@@ -192,4 +207,28 @@ export async function triggerLiveRun(action: "start" | "stop"): Promise<LiveRunA
   if (!data) throw new Error("Could not reach the local launcher.");
   if (!response.ok) return { ok: false, running: false, message: data.error || data.message || `Could not ${action} run.` };
   return data;
+}
+
+export interface LiveRunWorldActRequest {
+  agentId: string;
+  affordance: string;
+  target?: string | undefined;
+  input?: unknown;
+}
+
+export interface LiveRunWorldActResult {
+  ok: boolean;
+  queued: boolean;
+  /** False while acts are only queued as files and do not reach the live world. */
+  forwarded: boolean;
+  file?: string | undefined;
+}
+
+export async function postLiveRunWorldAct(act: LiveRunWorldActRequest): Promise<LiveRunWorldActResult> {
+  const response = await fetch("/api/live-run/world-act", {
+    method: "POST",
+    headers: authHeaders(true),
+    body: JSON.stringify(act),
+  });
+  return readJson<LiveRunWorldActResult>(response, "Could not send the world act.");
 }

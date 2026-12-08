@@ -46,3 +46,15 @@ export {
   subscribeSessionStats,
   type BrowserSessionStats,
 } from "./live-session-stats.ts";
+export {
+  attachComposedWorld,
+  closeReplayRun,
+  composedWorld,
+  openReplayRun,
+  refreshReplayRuns,
+  seekReplay,
+  toggleReplayPlaying,
+  type ComposedWorldMode,
+  type ComposedWorldSnapshot,
+  type ReplayView,
+} from "./composed-world-store.ts";

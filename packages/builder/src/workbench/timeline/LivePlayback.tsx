@@ -12,7 +12,7 @@ import { TimelineDrawer } from "./TimelineDrawer.tsx";
 import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { defaultPlaybackSpeed, stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
 import { SpeedMeter } from "./live-speed-meter.ts";
-import { afterLayers, enrichLiveFrame, recordLiveFrame, trackLayer, worldsSettled } from "../shared/index.ts";
+import { afterLayers, attachComposedWorld, composedWorld, enrichLiveFrame, recordLiveFrame, trackLayer, worldsSettled } from "../shared/index.ts";
 import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 
@@ -181,6 +181,27 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     const base = sessionTraffic && !frame.traffic ? { ...frame, traffic: sessionTraffic } : frame;
     handle.current?.setLiveFrame({ ...base, ...preview, rainTime: rt * timing.rainSecPerTick, cloudSecPerTick: timing.cloudSecPerTick, tickSeconds: timing.tickSeconds, skyEpoch: skyEpoch.current }, animate);
   }
+  // A composed run (or a sealed run opened for replay) draws the world: its frames replace the worker's, which waits.
+  const composedMode = React.useSyncExternalStore(composedWorld.subscribe, () => composedWorld.get().mode);
+  const composedActive = composedMode !== "idle";
+  const showRef = React.useRef(show);
+  showRef.current = show;
+  React.useEffect(() => {
+    const detach = attachComposedWorld();
+    composedWorld.setSink((frame, tick) => {
+      showRef.current(frame as unknown as LiveFrame, true);
+      const panelEl = panelRef.current;
+      if (panelEl) panelEl.dataset["composedTick"] = String(tick);
+    });
+    return () => { composedWorld.setSink(null); detach(); };
+  }, []);
+  React.useEffect(() => {
+    const panelEl = target?.closest<HTMLElement>(".map-panel");
+    if (!panelEl) return;
+    if (composedActive) panelEl.dataset["composedMode"] = composedMode;
+    else { delete panelEl.dataset["composedMode"]; delete panelEl.dataset["composedTick"]; show(playback.current.shown || frameRef.current); }
+    return () => { delete panelEl.dataset["composedMode"]; delete panelEl.dataset["composedTick"]; };
+  }, [composedMode, target]);
   React.useEffect(() => {
     setOutput(null); setError(""); setEntries([]); setLaws([]); previousFrame.current = null; frameRef.current = null; playback.current = {};
     roads.current = { edits: [], preview: null };
@@ -277,7 +298,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   React.useEffect(() => { setRecording(false); }, [prepared?.key]);
   React.useEffect(() => { if (target) show(playback.current.shown || frameRef.current); }, [target, handle]);
   React.useLayoutEffect(() => {
-    if (!target || !output || !visible) return;
+    if (!target || !output || !visible || composedActive) return;
     const state = playback.current;
     if (state.frame !== output.frame) {
       state.frame = output.frame;
@@ -309,7 +330,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     };
     raf = requestAnimationFrame(paint);
     return () => cancelAnimationFrame(raf);
-  }, [target, output, running, stepMs, handle, visible]);
+  }, [target, output, running, stepMs, handle, visible, composedActive]);
   useCaptureFrames(target, running, output?.frame, previousFrame.current, stepMs, show);
   function command(type: "step" | "loop" | "restart"): void {
     if (busy.current || !worker.current) return;
@@ -327,7 +348,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     );
   }
   React.useEffect(() => {
-    if (!visible || !target || !running || !output || error) return;
+    if (!visible || !target || !running || !output || error || composedActive) return;
     if (output.done) {
       if (!busy.current) setRunning(false);
       return;
@@ -338,7 +359,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     const delay = immediate ? 0 : Math.max(0, stepMs - (stepSentAt.current ? performance.now() - stepSentAt.current : 0));
     const clock = setTimeout(() => command("step"), delay);
     return () => clearTimeout(clock);
-  }, [target, running, output, stepMs, error, visible]);
+  }, [target, running, output, stepMs, error, visible, composedActive]);
   const activeSurface = showActivity ? "activity" : panel;
   React.useEffect(() => {
     if (!activeSurface) return;
@@ -387,7 +408,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     setRunning(!running);
   };
   return <>
-    {createPortal(<LiveStripDock project={project} input={input} output={output} failure={failure} stepping={stepping} compiling={compiling} running={running} speed={speed} runningSpeed={runningSpeed} stepMs={stepMs} minute={minute} sky={sky} weather={w} face={face} panel={panel} showActivity={showActivity} timelineOpen={timelineOpen} laws={laws} triggerRef={trigger} settingsTriggerRef={settingsTrigger} headingRef={heading} onToggleRun={toggleRun} onToggleActivity={() => setActivity(!showActivity)} onExpandTimeline={() => { setPanel(""); setTimelineOpen(true); }} onTogglePanel={togglePanel} onClosePanel={close} onSaveSettings={save} />, target)}
+    {createPortal(<LiveStripDock project={project} input={input} output={output} failure={failure} stepping={stepping} compiling={compiling} running={running && !composedActive} speed={speed} runningSpeed={runningSpeed} stepMs={stepMs} minute={minute} sky={sky} weather={w} face={face} panel={panel} showActivity={showActivity} timelineOpen={timelineOpen} laws={laws} triggerRef={trigger} settingsTriggerRef={settingsTrigger} headingRef={heading} onToggleRun={toggleRun} onToggleActivity={() => setActivity(!showActivity)} onExpandTimeline={() => { setPanel(""); setTimelineOpen(true); }} onTogglePanel={togglePanel} onClosePanel={close} onSaveSettings={save} />, target)}
     {timelineOpen && input && !failure && createPortal(<TimelineDrawer snapshot={timelineSnap} input={input} currentTick={output?.frame.tick ?? 0} running={running} speed={speed} runningSpeed={runningSpeed} seeking={seeking} seekingLabel={seekingLabel} supportsCoarseSeek={Boolean(output?.supportsCoarseSeek)} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onCancelSeek={cancelSeek} onCollapse={() => setTimelineOpen(false)} />, drawerHost)}
     {showActivity && createPortal(<SessionActivitySidebar project={project} input={input} output={output} previousFrame={previousFrame.current} selectedId={selectedId} target={target} failure={failure} running={running} speed={speed} runningSpeed={runningSpeed} recording={recording} weather={w} minute={minute} savedState={activityState} entries={entries} headingRef={heading} seekingLabel={seekingLabel} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onRestart={() => command("restart")} onOpenSettings={() => { setActivity(false); setPanel("settings"); }} onDownload={downloadRun} close={close} />, sidebarHost)}
   </>;
