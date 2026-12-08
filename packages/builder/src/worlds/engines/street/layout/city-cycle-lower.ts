@@ -164,8 +164,11 @@ export function installCityCycling(input: CycleLowerInput): SessionTrafficCycleM
     if (!world.policies[policyId]) {
       const base = world.policies[cohort.policy as string]!;
       const modes = Object.fromEntries(Object.keys((base.modes ?? {}) as Record<string, number>).map((mode) => [mode, 0]));
-      const { estimate: _estimate, planner: _planner, ...rest } = base;
-      world.policies[policyId] = { ...structuredClone(rest), modes: { ...modes, bike: 1, walk: 0.5 } };
+      // Riders choose by mode weights alone: no trip estimate or planner of the walking policy.
+      const policy = structuredClone(base);
+      delete policy["estimate"];
+      delete policy["planner"];
+      world.policies[policyId] = { ...policy, modes: { ...modes, bike: 1, walk: 0.5 } };
     }
     cohort.count = (cohort.count ?? 0) - count;
     riders.push([`${id}-riders`, { ...structuredClone(cohort), count, seed: `${cohort.seed ?? id}-bike`, access: "cyclist", policy: policyId }]);
