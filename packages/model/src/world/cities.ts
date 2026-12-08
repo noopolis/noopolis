@@ -225,6 +225,16 @@ const roadVehicleStyleSchema = z.strictObject({
 });
 export type RoadVehicleStyle = z.infer<typeof roadVehicleStyleSchema>;
 
+// The share of trips people ride by bike, from a cited public travel survey, and the riders' cruising speed.
+const cityCyclingSchema = z.strictObject({
+  share: z.number().min(0).max(0.6),
+  speedKmh: z.number().min(8).max(30).optional(),
+  // Riders may ride against the traffic on one-way residential streets, as the city's rules generally allow.
+  contraflow: z.boolean().optional(),
+  source: z.strictObject({ title: z.string().min(1), url: z.string().url(), year: z.number().int().min(1990) }),
+});
+export type CityCyclingConfig = z.infer<typeof cityCyclingSchema>;
+
 const cityTrafficSchema = z.strictObject({
   driveSide: z.enum(["left", "right"]).optional(),
   preferArterial: z.boolean().optional(),
@@ -241,6 +251,7 @@ const cityTrafficSchema = z.strictObject({
   kerbRadiusM: z.number().min(1).max(15).optional(),
   mergeTaperRatio: z.number().min(1.5).max(12).optional(),
   vehicles: roadVehicleStyleSchema.optional(),
+  cycling: cityCyclingSchema.optional(),
 });
 export type CityTrafficConfig = z.infer<typeof cityTrafficSchema>;
 

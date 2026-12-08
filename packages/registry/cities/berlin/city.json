@@ -636,6 +636,7 @@
     "signalCycleTicks": 16,
     "signalOpenTicks": 8,
     "kerbRadiusM": 6.0,
+    "cycling": {"share": 0.18, "speedKmh": 16, "source": {"title": "Senatsverwaltung Berlin: Mobilitaet in Staedten, SrV 2018 (18 percent of all trips by bike)", "url": "https://www.berlin.de/sen/uvk/verkehr/verkehrsdaten/zahlen-und-fakten/mobilitaet-in-staedten-srv-2018/", "year": 2018}},
     "mergeTaperRatio": 5.0,
     "vehicles": {
       "carForm": "sedan",

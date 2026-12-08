@@ -648,6 +648,7 @@
     "signalCycleTicks": 14,
     "signalOpenTicks": 7,
     "kerbRadiusM": 5.0,
+    "cycling": {"share": 0.11, "speedKmh": 15, "contraflow": true, "source": {"title": "Ville de Paris: Le bilan des deplacements a Paris en 2023, EMG 2023 by Institut Paris Region (11.2 percent of trips within Paris by bike)", "url": "https://www.paris.fr/pages/le-bilan-des-deplacements-a-paris-en-2023-27604", "year": 2023}},
     "mergeTaperRatio": 4.5,
     "vehicles": {
       "carForm": "hatchback",
