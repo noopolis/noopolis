@@ -87,3 +87,32 @@ test("the pump stops when the run process is gone or has no state, and reports a
   assert.equal(await pumpOnce(ctx, state, { ...failing, pidAlive: () => false }), false);
   assert.equal(await pumpOnce(ctx, null, failing), false);
 });
+
+test("without a viewer trace the pump takes the world's tick from the phase journal and stops at terminal", async (t) => {
+  const { root, staging, state } = await runFixture(t);
+  const engine = fakeEngine();
+  let clock = Date.parse("2026-12-08T07:00:10.000Z");
+  const deps: PumpDeps = { openEngine: async () => engine, now: () => clock, pidAlive: () => true, intervalMs: 10 };
+  const journal = (phases: Array<[string, string]>) => writeFile(state.journalPath, JSON.stringify({
+    entries: phases.map(([phase, recorded_at], sequence) => ({ phase, recorded_at, sequence })),
+  }));
+  const ctx = newPumpContextForTest(root);
+  const out = path.join(staging, WORLD_FRAMES_RELATIVE_PATH);
+
+  await journal([["activated", "2026-12-08T07:00:08.000Z"]]);
+  await pumpOnce(ctx, state, deps);
+  assert.equal(ctx.simTick, -1, "no tick before the world's first tick");
+
+  await journal([["activated", "2026-12-08T07:00:08.000Z"], ["tick_1", "2026-12-08T07:00:10.000Z"]]);
+  await pumpOnce(ctx, state, deps);
+  assert.equal(ctx.simTick, 1);
+  clock += 4_200;
+  await pumpOnce(ctx, state, deps);
+  assert.equal(ctx.simTick, 5);
+  assert.deepEqual((await readWorldFrameLines(out, 0)).lines.map((l) => l.tick), [0, 1, 2, 3, 4, 5]);
+
+  await journal([["tick_1", "2026-12-08T07:00:10.000Z"], ["terminal", "2026-12-08T07:00:16.500Z"]]);
+  clock += 60_000;
+  await pumpOnce(ctx, state, deps);
+  assert.equal(ctx.simTick, 7, "ticking stops when the world reaches its terminal tick");
+});
