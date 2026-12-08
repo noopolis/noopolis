@@ -33,6 +33,15 @@ async function resolveCli(bin: string): Promise<string> {
   return bin;
 }
 
+/** The Docker context the run targets: DOCKER_CONTEXT, else the CLI's current one (Colima, Docker Desktop, ...). */
+async function resolveDockerContext(): Promise<string> {
+  const fromEnv = process.env["DOCKER_CONTEXT"]?.trim();
+  if (fromEnv) return fromEnv;
+  const res = await runExec("docker", ["context", "show"], 3000);
+  const current = res.stdout.trim().split(/\r?\n/u)[0]?.trim();
+  return res.ok && current ? current : defaultDockerContext();
+}
+
 async function runManifestSealed(runDir: string): Promise<boolean> {
   try {
     await access(path.join(runDir, "manifest.json"));
@@ -169,12 +178,13 @@ export async function startComposedRun(root: string, spawnfileInstalled: boolean
   const supportRoot = path.join(root, ".noopolis", "composed-support", runId);
   const runOutDir = path.join(root, ".noopolis", "runs", runId);
   const journalPath = path.join(supportRoot, "journal", "phase-journal.json");
-  const spawnfileBin = await resolveCli("spawnfile");
+  const spawnfileBin = process.env["SPAWNFILE_BIN"] || (await resolveCli("spawnfile"));
+  const dockerContext = await resolveDockerContext();
   const simfileBin = await resolveCli("simfile");
   const relSimfile = path.relative(projectDir, simfilePath) || "Simfile";
   const child = spawn(
     simfileBin,
-    ["run", relSimfile, "--view", "--context", defaultDockerContext(), "--run-id", runId, "--out", path.resolve(runOutDir)],
+    ["run", relSimfile, "--view", "--context", dockerContext, "--run-id", runId, "--out", path.resolve(runOutDir)],
     {
       cwd: projectDir,
       detached: process.platform !== "win32",
@@ -201,7 +211,7 @@ export async function startComposedRun(root: string, spawnfileInstalled: boolean
     supportRoot,
     journalPath,
     runOutDir,
-    dockerContext: defaultDockerContext(),
+    dockerContext,
   };
   await writeComposedRunState(root, state);
   ensureWorldPump(root);
