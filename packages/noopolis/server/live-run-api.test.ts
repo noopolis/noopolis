@@ -150,7 +150,7 @@ test("start and stop return asynchronously with 202, report progress via polling
     async detectClis() {
       return {
         spawnfile: { installed: true, version: "0.2.0", installCommand: "npm install -g spawnfile" },
-        simfile: { installed: false },
+        simfile: { installed: true, version: "0.0.3" },
       };
     },
     async probeRun() {
@@ -246,7 +246,7 @@ test("concurrent start and stop POSTs take the operation lock synchronously befo
       });
       return {
         spawnfile: { installed: true, version: "0.2.0", installCommand: "npm install -g spawnfile" },
-        simfile: { installed: false },
+        simfile: { installed: true, version: "0.0.3" },
       };
     },
     controlRun() {

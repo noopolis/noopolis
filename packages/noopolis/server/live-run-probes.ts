@@ -5,6 +5,7 @@ import path from "node:path";
 import { parse } from "yaml";
 import { readContained } from "@noopolis/model/folder";
 import { parseSpawnfileStatus, runExec, type ExecResult } from "./live-run-exec.ts";
+import { probeComposedRun, startComposedRun, stopComposedRun } from "./composed-run-service.ts";
 
 export interface DockerInfo { installed: boolean; running: boolean; version?: string | undefined }
 export interface MachineInfo {
@@ -38,9 +39,9 @@ export interface LiveRunProbes {
   sampleStats(): Promise<MachineStats>;
   detectAuth(): Promise<AuthProbe[]>;
   detectClis(): Promise<{ spawnfile: CliInfo; simfile: CliInfo }>;
-  probeRun(root: string, spawnfileInstalled: boolean): Promise<SpawnfileRunState>;
+  probeRun(root: string, spawnfileInstalled: boolean, simfileInstalled?: boolean): Promise<SpawnfileRunState>;
   probeMoltnet(root: string, projectDir?: string | null): Promise<MoltnetProbe>;
-  controlRun(root: string, action: "start" | "stop", spawnfileInstalled: boolean): Promise<ControlRunResult>;
+  controlRun(root: string, action: "start" | "stop", spawnfileInstalled: boolean, simfileInstalled?: boolean): Promise<ControlRunResult>;
 }
 
 function osLabel(platform: string): string {
@@ -277,51 +278,22 @@ export function createDefaultProbes(): LiveRunProbes {
         },
       };
     },
-    async probeRun(root, spawnfileInstalled) {
-      if (!spawnfileInstalled) {
-        return { state: "unavailable", running: false, detail: "Spawnfile CLI not installed" };
-      }
-      const projectDir = await resolveProjectSpawnfileDir(root);
-      if (!projectDir) {
-        return { state: "stopped", running: false, detail: "Save project to folder before starting" };
-      }
-      const res = await runExec("spawnfile", ["status", projectDir, "--live", "--json", "--timeout", "1500"], 3000, root);
-      const parsed = res.stdout.trim() ? parseSpawnfileStatus(res.stdout) : null;
-      if (parsed) {
-        return {
-          state: parsed.running ? "running" : "stopped",
-          running: parsed.running,
-          detail: parsed.running ? "Running" : "Stopped",
-          projectDir,
-          ...(parsed.moltnet ? { moltnet: parsed.moltnet } : {}),
-        };
-      }
-      return { state: "stopped", running: false, detail: "Stopped", projectDir };
+    async probeRun(root, spawnfileInstalled, simfileInstalled = false) {
+      const composed = await probeComposedRun(root, spawnfileInstalled);
+      return {
+        state: composed.state,
+        running: composed.running,
+        detail: composed.detail,
+        ...(composed.projectDir ? { projectDir: composed.projectDir } : {}),
+        ...(!simfileInstalled && composed.state === "unavailable" ? {} : {}),
+      };
     },
     async probeMoltnet(root, projectDir) {
       return probeLocalMoltnet(root, projectDir);
     },
-    async controlRun(root, action, spawnfileInstalled) {
-      if (!spawnfileInstalled) {
-        return { ok: false, running: false, message: "Spawnfile CLI not found. Run: npm install -g spawnfile" };
-      }
-      const projectDir = await resolveProjectSpawnfileDir(root);
-      if (!projectDir) {
-        return { ok: false, running: false, message: "No compiled Spawnfile found in this folder. Save first." };
-      }
-      const args = action === "start"
-        ? ["up", projectDir, "--detach", "--json"]
-        : ["down", projectDir, "--json"];
-      const res = await runExec("spawnfile", args, action === "start" ? 60_000 : 30_000, root);
-      if (!res.ok) {
-        const errLine = (res.stderr || res.stdout).trim().split(/\r?\n/u).slice(-2).join(" ").slice(0, 240);
-        return { ok: false, running: false, message: errLine || `spawnfile ${action} failed.` };
-      }
-      return {
-        ok: true,
-        running: action === "start",
-        message: action === "start" ? "Started via Spawnfile CLI." : "Stopped via Spawnfile CLI.",
-      };
+    async controlRun(root, action, spawnfileInstalled, simfileInstalled = false) {
+      if (action === "start") return startComposedRun(root, spawnfileInstalled, simfileInstalled);
+      return stopComposedRun(root);
     },
   };
 }
