@@ -1,5 +1,5 @@
 // The live feature's public surface. Other folders import only this file.
-export * from "./mind-barrier.ts";
+export * from "./mind-clock.ts";
 export * from "./mind-provenance.ts";
 export * from "./mind-run-config.ts";
 export * from "./mind-worker.ts";
