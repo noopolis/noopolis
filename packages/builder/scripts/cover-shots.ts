@@ -24,6 +24,14 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     camera: { anchor: [-185, 0, -45], yaw: 0.9, tilt: 0.30, zoom: 16 },
   },
   {
+    id: "society-amsterdam-pilot",
+    ref: "society/amsterdam-pilot",
+    seed: 42,
+    targetTime: "09:32",
+    speed: 3,
+    settleTicks: 9,
+  },
+  {
     id: "society-berlin",
     ref: "society/berlin",
     seed: 42,
