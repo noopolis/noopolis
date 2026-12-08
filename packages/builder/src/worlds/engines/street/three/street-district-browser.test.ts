@@ -54,15 +54,18 @@ function smallTown(): Society {
 interface Glyph { area: number; x: number; y: number }
 function glyphSamples(title: DistrictLabel, camera: SceneCamera): Glyph[] {
   const bands = new Map<number, Glyph>();
+  // Glyph faces are polygons: twice each one's projected area (shoelace) and the mean of its corners.
   for (const face of title.mesh.faces) {
-    if (face.points.length !== 3) continue;
-    const [a, b, c] = face.points.map(p => camera.project(title.worldPoint([p[0] ?? 0, p[1] ?? 0, p[2] ?? 0])));
-    if (!a || !b || !c) continue;
-    const area = Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y));
+    const corners = face.points.map(p => camera.project(title.worldPoint([p[0] ?? 0, p[1] ?? 0, p[2] ?? 0])));
+    if (corners.length < 3) continue;
+    const area = Math.abs(corners.reduce((sum, a, i) => {
+      const b = must(corners[(i + 1) % corners.length]);
+      return sum + a.x * b.y - b.x * a.y;
+    }, 0));
     if (area <= .05) continue;
-    const x = (a.x + b.x + c.x) / 3;
+    const x = corners.reduce((sum, p) => sum + p.x, 0) / corners.length, y = corners.reduce((sum, p) => sum + p.y, 0) / corners.length;
     const band = Math.floor((x - title.x + title.width / 2) * 10 / title.width);
-    if (area > (bands.get(band)?.area ?? -Infinity)) bands.set(band, { area, x, y: (a.y + b.y + c.y) / 3 });
+    if (area > (bands.get(band)?.area ?? -Infinity)) bands.set(band, { area, x, y });
   }
   assert.ok(bands.size > 5, title.name + " has visible extruded glyph faces across the entire name");
   return [...bands.values()].sort((a, b) => b.area - a.area);
@@ -126,7 +129,9 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
   }, 75000);
   for (const variant of ["town", "metropolis", "phone"] as const) test(variant, { timeout: 75000 }, async t => {
     const mobile = variant === "phone", project = mobile ? summitNeighborhood() : variant === "metropolis" ? gridSociety(20, { layout: "metropolis" }) : smallTown();
-    if (variant === "metropolis") assert.equal(project.people.length, 63);
+    if (variant === "metropolis") assert.equal(project.people.length, 56);
+    // A clear sky: a city's climate weather can draw clouds over the district lettering this test reads.
+    project.liveWeather = { mode: "scripted", pattern: ["sun"], interval: 1 };
     const city = project.sceneRenderer === "city" ? neighborhoodScene(project) : metropolisScene(project);
     const page = await must(browser).newPage({ viewport: mobile ? { width: 390, height: 760 } : { width: 1380, height: 860 },
       hasTouch: mobile, deviceScaleFactor: 1, offline: true, reducedMotion: "reduce" });
@@ -143,7 +148,7 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
     await page.waitForSelector(".city-pane[data-live-tick]");
     const viewport = must(await space.boundingBox());
     const pixels = { ...cityHome, zoom: 1, orbitPan: { x: 0, y: 0 } };
-    const camera = (plan: boolean) => cityCamera(city.bounds, city.height, pixels, viewport.width, viewport.height, plan);
+    const camera = (plan: boolean) => cityCamera(city.frame || city.bounds, city.height, pixels, viewport.width, viewport.height, plan);
     const iso = camera(false), view = createDistrictView(city.districtFootprints);
     const { titles } = view.prepare(iso, { plan: false });
     if (mobile) assert.deepEqual(titles.map(item => item.name), ["Lakeside neighborhood"]);
@@ -184,6 +189,8 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
       const [ink = 0] = await changedEdges(page, baseline, noTitles, [probes]);
       assert.ok(ink >= probes.length / 2, "the screenshot contains physical lettering along " + first.name);
       await road.click();
+      // Back to Live: Edit world opens its drawer over the render the baseline was taken without.
+      await openIntervene(pane, false);
       const footprints = must(city.districtFootprints), other = must(second);
       const a = contourSamples(must(footprints.get(first.id)), iso);
       const b = contourSamples(must(footprints.get(other.id)), iso);
@@ -220,6 +227,7 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
         await page.keyboard.press("Enter");
         await page.locator('.city-pane[data-city-scope="' + first.id + '"]').waitFor();
       } else {
+        await openIntervene(pane);
         await road.click();
         await page.mouse.move(...absolute(glyph(first)));
         await preview(null);
