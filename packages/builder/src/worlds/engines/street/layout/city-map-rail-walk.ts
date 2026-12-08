@@ -25,6 +25,10 @@ function stepOff(p: Point2, obstacles: SidewalkObstacles, gapFor: (half: number)
 
 // Keeps the ends where they are so crossings still meet. A stretch that runs along the rails
 // steps sideways, walks beside the bed, then steps back.
+export function pointBesideRail(p: Point2, obstacles: SidewalkObstacles): Point2 {
+  return stepOff(p, obstacles, (half) => half + 1.6);
+}
+
 export function shiftOffRails(points: Point2[], obstacles: SidewalkObstacles): void {
   if (points.length < 2) return;
   const gap = (half: number) => half + 1.6;
