@@ -14,20 +14,24 @@ attribute vec4 dotPosSize;
 attribute vec4 dotColorAlpha;
 attribute vec2 dotShapeRing;
 uniform mat4 projectionMatrix;
+uniform mat4 viewMatrix;
 uniform vec2 viewportCss;
-uniform float depthLift;
 varying vec2 vLocalPx;
 varying float vRadiusPx;
 varying vec3 vColor;
 varying float vAlpha;
 varying vec2 vShapeRing;
 void main(){
-  vec4 clip=projectionMatrix*vec4(dotPosSize.xyz,1.0);
-  clip.z-=depthLift;
   float r=dotPosSize.w*0.5;
   float pad=r+1.25;
-  vec2 offset=corner*pad*2.0/max(viewportCss,vec2(1.0));
-  gl_Position=vec4(clip.xy+offset*clip.w,clip.z,clip.w);
+  vec4 clip=projectionMatrix*vec4(dotPosSize.xyz,1.0);
+  vec2 px=corner*pad*2.0/max(viewportCss,vec2(1.0));
+  vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
+  vec3 look=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
+  float wppX=clip.w/max(abs(projectionMatrix[0][0]),0.0001);
+  float wppY=clip.w/max(abs(projectionMatrix[1][1]),0.0001);
+  vec3 world=dotPosSize.xyz+right*px.x*wppX+vec3(0.0,px.y*wppY,0.0)-look*0.04;
+  gl_Position=projectionMatrix*vec4(world,1.0);
   vLocalPx=corner*pad;
   vRadiusPx=r;
   vColor=dotColorAlpha.rgb;
@@ -109,7 +113,6 @@ export class DotDraws {
       fragmentShader: dotFragmentShader,
       uniforms: {
         viewportCss: { value: [1, 1] },
-        depthLift: { value: 0 },
         daylightGain: { value: [1, 1, 1] },
       },
       side: DoubleSide,
@@ -153,8 +156,7 @@ export class DotDraws {
     this.geometry.instanceCount = count;
     const viewport = this.material.uniforms["viewportCss"];
     if (viewport) viewport.value = [view.w, view.h];
-    const lift = this.material.uniforms["depthLift"];
-    if (lift) lift.value = reach > 0 ? 0.45 / reach : 0;
+    void reach;
     const gain = this.material.uniforms["daylightGain"];
     if (gain) gain.value = [...lighting.gain];
     return this.mesh;
