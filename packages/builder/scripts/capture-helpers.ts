@@ -120,6 +120,17 @@ export async function jumpToClockTime(page: Page, targetTime: string): Promise<v
   await activityBtn.click();
 }
 
+export async function paintCaptureLighting(page: Page, minute: number): Promise<void> {
+  await page.evaluate(
+    (detail) => window.dispatchEvent(new CustomEvent("noopolis:capture-frame", { detail })),
+    { fraction: 1, minute },
+  );
+  await page.waitForFunction(
+    () => document.querySelector(".orbit-pane")?.getAttribute("data-map-tiles-pending") === "0",
+    { timeout: 120_000 },
+  ).catch(() => {});
+}
+
 export async function openWorldForCapture(
   page: Page,
   origin: string,
