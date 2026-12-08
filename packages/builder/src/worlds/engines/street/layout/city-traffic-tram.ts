@@ -161,7 +161,7 @@ export function bindTramRoadCrossings(
         usedRoadLink.add(ek);
         crossings.push({ p, node: crossNode });
         nav.conflicts ??= [];
-        nav.conflicts.push({ node: crossNode, radius: 3.2, approach: 16 });
+        nav.conflicts.push({ node: crossNode, radius: 1.6, approach: 16 });
         boundCount++;
       }
 
