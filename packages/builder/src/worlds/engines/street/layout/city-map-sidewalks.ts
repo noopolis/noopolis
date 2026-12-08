@@ -7,10 +7,10 @@ import { DRIVABLE_WAYS, wayHalfWidth, waySidewalkKerbs } from "./city-map-way-wi
 import { indexCrossingPoints, insertCrossingPoints, mergeContinuationCorridors, simplifySafe } from "./city-map-sidewalk-crossings.ts";
 import { resolveJunction, type JunctionArm } from "./city-map-sidewalk-junctions.ts";
 import {
-  bridgeOffset, clearOfOtherCarriageway, dist2, evaluateCorridorSide, liftOffCarriageway, mitredPoints, nudgeParallelFootway,
+  bridgeOffset, clearOfOtherCarriageway, dist2, evaluateCorridorSide, mitredPoints, nudgeParallelFootway,
   ptKey, segNormal, SidewalkObstacles,
 } from "./city-map-sidewalk-obstacles.ts";
-import { shiftNetworkOffRails } from "./city-map-rail-walk.ts";
+import { liftNetworkOffCarriageway, shiftNetworkOffRails } from "./city-map-rail-walk.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export interface KeptWalkRun {
@@ -305,21 +305,24 @@ export function buildSidewalkNetwork(
   }));
   const merged = mergeContinuationCorridors(rawCorridors, crossings, shiftedByKey, pinTargets, obstacles);
   const moved = shiftNetworkOffRails(merged.corridors, merged.crossings, obstacles);
-  for (const corridor of merged.corridors) {
-    if (corridor.surface === "crossing") continue;
-    corridor.points = liftOffCarriageway(corridor.points, obstacles);
-  }
+  const carriage = liftNetworkOffCarriageway(merged.corridors, merged.crossings, obstacles);
+  const placed = (p: Point2): Point2 => {
+    const rail = moved.get(ptKey(p)) ?? p;
+    return carriage.get(ptKey(rail)) ?? rail;
+  };
 
   const resolvePin = (curb: Point2, toward: Point2): Point2 => {
     const candidates = shiftedByKey.get(ptKey(curb));
     if (!candidates?.length) return curb;
-    if (candidates.length === 1) return moved.get(ptKey(candidates[0]!)) ?? candidates[0]!;
-    let best = candidates[0]!, bestD = dist2(best, toward);
-    for (let i = 1; i < candidates.length; i++) {
-      const d = dist2(candidates[i]!, toward);
-      if (d < bestD) { bestD = d; best = candidates[i]!; }
+    let best = candidates[0]!;
+    if (candidates.length > 1) {
+      let bestD = dist2(best, toward);
+      for (let i = 1; i < candidates.length; i++) {
+        const d = dist2(candidates[i]!, toward);
+        if (d < bestD) { bestD = d; best = candidates[i]!; }
+      }
     }
-    return moved.get(ptKey(best)) ?? best;
+    return placed(best);
   };
 
   return { corridors: merged.corridors, crossings: merged.crossings, resolvePin };
