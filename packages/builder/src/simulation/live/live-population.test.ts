@@ -71,7 +71,8 @@ for (const city of CITIES) {
     assert.ok(placeIds.some((id) => id.startsWith("map-gate-")), `${city.name} uses baked-map transit gateways`);
     if (city.name === "Amsterdam") {
       const start = world.cohorts?.["canal-commuters-planner"]?.anchors?.home;
-      assert.ok(Array.isArray(start) && start.includes("hub-rembrandtplein"), "commuters start at the routed stop");
+      // Canal commuters come in on NS trains from the west (their railOrigin), so they set out from its rail portal.
+      assert.deepEqual(start, ["map-portal-west-rail"], "commuters start at their rail origin's portal");
       assert.ok(!placeIds.some((id) => id.startsWith("map-gate-") && world.places?.[id]?.label === "Rembrandtplein"),
         "the same stop has no separate gateway to walk to");
       assert.ok(Object.values(world.routes ?? {}).some((route) => route.from === "hub-rembrandtplein" && route.ride),
