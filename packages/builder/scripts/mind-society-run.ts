@@ -1,5 +1,5 @@
 // One society on the bundled session, harness, Moltnet and Spawnfile. The model stream is fake unless live.
-import { loadMindModule, mindProvenance, type MindModule } from "../src/simulation/live/mind-payload.ts";
+import { loadMindModule, mindProvenance, type MindModule } from "./mind-payload.ts";
 
 const TEXT = "Please print the evening edition.";
 

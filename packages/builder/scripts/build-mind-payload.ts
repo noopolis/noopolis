@@ -86,5 +86,5 @@ const provenance = [
   { name: "spawnfile", ref: "feat/browser-mind", commit: head(spawnfileDir) },
 ];
 const artifact = { provenance, gzip: gzipSync(output.contents, { level: 9 }).toString("base64") };
-await writePayload(new URL("../src/simulation/live/mind-payload.json", import.meta.url), JSON.stringify(artifact) + "\n");
+await writePayload(new URL("./mind-payload.json", import.meta.url), JSON.stringify(artifact) + "\n");
 console.log("Built mind payload", output.contents.length, "bytes", JSON.stringify(provenance));
