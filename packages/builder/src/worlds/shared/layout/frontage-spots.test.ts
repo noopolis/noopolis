@@ -10,7 +10,7 @@ const group = {
     window: { tone: "red-light", from: "11:00", to: "03:00", slots: 2 },
     terrace: { seats: 4, from: "16:00", to: "01:00" },
   },
-} as Team;
+} as unknown as Team;
 const site = { id: "bar", members: [{ id: "host" }], building, group };
 const places = new Map([["bar", site]]);
 
