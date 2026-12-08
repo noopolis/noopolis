@@ -50,6 +50,9 @@ export interface OpenCaptureOptions {
   readonly settleTicks?: number;
   readonly waitRenderFrames?: number;
   readonly waitLiveTick?: boolean;
+  readonly look?: string;
+  readonly capture?: string;
+  readonly readyTimeoutMs?: number;
 }
 
 export interface LiveCaptureStats {
@@ -137,7 +140,10 @@ export async function openWorldForCapture(
   project: Society,
   options: OpenCaptureOptions = {},
 ): Promise<void> {
-  const { camera, targetTime, settleTicks = 0, waitRenderFrames = 30, waitLiveTick = Boolean(targetTime || settleTicks > 0) } = options;
+  const {
+    camera, targetTime, settleTicks = 0, waitRenderFrames = 30,
+    waitLiveTick = Boolean(targetTime || settleTicks > 0), look, capture, readyTimeoutMs = 60_000,
+  } = options;
   const viewKey = "noopolis.view.v2." + project.id;
   const viewState: Record<string, unknown> = {
     view: "3d",
@@ -163,16 +169,19 @@ export async function openWorldForCapture(
     { key: viewKey, value: JSON.stringify(viewState) },
   );
 
-  const url = `${origin}canvas/?project=${encodeURIComponent(project.id)}&quality=high#world`;
+  const params = new URLSearchParams({ project: project.id, quality: "high" });
+  if (look) params.set("look", look);
+  if (capture) params.set("capture", capture);
+  const url = `${origin}canvas/?${params}#world`;
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const paneSelector = waitLiveTick
     ? '.orbit-pane[data-world-layer="meshes"][data-live-tick]'
     : '.orbit-pane[data-world-layer="meshes"]';
-  await page.locator(paneSelector).waitFor({ timeout: 60000 });
-  await page.locator(".load-progress").waitFor({ state: "detached", timeout: 60000 }).catch(() => {});
+  await page.locator(paneSelector).waitFor({ timeout: readyTimeoutMs });
+  await page.locator(".load-progress").waitFor({ state: "detached", timeout: readyTimeoutMs }).catch(() => {});
 
   if (waitLiveTick) {
-    await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 60000 });
+    await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: readyTimeoutMs });
   }
   if (targetTime) {
     await jumpToClockTime(page, targetTime);

@@ -49,7 +49,7 @@ function lunarGeocentric(jd: number): { lonDeg: number; latDeg: number; distKm: 
   const Fr = F * DEG;
   const Em = E * Mr;
 
-  let lonDeg = Lp
+  const lonDeg = Lp
     + 6.288750 * Math.sin(Mpr)
     + 1.274018 * Math.sin(2 * Dr - Mpr)
     + 0.658309 * Math.sin(2 * Dr)
@@ -67,7 +67,7 @@ function lunarGeocentric(jd: number): { lonDeg: number; latDeg: number; distKm: 
     - 0.012528 * Math.sin(2 * Fr + Mpr)
     - 0.010980 * Math.sin(2 * Fr - Mpr);
 
-  let latDeg = 5.128189 * Math.sin(Fr)
+  const latDeg = 5.128189 * Math.sin(Fr)
     + 0.280606 * Math.sin(Mpr + Fr)
     + 0.277693 * Math.sin(Mpr - Fr)
     + 0.173238 * Math.sin(2 * Dr - Fr)
