@@ -132,7 +132,8 @@ export function pedestrianGraph(navigation: WalkNavigation, streetScale: number)
     const weightOf = (leg: WalkLeg): number => hasLift ? (leg.rideSeconds ?? leg.length / walkSpeed) : leg.length;
     const length = legs.reduce((sum, leg) => sum + weightOf(leg), 0);
     let previous = index(legs[0]!.from, legs[0]!.fromScale), distance = 0;
-    const via: GateMark[] = [[roundProgress(from), previous]];
+    // The first gate joins a course at `from` exactly: rounding it down would let the next gate fall behind the join.
+    const via: GateMark[] = [[from, previous]];
     for (const [i, leg] of legs.entries()) {
       distance += weightOf(leg);
       const next = index(leg.to, leg.toScale);
