@@ -81,9 +81,14 @@ test(
     });
     await page.goto(pathToFileURL(path.join(copy, "dist/offline.html")).href);
     await page.getByRole("link", { name: "Library", exact: true }).click();
-    await page.getByRole("heading", { name: "Library" }).waitFor();
-    assert.equal(await page.getByRole("button", { name: "Import library" }).isVisible(), true);
+    await page.getByRole("navigation", { name: "Library categories" }).waitFor();
+    // Importing a library sits in the Library source menu.
+    await page.getByRole("button", { name: "Library source" }).click();
+    await page.getByRole("menuitem", { name: "Import library…", exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("menu", { name: "Library source" }).waitFor({ state: "hidden" });
     assert.equal(await page.getByRole("link", { name: "Open a pull request" }).count(), 0);
+    await page.getByLabel("Library category").selectOption("organizations");
     await page.getByRole("searchbox", { name: "Search organizations" }).fill("signal-desk");
     const listing = page.getByRole("article", { name: "signal-desk" });
     await listing.getByRole("button", { name: "Create organization" }).click();
