@@ -33,13 +33,13 @@ const GOLDEN: Record<string, string | number> = {
   // Updated for two-sided sidewalks, OSM crossing links, shared-street lanes,
   // 0.12 walk-way simplification tolerance, and corrected OSM left/right kerb sign.
   // The packed layout also includes an empty station entrance map for Amsterdam, and open places their standing spots.
-  layoutParts: "8aada14331563b8e",
-  finishes: "e9cc0c6ae6a375e1",
-  floors: "375d943862a87099",
+  layoutParts: "642ae3316a8b7bc6",
+  finishes: "0caa326b3abbdc02",
+  floors: "0e768e79528a5f63",
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
   // clear of lanes, rails, buildings and trees, and sidewalk-offset waiting poses.
-  sceneFaces: 23258,
-  scene: "28bcfd0684f62d4e",
+  sceneFaces: 23774,
+  scene: "25430e208c1b696e",
   trains: "57c84a2de0f0ab15",
   // The preset uses workplace meeting rooms and reuses the Rembrandtplein interchange as a population gateway.
   // Errand drivers never take an open square as their home curb, and its visitors stand on spots around its middle.
@@ -51,8 +51,8 @@ const GOLDEN: Record<string, string | number> = {
   // The preset runs the centre's real daytime 230,000 with its outings declared as data (CBS ODiN hours), and
   // commuters who arrive on a square park their cars in garages. A tram turning at a terminus crosses to its other
   // track along the rails, so its courses keep those points.
-  sessionBytes: 2027806,
-  session: "17c635c324af2c84",
+  sessionBytes: 2060597,
+  session: "6a49e5001dbcb97f",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
@@ -62,8 +62,8 @@ const GOLDEN: Record<string, string | number> = {
   // road runs out along both kerb lines to the mouth and in to the middle, with a pedestrian street's own ground under
   // it; a bridge's walls end where they come ashore. Squares keep off the water. Where two streets meet almost straight
   // on, the road between them turns at their kerbs' meeting point.
-  tileVertices: 4980345,
-  tileHash: "6f95e15ce3e4fe0b",
+  tileVertices: 4991607,
+  tileHash: "30851b7950e86d80",
   sheds: "8cb1c379efa199e8",
   // Every map building's typology (homeType on main, the city's first matching typology now).
   typologies: "9dfb441f85e6afc0",
