@@ -21,9 +21,10 @@ interface Workspace {
 async function checkout(t: TestContext): Promise<string> {
   const base = await realpath(await mkdtemp(path.join(os.tmpdir(), "noopolis-app-")));
   t.onTestFinished(() => rm(base, { recursive: true, force: true }));
-  // The build embeds the CLI's export harness files, so the copy carries them as data.
-  const parts = ["package.json", "packages/registry", "packages/noopolis/exports",
-    ...["package.json", "index.html", "vite.config.ts", "public", "src", "scripts", "styles"].map((name) => "packages/builder/" + name)];
+  // The build embeds the CLI's export harness files, so the copy carries them as data. It bundles the mind worker
+  // from scripts/, whose tsconfig extends the base config and references the model, builder and repo scripts ones.
+  const parts = ["package.json", "tsconfig.base.json", "scripts/tsconfig.json", "packages/model/tsconfig.json", "packages/registry", "packages/noopolis/exports",
+    ...["package.json", "tsconfig.json", "index.html", "vite.config.ts", "public", "src", "scripts", "styles"].map((name) => "packages/builder/" + name)];
   for (const name of parts)
     await cp(path.join(repo, name), path.join(base, name), { recursive: true, verbatimSymlinks: true });
   await symlink(path.join(repo, "node_modules"), path.join(base, "node_modules"), "dir");
