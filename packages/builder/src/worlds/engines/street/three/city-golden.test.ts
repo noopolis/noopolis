@@ -58,9 +58,10 @@ const GOLDEN: Record<string, string | number> = {
   // residential streets, stop at the signals there and park at OSM bike racks and kerbside stands. Links carry their
   // cycle kind so riders keep to cycleways, which now stay ridden wherever they clear a tram bed by a rider's width.
   // The walk network from before the kerb series keeps far fewer walk nodes in the session; the road plan is
-  // baked against the regional rail stops, and walk links along the Centraal tram loop step off its tracks.
-  sessionBytes: 2405665,
-  session: "a00c1a3003ecc7d4",
+  // baked against the regional rail stops, and walk links along the Centraal tram loop step off its tracks. Commuters
+  // who start parked in the city lots fill half of each lot, leaving the rest to cross-town drivers.
+  sessionBytes: 2404609,
+  session: "debc5b1c3943c19f",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
