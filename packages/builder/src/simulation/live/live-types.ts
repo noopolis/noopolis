@@ -188,6 +188,7 @@ export type WorkerCommand =
   | { type: "record"; input: SessionInput; roadChanges?: RoadChange[] }
   | { type: "open"; input: SessionInput }
   | { type: "road"; id: string; closed: boolean }
+  | { type: "act"; acts: { actor: string; to: string; act_id: string }[] }
   | { type: "seek"; tick: number; restart?: boolean; fidelity?: LiveFidelity; targetMinute?: number }
   | { type: "cancel-seek" }
   | { type: "restart" | "loop" | "step" };

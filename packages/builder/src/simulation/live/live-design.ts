@@ -9,9 +9,10 @@ import {
 import { installStreetClearance } from "./street-clearance.ts";
 import { addPopulationPresence, sourceWithPopulation } from "./world-population-presence.ts";
 import { finalizeGroupProfiles } from "./live-group-guards.ts";
-import { climbsIndoors, installResidentGoals, prepareGoalWorld } from "./live-goals.ts";
+import { bindAllPlaceWalkNodes, climbsIndoors, installResidentGoals, prepareGoalWorld } from "./live-goals.ts";
 import { installPopulationCohorts } from "./live-population.ts";
 import { addRoutines, decisionChoices, restoreParking } from "./live-routines.ts";
+import { installSteeredAgents, withoutSteeredTrips } from "./live-steered.ts";
 import type { LiveDecision, LiveWorld } from "./live-routines.ts";
 import { liveStreets } from "./live-streets.ts";
 import type { SessionSettings, SessionTransport } from "./live-types.ts";
@@ -51,7 +52,8 @@ function weighDecisions(decisions: LiveDecision[], chance: number): void {
 }
 
 // The preview session files (the world, browser-agents.json and live-session.json) for a project.
-export function liveSessionFiles(project: Society, projectFiles: Readonly<ProjectFiles>): Record<string, string> {
+export function liveSessionFiles(declared: Society, projectFiles: Readonly<ProjectFiles>): Record<string, string> {
+  const project = withoutSteeredTrips(declared);
   const authoredSimfile = typeof projectFiles.Simfile === "string" ? upgradeSimfileSource(projectFiles.Simfile) : undefined;
   const source = authoredSimfile || simulationSource(project);
   const world = (authoredSimfile
@@ -91,6 +93,7 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
       }
     } else timing = addRoutines(project, world, decisions, warnings, behavior, getStreets);
   }
+  const steered = !authored && !worldOnly && installSteeredAgents(project, world, getStreets()?.city.residentScale);
   const addedPopulation = authored && !worldOnly && addPopulationPresence(project, world);
   const installedStreetService = installStreetService(project.liveSession ? { liveSession: project.liveSession } : {}, world);
   if (path !== "Simfile") world.spawnfile = "../" + (world.spawnfile || "Spawnfile").replace(/^\.\//, "");
@@ -158,6 +161,8 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
   );
   const hasResidentGoals = realTransit && !worldOnly && installResidentGoals(project, world, session, getStreets);
   const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
+  // A steered resident walks the network to wherever its mind sends it, so every place stands on a walk node.
+  if (steered) bindAllPlaceWalkNodes(world, session, getStreets());
   const gatewayAliases = authored ? undefined : installPopulationCohorts(project, world, session, getStreets);
   const hasRoadTraffic = !authored && !worldOnly && installCityTraffic(
     project, world, session, behavior, getStreets()?.city.residentScale ?? 1, getStreets(), gatewayAliases,

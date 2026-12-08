@@ -219,6 +219,8 @@ export const liveSessionSchema = z.looseObject({
   publicTransport: publicTransportSchema.optional(),
   parking: z.record(z.string(), record).optional(),
   checks: z.array(z.unknown()).optional(),
+  // Residents a mind steers: Simfile agents moved only by their own go acts, not the resident planner.
+  agents: z.array(z.string()).optional(),
 });
 
 export const outdoorPlaceSchema = z.looseObject({

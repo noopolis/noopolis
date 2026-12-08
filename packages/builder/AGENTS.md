@@ -180,7 +180,10 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   Each agent's mind is set in its profile (the inspector's Mind tab, `workbench/shared/society-minds.ts`): a body
   (mechanical rules, a small habit model, or an LLM agent) and an optional narrator voice whose line takes the
   agent's sentiment bubble. The run lives in the mind worker (`scripts/society-*.ts`); memories go only through
-  Daimon's memory tools into Mneme's IndexedDB ledger, and messages through the in-browser Moltnet.
+  Daimon's memory tools into Mneme's IndexedDB ledger, and messages through the in-browser Moltnet. Mechanical
+  bodies on fixed rules are the world's own routine; every other body steers its walker: the session names it in
+  `liveSession.agents` (`simulation/live/live-steered.ts`), Simfile runs it as an agent with no scripted trips, and
+  its go decisions reach the live worker as `affordance:go` acts (`live-acts.ts`).
 - Golden renders: `scripts/render-snapshots.test.ts` compares each skin preset
   with `scripts/__snapshots__/<skin>-<platform>.png`. After an intended visual
   change, run `NOOPOLIS_UPDATE_SNAPSHOTS=1 pnpm test:browser`, look at the new

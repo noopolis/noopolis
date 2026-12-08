@@ -2,19 +2,11 @@ import { sampleWeather, sampleDaylight, mergeRoadChanges, type RoadChange } from
 import { parse } from "yaml";
 import { trackPrivateVehicles, vehicleDeclarations, type FleetWorld } from "./live-fleet.ts";
 import { stopFlowTracker } from "./live-stop-flows.ts";
-import type { BrowserEngines, BrowserOrganization, EventPayload, FootObservation, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveWeather,
-  SessionInput, SimEvent, SimSample, SimTrip, WorkerPort } from "./live-types.ts";
-
+import { createActQueue, type GoRequest } from "./live-acts.ts";
+import { footObservation } from "./live-foot-observation.ts";
+import type { BrowserEngines, BrowserOrganization, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveWeather,
+  SessionInput, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
 export type { WorkerCommand, WorkerPort } from "./live-types.ts";
-
-function footObservation({ at, footPlacement, awaitingEntry, awaitingPlace, trail, trailTimes, navigation, footStage, footProgress, footSegments }: EventPayload | SimTrip): FootObservation | undefined {
-  if (footPlacement || (!at && !awaitingEntry && !awaitingPlace && !footSegments?.length)) return undefined;
-  return {
-    ...(at && { at }), ...(awaitingEntry && { awaitingEntry }), ...(awaitingPlace && { awaitingPlace }),
-    ...(trail && { trail, trailTimes }), ...(navigation && { navigation }),
-    ...(footStage && { footStage, footProgress }), ...(footSegments?.length && { footSegments }),
-  };
-}
 
 // sampleWeather returns the six levels as finite numbers and whatever the climate adds, or nothing.
 const frameWeather = (variables: Record<string, number>): LiveWeather | undefined => sampleWeather(variables);
@@ -38,6 +30,8 @@ export interface LiveSession {
   readonly tick: number;
   readonly done: boolean;
   scheduleNavigation(changes: RoadChange[]): string[];
+  /** Moves a mind run asked for, applied on the next step. */
+  act(acts: readonly GoRequest[]): void;
 }
 
 // Both clocks advance once per step. The scene only receives observations.
@@ -45,6 +39,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   const { world: source, worldFiles, manifests, seed, settings } = input;
   const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, wasmCore, ...(worldFiles && { files: worldFiles }) });
   const organization = settings.worldOnly ? null : engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
+  const acts = createActQueue();
   const actors = new Set(organization?.agentIds);
   const cohortIds = new Set(input.cohortIds ?? []);
   const tourCohorts = new Set(input.groupMeta?.tourCohorts ?? []);
@@ -181,7 +176,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   }
   function step(loop = 0): LiveStep {
     const { actions, messages } = organization?.step(world.tick, observed) || { actions: [], messages: [] };
-    const { sample, events, actResults } = world.step(actions);
+    const { sample, events, actResults } = world.step([...actions, ...acts.drain(world.tick)]);
     observed = Object.fromEntries(input.publicVariables.map(key => [key, sample.variables[key]]));
     if (world.done) events.push(...world.finish());
     return buildStep(sample, events, actions, messages, actResults, loop);
@@ -209,7 +204,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     warnings: [...settings.warnings, ...world.warnings], organization,
     get wasmCoreActive() { return world.wasmCoreActive ?? false; },
     get tick() { return world.tick; }, get done() { return world.done; },
-    scheduleNavigation: changes => world.scheduleNavigation(changes) };
+    scheduleNavigation: changes => world.scheduleNavigation(changes), act: acts.add };
 }
 
 export function recordedTick({ frame, sample, events, actions, messages, actResults }: LiveStep): string {
@@ -284,6 +279,9 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
         nextPass = null;
         session = openLiveSession(input, engines);
         loop = 0;
+      } else if (data.type === "act") {
+        current().act(data.acts);
+        return;
       } else if (data.type === "road") {
         const live = current();
         const target = live.done ? (nextPass ??= fresh(input, edits)) : live;
