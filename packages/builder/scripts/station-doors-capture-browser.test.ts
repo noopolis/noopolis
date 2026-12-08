@@ -7,10 +7,11 @@ import { PNG } from "pngjs";
 import { test } from "vitest";
 import type { Page } from "playwright-core";
 import type { Society } from "@noopolis/model";
-import { amsterdamSociety } from "../src/simulation/catalog/amsterdam-society.ts";
+import { amsterdamSociety } from "../src/simulation/catalog/index.ts";
 import { CAPTURE_CSS, openWorldForCapture, paintCaptureLighting, waitFrames } from "./capture-helpers.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
+import { idleFor } from "./time-driver.ts";
 
 const viewport = { width: 1440, height: 900 };
 const outDir = process.env.NOOPOLIS_LIVE_ARTIFACTS ?? "/tmp/noopolis-station-doors";
@@ -116,7 +117,7 @@ async function screenshotPair(
   const a = path.join(outDir, `${baseId}-a.png`);
   const b = path.join(outDir, `${baseId}-b.png`);
   await page.screenshot({ path: a, fullPage: false });
-  await page.waitForTimeout(gapMs);
+  await idleFor(page, gapMs);
   await waitFrames(page, 12);
   await page.screenshot({ path: b, fullPage: false });
   for (const file of [a, b]) {
@@ -218,7 +219,6 @@ test("station and door daytime captures", {
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport, reducedMotion: "reduce" });
-  page.setDefaultTimeout(120_000);
   await page.addStyleTag({ content: CAPTURE_CSS });
   const origin = site.origin + "/";
   const project = structuredClone(amsterdamSociety());
