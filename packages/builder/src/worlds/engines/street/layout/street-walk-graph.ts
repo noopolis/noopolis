@@ -38,12 +38,18 @@ const roundProgress = (n: number, min = -1, max = Infinity): number => {
 };
 const distance = (a: number[], b: number[]) => Math.hypot(...b.map((v, i) => v - a[i]!));
 
-function walkwayProfile(edge: WalkEdge): WalkwayProfile | undefined {
+function walkwayProfile(edge: WalkEdge, widths: ReadonlyMap<string, number>): WalkwayProfile | undefined {
   if (edge.surface === "crossing" || edge.section?.startsWith("walk/crossing/")) return { lanes: 3 };
-  return undefined;
+  const width = edge.section === undefined ? undefined : widths.get(edge.section);
+  return width === undefined ? undefined : { width };
 }
 
-export function appendWalkGraph(graph: WalkTarget, streets: { walk: WalkNetwork }, bindings: WalkBinding[]): void {
+export function appendWalkGraph(graph: WalkTarget, streets: { walk: WalkNetwork; walkways?: readonly unknown[] }, bindings: WalkBinding[]): void {
+  const widths = new Map<string, number>();
+  for (const way of streets.walkways ?? []) {
+    const { id, walkWidth } = way as { id?: unknown; walkWidth?: unknown };
+    if (typeof id === "string" && typeof walkWidth === "number") widths.set(id, walkWidth);
+  }
   const walk = streets.walk, routes: WalkBinding[] = [], endpoints = new Set<WalkNode | undefined>();
   const traversed = new Map<WalkNode, Set<WalkNode>>();
   const markUsed = (a: WalkNode, b: WalkNode) => {
@@ -98,7 +104,7 @@ export function appendWalkGraph(graph: WalkTarget, streets: { walk: WalkNetwork 
       }
       const end = ids.get(next)!;
       if (from === end || destinations.has(end)) continue;
-      const profile = walkwayProfile(edge);
+      const profile = walkwayProfile(edge, widths);
       graph.links.push(edge.section && profile ? [from, end, edge.section, profile] : edge.section ? [from, end, edge.section] : [from, end]);
       destinations.add(end);
     }

@@ -6,6 +6,7 @@ import type { CityMap, MapWay } from "./city-map-data.ts";
 import { WAY_BRIDGE, WAY_ONEWAY, WAY_PASSAGE, WAY_TUNNEL } from "./city-map-format.ts";
 import { RAIL_Y, ROAD_Y, WALK_Y } from "./city-map-levels.ts";
 import { bridgeOffset, subdivideLine } from "./city-map-terrain.ts";
+import { wayHalfWidth } from "./city-map-way-width.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
 import { keepCircuit, keepJoiningEdges, prunedGraph } from "./city-map-prune.ts";
 import { buildSidewalkNetwork, type KeptWalkRun, type PinTarget } from "./city-map-sidewalks.ts";
@@ -205,6 +206,8 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, piers = [], gate,
       const { t } = projectOnSegment(p, start, end);
       return at(p, WALK_Y + 0.08 + bridgeOffset(start, end, t, elevAt, 0.55));
     });
+    // A sidewalk is the strip drawn beside the kerb; every other walkway is walked across its whole way.
+    const walkWidth = Math.round(2 * (surface === "sidewalk" ? halfWidth : Math.max(halfWidth, wayHalfWidth(way))) * 1000) / 1000;
     for (let i = 1; i < path.length; i++) walk.link(path[i - 1]!, path[i]!, surface, section);
     walkways.push({
       id: section,
@@ -213,6 +216,7 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, piers = [], gate,
       surface,
       points: path,
       halfWidth,
+      walkWidth,
     });
   }
   for (const [a, b] of sidewalk.crossings) {
