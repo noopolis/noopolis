@@ -200,7 +200,8 @@ void main(){
   if(classical)share=taberna?.72:(k>=1.?.32:.15);
   if(style>3.5&&!classical)share=style<4.5?.3:style<5.5?.55:curtain?(k<.5?.72:.42+.2*rand(seed,k,13.)):.2;
   bool lit=rand(seed,col,k)<share&&!door&&!shutterClosed;
-  bool redLit=red&&k<.5&&house&&!door&&!classical;
+  bool redRoom=col<1.||(col<2.&&rand(seed,0.,91.)<.28);
+  bool redLit=red&&k<.5&&house&&!door&&!classical&&redRoom;
   vec3 warm=classical?vec3(.98,.64,.26)*(.8+.2*rand(seed,col,k+57.)):mix(vec3(1.,.74,.4),vec3(1.,.9,.72),rand(seed,col,k+31.))*(.82+.18*rand(seed,col,k+57.));
   vec3 day=classical?(taberna?vec3(.12,.085,.06):vec3(.14,.105,.08)):vec3(.11,.135,.17)+.08*clamp((y-lo)/max(hi-lo,.01),0.,1.);
   if(style>3.5&&style<4.5)day=vec3(.1,.09,.12);

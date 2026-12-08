@@ -1,6 +1,7 @@
 // Backdrop buildings: walls extruded from footprint edges, party walls cut down to what shows above neighbours,
 // flat roofs and gables. Walls use the facade shader; landmarks draw as their own models.
 import { GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
+import { redRoomEdge } from "../layout/city-map-night-windows.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { drawLandmark, drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
@@ -264,7 +265,8 @@ export function shellPaint(building: MapBuilding, city = "amsterdam"): [wall: st
 function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, signatureRed: boolean,
   exposedEdges?: ExposedEdge[], screen?: (a: Point2, b: Point2, edge: number) => void): Uint8Array | undefined {
   const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100;
-  const fronts = red.get(shell.building.index), reds = signatureRed ? fronts : undefined;
+  const fronts = red.get(shell.building.index), room = redRoomEdge(shell.building.rings[0] ?? [], fronts);
+  const reds = signatureRed && room !== undefined ? new Set([room]) : undefined;
   const tallest = (neighbour: Shell, at: Point2): number => heightAt(neighbour, at[0], at[1]);
   const platformEave = shell.platform ? shell.platform.eave - 0.15 : undefined;
   const coveredOuter = platformEave !== undefined ? new Uint8Array(shell.building.rings[0]?.length ?? 0) : undefined;

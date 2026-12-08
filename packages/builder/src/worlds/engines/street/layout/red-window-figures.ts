@@ -3,7 +3,7 @@
 // through the window from the pavement. Nothing here names a city.
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
-import { nightWindowFronts } from "./city-map-night-windows.ts";
+import { nightWindowFronts, redRoomEdge } from "./city-map-night-windows.ts";
 import { ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import type { Point3 } from "../../../shared/layout/street-turns.ts";
 
@@ -90,29 +90,24 @@ function figuresOn(building: MapBuilding, edges: ReadonlySet<number>): WindowFig
   if (!glass || !target || ring.length < 3) return [];
   const area = Math.abs(ringArea(ring));
   const bayTarget = style === HOUSE && area >= SMALL_HOUSE ? 1.25 : target;
+  const edge = redRoomEdge(ring, edges);
+  const a = edge === undefined ? undefined : ring[edge];
+  const b = edge === undefined ? undefined : ring[(edge + 1) % ring.length];
+  if (edge === undefined || !a || !b) return [];
   const seed = hashOf(building.index) & 511;
   const floor = GROUND_Y + building.base;
-  const out: WindowFigure[] = [];
-  for (const edge of edges) {
-    const a = ring[edge], b = ring[(edge + 1) % ring.length];
-    if (!a || !b) continue;
-    const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
-    if (length < 0.7) continue;
-    const count = Math.max(1, Math.round(length / bayTarget));
-    const bay = length / count;
-    const nx = dz / length, nz = -dx / length;
-    const heading = Math.atan2(nz, nx);
-    for (let col = 0; col < count; col++) {
-      if (style === HOUSE && shaderRand(seed, col, 91) < 0.28) continue;
-      const t = (col + 0.5) * bay / length;
-      const x = a[0] + dx * t + nx * 0.2;
-      const z = a[1] + dz * t + nz * 0.2;
-      out.push({
-        id: "win." + building.index + "." + edge + "." + col,
-        at: [x, floor + glass.lo + 0.02, z],
-        heading,
-      });
-    }
-  }
-  return out;
+  const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
+  if (length < 0.7 || style !== HOUSE) return [];
+  const count = Math.max(1, Math.round(length / bayTarget));
+  const door = shaderRand(seed, 0, 91) < 0.28;
+  const col = door && count > 1 ? 1 : 0;
+  if (door && count === 1) return [];
+  const bay = length / count;
+  const nx = dz / length, nz = -dx / length;
+  const t = (col + 0.5) * bay / length;
+  return [{
+    id: "win." + building.index + "." + edge + "." + col,
+    at: [a[0] + dx * t + nx * 0.2, floor + glass.lo + 0.02, a[1] + dz * t + nz * 0.2],
+    heading: Math.atan2(nz, nx),
+  }];
 }

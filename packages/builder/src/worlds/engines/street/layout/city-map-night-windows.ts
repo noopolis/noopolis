@@ -77,6 +77,19 @@ export function frontsSegment(a: Point2, b: Point2, segments: readonly Segment[]
   });
 }
 
+/** The longest street-facing edge. One room, not every bay of every return. */
+export function redRoomEdge(ring: readonly Point2[], edges: ReadonlySet<number> | undefined): number | undefined {
+  if (!edges || ring.length < 2) return undefined;
+  let best: number | undefined, length = 0.7;
+  for (const edge of edges) {
+    const a = ring[edge], b = ring[(edge + 1) % ring.length];
+    if (!a || !b) continue;
+    const span = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (span >= length) [best, length] = [edge, span];
+  }
+  return best;
+}
+
 /** Building index to the outline edges (index i is the edge from point i to i + 1) that front a night-window street. */
 export function nightWindowFronts(map: CityMap): Map<number, Set<number>> {
   return finishSteps(nightWindowFrontsInSteps(map));

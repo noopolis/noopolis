@@ -579,9 +579,8 @@
     "windows": [
       {
         "streets": [
-          "Oudezijds Achterburgwal",
           "Molensteeg",
-          "Trompettersteeg",
+          "Trompetterssteeg",
           "Stoofsteeg",
           "Bloedstraat",
           "Barndesteeg",
@@ -590,24 +589,18 @@
           "Oudekennissteeg",
           "Dollebegijnensteeg",
           "Goldbergersteeg",
-          "Korte Niezel",
-          "Boomsloot"
+          "Korte Niezel"
         ],
         "stretches": [
           {
-            "street": "Oudezijds Voorburgwal",
-            "northOf": [
-              "Damstraat",
-              "Oude Doelenstraat"
-            ]
+            "street": "Oudezijds Achterburgwal",
+            "between": ["Oude Doelenstraat", "Korte Niezel"],
+            "side": 12
           },
           {
-            "street": "Singel",
-            "between": [
-              "Oude Nieuwstraat",
-              "Korte Korsjespoortsteeg"
-            ],
-            "side": 6
+            "street": "Oudezijds Voorburgwal",
+            "between": ["Damstraat", "Oudezijds Armsteeg"],
+            "side": 12
           }
         ],
         "uses": [

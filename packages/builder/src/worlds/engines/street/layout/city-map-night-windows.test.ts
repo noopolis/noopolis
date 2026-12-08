@@ -9,7 +9,7 @@ describe("nightWindowFronts", () => {
   const named: Segment[] = map.ways.filter((way) => way.name && RED_LIGHT_NAMES.includes(way.name))
     .flatMap((way) => way.points.slice(1).map((point, i): Segment => [way.points[i]!, point]));
 
-  it("finds the red-light windows of De Wallen and the Singel", () => {
+  it("finds the red-light windows of De Wallen", () => {
     expect(fronts.size).toBeGreaterThan(50);
     const streets = new Set<string>();
     for (const [index, edges] of fronts) {
@@ -25,7 +25,7 @@ describe("nightWindowFronts", () => {
     }
     expect(streets).toContain("Oudezijds Achterburgwal");
     expect(streets).toContain("Oudezijds Voorburgwal");
-    expect(streets).toContain("Singel");
+    expect(streets).toContain("Molensteeg");
   });
 
   it("holds only houses and shops whose edges front a named red-light street", () => {
