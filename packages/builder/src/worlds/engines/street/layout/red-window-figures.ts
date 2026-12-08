@@ -1,6 +1,5 @@
 // One standing figure for each ground-floor window that the facade shader lights red.
-// The spot sits in the pane, just on the street side of the glass, so the figure reads
-// through the window from the pavement. Nothing here names a city.
+// The figure stands inside the room, behind the glass. Nothing here names a city.
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { nightWindowFronts, redRoomEdge } from "./city-map-night-windows.ts";
@@ -8,6 +7,21 @@ import { ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import type { Point3 } from "../../../shared/layout/street-turns.ts";
 
 export interface WindowFigure { id: string; at: Point3; heading: number }
+
+export interface RedRoom {
+  id: string;
+  at: Point3;
+  heading: number;
+  x: number;
+  z: number;
+  nx: number;
+  nz: number;
+  ax: number;
+  az: number;
+  sill: number;
+  head: number;
+  half: number;
+}
 
 export interface NightPose { id: string; at: number[]; heading: number; mode: string; posture: string; moving: boolean; offstage: boolean; scale?: number; [detail: string]: unknown }
 
@@ -20,7 +34,7 @@ export function crowdWindowPoses(figures: readonly WindowFigure[], claimed: Read
   const poses: NightPose[] = [];
   for (const figure of figures) {
     if (claimed.has(figure.id)) continue;
-    poses.push({ id: figure.id, at: [...figure.at], heading: figure.heading, mode: "walk", posture: "standing", moving: false, offstage: false, scale: 0.62 });
+    poses.push({ id: figure.id, at: [...figure.at], heading: figure.heading, mode: "walk", posture: "standing", moving: false, offstage: false, scale: 0.62, roomLight: 1 });
   }
   return poses;
 }
@@ -75,13 +89,13 @@ export function redWindowFigures(map: CityMap): WindowFigure[] {
   for (const building of map.buildings) {
     const edges = fronts.get(building.index);
     if (!edges || building.outline || building.hidden) continue;
-    figures.push(...figuresOn(building, edges));
+    figures.push(...roomsOn(building, edges).map((room) => ({ id: room.id, at: room.at, heading: room.heading })));
   }
   cache.set(map, figures);
   return figures;
 }
 
-function figuresOn(building: MapBuilding, edges: ReadonlySet<number>): WindowFigure[] {
+export function roomsOn(building: MapBuilding, edges: ReadonlySet<number>): RedRoom[] {
   const style = facadeStyle(building);
   if (style === undefined) return [];
   const glass = pane(style);
@@ -105,9 +119,13 @@ function figuresOn(building: MapBuilding, edges: ReadonlySet<number>): WindowFig
   const bay = length / count;
   const nx = dz / length, nz = -dx / length;
   const t = (col + 0.5) * bay / length;
+  const x = a[0] + dx * t, z = a[1] + dz * t;
+  const y = floor + glass.lo + 0.02;
   return [{
     id: "win." + building.index + "." + edge + "." + col,
-    at: [a[0] + dx * t + nx * 0.2, floor + glass.lo + 0.02, a[1] + dz * t + nz * 0.2],
+    at: [x - nx * 0.36, y, z - nz * 0.36],
     heading: Math.atan2(nz, nx),
+    x, z, nx, nz, ax: dx / length, az: dz / length,
+    sill: y, head: floor + glass.hi - 0.06, half: Math.min(0.34, bay * 0.32),
   }];
 }

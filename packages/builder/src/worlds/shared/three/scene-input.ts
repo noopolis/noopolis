@@ -25,6 +25,7 @@ export interface TrafficItem {
   turn: readonly number[];
   step: number;
   ink: readonly number[];
+  roomLight?: number | undefined;
   deformation?: readonly number[] | null | undefined;
   alpha?: number | undefined;
 }

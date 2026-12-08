@@ -44,6 +44,7 @@ export interface BodyTraffic {
   turn: readonly number[];
   step: number;
   ink: readonly number[];
+  roomLight?: number | undefined;
   deformation?: readonly number[] | null | undefined;
   alpha?: number | undefined;
   id?: string | undefined;
@@ -63,6 +64,7 @@ export interface BodyPart {
   turn: readonly number[];
   step: number;
   ink: readonly number[];
+  roomLight?: number | undefined;
   deformation?: readonly number[] | undefined;
   alpha?: number | undefined;
 }
@@ -105,6 +107,7 @@ interface ItemFields {
   turn?: readonly number[] | undefined;
   step?: number | undefined;
   ink?: readonly number[] | undefined;
+  roomLight?: number | undefined;
   driver?: string | undefined;
   id?: string | undefined;
   alpha?: number | undefined;
@@ -157,7 +160,7 @@ function bodyParts<K>({ body, item, idle, id, at, scale }: Candidate<K>, tick: n
   const motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick, body.activity) : null;
   const gaze = motion?.headYaw ? [Math.cos(heading + motion.headYaw), Math.sin(heading + motion.headYaw)] : turn;
   return detailedRobotParts(body.hardware, body.posture, outfits?.get(id), Boolean(body.guide)).map((mesh, i): BodyPart =>
-    ({ mesh, id, at, scale, turn: i && i < 5 ? gaze : turn, step, ink, deformation: motion?.deformation }));
+    ({ mesh, id, at, scale, turn: i && i < 5 ? gaze : turn, step, ink, ...(item.roomLight ? { roomLight: item.roomLight } : {}), deformation: motion?.deformation }));
 }
 
 // Choose across moving agents and all visible floor sections before asking for any body geometry.

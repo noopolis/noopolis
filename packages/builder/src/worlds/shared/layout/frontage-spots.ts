@@ -225,6 +225,6 @@ export function applyFrontage<P extends FrontPose>(
     return { ...pose, at: [...spot.at], heading: spot.heading, inside: undefined, offstage: false, moving: false,
       mode: "walk", posture: spot.posture ?? "standing",
       ...(spot.id?.startsWith("win.") ? { scale: 0.62 } : {}),
-      ...(spot.glow ? { glow: spot.glow } : {}) };
+      ...(spot.glow ? { glow: spot.glow, roomLight: 1 } : {}) };
   });
 }

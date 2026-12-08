@@ -1,6 +1,6 @@
 // Instanced robot bodies and walkers. Every draw of a body shape in a frame gets its own geometry: the
-// shape's vertices plus a stream of 13 floats per instance (place and size, heading and stride, paint,
-// breathing). Nothing is shared between geometries, so any of them can be disposed alone.
+// shape's vertices plus a stream of 14 floats per instance (place and size, heading and stride, paint,
+// room light, breathing). Nothing is shared between geometries, so any of them can be disposed alone.
 import { DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute } from "three";
 import { trafficInstanceFloats } from "./shader-chunks.ts";
 import type { BodyInstance, Vertices } from "./scene-frame.ts";
@@ -60,7 +60,8 @@ export class BodyDraws {
       data.set(item.turn, i + 4);
       data[i + 6] = item.step;
       data.set(item.ink, i + 7);
-      data.set(item.deformation ?? still, i + 10);
+      data[i + 10] = item.roomLight ?? 0;
+      data.set(item.deformation ?? still, i + 11);
       i += trafficInstanceFloats;
     }
     entry.stream.clearUpdateRanges();
@@ -77,7 +78,7 @@ function create(shape: Vertices, capacity: number): Entry {
   geometry.setAttribute("color", new InterleavedBufferAttribute(vertices, 3, 3));
   const stream = new InstancedInterleavedBuffer(new Float32Array(capacity * trafficInstanceFloats), trafficInstanceFloats, 1);
   stream.setUsage(DynamicDrawUsage);
-  for (const [name, size, offset] of [["itemAtScale", 4, 0], ["itemTurnStep", 3, 4], ["itemInk", 3, 7], ["itemDeformation", 3, 10]] as const)
+  for (const [name, size, offset] of [["itemAtScale", 4, 0], ["itemTurnStep", 3, 4], ["itemInk", 3, 7], ["itemRoom", 1, 10], ["itemDeformation", 3, 11]] as const)
     geometry.setAttribute(name, new InterleavedBufferAttribute(stream, size, offset));
   return { geometry, stream, capacity };
 }

@@ -33,13 +33,14 @@ vec3 robotMotionPoint(vec3 p, vec3 motion) {
   return p;
 }`;
 
-// Per-instance attributes of a moving body (13 floats) and the transform from its model to the world.
+// Per-instance attributes of a moving body (14 floats) and the transform from its model to the world.
 // The identity transforms are also used for the street and building assets.
-export const trafficInstanceFloats = 13;
+export const trafficInstanceFloats = 14;
 export const trafficAttributes = `
 in vec4 itemAtScale;
 in vec3 itemTurnStep;
 in vec3 itemInk;
+in float itemRoom;
 in vec3 itemDeformation;
 uniform bool trafficPass;
 ${robotMotionShader}
@@ -62,12 +63,14 @@ vec3 worldPoint(vec3 p) {
 export const sceneInkShader = `
 out vec3 inkBase;
 flat out float lampFlag;
+flat out vec3 roomLampDir;
 void sceneInk(vec3 color) {
   bool ownGlow=color.b<-2.5;
   float blue=ownGlow?-3.-color.b:(color.b<0.?-1.-color.b:color.b);
   vec3 base=trafficPass && color.r<0.?itemInk*(-color.r):vec3(color.rg,blue);
   inkBase=base;
   lampFlag=ownGlow?2.:(color.b<0.?1.:0.);
+  roomLampDir=trafficPass && itemRoom>0.5?normalize(vec3(itemTurnStep.x,0.55,itemTurnStep.y)):vec3(0.);
 }`;
 
 // Pass 0 draws models at an opacity, lit by directional sun with cast shadows and after dusk by baked lamps;
@@ -75,6 +78,7 @@ void sceneInk(vec3 color) {
 export const sceneFragmentShader = `precision highp float;
 in vec3 inkBase;
 flat in float lampFlag;
+flat in vec3 roomLampDir;
 in vec3 lightPoint;
 uniform vec3 daylightGain;
 uniform float nightGlow;
@@ -102,6 +106,10 @@ void main(){
   vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
   vec3 c=mix(shaded,emit,step(0.5,lampFlag)*nightGlow);
   if(lampFlag<0.5 && lightOn>0.) c+=inkBase*lampLight(lightAt(lightPoint))*nightGlow;
+  if(lampFlag<0.5 && roomLampDir.y>0.1){
+    float ndl=max(0.,dot(N,roomLampDir));
+    c=inkBase*vec3(0.22,0.05,0.07)+vec3(0.95,0.1,0.14)*ndl;
+  }
   fragColor=vec4(skyTint(c),opacity);
 }`;
 

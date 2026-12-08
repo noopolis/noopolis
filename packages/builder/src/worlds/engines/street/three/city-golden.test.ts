@@ -62,8 +62,8 @@ const GOLDEN: Record<string, string | number> = {
   // road runs out along both kerb lines to the mouth and in to the middle, with a pedestrian street's own ground under
   // it; a bridge's walls end where they come ashore. Squares keep off the water. Where two streets meet almost straight
   // on, the road between them turns at their kerbs' meeting point.
-  tileVertices: 4979991,
-  tileHash: "52c5b8a96eacb656",
+  tileVertices: 4991607,
+  tileHash: "6517c3343cab0478",
   sheds: "8cb1c379efa199e8",
   // Every map building's typology (homeType on main, the city's first matching typology now).
   typologies: "9dfb441f85e6afc0",
