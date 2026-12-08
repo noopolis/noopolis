@@ -8,6 +8,8 @@
 @import "./orbit.css";
 @import "./nodes.css";
 @import "./panels.css";
+@import "./inspector-kit.css";
+@import "./inspector-tabs.css";
 @import "./simulation-panel.css";
 @import "./directory.css";
 @import "./forms.css";

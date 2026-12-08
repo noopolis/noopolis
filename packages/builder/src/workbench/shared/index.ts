@@ -19,6 +19,8 @@ export { afterLayers, trackLayer, useLoading, type LoadLayer, type LoadState } f
 export { LoadProgress } from "./LoadProgress.tsx";
 export { loadWorlds, loadedWorlds, worldsSettled, useWorlds, withWorlds, type Worlds } from "./worlds.ts";
 export { personForm, type PersonFormOptions, type ProfileExtras } from "./PersonForm.tsx";
+export { openTextEditor, type TextEditorOptions } from "./TextEditor.tsx";
+export { editProject, setProjectEditor, type ProjectChange } from "./project-edits.ts";
 export type * from "./view-state.ts";
 export type * from "./world-slot.ts";
 export { PublicTransportFields, type PublicTransportFieldsProps, type ServicePatch } from "./PublicTransportFields.tsx";
