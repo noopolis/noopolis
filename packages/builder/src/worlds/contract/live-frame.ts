@@ -318,8 +318,19 @@ export function liveCounts(frame: Pick<NormalizedLiveFrame, "agents">): { moving
   return { moving, staying };
 }
 
+type CrowdFrame = Pick<NormalizedLiveFrame, "crowd" | "flows" | "agents" | "vehicles">;
+// A frame is never changed once normalized, and the layer and its figures both count the same one.
+const countedFrames = new WeakMap<CrowdFrame, CrowdCounts | null>();
+
 /** Non-agent crowd totals from a live frame: total members, moving members, riding and driving counts. */
-export function crowdCounts(frame: Pick<NormalizedLiveFrame, "crowd" | "flows" | "agents" | "vehicles">): CrowdCounts | null {
+export function crowdCounts(frame: CrowdFrame): CrowdCounts | null {
+  if (countedFrames.has(frame)) return countedFrames.get(frame)!;
+  const counts = countCrowd(frame);
+  countedFrames.set(frame, counts);
+  return counts;
+}
+
+function countCrowd(frame: CrowdFrame): CrowdCounts | null {
   const crowd = frame.crowd;
   if (!crowd) return null;
   let resting = 0;
