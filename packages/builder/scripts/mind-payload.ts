@@ -21,8 +21,9 @@ export interface MindModule {
   };
   pilotFiles: (decisions: unknown[]) => Record<string, string>;
   roomTools: (transport: object, token: string, agentId: string) => { name: string; execute: (id: string, params: object) => Promise<{ details: { messages?: { parts: { text?: string }[] }[] } }> }[];
-  createBrowserMoltnetTools?: (options: object) => { name: string; execute: (id: string, params: unknown) => Promise<unknown> }[];
+  createBrowserMoltnetTools?: (options: object) => { name: string; execute: (id: string, params: object) => Promise<{ details: { messages?: { parts: { text?: string }[] }[] } }> }[];
   memoryToolReceiptStore?: () => unknown;
+  browserHash?: { sha256Hex: (text: string) => string };
   registerFauxProvider: () => { getModel: () => unknown };
   createAssistantMessageEventStream: () => { push: (event: unknown) => void; end: (message: unknown) => void };
   fauxAssistantMessage: (content: unknown) => unknown;

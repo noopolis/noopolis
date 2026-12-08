@@ -13,7 +13,7 @@ import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { defaultPlaybackSpeed, stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
 import { SpeedMeter } from "./live-speed-meter.ts";
 import { afterLayers, attachComposedWorld, composedWorld, enrichLiveFrame, recordLiveFrame, trackLayer, worldsSettled } from "../shared/index.ts";
-import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
+import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, mindHoldsClock, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 
 // The world the dock draws into.
@@ -361,7 +361,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     const previous = previousFrame.current;
     const immediate = !reducedMotion() && (!previous || previous.loop !== output.frame.loop || previous.tick + 1 !== output.frame.tick);
     const delay = immediate ? 0 : Math.max(0, stepMs - (stepSentAt.current ? performance.now() - stepSentAt.current : 0));
-    const clock = setTimeout(() => command("step"), delay);
+    const clock = setTimeout(() => { if (!mindHoldsClock()) command("step"); }, delay);
     return () => clearTimeout(clock);
   }, [target, running, output, stepMs, error, visible, composedActive]);
   const activeSurface = showActivity ? "activity" : panel;

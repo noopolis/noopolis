@@ -7,6 +7,15 @@ import { createMentionResolver, feedText, isMentionPart, timeText, weatherText, 
 
 export type { ActResult, FrameReply, WorkerMessage };
 export { timeText, weatherText };
+
+let mindHold = false;
+/** The live clock asks this before every step. A mind run sets it while a wake is open. */
+export const mindHoldsClock = (): boolean => mindHold;
+if (typeof window !== "undefined") {
+  window.addEventListener("noopolis-mind-hold", (event: Event) => {
+    mindHold = (event as CustomEvent<boolean>).detail === true;
+  });
+}
 // Everything the worker posts back: frames, road edits, recording chunks and failures.
 export type WorkerReply =
   | FrameReply

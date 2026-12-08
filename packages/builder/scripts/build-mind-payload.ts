@@ -50,9 +50,10 @@ const lines = [
   "  ];",
   "};",
 ];
-if (tools && receipts) {
+if (tools && receipts && toolsDir) {
   lines.push(`export { createBrowserMoltnetTools } from ${quote(tools)};`);
   lines.push(`export { memoryToolReceiptStore } from ${quote(receipts)};`);
+  lines.push(`export { browserHash } from ${quote(file(toolsDir, "src/browser/sha256.ts"))};`);
 }
 
 const result = await build({
@@ -70,6 +71,7 @@ const result = await build({
     setup(build) {
       build.onResolve({ filter: /^\.{1,2}\/.*\.js$/ }, (args) => {
         if (!args.importer || args.importer.includes("node_modules")) return;
+        if (args.path.endsWith("moltnet/browser/src/index.js")) return { path: file(moltnetDir, "browser/src/index.ts") };
         const candidate = path.resolve(path.dirname(args.importer), args.path.replace(/\.js$/, ".ts"));
         if (existsSync(candidate)) return { path: candidate };
       });
