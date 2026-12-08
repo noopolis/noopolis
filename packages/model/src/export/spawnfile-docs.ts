@@ -16,7 +16,7 @@ const relationLines = (model: ExportModel, relations: ExportRelation[]) =>
   relations
     .map(
       (r) =>
-        `- ${label(model, r.from)} -> ${label(model, r.to)}: ${r.type}${r.note ? `. ${r.note.replace(/\n+/g, " ")}` : ""} [relation \`${r.id}\`]`,
+        `- ${label(model, r.from)} -> ${label(model, r.to)}: ${r.type}${r.strength ? ` (strength ${r.strength} of 5)` : ""}${r.note ? `. ${r.note.replace(/\n+/g, " ")}` : ""} [relation \`${r.id}\`]`,
     )
     .join("\n");
 

@@ -61,7 +61,7 @@ export function addScriptedHarness(files: ProjectFiles, society: Society, teams:
     "Each compiled voice runs locally in Node. It reads its own script and speaks one line per round. " +
       "The transcript lists speakers by ID within each round. Shared members speak once per round. " +
       "The rehearsal needs no model, account, Docker daemon or messaging service.", "",
-    "Edit a voice in the builder with Edit profile, Speaking lines. Export and compile again to hear the change. " +
+    "Edit a voice in the builder in its Mind tab, Speaking lines. Export and compile again to hear the change. " +
       "You can also edit runtime.options.lines in an agent's Spawnfile. The run reads the last successful compilation in .rehearsal.", "",
   ].join("\n");
 }

@@ -265,6 +265,7 @@ const placeRelations = (model: ExportModel): void => {
       to,
       type: text(raw.type, `${at}.type`, { required: true }).replace(/\s+/g, " "),
       note: text(raw.note, `${at}.note`),
+      ...(typeof raw.strength === "number" ? { strength: raw.strength } : {}),
     };
     // Place it in the deepest team that can see both ends.
     const found = new Map<string | null, number>();

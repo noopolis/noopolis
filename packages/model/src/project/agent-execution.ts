@@ -86,6 +86,15 @@ export function setAgentModel(person: Person, target: ExecutionModelTarget): voi
   };
 }
 
+/** Removes the execution.model declaration so the runtime's own default model applies; keeps other execution fields. */
+export function clearAgentModel(person: Person): void {
+  if (!isRecord(person.execution)) return;
+  const rest = { ...person.execution };
+  delete rest["model"];
+  if (Object.keys(rest).length) person.execution = rest;
+  else delete person.execution;
+}
+
 /** Reads the normalized runtime name from a person (defaults to openclaw). */
 export function agentRuntimeId(person: Pick<Person, "runtime">): string {
   const runtime = person.runtime;
