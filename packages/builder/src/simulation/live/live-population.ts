@@ -4,7 +4,10 @@ import {
   CITY_UNIT, compilePopulation, isHousehold, projectPopulation, resolvePlaceAffordances, worldUnitsPerMeter,
   type PopulationPlace, type Society,
 } from "@noopolis/model";
+import { resolveCityTransit } from "../../worlds/engines/street/layout/city-transit-hubs.ts";
 import { bakedPopulationPlaces, ferryPiers, populations, walkReach, type BakedPopulationPlace } from "../../worlds/contract/index.ts";
+import { installRailOriginRoutes, mergedPopulationSettings } from "./rail-origin-routes.ts";
+import { railBoardPlaces } from "./rail-board-places.ts";
 import type { LiveWorld } from "./live-routines.ts";
 import type { LiveStreets, LiveStreetsReader } from "./live-streets.ts";
 import type { SessionSettings } from "./live-types.ts";
@@ -59,6 +62,36 @@ function nearObserver(x: number, z: number, avoid: readonly (readonly [number, n
     if (dx * dx + dz * dz < OBSERVER_CLEARANCE_SQ) return true;
   }
   return false;
+}
+
+/** Map-edge rail portals can sit away from the main walk component; snap them to the nearest pedestrian node. */
+function bindPortalWalkNodes(
+  world: LiveWorld,
+  usedPlaces: readonly string[],
+  bakedById: ReadonlyMap<string, BakedPopulationPlace>,
+): void {
+  const nodes = world.navigation && Array.isArray(world.navigation.nodes) ? (world.navigation.nodes as number[][]) : undefined;
+  if (!nodes?.length) return;
+  for (const placeId of usedPlaces) {
+    if (!placeId.startsWith("map-portal-")) continue;
+    const place = world.places?.[placeId];
+    if (!place || place.at !== undefined) continue;
+    const baked = bakedById.get(placeId);
+    const target = baked?.at;
+    if (!target || target.length < 3) continue;
+    let bestIdx: number | undefined;
+    let bestDist = Infinity;
+    for (let i = 0; i < nodes.length; i++) {
+      const pose = nodes[i];
+      if (!pose || pose.length < 3) continue;
+      const dist = Math.hypot(pose[0]! - target[0]!, pose[2]! - target[2]!);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx !== undefined) place.at = bestIdx;
+  }
 }
 
 function bindPlaceWalkNodes(
@@ -247,9 +280,25 @@ export function installPopulationCohorts(
   if (!places.length) return;
   const streetScale = streets?.city.residentScale ?? 1;
   const speedScale = worldUnitsPerMeter(streetScale);
+  const transitNetwork = resolveCityTransit(project);
+  const boards = railBoardPlaces(project.population, settings, transitNetwork);
+  for (const board of boards) {
+    const portal = board.origin.portal;
+    const kind = `portal-${portal}`;
+    bakedById.set(`map-portal-${portal}`, {
+      id: `map-portal-${portal}`,
+      label: portal,
+      use: "portal",
+      kind,
+      isHome: false,
+      affordances: [{ kind: "work", satisfies: [kind] }],
+      at: [...board.at],
+    });
+  }
   const compiled = compilePopulation({
     settings,
     places,
+    railBoardPlaces: boards,
     seed: settings.seed ?? world.clock.seed ?? project.id,
     availableModes: availableWorldModes(world),
     startMinute: session.startMinute,
@@ -261,6 +310,10 @@ export function installPopulationCohorts(
   const teamNames = new Map(project.teams.map((t) => [t.id, t.name]));
   const outdoorNames = new Map((project.outdoorPlaces ?? []).map((p) => [p.id, p.name]));
   world.places ??= {};
+  for (const board of boards) {
+    const id = `map-portal-${board.origin.portal}`;
+    world.places[id] ??= { label: board.origin.portal };
+  }
   for (const placeId of compiled.usedPlaces) {
     if (!world.places[placeId]) {
       const bakedPlace = bakedById.get(placeId);
@@ -271,8 +324,13 @@ export function installPopulationCohorts(
       };
     }
   }
-  const bindPlaces = [...new Set([...compiled.usedPlaces, ...transitEndpointPlaces(world)])].sort();
+  const bindPlaces = [...new Set([
+    ...compiled.usedPlaces,
+    ...boards.map((board) => `map-portal-${board.origin.portal}`),
+    ...transitEndpointPlaces(world),
+  ])].sort();
   bindPlaceWalkNodes(world, session, streets, bindPlaces, bakedById, observers);
+  bindPortalWalkNodes(world, bindPlaces, bakedById);
 
   world.movement = { ...world.movement, walk_speed: Math.min(3, Math.max(0.3, round3(1.34 * speedScale))) };
   if (Object.keys(compiled.instruments).length) world.instruments = { ...world.instruments, ...compiled.instruments };
@@ -289,5 +347,6 @@ export function installPopulationCohorts(
       world.navigation.detail_radius = round3(spacing * 3);
     }
   }
+  installRailOriginRoutes(world, mergedPopulationSettings(project.population, settings), transitNetwork);
   return aliases;
 }
