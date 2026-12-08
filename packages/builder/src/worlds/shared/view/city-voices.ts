@@ -29,5 +29,11 @@ export const hasVoices = (): boolean => {
   return lines.size > 0;
 };
 
+const VOICE_MAX_W = 320, VOICE_LINE_H = 14;
+const drawnWidth = (text: string): number => 20 + text.length * 5.6;
+
 /** An estimate of the line's drawn width, for placing it clear of labels. */
-export const voiceWidth = (text: string): number => Math.min(320, Math.round(20 + text.length * 5.6));
+export const voiceWidth = (text: string): number => Math.min(VOICE_MAX_W, Math.round(drawnWidth(text)));
+
+/** The height a longer line adds when it wraps onto a second row. */
+export const voiceExtraHeight = (text: string): number => drawnWidth(text) > VOICE_MAX_W ? VOICE_LINE_H : 0;
