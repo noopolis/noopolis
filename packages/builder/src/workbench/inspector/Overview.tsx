@@ -145,8 +145,11 @@ export function Memory({ n, ui }: { n: Person; ui: ViewState }): React.JSX.Eleme
   const record = ui.memories.get(ui.societyId + "/" + n.id);
   return (
     <section>
-      <Kicker>Mneme recall</Kicker>
-      <p>Memory {memorySettings(n).enabled ? "enabled" : "disabled"} for this agent in the exported project.</p>
+      <Kicker>In the exported project</Kicker>
+      <p data-export-memory={memorySettings(n).enabled ? "on" : "off"}>
+        When this society is exported, Mneme memory is {memorySettings(n).enabled ? "on" : "off"} for {n.name}. The memories above
+        belong to this browser's runs only.
+      </p>
       {record ? (
         <>
           <div className="memory-scope"><CanvasIcon name="memory" />{record.scope}</div>
