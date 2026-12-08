@@ -51,8 +51,10 @@ const GOLDEN: Record<string, string | number> = {
   // The preset runs the centre's real daytime 230,000 with its outings declared as data (CBS ODiN hours), and
   // commuters who arrive on a square park their cars in garages. A tram turning at a terminus crosses to its other
   // track along the rails, so its courses keep those points.
-  sessionBytes: 2060597,
-  session: "6a49e5001dbcb97f",
+  // A third of the trips go by bike (onderzoek.amsterdam.nl 2024): riders ride OSM cycleways, cycle lanes and
+  // residential streets, stop at the signals there and park at OSM bike racks and kerbside stands.
+  sessionBytes: 2464033,
+  session: "01da438fb9e588bb",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
