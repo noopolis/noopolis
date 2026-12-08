@@ -68,11 +68,12 @@ test("a real composed run draws the world live, seals on Stop and replays", { sk
   const live = Number(await world.getAttribute("data-composed-tick"));
   assert.ok(live >= 10, "the live world follows the real run's frames");
 
-  // The run seals itself at its terminal tick; Stop afterwards just ends the panel's run state.
+  // The run seals itself at its terminal tick and the sealed run then appears in the panel. Stopping earlier sends
+  // SIGTERM, which Simfile records as an interruption to recover rather than a sealed run, so Stop comes after.
+  const runButton = drawer.locator("[data-run-id]").first();
+  await runButton.waitFor({ timeout: 600_000 });
   const stop = drawer.getByRole("button", { name: "Stop", exact: true });
   if (await stop.count() > 0 && await stop.isEnabled()) await stop.click();
-  const runButton = drawer.locator("[data-run-id]").first();
-  await runButton.waitFor({ timeout: 300_000 });
   const runId = await runButton.getAttribute("data-run-id");
   assert.ok(runId, "the sealed run is listed");
   const manifest = path.join(dir, ".noopolis", "runs", runId, "manifest.json");
