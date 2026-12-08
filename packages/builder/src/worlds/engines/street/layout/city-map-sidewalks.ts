@@ -7,7 +7,7 @@ import { DRIVABLE_WAYS, wayHalfWidth, waySidewalkKerbs } from "./city-map-way-wi
 import { indexCrossingPoints, insertCrossingPoints, mergeContinuationCorridors, simplifySafe } from "./city-map-sidewalk-crossings.ts";
 import { resolveJunction, type JunctionArm } from "./city-map-sidewalk-junctions.ts";
 import {
-  bridgeOffset, dist2, evaluateCorridorSide, mitredPoints, nudgeParallelFootway,
+  bridgeOffset, dist2, evaluateCorridorSide, isSharedStreet, mitredPoints, nudgeParallelFootway,
   ptKey, segNormal, SidewalkObstacles,
 } from "./city-map-sidewalk-obstacles.ts";
 import { shiftNetworkOffRails } from "./city-map-rail-walk.ts";
@@ -58,6 +58,24 @@ interface CrossingLink {
   posDraft: CorridorDraft;
   negDraft: CorridorDraft;
   vertexIndex: number;
+}
+
+function pinSidesOnSegment(points: readonly Point2[], pinTargets: ReadonlyMap<string, Point2[]>): [boolean, boolean] {
+  let pos = false, neg = false;
+  for (let i = 0; i < points.length; i++) {
+    const targets = pinTargets.get(ptKey(points[i]!));
+    if (!targets) continue;
+    const refA = i > 0 ? points[i - 1]! : points[i]!;
+    const refB = i + 1 < points.length ? points[i + 1]! : points[i]!;
+    if (dist2(refA, refB) < 1e-4) continue;
+    const [nx, nz] = segNormal(refA, refB);
+    for (const t of targets) {
+      const dot = (t[0] - points[i]![0]) * nx + (t[1] - points[i]![1]) * nz;
+      if (dot > 0.1) pos = true;
+      else if (dot < -0.1) neg = true;
+    }
+  }
+  return [pos, neg];
 }
 
 function armVectors(points: readonly Point2[], atStart: boolean): { u: Point2; n: Point2; segLen: number } {
@@ -180,16 +198,52 @@ export function buildSidewalkNetwork(
       const scoreable = { way: run.way, bridge, half, kerbs, points: seg };
       const pos = evaluateCorridorSide(scoreable, 1, obstacles);
       const neg = evaluateCorridorSide(scoreable, -1, obstacles);
-      // Every carriageway gets a walk on each kerb. The centreline is never a walk,
-      // including where no sidewalk was tagged and on bridges.
-      const offPos = bridge ? bridgeOffset(run.way, half) : pos.offset;
-      const offNeg = bridge ? bridgeOffset(run.way, half) : neg.offset;
-      const split = bridge
-        ? { points: seg, crossingIndices: [] as number[] }
-        : insertCrossingPoints(seg, half, crossingGrid, emittedCrossings, junctionCrossings);
-      const posDraft = pushDraft(run.way, run.wayIndex, run.surface, true, bridge, half, split.points, 1, offPos, split.crossingIndices);
-      const negDraft = pushDraft(run.way, run.wayIndex, run.surface, true, bridge, half, split.points, -1, offNeg, split.crossingIndices);
-      for (const vertexIndex of split.crossingIndices) markedLinks.push({ posDraft, negDraft, vertexIndex });
+
+      if (isSharedStreet(scoreable, pos, neg)) {
+        pushDraft(run.way, run.wayIndex, "shared-street", true, false, half, seg, 0, 0, []);
+        seg = [];
+        return;
+      }
+
+      if (bridge) {
+        if (run.way.kind === "main" || run.way.kind === "street") {
+          const off = bridgeOffset(run.way, half);
+          pushDraft(run.way, run.wayIndex, run.surface, true, true, half, seg, 1, off, []);
+          pushDraft(run.way, run.wayIndex, run.surface, true, true, half, seg, -1, off, []);
+        } else {
+          pushDraft(run.way, run.wayIndex, run.surface, true, true, half, seg, 0, 0, []);
+        }
+        seg = [];
+        return;
+      }
+
+      const [hasPinPos, hasPinNeg] = pinSidesOnSegment(seg, pinTargets);
+      const shortApproach = seg.length === 2 && dist2(seg[0]!, seg[1]!) < half + 2;
+      const usable = (evaluation: typeof pos, hasPin: boolean): boolean =>
+        evaluation.clear || (!evaluation.waterBlocked && (
+          (!evaluation.otherRoadBlocked && hasPin) || (shortApproach && !evaluation.buildingBlocked)
+        ));
+      let emitPos = kerbs[0] ? usable(pos, hasPinPos) : hasPinPos && pos.clear;
+      let emitNeg = kerbs[1] ? usable(neg, hasPinNeg) : hasPinNeg && neg.clear;
+      if (!emitPos && !emitNeg) {
+        // Fallback: keep at least the cleaner drawn kerb side so connectivity never breaks.
+        if (kerbs[0] && (!kerbs[1] || pos.score <= neg.score)) emitPos = true;
+        else if (kerbs[1]) emitNeg = true;
+        else { pushDraft(run.way, run.wayIndex, "shared-street", true, false, half, seg, 0, 0, []); seg = []; return; }
+      }
+
+      if (emitPos && emitNeg) {
+        const split = insertCrossingPoints(seg, half, crossingGrid, emittedCrossings, junctionCrossings);
+        const posDraft = pushDraft(run.way, run.wayIndex, run.surface, true, false, half, split.points, 1, pos.offset, split.crossingIndices);
+        const negDraft = pushDraft(run.way, run.wayIndex, run.surface, true, false, half, split.points, -1, neg.offset, split.crossingIndices);
+        for (const vertexIndex of split.crossingIndices) {
+          markedLinks.push({ posDraft, negDraft, vertexIndex });
+        }
+      } else if (emitPos) {
+        pushDraft(run.way, run.wayIndex, run.surface, true, false, half, seg, 1, pos.offset, []);
+      } else {
+        pushDraft(run.way, run.wayIndex, run.surface, true, false, half, seg, -1, neg.offset, []);
+      }
       seg = [];
     };
 

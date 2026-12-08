@@ -158,21 +158,7 @@ describe("city-map sidewalk projection", () => {
     assert.ok(result.crossings.length >= 1, "junction adds explicit crossing edge to far sidewalk");
   });
 
-  it("derives both kerbs on a service road that has no mapped sidewalk", () => {
-    const alley: MapWay = { kind: "service", flags: 0, layer: 0, points: [[-20, 0], [20, 0]] };
-    const net = buildSidewalkNetwork(
-      [{ way: alley, wayIndex: 0, surface: "sidewalk", points: alley.points }],
-      [alley],
-      [],
-    );
-    const half = wayHalfWidth(alley);
-    const sides = net.corridors.filter((c) => c.way === alley);
-    assert.ok(sides.some((c) => c.points.every(([, z]) => z > half)));
-    assert.ok(sides.some((c) => c.points.every(([, z]) => z < -half)));
-    assert.ok(sides.every((c) => c.points.every(([, z]) => Math.abs(z) > half * 0.9)));
-  });
-
-  it("keeps building-flanked lanes on the kerb, nudges parallel footways past the kerb, and keeps curved sidewalks clear of drawn ways", () => {
+  it("treats building-flanked medieval lanes as shared streets, nudges parallel footways past kerb margin, and keeps curved sidewalks clear of drawn ways", () => {
     const narrowLane: MapWay = {
       kind: "street", flags: WAY_SIDEWALK_LEFT | WAY_SIDEWALK_RIGHT, layer: 0, name: "Via Stretta",
       points: [[-20, 0], [20, 0]], width: 1.5,
@@ -196,11 +182,7 @@ describe("city-map sidewalk projection", () => {
       [],
       laneMap,
     );
-    assert.ok(laneNet.corridors.every((c) => c.surface !== "shared-street"), "narrow lane still walks the kerbs, not the carriageway");
-    const laneHalf = wayHalfWidth(narrowLane);
-    for (const c of laneNet.corridors) {
-      for (const [, z] of c.points) assert.ok(Math.abs(z) >= laneHalf - 0.05, `kerb walk z=${z}`);
-    }
+    assert.ok(laneNet.corridors.some((c) => c.surface === "shared-street"), "building-flanked narrow lane becomes a shared-street");
 
     // Parallel footway inside carriageway must nudge out with >= 0.24 margin when clear.
     const road: MapWay = { kind: "street", flags: WAY_SIDEWALK_LEFT | WAY_SIDEWALK_RIGHT, layer: 0, points: [[-20, 0], [20, 0]] };
