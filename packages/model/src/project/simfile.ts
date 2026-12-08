@@ -22,6 +22,9 @@ export interface SimMovementProfile {
   yield_priority?: number;
   altitude?: [number, number];
   switch_to?: string[];
+  flow_groups?: boolean;
+  /** Route cost per metre by link class for flow groups on this profile (unlisted classes cost 1). */
+  class_costs?: Record<string, number>;
   [key: string]: unknown;
 }
 export interface SimOpening {

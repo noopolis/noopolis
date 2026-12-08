@@ -2,6 +2,7 @@
 // mapped cycle lanes or tracks (cycleway=lane|track) and quiet residential streets ridden in mixed traffic,
 // each link with the lateral offset riders keep from its centre line. Segments that would put riders on a
 // tram bed are dropped unless they cross it. Pure geometry (no DOM, no three.js).
+import { CITY_UNIT } from "@noopolis/model";
 import type { CityMap, MapWay } from "./city-map-data.ts";
 import { WAY_AREA, WAY_BRIDGE, WAY_CYCLE_LANE, WAY_ONEWAY, WAY_TUNNEL } from "./city-map-format.ts";
 import { lineIndex } from "./city-map-plane.ts";
@@ -45,13 +46,16 @@ export function cycleOffset(way: MapWay, kind: CycleLinkKind): number {
   return Math.max(0, half - 0.45);
 }
 
+/** Half a rider's width (0.3 m): a rider whose line keeps this far outside a tram bed rides clear of it. */
+const RIDER_HALF = 0.3 / CITY_UNIT;
+
 /** Whether a ridden stretch a-b (already offset) runs along a tram bed: more of it lies on the bed than any crossing would. */
 function alongTram(tram: ReturnType<typeof lineIndex>, a: Point2, b: Point2): boolean {
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const steps = Math.max(1, Math.ceil(length / 0.25));
   let inside = 0;
   for (let i = 0; i <= steps; i++) {
-    if (tram.near([a[0] + (b[0] - a[0]) * (i / steps), a[1] + (b[1] - a[1]) * (i / steps)], TRAM_BED_HALF + 0.2)) inside++;
+    if (tram.near([a[0] + (b[0] - a[0]) * (i / steps), a[1] + (b[1] - a[1]) * (i / steps)], TRAM_BED_HALF + RIDER_HALF)) inside++;
   }
   return inside * (length / steps) > 2.5 * TRAM_BED_HALF;
 }

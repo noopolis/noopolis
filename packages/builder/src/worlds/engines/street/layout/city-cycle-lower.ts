@@ -3,7 +3,7 @@
 // racks (amenity=bicycle_parking) and at kerbside stands near riders' anchors, a `bike` movement profile that
 // rides in flow groups, and rider cohorts carved from the crowd at the city's cited cycling share.
 import type { BehaviorSettings, CityCyclingConfig, SimCohort, SimMovementProfile, SimOpening } from "@noopolis/model";
-import { buildCycleNetwork, CYCLE_LINK_KINDS, type CycleNetwork } from "./city-cycle-network.ts";
+import { buildCycleNetwork, CYCLE_LINK_KINDS, type CycleLink, type CycleNetwork } from "./city-cycle-network.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
 import type { TrafficSignalSpec } from "./city-traffic-codec.ts";
@@ -44,6 +44,12 @@ export interface CycleLowerInput {
 const round3 = (n: number): number => Math.round(n * 1000) / 1000;
 /** Cycle nodes within this reach of a signalised junction stop on its red. */
 const SIGNAL_REACH = 4.5;
+/**
+ * How much a metre of each cycle link kind costs a rider choosing a route, against a metre of cycleway. Riders
+ * take detours to stay on cycleways and painted lanes rather than ride a street among cars.
+ */
+const CYCLE_CLASS_COSTS: Readonly<Record<string, number>> = { "cycle-lane": 1.15, "cycle-street": 3 };
+const CYCLE_CLASSES: Readonly<Record<CycleLink["kind"], readonly string[]>> = { cycleway: ["c"], lane: ["c", "cycle-lane"], street: ["c", "cycle-street"] };
 const RACK_SNAP = 14, RACK_SPACING = 12, MAX_RACKS = 400, STAND_REACH = 20, MAX_STANDS = 400, WALK_ATTACH = 30;
 
 /** A point index on a coarse grid, for nearest-node questions over thousands of nodes. */
@@ -89,10 +95,10 @@ export function installCityCycling(input: CycleLowerInput): SessionTrafficCycleM
   const network: CycleNetwork | undefined = buildCycleNetwork(map, driveSide, cycling.contraflow);
   if (!network) return undefined;
 
-  // 1. Cycle nodes and class `c` links.
+  // 1. Cycle nodes and class `c` links, lanes and shared streets also classed by kind for the riders' route costs.
   const base = nav.nodes.length;
   for (const [x, z] of network.nodes) nav.nodes.push([round3(x), ROAD_Y, round3(z), 0]);
-  for (const link of network.links) addLink(base + link.from, base + link.to, { classes: ["c"] });
+  for (const link of network.links) addLink(base + link.from, base + link.to, { classes: [...CYCLE_CLASSES[link.kind]] });
   const cycleAt = (id: number): readonly [number, number] => network.nodes[id - base]!;
   const cycleGrid = new Grid(cycleAt, network.nodes.map((_, i) => base + i));
 
@@ -141,6 +147,7 @@ export function installCityCycling(input: CycleLowerInput): SessionTrafficCycleM
     bike: {
       speed: Math.max(0.5, round3((speedKmh / 3.6) * speedScale)), size: [round3(1.75 * s), round3(0.6 * s), round3(1.7 * s)],
       classes: ["c"], rest_classes: ["bike_parking"], switch_to: ["walk"], yield_priority: 12, flow_groups: true,
+      class_costs: { ...CYCLE_CLASS_COSTS },
     },
   };
   world.access ??= {};
