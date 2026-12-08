@@ -120,7 +120,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   let traffic: TrafficInstance[] = [], actors: StreetActor[] = [], overlay: StreetCut | undefined, notify: ((changedCamera: boolean) => void) | undefined, canInspect = false;
   let camera: SceneCamera | undefined, ratio = 1, cut: StreetCut | undefined, labels: ((reserved: Occupied[], vitalsOnly?: boolean) => void) | undefined, detail: boolean | undefined;
   let activeFocus: BackdropFocus | null | undefined, activeGhostSpans: readonly Span[] | undefined;
-  let lastHidden: ReadonlySet<string> | null | undefined, lastPhase: string | undefined, scheduled = 0, cameraDirty = false;
+  let lastHidden: ReadonlySet<string> | null | undefined, lastPhase: string | undefined, lastFrame: unknown, scheduled = 0, cameraDirty = false;
   let hoveredAgent: string | null = null, hoverRaf = 0;
   const space = canvas.parentElement;
   const hoverAbort = new AbortController();
@@ -245,9 +245,12 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       warning.textContent = live.warning;
       warning.hidden = !live.warning;
     }
-    if (changedCamera || ((cut?.amount ?? 0) > .72 && (cut?.hidden !== lastHidden || live.housePhase !== lastPhase))) labels?.(districts.reserved, false);
+    // An agent away from its seat is named where it now stands on the open floor, or not at all once it left it:
+    // each new frame can move or remove those names even when the set of absent seats stays the same.
+    const awayMoved = !!cut?.hidden?.size && live.frame !== lastFrame;
+    if (changedCamera || ((cut?.amount ?? 0) > .72 && (cut?.hidden !== lastHidden || live.housePhase !== lastPhase || awayMoved))) labels?.(districts.reserved, false);
     else if (ui.showVitals || ui.showSentiments !== false) labels?.(districts.reserved, true);
-    lastHidden = cut?.hidden; lastPhase = live.housePhase;
+    lastHidden = cut?.hidden; lastPhase = live.housePhase; lastFrame = live.frame;
     notify?.(changedCamera);
   }
   function queue(cameraChanged = false): void {
