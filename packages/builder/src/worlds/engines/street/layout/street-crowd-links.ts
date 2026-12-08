@@ -12,8 +12,19 @@ export interface PolylineLoads {
   readonly total: number;
 }
 
+// A frame's links never change, and the view draws many frames from one: each index keeps its last sum.
+const lastSum = new WeakMap<CrowdWalkIndex, { links: ArrayLike<number> | undefined; sum: PolylineLoads }>();
+
 /** Sums each link's walkers onto the polyline that holds that walk edge; unmatched links are left out. */
 export function polylineLinkLoads(index: CrowdWalkIndex, links: ArrayLike<number> | undefined): PolylineLoads {
+  const last = lastSum.get(index);
+  if (last && last.links === links) return last.sum;
+  const sum = sumLinkLoads(index, links);
+  lastSum.set(index, { links, sum });
+  return sum;
+}
+
+function sumLinkLoads(index: CrowdWalkIndex, links: ArrayLike<number> | undefined): PolylineLoads {
   const loads = new Float32Array(index.polylines.length);
   const edges = index.edgePolylines;
   let total = 0;
