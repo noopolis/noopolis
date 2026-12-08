@@ -14,6 +14,8 @@ import {
   type TravelGroupShare,
   type PopulationOuting,
   type VisitorStream,
+  type RailDepart,
+  type RailOrigin,
 } from "./schema.ts";
 import { validatePopulation } from "./validate.ts";
 
@@ -29,6 +31,8 @@ export interface ResolvedLeafGroup {
   count: number;
   traits: Record<string, Record<string, number>>;
   home?: AnchorSpec;
+  railOrigin?: RailOrigin;
+  railDepart?: RailDepart;
   work?: AnchorSpec;
   activities: PopulationActivity[];
   dress?: string;
@@ -241,11 +245,17 @@ export function resolvePopulationGroups(input: PopulationSettings): ResolvedLeaf
     const activities = applyActivityChanges(inherited.activities, group.routine?.activities, group.id);
     const modes = inherited.modes || group.modes ? { ...inherited.modes, ...group.modes } : undefined;
     const addons = inherited.addons || group.addons ? { ...inherited.addons, ...group.addons } : undefined;
+    const railOrigin = group.railOrigin ?? inherited.railOrigin;
+    const railDepart = group.railDepart ?? inherited.railDepart;
     const next: Omit<ResolvedLeafGroup, "id" | "label" | "count"> = {
       lineage: [...inherited.lineage, group.id],
       traits,
       activities,
-      ...(group.home ?? inherited.home ? { home: group.home ?? inherited.home } : {}),
+      ...(railOrigin ? { railOrigin } : {}),
+      ...(railDepart ? { railDepart } : {}),
+      ...(group.home ?? inherited.home
+        ? { home: railOrigin ? undefined : (group.home ?? inherited.home) }
+        : {}),
       ...(group.work ?? inherited.work ? { work: group.work ?? inherited.work } : {}),
       ...(group.dress ?? inherited.dress ? { dress: group.dress ?? inherited.dress } : {}),
       ...(group.walkSpeed ?? inherited.walkSpeed ? { walkSpeed: group.walkSpeed ?? inherited.walkSpeed } : {}),
