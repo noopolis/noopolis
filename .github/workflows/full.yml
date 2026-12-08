@@ -43,9 +43,10 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      # The self-hosted runner (the 4090 box) has Google Chrome, which the browser tests launch headless.
+      # The self-hosted runner (the 4090 box) has Google Chrome, which the browser tests launch headless on its GPU.
       - run: pnpm test:browser
         env:
+          NOOPOLIS_GPU: '1'
           NOOPOLIS_UPDATE_SNAPSHOTS: ${{ inputs.update_snapshots && '1' || '' }}
       - if: ${{ always() && inputs.update_snapshots }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -27,12 +27,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Browser tests run against the built offline page.
       - run: pnpm build
-      # Every workspace test plus the headless Chrome tests; the runner has Google Chrome installed. WebGL runs in
-      # software (SwiftShader), as on a GPU-less runner: the Linux golden renders are SwiftShader images, and the
-      # box's GPU belongs to its other jobs.
+      # Every workspace test plus the headless Chrome tests; the runner has Google Chrome installed. WebGL draws on
+      # the box's NVIDIA card through Vulkan: headless Chrome would otherwise fall back to software, too slow for the
+      # load and long-task budgets. The Linux golden renders are drawn the same way.
       - run: pnpm test:browser
         env:
-          NOOPOLIS_SWIFTSHADER: '1'
+          NOOPOLIS_GPU: '1'
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
