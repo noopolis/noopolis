@@ -5,6 +5,7 @@ import {
   type PopulationPlace, type Society,
 } from "@noopolis/model";
 import { bakedPopulationPlaces, ferryPiers, populations, walkReach, type BakedPopulationPlace } from "../../worlds/contract/index.ts";
+import { narrowPassages } from "./live-passages.ts";
 import type { LiveWorld } from "./live-routines.ts";
 import type { LiveStreets, LiveStreetsReader } from "./live-streets.ts";
 import type { SessionSettings } from "./live-types.ts";
@@ -284,6 +285,9 @@ export function installPopulationCohorts(
     world.navigation.foot_detail = compiled.footDetail;
     if (compiled.flowGroups || Object.keys(compiled.cohorts).length > 0) world.navigation.flow_groups = true;
     if (compiled.outings.length && world.navigation.flow_groups) world.navigation.outings = compiled.outings;
+    // Crowd streams take narrow passages in turns instead of meeting head on inside them.
+    const passages = world.navigation.flow_groups ? narrowPassages(world.navigation) : [];
+    if (passages.length) world.navigation.conflicts = passages;
     const spacing = typeof world.navigation["foot_spacing"] === "number" ? world.navigation["foot_spacing"] : 0;
     if (compiled.footDetail === "adaptive" && spacing > 0 && world.navigation.detail_radius === undefined) {
       world.navigation.detail_radius = round3(spacing * 3);
