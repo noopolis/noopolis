@@ -16,6 +16,7 @@ import { cityMap } from "./city-map-data.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
 import { pointInRing, projectOnSegment } from "./city-map-plane.ts";
+import { drawnRailPoints } from "./city-rail-drawn.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { cityById } from "./city-registry.ts";
 import { cityRailElevation } from "./city-transit-elevation.ts";
@@ -209,12 +210,13 @@ describe("Alexanderplatz, Berlin cropped preset", () => {
       assert.ok(distToRing([node[0]!, node[2]!], outline) <= 1.2, "navigation node stays inside area");
     }
 
-    const tramRails = map.rails.filter((r) => r.kind === "tram" && !(r.flags & WAY_TUNNEL));
+    // Trams ride the lines the tracks are drawn along, curves and all (city-rail-drawn.ts).
+    const tramRails = map.rails.filter((r) => r.kind === "tram" && !(r.flags & WAY_TUNNEL)).map((r) => drawnRailPoints(map.rails, r));
     const railDist = (x: number, z: number): number => {
       let best = Infinity;
-      for (const r of tramRails) {
-        for (let i = 0; i + 1 < r.points.length; i++) {
-          const d = projectOnSegment([x, z], r.points[i]!, r.points[i + 1]!).distance;
+      for (const points of tramRails) {
+        for (let i = 0; i + 1 < points.length; i++) {
+          const d = projectOnSegment([x, z], points[i]!, points[i + 1]!).distance;
           if (d < best) best = d;
         }
       }
