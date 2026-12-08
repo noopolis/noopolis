@@ -117,7 +117,8 @@ function transitPassenger(agent: StreetAgent, a: StreetPlace, b: StreetPlace, ro
     recordedPlaces?.(mode, trip.board, agent.id) || router.transitQueue(mode, trip.board, agent.queueIndex);
   if (agent.stage === "waiting") {
     const { walk, ride } = trip.board;
-    const at = (agent.physicalWalk && agent.at?.slice(0, 3)) || slot?.at || walk;
+    const platformAt = agent.board !== undefined ? stopPoses?.get(agent.board) : undefined;
+    const at = (agent.physicalWalk && agent.at?.slice(0, 3)) || slot?.at || platformAt || walk;
     return { ...base, mode: "walk", at, heading: Math.atan2(ride[2] - walk[2], ride[0] - walk[0]),
       surface: mode === "bus" ? "bus-stop" : "platform", stride: 0 };
   }
@@ -173,8 +174,17 @@ function cohortPose(agent: StreetAgent, router: StreetRoute, scale: number, door
   driveSide: "left" | "right" = "right", laneOffsetAt?: LaneOffsetLookup): StreetPose | null {
   if (!agent.moving) return { id: agent.id, offstage: true };
   if (agent.awaitingEntry && !agent.at && agent.stage !== "riding") {
-    if (agent.stage === "egress" || agent.footStage === "egress")
+    if (agent.stage === "egress" || agent.footStage === "egress") {
+      const doorAt = agent.alight !== undefined ? stopPoses?.get(agent.alight) : undefined;
+      if (doorAt) {
+        return { id: agent.id, mode: "walk", at: doorAt, surface: "platform", stride: 0, moving: false, scale, child: false,
+          ...(agent.vehicleAt ? { vehicleId: agent.vehicleId, onboard: true } : {}) };
+      }
+      if (agent.vehicleAt) {
+        return observe({ id: agent.id, moving: false, scale, child: false, stride: 0, onboard: true, vehicleId: agent.vehicleId }, agent.vehicleAt);
+      }
       return { id: agent.id, offstage: true, onboard: true, vehicleId: agent.vehicleId };
+    }
     const start = door?.(agent.from);
     return start ? { id: agent.id, mode: "walk", at: start.at, heading: 0, scale, child: false, moving: false } : { id: agent.id, offstage: true };
   }
@@ -232,7 +242,15 @@ export function streetPose(agent: StreetAgent, locate: StreetLocate, router: Str
   const child = person?.householdRole === "child";
   if (agent.awaitingEntry && !agent.at && agent.stage !== "riding") {
     if (agent.stage === "egress" || agent.footStage === "egress") {
-      // The rider has not obtained a position on the pavement yet.
+      const doorAt = agent.alight !== undefined ? stopPoses?.get(agent.alight) : undefined;
+      if (doorAt) {
+        return { ...b, ...a, id: agent.id, child, mode: "walk", at: doorAt, surface: "platform", stride: 0, moving: false,
+          scale: Math.min(scale, b.interiorScale ?? scale), ...(agent.vehicleId ? { vehicleId: agent.vehicleId, onboard: true } : {}) };
+      }
+      if (agent.vehicleAt) {
+        return observe({ id: agent.id, moving: false, child, scale: Math.min(scale, b.interiorScale ?? scale), stride: 0,
+          onboard: true, vehicleId: agent.vehicleId }, agent.vehicleAt);
+      }
       return { id: agent.id, offstage: true, onboard: true, vehicleId: agent.vehicleId };
     }
     return { ...a, id: agent.id, child, mode: "walk", scale: Math.min(scale, a.interiorScale ?? scale), moving: false };

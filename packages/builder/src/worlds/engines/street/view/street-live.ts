@@ -176,7 +176,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         if (!publicMode(body.mode) || (city.transit?.explicit && !city.transit.modes.has(body.mode))) continue;
         vehicles.set(body.id, { ...body, service, at });
       }
-      const agents = layer.frame?.agents || [], queue = layer.frame?.physicalWalk ? new Map<string, number>() : waitingRiders(agents.map(waitingAgent), city.transit);
+      const agents = layer.frame?.agents || [], queue = waitingRiders(agents.map(waitingAgent), city.transit);
       if (queue.size) recordedPlaces ??= crowdPlaces(project, router);
       const minute = layer.motion?.minute;
       const tick = layer.motion?.tick;
