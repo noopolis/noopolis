@@ -325,6 +325,13 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
 
 // Most people one square draws, as the scattered crowd drew before.
 const MAX_PER_SQUARE = 240;
+// The counted crowd's names per square, made once rather than every frame.
+const crowdIds = new Map<string, string[]>();
+const crowdId = (square: string, n: number): string => {
+  let ids = crowdIds.get(square);
+  if (!ids) crowdIds.set(square, (ids = []));
+  return (ids[n] ??= `crowd-at.${square}.${n}`);
+};
 
 /**
  * Lays out every open square: the people the frame reports staying there (`staying`, by their `siteId`) and the
@@ -360,7 +367,7 @@ export function squareOccupants<P extends { readonly id: string; readonly [detai
     if (memories && !memory) memories.set(area.id, (memory = squareMemory()));
     const byId = new Map(people.map(person => [person.id, person]));
     const ids = [...byId.keys()].sort();
-    for (let i = 0; i < crowd; i++) ids.push(`crowd-at.${area.id}.${i}`);
+    for (let i = 0; i < crowd; i++) ids.push(crowdId(area.id, i));
     if (area.x + area.halfW < minX || area.x - area.halfW > maxX || area.z + area.halfD < minZ || area.z - area.halfD > maxZ) {
       if (memory) squarePlans(area, ids, seed, renderTick, scale, memory, blocked);
       continue;
