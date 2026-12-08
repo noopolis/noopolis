@@ -253,9 +253,7 @@ export function resolvePopulationGroups(input: PopulationSettings): ResolvedLeaf
       activities,
       ...(railOrigin ? { railOrigin } : {}),
       ...(railDepart ? { railDepart } : {}),
-      ...(group.home ?? inherited.home
-        ? { home: railOrigin ? undefined : (group.home ?? inherited.home) }
-        : {}),
+      ...(!railOrigin && (group.home ?? inherited.home) ? { home: group.home ?? inherited.home } : {}),
       ...(group.work ?? inherited.work ? { work: group.work ?? inherited.work } : {}),
       ...(group.dress ?? inherited.dress ? { dress: group.dress ?? inherited.dress } : {}),
       ...(group.walkSpeed ?? inherited.walkSpeed ? { walkSpeed: group.walkSpeed ?? inherited.walkSpeed } : {}),

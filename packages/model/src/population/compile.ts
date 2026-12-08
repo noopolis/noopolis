@@ -226,13 +226,11 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
     const kind = portalKind(board.origin.portal);
     extraRailPlaces.push({
       id: `map-portal-${board.origin.portal}`,
-      label: board.origin.portal,
       affordances: [{ kind: "work", satisfies: [kind] }],
       kind,
       use: kind,
       isHome: false,
       capacity: 4000,
-      at: [...board.at],
     });
   }
   const allPlaces = extraRailPlaces.length ? [...places, ...extraRailPlaces] : places;
