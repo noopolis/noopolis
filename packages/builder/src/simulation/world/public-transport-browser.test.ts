@@ -67,11 +67,11 @@ test("a city can install a bus fleet, change rail, download its running day and 
   const pause = button("Pause live simulation");
   if (await pause.isVisible()) await pause.click();
   await button("Show session activity").click();
-  await button("Restart").click();
+  await button("Restart session").click();
   await page.locator('.live-dock[data-live-tick="0"]').waitFor();
-  for (const [selector, name] of [[".live-buses", "Bus"], [".live-trams", "Tram"]] as const) {
-    const list = page.locator(selector);
-    await list.locator("summary").click();
+  await page.getByRole("tab", { name: "Transit", exact: true }).click();
+  for (const name of ["Bus", "Tram"]) {
+    const list = page.getByRole("region", { name: name + " service", exact: true });
     assert.match(await list.innerText(), new RegExp(name + " station · Layover, departs in "));
   }
   const download = async (name: string) => {
