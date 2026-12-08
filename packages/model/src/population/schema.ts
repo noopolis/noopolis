@@ -94,14 +94,25 @@ export const anchorSpecSchema = z.strictObject({
 });
 export type AnchorSpec = z.infer<typeof anchorSpecSchema>;
 
-/** Inbound riders alight at `hub` after boarding at an off-map `edge` stop on `lines`. */
+/** Inbound riders start on `board` (a map-edge stop on `lines`) and alight at `hub` each morning. */
 export const railOriginSchema = z.strictObject({
   hub: populationIdSchema,
-  edge: populationIdSchema,
+  board: populationIdSchema,
+  portal: populationIdSchema,
   lines: z.array(populationIdSchema).min(1),
   sources: z.array(z.string().min(1)).min(1).optional(),
 });
 export type RailOrigin = z.infer<typeof railOriginSchema>;
+
+/** Outbound riders live in the map and take `lines` from `hub` to `alight` each morning, returning in the evening. */
+export const railDepartSchema = z.strictObject({
+  hub: populationIdSchema,
+  alight: populationIdSchema,
+  portal: populationIdSchema,
+  lines: z.array(populationIdSchema).min(1),
+  sources: z.array(z.string().min(1)).min(1).optional(),
+});
+export type RailDepart = z.infer<typeof railDepartSchema>;
 
 export const placeChoiceSchema = z.strictObject({
   affordance: z.array(z.string().min(1)).min(1),
@@ -218,6 +229,7 @@ export const populationGroupSchema = z.strictObject({
   traits: z.record(populationIdSchema, z.record(populationIdSchema, z.number().finite().min(0).max(1))).optional(),
   home: anchorSpecSchema.optional(),
   railOrigin: railOriginSchema.optional(),
+  railDepart: railDepartSchema.optional(),
   work: anchorSpecSchema.optional(),
   routine: groupRoutineSchema.optional(),
   dress: populationIdSchema.optional(),

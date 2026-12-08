@@ -16,7 +16,7 @@ import {
   type PopulationPlace,
 } from "./lower.ts";
 import { resolvePopulationGroups, type ResolvedLeafGroup } from "./merge.ts";
-import type { PopulationActivity, PopulationOuting, PopulationSettings, TravelGroupKind, TravelGroupShare } from "./schema.ts";
+import type { PopulationActivity, PopulationOuting, PopulationSettings, RailOrigin, TravelGroupKind, TravelGroupShare } from "./schema.ts";
 import { validatePopulation } from "./validate.ts";
 
 export type { PopulationPlace } from "./lower.ts";
@@ -30,9 +30,16 @@ export interface CompiledCrowdGroup {
   guide?: boolean;
 }
 
+export interface RailBoardPlace {
+  readonly origin: RailOrigin;
+  readonly at: readonly [number, number, number];
+}
+
 export interface CompilePopulationOptions {
   settings: PopulationSettings;
   places: readonly PopulationPlace[];
+  /** Map-edge rail stops for `railOrigin.board`, keyed by stop id. */
+  railBoardPlaces?: readonly RailBoardPlace[] | undefined;
   seed?: string | undefined;
   /** Modes present in the target Simfile (always includes "walk"). */
   availableModes?: readonly string[] | undefined;
@@ -213,6 +220,23 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
   };
 
   const preparedCategories = prepareTraitCategories(settings.categories ?? []);
+  const portalKind = (portal: string): string => `portal-${portal}`;
+  const extraRailPlaces: PopulationPlace[] = [];
+  for (const board of options.railBoardPlaces ?? []) {
+    const kind = portalKind(board.origin.portal);
+    extraRailPlaces.push({
+      id: `map-portal-${board.origin.portal}`,
+      label: board.origin.portal,
+      affordances: [{ kind: "work", satisfies: [kind] }],
+      kind,
+      use: kind,
+      isHome: false,
+      capacity: 4000,
+      at: [...board.at],
+    });
+  }
+  const allPlaces = extraRailPlaces.length ? [...places, ...extraRailPlaces] : places;
+
   const compileLeaf = (leaf: ResolvedLeafGroup): void => {
     const conditionalActivities = leaf.activities.filter((a) => a.when !== undefined);
     const hasConditionals = conditionalActivities.length > 0;
@@ -270,8 +294,14 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
 
     const homeAnchor = safeAnchorName("home", placeIds);
     const workAnchor = leaf.work ? safeAnchorName("work", placeIds) : undefined;
-    const homePlaces = resolveAnchorPlaces(leaf.home ?? { affordance: "home" }, places);
-    const workPlaces = leaf.work ? resolveAnchorPlaces(leaf.work, places) : undefined;
+    const homeSpec = leaf.railOrigin
+      ? { affordance: "work", kinds: [portalKind(leaf.railOrigin.portal)] }
+      : (leaf.home ?? { affordance: "home" });
+    const workSpec = leaf.railDepart
+      ? { affordance: "work", kinds: [portalKind(leaf.railDepart.portal)] }
+      : leaf.work;
+    const homePlaces = resolveAnchorPlaces(homeSpec, allPlaces);
+    const workPlaces = workSpec ? resolveAnchorPlaces(workSpec, allPlaces) : undefined;
     const anchors: Record<string, string[] | Record<string, number>> = { [homeAnchor]: homePlaces };
     trackPlaces(homePlaces);
     if (workAnchor && workPlaces) {
@@ -309,7 +339,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
       const policyId = registerPolicy(policySpec, bucket.usePlanner ? "crowd-planner" : "crowd-habit");
 
       const loweredGoals = activities.map((activity) => {
-        const lowered = lowerGoal(activity, { home: homeAnchor, work: workAnchor }, places, avgLikes, avgAversion, startMinute);
+        const lowered = lowerGoal(activity, { home: homeAnchor, work: workAnchor }, allPlaces, avgLikes, avgAversion, startMinute);
         trackPlaces(lowered.at as string | Record<string, number>);
         if (Array.isArray(lowered.through)) {
           for (const entry of lowered.through) trackPlaces(typeof entry === "string" ? entry : String((entry as { at: string }).at));
