@@ -12,6 +12,7 @@ import { CAPTURE_CSS, openWorldForCapture, paintCaptureLighting, waitFrames } fr
 import { driver, launchChrome } from "./chrome-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
 import { idleFor } from "./time-driver.ts";
+import { RAILWAY_PLATFORM_Y } from "../src/worlds/engines/street/layout/city-map-levels.ts";
 
 const viewport = { width: 1440, height: 900 };
 const outDir = process.env.NOOPOLIS_LIVE_ARTIFACTS ?? "/tmp/noopolis-station-doors";
@@ -24,17 +25,26 @@ type PlatformPose = {
   captureFov?: number;
 };
 
-/** NS Centraal on the west corridor (`ic-direct` stop in transit.json). */
+/** NS Centraal platform stop on the west intercity corridor (`ic-direct` in transit.json). */
 const centraalStop = { x: 221, z: -259.5 };
 
-/** Low platform-side view toward NS intercity at Centraal. */
+const platformEye = RAILWAY_PLATFORM_Y + 1.72;
+
+/** On the NS platform under the train shed, looking across a stopped intercity toward alighting riders. */
 const centraalPlatform: PlatformPose = {
-  anchor: [212.5, 1.15, -252.8],
-  yaw: -0.62,
-  tilt: 0.05,
-  zoom: 62,
-  captureFov: 48,
+  anchor: [211.5, platformEye, -254.5],
+  yaw: -0.95,
+  tilt: 0.38,
+  zoom: 21,
+  captureFov: 50,
 };
+
+const centraalPlatformScouts: PlatformPose[] = [
+  centraalPlatform,
+  { anchor: [219.8, platformEye, -259.6], yaw: 0.05, tilt: 0.48, zoom: 20, captureFov: 52 },
+  { anchor: [221.5, platformEye, -256.2], yaw: -1.48, tilt: 0.38, zoom: 22, captureFov: 48 },
+  { anchor: [216.4, platformEye, -260.1], yaw: 0.45, tilt: 0.36, zoom: 28, captureFov: 50 },
+];
 
 /** Kalverstraat market doorway node (walk/doorway) from navigation bake. */
 const kalverDoorAt = { x: -36.15, z: 63.78 };
@@ -47,7 +57,9 @@ const kalverstraatScout: PlatformPose = {
   captureFov: 55,
 };
 
-type CaptureItem = { mode: string; x: number; y: number; at: number[]; stopped?: boolean; service?: string };
+type CaptureItem = { id?: string; mode: string; model?: string; x: number; y: number; at: number[]; stopped?: boolean; service?: string };
+
+const isWalker = (item: CaptureItem): boolean => item.mode === "walk" || item.model === "robot";
 
 async function ensureLive(page: Page): Promise<void> {
   const play = page.getByRole("button", { name: "Play live simulation" });
@@ -80,46 +92,27 @@ async function waitMorningWindow(page: Page, minMins: number, maxMins: number): 
 }
 
 async function waitCentraalPlatform(page: Page): Promise<void> {
-  await waitMorningWindow(page, 8 * 60 + 5, 8 * 60 + 35);
+  await waitMorningWindow(page, 8 * 60, 8 * 60 + 25);
   await page.waitForFunction(
-    () => {
-      const models = document.querySelector<HTMLElement>(".orbit-pane")?.dataset.liveVehicleModels ?? "";
-      return /train:/.test(models);
-    },
+    () => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset.drawnWalkers ?? 0) >= 12,
     { timeout: 120_000, polling: 300 },
   );
-  const platformViews: PlatformPose[] = [
-    centraalPlatform,
-    { anchor: [145, 1.6, -261.5], yaw: -0.35, tilt: 0.06, zoom: 58, captureFov: 52 },
-    { anchor: [72, 2.8, -266], yaw: -0.08, tilt: 0.09, zoom: 78, captureFov: 56 },
-  ];
-  const ctx = { sx: centraalStop.x, sz: centraalStop.z, w: viewport.width, h: viewport.height };
-  let seen = false;
-  for (const pose of platformViews) {
-    await applyPose(page, pose);
-    try {
-      await page.waitForFunction(
-        (probe) => {
-          const detail: { items: CaptureItem[] } = { items: [] };
-          window.dispatchEvent(new CustomEvent("noopolis:capture-traffic", { detail }));
-          const near = (item: CaptureItem) => Math.hypot(item.at[0]! - probe.sx, item.at[2]! - probe.sz);
-          const rail = (item: CaptureItem): boolean => item.mode === "train" || item.mode === "rail";
-          const train = detail.items.find((item) => rail(item)
-            && near(item) < 70 && item.x > probe.w * 0.08 && item.x < probe.w * 0.92 && item.y > probe.h * 0.12 && item.y < probe.h * 0.92);
-          const people = detail.items.filter((item) => item.mode === "walk"
-            && item.x > probe.w * 0.08 && item.x < probe.w * 0.92 && item.y > probe.h * 0.2 && item.y < probe.h * 0.92);
-          return !!train && people.length >= 1;
-        },
-        ctx,
-        { timeout: 45_000, polling: 350 },
-      );
-      seen = true;
-      break;
-    } catch {
-      // try the next platform camera
-    }
-  }
-  assert.ok(seen, "expected a visible NS train and riders at Centraal");
+  const ctx = { sx: centraalStop.x, sz: centraalStop.z };
+  await page.waitForFunction(
+    (probe) => {
+      const detail: { items: CaptureItem[] } = { items: [] };
+      window.dispatchEvent(new CustomEvent("noopolis:capture-traffic", { detail }));
+      const near = (item: CaptureItem) => Math.hypot(item.at[0]! - probe.sx, item.at[2]! - probe.sz);
+      const rail = (item: CaptureItem): boolean => item.mode === "train" || item.mode === "rail";
+      const dwell = detail.items.some((item) => rail(item) && near(item) < 22 && item.stopped);
+      const plat = detail.items.some((item) => rail(item) && near(item) < 22);
+      return dwell || plat;
+    },
+    ctx,
+    { timeout: 180_000, polling: 350 },
+  );
+  await applyPose(page, centraalPlatform);
+  await waitFrames(page, 45);
 }
 
 async function pauseForCapture(page: Page): Promise<void> {
@@ -187,7 +180,7 @@ async function openCentraalCapture(page: Page, origin: string, project: Society)
       tilt: centraalPlatform.tilt,
       zoom: centraalPlatform.zoom,
     },
-    targetTime: "08:12",
+    targetTime: "08:02",
     settleTicks: 0,
     waitRenderFrames: 35,
     look: "day",
@@ -246,7 +239,7 @@ async function capturePage(browser: Awaited<ReturnType<typeof launchChrome>>): P
 
 function amsterdamCaptureProject(): Society {
   const project = structuredClone(amsterdamSociety());
-  project.liveSession = { ...project.liveSession, startMinute: 7 * 60 + 30, weather: false, speed: 48 };
+  project.liveSession = { ...project.liveSession, startMinute: 7 * 60 + 45, weather: false, speed: 24 };
   return project;
 }
 

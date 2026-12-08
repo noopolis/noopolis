@@ -79,6 +79,21 @@ function segmentLength(points: readonly Point2[]): number {
   return len;
 }
 
+/** Prefer surface train stop coordinates for hub pins so egress uses platforms, not forecourt loops. */
+function hubWalkTarget(hub: { id: string; at: Point2 }, network: ResolvedTransitNetwork): Point2 {
+  const stops: Point2[] = [];
+  for (const line of network.lines) {
+    if (line.mode !== "train" || line.underground) continue;
+    for (let i = 0; i < line.stops.length; i++) {
+      if (line.hubIds[i] === hub.id && !line.stops[i]!.edge) stops.push(line.stops[i]!.at);
+    }
+  }
+  if (!stops.length) return hub.at;
+  let sx = 0, sz = 0;
+  for (const p of stops) { sx += p[0]; sz += p[1]; }
+  return [sx / stops.length, sz / stops.length];
+}
+
 function nearestWalkNode(
   nodes: readonly number[][],
   component: readonly number[],
@@ -171,7 +186,8 @@ export function installCityTransitLines(
   const activeHubs = routedHubIds(network);
   for (const hub of network.hubs) {
     if (!activeHubs.has(hub.id)) continue;
-    const node = walkComponent.length && navNodes ? nearestWalkNode(navNodes, walkComponent, hub.at, usedWalkNodes) : undefined;
+    const anchor = hubWalkTarget(hub, network);
+    const node = walkComponent.length && navNodes ? nearestWalkNode(navNodes, walkComponent, anchor, usedWalkNodes) : undefined;
     const pose = node !== undefined ? navNodes?.[node] : undefined;
     world.places[hub.id] = { label: hub.name, kind: "square", ...(node !== undefined ? { at: node } : {}) };
     session.transitHubs[hub.id] = { name: hub.name, at: [pose?.[0] ?? hub.at[0], WALK_Y, pose?.[2] ?? hub.at[1]] };
