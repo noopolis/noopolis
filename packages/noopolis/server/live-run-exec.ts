@@ -15,6 +15,13 @@ export interface ParsedSpawnfileStatus {
 
 const activeChildren = new Set<ChildProcess>();
 
+type ComposedRunKiller = (graceMs: number) => Promise<void>;
+let killComposedRun: ComposedRunKiller | undefined;
+
+export function registerComposedRunKiller(fn: ComposedRunKiller): void {
+  killComposedRun = fn;
+}
+
 const MAX_OUTPUT = 512 * 1024;
 
 export function runExec(bin: string, args: string[], timeoutMs = 1500, cwd?: string): Promise<ExecResult> {
@@ -72,8 +79,7 @@ function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
 
 /** Stops every in-flight child and its process group: SIGTERM, then SIGKILL after `graceMs`. */
 export async function killActiveProbeProcesses(graceMs = 1500): Promise<void> {
-  const { killActiveComposedRun } = await import("./composed-run-service.ts");
-  await killActiveComposedRun(graceMs);
+  if (killComposedRun) await killComposedRun(graceMs);
   const children = [...activeChildren];
   activeChildren.clear();
   for (const child of children) signalGroup(child, "SIGTERM");

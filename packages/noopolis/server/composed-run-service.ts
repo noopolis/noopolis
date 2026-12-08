@@ -2,7 +2,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { access } from "node:fs/promises";
 import path from "node:path";
-import { parseSpawnfileStatus, runExec } from "./live-run-exec.ts";
+import { parseSpawnfileStatus, registerComposedRunKiller, runExec } from "./live-run-exec.ts";
 import {
   clearComposedRunState,
   defaultDockerContext,
@@ -12,7 +12,7 @@ import {
   type ComposedRunState,
 } from "./composed-run-state.ts";
 import { journalOrganizationReady, journalRunId, readComposedJournal } from "./composed-run-journal.ts";
-import { resolveProjectSpawnfileDir } from "./live-run-probes.ts";
+import { resolveProjectSpawnfileDir } from "./live-run-project-paths.ts";
 import { ensureWorldPump, stopWorldPump, worldPumpStatus } from "./composed-world-pump.ts";
 
 let activeChild: ChildProcess | null = null;
@@ -254,3 +254,5 @@ export async function stopComposedRun(root: string): Promise<{ ok: boolean; runn
   await clearComposedRunState(root);
   return { ok: true, running: false, message: "Composed run stopped." };
 }
+
+registerComposedRunKiller(killActiveComposedRun);
