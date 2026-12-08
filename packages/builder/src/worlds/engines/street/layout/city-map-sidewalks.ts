@@ -60,24 +60,6 @@ interface CrossingLink {
   vertexIndex: number;
 }
 
-function pinSidesOnSegment(points: readonly Point2[], pinTargets: ReadonlyMap<string, Point2[]>): [boolean, boolean] {
-  let pos = false, neg = false;
-  for (let i = 0; i < points.length; i++) {
-    const targets = pinTargets.get(ptKey(points[i]!));
-    if (!targets) continue;
-    const refA = i > 0 ? points[i - 1]! : points[i]!;
-    const refB = i + 1 < points.length ? points[i + 1]! : points[i]!;
-    if (dist2(refA, refB) < 1e-4) continue;
-    const [nx, nz] = segNormal(refA, refB);
-    for (const t of targets) {
-      const dot = (t[0] - points[i]![0]) * nx + (t[1] - points[i]![1]) * nz;
-      if (dot > 0.1) pos = true;
-      else if (dot < -0.1) neg = true;
-    }
-  }
-  return [pos, neg];
-}
-
 function armVectors(points: readonly Point2[], atStart: boolean): { u: Point2; n: Point2; segLen: number } {
   const a = atStart ? points[0]! : points.at(-1)!;
   const b = atStart ? points[1]! : points.at(-2)!;

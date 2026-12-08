@@ -11,7 +11,7 @@ function part(from: number, to: number, section: string | undefined, options: { 
   return section ? [from, to, section, options] : [from, to, options];
 }
 
-export function splitConflictApproaches(nav: ConflictNav, linked: Set<string>): void {
+export function splitConflictApproaches(nav: ConflictNav, linked: Set<string>): unknown[][] {
   const zones = new Map<number, number>();
   for (const zone of nav.conflicts ?? []) zones.set(zone.node, zone.radius);
   if (!zones.size) return;
@@ -51,5 +51,5 @@ export function splitConflictApproaches(nav: ConflictNav, linked: Set<string>): 
       kept.push(piece);
     }
   }
-  nav.links = kept;
+  return kept;
 }
