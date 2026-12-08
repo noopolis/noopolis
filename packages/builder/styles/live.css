@@ -131,6 +131,9 @@
   color: var(--brand-ink);
   font-weight: var(--weight-strong);
 }
+.activity-speed-pill.is-limited {
+  font-style: italic;
+}
 .activity-reset-btn {
   flex: none;
   width: 28px;

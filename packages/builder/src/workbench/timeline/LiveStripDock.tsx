@@ -17,6 +17,8 @@ export interface LiveStripDockProps {
   compiling: boolean;
   running: boolean;
   speed: number;
+  /** The speed the clock really runs at, when slower than `speed`. */
+  runningSpeed?: number | undefined;
   stepMs: number;
   minute: number | undefined;
   sky: string;
@@ -48,6 +50,7 @@ export function LiveStripDock({
   compiling,
   running,
   speed,
+  runningSpeed,
   stepMs,
   minute,
   sky,
@@ -75,6 +78,7 @@ export function LiveStripDock({
       data-live-tick={output?.frame.tick}
       data-live-loop={output?.frame.loop}
       data-live-speed={speed}
+      data-live-speed-running={runningSpeed ?? speed}
       data-live-step-ms={Math.round(stepMs)}
     >
       <div className="live-strip" hidden={timelineOpen}>

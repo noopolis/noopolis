@@ -9,6 +9,7 @@ import { CopyButton, Icon } from "../../ui/components.ts";
 import { timeText, type FrameReply, type LogLine } from "./live-log.ts";
 import { buildLiveStateSnapshot, readFollowingId } from "./live-snapshot.ts";
 import { TIME_JUMP_PRESETS, formatSpeedOption, formatSpeedShort, parseTimeInput, speedSegments } from "./live-speed.ts";
+import { speedLabel } from "./live-speed-meter.ts";
 import {
   SessionFeedTab,
   SessionPeopleTab,
@@ -44,6 +45,8 @@ export interface SessionActivitySidebarProps {
   failure: string;
   running: boolean;
   speed: number;
+  /** The speed the clock really runs at, when slower than `speed`. */
+  runningSpeed?: number | undefined;
   recording: boolean;
   weather: LiveWeather | undefined;
   minute: number | undefined;
@@ -70,6 +73,7 @@ export function SessionActivitySidebar({
   failure,
   running,
   speed,
+  runningSpeed,
   recording,
   weather,
   minute,
@@ -187,19 +191,19 @@ export function SessionActivitySidebar({
 
           <div className="activity-speed-bar" role="radiogroup" aria-label="Playback speed">
             {segments.map((rate) => {
-              const active = rate === speed;
+              const active = rate === speed, limited = active && runningSpeed !== undefined;
               return (
                 <button
                   key={rate}
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  aria-label={formatSpeedOption(rate)}
-                  title={formatSpeedOption(rate)}
-                  className={"activity-speed-pill" + (active ? " is-active" : "")}
+                  aria-label={active ? speedLabel(rate, runningSpeed) : formatSpeedOption(rate)}
+                  title={active ? speedLabel(rate, runningSpeed) : formatSpeedOption(rate)}
+                  className={"activity-speed-pill" + (active ? " is-active" : "") + (limited ? " is-limited" : "")}
                   onClick={() => onSpeedChange(rate)}
                 >
-                  {formatSpeedShort(rate)}
+                  {limited ? `${runningSpeed}×` : formatSpeedShort(rate)}
                 </button>
               );
             })}
@@ -317,6 +321,7 @@ export function SessionActivitySidebar({
                 output={output}
                 running={running}
                 speed={speed}
+                runningSpeed={runningSpeed}
                 weather={weather}
                 getStateJson={getStateJson}
                 onOpenSettings={onOpenSettings}
