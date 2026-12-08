@@ -34,7 +34,8 @@ const GOLDEN: Record<string, string | number> = {
   // 0.12 walk-way simplification tolerance, and corrected OSM left/right kerb sign.
   // The packed layout also includes an empty station entrance map for Amsterdam, and open places their standing spots.
   // Main's NS rail corridors and portal places, and walk links with their walkable width, change the packed layout.
-  layoutParts: "9b63395ee636a2cf",
+  // The walk network from before the kerb series, with footway chords bent out at the kerb, packs smaller.
+  layoutParts: "779e92d7dfd64feb",
   finishes: "0caa326b3abbdc02",
   floors: "0e768e79528a5f63",
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
@@ -55,8 +56,9 @@ const GOLDEN: Record<string, string | number> = {
   // A third of the trips go by bike (onderzoek.amsterdam.nl 2024): riders ride OSM cycleways, cycle lanes and
   // residential streets, stop at the signals there and park at OSM bike racks and kerbside stands. Links carry their
   // cycle kind so riders keep to cycleways, which now stay ridden wherever they clear a tram bed by a rider's width.
-  sessionBytes: 3000370,
-  session: "e3888050ad671882",
+  // The walk network from before the kerb series keeps far fewer walk nodes in the session.
+  sessionBytes: 2403974,
+  session: "6fcf8e4412214608",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
