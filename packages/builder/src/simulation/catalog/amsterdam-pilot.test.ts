@@ -44,10 +44,13 @@ async function writePilotExport(dir: string): Promise<void> {
   }
 }
 
-test("the exported Dam pilot compiles with Spawnfile", async () => {
+test("the exported Dam pilot compiles with Spawnfile", { skip: !process.env.SPAWNFILE_BIN, timeout: 60_000 }, async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "amsterdam-pilot-"));
   await writePilotExport(dir);
-  execFileSync("spawnfile", ["compile", "./Spawnfile", "--out", "./.compiled"], { cwd: dir, stdio: "pipe" });
+  const cli = process.env.SPAWNFILE_BIN!;
+  const args = ["compile", "./Spawnfile", "--out", "./.compiled"];
+  const js = /\.[cm]?js$/u.test(cli);
+  execFileSync(js ? process.execPath : cli, js ? [cli, ...args] : args, { cwd: dir, stdio: "pipe" });
 });
 
 test("the exported Dam pilot runs one local Simfile tick", { skip: !process.env.SIMFILE_BIN, timeout: 120_000 }, async () => {
