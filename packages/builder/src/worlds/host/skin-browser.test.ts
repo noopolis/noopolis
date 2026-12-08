@@ -295,7 +295,8 @@ test("the G20 fits all floors and delegations on a phone, with direct zoom to an
 });
 
 test("a delegation reveals its own commission and lets you inspect an adviser", options, async (t) => {
-  const s = evianReplay(),
+  // The replay opens in its Évian press centre; the summit skin draws each delegation and its commission as rooms.
+  const s = Object.assign(evianReplay(), { sceneRenderer: "summit", worldLayout: "summit" }),
     page = await open(t, s);
   const commission = page.locator('[data-orbit-id="commission-canada/1"]');
   await page.getByRole("button", { name: "Open Canada", exact: true }).click();
