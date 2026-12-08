@@ -143,6 +143,41 @@ export function pinToRail(graph: TramTrackGraph, target: Point2, heading?: Point
   return sidePin ?? bestPin;
 }
 
+/**
+ * The shortest way along the rails from one pin to another, no longer than `maxLength`, or null. A tram changes
+ * track at a terminus this way: back over a crossover or round a loop.
+ */
+export function railConnector(graph: TramTrackGraph, from: RailPin, to: RailPin, maxLength: number): Point2[] | null {
+  const gap = Math.hypot(to.at[0] - from.at[0], to.at[1] - from.at[1]);
+  if (gap < 1e-3) return [from.at];
+  if ((from.u === to.u && from.v === to.v) || (from.u === to.v && from.v === to.u)) return [from.at, to.at];
+  const n = graph.verts.length, dist = new Map<number, number>(), prev = new Map<number, number>(), heap: [number, number][] = [];
+  const seed = (u: number, d: number): void => { if (d < (dist.get(u) ?? Infinity)) { dist.set(u, d); prev.set(u, -1); heapPush(heap, d, u); } };
+  if (from.exactVert !== undefined) seed(from.exactVert, 0);
+  else { seed(from.u, from.du); seed(from.v, from.dv); }
+  const goal = to.exactVert !== undefined ? new Map([[to.exactVert, 0]]) : new Map([[to.u, to.du], [to.v, to.dv]]);
+  let best = maxLength, bestVert = -1;
+  const done = new Uint8Array(n);
+  while (heap.length) {
+    const [d, u] = heapPop(heap);
+    if (done[u]) continue;
+    if (d >= best) break;
+    done[u] = 1;
+    const tail = goal.get(u);
+    if (tail !== undefined && d + tail < best) { best = d + tail; bestVert = u; }
+    for (const e of graph.adj[u]!) if (!done[e.to] && d + e.len < (dist.get(e.to) ?? Infinity)) {
+      dist.set(e.to, d + e.len); prev.set(e.to, u); heapPush(heap, d + e.len, e.to);
+    }
+  }
+  if (bestVert < 0) return null;
+  const path: Point2[] = [];
+  for (let x = bestVert; x !== -1; x = prev.get(x)!) path.push(graph.verts[x]!);
+  path.reverse();
+  if (Math.hypot(path[0]![0] - from.at[0], path[0]![1] - from.at[1]) > 1e-3) path.unshift(from.at);
+  if (Math.hypot(path.at(-1)![0] - to.at[0], path.at(-1)![1] - to.at[1]) > 1e-3) path.push(to.at);
+  return path;
+}
+
 /** The unit direction of travel along a polyline at its start or end, or undefined when it has no length. */
 export function headingAt(points: readonly Point2[], atEnd: boolean): Point2 | undefined {
   for (let i = 0; i + 1 < points.length; i++) {

@@ -3,7 +3,9 @@
 // through straight streets, curves, junctions and turnouts in every city. Pure layout geometry.
 import type { CityMap } from "./city-map-data.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
-import { headingAt, heapPop, heapPush, pinToRail, tramTrackGraph, type RailPin, type TramTrackGraph } from "./city-tram-graph.ts";
+import {
+  headingAt, heapPop, heapPush, pinToRail, railConnector, tramTrackGraph, type RailPin, type TramTrackGraph,
+} from "./city-tram-graph.ts";
 import type { DecodedTransitStop } from "./city-transit-format.ts";
 import { sliceLineSegments } from "./city-transit-hubs.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -185,7 +187,8 @@ function sliceAnchored(points: readonly Point2[], stops: readonly DecodedTransit
 /**
  * Traces forward and reverse inter-stop segments for a tram line directly along the drawn surface tram rail graph.
  * Each direction keeps to the right-hand track where the line is double-tracked; a line whose sided trace fails
- * falls back to the nearest rails for both directions.
+ * falls back to the nearest rails for both directions. At each terminus the run that arrives on one track joins the
+ * run that leaves on the other along the rails, so the circuit is one unbroken line on the drawn track.
  */
 export function traceTramCircuitOnRails(
   map: CityMap,
@@ -205,6 +208,19 @@ export function traceTramCircuitOnRails(
   });
   return traceCircuit(graph, linePoints, stops, rawGuides, pinsFor(1), pinsFor(-1), true)
     ?? traceCircuit(graph, linePoints, stops, rawGuides, pinsFor(0), pinsFor(0), false);
+}
+
+// Longest way round a terminus a tram takes to change track, in units (about 290 m): a crossover or a turning loop.
+export const TERMINUS_REACH = 120;
+
+/**
+ * The return run with the way along the rails from the outbound run's last pin onto it and from it to the outbound
+ * first pin. A terminus whose tracks the drawn rails do not join that near is where the line runs off the map.
+ */
+function joinTermini(graph: TramTrackGraph, run: readonly Point2[], arrived: RailPin, leaves: RailPin, ends: RailPin,
+  departs: RailPin): Point2[] {
+  const turn = railConnector(graph, arrived, leaves, TERMINUS_REACH), back = railConnector(graph, ends, departs, TERMINUS_REACH);
+  return [...turn?.slice(0, -1) ?? [], ...run, ...back?.slice(1) ?? []];
 }
 
 function traceCircuit(
@@ -231,8 +247,9 @@ function traceCircuit(
   const revFull = routeBetweenPins(graph, endPin, startPin, revGuide, true, 18, reverseTracks)
     ?? routeBetweenPins(graph, endPin, startPin, revGuide, true, 40, reverseTracks);
   if (!revFull && sided) return null;
-  const reverse = revFull
-    ? sliceAnchored(revFull, [...stops].reverse())
+  const circuit = revFull && joinTermini(graph, revFull, forwardPins[forwardPins.length - 1]!, endPin, startPin, forwardPins[0]!);
+  const reverse = circuit
+    ? sliceAnchored(circuit, [...stops].reverse())
     : [...forward].reverse().map((seg) => [...seg].reverse());
   return { forward, reverse };
 }
