@@ -208,7 +208,10 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): { zoom(delta: num
     if (typeof pose.captureFov === "number" && pose.captureFov >= 25 && pose.captureFov <= 85 &&
       new URLSearchParams(location.search).get("capture") === "landing") {
       ui.captureFov = pose.captureFov;
-      if (typeof pose.tilt === "number" && Number.isFinite(pose.tilt)) ui.tilt = Math.max(-0.3, Math.min(0.5, pose.tilt));
+      if (typeof pose.tilt === "number" && Number.isFinite(pose.tilt)) {
+        const maxTilt = 0.92;
+        ui.tilt = Math.max(-0.3, Math.min(maxTilt, pose.tilt));
+      }
     } else {
       delete ui.captureFov;
     }

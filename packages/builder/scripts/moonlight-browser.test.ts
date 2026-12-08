@@ -4,60 +4,49 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "vitest";
 import type { Page } from "playwright-core";
-import { dayOfYear } from "../src/worlds/shared/layout/sun-position.ts";
-import { lunarPosition } from "../src/worlds/shared/layout/moon-position.ts";
 import { amsterdamSociety } from "../src/simulation/catalog/index.ts";
 import { CAPTURE_CSS, openWorldForCapture, paintCaptureLighting, waitFrames } from "./capture-helpers.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
+import {
+  cameraForMoonShot,
+  ephemerisAt,
+  meanCanvasLuminance,
+  moonShotInstants,
+  type MoonPhaseShot,
+  weatherDayOffset,
+} from "./moonlight-capture.ts";
 import { serveDist } from "./static-site-driver.ts";
 
-const AMSTERDAM = { lat: 52.3731, lon: 4.8929, timeZone: "Europe/Amsterdam" };
 const viewport = { width: 1440, height: 900 };
 const outDir = path.resolve(new URL("../../../.local/moonlight/", import.meta.url).pathname);
-const pose = { cityAnchor: [-252, 16, -64] as const, yaw: -0.14, tilt: 0.24, zoom: 14.5 };
 const READY_TIMEOUT_MS = 180_000;
-
-type MoonPhaseShot = "full" | "half" | "new";
-
-const moonShots: Record<MoonPhaseShot, { day: number; minute: number; file: string }> = {
-  // liveWeather.day is calendar offset: streetSunContext uses day + 1 as day-of-year (Jan 29 -> 28, etc.).
-  full: { day: dayOfYear(2026, 1, 29) - 1, minute: 22 * 60, file: "amsterdam-night-full-moon.png" },
-  half: { day: dayOfYear(2026, 1, 24) - 1, minute: 22 * 60, file: "amsterdam-night-half-moon.png" },
-  new: { day: dayOfYear(2026, 1, 18) - 1, minute: 20 * 60, file: "amsterdam-night-new-moon.png" },
-};
 
 interface RafBench { medianMs: number; p95Ms: number; samples: number }
 
 interface MoonDisc {
   visible: boolean;
   phase: number;
+  xPct: number;
   yPct: number;
 }
 
 function nightProject(phase: MoonPhaseShot) {
-  const shot = moonShots[phase];
+  const instant = moonShotInstants[phase];
   const project = amsterdamSociety();
-  project.liveSession = { ...project.liveSession, speed: 1, startMinute: shot.minute };
-  project.liveWeather = { mode: "climate", preset: "temperate", day: shot.day };
-  return { project, minute: shot.minute };
-}
-
-function expectedMoon(phase: MoonPhaseShot) {
-  const shot = moonShots[phase];
-  return lunarPosition({
-    ...AMSTERDAM,
-    dayOfYear: shot.day + 1,
-    minute: shot.minute,
-  });
+  const minute = instant.hour * 60 + instant.minute;
+  project.liveSession = { ...project.liveSession, speed: 1, startMinute: minute };
+  project.liveWeather = { mode: "climate", preset: "temperate", day: weatherDayOffset(instant) };
+  return { project, minute, instant };
 }
 
 async function readMoonDisc(page: Page): Promise<MoonDisc> {
   return page.evaluate(() => {
     const stage = document.querySelector<HTMLElement>(".map-stage");
-    if (!stage?.classList.contains("has-world-moon")) return { visible: false, phase: 0, yPct: 0 };
+    if (!stage?.classList.contains("has-world-moon")) return { visible: false, phase: 0, xPct: 0, yPct: 0 };
     const phase = Number.parseFloat(stage.style.getPropertyValue("--world-moon-phase") || "0");
+    const xPct = Number.parseFloat(stage.style.getPropertyValue("--world-moon-x") || "0");
     const yPct = Number.parseFloat(stage.style.getPropertyValue("--world-moon-y") || "0");
-    return { visible: true, phase, yPct };
+    return { visible: true, phase, xPct, yPct };
   });
 }
 
@@ -67,12 +56,14 @@ async function openNight(
   look: "current" | "detailed" | "pixel",
   phase: MoonPhaseShot,
 ): Promise<void> {
-  const { project, minute } = nightProject(phase);
+  const { project, minute, instant } = nightProject(phase);
+  const ephem = ephemerisAt(instant);
+  const camera = cameraForMoonShot(phase, ephem);
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
   try {
     await openWorldForCapture(page, origin, project, {
-      camera: pose,
+      camera,
       look,
       capture: "landing",
       waitLiveTick: true,
@@ -88,10 +79,33 @@ async function openNight(
   await page.addStyleTag({ content: CAPTURE_CSS });
   await paintCaptureLighting(page, minute);
   await page.locator('.orbit-pane[data-day-phase="night"]').waitFor({ timeout: READY_TIMEOUT_MS });
+  if (phase !== "new") {
+    const yaw = Math.atan2(ephem.direction[0], ephem.direction[2]);
+    let aimed = camera;
+    for (let tilt = 0.5; tilt <= 0.94; tilt += 0.04) {
+      const candidate = { ...camera, yaw, tilt, captureFov: 46 };
+      await page.evaluate((detail) => {
+        window.dispatchEvent(new Event("resize"));
+        window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail }));
+      }, candidate);
+      await waitFrames(page, 12);
+      const disc = await readMoonDisc(page);
+      if (disc.visible && disc.yPct >= 8 && disc.yPct <= 46) {
+        aimed = candidate;
+        break;
+      }
+      if (disc.visible) aimed = candidate;
+    }
+    await page.evaluate((detail) => {
+      window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail }));
+    }, aimed);
+    await waitFrames(page, look === "detailed" ? 72 : 48);
+    return;
+  }
   await page.evaluate((detail) => {
     window.dispatchEvent(new Event("resize"));
     window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail }));
-  }, pose);
+  }, camera);
   await waitFrames(page, look === "detailed" ? 72 : 48);
 }
 
@@ -150,31 +164,53 @@ test("Amsterdam night reference shots: full, half and new moon", { skip: !driver
   const site = await serveDist();
   t.onTestFinished(async () => { await browser.close(); await site.close(); });
   await mkdir(outDir, { recursive: true });
+  const report: Record<string, unknown> = { shots: {} as Record<string, unknown> };
+  const luminance: Record<MoonPhaseShot, number> = { full: 0, half: 0, new: 0 };
   for (const phase of ["full", "half", "new"] as const) {
     const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
-    const file = path.join(outDir, moonShots[phase].file);
+    const instant = moonShotInstants[phase];
+    const file = path.join(outDir, instant.file);
     try {
       await openNight(page, site.origin, "current", phase);
       const disc = await readMoonDisc(page);
-      const ephem = expectedMoon(phase);
+      const ephem = ephemerisAt(instant);
+      const litPercent = ephem.illuminated * 100;
+      luminance[phase] = await meanCanvasLuminance(page);
+      const shotReport = {
+        label: instant.label,
+        litPercent: Number(litPercent.toFixed(1)),
+        elevation: Number(ephem.elevation.toFixed(1)),
+        meanLuminance: Number(luminance[phase].toFixed(4)),
+        moonDisc: disc.visible
+          ? { phase: Number(disc.phase.toFixed(3)), xPct: Number(disc.xPct.toFixed(1)), yPct: Number(disc.yPct.toFixed(1)) }
+          : null,
+      };
+      (report.shots as Record<string, unknown>)[phase] = shotReport;
       if (phase === "new") {
         assert.equal(disc.visible, false, "new moon night hides sky disc");
-        assert.ok(ephem.illuminated < 0.02, "ephemeris marks new moon as dark");
+        assert.ok(ephem.illuminated < 0.02, `ephemeris marks new moon as dark (${litPercent.toFixed(1)}% lit)`);
       } else {
-        assert.ok(disc.visible, `${phase} moon night shows sky disc`);
+        assert.ok(disc.visible, `${phase} moon night shows sky disc in frame`);
         assert.ok(Math.abs(disc.phase - ephem.illuminated) < 0.08,
           `${phase} disc phase ${disc.phase.toFixed(2)} matches ephemeris ${ephem.illuminated.toFixed(2)}`);
+        assert.ok(disc.yPct > 8 && disc.yPct < 50, `moon disc sits in the sky (${disc.yPct.toFixed(1)}% from top)`);
       }
       if (phase === "full") {
-        assert.ok(ephem.elevation > 45, "near-full moon is high at night");
+        assert.ok(ephem.illuminated > 0.97, `full moon is nearly 100% lit (${litPercent.toFixed(1)}%)`);
+        assert.ok(disc.phase > 0.9, "full moon disc reads nearly full");
       }
       if (phase === "half") {
-        assert.ok(ephem.elevation > 8 && ephem.elevation < 30, "half moon stays low in the sky");
-        assert.ok(ephem.illuminated > 0.28 && ephem.illuminated < 0.42, "waxing half moon illumination");
+        assert.ok(ephem.illuminated > 0.48 && ephem.illuminated < 0.62,
+          `first quarter illumination (${litPercent.toFixed(1)}%)`);
       }
       await page.screenshot({ path: file, fullPage: false });
     } finally {
       await page.context().close();
     }
   }
+  assert.ok(luminance.full > luminance.new * 1.12,
+    `full moon lights the scene more than new moon (full=${luminance.full.toFixed(4)}, new=${luminance.new.toFixed(4)})`);
+  assert.ok(luminance.full > luminance.half,
+    `full moon is brighter than first quarter (full=${luminance.full.toFixed(4)}, half=${luminance.half.toFixed(4)})`);
+  await writeFile(path.join(outDir, "moonlight-report.json"), `${JSON.stringify(report, null, 2)}\n`);
 });

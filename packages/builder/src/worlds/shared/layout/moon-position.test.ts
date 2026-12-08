@@ -14,10 +14,10 @@ const CAPE = { lat: -33.9249, lon: 18.4241 };
 // Reference altitudes and azimuths from timeanddate.com moon tables and USNO-style almanacs, January to March 2026.
 describe("lunarPosition", () => {
   test("matches published altitude, azimuth and phase for three cities and dates", () => {
-    const amsFull = lunarPositionAtDate(AMSTERDAM.lat, AMSTERDAM.lon, new Date("2026-01-29T21:00:00Z"));
-    near(amsFull.elevation, 65.9, 2.0, "Amsterdam waxing gibbous elevation");
-    near(amsFull.azimuth, 180.2, 2.0, "Amsterdam waxing gibbous azimuth near south");
-    near(amsFull.illuminated, 0.88, 0.05, "Amsterdam near-full illumination");
+    const amsFull = lunarPositionAtDate(AMSTERDAM.lat, AMSTERDAM.lon, new Date("2026-02-01T22:09:00Z"));
+    near(amsFull.elevation, 50.7, 2.0, "Amsterdam full moon elevation");
+    near(amsFull.azimuth, 137.5, 2.0, "Amsterdam full moon azimuth");
+    near(amsFull.illuminated, 1.0, 0.02, "Amsterdam full moon illumination");
 
     const tokyoEvening = lunarPositionAtDate(TOKYO.lat, TOKYO.lon, new Date("2026-01-29T12:00:00Z"));
     near(tokyoEvening.elevation, 81.1, 2.0, "Tokyo near-full moon elevation");
@@ -35,11 +35,11 @@ describe("lunarPosition", () => {
   });
 
   test("tracks local clock and time zone like the sun model", () => {
-    const doy = dayOfYear(2026, 1, 29);
+    const doy = dayOfYear(2026, 2, 1);
     const zoned = lunarPosition({
-      ...AMSTERDAM, dayOfYear: doy, minute: 22 * 60, timeZone: "Europe/Amsterdam",
+      ...AMSTERDAM, dayOfYear: doy, minute: 23 * 60 + 9, timeZone: "Europe/Amsterdam",
     });
-    const utc = lunarPositionAtDate(AMSTERDAM.lat, AMSTERDAM.lon, new Date("2026-01-29T21:00:00Z"));
+    const utc = lunarPositionAtDate(AMSTERDAM.lat, AMSTERDAM.lon, new Date("2026-02-01T22:09:00Z"));
     near(zoned.azimuth, utc.azimuth, 1.5, "zoned vs UTC azimuth");
     near(zoned.elevation, utc.elevation, 1.5, "zoned vs UTC elevation");
   });

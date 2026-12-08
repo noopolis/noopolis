@@ -53,11 +53,11 @@ describe("cityLighting solar model", () => {
     assert.deepEqual(night.sun.ambient, [0.36, 0.45, 0.66]);
   });
 
-  test("adds cool moonlight when the moon is up and nearly full after dusk", () => {
-    const doy = dayOfYear(2026, 1, 29);
-    const minute = 22 * 60;
-    const moonUp = lunarPositionAtDate(AMSTERDAM.lat, AMSTERDAM.lon, new Date("2026-01-29T21:00:00Z"));
-    assert.ok(moonUp.elevation > 20 && moonUp.illuminated > 0.8, "fixture moon is high and bright");
+  test("adds cool moonlight when the moon is up and full after dusk", () => {
+    const doy = dayOfYear(2026, 2, 1);
+    const minute = 23 * 60 + 9;
+    const moonUp = lunarPositionAtDate(AMSTERDAM.lat, AMSTERDAM.lon, new Date("2026-02-01T22:09:00Z"));
+    assert.ok(moonUp.elevation > 20 && moonUp.illuminated > 0.97, "fixture moon is high and full");
     const lit = cityLighting({ minute, light: 0 }, CLEAR, { ...AMSTERDAM, dayOfYear: doy });
     assert.ok(lit.moon?.visible, "near-full night carries moon light");
     const sum = lit.moon!.color[0] + lit.moon!.color[1] + lit.moon!.color[2];
