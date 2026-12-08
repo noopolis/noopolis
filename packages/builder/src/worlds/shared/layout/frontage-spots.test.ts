@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import type { Team } from "@noopolis/model";
-import { applyFrontage, frontageOpen, streetFaceSpots, terraceShare } from "./frontage-spots.ts";
+import { applyFrontage, frontageOpen, streetFaceSpots, terraceCrowd, terraceShare } from "./frontage-spots.ts";
 
 const building = { entrance: [0, 0.08, 0] as [number, number, number] };
 const group = {
@@ -34,12 +34,9 @@ test("a warm evening seats more terrace guests than a rainy one", () => {
   const warm = terraceShare(22 * 60, { seats: 4, from: "16:00", to: "01:00" }, 0, 20, true);
   const wet = terraceShare(22 * 60, { seats: 4, from: "16:00", to: "01:00" }, 0.8, 14, true);
   assert.ok(warm > wet * 5, warm + " vs " + wet);
-  const guests = Array.from({ length: 8 }, (_, i) => ({ id: "guest-" + i, moving: false, place: "bar" }));
-  const agents = [{ id: "host", moving: false, place: "bar" }, ...guests];
-  const poses = agents.map((agent) => ({ id: agent.id, inside: { id: "bar" } }));
-  const outside = (weather: { rain: number; temperature: number }) =>
-    applyFrontage(poses, agents, places, 22 * 60, weather, true).filter((pose) => pose.posture === "seated" || (pose.posture === "standing" && pose.inside === undefined && pose.id !== "host")).length;
-  assert.ok(outside({ rain: 0, temperature: 21 }) > outside({ rain: 0.9, temperature: 12 }));
+  const outside = (weather: { rain: number; temperature: number }) => terraceCrowd(places, 22 * 60, weather, true).people.length;
+  assert.equal(outside({ rain: 0, temperature: 21 }), 4);
+  assert.equal(outside({ rain: 0.9, temperature: 12 }), 0);
 });
 
 test("a grid front and a mapped front both yield one spot per person", () => {

@@ -236,6 +236,9 @@ export function computeBodyNeeds(ctx: BodyNeedsInput): AgentNeedsSnapshot {
   else if (!commuting && place.isCare) energy += 6;
   else if (commuting) energy -= ACTIVE_MODES.has(modeKey) ? 10 : exposed ? 11 : 5;
   else if (place.isWork) energy -= 4;
+  // The night curve is a sleep curve. Someone at work or out drinking is awake, so they stay above the Zz band.
+  const outAtNight = !commuting && !place.isHome && (place.isWork || place.isCafe || place.isSocialVenue || place.isFood);
+  if (outAtNight && energy < 58) energy = 58;
   energy = clamp(round1(energy));
 
   const hungerPhase = ((minuteOfDay + hashOffset(hash, 5, 24)) % 1440 + 1440) % 1440;

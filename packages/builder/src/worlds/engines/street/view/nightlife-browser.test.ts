@@ -4,31 +4,39 @@ import path from "node:path";
 import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
-import type { Page } from "playwright-core";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
-import { painted, wheelUntil } from "../../../../../scripts/time-driver.ts";
+import { painted } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const shots = "/tmp/nightlife";
+const quiet = ".topbar,.rail,.workspace-sidebar,.outline-panel,.inspector,.world-hud,.view-dock,.stage-tools,.stage-bottom,.add-wrap,.orbit-nodes,.city-minimap,.map-credit,.live-mount{display:none!important}.shell,.map-panel,.map-stage,.orbit-pane{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important}";
 
-async function followPerson(page: Page, name: string): Promise<void> {
-  const activity = page.getByRole("button", { name: "Show session activity" });
-  if (await activity.count()) await activity.click();
-  const people = page.getByRole("tab", { name: /People/ });
-  if (await people.count()) await people.click();
-  await page.getByRole("button", { name: "Inspect " + name, exact: true }).click();
-  await page.locator('.orbit-pane[data-following]').waitFor();
-  await painted(page);
-  const orbit = page.locator("#orbit");
-  const box = await orbit.boundingBox();
-  if (!box) return;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  const badge = page.locator('[data-pane="world"] [data-zoom]');
-  await wheelUntil(page, 480, async () => {
-    const zoom = parseInt((await badge.textContent()) ?? "0", 10);
-    return zoom > 0 && zoom < 28000;
-  }, 160);
+async function waitFrames(page: import("playwright-core").Page, frames: number): Promise<void> {
+  await page.evaluate((n) => new Promise<void>((done) => {
+    let left = n;
+    const step = () => { if (--left <= 0) done(); else requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }), frames);
+}
+
+async function jumpTo(page: import("playwright-core").Page, target: string): Promise<void> {
+  await page.getByRole("button", { name: "Show session activity" }).click();
+  await page.locator(".activity-time-input").fill(target);
+  await page.locator(".activity-jump-btn").click();
+  await page.waitForFunction(() => /22:/.test(document.querySelector(".live-time")?.textContent ?? "") && document.querySelector(".live-dock")?.getAttribute("aria-busy") === "false");
+  await page.getByRole("button", { name: "Show session activity" }).click();
+}
+
+const windows = { cityAnchor: [195.3, 1.4, -79.4], yaw: 0.6, tilt: 0.32, zoom: 130 };
+const terrace = { cityAnchor: [206.6, 0.8, -1.5], yaw: 1.2, tilt: 0.7, zoom: 120 };
+
+async function lookAt(page: import("playwright-core").Page, pose: typeof windows): Promise<void> {
+  await page.evaluate((detail) => {
+    window.dispatchEvent(new Event("resize"));
+    window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail }));
+  }, pose);
+  await waitFrames(page, 8);
   await painted(page);
 }
 
@@ -40,14 +48,11 @@ test("De Wallen shows window staff and a terrace at 22:00", { skip: !driver, tim
     if (!place) continue;
     person.trips = [{ id: "close", from: place, to: person.teamIds[0] ?? place, departure: "02:30", minutes: 10, mode: "Walk", channels: [] }];
   }
-  const guests = project.people.filter((p) => p.householdRole === "adult" && !p.teamIds.some((id) => id.startsWith("raam-") || id === "cafe-t-mandje")).slice(0, 4);
-  for (const person of guests) {
-    person.trips = [{ id: "home", from: "cafe-t-mandje", to: person.teamIds[0] ?? "cafe-t-mandje", departure: "23:30", minutes: 12, mode: "Walk", channels: [] }];
-  }
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   await mkdir(shots, { recursive: true });
-  for (const look of ["current", "pixel"] as const) {
+  const looks = ["current", "pixel"] as const;
+  for (const look of looks) {
     const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 } });
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -61,10 +66,16 @@ test("De Wallen shows window staff and a terrace at 22:00", { skip: !driver, tim
     const pane = page.locator('[data-pane="world"] .orbit-pane[data-world-layer="meshes"]');
     await pane.waitFor();
     await page.locator(".load-progress").waitFor({ state: "detached" });
-    await followPerson(page, "Pieter de Vries");
+    await page.locator('.live-dock[aria-busy="false"]').waitFor({ timeout: 120000 });
+    const clock = await page.locator(".live-time").textContent();
+    if (!/22:/.test(clock ?? "")) await jumpTo(page, "22:00");
+    await page.addStyleTag({ content: quiet });
+    await lookAt(page, windows);
     await page.screenshot({ path: path.join(shots, `windows-${look}.png`) });
-    await followPerson(page, guests[0]?.name ?? "Anneke de Vries");
-    await page.screenshot({ path: path.join(shots, `terrace-${look}.png`) });
+    if (look === "current") {
+      await lookAt(page, terrace);
+      await page.screenshot({ path: path.join(shots, "terrace-current.png") });
+    }
     assert.equal(errors.length, 0, errors.join("; "));
     await page.close();
   }

@@ -78,6 +78,9 @@ const defaultAffordances: Readonly<Record<string, readonly PlaceAffordance[]>> =
   restaurant: Object.freeze([
     { kind: "eating", satisfies: ["hunger", "social", "eating"], hours: span("11:30", "23:00"), apparatus: "economic" },
   ]),
+  window: Object.freeze([
+    { kind: "work", satisfies: ["work"], hours: span("11:00", "03:00") },
+  ]),
   cafe: Object.freeze([
     { kind: "eating", satisfies: ["hunger", "social", "eating"], hours: span("07:00", "21:00"), apparatus: "economic" },
     { kind: "leisure", satisfies: ["leisure", "social"], hours: span("07:00", "21:00"), apparatus: "economic" },

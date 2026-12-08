@@ -26,7 +26,8 @@ import type { DotDraw } from "../../../shared/three/scene-frame.ts";
 import type { LiveAgentVitals, NormalizedLiveFrame } from "../../../contract/live-frame.ts";
 import { createSentimentTracker, deriveFrameSentiments, type LiveAgentSentiment } from "../../../contract/live-sentiment.ts";
 import { createStreetRouter } from "../layout/street-paths.ts";
-import { applyFrontage } from "../../../shared/layout/frontage-spots.ts";
+import { applyFrontage, terraceCrowd } from "../../../shared/layout/frontage-spots.ts";
+import { crowdWindowPoses, redWindowFigures } from "../layout/red-window-figures.ts";
 import { streetPose, streetServices, walkwayMesh, type CohortDoor, type RecordedPlaces, type StreetPose } from "../three/street-movement.ts";
 import { streetFleet } from "../layout/street-vehicles.ts";
 import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
@@ -146,6 +147,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const residents: Parameters<typeof fleet.poses>[1] = new Map();
   let trains: TrafficInstance[] = [];
   let poses: StreetPose[] = [], outside: StreetPose[] = [], visibleWalkers: StreetPose[] = [], vehicleTraffic: TrafficPose[] = [];
+  let terraceTables: TrafficPose[] = [];
   let recordedCohortMoving = 0, missing = "", paths: CityMesh | null = null, bedtime = false, currentPhase: HousePhase = "day";
   let liftBodies = new Map<string, ServiceBody>();
   let recordedPlaces: RecordedPlaces | undefined;
@@ -211,7 +213,17 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         return pose;
       });
       const clock = typeof minute === "number" ? minute : layer.frame?.daylight?.minute;
-      poses = applyFrontage(poses, agents, city.places, clock, layer.frame?.weather, false);
+      const now = typeof clock === "number" ? ((clock % 1440) + 1440) % 1440 : -1;
+      const figureMap = (now >= 11 * 60 || (now >= 0 && now < 3 * 60)) && city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
+      const figures = figureMap ? redWindowFigures(figureMap) : [];
+      const claimed = new Set<string>();
+      poses = applyFrontage(poses, agents, city.places, clock, layer.frame?.weather, false, figures, claimed);
+      poses.push(...crowdWindowPoses(figures, claimed, clock));
+      const terrace = terraceCrowd(city.places, clock, layer.frame?.weather, false);
+      for (const person of terrace.people) poses.push({ id: person.id, at: [...person.at], heading: person.heading, mode: "walk", posture: person.posture ?? "standing", moving: false, offstage: false });
+      terraceTables = terrace.tables.map((table) => ({
+        id: table.id, mode: "cart", vehicleModel: "table", parked: true, at: [...table.at], heading: table.heading, scale: 1.4,
+      }));
       byId.clear();
       residents.clear();
       for (const pose of poses) {
@@ -347,7 +359,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const prepared = walkers.prepare({
         camera,
         walkers: visibleWalkers,
-        vehicles: frameVehicles,
+        vehicles: terraceTables.length ? [...frameVehicles, ...terraceTables] : frameVehicles,
         crowd: layer.frame?.crowd,
         walkLinks: layer.frame?.walkLinks,
         recordedCohortMoving,

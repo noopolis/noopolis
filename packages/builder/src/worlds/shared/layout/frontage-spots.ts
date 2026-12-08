@@ -1,7 +1,6 @@
 // Street frontage: staff stand in a place's lit windows, and a share of its visitors
 // sit on the terrace. The share matches simfile's terraceShare. Nothing here is city-specific.
 import type { Team } from "@noopolis/model";
-import { liveNoise } from "../../contract/live-frame.ts";
 import type { PlaceFrame } from "./place-frame.ts";
 import { fromOrigin, headingToWorld, toWorld } from "./place-frame.ts";
 import type { Point2 } from "./footprint-geometry.ts";
@@ -32,7 +31,7 @@ export function terraceShare(minute: number, terrace: TerraceFrontage, rain: num
   return Math.min(1, evening * warm * (weekend ? 1.25 : 1));
 }
 
-export interface FrontageSpot { at: Point3; heading: number; posture?: "seated" | "standing"; glow?: string }
+export interface FrontageSpot { id?: string; at: Point3; heading: number; posture?: "seated" | "standing"; glow?: string }
 
 interface FaceFrame { x: number; z: number; yaw: number; rings: Point2[][] }
 interface SpotBuilding { frame?: FaceFrame | undefined; entrance: Point3 }
@@ -78,6 +77,77 @@ interface FrontPose { id: string }
 
 const spotCache = new WeakMap<SpotBuilding, { windows: FrontageSpot[]; terrace: FrontageSpot[] }>();
 
+function windowsNear(site: FrontSite, figures: readonly MapWindow[], claimed?: Set<string>): FrontageSpot[] {
+  const [ex, , ez] = site.building.entrance;
+  const near = figures.filter((figure) => {
+    if (claimed?.has(figure.id)) return false;
+    const dx = figure.at[0] - ex, dz = figure.at[2] - ez;
+    return dx * dx + dz * dz <= NEAR * NEAR;
+  });
+  near.sort((a, b) => {
+    const da = (a.at[0] - ex) ** 2 + (a.at[2] - ez) ** 2;
+    const db = (b.at[0] - ex) ** 2 + (b.at[2] - ez) ** 2;
+    return da - db;
+  });
+  return near.map((figure) => ({ id: figure.id, at: figure.at, heading: figure.heading }));
+}
+
+export interface TerraceProp { id: string; at: Point3; heading: number }
+
+function pavementSet(building: SpotBuilding, count: number): { people: FrontageSpot[]; tables: TerraceProp[] } {
+  const people: FrontageSpot[] = [];
+  const tables: TerraceProp[] = [];
+  if (count <= 0) return { people, tables };
+  const [ex, ey, ez] = building.entrance;
+  const frame = building.frame;
+  let ox = 0, oz = 1;
+  if (frame) {
+    const len = Math.hypot(ex - frame.x, ez - frame.z) || 1;
+    ox = (ex - frame.x) / len;
+    oz = (ez - frame.z) / len;
+  }
+  const heading = Math.atan2(-oz, -ox);
+  const tablesNeeded = Math.ceil(count / 2);
+  for (let t = 0; t < tablesNeeded; t++) {
+    const along = (t - (tablesNeeded - 1) / 2) * 1.7;
+    const tx = ex + ox * 1.7 - oz * along;
+    const tz = ez + oz * 1.7 + ox * along;
+    tables.push({ id: "", at: [tx, ey, tz], heading });
+    for (const side of [-1, 1]) {
+      if (people.length >= count) break;
+      people.push({
+        at: [tx - oz * side * 0.85, ey, tz + ox * side * 0.85],
+        heading: heading + (side > 0 ? 0 : Math.PI),
+        posture: people.length % 3 === 0 ? "standing" : "seated",
+      });
+    }
+  }
+  return { people, tables };
+}
+
+/** Crowd guests and a table for every pair, from the places' own visitors share. */
+export function terraceCrowd(
+  places: ReadonlyMap<string, FrontSite>,
+  minute: number | undefined,
+  weather: { rain?: number; temperature?: number } | null | undefined,
+  weekend: boolean,
+): { people: (FrontageSpot & { id: string })[]; tables: TerraceProp[] } {
+  const people: (FrontageSpot & { id: string })[] = [];
+  const tables: TerraceProp[] = [];
+  if (minute === undefined) return { people, tables };
+  for (const site of places.values()) {
+    const terrace = (site.group?.frontage as PlaceFrontage | undefined)?.terrace;
+    if (!terrace) continue;
+    const rain = weather?.rain ?? 0;
+    const temperature = weather?.temperature ?? (rain > 0 ? 8 : 16);
+    const count = Math.floor(terrace.seats * terraceShare(minute, terrace, rain, temperature, weekend));
+    const laid = pavementSet(site.building, count);
+    laid.people.forEach((spot, i) => people.push({ ...spot, id: "terrace." + site.id + "." + i }));
+    laid.tables.forEach((table, i) => tables.push({ ...table, id: "table." + site.id + "." + i }));
+  }
+  return { people, tables };
+}
+
 function spotsFor(site: FrontSite, frontage: PlaceFrontage): { windows: FrontageSpot[]; terrace: FrontageSpot[] } {
   let cached = spotCache.get(site.building);
   if (!cached) {
@@ -95,6 +165,10 @@ function spotsFor(site: FrontSite, frontage: PlaceFrontage): { windows: Frontage
  * Moves people who are at a fronted place onto its windows and terrace.
  * Staff take windows while the shift is open. Visitors take terrace seats by the weather.
  */
+export interface MapWindow { id: string; at: Point3; heading: number }
+
+const NEAR = 18;
+
 export function applyFrontage<P extends FrontPose>(
   poses: readonly P[],
   agents: readonly FrontAgent[],
@@ -102,6 +176,8 @@ export function applyFrontage<P extends FrontPose>(
   minute: number | undefined,
   weather: { rain?: number; temperature?: number } | null | undefined,
   weekend: boolean,
+  mapWindows?: readonly MapWindow[],
+  claimed?: Set<string>,
 ): (P & { at?: number[]; inside?: unknown; posture?: string })[] {
   if (minute === undefined) return [...poses];
   const byId = new Map(agents.map((agent) => [agent.id, agent]));
@@ -119,23 +195,17 @@ export function applyFrontage<P extends FrontPose>(
     if (!site || !frontage) continue;
     const memberIds = new Set(site.members.map((member) => member.id));
     const staff = here.filter((agent) => memberIds.has(agent.id));
-    const windows = frontage.window && frontageOpen(minute, frontage.window.from, frontage.window.to)
-      ? spotsFor(site, frontage).windows : [];
+    const open = frontage.window && frontageOpen(minute, frontage.window.from, frontage.window.to);
+    const near = open && mapWindows ? windowsNear(site, mapWindows, claimed) : [];
+    const windows = open ? (near.length ? near : spotsFor(site, frontage).windows) : [];
     const extras = frontage.terrace ? [] : here.filter((agent) => !memberIds.has(agent.id));
     const windowPeople = (staff.length ? [...staff, ...extras] : here).slice(0, windows.length);
-    windows.forEach((spot, i) => { const person = windowPeople[i]; if (person) posted.set(person.id, spot); });
-    if (!frontage.terrace) continue;
-    const rain = weather?.rain ?? 0;
-    const temperature = weather?.temperature ?? (rain > 0 ? 8 : 16);
-    const share = terraceShare(minute, frontage.terrace, rain, temperature, weekend);
-    const seats = spotsFor(site, frontage).terrace;
-    let seat = 0;
-    for (const agent of here) {
-      if (posted.has(agent.id) || seat >= seats.length) continue;
-      if (liveNoise(agent.id, "terrace") >= share) continue;
-      posted.set(agent.id, seats[seat]!);
-      seat += 1;
-    }
+    windows.forEach((spot, i) => {
+      const person = windowPeople[i];
+      if (!person) return;
+      posted.set(person.id, spot);
+      if (spot.id) claimed?.add(spot.id);
+    });
   }
   if (!posted.size) return poses.map((pose) => pose);
   return poses.map((pose) => {
@@ -143,6 +213,8 @@ export function applyFrontage<P extends FrontPose>(
     const agent = byId.get(pose.id);
     if (!spot || !agent) return pose;
     return { ...pose, at: [...spot.at], heading: spot.heading, inside: undefined, offstage: false, moving: false,
-      mode: "walk", posture: spot.posture ?? "standing", ...(spot.glow ? { glow: spot.glow } : {}) };
+      mode: "walk", posture: spot.posture ?? "standing",
+      ...(spot.id?.startsWith("win.") ? { scale: 0.62 } : {}),
+      ...(spot.glow ? { glow: spot.glow } : {}) };
   });
 }

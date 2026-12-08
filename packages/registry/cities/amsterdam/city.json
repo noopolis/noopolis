@@ -129,6 +129,22 @@
       "street": "Molensteeg",
       "number": 8
     },
+    "cafe-t-loosje": {
+      "street": "Nieuwmarkt",
+      "number": 8
+    },
+    "cafe-de-zon": {
+      "street": "Nieuwmarkt",
+      "number": 2
+    },
+    "villa-nieuwmarkt": {
+      "street": "Nieuwmarkt",
+      "number": 25
+    },
+    "temple-bar": {
+      "street": "Kloveniersburgwal",
+      "number": 2
+    },
     "zeedijk-press": {
       "street": "Zeedijk",
       "number": 40

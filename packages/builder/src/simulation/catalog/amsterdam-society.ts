@@ -176,6 +176,10 @@ export function amsterdamSociety(): Society {
       day.person.trips = routine(day, days.indexOf(day), going.includes(day) ? outing : undefined);
   });
   s.people = days.map((d) => d.person);
+  // The Nieuwmarkt terraces need a member so the society compiles. The crowd on the pavement is separate.
+  const bars = ["cafe-t-loosje", "cafe-de-zon", "villa-nieuwmarkt", "temple-bar"];
+  s.people.filter((p) => p.householdRole === "adult" && !p.teamIds.some((id) => id.startsWith("raam-"))).slice(0, bars.length)
+    .forEach((person, i) => { const bar = bars[i]; if (bar) person.teamIds.push(bar); });
   const heads = new Map(amsterdamHouseholds.map((home) => [home.id, days.find((d) => d.home === home)?.person.id]));
   for (const [a, b, note] of extendedFamilies) {
     const from = heads.get(a), to = heads.get(b);
