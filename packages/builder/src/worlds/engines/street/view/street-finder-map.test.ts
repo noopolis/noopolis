@@ -107,22 +107,22 @@ test("the atlas picks physical areas and terminals, follows a live agent and can
     assert.equal(await page.evaluate(()=>picks.at(-1)),station);
     assert.equal(await page.evaluate(()=>previews.at(-1)),station);
   }
-  await page.evaluate(()=>atlasMap.api.update({type:"neighborhood",matches:atlasMap.entries.filter(e=>e.type==="neighborhood"),activeId:"de-wallen"}));
-  assert.equal(await atlas.locator('.atlas-selected-outline').getAttribute('d'),await atlas.locator('path[data-finder-place="de-wallen"]').getAttribute('d'));
-  const anchor=await atlas.locator('[data-finder-place="de-wallen"]:is(path)').evaluate((node): [number, number] => {
+  await page.evaluate(()=>atlasMap.api.update({type:"neighborhood",matches:atlasMap.entries.filter(e=>e.type==="neighborhood"),activeId:"north"}));
+  assert.equal(await atlas.locator('.atlas-selected-outline').getAttribute('d'),await atlas.locator('path[data-finder-place="north"]').getAttribute('d'));
+  const anchor=await atlas.locator('[data-finder-place="north"]:is(path)').evaluate((node): [number, number] => {
     const r=node.getBoundingClientRect(); return [r.x+r.width*0.25,r.y+r.height*0.25];
   });
   await page.mouse.click(...anchor);
-  assert.equal(await page.evaluate(()=>picks.at(-1)),"de-wallen");
+  assert.equal(await page.evaluate(()=>picks.at(-1)),"north");
   await page.evaluate(()=>atlasMap.api.update({type:"building",matches:atlasMap.entries.filter(e=>e.type==="building")}));
-  await page.mouse.click(...await actual('.atlas-building[data-finder-place="zeedijk-press"]'));
-  assert.equal(await page.evaluate(()=>picks.at(-1)),"zeedijk-press");
+  await page.mouse.click(...await actual('.atlas-building[data-finder-place="north-press"]'));
+  assert.equal(await page.evaluate(()=>picks.at(-1)),"north-press");
   const initial=await ground.getAttribute("transform");
   await page.getByRole("button",{name:"Zoom map in"}).click();
   const zoomed=await ground.getAttribute("transform");assert.notEqual(zoomed,initial);
   await page.mouse.move(220,180);await page.mouse.down();await page.mouse.move(248,187,{steps:3});await page.mouse.up();
   assert.notEqual(await ground.getAttribute("transform"),zoomed);
-  assert.equal(await page.evaluate(()=>picks.at(-1)),"zeedijk-press");
+  assert.equal(await page.evaluate(()=>picks.at(-1)),"north-press");
   await page.getByRole("button",{name:"Fit entire map"}).click();assert.equal(await ground.getAttribute("transform"),initial);
   await page.evaluate(()=>{
     const e=atlasMap.entries.find(e=>e.type==="agent");
