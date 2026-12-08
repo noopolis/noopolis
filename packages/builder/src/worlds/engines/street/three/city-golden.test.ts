@@ -52,9 +52,10 @@ const GOLDEN: Record<string, string | number> = {
   // commuters who arrive on a square park their cars in garages. A tram turning at a terminus crosses to its other
   // track along the rails, so its courses keep those points.
   // A third of the trips go by bike (onderzoek.amsterdam.nl 2024): riders ride OSM cycleways, cycle lanes and
-  // residential streets, stop at the signals there and park at OSM bike racks and kerbside stands.
-  sessionBytes: 2464033,
-  session: "01da438fb9e588bb",
+  // residential streets, stop at the signals there and park at OSM bike racks and kerbside stands. Links carry their
+  // cycle kind so riders keep to cycleways, which now stay ridden wherever they clear a tram bed by a rider's width.
+  sessionBytes: 2814359,
+  session: "a8d20f029442c5bd",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
