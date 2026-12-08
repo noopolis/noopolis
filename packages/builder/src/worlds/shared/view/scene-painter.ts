@@ -10,7 +10,8 @@ import { citySoftwarePainter } from "./city-software-painter.ts";
 import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/robot-body-render.ts";
 import { qualityProfile } from "../three/quality.ts";
 import { trafficVisible } from "../layout/traffic-render.ts";
-import type { SunLight } from "../layout/city-lighting.ts";
+import type { MoonLight, SunLight } from "../layout/city-lighting.ts";
+import { applyMoonStage } from "./moon-stage.ts";
 import type { AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span } from "../three/scene-frame.ts";
 import { sceneRenderer } from "../three/scene-renderer.ts";
 import type { TileStats } from "../three/map-tiles.ts";
@@ -89,12 +90,22 @@ function isSunLight(value: unknown): value is SunLight {
   return !!value && typeof value === "object" && "direction" in value && "shadowDirection" in value && "color" in value && "ambient" in value;
 }
 
+function isMoonLight(value: unknown): value is MoonLight {
+  return !!value && typeof value === "object" && "direction" in value && "visible" in value && "illuminated" in value;
+}
+
 function lightingOf(value: unknown): SceneLighting {
   if (!value || typeof value !== "object" || !("gain" in value) || !("glow" in value)) return neutral;
   const { gain, glow } = value;
   if (!Array.isArray(gain) || typeof glow !== "number") return neutral;
   const sun = "sun" in value && isSunLight(value.sun) ? value.sun : undefined;
-  return { gain: [Number(gain[0]), Number(gain[1]), Number(gain[2])], glow, ...(sun ? { sun } : {}) };
+  const moon = "moon" in value && isMoonLight(value.moon) ? value.moon : undefined;
+  return {
+    gain: [Number(gain[0]), Number(gain[1]), Number(gain[2])],
+    glow,
+    ...(sun ? { sun } : {}),
+    ...(moon ? { moon } : {}),
+  };
 }
 
 export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
@@ -190,6 +201,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
       };
       renderer.paint(frame);
+      applyMoonStage(canvas, c, lightingOf(lighting).moon);
       return bodies.idleVisible;
     },
     prepare: renderer.prepare,

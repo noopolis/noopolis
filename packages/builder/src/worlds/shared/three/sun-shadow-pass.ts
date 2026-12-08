@@ -8,7 +8,7 @@ import {
 } from "three";
 import type { ShadowQuality } from "../../contract/quality.ts";
 import { screenToPlane, type AxisView, type Vec3 } from "../layout/scene-camera.ts";
-import type { SunLight } from "../layout/city-lighting.ts";
+import type { MoonLight, SunLight } from "../layout/city-lighting.ts";
 import { qualityProfile } from "./quality.ts";
 import { robotMotionShader } from "./shader-chunks.ts";
 import { walkArmSwing, walkFootLift, walkLegSwing, walkStepBob } from "../layout/walk-gait.ts";
@@ -104,6 +104,9 @@ export class SunShadowPass {
     // x: shadowStrength, y: golden, z: blueHour, w: exposure
     sunGrade: { value: [0, 0, 0, 1] },
     sunSkyTint: { value: [0.25, 0.32, 0.45] },
+    moonDir: { value: [0, 1, 0] },
+    moonColor: { value: [0, 0, 0] },
+    moonShadowStrength: { value: 0 },
   };
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
@@ -157,9 +160,19 @@ export class SunShadowPass {
   }
 
   /** Updates sun uniforms and renders the view-fitted depth shadow map when shadows are active. */
-  render(sun: SunLight | undefined, view: AxisView, reach: number, casters: readonly ShadowCaster[], casterSig: string, defer = false, fastShadow = false): void {
+  render(
+    sun: SunLight | undefined,
+    view: AxisView,
+    reach: number,
+    casters: readonly ShadowCaster[],
+    casterSig: string,
+    defer = false,
+    fastShadow = false,
+    moon?: MoonLight | undefined,
+  ): void {
     const u = this.uniforms;
     this.deferred = false;
+    this.applyMoon(moon);
     if (!sun) {
       u.sunShadowParams.value[0] = -1;
       u.sunShadowMap.value = this.empty;
@@ -227,6 +240,18 @@ export class SunShadowPass {
     this.renderer.render(this.scene, this.camera);
     this.renderer.setRenderTarget(prevTarget);
     this.hasRendered = true;
+  }
+
+  private applyMoon(moon: MoonLight | undefined): void {
+    const u = this.uniforms;
+    if (!moon?.visible) {
+      u.moonColor.value[0] = u.moonColor.value[1] = u.moonColor.value[2] = 0;
+      u.moonShadowStrength.value = 0;
+      return;
+    }
+    copy3(u.moonDir.value, moon.direction);
+    copy3(u.moonColor.value, moon.color);
+    u.moonShadowStrength.value = moon.shadowStrength;
   }
 
   dispose(): void {
