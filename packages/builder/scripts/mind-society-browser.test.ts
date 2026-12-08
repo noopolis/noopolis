@@ -73,6 +73,11 @@ test("model actors let the clock advance while they think", { skip: !driver, tim
   const session = await page.getByRole("button", { name: "Edit live session" }).boundingBox();
   assert.ok(session && session.x >= 0 && session.x + session.width <= 1272, session ? session.x + "+" + session.width : "missing");
   assert.equal(await page.getByRole("button", { name: "Edit live session" }).innerText(), "Session");
+  const toggle = await page.getByRole("switch", { name: "Wait for agents" }).boundingBox();
+  const toggleLabel = await page.locator("label.mind-switch").boundingBox();
+  assert.ok(toggle && toggleLabel && toggle.x > toggleLabel.x + toggleLabel.width / 2 && toggle.y <= toggleLabel.y + 6, "switch");
+  const chevron = await page.locator(".live-popover select").evaluate((node) => getComputedStyle(node).backgroundImage);
+  assert.match(chevron, /linear-gradient/);
   const leaked = await page.evaluate((secret) => (JSON.stringify(localStorage) + location.href + document.body.innerText).includes(secret), KEY);
   assert.equal(leaked, false);
 });
