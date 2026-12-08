@@ -15,6 +15,7 @@ import { cityLayout } from "../shared/layout/city-layout.ts";
 import { drawnMetropolisScene as metropolisScene } from "../engines/street/three/street-drawing.ts";
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
 import { dot, type Point, type Vec3 } from "../shared/layout/scene-camera.ts";
+import { GLIDE_MAX_MS } from "../shared/layout/camera-transition.ts";
 test("looks preview and save independently of the Metropolis layout", options, async t => {
   const page = await open(t);
   await page.getByRole("button", { name: "New society", exact: true }).click();
@@ -143,7 +144,8 @@ test("entering and leaving a summit connects the hall to its place in the neighb
   const entering = await zoom();
   assert.ok(entering > start);
   assert.ok(await sameCanvas());
-  await page.clock.runFor(512);
+  // A glide's length follows the distance and zoom it covers; it never outlasts GLIDE_MAX_MS.
+  await page.clock.runFor(GLIDE_MAX_MS - 288);
   assert.equal(await world.locator(".city-pane").getAttribute("data-city-scope"), "summit-venue");
   assert.ok(await zoom() > entering);
   await world.getByRole("button", { name: "Back to Lakeside neighborhood" }).evaluate((b: HTMLElement) => b.click());
@@ -152,7 +154,7 @@ test("entering and leaving a summit connects the hall to its place in the neighb
   await page.clock.runFor(288);
   const middle = await zoom();
   assert.ok(entrance > middle && middle > streetZoom, JSON.stringify([entrance, middle, streetZoom]));
-  await page.clock.runFor(512);
+  await page.clock.runFor(GLIDE_MAX_MS - 288);
   assert.equal(await zoom(), streetZoom);
 });
 
