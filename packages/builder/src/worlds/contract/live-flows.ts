@@ -11,12 +11,16 @@ export interface LinkLoadSample {
   load: number;
   capacity: number;
   byProfile: Record<string, number>;
+  /** Riders who entered the link this tick, by profile (worlds with riding profiles). */
+  entered?: Record<string, number> | undefined;
 }
 
 export interface FlowSample {
   byProfile: Record<string, number>;
   byCorridor: Record<string, number>;
   byLink?: Record<string, LinkLoadSample> | undefined;
+  /** Trips finished this tick, by main mode (worlds with flow groups). */
+  trips?: Record<string, number> | undefined;
 }
 
 export interface LiveSeekState {
