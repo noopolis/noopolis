@@ -94,7 +94,12 @@ test("Tokyo and Berlin skins retain districts, and a district asking for the Ams
     assert.ok(layout.districts.has(id));
     assert.equal(layout.places.has(id), false);
   }
-  assert.ok(layout.blocks.filter(b => b.homes.length).every(b => b.homes.length === 2));
+  // Each district spreads its homes evenly over its blocks, however many civic places add blocks.
+  for (const id of new Set(layout.blocks.map(b => b.district.id))) {
+    const counts = layout.blocks.filter(b => b.district.id === id).map(b => b.homes.length);
+    assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, `${id} homes per block ${counts.join(",")}`);
+    assert.equal(counts.reduce((a, b) => a + b, 0), [...layout.places.values()].filter(p => p.district === id && p.kind === "house").length);
+  }
 
   // Only a whole world runs on the real map; inside a grid world the district keeps the grid (and may dress it).
   applyBlueprint(project, project, "city");
