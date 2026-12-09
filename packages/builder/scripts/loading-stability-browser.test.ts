@@ -77,7 +77,8 @@ describe.skipIf(!driver)("loading without moving", () => {
         await page.addInitScript(watch, { chrome: shellChrome.flatMap(([shell, app]) => [shell, app]), controls });
         await openWithWorkspace(page, site.origin + "canvas/?project=" + society.id + "#world",
           { ...emptyWorkspace(), active: society.id, societies: [society] });
-        await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor();
+        // A whole city's session opens in up to a minute on a loaded runner; this test checks boxes, not speed.
+        await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 60_000 });
         await page.locator(".load-progress").waitFor({ state: "detached" });
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
         const seen = await page.evaluate(() => (window as unknown as { __watch: Watch }).__watch);
