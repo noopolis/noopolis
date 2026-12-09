@@ -261,6 +261,8 @@ export interface SessionSettings {
   publicTransport?: SessionTransport;
   environment?: { weather?: unknown; daylight?: boolean };
   worldOnly?: boolean;
+  // The Spawnfile the session seats every person in, from the project root, when it is not the world's own link.
+  organization?: string;
   capabilities?: string[];
   anchors?: Record<string, string>;
   unmapped?: string[];

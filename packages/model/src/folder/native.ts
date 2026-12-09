@@ -1,12 +1,14 @@
 import { isScalar, parse, parseDocument } from "yaml";
 import { isDeepStrictEqual } from "node:util";
 import { availableConnections, connection, type ConnectionInput } from "../project/access.ts";
+import { settleBodies } from "../project/agent-body.ts";
 import { daylightState, forecastState } from "../project/city-environment.ts";
 import { simulationSource } from "../project/project-config.ts";
 import { readPublicTransport } from "../project/public-transport.ts";
 import type { Connection, LiveSession, MemoryBinding, Network, Person, Runtime, Society, Toolset } from "../project/schema.ts";
 import { isSimfileVersion, upgradeSimfileWorld, type SimWorld } from "../project/simfile.ts";
 import { normalizeForecast } from "../project/weather-package.ts";
+import { exportedSimfile, seatAll } from "../export/project-export.ts";
 import type { LiveSessionFiles } from "../export/spawnfile.ts";
 import { streetWorldSource } from "../export/street-world-source.ts";
 import { isAllowedWorldSidecarKey, parseProjectWorld, referencedWorldFiles, worldDirectoryPrefix } from "../export/world-sidecars.ts";
@@ -232,7 +234,7 @@ function managedWorld(design: Society, native: Society, liveSession: LiveSession
   if (!original?.preview && (!original?.source || readPublicTransport(design) === undefined)) return;
   const source = simulationSource(design);
   let expected: Record<string, string>;
-  try { expected = liveSession(design, original.source ? { Simfile: source } : {}); }
+  try { expected = liveSession(seatAll(design), original.source ? { Simfile: source } : {}); }
   catch { return native.worldFiles; }
   const same = (
     leftFiles: Readonly<Record<string, string>> | undefined,
@@ -259,7 +261,9 @@ function managedWorld(design: Society, native: Society, liveSession: LiveSession
   };
   original.editedCast = !!native.liveDecisions && !isDeepStrictEqual(native.liveDecisions, JSON.parse(expected["browser-agents.json"] ?? "{}").decisions);
   if (original.preview && !same(original.previewFiles, "preview/Simfile", expected, "preview/Simfile")) return native.worldFiles;
-  const expectedRoot = expected.Simfile ? expected : { Simfile: source };
+  const root = expected.Simfile ? expected : { Simfile: source };
+  // A simulation with no LLM agent exports its root Simfile without the organization link.
+  const expectedRoot = typeof root.Simfile === "string" ? { ...root, Simfile: exportedSimfile(design, root.Simfile) } : root;
   if (original.source && !same(original.sourceFiles, "Simfile", expectedRoot, "Simfile"))
     return { ...original.sourceFiles, Simfile: original.source };
   if (original.editedCast) return native.worldFiles;
@@ -314,4 +318,6 @@ export function mergeCompanion(design: Society, native: Society | null | undefin
     if (node.prompt === undefined && source.nativePrompt && !/^# [^\n]+\n\nAgent id: /.test(instructions))
       node.prompt = instructions;
   }
+  // The seated organization binds mechanical NPCs to the browser runtime; the design keeps them bodies with none.
+  settleBodies(design);
 }

@@ -28,7 +28,7 @@ const { createSession, sessionInput, recordedTick, referencedWorldFiles } = /** 
 const root = fileURLToPath(new URL("../", import.meta.url));
 /** @param {string} relative */
 const read = relative => readFile(path.join(root, relative), "utf8");
-/** @type {{ world: string, ticks: number, checks?: { variable: string, risesAbove: number, agent: string, place: string }[] }} */
+/** @type {{ world: string, ticks: number, organization?: string, checks?: { variable: string, risesAbove: number, agent: string, place: string }[] }} */
 const settings = JSON.parse(await read("live-session.json"));
 if (!["Simfile", "preview/Simfile"].includes(settings.world)) throw Error("Unknown session world path.");
 const worldSource = await read(settings.world);
@@ -42,11 +42,14 @@ for (const ref of referencedWorldFiles?.(worldSource) ?? []) {
   const rel = worldDir + ref.slice(2);
   files[rel] = await read(rel);
 }
+// An export whose root Spawnfile holds only its LLM agents names the organization that seats everyone; its
+// manifests stand in for the root ones, where the world links them.
+const seated = settings.organization?.endsWith("/Spawnfile") ? settings.organization.slice(0, -"Spawnfile".length) : "";
 /** @param {string} folder */
 async function manifests(folder) {
-  for (const entry of await readdir(path.join(root, folder), { withFileTypes: true })) {
+  for (const entry of await readdir(path.join(root, seated, folder), { withFileTypes: true })) {
     const filename = path.posix.join(folder, entry.name);
-    if (entry.isFile() && entry.name === "Spawnfile") files[filename] = await read(filename);
+    if (entry.isFile() && entry.name === "Spawnfile") files[filename] = await read(seated + filename);
     if (entry.isDirectory() && !entry.name.startsWith(".") && (folder || ["agents", "teams"].includes(entry.name))) await manifests(filename);
   }
 }
