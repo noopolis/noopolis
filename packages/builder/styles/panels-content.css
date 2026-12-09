@@ -1,0 +1,177 @@
+/* Inspector body: tabs, section content, traits, goals, members, the footer and memory entries. */
+.tabs {
+  flex: none;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  gap: 10px;
+  min-height: 36px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+.tabs button {
+  align-self: stretch;
+  position: relative;
+  font-size: var(--text-label);
+  font-weight: 620;
+  color: var(--faint);
+  gap: 3px;
+  padding: 0 1px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tabs button.current {
+  color: var(--ink);
+}
+.tabs button.current:after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--lime);
+  bottom: -1px;
+}
+.tabs small {
+  font-size: var(--text-label);
+  padding: 1px 4px;
+}
+.inspect-content {
+  padding: 16px 17px 21px;
+  display: grid;
+  gap: 18px;
+}
+.inspect-content section > p,
+.memory-entry p,
+.directory p {
+  font-size: var(--text-label);
+  color: var(--panels-p-ink-2);
+  line-height: 1.55;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.section-label {
+  gap: 6px;
+}
+.section-label > .icon {
+  width: 14px;
+  height: 14px;
+}
+.trait-list {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+}
+.trait-list span {
+  font-size: var(--text-label);
+  padding: 3px 8px;
+  color: var(--panels-span-ink);
+  border: 1px solid var(--panels-span-line);
+  background: var(--panels-span-fill);
+  border-radius: 20px;
+}
+.goal {
+  border-radius: 8px;
+  padding: 11px 12px;
+  background: var(--panels-goal-fill);
+  border: 1px solid var(--panels-goal-line);
+}
+.goal .kicker,
+.goal .icon {
+  color: var(--panels-kicker-ink);
+}
+.goal p {
+  color: var(--panels-p-ink-3);
+}
+.section-line {
+  justify-content: space-between;
+}
+.member-row {
+  margin-top: 6px;
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  gap: 9px;
+  padding: 5px 1px;
+  text-align: left;
+  border-radius: 5px;
+}
+.member-row:hover {
+  background: var(--surface-raised);
+}
+.member-row > .avatar,
+.group-glyph {
+  width: 32px;
+  height: 32px;
+}
+.group-glyph {
+  border: 1px solid var(--group-border);
+}
+.group-glyph .icon {
+  width: 16px;
+  height: 16px;
+}
+.member-row span:not(.avatar, .portrait) {
+  flex: 1;
+}
+.member-row b,
+.member-row small {
+  display: block;
+}
+.member-row b {
+  font-size: var(--text-label);
+}
+.member-row small {
+  font-size: var(--text-label);
+  margin-top: 1px;
+  color: var(--faint);
+}
+.member-row > .icon {
+  width: 13px;
+  height: 13px;
+  color: var(--faint);
+  margin-left: auto;
+}
+.mode-chip,
+.memory-scope {
+  gap: 7px;
+  font-size: var(--text-label);
+  margin-top: 8px;
+  color: var(--muted);
+}
+.mode-chip .icon,
+.memory-scope .icon {
+  width: 14px;
+  height: 14px;
+}
+.inspect-foot {
+  border-top: 1px solid var(--line);
+  flex: none;
+  padding: 12px 16px;
+}
+.inspect-foot button {
+  width: 100%;
+}
+.memory-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 9px 0;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  text-align: left;
+  gap: 3px;
+}
+.memory-entry p {
+  margin: 0;
+  font-size: var(--text-label);
+}
+.inspect-content section > .button {
+  margin-top: 10px;
+}
