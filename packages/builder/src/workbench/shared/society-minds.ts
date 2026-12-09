@@ -167,7 +167,8 @@ export function agentModels(project: Society, fallback: string): { models: Recor
 export function startProfileRun(project: Society, options: { model: string; wait: boolean }): number {
   const homes = new Set(project.teams.filter((team) => team.groupType === "Household").map((team) => team.id));
   const agents = project.people.filter((person) => person.mind).map((person) => ({
-    id: person.id, name: person.name, role: person.role, ...agentMind(project, person),
+    id: person.id, name: person.name, role: person.role, brief: [person.goal, person.instructions].map((text) => text.trim()).filter(Boolean).join(" "),
+    ...agentMind(project, person),
     home: person.trips?.[0]?.from ?? person.teamIds?.find((id) => homes.has(id)) ?? "",
   }));
   const { models } = agentModels(project, options.model);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mechanicalAction, narratorPrompt, type AgentMindSpec, type Whereabouts, type WorldView } from "./society-bodies.ts";
+import { bodyPrompt, mechanicalAction, narratorPrompt, type AgentMindSpec, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { narratorLine } from "./society-fake.ts";
 
 const spec = (rules: AgentMindSpec["rules"]): AgentMindSpec => ({ id: "nora-lin", name: "Nora Lin", body: "mechanical", rules, voice: false, home: "home-1" });
@@ -35,5 +35,12 @@ describe("society bodies", () => {
   it("narrates only what the prompt says about the world", () => {
     const prompt = narratorPrompt("07:31", { name: "Tomas Vega", role: "Student" }, "Household 1", { text: "walks to East Market" });
     expect(narratorLine(prompt)).toBe("At 07:31 Tomas walks from Household 1 to East Market.");
+  });
+
+  it("gives an LLM body its role, goal and instructions", () => {
+    const prompt = bodyPrompt({ name: "Pica-4", role: "Editor", brief: "Publish the council story. Read each reporter's line and answer it." }, "local", "Relay-3 in room:a--b");
+    expect(prompt).toContain("You are Pica-4, Editor, living in a city. Publish the council story. Read each reporter's line and answer it.");
+    expect(prompt).toContain("Moltnet network local: Relay-3 in room:a--b.");
+    expect(bodyPrompt({ name: "Ada" }, "local", "")).toMatch(/^You are Ada, living in a city\. Each wake/);
   });
 });

@@ -1,7 +1,7 @@
 // A society whose agents each have their own body and an optional narrator voice. Bodies act on the live world
 // through go, wait and talk; a go becomes a Simfile `affordance:go` act on the city's own walker. The run never
 // holds the city clock unless it was asked to wait. Model turns run on Daimon's browser session.
-import { mechanicalAction, narratorPrompt, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
+import { bodyPrompt, mechanicalAction, narratorPrompt, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { agentMemory, withMemoryTurn } from "./society-memory.ts";
 import type { RunModel } from "../src/workbench/shared/index.ts";
 import { NETWORK, roomOf } from "./society-fake.ts";
@@ -106,7 +106,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
         getApiKey: () => source.key || "none",
         model: source.model,
         streamFn: source.stream(spec),
-        systemPrompt: "You are " + spec.name + ", living in a city. Each wake, decide what to do and do it: walk somewhere with world_go, or stay. Talk to people on Moltnet network " + NETWORK + ": " + contacts + ". Keep what matters in memory. End with one line saying what you do.",
+        systemPrompt: bodyPrompt(spec, NETWORK, contacts),
         tools: [...talk, goTool(spec), ...agentMemory(mind, spec.id).tools],
       }),
     };
