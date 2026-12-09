@@ -1,6 +1,7 @@
 // Each agent's mind from its profile, in the built app: a mechanical body, a mechanical body with a narrator
 // voice and an LLM agent on a fake model stream, run together in headless Chrome.
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
@@ -12,7 +13,8 @@ import { openWithWorkspace, testProviders } from "./workspace-driver.ts";
 const KEY = "sk-test-secret-do-not-log";
 const HOME = "home-1";
 const MARKET = "east-market";
-const SHOTS = process.env.NOOPOLIS_SHOTS ?? tmpdir();
+// A fresh folder per run: a fixed /tmp name collides with other users of a shared runner.
+const SHOTS = process.env.NOOPOLIS_SHOTS ?? mkdtempSync(path.join(tmpdir(), "noopolis-mind-shots-"));
 const shot = (name: string): string => path.join(SHOTS, name);
 
 async function society(): Promise<Society> {
@@ -107,7 +109,7 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Follow " + narrated.name }).click();
   const bubble = page.locator(".city-sentiment-bubble.is-voice[data-sentiment-agent='" + narrated.id + "']:not([hidden])");
   await bubble.waitFor({ timeout: 60000 });
-  assert.match(await bubble.innerText(), /^At \d\d:\d\d Tomas (stays at|walks from|keeps walking to) [A-Z][^,]+, since the routine says so\.$/);
+  assert.match(await bubble.innerText(), /^At \d\d:\d\d Tomas (stays at|walks from|keeps walking to) [A-Z][^,.]+\.$/);
   const clipped = await bubble.evaluate((el) => !el.firstElementChild || el.firstElementChild.scrollWidth > el.firstElementChild.clientWidth
     || el.firstElementChild.scrollHeight > el.firstElementChild.clientHeight);
   assert.equal(clipped, false);

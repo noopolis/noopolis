@@ -1,7 +1,7 @@
 // A society whose agents each have their own body and an optional narrator voice. Bodies act on the live world
 // through go, wait and talk; a go becomes a Simfile `affordance:go` act on the city's own walker. The run never
 // holds the city clock unless it was asked to wait. Model turns run on Daimon's browser session.
-import { mechanicalAction, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
+import { mechanicalAction, narratorPrompt, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { agentMemory, withMemoryTurn } from "./society-memory.ts";
 import type { RunModel } from "../src/workbench/shared/index.ts";
 import { NETWORK, roomOf } from "./society-fake.ts";
@@ -132,7 +132,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   };
   const narrate = async (spec: AgentMindSpec, action: BodyAction, at: number, from: string): Promise<void> => {
     const said = await narratorLine("You narrate a city. Say in one short line, under 20 words, what the person just did, using the time and places given. No preamble. " + IN_WORLD,
-      ["Time: " + view.time, "Who: " + spec.name + (spec.role ? ", " + spec.role : ""), "At: " + from, "Did: " + spec.name + " " + action.text].join("\n"));
+      narratorPrompt(view.time, spec, from, action));
     const line = inWorld(spokenLine(said, spec.name));
     if (!stopped && line) post({ kind: "voice", agent: spec.id, text: line, beat: at });
   };
