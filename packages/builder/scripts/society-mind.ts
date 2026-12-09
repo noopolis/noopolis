@@ -2,12 +2,13 @@
 // through go, wait and talk; a go becomes a Simfile `affordance:go` act on the city's own walker. The run never
 // holds the city clock unless it was asked to wait. Model turns run on Daimon's browser session.
 import { bodyPrompt, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
-import { agentMemory, withMemoryTurn } from "./society-memory.ts";
+import { agentMemory } from "./society-memory.ts";
+import { runCapture } from "./society-capture.ts";
 import { browserMarks, plantSeed, type SeedMarks } from "./society-seed.ts";
 import type { RunModel } from "../src/workbench/shared/index.ts";
 import { NETWORK, roomOf } from "./society-fake.ts";
 import { modelSource, type LocalAsk, type ModelSource } from "./society-models.ts";
-import { assistantText, type AgentTool, type PiSession, type SocietyModule } from "./society-payload.ts";
+import { assistantText, type AgentLoop, type AgentTool, type PiSession, type SocietyModule } from "./society-payload.ts";
 import { inWorld } from "./in-world.ts";
 import { networkRooms, networkTurn } from "./society-networks.ts";
 import { placeRoom, roomTalk, scopedTalk, spokenLine } from "./society-talk.ts";
@@ -98,7 +99,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       return { content: [{ type: "text", text: "On the way to " + placeName(view, to) }], details: {} };
     },
   });
-  const sessions = new Map<string, { session: PiSession; wake: { current: string }; base: AgentTool[] }>();
+  // Each LLM body is a Daimon agent on the core turn loop, as in a local run: memory, causal stamps, turn traces and
+  // raw training captures in its runtime home, all exportable with `files`.
+  const capture = runCapture(mind, options.seed, keys);
+  const sessions = new Map<string, { session: PiSession; loop: AgentLoop; wake: { current: string }; base: AgentTool[] }>();
   const llmSession = async (spec: AgentMindSpec) => {
     let open = sessions.get(spec.id);
     if (open) return open;
@@ -111,17 +115,17 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       moltnet: { transport, token: spec.id + "-token", networks: [{ id: NETWORK, rooms: roomsOf(spec.id).map((room) => room.id), dms: false }] },
     }), NETWORK, roomsOf(spec.id).map((room) => "room:" + room.id));
     const contacts = agents.filter((agent) => agent.id !== spec.id).map((agent) => agent.name + " in room:" + roomOf(spec.id, agent.id)).join("; ");
-    const base = [...talk, goTool(spec), ...agentMemory(mind, spec.id).tools];
-    open = {
-      wake, base,
-      session: new mind.Session({
-        getApiKey: () => source.key || "none",
-        model: source.model,
-        streamFn: source.stream(spec),
-        systemPrompt: bodyPrompt(spec, NETWORK, contacts),
-        tools: base,
-      }),
-    };
+    const bank = agentMemory(mind, spec.id);
+    const base = [...talk, goTool(spec), ...bank.tools];
+    const session = new mind.Session({
+      getApiKey: () => source.key || "none",
+      model: source.model,
+      streamFn: source.stream(spec),
+      systemPrompt: bodyPrompt(spec, NETWORK, contacts),
+      tools: base,
+      cwd: "browser:/workspaces/" + spec.id,
+    });
+    open = { wake, base, session, loop: capture.agent(spec.id, session, bank) };
     sessions.set(spec.id, open);
     return open;
   };
@@ -176,7 +180,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       open.session.agent.state.tools = [...open.base, ...reached.tools];
       const ask = "It is " + view.time + ". You are " + (here.moving ? "walking to " + placeName(view, here.to) : "at " + placeName(view, here.place)) + "." + reached.note + " What do you do next?";
       decided.delete(spec.id);
-      const reply = await withMemoryTurn(mind, spec.id, "schedule", ask, async (_bank, prompt) => promptFor(open.session, prompt));
+      const reply = (await open.loop.wake({ id: open.wake.current, kind: "schedule", text: ask })).text.trim();
       const choice = decided.get(spec.id);
       if (!stopped) acted(spec, choice ?? { kind: "wait", text: reply || "stays put", reason: "its own decision" }, at);
     } finally {
@@ -220,6 +224,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       if (first) tick();
     },
     stop(): void { stopped = true; clearInterval(timer); state("stopped"); },
+    /** Every LLM body's Daimon runtime home and Mneme ledger, at the paths a local run exports them. */
+    files: () => capture.files([...sessions.keys()]),
     async history(agentId: string): Promise<AgentHistory> {
       const messages: HistoryMessage[] = [];
       const contacts = new Set<string>();

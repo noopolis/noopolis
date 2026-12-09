@@ -13,7 +13,8 @@ export type SocietyRequest =
   | { type: "society-world"; observation: WorldObservation }
   | { type: "ask"; id: number; op: "history" | "memories"; agent: string }
   | { type: "ask"; id: number; op: "edit-memory"; agent: string; memoryId: string; text: string }
-  | { type: "ask"; id: number; op: "add-memory"; agent: string; text: string };
+  | { type: "ask"; id: number; op: "add-memory"; agent: string; text: string }
+  | { type: "ask"; id: number; op: "export" };
 
 let mind: Promise<SocietyModule> | undefined;
 const loadSociety = (): Promise<SocietyModule> => {
@@ -23,6 +24,8 @@ const loadSociety = (): Promise<SocietyModule> => {
 let society: Awaited<ReturnType<typeof startSociety>> | null = null;
 // Bumped by every start and stop, so a society that finishes starting after a newer request stops at once.
 let generation = 0;
+/** The last society stopped, kept until the next starts so its run can still be exported. */
+let stopped: Awaited<ReturnType<typeof startSociety>> | null = null;
 let local: LocalAsk | null = null;
 
 const isRequest = (data: unknown): data is SocietyRequest =>
@@ -35,6 +38,7 @@ async function answer(request: Extract<SocietyRequest, { type: "ask" }>): Promis
     case "memories": return listMemories(loaded, request.agent);
     case "edit-memory": return editMemory(loaded, request.agent, request.memoryId, request.text);
     case "add-memory": return addMemory(loaded, request.agent, request.text);
+    case "export": return (society ?? stopped)?.files() ?? [];
   }
 }
 
@@ -48,6 +52,7 @@ export function handleSociety(data: unknown, post: (message: object) => void, po
   if (data.type === "society-stop") {
     generation += 1;
     society?.stop();
+    stopped = society ?? stopped;
     society = null;
     return true;
   }
@@ -56,6 +61,7 @@ export function handleSociety(data: unknown, post: (message: object) => void, po
     const mine = generation;
     society?.stop();
     society = null;
+    stopped = null;
     const port = ports[0];
     if (port) local = portAsk(port);
     const keys = [...Object.values(data.models), data.narrator].flatMap((run) => (run && "key" in run && run.key ? [run.key] : []));

@@ -1,10 +1,11 @@
 // One agent's memories in the browser: Mneme's IndexedDB ledger, read and written only through Daimon's memory tools.
-import type { AgentTool, MemoryBinding, MemoryRuntime, SocietyModule } from "./society-payload.ts";
+import type { AgentTool, MemoryBinding, MemoryLedger, MemoryRuntime, SocietyModule } from "./society-payload.ts";
 
 export interface MemoryEntry { id: string; text: string }
 
 interface AgentMemory {
   runtime: MemoryRuntime;
+  ledger: MemoryLedger;
   tools: AgentTool[];
   binding: MemoryBinding;
   contextRef: object;
@@ -19,9 +20,10 @@ export function agentMemory(mind: SocietyModule, agentId: string): AgentMemory {
   let bank = banks.get(agentId);
   if (!bank) {
     const contextRef = {};
-    const { runtime } = mind.openBrowserMemory({ agentId, runId: "noopolis-browser", ledger: LEDGER });
+    const { runtime, ledger } = mind.openBrowserMemory({ agentId, runId: "noopolis-browser", ledger: LEDGER });
     bank = {
       runtime,
+      ledger,
       contextRef,
       tools: mind.createMemoryAgentTools({ agentId, memory: runtime, contextRef, mode: "awake" }),
       binding: mind.createMemoryToolBinding(contextRef),
@@ -99,4 +101,11 @@ export async function addMemory(mind: SocietyModule, agentId: string, text: stri
   await withMemoryTurn(mind, agentId, "manual", "Profile note", async (bank) => {
     await tool(bank, "memory_register").execute("profile-add", registerArgs(text));
   });
+}
+
+/** Mneme's own ledger files for one agent, as a local run keeps them: `events.jsonl` and `causal.jsonl`. */
+export async function memoryLedgerFiles(mind: SocietyModule, agentId: string): Promise<{ name: string; text: string }[]> {
+  const { ledger } = agentMemory(mind, agentId);
+  const files = await Promise.all(["events.jsonl", "causal.jsonl"].map(async (name) => ({ name, text: await ledger.readText("memory/" + name) })));
+  return files.filter((file) => file.text.length > 0);
 }
