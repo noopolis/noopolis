@@ -5,7 +5,10 @@ import { fileURLToPath } from "node:url";
 import { test } from "vitest";
 import { registryEntries } from "#registry";
 import { skins } from "../../worlds/contract/index.ts";
-import { libraryDesign, libraryKind, presetCoverId, presetStats, presets, registryCoverIds, skinCoverId, societyPresets } from "./index.ts";
+import { presetCoverId, presetStats, registryCoverIds, skinCoverId } from "./preset-summary.ts";
+import { presets, societyPresets } from "./presets.ts";
+import { libraryKind } from "./projects.ts";
+import { libraryDesign } from "./templates.ts";
 
 const coversDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../public/covers");
 const MAX_COVER_BYTES = 40_000;

@@ -9,7 +9,9 @@ import { pathToFileURL } from "node:url";
 import { afterAll, test } from "vitest";
 import { MAX_WORLD_UTF8_BYTES, compileProject, parseWorldSource, utf8ByteLength, validateSociety, type SimWorld } from "@noopolis/model";
 import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../live/index.ts";
-import { athensHouseholds, athensPlaces, athensSociety } from "./index.ts";
+import { athensPlaces } from "./athens-places.ts";
+import { athensHouseholds } from "./athens-residents.ts";
+import { athensSociety } from "./athens-society.ts";
 
 interface Engine { createSession(input: SessionInput): LiveSession }
 

@@ -55,6 +55,10 @@ const WORLDS = `${SRC}worlds/`;
 // and the city verifier (scripts/city-verify-checks.ts) measures what the layout makes of it.
 const MAP_BAKE = "^packages/builder/scripts/(city-(map-bake[^/]*|map-dem|map-settle|map-tags|map-generate-[a-z0-9-]+|map-blocks-[a-z0-9-]+|transit-bake[^/]*|transit-timetables|transit-timetable-types|traffic-bake|verify-checks)|crowd-flow-shots)\\.ts$";
 const WORLD_ENTRIES = `${WORLDS}(contract/index\\.ts|manifest\\.ts)$`;
+// The folders inside worlds/, and their facades: each one's index.ts, and for an engine also layout/index.ts, so code
+// that reads an engine's geometry never loads its meshes.
+const WORLD_UNIT = "(core|host|contract|scenarios|shared/[^/]+|engines/[^/]+)";
+const WORLD_FACADES = `${WORLDS}(core|host|shared/[^/]+|engines/[^/]+|engines/[^/]+/layout)/index\\.ts$`;
 const LAYOUT = `${WORLDS}(engines/[^/]+|shared)/layout/`;
 // Meshes and three.js renderers: an engine's three/ folder and the pieces two engines share in shared/three/.
 const THREE = `${WORLDS}(engines/[^/]+|shared)/three/`;
@@ -75,6 +79,20 @@ const worldLayerRules = WORLD_LAYERS.slice(0, -1).map((layer, index) => ({
   to: { path: WORLD_LAYERS.slice(index + 1).map(worldLayerPath) },
 }));
 const worldRules = [
+  {
+    name: "worlds-facades",
+    comment: "Inside worlds/, a folder reaches another only through its facade, tests also through its test helpers.",
+    severity: "error",
+    from: { path: `${WORLDS}${WORLD_UNIT}/` },
+    to: { path: WORLDS, pathNot: [`${WORLDS}$1/`, WORLD_FACADES, WORLD_ENTRIES, TEST_SUPPORT] },
+  },
+  {
+    name: "worlds-root-facades",
+    comment: "The files at the worlds/ root reach its folders only through their facades.",
+    severity: "error",
+    from: { path: `${WORLDS}[^/]+$` },
+    to: { path: `${WORLDS}.+/`, pathNot: [WORLD_FACADES, WORLD_ENTRIES, TEST_SUPPORT] },
+  },
   {
     name: "worlds-through-entries",
     comment: "Outside worlds/, code reaches it only through worlds/contract/index.ts and worlds/manifest.ts. The map bake writes the file format the real-city layout reads.",
@@ -156,6 +174,13 @@ const nestedRules = [
     severity: "error",
     from: { path: `${SRC}(simulation|workbench)/([^/]+)/`, pathNot: `${SRC}simulation/scenarios/` },
     to: { path: `${SRC}$1/`, pathNot: [`${SRC}$1/$2/`, `${SRC}$1/[^/]+/index\\.ts$`, TEST_SUPPORT] },
+  },
+  {
+    name: "not-own-barrel",
+    comment: "Files import their own folder directly, never through its barrel, so a barrel never sits in a loop with a file it lists.",
+    severity: "error",
+    from: { path: `${SRC}(worlds/${WORLD_UNIT.slice(1, -1).replaceAll("|", "|worlds/")}|(?:simulation|workbench)/[^/]+)/` },
+    to: { path: `${SRC}$1/(layout/)?index\\.ts$` },
   },
   {
     name: "workbench-features-apart",

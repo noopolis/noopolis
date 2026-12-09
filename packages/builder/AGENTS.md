@@ -25,13 +25,13 @@ Layers, lowest first; a folder imports only the ones above it in this table:
 | `app/` | The shell: boot (`entry.ts`, `main.ts`), the action dispatcher that composes features, page state, workspace storage and events, top bar, the editor deck. |
 | `assets/` | Images referenced by `styles/` and `index.html`. |
 
-Each folder (and each simulation and workbench feature) has an `index.ts` barrel; files import their own folder
-directly and everything else through barrels, tests also through another folder's `*-test-support.ts` helpers.
+Each folder (and each simulation and workbench feature, and each folder inside `worlds/`) has an `index.ts` barrel;
+files import their own folder directly, never through its barrel, and everything else through barrels, tests also through another folder's `*-test-support.ts` helpers.
 Tests sit beside the files they cover and may import higher top-level layers for fixtures, but inside `worlds/`
 and `simulation/` they keep the folder order: a test that needs a later folder lives in that folder or in
 `scenarios/`, so no two folders import each other. `.dependency-cruiser.cjs` enforces it (`LAYERS`, `SIMULATION`,
-`WORLD_LAYERS`, nested barrels, features apart, no JSX behind Node, src imports only leaf scripts;
-`scripts/dependency-rules.test.ts` proves the order rules). Harness code that a test bundles with esbuild names module files directly and must not reach the
+`WORLD_LAYERS`, nested barrels, worlds facades, no own barrel, features apart, no JSX behind Node, src imports only leaf scripts;
+`scripts/dependency-rules.test.ts` proves the order and facade rules). Harness code that a test bundles with esbuild names module files directly and must not reach the
 Node-only marketplace loader behind `simulation/catalog`, so `workbench/shared` never imports the catalog.
 
 ## Worlds
@@ -58,7 +58,10 @@ worlds/
 ```
 
 The folders stack in this order, tests included: `core/`, `shared/`, `engines/`, `host/`, `contract/`, the
-files at the root, `scenarios/`. Each imports only the ones before it (`WORLD_LAYERS`).
+files at the root, `scenarios/`. Each imports only the ones before it (`WORLD_LAYERS`), and only through its facade
+(`worlds-facades`): `core/index.ts`, `shared/<layout|three|view>/index.ts`, `host/index.ts`, an engine's
+`index.ts` and, for code that reads its geometry without drawing it, `engines/<id>/layout/index.ts`. A facade lists
+what the other folders use; when a new caller needs a file the facade does not list, add it there.
 
 - A registry skin names its engine (`look.engine`); `manifest.test.ts` fails when an engine folder is
   missing from the manifest.
