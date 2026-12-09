@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { emptySociety, emptyWorkspace, mergeWorkspace, STORAGE, withoutProject, type RoadChange, type Society,
   type Workspace } from "@noopolis/model";
 import { draftKey, folderDismissed, restoreFolder } from "../simulation/export/index.ts";
-import { workspaceStorage } from "./workspace-storage.ts";
+import { openWorkspaceData, workspaceStorage } from "./workspace-storage.ts";
 
 function browserStorage(t: TestContext, initial: Workspace): Map<string, string> {
   const items = new Map([[STORAGE, JSON.stringify(initial)]]);
@@ -64,6 +64,34 @@ test("a removed folder stays closed through reload and can be explicitly reopene
   items.delete(draftKey(folder));
   delete next.dismissedFolders?.sample;
   assert.equal(restoreFolder(folder, next, assert.fail).s?.name, "On disk");
+});
+
+test("a design naming a removed world preset reopens on the default world with every other design", (t) => {
+  const kept = emptySociety("Amsterdam");
+  const retired = { ...emptySociety("Roman Empire"), worldLayout: "retired-preset", sceneRenderer: "retired-preset", blueprint: "retired-preset" };
+  const items = browserStorage(t, { ...emptyWorkspace(), societies: [kept, retired], active: retired.id });
+  const opened = openWorkspaceData();
+  assert.equal(opened.readError, "");
+  assert.equal(opened.notice, "");
+  assert.deepEqual(opened.data.societies.map((s) => s.name), ["Amsterdam", "Roman Empire"]);
+  assert.equal(opened.data.societies[1]?.worldLayout, undefined);
+  assert.equal(opened.data.active, retired.id);
+  assert.equal(items.has(STORAGE + ".set-aside"), false);
+});
+
+test("a broken design is set aside and named once, and an unreadable save says what happened", (t) => {
+  const kept = emptySociety("Berlin");
+  const items = browserStorage(t, { ...emptyWorkspace(), societies: [kept, { ...emptySociety("Broken"), teams: "none" }] });
+  const opened = openWorkspaceData();
+  assert.equal(opened.readError, "");
+  assert.match(opened.notice, /"Broken" could not be opened/);
+  assert.deepEqual(opened.data.societies.map((s) => s.name), ["Berlin"]);
+  assert.match(items.get(STORAGE + ".set-aside") ?? "", /"Broken"/);
+  assert.equal(openWorkspaceData().notice, "");
+  items.set(STORAGE, "{not json");
+  const unreadable = openWorkspaceData();
+  assert.deepEqual(unreadable.data.societies, []);
+  assert.match(unreadable.readError, /could not be read.*will not save over it/);
 });
 
 const close = (section: string, tick = 1): RoadChange => ({ tick, section, closed: true });

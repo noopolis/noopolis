@@ -94,3 +94,30 @@ export function checkWorldAxes(s: Society, nodes: readonly { id?: unknown }[]): 
     for (const end of [corridor.fromPlaceId, corridor.toPlaceId])
       if (!endpoints.has(end)) fail("corridor " + corridor.id + " connects the unknown place " + end + ".");
 }
+
+type Loose = Record<string, unknown>;
+const isLoose = (value: unknown): value is Loose => !!value && typeof value === "object" && !Array.isArray(value);
+const looseList = (value: unknown): Loose[] => (Array.isArray(value) ? value.filter(isLoose) : []);
+
+/**
+ * A copy of a saved design without world presets the registry no longer has (a layout, skin or blueprint that was
+ * removed or renamed), so the design opens on the default world instead of failing validation.
+ */
+export function withoutRetiredWorldAxes(input: unknown): unknown {
+  const s: unknown = structuredClone(input);
+  if (!isLoose(s)) return input;
+  const drop = (record: Loose, field: string, known: (id: string) => boolean): void => {
+    const value = record[field];
+    if (typeof value === "string" && !known(value)) delete record[field];
+  };
+  for (const node of [s, ...looseList(s.teams)]) {
+    drop(node, "worldLayout", knownLayout);
+    drop(node, "sceneRenderer", knownSkin);
+    drop(node, "blueprint", knownBlueprint);
+  }
+  for (const district of looseList(s.districts)) {
+    drop(district, "layout", knownLayout);
+    drop(district, "skin", knownSkin);
+  }
+  return s;
+}
