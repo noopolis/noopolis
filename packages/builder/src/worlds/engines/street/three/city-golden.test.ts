@@ -37,7 +37,7 @@ const GOLDEN: Record<string, string | number> = {
   // The walk network from before the kerb series, with footway chords bent out at the kerb, packs smaller; walk links
   // along the Centraal forecourt tram loop step clear of its tracks, and walk chords through a carriageway step out to
   // the kerb again.
-  layoutParts: "aa3506261fa25a6b",
+  layoutParts: "085735997ac8a8b1",
   finishes: "0caa326b3abbdc02",
   floors: "0e768e79528a5f63",
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
@@ -62,9 +62,9 @@ const GOLDEN: Record<string, string | number> = {
   // The walk network from before the kerb series keeps far fewer walk nodes in the session; the road plan is
   // baked against the regional rail stops, and walk links along the Centraal tram loop step off its tracks. Commuters
   // who start parked in the city lots fill half of each lot, leaving the rest to cross-town drivers. Walk chords
-  // through a carriageway step out to the kerb in more, shorter links.
-  sessionBytes: 2588037,
-  session: "f74eeb78f6ec7815",
+  // through a carriageway step out to the kerb, keeping only the points that turn.
+  sessionBytes: 2500743,
+  session: "bb5adb526edc06af",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
