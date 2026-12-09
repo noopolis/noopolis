@@ -304,5 +304,5 @@ folderRead()
   })
   .finally(() => {
     void document.fonts.ready.then(() => redraw());
-    if (session.readError) toast(session.readError);
+    if (session.readError || opened.notice) toast(session.readError || opened.notice);
   });
