@@ -50,6 +50,9 @@ describe("society capture", () => {
       expect(manifest.schema).toBe("daimon.pi.raw_training_capture.v2");
       for (const [key, name] of Object.entries(manifest.files)) expect(sha256(byPath.get(file.path.replace("manifest.json", name)) ?? "")).toBe(manifest.integrity.files[key]?.sha256);
     }
+    const exchanges = files.filter((file) => file.path.endsWith("/provider-exchange.json")).map((file) => JSON.parse(file.text) as { requests: { response?: { status: number } }[] });
+    expect(exchanges.length).toBeGreaterThan(0);
+    for (const exchange of exchanges) expect(exchange.requests.every((request) => request.response?.status === 200) && exchange.requests.length > 0).toBe(true);
     for (const trace of lines(files.find((file) => file.path.endsWith("nora/telemetry/turns.ndjson")))) expect(trace).toMatchObject({ schema: "daimon.turn_trace.v1", agent_id: "nora" });
     for (const event of lines(files.find((file) => file.path === "organization/raw/daimon/nora/causal.jsonl"))) expect(event).toMatchObject({ version: "noopolis.causal-event.v1", principal_id: "agent:nora" });
     expect(lines(files.find((file) => file.path === "organization/raw/mneme/nora/events.jsonl")).length).toBeGreaterThan(0);

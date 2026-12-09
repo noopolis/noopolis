@@ -12,7 +12,9 @@ export type ChatMessage =
 export interface ChatTool { type: "function"; function: { name: string; description: string; parameters: unknown } }
 export interface ChatRequest { messages: ChatMessage[]; tools: ChatTool[] }
 export interface ChatReply { text: string; calls: ChatToolCall[] }
-export type Complete = (request: ChatRequest, signal?: AbortSignal) => Promise<ChatReply>;
+/** Pi's provider seams: the exact request sent (a hook may replace it) and the response status, as Daimon captures them. */
+export interface ProviderHooks { payload: (body: object) => Promise<object>; response: (status: number, headers: Record<string, string>) => Promise<void> }
+export type Complete = (request: ChatRequest, signal?: AbortSignal, hooks?: ProviderHooks) => Promise<ChatReply>;
 
 interface PiPart { type?: string; text?: string; id?: string; name?: string; arguments?: unknown }
 interface PiMessage { role: string; content?: unknown; toolCallId?: string }
@@ -108,7 +110,7 @@ const USAGE = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0
 /** A Pi stream function over one `complete` call per model turn. */
 export function chatStream(mind: StreamParts, source: { api: string; provider: string; model: string }, complete: Complete): StreamFn {
   let turn = 0;
-  return (_model, context, options) => {
+  return (model, context, options) => {
     turn += 1;
     const stream = mind.createAssistantMessageEventStream();
     const signal = options && typeof options === "object" && "signal" in options && options.signal instanceof AbortSignal ? options.signal : undefined;
@@ -116,7 +118,12 @@ export function chatStream(mind: StreamParts, source: { api: string; provider: s
       role: "assistant", content, api: source.api, provider: source.provider, model: source.model, usage: USAGE, stopReason, timestamp: Date.now(),
       ...(errorMessage && { errorMessage }),
     });
-    void complete(chatRequest(context as PiContext), signal).then((reply) => {
+    const seams = (options && typeof options === "object" ? options : {}) as { onPayload?: (payload: unknown, model: unknown) => unknown; onResponse?: (response: unknown, model: unknown) => unknown };
+    const hooks: ProviderHooks = {
+      payload: async (body) => ((await seams.onPayload?.(body, model)) as object | undefined) ?? body,
+      response: async (status, headers) => { await seams.onResponse?.({ status, headers }, model); },
+    };
+    void complete(chatRequest(context as PiContext), signal, hooks).then((reply) => {
       const content = [
         ...(reply.text ? [{ type: "text", text: reply.text }] : []),
         ...reply.calls.map((call) => ({ type: "toolCall", id: call.id || "call-" + turn, name: call.name, arguments: call.arguments })),
