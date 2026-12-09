@@ -78,7 +78,7 @@ const driver=process.env.NOOPOLIS_PLAYWRIGHT;
 test("the atlas picks physical areas and terminals, follows a live agent and can be resized, panned and disposed",{skip:!driver},async t=>{
   const {build}=await import("esbuild");
   const {outputFiles}=await build({stdin:{resolveDir:fileURLToPath(new URL(".",import.meta.url)),contents:`
-    import {gridSociety} from '../../../../simulation/catalog/grid-sample.ts';import {metropolisScene} from '../layout/street-models.ts';
+    import {gridSociety} from '../../../../simulation/cities/grid-sample.ts';import {metropolisScene} from '../layout/street-models.ts';
     import {createFinderMap} from './street-finder-map.ts';import {createPlaceIndex} from '../layout/street-place-index.ts';
     const project=gridSociety(2, { layout: "metropolis" }),city=metropolisScene(project), {entries}=createPlaceIndex(city,project);
     const host=document.querySelector('main');window.pose=undefined;window.picks=[];window.previews=[];
