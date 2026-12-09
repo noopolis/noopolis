@@ -3,10 +3,8 @@
 // facing the pulpit, the organ on its gallery against the west wall, and at the Oude Kerk the screened choir at the
 // east end, at the Westerkerk Rembrandt's memorial. Fixtures in the plan frame about its origin, heights above the
 // floor, as footprint-floor.ts draws them.
-import { citySolids, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
-import { toPlan } from "../../../shared/layout/place-frame.ts";
+import { citySolids, type CitySolids, inFootprint, toPlan } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { lathe } from "./amsterdam-landmark-kit.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import type { LandmarkLook } from "./skin-amsterdam-landmarks.ts";

@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { cityMap, type CityMap } from "../layout/city-map-data.ts";
-import { facadeFloats, FacadeStyle, packFacade, unpackFacade } from "../../../shared/three/facade-shader.ts";
-import type { Backdrop } from "../../../shared/three/city-mesh.ts";
-import type { TileData } from "../../../shared/three/map-tiles.ts";
-import type { AxisView } from "../../../shared/layout/scene-camera.ts";
+import { facadeFloats, FacadeStyle, packFacade, unpackFacade } from "../../../shared/three/index.ts";
+import type { Backdrop, TileData } from "../../../shared/three/index.ts";
+import type { AxisView } from "../../../shared/layout/index.ts";
 import { mapBuildingId } from "../layout/city-map-visit.ts";
 import { cityBackdrop, skippedBuilding } from "./city-backdrop.ts";
 

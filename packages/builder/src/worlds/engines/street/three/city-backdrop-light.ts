@@ -7,7 +7,7 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { shedFrames, shedLamps } from "../layout/city-map-sheds.ts";
-import type { LightMap } from "../../../shared/three/map-tiles.ts";
+import type { LightMap } from "../../../shared/three/index.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { splatCityStreetLight } from "./city-street-light.ts";
 

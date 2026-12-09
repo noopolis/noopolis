@@ -1,8 +1,9 @@
 // Monumental mendicant basilicas of Florence: Basilica di Santa Croce (Niccolo Matas neo-Gothic
 // polychrome marble facade + Baccani campanile) and Basilica di Santa Maria Novella (Leon Battista
 // Alberti bichrome Renaissance temple facade with volutes + Romanesque-Gothic campanile and spire).
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { clipRing, inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import {
+  illuminated, type CitySolids, clipRing, inFootprint, orientedBox, ringArea,
+} from "../../../shared/layout/index.ts";
 import {
   band, edgesOf, facing, lathe, onEdge, opening, pilaster, polygon, prism, ridgeRoof, walls, type Edge,
 } from "./amsterdam-landmark-kit.ts";

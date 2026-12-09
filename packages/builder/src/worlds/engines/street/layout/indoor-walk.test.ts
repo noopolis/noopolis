@@ -1,18 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
-import { floorInWorld } from "../../../shared/layout/city-floors.ts";
-import { anchorsOnly } from "../../../shared/three/city-mesh.ts";
+import { floorInWorld, indoorWalk, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
+import { anchorsOnly } from "../../../shared/three/index.ts";
 import { indoorEdges, pedestrianGraph } from "./indoor-navigation.ts";
-import { indoorWalk } from "../../../shared/layout/indoor-walk.ts";
-import { streetLocator } from "../../../shared/layout/live-anchors.ts";
-import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { streetPose } from "../three/street-movement.ts";
 import { createStreetRouter } from "./street-paths.ts";
 import type { Society, Team } from "@noopolis/model";
 import { must } from "../../../shared/layout/layout-test-support.ts";
-import type { Point3 } from "../../../shared/layout/street-turns.ts";
+import type { Point3 } from "../../../shared/layout/index.ts";
 import type { WalkAnchor, WalkNavigation } from "./indoor-navigation.ts";
 
 // What these tests read of a resolved anchor, a walked pose and a drawn floor.

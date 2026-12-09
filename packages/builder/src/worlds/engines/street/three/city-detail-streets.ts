@@ -9,7 +9,7 @@ import {
 import type { MapWay } from "../layout/city-map-data.ts";
 import { CYCLE_LANE_WIDTH, SIDEWALK_WIDTH, wayHalfWidth, waySidewalkKerbs } from "../layout/city-map-way-width.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { type BackdropSink, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
@@ -18,7 +18,7 @@ import { DRIVABLE, type DetailIndex, type Line, type TileItems } from "./city-de
 import { FILLET_STEPS, filletArc, type CoreArm, type CornerFillet } from "./city-junction-cores.ts";
 import { Layer, PAINT, type Look } from "./city-ground-layers.ts";
 import { cityPalette } from "./city-palettes.ts";
-import { surfaceOf } from "../../../shared/three/ground-shader.ts";
+import { surfaceOf } from "../../../shared/three/index.ts";
 import { onTramBed } from "./city-tram-beds.ts";
 
 export interface WayProfile {

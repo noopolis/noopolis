@@ -3,10 +3,9 @@
 // anchors to the robot's head top with a fixed screen-pixel gap, never floats indoor bubbles over
 // closed roofs, never covers labels or vitals badges, and renders identical vector glyphs on every OS.
 import type { Person, Society } from "@noopolis/model";
-import { smooth } from "../../core/live-frame.ts";
-import { SENTIMENT_META, type AgentSentiment, type LiveAgentSentiment } from "../../core/live-sentiment.ts";
-import type { SceneCamera } from "../layout/scene-camera.ts";
-import { WALKER_FAR_FULL_PX, WALKER_NEAR_FULL_PX } from "../layout/walker-markers.ts";
+import { smooth, SENTIMENT_META, type AgentSentiment, type LiveAgentSentiment } from "../../core/index.ts";
+import type { SceneCamera } from "../layout/index.ts";
+import { WALKER_FAR_FULL_PX, WALKER_NEAR_FULL_PX } from "../layout/index.ts";
 import type { AgentPoseOf, CityLabelUi, LabelInside } from "./city-labels.ts";
 import type { Occupied } from "./scene-labels.ts";
 import { createSentimentGlyph } from "./sentiment-glyphs.ts";

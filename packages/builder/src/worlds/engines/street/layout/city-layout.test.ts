@@ -1,19 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { registryTemplate, blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../../../../simulation/catalog/index.ts";
+import {
+  registryTemplate, blankProject, projectFromTemplate, captureTemplate, placeTemplate,
+} from "../../../../simulation/catalog/index.ts";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { hasCity } from "@noopolis/model";
-import { cityLayout, floorPlan } from "../../../shared/layout/city-layout.ts";
+import { cityLayout, floorPlan, interiorMesh, sceneCamera as cityCamera } from "../../../shared/layout/index.ts";
 import { streetMesh } from "./city-blocks.ts";
-import { interiorMesh } from "../../../shared/layout/city-interiors.ts";
-import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
-import { placeAt } from "../../../shared/view/scene-picking.ts";
+import { placeAt } from "../../../shared/view/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import { dropNode, teamFields, validateSociety } from "@noopolis/model";
 import type { Team } from "@noopolis/model";
-import type { CameraPose, Point } from "../../../shared/layout/scene-camera.ts";
-import type { CityPlace, FloorPlan } from "../../../shared/layout/city-layout.ts";
-import type { InteriorPlace } from "../../../shared/layout/interior-types.ts";
+import type { CameraPose, Point, CityPlace, FloorPlan, InteriorPlace } from "../../../shared/layout/index.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 
 // Houses and workplaces carry a floor plan; the place's plan type is the union with the building layout.

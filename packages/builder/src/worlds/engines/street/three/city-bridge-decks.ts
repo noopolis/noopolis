@@ -1,7 +1,7 @@
 // The decks of a map's bridges: whether a point stands on one, so a bridge's parapet stops where another deck runs on
 // beside it (a cycle path or footpath mapped as a bridge of its own, or the wide deck a bridge's area maps, a square
 // built over the water) instead of standing in the middle.
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { WAY_BRIDGE, WAY_TUNNEL } from "../layout/city-map-format.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";

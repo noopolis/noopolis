@@ -5,11 +5,10 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { test, type TestContext } from "vitest";
 import { emptyWorkspace, setLayout, teamFields, validateSociety, type Society } from "@noopolis/model";
-import { buildingLayout, type BuildingLayout } from "../../../shared/layout/building-layout.ts";
-import { buildingFloor } from "../../../shared/layout/building-floor.ts";
-import { buildingLocator } from "../../../shared/layout/live-anchors.ts";
-import { normalizeLiveFrame, type LiveAgent } from "../../../core/live-frame.ts";
-import { agentPose, type AgentPose, type Located } from "../../../shared/layout/agent-pose.ts";
+import {
+  buildingLayout, type BuildingLayout, buildingFloor, buildingLocator, agentPose, type AgentPose, type Located,
+} from "../../../shared/layout/index.ts";
+import { normalizeLiveFrame, type LiveAgent } from "../../../core/index.ts";
 import { designFiles } from "../../../../simulation/export/index.ts";
 import { frameTransition, type LiveFrame, type SessionInput } from "../../../../simulation/live/index.ts";
 import { blankProject } from "../../../../simulation/catalog/index.ts";

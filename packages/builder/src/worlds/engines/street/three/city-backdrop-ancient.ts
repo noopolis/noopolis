@@ -2,10 +2,9 @@
 // - houses tile level (overview/district): non-landmark temples & domed civic halls, courtyard gardens/pools, roof ridge caps.
 // - detail tile level (zoomed-in street level only): 3D courtyard peristyle colonnades, projecting timber balconies (maeniana),
 //   and ground-floor shopfront awnings (tabernae), keeping cold city load lean while street views stay rich.
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import type { TileSpan } from "../../../shared/three/map-tiles.ts";
+import { citySolids, inFootprint, ringArea } from "../../../shared/layout/index.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import type { TileSpan } from "../../../shared/three/index.ts";
 import { ancientDomedHall, ancientPodiumTemple, ancientTholosTemple } from "../layout/ancient-building-kit.ts";
 import { ancientLookFromColors } from "../layout/ancient-urban-kit.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";

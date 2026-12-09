@@ -1,7 +1,7 @@
 // Bridges and tram tracks for the junction audit: bridge parapets standing inside a deck (deck on both sides, where
 // side-by-side bridge ways meet or a bridge crosses a mapped bridge area's wide deck), bridge areas' outlines over the
 // water left without a wall, and lane lines painted along a tram track's bed.
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { WAY_BRIDGE, WAY_TUNNEL } from "../layout/city-map-format.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";

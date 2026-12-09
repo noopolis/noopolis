@@ -1,7 +1,8 @@
 // Elevated +7.2 m JR viaduct deck, mapped island platforms, steel rails, missing butterfly canopies,
 // docked Shinkansen sets, Yaesu GranRoof white tensile membrane sail canopy and GranTokyo North Tower twin.
-import { illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { earClip, inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import {
+  illuminated, type CitySolids, type Material, earClip, inFootprint, orientedBox, ringArea,
+} from "../../../shared/layout/index.ts";
 import { edgesOf } from "./amsterdam-landmark-kit.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";

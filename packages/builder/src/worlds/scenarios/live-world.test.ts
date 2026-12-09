@@ -1,24 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { teamFields } from "@noopolis/model";
-import { buildingLayout } from "../shared/layout/building-layout.ts";
-import { metropolisScene, neighborhoodScene } from "../engines/street/layout/street-models.ts";
-import { buildingMesh } from "../shared/three/building-mesh.ts";
-import { cutawayBuilder } from "../shared/three/city-cutaway.ts";
-import { summitScene } from "../engines/building/view/summit-scene.ts";
+import {
+  buildingLayout, sceneCamera as cityCamera, buildingLocator, graphLocator, streetLocator, streetNavigation, agentPose,
+} from "../shared/layout/index.ts";
+import { metropolisScene, neighborhoodScene, createStreetRouter } from "../engines/street/layout/index.ts";
+import { buildingMesh, cutawayBuilder, visibleSpans } from "../shared/three/index.ts";
+import { summitScene } from "../engines/building/index.ts";
 import { blankProject } from "../../simulation/catalog/index.ts";
 import { amsterdamAssembly, gridSociety } from "../../simulation/cities/index.ts";
-import { visibleSpans } from "../shared/three/city-mesh.ts";
-import { sceneCamera as cityCamera } from "../shared/layout/scene-camera.ts";
-import type { Point3 } from "../shared/layout/street-turns.ts";
-import { placeAt } from "../shared/view/scene-picking.ts";
-import { buildingLocator, graphLocator, streetLocator } from "../shared/layout/live-anchors.ts";
-import type { Anchor, Placed } from "../shared/layout/live-anchor-types.ts";
-import { streetNavigation } from "../shared/layout/street-site-navigation.ts";
-import { liveSummary, normalizeLiveFrame, routePoint, routeWaypoint } from "../core/live-frame.ts";
-import { agentPose } from "../shared/layout/agent-pose.ts";
-import { createStreetRouter } from "../engines/street/layout/street-paths.ts";
-import { streetPose } from "../engines/street/three/street-movement.ts";
+import type { Point3, Anchor, Placed } from "../shared/layout/index.ts";
+import { placeAt } from "../shared/view/index.ts";
+import { liveSummary, normalizeLiveFrame, routePoint, routeWaypoint } from "../core/index.ts";
+import { streetPose } from "../engines/street/index.ts";
 import { summitWorld } from "../../simulation/summit/index.ts";
 
 const near = (a: readonly number[], b: readonly number[], slack = 1e-9): boolean =>

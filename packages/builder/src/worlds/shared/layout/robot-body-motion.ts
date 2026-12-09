@@ -1,4 +1,4 @@
-import { liveNoise } from "../../core/live-frame.ts";
+import { liveNoise } from "../../core/index.ts";
 import type { Point } from "./scene-camera.ts";
 
 // Model-space movement of a body: how far its head glances, then breath, wrist and a sleep flag. A standing body

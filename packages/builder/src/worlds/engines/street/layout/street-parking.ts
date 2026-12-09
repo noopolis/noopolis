@@ -1,7 +1,7 @@
-import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
-import type { StreetEdge } from "../../../shared/layout/street-paths-graph.ts";
-import { clearanceArea, corridor, parkingClearance, parkingObstacles, rectangle } from "../../../shared/layout/street-parking-geometry.ts";
-import type { Point3 } from "../../../shared/layout/street-turns.ts";
+import {
+  StreetGraph, clearanceArea, corridor, parkingClearance, parkingObstacles, rectangle,
+} from "../../../shared/layout/index.ts";
+import type { StreetEdge, Point3 } from "../../../shared/layout/index.ts";
 
 export type Transform = (point: Point3) => Point3;
 

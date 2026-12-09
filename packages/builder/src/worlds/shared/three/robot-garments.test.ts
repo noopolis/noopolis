@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { outfitIds } from "@noopolis/model";
 import { detailedRobotParts } from "./robot-body.ts";
 import type { CityMesh, Posture } from "./city-mesh.ts";
-import { robotHardware } from "../layout/robot-hardware.ts";
+import { robotHardware } from "../layout/index.ts";
 
 const postures: Posture[] = ["standing", "seated", "working", "riding", "sleeping"];
 const hardware = robotHardware("spindle-003");

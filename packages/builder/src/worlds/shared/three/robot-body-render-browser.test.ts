@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 import type { cityMesh as makeCityMesh, Posture, SeatedBody } from "./city-mesh.ts";
-import type { sceneCamera } from "../layout/scene-camera.ts";
-import type { SceneCamera } from "../layout/scene-camera.ts";
-import type { placeAt as pickAt } from "../view/scene-picking.ts";
+import type { sceneCamera, SceneCamera } from "../layout/index.ts";
+import type { placeAt as pickAt } from "../view/index.ts";
 import type { Backend, countGl as makeCountGl, testPainter as makePainter } from "../view/painter-test-support.ts";
 import type { Overlay, TrafficItem } from "./scene-input.ts";
 import type { detailedRobotParts as makeParts } from "./robot-body.ts";
@@ -116,8 +115,8 @@ const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("each city painter draws the actual avatar, seats, floor fades and occluding walls", { skip: !driver }, async t => {
   const { build } = await import("esbuild");
   const bundle = await build({ stdin: { contents: `
-    import {sceneCamera as cityCamera} from "../layout/scene-camera.ts";
-    import {placeAt} from "../view/scene-picking.ts";
+    import {sceneCamera as cityCamera} from "../layout/index.ts";
+    import {placeAt} from "../view/index.ts";
     import {countGl,testPainter} from "../view/painter-test-support.ts";
     import {cityMesh} from "./city-mesh.ts";
     import {trafficInstances} from "./traffic-models.ts";

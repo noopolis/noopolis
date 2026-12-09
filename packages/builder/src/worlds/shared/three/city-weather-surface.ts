@@ -1,5 +1,5 @@
-import type { Bounds, Point } from "../layout/scene-camera.ts";
-import { citySurfaceIndex, citySurfaceIndexInSteps } from "../layout/city-surfaces.ts";
+import type { Bounds, Point } from "../layout/index.ts";
+import { citySurfaceIndex, citySurfaceIndexInSteps } from "../layout/index.ts";
 import type { MeshFace } from "./city-mesh.ts";
 
 // The ground and roofs the weather falls on, in city coordinates.

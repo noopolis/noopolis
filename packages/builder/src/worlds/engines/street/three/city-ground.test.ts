@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cityMap, boxOf, type CityMap, type MapCover, type MapWay } from "../layout/city-map-data.ts";
-import { Surface, groundFloats } from "../../../shared/three/ground-shader.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import { Surface, groundFloats } from "../../../shared/three/index.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 import { DetailIndex } from "./city-detail-index.ts";
 import { drawGround } from "./city-ground.ts";

@@ -3,7 +3,7 @@
 // other building's edge that lies on the same line facing the other way. Parts of one mapped building (a church's
 // nave, aisles and towers) may also overlap, their walls on the same line facing the same way: such a twin wall is
 // reported so only one of the two draws there.
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 
 interface Edge<T> { owner: T; group: number; a: Point2; b: Point2 }
 // A stretch [from, to] of an edge, as fractions of its length, the neighbour along it and the twin over it (if any).

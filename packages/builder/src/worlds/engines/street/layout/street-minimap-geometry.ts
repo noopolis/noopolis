@@ -1,5 +1,5 @@
 // Pure DOM-free projection and viewport-footprint math for the city minimap.
-import { screenToPlane, type AxisView } from "../../../shared/layout/scene-camera.ts";
+import { screenToPlane, type AxisView } from "../../../shared/layout/index.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetBounds } from "./street-scene.ts";
 

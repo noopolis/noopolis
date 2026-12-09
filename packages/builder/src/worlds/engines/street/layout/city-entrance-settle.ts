@@ -2,7 +2,7 @@
 // other stops. OSM maps an entrance node at the stair's mouth, which on a plaza or beside a facade often falls on a
 // tram bed, a tree or a wall; the drawn stairwell (`drawStreetEntrance`) is far wider than a node. The nearest
 // clear spot to the mapped point keeps the stairwell where a visitor looks for it. Pure layout geometry.
-import type { WorkSteps } from "../../../core/steps.ts";
+import type { WorkSteps } from "../../../core/index.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { stopClearanceIndex, STOP_MAX_BOARDING_REACH, type PlacedStopBox } from "./city-stop-clearance.ts";
 import { localFootprintClear } from "./city-stop-local.ts";

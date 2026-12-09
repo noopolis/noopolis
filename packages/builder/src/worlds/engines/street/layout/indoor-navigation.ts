@@ -1,5 +1,5 @@
 import { modeSpeedUnitsPerSecond } from "@noopolis/model";
-import { pedestrianDiameter } from "../../../shared/layout/indoor-walk.ts";
+import { pedestrianDiameter } from "../../../shared/layout/index.ts";
 
 export type Point3 = [number, number, number];
 export type Pose = number[];

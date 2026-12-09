@@ -1,7 +1,7 @@
 // The geometry of a station's train sheds as glass vaults (the view draws them, three/city-train-sheds.ts): each
 // spans its footprint's short side in an arch from the eaves to its crown, on ribs at a steel bay's spacing, with
 // columns at the rib feet where no track runs and warm lamps hung over the platforms under it.
-import { inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import { inFootprint, orientedBox } from "../../../shared/layout/index.ts";
 import type { CityMap } from "./city-map-data.ts";
 import type { ShedFrame } from "./city-landmark-types.ts";
 import { CITY_UNIT } from "./city-map-format.ts";

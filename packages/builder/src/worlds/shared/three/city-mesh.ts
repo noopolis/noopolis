@@ -1,13 +1,12 @@
 // The drawn form of city solids: the six-float vertex buffer (position and colour, a negative blue for lamps)
 // and the vertex spans of each agent figure. Layout records the faces; this file only derives the buffers.
-import { citySolids, faceCorners } from "../layout/city-solids.ts";
-import type { CitySolids } from "../layout/city-solids.ts";
+import { citySolids, faceCorners } from "../layout/index.ts";
+import type { CitySolids, AxisView } from "../layout/index.ts";
 import type { OutfitId } from "@noopolis/model";
-import type { AxisView } from "../layout/scene-camera.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
 
-export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies, selfLit } from "../layout/city-solids.ts";
-export type { CitySolids, Lamp, Material, MeshFace, MeshOwner, MeshSink, Paint, Posture, SeatedBody } from "../layout/city-solids.ts";
+export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies, selfLit } from "../layout/index.ts";
+export type { CitySolids, Lamp, Material, MeshFace, MeshOwner, MeshSink, Paint, Posture, SeatedBody } from "../layout/index.ts";
 
 export interface CityMesh extends CitySolids {
   readonly vertices: number[];

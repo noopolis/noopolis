@@ -1,7 +1,7 @@
 // Tokyo's bespoke landmark builders (city-landmark-builders.ts registers them under tokyo/<name>).
 // Each draws its real exterior from Wikimedia Commons reference photographs and lays out its own interior program
 // when opened for a visit.
-import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import { orientedBox } from "../../../shared/layout/index.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";

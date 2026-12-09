@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
+import { StreetGraph } from "../../../shared/layout/index.ts";
 import { edgeKey, keepJoiningEdges } from "./city-map-prune.ts";
 import type { Point3 } from "./street-path-types.ts";
 

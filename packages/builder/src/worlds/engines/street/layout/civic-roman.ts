@@ -1,7 +1,7 @@
 // Rome's civic buildings: the curia, basilica, guard and fire posts, hospital, post station, bank and archive here,
 // temples, theatres, baths and the forum in civic-roman-public.ts. One builder per model id.
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import { illuminated } from "../../../shared/layout/index.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import { colonnade, drum, plinth, streetGable } from "./civic-parts.ts";
 import type { CivicBuilder, CivicBuilt, CivicLot } from "./civic-parts.ts";
 import { romanPublicModels } from "./civic-roman-public.ts";

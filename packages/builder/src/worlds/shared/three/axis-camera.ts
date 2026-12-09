@@ -2,7 +2,7 @@
 // lands at (ox + right·p · scale, oy + down·p · scale) in canvas pixels, and front·p is its nearness.
 // Picking, labels and the GPU all read the same axes, so they land on the same pixel.
 import { Camera, Matrix4, Vector3 } from "three";
-import { dot, type AxisView, type Vec3 } from "../layout/scene-camera.ts";
+import { dot, type AxisView, type Vec3 } from "../layout/index.ts";
 
 export type { AxisView, Vec3 };
 

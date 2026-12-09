@@ -4,9 +4,8 @@
 // - Palais Lumiere: International Press Centre (press briefing stage, lectern, media desk rows, camera risers,
 //   and wire-service newsroom desks).
 // - Casino d'Evian: Leaders' Working Dinner Banquet Hall.
-import { citySolids, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, type CitySolids, inFootprint } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 const FLOOR = 0.136;

@@ -1,10 +1,8 @@
 // New York's bespoke Midtown Manhattan landmarks mapped by the names in packages/registry/cities/new-york/city.json:
 // Empire State Building, Chrysler Building, 30 Rockefeller Plaza, The New York Times Building, One Times Square,
 // Grand Central Terminal and the TKTS steps.
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, orientedBox } from "../../../shared/layout/index.ts";
+import type { InteriorFinish, FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";

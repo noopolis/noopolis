@@ -1,4 +1,4 @@
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import { lampGround } from "./street-light-surfaces.ts";
 import type { LampFace } from "./street-light-surfaces.ts";
 import type { LampSurface, Point3 } from "./street-path-types.ts";

@@ -1,8 +1,8 @@
 // A train car's shell: its cross-section swept along the car, and at a driving end swept on into the nose, a blunt
 // raked cab (NS) or a long pointed one (ICE, Eurostar). Local +X is the direction of travel, +Y up from the rail
 // heads, metres throughout.
-import { illuminated, type Material, type MeshSink } from "../../../shared/three/city-mesh.ts";
-import type { Point } from "../../../shared/layout/scene-camera.ts";
+import { illuminated, type Material, type MeshSink } from "../../../shared/three/index.ts";
+import type { Point } from "../../../shared/layout/index.ts";
 import type { TrainSet } from "./train-sets.ts";
 
 // The gap left at each coupled end, so neighbouring bodies do not touch.

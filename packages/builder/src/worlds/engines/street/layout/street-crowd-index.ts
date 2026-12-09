@@ -1,7 +1,6 @@
 // Pure walk-graph polyline indexing and nearest-corridor lookup for deterministic crowd placement
 // and group-formation containment. No simulation, runtime, ledger, DOM or three.js imports.
-import type { StreetEdge } from "../../../shared/layout/street-paths-graph.ts";
-import type { GroupColorKey } from "../../../shared/layout/walker-markers.ts";
+import type { StreetEdge, GroupColorKey } from "../../../shared/layout/index.ts";
 import { SIDEWALK_WIDTH } from "./city-map-way-width.ts";
 
 export interface CrowdSnapshot {

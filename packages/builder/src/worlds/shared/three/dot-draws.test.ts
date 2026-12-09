@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { InstancedBufferGeometry } from "three";
 import { describe, it } from "vitest";
-import { DOT_INSTANCE_FLOATS, writeDotInstance } from "../layout/walker-markers.ts";
+import { DOT_INSTANCE_FLOATS, writeDotInstance } from "../layout/index.ts";
 import { DotDraws } from "./dot-draws.ts";
 import type { AxisView } from "./axis-camera.ts";
 

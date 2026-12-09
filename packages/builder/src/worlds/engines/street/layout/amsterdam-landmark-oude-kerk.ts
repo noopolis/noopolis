@@ -3,8 +3,7 @@
 // end each under a gable of its own, tall pointed windows between brick buttresses, the little houses built against
 // it (the kerkhuisjes) and the west tower: a brick shaft, then lead-clad octagonal stages with clock faces and open
 // lanterns, a small cupola and the spire with its cockerel, 67 metres up.
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { illuminated, type CitySolids, orientedBox, ringArea } from "../../../shared/layout/index.ts";
 import { band, centreOf, clock, COCKEREL, colonnade, edgesOf, lathe, opening, pilaster, polygon, prism, vane, walls } from "./amsterdam-landmark-kit.ts";
 import { drawMass, mappedRoof, type MassStyle } from "./amsterdam-landmark-mass.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";

@@ -1,8 +1,8 @@
 // Plane helpers for the real-map world, in the x/z ground plane.
-import { pointInRing } from "../../../shared/layout/footprint-geometry.ts";
+import { pointInRing } from "../../../shared/layout/index.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-export { pointInRing, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+export { pointInRing, ringArea } from "../../../shared/layout/index.ts";
 
 export interface Projection { at: Point2; t: number; distance: number; segment: number }
 

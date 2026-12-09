@@ -1,6 +1,6 @@
 // Shapes of the street router and its transit schedules. Coordinates are [x, y, z] scene metres.
 import type { RailService } from "@noopolis/model";
-import type { SampledPath, StreetEdge, StreetGraph, StreetPaths } from "../../../shared/layout/street-paths-graph.ts";
+import type { SampledPath, StreetEdge, StreetGraph, StreetPaths } from "../../../shared/layout/index.ts";
 import type { StreetParkingBay } from "./street-parking.ts";
 import type { Point3, StreetStop } from "./street-path-types.ts";
 

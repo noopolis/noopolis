@@ -1,6 +1,6 @@
 // Amsterdam landmark kit: re-exports the city-neutral geometric primitives from city-landmark-kit.ts
 // and adds Amsterdam-specific church clock faces and weather vanes (cockerel and cog ship).
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { facing, lathe } from "./city-landmark-kit.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 

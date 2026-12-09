@@ -1,7 +1,7 @@
 // The shapes the interior builders produce and read. Street scene objects (places, districts, sites) are
 // untyped where they are made, so only the fields these files use are named here.
 import type { Person } from "@noopolis/model";
-import type { Steps } from "../../core/steps.ts";
+import type { Steps } from "../../core/index.ts";
 import type { BuildingLayout } from "./building-layout.ts";
 import type { Bounds4, LocalPassage, LocalStairs } from "./indoor-walk.ts";
 import type { PlaceFrame } from "./place-frame.ts";

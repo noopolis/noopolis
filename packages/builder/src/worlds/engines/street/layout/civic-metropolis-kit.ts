@@ -1,6 +1,6 @@
 // The dense modern city's civic palette and its larger parts: glass towers, podiums, forecourts, crowns and signs.
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
+import { illuminated } from "../../../shared/layout/index.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import type { CivicLot } from "./civic-parts.ts";
 import type { Point3 } from "./street-path-types.ts";
 

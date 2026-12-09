@@ -1,4 +1,4 @@
-import type { SceneCamera } from "../layout/scene-camera.ts";
+import type { SceneCamera } from "../layout/index.ts";
 
 // A placed label's box in canvas pixels.
 export interface Occupied { x: number; y: number; w: number; h: number }

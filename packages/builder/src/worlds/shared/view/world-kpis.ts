@@ -1,4 +1,6 @@
-import { crowdCounts, liveCounts, type CrowdCounts, type LiveEconomySummary, type NormalizedLiveFrame } from "../../core/live-frame.ts";
+import {
+  crowdCounts, liveCounts, type CrowdCounts, type LiveEconomySummary, type NormalizedLiveFrame,
+} from "../../core/index.ts";
 
 // Live indicators for the world toolbox: what the run looks like now, how much each
 // figure changed over the last simulated hour, and, expanded, each figure over the run.

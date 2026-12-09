@@ -1,8 +1,7 @@
-import type { Point, SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import { trafficPoint } from "../../../shared/layout/traffic-render.ts";
-import { cityMesh, type CityMesh, type MeshFace } from "../../../shared/three/city-mesh.ts";
-import type { SeatedRider } from "../../../shared/three/robot-body-render.ts";
-import type { Overlay, TrafficItem } from "../../../shared/three/scene-input.ts";
+import type { Point, SceneCamera } from "../../../shared/layout/index.ts";
+import { trafficPoint } from "../../../shared/layout/index.ts";
+import { cityMesh, type CityMesh, type MeshFace } from "../../../shared/three/index.ts";
+import type { SeatedRider, Overlay, TrafficItem } from "../../../shared/three/index.ts";
 
 // A moving body the picker can hit: a person, or a vehicle with its driver and service.
 export interface StreetActor extends TrafficItem {

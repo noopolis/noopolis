@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "vitest";
-import type { StreetEdge } from "../../../shared/layout/street-paths-graph.ts";
+import type { StreetEdge } from "../../../shared/layout/index.ts";
 import { buildCrowdWalkIndex, placeVisibleCrowd } from "./street-crowd-placement.ts";
 
 function edge(ax: number, az: number, bx: number, bz: number): StreetEdge {

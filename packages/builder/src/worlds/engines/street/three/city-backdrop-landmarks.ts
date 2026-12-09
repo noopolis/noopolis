@@ -2,7 +2,7 @@
 // (the Westerkerk and its tower) draws as its own model instead of plain walls. Its parts draw nothing of their own;
 // the tile that holds its first part draws the whole model, under that part's span, so the building a cutaway opens
 // leaves with it. The model's faces go in as flat triangles, their light already in their colour, its foot on the ground.
-import { citySolids } from "../../../shared/layout/city-solids.ts";
+import { citySolids } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";

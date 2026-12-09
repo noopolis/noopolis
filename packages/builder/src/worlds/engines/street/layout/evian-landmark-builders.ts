@@ -1,5 +1,5 @@
 // Evian-les-Bains bespoke landmark builders registered under evian/<name>.
-import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import { orientedBox } from "../../../shared/layout/index.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { room } from "./city-map-rooms.ts";
 import { drawHotelRoyal, EVIAN_ROYAL_LOOK } from "./evian-landmark-hotel-royal.ts";

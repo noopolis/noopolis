@@ -3,8 +3,8 @@
 // windows, 24h konbini convenience-store fronts, entrance chochin lanterns and rooftop steel-truss billboards.
 // Uses FacadeStyle.blank + red quads (SIGN_CODE) so signs read as painted boards by day and glow in saturated
 // neon and LED colours after dusk without touching shared GLSL shaders.
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import { FacadeStyle, packFacade } from "../../../shared/three/facade-shader.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import { FacadeStyle, packFacade } from "../../../shared/three/index.ts";
 import type { CityBuildingProfile } from "../layout/city-streetscape.ts";
 import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 

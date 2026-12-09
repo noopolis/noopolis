@@ -1,27 +1,23 @@
 // The building world view (office building, summit hall, robot mind): walks floors and rooms, keeps the
 // room and agent buttons over the three.js drawing, frames the camera and hands live frames to the scene.
 import { isometric, mindHome, type Society } from "@noopolis/model";
-import type { LiveFrame, WorldActions, WorldInspect, WorldUi, WorldView } from "../../../core/world-engine.ts";
-import { buildingLayout, type BuildingRoom } from "../../../shared/layout/building-layout.ts";
-import { moveCamera, sceneCamera, screenToPlane, type CameraPose, type Point as WorldPoint, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import { zoomAt as zoomTo } from "../../../shared/three/city-cutaway.ts";
-import { cityWallContours as contours } from "../../../shared/view/city-wall-contours.ts";
-import { floorNavigation as navigation } from "../../../shared/view/floor-navigation.ts";
-import { bindOrbitInput as orbitInput } from "../../../shared/view/orbit-input.ts";
-import { placeAt } from "../../../shared/view/scene-picking.ts";
-import { pedestrianFlow, walkingLayerButton } from "../../../shared/view/street-foot-flow.ts";
-import { viewLayerButton as layerButton } from "../../../shared/view/street-world-navigation.ts";
+import type { LiveFrame, WorldActions, WorldInspect, WorldUi, WorldView } from "../../../core/index.ts";
+import {
+  buildingLayout, type BuildingRoom, moveCamera, sceneCamera, screenToPlane, type CameraPose, type Point as WorldPoint, type SceneCamera,
+} from "../../../shared/layout/index.ts";
+import { zoomAt as zoomTo, renderRatio } from "../../../shared/three/index.ts";
+import {
+  cityWallContours as contours, floorNavigation as navigation, bindOrbitInput as orbitInput, placeAt, pedestrianFlow, walkingLayerButton, viewLayerButton as layerButton, scenePainter,
+} from "../../../shared/view/index.ts";
 import { bindBuildingInput } from "./building-input.ts";
 import { describe, roomFinder, showRoom } from "./building-controls.ts";
 import { floorSections } from "./floor-sections.ts";
 import { buildingLabels, type PlaceLabels } from "./labels.ts";
 import { buildingLive } from "./live.ts";
 import { mindVoice } from "./mind-voice.ts";
-import { scenePainter } from "../../../shared/view/scene-painter.ts";
 import type { BuildingScene } from "./scene-types.ts";
 import { summitCamera, type SummitFocus } from "./summit-camera.ts";
-import { renderRatio } from "../../../shared/three/quality.ts";
-import { onLookChange } from "../../../core/look.ts";
+import { onLookChange } from "../../../core/index.ts";
 
 // The view state fields this engine keeps its camera, floor and room in.
 export interface BuildingUi extends WorldUi, CameraPose {

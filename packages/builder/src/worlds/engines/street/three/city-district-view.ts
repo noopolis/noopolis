@@ -2,9 +2,8 @@ import { districtBoundary, districtLetters } from "./city-district-geometry.ts";
 import type { DistrictBoundary, DistrictLetters } from "./city-district-geometry.ts";
 import { cityHome } from "@noopolis/model";
 import { streetOccludes } from "./street-vehicle-picking.ts";
-import type { AxisView, SceneCamera, ScreenPoint, Vec3 } from "../../../shared/layout/scene-camera.ts";
-import type { Overlay } from "../../../shared/three/scene-input.ts";
-import type { CityMesh } from "../../../shared/three/city-mesh.ts";
+import type { AxisView, SceneCamera, ScreenPoint, Vec3 } from "../../../shared/layout/index.ts";
+import type { Overlay, CityMesh } from "../../../shared/three/index.ts";
 import type { DistrictFootprint } from "../layout/street-district-footprints.ts";
 
 type Basis = [Vec3, Vec3, Vec3];

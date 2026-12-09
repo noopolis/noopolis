@@ -1,7 +1,7 @@
 // Classical Greek civic buildings: Pentelic marble and Attic poros limestone halls, Doric/Ionic stoas,
 // peripteral temples, horse-shoe theatron, stadion and palaistra. One builder per Greek model id.
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import { illuminated } from "../../../shared/layout/index.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import { colonnade, drum, ovalWall, peristyle, plinth, streetGable, terraces, windowRow } from "./civic-parts.ts";
 import type { CivicBuilder, CivicBuilt, CivicLot } from "./civic-parts.ts";
 

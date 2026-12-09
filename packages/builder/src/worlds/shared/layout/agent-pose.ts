@@ -1,6 +1,6 @@
 // Where a live agent stands or walks this frame, from the anchors the live locators give back.
-import { mix, routePoint, type LiveAgent } from "../../core/live-frame.ts";
-import type { Point3 } from "../../core/points.ts";
+import { mix, routePoint, type LiveAgent } from "../../core/index.ts";
+import type { Point3 } from "../../core/index.ts";
 import type { WalkPose } from "./indoor-walk.ts";
 import type { Anchor, Located, Placed } from "./live-anchor-types.ts";
 

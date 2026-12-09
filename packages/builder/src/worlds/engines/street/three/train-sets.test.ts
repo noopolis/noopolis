@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { trainModels, type TrainModel } from "@noopolis/model";
-import type { CityMesh } from "../../../shared/three/city-mesh.ts";
+import type { CityMesh } from "../../../shared/three/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { RAILWAY_PLATFORM_Y, TRACK_Y } from "../layout/city-map-levels.ts";
 import { carKind, carPivots, doorPositions, trainCarMesh } from "./train-car-mesh.ts";

@@ -1,9 +1,10 @@
 // Neue Synagoge (Eduard Knoblauch & Friedrich August Stueler, 1866) on Oranienburger Strasse: Moorish Revival
 // yellow brick and terracotta banded facade, triple arched entrance portal, twin flanking octagonal domed towers
 // (36.8m), octagonal clerestory drum and iconic gilded ribbed main dome with Star of David finial (50.2m).
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { earClip, keyhole, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, illuminated, type CitySolids, earClip, keyhole, orientedBox, ringArea,
+} from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { band, centreOf, colonnade, edgesOf, lathe, opening, pilaster, polygon, prism, walls } from "./amsterdam-landmark-kit.ts";
 import { metres, piecesOf } from "./berlin-landmark-civic.ts";
 import { FLOOR_Y, hallBoxOf, hallSlabs, insidePlan, roomCycle, safeRing, TAU } from "./berlin-landmark-helpers.ts";

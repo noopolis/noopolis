@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, expect, it } from "vitest";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import { planFootprint } from "../../../shared/layout/footprint-plan.ts";
+import { citySolids, inFootprint, planFootprint } from "../../../shared/layout/index.ts";
 import { BERLIN_MUSEUM_ISLAND_LANDMARKS } from "./berlin-landmark-museum-island.ts";
 import { cityMap, type MapBuilding } from "./city-map-data.ts";
 import { RESIDENT_SCALE } from "./city-map-levels.ts";

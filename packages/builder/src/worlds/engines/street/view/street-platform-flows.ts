@@ -1,7 +1,7 @@
 // Riders stepping off a train stopped at a platform, and others stepping on, drawn from the counts the live
 // frame keeps per vehicle at its stop. They walk on the mapped platform beside the train, never on its tracks.
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import type { TrafficPose } from "../../../shared/three/traffic-models.ts";
+import { inFootprint } from "../../../shared/layout/index.ts";
+import type { TrafficPose } from "../../../shared/three/index.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityMapLoaded, type MapCover } from "../layout/city-map-data.ts";

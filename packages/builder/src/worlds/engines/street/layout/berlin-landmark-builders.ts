@@ -1,7 +1,7 @@
 // Berlin's eight bespoke landmarks mapped by the names in packages/registry/cities/berlin/city.json:
 // Brandenburger Tor, Reichstagsgebaeude, Berliner Fernsehturm, Berliner Dom, Rotes Rathaus, Altes Museum,
 // Konzerthaus Berlin and Berlin Hauptbahnhof.
-import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import { orientedBox } from "../../../shared/layout/index.ts";
 import { centreOf } from "./amsterdam-landmark-kit.ts";
 import {
   BRANDENBURGER_ATTIC, drawBrandenburgerTor, drawReichstag, drawRotesRathaus, metres, REICHSTAG_CORNICE,

@@ -2,8 +2,8 @@
 // countryside structures (villas, tombs, extra-mural roads, ports, vineyard rows and orchards) from a city's
 // baked MapHorizon heightfield so distant mountains, cultivated plains, rivers and ancient coastlines draw in
 // their real places with smooth normals and zero impact on city depth or shadow precision.
-import type { HorizonDraw } from "../../../shared/three/scene-frame.ts";
-import { Surface, surfaceOf, terrainGroundFloats } from "../../../shared/three/ground-shader.ts";
+import type { HorizonDraw } from "../../../shared/three/index.ts";
+import { Surface, surfaceOf, terrainGroundFloats } from "../../../shared/three/index.ts";
 import type { CityMap, MapHorizon } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { groundPalette } from "./city-ground-layers.ts";

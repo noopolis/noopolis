@@ -1,5 +1,5 @@
 import { cityHome } from "@noopolis/model";
-import type { Bounds, Point, SceneCamera } from "../../../shared/layout/scene-camera.ts";
+import type { Bounds, Point, SceneCamera } from "../../../shared/layout/index.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import { pivotStreet } from "./street-pivot.ts";
 import type { StreetUi } from "./street-view-types.ts";

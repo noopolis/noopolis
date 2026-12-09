@@ -1,6 +1,6 @@
 // Raised block lettering for landmark facades (the name over the New York Times Building's Eighth Avenue entrance):
 // a five-by-seven capital font drawn as one box per run of lit pixels, so it needs no fonts and lives in the layout.
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 // Each capital as seven rows of five bits, top row first, the leftmost pixel the highest bit.

@@ -1,8 +1,8 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { civicPlaceKindIds, placeModels } from "@noopolis/model";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { skins } from "../../../core/skins.ts";
+import { citySolids } from "../../../shared/layout/index.ts";
+import { skins } from "../../../core/index.ts";
 import { civicBuilders } from "./civic-models.ts";
 
 const streetSkins = skins.all.filter((skin) => skin.engine === "street");

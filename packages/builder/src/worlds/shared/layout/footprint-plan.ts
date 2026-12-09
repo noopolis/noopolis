@@ -1,7 +1,7 @@
 // The floors of a building on a real footprint: how many storeys its height holds, how the place's rooms spread
 // over them, and the stack's shared hall, stairs and interior scale. Pure geometry; floors are drawn by
 // footprint-floor.ts from what this fixes.
-import { finishSteps, type Steps, type WorkSteps } from "../../core/steps.ts";
+import { finishSteps, type Steps, type WorkSteps } from "../../core/index.ts";
 import { keyhole, lineInside, orientedBox } from "./footprint-geometry.ts";
 import type { Point2 } from "./footprint-geometry.ts";
 import { nominalRoom } from "./city-interiors.ts";

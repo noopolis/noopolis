@@ -2,9 +2,8 @@
 // Gothic-Renaissance height: 33.5 m nave walls with classical pilasters, flying buttresses, tall round-arched
 // Renaissance windows, steep dark copper-slate pitched roof rising to 42 m, classical pedimented west front, and
 // single 44 m west bell tower. Interior: soaring 33.4 m nave, Van den Heuvel pipe organ, choir, and Lady Chapel.
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { illuminated, type CitySolids, inFootprint, orientedBox } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { parisCathedralFixtures } from "./paris-landmark-notre-dame.ts";
 import {
   band, centreOf, edgesOf, lathe, onEdge, opening, pilaster, polygon, prism, ridgeRoof, walls, type Edge,

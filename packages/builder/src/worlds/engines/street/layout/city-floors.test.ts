@@ -3,10 +3,8 @@ import { createHash } from "node:crypto";
 import { test } from "vitest";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { streetMesh } from "./city-blocks.ts";
-import { floorInPlan, floorInWorld } from "../../../shared/layout/city-floors.ts";
-import { cityLayout } from "../../../shared/layout/city-layout.ts";
-import type { CityPlace } from "../../../shared/layout/city-layout.ts";
-import type { CutawayPlace } from "../../../shared/layout/interior-types.ts";
+import { floorInPlan, floorInWorld, cityLayout } from "../../../shared/layout/index.ts";
+import type { CityPlace, CutawayPlace } from "../../../shared/layout/index.ts";
 
 const built = (place: CityPlace): place is CityPlace & CutawayPlace => !!place.shell;
 

@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 import { cityMesh } from "./city-mesh.ts";
-import { placeAt } from "../view/scene-picking.ts";
+import { placeAt } from "../view/index.ts";
 import { drawSignLine, measureSign } from "./city-sign-type.ts";
 import type { SignLayout } from "./city-sign-type.ts";
-import { glyphs } from "../layout/city-sign-font.ts";
-import type { Point, SceneCamera } from "../layout/scene-camera.ts";
+import { glyphs } from "../layout/index.ts";
+import type { Point, SceneCamera } from "../layout/index.ts";
 import { launchChrome } from "../../../../scripts/chrome-driver.ts";
 
 declare global {

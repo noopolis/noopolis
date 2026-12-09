@@ -1,6 +1,6 @@
 // What a home's interior is dressed in, by its typology's id (city.json `typologies`): looks only, each skin's table.
 // A city's skin adds its own finishes here; a typology without one keeps the plain rooms' finish.
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 import { amsterdamInteriorFinishes } from "./skin-amsterdam-interiors.ts";
 import { berlinInteriorFinishes } from "./skin-berlin-interiors.ts";
 import { florenceInteriorFinishes } from "./skin-florence-interiors.ts";

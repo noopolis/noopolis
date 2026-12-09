@@ -1,4 +1,4 @@
-import { sampledPath } from "../../../shared/layout/street-paths-graph.ts";
+import { sampledPath } from "../../../shared/layout/index.ts";
 import type { StreetStop } from "./street-path-types.ts";
 import { stopComponents, transitNetwork } from "./street-transit-network.ts";
 import type { Search, TransitLineRecord, TransitSchedule, TransitVisit } from "./street-router-types.ts";

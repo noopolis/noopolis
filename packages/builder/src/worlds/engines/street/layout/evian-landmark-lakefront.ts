@@ -3,8 +3,7 @@
 //   on Quai Besson with faience frieze, twin side pavilions and its iconic 30-metre dome (International Press Centre).
 // - Casino d'Evian (1912, Jean-Albert Hebrard): cream Belle Epoque lakefront casino with arched windows and central dome.
 // - Hotel Ermitage: Anglo-Norman / Savoyard timber-and-stone resort hotel above Hotel Royal.
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
+import { illuminated, type CitySolids, inFootprint } from "../../../shared/layout/index.ts";
 import {
   band, cap, colonnade, edgesOf, hipRoof, landmarkBaseY, landmarkFrame, lathe, opening,
   pilaster, polygon, prism, retainingPlinth, ridgeRoof, walls,

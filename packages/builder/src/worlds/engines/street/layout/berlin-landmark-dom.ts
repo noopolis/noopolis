@@ -1,9 +1,10 @@
 // Berliner Dom (Julius Raschdorff, 1905): Neo-Baroque Silesian sandstone cathedral on Museumsinsel with verdigris
 // green copper central dome and gilded lantern (98m), four symmetrical corner cupola towers, Lustgarten portico,
 // and a three-level interior with the Hohenzollerngruft crypt, Predigtkirche nave and Empore gallery.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { earClip, keyhole, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, illuminated, type CitySolids, earClip, keyhole, orientedBox, ringArea,
+} from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { band, centreOf, colonnade, edgesOf, lathe, opening, pilaster, polygon, prism, walls } from "./amsterdam-landmark-kit.ts";
 import { drawMass, type MassStyle } from "./amsterdam-landmark-mass.ts";
 import { metres, piecesOf } from "./berlin-landmark-civic.ts";

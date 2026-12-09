@@ -1,5 +1,5 @@
 import { illuminated, type CityMesh, type Material, type MeshSink } from "./city-mesh.ts";
-import type { Point } from "../layout/scene-camera.ts";
+import type { Point } from "../layout/index.ts";
 
 // One ring of a shell: centre x, y, z in metres, then its two radii.
 export type Section = readonly [number, number, number, number, number];

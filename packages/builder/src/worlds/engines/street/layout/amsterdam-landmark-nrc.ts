@@ -4,9 +4,8 @@
 // in charcoal-grey anodized aluminum, and a curved corner drum facing Wijde Lombardsteeg.
 // Inside: Rokin Press Lobby & Het Groene Paleis foyer on floor 0, Morning Copy Desk (Eindredactie)
 // with green-shaded editing lamps & proofing table on floor 1, and Newsroom Library above.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, illuminated, type CitySolids, inFootprint, orientedBox } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { band, cap, edgesOf, lathe, opening, pilaster, walls } from "./amsterdam-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";

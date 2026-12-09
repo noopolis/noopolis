@@ -1,7 +1,7 @@
 // How each backdrop wall lays out its windows: the facade style by use and year, the window columns by wall
 // length (canal houses two or three bays), and the packed code the facade shader reads.
 import type { MapBuilding } from "../layout/city-map-data.ts";
-import { FacadeStyle, packFacade, type FacadeStyleId } from "../../../shared/three/facade-shader.ts";
+import { FacadeStyle, packFacade, type FacadeStyleId } from "../../../shared/three/index.ts";
 
 // The target bay width in units for each style, and the narrowest wall that gets windows at all.
 const BAY: Record<FacadeStyleId, number> = { 0: 1, 1: 1.05, 2: 1.05, 3: 1.25, 4: 2.3, 5: 0.75, 6: 2.6, 7: 1.35 };

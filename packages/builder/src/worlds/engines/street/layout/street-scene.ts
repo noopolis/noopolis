@@ -1,18 +1,15 @@
 // The shapes of a built street scene, as metropolisScene, neighborhoodScene and cityMapScene return it.
 // Every street file that reads a scene imports these names instead of declaring a private view.
-import type { Steps } from "../../../core/steps.ts";
+import type { Steps } from "../../../core/index.ts";
 import type { authoredPublicServices, MapArea, Person, RailService, Society, Team, TrainModel, TransportKindId, VehicleModel } from "@noopolis/model";
-import type { CityDistrict, CityLayout, CityPlace, PlacePlan } from "../../../shared/layout/city-layout.ts";
-import type { ParcelShell } from "../../../shared/layout/city-layout-types.ts";
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
-import type { PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import type {
+  CityDistrict, CityLayout, CityPlace, PlacePlan, ParcelShell, CitySolids, InteriorFinish, PlaceFrame, MetropolisLayout as LaidOutMetropolis,
+} from "../../../shared/layout/index.ts";
 import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { Point2, Point3, StreetNetwork } from "./street-path-types.ts";
 import type { SceneryTrain, StreetRoute } from "./street-router-types.ts";
 import type { TransitHub } from "./street-transit-hub.ts";
 import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-format.ts";
-import type { MetropolisLayout as LaidOutMetropolis } from "../../../shared/layout/metropolis-types.ts";
 
 // [left, right, near, far] in the ground plane.
 export type StreetBounds = [number, number, number, number];

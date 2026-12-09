@@ -3,8 +3,7 @@
 // rusticated stone base terrace, carved Tyrolean timber balconies overlooking the lake, regular arched
 // French windows, steep dark blue-grey slate mansard roofs with dormers, gilded cresting, central
 // pavilion dome and twin wing corner rotundas.
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
+import { illuminated, type CitySolids, inFootprint } from "../../../shared/layout/index.ts";
 import {
   band, cap, edgesOf, facing, landmarkBaseY, landmarkFrame, lathe, opening, pilaster, polygon,
   prism, retainingPlinth, walls, type Edge,

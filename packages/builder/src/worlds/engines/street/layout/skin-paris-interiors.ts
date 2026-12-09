@@ -3,7 +3,7 @@
 // - Faubourg: wide aged oak floorboards and terracotta tomettes, dark timber beams, off-white lime plaster.
 // - Hotel particulier: Versailles oak parquet, checkered cream-and-slate stone vestibule, pale painted boiseries.
 // - Post-Haussmann: light oak parquet, tiled entry hall, cream plaster and tiles.
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 /** The finishes the Paris skin gives each Parisian residential typology, by its id. */
 export const parisInteriorFinishes: Readonly<Record<string, InteriorFinish>> = {

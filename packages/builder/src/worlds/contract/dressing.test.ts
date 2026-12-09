@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { skins } from "../core/skins.ts";
-import { createPlaceIndex, type IndexedCity } from "../engines/street/layout/street-place-index.ts";
-import { vehicleDescription, vehicleNames } from "../engines/street/layout/vehicle-inspection.ts";
-import { dressingOf, plainDressing, transportName, word } from "../core/dressing.ts";
+import { skins, dressingOf, plainDressing, transportName, word } from "../core/index.ts";
+import {
+  createPlaceIndex, type IndexedCity, vehicleDescription, vehicleNames,
+} from "../engines/street/layout/index.ts";
 
 const project = { id: "p", name: "Rome", people: [{ id: "a", name: "Livia" }], teams: [] };
 

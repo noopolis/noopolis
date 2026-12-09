@@ -7,7 +7,7 @@ import type { CoverKind } from "../layout/city-map-format.ts";
 import { findCityById } from "../layout/city-registry.ts";
 import { AMSTERDAM_WATER } from "../layout/skin-amsterdam.ts";
 import { PARIS_ROAD, PARIS_WALK, PARIS_WATER, PARIS_WATER_DEEP } from "../layout/skin-paris.ts";
-import { Surface, type SurfaceId } from "../../../shared/three/ground-shader.ts";
+import { Surface, type SurfaceId } from "../../../shared/three/index.ts";
 import { rgb, type Rgb } from "./city-backdrop-sink.ts";
 
 export const Layer = {

@@ -1,9 +1,8 @@
 // Florence historic centre visual skin: pietra forte palazzi and botteghe, warm intonaco
 // townhouses with pietra serena trim and louvered persiane shutters, low-pitched terracotta
 // roofs with gronda eaves, and wrought-iron lanterne with warm 2400 K amber globes.
-import { parcelSeed as seed } from "../../../shared/layout/city-parcels.ts";
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
+import { parcelSeed as seed, illuminated } from "../../../shared/layout/index.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { framedDoor, framedWindow } from "./facade-openings.ts";
 import { parcelWalls } from "./parcel-walls.ts";
 import type { StreetDressing } from "./street-dressing.ts";

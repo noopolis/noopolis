@@ -7,8 +7,8 @@ import {
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
-import { skins } from "../../../core/skins.ts";
-import * as cityLayoutModule from "../../../shared/layout/city-layout.ts";
+import { skins } from "../../../core/index.ts";
+import { cityLayout } from "../../../shared/layout/index.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { drawnStreetModel } from "../three/street-drawing.ts";
 import { cityMapScene } from "./city-map-scene.ts";
@@ -35,7 +35,6 @@ interface CompiledWorld {
   };
 }
 
-const { cityLayout } = cityLayoutModule;
 const letters = { roofName() {}, parkName() {}, boardName() {} };
 
 function asAmsterdam(project: Society): Society {

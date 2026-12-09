@@ -2,7 +2,7 @@
 // earcut, the ten-float facade vertices of its walls and the seven-float ground vertices (ground-shader.ts) in
 // layers. Colours are 0 to 1, multiplied by a light factor the way city solids shade their faces.
 import { ShapeUtils, Vector2 } from "three";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 
 export type Rgb = readonly [number, number, number];
 export type Point3 = readonly [number, number, number];

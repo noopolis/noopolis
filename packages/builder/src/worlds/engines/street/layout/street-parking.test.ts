@@ -4,7 +4,7 @@ import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { composeStreetNetwork, streetNetwork } from "./street-network.ts";
 import { createStreetRouter } from "./street-paths.ts";
-import { sampledPath } from "../../../shared/layout/street-paths-graph.ts";
+import { sampledPath } from "../../../shared/layout/index.ts";
 import type { Point2, PathEdge, Point3, Transform } from "./street-path-types.ts";
 import type { StreetParkingBay } from "./street-parking.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";

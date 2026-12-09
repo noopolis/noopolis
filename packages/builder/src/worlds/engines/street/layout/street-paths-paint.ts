@@ -2,7 +2,7 @@ import { placeStreetLights } from "./street-light-placement.ts";
 import { paintBridgeSteps, steppedBridge } from "./street-footbridge.ts";
 import type { Point3, StreetNetwork } from "./street-path-types.ts";
 import type { StreetParkingBay } from "./street-parking.ts";
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import { furnitureStyle, networkSurface, type StreetDressing } from "./street-dressing.ts";
 import { pavingGround } from "./street-paving.ts";
 import { AMSTERDAM_CROSSING, AMSTERDAM_WALK } from "./skin-amsterdam.ts";

@@ -1,16 +1,14 @@
 import assert from "node:assert/strict";
 import { beforeAll, describe, test } from "vitest";
 import { fileURLToPath } from "node:url";
-import { citySoftwarePainter } from "../view/city-software-painter.ts";
+import { citySoftwarePainter } from "../view/index.ts";
 import { cityMesh } from "./city-mesh.ts";
-import { cityLighting } from "../layout/city-lighting.ts";
+import { cityLighting } from "../layout/index.ts";
 import { trafficInstances } from "./traffic-models.ts";
 import type { Page } from "playwright-core";
 import type { Backend, GlCounters } from "../view/painter-test-support.ts";
-import type { SoftwareCanvas } from "../view/city-software-painter.ts";
-import type { PaintOverlay } from "../view/city-software-support.ts";
-import type { SceneCamera } from "../layout/scene-camera.ts";
-import type { CityLight } from "../layout/city-lighting.ts";
+import type { SoftwareCanvas, PaintOverlay } from "../view/index.ts";
+import type { SceneCamera, CityLight } from "../layout/index.ts";
 import type { CityMesh } from "./city-mesh.ts";
 import { launchChrome } from "../../../../scripts/chrome-driver.ts";
 
@@ -153,7 +151,7 @@ describe.skipIf(!process.env.NOOPOLIS_PLAYWRIGHT)("the same atmospheric pixels r
     const { build } = await import("esbuild");
     const bundle = await build({ stdin: { resolveDir: fileURLToPath(new URL(".", import.meta.url)), contents: [
       'import {countGl,testPainter} from "../view/painter-test-support.ts";import {cityMesh} from "./city-mesh.ts";',
-      'import {cityLighting} from "../layout/city-lighting.ts";import {trafficInstances} from "./traffic-models.ts";',
+      'import {cityLighting} from "../layout/index.ts";import {trafficInstances} from "./traffic-models.ts";',
       "window.probe = backend => ("+inspect.toString()+")(backend,(canvas,mesh) => testPainter(backend,canvas,mesh),cityMesh,cityLighting,trafficInstances,countGl);",
     ].join("\n") }, bundle: true, format: "iife", write: false });
     const browser = await launchChrome();

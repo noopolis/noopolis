@@ -1,6 +1,6 @@
 // Geometric frame, real dimensions, backdrop skip rules and elevated JR viaduct track profile
 // for Tokyo Station (Marunouchi 1914 Tatsuno Kingo building, elevated JR platforms and Yaesu GranRoof).
-import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { GROUND_Y, TRACK_Y } from "./city-map-levels.ts";

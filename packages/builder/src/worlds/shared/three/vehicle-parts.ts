@@ -1,7 +1,7 @@
 // The parts traffic models are built from: wheels, extruded profiles and draught animals. Local +X is the direction
 // of travel, +Y up; every dimension is in the city's model metres.
 import type { Material, MeshSink } from "./city-mesh.ts";
-import type { Point } from "../layout/scene-camera.ts";
+import type { Point } from "../layout/index.ts";
 
 export type Pair = readonly [number, number];
 export const glass = "#385b64", tyres = "#34413f", chrome = "#b9cbc0", cream = "#f3e4be";

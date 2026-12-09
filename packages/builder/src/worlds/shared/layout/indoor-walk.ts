@@ -1,4 +1,4 @@
-import type { Point3, Pose4 } from "../../core/points.ts";
+import type { Point3, Pose4 } from "../../core/index.ts";
 import { headingToWorld, toPlan, toWorld } from "./place-frame.ts";
 import type { PlaceFrame } from "./place-frame.ts";
 import { liftStep, type WalkLift } from "./vertical-links.ts";

@@ -1,7 +1,7 @@
 import { layOutPark } from "./city-parks.ts";
 import { paintStreetPaths } from "./street-paths-paint.ts";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import { citySolids } from "../../../shared/layout/index.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import { pavingBox, pavingGround } from "./street-paving.ts";
 import { metropolisPaths, metropolisRail } from "./street-path-city.ts";
 import { installTransitHub } from "./street-transit-hub.ts";

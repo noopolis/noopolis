@@ -2,9 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { validateSociety } from "@noopolis/model";
 import { berlinSociety } from "../../../../simulation/cities/index.ts";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import { planFootprint } from "../../../shared/layout/footprint-plan.ts";
+import { citySolids, inFootprint, planFootprint } from "../../../shared/layout/index.ts";
 import {
   findHauptbahnhof, HBF_EW_LEN, HBF_STADTBAHN_Y, HBF_TOP, hauptbahnhofFrame, hauptbahnhofSkip,
   hauptbahnhofTrackElevation, hauptbahnhofVaultFrames,

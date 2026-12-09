@@ -2,7 +2,7 @@
 // the ground carries normals (terrainGroundFloats), and paint written in the flat stride drew as screen-wide
 // streaks once a modern city with terrain (Évian) painted its roads.
 import { expect, it } from "vitest";
-import { terrainGroundFloats } from "../../../shared/three/ground-shader.ts";
+import { terrainGroundFloats } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 

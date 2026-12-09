@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data.ts";
-import type { LightMap } from "../../../shared/three/map-tiles.ts";
+import type { LightMap } from "../../../shared/three/index.ts";
 import { LAMP_HEAD, RED_WINDOW, bakeLight } from "./city-backdrop-light.ts";
 
 const real = cityMap("amsterdam");

@@ -1,12 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
-import { floorInWorld } from "../../../shared/layout/city-floors.ts";
-import { footprintGrid } from "../../../shared/layout/footprint-plan.ts";
-import { roomPieces } from "../../../shared/layout/footprint-floor.ts";
-import type { RoomPiece } from "../../../shared/layout/footprint-floor.ts";
-import { toPlan } from "../../../shared/layout/place-frame.ts";
-import type { PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { floorInWorld, footprintGrid, roomPieces, toPlan } from "../../../shared/layout/index.ts";
+import type { RoomPiece, PlaceFrame } from "../../../shared/layout/index.ts";
 import { homeTypology, typologyOf } from "./city-map-homes.ts";
 import { cityById } from "./city-registry.ts";
 import { cityMap, type MapBuilding } from "./city-map-data.ts";

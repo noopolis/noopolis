@@ -7,8 +7,7 @@ import {
   OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, RGFormat, RepeatWrapping, RGBAFormat, Scene, UnsignedByteType, Vector2,
   WebGLRenderTarget, type IUniform, type WebGLRenderer, type Wrapping,
 } from "three";
-import type { SkyFrame } from "../layout/city-weather-sky.ts";
-import type { WeatherTexels } from "../layout/city-weather-field.ts";
+import type { SkyFrame, WeatherTexels } from "../layout/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { CloudLevel } from "./city-weather-quality.ts";
 import { cloudFragment, compositeFragment, noiseFragment, passVertex, shadowFragment } from "./city-weather-shaders.ts";

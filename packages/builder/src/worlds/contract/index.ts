@@ -1,30 +1,32 @@
 // The worlds feature's DOM-free public surface. Code outside worlds/ imports only this file and ../manifest.ts.
-export type * from "../core/world-engine.ts";
-export { dressingOf, plainDressing, transportKindOf, transportName, word } from "../core/dressing.ts";
-export { runWorldContractTests, type WorldContractFixture, type WorldContractReport } from "../core/world-contract.ts";
-export { buildingLayout } from "../shared/layout/building-layout.ts";
-export { buildingLocator, indoorWalkLength } from "../shared/layout/live-anchors.ts";
-export { cityLayout, householdRole } from "../shared/layout/city-layout.ts";
-export { PEDESTRIAN_SHAPE_OFFSET } from "../shared/layout/walker-markers.ts";
-export { indoorTripFraction, streetClearancePath } from "../shared/layout/street-clearance-path.ts";
-export { anchorLiftTiming, tripIndoorFractions } from "../shared/layout/vertical-links.ts";
-export { ferryPiers, walkReach } from "../shared/layout/walk-reach.ts";
-export { createPlaceIndex } from "../engines/street/layout/street-place-index.ts";
-export { bakedPopulationPlaces, type BakedPopulationPlace } from "../engines/street/layout/city-map-population.ts";
-export { installStreetNavigation } from "../engines/street/layout/street-navigation.ts";
-export { installStreetService } from "../engines/street/layout/street-service.ts";
-export { installTransitServices } from "../engines/street/layout/street-transit-service.ts";
-export { vehicleDescription, vehicleDisplay, vehicleNames } from "../engines/street/layout/vehicle-inspection.ts";
-export { citySummaryInfo, type CitySummaryInfo, type CityTransitLine } from "../engines/street/layout/city-summary.ts";
-export { RESIDENT_SCALE } from "../engines/street/layout/city-map-levels.ts";
-export { cityMapScene } from "../engines/street/layout/city-map-scene.ts";
-export { resolveCityTransit, type ResolvedTransitNetwork } from "../engines/street/layout/city-transit-hubs.ts";
-export { auditCityCycleRides, CYCLE_SURFACES, type CycleSurface, type RiddenStretch } from "../engines/street/layout/city-cycle-audit.ts";
-export { cityMapLayout } from "../engines/street/layout/city-map-layout.ts";
-export { sceneCamera } from "../shared/layout/scene-camera.ts";
+export type {
+  EngineId, LiveFrame, MountSteps, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldMount, WorldPoint, WorldUi, WorldView,
+} from "../core/index.ts";
+export { dressingOf, plainDressing, transportKindOf, transportName, word } from "../core/index.ts";
+export { runWorldContractTests, type WorldContractFixture, type WorldContractReport } from "../core/index.ts";
+export { buildingLayout } from "../shared/layout/index.ts";
+export { buildingLocator, indoorWalkLength } from "../shared/layout/index.ts";
+export { cityLayout, householdRole } from "../shared/layout/index.ts";
+export { PEDESTRIAN_SHAPE_OFFSET } from "../shared/layout/index.ts";
+export { indoorTripFraction, streetClearancePath } from "../shared/layout/index.ts";
+export { anchorLiftTiming, tripIndoorFractions } from "../shared/layout/index.ts";
+export { ferryPiers, walkReach } from "../shared/layout/index.ts";
+export { createPlaceIndex } from "../engines/street/layout/index.ts";
+export { bakedPopulationPlaces, type BakedPopulationPlace } from "../engines/street/layout/index.ts";
+export { installStreetNavigation } from "../engines/street/layout/index.ts";
+export { installStreetService } from "../engines/street/layout/index.ts";
+export { installTransitServices } from "../engines/street/layout/index.ts";
+export { vehicleDescription, vehicleDisplay, vehicleNames } from "../engines/street/layout/index.ts";
+export { citySummaryInfo, type CitySummaryInfo, type CityTransitLine } from "../engines/street/layout/index.ts";
+export { RESIDENT_SCALE } from "../engines/street/layout/index.ts";
+export { cityMapScene } from "../engines/street/layout/index.ts";
+export { resolveCityTransit, type ResolvedTransitNetwork } from "../engines/street/layout/index.ts";
+export { auditCityCycleRides, CYCLE_SURFACES, type CycleSurface, type RiddenStretch } from "../engines/street/layout/index.ts";
+export { cityMapLayout } from "../engines/street/layout/index.ts";
+export { sceneCamera } from "../shared/layout/index.ts";
 export * from "./services.ts";
-export { skins } from "../core/skins.ts";
-export { qualityChoice, qualityChoices, qualityProfiles, setQualityChoice, type QualityChoice, type QualityProfile, type QualityTier } from "../core/quality.ts";
+export { skins } from "../core/index.ts";
+export { qualityChoice, qualityChoices, qualityProfiles, setQualityChoice, type QualityChoice, type QualityProfile, type QualityTier } from "../core/index.ts";
 export {
   isRenderLook,
   LOOK_EVENT,
@@ -37,7 +39,7 @@ export {
   setRenderLook,
   type LookOption,
   type RenderLook,
-} from "../core/look.ts";
+} from "../core/index.ts";
 export {
   DEFAULT_PREFERENCES,
   effectiveCameraTransition,
@@ -52,13 +54,25 @@ export {
   type CameraTransition,
   type PreferenceStorage,
   type UserPreferences,
-} from "../core/preferences.ts";
+} from "../core/index.ts";
 export { worldPreview, type PreviewPose, type PreviewShape, type PreviewTone, type WorldPreviewDrawing } from "./preview.ts";
-export { behaviors } from "../core/behaviors.ts";
-export { populations } from "../core/populations.ts";
-export { blueprints, layouts } from "../core/layouts.ts";
-export * from "../core/live-flows.ts";
-export * from "../core/live-frame.ts";
-export * from "../shared/layout/agent-pose.ts";
-export * from "../core/live-sentiment.ts";
-export { finishSteps, inOneStep, type Steps, type WorkSteps } from "../core/steps.ts";
+export { behaviors } from "../core/index.ts";
+export { populations } from "../core/index.ts";
+export { blueprints, layouts } from "../core/index.ts";
+export {
+  CYCLE_ROW_STRIDE, normalizeCountsMap, normalizeCrowdSample, normalizeCycleLinks, normalizeFidelity, normalizeFlows, normalizeLinkLoads,
+  normalizeSeekState, normalizeWalkLinks, type FlowSample, type LinkLoadSample, type LiveCrowdSample, type LiveFidelity, type LiveSeekState,
+} from "../core/index.ts";
+export {
+  crowdCounts, liveCounts, liveNoise, liveSummary, mix, normalizeLiveFrame, routePoint, routeWaypoint, smooth, type CrowdCounts, type LiveAgent,
+  type LiveAgentVitals, type LiveDaylight, type LiveEconomySummary, type LiveWeather, type NormalizedCrowd, type NormalizedFlows,
+  type NormalizedLiveFrame, type Vec3,
+} from "../core/index.ts";
+export { agentPose, type AgentPose, type Anchor, type Located, type PlacePose } from "../shared/layout/index.ts";
+export {
+  ALL_SENTIMENTS, DEFAULT_BASELINE_MOOD, DEFAULT_MINUTES_PER_TICK, SENTIMENT_BUBBLE_WINDOW_MINUTES, SENTIMENT_META, SENTIMENT_MIN_DWELL_MINUTES,
+  SENTIMENT_STRONG_COOLDOWN_MINUTES, createSentimentTracker, deriveFrameSentiments, evaluateSentiment, isAgentSentiment, rainAnnoyanceThreshold,
+  type AgentSentiment, type EvaluatedSentiment, type LiveAgentSentiment, type SentimentEventSignals, type SentimentFrameLike, type SentimentMeta,
+  type SentimentTracker, type SentimentTrackerInput, type SentimentTrackerOptions, type SentimentVitalsLike,
+} from "../core/index.ts";
+export { finishSteps, inOneStep, type Steps, type WorkSteps } from "../core/index.ts";

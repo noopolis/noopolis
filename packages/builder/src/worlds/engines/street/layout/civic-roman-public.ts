@@ -1,6 +1,6 @@
 // Rome's buildings for worship, shows, bathing and learning, and the forum. One builder per model id.
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import { illuminated } from "../../../shared/layout/index.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import { colonnade, dome, drum, ovalWall, plinth, streetGable } from "./civic-parts.ts";
 import type { CivicBuilt, CivicLot } from "./civic-parts.ts";
 import { arcade, cavea, halfRingWall, heightScale, roman, romanWindows, statue, tiledRoof, toStreet } from "./civic-roman-parts.ts";

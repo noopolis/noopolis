@@ -1,6 +1,6 @@
 // All bespoke Classical Athens (c. 400 BC) landmark builders, pairing historical 3D exteriors
 // with walkable interior programs and fixtures. Registered in city-landmark-builders.ts.
-import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import { orientedBox } from "../../../shared/layout/index.ts";
 import { groundYAt } from "./athens-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";

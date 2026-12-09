@@ -6,12 +6,13 @@ import {
   NoBlending, RawShaderMaterial, RGBAFormat, Scene, UnsignedByteType, UnsignedIntType, WebGLRenderTarget,
   type BufferGeometry, type Material, type Texture, type WebGLRenderer,
 } from "three";
-import type { ShadowQuality } from "../../core/quality.ts";
-import { screenToPlane, type AxisView, type Vec3 } from "../layout/scene-camera.ts";
-import type { MoonLight, SunLight } from "../layout/city-lighting.ts";
+import type { ShadowQuality } from "../../core/index.ts";
+import {
+  screenToPlane, type AxisView, type Vec3, walkArmSwing, walkFootLift, walkLegSwing, walkStepBob,
+} from "../layout/index.ts";
+import type { MoonLight, SunLight } from "../layout/index.ts";
 import { qualityProfile } from "./quality.ts";
 import { robotMotionShader } from "./shader-chunks.ts";
-import { walkArmSwing, walkFootLift, walkLegSwing, walkStepBob } from "../layout/walk-gait.ts";
 
 export interface ShadowCaster {
   geometry: BufferGeometry;

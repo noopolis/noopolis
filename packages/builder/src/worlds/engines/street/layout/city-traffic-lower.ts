@@ -16,7 +16,7 @@ import { splitConflictApproaches } from "./city-traffic-conflict-split.ts";
 import { bendClippingWalkLinks } from "./city-traffic-rail-bend.ts";
 import { rethreadWalkGates, type WalkChains } from "./city-traffic-walk-chains.ts";
 import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
-import { ferryPiers, walkReach } from "../../../shared/layout/walk-reach.ts";
+import { ferryPiers, walkReach } from "../../../shared/layout/index.ts";
 import { packSessionTrafficRoad } from "./city-traffic-codec.ts";
 import type { Point2 } from "./street-path-types.ts";
 

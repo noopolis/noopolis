@@ -2,7 +2,7 @@
 // summary and accessible name that say which floor or room is shown.
 import type { Society } from "@noopolis/model";
 import { count, drawIcons } from "../../../../ui/index.ts";
-import type { BuildingLayout, BuildingRoom } from "../../../shared/layout/building-layout.ts";
+import type { BuildingLayout, BuildingRoom } from "../../../shared/layout/index.ts";
 
 export function floorName(floor: readonly BuildingRoom[], i: number): string {
   const names = [...new Set(floor.map((r) => r.name))];

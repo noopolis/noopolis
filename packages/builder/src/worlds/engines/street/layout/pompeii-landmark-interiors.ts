@@ -9,9 +9,8 @@
 // - Fullonica of Stephanus: stepped fulling treading vats (lacus) and cloth-drying racks;
 // - Thermopolium of Vetutius Placidus: L-shaped masonry counter with inset terracotta dolia;
 // - Castellum Aquae: circular distribution basin and three lead-pipe sluice channels.
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, inFootprint } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
 function localBounds(frame: PlaceFrame): { u0: number; u1: number; v0: number; v1: number; mu: number; mv: number; du: number; dv: number } {

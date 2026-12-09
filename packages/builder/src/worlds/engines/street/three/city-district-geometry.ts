@@ -1,11 +1,11 @@
-import { cityMesh, illuminated } from "../../../shared/three/city-mesh.ts";
-import type { Point } from "../../../shared/layout/scene-camera.ts";
+import {
+  cityMesh, illuminated, drawNativeSign, measureNativeSign, drawSignLine, measureSign,
+} from "../../../shared/three/index.ts";
+import type { Point } from "../../../shared/layout/index.ts";
 import type { Point2, Point3 } from "../layout/street-path-types.ts";
-import type { CityMesh, Material } from "../../../shared/three/city-mesh.ts";
+import type { CityMesh, Material } from "../../../shared/three/index.ts";
 import type { DistrictFootprint } from "../layout/street-district-footprints.ts";
 import type { Loop } from "../layout/street-district-loops.ts";
-import { drawNativeSign, measureNativeSign } from "../../../shared/three/city-sign-native.ts";
-import { drawSignLine, measureSign } from "../../../shared/three/city-sign-type.ts";
 
 // A mesh corner is always three numbers.
 const corner = (p: Point): Point3 => [p[0] ?? 0, p[1] ?? 0, p[2] ?? 0];

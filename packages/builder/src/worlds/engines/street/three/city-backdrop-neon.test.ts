@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { facadeFloats, FacadeStyle, unpackFacade } from "../../../shared/three/facade-shader.ts";
+import { facadeFloats, FacadeStyle, unpackFacade } from "../../../shared/three/index.ts";
 import type { CityBuildingProfile } from "../layout/city-streetscape.ts";
 import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import {

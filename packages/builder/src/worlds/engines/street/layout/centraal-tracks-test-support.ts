@@ -1,7 +1,7 @@
 // Where Amsterdam Centraal's surface tracks run, so station proofs can tell a walker on the rails from one on a
 // platform or a level crossing.
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
+import { inFootprint } from "../../../shared/layout/index.ts";
 import { cityMap } from "./city-map-data.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { projectOnSegment } from "./city-map-plane.ts";

@@ -3,9 +3,8 @@
 // floors, framed, with a sill and a cornice on a house, lit after dusk in a fixed share; tall arched windows on a
 // church. A wall a neighbour stands against has windows only above it. Drawn as faces of the place, so the cutaway
 // lifts them with its walls and a pick finds the place.
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
+import { illuminated, inFootprint } from "../../../shared/layout/index.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { cityStreetscape } from "./city-streetscape.ts";

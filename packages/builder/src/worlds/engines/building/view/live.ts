@@ -1,15 +1,12 @@
 // The building engine's live adapter: where its rooms are, which seated figures a live agent
 // replaces, and where the weather has to stay outside.
 import { sceneArchitecture, type Society } from "@noopolis/model";
-import { buildingLocator } from "../../../shared/layout/live-anchors.ts";
-import { footFlowState } from "../../../shared/view/street-foot-flow.ts";
-import { liveLayer, type LiveLayer } from "../../../shared/view/live-layer.ts";
-import type { AgentPose } from "../../../shared/layout/agent-pose.ts";
-import { atSeat } from "../../../shared/layout/live-pose.ts";
-import { trafficInstances, type TrafficInstance, type TrafficPose } from "../../../shared/three/traffic-models.ts";
-import { createCityWeather } from "../../../shared/layout/city-weather.ts";
-import { buildingWeatherSurface, type WeatherScene } from "../../../shared/three/city-weather-surface.ts";
-import type { BuildingLayout } from "../../../shared/layout/building-layout.ts";
+import { buildingLocator, atSeat, createCityWeather } from "../../../shared/layout/index.ts";
+import { footFlowState, liveLayer, type LiveLayer } from "../../../shared/view/index.ts";
+import type { AgentPose, BuildingLayout } from "../../../shared/layout/index.ts";
+import {
+  trafficInstances, type TrafficInstance, type TrafficPose, buildingWeatherSurface, type WeatherScene,
+} from "../../../shared/three/index.ts";
 
 // The parts of the drawn scene the adapter reads.
 interface DrawnScene extends WeatherScene {

@@ -1,7 +1,7 @@
 // Interior finishes for Classical Athens housing typologies (looks only):
 // - oikos-courtyard: pebble-mosaic andron, sun-baked clay/limestone courtyard (aule), lime plaster and cedar beams.
 // - ergasterion-house: packed clay workshop floor, terracotta hearth, warm mudbrick plaster and timber joists.
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 export const athensInteriorFinishes: Readonly<Record<string, InteriorFinish>> = {
   "oikos-courtyard": {

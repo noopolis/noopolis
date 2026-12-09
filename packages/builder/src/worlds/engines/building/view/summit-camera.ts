@@ -1,9 +1,9 @@
 // The summit hall's camera: frames the whole hall, one deck or one delegation room, flies between those
 // framings (or follows the stairs animation) and zooms about the pointer.
-import type { BuildingLayout } from "../../../shared/layout/building-layout.ts";
-import { sceneCamera, type CameraPose, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import { cameraFlight, framingPose } from "../../../shared/view/camera-flight.ts";
-import { zoomAt } from "../../../shared/three/city-cutaway.ts";
+import type { BuildingLayout } from "../../../shared/layout/index.ts";
+import { sceneCamera, type CameraPose, type Point, type SceneCamera } from "../../../shared/layout/index.ts";
+import { cameraFlight, framingPose } from "../../../shared/view/index.ts";
+import { zoomAt } from "../../../shared/three/index.ts";
 import { frameOf, roomCorners, type SceneFrame } from "../layout/summit-frames.ts";
 import type { SummitScene } from "./scene-types.ts";
 

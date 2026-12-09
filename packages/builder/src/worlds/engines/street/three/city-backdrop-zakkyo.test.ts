@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cityMap } from "../layout/city-map-data.ts";
-import { facadeFloats, FacadeStyle, unpackFacade } from "../../../shared/three/facade-shader.ts";
+import { facadeFloats, FacadeStyle, unpackFacade } from "../../../shared/three/index.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 import { SIGN_CODE } from "./city-backdrop-neon.ts";
 

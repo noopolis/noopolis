@@ -1,8 +1,8 @@
 import { modeSpeedUnitsPerSecond } from "@noopolis/model";
-import { pedestrianDiameter } from "../../../shared/layout/indoor-walk.ts";
+import { pedestrianDiameter } from "../../../shared/layout/index.ts";
 import { extendWalk, indoorEdges } from "./indoor-navigation.ts";
 import type { GateMark, LiftLegMeta, PedestrianGraph, WalkAnchor, WalkLeg, WalkNavigation } from "./indoor-navigation.ts";
-import type { WorldRoute } from "../../../shared/layout/street-walk-routes.ts";
+import type { WorldRoute } from "../../../shared/layout/index.ts";
 
 const LIFT_PREFIX = "lift/";
 const STOP_PREFIX = "floor-";

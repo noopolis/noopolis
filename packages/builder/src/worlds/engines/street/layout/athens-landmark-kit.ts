@@ -2,8 +2,8 @@
 // Doric and Ionic columns, outward-stepping 3-step crepidoma with terrain stereobate skirt,
 // polychrome triglyph-metope entablatures, pedimented roofs with eave overhang, raking cornices,
 // recessed polychrome tympanum and tiled roof ribbing, and Attic limestone rock strata.
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
-import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
+import { orientedBox } from "../../../shared/layout/index.ts";
 import { band, cap, edgesOf, facing, lathe, onEdge, polygon, prism, walls } from "./amsterdam-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";

@@ -1,9 +1,10 @@
 // Conciergerie / Palais de la Cite: weathered medieval limestone wings with dark slate roofs along
 // the Quai de l'Horloge, the three cylindrical riverside towers (Tour Bonbec, Tour d'Argent, Tour Cesar)
 // with conical slate witch-hat roofs, and the 47 m Tour de l'Horloge with its gilded blue-and-gold clock.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, illuminated, type CitySolids, inFootprint, orientedBox, ringArea,
+} from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import {
   band, cap, centreOf, clock, colonnade, edgesOf, facing, hipRoof, lathe, onEdge, opening, pilaster, polygon, prism, pyramid, ridgeRoof, type Edge,
 } from "./amsterdam-landmark-kit.ts";

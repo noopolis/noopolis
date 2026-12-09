@@ -1,6 +1,6 @@
 // Spatial clearance index for transit stop furniture on real-city maps.
 // Pure layout geometry (no three.js, no DOM).
-import { finishSteps, type WorkSteps } from "../../../core/steps.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import type { CityMap, MapBox, MapBuilding, MapRings } from "./city-map-data.ts";
 import { WAY_BRIDGE, WAY_TUNNEL } from "./city-map-format.ts";
 import { pointInRing, projectOnSegment } from "./city-map-plane.ts";

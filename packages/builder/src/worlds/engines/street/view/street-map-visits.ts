@@ -1,8 +1,7 @@
 // The map buildings a street view opens for a look inside: the one under a pixel, and those open now. A visit
 // lives only while the view points at it; once the camera leaves, its building, shell and cutaway floors go.
-import { screenToPlane, type AxisView } from "../../../shared/layout/scene-camera.ts";
-import type { CutawayOwners } from "../../../shared/three/city-cutaway.ts";
-import type { MeshOwner } from "../../../shared/three/city-mesh.ts";
+import { screenToPlane, type AxisView } from "../../../shared/layout/index.ts";
+import type { CutawayOwners, MeshOwner } from "../../../shared/three/index.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 

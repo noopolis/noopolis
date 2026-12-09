@@ -1,7 +1,8 @@
 // Three civic landmarks of Berlin drawn in full detail: Brandenburger Tor (Carl Gotthard Langhans, 1791),
 // Reichstagsgebaeude (Paul Wallot / Norman Foster, 1894 / 1999) and Rotes Rathaus (Hermann Friedrich Waesemann, 1869).
-import { illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { earClip, inFootprint, keyhole, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import {
+  illuminated, type CitySolids, type Material, earClip, inFootprint, keyhole, orientedBox, ringArea,
+} from "../../../shared/layout/index.ts";
 import {
   band, centreOf, clock, edgesOf, facing, lathe, onEdge, opening, pilaster, polygon, prism, walls, type Edge,
 } from "./amsterdam-landmark-kit.ts";

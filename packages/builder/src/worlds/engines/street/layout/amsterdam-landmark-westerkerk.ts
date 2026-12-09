@@ -4,8 +4,7 @@
 // 87 metres, the tallest church tower of Amsterdam: a brick shaft banded in stone, a square stone stage with its blue
 // clock faces and corner obelisks, two octagonal lanterns of columns, the imperial crown of Maximilian in blue and
 // gold, and the spire with its vane.
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { illuminated, type CitySolids, orientedBox, ringArea } from "../../../shared/layout/index.ts";
 import {
   band, centreOf, clock, COCKEREL, colonnade, edgesOf, lathe, onEdge, opening, pilaster, polygon, prism, vane, type Edge,
 } from "./amsterdam-landmark-kit.ts";

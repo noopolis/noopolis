@@ -7,7 +7,7 @@
 //   and modest glazed kitchen/bath tiles.
 // - A 19th-century Umbertine palazzina: warm chestnut parquet and cementine floors, pietra serena
 //   and pale marble entrance hall, lime plaster, and chestnut joists.
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 /** The finishes the Florence skin gives each of Florence's housing typologies, by its id. */
 export const florenceInteriorFinishes: Readonly<Record<string, InteriorFinish>> = {

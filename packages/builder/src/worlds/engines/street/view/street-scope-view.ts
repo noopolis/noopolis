@@ -1,8 +1,8 @@
 // What the street view says about the place it shows: the heading, the line under it, the map's label
 // and the breadcrumb back up the districts.
 import { count, drawIcons } from "../../../../ui/index.ts";
-import { iconNode } from "../../../shared/view/icon-node.ts";
-import type { NavRoom } from "../../../shared/layout/street-site-navigation.ts";
+import { iconNode } from "../../../shared/view/index.ts";
+import type { NavRoom } from "../../../shared/layout/index.ts";
 import type { StreetBuilding, StreetSite } from "../layout/street-scene.ts";
 import { cityDescription } from "./city-scope.ts";
 import type { Landmark } from "./street-view-types.ts";

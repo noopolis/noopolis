@@ -2,8 +2,8 @@
 // look inside: each part's walls where they face out of the whole, its mapped roof (a pyramid on a tower, a ridge on
 // a gabled hall, flat otherwise) and, for a part standing on the others (a lantern on the roof), all its walls.
 // Parts on the ground keep their walls up to the top floor's ceiling at least, so no roof lies across a floor.
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
-import { earClip, inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
+import { earClip, inFootprint, orientedBox, ringArea } from "../../../shared/layout/index.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { drawRidgeRoof, ridgeOver } from "./city-map-roofs.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";

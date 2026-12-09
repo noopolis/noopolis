@@ -10,7 +10,7 @@ import type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
 import { ringsOffWater } from "./city-map-squares.ts";
 import { settleBuildings } from "./city-map-settle.ts";
 import { applySettled, type CityMapFiles, type SettledMap } from "./city-map-settled.ts";
-import { inFootprint, orientedBox, pointInRing, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { inFootprint, orientedBox, pointInRing, ringArea } from "../../../shared/layout/index.ts";
 import { findCityById } from "./city-registry.ts";
 import { createTerrainField, seatOffsetForFootprint, type TerrainPlateauSpec } from "./city-map-terrain.ts";
 import type { Point2 } from "./street-path-types.ts";

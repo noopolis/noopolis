@@ -1,8 +1,9 @@
 // Altes Museum (Karl Friedrich Schinkel, 1830): full 87m 18-column Ionic stoa facing Lustgarten, Cantian's 6.91m
 // granite bowl (Granitschale) on the Lustgarten forecourt axis, central rotunda attic and Pantheon coffered dome inside.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { earClip, keyhole, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, illuminated, type CitySolids, earClip, keyhole, orientedBox,
+} from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { band, centreOf, edgesOf, lathe, opening, pilaster, polygon, prism, walls } from "./amsterdam-landmark-kit.ts";
 import { metres, piecesOf } from "./berlin-landmark-civic.ts";
 import {

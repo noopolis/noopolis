@@ -2,7 +2,7 @@
 // Pentelic cream-white marble, Hymettian grey-blue limestone, Attic bedrock strata, Classical Doric
 // polychromy (cinnabar vermilion and Egyptian blue frieze accents), Laconian terracotta roof tiles,
 // gilded bronze (Athena Parthenos & acroteria), patinated bronze (Athena Promachos), and cedar timber.
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 export interface AthensLandmarkPalette {
   marble: string;

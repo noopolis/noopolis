@@ -1,7 +1,6 @@
 import { illuminated } from "./city-mesh.ts";
 import type { Material, MeshSink } from "./city-mesh.ts";
-import type { Point } from "../layout/scene-camera.ts";
-import type { RobotHardware } from "../layout/robot-hardware.ts";
+import type { Point, RobotHardware } from "../layout/index.ts";
 import { alloy, capsule, graphite, instanceEnamel as enamel, panel, ringPoints, shell } from "./robot-body-geometry.ts";
 
 const widths = [.241, .259, .241];

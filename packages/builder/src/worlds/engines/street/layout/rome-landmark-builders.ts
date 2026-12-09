@@ -1,5 +1,5 @@
 // Imperial Rome's sixteen bespoke AD 320 landmark builders, pairing each exterior with its interior room program.
-import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import { orientedBox } from "../../../shared/layout/index.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";

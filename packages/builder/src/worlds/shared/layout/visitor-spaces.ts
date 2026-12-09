@@ -1,6 +1,6 @@
 import type { Society } from "@noopolis/model";
 import { nativeWorld } from "@noopolis/model";
-import { finishSteps, type WorkSteps } from "../../core/steps.ts";
+import { finishSteps, type WorkSteps } from "../../core/index.ts";
 import { citySurfaceIndex } from "./city-surfaces.ts";
 import type { SurfaceFace, SurfaceIndex } from "./city-surfaces.ts";
 import { seatExitLanes } from "./indoor-walk.ts";

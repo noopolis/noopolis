@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import type { Point2 } from "../../../shared/layout/footprint-geometry.ts";
-import { roomPieces } from "../../../shared/layout/footprint-floor.ts";
-import type { PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, inFootprint, roomPieces } from "../../../shared/layout/index.ts";
+import type { Point2, PlaceFrame } from "../../../shared/layout/index.ts";
 import { cityMap, type MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { LANDMARK_TOP, mapLandmark } from "./city-map-landmarks.ts";

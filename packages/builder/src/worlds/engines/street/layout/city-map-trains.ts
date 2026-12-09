@@ -2,8 +2,8 @@
 // city's own rail runs trams), so the view moves them by the clock alone and no one rides them. Which service each departure runs is
 // behavior and lives here; how a service looks is the skin's (`transport.train.trains`).
 import type { RailService } from "@noopolis/model";
-import { finishSteps, type WorkSteps } from "../../../core/steps.ts";
-import { sampledPath, StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
+import { sampledPath, StreetGraph } from "../../../shared/layout/index.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { croppedMapInfo } from "./city-map-crop.ts";
 import { CITY_UNIT, WAY_SIDING, WAY_TUNNEL } from "./city-map-format.ts";

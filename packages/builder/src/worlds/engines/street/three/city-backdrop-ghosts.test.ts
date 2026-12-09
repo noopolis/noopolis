@@ -2,8 +2,8 @@
 // screen hull does not depend on the room, so it is worked out once for all of them, not once for each.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { AxisView } from "../../../shared/layout/scene-camera.ts";
-import { sceneCamera } from "../../../shared/layout/scene-camera.ts";
+import type { AxisView } from "../../../shared/layout/index.ts";
+import { sceneCamera } from "../../../shared/layout/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityBackdrop } from "./city-backdrop.ts";

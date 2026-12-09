@@ -1,12 +1,10 @@
 // The hierarchy world view: walks the group tree (open, zoom in and out, path, pages), keeps the node
 // buttons over the three.js drawing and hands live frames to the sprite overlay.
 import { orbitScope, projectCamera, type OrbitNode, type OrbitScope, type Society } from "@noopolis/model";
-import type { WorldActions, WorldInspect, WorldUi, WorldView } from "../../../core/world-engine.ts";
+import type { WorldActions, WorldInspect, WorldUi, WorldView } from "../../../core/index.ts";
 import { drawIcons } from "../../../../ui/index.ts";
-import { bindOrbitInput } from "../../../shared/view/orbit-input.ts";
-import { orbitFloorPivot, panForOrbitPivot } from "../../../shared/three/orbit-camera.ts";
-import { cameraFlight } from "../../../shared/view/camera-flight.ts";
-import { drawRobotAvatars } from "../../../shared/view/robot-avatars.ts";
+import { bindOrbitInput, cameraFlight, drawRobotAvatars } from "../../../shared/view/index.ts";
+import { orbitFloorPivot, panForOrbitPivot } from "../../../shared/three/index.ts";
 import { orbitLayout, type OrbitLayoutResult } from "../layout/orbit-layout.ts";
 import { orbitFrame, type DrawnNode, type OrbitPose } from "../three/orbit-frame.ts";
 import { orbitRenderer } from "../three/orbit-renderer.ts";

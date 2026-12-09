@@ -7,18 +7,17 @@ import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { designFiles } from "../../../../simulation/export/index.ts";
-import { streetLocator } from "../../../shared/layout/live-anchors.ts";
+import { streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
 import { engineSource, frameTransition, seatedFiles } from "../../../../simulation/live/index.ts";
 import type { FleetCar } from "../layout/street-vehicles.ts";
 import type { LiveFrame, SessionInput, SimEvent, SimSample } from "../../../../simulation/live/index.ts";
-import { normalizeLiveFrame } from "../../../core/live-frame.ts";
+import { normalizeLiveFrame } from "../../../core/index.ts";
 import { metropolisScene } from "../layout/street-models.ts";
 import { streetPose } from "./street-movement.ts";
 import type { StreetPose } from "./street-movement.ts";
 import { createStreetRouter } from "../layout/street-paths.ts";
 import { streetFleet } from "../layout/street-vehicles.ts";
-import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
-import { trafficInstances } from "../../../shared/three/traffic-models.ts";
+import { trafficInstances } from "../../../shared/three/index.ts";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 
 // One step of the downloaded engine.

@@ -1,8 +1,7 @@
 // Piazza del Duomo landmarks: Cattedrale di Santa Maria del Fiore (Duomo + Brunelleschi's Dome),
 // Campanile di Giotto, and Battistero di San Giovanni. Drawn in polychrome Carrara white, Verde di Prato
 // dark green, and Rosa di Maremma pink marble with Impruneta terracotta roofs and gilded bronze accents.
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { illuminated, type CitySolids, orientedBox, ringArea } from "../../../shared/layout/index.ts";
 import {
   band, centreOf, colonnade, edgesOf, facing, lathe, onEdge, opening, pilaster, polygon, prism, ridgeRoof, walls,
   type Edge,

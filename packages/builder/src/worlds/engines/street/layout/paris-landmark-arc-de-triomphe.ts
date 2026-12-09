@@ -5,9 +5,10 @@
 // continuous entablature frieze, attic with 30 circular sculpted shields, Tomb of the Unknown Soldier
 // with glowing Eternal Flame beneath the vault, interior memorial museum, and rooftop viewing terrace
 // reachable by stairs.
-import { citySolids, illuminated, selfLit, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, illuminated, selfLit, type CitySolids, type Material, inFootprint, orientedBox,
+} from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { centreOf, lathe } from "./amsterdam-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";

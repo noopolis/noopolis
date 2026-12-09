@@ -1,19 +1,15 @@
-import { buildingLayout } from "../../../shared/layout/building-layout.ts";
-import { pedestrianDiameter } from "../../../shared/layout/indoor-walk.ts";
+import {
+  buildingLayout, pedestrianDiameter, buildingLocator, busFootDistance, moveParties,
+} from "../../../shared/layout/index.ts";
 import { extendWalk, indoorEdges, pedestrianGraph, platformWalk, reverseWalkingGates } from "./indoor-navigation.ts";
 import type { GateMark, ParkingSlot, WalkAnchor, WalkLeg, WalkNavigation } from "./indoor-navigation.ts";
-import { buildingLocator } from "../../../shared/layout/live-anchors.ts";
-import type { Located } from "../../../shared/layout/live-anchor-types.ts";
+import type { Located, BusPlace, BindRecord, WalkSession, WalkWorld } from "../../../shared/layout/index.ts";
 import { sceneLayout, isBuildingSkin, tickMinutes } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 import { bindLiftRoute } from "./street-lift-service.ts";
 import type { LiftServiceWorld } from "./street-lift-service.ts";
-import { busFootDistance } from "../../../shared/layout/street-bus-walk.ts";
-import type { BusPlace } from "../../../shared/layout/street-bus-walk.ts";
 import { transitWaitingPlaces } from "./street-platform-crowd.ts";
 import type { CrowdRouter, WaitingPlaceFinder } from "./street-platform-crowd.ts";
-import { moveParties } from "../../../shared/layout/street-walk-routes.ts";
-import type { BindRecord, WalkSession, WalkWorld } from "../../../shared/layout/street-walk-routes.ts";
 import type { StreetRoute } from "./street-router-types.ts";
 
 // Where a key puts an agent, as far as walking to it is concerned.

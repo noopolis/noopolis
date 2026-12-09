@@ -1,6 +1,6 @@
 // A modern town's places of worship, culture and leisure: temple, playhouse, stadium, bath house, museum, library
 // and the town square. One builder per model id.
-import { illuminated } from "../../../shared/layout/city-solids.ts";
+import { illuminated } from "../../../shared/layout/index.ts";
 import { colonnade, dome, door, drum, flag, ovalWall, planters, plinth, sideWindows, streetGable, terraces, windowRow } from "./civic-parts.ts";
 import type { CivicBuilder, CivicBuilt } from "./civic-parts.ts";
 

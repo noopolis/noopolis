@@ -1,7 +1,7 @@
 // Interior finishes for Imperial Rome (AD 320) housing typologies: aristocratic domus (opus signinum and
 // travertine atrium paving, Pompeian ochre & terracotta floors, dark cedar beams) and Subura insulae
 // (warm terracotta tiles, lime-washed walls, timber joists).
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 export const romeInteriorFinishes: Readonly<Record<string, InteriorFinish>> = {
   "roman-domus": {

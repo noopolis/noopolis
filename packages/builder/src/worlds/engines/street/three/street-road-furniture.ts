@@ -1,8 +1,7 @@
-import { cityMesh, illuminated } from "../../../shared/three/city-mesh.ts";
+import { cityMesh, illuminated } from "../../../shared/three/index.ts";
 import { streetFaceDepth, streetOccludes } from "./street-vehicle-picking.ts";
-import type { CityMesh, Material, Paint } from "../../../shared/three/city-mesh.ts";
-import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import type { Overlay } from "../../../shared/three/scene-input.ts";
+import type { CityMesh, Material, Paint, Overlay } from "../../../shared/three/index.ts";
+import type { SceneCamera } from "../../../shared/layout/index.ts";
 import type { Point3, RoadSection } from "../layout/street-path-types.ts";
 
 // One straight piece of a road: the point at a fraction along it, across it and above it.

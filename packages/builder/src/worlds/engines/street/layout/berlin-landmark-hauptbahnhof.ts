@@ -3,8 +3,9 @@
 // 160 m x 40 m north-south crossing hall with cantilevered canopies over Washingtonplatz and Europaplatz,
 // two 46 m tall exoskeleton steel-and-glass Buegelbauten office bridges with diagonal trusses spanning the E-W hall,
 // slender 46 m DB logo tower on Washingtonplatz, sunken atrium light well and Invalidenstrasse tram canopy.
-import { illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { clipRing, earClip, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import {
+  illuminated, type CitySolids, type Material, clipRing, earClip, orientedBox, ringArea,
+} from "../../../shared/layout/index.ts";
 import { edgesOf } from "./amsterdam-landmark-kit.ts";
 import {
   HBF_BUEGEL_BRIDGE_BASE, HBF_BUEGEL_LEG, HBF_BUEGEL_OFFSET, HBF_BUEGEL_SPAN, HBF_BUEGEL_THICK, HBF_CANOPY_OUT,

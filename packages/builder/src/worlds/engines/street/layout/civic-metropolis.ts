@@ -1,6 +1,6 @@
 // The dense modern city's civic buildings: taller and wider than the town's. One builder per model id; the
 // cultural ones (cathedral, opera, arena, spa, museum, library) live in civic-metropolis-culture.ts.
-import { illuminated } from "../../../shared/layout/city-solids.ts";
+import { illuminated } from "../../../shared/layout/index.ts";
 import { clockFace, colonnade, door, drum } from "./civic-parts.ts";
 import type { CivicBuilder, CivicBuilt } from "./civic-parts.ts";
 import { metropolisCultureModels } from "./civic-metropolis-culture.ts";

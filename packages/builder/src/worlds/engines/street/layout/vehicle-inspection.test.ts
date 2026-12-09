@@ -2,12 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { vehicleDescription, vehicleDisplay, vehicleNames } from "./vehicle-inspection.ts";
 import { streetActorAt, streetVehicleAt } from "../three/street-vehicle-picking.ts";
-import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
-import { trafficInstances } from "../../../shared/three/traffic-models.ts";
-import { cityMesh } from "../../../shared/three/city-mesh.ts";
-import type { Overlay } from "../../../shared/three/scene-input.ts";
+import { sceneCamera as cityCamera } from "../../../shared/layout/index.ts";
+import { trafficInstances, cityMesh, vehicleSeats, vehicleSeatWorld } from "../../../shared/three/index.ts";
+import type { Overlay } from "../../../shared/three/index.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
-import { vehicleSeats, vehicleSeatWorld } from "../../../shared/three/vehicle-interiors.ts";
 import type { VehicleSnapshot, VehicleState } from "./vehicle-inspection.ts";
 import type { StreetActor } from "../three/street-vehicle-picking.ts";
 

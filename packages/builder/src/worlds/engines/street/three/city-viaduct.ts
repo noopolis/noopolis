@@ -6,7 +6,7 @@ import { WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { GROUND_Y, TRACK_Y, VIADUCT_DECK_THICK, WALK_Y } from "../layout/city-map-levels.ts";
 import { viaductShopCorridorAt } from "../layout/city-streetscape.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { drawChochinQuad, signQuad } from "./city-backdrop-neon.ts";
 import { lerp2, spots } from "./city-detail-parts.ts";

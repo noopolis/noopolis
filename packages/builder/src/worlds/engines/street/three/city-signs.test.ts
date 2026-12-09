@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
-import { cityMesh } from "../../../shared/three/city-mesh.ts";
-import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
-import { placeAt } from "../../../shared/view/scene-picking.ts";
-import { mountRoofName } from "../../../shared/three/city-signs.ts";
-import type { RoofPlace } from "../../../shared/three/city-signs.ts";
-import type { Point } from "../../../shared/layout/scene-camera.ts";
+import { cityMesh, mountRoofName } from "../../../shared/three/index.ts";
+import { sceneCamera as cityCamera } from "../../../shared/layout/index.ts";
+import { placeAt } from "../../../shared/view/index.ts";
+import type { RoofPlace } from "../../../shared/three/index.ts";
+import type { Point } from "../../../shared/layout/index.ts";
 import { drawCityPark } from "../layout/city-parks.ts";
 import { placeCity } from "../layout/street-models.ts";
 import { drawnMetropolisScene as metropolisScene, drawnNeighborhoodScene as neighborhoodScene, streetLettering }

@@ -8,7 +8,7 @@ import type { CityMesh, MeshFace } from "./city-mesh.ts";
 import { detailedRobotParts } from "./robot-body.ts";
 import { trafficInstances } from "./traffic-models.ts";
 import { materialRgb } from "./city-mesh.ts";
-import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
+import { robotEnamel, robotHardware } from "../layout/index.ts";
 
 // What a portrait shows. A landmark is built by the caller (an engine's model), the rest from shared models.
 export type PortraitSpec =

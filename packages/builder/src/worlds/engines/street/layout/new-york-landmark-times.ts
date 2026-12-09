@@ -2,7 +2,7 @@
 // The New York Times Building (Renzo Piano, 2007; 319 m), One Times Square (133.6 m billboard tower & NYE ball),
 // Grand Central Terminal (Warren & Wetmore / Reed & Stem, 1913; 46 m Beaux-Arts concourse) and the red TKTS steps on
 // Duffy Square (Perkins Eastman / Choi Ropiha, 2008).
-import { illuminated, selfLit, type CitySolids } from "../../../shared/layout/city-solids.ts";
+import { illuminated, selfLit, type CitySolids } from "../../../shared/layout/index.ts";
 import { clock, edgesOf, lathe, onEdge, opening, pilaster, prism } from "./amsterdam-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { lettering, letteringWidth } from "./landmark-lettering.ts";

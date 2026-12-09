@@ -1,6 +1,6 @@
 // The tram line of a real-map Amsterdam: the mapped tram stop nearest each district, joined in a line along the
 // real tram tracks. The track the trams run on is the mapped track between those stops.
-import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
+import { StreetGraph } from "../../../shared/layout/index.ts";
 import type { CityMap, MapWay } from "./city-map-data.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { RAIL_Y } from "./city-map-levels.ts";

@@ -1,9 +1,8 @@
 // A civic building model alone on a lot, as a three.js object for the Add dock's pictures.
 import type { Object3D } from "three";
 import type { PlaceModel } from "@noopolis/model";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { asMesh } from "../../../shared/three/city-mesh.ts";
-import { partsObject } from "../../../shared/three/model-portrait.ts";
+import { citySolids } from "../../../shared/layout/index.ts";
+import { asMesh, partsObject } from "../../../shared/three/index.ts";
 import { civicBuilders } from "../layout/civic-models.ts";
 
 export function civicPortrait(model: PlaceModel): Object3D {

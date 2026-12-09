@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { normalizeLiveFrame } from "../../../core/live-frame.ts";
+import { normalizeLiveFrame } from "../../../core/index.ts";
 import { frameTransition } from "../../../../simulation/live/index.ts";
-import type { FrameSampler } from "../../../../simulation/live/index.ts";
-import type { LiveFrame } from "../../../../simulation/live/index.ts";
+import type { FrameSampler, LiveFrame } from "../../../../simulation/live/index.ts";
 import { streetPose } from "./street-movement.ts";
 import type { StreetAgent, StreetLocate } from "./street-movement.ts";
 import type { StreetRoute } from "../layout/street-router-types.ts";
-import { busFootPose } from "../../../shared/layout/street-bus-walk.ts";
-import type { BusPlace, FootQueue } from "../../../shared/layout/street-bus-walk.ts";
-import type { SampledPath } from "../../../shared/layout/street-paths-graph.ts";
+import { busFootPose } from "../../../shared/layout/index.ts";
+import type { BusPlace, FootQueue, SampledPath } from "../../../shared/layout/index.ts";
 
 const fixture = <T>(value: unknown): T => value as T;
 const a = [0, .1, 0, 0], corner = [3, .1, 0, Math.PI / 2], curb = [3, .1, 2, Math.PI / 2];

@@ -4,8 +4,8 @@ import {
 } from "./amsterdam-streetscape.ts";
 import { drawCityPark, layOutPark } from "./city-parks.ts";
 import type { StreetDressing } from "./street-dressing.ts";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
+import { citySolids } from "../../../shared/layout/index.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { house, workplace } from "./city-buildings.ts";
 export { house } from "./city-buildings.ts";
 import { neighborhoodPaths } from "./street-path-city.ts";

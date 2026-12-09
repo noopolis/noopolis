@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Society } from "@noopolis/model";
-import type { CityMesh } from "../../../shared/three/city-mesh.ts";
+import type { CityMesh } from "../../../shared/three/index.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 import type { StreetActions, StreetUi } from "./street-view-types.ts";
 import { bindStreetWorldInput } from "./street-world-input.ts";

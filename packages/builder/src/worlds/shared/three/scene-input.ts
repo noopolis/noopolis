@@ -1,6 +1,6 @@
 // What a street or building view hands the scene painter: the built meshes, cutaway layers at an opacity,
 // traffic bodies and the street's district titles. The three.js and software painters both read these.
-import type { Point } from "../layout/scene-camera.ts";
+import type { Point } from "../layout/index.ts";
 import type { BackdropFocus, CityMesh, MeshFace } from "./city-mesh.ts";
 
 export type SceneMesh = CityMesh;

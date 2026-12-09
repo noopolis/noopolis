@@ -1,4 +1,4 @@
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import type { StreetBuilding } from "./street-scene.ts";

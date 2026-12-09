@@ -2,9 +2,8 @@
 // trusses and vault ribs, raised sanctuary and high altar, wooden choir enclosure and benches,
 // octagonal Baptistery colonnade and font, Santa Croce monumental wall tombs, and Giotto's Campanile
 // belfry with perimeter stone stairs and bronze bells. Every fixture checks inFootprint.
-import { citySolids, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, type CitySolids, inFootprint } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { lathe, polygon } from "./amsterdam-landmark-kit.ts";
 import type { FlorenceLandmarkLook } from "./skin-florence-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";

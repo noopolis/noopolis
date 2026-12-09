@@ -8,7 +8,7 @@ import { WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { WALK_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import { SIDEWALK_WIDTH } from "../layout/city-map-way-width.ts";
 import { cityDistrictAt, cityStreetscape } from "../layout/city-streetscape.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import { hashOf, rgb, wallLight, type BackdropSink } from "./city-backdrop-sink.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { block, post, seedAt, spots } from "./city-detail-parts.ts";

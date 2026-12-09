@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
-import { cityMesh } from "../../../shared/three/city-mesh.ts";
-import type { CityMesh } from "../../../shared/three/city-mesh.ts";
-import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
-import type { CameraPose, SceneCamera, Vec3 } from "../../../shared/layout/scene-camera.ts";
+import { cityMesh } from "../../../shared/three/index.ts";
+import type { CityMesh } from "../../../shared/three/index.ts";
+import { sceneCamera as cityCamera } from "../../../shared/layout/index.ts";
+import type { CameraPose, SceneCamera, Vec3 } from "../../../shared/layout/index.ts";
 import type { Backend } from "../../../shared/view/painter-test-support.ts";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { drawnMetropolisScene as metropolisScene } from "./street-drawing.ts";
@@ -120,8 +120,8 @@ test("four grid quarters fit the desktop street view without their pitched lette
 
 // This fixture uses the scene painter and the software painter with their real
 // depth, with an opaque wall that hides an entire name from the opening angle.
-function renderPilot(backend: Backend, cityMesh: typeof import("../../../shared/three/city-mesh.ts").cityMesh,
-  cityCamera: typeof import("../../../shared/layout/scene-camera.ts").sceneCamera,
+function renderPilot(backend: Backend, cityMesh: typeof import("../../../shared/three/index.ts").cityMesh,
+  cityCamera: typeof import("../../../shared/layout/index.ts").sceneCamera,
   testPainter: typeof import("../../../shared/view/painter-test-support.ts").testPainter,
   countGl: typeof import("../../../shared/view/painter-test-support.ts").countGl,
   createDistrictView: typeof import("./city-district-view.ts").createDistrictView,
@@ -207,7 +207,7 @@ test("WebGL and the software painter draw the same extrusions, footprints and re
 },async t => {
   const { build } = await import("esbuild");
   const {outputFiles}=await build({stdin:{resolveDir:fileURLToPath(new URL(".",import.meta.url)),contents:
-    'import {cityMesh} from "../../../shared/three/city-mesh.ts"; import {sceneCamera as cityCamera} from "../../../shared/layout/scene-camera.ts";' +
+    'import {cityMesh} from "../../../shared/three/index.ts"; import {sceneCamera as cityCamera} from "../../../shared/layout/index.ts";' +
     'import {countGl,testPainter} from "../../../shared/view/painter-test-support.ts";' +
     'import {createDistrictView} from "./city-district-view.ts"; window.districtPilot=b=>('+
       renderPilot.toString()+')(b,cityMesh,cityCamera,testPainter,countGl,createDistrictView,'+shape.toString()+','+fence.toString()+');'

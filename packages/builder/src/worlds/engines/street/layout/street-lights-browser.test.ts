@@ -2,11 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 import type { gridSociety } from "../../../../simulation/cities/index.ts";
-import type { cityLighting } from "../../../shared/layout/city-lighting.ts";
+import type { cityLighting, Point, SceneCamera } from "../../../shared/layout/index.ts";
 import type { testPainter } from "../../../shared/view/painter-test-support.ts";
 import type { drawnMetropolisScene } from "../three/street-drawing.ts";
 import type { streetLampPools } from "./street-lights.ts";
-import type { Point, SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 
 // The bundle the page loads onto window.
@@ -32,7 +31,7 @@ test("the actual lamp head and a bounded patch of pavement brighten in both nigh
           'import {gridSociety} from "../../../../simulation/cities/grid-sample.ts";',
           'import {drawnMetropolisScene as metropolisScene} from "../three/street-drawing.ts";',
           'import { streetLampPools } from "./street-lights.ts";',
-          'import {cityLighting} from "../../../shared/layout/city-lighting.ts";',
+          'import {cityLighting} from "../../../shared/layout/index.ts";',
           'import {testPainter} from "../../../shared/view/painter-test-support.ts";',
           "window.lampTest = { gridSociety, metropolisScene, streetLampPools, cityLighting, testPainter };",
         ].join("\n"),

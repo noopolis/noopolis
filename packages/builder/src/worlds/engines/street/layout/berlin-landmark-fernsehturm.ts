@@ -2,10 +2,10 @@
 // 368 m television tower at Alexanderplatz with its folded-roof base pavilion, 250 m concrete shaft,
 // 32 m faceted stainless-steel sphere (203 m observation deck and 207 m rotating Sphere cafe/restaurant),
 // 118 m red-and-white banded antenna mast, night illumination, and 40 s high-speed passenger lifts.
-import { citySolids, illuminated, selfLit, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
-import type { VerticalLink } from "../../../shared/layout/vertical-links.ts";
+import {
+  citySolids, illuminated, selfLit, type CitySolids, type Material, inFootprint, orientedBox,
+} from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame, VerticalLink } from "../../../shared/layout/index.ts";
 import { centreOf, edgesOf, facing, lathe, opening, polygon, prism } from "./amsterdam-landmark-kit.ts";
 import { metres } from "./berlin-landmark-civic.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";

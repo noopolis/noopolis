@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { worldUnitsPerMeter } from "@noopolis/model";
-import { CYCLE_ROW_STRIDE } from "../../../core/live-flows.ts";
+import { CYCLE_ROW_STRIDE } from "../../../core/index.ts";
 import { placeRiders } from "./street-cycle-riders.ts";
 
 const bounds = [-100, 100, -100, 100] as const;

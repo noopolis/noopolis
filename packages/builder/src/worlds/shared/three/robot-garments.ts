@@ -3,7 +3,7 @@
 // swing with the legs, sleeves with the arms. Clothes never cover the visor; headwear sits above it.
 import type { OutfitId } from "@noopolis/model";
 import type { Material, MeshSink, Posture } from "./city-mesh.ts";
-import type { Point } from "../layout/scene-camera.ts";
+import type { Point } from "../layout/index.ts";
 import { shell } from "./robot-body-geometry.ts";
 
 // What one outfit wears. Colours are the cloth's own; clothes are not tinted by the robot's enamel.

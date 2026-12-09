@@ -1,8 +1,7 @@
 // What a bespoke landmark builder is (city-map-landmarks.ts finds them, city-landmark-builders.ts lists them).
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
-import type { VerticalLink } from "../../../shared/layout/vertical-links.ts";
+import type {
+  CitySolids, InteriorFinish, FloorFixtures, PlaceFrame, VerticalLink,
+} from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";

@@ -1,7 +1,6 @@
 // Shared classical, baroque and interior primitives for Berlin's Museum Island and Neue Synagoge landmarks.
-import { illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import type { PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { illuminated, type CitySolids, type Material, inFootprint } from "../../../shared/layout/index.ts";
+import type { PlaceFrame } from "../../../shared/layout/index.ts";
 import { facing, lathe, polygon } from "./amsterdam-landmark-kit.ts";
 import { metres } from "./berlin-landmark-civic.ts";
 import { room } from "./city-map-rooms.ts";

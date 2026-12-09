@@ -1,7 +1,7 @@
 // Roman masonry geometry for neighborhood homes (domus / insulae), workplaces, arched stone bridges
 // and colonnaded park pavilions when the Rome skin dresses a city-engine layout.
 import { parcelWalls } from "./parcel-walls.ts";
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import { colonnade, dome, drum, streetGable } from "./civic-parts.ts";
 import { arcade, roman, romanWindows, tiledRoof } from "./civic-roman-parts.ts";
 import { framedDoor } from "./facade-openings.ts";

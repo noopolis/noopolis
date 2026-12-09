@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { framingPose } from "./camera-flight.ts";
 import { gridSociety } from "../../../simulation/cities/index.ts";
-import { sceneCamera as cityCamera, moveCamera } from "../layout/scene-camera.ts";
+import { sceneCamera as cityCamera, moveCamera } from "../layout/index.ts";
 import { emptyWorkspace } from "@noopolis/model";
 import { launchChrome } from "../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../scripts/workspace-driver.ts";

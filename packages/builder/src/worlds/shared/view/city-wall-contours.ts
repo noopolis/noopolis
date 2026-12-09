@@ -1,4 +1,4 @@
-import type { Point, SceneCamera } from "../layout/scene-camera.ts";
+import type { Point, SceneCamera } from "../layout/index.ts";
 
 const ns = "http://www.w3.org/2000/svg";
 

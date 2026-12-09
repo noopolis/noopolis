@@ -1,6 +1,6 @@
 // Interior finishes for Evian-les-Bains residential typologies: Belle Epoque villas, Savoyard townhouses
 // and lakefront apartments.
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 export const evianInteriorFinishes: Readonly<Record<string, InteriorFinish>> = {
   "belle-epoque-villa": {

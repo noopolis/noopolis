@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cityMap } from "./city-map-data.ts";
-import { storeysOf } from "../../../shared/layout/footprint-plan.ts";
+import { storeysOf } from "../../../shared/layout/index.ts";
 import { partEave } from "./city-map-parts.ts";
 import { mapBuildingId, mapVisits } from "./city-map-visit.ts";
 

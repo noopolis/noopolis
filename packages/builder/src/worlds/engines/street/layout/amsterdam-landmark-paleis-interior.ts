@@ -3,9 +3,8 @@
 // Burgerzaal, its white marble floor inlaid with the two hemispheres of the earth and between them the northern
 // sky, marble pilasters along its walls and Atlas carrying the heavens at its west end. Fixtures in the plan frame
 // about its origin, heights above each floor.
-import { citySolids, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, type CitySolids, inFootprint } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { lathe } from "./amsterdam-landmark-kit.ts";
 import type { Point3 } from "./street-path-types.ts";
 import type { LandmarkLook } from "./skin-amsterdam-landmarks.ts";

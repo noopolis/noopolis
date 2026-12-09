@@ -1,7 +1,7 @@
 // Pure, view-only, deterministic crowd placement for drawing unrecorded Simfile cohort members
 // inside the current camera frustum. Never imports simulation, runtime, ledger, DOM or three.js,
 // so camera moves can never influence simulation outcomes or session digests.
-import type { GroupColorKey } from "../../../shared/layout/walker-markers.ts";
+import type { GroupColorKey } from "../../../shared/layout/index.ts";
 import {
   buildCrowdWalkIndex, crowdHalfWidth, nearestWalkCorridor,
   type CorridorBounds, type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex, type WalkPolyline,

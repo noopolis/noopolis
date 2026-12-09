@@ -2,7 +2,7 @@
 // Dome, Campanile di Giotto, Battistero di San Giovanni, Palazzo Vecchio, Galleria degli Uffizi, Ponte Vecchio,
 // Palazzo Pitti, Basilica di Santa Croce, Basilica di Santa Maria Novella, and Firenze Santa Maria Novella station.
 // Each pairs its bespoke exterior with its interior room program and fixtures.
-import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import { orientedBox } from "../../../shared/layout/index.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";

@@ -1,8 +1,8 @@
 // Floating DOM chrome for the Traffic Heatmap 2A layer: top-center coarse jump banner,
 // top-right Flow layers legend & filter card, and reused hotspot callout badges.
-import type { NormalizedLiveFrame } from "../../../core/live-frame.ts";
-import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import type { TrafficFilter } from "../../../shared/view/map-layers-picker.ts";
+import type { NormalizedLiveFrame } from "../../../core/index.ts";
+import type { SceneCamera } from "../../../shared/layout/index.ts";
+import type { TrafficFilter } from "../../../shared/view/index.ts";
 import type { ActivityLoadSnapshot, TransitLoadSnapshot } from "../layout/street-heatmap-layers.ts";
 import type { TrafficHotspot, TrafficLoadSnapshot } from "../layout/street-traffic-loads.ts";
 

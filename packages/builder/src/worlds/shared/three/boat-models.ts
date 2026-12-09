@@ -3,7 +3,7 @@
 // shelters along both sides and the wheelhouse raised on a bridge over the middle. Local +X is the direction of
 // travel, +Y up; every dimension is in the city's model metres.
 import { illuminated, type MeshSink } from "./city-mesh.ts";
-import type { Point } from "../layout/scene-camera.ts";
+import type { Point } from "../layout/index.ts";
 import { cream, glass, strip } from "./vehicle-parts.ts";
 
 const HULL = "#24467a", BAND = "#eef1f2", DECK = "#6d7377", RAIL = "#e8ecee", ROOF = "#f4f6f7";

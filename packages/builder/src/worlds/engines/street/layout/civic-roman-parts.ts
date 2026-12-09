@@ -1,5 +1,5 @@
 // The Roman art set's civic palette and the parts its public buildings share: arcades, tiled roofs, statues.
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import type { CivicLot } from "./civic-parts.ts";
 import { framedWindow } from "./facade-openings.ts";
 import type { Point3 } from "./street-path-types.ts";

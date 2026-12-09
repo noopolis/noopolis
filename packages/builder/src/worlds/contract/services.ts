@@ -1,40 +1,12 @@
 // The DOM-free services the live session, the world builder and the CLI use from the street engine.
 import type { Society } from "@noopolis/model";
-import { createStreetRouter as router } from "../engines/street/layout/street-paths.ts";
-import { installPedestrianNavigation as pedestrians } from "../engines/street/layout/street-pedestrian-navigation.ts";
-import type { StreetScene } from "../engines/street/layout/street-scene.ts";
-import { metropolisScene as metropolis, neighborhoodScene as neighborhood } from "../engines/street/layout/street-models.ts";
 import {
-  adoptStreetLayoutPart as adoptPart, loadStreetData as loadData, offlineStreetData as offlineData,
-  provideStreetData as provideData, streetContext as context, streetDataReady as dataReady, streetOnMap as onMap,
-  streetLayoutHeavy as layoutHeavy, streetLayoutParts as layoutParts, streetSceneModel as sceneModel,
-} from "../engines/street/layout/street-paths-context.ts";
-import type { StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter } from "../engines/street/layout/street-paths-context.ts";
-import { cityOfLayout } from "../engines/street/layout/city-registry.ts";
-import { cityTransitSpecs, resolveCityTransit } from "../engines/street/layout/city-transit-hubs.ts";
-import {
-  installCityTransitLines,
-  type SessionTransitHubMeta,
-  type SessionTransitLineMeta,
-} from "../engines/street/layout/city-transit-lower.ts";
-import {
-  installCityRoadTraffic,
-  type SessionTrafficPlaceMeta,
-  type SessionTrafficRoadMeta,
-  type SessionTrafficSignalMeta,
-} from "../engines/street/layout/city-traffic-lower.ts";
-import type { SessionTrafficCycleMeta } from "../engines/street/layout/city-cycle-lower.ts";
-import {
-  appendRoadTrafficPoses as appendRoadTraffic,
-  buildSessionRoadTraffic as buildRoadTraffic,
-} from "../engines/street/layout/street-traffic-placement.ts";
-import { sampleSmoothedTrail as smoothRoadTrail } from "../engines/street/layout/street-road-trail.ts";
-import { cityDriveSide } from "../engines/street/layout/city-traffic-config.ts";
-import { transitCapacity as capacity } from "../engines/street/layout/street-transit-capacity.ts";
-import type { TransitCapacity } from "../engines/street/layout/street-transit-capacity.ts";
-import { plottedLandGrounded as landGrounded, type PlottedCity } from "../engines/street/layout/street-transit-hub.ts";
-import { robotHardware as hardware, type RobotHardware } from "../shared/layout/robot-hardware.ts";
-import { wheelZoomStep as zoomStep } from "../shared/layout/zoom.ts";
+  createStreetRouter as router, installPedestrianNavigation as pedestrians, metropolisScene as metropolis, neighborhoodScene as neighborhood, adoptStreetLayoutPart as adoptPart, loadStreetData as loadData, offlineStreetData as offlineData, provideStreetData as provideData, streetContext as context, streetDataReady as dataReady, streetOnMap as onMap, streetLayoutHeavy as layoutHeavy, streetLayoutParts as layoutParts, streetSceneModel as sceneModel, cityOfLayout, cityTransitSpecs, resolveCityTransit, installCityTransitLines, type SessionTransitHubMeta, type SessionTransitLineMeta, installCityRoadTraffic, type SessionTrafficPlaceMeta, type SessionTrafficRoadMeta, type SessionTrafficSignalMeta, appendRoadTrafficPoses as appendRoadTraffic, buildSessionRoadTraffic as buildRoadTraffic, sampleSmoothedTrail as smoothRoadTrail, cityDriveSide, transitCapacity as capacity, plottedLandGrounded as landGrounded, type PlottedCity,
+} from "../engines/street/layout/index.ts";
+import type {
+  StreetScene, StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter, SessionTrafficCycleMeta, TransitCapacity,
+} from "../engines/street/layout/index.ts";
+import { robotHardware as hardware, type RobotHardware, wheelZoomStep as zoomStep } from "../shared/layout/index.ts";
 
 export type {
   StreetScene, StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter, TransitCapacity,

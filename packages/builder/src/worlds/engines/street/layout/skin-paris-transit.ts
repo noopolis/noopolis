@@ -1,6 +1,6 @@
 // Parisian RATP / Guimard Art Nouveau Metro & RER entrance portal and RATP bus stop pole.
 // Local +Z faces the street / approaching riders; dimensions in street model metres (scaled by residentScale).
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
+import { illuminated, type CitySolids } from "../../../shared/layout/index.ts";
 import { PARIS_IDFM_BLUE, PARIS_LIMESTONE, PARIS_RATP_GREEN, PARIS_VERT_WAGON } from "./skin-paris.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 

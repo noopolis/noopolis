@@ -1,16 +1,15 @@
 import { authoredPublicServices, authoredStreetTraffic, authoredTransportBodies, effectivePublicTransport, lineTuning, projectBehavior,
   readPublicTransport } from "@noopolis/model";
 import type { PublicTransport, Society } from "@noopolis/model";
-import type { StreetNode } from "../../../shared/layout/street-paths-graph.ts";
+import type { StreetNode } from "../../../shared/layout/index.ts";
 import { createStreetRouter } from "./street-paths.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import { frontageObstacles, furnishPlacedStop, furnishStop, furnishTrack } from "./street-transit-furniture.ts";
-import { finishSteps, type WorkSteps } from "../../../core/steps.ts";
+import { finishSteps, type WorkSteps, behaviors } from "../../../core/index.ts";
 import { cityMapFor } from "./city-map-crop.ts";
 import { stopClearanceIndexInSteps, type PlacedStopBox, type StopForm } from "./city-stop-clearance.ts";
 import { placeStopOnMap, type PlacedStop } from "./city-stop-placement.ts";
 import { resolveRealTransitStopsInSteps, type RealTransitPlacement } from "./city-stop-real.ts";
-import { behaviors } from "../../../core/behaviors.ts";
 import { busDispatches, busFleet, railDispatches } from "./street-transit-fleet.ts";
 import type { TransitLine, TransitMode } from "./street-transit-fleet.ts";
 import type { TransitLineRecord } from "./street-router-types.ts";

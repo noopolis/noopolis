@@ -3,7 +3,7 @@
 // furniture, barriers and quays as solids, and the paint on the roads in the ground's top layer.
 import { GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
 import { hasStreetscapeDetail } from "../layout/city-streetscape.ts";
-import type { TileLevel, TileSpan } from "../../../shared/three/map-tiles.ts";
+import type { TileLevel, TileSpan } from "../../../shared/three/index.ts";
 import { BackdropSink, FacadeSink, GroundSink } from "./city-backdrop-sink.ts";
 import { LAYERS } from "./city-ground-layers.ts";
 import { TILE, type DetailIndex } from "./city-detail-index.ts";

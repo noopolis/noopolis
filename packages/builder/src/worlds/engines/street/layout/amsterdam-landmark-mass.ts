@@ -2,8 +2,8 @@
 // each part's walls up to its eave where nothing of the building stands against them (above a lower neighbour's eave,
 // so a high nave shows over its chapels), its roof by its shape, and a hook for what a wall stretch carries (windows,
 // buttresses). World units; the landmark gives the colours.
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
+import { inFootprint, orientedBox } from "../../../shared/layout/index.ts";
 import { cap, edgesOf, facing, hipRoof, pyramid, ridgeRoof, type Edge } from "./amsterdam-landmark-kit.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import type { Point2 } from "./street-path-types.ts";

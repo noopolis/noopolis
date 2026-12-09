@@ -4,8 +4,7 @@
 // pilasters, a cornice at 24 metres, the projecting middle bays front and back with their sculpted pediments and
 // statues, the seven small arched entrances under the front pediment, and the cupola: a drum of arches and
 // columns, the copper dome, its lantern and the gilded cog ship 51 metres over the Dam.
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { illuminated, type CitySolids, orientedBox, ringArea } from "../../../shared/layout/index.ts";
 import {
   band, centreOf, COG, colonnade, edgesOf, lathe, onEdge, opening, pilaster, polygon, prism, vane, walls, type Edge,
 } from "./amsterdam-landmark-kit.ts";

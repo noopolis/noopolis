@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
-import type { StreetEdge } from "../../../shared/layout/street-paths-graph.ts";
+import type { StreetEdge } from "../../../shared/layout/index.ts";
 import { polylineLinkLoads } from "./street-crowd-links.ts";
 import { buildCrowdWalkIndex, placeVisibleCrowd } from "./street-crowd-placement.ts";
 

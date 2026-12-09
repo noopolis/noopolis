@@ -3,8 +3,8 @@
 // layout (city-map-layout.ts) works out where; this draws it.
 import { authoredPublicServices } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
-import { finishSteps, type WorkSteps } from "../../../core/steps.ts";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
+import { citySolids } from "../../../shared/layout/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { GROUND_Y, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";

@@ -5,7 +5,7 @@ import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { liveChecks, projectFiles } from "../../../../simulation/export/index.ts";
 import { sessionInput, liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { emptySociety, parseProjectWorld, parseWorldSource, teamFields } from "@noopolis/model";
-import { normalizeLiveFrame } from "../../../core/live-frame.ts";
+import { normalizeLiveFrame } from "../../../core/index.ts";
 import { streetPose } from "../three/street-movement.ts";
 import type { StreetLocate } from "../three/street-movement.ts";
 import type { StreetRoute, TransitRequest } from "./street-router-types.ts";
@@ -14,7 +14,7 @@ import { composeStreetNetwork, streetNetwork } from "./street-network.ts";
 import { createStreetRouter } from "./street-paths.ts";
 import { streetContext } from "./street-paths-context.ts";
 import { curbQueue } from "./street-paths-curb.ts";
-import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
+import { StreetGraph } from "../../../shared/layout/index.ts";
 
 type Row = number[];
 // x, y, z and heading, as the live frame records a vehicle or agent.

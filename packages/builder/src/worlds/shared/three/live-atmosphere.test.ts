@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { WeatherReading } from "@noopolis/model";
 import { frameTransition } from "../../../simulation/live/index.ts";
-import { cityLighting } from "../layout/city-lighting.ts";
+import { cityLighting } from "../layout/index.ts";
 import { cityMesh } from "./city-mesh.ts";
 import { streetWeatherSurface, buildingWeatherSurface } from "./city-weather-surface.ts";
 

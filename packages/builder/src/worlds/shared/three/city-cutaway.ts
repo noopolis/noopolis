@@ -1,16 +1,12 @@
 import { cityMesh } from "./city-mesh.ts";
 import type { CityMesh, MeshOwner } from "./city-mesh.ts";
-import type { AxisView, Point, ScreenPoint } from "../layout/scene-camera.ts";
-import type { WalkFloor } from "../layout/indoor-walk.ts";
-import type { CutawayPlace, Edge, Point3 } from "../layout/interior-types.ts";
-import { floorFacing, floorWalls } from "../layout/floor-architecture.ts";
-import { floorInWorld, floorInWorldInSteps } from "../layout/city-floors.ts";
-import type { WorkSteps } from "../../core/steps.ts";
-import type { FullWorldFloor } from "../layout/city-floors.ts";
-import { inFootprint, wallEdges } from "../layout/footprint-geometry.ts";
-import type { Point2 } from "../layout/footprint-geometry.ts";
-import { frameBox, fromOrigin, toPlan, toWorld } from "../layout/place-frame.ts";
-import type { PlaceFrame } from "../layout/place-frame.ts";
+import type {
+  AxisView, Point, ScreenPoint, WalkFloor, CutawayPlace, Edge, Point3, FullWorldFloor, Point2, PlaceFrame,
+} from "../layout/index.ts";
+import {
+  floorFacing, floorWalls, floorInWorld, floorInWorldInSteps, inFootprint, wallEdges, frameBox, fromOrigin, toPlan, toWorld,
+} from "../layout/index.ts";
+import type { WorkSteps } from "../../core/index.ts";
 
 export function cutawayAmount(place: { kind: string; shell: { width: number; depth: number }; frame?: PlaceFrame | undefined } | null | undefined,
   camera: AxisView, streetScale = 0): number {

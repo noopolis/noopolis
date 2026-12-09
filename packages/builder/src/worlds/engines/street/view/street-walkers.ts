@@ -2,13 +2,11 @@
 // combines outdoor named walkers, recorded cohort walkers and unrecorded/park crowd into a
 // single zero-allocation instanced DotDraw when far and culled 3D robot poses when close.
 import type { Society } from "@noopolis/model";
-import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
+import type { SceneCamera } from "../../../shared/layout/index.ts";
 import {
-  DOT_INSTANCE_FLOATS, projectWalkerGroups, visibleGroundBounds,
-  walkerGroupColor, walkerLod, writeDotInstance, type GroupColorKey,
-} from "../../../shared/layout/walker-markers.ts";
-import type { DotDraw } from "../../../shared/three/scene-frame.ts";
-import type { TrafficPose } from "../../../shared/three/traffic-models.ts";
+  DOT_INSTANCE_FLOATS, projectWalkerGroups, visibleGroundBounds, walkerGroupColor, walkerLod, writeDotInstance, type GroupColorKey,
+} from "../../../shared/layout/index.ts";
+import type { DotDraw, TrafficPose } from "../../../shared/three/index.ts";
 import {
   buildCrowdWalkIndex, nearestWalkCorridor, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,

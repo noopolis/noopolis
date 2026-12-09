@@ -9,7 +9,7 @@ import { stopClearanceIndex, type PlacedStopBox } from "./city-stop-clearance.ts
 import { localFootprintClear } from "./city-stop-local.ts";
 import { resolveRealTransitStops } from "./city-stop-real.ts";
 import { resolveCityTransit } from "./city-transit-hubs.ts";
-import { finishSteps } from "../../../core/steps.ts";
+import { finishSteps } from "../../../core/index.ts";
 
 const network = resolveCityTransit(berlinSociety());
 const entrances = (network?.stations ?? []).flatMap((station) => station.entrances);

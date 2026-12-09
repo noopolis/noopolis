@@ -1,9 +1,8 @@
 // Bespoke interior fixtures for Imperial Rome's AD 320 landmarks: Senate curia benches and consul's dais,
 // basilica colonnades and law tribunals, temple altars and cella colonnades, amphitheatre/circus arena rings,
 // imperial bath pools, and Palatine peristyle fountains. Every fixture checks inFootprint so nothing spills outside walls.
-import { citySolids, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, type CitySolids, type Material, inFootprint } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { lathe } from "./city-landmark-kit.ts";
 import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_TRAVERTINE_LOOK } from "./skin-rome-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";

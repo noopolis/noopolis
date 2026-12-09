@@ -1,6 +1,6 @@
 import { box } from "./robot-paint.ts";
 import type { Look } from "./robot-paint.ts";
-import type { RobotDisplay } from "../layout/robot-hardware.ts";
+import type { RobotDisplay } from "../layout/index.ts";
 
 const faces: Readonly<Record<Exclude<RobotDisplay, "optics">, readonly string[]>> = {
   matrix: [

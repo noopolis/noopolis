@@ -7,8 +7,8 @@
 //   third rail, concrete tunnel portals with red/green signals)
 // - Mezzanine / ticket hall delegated to underground-station-mezzanine.ts.
 import { CITY_UNIT } from "@noopolis/model";
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import type { FloorFixtures } from "../../../shared/layout/place-frame.ts";
+import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/index.ts";
+import type { FloorFixtures } from "../../../shared/layout/index.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import type { DecodedStationPlatform, DecodedUndergroundStation } from "./city-transit-format.ts";
 import { platformRailY, stationLineTracks } from "./city-transit-underground-track.ts";

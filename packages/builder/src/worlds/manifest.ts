@@ -1,25 +1,23 @@
 // The world engines, and the DOM side of the worlds feature. Code outside worlds/ imports only this
 // file and contract/index.ts. Each registry skin names one of these engines (look.engine).
-import type { EngineId, WorldEngine } from "./core/world-engine.ts";
+import type { EngineId, WorldEngine, QualityTier } from "./core/index.ts";
 import { buildingEngine } from "./engines/building/index.ts";
-import { hierarchyEngine } from "./engines/hierarchy/index.ts";
-import { streetEngine } from "./engines/street/index.ts";
-import { createMountScene, type MountScene, type MountSceneInSteps } from "./host/mount-scene.ts";
-import { createSceneThumbnail, type SceneThumbnail } from "./host/scene-thumbnail.ts";
-import { sceneCamera } from "./shared/layout/scene-camera.ts";
-import type { CityLayout } from "./shared/layout/city-layout.ts";
-import type { CityMesh } from "./shared/three/city-mesh.ts";
-import { placeAt as pickPlace } from "./shared/view/scene-picking.ts";
-import { drawRobotAvatar as paintRobotAvatar, drawRobotAvatars as paintRobotAvatars } from "./shared/view/robot-avatars.ts";
-import { createFinderMap as finderMap } from "./engines/street/view/street-finder-map.ts";
-import { drawnNeighborhoodMesh } from "./engines/street/three/street-drawing.ts";
-import { LandmarkMeshes } from "./engines/hierarchy/three/landmark-mesh.ts";
-import { modelPortrait as portrait } from "./shared/three/model-portrait.ts";
-import { civicPortrait } from "./engines/street/three/civic-portrait.ts";
+import { hierarchyEngine, LandmarkMeshes } from "./engines/hierarchy/index.ts";
+import {
+  streetEngine, createFinderMap as finderMap, drawnNeighborhoodMesh, civicPortrait,
+} from "./engines/street/index.ts";
+import {
+  createMountScene, type MountScene, type MountSceneInSteps, createSceneThumbnail, type SceneThumbnail,
+} from "./host/index.ts";
+import { sceneCamera } from "./shared/layout/index.ts";
+import type { CityLayout } from "./shared/layout/index.ts";
+import type { CityMesh } from "./shared/three/index.ts";
+import {
+  placeAt as pickPlace, drawRobotAvatar as paintRobotAvatar, drawRobotAvatars as paintRobotAvatars,
+} from "./shared/view/index.ts";
+import { modelPortrait as portrait, qualityProfile, resolutionScale } from "./shared/three/index.ts";
 import type { PlaceModel } from "@noopolis/model";
-import { qualityProfile, resolutionScale } from "./shared/three/quality.ts";
-import type { QualityTier } from "./core/quality.ts";
-import { renderLook, type RenderLook } from "./core/look.ts";
+import { renderLook, type RenderLook } from "./core/index.ts";
 
 export const worldEngines = {
   street: streetEngine,
@@ -29,7 +27,7 @@ export const worldEngines = {
 
 // Mounts the engine that draws the focused branch of a project into the world pane.
 // mountSceneInSteps yields to the page between the engine's steps; the world draws in the last one.
-export type { MountedScene, MountScene, MountSceneInSteps, SceneActions, SceneUi } from "./host/mount-scene.ts";
+export type { MountedScene, MountScene, MountSceneInSteps, SceneActions, SceneUi } from "./host/index.ts";
 export const { mountScene, mountSceneInSteps }: { mountScene: MountScene; mountSceneInSteps: MountSceneInSteps } = createMountScene(worldEngines);
 
 // A data URL of a project drawn in one skin (or cover kind), cached per project and architecture.
@@ -66,7 +64,7 @@ export { loadStreetData, streetDataReady } from "./contract/index.ts";
 export const drawRobotAvatar: typeof paintRobotAvatar = paintRobotAvatar;
 
 // The street finder's atlas, used by the placement dialog.
-export type { FinderMap } from "./engines/street/view/street-finder-map.ts";
+export type { FinderMap } from "./engines/street/index.ts";
 export const createFinderMap: typeof finderMap = finderMap;
 
 // Screen geometry of the street engine, for browser tests that click on a drawn place.

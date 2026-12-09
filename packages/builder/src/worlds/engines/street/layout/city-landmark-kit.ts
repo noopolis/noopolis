@@ -1,8 +1,8 @@
 // City-neutral geometric primitives for building bespoke architectural landmarks as CitySolids on map footprints:
 // walls, caps, prisms, ridged/hipped/pyramidal roofs, turned shapes (lathe), colonnades, openings, cornices,
 // pilasters, oriented landmark frames, and terrain-aware base elevation + hillside retaining substructures.
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
-import { earClip, inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
+import { earClip, inFootprint, orientedBox } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { drawRidgeRoof, ridgeOver } from "./city-map-roofs.ts";

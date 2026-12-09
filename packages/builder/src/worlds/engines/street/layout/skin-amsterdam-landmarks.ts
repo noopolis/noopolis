@@ -6,7 +6,7 @@
 //   under a gilded cog ship; white Italian marble in the Burgerzaal.
 // - The Westerkerk: red brick banded in sandstone, slate roofs, the tower's stone stages and the blue and gold
 //   imperial crown; whitewashed walls, oak benches and a white and gold organ case inside.
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 export interface LandmarkLook {
   brick: string;

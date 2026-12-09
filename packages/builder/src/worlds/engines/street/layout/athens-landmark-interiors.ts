@@ -1,8 +1,8 @@
 // Interior floor fixtures for Classical Athens bespoke landmarks (plan coordinates about origin,
 // heights above the floor): Parthenon cella & golden Athena Parthenos, Tholos prytaneis couches & hearth,
 // New Bouleuterion & Pnyx speaker's bema and council benches, Agora stoas and Enneakrounos spring basin.
-import { citySolids, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, type CitySolids } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { m2u } from "./athens-landmark-kit.ts";
 import { ATHENS_LOOK } from "./skin-athens-landmarks.ts";
 import type { Point3 } from "./street-path-types.ts";

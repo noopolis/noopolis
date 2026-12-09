@@ -3,8 +3,8 @@
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { nightWindowFronts, redRoomEdge } from "./city-map-night-windows.ts";
-import { ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import type { Point3 } from "../../../shared/layout/street-turns.ts";
+import { ringArea } from "../../../shared/layout/index.ts";
+import type { Point3 } from "../../../shared/layout/index.ts";
 
 export interface WindowFigure { id: string; at: Point3; heading: number }
 

@@ -3,7 +3,7 @@
 // Pure geometry (no DOM, no three.js).
 import type { BehaviorSettings } from "@noopolis/model";
 import { cityMapFiles } from "#city-maps";
-import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
+import { StreetGraph } from "../../../shared/layout/index.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { croppedMapInfo } from "./city-map-crop.ts";
 import { WAY_BRIDGE, WAY_CYCLE_LANE, WAY_ONEWAY, WAY_TUNNEL } from "./city-map-format.ts";

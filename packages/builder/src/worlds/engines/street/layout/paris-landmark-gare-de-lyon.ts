@@ -2,9 +2,10 @@
 // arched windows, zinc/slate mansard pavilions and domes, and the 67 m Tour de l'Horloge square belfry
 // with four 6.4 m illuminated clock dials. Filters out p.shed === true so trainShedBodies draws the glass
 // Hall 1/2 train shed translucently over the tracks.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, illuminated, type CitySolids, inFootprint, orientedBox, ringArea,
+} from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import {
   band, centreOf, clock, edgesOf, lathe, opening, pilaster, polygon, prism, type Edge,
 } from "./amsterdam-landmark-kit.ts";

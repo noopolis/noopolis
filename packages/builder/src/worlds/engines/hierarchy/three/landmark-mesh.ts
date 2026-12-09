@@ -2,7 +2,7 @@
 // thin dark outline every face had on the 2D canvas. One geometry per kind and colour, shared by
 // every group that looks the same.
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial } from "three";
-import { rgba } from "../../../shared/three/surface.ts";
+import { rgba } from "../../../shared/three/index.ts";
 import { landmarkFaces, surfaceColors, type Polygon } from "./landmark-model.ts";
 
 // The model's faces have no consistent winding, so both sides draw and the depth buffer decides.

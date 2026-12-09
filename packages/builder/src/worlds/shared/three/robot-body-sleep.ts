@@ -1,12 +1,11 @@
 import { cityMesh, illuminated } from "./city-mesh.ts";
 import type { CityMesh } from "./city-mesh.ts";
-import type { Point } from "../layout/scene-camera.ts";
-import type { RobotHardware } from "../layout/robot-hardware.ts";
+import type { Point, RobotHardware } from "../layout/index.ts";
 import { alloy, finishTintedMesh, graphite, instanceEnamel } from "./robot-body-geometry.ts";
 
 // The horizontal origin is on the mattress. The back of the helmet touches
 // the pillow here. Local +X goes from toes to pillow, and the visor looks up.
-import { robotPillowHeight, robotPillowOffset } from "../layout/robot-measures.ts";
+import { robotPillowHeight, robotPillowOffset } from "../layout/index.ts";
 const bedCenter = .944 - robotPillowOffset;
 const torsoBack = .163, helmetBack = .191;
 const reclined = new WeakMap<CityMesh, CityMesh>(), assemblies = new WeakMap<readonly CityMesh[], readonly CityMesh[]>();

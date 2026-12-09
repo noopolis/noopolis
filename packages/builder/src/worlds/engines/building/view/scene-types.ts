@@ -1,10 +1,9 @@
 // The shapes the building view reads from the scene builders it still shares with the street engine
 // (buildingMesh and the robot code in shared/canvas2d). Only what the view uses is named.
 import type { Person } from "@noopolis/model";
-import type { BuildingRoom } from "../../../shared/layout/building-layout.ts";
-import type { Point } from "../../../shared/layout/scene-camera.ts";
+import type { BuildingRoom, Point } from "../../../shared/layout/index.ts";
 import type { SceneFrame } from "../layout/summit-frames.ts";
-import type { MeshLayer, SceneFace, SceneMesh } from "../../../shared/three/scene-input.ts";
+import type { MeshLayer, SceneFace, SceneMesh } from "../../../shared/three/index.ts";
 
 export type { MeshLayer, SceneFace, SceneMesh };
 

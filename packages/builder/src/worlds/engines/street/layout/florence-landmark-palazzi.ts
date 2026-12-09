@@ -1,8 +1,9 @@
 // Three Florentine civic and Medici palazzi: Palazzo Vecchio with its 94.5 m Torre di Arnolfo,
 // Vasari's Mannerist Galleria degli Uffizi framing Piazzale degli Uffizi, and the cyclopean rusticated
 // Palazzo Pitti stepping down from its 35 m Brunelleschi core to 23 m lateral and rondo wings.
-import { illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { clipRing, keyhole, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import {
+  illuminated, type CitySolids, type Material, clipRing, keyhole, orientedBox,
+} from "../../../shared/layout/index.ts";
 import {
   band, cap, centreOf, clock, edgesOf, facing, hipRoof, lathe, onEdge, opening, pilaster, polygon, prism, pyramid,
   ridgeRoof, vane, walls, type Edge, type Silhouette,

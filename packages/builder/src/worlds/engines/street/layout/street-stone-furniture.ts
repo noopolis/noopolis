@@ -1,7 +1,7 @@
 // Stop and station furniture carved in stone: a milestone with a lettered tablet for a stop, a tiled portico with a
 // stone name tablet for a terminal. Same frame as the modern shelter: local +Z faces the stopped vehicle, and the
 // pavement at Z=0 stays clear for the queue.
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 
 const stone = "#ddcfae", shade = "#b3a283", marble = "#efe4c9", groove = "#8d7556", tile = "#b8643f";

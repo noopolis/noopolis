@@ -1,9 +1,10 @@
 // Palais du Louvre and Pyramide du Louvre: honey-buff Lutetian limestone palace wings lifted to real 21 m cornice
 // and 30-35 m corner/central pavilions under dark Angers slate mansard roofs with gilded cresting, plus the 21.6 m
 // glowing low-iron glass Pyramid with brushed-steel tension diagrid and reflecting pool border in Cour Napoleon.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { earClip, inFootprint, keyhole, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, illuminated, type CitySolids, earClip, inFootprint, keyhole, orientedBox, ringArea,
+} from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import {
   band, centreOf, facing, lathe, onEdge, opening, pilaster, prism, type Edge,
 } from "./amsterdam-landmark-kit.ts";

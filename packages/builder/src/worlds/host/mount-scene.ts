@@ -1,8 +1,8 @@
-import { skins } from "../core/skins.ts";
+import { skins, finishSteps, inOneStep, type Steps, dressingOf } from "../core/index.ts";
 import { sceneLayout, sceneHash, skinOwner, worldBranch, isBuildingSkin, type Society } from "@noopolis/model";
-import type { EngineId, MountSteps, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldPoint, WorldUi, WorldView } from "../core/world-engine.ts";
-import { finishSteps, inOneStep, type Steps } from "../core/steps.ts";
-import { dressingOf } from "../core/dressing.ts";
+import type {
+  EngineId, MountSteps, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldPoint, WorldUi, WorldView,
+} from "../core/index.ts";
 
 // The editor state this host reads and writes on top of what every engine sees.
 export interface SceneUi extends WorldUi {

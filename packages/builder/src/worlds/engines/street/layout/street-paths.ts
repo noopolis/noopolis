@@ -1,6 +1,5 @@
-import { sampledPath, validateBoatClearance } from "../../../shared/layout/street-paths-graph.ts";
-import type { SampledPath, StreetEdge, StreetGraph, StreetPaths } from "../../../shared/layout/street-paths-graph.ts";
-import type { RoadLeg } from "../../../shared/layout/street-turns.ts";
+import { sampledPath, validateBoatClearance } from "../../../shared/layout/index.ts";
+import type { SampledPath, StreetEdge, StreetGraph, StreetPaths, RoadLeg } from "../../../shared/layout/index.ts";
 import type { StreetParkingBay } from "./street-parking.ts";
 import type { Point3, StreetStop } from "./street-path-types.ts";
 import type { RouteOptions, RouteService, StreetRoute, TransitRequest, TransitSchedule } from "./street-router-types.ts";

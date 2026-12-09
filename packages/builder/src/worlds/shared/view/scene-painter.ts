@@ -1,23 +1,19 @@
 // Paints a street or building scene: chooses the detailed robots, the visible spans of each model and the weather
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
-import type { Point, SceneCamera, Vec3 } from "../layout/scene-camera.ts";
-import type { Steps } from "../../core/steps.ts";
-import type { GpuMemory } from "../three/surface.ts";
-import { visibleSpans, type BackdropFocus } from "../three/city-mesh.ts";
-import { atmosphereOrder } from "../layout/city-atmosphere-order.ts";
+import type { Point, SceneCamera, Vec3, MoonLight, SunLight } from "../layout/index.ts";
+import type { Steps } from "../../core/index.ts";
+import type {
+  GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem,
+} from "../three/index.ts";
+import {
+  visibleSpans, type BackdropFocus, drawTrafficOpacity, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer,
+} from "../three/index.ts";
+import { atmosphereOrder, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
-import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/robot-body-render.ts";
-import { qualityProfile } from "../three/quality.ts";
-import { trafficVisible } from "../layout/traffic-render.ts";
-import type { MoonLight, SunLight } from "../layout/city-lighting.ts";
-import type { AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span } from "../three/scene-frame.ts";
-import { sceneRenderer } from "../three/scene-renderer.ts";
-import type { TileStats } from "../three/map-tiles.ts";
 import { backdropPainter } from "./backdrop-painter.ts";
-import type { DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/scene-input.ts";
 
-export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/scene-input.ts";
+export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
 
 export interface PaintInput {
   camera: SceneCamera;

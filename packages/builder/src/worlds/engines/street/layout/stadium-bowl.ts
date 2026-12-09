@@ -9,7 +9,7 @@
 // The seat rise runs from that 4 m podium to 34.0 m, where Lancaster's attic storey begins
 // (the same storey line the facade uses). The rows share that rise. They are not separate surveys.
 // World History Encyclopedia gives the same building as 189 m by 156 m, arena 87.5 m by 54.8 m, about 50,000 spectators.
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import type { LandmarkFrame } from "./city-landmark-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 

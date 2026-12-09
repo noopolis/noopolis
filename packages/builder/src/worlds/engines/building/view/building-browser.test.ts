@@ -6,7 +6,7 @@ import { registryTemplate, projectFromTemplate } from "../../../../simulation/ca
 import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { emptyWorkspace, type Society } from "@noopolis/model";
 import type { Browser } from "playwright-core";
-import { buildingLayout } from "../../../shared/layout/building-layout.ts";
+import { buildingLayout } from "../../../shared/layout/index.ts";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 interface Open { software?: boolean; width?: number; place?: string; clock?: boolean }

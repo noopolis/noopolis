@@ -2,7 +2,7 @@
 // stays over its own footprint, and lays out a walkable interior program with designed fixtures.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
+import { citySolids } from "../../../shared/layout/index.ts";
 import { cityMap } from "./city-map-data.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { cityById } from "./city-registry.ts";

@@ -4,8 +4,7 @@
 // meshes; the renderer only uploads and draws it.
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
-import type { SkyFrame } from "../layout/city-weather-sky.ts";
-import type { MoonLight, SunLight } from "../layout/city-lighting.ts";
+import type { SkyFrame, MoonLight, SunLight } from "../layout/index.ts";
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
 // for the body's paint (sceneInkShader). The same array object means the same model on the GPU.

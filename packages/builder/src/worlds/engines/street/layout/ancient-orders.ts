@@ -1,6 +1,6 @@
 // Generic classical orders, column rows and ribbed pediment roofs (CitySolids, layout layer: no three.js, no city names).
 // Shared across ancient Mediterranean cities; callers pass all material colours through AncientLook.
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { facing, landmarkFrame, lathe, type LandmarkFrame } from "./city-landmark-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";

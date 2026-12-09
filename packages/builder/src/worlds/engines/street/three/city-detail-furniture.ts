@@ -2,7 +2,7 @@
 // bins, bike racks with a few bicycles, dark red-brown Amsterdammertjes, zebra crossings and traffic lights; fences,
 // railings, walls and kerbs along the mapped barriers; and the low stone quay edge along every canal, with
 // bollards where a street runs along it.
-import { citySolids, illuminated } from "../../../shared/layout/city-solids.ts";
+import { citySolids, illuminated } from "../../../shared/layout/index.ts";
 import type { MapFurniture } from "../layout/city-map-data.ts";
 import { WALK_Y, WATER_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import { amsterdamLantern } from "../layout/skin-amsterdam.ts";
@@ -11,7 +11,7 @@ import { florenceLantern } from "../layout/skin-florence.ts";
 import { parisLantern } from "../layout/skin-paris.ts";
 import { tokyoLampPost } from "../layout/skin-tokyo-streetscape.ts";
 import { parkedFiets } from "../layout/amsterdam-fiets.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
 import { Layer } from "./city-ground-layers.ts";

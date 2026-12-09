@@ -2,7 +2,7 @@
 // belongs, so a drawn mesh keeps its face order and shell spans; three/ supplies the lettering, which may need the
 // browser's fonts. The live session builds without them: names take no room the session measures.
 import type { FurnitureDressing, FurnitureKind, FurnitureStyle, HouseType, NetworkDressing, NetworkSurface, PlaceDressings, TransportNetwork } from "@noopolis/model";
-import type { CitySolids, Material, MeshSink } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids, Material, MeshSink } from "../../../shared/layout/index.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 
 // One line on a station board, in the shelter's own metres.

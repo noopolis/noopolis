@@ -1,5 +1,5 @@
-import type { WalkWorld } from "../../../shared/layout/street-walk-routes.ts";
-import { moveAgents, walkRules } from "../../../shared/layout/street-walk-routes.ts";
+import type { WalkWorld } from "../../../shared/layout/index.ts";
+import { moveAgents, walkRules } from "../../../shared/layout/index.ts";
 import { tripPlace, nativeWorld } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 

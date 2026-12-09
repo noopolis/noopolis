@@ -1,9 +1,9 @@
 import { roadAt, roadFurniture, roadShape, sectionPreview } from "../three/street-road-furniture.ts";
 import type { RoadShape, SectionPreview } from "../three/street-road-furniture.ts";
 import { drawIcons } from "../../../../ui/index.ts";
-import { iconNode } from "../../../shared/view/icon-node.ts";
-import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import type { CityMesh } from "../../../shared/three/city-mesh.ts";
+import { iconNode } from "../../../shared/view/index.ts";
+import type { SceneCamera } from "../../../shared/layout/index.ts";
+import type { CityMesh } from "../../../shared/three/index.ts";
 import type { StreetNetwork } from "../layout/street-path-types.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 

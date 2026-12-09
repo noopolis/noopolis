@@ -1,8 +1,7 @@
 import { detailedRobotParts } from "./robot-body.ts";
-import { robotBodyMotion, type BodyActivity } from "../layout/robot-body-motion.ts";
+import { robotBodyMotion, type BodyActivity } from "../layout/index.ts";
 import type { CityMesh, Posture } from "./city-mesh.ts";
-import type { Point, SceneCamera } from "../layout/scene-camera.ts";
-import type { RobotHardware } from "../layout/robot-hardware.ts";
+import type { Point, SceneCamera, RobotHardware } from "../layout/index.ts";
 
 // A robot drawn as a detailed body: a seated furnishing, or the rider or walker of a traffic item.
 export interface RobotBody {

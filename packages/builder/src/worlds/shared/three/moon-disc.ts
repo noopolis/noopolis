@@ -1,7 +1,7 @@
 // A moon disc in world space, along the lunar direction from the eye. Turning away moves it off screen.
 // Buildings between the eye and the disc hide it. The lit side faces the sun.
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, GLSL3, LessEqualDepth, Mesh, NoBlending, RawShaderMaterial, type Object3D } from "three";
-import type { AxisView, Vec3 } from "../layout/scene-camera.ts";
+import type { AxisView, Vec3 } from "../layout/index.ts";
 import type { SceneFrame } from "./scene-frame.ts";
 
 const DISTANCE = 150;

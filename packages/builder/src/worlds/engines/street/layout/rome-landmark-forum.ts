@@ -1,6 +1,6 @@
 // Forum Romanum & Capitoline civic landmarks (AD 320): Curia Julia, Basilica Julia, Basilica Aemilia,
 // Basilica of Maxentius and Constantine, and the Tabularium, built atop the shared ancient building kit.
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
+import { illuminated, type CitySolids } from "../../../shared/layout/index.ts";
 import {
   ancientBasilica, ancientColumnRow, ancientPedimentRoof, subRect,
 } from "./ancient-building-kit.ts";

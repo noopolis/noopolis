@@ -1,9 +1,8 @@
 // Street engine thumbnails: a neighborhood, a metropolis, the Roman provinces, or one house.
 import { cityHome, sceneKind, sceneLayout, type SkinDefinition, type Society } from "@noopolis/model";
-import { cityLayout } from "../../../shared/layout/city-layout.ts";
-import { cityMesh } from "../../../shared/three/city-mesh.ts";
-import { placeBounds } from "../../../shared/layout/city-floors.ts";
-import { paintThumbnail, type ThumbnailPose, type ThumbnailScene } from "../../../shared/view/thumbnail-surface.ts";
+import { cityLayout, placeBounds } from "../../../shared/layout/index.ts";
+import { cityMesh } from "../../../shared/three/index.ts";
+import { paintThumbnail, type ThumbnailPose, type ThumbnailScene } from "../../../shared/view/index.ts";
 import { house } from "../layout/city-blocks.ts";
 import { drawn } from "../layout/street-scene.ts";
 import { drawnStreetModel, streetLettering } from "../three/street-drawing.ts";

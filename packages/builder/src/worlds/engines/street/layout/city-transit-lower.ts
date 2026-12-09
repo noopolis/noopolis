@@ -14,7 +14,7 @@ import { traceTramCircuitOnRails } from "./city-tram-track.ts";
 import { alignSegmentToUndergroundStations, undergroundLineElevation } from "./city-transit-underground-track.ts";
 import type { Point2 } from "./street-path-types.ts";
 import { transitSize, type TransitMode } from "./street-transit-fleet.ts";
-import { walkReach } from "../../../shared/layout/walk-reach.ts";
+import { walkReach } from "../../../shared/layout/index.ts";
 
 export type { SessionTransitHubMeta, SessionTransitLineMeta };
 

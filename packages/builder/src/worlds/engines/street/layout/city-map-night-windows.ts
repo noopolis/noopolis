@@ -2,7 +2,7 @@
 // front one of the named streets or stretches. The view's backdrop lights their ground floors after dusk in the skin's
 // colour (Amsterdam: the red-light windows of De Wallen and the Singel).
 import type { CityStretch } from "@noopolis/model";
-import { finishSteps, type WorkSteps } from "../../../core/steps.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import type { CityMap, MapBuilding, MapWay } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
 import type { Point2 } from "./street-path-types.ts";

@@ -1,6 +1,6 @@
 // Canvas painting helpers for the real-city minimap: sliced base-map bake and cheap per-frame overlay.
 import type { MinimapPalette } from "../../../../ui/index.ts";
-import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
+import type { SceneCamera } from "../../../shared/layout/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { cameraViewQuad, type MinimapProjection } from "../layout/street-minimap-geometry.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";

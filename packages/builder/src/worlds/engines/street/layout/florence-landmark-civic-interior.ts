@@ -2,9 +2,9 @@
 // Sala delle Carte), Uffizi (Loggiato, Prints Cabinet, Gallery & Tribuna), Palazzo Pitti (Androne, Palatine
 // Gallery, GAM), Ponte Vecchio (goldsmith botteghe & Cellini bust), and Firenze SMN (Biglietteria, Galleria
 // di Testa, platform heads, tracks, and green buffer stops). Every fixture checks inFootprint.
-import { citySolids, illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, pointInRing } from "../../../shared/layout/footprint-geometry.ts";
-import { toPlan, type FloorFixtures, type PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, illuminated, type CitySolids, type Material, inFootprint, pointInRing, toPlan, type FloorFixtures, type PlaceFrame,
+} from "../../../shared/layout/index.ts";
 import { lathe } from "./amsterdam-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { boxOf } from "./city-map-data.ts";

@@ -1,7 +1,8 @@
 // Three cultural landmarks of Berlin: Berliner Dom (Julius Raschdorff, 1905), Altes Museum (Karl Friedrich Schinkel,
 // 1830) and Konzerthaus Berlin (Schinkel, 1821).
-import { illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { earClip, keyhole, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import {
+  illuminated, type CitySolids, type Material, earClip, keyhole, orientedBox, ringArea,
+} from "../../../shared/layout/index.ts";
 import {
   band, centreOf, colonnade, edgesOf, lathe, onEdge, opening, pilaster, polygon, prism, ridgeRoof, walls, type Edge,
 } from "./amsterdam-landmark-kit.ts";

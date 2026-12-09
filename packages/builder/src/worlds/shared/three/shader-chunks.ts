@@ -1,10 +1,9 @@
 // GLSL3 chunks and constants of the scene shader, shared with the software painter's lamps and weather so robots
 // move, lamps glow, sun lights and shadows fall, and weather blends consistently. Plain strings: no three.js import.
 
-import { lamplight, solidAlpha } from "../layout/scene-light.ts";
+import { lamplight, solidAlpha, walkArmSwing, walkFootLift, walkLegSwing, walkStepBob } from "../layout/index.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
-import { walkArmSwing, walkFootLift, walkLegSwing, walkStepBob } from "../layout/walk-gait.ts";
 
 // Model-space breathing, wrist and sleep motion of a robot body (robotMotionPoint in canvas2d, on the GPU).
 export const robotMotionShader = `

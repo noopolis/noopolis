@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
-import type { StreetEdge } from "../../../shared/layout/street-paths-graph.ts";
+import type { StreetEdge } from "../../../shared/layout/index.ts";
 import { buildCrowdWalkIndex, placeVisibleCrowd } from "./street-crowd-placement.ts";
 import { crowdClock } from "./street-walk-pace.ts";
 

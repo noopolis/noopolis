@@ -1,9 +1,7 @@
 // Visitable four-level interior program for Tour Eiffel: Esplanade (0 m), 1st floor (57.6 m),
 // 2nd floor (115.7 m), and Summit (276.1 m), connected by multi-stop lifts with Simfile capacity.
-import { citySolids, illuminated } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
-import type { VerticalLink } from "../../../shared/layout/vertical-links.ts";
+import { citySolids, illuminated, inFootprint } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame, VerticalLink } from "../../../shared/layout/index.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
 import { EIFFEL_TOWER_LOOK as LOOK } from "./skin-paris-landmarks.ts";

@@ -1,4 +1,4 @@
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
+import { illuminated, type CitySolids } from "../../../shared/layout/index.ts";
 import { clockFace } from "./civic-parts.ts";
 import { fanlight } from "./amsterdam-civic-art.ts";
 import { framedDoor, framedWindow } from "./facade-openings.ts";

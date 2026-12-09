@@ -1,9 +1,8 @@
 // The face lights while the persona presides from its compartment behind it: that is when the mind's one
 // public voice can speak. Consulting the council dims it.
-import type { BuildingLayout } from "../../../shared/layout/building-layout.ts";
-import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import type { LiveFrame } from "../../../core/world-engine.ts";
-import { headRadii } from "../../../shared/layout/mind-furniture.ts";
+import type { BuildingLayout, SceneCamera } from "../../../shared/layout/index.ts";
+import type { LiveFrame } from "../../../core/index.ts";
+import { headRadii } from "../../../shared/layout/index.ts";
 
 export interface MindVoice {
   update(frame: LiveFrame | null): void;

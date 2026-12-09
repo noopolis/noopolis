@@ -7,7 +7,7 @@ import { CITY_UNIT, WAY_BRIDGE, WAY_SIDING, WAY_TUNNEL } from "../layout/city-ma
 import { BRIDGE_Y, GROUND_Y, RAILWAY_PLATFORM_Y, TRACK_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { SIDEWALK_Y } from "./city-detail-streets.ts";

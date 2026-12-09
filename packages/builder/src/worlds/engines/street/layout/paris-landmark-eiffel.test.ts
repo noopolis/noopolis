@@ -4,10 +4,7 @@ import { compileProject, parseWorldSource, tickMinutes, validateSociety } from "
 import { parisSociety } from "../../../../simulation/cities/index.ts";
 import { engineModule, liveSessionFiles, sessionInput } from "../../../../simulation/live/index.ts";
 import type { LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { floorInPlan } from "../../../shared/layout/city-floors.ts";
-import { streetLocator } from "../../../shared/layout/live-anchors.ts";
-import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
+import { citySolids, floorInPlan, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
 import { cityMap } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { cityMapScene } from "./city-map-scene.ts";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cityMap } from "../layout/city-map-data.ts";
 import { nightWindowFronts } from "../layout/city-map-night-windows.ts";
-import { facadeFloats } from "../../../shared/three/facade-shader.ts";
+import { facadeFloats } from "../../../shared/three/index.ts";
 import { streetDetailCeiling } from "./city-backdrop.ts";
 import { bakeLight } from "./city-backdrop-light.ts";
 import { cityDetail } from "./city-detail.ts";

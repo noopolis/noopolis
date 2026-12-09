@@ -1,8 +1,8 @@
 // Pure layout builder for an underground rapid-transit station's mezzanine / ticket hall,
 // under-slab support columns, escalators, street entrance stairs, ticket machines / validators (or turnstile gates), and info booth.
 import { CITY_UNIT } from "@noopolis/model";
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import type { FloorFixtures } from "../../../shared/layout/place-frame.ts";
+import { illuminated, type CitySolids } from "../../../shared/layout/index.ts";
+import type { FloorFixtures } from "../../../shared/layout/index.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import type { DecodedStationPlatform, DecodedUndergroundStation } from "./city-transit-format.ts";
 import { platformRailY } from "./city-transit-underground-track.ts";

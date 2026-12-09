@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
+import { StreetGraph } from "../../../shared/layout/index.ts";
 import type { StreetNetwork } from "./street-path-types.ts";
 import { aggregateTrafficLoads, createTrafficCorridorIndex, createTrafficSmoothState } from "./street-traffic-loads.ts";
 

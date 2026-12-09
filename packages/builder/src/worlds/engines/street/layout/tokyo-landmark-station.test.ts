@@ -3,10 +3,9 @@ import { describe, it } from "vitest";
 import { compileProject, MAX_WORLD_UTF8_BYTES, utf8ByteLength, validateSociety } from "@noopolis/model";
 import { tokyoSociety } from "../../../../simulation/cities/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import { floorCut } from "../../../shared/layout/footprint-cells.ts";
-import { planFootprint } from "../../../shared/layout/footprint-plan.ts";
+import {
+  citySolids, inFootprint, orientedBox, ringArea, floorCut, planFootprint,
+} from "../../../shared/layout/index.ts";
 import { BackdropIndex } from "../three/city-backdrop-index.ts";
 import { drawBuildings } from "../three/city-backdrop-buildings.ts";
 import { BackdropSink, FacadeSink } from "../three/city-backdrop-sink.ts";

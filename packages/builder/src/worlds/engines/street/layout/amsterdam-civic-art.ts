@@ -1,4 +1,4 @@
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import { clockFace } from "./civic-parts.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 

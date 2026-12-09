@@ -1,8 +1,7 @@
 // Interior fixture builders for bespoke Berlin landmarks, all placed in the PlaceFrame's plan coordinates
 // and guarded against courtyards and outer walls so every floor remains walkable.
-import { citySolids, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, type CitySolids, inFootprint } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { lathe } from "./amsterdam-landmark-kit.ts";
 import { BERLIN_PALETTE as P } from "./skin-berlin-landmarks.ts";
 import type { Point3 } from "./street-path-types.ts";

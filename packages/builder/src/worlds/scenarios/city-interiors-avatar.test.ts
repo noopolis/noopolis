@@ -1,25 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { buildingLayout } from "../shared/layout/building-layout.ts";
-import { metropolisScene, neighborhoodScene } from "../engines/street/layout/street-models.ts";
-import { buildingMesh } from "../shared/three/building-mesh.ts";
-import { buildingFloor } from "../shared/layout/building-floor.ts";
+import {
+  buildingLayout, buildingFloor, floorInWorld, sceneCamera as cityCamera, buildingLocator, streetLocator, robotSeatHeight, robotEnamel, robotHardware,
+} from "../shared/layout/index.ts";
+import { metropolisScene, neighborhoodScene } from "../engines/street/layout/index.ts";
+import { buildingMesh, cutawayBuilder, anchorsOnly, materialRgb } from "../shared/three/index.ts";
 import { gridSociety } from "../../simulation/cities/index.ts";
-import { cutawayBuilder } from "../shared/three/city-cutaway.ts";
-import { floorInWorld } from "../shared/layout/city-floors.ts";
-import { anchorsOnly, materialRgb } from "../shared/three/city-mesh.ts";
-import { sceneCamera as cityCamera } from "../shared/layout/scene-camera.ts";
-import { placeAt } from "../shared/view/scene-picking.ts";
-import { buildingLocator, streetLocator } from "../shared/layout/live-anchors.ts";
-import { robotSeatHeight } from "../shared/layout/robot-measures.ts";
-import { robotEnamel, robotHardware } from "../shared/layout/robot-hardware.ts";
+import { placeAt } from "../shared/view/index.ts";
 import { emptySociety, teamFields, type Society } from "@noopolis/model";
-import { summitScene } from "../engines/building/view/summit-scene.ts";
+import { summitScene } from "../engines/building/index.ts";
 import { summitWorld } from "../../simulation/summit/index.ts";
 
-import type { CityMesh, CitySolids, MeshFace, SeatedBody } from "../shared/three/city-mesh.ts";
-import type { CutawayPlace, Point3 } from "../shared/layout/interior-types.ts";
-import type { Anchor, Placed } from "../shared/layout/live-anchor-types.ts";
+import type { CityMesh, CitySolids, MeshFace, SeatedBody } from "../shared/three/index.ts";
+import type { CutawayPlace, Point3, Anchor, Placed } from "../shared/layout/index.ts";
 
 // A lookup that must hit: the test world always has the place, room or person it names.
 function need<T>(value: T | undefined | null, what: string): T {

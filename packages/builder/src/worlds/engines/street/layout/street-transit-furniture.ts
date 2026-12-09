@@ -1,4 +1,4 @@
-import { citySolids, illuminated } from "../../../shared/layout/city-solids.ts";
+import { citySolids, illuminated, citySurfaceIndex } from "../../../shared/layout/index.ts";
 import type { NetworkSurface } from "@noopolis/model";
 import { furnitureStyle, type StreetDressing } from "./street-dressing.ts";
 import { milestone, portico } from "./street-stone-furniture.ts";
@@ -9,8 +9,7 @@ import { BERLIN_BVG_YELLOW, BERLIN_IRON, drawBerlinHaltestelle } from "./skin-be
 import { PARIS_IDFM_BLUE, PARIS_VERT_WAGON } from "./skin-paris.ts";
 import { drawParisBusPole, drawParisMetroEntrance } from "./skin-paris-transit.ts";
 import { TOKYO_YAMANOTE_GREEN, TOKYO_YAMANOTE_SILVER } from "./skin-tokyo.ts";
-import { citySurfaceIndex } from "../../../shared/layout/city-surfaces.ts";
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import type { Point2, Point3, StreetStop } from "./street-path-types.ts";
 import type { StopForm } from "./city-stop-clearance.ts";
 

@@ -3,8 +3,8 @@
 // Tagged with the station id so city-cutaway.ts peels the camera-facing earth walls away while keeping
 // the far earth section, strata bands, utility conduits and concrete slabs visible around the open station.
 import { CITY_UNIT } from "@noopolis/model";
-import { citySolids, illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import type { Point } from "../../../shared/layout/scene-camera.ts";
+import { citySolids, illuminated, type CitySolids, type Material } from "../../../shared/layout/index.ts";
+import type { Point } from "../../../shared/layout/index.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import type { DecodedStationEntrance, DecodedUndergroundStation } from "./city-transit-format.ts";
 import { ENTRANCE_LEN, ENTRANCE_PAVILION, ENTRANCE_WID } from "./underground-entrance-dims.ts";

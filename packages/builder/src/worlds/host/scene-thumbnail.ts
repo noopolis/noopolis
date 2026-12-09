@@ -1,5 +1,5 @@
-import { skins } from "../core/skins.ts";
-import type { EngineId, WorldEngine } from "../core/world-engine.ts";
+import { skins } from "../core/index.ts";
+import type { EngineId, WorldEngine } from "../core/index.ts";
 import type { Society } from "@noopolis/model";
 
 // Cover kinds that are not skins: a household is drawn as one house on its street.
