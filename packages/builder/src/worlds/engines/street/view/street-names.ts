@@ -1,5 +1,5 @@
 import type { Society } from "@noopolis/model";
-import type { WorldDressing } from "../../../contract/world-engine.ts";
+import type { WorldDressing } from "../../../core/world-engine.ts";
 import { vehicleNames, type VehicleNames } from "../layout/vehicle-inspection.ts";
 
 // The names of drivers, places and travel modes for a project, in the skin's words.

@@ -1,6 +1,6 @@
 // The street engine as the world contract sees it: city, metropolis and real-city skins.
-import type { WorldEngine } from "../../contract/world-engine.ts";
-import { finishSteps } from "../../contract/steps.ts";
+import type { WorldEngine } from "../../core/world-engine.ts";
+import { finishSteps } from "../../core/steps.ts";
 import { streetWorldSteps } from "./view/street-world-view.ts";
 import { streetThumbnail } from "./view/street-thumbnail.ts";
 

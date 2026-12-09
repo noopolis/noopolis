@@ -1,7 +1,7 @@
 // Unified heatmap overlay + 0.6s coarse-to-full crossfade renderer for the street world engine.
 // Draws Traffic ribbons, Transit lines & stops, and Activity density on one 2D canvas aligned 1:1 with SceneCamera.project().
 import { readTheme, trafficHeatmapTones, type TrafficHeatmapPalette } from "../../../../ui/index.ts";
-import type { NormalizedLiveFrame } from "../../../contract/live-frame.ts";
+import type { NormalizedLiveFrame } from "../../../core/live-frame.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { TrafficFilter } from "../../../shared/view/map-layers-picker.ts";
 import {

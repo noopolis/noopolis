@@ -2,7 +2,7 @@
 // public voice can speak. Consulting the council dims it.
 import type { BuildingLayout } from "../../../shared/layout/building-layout.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import type { LiveFrame } from "../../../contract/world-engine.ts";
+import type { LiveFrame } from "../../../core/world-engine.ts";
 import { headRadii } from "../../../shared/layout/mind-furniture.ts";
 
 export interface MindVoice {

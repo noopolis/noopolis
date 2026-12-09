@@ -1,5 +1,7 @@
 // Flow, per-link load, temporal fidelity, and coarse-jump progress normalization for live frames.
-import { CYCLE_ROW_STRIDE } from "../engines/street/layout/street-cycle-riders.ts";
+
+/** Values per ridden cycle link: from x, from z, to x, to z, riders, offset, held at the end (1/0), bridge (1/0). */
+export const CYCLE_ROW_STRIDE = 8;
 
 export type LiveFidelity = "full" | "coarse" | "summary";
 

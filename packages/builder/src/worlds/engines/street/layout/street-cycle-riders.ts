@@ -4,9 +4,8 @@
 // view-only.
 import { worldUnitsPerMeter } from "@noopolis/model";
 import { CROWD_CLOCK_SECONDS } from "./street-walk-pace.ts";
+import { CYCLE_ROW_STRIDE } from "../../../core/live-flows.ts";
 
-/** Values per ridden cycle link: from x, from z, to x, to z, riders, offset, held at the end (1/0), bridge (1/0). */
-export const CYCLE_ROW_STRIDE = 8;
 /** Drawn cruising pace, metres per second (about 15 km/h). */
 const RIDE_MPS = 4.2;
 const MAX_RIDERS_PER_LINK = 48;

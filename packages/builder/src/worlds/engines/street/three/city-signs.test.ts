@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { gridSociety } from "../../../simulation/catalog/index.ts";
-import { cityMesh } from "./city-mesh.ts";
-import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
-import { placeAt } from "../view/scene-picking.ts";
-import { mountRoofName } from "./city-signs.ts";
-import type { RoofPlace } from "./city-signs.ts";
-import type { Point } from "../layout/scene-camera.ts";
-import { drawCityPark } from "../../engines/street/layout/city-parks.ts";
-import { placeCity } from "../../engines/street/layout/street-models.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { cityMesh } from "../../../shared/three/city-mesh.ts";
+import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
+import { placeAt } from "../../../shared/view/scene-picking.ts";
+import { mountRoofName } from "../../../shared/three/city-signs.ts";
+import type { RoofPlace } from "../../../shared/three/city-signs.ts";
+import type { Point } from "../../../shared/layout/scene-camera.ts";
+import { drawCityPark } from "../layout/city-parks.ts";
+import { placeCity } from "../layout/street-models.ts";
 import { drawnMetropolisScene as metropolisScene, drawnNeighborhoodScene as neighborhoodScene, streetLettering }
-  from "../../engines/street/three/street-drawing.ts";
-import { streetNetwork } from "../../engines/street/layout/street-network.ts";
-import type { StreetBuilding, StreetScene } from "../../engines/street/layout/street-scene.ts";
+  from "./street-drawing.ts";
+import { streetNetwork } from "../layout/street-network.ts";
+import type { StreetBuilding, StreetScene } from "../layout/street-scene.ts";
 
 // A point read as three numbers, NaN where one is missing so any comparison fails.
 const xyz = (p: Point): [number, number, number] => [p[0] ?? NaN, p[1] ?? NaN, p[2] ?? NaN];

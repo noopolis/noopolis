@@ -2,7 +2,7 @@
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
 import type { Point, SceneCamera, Vec3 } from "../layout/scene-camera.ts";
-import type { Steps } from "../../contract/steps.ts";
+import type { Steps } from "../../core/steps.ts";
 import type { GpuMemory } from "../three/surface.ts";
 import { visibleSpans, type BackdropFocus } from "../three/city-mesh.ts";
 import { atmosphereOrder } from "../layout/city-atmosphere-order.ts";

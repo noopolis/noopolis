@@ -1,7 +1,7 @@
 // The worlds feature's DOM-free public surface. Code outside worlds/ imports only this file and ../manifest.ts.
-export type * from "./world-engine.ts";
-export { dressingOf, plainDressing, transportKindOf, transportName, word } from "./dressing.ts";
-export { runWorldContractTests, type WorldContractFixture, type WorldContractReport } from "./world-contract.ts";
+export type * from "../core/world-engine.ts";
+export { dressingOf, plainDressing, transportKindOf, transportName, word } from "../core/dressing.ts";
+export { runWorldContractTests, type WorldContractFixture, type WorldContractReport } from "../core/world-contract.ts";
 export { buildingLayout } from "../shared/layout/building-layout.ts";
 export { buildingLocator, indoorWalkLength } from "../shared/layout/live-anchors.ts";
 export { cityLayout, householdRole } from "../shared/layout/city-layout.ts";
@@ -23,8 +23,8 @@ export { auditCityCycleRides, CYCLE_SURFACES, type CycleSurface, type RiddenStre
 export { cityMapLayout } from "../engines/street/layout/city-map-layout.ts";
 export { sceneCamera } from "../shared/layout/scene-camera.ts";
 export * from "./services.ts";
-export { skins } from "./skins.ts";
-export { qualityChoice, qualityChoices, qualityProfiles, setQualityChoice, type QualityChoice, type QualityProfile, type QualityTier } from "./quality.ts";
+export { skins } from "../core/skins.ts";
+export { qualityChoice, qualityChoices, qualityProfiles, setQualityChoice, type QualityChoice, type QualityProfile, type QualityTier } from "../core/quality.ts";
 export {
   isRenderLook,
   LOOK_EVENT,
@@ -37,7 +37,7 @@ export {
   setRenderLook,
   type LookOption,
   type RenderLook,
-} from "./look.ts";
+} from "../core/look.ts";
 export {
   DEFAULT_PREFERENCES,
   effectiveCameraTransition,
@@ -52,12 +52,13 @@ export {
   type CameraTransition,
   type PreferenceStorage,
   type UserPreferences,
-} from "./preferences.ts";
+} from "../core/preferences.ts";
 export { worldPreview, type PreviewPose, type PreviewShape, type PreviewTone, type WorldPreviewDrawing } from "./preview.ts";
-export { behaviors } from "./behaviors.ts";
-export { populations } from "./populations.ts";
-export { blueprints, layouts } from "./layouts.ts";
-export * from "./live-flows.ts";
-export * from "./live-frame.ts";
-export * from "./live-sentiment.ts";
-export { finishSteps, inOneStep, type Steps, type WorkSteps } from "./steps.ts";
+export { behaviors } from "../core/behaviors.ts";
+export { populations } from "../core/populations.ts";
+export { blueprints, layouts } from "../core/layouts.ts";
+export * from "../core/live-flows.ts";
+export * from "../core/live-frame.ts";
+export * from "../shared/layout/agent-pose.ts";
+export * from "../core/live-sentiment.ts";
+export { finishSteps, inOneStep, type Steps, type WorkSteps } from "../core/steps.ts";

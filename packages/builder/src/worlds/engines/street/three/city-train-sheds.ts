@@ -2,7 +2,7 @@
 // Centraal's are: one opaque mesh of light steel ribs, eave beams, columns and the warm lamps hung under the roof, and
 // one mesh of glass drawn translucent over them. Both are built once for every shed of the map and drawn as two
 // bodies in the traffic pass, whose translucent batch lays the glass over the trains, platforms and people under it.
-import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
+import { finishSteps, type WorkSteps } from "../../../core/steps.ts";
 import { cityMesh, illuminated, type CityMesh, type MeshSink } from "../../../shared/three/city-mesh.ts";
 import type { TrafficItem } from "../../../shared/three/scene-input.ts";
 import type { Point } from "../../../shared/layout/scene-camera.ts";

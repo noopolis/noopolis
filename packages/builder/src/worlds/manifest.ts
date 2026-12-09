@@ -1,6 +1,6 @@
 // The world engines, and the DOM side of the worlds feature. Code outside worlds/ imports only this
 // file and contract/index.ts. Each registry skin names one of these engines (look.engine).
-import type { EngineId, WorldEngine } from "./contract/world-engine.ts";
+import type { EngineId, WorldEngine } from "./core/world-engine.ts";
 import { buildingEngine } from "./engines/building/index.ts";
 import { hierarchyEngine } from "./engines/hierarchy/index.ts";
 import { streetEngine } from "./engines/street/index.ts";
@@ -18,8 +18,8 @@ import { modelPortrait as portrait } from "./shared/three/model-portrait.ts";
 import { civicPortrait } from "./engines/street/three/civic-portrait.ts";
 import type { PlaceModel } from "@noopolis/model";
 import { qualityProfile, resolutionScale } from "./shared/three/quality.ts";
-import type { QualityTier } from "./contract/quality.ts";
-import { renderLook, type RenderLook } from "./contract/look.ts";
+import type { QualityTier } from "./core/quality.ts";
+import { renderLook, type RenderLook } from "./core/look.ts";
 
 export const worldEngines = {
   street: streetEngine,

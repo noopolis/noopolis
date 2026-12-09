@@ -2,9 +2,9 @@ import { streetLive, type TrackedPose, type TrackEntry } from "./street-live.ts"
 import type { Society } from "@noopolis/model";
 import type { UndergroundCutSpec } from "../../../shared/layout/place-frame.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import type { LiveFrame } from "../../../contract/world-engine.ts";
-import type { LiveAgentVitals } from "../../../contract/live-frame.ts";
-import type { LiveAgentSentiment } from "../../../contract/live-sentiment.ts";
+import type { LiveFrame } from "../../../core/world-engine.ts";
+import type { LiveAgentVitals } from "../../../core/live-frame.ts";
+import type { LiveAgentSentiment } from "../../../core/live-sentiment.ts";
 import type { ResolveSite } from "../../../shared/layout/live-anchor-types.ts";
 import type { ScenePainter } from "../../../shared/view/scene-painter.ts";
 import type { Occupied } from "../../../shared/view/scene-labels.ts";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { qualityProfiles } from "../../contract/quality.ts";
+import { qualityProfiles } from "../../core/quality.ts";
 import { detectTier, resolutionGovernor } from "./quality.ts";
 
 const gpu = { maxTexture: 16384, software: false };

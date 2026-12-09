@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, test } from "vitest";
 import { BufferGeometry, Vector4, type Mesh, type Scene, type WebGLRenderer, type WebGLRenderTarget } from "three";
-import { pinQuality } from "../../contract/quality.ts";
+import { pinQuality } from "../../core/quality.ts";
 import { screenToPlane, type AxisView } from "../layout/scene-camera.ts";
 import { cityLighting } from "../layout/city-lighting.ts";
 import { dayOfYear } from "../layout/sun-position.ts";

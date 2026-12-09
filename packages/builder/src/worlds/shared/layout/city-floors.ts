@@ -12,7 +12,7 @@ import { hasBodies, interiorMesh } from "./city-interiors.ts";
 import { buildingFloor } from "./building-floor.ts";
 import { projectWalkFloor } from "./indoor-walk.ts";
 import { footprintFloor, footprintFloorInSteps, isFramed } from "./footprint-floor.ts";
-import { inOneStep, type WorkSteps } from "../../contract/steps.ts";
+import { inOneStep, type WorkSteps } from "../../core/steps.ts";
 import { frameBox, headingToWorld, toWorld } from "./place-frame.ts";
 import type { PlaceFrame } from "./place-frame.ts";
 

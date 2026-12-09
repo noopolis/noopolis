@@ -2,7 +2,7 @@
 // breadcrumb goes back, the room finder jumps, Escape refits the summit and drops land in the room
 // under the pointer.
 import type { Society } from "@noopolis/model";
-import type { WorldActions } from "../../../contract/world-engine.ts";
+import type { WorldActions } from "../../../core/world-engine.ts";
 import type { BuildingLayout, BuildingRoom } from "../../../shared/layout/building-layout.ts";
 
 export interface BuildingInput {

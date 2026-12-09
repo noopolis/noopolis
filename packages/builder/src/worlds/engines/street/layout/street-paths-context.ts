@@ -5,7 +5,7 @@ import { streetNavigation } from "../../../shared/layout/street-site-navigation.
 import { cityMapLoaded, loadCityMap } from "./city-map-data.ts";
 import { offlineCityMapText, provideCityMapFiles } from "#city-maps";
 import { adoptMapLayoutPart, cityMapLaidOut, cityMapLayoutParts, type MapLayoutPart } from "./city-map-layout.ts";
-import { inOneStep, type WorkSteps } from "../../../contract/steps.ts";
+import { inOneStep, type WorkSteps } from "../../../core/steps.ts";
 import { cityMapScene, cityMapSceneInSteps } from "./city-map-scene.ts";
 import { cityOfLayout } from "./city-registry.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";

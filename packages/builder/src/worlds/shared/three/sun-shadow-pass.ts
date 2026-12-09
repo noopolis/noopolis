@@ -6,7 +6,7 @@ import {
   NoBlending, RawShaderMaterial, RGBAFormat, Scene, UnsignedByteType, UnsignedIntType, WebGLRenderTarget,
   type BufferGeometry, type Material, type Texture, type WebGLRenderer,
 } from "three";
-import type { ShadowQuality } from "../../contract/quality.ts";
+import type { ShadowQuality } from "../../core/quality.ts";
 import { screenToPlane, type AxisView, type Vec3 } from "../layout/scene-camera.ts";
 import type { MoonLight, SunLight } from "../layout/city-lighting.ts";
 import { qualityProfile } from "./quality.ts";

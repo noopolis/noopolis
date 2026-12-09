@@ -1,20 +1,20 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "vitest";
-import { gridSociety } from "../../../simulation/catalog/index.ts";
-import { registryDocument, summitNeighborhood } from "../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { registryDocument, summitNeighborhood } from "../../../../simulation/catalog/index.ts";
 import { sceneBranch, validateSociety } from "@noopolis/model";
-import { cityMapScene } from "../../engines/street/layout/city-map-scene.ts";
-import { cityLayout } from "../layout/city-layout.ts";
-import { streetMesh } from "../../engines/street/layout/city-blocks.ts";
-import { cutawayBuilder } from "./city-cutaway.ts";
-import { floorInWorld, placeBounds } from "../layout/city-floors.ts";
-import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
-import { placeAt } from "../view/scene-picking.ts";
-import { anchorsOnly } from "./city-mesh.ts";
-import type { CityPlace } from "../layout/city-layout.ts";
-import type { CutawayPlace, Point3 } from "../layout/interior-types.ts";
-import type { CityMesh } from "./city-mesh.ts";
+import { cityMapScene } from "../layout/city-map-scene.ts";
+import { cityLayout } from "../../../shared/layout/city-layout.ts";
+import { streetMesh } from "../layout/city-blocks.ts";
+import { cutawayBuilder } from "../../../shared/three/city-cutaway.ts";
+import { floorInWorld, placeBounds } from "../../../shared/layout/city-floors.ts";
+import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
+import { placeAt } from "../../../shared/view/scene-picking.ts";
+import { anchorsOnly } from "../../../shared/three/city-mesh.ts";
+import type { CityPlace } from "../../../shared/layout/city-layout.ts";
+import type { CutawayPlace, Point3 } from "../../../shared/layout/interior-types.ts";
+import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 
 // A lookup that must hit: the test world always has the place, team or person it names.
 function need<T>(value: T | undefined | null, what: string): T {

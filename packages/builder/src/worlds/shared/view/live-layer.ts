@@ -1,6 +1,8 @@
 import { openingDaylight, type Society } from "@noopolis/model";
-import { agentPose, crowdCounts, liveSummary, normalizeLiveFrame } from "../../contract/live-frame.ts";
-import type { AgentPose, Located, LiveDaylight, LiveWeather, NormalizedLiveFrame } from "../../contract/live-frame.ts";
+import { crowdCounts, liveSummary, normalizeLiveFrame } from "../../core/live-frame.ts";
+import { agentPose } from "../layout/agent-pose.ts";
+import type { LiveDaylight, LiveWeather, NormalizedLiveFrame } from "../../core/live-frame.ts";
+import type { AgentPose, Located } from "../layout/agent-pose.ts";
 import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
 import { cityLighting, neutralLight, type CityLight, type SunContext } from "../layout/city-lighting.ts";
 import type { Point3 } from "../layout/street-turns.ts";

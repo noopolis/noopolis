@@ -2,7 +2,7 @@
 // counted crowd alike, gathers in small groups that face each other and talk, drifts between groups and
 // browses alone. A pose is a function of the square, who is there, the run seed and the render tick only:
 // the camera, the actor's kind of mind and earlier frames never change it, and nothing here reaches the run.
-import { liveNoise } from "../../../contract/live-frame.ts";
+import { liveNoise } from "../../../core/live-frame.ts";
 export { carriagewayBlock } from "./street-carriageway.ts";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
 import { unitsPerCrowdStep } from "./street-walk-pace.ts";

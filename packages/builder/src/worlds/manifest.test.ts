@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { test } from "vitest";
 import { engineIds } from "@noopolis/model";
-import { skins } from "./contract/skins.ts";
+import { skins } from "./core/skins.ts";
 import { worldEngines } from "./manifest.ts";
 
 test("every engine folder is in the manifest, under the id registry skins name", () => {

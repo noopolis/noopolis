@@ -1,4 +1,4 @@
-import type { Point3 } from "./street-turns.ts";
+import type { Point3, Pose4 } from "../../core/points.ts";
 import { headingToWorld, toPlan, toWorld } from "./place-frame.ts";
 import type { PlaceFrame } from "./place-frame.ts";
 import { liftStep, type WalkLift } from "./vertical-links.ts";
@@ -8,7 +8,7 @@ export const pedestrianDiameter = .65;
 
 // Left, right, back and front edges on the ground plane.
 export type Bounds4 = [number, number, number, number];
-export type Pose4 = [number, number, number, number];
+export type { Pose4 };
 
 // A door out of a room, the room's floor area, the spot where guests gather (x, z and a depth), and how far in from
 // the door the clear strip runs that a seat's aisle meets (by default 15% of the room's depth).

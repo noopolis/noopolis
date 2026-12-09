@@ -3,7 +3,7 @@
 // texture, software renderer) once; the governor then watches the gaps between drawn frames while the world
 // animates and scales the pixel ratio down when they run long, and back up when there is headroom. Looks
 // only: nothing here reaches the simulation. DOM and WebGL are reached through globalThis at call time.
-import { pinnedQuality, qualityChoice, qualityProfiles, type QualityProfile, type QualityTier } from "../../contract/quality.ts";
+import { pinnedQuality, qualityChoice, qualityProfiles, type QualityProfile, type QualityTier } from "../../core/quality.ts";
 
 interface DeviceHints { hardwareConcurrency?: number; deviceMemory?: number; webdriver?: boolean; connection?: { saveData?: boolean } }
 

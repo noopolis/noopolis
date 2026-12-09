@@ -2,7 +2,7 @@
 // resolution already scales), noise octaves, steps through the layer and how many frames the cached noise is kept.
 // The display tier sets the highest level; while the tier is automatic a governor steps down when frames run over
 // budget and back up when there is headroom. A view far out needs less than one close overhead. Looks only.
-import type { QualityTier } from "../../contract/quality.ts";
+import type { QualityTier } from "../../core/quality.ts";
 
 export interface CloudLevel {
   // Cloud buffer side over the drawing buffer's.

@@ -1,6 +1,6 @@
 // Pure geometry corridor index and per-street people/vehicle load aggregator for the Traffic Heatmap layer.
 // Reads Simfile `flows.byLink` / `flows.byCorridor` when present, and falls back to live walker and vehicle poses.
-import type { FlowSample, LiveCrowdSample } from "../../../contract/live-flows.ts";
+import type { FlowSample, LiveCrowdSample } from "../../../core/live-flows.ts";
 import type { Point3, RoadSection, StreetNetwork } from "./street-path-types.ts";
 
 export interface TrafficCorridor {

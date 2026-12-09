@@ -1,7 +1,7 @@
 // Which parts of the Amsterdam map each detail tile draws. Lines are cut into pieces no longer than STEP and each
 // piece belongs to the tile holding its middle, so a tile draws a line only near itself and no piece twice; points
 // belong to the tile they stand in, and a platform to the tile of its middle (the tile's box grows to hold it).
-import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
+import { finishSteps, type WorkSteps } from "../../../core/steps.ts";
 import { WAY_TUNNEL } from "../layout/city-map-format.ts";
 import type { CityMap, MapBarrier, MapBox, MapCover, MapFurniture, MapRail, MapWay } from "../layout/city-map-data.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";

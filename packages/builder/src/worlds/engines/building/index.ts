@@ -1,6 +1,6 @@
 // The building engine as the world contract sees it: office building, summit hall and robot mind skins,
 // drawn with three.js.
-import type { WorldEngine, WorldView } from "../../contract/world-engine.ts";
+import type { WorldEngine, WorldView } from "../../core/world-engine.ts";
 import { buildingView, type BuildingUi } from "./view/building-view.ts";
 import { buildingThumbnail } from "./view/thumbnail.ts";
 

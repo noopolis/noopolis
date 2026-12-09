@@ -1,4 +1,4 @@
-import { effectiveCameraTransition, prefersReducedMotion } from "../../contract/preferences.ts";
+import { effectiveCameraTransition, prefersReducedMotion } from "../../core/preferences.ts";
 import {
   cutVeil, easeInOutCubic, easeSmooth, flyZoom, planCameraTransition, type TransitionPlan,
 } from "../layout/camera-transition.ts";

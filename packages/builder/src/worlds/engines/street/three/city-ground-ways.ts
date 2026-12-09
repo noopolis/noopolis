@@ -4,7 +4,7 @@
 // later layer covers the earlier: a crossing street's carriageway cuts through the sidewalks, and the kerbs run on
 // round the corner. The outer corner where two ways meet at an angle is filled with a mitre, its sidewalk and kerb
 // with it.
-import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
+import { finishSteps, type WorkSteps } from "../../../core/steps.ts";
 import { BRIDGE_Y } from "../layout/city-map-levels.ts";
 import { COVER_KINDS, WAY_BRIDGE, WAY_TUNNEL, type CoverKind } from "../layout/city-map-format.ts";
 import type { CityMap, MapCover, MapWay } from "../layout/city-map-data.ts";

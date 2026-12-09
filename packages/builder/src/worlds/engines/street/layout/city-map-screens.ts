@@ -1,6 +1,6 @@
 // A city's lit screens (city.json `night.screens`): the footprint edges of buildings that face one of the named open
 // spaces across the street, such as Times Square's plazas. The backdrop stacks billboards and screens on them.
-import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
+import { finishSteps, type WorkSteps } from "../../../core/steps.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { frontsOf, type Segment } from "./city-map-night-windows.ts";
 import { cityById } from "./city-registry.ts";

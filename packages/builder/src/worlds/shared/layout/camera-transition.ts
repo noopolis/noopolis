@@ -1,7 +1,7 @@
 // Pure camera transition planner and easing curves (DOM-free).
 // Decides whether a move across the world should fly (zoom out, travel, zoom back in),
 // glide directly (nearby target or already zoomed out), or cut (quick fade out and in).
-import type { CameraTransition } from "../../contract/preferences.ts";
+import type { CameraTransition } from "../../core/preferences.ts";
 
 export type TransitionKind = "fly" | "glide" | "cut";
 

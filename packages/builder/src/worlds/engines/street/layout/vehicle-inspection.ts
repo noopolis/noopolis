@@ -1,5 +1,5 @@
-import { plainDressing, transportName } from "../../../contract/dressing.ts";
-import type { WorldDressing } from "../../../contract/world-engine.ts";
+import { plainDressing, transportName } from "../../../core/dressing.ts";
+import type { WorldDressing } from "../../../core/world-engine.ts";
 
 // The parts of a project and a session input that name drivers and places.
 interface Named { id: string; name: string }

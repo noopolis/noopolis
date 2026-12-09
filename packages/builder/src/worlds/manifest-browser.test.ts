@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { test, type TestContext } from "vitest";
 import { engineIds, type EngineId } from "@noopolis/model";
-import type { WorldContractReport } from "./contract/world-contract.ts";
+import type { WorldContractReport } from "./core/world-contract.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const options = { skip: !driver, timeout: 90000 };
@@ -21,12 +21,12 @@ import "../../styles/main.css";
 import { renderWorldPane } from "../workbench/world-pane/index.ts";
 import { initialView } from "../workbench/shared/index.ts";
 import { drawIcons } from "../ui/index.ts";
-import { skins } from "./contract/skins.ts";
+import { skins } from "./core/skins.ts";
 import { gridSociety } from "../simulation/catalog/grid-sample.ts";
 import { worldEngines } from "./manifest.ts";
-import { dressingOf } from "./contract/dressing.ts";
-import { runWorldContractTests } from "./contract/world-contract.ts";
-import { pinQuality } from "./contract/quality.ts";
+import { dressingOf } from "./core/dressing.ts";
+import { runWorldContractTests } from "./core/world-contract.ts";
+import { pinQuality } from "./core/quality.ts";
 import { qualityProfile } from "./shared/three/quality.ts";
 const designs = { ${Object.entries(fixtures).map(([id, f]) => JSON.stringify(id) + ": () => " + f.design).join(", ")} };
 window.runContract = async (id, skin, frames, tier) => {

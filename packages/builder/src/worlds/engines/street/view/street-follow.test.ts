@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Society } from "@noopolis/model";
-import { plainDressing } from "../../../contract/dressing.ts";
+import { plainDressing } from "../../../core/dressing.ts";
 import { sceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { streetFollow } from "./street-follow.ts";
 import type { ActorPose, FollowEntry, FrameTarget, StreetUi } from "./street-view-types.ts";

@@ -1,5 +1,5 @@
 // The hierarchy engine as the world contract sees it: the orbiting graph of groups and members, drawn with three.js.
-import type { WorldEngine, WorldView } from "../../contract/world-engine.ts";
+import type { WorldEngine, WorldView } from "../../core/world-engine.ts";
 import { orbitView, type OrbitUi } from "./view/orbit-view.ts";
 import { hierarchyThumbnail } from "./view/thumbnail.ts";
 

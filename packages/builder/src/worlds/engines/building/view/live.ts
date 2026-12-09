@@ -4,7 +4,7 @@ import { sceneArchitecture, type Society } from "@noopolis/model";
 import { buildingLocator } from "../../../shared/layout/live-anchors.ts";
 import { footFlowState } from "../../../shared/view/street-foot-flow.ts";
 import { liveLayer, type LiveLayer } from "../../../shared/view/live-layer.ts";
-import type { AgentPose } from "../../../contract/live-frame.ts";
+import type { AgentPose } from "../../../shared/layout/agent-pose.ts";
 import { atSeat } from "../../../shared/layout/live-pose.ts";
 import { trafficInstances, type TrafficInstance, type TrafficPose } from "../../../shared/three/traffic-models.ts";
 import { createCityWeather } from "../../../shared/layout/city-weather.ts";

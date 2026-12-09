@@ -1,14 +1,14 @@
-import { choosePlace } from "../../../../scripts/place-finder-driver.ts";
+import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { gridSociety } from "../../../simulation/catalog/index.ts";
-import { metropolisFloor } from "../layout/metropolis-layout.ts";
-import { drawnMetropolisScene as metropolisScene } from "../../engines/street/three/street-drawing.ts";
-import type { StreetBuilding, StreetScene } from "../../engines/street/layout/street-scene.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { metropolisFloor } from "../../../shared/layout/metropolis-layout.ts";
+import { drawnMetropolisScene as metropolisScene } from "./street-drawing.ts";
+import type { StreetBuilding, StreetScene } from "../layout/street-scene.ts";
 import { emptySociety, emptyWorkspace } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
-import { launchChrome } from "../../../../scripts/chrome-driver.ts";
-import { openWithWorkspace } from "../../../../scripts/workspace-driver.ts";
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const need = <T>(value: T | null | undefined): T => {
   assert.ok(value !== undefined && value !== null);
@@ -103,7 +103,7 @@ test("Apartment visits and cross-skin trips keep the real household and person i
     const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
-    const url = new URL("../../../../dist/offline.html", import.meta.url);
+    const url = new URL("../../../../../dist/offline.html", import.meta.url);
     url.searchParams.set("page", "canvas");
     url.searchParams.set("project", project.id);
     await page.context().setOffline(true);

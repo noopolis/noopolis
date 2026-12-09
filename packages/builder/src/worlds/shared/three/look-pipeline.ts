@@ -2,7 +2,7 @@
 // All GPU resources for detailed and pixel looks are allocated lazily on first use, so the default "current" look
 // allocates nothing extra, compiles no extra shaders, and renders directly to the canvas.
 import type { Material, WebGLRenderer } from "three";
-import type { RenderLook } from "../../contract/look.ts";
+import type { RenderLook } from "../../core/look.ts";
 import type { AxisView } from "./axis-camera.ts";
 import { DetailedPostPass } from "./detailed-post.ts";
 import { generateDetailedTextures, type DetailedTextures } from "./detailed-textures.ts";
