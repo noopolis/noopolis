@@ -1,7 +1,8 @@
 // Headless proof shots of the 08:15 Sprinter at Amsterdam Centraal: stopped at its platform with riders stepping
 // off onto it in both frames, and nobody on the tracks (NOOPOLIS_LIVE_ARTIFACTS).
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { PNG } from "pngjs";
 import { test } from "vitest";
@@ -15,7 +16,6 @@ import { trackUnder } from "../layout/centraal-tracks-test-support.ts";
 import { PLATFORM_OVER_TRACK, TRACK_Y } from "../layout/city-map-levels.ts";
 
 const viewport = { width: 1440, height: 900 };
-const outDir = process.env.NOOPOLIS_LIVE_ARTIFACTS ?? "/tmp/noopolis-station-doors";
 // The Sprinter from Zaandam stands at Centraal from 08:15:30 (tick 122 of a 07:45 start at 15 s a tick) to 08:16.
 const train = "line-sprinter-zaandam/1";
 const frames = [{ tick: 122, name: "a" }, { tick: 123, name: "b" }] as const;
@@ -87,6 +87,8 @@ async function proveFrame(page: Page, cdp: CDPSession, label: string): Promise<{
 }
 
 test("Centraal 08:15 platform captures", { skip: !driver, timeout: 600_000 }, async (t) => {
+  // A fresh folder by default: a fixed one in /tmp belongs to whichever user ran first on a shared machine.
+  const outDir = process.env.NOOPOLIS_LIVE_ARTIFACTS ?? await mkdtemp(path.join(tmpdir(), "noopolis-station-doors-"));
   await mkdir(outDir, { recursive: true });
   const browser = await launchChrome({ args: ["--use-mock-keychain", "--password-store=basic"] });
   t.onTestFinished(() => browser.close());
