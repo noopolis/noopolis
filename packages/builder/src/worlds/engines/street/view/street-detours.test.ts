@@ -4,7 +4,7 @@ import { parseWorldSource, type RoadChange } from "@noopolis/model";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import type { FrameAgent, FrameVehicle, LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
-import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { verifyClearance } from "../../../../../scripts/verify-clearance.mjs";
 
 // A session as these tests drive it: its sample is the clearance check's own shape.

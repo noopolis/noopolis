@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { gridSociety, registryTemplate, blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../../../../simulation/catalog/index.ts";
+import { registryTemplate, blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { hasCity } from "@noopolis/model";
 import { cityLayout, floorPlan } from "../../../shared/layout/city-layout.ts";
 import { streetMesh } from "./city-blocks.ts";

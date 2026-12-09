@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "vitest";
-import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { streetMesh } from "./city-blocks.ts";
 import { floorInPlan, floorInWorld } from "../../../shared/layout/city-floors.ts";
 import { cityLayout } from "../../../shared/layout/city-layout.ts";

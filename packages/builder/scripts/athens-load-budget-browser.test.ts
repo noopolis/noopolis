@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
-import { athensSociety } from "../src/simulation/catalog/index.ts";
+import { athensSociety } from "../src/simulation/cities/index.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
 import { budgetTimeout, mainThreadStalls, referenceWorkload } from "./workload-driver.ts";

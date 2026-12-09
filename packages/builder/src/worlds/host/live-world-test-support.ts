@@ -32,7 +32,7 @@ import { renderWorldPane } from "../../workbench/world-pane/index.ts";
 import {mountScene} from "../manifest.ts";
 import { initialView } from "../../workbench/shared/index.ts";
 import {drawIcons} from "../../ui/index.ts";
-import {gridSociety} from "../../simulation/catalog/grid-sample.ts";
+import { gridSociety } from "../../simulation/cities/index.ts";
 import {summitWorld} from "../../simulation/summit/summit-worlds.ts";
 
 const trackingCity = () => {

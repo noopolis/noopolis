@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "vitest";
 import { CITY_UNIT, compileProject, parseProjectWorld, validateSociety } from "@noopolis/model";
-import { berlinSociety } from "../../../../simulation/catalog/index.ts";
+import { berlinSociety } from "../../../../simulation/cities/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { cutawayBuilder } from "../../../shared/three/city-cutaway.ts";
 import { asMesh } from "../../../shared/three/city-mesh.ts";

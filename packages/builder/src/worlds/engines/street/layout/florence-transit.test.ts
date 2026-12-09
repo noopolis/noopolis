@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_WORLD_UTF8_BYTES, compileProject, insideRing, parseProjectWorld, utf8ByteLength, validateSociety,
 } from "@noopolis/model";
-import { florenceSociety } from "../../../../simulation/catalog/index.ts";
+import { florenceSociety } from "../../../../simulation/cities/index.ts";
 import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
 import { cityMap } from "./city-map-data.ts";
 import { lineIndex } from "./city-map-plane.ts";

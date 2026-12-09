@@ -10,7 +10,7 @@ import { test, type TestContext } from "vitest";
 import type { Page } from "playwright-core";
 import { compileProject, FORMAT, validateSociety } from "@noopolis/model";
 import { liveSessionFiles } from "@noopolis/builder/live";
-import { amsterdamPilotSociety } from "@noopolis/builder/presets";
+import { amsterdamPilotSociety } from "@noopolis/builder/cities";
 import { formatWorldFrameLine, WORLD_FRAMES_RELATIVE_PATH } from "../server/composed-staging.ts";
 import { openWorldEngine } from "../server/composed-world-engine.ts";
 import { stopWorldPump } from "../server/composed-world-pump.ts";

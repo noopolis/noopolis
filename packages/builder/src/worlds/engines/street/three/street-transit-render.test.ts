@@ -8,7 +8,7 @@ import type { TestContext } from "vitest";
 import type { Page } from "playwright-core";
 import { parse, stringify } from "yaml";
 import type { PublicTransport, Society } from "@noopolis/model";
-import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";

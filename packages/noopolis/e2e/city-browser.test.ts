@@ -11,7 +11,7 @@ import { startNoopolis } from "../server/server.ts";
 import type { Society, Team } from "@noopolis/model";
 import { closed, driver, launch } from "./browser.ts";
 import { openWithWorkspace } from "@noopolis/builder/drivers/workspace";
-import { gridSociety } from "@noopolis/builder/presets";
+import { gridSociety } from "@noopolis/builder/cities";
 import { FORMAT, STORAGE, emptyWorkspace } from "@noopolis/model";
 import { cityLayout } from "@noopolis/builder/worlds";
 import { cityCamera, placeAt, streetMesh } from "@noopolis/builder/worlds/manifest";

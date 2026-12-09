@@ -48,7 +48,7 @@ passes through, so a society can hold 5,000 inhabitants around a handful of char
 ## What exists today
 
 - **Exists.** Amsterdam is 63 hand-written residents in 20 households across five districts
-  (`simulation/catalog/amsterdam-residents.ts`), each with a role, a daytime place, a commute mode, one free-text
+  (`simulation/cities/amsterdam-residents.ts`), each with a role, a daytime place, a commute mode, one free-text
   trait and an optional shift. `amsterdam-society.ts` turns them into people and trips: out, lunch for every third
   adult, home, and an evening or afternoon outing picked by index, not by preference. Every resident gets a
   `picoclaw` runtime, so all 63 are potential LLM agents.

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
-import { parisSociety } from "../src/simulation/catalog/index.ts";
+import { parisSociety } from "../src/simulation/cities/index.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
 import { choosePlace } from "./place-finder-driver.ts";
 import { painted } from "./time-driver.ts";

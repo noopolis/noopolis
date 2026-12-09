@@ -52,6 +52,10 @@
       "types": "./types/src/simulation/live/index.d.ts",
       "default": "./src/simulation/live/index.ts"
     },
+    "./cities": {
+      "types": "./types/src/simulation/cities/index.d.ts",
+      "default": "./src/simulation/cities/index.ts"
+    },
     "./presets": {
       "types": "./types/src/simulation/catalog/index.d.ts",
       "default": "./src/simulation/catalog/index.ts"

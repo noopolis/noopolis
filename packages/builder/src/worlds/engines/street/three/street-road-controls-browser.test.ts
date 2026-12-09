@@ -35,7 +35,7 @@ import "../../../../../styles/main.css";
 import { renderWorldPane } from "../../../../workbench/world-pane/index.ts";
 import {mountScene} from "../../../manifest.ts";
 import { initialView } from "../../../../workbench/shared/index.ts";
-import {gridSociety} from "../../../../simulation/catalog/grid-sample.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import {drawnMetropolisScene as metropolisScene} from "./street-drawing.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import {streetFaceDepth} from "./street-vehicle-picking.ts";

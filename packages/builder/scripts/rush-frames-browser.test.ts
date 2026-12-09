@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
 import { emptyWorkspace, type Society } from "@noopolis/model";
-import { amsterdamSociety, berlinSociety, parisSociety } from "../src/simulation/catalog/index.ts";
+import { amsterdamSociety, berlinSociety, parisSociety } from "../src/simulation/cities/index.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 

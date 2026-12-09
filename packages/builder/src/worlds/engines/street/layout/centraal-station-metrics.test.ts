@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { compileProject, validateSociety } from "@noopolis/model";
-import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
 import { trackUnder, walkLinksOnTrack } from "./centraal-tracks-test-support.ts";
 

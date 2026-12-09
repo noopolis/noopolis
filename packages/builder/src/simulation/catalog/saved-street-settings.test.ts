@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";
-import { gridSociety } from "./grid-sample.ts";
+import { gridSociety } from "../cities/index.ts";
 import { sessionInput } from "../live/index.ts";
 import { dropNode, emptyWorkspace, STORAGE, validateSociety, simulationSource } from "@noopolis/model";
 import type { Society } from "@noopolis/model";

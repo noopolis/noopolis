@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { gridSociety } from "../catalog/index.ts";
+import { gridSociety } from "../cities/index.ts";
 import { applyWorldActivities } from "../world/world-activities.ts";
 import { cityLayout } from "../../worlds/contract/index.ts";
 import { isOpen, minuteOf, PLACE_NEEDS, placePurpose, type Person, type Society } from "@noopolis/model";

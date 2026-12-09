@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { dressedArchitecture, emptySociety, registrySkinCatalog, rendererRegistry, setSkin, teamFields } from "@noopolis/model";
 import registryIndex from "@noopolis/registry/registry.json" with { type: "json" };
-import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { neighborhoodScene } from "./street-models.ts";
 import { streetSceneModel } from "./street-paths-context.ts";
 import type { StreetDressing } from "./street-dressing.ts";

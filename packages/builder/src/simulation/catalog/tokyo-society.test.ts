@@ -7,7 +7,7 @@ import {
 import { cityLayout, streetContext } from "../../worlds/contract/index.ts";
 import { liveSessionFiles } from "../live/index.ts";
 import { registryDocument } from "./projects.ts";
-import { tokyoSociety } from "./tokyo-society.ts";
+import { tokyoSociety } from "../cities/index.ts";
 
 const districtNames = {
   kokyo: "Kokyo & Uchibori",

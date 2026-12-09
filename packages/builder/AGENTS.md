@@ -4,8 +4,8 @@ The web app: `src/` modules, `styles/`, `index.html`, `vite.config.ts` and the
 build scripts in `scripts/`. `pnpm --filter @noopolis/builder build` writes the
 static build, including the self-contained `offline.html`, to `dist/`.
 
-The package exports the simulation barrels as `@noopolis/builder/live`, `/export`, `/world`, `/summit` and
-`/presets` (`simulation/catalog`), the worlds entries as `/worlds` and `/worlds/manifest` (each with a `types`
+The package exports the simulation barrels as `@noopolis/builder/live`, `/export`, `/world`, `/summit`,
+`/cities` and `/presets` (`simulation/catalog`), the worlds entries as `/worlds` and `/worlds/manifest` (each with a `types`
 condition pointing at the declarations `tsc -b` writes to `types/`), the UI test drivers
 `scripts/<name>-driver.ts` as `@noopolis/builder/drivers/<name>` and the build as `@noopolis/builder/dist/*`.
 Build scripts read `../noopolis/exports/` and the registry (`../registry/`: entry manifests, project files and
@@ -20,7 +20,7 @@ Layers, lowest first; a folder imports only the ones above it in this table:
 |---|---|
 | `ui/` | The design system, domain-free. `index.ts`: icon outlines and painting, escaping, counts, page flags (no JSX, so plain Node can load it). `components.ts`: `Icon`, `CanvasIcon`, `Action`, `FormDialog`, `Field`, `SelectField`, `Choice`. |
 | `worlds/` | The drawing engines behind a typed seam (see Worlds). Other folders import only `worlds/contract/index.ts` (also skins and live-frame helpers) and `worlds/manifest.ts`. |
-| `simulation/` | The in-browser bridge to the Simfile and Spawnfile engines, one feature per folder, in order: `live/` (engine payload, session input and runtime, bundled into the engine worker), `export/` (`projectFiles`, downloads, folder saves, export checks), `world/` (population, activities, transport, routines), `summit/` (archive, replay, evaluation), `catalog/` (registry entries through `#registry`, world generators, templates, project catalog, Library listings), then `scenarios/` (tests only: a preset built, exported and run through the live session). Each imports only earlier ones, tests included. |
+| `simulation/` | The in-browser bridge to the Simfile and Spawnfile engines, one feature per folder, in order: `live/` (engine payload, session input and runtime, bundled into the engine worker), `export/` (`projectFiles`, downloads, folder saves, export checks), `world/` (population, activities, transport, routines), `summit/` (archive, replay, evaluation), `cities/` (each built-in city's society, places and households, and the grid sample), `catalog/` (registry entries through `#registry`, world generators, templates, project catalog, Library listings), then `scenarios/` (tests only: a preset built, exported and run through the live session). Each imports only earlier ones, tests included. |
 | `workbench/` | React feature slices: `editor/` (canvas pane, wires, Add palette), `inspector/` (inspector tabs built on `kit.tsx`, node forms, editing actions; agents are edited inline in the tabs, see `docs/agent-config-map.md`), `library/`, `world-pane/` (hosts a WorldEngine, World builder), `timeline/` (live playback, the law history, replay), `outline/` (the project outline: skin, behavior and contents, with rename and organization removal; other features render sections into it through the app), `civics/` (the Government section, role and rulebook editors, loaded lazily behind a skeleton), `home/`, `agents/`, `bulletin/`. Features never import each other; `shared/` holds what two need: routes and navigation, `ViewState`, the `#dialog` host, the Library agent form, the long-text editor, inline project edits (`editProject`), portraits, world covers. |
 | `app/` | The shell: boot (`entry.ts`, `main.ts`), the action dispatcher that composes features, page state, workspace storage and events, top bar, the editor deck. |
 | `assets/` | Images referenced by `styles/` and `index.html`. |

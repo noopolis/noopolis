@@ -56,7 +56,9 @@ prints each step's time.
   built only from this repository (`registry.json`, `project-check-payload.json`) are never committed, so parallel
   branches never collide on them: everything that reads them (the dev server, the build, `pnpm start`, the tests,
   `pnpm typecheck`, `pnpm install`) first writes any that is missing or older than its sources
-  (`packages/builder/scripts/generated-files.ts`). `pnpm generate` does it by hand.
+  (`packages/builder/scripts/generated-files.ts`). `pnpm generate` does it by hand. The Vite config must load
+  natively (`vite --configLoader native`, as every script runs it): plain `vite` bundles the config, resolves
+  `registry.json` before the plugin can write it and crashes when it is missing.
 - Everything ships static. The website has no server adapter.
 - Tests live beside the files they cover. Browser tests skip unless
   `NOOPOLIS_PLAYWRIGHT` is set; `pnpm test:browser` sets it. They are headless

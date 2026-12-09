@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { beforeAll, describe, test } from "vitest";
-import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";

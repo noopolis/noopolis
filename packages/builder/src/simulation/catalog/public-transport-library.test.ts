@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { metropolisGrid } from "./grid-sample.ts";
+import { metropolisGrid } from "../cities/index.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";

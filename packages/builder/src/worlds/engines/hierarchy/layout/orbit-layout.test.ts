@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { amsterdamAssembly, gridSociety } from "../../../../simulation/catalog/index.ts";
+import { amsterdamAssembly, gridSociety } from "../../../../simulation/cities/index.ts";
 import { teamFields, floorPoint, homeOrbit, projectOrbit } from "@noopolis/model";
 import { landmarkKind, orbitScope } from "@noopolis/model";
 import { orbitLayout, labelPriority, placeLabels } from "./orbit-layout.ts";

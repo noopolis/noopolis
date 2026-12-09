@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { test } from "vitest";
 import type { Page } from "playwright-core";
 import { emptyWorkspace, validateSociety } from "@noopolis/model";
-import { berlinSociety } from "../../simulation/catalog/index.ts";
+import { berlinSociety } from "../../simulation/cities/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 

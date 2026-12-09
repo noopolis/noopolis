@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";
-import { blankProject, metropolisGrid } from "../../simulation/catalog/index.ts";
+import { blankProject } from "../../simulation/catalog/index.ts";
+import { metropolisGrid } from "../../simulation/cities/index.ts";
 import { summitNeighborhood } from "../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { emptyWorkspace, validateSociety, type PublicTransport, type Society } from "@noopolis/model";
 import { paletteSections } from "./index.ts";

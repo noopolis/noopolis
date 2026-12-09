@@ -4,7 +4,8 @@ import {
   MAX_WORLD_UTF8_BYTES, applyBlueprint, parseProjectWorld, sceneLayout, setSkin, streetWorldSource, teamFields, utf8ByteLength,
   type SimWorld, type Society,
 } from "@noopolis/model";
-import { amsterdamSociety, registryDocument } from "../../../../simulation/catalog/index.ts";
+import { registryDocument } from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { skins } from "../../../core/skins.ts";
 import * as cityLayoutModule from "../../../shared/layout/city-layout.ts";

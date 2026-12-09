@@ -11,7 +11,7 @@ import { parse } from "yaml";
 import { compileProject, emptyWorkspace, FORMAT, type Society } from "@noopolis/model";
 import { openWithWorkspace } from "@noopolis/builder/drivers/workspace";
 import { liveSessionFiles } from "@noopolis/builder/live";
-import { gridSociety } from "@noopolis/builder/presets";
+import { gridSociety } from "@noopolis/builder/cities";
 import { BUILDER_ROOT, startNoopolis } from "../server/server.ts";
 import { closed, driver, launch } from "./browser.ts";
 

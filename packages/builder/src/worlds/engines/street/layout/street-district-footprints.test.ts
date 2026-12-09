@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { cityLayout } from "../../../shared/layout/city-layout.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { districtFootprints } from "./street-district-footprints.ts";

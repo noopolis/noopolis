@@ -8,7 +8,7 @@ import {
 } from "@noopolis/model";
 import { cityLayout, streetContext } from "../../worlds/contract/index.ts";
 import { liveSessionFiles } from "../live/index.ts";
-import { amsterdamSociety } from "./amsterdam-society.ts";
+import { amsterdamSociety } from "../cities/index.ts";
 import { registryDocument } from "./projects.ts";
 
 const districtNames = { "de-wallen": "De Wallen", centrum: "Centrum & Dam", "negen-straatjes": "De Negen Straatjes", jordaan: "Jordaan", plantage: "Plantage" };

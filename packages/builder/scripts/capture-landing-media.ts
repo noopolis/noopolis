@@ -6,14 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { emptyWorkspace, type Society } from "@noopolis/model";
-import {
-  amsterdamSociety,
-  athensSociety,
-  berlinSociety,
-  florenceSociety,
-  parisSociety,
-  romeSociety,
-} from "../src/simulation/catalog/index.ts";
+import { amsterdamSociety, athensSociety, berlinSociety, florenceSociety, parisSociety, romeSociety } from "../src/simulation/cities/index.ts";
 import { encodeStillAvifAndWebp } from "./capture-helpers.ts";
 import { launchChrome } from "./chrome-driver.ts";
 import {

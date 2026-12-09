@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { floorInWorld } from "../../../shared/layout/city-floors.ts";
 import { inFootprint, rectInside } from "../../../shared/layout/footprint-geometry.ts";
 import type { Point2 } from "../../../shared/layout/footprint-geometry.ts";

@@ -4,7 +4,7 @@ import { buildingLayout } from "../shared/layout/building-layout.ts";
 import { metropolisScene, neighborhoodScene } from "../engines/street/layout/street-models.ts";
 import { buildingMesh } from "../shared/three/building-mesh.ts";
 import { buildingFloor } from "../shared/layout/building-floor.ts";
-import { gridSociety } from "../../simulation/catalog/index.ts";
+import { gridSociety } from "../../simulation/cities/index.ts";
 import { cutawayBuilder } from "../shared/three/city-cutaway.ts";
 import { floorInWorld } from "../shared/layout/city-floors.ts";
 import { anchorsOnly, materialRgb } from "../shared/three/city-mesh.ts";

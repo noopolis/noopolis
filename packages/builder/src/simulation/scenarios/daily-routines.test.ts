@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamAssembly, blankProject, gridSociety, projectFromTemplate, societyPresets, presets, placeTemplate, registryWorld } from "../catalog/index.ts";
+import { blankProject, projectFromTemplate, societyPresets, presets, placeTemplate, registryWorld } from "../catalog/index.ts";
+import { amsterdamAssembly, gridSociety } from "../cities/index.ts";
 import { teamFields, commonArea, tripSites, type Person, type Society } from "@noopolis/model";
 import { applyDailyRoutines, routineCandidates } from "../world/daily-routines.ts";
 import { projectFiles } from "../export/index.ts";

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
-import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { steppedBridge } from "../layout/street-footbridge.ts";
 import { verifyClearance } from "../../../../../scripts/verify-clearance.mjs";
 import { parseWorldSource, streetWorldPackage, type SimWorld } from "@noopolis/model";

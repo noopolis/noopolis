@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { gridSociety, metropolisGridPreview, registryWorld, skinExample } from "../../../../simulation/catalog/index.ts";
+import { registryWorld, skinExample } from "../../../../simulation/catalog/index.ts";
+import { gridSociety, metropolisGridPreview } from "../../../../simulation/cities/index.ts";
 import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";

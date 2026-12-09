@@ -4,9 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { Society } from "@noopolis/model";
-import {
-  amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety,
-} from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety } from "../../../../simulation/cities/index.ts";
 import { cityMap } from "./city-map-data.ts";
 import { RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { cityMapScene } from "./city-map-scene.ts";

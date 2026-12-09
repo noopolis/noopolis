@@ -8,7 +8,7 @@ import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
-import { metropolisGrid } from "../catalog/index.ts";
+import { metropolisGrid } from "../cities/index.ts";
 import { emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
 import type { SimBody } from "../live/index.ts";
 import { must } from "../world/world-test-support.ts";

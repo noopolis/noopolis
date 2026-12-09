@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { compileProject, MAX_WORLD_UTF8_BYTES, utf8ByteLength, validateSociety } from "@noopolis/model";
-import { tokyoSociety } from "../../../../simulation/catalog/index.ts";
+import { tokyoSociety } from "../../../../simulation/cities/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
 import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";

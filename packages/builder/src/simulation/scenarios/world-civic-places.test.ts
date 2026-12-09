@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { civicPlaces, validateSociety } from "@noopolis/model";
-import { gridSociety } from "../catalog/index.ts";
+import { gridSociety } from "../cities/index.ts";
 import { cityLayout } from "../../worlds/contract/index.ts";
 import { placeCivicPlaces } from "../world/world-civic-places.ts";
 

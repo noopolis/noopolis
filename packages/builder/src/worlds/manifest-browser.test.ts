@@ -22,7 +22,7 @@ import { renderWorldPane } from "../workbench/world-pane/index.ts";
 import { initialView } from "../workbench/shared/index.ts";
 import { drawIcons } from "../ui/index.ts";
 import { skins } from "./core/skins.ts";
-import { gridSociety } from "../simulation/catalog/grid-sample.ts";
+import { gridSociety } from "../simulation/cities/index.ts";
 import { worldEngines } from "./manifest.ts";
 import { dressingOf } from "./core/dressing.ts";
 import { runWorldContractTests } from "./core/world-contract.ts";
@@ -47,7 +47,7 @@ interface Engine { createSession(input: unknown): Session; sessionInput(files: u
 
 async function framesFor(id: EngineId, ticks: number): Promise<Record<string, unknown>[]> {
   const [{ gridSociety }, { projectFiles }, { engineModule }] = await Promise.all([
-    import("../simulation/catalog/index.ts"), import("../simulation/export/index.ts"), import("../simulation/live/index.ts"),
+    import("../simulation/cities/index.ts"), import("../simulation/export/index.ts"), import("../simulation/live/index.ts"),
   ]);
   const design = id === "street" ? gridSociety(3) : { ...gridSociety(3), sceneRenderer: id, worldLayout: id };
   const { createSession, sessionInput }: Engine = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));

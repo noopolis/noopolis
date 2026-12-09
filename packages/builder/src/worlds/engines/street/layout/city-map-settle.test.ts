@@ -3,7 +3,7 @@
 // Parts of one mapped building are left out (they are meant to overlap: a tower in a nave).
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { footprintOverlap } from "../../../shared/layout/footprint-overlap.ts";
 import { skippedBuilding } from "../three/city-backdrop.ts";
 import { cityMap, type MapBuilding } from "./city-map-data.ts";

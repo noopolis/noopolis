@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { amsterdamAssembly, metropolisGrid, registryWorld } from "../catalog/index.ts";
+import { registryWorld } from "../catalog/index.ts";
+import { amsterdamAssembly, metropolisGrid } from "../cities/index.ts";
 import { cityLayout } from "../../worlds/contract/index.ts";
 import { designFiles, projectFiles } from "../export/index.ts";
 import { sessionInput } from "../live/index.ts";

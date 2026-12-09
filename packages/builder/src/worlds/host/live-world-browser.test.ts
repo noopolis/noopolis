@@ -50,7 +50,7 @@ const fair = { cloud: 0.15, rain: 0, wet: 0, sun: 1, wind: 0.2, direction: 200 }
 
 test("a recorded city day lights the same streets and windows through dusk and a rainy night", options, async t => {
   const [{ gridSociety }, { projectFiles }, { engineModule }] = await Promise.all([
-    import("../../simulation/catalog/index.ts"), import("../../simulation/export/index.ts"), import("../../simulation/live/index.ts"),
+    import("../../simulation/cities/index.ts"), import("../../simulation/export/index.ts"), import("../../simulation/live/index.ts"),
   ]);
   const { createSession, sessionInput } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
   const design = gridSociety(1, { layout: "metropolis" });
@@ -280,7 +280,7 @@ test("a rainy city keeps its weather during orbit, resize, pause and return to t
 
 test("the camera follows a real commute from indoors onto a bus, and can follow the bus or car separately", options, async t => {
   const [{ openPlaceFinder }, { gridSociety }, { projectFiles }, { engineModule }] = await Promise.all([
-    import("../../../scripts/place-finder-driver.ts"), import("../../simulation/catalog/index.ts"), import("../../simulation/export/index.ts"), import("../../simulation/live/index.ts"),
+    import("../../../scripts/place-finder-driver.ts"), import("../../simulation/cities/index.ts"), import("../../simulation/export/index.ts"), import("../../simulation/live/index.ts"),
   ]);
   const { createSession, sessionInput } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
   const design = gridSociety(3, { layout: "metropolis" });
