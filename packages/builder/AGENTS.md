@@ -183,8 +183,10 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   on the run's default model. Providers (`workbench/providers/`, the store in `workbench/shared/model-providers.ts`)
   holds hosted keys, OpenAI-compatible endpoints and browser models in this browser's storage only; a project keeps
   just the provider and model id. Hosted models go through Daimon's own catalog; endpoints and browser models go
-  through `scripts/chat-adapter.ts` (Pi context to OpenAI chat; browser models read tools from the prompt and answer
-  in `<tool_call>` blocks). Browser models run in one worker (`scripts/local-models-worker.ts`) that loads
+  through `scripts/chat-adapter.ts` (Pi context to OpenAI chat). Browser models fill in one decision per turn
+  (`scripts/chat-decision.ts`): an action and its fields, held to the tools' schemas by WebLLM's JSON schema mode or,
+  on Transformers.js, by constrained choice (`scripts/transformers-guided.ts`). Voiced agents who share a place talk
+  in that place's Moltnet room on the narrator's model, each line answering the last (`scripts/society-talk.ts`). Browser models run in one worker (`scripts/local-models-worker.ts`) that loads
   Transformers.js or WebLLM only when one of their models is installed or used; the engines are worker chunks of
   their own (`engine-*`), which the offline file imports from jsDelivr at the pinned versions instead of inlining,
   and ONNX Runtime's WebAssembly comes from its CDN path. WebLLM's model list is the committed

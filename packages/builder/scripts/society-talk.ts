@@ -20,11 +20,21 @@ export interface TalkOptions {
   failed: (error: unknown) => void;
 }
 
-/** One line as said aloud: its first line, without a "Name:" lead or quotes, at most 160 characters. */
+const LONGEST = 160;
+/** At most LONGEST characters, ending on a whole sentence when one fits, else on a whole word. */
+const shortened = (line: string): string => {
+  if (line.length <= LONGEST) return line;
+  const head = line.slice(0, LONGEST);
+  const sentence = Math.max(head.lastIndexOf(". "), head.lastIndexOf("! "), head.lastIndexOf("? "));
+  return sentence > 40 ? head.slice(0, sentence + 1) : head.slice(0, head.lastIndexOf(" ")).replace(/[,;:]$/, "") + "...";
+};
+
+/** One line as said aloud: its first line, without a "Name:" lead or quotes, shortened to a whole sentence or word. */
 export function spokenLine(text: string, name: string): string {
   const line = text.split("\n").map((part) => part.trim()).find(Boolean) ?? "";
-  return line.replace(new RegExp("^\\**" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\**\\s*:\\s*", "i"), "")
-    .replace(/^["“']+|["”']+$/g, "").trim().slice(0, 160);
+  const spoken = line.replace(new RegExp("^\\**" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\**\\s*:\\s*", "i"), "")
+    .replace(/^["“']+|["”']+$/g, "").trim();
+  return shortened(spoken);
 }
 
 /** Starts the talk; call the returned function once per beat. */
