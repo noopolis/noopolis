@@ -344,7 +344,7 @@ export function buildSidewalkNetwork(
   const moved = shiftNetworkOffRails(merged.corridors, merged.crossings, obstacles);
   for (const corridor of merged.corridors) {
     if (corridor.surface === "crossing") continue;
-    corridor.points = liftOffCarriageway(corridor.points, obstacles);
+    corridor.points = liftOffCarriageway(corridor.points, obstacles, corridor.surface === "sidewalk" ? 2 : 1);
   }
 
   const resolvePin = (curb: Point2, toward: Point2): Point2 => {
