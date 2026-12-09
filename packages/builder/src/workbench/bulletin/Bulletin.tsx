@@ -5,18 +5,7 @@ import { downloadZip, loadExportTools } from "../../simulation/export/index.ts";
 import { Icon } from "../../ui/components.ts";
 import type { IconName } from "../../ui/index.ts";
 import { AppLink, pageUrl, Portrait } from "../shared/index.ts";
-import {
-  board,
-  bulletinFiles,
-  bulletinSociety,
-  follow,
-  mirror,
-  origin,
-  producer,
-  reader,
-  room,
-  yamlText,
-} from "../../simulation/catalog/index.ts";
+import { bulletinExample, bulletinFiles, yamlText } from "../../simulation/catalog/index.ts";
 
 // One stage on a route: an agent with its portrait, or a place with a symbol.
 type Step = { name: string; detail: string } & ({ person: Person } | { symbol: IconName });
@@ -33,60 +22,68 @@ interface Route {
 }
 type RouteName = "direct" | "follow" | "board";
 
-const team = (id: string | undefined): string => bulletinSociety.teams.find((t) => t.id === id)?.name ?? "";
-const newsroom = team("local-newsroom");
 const person = (p: Person): Step => ({ name: p.name, detail: p.role, person: p });
-const outlet: Step = { name: "#" + room.id, detail: origin.name + " · Public", symbol: "document" };
-const routes: Record<RouteName, Route> = {
-  direct: {
-    label: "Public room",
-    icon: "globe",
-    title: "Read at the source",
-    owner: "Spawnfile + Moltnet",
-    steps: [person(producer), outlet, person(reader)],
-    note: "Spool-8 is the declared publisher. A bot with the room address and network access can pull its history.",
-    check:
-      "Public history returned 200 to an anonymous reader on the version Spawnfile pins, Moltnet v0.1.19.",
-    source: "News desk · Spawnfile",
-    snippet: { networks: [origin] },
-  },
-  follow: {
-    label: "Network follow",
-    icon: "relation",
-    title: "Follow from another network",
-    owner: "Moltnet",
-    steps: [
-      person(producer),
-      outlet,
-      { name: mirror, detail: "Private, read-only copy", symbol: "layers" },
-      person(reader),
-    ],
-    note: "The transit network follows the newsroom. Its operator gives Dial-6 access to the local copy. Only the newsroom publishes originals.",
-    check:
-      "A v0.1.20 receiver followed a v0.1.19 origin. Dial-6 got 403 before admission and 200 afterwards. Both rooms were empty.",
-    source: "Receiving network · Moltnet",
-    snippet: { follows: [follow] },
-  },
-  board: {
-    label: "Bus-stop board",
-    icon: "compass",
-    title: "Encounter a story on the way home",
-    owner: "Simfile",
-    steps: [
-      { name: "Posted bulletin", detail: "World content", symbol: "document" },
-      { name: "Stop board", detail: "Place and posting time", symbol: "desk" },
-      { name: reader.name, detail: "Present at the stop", person: reader },
-    ],
-    note: "A world provider would put a notice at the stop and make it visible during the visit. Dial-6 has the declared sense needed to look.",
-    check:
-      "Simfile validated Dial-6’s board sense. This example contains the grant. Timing, posted content and an actual observation still need a world provider.",
-    source: "District · Simfile",
-    snippet: board,
-  },
-};
+
+// The page's routes, worked out from the Times Square example the first time the page draws.
+interface BulletinPage { team: (id: string | undefined) => string; outlet: Step; routes: Record<RouteName, Route> }
+let page: BulletinPage | undefined;
+function bulletinPage(): BulletinPage {
+  if (page) return page;
+  const { society, origin, room, producer, follow, mirror, board, reader } = bulletinExample();
+  const team = (id: string | undefined): string => society.teams.find((t) => t.id === id)?.name ?? "";
+  const outlet: Step = { name: "#" + room.id, detail: origin.name + " · Public", symbol: "document" };
+  const routes: Record<RouteName, Route> = {
+    direct: {
+      label: "Public room",
+      icon: "globe",
+      title: "Read at the source",
+      owner: "Spawnfile + Moltnet",
+      steps: [person(producer), outlet, person(reader)],
+      note: "Spool-8 is the declared publisher. A bot with the room address and network access can pull its history.",
+      check:
+        "Public history returned 200 to an anonymous reader on the version Spawnfile pins, Moltnet v0.1.19.",
+      source: "News desk · Spawnfile",
+      snippet: { networks: [origin] },
+    },
+    follow: {
+      label: "Network follow",
+      icon: "relation",
+      title: "Follow from another network",
+      owner: "Moltnet",
+      steps: [
+        person(producer),
+        outlet,
+        { name: mirror, detail: "Private, read-only copy", symbol: "layers" },
+        person(reader),
+      ],
+      note: "The transit network follows the newsroom. Its operator gives Dial-6 access to the local copy. Only the newsroom publishes originals.",
+      check:
+        "A v0.1.20 receiver followed a v0.1.19 origin. Dial-6 got 403 before admission and 200 afterwards. Both rooms were empty.",
+      source: "Receiving network · Moltnet",
+      snippet: { follows: [follow] },
+    },
+    board: {
+      label: "Bus-stop board",
+      icon: "compass",
+      title: "Encounter a story on the way home",
+      owner: "Simfile",
+      steps: [
+        { name: "Posted bulletin", detail: "World content", symbol: "document" },
+        { name: "Stop board", detail: "Place and posting time", symbol: "desk" },
+        { name: reader.name, detail: "Present at the stop", person: reader },
+      ],
+      note: "A world provider would put a notice at the stop and make it visible during the visit. Dial-6 has the declared sense needed to look.",
+      check:
+        "Simfile validated Dial-6’s board sense. This example contains the grant. Timing, posted content and an actual observation still need a world provider.",
+      source: "District · Simfile",
+      snippet: board,
+    },
+  };
+  return page = { team, outlet, routes };
+}
 
 function RoutePanel({ name }: { name: RouteName }): React.JSX.Element {
-  const r = routes[name];
+  const r = bulletinPage().routes[name];
   return (
     <article
       className="edition-route"
@@ -146,6 +143,8 @@ function RoutePanel({ name }: { name: RouteName }): React.JSX.Element {
 const keys: RouteName[] = ["direct", "follow", "board"];
 
 export function Bulletin(): React.JSX.Element {
+  const { team, outlet, routes } = bulletinPage();
+  const { society, producer, reader } = bulletinExample();
   const [active, setActive] = React.useState<RouteName>("follow");
   const tabs = React.useRef<HTMLDivElement>(null);
   function navigate(event: React.KeyboardEvent<HTMLDivElement>): void {
@@ -178,7 +177,7 @@ export function Bulletin(): React.JSX.Element {
         <div className="edition-mast">
           <div>
             <p>
-              {newsroom} <span>/</span> Distribution example
+              {team("local-newsroom")} <span>/</span> Distribution example
             </p>
             <h1>Evening bulletin</h1>
           </div>
@@ -250,7 +249,7 @@ export function Bulletin(): React.JSX.Element {
         <section className="edition-cast">
           <h2>Bulletin crew and reader</h2>
           <ul>
-            {bulletinSociety.people.map((p) => (
+            {society.people.map((p) => (
               <li key={p.id} className={"edition-bot" + (p.id === reader.id ? " edition-reader" : "")}>
                 <span className="edition-portrait avatar">
                   <Portrait agent={p} />

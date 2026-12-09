@@ -1,5 +1,5 @@
 import { parse, stringify } from "yaml";
-import { setAgentMind, type Network, type Person, type ProjectFiles } from "@noopolis/model";
+import { setAgentMind, type Network, type Person, type ProjectFiles, type Society } from "@noopolis/model";
 import { designFiles, newsroomChecks } from "../export/index.ts";
 import { registryWorld } from "./presets.ts";
 
@@ -28,17 +28,34 @@ const isFollow = (value: unknown): value is Follow =>
 
 // The Times Square society (packages/registry/societies/new-york-times-square) and the parts the
 // Bulletin page explains: the newsroom's public room, its follower and the bus-stop board.
-export const bulletinSociety = registryWorld("society/new-york-times-square");
-export const origin: Network = present(bulletinSociety.teams.find((t) => t.id === "news-desk")?.networks?.[0], "news desk network");
-export const room = present(origin.rooms?.[0], "bulletin room");
-export const producer: Person = present(bulletinSociety.people.find((p) => p.id === room.members?.[0]), "producer");
-export const follow: Follow = present(bulletinSociety.follows?.find(isFollow), "follow");
-export const mirror = follow.id + "." + room.id;
-export const board: BoardWorld = parse(present(bulletinSociety.worldFiles?.["board/Simfile"], "board/Simfile"));
-export const reader: Person = present(bulletinSociety.people.find((p) => Object.hasOwn(board.actors, p.id)), "reader");
+export interface BulletinExample {
+  society: Society;
+  origin: Network;
+  room: NonNullable<Network["rooms"]>[number];
+  producer: Person;
+  follow: Follow;
+  mirror: string;
+  board: BoardWorld;
+  reader: Person;
+}
+
+// Built on first use, not as the page loads: it generates the whole Times Square world.
+let built: BulletinExample | undefined;
+export function bulletinExample(): BulletinExample {
+  if (built) return built;
+  const society = registryWorld("society/new-york-times-square");
+  const origin = present(society.teams.find((t) => t.id === "news-desk")?.networks?.[0], "news desk network");
+  const room = present(origin.rooms?.[0], "bulletin room");
+  const producer = present(society.people.find((p) => p.id === room.members?.[0]), "producer");
+  const follow = present(society.follows?.find(isFollow), "follow");
+  const board: BoardWorld = parse(present(society.worldFiles?.["board/Simfile"], "board/Simfile"));
+  const reader = present(society.people.find((p) => Object.hasOwn(board.actors, p.id)), "reader");
+  return built = { society, origin, room, producer, follow, mirror: follow.id + "." + room.id, board, reader };
+}
 export const yamlText = (value: unknown): string => stringify(value, { lineWidth: 0 });
 
 export function bulletinFiles(): ProjectFiles {
+  const { producer, reader } = bulletinExample();
   const design = registryWorld("society/new-york-times-square");
   // The example deploys the two agents it explains, the bulletin's producer and the board's reader, as LLM agents;
   // the rest of Times Square stays mechanical.

@@ -8,10 +8,10 @@ import { captureTemplate, placeTemplate, templateProject } from "./templates.ts"
 import { projectFiles } from "../export/index.ts";
 import { at, frameIn, must, textFile } from "./catalog-test-support.ts";
 
-const get = (id: string) => must(presets.find((p) => p.id === "preset-" + id), id);
+const get = (id: string) => must(presets().find((p) => p.id === "preset-" + id), id);
 
 test("every starter in an empty society exports its people as a populated Spawnfile project once they are LLM agents", () => {
-  for (const template of presets) {
+  for (const template of presets()) {
     const s = emptySociety("Empty");
     const id = placeTemplate(s, template);
     const root = must(s.teams.find((t) => t.id === id));

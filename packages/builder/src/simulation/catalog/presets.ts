@@ -78,7 +78,10 @@ function groupTemplate(entry: OrganizationEntry | TeamEntry): Template {
 
 // Templates as captured, before daily routines: what a composed world includes.
 const pristine = new Map<string, Template>();
-export const presets: Template[] = registry.registryEntries
+let builtPresets: Template[] | undefined;
+
+/** The Library template of every team and organization entry, built on first use, not as the page loads. */
+export const presets = (): Template[] => builtPresets ??= registry.registryEntries
   .filter((entry): entry is OrganizationEntry | TeamEntry =>
     entry.kind === "team" || (entry.kind === "organization" && !entry.world))
   .map((entry) => {
@@ -104,6 +107,7 @@ interface Part { teams: Team[]; people: Society["people"]; relations: Relation[]
 // Another entry's teams, people and relations, placed into a composed world.
 function included({ ref, parent, relationPrefix }: Include): Part {
   const entry = registryEntry(ref);
+  if (!hasWorld(entry)) presets();
   const kept = hasWorld(entry) ? undefined : pristine.get(entryRef(entry));
   const template = kept && structuredClone(kept);
   const source: Part = template || registryWorld(ref);
@@ -196,7 +200,7 @@ export function previewTemplate(preview: string, layout: string | null | undefin
 export function registryTemplate(ref: string): Template {
   const entry = registryEntry(ref);
   const id = (hasWorld(entry) ? "society-" : "preset-") + entry.slug;
-  const template = [...societyPresets(), ...presets].find((t) => t.id === id);
+  const template = [...societyPresets(), ...presets()].find((t) => t.id === id);
   if (!template) throw Error(ref + " has no Library template.");
   return template;
 }

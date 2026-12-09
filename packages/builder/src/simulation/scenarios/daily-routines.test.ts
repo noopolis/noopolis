@@ -10,7 +10,7 @@ import { at, find, loadEngine, must, tripsOf } from "../world/world-test-support
 
 const { createSession } = await loadEngine();
 const staff = (id: string, teamIds: string[]): Person => ({ id, name: id, teamIds, role: "Editor", tools: [], story: "", goal: "", instructions: "" });
-const preset = (id: string): Society => projectFromTemplate(find([...presets, ...societyPresets()], t => t.id === id, id));
+const preset = (id: string): Society => projectFromTemplate(find([...presets(), ...societyPresets()], t => t.id === id, id));
 
 test("an office member can walk from a desk to a separate shared area in the same room", () => {
   const project: Society = blankProject("Small desk", "team", "building"), team = must(project.rootGroupId);
@@ -59,7 +59,7 @@ test("daily journeys respect household, school, enabled modes and existing itine
 });
 
 test("dropping two teams makes distinct, editable shared rooms for their members", () => {
-  const project: Society = blankProject("Evening desks", "organization"), template = find(presets, t => t.id === "preset-news-desk");
+  const project: Society = blankProject("Evening desks", "organization"), template = find(presets(), t => t.id === "preset-news-desk");
   const first: string = placeTemplate(project, template), second: string = placeTemplate(project, template);
   assert.notEqual(first, second);
   for (const person of project.people) {

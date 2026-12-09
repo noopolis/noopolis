@@ -97,7 +97,7 @@ function checkMetropolis(label: string, project: Society, roman = false): number
 test("neighborhood block and park trees stay clear of all sidewalks, crossings, and buildings", () => {
   const city = gridSociety(20);
   const parkCity: Society = { ...gridSociety(12), cityLandscape: "park" };
-  const newsroom = presets.find((p) => p.id === "preset-local-newsroom");
+  const newsroom = presets().find((p) => p.id === "preset-local-newsroom");
   assert.ok(newsroom, "preset-local-newsroom exists");
   checkNeighborhood("Amsterdam grid (canal)", city);
   checkNeighborhood("Amsterdam grid (greenway)", parkCity);
