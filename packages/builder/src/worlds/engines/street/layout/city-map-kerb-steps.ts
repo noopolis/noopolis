@@ -8,19 +8,20 @@ function offLine(a: Point2, b: Point2, p: Point2): number {
   return len < 1e-9 ? Math.hypot(p[0] - a[0], p[1] - a[1]) : Math.abs((p[0] - a[0]) * dz - (p[1] - a[1]) * dx) / len;
 }
 
+/** One sample of a walk link, moved out to the kerb when it fell inside a carriageway. */
+export interface KerbSample { readonly at: Point2; readonly lifted: boolean }
+
 /**
- * Splits a walk so a chord that cuts through a carriageway steps out to the kerb. Only the moved points that turn a
- * corner and the clear points either side of a moved stretch are kept, so a chord that cuts nothing stays one link
- * and a stretch along a kerb stays a few.
+ * Every sample along each link of a walk, `spacing` apart and strictly between its ends, each one that falls inside
+ * a carriageway moved out past its kerb. Walking the walk's points with these samples between them is the full lift.
  */
-export function liftOffCarriageway(points: readonly Point2[], obstacles: SidewalkObstacles, spacing = 1): Point2[] {
-  if (points.length < 2) return points.map((p) => [p[0], p[1]]);
-  const out: Point2[] = [[points[0]![0], points[0]![1]]];
+export function kerbSamples(points: readonly Point2[], obstacles: SidewalkObstacles, spacing = 1): KerbSample[][] {
+  const links: KerbSample[][] = [];
   for (let i = 1; i < points.length; i++) {
-    const a = out[out.length - 1]!, b = points[i]!;
+    const a = points[i - 1]!, b = points[i]!;
     const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
     const steps = Math.max(1, Math.ceil(len / spacing));
-    let lastClear: Point2 | undefined, lifting = false;
+    const link: KerbSample[] = [];
     for (let s = 1; s < steps; s++) {
       const raw: Point2 = [a[0] + dx * (s / steps), a[1] + dz * (s / steps)];
       let x = raw[0], z = raw[1];
@@ -32,20 +33,39 @@ export function liftOffCarriageway(points: readonly Point2[], obstacles: Sidewal
         x = hit.foot[0] + (vx / vd) * (hit.half + 0.36);
         z = hit.foot[1] + (vz / vd) * (hit.half + 0.36);
       }
-      if (x !== raw[0] || z !== raw[1]) {
+      link.push({ at: [x, z], lifted: x !== raw[0] || z !== raw[1] });
+    }
+    links.push(link);
+  }
+  return links;
+}
+
+/**
+ * Splits a walk so a chord that cuts through a carriageway steps out to the kerb. Of the full lift (`kerbSamples`)
+ * only the moved points that turn a corner and the clear points either side of a moved stretch are kept, so a chord
+ * that cuts nothing stays one link and a stretch along a kerb stays a few.
+ */
+export function liftOffCarriageway(points: readonly Point2[], obstacles: SidewalkObstacles, spacing = 1): Point2[] {
+  if (points.length < 2) return points.map((p) => [p[0], p[1]]);
+  const out: Point2[] = [[points[0]![0], points[0]![1]]];
+  kerbSamples(points, obstacles, spacing).forEach((link, i) => {
+    let lastClear: Point2 | undefined, lifting = false;
+    for (const { at, lifted } of link) {
+      if (lifted) {
         if (!lifting && lastClear) out.push(lastClear);
         // A lifted point in line with the two before it adds a node and no shape.
-        if (lifting && out.length >= 2 && offLine(out[out.length - 2]!, [x, z], out[out.length - 1]!) < 0.15) out.pop();
-        out.push([x, z]);
+        if (lifting && out.length >= 2 && offLine(out[out.length - 2]!, at, out[out.length - 1]!) < 0.15) out.pop();
+        out.push(at);
         lifting = true;
       } else {
-        if (lifting) out.push(raw);
+        if (lifting) out.push(at);
         lifting = false;
-        lastClear = raw;
+        lastClear = at;
       }
     }
+    const b = points[i + 1]!;
     out.push([b[0], b[1]]);
-  }
+  });
   return out;
 }
 
