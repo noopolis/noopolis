@@ -1,7 +1,7 @@
 // A society whose agents each have their own body and an optional narrator voice. Bodies act on the live world
 // through go, wait and talk; a go becomes a Simfile `affordance:go` act on the city's own walker. The run never
 // holds the city clock unless it was asked to wait. Model turns run on Daimon's browser session.
-import { habitAction, mechanicalAction, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
+import { mechanicalAction, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { agentMemory, withMemoryTurn } from "./society-memory.ts";
 import { fakeStream, NETWORK, roomOf } from "./society-fake.ts";
 import { assistantText, type AgentTool, type PiSession, type SocietyModule, type StreamFn } from "./society-payload.ts";
@@ -141,7 +141,6 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     beat += 1;
     for (const spec of agents) {
       if (spec.body === "mechanical") acted(spec, mechanicalAction(spec, view, at, options.seed), at);
-      else if (spec.body === "custom") acted(spec, habitAction(spec, view, at), at);
       else if (!busy.has(spec.id) && at % 4 === 0) {
         busy.add(spec.id);
         void think(spec, at).catch((error: unknown) => state(scrub(error))).finally(() => busy.delete(spec.id));

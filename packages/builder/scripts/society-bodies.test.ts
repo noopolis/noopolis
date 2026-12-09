@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { habitAction, mechanicalAction, type AgentMindSpec, type Whereabouts, type WorldView } from "./society-bodies.ts";
+import { mechanicalAction, type AgentMindSpec, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { narratorLine } from "./society-fake.ts";
 
 const spec = (rules: AgentMindSpec["rules"]): AgentMindSpec => ({ id: "nora-lin", name: "Nora Lin", body: "mechanical", rules, voice: false, home: "home-1" });
@@ -30,11 +30,6 @@ describe("society bodies", () => {
     expect(home.some((action) => action.kind === "go" && action.to === "home-1")).toBe(false);
     const routine = Array.from({ length: 16 }, (_, beat) => mechanicalAction(spec("deterministic"), view(), beat, "a"));
     expect(new Set(routine.map((action) => action.text))).toEqual(new Set(["stays at Household 1"]));
-  });
-
-  it("lets the habit model read the clock", () => {
-    const action = habitAction({ ...spec("deterministic"), body: "custom" }, view(), 3);
-    expect(action.reason).toMatch(/^the habit model scores it \d+%$/);
   });
 
   it("narrates only what the prompt says about the world", () => {

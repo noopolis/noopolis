@@ -11,13 +11,11 @@ import { RecallPacket } from "./Overview.tsx";
 
 const BODIES = [
   { value: "mechanical", label: "Mechanical" },
-  { value: "custom", label: "Custom code" },
   { value: "llm", label: "LLM agent" },
 ] as const;
 
 const BODY_NOTES: Record<MindBody, string> = {
   mechanical: "Follows fixed or seeded rules. No model.",
-  custom: "A small habit model in the browser. No reasoning.",
   llm: "A model decides, talks on Moltnet and keeps memories.",
 };
 

@@ -178,7 +178,7 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   the run panel's "Wait for agents" is on; each answer records the tick it was asked on and the tick it was applied on
   (`simulation/live/mind-clock.ts`).
   Each agent's mind is set in its profile (the inspector's Mind tab, `workbench/shared/society-minds.ts`): a body
-  (mechanical rules, a small habit model, or an LLM agent) and an optional narrator voice whose line takes the
+  (mechanical rules or an LLM agent) and an optional narrator voice whose line takes the
   agent's sentiment bubble. The run lives in the mind worker (`scripts/society-*.ts`); memories go only through
   Daimon's memory tools into Mneme's IndexedDB ledger, and messages through the in-browser Moltnet. Mechanical
   bodies on fixed rules are the world's own routine; every other body steers its walker: the session names it in

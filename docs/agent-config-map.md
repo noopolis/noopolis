@@ -6,7 +6,7 @@ agent edit dialog: **Add agent** creates the agent and opens its Profile tab, an
 (`editProject` in `workbench/shared/project-edits.ts`). Library profiles keep their own form, which writes
 runtime and memory through the same `applyAgentSettings` as the Mind tab.
 
-Bodies: **M** mechanical, **C** custom code, **L** LLM agent, **V** narrator voice.
+Bodies: **M** mechanical, **L** LLM agent, **V** narrator voice.
 
 | Setting | Tab | Editor | Compiles to | Read by | Bodies |
 |---|---|---|---|---|---|
