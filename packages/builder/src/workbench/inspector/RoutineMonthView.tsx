@@ -144,7 +144,7 @@ export function RoutineMonthView({
               {[...selectedDay.incidents, ...selectedDay.events].map((ev) => (
                 <li key={ev.id} data-kind={ev.kind} data-incident={ev.incident}>
                   <span className="routine-mono">{ev.startMinute !== undefined ? formatClock(ev.startMinute) : "All day"}</span>
-                  <span className="t-clip">{ev.title}</span>
+                  <span className="t-clip" title={ev.title}>{ev.title}</span>
                   {ev.placeName && ev.placeTargetId && (
                     <button
                       type="button"

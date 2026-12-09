@@ -80,6 +80,10 @@ function formatSpan(startMinute: number, endMinute: number): string {
   return `${m}m`;
 }
 
+function planLabel(block: RoutineBlock): string {
+  return `${block.title}${block.placeName ? ` · ${block.placeName}` : ""} (${formatClock(block.startMinute)}-${formatClock(block.endMinute)})`;
+}
+
 function blockMinHeight(block: RoutineBlock): number {
   const mins = Math.max(10, block.endMinute - block.startMinute);
   if (block.kind === "commute") return 50;
@@ -98,7 +102,7 @@ function PlaceButton({ placeName, placeTargetId, className = "routine-place-btn"
   placeName: string; placeTargetId?: string | undefined; className?: string;
 }): React.JSX.Element {
   if (!placeTargetId) {
-    return <span className="routine-place-text">{placeName}</span>;
+    return <span className="routine-place-text t-clip" title={placeName}>{placeName}</span>;
   }
   return (
     <button
@@ -109,7 +113,7 @@ function PlaceButton({ placeName, placeTargetId, className = "routine-place-btn"
       aria-label={`Navigate to ${placeName}`}
     >
       <Icon name="compass" />
-      <span className="t-clip">{placeName}</span>
+      <span className="t-clip" title={placeName}>{placeName}</span>
       <Icon name="right" />
     </button>
   );
@@ -140,16 +144,12 @@ export function RoutineDayView({ day, comparison, currentMinute, editableTrips }
           <div className="routine-live-rows">
             <div className="routine-live-row">
               <span className="routine-live-key">Actual</span>
-              <strong className="t-clip">{comparison.actualLabel}</strong>
+              <strong className="t-clip" title={comparison.actualLabel}>{comparison.actualLabel}</strong>
             </div>
             {comparison.plannedBlock && (
               <div className="routine-live-row">
                 <span className="routine-live-key">Plan</span>
-                <span className="t-clip">
-                  {comparison.plannedBlock.title}
-                  {comparison.plannedBlock.placeName ? ` · ${comparison.plannedBlock.placeName}` : ""}
-                  {` (${formatClock(comparison.plannedBlock.startMinute)}-${formatClock(comparison.plannedBlock.endMinute)})`}
-                </span>
+                <span className="t-clip" title={planLabel(comparison.plannedBlock)}>{planLabel(comparison.plannedBlock)}</span>
               </div>
             )}
           </div>
@@ -258,7 +258,7 @@ export function RoutineDayView({ day, comparison, currentMinute, editableTrips }
                       {inlineEvents.map((ev) => (
                         <span key={ev.id} className="routine-inline-mark" data-kind={ev.kind} data-incident={ev.incident}>
                           <Icon name={eventIcon(ev)} />
-                          <span className="t-clip">{ev.title}</span>
+                          <span className="t-clip" title={ev.title}>{ev.title}</span>
                         </span>
                       ))}
                     </div>

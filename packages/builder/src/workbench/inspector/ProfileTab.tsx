@@ -80,7 +80,7 @@ function Memberships({ society, person }: { society: Society; person: Person }):
             <li key={team.id} className="insp-item">
               <i className={"insp-glyph " + tone(society, team)}><CanvasIcon name={groupIcon(team)} /></i>
               <button type="button" className="insp-item-main" data-action="select" data-id={team.id}>
-                <b className="t-clip">{team.name}</b><small>{placeLabel(team)}</small>
+                <b className="t-clip" title={team.name}>{team.name}</b><small>{placeLabel(team)}</small>
               </button>
               <button type="button" className="icon-btn insp-item-x" aria-label={"Leave " + team.name}
                 onClick={() => change(person.teamIds.filter((id) => id !== team.id))}><Icon name="x" /></button>

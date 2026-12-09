@@ -105,7 +105,7 @@ export function Routine({ society, person }: { society: Society; person: Person 
                     aria-label={`Navigate to ${goal.placeName}`}
                   >
                     <Icon name="compass" />
-                    <span className="t-clip">{goal.placeName}</span>
+                    <span className="t-clip" title={goal.placeName}>{goal.placeName}</span>
                     <Icon name="right" />
                   </button>
                 ) : goal.detail ? (
