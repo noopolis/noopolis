@@ -350,7 +350,7 @@
       "kind": "society",
       "slug": "amsterdam-pilot",
       "name": "Amsterdam pilot",
-      "description": "One Grok agent on Daimon, and 200 people who live and work around Dam Square.",
+      "description": "A dam guide and 200 people who live and work around Dam Square, all mechanical until one is made an LLM agent.",
       "version": "0.1.0",
       "order": 40,
       "tags": [

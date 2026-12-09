@@ -940,9 +940,6 @@
         "story": "Christian Fischer lives with the Fischer household at Karl-Liebknecht-Straße 7 and spends the day at Rotes Rathaus.",
         "goal": "This week, coordinate daily routines around Rotes Rathaus and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Rotes Rathaus room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1007,9 +1004,6 @@
         "story": "Birgit Fischer lives with the Fischer household at Karl-Liebknecht-Straße 7 and spends the day at Altes Museum.",
         "goal": "This week, coordinate daily routines around Altes Museum and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Altes Museum room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1052,9 +1046,6 @@
         "story": "Max Fischer lives with the Fischer household at Karl-Liebknecht-Straße 7 and spends the day at Klosterstraße Schule.",
         "goal": "This week, coordinate daily routines around Klosterstraße Schule and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Klosterstraße Schule room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1097,9 +1088,6 @@
         "story": "Markus Schäfer lives with the Schäfer household at Dircksenstraße 45 and spends the day at Berliner Fernsehturm.",
         "goal": "This week, coordinate daily routines around Berliner Fernsehturm and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Berliner Fernsehturm room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1164,9 +1152,6 @@
         "story": "Anja Schäfer lives with the Schäfer household at Dircksenstraße 45 and spends the day at Klosterstraße Schule.",
         "goal": "This week, coordinate daily routines around Klosterstraße Schule and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Klosterstraße Schule room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1233,9 +1218,6 @@
         "story": "Lea Schäfer lives with the Schäfer household at Dircksenstraße 45 and spends the day at Klosterstraße Schule.",
         "goal": "This week, coordinate daily routines around Klosterstraße Schule and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Klosterstraße Schule room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1278,9 +1260,6 @@
         "story": "Thomas Weber lives with the Weber household at Rosenstraße 6 and spends the day at Spandauer Straße Bäckerei.",
         "goal": "This week, coordinate daily routines around Spandauer Straße Bäckerei and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Spandauer Straße Bäckerei room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1345,9 +1324,6 @@
         "story": "Nina Weber lives with the Weber household at Rosenstraße 6 and spends the day at Dircksenstraße Buchhandlung.",
         "goal": "This week, coordinate daily routines around Dircksenstraße Buchhandlung and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Dircksenstraße Buchhandlung room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1390,9 +1366,6 @@
         "story": "Emma Weber lives with the Weber household at Rosenstraße 6 and spends the day at St. Marienkirche.",
         "goal": "This week, coordinate daily routines around St. Marienkirche and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your St. Marienkirche room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1457,9 +1430,6 @@
         "story": "Daniel Hartmann lives with the Hartmann household at Klosterstraße 12 and spends the day at Rotes Rathaus.",
         "goal": "This week, coordinate daily routines around Rotes Rathaus and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Rotes Rathaus room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1548,9 +1518,6 @@
         "story": "Lisa Hartmann lives with the Hartmann household at Klosterstraße 12 and spends the day at Berliner Fernsehturm.",
         "goal": "This week, coordinate daily routines around Berliner Fernsehturm and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Berliner Fernsehturm room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1617,9 +1584,6 @@
         "story": "Noah Hartmann lives with the Hartmann household at Klosterstraße 12 and spends the day at Klosterstraße Schule.",
         "goal": "This week, coordinate daily routines around Klosterstraße Schule and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Klosterstraße Schule room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1662,9 +1626,6 @@
         "story": "Oliver Neumann lives with the Neumann household at Burgstraße 27 and spends the day at Berliner Dom.",
         "goal": "This week, coordinate daily routines around Berliner Dom and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Berliner Dom room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1729,9 +1690,6 @@
         "story": "Petra Neumann lives with the Neumann household at Burgstraße 27 and spends the day at Altes Museum.",
         "goal": "This week, coordinate daily routines around Altes Museum and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Altes Museum room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1774,9 +1732,6 @@
         "story": "Felix Neumann lives with the Neumann household at Burgstraße 27 and spends the day at Altes Museum.",
         "goal": "This week, coordinate daily routines around Altes Museum and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Altes Museum room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1819,9 +1774,6 @@
         "story": "Marek Kowalski lives with the Kowalski household at Anna-Louisa-Karsch-Straße 4 and spends the day at Berliner Dom.",
         "goal": "This week, coordinate daily routines around Berliner Dom and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Berliner Dom room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1910,9 +1862,6 @@
         "story": "Anna Kowalski lives with the Kowalski household at Anna-Louisa-Karsch-Straße 4 and spends the day at Spandauer Straße Bäckerei.",
         "goal": "This week, coordinate daily routines around Spandauer Straße Bäckerei and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Spandauer Straße Bäckerei room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
@@ -1955,9 +1904,6 @@
         "story": "Maja Kowalski lives with the Kowalski household at Anna-Louisa-Karsch-Straße 4 and spends the day at Klosterstraße Schule.",
         "goal": "This week, coordinate daily routines around Klosterstraße Schule and meet neighbors along the Spree.",
         "instructions": "Use your household room for family matters and your Klosterstraße Schule room for daytime matters.",
-        "runtime": {
-          "name": "picoclaw"
-        },
         "trips": [
           {
             "id": "out",
