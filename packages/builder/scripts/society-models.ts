@@ -33,18 +33,26 @@ export function portAsk(port: MessagePort): LocalAsk {
   };
 }
 
+const headerRecord = (headers: Headers): Record<string, string> => {
+  const record: Record<string, string> = {};
+  headers.forEach((value, name) => { record[name] = value; });
+  return record;
+};
+
 /** One OpenAI-compatible chat call, tools sent natively; a reply that writes <tool_call> blocks is read too. */
 export function endpointComplete(baseUrl: string, key: string, model: string, send: typeof fetch = fetch): Complete {
   let turn = 0;
-  return async (request, signal) => {
+  return async (request, signal, hooks) => {
     turn += 1;
     const tools = toolRounds(request.messages) < TOOL_ROUNDS ? request.tools : [];
+    const payload: object = { model, messages: request.messages, ...(tools.length && { tools }), stream: false };
     const response = await send(baseUrl.replace(/\/+$/, "") + "/chat/completions", {
       method: "POST",
       headers: { "content-type": "application/json", ...(key && { authorization: "Bearer " + key }) },
-      body: JSON.stringify({ model, messages: request.messages, ...(tools.length && { tools }), stream: false }),
+      body: JSON.stringify(hooks ? await hooks.payload(payload) : payload),
       ...(signal && { signal }),
     });
+    await hooks?.response(response.status, headerRecord(response.headers));
     if (!response.ok) throw Error("The endpoint answered " + response.status + ": " + (await response.text()).slice(0, 200));
     const body = await response.json() as { choices?: { message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[] } }[] };
     const message = body.choices?.[0]?.message;
@@ -64,15 +72,16 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
 export function localComplete(ask: LocalAsk, run: Extract<RunModel, { source: "browser" }>): Complete {
   let turn = 0;
   const model = { engine: run.engine, model: run.model, kind: "chat", dtype: run.dtype };
-  return async (request): Promise<ChatReply> => {
+  return async (request, _signal, hooks): Promise<ChatReply> => {
     turn += 1;
+    const sent = async (body: object): Promise<object> => (hooks ? hooks.payload(body) : body);
     const actions = toolRounds(request.messages) < TOOL_ROUNDS ? decisionTools(request.tools) : [];
     if (!actions.length) {
-      const text = await ask({ op: "chat", ...model, messages: textOnly(request), maxTokens: 80 });
+      const text = await ask(await sent({ op: "chat", ...model, messages: textOnly(request), maxTokens: 80 }));
       return { text: typeof text === "string" ? text.trim() : "", calls: [] };
     }
     const tools = [...actions, REPLY];
-    const decision = await ask({ op: "decide", ...model, messages: textOnly(request, decisionPrompt(tools)), tools, maxTokens: 60 }) as Decision;
+    const decision = await ask(await sent({ op: "decide", ...model, messages: textOnly(request, decisionPrompt(tools)), tools, maxTokens: 60 })) as Decision;
     return decision.name === REPLY.name
       ? { text: decision.arguments.text ?? "", calls: [] }
       : { text: "", calls: [{ id: "call-" + turn, name: decision.name, arguments: decision.arguments }] };
