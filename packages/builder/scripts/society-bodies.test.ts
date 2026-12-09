@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mechanicalAction, type AgentMindSpec, type Whereabouts, type WorldView } from "./society-bodies.ts";
+import { mechanicalAction, narratorPrompt, type AgentMindSpec, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { narratorLine } from "./society-fake.ts";
 
 const spec = (rules: AgentMindSpec["rules"]): AgentMindSpec => ({ id: "nora-lin", name: "Nora Lin", body: "mechanical", rules, voice: false, home: "home-1" });
@@ -33,7 +33,7 @@ describe("society bodies", () => {
   });
 
   it("narrates only what the prompt says about the world", () => {
-    expect(narratorLine("Time: 07:31\nWho: Tomas Vega (mechanical body)\nAt: Household 1\nAction: walks to East Market\nReason: the routine says so"))
-      .toBe("At 07:31 Tomas walks from Household 1 to East Market, since the routine says so.");
+    const prompt = narratorPrompt("07:31", { name: "Tomas Vega", role: "Student" }, "Household 1", { text: "walks to East Market" });
+    expect(narratorLine(prompt)).toBe("At 07:31 Tomas walks from Household 1 to East Market.");
   });
 });

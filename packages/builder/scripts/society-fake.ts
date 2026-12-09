@@ -11,11 +11,12 @@ const field = (text: string, name: string): string => new RegExp("^" + name + ":
 
 /** One line from the narrator prompt's own fields, so it always matches the world it was shown. */
 export function narratorLine(prompt: string): string {
-  const who = firstName(field(prompt, "Who"));
-  const action = field(prompt, "Action");
+  const who = field(prompt, "Who").split(",")[0] ?? "";
+  const did = field(prompt, "Did");
+  const action = did.startsWith(who + " ") ? did.slice(who.length + 1) : did;
   const from = field(prompt, "At");
   const going = action.startsWith("walks to ") && from ? action.replace("walks to ", "walks from " + from + " to ") : action;
-  return "At " + field(prompt, "Time") + " " + who + " " + going + ", since " + field(prompt, "Reason") + ".";
+  return "At " + field(prompt, "Time") + " " + firstName(who) + " " + going + ".";
 }
 
 export function fakeStream(mind: SocietyModule, spec: AgentMindSpec | null, agents: readonly AgentMindSpec[], places: readonly MindPlace[]): StreamFn {

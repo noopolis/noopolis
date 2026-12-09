@@ -65,3 +65,6 @@ export function mechanicalAction(spec: AgentMindSpec, view: WorldView, beat: num
   return goOrWait(spec, view, routine(spec, view, hash(seed + "/" + spec.id + "/" + turn) % 4), "the seeded rules drew it");
 }
 
+/** What the narrator is told about one action: the time, who, where they were and what they did, in world words only. */
+export const narratorPrompt = (time: string, spec: Pick<AgentMindSpec, "name" | "role">, from: string, action: Pick<BodyAction, "text">): string =>
+  ["Time: " + time, "Who: " + spec.name + (spec.role ? ", " + spec.role : ""), "At: " + from, "Did: " + spec.name + " " + action.text].join("\n");
