@@ -29,4 +29,18 @@ const shared = defineProject({
   },
 });
 
+// Builder tests that time this machine: long tasks, load, paint and frame budgets, milliseconds per tick or per call.
+// Alongside a full parallel run they measure the load, not the code, so they run as their own project after it,
+// one file at a time (`builder-timed` in the root config).
+export const timedTests = [
+  "scripts/*-long-tasks-browser.test.ts",
+  "scripts/*-load-budget-browser.test.ts",
+  "scripts/{app-shell,crowd-flow-timing,moonlight,rush-frames}-browser.test.ts",
+  "src/simulation/live/city-traffic.test.ts",
+  "src/workbench/timeline/timeline-traffic-browser.test.ts",
+  "src/worlds/engines/street/layout/{city-map-traffic,city-map-visit,stadium-bowl,street-traffic-placement}.test.ts",
+  "src/worlds/engines/street/view/street-walkers.test.ts",
+  "src/worlds/shared/three/dot-draws-browser.test.ts",
+];
+
 export const project = (config: ViteUserConfig): ViteUserConfig => mergeConfig(shared, config);
