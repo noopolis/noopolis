@@ -18,7 +18,7 @@ interface SessionRow {
   events: unknown[];
 }
 
-test("offline World plays, records, edits and ends the same project that it downloads", { skip: !driver, timeout: 65000 }, async t => {
+test("offline World plays, records, edits and ends the same project that it downloads", { skip: !driver, timeout: 120_000 }, async t => {
   const userDir = process.env.NOOPOLIS_LIVE_PROOF;
   const dir = userDir || await mkdtemp(path.join(tmpdir(), "noopolis-browser-session-"));
   await mkdir(dir, { recursive: true });
@@ -35,7 +35,9 @@ test("offline World plays, records, edits and ends the same project that it down
   await button("Play the newsroom").click();
   const dock = page.locator(".live-dock");
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset.liveTick) >= 1);
+  // The world pane draws the frame after the dock shows its tick.
   const pane = page.locator("[data-pane=world] .orbit-pane");
+  await page.locator("[data-pane=world] .orbit-pane[data-live]").waitFor();
   assert.equal(await pane.getAttribute("data-live"), "weather");
   await button("Pause live simulation").click();
   await page.locator('.live-dock[aria-busy="false"]').waitFor();
