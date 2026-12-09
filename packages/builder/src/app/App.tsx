@@ -30,7 +30,6 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
     return <BrowseWorkspace data={data} project={project} ui={ui} onCreate={onCreate} starter={workbench?.StartProject}
       library={workbench?.libraryPage} libraries={libraries} onAction={onAction} />;
   if (!workbench) return null;
-  if (ui.page === "bulletin") return <workbench.Bulletin />;
   return <workbench.EditorWorkspace data={data} project={project} ui={ui} editor={editor} onAction={onAction} />;
 }
 

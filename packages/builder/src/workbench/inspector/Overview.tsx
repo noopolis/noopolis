@@ -2,7 +2,7 @@
 import * as React from "react";
 import { children, descendants, entity, roomSummaries, tone, type GraphNode, type Person, type Society, type Team } from "@noopolis/model";
 import { Action, CanvasIcon } from "../../ui/components.ts";
-import { Avatar, Kicker, bulletinUrl, groupIcon, type FolderState, type ViewState } from "../shared/index.ts";
+import { Avatar, Kicker, groupIcon, type FolderState, type ViewState } from "../shared/index.ts";
 import { isDistrictGroup } from "./world-edit.ts";
 
 const isPerson = (n: GraphNode): n is Person => "teamIds" in n;
@@ -59,14 +59,10 @@ function Distribution({ s, n, folder }: { s: Society; n: GraphNode; folder: Fold
   const hasFolderOrOrgRoot = n === s && (!!folder || s.projectType === "organization");
   if (!rooms.length && !hasFolderOrOrgRoot) return null;
   const rows = rooms.map((r) => <Room key={JSON.stringify([r.teamId, r.network, r.room])} s={s} r={r} />);
-  const showBulletin = rooms.some((r) => r.visibility === "public" || r.publicRead === true || /newsroom|bulletin|press/i.test(r.room))
-    || (isTeam(n) && n.buildingUse === "press")
-    || /newsroom|press/i.test(`${s.id} ${s.name} ${n.name}`);
   return (
     <section className="outlet-summary">
       <Kicker>Distribution</Kicker>
       {rows.length > 1 ? <details><summary>{rows.length} rooms</summary>{rows}</details> : rows[0] || <p>No Moltnet rooms are declared here.</p>}
-      {showBulletin && <a data-app-link="" href={bulletinUrl()}>Explore the newsroom bulletin <CanvasIcon name="arrow" /></a>}
     </section>
   );
 }

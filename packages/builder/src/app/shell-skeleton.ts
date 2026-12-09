@@ -7,7 +7,7 @@
 import { createElement as h, type ReactElement } from "react";
 import { iconPaths, type IconName } from "../ui/index.ts";
 
-export type ShellPage = "home" | "library" | "about" | "bulletin" | "map" | "agents";
+export type ShellPage = "home" | "library" | "about" | "map" | "agents";
 
 const block = (className: string, key?: number): ReactElement => h("span", { className: "skeleton " + className, key });
 const blocks = (count: number, className: string): ReactElement[] => Array.from({ length: count }, (_, i) => block(className, i));

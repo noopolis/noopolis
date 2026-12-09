@@ -3,7 +3,7 @@ import { navigate } from "wouter/use-browser-location";
 import { canonicalUrl, documentPage, skinPreviewUrl, type BuilderPage } from "./routes.ts";
 
 const titles: Record<BuilderPage, string> = {
-  home: "Projects", map: "Workspace", agents: "Agents", library: "Library", bulletin: "Evening bulletin", about: "About",
+  home: "Projects", map: "Workspace", agents: "Agents", library: "Library", about: "About",
 };
 
 export function openUrl(href: string, replace = false): void {

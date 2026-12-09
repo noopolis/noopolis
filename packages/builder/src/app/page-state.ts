@@ -57,7 +57,7 @@ const fields = [
 // The view fields saved for one project, as saveView wrote them.
 type StoredView = Partial<Pick<ProjectView, (typeof fields)[number]>>;
 
-// The view a page opens with. Home, About and the bulletin carry no project fields.
+// The view a page opens with. Home and About carry no project fields.
 export type PageView = Partial<ViewState> & Pick<ViewState, "page">;
 
 const read = (key: string): unknown => {
@@ -81,7 +81,7 @@ const readView = (id: string): StoredView | null => {
 const HOME_STARTS = new Set(["society", "organization", "team", "presets", "folder", "saved"]);
 
 export function newState(s: Society | null | undefined, page: BuilderPage = documentPage(new URL(location.href))): PageView {
-  if (page === "home" || page === "about" || page === "bulletin" || !s) {
+  if (page === "home" || page === "about" || !s) {
     const requested = page === "home" ? new URL(location.href).searchParams.get("start") : null;
     const start = requested && HOME_STARTS.has(requested)
       ? requested
@@ -166,7 +166,7 @@ export function newState(s: Society | null | undefined, page: BuilderPage = docu
 }
 
 export function saveView(u: ViewState): void {
-  if (u.societyId && !["home", "about", "bulletin"].includes(u.page))
+  if (u.societyId && !["home", "about"].includes(u.page))
     write(prefix + u.societyId, Object.fromEntries(fields.map((k) => [k, u[k]])));
 }
 

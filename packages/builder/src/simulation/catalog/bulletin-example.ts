@@ -11,7 +11,7 @@ export interface Follow {
   rooms?: string[];
   visibility?: string;
 }
-// The bus-stop board's Simfile, as far as the Bulletin page reads it.
+// The bus-stop board's Simfile, as far as the export checks read it.
 export interface BoardWorld {
   world: { id: string };
   actors: Record<string, { policy?: string; entity?: string; access?: string; senses?: string[]; affordances?: string[] }>;
@@ -27,7 +27,7 @@ const isFollow = (value: unknown): value is Follow =>
   typeof value === "object" && value !== null && "id" in value && typeof value.id === "string";
 
 // The Times Square society (packages/registry/societies/new-york-times-square) and the parts the
-// Bulletin page explains: the newsroom's public room, its follower and the bus-stop board.
+// press export checks use: the newsroom's public room, its follower and the bus-stop board.
 export interface BulletinExample {
   society: Society;
   origin: Network;
@@ -39,7 +39,7 @@ export interface BulletinExample {
   reader: Person;
 }
 
-// Built on first use, not as the page loads: it generates the whole Times Square world.
+// Built on first use: it generates the whole Times Square world.
 let built: BulletinExample | undefined;
 export function bulletinExample(): BulletinExample {
   if (built) return built;
