@@ -174,7 +174,7 @@ test(
       targetArea.height,
     );
     const street = streetCamera.project([0, 0.3, -2]);
-    assert.equal(pick(mesh, streetCamera, street.x, street.y), "negen-straatjes");
+    assert.equal(pick(mesh, streetCamera, street.x, street.y), "north");
     await family.dragTo(space, { targetPosition: { x: street.x, y: street.y } });
     const insertedParent = await page.evaluate(
       (key: string) =>
@@ -182,7 +182,7 @@ test(
           .societies[0]?.teams.find((t) => t.name === "Lumen household")?.parentId,
       STORAGE as string,
     );
-    assert.equal(insertedParent, "negen-straatjes");
+    assert.equal(insertedParent, "north");
     assert.equal(await page.locator(".canvas-heading").innerText(), "Lumen household");
     assert.equal(await text(), "4 residents · 3 bedrooms · 1 floor");
     await page.locator(".city-resident").first().click();
@@ -211,8 +211,8 @@ test(
     });
     offline.on("pageerror", (e) => errors.push(e.message));
     const full = gridSociety() as Society;
-    // Ensure a multi-floor workplace (14 staff -> 2 floors) to test floor-switching from the inspector.
-    for (const person of full.people.slice(0, 14)) {
+    // Ensure a multi-floor workplace (24 staff, 16 to a floor -> 2 floors) to test floor-switching from the inspector.
+    for (const person of full.people.slice(0, 24)) {
       if (!person.teamIds.includes("north-school")) person.teamIds = [person.teamIds[0]!, "north-school"];
     }
     const work = placed(layout(full), "north-school"),
