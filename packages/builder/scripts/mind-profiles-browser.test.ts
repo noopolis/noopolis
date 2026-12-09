@@ -7,7 +7,7 @@ import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
 import { driver, launchChrome } from "./chrome-driver.ts";
-import { openWithWorkspace } from "./workspace-driver.ts";
+import { openWithWorkspace, testProviders } from "./workspace-driver.ts";
 
 const KEY = "sk-test-secret-do-not-log";
 const HOME = "home-1";
@@ -24,7 +24,7 @@ async function society(): Promise<Society> {
 
 async function open(page: Page, project: Society): Promise<void> {
   const url = new URL("../dist/offline.html?page=canvas&project=" + project.id + "#world", import.meta.url);
-  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] }, {}, testProviders(KEY));
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
 }
 
@@ -67,7 +67,6 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.getByRole("radio", { name: "Profiles" }).waitFor();
   assert.equal(await page.getByRole("radio", { name: "Profiles" }).getAttribute("aria-checked"), "true");
   assert.equal(await page.locator("input[name=wait]").isChecked(), false);
-  await page.locator("input[name=key]").fill(KEY);
   await page.getByRole("button", { name: "Start mind run" }).click();
   await page.locator("[data-mind-lines]", { hasText: "“" }).waitFor({ timeout: 60000 });
   await page.getByRole("button", { name: "Close mind run" }).click();
@@ -134,7 +133,7 @@ test("profiles set each agent's body and voice, and show its messages and memori
   assert.equal(await page.locator(".mind-memory", { hasText: noted }).count(), 0);
   assert.equal(await page.locator(".mind-profile").getAttribute("data-mind-body"), "llm");
 
-  const leaked = await page.evaluate((secret) => (JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + location.href + document.body.innerText).includes(secret), KEY);
+  const leaked = await page.evaluate((secret) => (Object.keys(localStorage).filter((name) => name !== "noopolis-providers").map((name) => localStorage.getItem(name)).join() + JSON.stringify(sessionStorage) + location.href + document.body.innerText).includes(secret), KEY);
   assert.equal(leaked, false);
 });
 
