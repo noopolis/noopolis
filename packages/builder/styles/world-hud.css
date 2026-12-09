@@ -842,6 +842,19 @@
   .orbit-pane > .orbit-path { padding: 0 4px; margin-top: 3px; }
   .world-hud-footer { padding-top: 4px; gap: 4px; }
   .world-hud-footer-label { display: none; }
+  /* A split phone pane is short, so the path scrolls on one line, the mode switch needs no rule above it once
+     the card is gone, and Close interior shrinks to an icon beside the view chips, keeping playback clear. */
+  @media (max-width: 600px) {
+    .city-pane .world-hud > .orbit-path { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .editor-deck[data-view="split"] .world-hud-actions { padding-top: 0; border-top: 0; }
+    .world-hud-footer { flex-flow: row wrap; align-items: center; }
+    .world-hud-view-row { flex: 1 1 auto; }
+    .world-hud .floor-stepper { flex-basis: 100%; }
+    .world-hud .street-interior-close { width: 36px; height: 36px; padding: 0; }
+    .world-hud .street-interior-close span {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+  }
 }
 /* Short screens get a one-line name and compact figures. */
 @media (max-height: 520px) {
