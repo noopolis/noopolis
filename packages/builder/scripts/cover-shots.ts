@@ -281,12 +281,6 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     seed: 42,
     camera: { zoom: 1.3 },
   },
-  {
-    id: "preset-selene-mind",
-    ref: "team/selene-mind",
-    seed: 42,
-    camera: { zoom: 1.3 },
-  },
 
   // Standalone world skin whose view differs from its preview organization's default skin.
   {
