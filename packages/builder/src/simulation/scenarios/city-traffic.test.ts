@@ -224,7 +224,8 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
       assert.ok(maxPostWaitStep <= 5 * minutesPerTick * 60, `${spec.id} resumes smoothly on green (max post-wait step ${maxPostWaitStep.toFixed(2)})`);
       // At 60x the engine has one wall-clock second per simulated minute.
       assert.ok(msPerTick <= minutesPerTick * 1000, `${spec.id} meets 60x playback budget (${msPerTick.toFixed(1)} ms/tick)`);
-    }, 180_000);
+      // A whole-city run, nightly only: Paris nears three minutes on a busy runner.
+    }, 360_000);
   }
 
   it("reflects city mode shares: Berlin drives more private cars than Amsterdam", () => {
