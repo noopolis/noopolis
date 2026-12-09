@@ -26,11 +26,11 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
   // Every other page, and the Projects page's chooser, come from the workbench chunk, which the app loads before
   // it paints one of them.
   const workbench = loadedWorkbench();
-  if (browsingPage(ui.page))
-    return <BrowseWorkspace data={data} project={project} ui={ui} onCreate={onCreate} starter={workbench?.StartProject} />;
+  if (browsingPage(ui.page) || ui.page === "library")
+    return <BrowseWorkspace data={data} project={project} ui={ui} onCreate={onCreate} starter={workbench?.StartProject}
+      library={workbench?.libraryPage} libraries={libraries} onAction={onAction} />;
   if (!workbench) return null;
   if (ui.page === "bulletin") return <workbench.Bulletin />;
-  if (ui.page === "library") return <workbench.LibraryPage data={data} project={project} ui={ui} libraries={libraries} onAction={onAction} />;
   return <workbench.EditorWorkspace data={data} project={project} ui={ui} editor={editor} onAction={onAction} />;
 }
 

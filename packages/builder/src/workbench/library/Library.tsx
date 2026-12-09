@@ -1,20 +1,18 @@
 // The Library page: its heading with search (Cmd+K), the sidebar of sources and categories,
 // cross-category search matches, structured empty states, and standardized item cards & modals.
 import * as React from "react";
-import { useSearch } from "wouter/use-browser-location";
 import type { Person, SkinDefinition, Society } from "@noopolis/model";
 import { categories, categoryHelp, destinations, libraryGroups, type LibraryCategory, type LibraryItem, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Icon } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
-import { closeSkinPreview, libraryTabForUrl, libraryTabUrl, openSkinPreview, type ViewState, type WorldSlot } from "../shared/index.ts";
+import { closeSkinPreview, libraryTabUrl, openSkinPreview, type ViewState, type WorldSlot } from "../shared/index.ts";
 import { LibraryCard } from "./LibraryCard.tsx";
 import { LibraryEntryDialog } from "./LibraryEntryDialog.tsx";
 import { editLibraryAgent } from "./LibraryAgentForm.tsx";
+import { librarySourceKey, type LibraryState } from "./library-state.ts";
 import type { LibraryStore } from "./library-store.ts";
 import { LibrarySources } from "./LibrarySources.tsx";
 import { SkinWorldPreview } from "./SkinWorldPreview.tsx";
-
-const sourceKey = "noopolis.library.source.v1";
 
 export type LibraryAction = (name: string, id?: string) => unknown;
 
@@ -48,18 +46,10 @@ function matchesSearch(item: LibraryItem, search: string): boolean {
   return [item.name, item.description || root?.description, endpoint, tools].join(" ").toLowerCase().includes(search);
 }
 
-export function useLibraryBrowser(data: LibraryWorkspace, ui: ViewState, onAction: LibraryAction): LibraryBrowser | null {
-  const params = new URLSearchParams(useSearch());
+// What the Library page shows for its state (library-state.ts): the source, categories, matches and the handlers.
+export function libraryBrowser(state: LibraryState, data: LibraryWorkspace, ui: ViewState, onAction: LibraryAction): LibraryBrowser | null {
+  const { params, initialTab, query, setQuery, chosen, setChosen } = state;
   const preview = skins.get(params.get("skin") ?? "");
-  const [initialTab] = React.useState(() => {
-    if (preview) return "skins";
-    try { return libraryTabForUrl(new URL(location.href)) || "societies"; } catch { return "societies"; }
-  });
-  const [query, setQuery] = React.useState("");
-  const [chosen, setChosen] = React.useState(() => {
-    if (preview) return "official";
-    try { return sessionStorage.getItem(sourceKey) || "official"; } catch { return "official"; }
-  });
   if (ui.page !== "library") return null;
   const source = !preview && (["personal", "official"].includes(chosen) || data.libraries.some((l) => l.id === chosen)) ? chosen : "official";
   const groups = libraryGroups(data, source);
@@ -84,7 +74,7 @@ export function useLibraryBrowser(data: LibraryWorkspace, ui: ViewState, onActio
     onAction("preset-tab", id);
   }
   function chooseSource(id: string, next = "societies"): void {
-    try { sessionStorage.setItem(sourceKey, id); } catch { /* storage is optional */ }
+    try { sessionStorage.setItem(librarySourceKey, id); } catch { /* storage is optional */ }
     setChosen(id);
     choose(next);
   }
