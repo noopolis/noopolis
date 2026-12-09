@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { emptySociety, emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
 import { registryWorld, societyPresets, type LibraryWorkspace } from "../simulation/catalog/index.ts";
 import { restoreFolder } from "../simulation/export/index.ts";
-import { createLibraryStore } from "../workbench/library/index.ts";
+import { StartProject } from "../workbench/home/index.ts";
 import { SocietyPreview, type ViewState } from "../workbench/shared/index.ts";
 import { BrowseWorkspace } from "./BrowseWorkspace.tsx";
 import { readWorkspace } from "./workspace-storage.ts";
@@ -23,9 +23,8 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   t.onTestFinished(() => restore("location", original));
   const data: LibraryWorkspace = { ...emptyWorkspace(), favourites: [], libraries: [], savedAgents: [] },
     ui: ViewState = { page: "home", start: "welcome", starterType: "society", memories: new Map(), focus: "" };
-  const libraries = createLibraryStore(() => data, () => {});
   const render = (): string => renderToStaticMarkup(createElement(BrowseWorkspace, {
-    data, ui, libraries, onAction: () => undefined, onCreate: () => {}, world: () => null,
+    data, ui, onCreate: () => {}, starter: StartProject,
   }));
   const fresh = render();
   assert.match(fresh, /Welcome to Noopolis/);

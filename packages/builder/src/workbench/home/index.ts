@@ -2,4 +2,5 @@
 export { About } from "./About.tsx";
 export { showStarter } from "./home.ts";
 export { SavedProjects } from "./SavedProjects.tsx";
-export { Welcome, type CreateProject } from "./Welcome.tsx";
+export { StartProject, type CreateProject, type StartProjectProps } from "./StartProject.tsx";
+export { choosingStart, Welcome, type WelcomeProps } from "./Welcome.tsx";

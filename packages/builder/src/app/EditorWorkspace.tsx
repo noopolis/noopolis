@@ -1,0 +1,90 @@
+// The project pages: the world editor (map) and the agents page, with the outline, palette, inspector and drawers.
+import * as React from "react";
+import type { Society } from "@noopolis/model";
+import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
+import { hasLocalLauncher } from "../simulation/export/index.ts";
+import { Agents } from "../workbench/agents/index.ts";
+import { LazyCivicsSection } from "../workbench/civics/index.ts";
+import { Palette } from "../workbench/editor/index.ts";
+import { Inspector } from "../workbench/inspector/index.ts";
+import { LazyLiveRunPanel } from "../workbench/live-run/index.ts";
+import { ProjectOutline, type OutlineAction } from "../workbench/outline/index.ts";
+import type { ViewState } from "../workbench/shared/index.ts";
+import { WorldBuilderDrawer } from "../workbench/world-pane/index.ts";
+import { Action } from "../ui/components.ts";
+import { EditorSurface, type EditorSurfaceProps } from "./EditorSurface.tsx";
+import { TopBar, WorkspaceNav } from "./Navigation.tsx";
+
+export interface EditorWorkspaceProps {
+  data: LibraryWorkspace;
+  project: Society | undefined;
+  ui: ViewState;
+  editor: Omit<EditorSurfaceProps, "project" | "ui">;
+  onAction: OutlineAction;
+}
+
+export function EditorWorkspace({ data, project, ui, editor, onAction }: EditorWorkspaceProps): React.JSX.Element | null {
+  // The map and agents pages open only with a project; the app sends them home without one.
+  if (!project) return null;
+
+  // The Add panel floats over the work area, so opening it never resizes the render.
+  const palette = ui.page === "map" && ui.shelf;
+  const activity = ui.page === "map" && !palette && !!ui.sessionActivityOpen;
+  const worldBuilder = ui.page === "map" && !palette && !activity && !!ui.worldBuilderOpen;
+  const liveRun = ui.page === "map" && !!ui.folder && hasLocalLauncher() && !palette && !activity && !worldBuilder && !!ui.liveRunOpen;
+  const inspector = !palette && !activity && !worldBuilder && !liveRun && !!ui.inspectorOpen;
+  const aside = palette || inspector || activity || worldBuilder;
+  // The outline docks beside the work area on the project canvas, so the render keeps clear of it.
+  const outline = ui.page === "map" && !!ui.outline;
+  return (
+    <div
+      className={
+        "shell" +
+        (palette ? " palette-open" : aside ? " inspect-open" : "") +
+        (worldBuilder ? " world-builder-open" : "") +
+        (liveRun ? " live-run-open" : "") +
+        (outline ? " outline-open" : "") +
+        (ui.mobileInspector || palette || activity || worldBuilder ? " show-mobile-inspector" : "")
+      }
+      data-page={ui.page}
+    >
+      <TopBar project={project} ui={ui} />
+      <aside className="rail">
+        <div className="rail-top">
+          <WorkspaceNav page={ui.page} hasProject outline={ui.page === "map" ? outline : undefined} />
+        </div>
+        <div className="rail-bottom">
+          <Action action="app-settings" label="Settings" icon="cog" only className="rail-btn" />
+        </div>
+      </aside>
+      {outline && <ProjectOutline key={project.id} project={project} ui={ui} onAction={onAction} persist={() => editor.tools.persist()}
+        sections={<LazyCivicsSection project={project} persist={() => editor.tools.persist()} />} />}
+      <main className="work-area">
+        {ui.page === "agents" ? (
+          <Agents project={project} ui={ui} />
+        ) : (
+          <EditorSurface project={project} ui={ui} {...editor} overlay={liveRun ? (
+            <LazyLiveRunPanel
+              key={project.id}
+              project={project}
+              onAgentSaved={editor.tools.syncLiveRunAgent}
+              close={() => editor.tools.setLiveRun(false)}
+            />
+          ) : null} />
+        )}
+      </main>
+      {palette ? (
+        <Palette data={data} project={project} ui={ui} />
+      ) : worldBuilder ? (
+        <WorldBuilderDrawer
+          key={project.id}
+          project={project}
+          persist={editor.tools.persist}
+          close={() => editor.tools.setWorldBuilder(false)}
+        />
+      ) : inspector ? (
+        <Inspector data={data} project={project} ui={ui} />
+      ) : null}
+    </div>
+  );
+}
