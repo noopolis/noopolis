@@ -70,7 +70,13 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   const btn = (name: string) => page.getByRole("button", { name, exact: true });
   const article = (name: string) => page.getByRole("article", { name, exact: true });
   const snapshot = (): Promise<Workspace> => page.evaluate(read, STORAGE as string);
-  const source = page.getByLabel("Library source");
+  // The source picker is a menu: its sources, then the import action.
+  const source = page.getByRole("button", { name: "Library source", exact: true });
+  const chooseSource = async (name: string) => {
+    await source.click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+  };
+  const visibleHeaders = () => page.locator("header:visible").evaluateAll((els) => els.map((el) => el.className));
 
   await page.goto(url);
   const sidebar = page.getByRole("complementary", { name: "Workspace sidebar" });
@@ -81,28 +87,28 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   assert.ok(await projectsSidebar?.evaluate((node) => node === document.querySelector("aside")));
   assert.deepEqual(await sidebar.boundingBox(), projectsBounds);
   assert.equal(await page.locator("aside:visible").count(), 1);
-  assert.equal(await page.locator("header:visible").count(), 1);
+  assert.deepEqual(await visibleHeaders(), ["topbar", "library-page-head"]);
   const header = page.getByRole("banner");
-  assert.equal(await header.getByRole("heading", { name: "Library", level: 1 }).isVisible(), true);
-  assert.equal(await header.getByRole("searchbox", { name: "Search organizations" }).isVisible(), true);
+  // The page names its category in its own heading; the header holds the search.
+  assert.equal(await page.locator(".library-page-head").getByRole("heading", { level: 1 }).isVisible(), true);
+  assert.equal(await header.getByRole("searchbox", { name: /^Search / }).isVisible(), true);
   assert.deepEqual(await sidebar.getByRole("navigation", { name: "Workspace", exact: true }).getByRole("link").allInnerTexts(), ["Projects", "Library", "About"]);
   assert.equal(await page.locator('nav[aria-label="Open project"], main nav').count(), 0);
-  const importButton = sidebar.getByRole("button", { name: "Import library" });
-  const firstCard = page.getByRole("main").getByRole("article").first();
-  const boundsBeforeImport = await firstCard.boundingBox();
-  await importButton.click();
+  // By element, not role: the modal import dialog hides the page from the accessibility tree.
+  const results = page.locator("main");
+  const boundsBeforeImport = await results.boundingBox();
+  await chooseSource("Import library…");
   const importDialog = page.getByRole("dialog", { name: "Import library" });
   await importDialog.waitFor();
-  assert.deepEqual(await firstCard.boundingBox(), boundsBeforeImport);
+  assert.deepEqual(await results.boundingBox(), boundsBeforeImport);
   assert.ok(await importDialog.getByLabel("Library JSON URL").evaluate((node) => node === document.activeElement));
   await page.keyboard.press("Escape");
   await importDialog.waitFor({ state: "hidden" });
-  assert.ok(await importButton.evaluate((node) => node === document.activeElement));
-  await importButton.click();
+  await chooseSource("Import library…");
   await page.getByLabel("Library JSON URL").fill(shared);
   await btn("Import from URL").click();
   await article(org.name).waitFor();
-  assert.equal(await source.inputValue(), shared);
+  assert.equal(await source.innerText(), index.name);
   assert.deepEqual(urls, ["/index", "/releases/library.json"]);
   assert.equal((await snapshot()).societies.length, 0);
   await article(org.name).getByRole("button", { name: "View details" }).click();
@@ -115,10 +121,12 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   assert.deepEqual(urls.slice(2), ["/releases/desk.json"]);
   await library();
   assert.equal(await page.locator("aside:visible").count(), 1);
-  assert.equal(await page.locator("header:visible").count(), 1);
+  assert.deepEqual(await visibleHeaders(), ["topbar", "library-page-head"]);
   assert.equal(await sidebar.getByRole("link", { name: "Project canvas" }).isVisible(), true);
   await sidebar.getByRole("navigation", { name: "Library categories" }).getByRole("button", { name: /Agents/ }).click();
-  await article("Relay").getByRole("button", { name: "Open agent" }).click();
+  // An agent from someone else's library opens in the editor through its details, as a copy for My library.
+  await article("Relay").getByRole("button", { name: "View details" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Customize in My library" }).click();
   const profileEditor = page.getByRole("dialog", { name: "Edit agent" });
   assert.equal(await profileEditor.getByLabel("AGENTS.md").inputValue(), prompt);
   await profileEditor.getByRole("button", { name: "Cancel" }).click();
@@ -126,7 +134,7 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   await page.getByLabel("Add inside").selectOption("night");
   await article("Relay").getByRole("button", { name: "Add to canvas" }).click();
   await page.waitForURL((u) => u.pathname === "/canvas");
-  await btn("Save agent to my library").click();
+  await btn("Save agent to My library").click();
   const first = entry(entry((await snapshot()).societies).people);
   assert.notEqual(first.id, "relay");
   assert.deepEqual(first.teamIds, ["night"]);
@@ -149,10 +157,11 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   const folder = unzipSync(await readFile(await (await zip).path()));
   assert.equal(strFromU8(folder["agents/" + first.id + "/AGENTS.md"] ?? new Uint8Array()), prompt);
 
-  await btn("Open").click();
-  await btn("Save to my library").click();
+  // The project menu left the top bar; the inspector opens the agent's organization and saves it.
+  await page.locator("#inspector").getByRole("button", { name: new RegExp("^" + org.name) }).click();
+  await btn("Save organization to My library").click();
   await library();
-  await source.selectOption("personal");
+  await chooseSource("My library");
   const download = page.waitForEvent("download");
   await btn("Export library").click();
   await page.getByLabel("Library name").fill("Editor's shelf");
@@ -165,13 +174,13 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   assert.equal(entry(saved.entries, 1).definition.agent.teamIds, undefined);
   assert.equal(entry(saved.entries, 1).definition.agent.prompt, prompt);
 
-  await source.selectOption(shared);
+  await chooseSource(index.name);
   files["/releases/library.json"] = { unexpected: true };
   await btn("Refresh").click();
   await page.getByRole("alert").getByText(/Expected a noopolis.library/).waitFor();
   assert.equal(entry((await snapshot()).libraries).entries.length, 2);
   await btn("Remove library").click();
-  await btn("Remove from this browser").click();
+  await page.getByRole("dialog", { name: "Remove library?" }).getByRole("button", { name: "Remove library", exact: true }).click();
   assert.equal((await snapshot()).libraries.length, 0);
   assert.equal(entry((await snapshot()).societies).people.length, 2);
   assert.deepEqual(errors, []);
@@ -179,8 +188,10 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   const recipient = await browser.newPage({ viewport: { width: 320, height: 700 } });
   await recipient.goto(new URL("/library", url).href);
   const phoneSidebar = recipient.getByRole("complementary", { name: "Workspace sidebar" });
-  await phoneSidebar.getByRole("button", { name: "Import library" }).click();
-  await recipient.getByLabel("Library JSON file").setInputFiles({ name: file.suggestedFilename(), mimeType: "application/json", buffer: bytes });
+  await phoneSidebar.getByRole("button", { name: "Library source", exact: true }).click();
+  await recipient.getByRole("menuitem", { name: "Import library…", exact: true }).click();
+  await recipient.getByRole("tab", { name: "JSON file" }).click();
+  await recipient.locator('input[type="file"][accept*="json"]').setInputFiles({ name: file.suggestedFilename(), mimeType: "application/json", buffer: bytes });
   await recipient.getByRole("article", { name: org.name }).waitFor();
   await phoneSidebar.getByLabel("Library category").selectOption("agents");
   assert.equal(await recipient.evaluate(() => document.documentElement.scrollWidth), 320);
