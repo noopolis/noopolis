@@ -1,9 +1,9 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
+import { kindOfProject } from "./project-kinds.ts";
 import {
   blankProject,
-  kindOfProject,
   projectFromTemplate,
   projectRoot,
   projectTemplates,
@@ -15,7 +15,7 @@ import { buildScene } from "@noopolis/model";
 import { presets, registryWorld, societyPresets } from "./presets.ts";
 import { at, manifest, must, textFile } from "./catalog-test-support.ts";
 
-const preset = (id: string) => must(presets.find((p) => p.id === id), id);
+const preset = (id: string) => must(presets().find((p) => p.id === id), id);
 const newsroom = preset("preset-local-newsroom");
 
 test("Clank & Slop opens as an editable newsroom and exports its lead, people and editorial rooms", () => {
