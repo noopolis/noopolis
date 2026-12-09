@@ -15,7 +15,7 @@ export const assetKinds = {
   server: "MCP server",
   toolset: "Toolset",
   bundle: "Tool bundle",
-  personality: "Voice preset",
+  personality: "Voice",
   memory: "Starting memory",
 } as const;
 export type AssetKind = keyof typeof assetKinds;
@@ -23,6 +23,21 @@ export const isAssetKind = (kind: unknown): kind is AssetKind => typeof kind ===
 // A voice or memory preset: Markdown text rather than tools.
 export const isProfileAsset = (a: { kind?: string | undefined } | null | undefined): boolean =>
   a?.kind === "personality" || a?.kind === "memory";
+
+/** A starting memory document (MEMORY.md) as separate memories: each bullet or paragraph, without headings or list marks. */
+export function memoryEntries(markdown: string): string[] {
+  const entries: string[] = [];
+  let open = false;
+  for (const raw of markdown.split(/\r?\n/u)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) { open = false; continue; }
+    const item = /^(?:[-*+]|\d+[.)])\s+(.*)$/u.exec(line);
+    if (item?.[1]) { entries.push(item[1].trim()); open = true; continue; }
+    if (open && entries.length) entries[entries.length - 1] += " " + line;
+    else { entries.push(line); open = true; }
+  }
+  return entries.filter(Boolean);
+}
 
 export type GroupKind = "society" | "organization" | "team" | "family";
 export type EntryKind = GroupKind | "agent" | AssetKind;

@@ -11,13 +11,15 @@ interface AgentMemory {
 }
 
 const banks = new Map<string, AgentMemory>();
+// The browser keeps each bank in IndexedDB; Node (the tests) keeps it in memory.
+const LEDGER = typeof indexedDB === "undefined" ? "memory" : "indexeddb";
 let turn = 0;
 
 export function agentMemory(mind: SocietyModule, agentId: string): AgentMemory {
   let bank = banks.get(agentId);
   if (!bank) {
     const contextRef = {};
-    const { runtime } = mind.openBrowserMemory({ agentId, runId: "noopolis-browser", ledger: "indexeddb" });
+    const { runtime } = mind.openBrowserMemory({ agentId, runId: "noopolis-browser", ledger: LEDGER });
     bank = {
       runtime,
       contextRef,

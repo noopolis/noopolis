@@ -1,5 +1,7 @@
 // The body that needs no model: mechanical rules, fixed or seeded. Every body, the LLM agent too, acts through the same few actions: go to a place, wait where it is, or talk to someone. Fixed rules are
 // the world's own routine, so that body only reports it; every other body's go moves its walker.
+import { IN_WORLD } from "./in-world.ts";
+
 export type MindBody = "mechanical" | "llm";
 export type MindRules = "deterministic" | "stochastic";
 export type PlaceKind = "home" | "shop" | "park" | "work";
@@ -17,6 +19,8 @@ export interface AgentMindSpec {
   role?: string;
   /** The profile's goal and instructions: what an LLM body works toward. */
   brief?: string;
+  /** The profile's voice (SOUL.md): how everything said by or about the agent sounds. */
+  soul?: string;
 }
 
 export interface Whereabouts { place?: string; to?: string; moving: boolean }
@@ -71,8 +75,17 @@ export function mechanicalAction(spec: AgentMindSpec, view: WorldView, beat: num
 export const narratorPrompt = (time: string, spec: Pick<AgentMindSpec, "name" | "role">, from: string, action: Pick<BodyAction, "text">): string =>
   ["Time: " + time, "Who: " + spec.name + (spec.role ? ", " + spec.role : ""), "At: " + from, "Did: " + spec.name + " " + action.text].join("\n");
 
-/** An LLM body's system prompt: who it is, what its profile asks of it, and how it acts. */
-export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief">, network: string, contacts: string): string =>
+/** The narrator's system prompt for one agent's actions, told in that agent's voice when its profile sets one. */
+export const narratorSystem = (spec: Pick<AgentMindSpec, "soul">): string =>
+  "You narrate a city. Say in one short line, under 20 words, what the person just did, using the time and places given. No preamble. " + IN_WORLD
+  + voiceRule(spec, "Narrate in this voice");
+
+/** The agent's voice as a prompt rule after `lead`, or nothing when its profile sets none. */
+export const voiceRule = (spec: Pick<AgentMindSpec, "soul">, lead = "Speak in your own voice"): string =>
+  spec.soul?.trim() ? "\n\n" + lead + ":\n" + spec.soul.trim() : "";
+
+/** An LLM body's system prompt: who it is, what its profile asks of it, how it acts and how it speaks. */
+export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief" | "soul">, network: string, contacts: string): string =>
   "You are " + spec.name + (spec.role ? ", " + spec.role : "") + ", living in a city." + (spec.brief ? " " + spec.brief : "")
   + " Each wake, decide what to do and do it: walk somewhere with world_go, or stay. Talk to people on Moltnet network " + network + ": "
-  + contacts + ". Keep what matters in memory. End with one line saying what you do."
+  + contacts + ". Keep what matters in memory. End with one line saying what you do." + voiceRule(spec)

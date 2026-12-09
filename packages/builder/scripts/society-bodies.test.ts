@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bodyPrompt, mechanicalAction, narratorPrompt, type AgentMindSpec, type Whereabouts, type WorldView } from "./society-bodies.ts";
+import { bodyPrompt, mechanicalAction, narratorPrompt, narratorSystem, type AgentMindSpec, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { narratorLine } from "./society-fake.ts";
 
 const spec = (rules: AgentMindSpec["rules"]): AgentMindSpec => ({ id: "nora-lin", name: "Nora Lin", body: "mechanical", rules, voice: false, home: "home-1" });
@@ -42,5 +42,16 @@ describe("society bodies", () => {
     expect(prompt).toContain("You are Pica-4, Editor, living in a city. Publish the council story. Read each reporter's line and answer it.");
     expect(prompt).toContain("Moltnet network local: Relay-3 in room:a--b.");
     expect(bodyPrompt({ name: "Ada" }, "local", "")).toMatch(/^You are Ada, living in a city\. Each wake/);
+  });
+
+  it("puts the profile's voice into everything said by or about the agent", () => {
+    const soul = "# Dry wit\n\nSpeak in a dry, understated way.";
+    const plain = bodyPrompt({ name: "Ada" }, "local", "");
+    const voiced = bodyPrompt({ name: "Ada", soul }, "local", "");
+    expect(plain).not.toContain("voice");
+    expect(voiced).toBe(plain + "\n\nSpeak in your own voice:\n" + soul);
+    expect(narratorSystem({})).not.toContain("Narrate in this voice");
+    expect(narratorSystem({ soul: "  " })).toBe(narratorSystem({}));
+    expect(narratorSystem({ soul })).toBe(narratorSystem({}) + "\n\nNarrate in this voice:\n" + soul);
   });
 });
