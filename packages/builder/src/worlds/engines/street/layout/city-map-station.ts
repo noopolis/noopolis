@@ -1,12 +1,10 @@
 // A city's main station opened (Amsterdam Centraal): under the concourse floor's rooms the passages carry stairs up to each platform island
 // they pass under, and the level above shows the mapped platform islands and tracks under the train shed's columns.
 // Fixtures are drawn in the station's plan frame, about its origin, heights above each floor.
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
-import { clipRing, earClip, inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import { roomPieces } from "../../../shared/layout/footprint-floor.ts";
-import { toPlan } from "../../../shared/layout/place-frame.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, clipRing, earClip, inFootprint, orientedBox, ringArea, roomPieces, toPlan,
+} from "../../../shared/layout/index.ts";
+import type { CitySolids, FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { ringCentre } from "./city-map-plane.ts";
 import type { Point2 } from "./street-path-types.ts";

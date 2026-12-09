@@ -3,8 +3,9 @@
 // four decorative arches, three visitable platforms (57.6 m, 115.7 m, 276.1 m), brun Tour Eiffel graded
 // brown-bronze paint, warm golden night illumination, hourly 5-minute strobe sparkle, rotating summit beacon,
 // and multi-stop lifts with Simfile service capacity enforcement.
-import { citySolids, illuminated, selfLit, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import {
+  citySolids, illuminated, selfLit, type CitySolids, type Material, orientedBox,
+} from "../../../shared/layout/index.ts";
 import { centreOf, lathe } from "./amsterdam-landmark-kit.ts";
 import type { LandmarkNightEffect, MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";

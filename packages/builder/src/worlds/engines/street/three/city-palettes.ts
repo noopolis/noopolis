@@ -2,7 +2,7 @@
 // furniture). Amsterdam keeps its exact calibrated palette; Tokyo uses colours sampled from Wikimedia Commons
 // reference photographs (docs/cities/tokyo/colours.md).
 import type { CityPaletteConfig } from "@noopolis/model";
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
+import { illuminated, type CitySolids } from "../../../shared/layout/index.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import { paletteRoofHex, paletteWallHex } from "../layout/city-place-looks.ts";
 import { findCityById } from "../layout/city-registry.ts";

@@ -1,5 +1,5 @@
-import { screenToPlane, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import { pivotOn } from "../../../shared/three/city-cutaway.ts";
+import { screenToPlane, type Point, type SceneCamera } from "../../../shared/layout/index.ts";
+import { pivotOn } from "../../../shared/three/index.ts";
 import type { StreetUi } from "./street-view-types.ts";
 
 // Pivot the view on a point without moving it on screen; the anchor is a point from here on.

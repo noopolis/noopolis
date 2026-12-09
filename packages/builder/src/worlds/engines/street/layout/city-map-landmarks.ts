@@ -2,7 +2,7 @@
 // city.json names each landmark's builder, and its areas.geo.json the mapped name the builder is found by. A builder
 // draws the exterior and, when the building is opened, lays its floors out by its own program, its great hall as the
 // plan's spine (amsterdam-landmark-builders.ts).
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
+import { inFootprint } from "../../../shared/layout/index.ts";
 import { landmarkBuilders } from "./city-landmark-builders.ts";
 import type { MapLandmark, ShedFrame } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";

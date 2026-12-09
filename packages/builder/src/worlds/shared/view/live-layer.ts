@@ -1,15 +1,13 @@
 import { openingDaylight, type Society } from "@noopolis/model";
-import { crowdCounts, liveSummary, normalizeLiveFrame } from "../../core/live-frame.ts";
-import { agentPose } from "../layout/agent-pose.ts";
-import type { LiveDaylight, LiveWeather, NormalizedLiveFrame } from "../../core/live-frame.ts";
-import type { AgentPose, Located } from "../layout/agent-pose.ts";
-import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
-import { cityLighting, neutralLight, type CityLight, type SunContext } from "../layout/city-lighting.ts";
-import type { Point3 } from "../layout/street-turns.ts";
-import { walkStepFromDistance } from "../layout/walk-gait.ts";
+import { crowdCounts, liveSummary, normalizeLiveFrame } from "../../core/index.ts";
+import {
+  agentPose, robotEnamel, robotHardware, cityLighting, neutralLight, type CityLight, type SunContext, walkStepFromDistance,
+} from "../layout/index.ts";
+import type { LiveDaylight, LiveWeather, NormalizedLiveFrame } from "../../core/index.ts";
+import type { AgentPose, Located, Point3 } from "../layout/index.ts";
 import { neutralFace } from "./robot-avatars.ts";
 import { worldKpiPanel } from "./world-kpis.ts";
-import { renderRatio } from "../three/quality.ts";
+import { renderRatio } from "../three/index.ts";
 
 // A figure the layer paints: where it stands on the canvas and how it moves.
 interface Avatar {

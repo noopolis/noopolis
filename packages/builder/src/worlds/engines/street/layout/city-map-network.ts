@@ -1,7 +1,7 @@
 // The street network of the real-map Amsterdam: walkers, cyclists, cars and trams on the mapped ways, pinned at
 // every door and stop. Walkers keep only the ways that join two of those (the network the simulation carries);
 // the full map is drawn by the view either way.
-import { StreetGraph, type StreetNode } from "../../../shared/layout/street-paths-graph.ts";
+import { StreetGraph, type StreetNode } from "../../../shared/layout/index.ts";
 import type { CityMap, MapWay } from "./city-map-data.ts";
 import { WAY_BRIDGE, WAY_ONEWAY, WAY_PASSAGE, WAY_TUNNEL } from "./city-map-format.ts";
 import { RAIL_Y, ROAD_Y, WALK_Y } from "./city-map-levels.ts";

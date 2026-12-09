@@ -2,8 +2,8 @@
 // (city-map-trains.ts) and drawn as the train set the skin dresses its service as. Without a dressed set a
 // departure is one plain train pose, drawn as the skin's train model like any other vehicle.
 import type { RailService, TrainModel } from "@noopolis/model";
-import { materialRgb } from "../../../shared/three/city-mesh.ts";
-import type { TrafficInstance, TrafficPose } from "../../../shared/three/traffic-models.ts";
+import { materialRgb } from "../../../shared/three/index.ts";
+import type { TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { departureAt, runFront } from "../layout/city-map-trains.ts";
 import type { SceneryTrain } from "../layout/street-router-types.ts";

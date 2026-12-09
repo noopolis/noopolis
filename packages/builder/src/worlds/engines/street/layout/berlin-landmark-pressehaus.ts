@@ -5,9 +5,8 @@
 // wrapped in Willi Neubert's colorful enamel-tile frieze ("Die Presse als Organisator").
 // Inside: Pressecafe & print staging bay on floor 0, open-plan Redaktionssaal (Central Newsroom) with
 // horseshoe editor's desk and breaking-news wire board on floor 1, layout studio & Pressearchiv above.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, illuminated, type CitySolids, inFootprint, orientedBox } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { band, cap, edgesOf, onEdge, opening, pilaster, walls } from "./amsterdam-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";

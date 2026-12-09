@@ -1,5 +1,5 @@
 // Test-only sidewalk audit helpers shared across real-city sidewalk regression tests.
-import type { StreetEdge } from "../../../shared/layout/street-paths-graph.ts";
+import type { StreetEdge } from "../../../shared/layout/index.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { projectOnSegment } from "./city-map-plane.ts";

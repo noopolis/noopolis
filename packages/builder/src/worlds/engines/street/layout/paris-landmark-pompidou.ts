@@ -2,9 +2,10 @@
 // 168 m x 66 m footprint up to 42 m, with glazed curtain wall core, stark white structural steel frame and
 // diagonal cross-bracing on all four facades, colour-coded exposed service ducts (blue HVAC, green water,
 // yellow electrical) along Rue Beaubourg and the roof, and the red diagonal caterpillar escalator on the Piazza.
-import { citySolids, illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, illuminated, type CitySolids, type Material, inFootprint, orientedBox,
+} from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { band, cap, edgesOf, lathe, onEdge, walls } from "./amsterdam-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";

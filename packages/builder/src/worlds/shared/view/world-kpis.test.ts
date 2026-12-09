@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { changeText, crowdCaption, frameKpis, kpiTrend, recordKpis, recordTimeline, sparkPath, windowText, type KpiFrame, type KpiSample, type TimelinePoint } from "./world-kpis.ts";
-import { crowdCounts } from "../../core/live-frame.ts";
+import { crowdCounts } from "../../core/index.ts";
 
 const frame = (tick: number, minute: number, moving: number, loop = 0): KpiFrame => ({
   tick, loop, localMinute: minute,

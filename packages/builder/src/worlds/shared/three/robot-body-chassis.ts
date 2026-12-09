@@ -1,9 +1,9 @@
 import { illuminated } from "./city-mesh.ts";
 import type { MeshSink, Posture } from "./city-mesh.ts";
-import type { Chassis } from "../layout/robot-hardware.ts";
+import type { Chassis } from "../layout/index.ts";
 import { alloy, capsule, graphite, instanceEnamel as enamel, joint, panel, shell } from "./robot-body-geometry.ts";
 
-import { robotSeatHeight } from "../layout/robot-measures.ts";
+import { robotSeatHeight } from "../layout/index.ts";
 
 function boot(mesh: MeshSink, z: number, x: number): void {
   shell(mesh, "y", [

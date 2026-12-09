@@ -1,9 +1,10 @@
 // Neues Museum (Friedrich August Stueler, 1859; restored by David Chipperfield, 2009): warm sandstone and restored
 // exposed brick wings, twin copper corner domes (Nordkuppel & Suedkuppel), glass-roofed Egyptian & Greek courts,
 // central pedimented Treppenhalle (30.5m), and Chipperfield's monumental concrete staircase hall inside.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { earClip, keyhole, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, illuminated, type CitySolids, earClip, keyhole, orientedBox, ringArea,
+} from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { band, centreOf, edgesOf, lathe, opening, pilaster, polygon, prism, ridgeRoof, walls } from "./amsterdam-landmark-kit.ts";
 import { metres, piecesOf } from "./berlin-landmark-civic.ts";
 import { FLOOR_Y, hallBoxOf, hallSlabs, insidePlan, pedimentSpan, roomCycle, safeRing } from "./berlin-landmark-helpers.ts";

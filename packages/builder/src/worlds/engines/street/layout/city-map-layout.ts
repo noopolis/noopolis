@@ -4,9 +4,9 @@
 // the layout is assembled from them at a fraction of that cost (`assemble`). A page has its worker work the parts out
 // and adopts them (`adoptMapLayoutPart`); Node and workers work them out in place. Either way one path builds it.
 import type { Society } from "@noopolis/model";
-import { cityPlaces } from "../../../shared/layout/city-layout.ts";
-import { footprintGrid, lazyFootprint, type FootprintGrid, type FootprintPlan, type FootprintShape, type LazyFootprint } from "../../../shared/layout/footprint-plan.ts";
-import { isBuildingLayout, type InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import {
+  cityPlaces, footprintGrid, lazyFootprint, type FootprintGrid, type FootprintPlan, type FootprintShape, type LazyFootprint, isBuildingLayout, type InteriorFinish,
+} from "../../../shared/layout/index.ts";
 import { homeFinish } from "./city-home-finishes.ts";
 import { homePlan } from "./city-map-homes.ts";
 import { ancientCourtyardFixtures } from "./ancient-domus-fixtures.ts";

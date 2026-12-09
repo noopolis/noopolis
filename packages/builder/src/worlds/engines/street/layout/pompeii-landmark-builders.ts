@@ -1,5 +1,5 @@
 // Every bespoke Pompeii AD 79 landmark builder, pairing real-dimension exteriors with interior room programs.
-import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import { orientedBox } from "../../../shared/layout/index.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";

@@ -1,5 +1,5 @@
-import { addLine, axisNetwork, shifted, StreetGraph, trafficLanes } from "../../../shared/layout/street-paths-graph.ts";
-import type { StreetLine } from "../../../shared/layout/street-paths-graph.ts";
+import { addLine, axisNetwork, shifted, StreetGraph, trafficLanes } from "../../../shared/layout/index.ts";
+import type { StreetLine } from "../../../shared/layout/index.ts";
 import type { Point2, Point3, StreetNetwork, StreetPort, StreetStop, StreetStops } from "./street-path-types.ts";
 import type { WalkBuilding } from "./street-walkways.ts";
 import { connectStreetGate, streetNetwork } from "./street-network.ts";

@@ -2,7 +2,8 @@ import { clamp, fract, stream, tau, vertex, type Random, type WeatherScene, type
 import { cellHash, cellKey, lattice, type Lattice, type ViewWindow } from "./city-weather-lattice.ts";
 
 const sides = 9;
-const circle: (readonly [number, number])[] = Array.from({ length: sides }, (_, i) => [Math.cos(tau * i / sides), Math.sin(tau * i / sides)]);
+// Pure, so a bundle that reaches this file through the layout facade without drawing weather drops it.
+const circle: (readonly [number, number])[] = /* @__PURE__ */ Array.from({ length: sides }, (_, i) => [Math.cos(tau * i / sides), Math.sin(tau * i / sides)]);
 // Puddles held at once, and lattice cells looked at per frame.
 const pool = 1600, cells = 900;
 

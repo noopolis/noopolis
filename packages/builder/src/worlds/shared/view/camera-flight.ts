@@ -1,8 +1,8 @@
-import { effectiveCameraTransition, prefersReducedMotion } from "../../core/preferences.ts";
+import { effectiveCameraTransition, prefersReducedMotion } from "../../core/index.ts";
 import {
   cutVeil, easeInOutCubic, easeSmooth, flyZoom, planCameraTransition, type TransitionPlan,
-} from "../layout/camera-transition.ts";
-import type { SceneCamera } from "../layout/scene-camera.ts";
+} from "../layout/index.ts";
+import type { SceneCamera } from "../layout/index.ts";
 
 // The orbit state a flight moves: the view angles, the zoom and the pan.
 export interface FlightState { yaw: number; tilt: number; zoom: number; orbitPan: { x: number; y: number } }

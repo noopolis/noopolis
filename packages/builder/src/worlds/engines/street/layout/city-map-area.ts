@@ -3,7 +3,7 @@
 // kind (homes in houses, worship in churches, schools and halls in civic buildings, trade in shops) that holds its
 // rooms. Everything here is worked out from the map and the society alone, so the same inputs give the same world.
 import { CITY_UNIT, insideRing, type MapArea } from "@noopolis/model";
-import type { CityPlace } from "../../../shared/layout/city-layout-types.ts";
+import type { CityPlace } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding, MapCover } from "./city-map-data.ts";
 import { ringArea, ringCentre } from "./city-map-plane.ts";
 import type { City } from "./city-registry.ts";

@@ -7,8 +7,8 @@
 import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { prepareSession } from "../../../../simulation/live/index.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import { groundFloats } from "../../../shared/three/ground-shader.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import { groundFloats } from "../../../shared/three/index.ts";
 import { cityMap, type CityMap, type MapWay } from "../layout/city-map-data.ts";
 import { WAY_ONEWAY, WAY_TUNNEL } from "../layout/city-map-format.ts";
 import { RESIDENT_SCALE } from "../layout/city-map-levels.ts";

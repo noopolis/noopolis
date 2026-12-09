@@ -1,9 +1,9 @@
 // The cars of a train set as meshes: the shell (train-car-body.ts), its windows, doors and stripes, the bogies on the
 // rails and the pantographs on the roof. Each set draws at most five meshes (leading and trailing cab, a car between
 // with or without a raised or lowered pantograph), built on first use and shared by every train of the set.
-import { cityMesh, illuminated, type CityMesh, type Material, type MeshSink } from "../../../shared/three/city-mesh.ts";
-import { finishTintedMesh } from "../../../shared/three/robot-body-geometry.ts";
-import { tyres, wheel } from "../../../shared/three/vehicle-parts.ts";
+import {
+  cityMesh, illuminated, type CityMesh, type Material, type MeshSink, finishTintedMesh, tyres, wheel,
+} from "../../../shared/three/index.ts";
 import type { TrainModel } from "@noopolis/model";
 import { body, END_GAP, nose } from "./train-car-body.ts";
 import { CONTACT_WIRE, TRAIN_SETS, type TrainSet } from "./train-sets.ts";

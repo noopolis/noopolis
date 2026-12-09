@@ -4,10 +4,9 @@ import type { Society } from "@noopolis/model";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { createStreetRouter } from "./street-paths.ts";
-import { streetLocator } from "../../../shared/layout/live-anchors.ts";
-import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
-import type { SampledPath } from "../../../shared/layout/street-paths-graph.ts";
-import type { MeshFace } from "../../../shared/three/city-mesh.ts";
+import { streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
+import type { SampledPath } from "../../../shared/layout/index.ts";
+import type { MeshFace } from "../../../shared/three/index.ts";
 
 type Point = readonly number[];
 const need = <T>(value: T | null | undefined, what = "value"): T => {

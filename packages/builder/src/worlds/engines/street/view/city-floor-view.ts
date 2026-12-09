@@ -1,16 +1,11 @@
 import { CITY_UNIT } from "@noopolis/model";
-import { cutawayAmount, cutawayBuilder, type CutawayOwners } from "../../../shared/three/city-cutaway.ts";
-import { floorNavigation } from "../../../shared/view/floor-navigation.ts";
-import { floorSection } from "../../../shared/layout/floor-architecture.ts";
-import { cityWallContours } from "../../../shared/view/city-wall-contours.ts";
-import { screenToPlane, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import type { LocalStairs } from "../../../shared/layout/indoor-walk.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import { fromOrigin, toPlan, toWorld } from "../../../shared/layout/place-frame.ts";
-import { levelHeightAt } from "../../../shared/layout/vertical-links.ts";
-import type { BackdropFocus } from "../../../shared/three/city-mesh.ts";
-import type { Span } from "../../../shared/three/scene-frame.ts";
-import { iconNode } from "../../../shared/view/icon-node.ts";
+import { cutawayAmount, cutawayBuilder, type CutawayOwners } from "../../../shared/three/index.ts";
+import { floorNavigation, cityWallContours, iconNode } from "../../../shared/view/index.ts";
+import {
+  floorSection, screenToPlane, type SceneCamera, inFootprint, fromOrigin, toPlan, toWorld, levelHeightAt,
+} from "../../../shared/layout/index.ts";
+import type { LocalStairs } from "../../../shared/layout/index.ts";
+import type { BackdropFocus, Span } from "../../../shared/three/index.ts";
 import { drawIcons } from "../../../../ui/index.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import type { StreetUi } from "./street-view-types.ts";

@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 import { cityById } from "../layout/city-registry.ts";
-import { trafficInstances } from "../../../shared/three/traffic-models.ts";
-import type { TrafficInstance, TrafficMode, TrafficPose } from "../../../shared/three/traffic-models.ts";
-import { trafficPoint, trafficVisible } from "../../../shared/layout/traffic-render.ts";
+import { trafficInstances } from "../../../shared/three/index.ts";
+import type { TrafficInstance, TrafficMode, TrafficPose } from "../../../shared/three/index.ts";
+import { trafficPoint, trafficVisible } from "../../../shared/layout/index.ts";
 import { transitSize } from "../layout/street-transit-fleet.ts";
 import type { TransitMode } from "../layout/street-transit-fleet.ts";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
@@ -243,7 +243,7 @@ test("moving vehicles share city depth in WebGL and the software renderer", { sk
       import {cityLighting} from "../../../shared/layout/city-lighting.ts";
       import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
       import { countGl, testPainter } from "../../../shared/view/painter-test-support.ts";
-      import { trafficInstances } from "../../../shared/three/traffic-models.ts";
+      import { trafficInstances } from "../../../shared/three/index.ts";
       window.inspectTraffic = backend => {
         const canvas = document.createElement("canvas");
         canvas.width = 384; canvas.height = 220;

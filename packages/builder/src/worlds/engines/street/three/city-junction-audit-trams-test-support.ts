@@ -1,7 +1,7 @@
 // Tram track smoothness for the junction audit, on the lines its bed and rails are drawn along: where a track turns
 // sharply from one piece to the next (within a track or where two meet end to end), and where tracks meet at a switch
 // or crossing with a piece that no other piece runs straight on from.
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { drawnRailPoints, isTramTrack } from "../layout/city-rail-drawn.ts";
 

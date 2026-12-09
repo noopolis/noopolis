@@ -2,9 +2,9 @@
 // white ridge mortar on older wooden backstreet houses, rooftop parapets, water tanks (koka-suiso), AC banks,
 // penthouses, rooftop billboards, exterior slab ledges, steel balconies with hanging laundry, external stairs,
 // shopfronts (awnings, noren, konbini, lit windows) and stacked tate-kanban signs.
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import { FacadeStyle, type FacadeStyleId } from "../../../shared/three/facade-shader.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import { inFootprint } from "../../../shared/layout/index.ts";
+import { FacadeStyle, type FacadeStyleId } from "../../../shared/three/index.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import { cityStreetscape, classifyCityBuilding, type CityBuildingProfile } from "../layout/city-streetscape.ts";
 import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";

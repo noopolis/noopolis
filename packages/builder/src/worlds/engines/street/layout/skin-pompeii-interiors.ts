@@ -1,6 +1,6 @@
 // Interior finishes for Pompeii AD 79 housing typologies (looks only): opus signinum crushed-terracotta
 // floors, black-and-white tesserae mosaic atria, Campanian lime plaster, and dark pine timber rafters.
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 export const pompeiiInteriorFinishes: Readonly<Record<string, InteriorFinish>> = {
   "peristyle-domus": {

@@ -5,8 +5,8 @@
 // hold what overhangs it. The near-camera detail keeps its own index over 48-unit tiles (city-detail-index.ts),
 // and the night light is baked once (city-backdrop-light.ts), as the last steps.
 import type { CityMap, MapBuilding, MapCover } from "../layout/city-map-data.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import type { LightMap, TileBox } from "../../../shared/three/map-tiles.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import type { LightMap, TileBox } from "../../../shared/three/index.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { nightWindowFrontsInSteps } from "../layout/city-map-night-windows.ts";
 import { screenFrontsInSteps, type ScreenFront } from "../layout/city-map-screens.ts";

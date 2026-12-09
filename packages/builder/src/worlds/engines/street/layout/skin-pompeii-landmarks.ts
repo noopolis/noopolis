@@ -1,5 +1,5 @@
 // Material palette and interior finishes for Pompeii AD 79 bespoke landmarks.
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 import type { AncientLook } from "./ancient-orders.ts";
 
 export const POMPEII_LM = {

@@ -1,6 +1,6 @@
 // Picking in the street and building scenes: the owner of the nearest visible triangle under a canvas
 // pixel, by its interpolated depth, through the same axis camera the renderer draws with.
-import type { Point, SceneCamera } from "../layout/scene-camera.ts";
+import type { Point, SceneCamera } from "../layout/index.ts";
 
 export interface OwnedFace { points: Point[]; owner: string | null; figure?: string | undefined }
 export interface Owner { min: Point; max: Point; faces: OwnedFace[] }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
+import { citySolids } from "../../../shared/layout/index.ts";
 import { cityMap } from "./city-map-data.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { mapBuildingId, mapVisits } from "./city-map-visit.ts";

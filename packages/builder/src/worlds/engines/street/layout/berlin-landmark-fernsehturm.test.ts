@@ -4,10 +4,7 @@ import { compileProject, parseWorldSource, tickMinutes, validateSociety } from "
 import { berlinSociety } from "../../../../simulation/cities/index.ts";
 import { engineModule, liveSessionFiles, sessionInput } from "../../../../simulation/live/index.ts";
 import type { LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { floorInPlan } from "../../../shared/layout/city-floors.ts";
-import { streetLocator } from "../../../shared/layout/live-anchors.ts";
-import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
+import { citySolids, floorInPlan, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
 import {
   FERNSEHTURM, FERNSEHTURM_CAFE_Y, FERNSEHTURM_DECK_Y, FERNSEHTURM_LIFT_CAPACITY, FERNSEHTURM_LIFT_SECONDS,
   FERNSEHTURM_TOP,

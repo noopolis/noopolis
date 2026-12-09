@@ -1,5 +1,4 @@
-import type { Point2, StreetEdge, StreetGraph, StreetNode } from "../../../shared/layout/street-paths-graph.ts";
-import type { Point3 } from "../../../shared/layout/street-turns.ts";
+import type { Point2, StreetEdge, StreetGraph, StreetNode, Point3 } from "../../../shared/layout/index.ts";
 
 type Bounds = [number, number, number, number];
 interface Paint { css: string }

@@ -1,6 +1,6 @@
 // The beds tram tracks lie in on the street: their width, and whether a point lies on one, so lane paint keeps off
 // them as it does in the real streets.
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
 import { drawnRailPoints, isTramTrack } from "../layout/city-rail-drawn.ts";

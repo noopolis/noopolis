@@ -1,6 +1,6 @@
 // Multi-line real-city transit stop clustering, solving and worker-to-page serialization for `transit.json`.
 // Pure layout geometry (no three.js, no DOM).
-import { finishSteps, type WorkSteps } from "../../../core/steps.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { settleStationEntrances } from "./city-entrance-settle.ts";
 import { WALK_Y } from "./city-map-levels.ts";

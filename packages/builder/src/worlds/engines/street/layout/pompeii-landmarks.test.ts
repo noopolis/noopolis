@@ -2,8 +2,7 @@
 // plans interior rooms/fixtures inside its footprint, and that Pompeii's housing typologies match real homes.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { footprintGrid, planFootprint } from "../../../shared/layout/footprint-plan.ts";
+import { citySolids, footprintGrid, planFootprint } from "../../../shared/layout/index.ts";
 import { landmarkBuilders } from "./city-landmark-builders.ts";
 import { cityMap } from "./city-map-data.ts";
 import { homePlan, typologyOf } from "./city-map-homes.ts";

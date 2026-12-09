@@ -1,8 +1,7 @@
 import type { Person, Society } from "@noopolis/model";
 import { drawIcons } from "../../../ui/index.ts";
-import type { LiveAgentVitals } from "../../core/live-frame.ts";
-import type { Bounds4 } from "../layout/indoor-walk.ts";
-import type { Point, SceneCamera } from "../layout/scene-camera.ts";
+import type { LiveAgentVitals } from "../../core/index.ts";
+import type { Bounds4, Point, SceneCamera } from "../layout/index.ts";
 import { iconNode } from "./icon-node.ts";
 import { measureLabels, placeLabel, type Occupied } from "./scene-labels.ts";
 

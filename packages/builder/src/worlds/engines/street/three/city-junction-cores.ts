@@ -3,7 +3,7 @@
 // city, shared by everything drawn at a junction: the kerb-return fillets, the lane paint and cycle lanes that stop
 // at the mouths, the kerb faces that hand over to the curved return, and the crossings and stop lines set just
 // outside. Pure geometry, no map data.
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 
 /** What the core needs of an arm: its heading away from the junction, carriageway half-width, the length of its
  *  first segment, whether it has a sidewalk on its counter-clockwise and clockwise sides (and the map says so),

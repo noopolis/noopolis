@@ -1,15 +1,12 @@
 // The street scenes the view draws: the layout's scenes lettered with their names, with vertex buffers.
-import { asMesh } from "../../../shared/three/city-mesh.ts";
-import type { CityMesh } from "../../../shared/three/city-mesh.ts";
-import { drawSignLine } from "../../../shared/three/city-sign-type.ts";
-import { floatParkName, mountRoofName } from "../../../shared/three/city-signs.ts";
+import { asMesh, drawSignLine, floatParkName, mountRoofName } from "../../../shared/three/index.ts";
+import type { CityMesh, TrafficItem } from "../../../shared/three/index.ts";
 import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/model";
 import type { CharacterDressing, FurnitureDressing, HouseType, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
-import { skins } from "../../../core/skins.ts";
+import { skins, finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
 import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
 import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
-import type { TrafficItem } from "../../../shared/three/scene-input.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { hasLandmarkNightEffects } from "../layout/city-map-landmarks.ts";
 import { mapVisits, type MapVisits } from "../layout/city-map-visit.ts";
@@ -17,7 +14,6 @@ import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import type { StreetDressing } from "../layout/street-dressing.ts";
 import { streetSceneModelInSteps } from "../layout/street-paths-context.ts";
-import { finishSteps, type WorkSteps } from "../../../core/steps.ts";
 import type { NeighborhoodLayout, StreetScene } from "../layout/street-scene.ts";
 
 // A real-map scene also opens any map building for a look inside (`visits`).

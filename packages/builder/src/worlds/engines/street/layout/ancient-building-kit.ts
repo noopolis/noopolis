@@ -1,7 +1,7 @@
 // Generic classical ancient monumental builders (CitySolids, layout layer: no three.js, no DOM, no city names).
 // Shared by ancient Mediterranean cities for podium temples, circular tholoi, colonnaded clerestory basilicas,
 // and domed thermal/assembly halls. Callers supply all colours via AncientLook.
-import { illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
+import { illuminated, type CitySolids, type Material } from "../../../shared/layout/index.ts";
 import {
   band, edgesOf, facing, landmarkBaseY, landmarkFrame, lathe, onEdge, opening, pilaster, prism, retainingPlinth, walls,
   type LandmarkFrame,

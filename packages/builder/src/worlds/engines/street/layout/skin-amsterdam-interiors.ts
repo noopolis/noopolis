@@ -4,7 +4,7 @@
 //   afar as a cool white, dark oak beams, a stone-flagged kitchen.
 // - A portiek flat: pine boards, a cream and terracotta tiled hall, cream kitchen tiles, linoleum in the kitchen.
 // - An Amsterdam School flat: dark oak parquet, a hall in the style's orange brick tile and green glaze, green tiles.
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 /** The finishes the Amsterdam skin gives each of Amsterdam's typologies (cities/amsterdam/city.json), by its id. */
 export const amsterdamInteriorFinishes: Readonly<Record<string, InteriorFinish>> = {

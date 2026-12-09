@@ -1,10 +1,10 @@
 // Cathedrale Notre-Dame de Paris: mapped parts in pale Lutetian limestone (post-2024 restoration) and weathered
 // lead roofs, twin 69 m west towers with louvred belfries and Gallery of Kings, three west portals, glowing west
 // and transept rose windows, flying buttresses, and the 96 m Viollet-le-Duc crossing fleche.
-import { citySolids, illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
-import { toPlan } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, illuminated, type CitySolids, type Material, inFootprint, orientedBox, ringArea, toPlan,
+} from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import {
   band, centreOf, COCKEREL, colonnade, facing, lathe, onEdge, opening, pilaster, polygon, prism, vane, type Edge,
 } from "./amsterdam-landmark-kit.ts";

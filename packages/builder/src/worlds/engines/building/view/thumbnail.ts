@@ -1,9 +1,9 @@
 // Building engine thumbnails: the top floor of an office or mind, or the summit hall, painted on the
 // shared offscreen surface and copied onto the thumbnail canvas at once.
 import { cityHome, type SkinDefinition, type Society } from "@noopolis/model";
-import { buildingLayout, type BuildingLayout } from "../../../shared/layout/building-layout.ts";
-import { buildingMesh } from "../../../shared/three/building-mesh.ts";
-import { paintThumbnail, thumbnailCanvas, type ThumbnailPose } from "../../../shared/view/thumbnail-surface.ts";
+import { buildingLayout, type BuildingLayout } from "../../../shared/layout/index.ts";
+import { buildingMesh } from "../../../shared/three/index.ts";
+import { paintThumbnail, thumbnailCanvas, type ThumbnailPose } from "../../../shared/view/index.ts";
 import type { FloorScene } from "./scene-types.ts";
 import { summitScene } from "./summit-scene.ts";
 

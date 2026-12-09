@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { cityMesh } from "../../../shared/three/city-mesh.ts";
-import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
+import { cityMesh } from "../../../shared/three/index.ts";
+import { sceneCamera as cityCamera } from "../../../shared/layout/index.ts";
 import type { Point3 } from "../layout/street-path-types.ts";
 import { roadAt, roadFurniture, roadShape, sectionPreview } from "./street-road-furniture.ts";
 import type { RoadShape } from "./street-road-furniture.ts";
-import type { CityMesh } from "../../../shared/three/city-mesh.ts";
-import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import type { Overlay } from "../../../shared/three/scene-input.ts";
+import type { CityMesh, Overlay } from "../../../shared/three/index.ts";
+import type { SceneCamera } from "../../../shared/layout/index.ts";
 
 // The first span of a road, which every road in these tests has.
 function first(shape: RoadShape): RoadShape["spans"][number] {

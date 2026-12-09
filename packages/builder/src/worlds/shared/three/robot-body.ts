@@ -1,14 +1,14 @@
 import type { OutfitId } from "@noopolis/model";
 import { cityMesh } from "./city-mesh.ts";
 import type { CityMesh, MeshSink, Posture } from "./city-mesh.ts";
-import type { Chassis, RobotHardware } from "../layout/robot-hardware.ts";
+import type { Chassis, RobotHardware } from "../layout/index.ts";
 import { drawChassis } from "./robot-body-chassis.ts";
 import { drawTourGuideFlag, finishTintedMesh } from "./robot-body-geometry.ts";
 import { drawAerial, drawEars, drawFace, drawHelmet, helmetWidth } from "./robot-body-head.ts";
 import { sleepingRobotParts } from "./robot-body-sleep.ts";
 import { drawGarment, drawHeadwear, outfitHeadwear } from "./robot-garments.ts";
 
-export { robotPillowHeight, robotPillowOffset, robotSeatHeight } from "../layout/robot-measures.ts";
+export { robotPillowHeight, robotPillowOffset, robotSeatHeight } from "../layout/index.ts";
 export { simpleSleepingRobot } from "./robot-body-sleep.ts";
 
 type PartCache<K> = Map<K, CityMesh>;

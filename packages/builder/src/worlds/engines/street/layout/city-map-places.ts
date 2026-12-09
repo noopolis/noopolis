@@ -1,8 +1,7 @@
 // The places of a real-map Amsterdam drawn as solids: each one's real footprint (or its parts) raised to its
 // mapped height, with a door where it meets the street. The view's backdrop draws every other building.
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
-import { parcelSeed } from "../../../shared/layout/city-parcels.ts";
-import { earClip, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
+import { parcelSeed, earClip, orientedBox, ringArea } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { drawRidgeRoof, ridgeOver } from "./city-map-roofs.ts";

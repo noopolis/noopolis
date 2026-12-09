@@ -1,7 +1,7 @@
 // The crowd's colours and travel-group bands for a society's population, as the street walkers draw them.
 import { projectPopulation, resolvePopulationGroups, type Society } from "@noopolis/model";
-import { populations } from "../../../core/populations.ts";
-import type { GroupColorKey } from "../../../shared/layout/walker-markers.ts";
+import { populations } from "../../../core/index.ts";
+import type { GroupColorKey } from "../../../shared/layout/index.ts";
 import type { CrowdGroupBand } from "../layout/street-crowd-placement.ts";
 
 export function populationVisuals(project: Society): { seed: string; groupCycle: GroupColorKey[]; groupBands?: CrowdGroupBand[] } {

@@ -2,8 +2,8 @@
 // external steel balconies, rooftop AC/water tanks, vertical kanban signs, chochin lanterns,
 // and vending machines tucked cleanly against building walls.
 import { parcelWalls } from "./parcel-walls.ts";
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import { illuminated } from "../../../shared/layout/index.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import { framedDoor, framedWindow } from "./facade-openings.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import type { StreetBuilding } from "./street-scene.ts";

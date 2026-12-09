@@ -1,6 +1,5 @@
 // Shapes shared by the street layout modules. Coordinates are [x, y, z].
-import type { Point2, StreetEdge, StreetGraph, StreetNode } from "../../../shared/layout/street-paths-graph.ts";
-import type { Point3 } from "../../../shared/layout/street-turns.ts";
+import type { Point2, StreetEdge, StreetGraph, StreetNode, Point3 } from "../../../shared/layout/index.ts";
 import type { StreetParkingBay } from "./street-parking.ts";
 import type { TransitHub } from "./street-transit-hub.ts";
 

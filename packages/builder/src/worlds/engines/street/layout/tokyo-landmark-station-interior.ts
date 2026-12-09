@@ -1,10 +1,8 @@
 // Three-level interior program and floor fixtures for Tokyo Station (Marunouchi Concourse & Gates,
 // 2F JR Operations & Hotel Gallery, and 3F Elevated JR Platform Deck aligned with the +7.2 m viaduct).
 // Plan axis runs N-S along the Marunouchi building (x = N-S from North Dome to South Dome, z = E-W).
-import { citySolids, illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
-import type { VerticalLink } from "../../../shared/layout/vertical-links.ts";
+import { citySolids, illuminated, type CitySolids, type Material, inFootprint } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame, VerticalLink } from "../../../shared/layout/index.ts";
 import type { LandmarkPlan } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";

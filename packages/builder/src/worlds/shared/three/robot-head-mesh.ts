@@ -1,7 +1,7 @@
 import { illuminated } from "./city-mesh.ts";
 import type { CityMesh } from "./city-mesh.ts";
-import { glow, headRadii } from "../layout/mind-furniture.ts";
-import type { HeadBounds } from "../layout/mind-furniture.ts";
+import { glow, headRadii } from "../layout/index.ts";
+import type { HeadBounds } from "../layout/index.ts";
 import { graphite, ringPoints, shell } from "./robot-body-geometry.ts";
 
 // The mind skin is a giant version of the small robots' helmet: a rounded shell

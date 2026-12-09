@@ -1,9 +1,10 @@
 // Sainte-Chapelle on Ile de la Cite: Lutetian limestone buttresses between fifteen tall glowing cobalt-violet
 // stained-glass lancets, steep dark Angers slate roof, and slender gilded-trim cedar/lead fleche spire rising 75 m.
 // Two-storey interior: Chapelle Basse below and starry midnight-blue Chapelle Haute reliquary hall above.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, illuminated, type CitySolids, inFootprint, orientedBox, ringArea,
+} from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import {
   band, centreOf, colonnade, edgesOf, facing, lathe, onEdge, opening, pilaster, polygon, prism, ridgeRoof, walls, type Edge,
 } from "./amsterdam-landmark-kit.ts";

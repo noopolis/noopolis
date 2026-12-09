@@ -5,8 +5,8 @@ import { redRoomEdge } from "../layout/city-map-night-windows.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { drawLandmark, drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
-import { ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import { ringArea } from "../../../shared/layout/index.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import { PartyWalls } from "./city-backdrop-party.ts";
 import { blankWall, facadeStyle, facadeWall, type FacadeWall } from "./city-backdrop-facades.ts";
 import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
@@ -20,8 +20,8 @@ import { drawZakkyoBuildingDetails, modernFacadeStyle, zakkyoPitchedRoof, type E
 import { drawClassicalBuildingDetails, drawClassicalMonument, isClassicalMonument } from "./city-backdrop-ancient.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { layRedRooms } from "./red-room-boxes.ts";
-import { FacadeStyle, type FacadeStyleId } from "../../../shared/three/facade-shader.ts";
-import type { TileSpan } from "../../../shared/three/map-tiles.ts";
+import { FacadeStyle, type FacadeStyleId } from "../../../shared/three/index.ts";
+import type { TileSpan } from "../../../shared/three/index.ts";
 
 // A roof ridge: the long axis (ux, uz), the ridge's place vc along the short axis, the half width, eave and rise.
 interface Gable { ux: number; uz: number; vc: number; half: number; eave: number; rise: number }

@@ -7,7 +7,7 @@ import { cityMapLayout } from "./city-map-layout.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { homeTypology } from "./city-map-homes.ts";
-import { footprintGrid } from "../../../shared/layout/footprint-plan.ts";
+import { footprintGrid } from "../../../shared/layout/index.ts";
 import { eaveOf } from "./city-map-places.ts";
 import { RESIDENT_SCALE } from "./city-map-levels.ts";
 import { cityById } from "./city-registry.ts";

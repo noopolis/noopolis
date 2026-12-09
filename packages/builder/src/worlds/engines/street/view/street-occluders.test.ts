@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { AxisView } from "../../../shared/layout/scene-camera.ts";
+import type { AxisView } from "../../../shared/layout/index.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import { occludingBuildings } from "./street-occluders.ts";
 

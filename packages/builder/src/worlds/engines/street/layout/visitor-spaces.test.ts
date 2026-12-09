@@ -2,14 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Society } from "@noopolis/model";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
-import { floorInWorld } from "../../../shared/layout/city-floors.ts";
-import { citySurfaceIndex } from "../../../shared/layout/city-surfaces.ts";
-import { streetLocator } from "../../../shared/layout/live-anchors.ts";
-import type { Anchor, Placed } from "../../../shared/layout/live-anchor-types.ts";
+import {
+  floorInWorld, citySurfaceIndex, streetLocator, streetNavigation, floorVisitorSpaces, visitorReservations,
+} from "../../../shared/layout/index.ts";
+import type { Anchor, Placed } from "../../../shared/layout/index.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import type { StreetScene } from "./street-scene.ts";
-import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
-import { floorVisitorSpaces, visitorReservations } from "../../../shared/layout/visitor-spaces.ts";
 
 const need = <T>(value: T | null | undefined): T => {
   assert.ok(value !== undefined && value !== null);

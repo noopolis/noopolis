@@ -1,5 +1,5 @@
 import { clampTilt, dragOrbit } from "@noopolis/model";
-import { wheelZoomStep } from "../layout/zoom.ts";
+import { wheelZoomStep } from "../layout/index.ts";
 
 // The view state the pointer and keys steer: the camera tool, the angles, the pan and the zoom.
 export interface OrbitUi { cameraTool?: string | undefined; yaw: number; tilt: number; zoom: number; orbitPan: { x: number; y: number } }

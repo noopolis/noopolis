@@ -2,8 +2,7 @@
 // neighbour, however far the footprint is from a rectangle.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { citySolids, inFootprint, orientedBox, ringArea } from "../../../shared/layout/index.ts";
 import { skippedBuilding } from "../three/city-backdrop.ts";
 import { cityMap, type MapBuilding } from "./city-map-data.ts";
 import { drawMapBuilding, eaveOf } from "./city-map-places.ts";

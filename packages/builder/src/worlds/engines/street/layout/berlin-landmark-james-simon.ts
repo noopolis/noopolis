@@ -1,9 +1,10 @@
 // James-Simon-Galerie (David Chipperfield Architects, 2019): pale Kunststein waterfront plinth along the
 // Kupfergraben, monumental wide outdoor stone staircase, continuous slender 9m colonnade wrapping recessed
 // floor-to-ceiling glass pavilions, and minimalist entrance foyer and auditorium inside.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { earClip, keyhole, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, illuminated, type CitySolids, earClip, keyhole, orientedBox,
+} from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { edgesOf, onEdge, opening, walls } from "./amsterdam-landmark-kit.ts";
 import { metres } from "./berlin-landmark-civic.ts";
 import { FLOOR_Y, hallBoxOf, hallSlabs, insidePlan, roomCycle } from "./berlin-landmark-helpers.ts";

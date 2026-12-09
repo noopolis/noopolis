@@ -6,7 +6,7 @@ import { upperGround } from "./street-light-surfaces.ts";
 import { streetLampPools } from "./street-lights.ts";
 import { composeStreetNetwork, streetNetwork } from "./street-network.ts";
 import { createStreetRouter } from "./street-paths.ts";
-import type { MeshFace } from "../../../shared/three/city-mesh.ts";
+import type { MeshFace } from "../../../shared/three/index.ts";
 import type { PathEdge, Point3, StreetLamp } from "./street-path-types.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 

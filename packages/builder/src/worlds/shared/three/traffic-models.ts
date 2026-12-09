@@ -1,13 +1,12 @@
 import { cityMesh, illuminated, materialRgb } from "./city-mesh.ts";
 import type { CityMesh, MeshSink, Posture } from "./city-mesh.ts";
-import type { Point } from "../layout/scene-camera.ts";
+import type { Point } from "../layout/index.ts";
 import type { BodyTraffic, RobotBody, SeatedRider } from "./robot-body-render.ts";
-import { robotSeatHeight } from "../layout/robot-measures.ts";
-import { walkStepFromDistance } from "../layout/walk-gait.ts";
-import { isBodyActivity } from "../layout/robot-body-motion.ts";
+import {
+  robotSeatHeight, walkStepFromDistance, isBodyActivity, robotEnamel, robotHardware, type RobotHardware,
+} from "../layout/index.ts";
 import { simpleSleepingRobot } from "./robot-body-sleep.ts";
 import { drawTourGuideFlag, finishTintedMesh, instanceEnamel } from "./robot-body-geometry.ts";
-import { robotEnamel, robotHardware, type RobotHardware } from "../layout/robot-hardware.ts";
 import type { RoadVehicleStyle, TransportKindId, VehicleModel } from "@noopolis/model";
 import { chrome, cream, glass, horse, plank, profile, timber, tyres, wheel, type Pair } from "./vehicle-parts.ts";
 import { carriage, oxWagon } from "./period-vehicles.ts";

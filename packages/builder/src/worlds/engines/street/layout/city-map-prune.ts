@@ -1,6 +1,6 @@
 // The networks a real-map world hands the simulation: the ways on some shortest trip between two of its doors,
 // stops and gate. Everything else stays on the drawn map only, which keeps the compiled world small.
-import { StreetGraph, type StreetEdge } from "../../../shared/layout/street-paths-graph.ts";
+import { StreetGraph, type StreetEdge } from "../../../shared/layout/index.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 const key = (p: Point3): string => Math.round(p[0] * 1000).toString(36) + "." + Math.round(p[2] * 1000).toString(36);

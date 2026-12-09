@@ -1,8 +1,8 @@
 import type { Society } from "@noopolis/model";
 import { count } from "../../../../ui/index.ts";
-import type { WorldDressing } from "../../../core/world-engine.ts";
-import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import { placeAt, type PickOverlay } from "../../../shared/view/scene-picking.ts";
+import type { WorldDressing } from "../../../core/index.ts";
+import type { SceneCamera } from "../../../shared/layout/index.ts";
+import { placeAt, type PickOverlay } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import type { StreetMapVisits } from "./street-map-visits.ts";
 import { vehicleDescription, type VehicleState } from "../layout/vehicle-inspection.ts";

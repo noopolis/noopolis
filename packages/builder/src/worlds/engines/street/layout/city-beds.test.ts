@@ -1,21 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
-import { floorInWorld } from "../../../shared/layout/city-floors.ts";
-import { anchorsOnly, materialRgb } from "../../../shared/three/city-mesh.ts";
-import { detailedRobotParts } from "../../../shared/three/robot-body.ts";
-import { robotPillowHeight, robotPillowOffset } from "../../../shared/layout/robot-measures.ts";
-import { simpleSleepingRobot } from "../../../shared/three/robot-body-sleep.ts";
-import { robotHardware } from "../../../shared/layout/robot-hardware.ts";
+import {
+  floorInWorld, robotPillowHeight, robotPillowOffset, robotHardware, trafficPoint,
+} from "../../../shared/layout/index.ts";
+import { anchorsOnly, materialRgb, detailedRobotParts, simpleSleepingRobot } from "../../../shared/three/index.ts";
 import { emptySociety, teamFields, type Person, type Society } from "@noopolis/model";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { streetContext } from "./street-paths-context.ts";
-import { trafficPoint } from "../../../shared/layout/traffic-render.ts";
-import type { Point } from "../../../shared/layout/scene-camera.ts";
-import type { MeshFace } from "../../../shared/three/city-mesh.ts";
-import type { CutawayPlace } from "../../../shared/layout/interior-types.ts";
-import type { IndoorRoute, WalkLeg } from "../../../shared/layout/indoor-walk.ts";
-import type { Anchor, IndoorFoot, Placed } from "../../../shared/layout/live-anchor-types.ts";
+import type {
+  Point, CutawayPlace, IndoorRoute, WalkLeg, Anchor, IndoorFoot, Placed,
+} from "../../../shared/layout/index.ts";
+import type { MeshFace } from "../../../shared/three/index.ts";
 
 // What the tests read of a street home: the building it is in, its floor and its household.
 interface Home { id: string; floor: number; members: Person[]; building: CutawayPlace }

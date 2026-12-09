@@ -2,7 +2,7 @@ import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
-import { metropolisFloor } from "../../../shared/layout/metropolis-layout.ts";
+import { metropolisFloor } from "../../../shared/layout/index.ts";
 import { drawnMetropolisScene as metropolisScene } from "./street-drawing.ts";
 import type { StreetBuilding, StreetScene } from "../layout/street-scene.ts";
 import { emptySociety, emptyWorkspace } from "@noopolis/model";

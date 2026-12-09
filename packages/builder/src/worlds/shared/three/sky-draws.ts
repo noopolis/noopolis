@@ -4,8 +4,8 @@
 // the scene draws (city-weather-passes.ts), at a cost level the display tier and the frame budget set
 // (city-weather-quality.ts). Without a sky the uniforms leave every colour as it was.
 import { DataTexture, RGBAFormat, UnsignedByteType, type BufferGeometry, type Material, type Texture, type WebGLRenderer } from "three";
-import { pinnedQuality, qualityChoice } from "../../core/quality.ts";
-import { skyFade, type SkyFrame } from "../layout/city-weather-sky.ts";
+import { pinnedQuality, qualityChoice } from "../../core/index.ts";
+import { skyFade, type SkyFrame } from "../layout/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import { CloudPasses } from "./city-weather-passes.ts";
 import { cloudGovernor, levelAt, tierLevel, viewLevel, type CloudLevel } from "./city-weather-quality.ts";

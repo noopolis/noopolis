@@ -2,8 +2,7 @@
 // renderer serves every thumbnail; its picture is copied onto the thumbnail canvas at once.
 import type { SkinDefinition, Society } from "@noopolis/model";
 import { orbitScope } from "@noopolis/model";
-import { neutralFace } from "../../../shared/view/robot-avatars.ts";
-import { thumbnailCanvas } from "../../../shared/view/thumbnail-surface.ts";
+import { neutralFace, thumbnailCanvas } from "../../../shared/view/index.ts";
 import { orbitLayout } from "../layout/orbit-layout.ts";
 import { orbitFrame } from "../three/orbit-frame.ts";
 import { orbitRenderer, type OrbitRenderer } from "../three/orbit-renderer.ts";

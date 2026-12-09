@@ -4,10 +4,11 @@
 // volumes with these edges, so the open floor shows and the street keeps its shape.
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import type { AxisView } from "../../../shared/layout/scene-camera.ts";
-import { floorFocusHull, ghostReach, prismHullOnce, prismOccludesFloor, rayOccludesPrism } from "../../../shared/layout/occluder-ray.ts";
-import type { BackdropFocus } from "../../../shared/three/city-mesh.ts";
+import type { Point2, AxisView } from "../../../shared/layout/index.ts";
+import {
+  floorFocusHull, ghostReach, prismHullOnce, prismOccludesFloor, rayOccludesPrism,
+} from "../../../shared/layout/index.ts";
+import type { BackdropFocus } from "../../../shared/three/index.ts";
 import type { BackdropIndex } from "./city-backdrop-index.ts";
 import { heightAt, shellOf, splitAtRidge } from "./city-backdrop-buildings.ts";
 

@@ -4,9 +4,8 @@
 //   and simultaneous interpretation booths.
 // - Trump National Doral Clubhouse: Crystal Ballroom with marble floor, gold inlay rings and diplomatic
 //   reception tables overlooking the Blue Monster golf course.
-import { citySolids, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, type CitySolids, inFootprint } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 const FLOOR = 0.136;

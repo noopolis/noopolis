@@ -6,7 +6,7 @@
 // first within a time slice, and keeps the built ones in a least-recently-drawn set under a vertex budget. Each
 // tile's vertex arrays go to the renderer once; the tiles it drops are handed back so the renderer frees their GPU
 // buffers at once. No DOM and no three.js.
-import { dot, type AxisView } from "../layout/scene-camera.ts";
+import { dot, type AxisView } from "../layout/index.ts";
 
 export type TileBox = readonly [left: number, right: number, near: number, far: number];
 // The vertices a building takes in a tile: flats from, flats to, facades from, facades to.

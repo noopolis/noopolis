@@ -1,16 +1,13 @@
 import { cityHome, dressedArchitecture, openingDaylight, sceneLayout } from "@noopolis/model";
-import type { MountSteps, WorldMount, WorldPoint, WorldView } from "../../../core/world-engine.ts";
-import { word } from "../../../core/dressing.ts";
-import { cameraKey, eyeCamera, sceneCamera as cityCamera, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import type { Bounds4 } from "../../../shared/layout/indoor-walk.ts";
-import { cameraFlight, framingPose } from "../../../shared/view/camera-flight.ts";
-import { placeBounds } from "../../../shared/layout/city-floors.ts";
-import { metropolisFloor } from "../../../shared/layout/metropolis-layout.ts";
-import { streetNavigation, type NavigatedDistrict, type NavRoom } from "../../../shared/layout/street-site-navigation.ts";
-import { placeAt } from "../../../shared/view/scene-picking.ts";
-import { scenePainterInSteps } from "../../../shared/view/scene-painter.ts";
-import { roomLocator } from "../../../shared/view/street-rooms.ts";
-import { streetToolbar, streetWorldLabels } from "../../../shared/view/street-world-navigation.ts";
+import type { MountSteps, WorldMount, WorldPoint, WorldView } from "../../../core/index.ts";
+import { word, onLookChange } from "../../../core/index.ts";
+import {
+  cameraKey, eyeCamera, sceneCamera as cityCamera, type Point, type SceneCamera, placeBounds, metropolisFloor, streetNavigation, type NavigatedDistrict, type NavRoom,
+} from "../../../shared/layout/index.ts";
+import type { Bounds4 } from "../../../shared/layout/index.ts";
+import {
+  cameraFlight, framingPose, placeAt, scenePainterInSteps, roomLocator, streetToolbar, streetWorldLabels,
+} from "../../../shared/view/index.ts";
 import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/street-scene.ts";
 import { drawnStreetModel } from "../three/street-drawing.ts";
 import { cityFloorView, cutawayTarget, type StreetOverlay } from "./city-floor-view.ts";
@@ -27,8 +24,7 @@ import { placeTip, streetTooltip } from "./street-tooltip.ts";
 import { actorId, actorPose, floorCamera, labelInside, required, roomFocus, trackedVehicles } from "./street-view-adapters.ts";
 import type { ActorPose, FollowEntry, Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
 import { bindStreetWorldInput } from "./street-world-input.ts";
-import { renderRatio } from "../../../shared/three/quality.ts";
-import { onLookChange } from "../../../core/look.ts";
+import { renderRatio } from "../../../shared/three/index.ts";
 import { mountMapCredit } from "./map-credit.ts";
 
 const still = { x: 0, y: 0 };

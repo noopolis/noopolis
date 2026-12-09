@@ -1,6 +1,6 @@
 // Imperial Rome (AD 320) imperial complex landmarks: Palatine Imperial Palace (Domus Flavia, Domus Augustana &
 // Stadium of Domitian), Baths of Trajan (Thermae Traiani), and the Arcus Neroniani (Aqua Claudia aqueduct branch).
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
+import { illuminated, type CitySolids } from "../../../shared/layout/index.ts";
 import { ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-building-kit.ts";
 import {
   band, cap, edgesOf, landmarkBaseY, landmarkFrame, lathe, opening, pilaster, prism, retainingPlinth, walls,

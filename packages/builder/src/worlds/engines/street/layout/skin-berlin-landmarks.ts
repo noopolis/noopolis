@@ -1,6 +1,6 @@
 // What the Berlin skin dresses its great landmarks in: colours and materials measured from reference photographs
 // (docs/cities/berlin/colours.md). Shapes and interior programs live in berlin-landmark-*.ts.
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 export interface BerlinLandmarkPalette {
   sandstone: string;

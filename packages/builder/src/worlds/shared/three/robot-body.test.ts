@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { detailedRobotParts, robotSeatHeight } from "./robot-body.ts";
 import type { CityMesh, Posture } from "./city-mesh.ts";
-import { robotHardware } from "../layout/robot-hardware.ts";
-import type { RobotHardware } from "../layout/robot-hardware.ts";
+import { robotHardware } from "../layout/index.ts";
+import type { RobotHardware } from "../layout/index.ts";
 
 const sample = robotHardware("spindle-003");
 const triangles = (mesh: CityMesh): number => mesh.vertices.length / 18;

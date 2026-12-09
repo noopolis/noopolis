@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { robotBodyMotion, robotMotionPoint } from "./robot-body-motion.ts";
 import type { BodyMotion } from "./robot-body-motion.ts";
-import type { CityMesh } from "../three/city-mesh.ts";
-import { detailedRobotParts, robotPillowHeight, robotPillowOffset, simpleSleepingRobot } from "../three/robot-body.ts";
+import type { CityMesh } from "../three/index.ts";
+import { detailedRobotParts, robotPillowHeight, robotPillowOffset, simpleSleepingRobot } from "../three/index.ts";
 import { robotHardware } from "./robot-hardware.ts";
 
 const id = "spindle-003";

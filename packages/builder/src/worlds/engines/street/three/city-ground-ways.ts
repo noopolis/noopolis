@@ -4,14 +4,14 @@
 // later layer covers the earlier: a crossing street's carriageway cuts through the sidewalks, and the kerbs run on
 // round the corner. The outer corner where two ways meet at an angle is filled with a mitre, its sidewalk and kerb
 // with it.
-import { finishSteps, type WorkSteps } from "../../../core/steps.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { BRIDGE_Y } from "../layout/city-map-levels.ts";
 import { COVER_KINDS, WAY_BRIDGE, WAY_TUNNEL, type CoverKind } from "../layout/city-map-format.ts";
 import type { CityMap, MapCover, MapWay } from "../layout/city-map-data.ts";
 import { bridgeOffset, subdivideLine } from "../layout/city-map-terrain.ts";
 import { cityRoadNorms } from "../layout/city-traffic-config.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import { surfaceOf } from "../../../shared/three/ground-shader.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import { surfaceOf } from "../../../shared/three/index.ts";
 import { backdropWayWidth, ribbonEdges } from "./city-backdrop-lines.ts";
 import type { GroundSink } from "./city-backdrop-sink.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";

@@ -5,7 +5,7 @@
 // - Dipylon Gate, Sacred Gate & Pompeion in Kerameikos
 // - Theatre of Dionysos (Classical timber-benched phase rising up the Acropolis south slope) & Odeion of Pericles
 // - City Palaistra (peristyle wrestling court) & Attic limestone hill crests (Mouseion, Hill of the Nymphs)
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import { cap, polygon, prism, pyramid } from "./amsterdam-landmark-kit.ts";
 import {
   colonnadeRow, crepidoma, frameOf, groundYAt, landmarkElevation, local2, localRect, m2u,

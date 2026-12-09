@@ -5,8 +5,8 @@
 // keeps its look and its lights after dusk when the nearer levels take over.
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import type { TileSpan } from "../../../shared/three/map-tiles.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import type { TileSpan } from "../../../shared/three/index.ts";
 import { facadeWall } from "./city-backdrop-facades.ts";
 import { hashOf, triangulate, wallLight, type BackdropSink, type FacadeSink } from "./city-backdrop-sink.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";

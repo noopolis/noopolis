@@ -1,4 +1,4 @@
-import { sampledPath } from "../../../shared/layout/street-paths-graph.ts";
+import { sampledPath } from "../../../shared/layout/index.ts";
 import type { PathGraph, PathNode, Point3, StreetStop } from "./street-path-types.ts";
 
 export interface CurbPath {

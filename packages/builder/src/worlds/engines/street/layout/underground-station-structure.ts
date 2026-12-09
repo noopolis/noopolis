@@ -2,7 +2,7 @@
 // escalator/stair banks and direct inter-platform transfer connections for underground stations.
 // Pure layout geometry (no three.js, no DOM).
 import { CITY_UNIT } from "@noopolis/model";
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
+import { illuminated, type CitySolids } from "../../../shared/layout/index.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import type { DecodedStationPlatform, DecodedUndergroundStation } from "./city-transit-format.ts";
 import { platformRailY } from "./city-transit-underground-track.ts";

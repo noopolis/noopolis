@@ -1,14 +1,15 @@
-import { skins } from "../core/skins.ts";
+import { skins } from "../core/index.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { blankProject, projectFromTemplate, reusableProjects, captureTemplate, placeTemplate, registryWorld } from "../../simulation/catalog/index.ts";
+import {
+  blankProject, projectFromTemplate, reusableProjects, captureTemplate, placeTemplate, registryWorld,
+} from "../../simulation/catalog/index.ts";
 import { summitNeighborhood } from "../../simulation/catalog/summit-neighborhood-test-support.ts";
 import {
   resolvedArtSet, resolvedSkin, sceneBranch, sceneKind, sceneLayout, setSkin, teamFields, validTrip, validateSociety, type Society, type Team,
 } from "@noopolis/model";
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
-import { cityLayout } from "../shared/layout/city-layout.ts";
-import { buildingLayout } from "../shared/layout/building-layout.ts";
+import { cityLayout, buildingLayout } from "../shared/layout/index.ts";
 import { designFiles, openDesign } from "../../simulation/export/index.ts";
 import { strToU8, zipSync } from "fflate";
 

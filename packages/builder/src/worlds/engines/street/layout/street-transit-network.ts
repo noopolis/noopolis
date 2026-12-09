@@ -1,9 +1,8 @@
-import { sampledPath } from "../../../shared/layout/street-paths-graph.ts";
-import type { SampledPath, StreetGraph, StreetNode } from "../../../shared/layout/street-paths-graph.ts";
+import { sampledPath, waitingSpace } from "../../../shared/layout/index.ts";
+import type { SampledPath, StreetGraph, StreetNode } from "../../../shared/layout/index.ts";
 import { curbQueue } from "./street-paths-curb.ts";
 import { realMapWaitingSpace } from "./city-stop-waiting.ts";
 import type { Point3, StreetStop } from "./street-path-types.ts";
-import { waitingSpace } from "../../../shared/layout/street-waiting-space.ts";
 import type { Search, TransitJourney, TransitLineRecord, TransitRequest, TransitSchedule, TransitSeat } from "./street-router-types.ts";
 import type { RouterCity } from "./street-scene.ts";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
 import { onBridgeDeck, overWater } from "./city-bridge-decks.ts";

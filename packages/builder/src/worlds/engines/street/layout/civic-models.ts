@@ -2,7 +2,7 @@
 // engine keeps one builder per id and never asks which skin it is in. Drawn scenes only: the session builds
 // without a dressing, so its lots, entrances and paths are the plain workplace's.
 import { isCivicPlaceKind, type PlaceModel } from "@noopolis/model";
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import type { CivicBuilder, CivicLot } from "./civic-parts.ts";
 import { greekModels } from "./civic-greek.ts";
 import { metropolisModels } from "./civic-metropolis.ts";

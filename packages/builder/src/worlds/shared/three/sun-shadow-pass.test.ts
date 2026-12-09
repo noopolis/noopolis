@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, test } from "vitest";
 import { BufferGeometry, Vector4, type Mesh, type Scene, type WebGLRenderer, type WebGLRenderTarget } from "three";
-import { pinQuality } from "../../core/quality.ts";
-import { screenToPlane, type AxisView } from "../layout/scene-camera.ts";
-import { cityLighting } from "../layout/city-lighting.ts";
-import { dayOfYear } from "../layout/sun-position.ts";
+import { pinQuality } from "../../core/index.ts";
+import { screenToPlane, type AxisView, cityLighting, dayOfYear } from "../layout/index.ts";
 import { SunShadowPass, type ShadowCaster } from "./sun-shadow-pass.ts";
 
 interface StubRenderer {

@@ -1,6 +1,6 @@
 // Kerb-line smoothness for the junction audit: where the upright kerb faces along a street turn sharply from one
 // piece to the next, away from the junctions' own kerb returns.
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import { insideRing, type JunctionCores } from "./city-junction-cores.ts";
 
 /** The joints between two kerb faces that turn more than `limitDeg`, outside every junction's outline and returns. */

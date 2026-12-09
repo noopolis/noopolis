@@ -1,4 +1,4 @@
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 // Thin wheels and a step-through frame in a plane leaning against the stoop.

@@ -3,7 +3,7 @@
 // right kind near its district. A society laid onto an area of the city (`mapArea`) binds inside that area only
 // (city-map-area.ts).
 import type { MapArea } from "@noopolis/model";
-import type { CityPlace } from "../../../shared/layout/city-layout-types.ts";
+import type { CityPlace } from "../../../shared/layout/index.ts";
 import { areaRing, districtShares, holdsRooms, insideArea, openGround, suits } from "./city-map-area.ts";
 import type { CityMap, MapBuilding, MapCover } from "./city-map-data.ts";
 import { lineIndex, ringArea, ringCentre } from "./city-map-plane.ts";

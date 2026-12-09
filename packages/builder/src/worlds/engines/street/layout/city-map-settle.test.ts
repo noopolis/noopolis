@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
-import { footprintOverlap } from "../../../shared/layout/footprint-overlap.ts";
+import { footprintOverlap } from "../../../shared/layout/index.ts";
 import { skippedBuilding } from "../three/city-backdrop.ts";
 import { cityMap, type MapBuilding } from "./city-map-data.ts";
 import { cityMapLayout } from "./city-map-layout.ts";

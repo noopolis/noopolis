@@ -4,7 +4,7 @@
 // view-only.
 import { worldUnitsPerMeter } from "@noopolis/model";
 import { CROWD_CLOCK_SECONDS } from "./street-walk-pace.ts";
-import { CYCLE_ROW_STRIDE } from "../../../core/live-flows.ts";
+import { CYCLE_ROW_STRIDE } from "../../../core/index.ts";
 
 /** Drawn cruising pace, metres per second (about 15 km/h). */
 const RIDE_MPS = 4.2;

@@ -2,11 +2,10 @@
 // (stepped trapgevel and bell klokgevel with hoisting beams), brick-arched bridges,
 // moored houseboats (woonboten) and canal sloops, and red clinker bike-lane accents.
 import { academicRoof, fanlight, shopAwning, warehouseShutter } from "./amsterdam-civic-art.ts";
-import { parcelSeed as seed } from "../../../shared/layout/city-parcels.ts";
+import { parcelSeed as seed, illuminated } from "../../../shared/layout/index.ts";
 import { parkedFiets } from "./amsterdam-fiets.ts";
 import { parcelWalls } from "./parcel-walls.ts";
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { framedDoor, framedWindow } from "./facade-openings.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import type { StreetLamp } from "./street-path-types.ts";

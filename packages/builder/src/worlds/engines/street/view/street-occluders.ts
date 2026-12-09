@@ -1,11 +1,10 @@
 // Finds society buildings in the base street mesh that stand between the camera and a focused
 // agent or open cutaway floor so the painter fades them instead of occluding the target.
-import type { Point2 } from "../../../shared/layout/footprint-geometry.ts";
-import { floorFocusHull, prismHullOnce, prismOccludesFloor, rayOccludesPrism } from "../../../shared/layout/occluder-ray.ts";
-import { fromOrigin, toWorld } from "../../../shared/layout/place-frame.ts";
-import type { AxisView } from "../../../shared/layout/scene-camera.ts";
-import type { BackdropFocus } from "../../../shared/three/city-mesh.ts";
-import type { Span } from "../../../shared/three/scene-frame.ts";
+import type { Point2, AxisView } from "../../../shared/layout/index.ts";
+import {
+  floorFocusHull, prismHullOnce, prismOccludesFloor, rayOccludesPrism, fromOrigin, toWorld,
+} from "../../../shared/layout/index.ts";
+import type { BackdropFocus, Span } from "../../../shared/three/index.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 
 export interface StreetOccluders {

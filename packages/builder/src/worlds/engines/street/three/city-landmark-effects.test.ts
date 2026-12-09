@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cityMesh, selfLit } from "../../../shared/three/city-mesh.ts";
+import { cityMesh, selfLit } from "../../../shared/three/index.ts";
 import { activeLandmarkNightEffects, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
 
 function makeSpark(x: number): ReturnType<typeof cityMesh> {

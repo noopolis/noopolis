@@ -3,7 +3,7 @@
 // wall's shaded colour, and the facade coordinates (along the wall in bays, height above the building's floor, the
 // roof line's height over that spot, and a packed code). Plain strings and numbers: no three.js import.
 
-import { lamplight } from "../layout/scene-light.ts";
+import { lamplight } from "../layout/index.ts";
 import { facadeDetailChunk } from "./facade-detail-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";

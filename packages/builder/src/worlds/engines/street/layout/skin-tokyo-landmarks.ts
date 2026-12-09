@@ -1,6 +1,6 @@
 // Colour palettes for Tokyo's bespoke landmarks, measured from Wikimedia Commons reference photos
 // (docs/cities/tokyo/colours.md). Structure stays in tokyo-landmark-*.ts; looks live here.
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 export interface TokyoStationLook {
   brick: string; brickDark: string; granite: string; graniteDark: string; slate: string; copper: string;

@@ -3,9 +3,10 @@
 // red-orange brick civic wing and elevated zinc-clad stagehouse fly tower.
 // Inside: curved white-marble Amstelfoyer at river level, horseshoe Raadzaal (Council Chamber) with
 // acoustic timber slats and public lectern on floor 1, and committee rooms / press gallery above.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, illuminated, type CitySolids, inFootprint, orientedBox, ringArea,
+} from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { band, cap, edgesOf, lathe, onEdge, opening, pilaster, walls } from "./amsterdam-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";

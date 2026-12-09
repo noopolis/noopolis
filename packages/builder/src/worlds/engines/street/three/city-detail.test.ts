@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y, TRACK_Y, WALK_Y } from "../layout/city-map-levels.ts";
-import { MapTiles } from "../../../shared/three/map-tiles.ts";
+import { MapTiles } from "../../../shared/three/index.ts";
 import { cityDetail, DETAIL_FROM } from "./city-detail.ts";
 import { DetailIndex, TILE, tileGrid } from "./city-detail-index.ts";
 

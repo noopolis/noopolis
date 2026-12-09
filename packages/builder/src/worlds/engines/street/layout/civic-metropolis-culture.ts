@@ -1,6 +1,6 @@
 // The dense modern city's cultural buildings: cathedral, opera house, arena, spa, museum and library.
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
+import { illuminated } from "../../../shared/layout/index.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { ovalWall, streetGable } from "./civic-parts.ts";
 import type { CivicBuilder, CivicBuilt } from "./civic-parts.ts";
 import {

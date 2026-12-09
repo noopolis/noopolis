@@ -4,7 +4,7 @@
 // - New Bouleuterion (Council of 500 hall with Ionic porch, recessed pediment & ribbed terracotta roof)
 // - Classical Stoas: Stoa Poikile, Stoa of Zeus Eleutherios (Pi-shaped), Royal Stoa, South Stoa I
 // - Southeast Fountain House (Enneakrounos) with Doric porch, water basins & ribbed terracotta roof
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import { cap, lathe, polygon, prism } from "./amsterdam-landmark-kit.ts";
 import {
   colonnadeRow, crepidoma, doricEntablature, expandRing, frameOf, groundYAt, landmarkElevation,

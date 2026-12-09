@@ -1,15 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
-import { floorInWorld } from "../../../shared/layout/city-floors.ts";
-import { inFootprint, rectInside } from "../../../shared/layout/footprint-geometry.ts";
-import type { Point2 } from "../../../shared/layout/footprint-geometry.ts";
-import { roomPieces } from "../../../shared/layout/footprint-floor.ts";
-import { GROUND, STOREY, storeysOf } from "../../../shared/layout/footprint-plan.ts";
-import { streetLocator } from "../../../shared/layout/live-anchors.ts";
-import { toPlan } from "../../../shared/layout/place-frame.ts";
-import type { PlaceFrame } from "../../../shared/layout/place-frame.ts";
-import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
+import {
+  floorInWorld, inFootprint, rectInside, roomPieces, GROUND, STOREY, storeysOf, streetLocator, toPlan, streetNavigation,
+} from "../../../shared/layout/index.ts";
+import type { Point2, PlaceFrame } from "../../../shared/layout/index.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 

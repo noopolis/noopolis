@@ -1,8 +1,8 @@
 // Tokyo streetscape geometry: charcoal asphalt, bright-white crosswalk stop bars & diamond warnings,
 // yellow tenji tactile paving, silver LED street poles, concrete canal embankments, Yamanote bridges,
 // and sakura / Japanese maple / ginkgo foliage palette.
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import { illuminated } from "../../../shared/layout/index.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import { pavingBox, pavingGround } from "./street-paving.ts";
 
 export const TOKYO_ROAD = "#3d4248";

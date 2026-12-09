@@ -1,6 +1,6 @@
-import { cityMesh } from "../three/city-mesh.ts";
-import type { CityMesh } from "../three/city-mesh.ts";
-import type { Point } from "../layout/scene-camera.ts";
+import { cityMesh } from "../three/index.ts";
+import type { CityMesh } from "../three/index.ts";
+import type { Point } from "../layout/index.ts";
 import { viewLayerButton } from "./street-world-navigation.ts";
 
 export type FootFlow = "waiting" | "walking";

@@ -1,9 +1,6 @@
-import { lamplight, type CityLight } from "../layout/city-lighting.ts";
-import type { DistrictMark, Rect, Surface } from "../layout/city-district-backdrop.ts";
-import type { Point, ScreenPoint } from "../layout/scene-camera.ts";
-import type { TrafficPlacement } from "../layout/traffic-render.ts";
-import type { MeshFace } from "../three/city-mesh.ts";
-import type { MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/scene-input.ts";
+import { lamplight, type CityLight } from "../layout/index.ts";
+import type { DistrictMark, Rect, Surface, Point, ScreenPoint, TrafficPlacement } from "../layout/index.ts";
+import type { MeshFace, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
 
 export interface PixelImage { width: number; height: number; data: Uint8ClampedArray }
 

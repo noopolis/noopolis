@@ -3,8 +3,8 @@ import { test } from "vitest";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { createStreetRouter } from "./street-paths.ts";
-import { sampledPath } from "../../../shared/layout/street-paths-graph.ts";
-import type { Point3 } from "../../../shared/layout/street-turns.ts";
+import { sampledPath } from "../../../shared/layout/index.ts";
+import type { Point3 } from "../../../shared/layout/index.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 
 const difference = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));

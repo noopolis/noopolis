@@ -2,7 +2,7 @@
 // Times Square's plazas). Each column of the wall stacks framed screens of varied heights from above the shopfronts up
 // to the stack's rise, some with a headline band across them. The screens glow in their own colours: saturated by day,
 // bright after dusk.
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import type { ScreenFront } from "../layout/city-map-screens.ts";
 import { hashOf, rgb, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
 

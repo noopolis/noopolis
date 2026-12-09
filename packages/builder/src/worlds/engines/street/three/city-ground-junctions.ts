@@ -1,7 +1,7 @@
 // Kerb-to-kerb road junction joins: inner circular kerb fillets and smooth rounded outer corners.
 // Pure geometry writing into GroundSink, driven by map data and per-city norms in city.json.
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import { surfaceOf } from "../../../shared/three/ground-shader.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import { surfaceOf } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";

@@ -1,11 +1,10 @@
-import { nativeRoadRange } from "../../../shared/layout/street-clearance-path.ts";
+import { nativeRoadRange, walkingBindings } from "../../../shared/layout/index.ts";
 import { navigationGraph } from "./street-navigation-graph.ts";
 import { appendWalkGraph } from "./street-walk-graph.ts";
 import type { WalkBinding, WalkNetwork } from "./street-walk-graph.ts";
 import type { NavigationBinding, NavigationLink, Pose, Via } from "./street-navigation-graph.ts";
 import type { RoadGraph } from "./street-navigation-lanes.ts";
-import type { WalkSession, WalkStreets, WalkWorld } from "../../../shared/layout/street-walk-routes.ts";
-import { walkingBindings } from "../../../shared/layout/street-walk-routes.ts";
+import type { WalkSession, WalkStreets, WalkWorld } from "../../../shared/layout/index.ts";
 
 export interface StopRecord {
   id: string;

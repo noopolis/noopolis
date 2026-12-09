@@ -3,7 +3,7 @@
 // - Parthenon (69.5 x 30.9 m stylobate, outward 3-step crepidoma, 8x17 Doric peristyle, polychrome frieze, recessed pediment & ribbed marble roof)
 // - Erechtheion (split-level Ionic temple, Eleusinian frieze, East & North porticoes, South Porch of the Caryatids, sacred olive tree)
 // - Propylaia (monumental hexastyle Doric/Ionic gateway with Pinakotheke north wing & south wing)
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import { cap, facing, polygon, prism } from "./amsterdam-landmark-kit.ts";
 import {
   colonnadeRow, crepidoma, doricEntablature, expandRing, frameOf, groundYAt, ionicColumn,

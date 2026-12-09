@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cityHome, homeOrbit, isometric, projectOrbit } from "@noopolis/model";
-import { sceneCamera, screenToPlane } from "../../../shared/layout/scene-camera.ts";
+import { sceneCamera, screenToPlane } from "../../../shared/layout/index.ts";
 import { pivotStreetCenter } from "./street-pivot.ts";
 import type { StreetUi } from "./street-view-types.ts";
-import { OrbitCamera, orbitFloorPivot, panForOrbitPivot } from "../../../shared/three/orbit-camera.ts";
+import { OrbitCamera, orbitFloorPivot, panForOrbitPivot } from "../../../shared/three/index.ts";
 
 test("the orbit camera lands every point on the pixel projectOrbit gives, in perspective and isometric", () => {
   const view = { width: 1024, height: 700, scale: 2.7, pan: { x: 31, y: -18 } };

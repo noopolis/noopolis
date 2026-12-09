@@ -1,7 +1,7 @@
 // Per-way endpoint width tapers (collinear lane/width merges), oblique butt-end setbacks,
 // and variable-width carriageway ribbon edges. Pure geometry.
-import { finishSteps, type WorkSteps } from "../../../core/steps.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import type { MapWay } from "../layout/city-map-data.ts";
 import { wayProfile } from "./city-detail-streets.ts";
 import { drawnPoints, isCarriageway } from "../layout/city-way-drawn.ts";

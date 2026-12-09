@@ -1,7 +1,7 @@
 // The parts civic buildings are made of: plinths and steps, columns, gables facing the street, drums, domes, arena
 // rings and window rows. Solids only, in metres with Y up; a lot's `front` is the street side along Z (+1 or -1).
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
+import { illuminated } from "../../../shared/layout/index.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 // Where a civic model stands: its centre, street side, footprint, ground height, the floors its plan holds and a seed.

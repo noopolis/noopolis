@@ -1,7 +1,7 @@
 // Reusable architectural window and entry door builders for street and metropolis facades.
 // Keeps geometry lean (boxes for real 3D frames/sills/thresholds, single quads for recessed glass & mullions).
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
+import { illuminated } from "../../../shared/layout/index.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 
 export type FacadeAxis = "z" | "x";
 export type MullionPattern = "cross" | "horizontal" | "vertical" | "none";

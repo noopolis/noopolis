@@ -1,5 +1,5 @@
-import type { SampledPath } from "../../../shared/layout/street-paths-graph.ts";
-import { overlaps, rectangle } from "../../../shared/layout/street-parking-geometry.ts";
+import type { SampledPath } from "../../../shared/layout/index.ts";
+import { overlaps, rectangle } from "../../../shared/layout/index.ts";
 
 export type TransitMode = "bus" | "train" | "tram";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { footprintOverlap } from "../../../shared/layout/footprint-overlap.ts";
+import { footprintOverlap } from "../../../shared/layout/index.ts";
 import type { MapBuilding } from "../layout/city-map-buildings.ts";
 import { blockRings } from "./city-backdrop-blocks.ts";
 

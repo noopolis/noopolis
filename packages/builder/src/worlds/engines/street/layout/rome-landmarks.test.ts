@@ -4,9 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { footprintFloor, isFramed } from "../../../shared/layout/footprint-floor.ts";
-import { romanHouseRoom } from "../../../shared/layout/roman-interiors.ts";
+import { citySolids, footprintFloor, isFramed, romanHouseRoom } from "../../../shared/layout/index.ts";
 import { homeFinish } from "./city-home-finishes.ts";
 import { landmarkBuilders } from "./city-landmark-builders.ts";
 import { cityMap } from "./city-map-data.ts";

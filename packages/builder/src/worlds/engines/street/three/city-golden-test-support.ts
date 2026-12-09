@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, expect } from "vitest";
-import type { Backdrop } from "../../../shared/three/city-mesh.ts";
+import type { Backdrop } from "../../../shared/three/index.ts";
 
 export type Golden = Record<string, string | number>;
 

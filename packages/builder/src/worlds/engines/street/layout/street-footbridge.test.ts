@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parseWorldSource } from "@noopolis/model";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
-import { citySurfaceIndex } from "../../../shared/layout/city-surfaces.ts";
+import { citySurfaceIndex } from "../../../shared/layout/index.ts";
 import { sessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import { steppedBridge } from "./street-footbridge.ts";
 import type { PathEdge } from "./street-path-types.ts";
-import type { MeshFace } from "../../../shared/three/city-mesh.ts";
+import type { MeshFace } from "../../../shared/three/index.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 
 test("the painted steps at each canal bank are two-way walks the Simfile does not narrow", () => {

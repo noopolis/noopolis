@@ -3,11 +3,10 @@
 // furnished by what it is. Homes get flats, shops a shop floor with stock rooms above, offices offices, churches one
 // tall nave, houseboats one small cabin floor, works a workshop or stores, stations a concourse (Centraal Station
 // also its platform level). No one lives there: a visit is a view only and never reaches the simulation.
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import { footprintGrid, planFootprint, storeysOf } from "../../../shared/layout/footprint-plan.ts";
-import { frameBox } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, inFootprint, ringArea, footprintGrid, planFootprint, storeysOf, frameBox,
+} from "../../../shared/layout/index.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { homePlan } from "./city-map-homes.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";

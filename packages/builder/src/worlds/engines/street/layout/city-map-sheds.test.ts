@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
+import { inFootprint } from "../../../shared/layout/index.ts";
 import { cityMap } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { TRACK_Y } from "./city-map-levels.ts";

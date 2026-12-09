@@ -1,7 +1,7 @@
 // Pure LOD, group colour and non-colour shape cues for far-distance walkers.
 // Far walkers use screen-size markers and crossfade to 3D bodies when the bodies are large enough to read.
 import { personColor, type Society } from "@noopolis/model";
-import { smooth } from "../../core/live-frame.ts";
+import { smooth } from "../../core/index.ts";
 import { screenToPlane, type AxisView } from "./scene-camera.ts";
 
 export type GroupColorKey = "blue" | "coral" | "green" | "gold";

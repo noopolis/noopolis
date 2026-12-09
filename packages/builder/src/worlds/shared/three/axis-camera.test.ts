@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { Vector3 } from "three";
-import { eyeCamera, screenToPlane } from "../layout/scene-camera.ts";
+import { eyeCamera, screenToPlane } from "../layout/index.ts";
 import { AxisCamera, towardViewer, type AxisView, type Vec3 } from "./axis-camera.ts";
 
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

@@ -1,6 +1,6 @@
 // The DOM over the hierarchy canvas: one button per node (its portrait and caption) and the group path.
 import { isPerson, tone, type OrbitNode, type OrbitScope, type Society } from "@noopolis/model";
-import { avatarElement } from "../../../shared/view/avatar.ts";
+import { avatarElement } from "../../../shared/view/index.ts";
 
 const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
   const el = document.createElement(tag);

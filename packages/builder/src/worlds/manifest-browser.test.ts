@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { test, type TestContext } from "vitest";
 import { engineIds, type EngineId } from "@noopolis/model";
-import type { WorldContractReport } from "./core/world-contract.ts";
+import type { WorldContractReport } from "./core/index.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const options = { skip: !driver, timeout: 90000 };
@@ -25,7 +25,7 @@ import { skins } from "./core/skins.ts";
 import { gridSociety } from "../simulation/cities/index.ts";
 import { worldEngines } from "./manifest.ts";
 import { dressingOf } from "./core/dressing.ts";
-import { runWorldContractTests } from "./core/world-contract.ts";
+import { runWorldContractTests } from "./core/index.ts";
 import { pinQuality } from "./core/quality.ts";
 import { qualityProfile } from "./shared/three/quality.ts";
 const designs = { ${Object.entries(fixtures).map(([id, f]) => JSON.stringify(id) + ": () => " + f.design).join(", ")} };

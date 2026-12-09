@@ -1,12 +1,11 @@
 import { createDistrictView } from "../three/city-district-view.ts";
 import type { DistrictFrame, DistrictOptions } from "../three/city-district-view.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
-import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import { placeLabel } from "../../../shared/view/scene-labels.ts";
-import type { Occupied } from "../../../shared/view/scene-labels.ts";
+import type { SceneCamera } from "../../../shared/layout/index.ts";
+import { placeLabel, townAt } from "../../../shared/view/index.ts";
+import type { Occupied } from "../../../shared/view/index.ts";
 import type { Society } from "@noopolis/model";
 import type { StreetCut } from "./street-playback-types.ts";
-import { townAt } from "../../../shared/view/street-world-navigation.ts";
 
 // The view state the district names follow: the plan toggle and the district the view is scoped to.
 export interface DistrictUi {

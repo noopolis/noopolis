@@ -3,7 +3,7 @@
 // - nagaya: weathered timber floors, compact tatami washitsu, packed-earth doma entry.
 // - manshon-compact: pale Japanese oak flooring, tiled sunken genkan, crisp white unit bath.
 // - manshon-family: warm honey oak flooring, granite-tiled genkan hall, cool ofuro soaking bath.
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 /** The finishes the Tokyo skin gives each of Tokyo's typologies (cities/tokyo/city.json), by its id. */
 export const tokyoInteriorFinishes: Readonly<Record<string, InteriorFinish>> = {

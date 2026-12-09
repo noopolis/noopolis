@@ -1,7 +1,7 @@
 // Built-in 20x20 vector emoji glyphs for agent sentiment speech bubbles.
 // Drawing fixed vector paths instead of system emoji fonts guarantees identical rendering
 // in headless Chrome and on macOS, crisp scaling at any zoom, and full colour-token styling.
-import type { AgentSentiment } from "../../core/live-sentiment.ts";
+import type { AgentSentiment } from "../../core/index.ts";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const cutout = "var(--sentiment-bubble-fill)";

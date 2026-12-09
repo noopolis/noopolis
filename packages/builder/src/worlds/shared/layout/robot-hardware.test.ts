@@ -28,7 +28,7 @@ test("the robot portrait uses the same identity after profile edits and across g
     if (previous) Object.defineProperty(globalThis, "location", previous);
     else Reflect.deleteProperty(globalThis, "location");
   });
-  const { portraitOfPerson } = await import("../view/avatar.ts");
+  const { portraitOfPerson } = await import("../view/index.ts");
   const ada = demo().people.find((p) => p.id === "ada");
   assert.ok(ada);
   assert.deepEqual(portraitOfPerson(ada), { kind: "robot", id: "ada" });

@@ -2,9 +2,8 @@
 // keep, 1659), Otemon Gate (1620/1967) and Sakuradamon Gate (1663). Built from slanted dry-stone ishigaki ramparts,
 // crisp white shikkui lime plaster, dark kawara hip-and-gable irimoya roofs with white ridge mortar and dark iron-
 // studded timber portals. Inside: hinoki timber guard halls, stone-drop chutes and masugata barbican passages.
-import { citySolids, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, type CitySolids, inFootprint, orientedBox } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { band, cap, edgesOf, hipRoof, opening, walls } from "./amsterdam-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";

@@ -1,5 +1,5 @@
 // Interior finishes for Miami Doral residential typologies: resort villa lodges and Florida Mediterranean residences.
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 export const doralInteriorFinishes: Readonly<Record<string, InteriorFinish>> = {
   "resort-lodge": {

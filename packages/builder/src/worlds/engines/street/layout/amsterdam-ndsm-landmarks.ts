@@ -4,10 +4,8 @@
 // - Kraanspoor (Trude Hooykaas / OTH, 2007): 262 m cantilevered glass office slab perched on raw concrete 1952 crane-track pillars.
 // - Faralda crane (1950s shipyard crane, a hotel since 2014): a red portal crane on the wharf, its three suites in the machine
 //   house 35 m up and its jib reaching out over the IJ.
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
-import type { FloorFixtures } from "../../../shared/layout/place-frame.ts";
+import { illuminated, type CitySolids, orientedBox } from "../../../shared/layout/index.ts";
+import type { InteriorFinish, FloorFixtures } from "../../../shared/layout/index.ts";
 import { prism } from "./amsterdam-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";

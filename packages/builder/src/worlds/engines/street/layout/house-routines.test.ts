@@ -4,12 +4,8 @@ import { isHousehold } from "@noopolis/model";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { applyWorldActivities, neighborVisits, type Residents } from "../../../../simulation/world/index.ts";
 import { streetContext } from "./street-paths-context.ts";
-import { streetLocator } from "../../../shared/layout/live-anchors.ts";
-import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
-import { floorInWorld } from "../../../shared/layout/city-floors.ts";
-import { anchorsOnly } from "../../../shared/three/city-mesh.ts";
-import { trafficInstances } from "../../../shared/three/traffic-models.ts";
-import { housePhase, isBedtime } from "../../../shared/layout/house-routines.ts";
+import { streetLocator, streetNavigation, floorInWorld, housePhase, isBedtime } from "../../../shared/layout/index.ts";
+import { anchorsOnly, trafficInstances } from "../../../shared/three/index.ts";
 
 test("housePhase maps local minutes to sleep, kitchen, living and day windows", () => {
   assert.equal(housePhase(undefined), "day");

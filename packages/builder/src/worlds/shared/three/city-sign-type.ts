@@ -1,6 +1,6 @@
-import type { Point } from "../layout/scene-camera.ts";
+import type { Point } from "../layout/index.ts";
 import type { Material, MeshSink } from "./city-mesh.ts";
-import { capUnits, glyphs, kernAlphabet, kernPairs, shapes } from "../layout/city-sign-font.ts";
+import { capUnits, glyphs, kernAlphabet, kernPairs, shapes } from "../layout/index.ts";
 
 // How a sign line is drawn. A caller may omit anything; depth defaults to a share of the letter height.
 export interface SignLayout {

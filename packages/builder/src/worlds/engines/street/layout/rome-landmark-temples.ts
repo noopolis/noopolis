@@ -1,7 +1,7 @@
 // Imperial Rome (AD 320) temples and Imperial Fora landmarks: Temple of Saturn, Temple of Jupiter Optimus Maximus,
 // Temple of Mars Ultor (with Subura firewall), Temple of Venus and Roma (back-to-back apsed twin cellae, decastyle
 // peripteral colonnade under gilded bronze roof, enclosing granite porticoes), and Basilica Ulpia with Trajan's Column.
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import {
   ancientBasilica, ancientColumnRow, ancientPedimentRoof, ancientPodiumTemple, subRect,
 } from "./ancient-building-kit.ts";

@@ -1,7 +1,6 @@
 import { lineTuning, modeSpeedUnitsPerMinute, type BehaviorSettings } from "@noopolis/model";
-import { busFootDistance } from "../../../shared/layout/street-bus-walk.ts";
-import type { BusPlace } from "../../../shared/layout/street-bus-walk.ts";
-import { serviceStations } from "../../../shared/layout/street-clearance-path.ts";
+import { busFootDistance, serviceStations } from "../../../shared/layout/index.ts";
+import type { BusPlace } from "../../../shared/layout/index.ts";
 import { busDispatches, busFleet, railDispatches, transitSize } from "./street-transit-fleet.ts";
 import type { TransitBody, TransitLine, TransitMode, TransitStop } from "./street-transit-fleet.ts";
 import { SERVICE_HOURS } from "./street-transit-hub.ts";

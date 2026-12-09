@@ -1,10 +1,8 @@
 // Bespoke suburban landmarks of Berlin-Zehlendorf:
 // - Johanneskirche (Schlachtensee, 1912): warm brick Jugendstil/neo-Romanesque church with slate gable roof and copper spire.
 // - Haus am Waldsee (1922): English-country-house brick villa and contemporary art museum overlooking Waldsee.
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
-import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
-import type { FloorFixtures } from "../../../shared/layout/place-frame.ts";
+import type { CitySolids, InteriorFinish, FloorFixtures } from "../../../shared/layout/index.ts";
+import { orientedBox } from "../../../shared/layout/index.ts";
 import { clock, edgesOf, hipRoof, lathe, opening, prism, ridgeRoof } from "./amsterdam-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";

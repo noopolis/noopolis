@@ -2,14 +2,13 @@
 // Turns any BakedUndergroundStation in transit.json into a standard MapVisit ({ building: StreetBuilding, shell: CitySolids })
 // so it opens, orbits, steps through levels and closes through the exact same cutaway system as buildings.
 import { CITY_UNIT } from "@noopolis/model";
-import type { PlaceFrame, UndergroundCutSpec } from "../../../shared/layout/place-frame.ts";
+import type { PlaceFrame, UndergroundCutSpec, CitySolids } from "../../../shared/layout/index.ts";
 import { cityTransit } from "./city-transit-data.ts";
 import type { DecodedUndergroundStation } from "./city-transit-format.ts";
 import { platformRailY } from "./city-transit-underground-track.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { GROUND_Y, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import type { StreetBuilding, StreetRoom } from "./street-scene.ts";
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import type { Point2 } from "./street-path-types.ts";
 import { buildUndergroundFixtures, stationMezzanineBox, UNDERGROUND_PLATFORM_RISE } from "./underground-station-fixtures.ts";
 import { buildUndergroundShell } from "./underground-station-shell.ts";

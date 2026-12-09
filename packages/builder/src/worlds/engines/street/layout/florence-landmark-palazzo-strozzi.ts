@@ -5,9 +5,9 @@
 // and terracotta hipped roof around an open pietra serena arcaded Cortile courtyard.
 // Inside: pietra serena Cortile & prototyping workshop on floor 0, Piano Nobile studios (Development Studio,
 // Design Research Atelier, Critique Gallery) arranged around the courtyard on floor 1, library & archive above.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, keyhole, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import { toPlan, type FloorFixtures, type PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, illuminated, type CitySolids, inFootprint, keyhole, orientedBox, toPlan, type FloorFixtures, type PlaceFrame,
+} from "../../../shared/layout/index.ts";
 import {
   band, cap, centreOf, edgesOf, facing, lathe, onEdge, opening, pilaster, walls, type Edge,
 } from "./amsterdam-landmark-kit.ts";

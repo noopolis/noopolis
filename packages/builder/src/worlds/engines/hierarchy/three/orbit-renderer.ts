@@ -2,12 +2,11 @@
 // then the landmark models in the orbit camera with a depth buffer. People are DOM portraits and
 // draw nothing here.
 import { Group, Scene } from "three";
-import { OrbitCamera } from "../../../shared/three/orbit-camera.ts";
-import { ScreenStrokes } from "../../../shared/three/strokes.ts";
-import { createSurface, rgba, type GpuMemory } from "../../../shared/three/surface.ts";
+import {
+  OrbitCamera, ScreenStrokes, createSurface, rgba, type GpuMemory, noteFrame,
+} from "../../../shared/three/index.ts";
 import { LandmarkMeshes } from "./landmark-mesh.ts";
 import type { OrbitFrame, OrbitPose } from "./orbit-frame.ts";
-import { noteFrame } from "../../../shared/three/quality.ts";
 
 export interface OrbitRenderer {
   paint(frame: OrbitFrame, pose: OrbitPose, width: number, height: number, ratio?: number): void;

@@ -4,9 +4,8 @@
 // typography, and stepped landscaped rooftop terraces.
 // Inside: Public Plaza Parvis & Studio Bulletin radio booth on floor 0, bridge-spanning La Redaction central
 // news desk & Field Reporting bay on floor 1, Editorial Conference Bridge & Mediatheque archive on floor 2.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, illuminated, type CitySolids, inFootprint, orientedBox } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";

@@ -1,17 +1,10 @@
 import { streetLive, type TrackedPose, type TrackEntry } from "./street-live.ts";
 import type { Society } from "@noopolis/model";
-import type { UndergroundCutSpec } from "../../../shared/layout/place-frame.ts";
-import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import type { LiveFrame } from "../../../core/world-engine.ts";
-import type { LiveAgentVitals } from "../../../core/live-frame.ts";
-import type { LiveAgentSentiment } from "../../../core/live-sentiment.ts";
-import type { ResolveSite } from "../../../shared/layout/live-anchor-types.ts";
-import type { ScenePainter } from "../../../shared/view/scene-painter.ts";
-import type { Occupied } from "../../../shared/view/scene-labels.ts";
+import type { UndergroundCutSpec, SceneCamera, ResolveSite } from "../../../shared/layout/index.ts";
+import type { LiveFrame, LiveAgentVitals, LiveAgentSentiment } from "../../../core/index.ts";
+import type { ScenePainter, Occupied } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
-import type { BackdropFocus } from "../../../shared/three/city-mesh.ts";
-import type { Span } from "../../../shared/three/scene-frame.ts";
-import type { TrafficInstance, TrafficPose } from "../../../shared/three/traffic-models.ts";
+import type { BackdropFocus, Span, TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
 import type { VehicleSnapshot, VehicleState } from "../layout/vehicle-inspection.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { StreetActor } from "../three/street-vehicle-picking.ts";
@@ -22,8 +15,7 @@ import { streetActorAt, streetVehicleAt } from "../three/street-vehicle-picking.
 import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
-import { pedestrianFlow } from "../../../shared/view/street-foot-flow.ts";
-import { mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/map-layers-picker.ts";
+import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 
 // The view state the playback reads and the map layers picker writes.

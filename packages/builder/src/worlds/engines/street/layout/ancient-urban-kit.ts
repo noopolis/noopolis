@@ -1,7 +1,8 @@
 // Generic classical urban architecture (insulae, courtyard domus, horrea, neighborhood temples) for place buildings.
 // Layout layer: pure CitySolids, zero three.js, zero DOM, zero city names.
-import { illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { earClip, inFootprint, keyhole, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import {
+  illuminated, type CitySolids, type Material, earClip, inFootprint, keyhole, orientedBox, ringArea,
+} from "../../../shared/layout/index.ts";
 import { ancientColumn, ancientDomedHall, ancientPodiumTemple, ancientTholosTemple, type AncientLook } from "./ancient-building-kit.ts";
 import { facing, retainingPlinth } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";

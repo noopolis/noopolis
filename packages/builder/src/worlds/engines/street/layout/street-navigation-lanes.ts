@@ -1,7 +1,5 @@
-import { sampledPath } from "../../../shared/layout/street-paths-graph.ts";
-import { serviceStations } from "../../../shared/layout/street-clearance-path.ts";
-import type { StreetEdge, StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
-import type { Point3 } from "../../../shared/layout/street-turns.ts";
+import { sampledPath, serviceStations } from "../../../shared/layout/index.ts";
+import type { StreetEdge, StreetGraph, Point3 } from "../../../shared/layout/index.ts";
 
 export type Vec3 = Point3;
 export type RoadEdge = StreetEdge;

@@ -1,9 +1,8 @@
 import { DEFAULT_CLIMATE_DAY, type Society } from "@noopolis/model";
-import type { LiveAgent, NormalizedLiveFrame } from "../../../core/live-frame.ts";
-import type { SunContext } from "../../../shared/layout/city-lighting.ts";
-import { atSeat } from "../../../shared/layout/live-pose.ts";
-import { liftCabSolids } from "../../../shared/layout/vertical-links.ts";
-import { cityMesh, type CityMesh } from "../../../shared/three/city-mesh.ts";
+import type { LiveAgent, NormalizedLiveFrame } from "../../../core/index.ts";
+import type { SunContext } from "../../../shared/layout/index.ts";
+import { atSeat, liftCabSolids } from "../../../shared/layout/index.ts";
+import { cityMesh, type CityMesh } from "../../../shared/three/index.ts";
 import { cityById, cityOfProject } from "../layout/city-registry.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
 import type { WaitingAgent } from "../layout/street-platform-crowd.ts";

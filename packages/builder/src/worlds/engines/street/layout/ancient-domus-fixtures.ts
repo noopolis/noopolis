@@ -1,9 +1,9 @@
 // Generic classical courtyard peristyle interior fixtures (layout layer: zero three.js, zero city names).
 // Renders a sunlit travertine ambulatory, marble peristyle columns, planted garden and water basin
 // inside the open courtyard hole of an opened courtyard house.
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { earClip, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import { toPlan, type FloorFixtures, type PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, earClip, ringArea, toPlan, type FloorFixtures, type PlaceFrame,
+} from "../../../shared/layout/index.ts";
 import { ancientColumn } from "./ancient-orders.ts";
 import type { Point2 } from "./street-path-types.ts";
 

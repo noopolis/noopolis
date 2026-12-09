@@ -1,9 +1,8 @@
 // A ridged roof on a map footprint, the way the backdrop draws one: two slopes from the eave up to a ridge along the
 // footprint's long side, cut to the footprint itself, and the walls rising to it where the roof line passes over
 // them. Nothing of it reaches past the footprint, so a place's roof never stands over its neighbour.
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
-import { earClip, keyhole, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import { keepLeft } from "../../../shared/layout/footprint-overlap.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
+import { earClip, keyhole, orientedBox, keepLeft } from "../../../shared/layout/index.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 /** The ridge over a footprint: along u, at `mid` across it (along v), `half` from the ridge to the eave. */

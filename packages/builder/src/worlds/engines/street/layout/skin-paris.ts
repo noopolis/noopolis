@@ -1,9 +1,8 @@
 // Parisian Haussmann and Marais visual skin: Lutetian limestone facades with rusticated bases,
 // tall French windows, charcoal wrought-iron balconies, standing-seam zinc 45-degree mansard roofs
 // with lucarnes and terracotta mitrons, candelabre street lamps, Wallace fountains, and Morris columns.
-import { parcelSeed as seed } from "../../../shared/layout/city-parcels.ts";
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
+import { parcelSeed as seed, illuminated } from "../../../shared/layout/index.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { clockFace, dome, drum } from "./civic-parts.ts";
 import { framedDoor, framedWindow } from "./facade-openings.ts";
 import { parcelWalls } from "./parcel-walls.ts";

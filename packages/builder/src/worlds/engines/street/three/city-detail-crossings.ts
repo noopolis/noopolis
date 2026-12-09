@@ -4,8 +4,8 @@
 // arm's crossing, with a signal head on the kerb beside it. Away from junctions both stand where they are mapped.
 import { WALK_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import { surfaceOf } from "../../../shared/three/ground-shader.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import { surfaceOf } from "../../../shared/three/index.ts";
 import { rgb, type BackdropSink, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import type { DetailIndex } from "./city-detail-index.ts";

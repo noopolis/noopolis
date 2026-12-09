@@ -1,5 +1,4 @@
-import { skins } from "../core/skins.ts";
-import { blueprints } from "../core/layouts.ts";
+import { skins, blueprints } from "../core/index.ts";
 import { choosePlace, openPlaceFinder } from "../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
@@ -11,11 +10,9 @@ import { must } from "../shared/layout/layout-test-support.ts";
 import { options, open, signPoint } from "./skin-browser-test-support.ts";
 import { gridSociety } from "../../simulation/cities/index.ts";
 import { summitNeighborhood } from "../../simulation/catalog/summit-neighborhood-test-support.ts";
-import { cityLayout } from "../shared/layout/city-layout.ts";
-import { drawnMetropolisScene as metropolisScene } from "../engines/street/three/street-drawing.ts";
+import { cityLayout, dot, type Point, type Vec3, GLIDE_MAX_MS } from "../shared/layout/index.ts";
+import { drawnMetropolisScene as metropolisScene } from "../engines/street/index.ts";
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
-import { dot, type Point, type Vec3 } from "../shared/layout/scene-camera.ts";
-import { GLIDE_MAX_MS } from "../shared/layout/camera-transition.ts";
 test("looks preview and save independently of the Metropolis layout", options, async t => {
   const page = await open(t);
   await page.getByRole("button", { name: "New society", exact: true }).click();

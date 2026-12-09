@@ -1,7 +1,7 @@
 // How wide a carriageway's ground is along it: its profile's half-width, eased to another where the ground tapers it
 // into a wider or narrower way (city-ground-tapers.ts). Kerb faces and crossings read it to stand on the ground's
 // own kerbs.
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import type { CityMap, MapWay } from "../layout/city-map-data.ts";
 import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 import type { GroundLine, WayWidths } from "./city-detail-index.ts";

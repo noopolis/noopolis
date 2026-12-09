@@ -5,8 +5,8 @@ import { CITY_UNIT, WAY_BRIDGE, WAY_TUNNEL } from "../layout/city-map-format.ts"
 import { BRIDGE_Y, GROUND_Y, TRACK_Y, WATER_Y, WAY_Y, coverY } from "../layout/city-map-levels.ts";
 import type { CityMap, MapRail, MapRings } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import { surfaceOf } from "../../../shared/three/ground-shader.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import { surfaceOf } from "../../../shared/three/index.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { GroundSink } from "./city-backdrop-sink.ts";
 import type { DetailIndex } from "./city-detail-index.ts";

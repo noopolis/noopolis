@@ -1,7 +1,7 @@
 // Reveals live underground trains inside an open underground station cutaway and positions live riders
 // across the station's platforms, escalators and mezzanine using the exact same Noopolis robot traffic pipeline.
-import type { UndergroundCutSpec } from "../../../shared/layout/place-frame.ts";
-import type { TrafficPose } from "../../../shared/three/traffic-models.ts";
+import type { UndergroundCutSpec } from "../../../shared/layout/index.ts";
+import type { TrafficPose } from "../../../shared/three/index.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 
 /** Returns true when an underground vehicle lies inside an open underground station's visible tunnel envelope. */

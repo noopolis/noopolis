@@ -5,9 +5,8 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityMap, MapWay } from "../layout/city-map-data.ts";
 import { findCityById } from "../layout/city-registry.ts";
 import { bridgeOffset, signedDistanceToRing, subdivideLine, subdivideTriangle } from "../layout/city-map-terrain.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import { surfaceOf } from "../../../shared/three/ground-shader.ts";
-import { FacadeStyle, packFacade } from "../../../shared/three/facade-shader.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import { surfaceOf, FacadeStyle, packFacade } from "../../../shared/three/index.ts";
 import { rgb, triangulate, wallLight, type BackdropSink, type FacadeSink, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
 import type { Look } from "./city-ground-layers.ts";
 

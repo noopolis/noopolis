@@ -1,7 +1,7 @@
 // A modern town's civic buildings: a city hall with a clock tower and steps, a columned courthouse, a glass
 // hospital, a fire station with bay doors and the rest. One builder per model id; culture lives beside it.
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
+import { illuminated } from "../../../shared/layout/index.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { clockFace, colonnade, door, flag, planters, plinth, sideWindows, streetGable, windowRow } from "./civic-parts.ts";
 import type { CivicBuilder, CivicBuilt, CivicLot } from "./civic-parts.ts";
 import { townCultureModels } from "./civic-town-culture.ts";

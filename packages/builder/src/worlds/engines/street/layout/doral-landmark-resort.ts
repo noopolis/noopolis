@@ -6,7 +6,7 @@
 //   conference pavilion with tall arched ballroom windows, shaded motorcade arrival portico and multi-tier
 //   terracotta hipped roof.
 // - The Trump Spa at Doral: sunlit white stucco resort pavilion with terracotta hipped roof and courtyard pool.
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
+import { illuminated, type CitySolids } from "../../../shared/layout/index.ts";
 import {
   band, cap, colonnade, edgesOf, facing, hipRoof, landmarkBaseY, landmarkFrame, lathe, opening,
   pilaster, polygon, prism, walls,

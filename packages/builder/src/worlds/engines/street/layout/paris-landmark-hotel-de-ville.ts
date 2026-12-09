@@ -2,9 +2,10 @@
 // Cream-grey Lutetian limestone facades with main cornice at 19 m, tall steep blue-grey slate mansard and
 // hipped pavilion roofs to 34 m with gilded cresting, regular arched windows and pilasters, and the central
 // 50 m clock campanile belfry with illuminated clock dial, colonnaded lantern and gilded finial.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import {
+  citySolids, illuminated, type CitySolids, inFootprint, orientedBox, ringArea,
+} from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import {
   band, cap, centreOf, clock, colonnade, edgesOf, facing, hipRoof, lathe, onEdge, opening, pilaster, polygon, prism, ridgeRoof, type Edge,
 } from "./amsterdam-landmark-kit.ts";

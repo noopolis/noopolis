@@ -1,10 +1,10 @@
-import { packGraph, unpackGraph, type PackedGraph } from "../../../shared/layout/street-graph-pack.ts";
-import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
-import type { ParkingClearance } from "../../../shared/layout/street-parking-geometry.ts";
+import {
+  packGraph, unpackGraph, type PackedGraph, StreetGraph, clearanceArea, parkingClearance,
+} from "../../../shared/layout/index.ts";
+import type { ParkingClearance } from "../../../shared/layout/index.ts";
 import type { Point3, RoadSection, StreetNetwork, StreetPort, StreetStop, StreetStops, Transform } from "./street-path-types.ts";
 import { placeParking, prepareStreetParking } from "./street-parking.ts";
 import type { StreetParkingBay } from "./street-parking.ts";
-import { clearanceArea, parkingClearance } from "../../../shared/layout/street-parking-geometry.ts";
 import { placeLamp } from "./street-light-surfaces.ts";
 import { placeRoad, scopedSection } from "./street-road-sections.ts";
 import { prepareWalkways } from "./street-walkways.ts";

@@ -4,11 +4,8 @@
 // Floor 1: Erdgeschoss (Washingtonplatz / Europaplatz) with DB Reisezentrum, BVG Fahrdienst, cafes, shops and atrium.
 // Floor 2: 1. OG (Einkaufspassage & DB Betrieb) with DB Betriebszentrale (Kemal Yilmaz, Stefan Becker) and galleries.
 // Floor 3: Stadtbahnhalle (+10 m, Gleise 11-16) aligned with the real mapped curved Stadtbahn platforms and tracks.
-import { citySolids, illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
-import type { VerticalLink } from "../../../shared/layout/vertical-links.ts";
+import { citySolids, illuminated, type CitySolids, type Material, inFootprint } from "../../../shared/layout/index.ts";
+import type { InteriorFinish, FloorFixtures, PlaceFrame, VerticalLink } from "../../../shared/layout/index.ts";
 import {
   HBF_EW_EAVE, HBF_STADTBAHN_Y, hauptbahnhofFrame, hbfMetres,
 } from "./berlin-landmark-hauptbahnhof-frame.ts";

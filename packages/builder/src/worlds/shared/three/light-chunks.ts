@@ -4,7 +4,7 @@
 // the heights lightSources gives, for the water to mirror. With lightOn at zero nothing is sampled. Plain strings:
 // no three.js import.
 
-import { lamplight } from "../layout/scene-light.ts";
+import { lamplight } from "../layout/index.ts";
 
 const glsl = (n: number): string => n.toFixed(3);
 

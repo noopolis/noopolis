@@ -2,7 +2,7 @@
 // 335 m kiln-fired red-brick facade with horizontal white granite courses, dark Ogatsu slate mansard roof,
 // twin 45.5 m octagonal North/South Domes, central Imperial Entrance Pavilion, Marunouchi Station Square plaza,
 // plus elevated JR platforms and Yaesu GranRoof (tokyo-landmark-station-platforms.ts) and 3-level interior.
-import { illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
+import { illuminated, type CitySolids, type Material } from "../../../shared/layout/index.ts";
 import { band, cap, edgesOf, hipRoof, lathe, onEdge, opening, pilaster, walls } from "./amsterdam-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";

@@ -2,7 +2,7 @@
 // Travertine (Colosseum, Basilica Julia, Theatre of Marcellus), Luna/Proconnesian marble (temples, Basilica Ulpia),
 // opus latericium Roman brick (Curia Julia, Basilica of Maxentius, Baths of Trajan, Palatine, Arcus Neroniani),
 // and peperino tuff (Tabularium, Forum of Augustus firewall).
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 export interface RomeLandmarkLook {
   wall: string;

@@ -1,8 +1,7 @@
-import type { Point } from "../layout/scene-camera.ts";
+import type { Point } from "../layout/index.ts";
 import { illuminated } from "./city-mesh.ts";
 import type { CitySolids } from "./city-mesh.ts";
-import { citySurfaceIndex } from "../layout/city-surfaces.ts";
-import { VENUE_SIGN_FINISHES } from "../layout/city-venues.ts";
+import { citySurfaceIndex, VENUE_SIGN_FINISHES } from "../layout/index.ts";
 import { drawSignLine, measureSign } from "./city-sign-type.ts";
 import type { SignDraw, SignMeasure } from "./city-sign-type.ts";
 import { drawNativeSign, measureNativeSign } from "./city-sign-native.ts";

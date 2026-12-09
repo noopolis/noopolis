@@ -1,7 +1,7 @@
 // The low walls along bridge decks: along both edges of every mapped bridge way, and around the outline of every mapped
 // bridge area (a wide deck, a square built over the water) where it stands over the water. A wall stops where another
 // deck runs on beyond it, so none stands in the middle of a deck.
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import type { CityMap, MapCover, MapWay } from "../layout/city-map-data.ts";
 import { WAY_BRIDGE, WAY_TUNNEL } from "../layout/city-map-format.ts";
 import { BRIDGE_Y } from "../layout/city-map-levels.ts";

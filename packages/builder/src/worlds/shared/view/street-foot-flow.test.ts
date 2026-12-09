@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { normalizeLiveFrame } from "../../core/live-frame.ts";
+import { normalizeLiveFrame } from "../../core/index.ts";
 import { footFlowState, pedestrianFlow } from "./street-foot-flow.ts";
 import type { FootAgent } from "./street-foot-flow.ts";
-import { trafficInstances } from "../three/traffic-models.ts";
-import type { TrafficPose } from "../three/traffic-models.ts";
+import { trafficInstances } from "../three/index.ts";
+import type { TrafficPose } from "../three/index.ts";
 
 test("walkway directions and queue rings follow the observed bodies on their own floors", () => {
   const pose = (id: string, x: number, y: number, footFlow?: string): TrafficPose => ({ id, mode: "walk", heading: x * .4, scale: .8, at: [x, y, 2], footFlow });

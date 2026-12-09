@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
+import { citySolids } from "../../../shared/layout/index.ts";
 import { shellPaint } from "../three/city-backdrop-buildings.ts";
 import { rgb } from "../three/city-backdrop-sink.ts";
 import { AMSTERDAM_GROUND, groundPalette } from "../three/city-ground-layers.ts";

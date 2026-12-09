@@ -6,8 +6,8 @@ import type { WayKind } from "../layout/city-map-format.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { amsterdamElmColor } from "../layout/skin-amsterdam.ts";
 import { parisPlaneTreeColor } from "../layout/skin-paris.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import type { TileSpan } from "../../../shared/three/map-tiles.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import type { TileSpan } from "../../../shared/three/index.ts";
 import { hashOf, rgb, wallLight, type BackdropSink } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
 

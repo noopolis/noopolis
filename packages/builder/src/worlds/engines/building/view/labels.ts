@@ -1,9 +1,8 @@
 // The building's DOM labels: summit deck buttons, room names, the plenary caption and the seated
 // agents. They are buttons over the canvas, placed each frame so none overlap, the most important first.
 import type { Society } from "@noopolis/model";
-import type { BuildingLayout, BuildingRoom } from "../../../shared/layout/building-layout.ts";
-import type { Point, SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import { placeLabel } from "../../../shared/view/scene-labels.ts";
+import type { BuildingLayout, BuildingRoom, Point, SceneCamera } from "../../../shared/layout/index.ts";
+import { placeLabel } from "../../../shared/view/index.ts";
 import type { BuildingScene } from "./scene-types.ts";
 
 // A placed label's box in canvas pixels.

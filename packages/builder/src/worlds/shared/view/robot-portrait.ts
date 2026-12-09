@@ -3,8 +3,8 @@ import type { Look } from "./robot-paint.ts";
 import { dotScreen } from "./robot-display.ts";
 import { antenna, ears, shoulders, bumpers } from "./robot-shell.ts";
 import type { Tone } from "./robot-shell.ts";
-import { robotTones as enamel } from "../layout/robot-hardware.ts";
-import type { RobotHardware } from "../layout/robot-hardware.ts";
+import { robotTones as enamel } from "../layout/index.ts";
+import type { RobotHardware } from "../layout/index.ts";
 
 // The outlines of one head: the shell and brow, and for a visored head its bezel and glass.
 interface Outline { shell: string; brow: string }

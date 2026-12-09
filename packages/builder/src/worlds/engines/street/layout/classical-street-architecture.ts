@@ -2,9 +2,8 @@
 // - Fluted limestone brazier/torch pedestal with bronze bowl and warm oil flame
 // - Limewashed mudbrick courtyard house with limestone socle, high timber clerestory shutters & terracotta roof
 // - Colonnaded stone stoa / portico workplace for grid-lot fallback scenes
-import { parcelSeed as seed } from "../../../shared/layout/city-parcels.ts";
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
+import { parcelSeed as seed, illuminated } from "../../../shared/layout/index.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { framedDoor, framedWindow } from "./facade-openings.ts";
 import { parcelWalls } from "./parcel-walls.ts";
 import type { StreetDressing } from "./street-dressing.ts";

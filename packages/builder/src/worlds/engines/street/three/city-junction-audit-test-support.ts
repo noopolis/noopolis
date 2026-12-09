@@ -3,8 +3,8 @@
 // a rounded corner or missing round it, lane paint and cycle lanes running into the junction, and crossings and
 // stop lines that stand inside the junction, leave the road or lie askew. Each count is of junctions, corners,
 // crossings or stop lines, so one bad corner counts once however many samples it fails.
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import { groundFloats } from "../../../shared/three/ground-shader.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import { groundFloats } from "../../../shared/three/index.ts";
 import { cityMap, type MapFurniture } from "../layout/city-map-data.ts";
 import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 import { BackdropSink, GroundSink, type Rgb } from "./city-backdrop-sink.ts";

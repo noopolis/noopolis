@@ -1,6 +1,6 @@
-import type { PaintOverlay } from "../../../shared/view/city-software-support.ts";
-import type { UndergroundCutSpec } from "../../../shared/layout/place-frame.ts";
-import type { MeshLayer } from "../../../shared/three/scene-input.ts";
+import type { PaintOverlay } from "../../../shared/view/index.ts";
+import type { UndergroundCutSpec } from "../../../shared/layout/index.ts";
+import type { MeshLayer } from "../../../shared/three/index.ts";
 
 // A cutaway layer: one floor's model, or the facade and roof fading out around it.
 export interface StreetCutLayer extends MeshLayer { floor?: number }

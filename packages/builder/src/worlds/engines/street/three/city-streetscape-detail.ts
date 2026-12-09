@@ -5,7 +5,7 @@
 import { WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import { cityDistrictAt, cityStreetscape, isBuriedCablePoint } from "../layout/city-streetscape.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { drawChochinQuad, signQuad } from "./city-backdrop-neon.ts";
 import { beam, block, post, seedAt, spots } from "./city-detail-parts.ts";

@@ -1,5 +1,7 @@
-import { sceneCamera as cityCamera, type CameraPose, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import type { CameraFlight } from "../../../shared/view/camera-flight.ts";
+import {
+  sceneCamera as cityCamera, type CameraPose, type Point, type SceneCamera,
+} from "../../../shared/layout/index.ts";
+import type { CameraFlight } from "../../../shared/view/index.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import { findUndergroundStation, undergroundStationId } from "../layout/city-map-underground.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";

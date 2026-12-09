@@ -1,9 +1,8 @@
 // Alte Nationalgalerie (Friedrich August Stueler / Heinrich Strack, 1876): Corinthian temple on a tall rusticated
 // sandstone podium, semicircular north apse, sweeping double Freitreppe staircase and bronze equestrian statue of
 // King Friedrich Wilhelm IV facing the Kolonnadenhof.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, illuminated, type CitySolids, orientedBox, ringArea } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { band, centreOf, edgesOf, lathe, opening, pilaster, prism, ridgeRoof, walls } from "./amsterdam-landmark-kit.ts";
 import { metres, piecesOf } from "./berlin-landmark-civic.ts";
 import {

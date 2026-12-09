@@ -1,5 +1,5 @@
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
+import { illuminated } from "../../../shared/layout/index.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { pavingGround } from "./street-paving.ts";
 
 const MANSARD_TILE = ["#b65d43", "#a74f3a", "#c46b4c", "#9a4b38"] as const;

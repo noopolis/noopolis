@@ -1,7 +1,6 @@
 import { civicStyles } from "@noopolis/model";
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
-import { parcelSeed as seed } from "../../../shared/layout/city-parcels.ts";
-import { VENUE_EXTERIOR_STYLES } from "../../../shared/layout/city-venues.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
+import { parcelSeed as seed, VENUE_EXTERIOR_STYLES } from "../../../shared/layout/index.ts";
 import { civicBuilding, placeModel } from "./civic-models.ts";
 import { framedDoor, framedWindow } from "./facade-openings.ts";
 import { parcelWalls } from "./parcel-walls.ts";

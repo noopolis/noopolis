@@ -7,7 +7,7 @@ import {
 } from "three";
 import type { AxisView } from "./axis-camera.ts";
 import type { DotDraw, SceneLighting } from "./scene-frame.ts";
-import { DOT_INSTANCE_FLOATS, PEDESTRIAN_SHAPE_OFFSET } from "../layout/walker-markers.ts";
+import { DOT_INSTANCE_FLOATS, PEDESTRIAN_SHAPE_OFFSET } from "../layout/index.ts";
 
 const dotVertexShader = `attribute vec2 corner;
 attribute vec4 dotPosSize;

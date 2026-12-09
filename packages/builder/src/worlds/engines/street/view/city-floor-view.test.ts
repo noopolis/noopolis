@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { sceneCamera } from "../../../shared/layout/scene-camera.ts";
+import { sceneCamera } from "../../../shared/layout/index.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import { cutawayTarget, insideCutaway } from "./city-floor-view.ts";
 

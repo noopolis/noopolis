@@ -1,7 +1,7 @@
 // Measured colour palettes for Florence's top 10 bespoke landmarks: exterior masonry, marble
 // revetment, terracotta roofs, hardware, night lighting, and interior finishes sampled from
 // verified Florence reference photography (docs/cities/florence/colours.md).
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 export interface FlorenceLandmarkLook {
   stone: string;

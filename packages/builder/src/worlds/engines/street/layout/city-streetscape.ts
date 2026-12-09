@@ -3,7 +3,7 @@
 // elevated rail viaduct shop corridors from lat/lon bounds in city.json, and deterministic building profiles.
 // Pure layout module: no three.js or DOM.
 import type { CityStreetscape } from "@noopolis/model";
-import { inFootprint, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { inFootprint, ringArea } from "../../../shared/layout/index.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { cityById, type City } from "./city-registry.ts";
 import type { Point2 } from "./street-path-types.ts";

@@ -2,8 +2,7 @@
 // timber-propped goldsmith sporti, open Cellini terrace, and continuous Vasari Corridor; and Giovanni
 // Michelucci's 1934 Rationalist Firenze Santa Maria Novella station with its Cascata di Vetro,
 // cantilevered platform canopies, warm cove lighting, and green metallic buffer stops.
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { keyhole, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import { illuminated, type CitySolids, keyhole, orientedBox } from "../../../shared/layout/index.ts";
 import {
   band, cap, edgesOf, onEdge, opening, ridgeRoof, walls,
 } from "./amsterdam-landmark-kit.ts";

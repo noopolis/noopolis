@@ -1,5 +1,5 @@
-import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import type { Point } from "../../../shared/layout/scene-camera.ts";
+import { illuminated, type CitySolids } from "../../../shared/layout/index.ts";
+import type { Point } from "../../../shared/layout/index.ts";
 import type { HubPose, TransitHub } from "./street-transit-hub.ts";
 import { BERLIN_BVG_YELLOW, BERLIN_FLAGSTONE, BERLIN_IRON } from "./skin-berlin.ts";
 

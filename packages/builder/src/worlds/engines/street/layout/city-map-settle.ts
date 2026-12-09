@@ -6,8 +6,7 @@
 // across others is hidden; a building inside another is hidden when no taller (nothing of it shows) and otherwise
 // stands on the other's roof; of two whose walls cross, one is cut back to the other's wall. What two drawn buildings
 // still share stays under SLIVER.
-import { footprintOverlap, keepLeft } from "../../../shared/layout/footprint-overlap.ts";
-import { pointInRing, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { footprintOverlap, keepLeft, pointInRing, ringArea } from "../../../shared/layout/index.ts";
 import type { MapBox, MapBuilding } from "./city-map-buildings.ts";
 import type { Point2 } from "./street-path-types.ts";
 

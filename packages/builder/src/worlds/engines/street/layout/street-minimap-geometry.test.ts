@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { sceneCamera } from "../../../shared/layout/scene-camera.ts";
+import { sceneCamera } from "../../../shared/layout/index.ts";
 import { cameraViewQuad, minimapProjection } from "./street-minimap-geometry.ts";
 
 test("minimapProjection round-trips world and canvas coordinates and clamps to city bounds", () => {

@@ -1,9 +1,8 @@
 // Pergamonmuseum (Alfred Messel & Ludwig Hoffmann, 1930): monumental three-wing Muschelkalk limestone complex
 // framing the Ehrenhof facing Kupfergraben, with recessed 6-column wing porticoes, skylit museum roofs,
 // and interior halls for the Pergamon Altar, Ishtar Gate, Market Gate of Miletus and Islamic Art.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, illuminated, type CitySolids, orientedBox, ringArea } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { band, edgesOf, hipRoof, lathe, onEdge, opening, pilaster, prism, ridgeRoof, walls, type Edge } from "./amsterdam-landmark-kit.ts";
 import { metres, piecesOf } from "./berlin-landmark-civic.ts";
 import {

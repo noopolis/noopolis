@@ -1,11 +1,9 @@
 // The summit hall: every floor of the building drawn as its own deck, set apart so all of them show at
 // once. Decks are separate only for presentation; rooms keep their original group and member ids.
 import { isometric } from "@noopolis/model";
-import type { BuildingLayout } from "../../../shared/layout/building-layout.ts";
-import type { Point } from "../../../shared/layout/scene-camera.ts";
-import { buildingMesh, upperFloor } from "../../../shared/three/building-mesh.ts";
-import { appendFloorMesh, cityMesh } from "../../../shared/three/city-mesh.ts";
-import { moveWalls } from "../../../shared/layout/floor-architecture.ts";
+import type { BuildingLayout, Point } from "../../../shared/layout/index.ts";
+import { buildingMesh, upperFloor, appendFloorMesh, cityMesh } from "../../../shared/three/index.ts";
+import { moveWalls } from "../../../shared/layout/index.ts";
 import { corners, frameOf, type Point3 } from "../layout/summit-frames.ts";
 import type { Deck, FloorScene, Level, RoomLabel, SceneMesh, Seat, Stairs, SummitScene, Walls } from "./scene-types.ts";
 

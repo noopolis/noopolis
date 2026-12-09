@@ -1,14 +1,13 @@
-import { nativeRoadRange, serviceStations, streetClearancePath } from "../../../shared/layout/street-clearance-path.ts";
-import { tripIndoorFractions } from "../../../shared/layout/vertical-links.ts";
+import {
+  nativeRoadRange, serviceStations, streetClearancePath, tripIndoorFractions, walkingBindings,
+} from "../../../shared/layout/index.ts";
 import { appendTransitNavigation } from "./street-transit-navigation.ts";
 import type { NavigationWorld, StreetsHandle } from "./street-transit-navigation.ts";
 import { navigationGraph } from "./street-navigation-graph.ts";
 import type { CourseRows, NavigationBinding } from "./street-navigation-graph.ts";
 import { appendWalkGraph } from "./street-walk-graph.ts";
-import type { SampledPath } from "../../../shared/layout/street-paths-graph.ts";
+import type { SampledPath, WalkSession } from "../../../shared/layout/index.ts";
 import type { WalkBinding } from "./street-walk-graph.ts";
-import type { WalkSession } from "../../../shared/layout/street-walk-routes.ts";
-import { walkingBindings } from "../../../shared/layout/street-walk-routes.ts";
 
 interface TransitLine { stops: { id: string; path: SampledPath }[] }
 

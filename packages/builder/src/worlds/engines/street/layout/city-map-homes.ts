@@ -11,8 +11,8 @@
 // Variants come from the building (its storeys and cells) and its map index, never from chance. A home that holds
 // fewer than two rooms a floor, or that no typology takes, keeps the plain flats (city-map-rooms.ts).
 import { CITY_UNIT, insideRing, type CityTypology } from "@noopolis/model";
-import { orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import type { FootprintGrid } from "../../../shared/layout/footprint-plan.ts";
+import { orientedBox, ringArea } from "../../../shared/layout/index.ts";
+import type { FootprintGrid } from "../../../shared/layout/index.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";
 import type { City } from "./city-registry.ts";

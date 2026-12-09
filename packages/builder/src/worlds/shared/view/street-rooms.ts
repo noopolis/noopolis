@@ -1,4 +1,4 @@
-import type { NavBuilding } from "../layout/street-site-navigation.ts";
+import type { NavBuilding } from "../layout/index.ts";
 
 // A room the finder can open: its group, its own key and the title the list shows.
 interface RoomChoice { key: string; title: string; groupId: string }

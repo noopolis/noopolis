@@ -5,7 +5,7 @@ import { homePlan, typologyOf } from "./city-map-homes.ts";
 import { cityById } from "./city-registry.ts";
 import { cityMap } from "./city-map-data.ts";
 import { RESIDENT_SCALE } from "./city-map-levels.ts";
-import { footprintGrid } from "../../../shared/layout/footprint-plan.ts";
+import { footprintGrid } from "../../../shared/layout/index.ts";
 import { mapBuildingId, mapVisits } from "./city-map-visit.ts";
 
 const map = cityMap("berlin"), berlin = cityById("berlin"), visits = mapVisits(map, new Set());

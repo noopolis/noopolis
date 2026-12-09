@@ -1,6 +1,6 @@
 // Bespoke Forum-district landmarks of Pompeii AD 79, built on the shared ancient orders & landmark kits
 // and seated on Pompeii's DEM terrain via landmarkBaseY + retainingPlinth.
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import { ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders.ts";
 import { landmarkBaseY, landmarkFrame, lathe, retainingPlinth, type LandmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";

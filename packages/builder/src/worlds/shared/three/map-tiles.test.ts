@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AxisView } from "../layout/scene-camera.ts";
+import type { AxisView } from "../layout/index.ts";
 import { MapTiles, type TileLevel, type TileSource } from "./map-tiles.ts";
 
 // A level over a 100-unit square from the origin in tiles of `size`, each `vertices` vertices, logging its builds.

@@ -1,7 +1,7 @@
 // Small solids the Amsterdam detail tiles are made of, written straight into a six-float backdrop sink: blocks,
 // beams between two points, strips between ribbon edges, and faces borrowed from the street art's CitySolids.
-import type { MeshFace } from "../../../shared/three/city-mesh.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { MeshFace } from "../../../shared/three/index.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import { hashOf, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 
 // A stable seed from a map point, so the same place always draws the same way.

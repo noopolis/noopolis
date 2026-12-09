@@ -1,8 +1,7 @@
 // Iconic Midtown Manhattan Art Deco skyscrapers drawn at real dimensions inside their OSM footprints:
 // Empire State Building (Shreve, Lamb & Harmon, 1931; 443.2 m), Chrysler Building (William Van Alen, 1930; 319 m),
 // and 30 Rockefeller Plaza (Raymond Hood, 1933; 260 m).
-import { illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import { illuminated, type CitySolids, type Material, orientedBox } from "../../../shared/layout/index.ts";
 import { lathe, prism } from "./amsterdam-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";

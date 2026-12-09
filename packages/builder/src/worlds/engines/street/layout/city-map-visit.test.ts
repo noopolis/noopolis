@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { floorInWorld } from "../../../shared/layout/city-floors.ts";
-import { inFootprint, rectInside } from "../../../shared/layout/footprint-geometry.ts";
-import { roomPieces } from "../../../shared/layout/footprint-floor.ts";
+import { floorInWorld, inFootprint, rectInside, roomPieces } from "../../../shared/layout/index.ts";
 import { cityMap, type MapBuilding } from "./city-map-data.ts";
 import { prismHit, prismOf, type Vec3 } from "./city-map-pick.ts";
 import { insidePoint } from "./city-map-plane.ts";

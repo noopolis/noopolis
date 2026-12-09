@@ -4,7 +4,7 @@
 // - plattenbau-wbs70: light PVC/linoleum flooring over precast concrete slabs, compact utilitarian tiles in the
 //   internal wet cell (Sanitaerzelle), pale grey-beige hall.
 // - postwar-infill: pale oak parquet (Kritische Rekonstruktion), limestone-toned entry hall, crisp light tiles.
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 /** The finishes the Berlin skin gives each of Berlin's typologies (cities/berlin/city.json), by its id. */
 export const berlinInteriorFinishes: Readonly<Record<string, InteriorFinish>> = {

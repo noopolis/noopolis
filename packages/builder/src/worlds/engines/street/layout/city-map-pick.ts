@@ -1,7 +1,7 @@
 // Which map building a view ray meets first: the ray's ground track is walked through the map's grid of building
 // boxes, and each building near it is tested as an upright prism from its floor to its roof, the way the backdrop
 // raises it. Only the few dozen buildings along the track are tested, so hovering costs microseconds.
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
+import { inFootprint } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y, WATER_Y } from "./city-map-levels.ts";
 import type { Point2 } from "./street-path-types.ts";

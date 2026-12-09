@@ -1,14 +1,9 @@
-import { trafficPoint, trafficVisible } from "../layout/traffic-render.ts";
-import { neutralLight, type CityLight } from "../layout/city-lighting.ts";
-import { atmosphereSoftware } from "../layout/city-atmosphere-software.ts";
-import type { AtmosphereSource } from "../layout/city-atmosphere-types.ts";
-import { districtBackdrop, type Rect } from "../layout/city-district-backdrop.ts";
-import { at } from "../layout/array-at.ts";
-import type { SceneCamera } from "../layout/scene-camera.ts";
-import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/robot-body-render.ts";
-import { DOT_INSTANCE_FLOATS } from "../layout/walker-markers.ts";
-import type { DotDraw } from "../three/scene-frame.ts";
-import type { MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/scene-input.ts";
+import {
+  trafficPoint, trafficVisible, neutralLight, type CityLight, atmosphereSoftware, districtBackdrop, type Rect, at, DOT_INSTANCE_FLOATS,
+} from "../layout/index.ts";
+import type { AtmosphereSource, SceneCamera } from "../layout/index.ts";
+import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/index.ts";
+import type { DotDraw, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
 import {
   join, sameFigures, toneTables, type BodyFrame, type Buffers, type PaintDistricts, type PaintedFace, type PaintItem, type PaintMotion,
   type PaintOverlay, type ToneTables,

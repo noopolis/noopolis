@@ -2,8 +2,8 @@
 // Local +X is the direction of travel, +Y up; every dimension is in the city's model metres.
 import { cityMesh, illuminated } from "./city-mesh.ts";
 import type { CityMesh, Material, MeshSink } from "./city-mesh.ts";
-import type { Point } from "../layout/scene-camera.ts";
-import { robotSeatHeight } from "../layout/robot-measures.ts";
+import type { Point } from "../layout/index.ts";
+import { robotSeatHeight } from "../layout/index.ts";
 import { finishTintedMesh } from "./robot-body-geometry.ts";
 import { chrome, cream, glass, profile, tyres, wheel, type Pair } from "./vehicle-parts.ts";
 import { atBusCanopy, atMinibusCanopy, openAtBus, openAtMinibus, openSirioTram, sirioTramCanopy } from "./florence-vehicles.ts";

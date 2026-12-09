@@ -1,4 +1,4 @@
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 
 // A parcel's walls fill its lot from edge to edge.

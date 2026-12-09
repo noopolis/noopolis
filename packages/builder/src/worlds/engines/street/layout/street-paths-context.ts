@@ -1,11 +1,10 @@
 import { sceneLayout } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
-import { streetLocator } from "../../../shared/layout/live-anchors.ts";
-import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
+import { streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
 import { cityMapLoaded, loadCityMap } from "./city-map-data.ts";
 import { offlineCityMapText, provideCityMapFiles } from "#city-maps";
 import { adoptMapLayoutPart, cityMapLaidOut, cityMapLayoutParts, type MapLayoutPart } from "./city-map-layout.ts";
-import { inOneStep, type WorkSteps } from "../../../core/steps.ts";
+import { inOneStep, type WorkSteps } from "../../../core/index.ts";
 import { cityMapScene, cityMapSceneInSteps } from "./city-map-scene.ts";
 import { cityOfLayout } from "./city-registry.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";

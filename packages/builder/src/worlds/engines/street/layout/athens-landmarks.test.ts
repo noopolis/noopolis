@@ -2,8 +2,7 @@
 // Acropolis temples sit cleanly above the Acropolis cliff, and pastas courtyard houses lay out oikos rooms.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { footprintGrid } from "../../../shared/layout/footprint-plan.ts";
+import { citySolids, footprintGrid } from "../../../shared/layout/index.ts";
 import { frameOf, groundYAt } from "./athens-landmark-kit.ts";
 import { homeFinish } from "./city-home-finishes.ts";
 import { homePlan, typologyOf } from "./city-map-homes.ts";

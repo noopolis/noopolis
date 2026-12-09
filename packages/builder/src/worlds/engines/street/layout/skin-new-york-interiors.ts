@@ -1,5 +1,5 @@
 // What the New York skin dresses its homes' interiors in, by housing typology (cities/new-york/city.json).
-import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 /** The finishes the New York skin gives each of Manhattan's typologies, by its id. */
 export const newYorkInteriorFinishes: Readonly<Record<string, InteriorFinish>> = {

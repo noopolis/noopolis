@@ -1,4 +1,4 @@
-import type { Point, SceneCamera } from "../layout/scene-camera.ts";
+import type { Point, SceneCamera } from "../layout/index.ts";
 import { placeLabel, type Occupied } from "./scene-labels.ts";
 
 const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, n));

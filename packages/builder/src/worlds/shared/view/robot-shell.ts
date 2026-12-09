@@ -1,5 +1,5 @@
 import { box, gradient, oval, shape, screw } from "./robot-paint.ts";
-import type { Chassis, robotTones } from "../layout/robot-hardware.ts";
+import type { Chassis, robotTones } from "../layout/index.ts";
 
 // The four enamel shades of one finish, light to dark.
 export type Tone = (typeof robotTones)[number];

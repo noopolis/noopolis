@@ -1,6 +1,6 @@
 import type { MapArea } from "@noopolis/model";
-import { sampledPath } from "../../../shared/layout/street-paths-graph.ts";
-import type { WaitingSlot } from "../../../shared/layout/street-waiting-space.ts";
+import { sampledPath } from "../../../shared/layout/index.ts";
+import type { WaitingSlot } from "../../../shared/layout/index.ts";
 import { cityMapFor } from "./city-map-crop.ts";
 import { stopClearanceIndex } from "./city-stop-clearance.ts";
 import type { Point3, StreetStop } from "./street-path-types.ts";

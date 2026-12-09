@@ -4,7 +4,7 @@
 // the palace's hall is the Burgerzaal between its courtyards, the Vierschaar under it and the chambers round it.
 // Structure only: the colours are the skin's (skin-amsterdam-landmarks.ts). cities/amsterdam/city.json names them
 // (`landmarks`) and areas.geo.json gives the mapped name each is found by.
-import { orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { orientedBox, ringArea } from "../../../shared/layout/index.ts";
 import { churchFixtures } from "./amsterdam-landmark-church-interior.ts";
 import { centreOf } from "./amsterdam-landmark-kit.ts";
 import { drawOudeKerk, oudeKerkParts } from "./amsterdam-landmark-oude-kerk.ts";

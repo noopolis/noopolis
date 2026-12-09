@@ -6,7 +6,7 @@ import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y, PLATFORM_OVER_TRACK, TRACK_Y, VIADUCT_DECK_THICK, WATER_Y } from "../layout/city-map-levels.ts";
 import { pointInRing } from "../layout/city-map-plane.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { rgb, triangulate, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import type { DetailIndex } from "./city-detail-index.ts";

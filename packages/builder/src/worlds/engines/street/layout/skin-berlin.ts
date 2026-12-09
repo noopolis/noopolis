@@ -1,7 +1,7 @@
 // Berlin Altbau architecture, Hinterhof courtyards, Berliner Gehwegplatten sidewalks
 // and warm BVG-yellow transit accents when the Berlin skin dresses a street layout.
 import { parcelWalls } from "./parcel-walls.ts";
-import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import { framedDoor, framedWindow } from "./facade-openings.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import type { StreetBuilding } from "./street-scene.ts";

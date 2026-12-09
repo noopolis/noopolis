@@ -3,9 +3,8 @@
 // - Tokyo International Forum Glass Hall (Rafael Vinoly, 1996): 60 m glass atrium & suspended steel rib truss.
 // - Ginza Wako (Watanabe Jin, 1932): curved buff-granite Neo-Renaissance facade & 39.4 m four-sided Clock Tower.
 // - Kabuki-za Theatre (2013 reconstruction): Momoyama ivory-plaster gables, vermilion accents & revolving stage.
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
-import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import { citySolids, illuminated, type CitySolids, inFootprint, orientedBox } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { band, cap, clock, edgesOf, hipRoof, lathe, onEdge, opening, pilaster, walls } from "./amsterdam-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";

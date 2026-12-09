@@ -1,6 +1,6 @@
 // Geometric frame, real dimensions, curved Stadtbahn spline, backdrop skip rules, translucent glass vaults
 // and elevated Stadtbahn track profile for Berlin Hauptbahnhof (Meinhard von Gerkan / gmp, 2006).
-import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/index.ts";
 import type { ShedFrame } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";

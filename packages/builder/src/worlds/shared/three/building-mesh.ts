@@ -1,12 +1,8 @@
 import { mountEntranceName } from "./city-signs.ts";
 import { appendFloorMesh, cityMesh } from "./city-mesh.ts";
 import type { CityMesh, MeshSink } from "./city-mesh.ts";
-import { buildingFloor } from "../layout/building-floor.ts";
-import { moveWalls } from "../layout/floor-architecture.ts";
-import type { BuildingLayout } from "../layout/building-layout.ts";
-import type { Point } from "../layout/scene-camera.ts";
-import type { Point3 } from "../layout/interior-types.ts";
-import { headRadii } from "../layout/mind-furniture.ts";
+import { buildingFloor, moveWalls, headRadii } from "../layout/index.ts";
+import type { BuildingLayout, Point, Point3 } from "../layout/index.ts";
 import { robotHead } from "./robot-head-mesh.ts";
 
 function site(m: MeshSink, b: BuildingLayout): void {

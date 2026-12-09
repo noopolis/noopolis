@@ -2,10 +2,9 @@
 // buildings left out of it, which are the one the cutaway opens and those standing in front of its open floor. Those
 // in front come back as ghosts, drawn faint after the scene with their contours. A new backdrop hands every tile of
 // the old one back so the renderer frees it.
-import type { AxisView } from "../layout/scene-camera.ts";
-import type { Backdrop, BackdropFocus } from "../three/city-mesh.ts";
-import { MapTiles, type MapTile, type TileStats } from "../three/map-tiles.ts";
-import type { BackdropDraw, Span, TileDraw } from "../three/scene-frame.ts";
+import type { AxisView } from "../layout/index.ts";
+import type { Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
+import { MapTiles, type MapTile, type TileStats } from "../three/index.ts";
 
 export interface BackdropPainter {
   // What a frame draws of `backdrop` (`shown` false when the cutaway covers the whole view).

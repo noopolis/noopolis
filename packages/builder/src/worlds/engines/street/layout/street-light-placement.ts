@@ -1,7 +1,5 @@
-import { illuminated } from "../../../shared/layout/city-solids.ts";
-import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
-import { clearanceArea, corridor, parkingObstacles, rectangle } from "../../../shared/layout/street-parking-geometry.ts";
-import type { ParkingObstacles } from "../../../shared/layout/street-parking-geometry.ts";
+import { illuminated, clearanceArea, corridor, parkingObstacles, rectangle } from "../../../shared/layout/index.ts";
+import type { CitySolids, Material, ParkingObstacles } from "../../../shared/layout/index.ts";
 import type { Point3, StreetLamp, StreetNetwork } from "./street-path-types.ts";
 import { upperGround } from "./street-light-surfaces.ts";
 import { lampSurfaces } from "./street-paving.ts";

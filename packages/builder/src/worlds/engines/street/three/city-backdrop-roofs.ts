@@ -2,8 +2,8 @@
 // declares `roofs` rules and per-typology roof styles. Cities without `roofs` rules (Amsterdam, Florence, Paris,
 // Tokyo) bypass this module so their geometry remains byte-identical.
 import type { RoofStyle } from "@noopolis/model";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
-import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import { inFootprint } from "../../../shared/layout/index.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import { typologyOf } from "../layout/city-map-homes.ts";
 import { cityById, type City } from "../layout/city-registry.ts";

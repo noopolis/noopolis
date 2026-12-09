@@ -3,7 +3,7 @@ import { cityMap } from "../layout/city-map-data.ts";
 import { departureAt, passingTrains } from "../layout/city-map-trains.ts";
 import { TRAIN_SETS } from "../three/train-sets.ts";
 import { departureModel, sceneryTraffic, type TrainDressing } from "./street-scenery-trains.ts";
-import { skins } from "../../../core/skins.ts";
+import { skins } from "../../../core/index.ts";
 
 const trains = passingTrains(cityMap("amsterdam"));
 const dressing: TrainDressing | undefined = skins.get("amsterdam")?.transport.train?.trains;

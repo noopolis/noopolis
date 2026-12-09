@@ -1,8 +1,8 @@
 // A train set strung along a track: each car placed by the two points of it that ride the rails, so on a curve its
 // bogies stay over the track and the body cuts the chord, as a real car does.
 import type { TrainModel } from "@noopolis/model";
-import type { Point } from "../../../shared/layout/scene-camera.ts";
-import type { CityMesh } from "../../../shared/three/city-mesh.ts";
+import type { Point } from "../../../shared/layout/index.ts";
+import type { CityMesh } from "../../../shared/three/index.ts";
 import { carKind, carPivots, trainCarMesh } from "./train-car-mesh.ts";
 import { carLength, TRAIN_SETS } from "./train-sets.ts";
 

@@ -1,7 +1,6 @@
 import type { Society } from "@noopolis/model";
 import { drawIcons } from "../../../ui/index.ts";
-import type { Bounds4 } from "../layout/indoor-walk.ts";
-import type { Point, SceneCamera } from "../layout/scene-camera.ts";
+import type { Bounds4, Point, SceneCamera } from "../layout/index.ts";
 import { cityLabels, citySymbols, cityVitalsOverlay } from "./city-labels.ts";
 import type { AgentPoseOf, AgentVitalsOf, CityLabelUi, LabelDistrict, LabelInside, LabelPlace, PositionLabels } from "./city-labels.ts";
 import { citySentimentOverlay, type AgentSentimentsOf } from "./city-sentiments.ts";
