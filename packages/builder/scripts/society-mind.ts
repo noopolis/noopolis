@@ -1,13 +1,14 @@
 // A society whose agents each have their own body and an optional narrator voice. Bodies act on the live world
 // through go, wait and talk; a go becomes a Simfile `affordance:go` act on the city's own walker. The run never
 // holds the city clock unless it was asked to wait. Model turns run on Daimon's browser session.
-import { bodyPrompt, mechanicalAction, narratorPrompt, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
+import { bodyPrompt, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { agentMemory, withMemoryTurn } from "./society-memory.ts";
+import { browserMarks, plantSeed, type SeedMarks } from "./society-seed.ts";
 import type { RunModel } from "../src/workbench/shared/index.ts";
 import { NETWORK, roomOf } from "./society-fake.ts";
 import { modelSource, type LocalAsk, type ModelSource } from "./society-models.ts";
 import { assistantText, type AgentTool, type PiSession, type SocietyModule } from "./society-payload.ts";
-import { inWorld, IN_WORLD } from "./in-world.ts";
+import { inWorld } from "./in-world.ts";
 import { placeRoom, roomTalk, scopedTalk, spokenLine } from "./society-talk.ts";
 
 export type SocietyEvent =
@@ -18,6 +19,9 @@ export type SocietyEvent =
 
 export interface SocietyOptions {
   agents: AgentMindSpec[];
+  /** Each agent's starting memory by agent id, planted in its Mneme bank before the first beat. */
+  seeds?: Record<string, string>;
+  marks?: SeedMarks;
   places: MindPlace[];
   /** Each LLM body's model, by agent id; the narrator speaks on `narrator`. */
   models: Record<string, RunModel>;
@@ -131,8 +135,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     return keys.reduce((scrubbed, key) => scrubbed.split(key).join("[redacted]"), text);
   };
   const narrate = async (spec: AgentMindSpec, action: BodyAction, at: number, from: string): Promise<void> => {
-    const said = await narratorLine("You narrate a city. Say in one short line, under 20 words, what the person just did, using the time and places given. No preamble. " + IN_WORLD,
-      narratorPrompt(view.time, spec, from, action));
+    const said = await narratorLine(narratorSystem(spec), narratorPrompt(view.time, spec, from, action));
     const line = inWorld(spokenLine(said, spec.name));
     if (!stopped && line) post({ kind: "voice", agent: spec.id, text: line, beat: at });
   };
@@ -182,6 +185,11 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     }
     talk?.(at);
   };
+  // Starting memories land before the first beat, so the first wake already recalls them.
+  const marks = options.marks ?? browserMarks();
+  for (const [agentId, seed] of Object.entries(options.seeds ?? {})) {
+    try { await plantSeed(mind, agentId, seed, marks); } catch (error) { state(scrub(error)); }
+  }
   const timer = setInterval(tick, options.beatMs);
   state("started");
 

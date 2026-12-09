@@ -7,8 +7,8 @@ const agent = (id: string, name: string, voice = true): AgentMindSpec => ({ id, 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** Ada and Bo at the office, Cy still walking there, Di there without a voice; seven beats of talk. */
-async function office(speak: (system: string, prompt: string) => Promise<string>) {
-  const agents = [agent("ada", "Ada"), agent("bo", "Bo"), agent("cy", "Cy"), agent("di", "Di", false)];
+async function office(speak: (system: string, prompt: string) => Promise<string>, adaVoice?: string) {
+  const agents = [{ ...agent("ada", "Ada"), ...(adaVoice ? { soul: adaVoice } : {}) }, agent("bo", "Bo"), agent("cy", "Cy"), agent("di", "Di", false)];
   const where: Record<string, Whereabouts> = { ada: { place: "office", moving: false }, bo: { place: "office", moving: false }, cy: { to: "office", moving: true }, di: { place: "office", moving: false } };
   const rooms = new Map<string, MoltnetMessage[]>();
   const said: string[] = [];
@@ -43,6 +43,17 @@ describe("room talk", () => {
     expect(prompts[0]).toBe("Ada:");
     expect(prompts[1]).toBe("Ada: Morning all\nBo:");
     expect(room.map((message) => message.from?.id)).toEqual(["ada", "bo", "ada", "bo"]);
+  });
+
+  it("speaks each line in the speaker's own voice from its profile", async () => {
+    const systems: string[] = [];
+    const noir = "# Noir narrator\n\nClipped noir style, one sharp image per line.";
+    await office(async (system) => { systems.push(system); return "Rain again. " + systems.length; }, noir);
+    const [ada, bo] = systems;
+    expect(ada).toMatch(/^You are Ada\./);
+    expect(ada).toContain("Speak in your own voice:\n" + noir);
+    expect(bo).toMatch(/^You are Bo\./);
+    expect(bo).not.toContain("voice");
   });
 
   it("drops a line that only repeats one already said", async () => {

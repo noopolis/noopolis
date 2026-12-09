@@ -7,7 +7,7 @@ import { portAsk, type LocalAsk } from "./society-models.ts";
 import { societyModule, type SocietyModule } from "./society-payload.ts";
 
 export type SocietyRequest =
-  | { type: "society"; agents: AgentMindSpec[]; places: MindPlace[]; models: Record<string, RunModel>; narrator: RunModel | null; wait: boolean; seed: string; beatMs: number }
+  | { type: "society"; agents: AgentMindSpec[]; seeds?: Record<string, string>; places: MindPlace[]; models: Record<string, RunModel>; narrator: RunModel | null; wait: boolean; seed: string; beatMs: number }
   | { type: "society-stop" }
   | { type: "society-world"; observation: WorldObservation }
   | { type: "ask"; id: number; op: "history" | "memories"; agent: string }
@@ -20,6 +20,8 @@ const loadSociety = (): Promise<SocietyModule> => {
   return mind;
 };
 let society: Awaited<ReturnType<typeof startSociety>> | null = null;
+// Bumped by every start and stop, so a society that finishes starting after a newer request stops at once.
+let generation = 0;
 let local: LocalAsk | null = null;
 
 const isRequest = (data: unknown): data is SocietyRequest =>
@@ -43,18 +45,22 @@ export function handleSociety(data: unknown, post: (message: object) => void, po
     return true;
   }
   if (data.type === "society-stop") {
+    generation += 1;
     society?.stop();
     society = null;
     return true;
   }
   if (data.type === "society") {
+    generation += 1;
+    const mine = generation;
     society?.stop();
+    society = null;
     const port = ports[0];
     if (port) local = portAsk(port);
     const keys = [...Object.values(data.models), data.narrator].flatMap((run) => (run && "key" in run && run.key ? [run.key] : []));
     void loadSociety()
       .then((loaded) => startSociety(loaded, { ...data, local, post }))
-      .then((started) => { society = started; })
+      .then((started) => { if (mine === generation) society = started; else started.stop(); })
       .catch((error: unknown) => {
         const text = error instanceof Error ? error.message : String(error);
         post({ kind: "state", phase: "idle", holding: false, note: keys.reduce((scrubbed, key) => scrubbed.split(key).join("[redacted]"), text) });

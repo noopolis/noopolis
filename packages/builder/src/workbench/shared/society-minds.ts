@@ -163,20 +163,30 @@ export function agentModels(project: Society, fallback: string): { models: Recor
   return { models, missing };
 }
 
-/** Starts every agent whose mind was set in its profile. The city clock keeps running unless `wait` is set. */
-export function startProfileRun(project: Society, options: { model: string; wait: boolean }): number {
+/** Each agent whose mind was set in its profile, as the mind worker runs it: its voice (SOUL.md) shapes all it says. */
+export function profileRunAgents(project: Society) {
   const homes = new Set(project.teams.filter((team) => team.groupType === "Household").map((team) => team.id));
-  const agents = project.people.filter((person) => person.mind).map((person) => ({
+  return project.people.filter((person) => person.mind).map((person) => ({
     id: person.id, name: person.name, role: person.role, brief: [person.goal, person.instructions].map((text) => text.trim()).filter(Boolean).join(" "),
     ...agentMind(project, person),
     home: person.trips?.[0]?.from ?? person.teamIds?.find((id) => homes.has(id)) ?? "",
+    ...(person.soul?.trim() ? { soul: person.soul.trim() } : {}),
   }));
+}
+
+/** Every agent's starting memory (MEMORY.md) by agent id, planted in its Mneme bank when a run starts. */
+export const startingMemoryOf = (project: Society): Record<string, string> =>
+  Object.fromEntries(project.people.flatMap((person) => (person.seed?.trim() ? [[person.id, person.seed]] : [])));
+
+/** Starts every agent whose mind was set in its profile. The city clock keeps running unless `wait` is set. */
+export function startProfileRun(project: Society, options: { model: string; wait: boolean }): number {
+  const agents = profileRunAgents(project);
   const { models } = agentModels(project, options.model);
   const narrator = agentRunModel(undefined, options.model);
   const local = [...Object.values(models), narrator].some((run) => run?.source === "browser");
   listen();
   running.add(project.id);
-  const message = { type: "society", agents, places: mindPlaces(project), models, narrator, wait: options.wait, seed: project.id, beatMs: 1500 };
+  const message = { type: "society", agents, seeds: startingMemoryOf(project), places: mindPlaces(project), models, narrator, wait: options.wait, seed: project.id, beatMs: 1500 };
   if (local) {
     const port = localModelsPort();
     mindWorker(project.id).postMessage(message, [port]);

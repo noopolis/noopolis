@@ -1,7 +1,7 @@
 // Room talk, the floor for the smallest models: agents with a voice who share a place talk in that place's Moltnet
 // room, one short line at a time, each line answering the ones before it. It needs no tools, only the narrator's
 // model, so it works on any body (a mechanical one too). Tool use and real actions stay the ceiling, for LLM bodies.
-import { placeName, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
+import { placeName, voiceRule, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
 import { inWorld, IN_WORLD } from "./in-world.ts";
 import type { AgentTool, MoltnetTransport } from "./society-payload.ts";
 
@@ -69,7 +69,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     const system = "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + ". It is " + view.time + " and you are at " + placeName(view, place)
       + " with " + others + ", people you know. You are a person, not an assistant: never offer help. Speak one casual line, under 20 words."
       + (heard.length ? " Answer the last thing said, with something of your own: a plan, a feeling, a question, news from your day. Do not greet again." : " Start a conversation about your day.")
-      + " " + IN_WORLD;
+      + " " + IN_WORLD + voiceRule(speaker);
     const prompt = (heard.length ? heard.join("\n") + "\n" : "") + speaker.name + ":";
     const text = inWorld(spokenLine(await options.speak(system, prompt), speaker.name));
     // A line that only repeats one already said here is not a reply.

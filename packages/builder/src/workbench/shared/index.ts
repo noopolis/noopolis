@@ -67,6 +67,8 @@ export {
   mindWorker,
   onLiveFrame,
   onMindEvent,
+  profileRunAgents,
+  startingMemoryOf,
   startProfileRun,
   agentModels,
   stopProfileRun,
