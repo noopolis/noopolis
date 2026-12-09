@@ -1,5 +1,5 @@
 import { parse, stringify } from "yaml";
-import type { Network, Person, ProjectFiles } from "@noopolis/model";
+import { setAgentMind, type Network, type Person, type ProjectFiles } from "@noopolis/model";
 import { designFiles, newsroomChecks } from "../export/index.ts";
 import { registryWorld } from "./presets.ts";
 
@@ -40,6 +40,9 @@ export const yamlText = (value: unknown): string => stringify(value, { lineWidth
 
 export function bulletinFiles(): ProjectFiles {
   const design = registryWorld("society/new-york-times-square");
+  // The example deploys the two agents it explains, the bulletin's producer and the board's reader, as LLM agents;
+  // the rest of Times Square stays mechanical.
+  for (const person of design.people) if (person.id === producer.id || person.id === reader.id) setAgentMind(person, { body: "llm" });
   return {
     ...designFiles(design),
     ...newsroomChecks(),
