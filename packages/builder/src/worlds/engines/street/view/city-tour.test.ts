@@ -213,7 +213,11 @@ test("every street tool remains tappable beside Add in a phone, landscape and sp
   async function checkTools(width: number, height: number, extra: string): Promise<void> {
     await page.setViewportSize({ width, height });
     await openIntervene(world);
+    // Edit mode opens the World builder; it docks beside the street tools instead of covering them.
+    assert.ok(await page.getByRole("region", { name: "World builder" }).isVisible());
     await checkVisible(width, height);
+    // The live tools (interior, room finder) belong to Live mode since Edit world replaced Intervene.
+    await openIntervene(world, false);
     await world.getByLabel(extra, { exact: true }).or(world.getByRole("button", { name: extra, exact: true })).first().waitFor();
     await checkVisible(width, height);
   }
