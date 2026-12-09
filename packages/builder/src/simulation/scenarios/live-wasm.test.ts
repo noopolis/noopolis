@@ -23,7 +23,8 @@ await writeFile(moduleFile, engineModule());
 const { createSession, recordedTick } = (await import(pathToFileURL(moduleFile).href)) as Engine;
 
 for (const city of ["amsterdam", "berlin", "paris"]) {
-  test(`${city} records identical morning rush hours with Wasm and JS`, { timeout: 240_000 }, () => {
+  // A whole-city run, nightly and one file at a time: Paris takes up to seven minutes on a busy runner.
+  test(`${city} records identical morning rush hours with Wasm and JS`, { timeout: 600_000 }, () => {
     const rushStart = 7 * 60 + 30;
     const project = validateSociety(registryDocument("society/" + city));
     project.liveSession = { ...project.liveSession, startMinute: rushStart - 30 };
