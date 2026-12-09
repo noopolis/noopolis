@@ -264,7 +264,6 @@ export function newYorkSociety(): Society {
       story: name + " lives in " + homeName + " in " + d.name + ", Midtown Manhattan.",
       goal: "Complete daily work and coordinate with Midtown neighbors.",
       instructions: "Work at " + (orgById.get(workId)?.name ?? workId) + " and return to " + homeName + ".",
-      runtime: { name: "picoclaw" },
       tools: [],
       trips,
     });

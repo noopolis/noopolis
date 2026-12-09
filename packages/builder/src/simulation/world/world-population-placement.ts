@@ -62,7 +62,7 @@ const staffRoles: Record<string, string> = {
 };
 
 function createPerson(named: { id: string; name: string; n: number }, home: Team | undefined, site: Site | undefined,
-  student: boolean, runtime: string, opener?: string): Person {
+  student: boolean, opener?: string): Person {
   const { id, name, n } = named;
   const teacher = opener === "Teacher";
   const role = opener || (student ? "Student" : site ? "Team member" : "Resident");
@@ -73,9 +73,7 @@ function createPerson(named: { id: string; name: string; n: number }, home: Team
       .filter(Boolean).join(" "),
     goal: student ? "Bring a question to class and share what you learn." : teacher ? "Prepare today's lesson and welcome every student." :
       "Coordinate today's work with the people around you.",
-    instructions: "", runtime: runtime === "scripted-voice" ?
-      { name: runtime, options: { lines: ["I am " + name + " from " + (site?.name || home?.name || "the neighborhood") + "."] } } :
-      runtime, tools: [], traits: [nth(traits, n)],
+    instructions: "", tools: [], traits: [nth(traits, n)],
   };
 }
 
@@ -135,8 +133,6 @@ export function fillPopulation(project: Society, { houses, agents, city, previou
   const needsHome = new Set([...seats.homes, ...addedTeams.filter(isHousehold).map(t => t.id)]);
   const needsWork = new Set(seats.work);
   const voices = latin ? latinCalls : calls;
-  const runtimes = new Set(project.people.map(p => (typeof p.runtime === "object" ? p.runtime.name : p.runtime) || "openclaw"));
-  const runtime = runtimes.size === 1 ? [...runtimes][0] ?? "openclaw" : "openclaw";
   while (project.people.length < agents) {
     const identity = named("agent", n => nth(voices, n) + "-" + String(n).padStart(3, "0"));
     const needsResident = homes.filter(home => needsHome.has(home.id) && !load(home));
@@ -152,8 +148,8 @@ export function fillPopulation(project: Society, { houses, agents, city, previou
       const available = needsMember.length ? needsMember : local.length ? local : pool;
       site = available.length ? leastUsed(available, load) : undefined;
     }
-    const person = site && isTeam(site) && isHousehold(site) ? createPerson(identity, site, undefined, false, runtime) :
-      createPerson(identity, home, site, student, runtime, teacher?.role);
+    const person = site && isTeam(site) && isHousehold(site) ? createPerson(identity, site, undefined, false) :
+      createPerson(identity, home, site, student, teacher?.role);
     const old = previous.get(person.id);
     // Keep previously generated travel exactly when the same person keeps the same places.
     if (old?.trips && old.teamIds.join("/") === person.teamIds.join("/")) person.trips = structuredClone(old.trips);

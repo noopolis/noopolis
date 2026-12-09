@@ -55,13 +55,15 @@ test("agent edits apply live without restarting the run", { skip: !driver, timeo
 
     await select(page, agent.id, agent.name);
     await tab(page, "memory");
-    await page.getByRole("button", { name: "Show settings" }).click();
-    await page.locator("#mind-runtime").selectOption("daimon");
-    await advances("the runtime");
     await page.locator("label", { hasText: "Narrator voice" }).getByRole("switch").click();
     await advances("the narrator voice");
     await page.getByLabel("Rules").selectOption("stochastic");
     await advances("the rules");
+    await page.getByRole("tab", { name: "LLM agent" }).click();
+    await advances("the body");
+    assert.equal(await page.locator("#mind-runtime").inputValue(), "daimon");
+    await page.locator("#mind-runtime").selectOption("picoclaw");
+    await advances("the runtime");
 
     await tab(page, "about");
     await page.getByLabel("Add a trait").fill("curious");
@@ -79,10 +81,9 @@ test("agent edits apply live without restarting the run", { skip: !driver, timeo
     await tab(page, "about");
     await page.getByRole("listitem").filter({ hasText: "curious" }).first().waitFor();
     await tab(page, "memory");
-    await page.getByRole("button", { name: "Show settings" }).click();
-    assert.equal(await page.locator("#mind-runtime").inputValue(), "daimon");
+    assert.equal(await page.locator(".mind-profile").getAttribute("data-mind-body"), "llm");
+    assert.equal(await page.locator("#mind-runtime").inputValue(), "picoclaw");
     assert.equal(await page.locator("label", { hasText: "Narrator voice" }).getByRole("switch").getAttribute("aria-checked"), "true");
-    assert.equal(await page.getByLabel("Rules").inputValue(), "stochastic");
 
     // The other agent was never sent back: its own view of the clock moved on with the city's.
     await select(page, other.id, other.name);

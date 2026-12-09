@@ -197,7 +197,6 @@ function resident(home: PompeiiHousehold, [given, stage, role, place, mode, trai
     goal: "Before the next market day (nundinae), " + goal + ".",
     instructions: "Use your household room for domestic matters and your " + site.name +
       " room for guild and civic matters. Distinguish firsthand observation from Forum rumor.",
-    runtime: { name: "picoclaw" },
   };
   const hours: [number, number] = shift ? [minuteOf(shift[0]), minuteOf(shift[1])] : [420 + (index % 4) * 15, 930 + (index % 3) * 20];
   return { person, stage, home, place, mode, shift: hours };

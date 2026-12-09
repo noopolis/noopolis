@@ -1,9 +1,9 @@
-// An agent's Mind tab: where it is now, its body and voice for this browser's runs, the agent it exports as, and
+// An agent's Mind tab: where it is now, its body and voice (saved in the project), the agent it exports as, and
 // what its mind did here (Moltnet messages, Mneme memories). Loaded on demand.
 import * as React from "react";
-import type { Person, Society } from "@noopolis/model";
+import { isSimulation, setAgentMind, type AgentBody, type Person, type Society } from "@noopolis/model";
 import { SegmentedTabs, ToggleSwitch } from "../../ui/components.ts";
-import { agentMinds, askMind, defaultMind, liveWhereabouts, onLiveFrame, onMindEvent, saveAgentMind, type AgentMind, type MindBody, type MindHistory, type MindMemory, type ViewState } from "../shared/index.ts";
+import { agentMind, askMind, editProject, liveWhereabouts, onLiveFrame, onMindEvent, type AgentMind, type MindHistory, type MindMemory, type ViewState } from "../shared/index.ts";
 import { Card, Row, Section, TabFrame } from "./kit.tsx";
 import { Conversations, Memories } from "./MindActivity.tsx";
 import { MindRuntime } from "./MindRuntime.tsx";
@@ -14,12 +14,12 @@ const BODIES = [
   { value: "llm", label: "LLM agent" },
 ] as const;
 
-const BODY_NOTES: Record<MindBody, string> = {
+const BODY_NOTES: Record<AgentBody, string> = {
   mechanical: "Follows fixed or seeded rules. No model.",
   llm: "A model decides, talks on Moltnet and keeps memories.",
 };
 
-const isBody = (value: string): value is MindBody => BODIES.some((body) => body.value === value);
+const isBody = (value: string): value is AgentBody => BODIES.some((body) => body.value === value);
 
 // Where the agent is in the running city, from the last live frame.
 function Now({ society, person }: { society: Society; person: Person }): React.JSX.Element {
@@ -43,12 +43,11 @@ function Now({ society, person }: { society: Society; person: Person }): React.J
 }
 
 export function MindProfile({ society, person, ui }: { society: Society; person: Person; ui: ViewState }): React.JSX.Element {
-  const [mind, setMind] = React.useState<AgentMind>(() => ({ ...defaultMind, ...agentMinds(society.id)[person.id] }));
+  const mind = agentMind(society, person);
   const [history, setHistory] = React.useState<MindHistory>({ messages: [], contacts: [] });
   const [memories, setMemories] = React.useState<MindMemory[] | null>(null);
   const [error, setError] = React.useState("");
 
-  React.useEffect(() => setMind({ ...defaultMind, ...agentMinds(society.id)[person.id] }), [society.id, person.id]);
   const loadHistory = React.useCallback(() => {
     void askMind(society.id, { op: "history", agent: person.id }).then((value) => setHistory(value as MindHistory), (failure: unknown) => setError(String(failure)));
   }, [society.id, person.id]);
@@ -62,10 +61,16 @@ export function MindProfile({ society, person, ui }: { society: Society; person:
     if (event.agent === person.id) loadMemories();
   }), [society.id, person.id, loadHistory, loadMemories]);
 
+  // Saved in the project: promoting to an LLM agent gives it Daimon, a mechanical body drops its runtime.
   function change(next: Partial<AgentMind>): void {
-    const updated = { ...mind, ...next };
-    setMind(updated);
-    saveAgentMind(society.id, person.id, updated);
+    try {
+      editProject((draft) => {
+        const agent = draft.people.find((p) => p.id === person.id);
+        if (!agent) throw Error("This agent is no longer in the project.");
+        setAgentMind(agent, { ...mind, ...next });
+      });
+      setError("");
+    } catch (problem) { setError(problem instanceof Error ? problem.message : String(problem)); }
   }
   async function saveMemory(id: string, text: string): Promise<void> {
     try {
@@ -84,7 +89,7 @@ export function MindProfile({ society, person, ui }: { society: Society; person:
     <TabFrame label="Mind">
       <section className="mind-profile insp-stack" aria-label={"Mind of " + person.name} data-mind-body={mind.body} data-mind-voice={mind.voice ? "narrator" : "none"}>
         <Now society={society} person={person} />
-        <Section title="Body" label="Body">
+        {isSimulation(society) && <Section title="Body" label="Body">
           <SegmentedTabs label="Body" value={mind.body} options={BODIES} onChange={(value) => { if (isBody(value)) change({ body: value }); }} />
           <Card>
             <p className="insp-card-note">{BODY_NOTES[mind.body]}</p>
@@ -102,8 +107,8 @@ export function MindProfile({ society, person, ui }: { society: Society; person:
                 checked={mind.voice} onCheckedChange={(checked) => change({ voice: checked })} />
             </div>
           </Card>
-          <p className="insp-note">Body and voice are saved in this browser and drive its mind runs.</p>
-        </Section>
+          <p className="insp-note">Body and voice are saved in the project and drive its mind runs.</p>
+        </Section>}
         <MindRuntime society={society} person={person} llm={mind.body === "llm"} />
         <Conversations society={society} history={history} />
         <Memories person={person} memories={memories} onSave={saveMemory} onAdd={addMemory} />

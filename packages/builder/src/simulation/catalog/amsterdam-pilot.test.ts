@@ -4,14 +4,13 @@ import { mkdtemp, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "vitest";
-import { validatePopulation, validateSociety } from "@noopolis/model";
+import { agentBody, setAgentMind, validatePopulation, validateSociety, type Society } from "@noopolis/model";
 import { populations } from "../../worlds/contract/index.ts";
 import { designFiles } from "../export/index.ts";
-import { readAgentModel } from "@noopolis/model";
 import { amsterdamPilotSociety } from "./amsterdam-pilot.ts";
 import { registryDocument } from "./projects.ts";
 
-test("the Dam pilot is one Grok agent on Daimon plus a crowd of 200", () => {
+test("the Dam pilot is a mechanical dam guide plus a crowd of 200", () => {
   const preset = populations.preset("amsterdam-dam");
   assert.ok(preset);
   const settings = validatePopulation(preset);
@@ -22,20 +21,26 @@ test("the Dam pilot is one Grok agent on Daimon plus a crowd of 200", () => {
   assert.equal(society.population, "population/amsterdam-dam");
   assert.equal(society.people.length, 1);
   const agent = society.people[0]!;
-  const runtime = agent.runtime;
-  assert.equal(typeof runtime === "string" ? runtime : runtime?.name, "daimon");
-  assert.equal(typeof runtime === "object" && runtime ? runtime.options?.engine : undefined, "grok");
-  const model = readAgentModel(agent);
-  assert.equal(model?.provider, "xai");
-  assert.equal(model?.auth?.method, "grok");
+  assert.equal(agentBody(society, agent), "mechanical");
+  assert.equal(agent.runtime, undefined);
+  assert.equal(agent.execution, undefined);
+  assert.equal(designFiles(society)["Spawnfile"], undefined, "a sim with no LLM agent exports no organization");
 
   const fromRegistry = validateSociety(registryDocument("society/amsterdam-pilot"));
   assert.equal(fromRegistry.population, "population/amsterdam-dam");
   assert.equal(fromRegistry.people.length, 1);
+  assert.equal(fromRegistry.people[0]!.runtime, undefined);
 });
 
-async function writePilotExport(dir: string): Promise<void> {
-  const files = designFiles(validateSociety(amsterdamPilotSociety()));
+// The guide made an LLM agent, as the Mind tab does.
+const promotedPilot = (): Society => {
+  const society = validateSociety(amsterdamPilotSociety());
+  setAgentMind(society.people[0]!, { body: "llm" });
+  return society;
+};
+
+async function writePilotExport(dir: string, society: Society = validateSociety(amsterdamPilotSociety())): Promise<void> {
+  const files = designFiles(society);
   for (const [name, body] of Object.entries(files)) {
     if (typeof body !== "string") continue;
     const file = path.join(dir, name);
@@ -44,9 +49,9 @@ async function writePilotExport(dir: string): Promise<void> {
   }
 }
 
-test("the exported Dam pilot compiles with Spawnfile", { skip: !process.env.SPAWNFILE_BIN, timeout: 60_000 }, async () => {
+test("the exported Dam pilot, its guide an LLM agent, compiles with Spawnfile", { skip: !process.env.SPAWNFILE_BIN, timeout: 60_000 }, async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "amsterdam-pilot-"));
-  await writePilotExport(dir);
+  await writePilotExport(dir, promotedPilot());
   const cli = process.env.SPAWNFILE_BIN!;
   const args = ["compile", "./Spawnfile", "--out", "./.compiled"];
   const js = /\.[cm]?js$/u.test(cli);

@@ -175,7 +175,6 @@ function buildResident(home: AthensHousehold, spec: Resident): Day {
       " and spends the day at " + site.name + " as " + role.toLowerCase() + ". Known for " + hobby + ".",
     goal: "Today, " + goal + ".",
     instructions: "Share household matters in your oikos room and public affairs in your " + site.name + " room. Distinguish what you witnessed firsthand from Agora rumor.",
-    runtime: { name: "picoclaw" },
   };
   return { person, home, spec };
 }

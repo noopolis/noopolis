@@ -1,19 +1,19 @@
 // Each agent's mind as its profile sets it, and the one mind worker per society that runs them.
-// The profile choice is a browser setting; memories live in Mneme inside the worker; messages in its Moltnet.
+// The body, rules and voice are saved in the project (person.mind); memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
-import { readAgentModel, type Society } from "@noopolis/model";
+import { agentBody, readAgentModel, type AgentBody, type AgentRules, type Person, type Society } from "@noopolis/model";
 import { localModelsPort } from "./local-models.ts";
 import { agentRunModel, modelRef, readProviders, type RunModel } from "./model-providers.ts";
-export type MindBody = "mechanical" | "llm";
-export type MindRules = "deterministic" | "stochastic";
 
 export interface AgentMind {
-  body: MindBody;
-  rules: MindRules;
+  body: AgentBody;
+  rules: AgentRules;
   voice: boolean;
 }
 
-export const defaultMind: AgentMind = { body: "mechanical", rules: "deterministic", voice: false };
+/** An agent's mind with its defaults filled in: a mechanical body on fixed rules, silent. */
+export const agentMind = (society: Society, person: Person): AgentMind =>
+  ({ body: agentBody(society, person), rules: person.mind?.rules ?? "deterministic", voice: person.mind?.voice ?? false });
 
 export interface MindEvent {
   kind: "act" | "voice" | "say" | "state";
@@ -80,42 +80,12 @@ export function onLiveFrame(listener: (projectId: string) => void): () => void {
   return () => frameListeners.delete(wrapped);
 }
 
-/** A stored mind as the app reads it. The retired "custom" body (a fixed habit model) loads as seeded mechanical rules. */
-function storedMind(mind: AgentMind): AgentMind {
-  return (mind.body as string) === "custom" ? { ...mind, body: "mechanical", rules: "stochastic" } : mind;
-}
-
-const storeKey = (projectId: string): string => "noopolis-minds/" + projectId;
-
-/** The agents whose mind was set in their profile. */
-export function agentMinds(projectId: string): Record<string, AgentMind> {
-  try {
-    const raw = localStorage.getItem(storeKey(projectId));
-    const parsed: unknown = raw ? JSON.parse(raw) : {};
-    if (!parsed || typeof parsed !== "object") return {};
-    return Object.fromEntries(Object.entries(parsed as Record<string, AgentMind>).map(([id, mind]) => [id, storedMind(mind)]));
-  } catch {
-    return {};
-  }
-}
-
-export function saveAgentMind(projectId: string, agentId: string, mind: AgentMind): void {
-  const all = { ...agentMinds(projectId), [agentId]: mind };
-  try {
-    localStorage.setItem(storeKey(projectId), JSON.stringify(all));
-  } catch {
-    // Private windows may refuse storage; the choice then lasts for this page only.
-  }
-  window.dispatchEvent(new CustomEvent("noopolis-mind-profile", { detail: { projectId, agentId } }));
-}
-
 /** A mind steers its agent through the live world, except the mechanical body on fixed rules: the world's own routine. */
 export const steers = (mind: AgentMind): boolean => mind.body !== "mechanical" || mind.rules === "stochastic";
 
 /** The society with the agents its minds steer named in the live session, so the world lets their acts move them. */
 export function withSteeredAgents(project: Society): Society {
-  const agents = Object.entries(agentMinds(project.id)).filter(([id, mind]) => steers({ ...defaultMind, ...mind })
-    && project.people.some((person) => person.id === id)).map(([id]) => id).sort();
+  const agents = project.people.filter((person) => person.mind && steers(agentMind(project, person))).map((person) => person.id).sort();
   return agents.length ? { ...project, liveSession: { ...project.liveSession, agents } } : project;
 }
 
@@ -181,10 +151,10 @@ function mindPlaces(project: Society): { id: string; name: string; kind: "home" 
 
 /** The configured model each LLM agent runs on: its own (its exported model id), else the run's default. */
 export function agentModels(project: Society, fallback: string): { models: Record<string, RunModel>; missing: string[] } {
-  const minds = agentMinds(project.id), state = readProviders();
+  const state = readProviders();
   const models: Record<string, RunModel> = {}, missing: string[] = [];
   for (const person of project.people) {
-    if ({ ...defaultMind, ...minds[person.id] }.body !== "llm" || !minds[person.id]) continue;
+    if (!person.mind || agentBody(project, person) !== "llm") continue;
     const own = readAgentModel(person);
     const run = agentRunModel(own ? modelRef(own.provider, own.name) : undefined, fallback, state);
     if (run) models[person.id] = run;
@@ -195,10 +165,9 @@ export function agentModels(project: Society, fallback: string): { models: Recor
 
 /** Starts every agent whose mind was set in its profile. The city clock keeps running unless `wait` is set. */
 export function startProfileRun(project: Society, options: { model: string; wait: boolean }): number {
-  const minds = agentMinds(project.id);
   const homes = new Set(project.teams.filter((team) => team.groupType === "Household").map((team) => team.id));
-  const agents = project.people.filter((person) => minds[person.id]).map((person) => ({
-    id: person.id, name: person.name, role: person.role, ...defaultMind, ...minds[person.id],
+  const agents = project.people.filter((person) => person.mind).map((person) => ({
+    id: person.id, name: person.name, role: person.role, ...agentMind(project, person),
     home: person.trips?.[0]?.from ?? person.teamIds?.find((id) => homes.has(id)) ?? "",
   }));
   const { models } = agentModels(project, options.model);

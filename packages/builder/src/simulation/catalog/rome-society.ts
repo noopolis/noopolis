@@ -150,7 +150,6 @@ function buildPerson(home: RomanHousehold, r: RomanResident, index: number): Per
     story: `${r.name} lives at ${home.name} (${home.address}) in ${area}, serves as ${r.role.toLowerCase()} at ${site.name}, and ${transportNote}. A favourite pastime is ${hobby}.`,
     goal: `This week, ${goal}.`,
     instructions: `Use your household room for domestic affairs and your ${site.name} room for daytime business. Distinguish what you saw in the Forum from rumour.`,
-    runtime: { name: "picoclaw" },
     trips: romanRoutine(home, r, index),
   };
 }

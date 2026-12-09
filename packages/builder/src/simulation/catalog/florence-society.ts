@@ -118,7 +118,6 @@ function resident(home: Household, [given, stage, role, place, mode, trait, shif
     goal: "This week, " + goal + ".",
     instructions: "Use your household room for family matters and your " + site.name +
       " room for daytime matters. Say whether you saw something yourself or heard it from someone before repeating it.",
-    runtime: { name: "picoclaw" },
   };
   const hours: [number, number] = shift ? [minuteOf(shift[0]), minuteOf(shift[1])] : defaultShift(stage, index);
   return { person, stage, home, place, mode, shift: hours };
