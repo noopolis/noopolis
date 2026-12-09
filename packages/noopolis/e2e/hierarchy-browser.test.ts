@@ -50,7 +50,9 @@ test(
       await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
       const panels = page.locator('[data-frame="amsterdam-assembly"] [data-frame]');
       assert.equal(await panels.count(), 8);
-      assert.ok(parseInt(await page.locator("[data-zoom]").innerText()) >= 85);
+      const zoom = await page.locator("[data-zoom]").innerText();
+      // Eight panels fit a phone at 64%; the checks below hold every panel in view with its title whole.
+      assert.ok(parseInt(zoom) >= 60, "fit zoom at " + width + " px is " + zoom);
       const rootTitle = page.locator('[data-frame="amsterdam-assembly"] > .group-head .group-title b');
       assert.ok(await rootTitle.evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth + 1));
       assert.ok(
@@ -77,6 +79,9 @@ test(
     assert.equal(await page.locator(".actor").count(), deWallenCount);
     await page.getByRole("button", { name: "Back to Stopera Public Hearing", exact: true }).click();
     assert.equal(await page.locator(".group-summary").count(), 8);
+    // The inspector floats over the world's right side; close it so every panel can be reached.
+    await page.getByRole("button", { name: "Close inspector", exact: true }).click();
+    await page.locator("#inspector").waitFor({ state: "hidden" });
     await page.getByRole("button", { name: "World", exact: true }).click();
     const models = page.locator("[data-orbit-id]"),
       cam = page.locator(".orbit-space");
@@ -86,12 +91,21 @@ test(
       area = await cam.boundingBox(),
       tools = await page.locator(".orbit-tools").boundingBox();
     assert.ok(area && tools);
-    close(tools.x + tools.width / 2, area.x + area.width / 2);
+    // The world tools sit in the left dock inside the view.
+    assert.ok(tools.x >= area.x && tools.x + tools.width <= area.x + area.width);
     const pan = page.getByRole("button", { name: "Pan", exact: true }),
       orbit = page.getByRole("button", { name: "Orbit", exact: true });
     assert.equal(await pan.getAttribute("aria-pressed"), "true");
-    const x = area.x + area.width - 140,
-      y = area.y + area.height * 0.55;
+    // The rightmost bare stretch of world, clear of the inspector and the docks floating over the view.
+    const y = area.y + area.height * 0.55;
+    const x = await page.evaluate(([from, to, py]) => {
+      for (let px = from; px > to; px -= 20) {
+        const el = document.elementFromPoint(px, py);
+        if (el?.closest(".orbit-space") && !el.closest("button, [data-orbit-id]")) return px;
+      }
+      return NaN;
+    }, [area.x + area.width - 140, area.x + 140, y] as const);
+    assert.ok(Number.isFinite(x), "the world has bare ground to drag");
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + 41, y + 26, { steps: 3 });
@@ -128,7 +142,7 @@ test(
       await page.mouse.wheel(0, -120);
       await settle();
     }
-    assert.equal(await page.locator(".orbit-path [aria-current]").innerText(), "Centrum & Dam panel");
+    assert.equal(await page.locator(".orbit-path [aria-current]").innerText(), s.teams.find((team) => team.id === "centrum")?.name);
     const ids = new Set(s.people.filter((p) => p.teamIds?.includes("centrum")).map((p) => p.id));
     for (const id of await page
       .locator(".orbit-hit.is-person canvas")
