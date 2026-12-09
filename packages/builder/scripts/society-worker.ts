@@ -1,11 +1,13 @@
 // The worker side of a profile run: start and stop the society, and answer the profile panel.
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { addMemory, editMemory, listMemories } from "./society-memory.ts";
+import type { RunModel } from "../src/workbench/shared/index.ts";
 import { startSociety, type WorldObservation } from "./society-mind.ts";
+import { portAsk, type LocalAsk } from "./society-models.ts";
 import { societyModule, type SocietyModule } from "./society-payload.ts";
 
 export type SocietyRequest =
-  | { type: "society"; agents: AgentMindSpec[]; places: MindPlace[]; key: string; model: string; wait: boolean; seed: string; beatMs: number }
+  | { type: "society"; agents: AgentMindSpec[]; places: MindPlace[]; models: Record<string, RunModel>; narrator: RunModel | null; wait: boolean; seed: string; beatMs: number }
   | { type: "society-stop" }
   | { type: "society-world"; observation: WorldObservation }
   | { type: "ask"; id: number; op: "history" | "memories"; agent: string }
@@ -18,6 +20,7 @@ const loadSociety = (): Promise<SocietyModule> => {
   return mind;
 };
 let society: Awaited<ReturnType<typeof startSociety>> | null = null;
+let local: LocalAsk | null = null;
 
 const isRequest = (data: unknown): data is SocietyRequest =>
   !!data && typeof data === "object" && "type" in data && (data.type === "society" || data.type === "society-stop" || data.type === "society-world" || data.type === "ask");
@@ -33,7 +36,7 @@ async function answer(request: Extract<SocietyRequest, { type: "ask" }>): Promis
 }
 
 /** Handles a society message and returns true, or returns false for the older scripted runs. */
-export function handleSociety(data: unknown, post: (message: object) => void): boolean {
+export function handleSociety(data: unknown, post: (message: object) => void, ports: readonly MessagePort[] = []): boolean {
   if (!isRequest(data)) return false;
   if (data.type === "society-world") {
     society?.observe(data.observation);
@@ -46,13 +49,15 @@ export function handleSociety(data: unknown, post: (message: object) => void): b
   }
   if (data.type === "society") {
     society?.stop();
-    const key = data.key;
+    const port = ports[0];
+    if (port) local = portAsk(port);
+    const keys = [...Object.values(data.models), data.narrator].flatMap((run) => (run && "key" in run && run.key ? [run.key] : []));
     void loadSociety()
-      .then((loaded) => startSociety(loaded, { ...data, post }))
+      .then((loaded) => startSociety(loaded, { ...data, local, post }))
       .then((started) => { society = started; })
       .catch((error: unknown) => {
         const text = error instanceof Error ? error.message : String(error);
-        post({ kind: "state", phase: "idle", holding: false, note: key ? text.split(key).join("[redacted]") : text });
+        post({ kind: "state", phase: "idle", holding: false, note: keys.reduce((scrubbed, key) => scrubbed.split(key).join("[redacted]"), text) });
       });
     return true;
   }

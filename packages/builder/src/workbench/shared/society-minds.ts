@@ -1,7 +1,9 @@
 // Each agent's mind as its profile sets it, and the one mind worker per society that runs them.
 // The profile choice is a browser setting; memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
-import type { Society } from "@noopolis/model";
+import { readAgentModel, type Society } from "@noopolis/model";
+import { localModelsPort } from "./local-models.ts";
+import { agentRunModel, modelRef, readProviders, type RunModel } from "./model-providers.ts";
 export type MindBody = "mechanical" | "llm";
 export type MindRules = "deterministic" | "stochastic";
 
@@ -175,17 +177,38 @@ function mindPlaces(project: Society): { id: string; name: string; kind: "home" 
   return [...teams, ...(project.outdoorPlaces ?? []).map((place) => ({ id: place.id, name: place.name, kind: "park" as const }))];
 }
 
+/** The configured model each LLM agent runs on: its own (its exported model id), else the run's default. */
+export function agentModels(project: Society, fallback: string): { models: Record<string, RunModel>; missing: string[] } {
+  const minds = agentMinds(project.id), state = readProviders();
+  const models: Record<string, RunModel> = {}, missing: string[] = [];
+  for (const person of project.people) {
+    if ({ ...defaultMind, ...minds[person.id] }.body !== "llm" || !minds[person.id]) continue;
+    const own = readAgentModel(person);
+    const run = agentRunModel(own ? modelRef(own.provider, own.name) : undefined, fallback, state);
+    if (run) models[person.id] = run;
+    else missing.push(person.name);
+  }
+  return { models, missing };
+}
+
 /** Starts every agent whose mind was set in its profile. The city clock keeps running unless `wait` is set. */
-export function startProfileRun(project: Society, options: { key: string; model: string; wait: boolean }): number {
+export function startProfileRun(project: Society, options: { model: string; wait: boolean }): number {
   const minds = agentMinds(project.id);
   const homes = new Set(project.teams.filter((team) => team.groupType === "Household").map((team) => team.id));
   const agents = project.people.filter((person) => minds[person.id]).map((person) => ({
     id: person.id, name: person.name, ...defaultMind, ...minds[person.id],
     home: person.trips?.[0]?.from ?? person.teamIds?.find((id) => homes.has(id)) ?? "",
   }));
+  const { models } = agentModels(project, options.model);
+  const narrator = agentRunModel(undefined, options.model);
+  const local = [...Object.values(models), narrator].some((run) => run?.source === "browser");
   listen();
   running.add(project.id);
-  mindWorker(project.id).postMessage({ type: "society", agents, places: mindPlaces(project), key: options.key, model: options.model, wait: options.wait, seed: project.id, beatMs: 1500 });
+  const message = { type: "society", agents, places: mindPlaces(project), models, narrator, wait: options.wait, seed: project.id, beatMs: 1500 };
+  if (local) {
+    const port = localModelsPort();
+    mindWorker(project.id).postMessage(message, [port]);
+  } else mindWorker(project.id).postMessage(message);
   const note = frames.get(project.id);
   if (note) workers.get(project.id)?.postMessage({ type: "society-world", observation: { time: note.time, minute: minuteOf(note.time), agents: note.agents } });
   return agents.length;

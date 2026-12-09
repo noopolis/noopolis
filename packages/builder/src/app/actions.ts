@@ -15,7 +15,6 @@ import { openReplay } from "../workbench/timeline/index.ts";
 import { fileAction } from "./file-actions.ts";
 import type { ProjectActions } from "./project-actions.ts";
 import { saveView } from "./page-state.ts";
-import { openSettingsDialog } from "./SettingsDialog.tsx";
 import type { ActionOptions, Dispatch, Shell } from "./shell.ts";
 
 const views: readonly string[] = ["map", "3d", "split"];
@@ -223,7 +222,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         break;
       }
       case "app-settings":
-        openSettingsDialog();
+        await import("./SettingsDialog.tsx").then((mod) => mod.openSettingsDialog(id === "providers" ? "providers" : "general"));
         break;
       case "theme":
         toggleTheme();

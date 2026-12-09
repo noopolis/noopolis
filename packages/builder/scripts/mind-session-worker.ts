@@ -120,7 +120,7 @@ async function runScripted(mode: Mode, key: string, wait: boolean): Promise<void
 const workers = new Map<string, Promise<void>>();
 type Start = { type: "start" | "stop"; societyId: string; mode: Mode; key: string; wait?: boolean };
 self.onmessage = (event: MessageEvent<Start | SocietyRequest>) => {
-  if (handleSociety(event.data, post)) return;
+  if (handleSociety(event.data, post, event.ports)) return;
   const data = event.data as Start;
   if (data.type === "stop") {
     stopped = true;
