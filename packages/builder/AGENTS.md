@@ -177,9 +177,11 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   `node scripts/build-mind-payload.ts <daimon> <spawnfile> <mneme>`. A mind run never holds the city clock unless
   the run panel's "Wait for agents" is on; each answer records the tick it was asked on and the tick it was applied on
   (`simulation/live/mind-clock.ts`).
-  Each agent's mind is set in its profile (the inspector's Mind tab, `workbench/shared/society-minds.ts`): a body
-  (mechanical rules or an LLM agent) and an optional narrator voice whose line takes the
-  agent's sentiment bubble. An LLM body runs on its exported model when Settings > Providers has it set up, else
+  Each agent's mind is set in its profile (the inspector's Mind tab, `workbench/shared/society-minds.ts`) and saved in
+  the design as `person.mind` (`@noopolis/model` `agent-body.ts`): a body (mechanical rules, the default, or an LLM
+  agent) and an optional narrator voice whose line takes the agent's sentiment bubble. Only LLM agents carry a
+  runtime (Daimon when promoted) and export to the deployable Spawnfile; the live session seats the NPCs on the
+  browser-only `mechanical` runtime (`compileBrowserSession`). An LLM body runs on its exported model when Settings > Providers has it set up, else
   on the run's default model. Providers (`workbench/providers/`, the store in `workbench/shared/model-providers.ts`)
   holds hosted keys, OpenAI-compatible endpoints and browser models in this browser's storage only; a project keeps
   just the provider and model id. Hosted models go through Daimon's own catalog; endpoints and browser models go

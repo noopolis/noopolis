@@ -127,9 +127,11 @@ Robot faces follow the pointer and stay with each agent across groups.
 Agent profiles hold stories, goals, personality traits and daily trips.
 Use the Routine tab to set a departure time, travel duration and media along
 the way. The generated AGENTS.md includes these journeys. The Memory tab opens
-a prepared Mneme packet for one agent. Edit a profile to choose its runtime,
-private Mneme bank and dream interval. AGENTS.md holds the instructions and
-SOUL.md sets the voice. Teams and societies have an editable TEAM.md.
+a prepared Mneme packet for one agent. Every agent in a sim starts as a
+mechanical NPC, and an export of it deploys no agent. Make one an **LLM agent**
+in its Mind tab to give it Daimon, then choose its runtime, model, private
+Mneme bank and dream interval. AGENTS.md holds the instructions and SOUL.md
+sets the voice. Teams and societies have an editable TEAM.md.
 
 **Tools** shows each installation and which group supplied it. In an agent
 profile, **Group tools for export** selects the memberships used to build
@@ -233,7 +235,7 @@ In the organization presets, **Clank & Slop** opens a portable editorial newsroo
 
 **Amsterdam Civic Assembly** is an organization preset for rehearsing a public
 hearing on the Magere Brug restoration with 63 scripted Amsterdam residents across
-five district panels. Open a resident's **Mind** tab, show its export settings and edit
+five district panels. Open a resident's **Mind** tab and edit
 **Speaking lines** to write their testimony and proposal. **Export** includes the scripts, nested Spawnfiles
 and a local Node harness. Open **REHEARSAL.md** in the ZIP to compile the
 district panels and run the roll call. Each transcript entry names the round,
