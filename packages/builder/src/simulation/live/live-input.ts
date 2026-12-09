@@ -28,11 +28,12 @@ const isManifest = (path: string): boolean => path === "Spawnfile" || path.endsW
 /**
  * The files as the session reads them. An export whose root organization holds only its LLM agents names, in
  * live-session.json's `organization`, the one that seats everyone (preview/organization/Spawnfile): its manifests
- * stand in for the root ones, where the world links them. The exported preview/play.mjs does the same.
+ * stand in for the root ones, where the world links them. The exported preview/play.mjs does the same, so files it
+ * already seated (no manifest left at that path) pass through unchanged.
  */
 export function seatedFiles(files: Readonly<ProjectFiles>): Readonly<ProjectFiles> {
   const { organization } = JSON.parse(String(files["live-session.json"])) as SessionSettings;
-  if (typeof organization !== "string" || !organization.endsWith("/Spawnfile")) return files;
+  if (typeof organization !== "string" || !organization.endsWith("/Spawnfile") || typeof files[organization] !== "string") return files;
   const prefix = organization.slice(0, -"Spawnfile".length);
   const seated: ProjectFiles = {};
   for (const [path, body] of Object.entries(files)) {
