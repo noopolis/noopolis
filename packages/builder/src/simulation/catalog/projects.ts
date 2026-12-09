@@ -1,23 +1,10 @@
 import { applyBlueprint, blueprintRegistry, chosenSkin, emptySociety, knownBlueprint, ownLayout, reidProject, setLayout, setSkin, teamFields, uid, validateSociety } from "@noopolis/model";
 import type { Society, Team } from "@noopolis/model";
-import type { IconName } from "../../ui/index.ts";
+import { isProjectKind, projectKinds, type ProjectKind } from "./project-kinds.ts";
 import { presets, previewTemplate, societyPresets, registryEntry, registryTemplate } from "./presets.ts";
 import { captureTemplate } from "./templates.ts";
 import type { LibraryItem, ProjectLibrary, Template } from "./catalog-types.ts";
 
-export type ProjectKind = "society" | "organization" | "team";
-export const projectKinds: Record<ProjectKind, { name: string; icon: IconName }> = {
-  society: { name: "Society", icon: "globe" },
-  organization: { name: "Organization", icon: "org" },
-  team: { name: "Team", icon: "people" },
-};
-export const isProjectKind = (type: string | null | undefined): type is ProjectKind => !!type && Object.hasOwn(projectKinds, type);
-export const kindOfProject = (s: Society): string => s.projectType || "society";
-// The name and icon of a project's kind; an unknown kind reads as a society.
-export function projectKindOf(s: Society): { name: string; icon: IconName } {
-  const type = kindOfProject(s);
-  return projectKinds[isProjectKind(type) ? type : "society"];
-}
 export const projectRoot = (s: Society): Society | Team => s.teams.find((t) => t.id === s.rootGroupId) || s;
 
 // Where the Library lists a template: its registry kind, else its document type.
@@ -98,7 +85,7 @@ export function reusableProjects(data: ProjectLibrary, exclude?: string): Templa
 }
 
 export function projectTemplates(data: ProjectLibrary, exclude?: string): Template[] {
-  return [...societyPresets(), ...presets, ...reusableProjects(data, exclude), ...data.favourites];
+  return [...societyPresets(), ...presets(), ...reusableProjects(data, exclude), ...data.favourites];
 }
 
 /**

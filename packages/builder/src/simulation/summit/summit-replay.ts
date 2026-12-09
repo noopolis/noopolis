@@ -1,4 +1,4 @@
-import { teamFields, type NewsReplay, type Network, type Person, type Society, type Team } from "@noopolis/model";
+import { teamFields, type Network, type Person, type Society, type Team } from "@noopolis/model";
 import { summitWorld } from "./summit-worlds.ts";
 import {
   asStory,
@@ -14,9 +14,8 @@ import {
   topics,
   type TopicKey,
 } from "./summit-archive.ts";
+import type { SummitReplay } from "./summit-kind.ts";
 
-// A society that carries the Évian replay's archive, interests and forecasts.
-export type SummitReplay = Society & { newsReplay: NewsReplay };
 // The deterministic baseline's brief for one leader.
 export interface ForecastBrief {
   themes: TopicKey[];
@@ -65,9 +64,6 @@ function tie(s: Society, from: string, type: string, to: string, note: string): 
 }
 const briefOf = (groupId: string | undefined) =>
   groupId !== undefined && Object.hasOwn(publicBriefs, groupId) ? publicBriefs[groupId] : undefined;
-export function isSummitReplay(s: Society | null | undefined): s is SummitReplay {
-  return s?.newsReplay?.edition === edition;
-}
 export function leadersIn(s: Society | null | undefined): Person[] {
   return (s?.newsReplay?.leaders || [])
     .map((id) => s?.people.find((p) => p.id === id))
