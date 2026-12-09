@@ -15,9 +15,8 @@ import { keepJoiningEdges, prunedGraph } from "./city-map-prune.ts";
 import { simplifiedWays, strongNetwork } from "./city-map-simplify.ts";
 import type { City } from "./city-registry.ts";
 import { resolveCityTrafficProfile, type DriveSide } from "./city-traffic-config.ts";
-import {
-  chordNearCenterline, EMPTY_STOP_OBSTACLES, mainRoadComponent, polePointClear, sweptLaneClearDirs, type CityStopObstacles,
-} from "./city-traffic-clearance.ts";
+import { chordNearCenterline, mainRoadComponent, polePointClear, sweptLaneClearDirs } from "./city-traffic-clearance.ts";
+import { EMPTY_STOP_OBSTACLES, type CityStopObstacles } from "./city-stop-obstacles.ts";
 import {
   unpackBakedTraffic, type CityRoadTrafficPlan, type TrafficCrossingSpec,
   type TrafficRoadLink, type TrafficRoadNode, type TrafficSignalSpec,

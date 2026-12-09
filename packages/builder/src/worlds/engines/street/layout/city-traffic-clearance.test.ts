@@ -3,7 +3,8 @@ import { describe, it } from "vitest";
 import type { CityMap, MapRail } from "./city-map-data.ts";
 import { WAY_BRIDGE } from "./city-map-format.ts";
 import { FLAT_TERRAIN } from "./city-map-terrain.ts";
-import { EMPTY_STOP_OBSTACLES, sweptLaneClearDirs } from "./city-traffic-clearance.ts";
+import { sweptLaneClearDirs } from "./city-traffic-clearance.ts";
+import { EMPTY_STOP_OBSTACLES } from "./city-stop-obstacles.ts";
 
 const crossedBy = (rail: MapRail): CityMap => ({
   hasTerrain: FLAT_TERRAIN.hasTerrain, maxGroundOffset: FLAT_TERRAIN.maxOffset,

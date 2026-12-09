@@ -9,7 +9,7 @@ import { cityMap } from "../src/worlds/engines/street/layout/city-map-data.ts";
 import { cityMapScene } from "../src/worlds/engines/street/layout/city-map-scene.ts";
 import { computeCityRoadTrafficPlan } from "../src/worlds/engines/street/layout/city-map-traffic.ts";
 import { cityById, cityIds } from "../src/worlds/engines/street/layout/city-registry.ts";
-import { collectCityStopObstacles } from "../src/worlds/engines/street/layout/city-traffic-clearance.ts";
+import { collectCityStopObstacles } from "../src/worlds/engines/street/layout/city-stop-obstacles.ts";
 import { packBakedTraffic } from "../src/worlds/engines/street/layout/city-traffic-codec.ts";
 
 const arg = process.argv[2] ?? "all";

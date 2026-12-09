@@ -7,9 +7,8 @@ import { ringArea, ringCentre } from "./city-map-plane.ts";
 import type { Pins, WayIndex } from "./city-map-network.ts";
 import type { City } from "./city-registry.ts";
 import type { CityTrafficProfile, DriveSide } from "./city-traffic-config.ts";
-import {
-  EMPTY_STOP_OBSTACLES, pointHitsStop, spotFootprintClear, type CityStopObstacles,
-} from "./city-traffic-clearance.ts";
+import { spotFootprintClear } from "./city-traffic-clearance.ts";
+import { EMPTY_STOP_OBSTACLES, pointHitsStop, type CityStopObstacles } from "./city-stop-obstacles.ts";
 import { stopClearanceIndex } from "./city-stop-clearance.ts";
 import type { Point2 } from "./street-path-types.ts";
 

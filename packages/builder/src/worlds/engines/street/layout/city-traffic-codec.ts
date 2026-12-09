@@ -1,9 +1,8 @@
 // Packs and unpacks baked real-city road traffic plans (traffic.json) with fast stop-obstacle validation.
 import type { CityMap } from "./city-map-data.ts";
 import type { CityTrafficProfile } from "./city-traffic-config.ts";
-import {
-  mainRoadComponent, pointHitsStop, type CityStopObstacles, type StopFootprintBox,
-} from "./city-traffic-clearance.ts";
+import { mainRoadComponent } from "./city-traffic-clearance.ts";
+import { pointHitsStop, type CityStopObstacles, type StopFootprintBox } from "./city-stop-obstacles.ts";
 import {
   CITY_TRAFFIC_VERSION, type BakedCityTrafficFile, type BakedTrafficPlace,
 } from "./city-traffic-format.ts";

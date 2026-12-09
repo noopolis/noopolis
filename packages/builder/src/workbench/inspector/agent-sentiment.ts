@@ -9,7 +9,8 @@ import {
   type SentimentEventSignals,
   type SentimentTrackerInput,
 } from "../../worlds/contract/index.ts";
-import { bodyIdFor, classifyPlace, isSleepingAtHome, resolveWeatherSignals, type BodyVitalsRecord } from "./agent-needs.ts";
+import { bodyIdFor, isSleepingAtHome, resolveWeatherSignals, type BodyVitalsRecord } from "./agent-needs.ts";
+import { classifyPlace } from "./agent-needs-places.ts";
 
 export interface SentimentMessageLike {
   readonly from: string;

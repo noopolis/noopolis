@@ -8,9 +8,8 @@ import { trafficPoint } from "../../../shared/layout/index.ts";
 import { streetPose } from "../three/street-movement.ts";
 import { cityMap } from "./city-map-data.ts";
 import { cityMapScene } from "./city-map-scene.ts";
-import {
-  collectCityStopObstacles, polePointClear, spotFootprintClear, sweptLaneClear,
-} from "./city-traffic-clearance.ts";
+import { polePointClear, spotFootprintClear, sweptLaneClear } from "./city-traffic-clearance.ts";
+import { collectCityStopObstacles } from "./city-stop-obstacles.ts";
 import { pointInBuilding, segmentClearOfBuildings, spotClearOfBuildings } from "./city-traffic-places.ts";
 import type { StreetRoute } from "./street-router-types.ts";
 import {
