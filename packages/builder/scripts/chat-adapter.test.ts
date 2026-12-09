@@ -72,6 +72,14 @@ describe("chat adapter", () => {
     const reply = await endpointComplete("http://localhost:11434/v1/", "", "llama3.2", send)({ messages: [{ role: "user", content: "Wake." }], tools: [goTool] });
     expect(reply).toEqual({ text: "", calls: [{ id: "x1", name: "world_go", arguments: { place: "park" } }] });
     expect(sent[0]).toMatchObject({ url: "http://localhost:11434/v1/chat/completions", body: { model: "llama3.2", tools: [goTool] }, auth: null });
+    const seen: unknown[] = [];
+    const hooks = {
+      payload: async (body: object) => { seen.push(body); return { ...body, temperature: 0 }; },
+      response: async (status: number) => { seen.push(status); },
+    };
+    await endpointComplete("http://localhost:11434/v1", "", "llama3.2", send)({ messages: [{ role: "user", content: "Wake." }], tools: [] }, undefined, hooks);
+    expect(seen).toEqual([{ model: "llama3.2", messages: [{ role: "user", content: "Wake." }], stream: false }, 200]);
+    expect(sent[1]?.body).toMatchObject({ temperature: 0 });
     const failing = (async () => new Response("nope", { status: 500 })) as typeof fetch;
     await expect(endpointComplete("http://x/v1", "k", "m", failing)({ messages: [], tools: [] })).rejects.toThrow("The endpoint answered 500");
   });

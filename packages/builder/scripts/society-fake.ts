@@ -34,11 +34,15 @@ export function fakeStream(mind: SocietyModule, spec: AgentMindSpec | null, agen
   let posted = false;
   const peer = spec ? agents.find((agent) => agent.id !== spec.id) ?? null : null;
   const market = places.find((place) => /market/i.test(place.name)) ?? places.find((place) => place.kind === "shop");
-  return (_model, context) => {
+  return (model, context, options) => {
+    // Like a provider, it shows Pi the request it answers, so Daimon's raw training capture records it.
+    const seams = (options ?? {}) as { onPayload?: (payload: unknown, model: unknown) => unknown; onResponse?: (response: unknown, model: unknown) => unknown };
     const stream = mind.createAssistantMessageEventStream();
     const reply = (content: unknown[]): typeof stream => {
       const message = mind.fauxAssistantMessage(content);
-      queueMicrotask(() => { stream.push({ type: "done", reason: "stop", message }); stream.end(message); });
+      void Promise.resolve(seams.onPayload?.({ model: "faux-1", messages: context.messages ?? [] }, model))
+        .then(() => seams.onResponse?.({ status: 200, headers: {} }, model))
+        .then(() => { stream.push({ type: "done", reason: "stop", message }); stream.end(message); });
       return stream;
     };
     const [network] = offered(context.tools);
