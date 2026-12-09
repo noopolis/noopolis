@@ -1,5 +1,6 @@
-// Headless proof shots of the 08:15 Sprinter at Amsterdam Centraal: stopped at its platform with riders stepping
-// off onto it in both frames, and nobody on the tracks (NOOPOLIS_LIVE_ARTIFACTS).
+// Headless proof shots of a train at Amsterdam Centraal's Sprinter platform: stopped with riders stepping off onto it
+// in two frames, and nobody on the tracks (NOOPOLIS_LIVE_ARTIFACTS). Which train carries riders shifts with the
+// commute, so the test takes the first one that stands at the platform with riders getting off.
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,8 +8,9 @@ import path from "node:path";
 import { PNG } from "pngjs";
 import { test } from "vitest";
 import type { CDPSession, Page } from "playwright-core";
-import { emptyWorkspace } from "@noopolis/model";
+import { compileProject, emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
 import { driver, launchChrome } from "../../../../../scripts/chrome-driver.ts";
 import { playToTick } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
@@ -16,13 +18,36 @@ import { trackUnder } from "../layout/centraal-tracks-test-support.ts";
 import { PLATFORM_OVER_TRACK, TRACK_Y } from "../layout/city-map-levels.ts";
 
 const viewport = { width: 1440, height: 900 };
-// The Sprinter from Zaandam stands at Centraal from 08:15:30 (tick 122 of a 07:45 start at 15 s a tick) to 08:16.
-const train = "line-sprinter-zaandam/1";
-const frames = [{ tick: 122, name: "a" }, { tick: 123, name: "b" }] as const;
+const startMinute = 7 * 60 + 45, ticksPerMinute = 4, lastTick = 160;
+// Where the Sprinters stand at Centraal: the camera looks along this platform.
 const stop = { x: 226.7, z: -269.7, heading: 0.5403 };
 // The shot shows the world alone, without the editor around it.
 const worldOnly = `.topbar, .rail, .workspace-sidebar, .outline-panel, .inspector, .world-hud, .view-dock, .stage-tools,
   .stage-bottom, .add-wrap, .orbit-nodes, .orbit-pages, .city-minimap, .map-credit, .street-tooltip, #toast { display: none !important; }`;
+
+interface Engine { createSession(input: SessionInput): LiveSession }
+
+// Ticks at which a vehicle sets at least three riders down at Centraal, from the same session the page plays.
+async function arrivals(project: Society): Promise<{ tick: number; train: string }[]> {
+  const { createSession } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
+  const input = sessionInput(compileProject(validateSociety(project), liveSessionFiles));
+  input.settings.ticks = lastTick;
+  const run = createSession(input), found: { tick: number; train: string }[] = [];
+  for (let tick = 0; tick < lastTick && !run.done; tick++) {
+    const off = new Map<string, number>();
+    for (const { kind, payload } of run.step().events) {
+      const { body, stop: at } = payload as { body?: unknown; stop?: unknown };
+      if (kind === "service.alighted" && at === "centraal-station" && typeof body === "string") off.set(body, (off.get(body) ?? 0) + 1);
+    }
+    for (const [train, riders] of off) if (riders >= 3) found.push({ tick, train });
+  }
+  return found;
+}
+
+const clockAt = (tick: number): string => {
+  const minute = startMinute + Math.floor(tick / ticksPerMinute);
+  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+};
 
 // Standing back on the platform beside the train, looking along it to the doors.
 function platformPose(): Record<string, unknown> {
@@ -66,12 +91,21 @@ async function pixelsOf(page: Page, cdp: CDPSession, base: PNG, ids: string[]): 
   return changed / (base.width * base.height);
 }
 
-async function proveFrame(page: Page, cdp: CDPSession, label: string): Promise<{ picture: PNG; riders: string[] }> {
-  const items = await sample(page);
+const inner = (item: Item): boolean => {
   const { width, height } = clip ?? viewport;
-  const inner = (item: Item): boolean => item.x > width * 0.1 && item.x < width * 0.9 && item.y > height * 0.1 && item.y < height * 0.9;
+  return item.x > width * 0.1 && item.x < width * 0.9 && item.y > height * 0.1 && item.y < height * 0.9;
+};
+
+// Whether `train` stands in view with at least three riders stepping off it.
+async function standing(page: Page, train: string): Promise<boolean> {
+  const items = await sample(page), body = items.find((item) => item.id === train);
+  return !!body?.stopped && inner(body) && items.filter((item) => item.id?.startsWith(`${train}.off.`) && inner(item)).length >= 3;
+}
+
+async function proveFrame(page: Page, cdp: CDPSession, train: string, label: string): Promise<{ picture: PNG; riders: string[] }> {
+  const items = await sample(page);
   const body = items.find((item) => item.id === train);
-  assert.ok(body?.stopped && inner(body), `${label}: the Sprinter must stand at its platform in view (${JSON.stringify(body)})`);
+  assert.ok(body?.stopped && inner(body), `${label}: ${train} must stand at its platform in view (${JSON.stringify(body)})`);
   const stepping = items.filter((item) => item.id?.startsWith(`${train}.off.`) && inner(item));
   assert.ok(stepping.length >= 3, `${label}: riders must step off onto the platform (${stepping.length})`);
   const onTrack = items.filter(({ mode, at }) => mode === "walk" && trackUnder(at[0]!, at[2]!) !== undefined);
@@ -86,7 +120,7 @@ async function proveFrame(page: Page, cdp: CDPSession, label: string): Promise<{
   return { picture, riders: stepping.map((item) => item.id!) };
 }
 
-test("Centraal 08:15 platform captures", { skip: !driver, timeout: 600_000 }, async (t) => {
+test("Centraal platform captures of a train setting riders down", { skip: !driver, timeout: 600_000 }, async (t) => {
   // A fresh folder by default: a fixed one in /tmp belongs to whichever user ran first on a shared machine.
   const outDir = process.env.NOOPOLIS_LIVE_ARTIFACTS ?? await mkdtemp(path.join(tmpdir(), "noopolis-station-doors-"));
   await mkdir(outDir, { recursive: true });
@@ -96,7 +130,8 @@ test("Centraal 08:15 platform captures", { skip: !driver, timeout: 600_000 }, as
   await page.clock.install();
   const cdp = await page.context().newCDPSession(page);
   const project = structuredClone(amsterdamSociety());
-  project.liveSession = { ...project.liveSession, startMinute: 7 * 60 + 45, weather: false, speed: 20 };
+  project.liveSession = { ...project.liveSession, startMinute, weather: false, speed: 20 };
+  const candidates = await arrivals(project);
   const pose = platformPose();
   const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, outline: false, inspectorOpen: false,
     cityTourSeen: true, hideDistrictTitles: true, cityAnchor: pose["cityAnchor"], yaw: pose["yaw"], tilt: 0.3, zoom: 19 };
@@ -108,19 +143,30 @@ test("Centraal 08:15 platform captures", { skip: !driver, timeout: 600_000 }, as
   const box = await page.locator("#orbit").boundingBox();
   assert.ok(box, "the world has a canvas");
   clip = { ...box, scale: 1 };
-  const shots: { picture: PNG; riders: string[] }[] = [];
-  for (const { tick, name } of frames) {
+  const settle = async (tick: number): Promise<void> => {
     await playToTick(page, tick, 1600);
     await page.locator('.live-dock[aria-busy="false"]').waitFor({ timeout: 120_000 });
-    assert.match(await page.locator(".live-time").textContent() ?? "", /08:1[56]/);
+    assert.match(await page.locator(".live-time").textContent() ?? "", new RegExp(clockAt(tick)));
     await page.evaluate((detail) => window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail })), pose);
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent("noopolis:capture-frame", { detail: { fraction: 1, minute: 8 * 60 + 15 } })));
+    const minute = startMinute + Math.floor(tick / ticksPerMinute);
+    await page.evaluate((at) => window.dispatchEvent(new CustomEvent("noopolis:capture-frame", { detail: { fraction: 1, minute: at } })), minute);
     await page.waitForFunction(() => document.querySelector(".orbit-pane")?.getAttribute("data-map-tiles-pending") === "0", undefined, { timeout: 120_000 });
     await frameDone(page, 40);
     await dock(page, false);
-    const proven = await proveFrame(page, cdp, `frame ${name}`);
+  };
+  let chosen: { tick: number; train: string } | undefined;
+  for (const candidate of candidates) {
+    await settle(candidate.tick);
+    if (await standing(page, candidate.train)) { chosen = candidate; break; }
     await dock(page, true);
-    await writeFile(path.join(outDir, `centraal-platform-0815-${name}.png`), PNG.sync.write(proven.picture));
+  }
+  assert.ok(chosen, `a train must set riders down at the platform by ${clockAt(lastTick)} (${JSON.stringify(candidates)})`);
+  const shots: { picture: PNG; riders: string[] }[] = [];
+  for (const [offset, name] of [[0, "a"], [1, "b"]] as const) {
+    if (offset) await settle(chosen.tick + offset);
+    const proven = await proveFrame(page, cdp, chosen.train, `frame ${name} (${chosen.train} at ${clockAt(chosen.tick + offset)})`);
+    await dock(page, true);
+    await writeFile(path.join(outDir, `centraal-platform-${name}.png`), PNG.sync.write(proven.picture));
     shots.push(proven);
   }
   const [a, b] = shots.map((s) => s.picture.data);
