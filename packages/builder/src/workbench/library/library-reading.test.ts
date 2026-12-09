@@ -205,7 +205,7 @@ test("standalone agents accept voice, memory and tool presets and survive editin
   await editor.getByRole("tab", { name: "Prompts" }).click();
   await editor.getByLabel(/AGENTS\.md/).fill("Check two local sources.");
   await editor.getByRole("tab", { name: "SOUL.md" }).click();
-  await editor.getByLabel("Voice preset", { exact: true }).selectOption("careful-observer");
+  await editor.getByLabel("Voice preset", { exact: true }).selectOption("field-reporter");
   await editor.locator(".preset-apply-row").filter({ has: page.getByLabel("Voice preset", { exact: true }) }).getByRole("button").click();
   await editor.getByRole("tab", { name: "MEMORY.md" }).click();
   await editor.getByLabel("Starting memory preset", { exact: true }).selectOption("field-notebook");

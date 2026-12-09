@@ -1,7 +1,8 @@
 // The right-hand Inspector sidebar: pinned compact identity header (with Follow, Edit, Save, Close),
 // pinned tab bar, and independently scrolling tab content (or pinned status + scrolling feed on Live).
 import * as React from "react";
-import { entity, kind, type GraphNode, type Person, type Relation, type Society, type Team, type Workspace } from "@noopolis/model";
+import { entity, kind, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
+import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Action, Icon } from "../../ui/components.ts";
 import { Portrait, groupIcon, installLiveObserve, type InspectorTab, type ViewState } from "../shared/index.ts";
 import { enrichLiveFrame, recordLiveFrame } from "./agent-pov.ts";
@@ -23,16 +24,16 @@ interface SavedEntry { source?: unknown }
 const savedFrom = (list: unknown[], source: string): boolean =>
   list.some((entry) => !!entry && typeof entry === "object" && (entry as SavedEntry).source === source);
 
-interface ContentProps { s: Society; n: GraphNode; ui: ViewState; type: "society" | "person" | "team"; relations: Relation[] }
+interface ContentProps { s: Society; n: GraphNode; ui: ViewState; type: "society" | "person" | "team"; relations: Relation[]; data: LibraryWorkspace }
 
 // Each tab renders its own frame (pinned head, one scrolling body, docked footer); plain panels get the default one.
-function Content({ s, n, ui, type, relations }: ContentProps): React.JSX.Element {
+function Content({ s, n, ui, type, relations, data }: ContentProps): React.JSX.Element {
   const person = type === "person" ? n as Person : null;
   if (ui.tab === "live" && person) return <AgentPovPanel society={s} person={person} />;
   if (ui.tab === "relations") return <TiesTab s={s} n={n} relations={relations} />;
   if (ui.tab === "routine" && person) return <Routine society={s} person={person} />;
   if (ui.tab === "memory" && person) {
-    return <React.Suspense fallback={<TabFrame><p aria-busy="true">Loading mind</p></TabFrame>}><MindProfile society={s} person={person} ui={ui} /></React.Suspense>;
+    return <React.Suspense fallback={<TabFrame><p aria-busy="true">Loading mind</p></TabFrame>}><MindProfile society={s} person={person} ui={ui} data={data} /></React.Suspense>;
   }
   if (person && ui.tab !== "tools") return <ProfileTab society={s} person={person} />;
   if (ui.tab === "simulation" && (n === s || n.id === s.rootGroupId)) return <TabFrame><SimulationPanel s={s} /></TabFrame>;
@@ -40,7 +41,7 @@ function Content({ s, n, ui, type, relations }: ContentProps): React.JSX.Element
   return <TabFrame><Overview s={s} n={n} folder={ui.folder} showInterior={ui.view !== "map"} /></TabFrame>;
 }
 
-export function Inspector({ data, project, ui }: { data: Workspace; project: Society; ui: ViewState }): React.JSX.Element {
+export function Inspector({ data, project, ui }: { data: LibraryWorkspace; project: Society; ui: ViewState }): React.JSX.Element {
   const [followingId, setFollowingId] = React.useState<string | null>(
     () => document.querySelector<HTMLElement>(".orbit-pane")?.dataset["following"] ?? null,
   );
@@ -127,7 +128,7 @@ export function Inspector({ data, project, ui }: { data: Workspace; project: Soc
           </button>
         ))}
       </div>
-      <Content s={project} n={node} ui={ui} type={type} relations={relations} />
+      <Content s={project} n={node} ui={ui} type={type} relations={relations} data={data} />
     </aside>
   );
 }

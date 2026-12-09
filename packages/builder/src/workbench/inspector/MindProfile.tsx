@@ -1,11 +1,13 @@
-// An agent's Mind tab: where it is now, its body and voice (saved in the project), the agent it exports as, and
+// An agent's Mind tab: where it is now, its body, voice and starting memory (saved in the project), the agent it exports as, and
 // what its mind did here (Moltnet messages, Mneme memories). Loaded on demand.
 import * as React from "react";
 import { isSimulation, setAgentMind, type AgentBody, type Person, type Society } from "@noopolis/model";
 import { SegmentedTabs, ToggleSwitch } from "../../ui/components.ts";
 import { agentMind, askMind, editProject, liveWhereabouts, onLiveFrame, onMindEvent, type AgentMind, type MindHistory, type MindMemory, type ViewState } from "../shared/index.ts";
+import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Card, Row, Section, TabFrame } from "./kit.tsx";
 import { Conversations, Memories } from "./MindActivity.tsx";
+import { MindPresets } from "./MindPresets.tsx";
 import { MindRuntime } from "./MindRuntime.tsx";
 import { RecallPacket } from "./Overview.tsx";
 
@@ -42,7 +44,7 @@ function Now({ society, person }: { society: Society; person: Person }): React.J
   );
 }
 
-export function MindProfile({ society, person, ui }: { society: Society; person: Person; ui: ViewState }): React.JSX.Element {
+export function MindProfile({ society, person, ui, data }: { society: Society; person: Person; ui: ViewState; data: LibraryWorkspace }): React.JSX.Element {
   const mind = agentMind(society, person);
   const [history, setHistory] = React.useState<MindHistory>({ messages: [], contacts: [] });
   const [memories, setMemories] = React.useState<MindMemory[] | null>(null);
@@ -56,6 +58,8 @@ export function MindProfile({ society, person, ui }: { society: Society; person:
   }, [society.id, person.id]);
   React.useEffect(() => { loadHistory(); loadMemories(); }, [loadHistory, loadMemories]);
   React.useEffect(() => onMindEvent((projectId, event) => {
+    // A run starts once starting memories are planted.
+    if (projectId === society.id && event.kind === "state" && event.note === "started") loadMemories();
     if (projectId !== society.id || event.kind !== "act") return;
     loadHistory();
     if (event.agent === person.id) loadMemories();
@@ -109,6 +113,7 @@ export function MindProfile({ society, person, ui }: { society: Society; person:
           </Card>
           <p className="insp-note">Body and voice are saved in the project and drive its mind runs.</p>
         </Section>}
+        <MindPresets person={person} data={data} />
         <MindRuntime society={society} person={person} llm={mind.body === "llm"} />
         <Conversations society={society} history={history} />
         <Memories person={person} memories={memories} onSave={saveMemory} onAdd={addMemory} />
