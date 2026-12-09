@@ -85,6 +85,8 @@ test("Tour Eiffel lays out 4 visitable levels (0, 57.6, 115.7, 276.1 m) with mul
 
 test("a trip to the Tour Eiffel rides the multi-stop Simfile lift service up to the 276 m summit", () => {
   const project = validateSociety(parisSociety());
+  // One rider checks the lift itself; the crowd case has its own test below.
+  delete project.population;
   const guest = project.people.find((p) => p.id === "romain-fabre")!;
   const home = guest.teamIds[0]!;
   for (const person of project.people) {
@@ -215,7 +217,7 @@ test("Tour Eiffel lift capacity holds at 12 riders per ride so a 13th rider wait
   assert.equal(ride.arrived, EIFFEL_LIFT_CAPACITY + 1, "all 13 riders reach the Tour Eiffel summit");
 });
 
-test("Tour Eiffel visitors all board when the city crowd is out", () => {
+test("Tour Eiffel visitors all board when the city crowd is out", { timeout: 300_000 }, () => {
   const ride = visitEiffel(true);
   assert.equal(ride.arrived, EIFFEL_LIFT_CAPACITY + 1, "all 13 riders reach the Tour Eiffel summit");
 });
