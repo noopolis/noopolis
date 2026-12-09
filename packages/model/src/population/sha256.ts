@@ -18,28 +18,50 @@ const TWO_POW_53 = 2 ** 53;
 const encoder = new TextEncoder();
 const words = new Uint32Array(64);
 const hashState = new Uint32Array(8);
-let blockBuffer = new Uint8Array(256);
-let blockView = new DataView(blockBuffer.buffer);
-let asciiBuffer = new Uint8Array(256);
 
 const rotr = (value: number, bits: number): number => (value >>> bits) | (value << (32 - bits));
 
-function sha256Core(bytes: Uint8Array, len: number): void {
-  const padded = ((len + 9 + 63) >> 6) << 6;
-  if (padded > blockBuffer.length) {
-    blockBuffer = new Uint8Array(padded);
-    blockView = new DataView(blockBuffer.buffer);
+// A message buffer hashed in place: its first `length` bytes are the message, and it keeps room after them
+// for the padding (and, for a stream prefix, for each suffix).
+interface KeyBuffer { bytes: Uint8Array; length: number }
+const oneShot: KeyBuffer = { bytes: new Uint8Array(256), length: 0 };
+const stream: KeyBuffer = { bytes: new Uint8Array(256), length: 0 };
+
+function reserve(buffer: KeyBuffer, bytes: number): void {
+  if (bytes + 72 <= buffer.bytes.length) return;
+  const grown = new Uint8Array(Math.max(bytes + 72, buffer.bytes.length * 2));
+  grown.set(buffer.bytes.subarray(0, buffer.length));
+  buffer.bytes = grown;
+}
+
+// Writes UTF-8 `text` at `offset` and sets the buffer's message length to its end.
+function write(buffer: KeyBuffer, text: string, offset: number): void {
+  const len = text.length;
+  reserve(buffer, offset + len * 3);
+  const bytes = buffer.bytes;
+  for (let i = 0; i < len; i++) {
+    const code = text.charCodeAt(i);
+    if (code >= 0x80) {
+      buffer.length = offset + encoder.encodeInto(text, bytes.subarray(offset)).written;
+      return;
+    }
+    bytes[offset + i] = code;
   }
-  blockBuffer.set(bytes.subarray(0, len), 0);
-  blockBuffer[len] = 0x80;
-  blockBuffer.fill(0, len + 1, padded);
-  const bitLen = len * 8;
-  blockView.setUint32(padded - 8, Math.floor(bitLen / 0x100000000), false);
-  blockView.setUint32(padded - 4, bitLen >>> 0, false);
+  buffer.length = offset + len;
+}
+
+// Pads the message in place and hashes it, leaving the digest words in `hashState`.
+function compress(bytes: Uint8Array, len: number): void {
+  const padded = ((len + 9 + 63) >> 6) << 6;
+  bytes[len] = 0x80;
+  bytes.fill(0, len + 1, padded);
+  const bitLen = len * 8, high = Math.floor(bitLen / 0x100000000);
+  bytes[padded - 8] = high >>> 24; bytes[padded - 7] = high >>> 16; bytes[padded - 6] = high >>> 8; bytes[padded - 5] = high;
+  bytes[padded - 4] = bitLen >>> 24; bytes[padded - 3] = bitLen >>> 16; bytes[padded - 2] = bitLen >>> 8; bytes[padded - 1] = bitLen;
 
   let h0 = H0_0, h1 = H0_1, h2 = H0_2, h3 = H0_3, h4 = H0_4, h5 = H0_5, h6 = H0_6, h7 = H0_7;
   for (let offset = 0; offset < padded; offset += 64) {
-    for (let i = 0; i < 16; i++) words[i] = blockView.getUint32(offset + i * 4, false);
+    for (let i = 0, at = offset; i < 16; i++, at += 4) words[i] = (bytes[at]! << 24) | (bytes[at + 1]! << 16) | (bytes[at + 2]! << 8) | bytes[at + 3]!;
     for (let i = 16; i < 64; i++) {
       const w15 = words[i - 15]!, w2 = words[i - 2]!;
       const s0 = rotr(w15, 7) ^ rotr(w15, 18) ^ (w15 >>> 3);
@@ -64,23 +86,13 @@ function sha256Core(bytes: Uint8Array, len: number): void {
   hashState[4] = h4; hashState[5] = h5; hashState[6] = h6; hashState[7] = h7;
 }
 
-function encodeKey(key: string): { bytes: Uint8Array; len: number } {
-  const len = key.length;
-  if (len > asciiBuffer.length) asciiBuffer = new Uint8Array(Math.max(len, asciiBuffer.length * 2));
-  for (let i = 0; i < len; i++) {
-    const code = key.charCodeAt(i);
-    if (code >= 0x80) {
-      const encoded = encoder.encode(key);
-      return { bytes: encoded, len: encoded.length };
-    }
-    asciiBuffer[i] = code;
-  }
-  return { bytes: asciiBuffer, len };
-}
+const unit = (): number => (hashState[0]! * 0x200000 + (hashState[1]! >>> 11)) / TWO_POW_53;
 
 /** SHA-256 digest of `bytes` as a fresh 32-byte Uint8Array. */
 export function sha256Bytes(bytes: Uint8Array): Uint8Array {
-  sha256Core(bytes, bytes.length);
+  reserve(oneShot, bytes.length);
+  oneShot.bytes.set(bytes);
+  compress(oneShot.bytes, bytes.length);
   const out = new Uint8Array(32);
   const view = new DataView(out.buffer);
   for (let i = 0; i < 8; i++) view.setUint32(i * 4, hashState[i]!, false);
@@ -89,8 +101,8 @@ export function sha256Bytes(bytes: Uint8Array): Uint8Array {
 
 /** Lowercase hex SHA-256 of UTF-8 text. */
 export function sha256Hex(text: string): string {
-  const { bytes, len } = encodeKey(text);
-  sha256Core(bytes, len);
+  write(oneShot, text, 0);
+  compress(oneShot.bytes, oneShot.length);
   let hex = "";
   for (let i = 0; i < 8; i++) hex += hashState[i]!.toString(16).padStart(8, "0");
   return hex;
@@ -98,7 +110,27 @@ export function sha256Hex(text: string): string {
 
 /** One deterministic draw in [0, 1) from a stream key, matching Simfile's 53-bit SHA-256 draw. */
 export function drawUnitForStream(key: string): number {
-  const { bytes, len } = encodeKey(key);
-  sha256Core(bytes, len);
-  return (hashState[0]! * 0x200000 + (hashState[1]! >>> 11)) / TWO_POW_53;
+  write(oneShot, key, 0);
+  compress(oneShot.bytes, oneShot.length);
+  return unit();
+}
+
+/** The UTF-8 bytes of a stream key's ending, for `drawUnitForSuffix`. */
+export const streamSuffix = (text: string): Uint8Array => encoder.encode(text);
+
+let prefixLength = 0;
+
+/** Sets the start the next `drawUnitForSuffix` keys share, so the draws of one member encode it once. */
+export function setStreamPrefix(prefix: string): void {
+  write(stream, prefix, 0);
+  prefixLength = stream.length;
+}
+
+/** `drawUnitForStream(prefix + suffix)` for the prefix last set, without building the key. */
+export function drawUnitForSuffix(suffix: Uint8Array): number {
+  const len = prefixLength + suffix.length;
+  reserve(stream, len);
+  stream.bytes.set(suffix, prefixLength);
+  compress(stream.bytes, len);
+  return unit();
 }
