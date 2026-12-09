@@ -9,7 +9,7 @@ import {
   type Society,
 } from "@noopolis/model";
 import { populations } from "../../worlds/contract/index.ts";
-import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety } from "../catalog/index.ts";
+import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety } from "../cities/index.ts";
 import { liveSessionFiles } from "../live/live-design.ts";
 import { engineModule } from "../live/live-engine.ts";
 import { sessionInput } from "../live/live-input.ts";

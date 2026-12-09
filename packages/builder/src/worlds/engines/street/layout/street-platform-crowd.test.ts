@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import type { WalkWorld } from "../../../shared/layout/street-walk-routes.ts";
 import type { PathEdge, Point3 } from "./street-path-types.ts";

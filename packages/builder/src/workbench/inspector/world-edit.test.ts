@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { applyBlueprint, resolvedArtSet, resolvedLayout, resolvedSkin, sceneLayout, validateSociety, type Society } from "@noopolis/model";
-import { gridSociety } from "../../simulation/catalog/index.ts";
+import { gridSociety } from "../../simulation/cities/index.ts";
 import { applyWorldEdit, saveGroup, type TeamEdit, type WorldEdit } from "./world-edit.ts";
 
 const ids = (s: Society): string[][] =>

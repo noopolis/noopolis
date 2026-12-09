@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { validateSociety, teamFields, type Person, type Society } from "@noopolis/model";
-import { gridSociety, blankProject } from "../catalog/index.ts";
+import { blankProject } from "../catalog/index.ts";
+import { gridSociety } from "../cities/index.ts";
 import { projectFiles } from "../export/index.ts";
 import { sessionInput } from "../live/index.ts";
 import { applyOrgFlows, findOrganizations, planOrgFlows } from "../world/org-flows.ts";

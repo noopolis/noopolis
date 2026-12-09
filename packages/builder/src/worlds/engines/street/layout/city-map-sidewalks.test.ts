@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { validateSociety, type Society } from "@noopolis/model";
-import {
-  amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety,
-} from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety } from "../../../../simulation/cities/index.ts";
 import { cityMap, type CityMap, type MapBuilding, type MapWay } from "./city-map-data.ts";
 import { WALK_Y } from "./city-map-levels.ts";
 import { mapNetwork } from "./city-map-network.ts";

@@ -9,7 +9,7 @@ import { PNG } from "pngjs";
 import { test } from "vitest";
 import type { CDPSession, Page } from "playwright-core";
 import { compileProject, emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
-import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
 import { driver, launchChrome } from "../../../../../scripts/chrome-driver.ts";
 import { playToTick } from "../../../../../scripts/time-driver.ts";

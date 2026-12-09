@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 import { afterAll, test } from "vitest";
 import { parse } from "yaml";
 import { compileBrowserSession, compileProject, emptySociety, teamFields, validateSociety, type SimWorld, type Society } from "@noopolis/model";
-import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety } from "../catalog/index.ts";
+import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety } from "../cities/index.ts";
 import { liveSessionFiles } from "../live/live-design.ts";
 import { prepareSession } from "../live/index.ts";
 import { engineModule } from "../live/live-engine.ts";

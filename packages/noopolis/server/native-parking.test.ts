@@ -5,7 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { test, type TestContext } from "vitest";
 import { parse, stringify } from "yaml";
-import { metropolisGrid } from "@noopolis/builder/presets";
+import { metropolisGrid } from "@noopolis/builder/cities";
 import { liveChecks, projectFiles } from "@noopolis/builder/export";
 import { liveSessionFiles, sessionInput } from "@noopolis/builder/live";
 import { FORMAT, setAgentMind, type Society } from "@noopolis/model";

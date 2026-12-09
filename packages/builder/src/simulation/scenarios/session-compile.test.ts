@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import { MessageChannel } from "node:worker_threads";
 import { entryRef, parseRegistryIndex, validateSociety, type Society } from "@noopolis/model";
 import registry from "@noopolis/registry/registry.json" with { type: "json" };
-import { amsterdamSociety, registryDocument } from "../catalog/index.ts";
+import { registryDocument } from "../catalog/index.ts";
+import { amsterdamSociety } from "../cities/index.ts";
 import { attachCompileWorker, prepareLoadedSession, prepareSession, type CompileCache, type CompileReply, type CompileRequest, type PreparedInput } from "../live/session-compile.ts";
 
 const projects = parseRegistryIndex(registry).entries.filter((entry) => entry.kind !== "behavior" && entry.kind !== "layout" && entry.kind !== "blueprint" && entry.kind !== "population").map((entry) => entryRef(entry));

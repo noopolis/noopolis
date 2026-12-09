@@ -14,7 +14,7 @@ import { typologyOf } from "./city-map-homes.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { cityById } from "./city-registry.ts";
-import { romeHouseholds, romeSociety } from "../../../../simulation/catalog/index.ts";
+import { romeHouseholds, romeSociety } from "../../../../simulation/cities/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
 import { COLOSSEUM_TOP } from "./rome-landmark-arena.ts";
 

@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
-import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { designFiles } from "../../../../simulation/export/index.ts";
 import { streetLocator } from "../../../shared/layout/live-anchors.ts";
 import { engineSource, frameTransition, seatedFiles } from "../../../../simulation/live/index.ts";

@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { stringify } from "yaml";
 import { parseWorldSource, type PublicTransport, type Society } from "@noopolis/model";
 import { verifyClearance } from "../../../../../scripts/verify-clearance.mjs";
-import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import type { SessionInput, LiveStreets } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";

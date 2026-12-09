@@ -8,7 +8,7 @@ import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
-import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
 import type { RoadSection } from "../layout/street-path-types.ts";

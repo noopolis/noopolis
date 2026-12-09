@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "vitest";
 import { emptySociety, type Society } from "@noopolis/model";
 import { ALL_SENTIMENTS, type AgentSentiment } from "../../worlds/contract/index.ts";
-import { amsterdamSociety, parisSociety, tokyoSociety } from "../../simulation/catalog/index.ts";
+import { amsterdamSociety, parisSociety, tokyoSociety } from "../../simulation/cities/index.ts";
 import { getAllAgentVitals } from "./agent-needs.ts";
 import { enrichLiveFrame, recordLiveFrame, resetAgentPov, type PovInput } from "./agent-pov.ts";
 import { recordAgentSentiments, resetAgentSentiments } from "./agent-sentiment.ts";

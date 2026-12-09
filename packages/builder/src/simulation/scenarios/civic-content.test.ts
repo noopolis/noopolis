@@ -8,7 +8,8 @@ import { civicEventOf, setAgentMind, validateSociety, type Society } from "@noop
 import { projectFiles } from "../export/index.ts";
 import { sessionInput } from "../live/index.ts";
 import { loadEngine, must, textFile } from "../world/world-test-support.ts";
-import { metropolisGridPreview, registryWorld } from "../catalog/index.ts";
+import { registryWorld } from "../catalog/index.ts";
+import { metropolisGridPreview } from "../cities/index.ts";
 
 interface Decision { id: string; agent: string; tick: number }
 interface AgentManifest { environment?: { mcp_servers?: { name: string; tools?: string[] }[] } }

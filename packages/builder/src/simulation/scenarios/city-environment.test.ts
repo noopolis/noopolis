@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse, stringify } from "yaml";
-import { gridSociety, metropolisGrid } from "../catalog/index.ts";
+import { gridSociety, metropolisGrid } from "../cities/index.ts";
 import { daylightState, forecastState, type SimWorld, type Society } from "@noopolis/model";
 import { openingDaylight, sampleDaylight } from "@noopolis/model";
 import { engineModule, sessionInput, type SessionInput } from "../live/index.ts";

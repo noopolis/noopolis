@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Page } from "playwright-core";
 import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
-import { parisSociety, tokyoSociety } from "../../../../simulation/catalog/index.ts";
+import { parisSociety, tokyoSociety } from "../../../../simulation/cities/index.ts";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { openPlaceFinder } from "../../../../../scripts/place-finder-driver.ts";
 import { painted } from "../../../../../scripts/time-driver.ts";

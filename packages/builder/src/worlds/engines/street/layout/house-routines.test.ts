@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { isHousehold } from "@noopolis/model";
-import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { applyWorldActivities, neighborVisits, type Residents } from "../../../../simulation/world/index.ts";
 import { streetContext } from "./street-paths-context.ts";
 import { streetLocator } from "../../../shared/layout/live-anchors.ts";

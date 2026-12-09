@@ -2,7 +2,7 @@
 // Settling moves each to the nearest spot where its whole drawn footprint is clear, and leaves clear ones alone.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { berlinSociety } from "../../../../simulation/catalog/index.ts";
+import { berlinSociety } from "../../../../simulation/cities/index.ts";
 import { cityMap } from "./city-map-data.ts";
 import { ENTRANCE_MAX_SHIFT, entranceBoxes, settleStationEntrances } from "./city-entrance-settle.ts";
 import { stopClearanceIndex, type PlacedStopBox } from "./city-stop-clearance.ts";

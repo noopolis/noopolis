@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { liveChecks, projectFiles } from "../../../../simulation/export/index.ts";
 import { seatedFiles, sessionInput, frameTransition } from "../../../../simulation/live/index.ts";
 import type { FrameVehicle, LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";

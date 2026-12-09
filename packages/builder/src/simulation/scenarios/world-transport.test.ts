@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Person, Society } from "@noopolis/model";
-import { gridSociety, blankProject, registryWorld } from "../catalog/index.ts";
+import { blankProject, registryWorld } from "../catalog/index.ts";
+import { gridSociety } from "../cities/index.ts";
 import { sessionInput, type SimSample } from "../live/index.ts";
 import { projectFiles } from "../export/index.ts";
 import { expandStreetLayoutForBuses, sizeWorldDraft } from "../world/world-builder.ts";

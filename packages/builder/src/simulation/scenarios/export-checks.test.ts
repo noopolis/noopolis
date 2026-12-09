@@ -8,7 +8,8 @@ import { test, type TestContext } from "vitest";
 import { promisify } from "node:util";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { parse, stringify } from "yaml";
-import { amsterdamAssembly, metropolisGrid, bulletinFiles, registryWorld } from "../catalog/index.ts";
+import { bulletinFiles, registryWorld } from "../catalog/index.ts";
+import { amsterdamAssembly, metropolisGrid } from "../cities/index.ts";
 import type { ProjectFiles, Society } from "@noopolis/model";
 import { designFiles } from "../export/io.ts";
 

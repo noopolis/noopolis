@@ -165,7 +165,7 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 
 - `packages/builder/src` is layered from bottom to top: `ui/` (domain-free
   design system), `worlds/`, `simulation/` (live, export, world, summit,
-  catalog), `workbench/` (React feature slices over `workbench/shared/`) and
+  cities, catalog), `workbench/` (React feature slices over `workbench/shared/`) and
   `app/` (the shell), plus `assets/`. Every folder may import
   `@noopolis/model`; every folder and feature sits behind an `index.ts`.
 - Files went where their imports put them, so the folder graph is acyclic.

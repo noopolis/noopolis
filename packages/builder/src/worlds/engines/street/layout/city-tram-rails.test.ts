@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { compileProject, parseProjectWorld, validateSociety, type Society } from "@noopolis/model";
-import { amsterdamSociety, berlinSociety, florenceSociety } from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety, berlinSociety, florenceSociety } from "../../../../simulation/cities/index.ts";
 import {
   engineModule, frameTransition, liveSessionFiles, sessionInput,
   type LiveFrame, type LiveSession, type SessionInput,

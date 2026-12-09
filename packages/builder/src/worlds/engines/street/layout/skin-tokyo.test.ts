@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { rendererRegistry } from "@noopolis/model";
-import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
 import { skins } from "../../../core/skins.ts";
 import type { StreetDressing } from "./street-dressing.ts";

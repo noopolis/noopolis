@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Person, Society } from "@noopolis/model";
-import { berlinSociety } from "../../simulation/catalog/index.ts";
+import { berlinSociety } from "../../simulation/cities/index.ts";
 import { buildRoutineCalendar } from "./routine-calendar.ts";
 import { getRoutineSessionSnapshot, recordRoutineFrame, resetRoutineSession } from "./routine-session.ts";
 import type { RoutineSessionSnapshot } from "./routine-calendar-types.ts";

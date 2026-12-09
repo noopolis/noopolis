@@ -5,20 +5,7 @@ import type {
   AuthoredWorld, Include, OrganizationEntry, RegistryEntry, Relation, Society, SocietyEntry, Team, TeamEntry, World,
 } from "@noopolis/model";
 import { captureTemplate } from "./templates.ts";
-import { amsterdamAssembly } from "./amsterdam-assembly.ts";
-import { amsterdamNdsmSociety } from "./amsterdam-ndsm-society.ts";
-import { cityGridPreview, metropolisGridPreview } from "./grid-sample.ts";
-import { amsterdamPilotSociety } from "./amsterdam-pilot.ts";
-import { amsterdamSociety } from "./amsterdam-society.ts";
-import { athensSociety } from "./athens-society.ts";
-import { berlinSociety } from "./berlin-society.ts";
-import { berlinZehlendorfSociety } from "./berlin-zehlendorf-society.ts";
-import { florenceSociety } from "./florence-society.ts";
-import { newYorkSociety } from "./new-york-society.ts";
-import { parisSociety } from "./paris-society.ts";
-import { pompeiiSociety } from "./pompeii-society.ts";
-import { romeSociety } from "./rome-society.ts";
-import { tokyoSociety } from "./tokyo-society.ts";
+import { amsterdamAssembly, amsterdamNdsmSociety, amsterdamPilotSociety, amsterdamSociety, athensSociety, berlinSociety, berlinZehlendorfSociety, cityGridPreview, florenceSociety, metropolisGridPreview, newYorkSociety, parisSociety, pompeiiSociety, romeSociety, tokyoSociety } from "../cities/index.ts";
 import type { PlacementFocus, RegistrySource, Template } from "./catalog-types.ts";
 import { applyDailyRoutines } from "../world/index.ts";
 import { evianReplay, evianG7Summit, evianTownSummit, doralG20Summit } from "../summit/index.ts";

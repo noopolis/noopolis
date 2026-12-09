@@ -5,7 +5,7 @@ import path from "node:path";
 import { test, type TestContext } from "vitest";
 import { compileProject, validateSociety } from "@noopolis/model";
 import { liveSessionFiles } from "@noopolis/builder/live";
-import { amsterdamPilotSociety } from "@noopolis/builder/presets";
+import { amsterdamPilotSociety } from "@noopolis/builder/cities";
 import { writeComposedRunState, type ComposedRunState } from "./composed-run-state.ts";
 import { formatWorldFrameLine, WORLD_FRAMES_RELATIVE_PATH } from "./composed-staging.ts";
 import { stopWorldPump } from "./composed-world-pump.ts";

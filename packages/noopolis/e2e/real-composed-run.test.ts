@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { test, type TestContext } from "vitest";
 import { compileProject, FORMAT, validateSociety } from "@noopolis/model";
 import { liveSessionFiles } from "@noopolis/builder/live";
-import { amsterdamPilotSociety } from "@noopolis/builder/presets";
+import { amsterdamPilotSociety } from "@noopolis/builder/cities";
 import { stopWorldPump } from "../server/composed-world-pump.ts";
 import { startNoopolis } from "../server/server.ts";
 import { closed, driver, launch } from "./browser.ts";

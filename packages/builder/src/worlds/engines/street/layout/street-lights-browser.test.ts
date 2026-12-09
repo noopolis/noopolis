@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { fileURLToPath } from "node:url";
-import type { gridSociety } from "../../../../simulation/catalog/index.ts";
+import type { gridSociety } from "../../../../simulation/cities/index.ts";
 import type { cityLighting } from "../../../shared/layout/city-lighting.ts";
 import type { testPainter } from "../../../shared/view/painter-test-support.ts";
 import type { drawnMetropolisScene } from "../three/street-drawing.ts";
@@ -29,7 +29,7 @@ test("the actual lamp head and a bounded patch of pavement brighten in both nigh
       bundle: true, write: false, format: "iife", platform: "browser", stdin: {
         resolveDir: fileURLToPath(new URL(".", import.meta.url)),
         contents: [
-          'import {gridSociety} from "../../../../simulation/catalog/grid-sample.ts";',
+          'import {gridSociety} from "../../../../simulation/cities/grid-sample.ts";',
           'import {drawnMetropolisScene as metropolisScene} from "../three/street-drawing.ts";',
           'import { streetLampPools } from "./street-lights.ts";',
           'import {cityLighting} from "../../../shared/layout/city-lighting.ts";',

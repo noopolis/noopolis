@@ -5,7 +5,7 @@ const SRC = "^packages/builder/src/";
 const LAYERS = ["ui", "worlds", "simulation", "workbench/shared", "workbench", "app"];
 // simulation/ features, lowest first: each imports only the ones before it, through their barrels. Tests follow
 // the order too, so no two features import each other; scenarios/ holds the tests that run several together.
-const SIMULATION = ["live", "export", "world", "summit", "catalog", "scenarios"];
+const SIMULATION = ["live", "export", "world", "summit", "cities", "catalog", "scenarios"];
 // workbench/shared/ is a layer of its own below the workbench features.
 const layerPath = (folder) => (folder === "workbench" ? `${SRC}workbench/(?!shared/)` : `${SRC}${folder}/`);
 // A folder's public entry: its index barrel, or for simulation/ and workbench/ each feature's own barrel.
@@ -251,7 +251,7 @@ module.exports = {
       comment: "The registry reader serves simulation/catalog and reaches only what sits below it, so no folder cycle runs through it.",
       severity: "error",
       from: { path: REGISTRY_READER },
-      to: { path: [`${SRC}(simulation/(world|summit|catalog|scenarios)|workbench|app)/`], reachable: true },
+      to: { path: [`${SRC}(simulation/(world|summit|cities|catalog|scenarios)|workbench|app)/`], reachable: true },
     },
     {
       name: "leaf-scripts-stay-leaves",

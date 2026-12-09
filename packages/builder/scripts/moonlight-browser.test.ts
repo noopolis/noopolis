@@ -4,7 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "vitest";
 import type { Page } from "playwright-core";
-import { amsterdamSociety } from "../src/simulation/catalog/index.ts";
+import { amsterdamSociety } from "../src/simulation/cities/index.ts";
 import { CAPTURE_CSS, openWorldForCapture, paintCaptureLighting, waitFrames } from "./capture-helpers.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
 import {

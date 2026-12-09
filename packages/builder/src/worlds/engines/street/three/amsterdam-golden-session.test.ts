@@ -2,7 +2,7 @@
 // city-golden-test-support.ts says how to take new values.
 import { describe, it } from "vitest";
 import { validateSociety } from "@noopolis/model";
-import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { prepareSession } from "../../../../simulation/live/index.ts";
 import { goldenCheck, hash, type Golden } from "./city-golden-test-support.ts";
 

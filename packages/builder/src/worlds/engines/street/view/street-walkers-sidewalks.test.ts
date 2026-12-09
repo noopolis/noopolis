@@ -3,9 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { validateSociety, type Society } from "@noopolis/model";
-import {
-  amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety,
-} from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety } from "../../../../simulation/cities/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { createRoadAudit } from "../layout/city-map-sidewalks-test-support.ts";

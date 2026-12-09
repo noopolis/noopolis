@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { compileProject, parseProjectWorld, prefixSidecarFiles, validateSociety } from "@noopolis/model";
 import { liveSessionFiles, prepareSession } from "../../../../simulation/live/index.ts";
-import { gridSociety, amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety, amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import type { NavWorld } from "./navigation-test-support.ts";
 
 test("crowd-enabled grid worlds keep public walk and ride courses out of private interiors and off the vehicle door node", () => {

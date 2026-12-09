@@ -7,7 +7,7 @@ import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import type { CameraPose, SceneCamera, Vec3 } from "../../../shared/layout/scene-camera.ts";
 import type { Backend } from "../../../shared/view/painter-test-support.ts";
-import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { drawnMetropolisScene as metropolisScene } from "./street-drawing.ts";
 import { cityHome } from "@noopolis/model";
 import { createDistrictView } from "./city-district-view.ts";

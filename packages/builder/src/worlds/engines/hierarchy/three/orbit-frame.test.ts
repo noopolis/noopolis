@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { homeOrbit, isometric, orbitScope } from "@noopolis/model";
-import { amsterdamAssembly } from "../../../../simulation/catalog/index.ts";
+import { amsterdamAssembly } from "../../../../simulation/cities/index.ts";
 import { orbitLayout } from "../layout/orbit-layout.ts";
 import { orbitFrame } from "./orbit-frame.ts";
 

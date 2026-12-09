@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { compileProject, parseProjectWorld, validateSociety } from "@noopolis/model";
-import { amsterdamSociety, berlinSociety, parisSociety, tokyoSociety } from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety, berlinSociety, parisSociety, tokyoSociety } from "../../../../simulation/cities/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { findHauptbahnhof, HBF_STADTBAHN_Y } from "./berlin-landmark-hauptbahnhof-frame.ts";
 import { cityMap } from "./city-map-data.ts";

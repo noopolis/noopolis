@@ -7,7 +7,7 @@ import { test } from "vitest";
 import { agentBody, setAgentMind, validatePopulation, validateSociety, type Society } from "@noopolis/model";
 import { populations } from "../../worlds/contract/index.ts";
 import { designFiles } from "../export/index.ts";
-import { amsterdamPilotSociety } from "./amsterdam-pilot.ts";
+import { amsterdamPilotSociety } from "../cities/index.ts";
 import { registryDocument } from "./projects.ts";
 
 test("the Dam pilot is a mechanical dam guide plus a crowd of 200", () => {

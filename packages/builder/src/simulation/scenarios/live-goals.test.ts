@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { compileProject, parseProjectWorld, validateSociety, type SimWorld } from "@noopolis/model";
-import { amsterdamSociety, berlinSociety } from "../catalog/index.ts";
+import { amsterdamSociety, berlinSociety } from "../cities/index.ts";
 import { liveSessionFiles } from "../live/live-design.ts";
 
 test("real-transit societies compile named residents into Simfile 0.2 goal actors with trait-driven mode preferences", () => {

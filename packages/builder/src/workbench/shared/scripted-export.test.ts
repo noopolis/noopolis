@@ -10,7 +10,8 @@ import { readAgentSettings } from "./index.ts";
 import { designFiles } from "../../simulation/export/index.ts";
 import { validateSociety } from "@noopolis/model";
 import type { ProjectFiles, Society } from "@noopolis/model";
-import { amsterdamAssembly, projectFromTemplate, registryTemplate, templateType } from "../../simulation/catalog/index.ts";
+import { projectFromTemplate, registryTemplate, templateType } from "../../simulation/catalog/index.ts";
+import { amsterdamAssembly } from "../../simulation/cities/index.ts";
 
 const exec = promisify(execFile);
 

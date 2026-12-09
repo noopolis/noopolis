@@ -4,7 +4,7 @@ import { PNG } from "pngjs";
 import { test } from "vitest";
 import { emptyWorkspace, projectPopulation, resolvePopulationGroups } from "@noopolis/model";
 import type { Page } from "playwright-core";
-import { amsterdamSociety } from "../src/simulation/catalog/index.ts";
+import { amsterdamSociety } from "../src/simulation/cities/index.ts";
 import { PEDESTRIAN_SHAPE_OFFSET, populations } from "../src/worlds/contract/index.ts";
 import { CAPTURE_CSS, jumpToClockTime, waitFrames } from "./capture-helpers.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";

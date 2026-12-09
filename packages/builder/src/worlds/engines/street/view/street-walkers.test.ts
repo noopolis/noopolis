@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, it } from "vitest";
 import { cityHome, compileProject, validateSociety } from "@noopolis/model";
-import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { engineModule, liveSessionFiles, recordedTick, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
 import { eyeCamera, sceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";

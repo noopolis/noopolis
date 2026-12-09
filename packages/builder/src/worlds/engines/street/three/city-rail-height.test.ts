@@ -5,9 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { compileProject, MAX_WORLD_UTF8_BYTES, parseProjectWorld, utf8ByteLength, validateSociety, type Society } from "@noopolis/model";
-import {
-  amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety,
-} from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety } from "../../../../simulation/cities/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import type { TileData, TileLevel, TileSource } from "../../../shared/three/map-tiles.ts";

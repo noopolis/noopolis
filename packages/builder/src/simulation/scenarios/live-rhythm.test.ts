@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { compileProject, parseProjectWorld, validateSociety } from "@noopolis/model";
-import { amsterdamSociety, romeSociety } from "../catalog/index.ts";
+import { amsterdamSociety, romeSociety } from "../cities/index.ts";
 import { liveSessionFiles } from "../live/live-design.ts";
 import { engineModule } from "../live/live-engine.ts";
 import { sessionInput } from "../live/live-input.ts";

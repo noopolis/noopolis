@@ -17,7 +17,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { compileProject, validateSociety, type Society } from "@noopolis/model";
-import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety } from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety } from "../../../../simulation/cities/index.ts";
 import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
 
 interface Engine { createSession(input: SessionInput): LiveSession }

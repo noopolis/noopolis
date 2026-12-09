@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
-import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { metropolisScene } from "../layout/street-models.ts";
 import { finderGeometry, finderProjection, mapPath, type FinderCity } from "../layout/street-finder-geometry.ts";
 import type { PlaceEntry } from "../layout/street-place-index.ts";

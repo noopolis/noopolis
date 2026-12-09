@@ -5,7 +5,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
-import { amsterdamSociety, berlinSociety } from "../../simulation/catalog/index.ts";
+import { amsterdamSociety, berlinSociety } from "../../simulation/cities/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { painted } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";

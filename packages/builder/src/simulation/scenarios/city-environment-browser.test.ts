@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "vitest";
 import { unzipSync } from "fflate";
 import { parse } from "yaml";
-import { metropolisGrid } from "../catalog/index.ts";
+import { metropolisGrid } from "../cities/index.ts";
 import { emptyWorkspace, type Society } from "@noopolis/model";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
