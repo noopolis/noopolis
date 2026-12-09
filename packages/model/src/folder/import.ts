@@ -4,6 +4,7 @@ import { roomSummaries, type RoomSummary } from "../project/rooms.ts";
 import type { Person, Society, Team } from "../project/schema.ts";
 import { validateSociety } from "../project/validation.ts";
 import type { LiveSessionFiles } from "../export/spawnfile.ts";
+import { BROWSER_BODY_RUNTIME } from "../export/project-export.ts";
 import { DATA_FILE_MAX_CODE_UNITS, DATA_TOTAL_MAX_CODE_UNITS } from "../export/world-sidecars.ts";
 import { authoredNetworks, authoredTools, nativeWorldFiles, mergeCompanion, type ReadOptions, type SpawnfileDoc } from "./native.ts";
 import path from "node:path";
@@ -86,6 +87,9 @@ export async function originalRooms(root: string, society: Society): Promise<{ r
   });
   return { rooms, revision: native.revision, society: native.society };
 }
+
+const runtimeName = (runtime: unknown): unknown =>
+  typeof runtime === "object" && runtime !== null && "name" in runtime ? runtime.name : runtime;
 
 function seatedOrganization(settings: string | undefined): string | undefined {
   if (!settings) return;
@@ -240,6 +244,8 @@ async function readSpawnfile(root: string, design?: Society, agentRefs?: AgentMa
         surfaces: doc.surfaces,
         execution: doc.execution,
         schedule: doc.schedule,
+        // Only LLM agents deploy as Spawnfile agents; the preview seats the mechanical bodies on the browser runtime.
+        ...(runtimeName(doc.runtime) === BROWSER_BODY_RUNTIME ? {} : { mind: { body: "llm" as const } }),
         mnemeId: text(doc.name),
         teamIds: parent ? [parent] : [],
       };
