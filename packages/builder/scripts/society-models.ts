@@ -3,6 +3,7 @@
 import type { RunModel } from "../src/workbench/shared/index.ts";
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { chatStream, parseToolCalls, textOnly, toolRounds, TOOL_ROUNDS, type ChatReply, type Complete } from "./chat-adapter.ts";
+import { decisionPrompt, decisionTools, REPLY, type Decision } from "./chat-decision.ts";
 import { fakeStream } from "./society-fake.ts";
 import type { SocietyModule, StreamFn } from "./society-payload.ts";
 
@@ -58,14 +59,23 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
   };
 }
 
-/** One chat turn on a browser model: the tools go in the system prompt, calls come back as <tool_call> blocks. */
+/** One turn on a browser model: while tools are offered it fills in one decision (an action and its fields), else it
+ * writes its closing line. */
 export function localComplete(ask: LocalAsk, run: Extract<RunModel, { source: "browser" }>): Complete {
   let turn = 0;
+  const model = { engine: run.engine, model: run.model, kind: "chat", dtype: run.dtype };
   return async (request): Promise<ChatReply> => {
     turn += 1;
-    const offered = toolRounds(request.messages) < TOOL_ROUNDS ? request.tools.map((tool) => tool.function.name) : [];
-    const text = await ask({ op: "chat", engine: run.engine, model: run.model, kind: "chat", dtype: run.dtype, messages: textOnly(request), maxTokens: 160 });
-    return parseToolCalls(typeof text === "string" ? text : "", offered, turn);
+    const actions = toolRounds(request.messages) < TOOL_ROUNDS ? decisionTools(request.tools) : [];
+    if (!actions.length) {
+      const text = await ask({ op: "chat", ...model, messages: textOnly(request), maxTokens: 80 });
+      return { text: typeof text === "string" ? text.trim() : "", calls: [] };
+    }
+    const tools = [...actions, REPLY];
+    const decision = await ask({ op: "decide", ...model, messages: textOnly(request, decisionPrompt(tools)), tools, maxTokens: 60 }) as Decision;
+    return decision.name === REPLY.name
+      ? { text: decision.arguments.text ?? "", calls: [] }
+      : { text: "", calls: [{ id: "call-" + turn, name: decision.name, arguments: decision.arguments }] };
   };
 }
 

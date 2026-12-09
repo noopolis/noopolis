@@ -2,11 +2,18 @@
 // check, remove, chat and embed. Each engine's library loads on first use, inside the models worker only.
 import type { InitProgressReport } from "@mlc-ai/web-llm";
 import type { InstallProgress, LocalModel } from "../src/workbench/shared/index.ts";
+import { decisionSchema, guidedDecision, readDecision, REPLY, type Decision, type DecisionTool } from "./chat-decision.ts";
+import { guidedGenerator, type GuidedPipe, type TextMessage } from "./transformers-guided.ts";
 
 export type Progress = (progress: InstallProgress) => void;
-export type TextMessage = { role: "system" | "user" | "assistant"; content: string };
+export type { TextMessage };
 
-interface Loaded { chat: (messages: TextMessage[], maxTokens: number) => Promise<string>; embed: (texts: string[]) => Promise<number[][]>; dispose: () => Promise<void> }
+interface Loaded {
+  chat: (messages: TextMessage[], maxTokens: number) => Promise<string>;
+  decide: (messages: TextMessage[], tools: DecisionTool[], maxTokens: number) => Promise<Decision>;
+  embed: (texts: string[]) => Promise<number[][]>;
+  dispose: () => Promise<void>;
+}
 
 type Device = "webgpu" | "wasm";
 let device: Promise<Device> | undefined;
@@ -27,7 +34,7 @@ async function transformers() {
   return lib;
 }
 
-type Pipe = ((input: unknown, options?: object) => Promise<unknown>) & { dispose: () => Promise<void> };
+type Pipe = ((input: unknown, options?: object) => Promise<unknown>) & GuidedPipe & { dispose: () => Promise<void> };
 
 async function loadTransformers(model: LocalModel, progress?: Progress): Promise<Loaded> {
   const lib = await transformers();
@@ -49,6 +56,7 @@ async function loadTransformers(model: LocalModel, progress?: Progress): Promise
       const text = out[0]?.generated_text;
       return Array.isArray(text) ? text[text.length - 1]?.content ?? "" : text ?? "";
     },
+    decide: (messages, tools, maxTokens) => guidedDecision(guidedGenerator(pipe, messages), tools, maxTokens),
     async embed(texts) {
       const tensor = await pipe(texts, { pooling: "mean", normalize: true }) as { tolist: () => number[][] };
       return tensor.tolist();
@@ -66,6 +74,14 @@ async function loadWebllm(model: LocalModel, progress?: Progress): Promise<Loade
     async chat(messages, maxTokens) {
       const reply = await engine.chat.completions.create({ messages, max_tokens: maxTokens, temperature: 0, frequency_penalty: 0.5 });
       return reply.choices[0]?.message.content ?? "";
+    },
+    // WebLLM holds the reply to the decision's JSON schema (XGrammar); text that still fails to parse is the reply.
+    async decide(messages, tools, maxTokens) {
+      const reply = await engine.chat.completions.create({
+        messages, max_tokens: maxTokens, temperature: 0, response_format: { type: "json_object", schema: JSON.stringify(decisionSchema(tools)) },
+      });
+      const text = reply.choices[0]?.message.content ?? "";
+      return readDecision(text, tools) ?? { name: REPLY.name, arguments: { text } };
     },
     async embed(texts) {
       const reply = await engine.embeddings.create({ input: texts });
