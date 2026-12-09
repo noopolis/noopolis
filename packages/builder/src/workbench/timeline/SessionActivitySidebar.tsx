@@ -338,7 +338,7 @@ export function SessionActivitySidebar({
             type="button"
             disabled={recording}
             onClick={onDownload}
-            title="Record the current design from tick zero as JSONL"
+            title="Record the current design from tick zero as JSONL; with agent minds running, a zip that adds their Daimon and Mneme records"
           >
             {recording ? "Recording…" : "Download session"}
           </button>
