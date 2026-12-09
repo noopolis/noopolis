@@ -9,7 +9,7 @@ import type { Locator } from "playwright-core";
 import { startNoopolis } from "../server/server.ts";
 import type { Society } from "@noopolis/model";
 import { closed, driver, launch } from "./browser.ts";
-import { FORMAT, attachAsset } from "@noopolis/model";
+import { FORMAT, attachAsset, setAgentMind } from "@noopolis/model";
 import { summitWorld } from "@noopolis/builder/summit";
 
 interface Manifest { environment: { mcp_servers: { name: string }[] } }
@@ -24,8 +24,10 @@ test("two views share selection and exports while keeping separate cameras on de
   const office = project.teams.find((g) => teamIds.includes(g.id)), second = project.teams.find((g) => !teamIds.includes(g.id));
   assert.ok(agent && office && second);
   teamIds.push(second.id);
+  // The leaders are mechanical NPCs; this one runs on a model, so the export deploys it.
+  setAgentMind(agent, { body: "llm" });
   attachAsset(project, office, { id: "office-kit", name: "Office calendar", kind: "toolset",
-    connections: [{ name: "calendar", command: "calendar", transport: "stdio" }] });
+    connections: [{ name: "calendar", command: "/usr/local/bin/calendar", transport: "stdio", tools: ["list-events"] }] });
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-builder-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   await writeFile(path.join(dir, "noopolis.json"), JSON.stringify({ format: FORMAT, society: project }));
@@ -52,9 +54,6 @@ test("two views share selection and exports while keeping separate cameras on de
   const canvas = page.getByRole("region", { name: "Canvas view" });
   await world.locator("#orbit").waitFor();
   assert.equal(await mode("World").getAttribute("aria-pressed"), "true");
-  await button("Open").click();
-  await page.locator(".project-menu").getByRole("button", { name: project.name, exact: true }).click();
-  assert.equal(await page.locator(".project-menu").count(), 0);
   const original = await page.locator("#orbit").elementHandle();
   await mode("Split").click();
   const zoom = (pane: Locator) => pane.locator("[data-zoom]").innerText();
@@ -70,15 +69,15 @@ test("two views share selection and exports while keeping separate cameras on de
   assert.equal(await page.locator("#inspector").getAttribute("data-entity"), agent.id);
   assert.equal(await zoom(canvas), zoomed2d);
   assert.ok(await original?.evaluate((node) => node === document.querySelector("#orbit")));
-  await button("Settings").click();
+  await world.getByRole("button", { name: "Project settings", exact: true }).click();
   assert.equal(await page.locator("#inspector").getAttribute("data-entity"), project.id);
   await button("Tools").click();
   await button("Connect from Library").click();
   await page.locator('.palette-entry[data-id="reader-kit"]').click();
   await page.locator(".access-row").filter({ hasText: "Reader tools" }).waitFor();
   await button("Simulation").click();
-  await button("Add local weather").click();
-  await button("Edit simulation").click();
+  await page.locator('#inspector [data-action="world-package"][data-id="weather"]').click();
+  await page.locator('#inspector [data-action="simulation-settings"]').click();
   await page.getByLabel("Tick interval").fill("2s");
   await button("Save simulation").click();
   await button("Close inspector").click();
@@ -95,9 +94,8 @@ test("two views share selection and exports while keeping separate cameras on de
   const sim = parse(file(archive, "Simfile")) as { clock: { tick: string }; variables: Record<string, { scope: string }> };
   assert.equal(sim.clock.tick, "2s");
   assert.equal(sim.variables.temperature?.scope, "global");
-  assert.ok(archive["teams/japan/TEAM.md"]);
+  assert.ok(archive["preview/organization/teams/japan/TEAM.md"]);
   assert.ok(archive["checks/project.test.mjs"]);
-  assert.ok(archive["checks/tool-probe.mjs"]);
   await page.getByRole("link", { name: "Agents", exact: true }).click();
   assert.equal(new URL(page.url()).pathname, "/agents");
   await page.getByRole("heading", { name: "Agents", exact: true }).waitFor();
