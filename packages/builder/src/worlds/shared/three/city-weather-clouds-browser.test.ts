@@ -66,6 +66,8 @@ window.over = (weather, light, colour) => {
 window.look = (weather, t = 200, fresh = true) => {
   if (fresh) forecast = createCityWeather(city);
   const s = draw(weather, t), gl = renderer.getContext();
+  // A lost context reads back zeros, the same as a clear sky.
+  if (gl.isContextLost()) throw new Error("WebGL context lost");
   gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
   const grid = [];
   for (let z = -450; z <= 450; z += 12) { const row = []; for (let x = -560; x <= 560; x += 12) row.push(alphaAt(s, x, z)); grid.push(row); }
