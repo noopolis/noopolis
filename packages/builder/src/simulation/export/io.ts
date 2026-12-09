@@ -76,7 +76,10 @@ const liveSession = (files: ProjectFiles): string | undefined => {
 const designDocument = (society: Society): string => JSON.stringify({ format: FORMAT, society }, null, 2) + "\n";
 export function designFiles(society: Society): ProjectFiles {
   const files = projectFiles(society);
-  const checks = files.Spawnfile ? projectChecks(Object.hasOwn(files, filterTar)) : worldOnlyChecks();
+  // A simulation of mechanical NPCs has no root Spawnfile; its checks read the organization its preview seats.
+  const seated = files["preview/organization/Spawnfile"] !== undefined;
+  const checks = files.Spawnfile || seated
+    ? projectChecks(Object.hasOwn(files, (seated ? "preview/organization/" : "") + filterTar)) : worldOnlyChecks();
   const { design } = stripWorldSidecars(society);
   return { ...projectGitScaffold(society), ...files, "noopolis.json": designDocument(design), ...checks, ...liveChecks(liveSession(files)) };
 }

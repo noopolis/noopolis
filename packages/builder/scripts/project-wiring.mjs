@@ -2,7 +2,7 @@
 // Runs from the checks folder of an extracted Noopolis project.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -35,11 +35,15 @@ const { native } = /** @type {typeof import("./native-checks.mjs")} */ (nativeCh
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
 const { parse, effectiveConnections, simfileAgentIds, upgradeSimfileWorld, simulationSource, teamDirectory, parseProjectWorld, referencedWorldFiles, worldDirectoryPrefix, stripComposedWorld } = support;
 const { society } = JSON.parse(readFileSync(path.join(root, "noopolis.json"), "utf8"));
+// A simulation whose people are mostly mechanical deploys only its LLM agents at the root; live-session.json names
+// the organization that seats everyone (preview/organization/Spawnfile), and that one matches the whole design.
+const session = existsSync(path.join(root, "live-session.json")) ? JSON.parse(readFileSync(path.join(root, "live-session.json"), "utf8")) : {};
+const seated = typeof session.organization === "string" ? path.join(root, path.dirname(session.organization)) : root;
 const groups = society.rootGroupId ? society.teams : [society, ...society.teams];
 /** @param {Group} group */
-const groupPath = (group) => group === society ? root : path.join(root, teamDirectory(society, group.id));
+const groupPath = (group) => group === society ? seated : path.join(seated, teamDirectory(society, group.id));
 /** @param {string} id */
-const agentPath = (id) => path.join(root, "agents", id);
+const agentPath = (id) => path.join(seated, "agents", id);
 /** @param {unknown} runtime */
 const runtimeName = (runtime) => typeof runtime === "object" && runtime && "name" in runtime ? runtime.name : runtime;
 /** @param {Iterable<string>} values */
@@ -98,7 +102,9 @@ test("Each agent has its configured runtime, documents, schedule, memory and exa
     const agent = readYaml(dir, "Spawnfile");
     assert.equal(agent.kind, "agent", person.id);
     assert.equal(agent.name, person.id);
-    assert.deepEqual(agent.runtime, person.runtime || "openclaw", "Runtime for " + person.id);
+    // A seated organization binds each mechanical NPC to the browser runtime; an LLM agent with none runs on Daimon.
+    const mechanical = seated !== root && person.mind?.body !== "llm";
+    assert.deepEqual(agent.runtime, mechanical ? "mechanical" : person.runtime || "daimon", "Runtime for " + person.id);
     assert.deepEqual(agent.schedule, person.schedule, "Schedule for " + person.id);
     assert.deepEqual(agent.memory || [], person.memory || [], "Memory for " + person.id);
     assert.deepEqual(agent.execution, person.execution, "Execution settings for " + person.id);
@@ -131,7 +137,7 @@ test("Each agent has its configured runtime, documents, schedule, memory and exa
 /** @type {Map<string, { tools: string[], disabled: Set<string> }>} */
 const filters = new Map();
 for (const person of society.people) {
-  const runtime = person.runtime?.name || person.runtime || "openclaw";
+  const runtime = person.runtime?.name || person.runtime || "daimon";
   if (!["openclaw", "picoclaw"].includes(runtime)) continue;
   for (const grant of effectiveConnections(society, person)) {
     if (!grant.tools?.length) continue;
@@ -144,7 +150,7 @@ for (const person of society.people) {
 }
 if (filters.size) test("The packaged MCP filter forwards allowed calls and blocks excluded tools", async () => {
   const { probeToolFilter } = await import("./tool-probe.mjs");
-  const archive = inside(root, "infrastructure/tool-access.tar");
+  const archive = inside(seated, "infrastructure/tool-access.tar");
   for (const { tools, disabled } of filters.values()) await probeToolFilter(archive, tools, [...disabled]);
 });
 
@@ -269,16 +275,18 @@ for (const name of worldFiles) test(name + " binds its clock and world grants to
     assert.ok(Number.isSafeInteger(route.travel_ticks) && route.travel_ticks > 0, "Invalid travel time for " + id);
   }
   for (const place of Object.values(world.presence || {})) assert.ok(places.has(place), "Unknown starting place " + place);
-  assert.equal(world.spawnfile, design.spawnfile, "Linked organization changed");
-  if (world.spawnfile !== undefined) {
-    const agents = linkedAgents(path.dirname(inside(root, name)), world.spawnfile);
+  // With a seated organization the root world links only the deployable LLM agents, or nothing.
+  if (seated === root) assert.equal(world.spawnfile, design.spawnfile, "Linked organization changed");
+  else assert.ok(world.spawnfile === undefined || world.spawnfile === "./Spawnfile", "Linked organization changed");
+  if (world.spawnfile !== undefined || seated !== root) {
+    const agents = seated === root ? linkedAgents(path.dirname(inside(root, name)), world.spawnfile) : linkedAgents(seated, "Spawnfile");
     for (const id of simfileAgentIds(readWorld(name)))
       assert.ok(agents.has(id), "World grant refers to an unknown agent: " + id);
   }
 });
 
 if (worldFiles.size) test("The receiving Moltnet server has the designed network and follows", () => {
-  const receiver = readYaml(root, "Moltnet");
+  const receiver = readYaml(seated, "Moltnet");
   assert.equal(receiver.network.id, society.id);
   assert.deepEqual(receiver.follows || [], society.follows || []);
   if (society.worldFiles?.["reader/follows.yaml"])
@@ -288,7 +296,8 @@ if (worldFiles.size) test("The receiving Moltnet server has the designed network
 if (process.argv.includes("--native")) {
   const scripted = society.people.filter((/** @type {{ runtime?: unknown }} */ p) => runtimeName(p.runtime) === "scripted-voice");
   const adapter = scripted.length ? ["--adapter", "./harness/adapter.mjs"] : [];
-  test("Spawnfile accepts the exported organization or each declared rehearsal unit", () => {
+  // A simulation of mechanical NPCs deploys no organization: there is nothing for Spawnfile to accept.
+  if (seated === root || existsSync(path.join(root, "Spawnfile"))) test("Spawnfile accepts the exported organization or each declared rehearsal unit", () => {
     const units = scripted.length && scripted.length === society.people.length
       ? JSON.parse(readFileSync(inside(root, "rehearsal.json"), "utf8")).units.map((/** @type {{ source: string }} */ unit) => unit.source) : ["."];
     assert.ok(units.length, "Missing compile units");

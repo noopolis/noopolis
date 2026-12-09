@@ -23,7 +23,27 @@ interface InputWorld extends FleetWorld {
   places?: Record<string, unknown>;
 }
 
-export function sessionInput(files: Readonly<ProjectFiles>): SessionInput {
+const isManifest = (path: string): boolean => path === "Spawnfile" || path.endsWith("/Spawnfile");
+
+/**
+ * The files as the session reads them. An export whose root organization holds only its LLM agents names, in
+ * live-session.json's `organization`, the one that seats everyone (preview/organization/Spawnfile): its manifests
+ * stand in for the root ones, where the world links them. The exported preview/play.mjs does the same.
+ */
+export function seatedFiles(files: Readonly<ProjectFiles>): Readonly<ProjectFiles> {
+  const { organization } = JSON.parse(String(files["live-session.json"])) as SessionSettings;
+  if (typeof organization !== "string" || !organization.endsWith("/Spawnfile")) return files;
+  const prefix = organization.slice(0, -"Spawnfile".length);
+  const seated: ProjectFiles = {};
+  for (const [path, body] of Object.entries(files)) {
+    if (path.startsWith(prefix)) seated[path.slice(prefix.length)] = body;
+    else if (!isManifest(path)) seated[path] = body;
+  }
+  return seated;
+}
+
+export function sessionInput(exported: Readonly<ProjectFiles>): SessionInput {
+  const files = seatedFiles(exported);
   const settings = JSON.parse(String(files["live-session.json"])) as SessionSettings;
   const source = files[settings.world];
   if (typeof source !== "string") throw Error("The session world is missing from this project.");
@@ -31,7 +51,7 @@ export function sessionInput(files: Readonly<ProjectFiles>): SessionInput {
   const world = stripComposedWorld(source);
   const manifests = Object.fromEntries(Object.entries(files).filter((entry): entry is [string, string] => {
     const [path, text] = entry;
-    return typeof text === "string" && (path === "browser-agents.json" || path === "Spawnfile" || path.endsWith("/Spawnfile"));
+    return typeof text === "string" && (path === "browser-agents.json" || isManifest(path));
   }));
   // A world just compiled on this thread is the object its text was written from: no need to read it back.
   const { world: resolvedWorld, sidecars } = parseProjectWorld(world === source ? files : { ...files, [settings.world]: world }, settings.world);

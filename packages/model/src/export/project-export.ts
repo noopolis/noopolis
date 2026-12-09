@@ -2,8 +2,8 @@
 // LLM agents (project/agent-body.ts). The browser seats every person in its organization: mechanical bodies make
 // their scripted choices and talk in rooms through it, bound to the browser-only `mechanical` runtime. The exported
 // project deploys only its LLM agents: the root Spawnfile holds them and the teams they belong to, and the root
-// Simfile links it only when there is one. The browser's full organization travels under preview/organization/, so
-// the preview replays the same run.
+// Simfile links it only when there is one. The browser's full organization travels under preview/organization/,
+// named by live-session.json's `organization`, so the preview replays the same run over the same world files.
 import { isLlmAgent, isSimulation } from "../project/agent-body.ts";
 import type { Person, ProjectFiles, Society } from "../project/schema.ts";
 import { stripComposedWorld } from "./composed-world.ts";
@@ -16,7 +16,8 @@ const ORGANIZATION = /^(Spawnfile|TEAM\.md|Moltnet|(teams|agents|infrastructure|
 const PREVIEW = /^(live-session\.json|browser-agents\.json|preview\/.*)$/u;
 const PREVIEW_ORGANIZATION = "preview/organization/";
 
-const seatAll = (society: Society): Society => !isSimulation(society) ? society : {
+/** The design as the browser seats it: every mechanical body bound to the browser runtime. */
+export const seatAll = (society: Society): Society => !isSimulation(society) ? society : {
   ...society,
   people: society.people.map((person): Person => isLlmAgent(society, person) ? person : { ...person, runtime: BROWSER_BODY_RUNTIME }),
 };
@@ -39,11 +40,16 @@ function deployableView(society: Society, agents: readonly Person[]): Society {
   return { ...society, people: [...agents], teams, relations: society.relations.filter((tie) => known(tie.from) && known(tie.to)) };
 }
 
-const relink = (simfile: string, to: string | null): string => to === null
-  ? simfile.replace(/^spawnfile:.*\n/mu, "")
-  : simfile.replace(/^spawnfile:.*$/mu, "spawnfile: " + to);
+const unlink = (simfile: string): string => simfile.replace(/^spawnfile:.*\n/mu, "");
 
-/** The preview bundle: the browser's session files, its full organization moved under preview/organization/. */
+/** The root Simfile as exported: a simulation with no LLM agent deploys no organization for it to link. */
+export const exportedSimfile = (society: Society, simfile: string): string =>
+  isSimulation(society) && society.people.length && !society.people.some((person) => isLlmAgent(society, person)) ? unlink(simfile) : simfile;
+
+/**
+ * The preview bundle: the browser's session files as compiled, its full organization moved under
+ * preview/organization/, which live-session.json names as the organization the preview seats.
+ */
 function previewBundle(browser: ProjectFiles): ProjectFiles {
   const settings = browser["live-session.json"];
   if (typeof settings !== "string") return {};
@@ -52,11 +58,8 @@ function previewBundle(browser: ProjectFiles): ProjectFiles {
     if (PREVIEW.test(path)) out[path] = body;
     else if (ORGANIZATION.test(path)) out[PREVIEW_ORGANIZATION + path] = body;
   }
-  const live = JSON.parse(settings) as { world?: string };
-  const world = live.world === "Simfile" ? browser.Simfile : browser["preview/Simfile"];
-  if (typeof world !== "string") return out;
-  out["preview/Simfile"] = relink(stripComposedWorld(world), "./organization/Spawnfile");
-  if (live.world === "Simfile") out["live-session.json"] = JSON.stringify({ ...live, world: "preview/Simfile" }, null, 2) + "\n";
+  const live = JSON.parse(settings) as Record<string, unknown>;
+  out["live-session.json"] = JSON.stringify({ ...live, organization: PREVIEW_ORGANIZATION + "Spawnfile" }, null, 2) + "\n";
   return out;
 }
 
@@ -74,7 +77,7 @@ export function compileProject(society: Society, liveSession: LiveSessionFiles):
   else {
     deployable = Object.fromEntries(Object.entries(browser).filter(([path]) =>
       !ORGANIZATION.test(path) && !PREVIEW.test(path) && !path.startsWith("composed/")));
-    if (world !== undefined) deployable.Simfile = relink(world, null);
+    if (world !== undefined) deployable.Simfile = exportedSimfile(society, world);
     if (society.follows?.length && browser.Moltnet !== undefined) deployable.Moltnet = browser.Moltnet;
   }
   return { ...deployable, ...previewBundle(browser) };

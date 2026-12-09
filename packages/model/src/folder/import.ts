@@ -87,6 +87,14 @@ export async function originalRooms(root: string, society: Society): Promise<{ r
   return { rooms, revision: native.revision, society: native.society };
 }
 
+function seatedOrganization(settings: string | undefined): string | undefined {
+  if (!settings) return;
+  try {
+    const { organization } = JSON.parse(settings) as { organization?: unknown };
+    return typeof organization === "string" && organization.endsWith("/Spawnfile") ? path.posix.dirname(organization) : undefined;
+  } catch { return undefined; }
+}
+
 async function readSpawnfile(root: string, design?: Society, agentRefs?: AgentManifestRef[]): Promise<FolderView> {
   const files = new Map<string, string>(),
     bySource = new Map<string, Team | Person>(),
@@ -159,7 +167,11 @@ async function readSpawnfile(root: string, design?: Society, agentRefs?: AgentMa
     }
     return null;
   }
-  const rootSource = await manifest(".");
+  // A simulation of mechanical NPCs deploys no organization at the root; the one that holds its people is the one
+  // live-session.json seats them in (preview/organization/Spawnfile).
+  let rootSource = await manifest(".");
+  const seated = rootSource ? undefined : seatedOrganization(await read("live-session.json"));
+  if (seated) rootSource = await manifest(seated);
   if (!rootSource) {
     if ((!design || (!design.people.length && design.liveSession?.publicTransport !== undefined)) && await read("Simfile")) {
       const name = path.basename(root);

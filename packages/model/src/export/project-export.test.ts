@@ -25,7 +25,8 @@ test("a simulation of mechanical bodies exports no agents and keeps the browser'
   assert.deepEqual(agents(files, "preview/organization/"), ["preview/organization/agents/ada/Spawnfile",
     "preview/organization/agents/bo/Spawnfile", "preview/organization/agents/cy/Spawnfile"]);
   for (const path of agents(files, "preview/organization/")) assert.equal(runtimeOf(files, path), BROWSER_BODY_RUNTIME);
-  assert.match(String(files["preview/Simfile"]), /^spawnfile: \.\/organization\/Spawnfile$/mu);
+  assert.match(String(files["preview/Simfile"]), /^spawnfile: \.\.\/Spawnfile$/mu, "the preview world is exported as authored");
+  assert.equal(JSON.parse(String(files["live-session.json"])).organization, "preview/organization/Spawnfile");
 });
 
 test("promoting one agent exports exactly one Daimon agent and the teams that hold it", () => {
