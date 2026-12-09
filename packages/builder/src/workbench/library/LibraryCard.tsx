@@ -8,9 +8,7 @@ import { count, iconPaths, type IconName } from "../../ui/index.ts";
 import { Portrait, PresetCard, SkinPreview } from "../shared/index.ts";
 import { LibraryCover } from "./LibraryCover.tsx";
 
-const symbols: Partial<Record<string, IconName>> = { agent: "agent", server: "code", toolset: "layers", bundle: "library",
-  personality: "person", memory: "memory", simulation: "globe" };
-const transportNames: Record<string, string> = { streamable_http: "HTTP", sse: "SSE", stdio: "stdio" };
+const symbols: Partial<Record<string, IconName>> = { agent: "agent", network: "nodes", personality: "person", memory: "memory", simulation: "globe" };
 const groupTabs = ["societies", "organizations", "teams", "families"];
 const isIconName = (name: unknown): name is IconName => typeof name === "string" && Object.hasOwn(iconPaths, name);
 
@@ -25,15 +23,7 @@ export interface LibraryCardProps {
 function cardMeta(item: LibraryItem, tab: string, profile: Person | undefined): string {
   const runtime = typeof profile?.runtime === "string" ? profile.runtime : profile?.runtime?.name;
   if (runtime) return "Runtime: " + runtime;
-  if (item.kind === "server" && item.server) {
-    const parts = [
-      item.server.transport && (transportNames[item.server.transport] || item.server.transport),
-      item.server.tools?.length ? count(item.server.tools.length, "tool") : undefined,
-    ].filter(Boolean);
-    return parts.join(" · ");
-  }
-  if (item.kind === "toolset" && item.members?.length) return count(item.members.length, "server");
-  if (item.kind === "bundle" && item.members?.length) return count(item.members.length, "toolset");
+  if (item.kind === "network") return "Installed on a place";
   if (item.kind === "personality") return "SOUL.md";
   if (item.kind === "memory") return "MEMORY.md";
   if (tab === "simulation") {
@@ -97,6 +87,8 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
       {canStartTemplate &&
         <Action action="start-template" id={ref} label={agent ? "Create team with agent" : "Create " + noun} icon="plus"
           className={canUseOnCanvas ? "button outline preset-add" : "button ink preset-add"} />}
+      {project && item.recipe &&
+        <Action action="install-network" id={item.recipe} label="Install on…" icon="plus" className="button ink preset-add" />}
       {canApplySimOrSkin && preset &&
         <Action action="apply-blueprint" id={preset.id} label="Apply world" icon="plus" className="button ink preset-add" />}
       {canApplySimOrSkin && !preset &&

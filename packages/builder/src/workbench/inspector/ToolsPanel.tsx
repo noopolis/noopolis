@@ -1,8 +1,10 @@
-// The Tools tab: installed and inherited toolsets, the group tools an agent exports, and per-tool switches.
+// The Tools tab: the networks a place installs or an agent reaches, git repositories, and the tools an imported
+// project brings for local runs (installed and inherited toolsets, per-tool switches).
 import * as React from "react";
 import { availableConnections, entity, scopes, type GitResource, type GraphNode, type Person, type Society, type Toolset } from "@noopolis/model";
 import { Action, SelectField, type Choices } from "../../ui/components.ts";
 import { Kicker } from "../shared/index.ts";
+import { NetworksPanel } from "./NetworksPanel.tsx";
 
 const isPerson = (n: GraphNode): n is Person => "teamIds" in n;
 const disabledTools = (n: GraphNode): Record<string, string[]> => (isPerson(n) && n.disabledTools) || {};
@@ -55,8 +57,7 @@ export function ToolsPanel({ s, n }: { s: Society; n: GraphNode }): React.JSX.El
       {scope === n && <Action action="detach-asset" label={"Remove " + a.name} icon="x" id={a.id} only canvas />}
     </div>
   );
-  const hint = n === s ? "Every agent in this project inherits tools installed here."
-    : isPerson(n) ? "Personal and society tools apply across memberships." : "Members of this group and its subgroups inherit these tools.";
+  const hint = "Tools from an imported project. They run when the project is downloaded and run locally.";
   const ownRepos = n.resources || [];
   const inheritedRepos = scopes(s, n).filter((t) => t !== n && t.resources?.length);
   const repoRow = (repo: GitResource, scope: GraphNode): React.JSX.Element => (
@@ -79,17 +80,16 @@ export function ToolsPanel({ s, n }: { s: Society; n: GraphNode }): React.JSX.El
   );
   return (
     <>
-      <section ref={section}>
-        <Kicker>Tool access</Kicker>
+      <NetworksPanel s={s} n={n} />
+      {(own.length > 0 || inherited.length > 0 || available.length > 0) && <section ref={section}>
+        <Kicker>Local-run tools</Kicker>
         <p>{hint}</p>
         {isPerson(n) && n.teamIds.length > 0 && (
           <SelectField title="Group tools for export" name="toolContext" choices={toolContext(s, n)} value={context} />
         )}
         {own.map((a) => row(a, n))}
         {inherited.map((g) => (g.toolsets || []).map((a) => row(a, g)))}
-        {!own.length && !inherited.length && !available.length && <p>No tools connected yet.</p>}
-        <Action action="choose-asset" label="Connect from Library" icon="plus" className="button outline" id={n.id} canvas />
-      </section>
+      </section>}
       <section className="repo-section">
         <Kicker>Git repositories</Kicker>
         <p>{isPerson(n) ? "Repositories inherited from this agent’s society or teams." : "Attach a git repository and harness contract that members inherit on export."}</p>

@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { memorySettings, readAgentSettings } from "./agent-settings.ts";
-import { catalog, assetConnections } from "../../simulation/catalog/index.ts";
 import { projectFiles } from "../../simulation/export/index.ts";
 
 // The demo with every person an LLM agent: only LLM agents export their runtime, model, memory and documents.
@@ -45,10 +44,12 @@ test("runtime, private memory and dream settings preserve imported banks and exp
   assert.equal(memorySettings({}).enabled, false);
 });
 
-test("scoped bundles follow team membership and tool switches survive a design round trip", () => {
-  const s = llmDemo(),
-    a = must(catalog({}).find((a) => a.id === "research-bundle"));
-  const kit = { ...a, connections: assetConnections({}, a) };
+test("an imported project's scoped toolsets follow team membership and tool switches survive a design round trip", () => {
+  const s = llmDemo();
+  const kit = { id: "research-bundle", name: "Research desk", kind: "bundle", connections: [
+    { name: "society-web", transport: "streamable_http", url: "http://society-web:8080/mcp", tools: ["search", "read"] },
+    { name: "archive", transport: "streamable_http", url: "http://archive:8080/mcp", tools: ["find_record", "read_record"] },
+  ] };
   attachAsset(s, first(s.teams), kit);
   const p = first(s.people);
   p.disabledTools = { "society-web": ["read"] };

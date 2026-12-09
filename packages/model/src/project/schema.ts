@@ -6,10 +6,12 @@ import { behaviorRefSchema, behaviorSettingsSchema } from "../behavior/behavior.
 import { civicsSchema } from "../civics/civics-schema.ts";
 import { populationRefSchema, populationSettingsSchema } from "../population/schema.ts";
 import { placeAffordanceSchema } from "./place-kinds.ts";
-import { NETWORK_RECIPES } from "./networks.ts";
 import { transitLineSpecSchema } from "./transit-lines.ts";
 
 const record = z.record(z.string(), z.unknown());
+
+// The network recipes a place may install (project/networks.ts).
+export const NETWORK_RECIPES = ["internet", "intranet", "household"] as const;
 
 export const positionSchema = z.looseObject({ x: z.number(), y: z.number(), space: z.unknown().optional() });
 

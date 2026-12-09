@@ -100,7 +100,7 @@ test("a slow definition cannot restore a refreshed or removed library or attach 
   assert.deepEqual(mergeWorkspace(base, stale, get()).libraries, []);
 });
 
-test("a named personal JSON file round trips only saved entries and carries standalone tools and prompts", () => {
+test("a named personal JSON file round trips only saved entries and carries standalone presets and prompts", () => {
   const data = workspace();
   const project = blankProject("Night desk", "organization");
   project.prompt = "Stories need two sources."; project.sceneRenderer = "building";
@@ -108,17 +108,17 @@ test("a named personal JSON file round trips only saved entries and carries stan
   data.favourites.push(captureTemplate(project, project.teams[0] ?? project));
   data.savedAgents.push({ id: "profile-relay", name: profile.name, description: profile.role, definition: relayDefinition });
   assert.equal(libraryGroups(data, "personal").agents?.[0]?.kind, "agent");
-  data.catalog = [{ id: "my-reader", kind: "toolset", name: "My reader", members: [{ id: "society-web", tools: ["read"] }] }];
+  data.catalog = [{ id: "my-notes", kind: "memory", name: "My notes", text: "# Notes\n" }];
   const manifest = personalLibrary(data, "Night Shift");
   assert.equal(manifest.id, "night-shift");
-  assert.deepEqual(manifest.entries.map((e) => e.kind), ["organization", "agent", "toolset"]);
-  const [design, saved, tools] = manifest.entries.map((e) => e.definition);
-  assert.ok(design && "society" in design && saved && "agent" in saved && tools && "asset" in tools);
+  assert.deepEqual(manifest.entries.map((e) => e.kind), ["organization", "agent", "memory"]);
+  const [design, saved, notes] = manifest.entries.map((e) => e.definition);
+  assert.ok(design && "society" in design && saved && "agent" in saved && notes && "asset" in notes);
   assert.equal(design.society.prompt, project.prompt);
   assert.equal(design.society.sceneRenderer, "building");
   assert.equal(saved.agent.seed, profile.seed);
-  assert.deepEqual(tools.asset.connections?.[0]?.tools, ["read"]);
-  assert.equal(tools.format, ASSET_FORMAT);
+  assert.equal(notes.asset.text, "# Notes\n");
+  assert.equal(notes.format, ASSET_FORMAT);
   assert.doesNotMatch(JSON.stringify(manifest), /Unshared/);
   const { store, get } = makeStore();
   const id = store.fromFile(manifest);

@@ -42,7 +42,9 @@ agents.
 | Relationships | Ties | inline rows | AGENTS.md and TEAM.md Relations | runtime | L, V |
 | Relationship strength | Ties | inline (1 to 5) | Relations line, "strength N of 5" | runtime | L, V |
 | Relationship context | Ties | long-text editor | Relations line note | runtime | L, V |
-| Tools | Tools | existing panel | Spawnfile MCP servers and skills | runtime | L |
+| Phone | Tools | switch | design `phone` | in-browser mind run (reaches the internet anywhere) | L |
+| Networks reached | Tools | read-only list, from the places' networks | design `placeNetworks` on places | in-browser mind run (post and read tools while in reach) | L |
+| Imported tools | Tools | rows, only when an imported project has them | Spawnfile MCP servers and skills | runtime | L |
 
 ## Flags
 

@@ -1,12 +1,11 @@
-// The agent form for a Library profile: the agent form plus tool choices and voice and memory presets.
+// The agent form for a Library profile: the agent form plus voice and memory presets.
 import * as React from "react";
-import { assetKinds, isAssetKind, isProfileAsset, mergeConnections, type LibraryAsset, type Person, type Toolset } from "@noopolis/model";
-import { assetConnections, catalog, sharedItems, type LibraryItem, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Icon } from "../../ui/components.ts";
+import { isAssetKind, type LibraryAsset, type Person } from "@noopolis/model";
+import { catalog, sharedItems, type LibraryItem, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { personForm } from "../shared/index.ts";
 import type { LibraryStore, SavedEntry } from "./library-store.ts";
 
-// A tool or preset the form offers: a catalog asset, an attached toolset, or an imported library entry.
+// A preset the form offers: a catalog asset or an imported library entry.
 type Offer = LibraryAsset & { id: string };
 
 const asOffer = (item: LibraryItem): Offer => ({ ...item, kind: item.kind ?? "" });
@@ -72,42 +71,6 @@ function PresetPicker({ title, name, target, choices, resolve, loading }: Preset
   );
 }
 
-function ToolPicker({ tools, initial }: { tools: Offer[]; initial: readonly string[] }): React.JSX.Element {
-  const [selected, setSelected] = React.useState<string[]>([...initial]);
-  const toggle = (id: string): void => {
-    setSelected((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
-  };
-  return (
-    <div className="agent-tab-stack">
-      <p className="agent-section-hint">Attach toolsets and connections this agent brings into any society.</p>
-      <div className="agent-chip-grid" role="group" aria-label="Tools and connections">
-        {tools.map((asset) => {
-          const active = selected.includes(asset.id);
-          return (
-            <button
-              key={asset.id}
-              type="button"
-              className="agent-group-card"
-              aria-pressed={active}
-              onClick={() => toggle(asset.id)}
-            >
-              <span className="agent-group-icon"><Icon name="settings" /></span>
-              <span className="agent-group-copy">
-                <strong className="t-clip">{asset.name}</strong>
-                <small className="t-clip">{isAssetKind(asset.kind) ? assetKinds[asset.kind] : "Toolset"}</small>
-              </span>
-              <span className="agent-group-check" aria-hidden="true">
-                {active && <Icon name="check" />}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      {selected.map((id) => <input key={id} type="hidden" name="profile-tool" value={id} />)}
-    </div>
-  );
-}
-
 export interface LibraryAgentOptions {
   profile: Person | null;
   original: SavedEntry | null;
@@ -118,9 +81,6 @@ export interface LibraryAgentOptions {
 
 export function editLibraryAgent({ profile, original, data, libraries, onSaved }: LibraryAgentOptions): void {
   const entries: Offer[] = [...catalog(data), ...data.libraries.flatMap(sharedItems).filter((a) => isAssetKind(a.kind)).map(asOffer)];
-  const attachments = new Map<string, Toolset>((profile?.toolsets || []).map((a) => [a.id, a]));
-  const tools = new Map<string, Offer>(entries.filter((a) => !isProfileAsset(a)).map((a) => [a.id, a]));
-  for (const [id, asset] of attachments) if (!tools.has(id)) tools.set(id, { ...asset, kind: asset.kind ?? "" });
   const resolve = async (entry: Offer | undefined): Promise<LibraryAsset> => {
     if (!entry) throw Error("Choose an existing library item without circular references.");
     if (!entry.shared) return entry;
@@ -133,18 +93,10 @@ export function editLibraryAgent({ profile, original, data, libraries, onSaved }
     const choices = entries.filter((entry) => entry.kind === kind);
     return choices.length ? <PresetPicker title={title} name={key + "Preset"} target={key} choices={choices} resolve={resolve} loading={loading} /> : undefined;
   };
-  const toolsPanel = <ToolPicker tools={[...tools.values()]} initial={[...attachments.keys()]} />;
 
-  const dialog = personForm(null, profile, null, async (fields, values) => {
-    const selected = await Promise.all(values.getAll("profile-tool").map(String).map(async (id): Promise<Toolset> => {
-      const attached = attachments.get(id);
-      if (attached) return attached;
-      const asset = await resolve(tools.get(id));
-      return { id, kind: asset.kind, name: asset.name, notes: asset.notes, connections: assetConnections(data, asset) };
-    }));
+  const dialog = personForm(null, profile, null, async (fields) => {
     if (!form || !shown(form)) return;
-    const agent: Person = { ...profile, ...fields, toolsets: selected };
-    mergeConnections([...agent.tools, ...selected.flatMap((a) => a.connections)]);
+    const agent: Person = { ...profile, ...fields };
     libraries.saveProfile(agent, original);
     onSaved();
   }, null, {
@@ -152,7 +104,7 @@ export function editLibraryAgent({ profile, original, data, libraries, onSaved }
     names: data.savedAgents.map((a) => a.name),
     profile: {
       className: "library-agent-form",
-      tools: toolsPanel,
+      tools: null,
       soulPreset: picker("personality", "soul", "Voice preset"),
       seedPreset: picker("memory", "seed", "Starting memory preset"),
       promptPlaceholder: "Leave blank to generate instructions from the profile when used in a project.",
