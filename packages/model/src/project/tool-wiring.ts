@@ -1,5 +1,6 @@
 import { gunzipSync } from "fflate";
 import { compressedFilter } from "./filter-payload.ts";
+import { DEFAULT_RUNTIME } from "./agent-execution.ts";
 import type { Connection, Person } from "./schema.ts";
 
 // The agent Spawnfile manifest that agentSource writes; wireTools adds the tool fields.
@@ -14,7 +15,7 @@ export function filterArchive(): Uint8Array {
   return gunzipSync(Uint8Array.from(atob(compressedFilter), (ch) => ch.charCodeAt(0)));
 }
 export function wireTools(person: Person, manifest: AgentManifest): boolean {
-  const target = typeof person.runtime === "object" ? person.runtime.name : person.runtime || "openclaw";
+  const target = typeof person.runtime === "object" ? person.runtime.name : person.runtime || DEFAULT_RUNTIME;
   if (target === "daimon")
     for (const server of person.tools) {
       if (!server.tools?.length)

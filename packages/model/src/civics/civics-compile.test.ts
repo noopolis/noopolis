@@ -3,8 +3,9 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { compileProject } from "../export/spawnfile.ts";
+import { compileProject } from "../export/project-export.ts";
 import { ward } from "./civics-test-support.ts";
+import { setAgentMind } from "../project/agent-body.ts";
 
 const golden = new URL("./golden/", import.meta.url);
 const update = process.env.NOOPOLIS_UPDATE_GOLDEN === "1";
@@ -32,7 +33,9 @@ async function matches(name: string, actual: string): Promise<void> {
 }
 
 test("the ward compiles its civic order to Spawnfile and Simfile as the golden copies", async () => {
-  const files = compileProject(ward(), () => ({}));
+  const society = ward();
+  for (const p of society.people) setAgentMind(p, { body: "llm" });
+  const files = compileProject(society, () => ({}));
   for (const path of ["Spawnfile", "TEAM.md", "Simfile", "agents/ada/Spawnfile", "agents/ada/AGENTS.md", "agents/bo/Spawnfile",
     "agents/cy/Spawnfile", "teams/hall/TEAM.md"]) {
     const text = files[path];

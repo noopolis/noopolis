@@ -8,6 +8,7 @@ import { validRoadChange } from "./street-road-changes.ts";
 import { societySchema, type Society } from "./schema.ts";
 import { checkCivics } from "../civics/civics-rules.ts";
 import { validatePopulation } from "../population/validate.ts";
+import { settleBodies } from "./agent-body.ts";
 
 type Loose = Record<string, unknown>;
 
@@ -156,6 +157,12 @@ export function validateSociety(input: unknown): Society {
   }
   for (const p of s.people) {
     if (p.householdRole !== undefined && !["adult", "child"].includes(p.householdRole)) fail();
+    const mind: unknown = p.mind;
+    if (mind !== undefined && (!mind || typeof mind !== "object" || Array.isArray(mind) ||
+        Object.keys(mind).some((k) => !["body", "rules", "voice"].includes(k)) ||
+        (p.mind?.body !== undefined && !["mechanical", "llm"].includes(p.mind.body)) ||
+        (p.mind?.rules !== undefined && !["deterministic", "stochastic"].includes(p.mind.rules)) ||
+        (p.mind?.voice !== undefined && typeof p.mind.voice !== "boolean"))) fail();
     const runtime: unknown = typeof p.runtime === "object" ? p.runtime?.name : p.runtime;
     if (p.runtime !== undefined && (typeof runtime !== "string" || !/^[a-z0-9][a-z0-9_-]*$/.test(runtime))) fail();
     if (runtime === "scripted-voice") {
@@ -210,6 +217,7 @@ export function validateSociety(input: unknown): Society {
   checkCivics(s);
   if (s.populationSettings !== undefined) validatePopulation(s.populationSettings);
   if (!societySchema.safeParse(s).success) fail();
+  settleBodies(s);
   return s;
 }
 

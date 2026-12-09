@@ -2,7 +2,7 @@ spawnfile_version: "0.1"
 kind: agent
 name: cy
 description: Baker
-runtime: openclaw
+runtime: daimon
 workspace:
   docs:
     system: AGENTS.md

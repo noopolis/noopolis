@@ -7,8 +7,9 @@ import { execFileSync } from "node:child_process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { parse } from "yaml";
-import { compileProject } from "../export/spawnfile.ts";
+import { compileProject } from "../export/project-export.ts";
 import { demo } from "./model.ts";
+import { setAgentMind } from "./agent-body.ts";
 import { filterTar } from "./tool-wiring.ts";
 test("the exported local MCP lists and invokes only the tools enabled for the agent", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-access-"));
@@ -28,6 +29,8 @@ test("the exported local MCP lists and invokes only the tools enabled for the ag
   const s = demo();
   const p = s.people[0];
   assert.ok(p);
+  setAgentMind(p, { body: "llm" });
+  p.runtime = "openclaw";
   p.toolsets = [
     {
       id: "kit",

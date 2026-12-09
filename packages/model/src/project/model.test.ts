@@ -1,17 +1,19 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { compileProject } from "../export/spawnfile.ts";
+import { compileProject } from "../export/project-export.ts";
 import type { ProjectFiles, Society } from "./schema.ts";
 import { demo, teamSnapshot, useSnapshot } from "./model.ts";
 import { validateSociety } from "./validation.ts";
+import { setAgentMind } from "./agent-body.ts";
 
 // The common-ground demo draws as a hierarchy, so no street session is involved.
 const projectFiles = (s: Society): ProjectFiles => compileProject(s, () => ({}));
 const text = (files: ProjectFiles, name: string): string => String(files[name]);
 
 test("two team memberships refer to a single agent source", () => {
-  const s = demo(),
-    files = projectFiles(s);
+  const s = demo();
+  for (const p of s.people) setAgentMind(p, { body: "llm" });
+  const files = projectFiles(s);
   assert.equal(s.people.filter((p) => p.id === "ada").length, 1);
   assert.match(text(files, "teams/design/Spawnfile"), /\.\.\/\.\.\/agents\/ada/);
   assert.match(text(files, "teams/research/Spawnfile"), /\.\.\/\.\.\/agents\/ada/);

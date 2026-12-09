@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { compileProject } from "./spawnfile.ts";
+import { compileProject } from "./project-export.ts";
 import { gitResourceYaml, projectGitScaffold, repoHarnessDoc, repoMcpConnections } from "./git-resources.ts";
 import type { GitResource, Society } from "../project/schema.ts";
 
@@ -56,6 +56,8 @@ test("compileProject lowers attached git resources into Spawnfile, TEAM.md harne
     people: [
       {
         id: "kit",
+        mind: { body: "llm" },
+        runtime: "openclaw",
         name: "Kit",
         role: "Reporter",
         story: "",

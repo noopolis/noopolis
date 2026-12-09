@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { demo } from "./model.ts";
-import { compileProject } from "../export/spawnfile.ts";
+import { compileProject } from "../export/project-export.ts";
 import { agentRuntimeId, readAgentModel, setAgentModel, setAgentRuntime } from "./agent-execution.ts";
+import { setAgentMind } from "./agent-body.ts";
 
 test("setAgentModel writes Spawnfile execution.model.primary and preserves sibling fields", () => {
   const society = demo();
   const person = society.people[0];
   assert.ok(person);
+  setAgentMind(person, { body: "llm" });
   person.execution = {
     sandbox: { mode: "sandboxed" },
     model: { fallback: [{ provider: "openai", name: "gpt-4o-mini" }] },

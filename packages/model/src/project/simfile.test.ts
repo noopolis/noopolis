@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { compileProject } from "../export/spawnfile.ts";
+import { compileProject } from "../export/project-export.ts";
 import { streetWorldSource } from "../export/street-world-source.ts";
 import { demo } from "./model.ts";
 import { simulationSource, worldFiles } from "./project-config.ts";
