@@ -3911,7 +3911,7 @@
             "id": "residents",
             "label": "Canal-ring residents",
             "size": {
-              "count": 91000
+              "count": 87800
             },
             "home": {
               "affordance": "home",
@@ -4375,7 +4375,7 @@
             "id": "commuters",
             "label": "Centraal station commuters",
             "size": {
-              "count": 62000
+              "count": 84000
             },
             "traits": {
               "planning": {
@@ -4908,7 +4908,7 @@
         ],
         "sources": [
           "O&S Amsterdam, Stadsdeel Centrum (8.04 km2, the map's extent inside the Singelgracht): 91,014 residents on 1 January 2025. https://onderzoek.amsterdam.nl/",
-          "Noopolis real-scale study (2026-12-06), daytime peak inside the map's extent polygon (packages/registry/cities/<id>/areas.geo.json): 230,000 people on a weekday: about 55,000 residents who stay, 100,000 on-site workers (about 16% of the city's 746,000 jobs), 20,000 students and 55,000 day visitors (about 70% of the city's tourist load). Commuters are the workers and students from outside: 230,000 less the 91,000 residents and 55,000 visitors."
+          "Noopolis real-scale study (2026-12-06), daytime peak inside the map's extent polygon (packages/registry/cities/<id>/areas.geo.json): 230,000 people on a weekday: about 55,000 residents who stay, 100,000 on-site workers (about 16% of the city's 746,000 jobs), 20,000 students and 55,000 day visitors (about 70% of the city's tourist load). Commuters are the workers and students from outside: 230,000 less the 91,000 residents and 55,000 visitors, so 84,000. The 91,000 residents include the 3,200 who ride NS trains out of the city each morning."
         ]
       }
     },
