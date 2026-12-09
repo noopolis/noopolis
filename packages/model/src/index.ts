@@ -10,6 +10,7 @@ export * from "./project/agent-execution.ts";
 export * from "./project/agent-body.ts";
 export * from "./project/run-targets.ts";
 export * from "./project/library-format.ts";
+export * from "./project/networks.ts";
 export * from "./project/callsigns.ts";
 export * from "./project/city-architecture.ts";
 export * from "./project/city-environment.ts";

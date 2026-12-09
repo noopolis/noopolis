@@ -6,6 +6,7 @@ import { behaviorRefSchema, behaviorSettingsSchema } from "../behavior/behavior.
 import { civicsSchema } from "../civics/civics-schema.ts";
 import { populationRefSchema, populationSettingsSchema } from "../population/schema.ts";
 import { placeAffordanceSchema } from "./place-kinds.ts";
+import { NETWORK_RECIPES } from "./networks.ts";
 import { transitLineSpecSchema } from "./transit-lines.ts";
 
 const record = z.record(z.string(), z.unknown());
@@ -149,6 +150,8 @@ export const teamSchema = z.looseObject({
   localRoomServers: z.boolean().optional(),
   // How this group's world runs when it is not the project's behavior.
   behavior: behaviorRefSchema.optional(),
+  // The networks installed on this place (project/networks.ts).
+  placeNetworks: z.array(z.enum(NETWORK_RECIPES)).optional(),
 });
 
 export const personSchema = z.looseObject({
@@ -167,6 +170,8 @@ export const personSchema = z.looseObject({
   toolContext: z.string().optional(),
   disabledTools: z.record(z.string(), z.array(z.string())).optional(),
   householdRole: z.string().optional(),
+  // A phone reaches the internet anywhere (project/networks.ts).
+  phone: z.boolean().optional(),
   // The role the agent holds in the project's role catalog (civics.roles, or the default catalog). The role sets
   // its rank, reporting line and permissions and how a skin dresses it. A costume id saved before the catalog
   // (civilian, police, government, judge) still dresses the agent and grants nothing.

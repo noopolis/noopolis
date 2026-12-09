@@ -9,7 +9,9 @@ import { NETWORK, roomOf } from "./society-fake.ts";
 import { modelSource, type LocalAsk, type ModelSource } from "./society-models.ts";
 import { assistantText, type AgentTool, type PiSession, type SocietyModule } from "./society-payload.ts";
 import { inWorld } from "./in-world.ts";
+import { networkRooms, networkTurn } from "./society-networks.ts";
 import { placeRoom, roomTalk, scopedTalk, spokenLine } from "./society-talk.ts";
+import type { NetworkSpec } from "@noopolis/model";
 
 export type SocietyEvent =
   | { kind: "act"; agent: string; body: string; text: string; reason: string; beat: number; time: string; go?: { to: string; act_id: string } }
@@ -23,6 +25,8 @@ export interface SocietyOptions {
   seeds?: Record<string, string>;
   marks?: SeedMarks;
   places: MindPlace[];
+  /** The society's networks; an agent gets their tools while it reaches one. */
+  networks?: NetworkSpec[];
   /** Each LLM body's model, by agent id; the narrator speaks on `narrator`. */
   models: Record<string, RunModel>;
   narrator: RunModel | null;
@@ -62,11 +66,14 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     ...agents.flatMap((a, i) => agents.slice(i + 1).map((b) => ({ id: roomOf(a.id, b.id), name: roomOf(a.id, b.id), members: [a.id, b.id], visibility: "private", write_policy: "members" }))),
     ...options.places.map((place) => ({ id: placeRoom(place.id), name: place.name, members: everyone, visibility: "private", write_policy: "members" })),
   ];
+  const networks = options.networks ?? [];
+  const nets = networkRooms(networks, everyone);
   const transport = mind.memoryTransport({
     networkId: NETWORK,
     tokens: agents.map((agent) => ({ value: agent.id + "-token", scopes: ["observe", "write"], agents: [agent.id] })),
-    rooms,
+    rooms: [...rooms, ...nets],
   });
+  // Talk rooms only: a network room is reached through the network tools, which check where the agent is.
   const roomsOf = (id: string) => rooms.filter((room) => room.members.includes(id));
   let observed: WorldObservation | null = null;
   const view: WorldView = {
@@ -91,7 +98,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       return { content: [{ type: "text", text: "On the way to " + placeName(view, to) }], details: {} };
     },
   });
-  const sessions = new Map<string, { session: PiSession; wake: { current: string } }>();
+  const sessions = new Map<string, { session: PiSession; wake: { current: string }; base: AgentTool[] }>();
   const llmSession = async (spec: AgentMindSpec) => {
     let open = sessions.get(spec.id);
     if (open) return open;
@@ -104,14 +111,15 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       moltnet: { transport, token: spec.id + "-token", networks: [{ id: NETWORK, rooms: roomsOf(spec.id).map((room) => room.id), dms: false }] },
     }), NETWORK, roomsOf(spec.id).map((room) => "room:" + room.id));
     const contacts = agents.filter((agent) => agent.id !== spec.id).map((agent) => agent.name + " in room:" + roomOf(spec.id, agent.id)).join("; ");
+    const base = [...talk, goTool(spec), ...agentMemory(mind, spec.id).tools];
     open = {
-      wake,
+      wake, base,
       session: new mind.Session({
         getApiKey: () => source.key || "none",
         model: source.model,
         streamFn: source.stream(spec),
         systemPrompt: bodyPrompt(spec, NETWORK, contacts),
-        tools: [...talk, goTool(spec), ...agentMemory(mind, spec.id).tools],
+        tools: base,
       }),
     };
     sessions.set(spec.id, open);
@@ -147,6 +155,15 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     post({ kind: "act", agent: spec.id, body: spec.body, text: action.text, reason: action.reason, beat: at, time: view.time, ...(go && { go }) });
     if (spec.voice) void narrate(spec, action, at, from).catch((error: unknown) => state(scrub(error)));
   };
+  const names = new Map(agents.map((agent) => [agent.id, agent.name]));
+  const netTools = (spec: AgentMindSpec, at: number) => ({
+    type: mind.Type, transport, networks, names,
+    used: ({ network, op, text }: { network: { name: string; how: string }; op: string; text: string }): void => {
+      if (stopped) return;
+      const said = op === "post" ? "posts on " + network.name + ": \u201c" + text + "\u201d" : "reads " + network.name + (text ? ": \u201c" + text + "\u201d" : ", nothing new");
+      post({ kind: "act", agent: spec.id, body: spec.body, text: said, reason: network.how === "phone" ? "on a phone" : "at " + placeName(view, view.where(spec.id).place), beat: at, time: view.time });
+    },
+  });
   const think = async (spec: AgentMindSpec, at: number): Promise<void> => {
     const open = await llmSession(spec);
     open.wake.current = spec.id + "-wake-" + at;
@@ -154,7 +171,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     state("thinking");
     try {
       const here = view.where(spec.id);
-      const ask = "It is " + view.time + ". You are " + (here.moving ? "walking to " + placeName(view, here.to) : "at " + placeName(view, here.place)) + ". What do you do next?";
+      // The networks it reaches where it is now: their tools for this turn only.
+      const reached = networkTurn(netTools(spec, at), spec, here);
+      open.session.agent.state.tools = [...open.base, ...reached.tools];
+      const ask = "It is " + view.time + ". You are " + (here.moving ? "walking to " + placeName(view, here.to) : "at " + placeName(view, here.place)) + "." + reached.note + " What do you do next?";
       decided.delete(spec.id);
       const reply = await withMemoryTurn(mind, spec.id, "schedule", ask, async (_bank, prompt) => promptFor(open.session, prompt));
       const choice = decided.get(spec.id);
@@ -203,7 +223,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     async history(agentId: string): Promise<AgentHistory> {
       const messages: HistoryMessage[] = [];
       const contacts = new Set<string>();
-      for (const room of roomsOf(agentId)) {
+      for (const room of [...roomsOf(agentId), ...nets.filter((net) => net.members.includes(agentId))]) {
         const page = await transport.roomMessages(room.id, { limit: 50 }, { token: agentId + "-token" });
         for (const message of page.messages) messages.push({ from: message.from?.id ?? "", text: message.parts.map((part) => part.text ?? "").join(""), room: room.id });
         if (page.messages.length) for (const member of room.members) if (member !== agentId) contacts.add(member);
