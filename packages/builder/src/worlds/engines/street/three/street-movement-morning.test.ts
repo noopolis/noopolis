@@ -8,7 +8,7 @@ import { parse } from "yaml";
 import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { designFiles } from "../../../../simulation/export/index.ts";
 import { streetLocator } from "../../../shared/layout/live-anchors.ts";
-import { engineSource, frameTransition } from "../../../../simulation/live/index.ts";
+import { engineSource, frameTransition, seatedFiles } from "../../../../simulation/live/index.ts";
 import type { FleetCar } from "../layout/street-vehicles.ts";
 import type { LiveFrame, SessionInput, SimEvent, SimSample } from "../../../../simulation/live/index.ts";
 import { normalizeLiveFrame } from "../../../contract/live-frame.ts";
@@ -90,7 +90,8 @@ test("three households follow their exported school, work and park routines in M
   await writeFile(engine, need(files["preview/engine.mjs"]));
   const { createSession, sessionInput } = await import(pathToFileURL(engine).href) as
     { createSession(input: SessionInput): Session; sessionInput(files: ReturnType<typeof designFiles>): SessionInput };
-  const input = sessionInput(files), world: World = parse(input.world), session = createSession(input);
+  // The pinned engine reads the root organization; seatedFiles hands it the one that seats the NPCs, as play.mjs does.
+  const input = sessionInput(seatedFiles(files)), world: World = parse(input.world), session = createSession(input);
   const cast = project.people.map(p => p.id).sort();
   assert.equal(cast.length, 10);
   assert.deepEqual([...session.organization.agentIds].sort(), cast);

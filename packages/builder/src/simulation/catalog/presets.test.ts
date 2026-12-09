@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { demo, emptySociety, teamSnapshot, validateSociety, descendants } from "@noopolis/model";
+import { demo, emptySociety, setAgentMind, teamSnapshot, validateSociety, descendants } from "@noopolis/model";
 import { absolute, buildScene } from "@noopolis/model";
 import type { Person } from "@noopolis/model";
 import { presets } from "./presets.ts";
@@ -10,13 +10,16 @@ import { at, frameIn, must, textFile } from "./catalog-test-support.ts";
 
 const get = (id: string) => must(presets.find((p) => p.id === "preset-" + id), id);
 
-test("every starter exports as a populated Spawnfile project in an empty society", () => {
+test("every starter in an empty society exports its people as a populated Spawnfile project once they are LLM agents", () => {
   for (const template of presets) {
     const s = emptySociety("Empty");
     const id = placeTemplate(s, template);
     const root = must(s.teams.find((t) => t.id === id));
     assert.equal(root.name, template.name);
-    const files = projectFiles(validateSociety(s));
+    const settled = validateSociety(s);
+    assert.equal(projectFiles(settled).Spawnfile, undefined, template.id + " ships mechanical NPCs");
+    for (const person of settled.people) setAgentMind(person, { body: "llm" });
+    const files = projectFiles(settled);
     assert.ok(files["teams/" + id + "/Spawnfile"]);
     for (const person of s.people) assert.match(textFile(files, "agents/" + person.id + "/AGENTS.md"), new RegExp(person.name));
   }

@@ -8,7 +8,7 @@ import { parse, stringify } from "yaml";
 import { metropolisGrid } from "@noopolis/builder/presets";
 import { liveChecks, projectFiles } from "@noopolis/builder/export";
 import { liveSessionFiles, sessionInput } from "@noopolis/builder/live";
-import { FORMAT, type Society } from "@noopolis/model";
+import { FORMAT, setAgentMind, type Society } from "@noopolis/model";
 import { createStreetRouter, metropolisScene, streetClearancePath } from "@noopolis/builder/worlds";
 import { mergeCompanion } from "@noopolis/model/folder";
 import { loadWorkspace, saveWorkspace } from "./workspace.ts";
@@ -53,6 +53,8 @@ function drivingCity(): Society {
     }
   }
   driver.trips = driver.trips.filter((t) => t.id === "out" || t.id === "back");
+  // The drive is about parking: its people are LLM agents, so the native files hold the whole organization at the root.
+  for (const person of project.people) setAgentMind(person, { body: "llm" });
   return project;
 }
 

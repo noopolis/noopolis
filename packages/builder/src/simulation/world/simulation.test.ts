@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../catalog/index.ts";
-import { demo, dropNode, teamFields, validateSociety, attachAsset, effectiveConnections, setToolContext, type ScopedNode,
+import { demo, dropNode, setAgentMind, teamFields, validateSociety, attachAsset, effectiveConnections, setToolContext, type ScopedNode,
   type Society, type Toolset } from "@noopolis/model";
 import { projectFiles } from "../export/index.ts";
 import { installWorldPackage, simulationSettings, updateSimulation } from "./simulation.ts";
@@ -32,6 +32,8 @@ test("world packages compose with native settings and preserve other files and c
 
 test("selecting a membership grants only that branch, the project and personal tools in the exported agent", () => {
   const s = demo(), agent = find(s.people, (p) => p.id === "ada");
+  setAgentMind(agent, { body: "llm" });
+  agent.runtime = "openclaw";
   const design = find(s.teams, (g) => g.id === "design"), field = find(s.teams, (g) => g.id === "research");
   const org = teamFields("studio", "Studio");
   s.teams.push(org);

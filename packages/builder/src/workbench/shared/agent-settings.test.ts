@@ -1,4 +1,4 @@
-import { demo, validateSociety, attachAsset, effectiveConnections, type Person, type Workspace } from "@noopolis/model";
+import { demo, setAgentMind, validateSociety, attachAsset, effectiveConnections, type Person, type Society, type Workspace } from "@noopolis/model";
 import { mergeWorkspace } from "@noopolis/model";
 import { documentPage, pageUrl, projectForUrl } from "./index.ts";
 import assert from "node:assert/strict";
@@ -7,6 +7,13 @@ import { parse } from "yaml";
 import { memorySettings, readAgentSettings } from "./agent-settings.ts";
 import { catalog, assetConnections } from "../../simulation/catalog/index.ts";
 import { projectFiles } from "../../simulation/export/index.ts";
+
+// The demo with every person an LLM agent: only LLM agents export their runtime, model, memory and documents.
+const llmDemo = (): Society => {
+  const s = demo();
+  for (const person of s.people) setAgentMind(person, { body: "llm" });
+  return s;
+};
 
 function must<T>(value: T | null | undefined, label = "a value"): T {
   if (value === null || value === undefined) throw Error("Expected " + label + ".");
@@ -39,7 +46,7 @@ test("runtime, private memory and dream settings preserve imported banks and exp
 });
 
 test("scoped bundles follow team membership and tool switches survive a design round trip", () => {
-  const s = demo(),
+  const s = llmDemo(),
     a = must(catalog({}).find((a) => a.id === "research-bundle"));
   const kit = { ...a, connections: assetConnections({}, a) };
   attachAsset(s, first(s.teams), kit);
@@ -62,7 +69,7 @@ test("scoped bundles follow team membership and tool switches survive a design r
 });
 
 test("project export keeps exact Markdown and native runtime wiring", () => {
-  const s = demo();
+  const s = llmDemo();
   s.prompt = "# Society\n\nOne voice.\n";
   first(s.teams).prompt = "# First group\n\n";
   const p = first(s.people);

@@ -39,7 +39,8 @@ const GOLDEN: Record<string, string | number> = {
   // the kerb again.
   layoutParts: "085735997ac8a8b1",
   finishes: "0caa326b3abbdc02",
-  floors: "0e768e79528a5f63",
+  // Interiors are seeded from each resident's record: they moved when residents became mechanical NPCs with no runtime.
+  floors: "6cec5c70460a778d",
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
   // clear of lanes, rails, buildings and trees, and sidewalk-offset waiting poses.
   sceneFaces: 23774,

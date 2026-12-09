@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
 import { societyPresets, projectFromTemplate } from "../catalog/index.ts";
-import { isDelegation, validateSociety, type ProjectFiles, type Society } from "@noopolis/model";
+import { isDelegation, setAgentMind, validateSociety, type ProjectFiles, type Society } from "@noopolis/model";
 import { projectFiles } from "../export/index.ts";
 import { evianReplay, forecastBrief, setInterests, leadersIn } from "./summit-replay.ts";
 import { newsWeek, archiveDigests, cutoff, publicBriefs } from "./summit-archive.ts";
@@ -64,6 +64,9 @@ test("G7 and G20 are independent editable societies with the countries and union
   must(g7.people[0]).name = "Changed";
   assert.notEqual(g7.people[0]?.name, other.people[0]?.name);
   for (const s of [g7, g20]) {
+    // The leaders ship as mechanical NPCs; made LLM agents, they export as one delegation team each.
+    assert.equal(projectFiles(s).Spawnfile, undefined);
+    for (const person of s.people) setAgentMind(person, { body: "llm" });
     const files = projectFiles(s);
     assert.equal(parse(text(files, "Spawnfile")).members.length, s.teams.filter((t) => !t.parentId).length);
     assert.equal(parse(text(files, "Simfile")).name, s.id);
