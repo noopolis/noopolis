@@ -1,4 +1,5 @@
-export type Point3 = [number, number, number];
+import type { Point3 } from "../../core/points.ts";
+export type { Point3 };
 type Axis = 0 | 1 | 2;
 const each = (f: (axis: Axis) => number): Point3 => [f(0), f(1), f(2)];
 

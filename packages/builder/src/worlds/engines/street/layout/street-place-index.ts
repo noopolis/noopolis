@@ -1,5 +1,5 @@
-import { plainDressing, word } from "../../../contract/dressing.ts";
-import type { WorldDressing } from "../../../contract/world-engine.ts";
+import { plainDressing, word } from "../../../core/dressing.ts";
+import type { WorldDressing } from "../../../core/world-engine.ts";
 import { HUB_STOP } from "./street-transit-hub.ts";
 import { undergroundStationId, undergroundStationsOf } from "./city-map-underground.ts";
 import { vehicleDescription, vehicleNames, type VehicleNames, type VehicleState } from "./vehicle-inspection.ts";

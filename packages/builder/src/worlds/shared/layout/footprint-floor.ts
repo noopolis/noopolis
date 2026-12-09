@@ -2,7 +2,7 @@
 // it (footprint-cells.ts) walled along their edges with doors onto the hall or their lane, each furnished at the
 // building's one interior scale with its back to the wall away from its door, and the stairs stand at the far end of
 // the hall. Seats, beds and walks come out in plan coordinates; place-frame.ts turns them into the world.
-import { finishSteps, type WorkSteps } from "../../contract/steps.ts";
+import { finishSteps, type WorkSteps } from "../../core/steps.ts";
 import { projectBeds } from "./city-beds.ts";
 import { furnishRobot, furnishRoom, hasBodies } from "./city-interiors.ts";
 import { isHallRoom } from "./hall-interiors.ts";

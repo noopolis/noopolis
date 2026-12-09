@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "vitest";
 import { fileURLToPath } from "node:url";
-import { cityById } from "../../engines/street/layout/city-registry.ts";
-import { trafficInstances } from "./traffic-models.ts";
-import type { TrafficInstance, TrafficMode, TrafficPose } from "./traffic-models.ts";
-import { trafficPoint, trafficVisible } from "../layout/traffic-render.ts";
-import { transitSize } from "../../engines/street/layout/street-transit-fleet.ts";
-import type { TransitMode } from "../../engines/street/layout/street-transit-fleet.ts";
-import { launchChrome } from "../../../../scripts/chrome-driver.ts";
-import { must } from "../layout/layout-test-support.ts";
+import { cityById } from "../layout/city-registry.ts";
+import { trafficInstances } from "../../../shared/three/traffic-models.ts";
+import type { TrafficInstance, TrafficMode, TrafficPose } from "../../../shared/three/traffic-models.ts";
+import { trafficPoint, trafficVisible } from "../../../shared/layout/traffic-render.ts";
+import { transitSize } from "../layout/street-transit-fleet.ts";
+import type { TransitMode } from "../layout/street-transit-fleet.ts";
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { must } from "../../../shared/layout/layout-test-support.ts";
 
 const pose = (mode: string, extra: TrafficPose = {}): TrafficPose => ({ id: "relay-001", mode, at: [3, 0, 5], heading: 0, ...extra });
 // The bounding box of a model in the world: length, height and width.
@@ -215,7 +215,7 @@ test("riding bicycles emit visible bicycle geometry plus a seated rider while pa
 });
 
 test("road vehicles read style data from city configuration without hardcoded city ids in shared code", () => {
-  const sharedSource = readFileSync(new URL("./city-road-vehicles.ts", import.meta.url), "utf8");
+  const sharedSource = readFileSync(new URL("../../../shared/three/city-road-vehicles.ts", import.meta.url), "utf8");
   assert.doesNotMatch(sharedSource, /\b(amsterdam|berlin|paris|tokyo|florence)\b/i);
   const tokyoVehicles = cityById("tokyo").definition.traffic?.vehicles;
   const berlinVehicles = cityById("berlin").definition.traffic?.vehicles;
@@ -239,11 +239,11 @@ test("moving vehicles share city depth in WebGL and the software renderer", { sk
   const { build } = await import("esbuild");
   const bundle = await build({ stdin: {
     contents: `
-      import {cityMesh,illuminated} from "./city-mesh.ts";
-      import {cityLighting} from "../layout/city-lighting.ts";
-      import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
-      import { countGl, testPainter } from "../view/painter-test-support.ts";
-      import { trafficInstances } from "./traffic-models.ts";
+      import {cityMesh,illuminated} from "../../../shared/three/city-mesh.ts";
+      import {cityLighting} from "../../../shared/layout/city-lighting.ts";
+      import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
+      import { countGl, testPainter } from "../../../shared/view/painter-test-support.ts";
+      import { trafficInstances } from "../../../shared/three/traffic-models.ts";
       window.inspectTraffic = backend => {
         const canvas = document.createElement("canvas");
         canvas.width = 384; canvas.height = 220;

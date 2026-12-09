@@ -1,5 +1,5 @@
 import { DEFAULT_CLIMATE_DAY, type Society } from "@noopolis/model";
-import type { LiveAgent, NormalizedLiveFrame } from "../../../contract/live-frame.ts";
+import type { LiveAgent, NormalizedLiveFrame } from "../../../core/live-frame.ts";
 import type { SunContext } from "../../../shared/layout/city-lighting.ts";
 import { atSeat } from "../../../shared/layout/live-pose.ts";
 import { liftCabSolids } from "../../../shared/layout/vertical-links.ts";

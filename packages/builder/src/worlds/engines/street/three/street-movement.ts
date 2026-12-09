@@ -1,5 +1,7 @@
-import { agentPose, liveNoise, mix } from "../../../contract/live-frame.ts";
-import type { LiveAgent, PlacePose } from "../../../contract/live-frame.ts";
+import { liveNoise, mix } from "../../../core/live-frame.ts";
+import { agentPose } from "../../../shared/layout/agent-pose.ts";
+import type { LiveAgent } from "../../../core/live-frame.ts";
+import type { PlacePose } from "../../../shared/layout/agent-pose.ts";
 import { cityMesh } from "../../../shared/three/city-mesh.ts";
 import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { tripIndoorFractions } from "../../../shared/layout/vertical-links.ts";

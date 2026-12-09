@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { buildingLayout } from "./building-layout.ts";
-import { metropolisScene } from "../../engines/street/layout/street-models.ts";
-import { buildingFloor } from "./building-floor.ts";
-import { cutawayBuilder } from "../three/city-cutaway.ts";
+import { buildingLayout } from "../../../shared/layout/building-layout.ts";
+import { metropolisScene } from "./street-models.ts";
+import { buildingFloor } from "../../../shared/layout/building-floor.ts";
+import { cutawayBuilder } from "../../../shared/three/city-cutaway.ts";
 import { emptySociety, sceneBranch, teamFields } from "@noopolis/model";
 import type { Person, Society, Team } from "@noopolis/model";
-import type { CitySolids } from "./city-solids.ts";
-import type { CutawayPlace } from "./interior-types.ts";
+import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { CutawayPlace } from "../../../shared/layout/interior-types.ts";
 
 function romanTownsFixture(): Society {
   const s = emptySociety("Roman Towns");

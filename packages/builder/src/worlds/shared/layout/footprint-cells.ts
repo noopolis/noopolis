@@ -4,7 +4,7 @@
 // hall, a council hall) takes whole columns from the hall to the outer wall. Rooms take cells in order, nearest the
 // hall and the street door first; a room with people only takes a cell its walk can reach. Without columns (a
 // station's concourse) each room is one strip of the band, its width by its share. Pure geometry in the plan frame.
-import { type WorkSteps } from "../../contract/steps.ts";
+import { type WorkSteps } from "../../core/steps.ts";
 import { carveCloset, closetHosts } from "./footprint-closets.ts";
 import { isHallRoom } from "./hall-interiors.ts";
 import { lineInside, rectInside } from "./footprint-geometry.ts";

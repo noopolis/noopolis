@@ -1,5 +1,5 @@
 import { clampTilt, type Society } from "@noopolis/model";
-import type { WorldPoint } from "../../../contract/world-engine.ts";
+import type { WorldPoint } from "../../../core/world-engine.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { levelHeightAt } from "../../../shared/layout/vertical-links.ts";
 import { zoomAt } from "../../../shared/three/city-cutaway.ts";

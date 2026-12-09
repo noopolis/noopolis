@@ -1,6 +1,6 @@
 // The shapes the street world view shares with its parts: the view state it keeps its camera in, the editor
 // actions it calls, a place the camera can be framed on and the slice of the live layer it reads.
-import type { WorldActions, WorldUi } from "../../../contract/world-engine.ts";
+import type { WorldActions, WorldUi } from "../../../core/world-engine.ts";
 import type { CameraPose, Point } from "../../../shared/layout/scene-camera.ts";
 
 // The view state fields this engine keeps its camera, floor and scope in.

@@ -5,7 +5,7 @@ import { drawSignLine } from "../../../shared/three/city-sign-type.ts";
 import { floatParkName, mountRoofName } from "../../../shared/three/city-signs.ts";
 import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/model";
 import type { CharacterDressing, FurnitureDressing, HouseType, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
-import { skins } from "../../../contract/skins.ts";
+import { skins } from "../../../core/skins.ts";
 import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
 import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
 import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
@@ -17,7 +17,7 @@ import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import type { StreetDressing } from "../layout/street-dressing.ts";
 import { streetSceneModelInSteps } from "../layout/street-paths-context.ts";
-import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
+import { finishSteps, type WorkSteps } from "../../../core/steps.ts";
 import type { NeighborhoodLayout, StreetScene } from "../layout/street-scene.ts";
 
 // A real-map scene also opens any map building for a look inside (`visits`).

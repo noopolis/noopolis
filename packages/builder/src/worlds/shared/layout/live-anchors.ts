@@ -1,6 +1,6 @@
 import { buildingFloor } from "./building-floor.ts";
 import { floorInPlanInSteps } from "./city-floors.ts";
-import { finishSteps, inOneStep, type Steps, type WorkSteps } from "../../contract/steps.ts";
+import { finishSteps, inOneStep, type Steps, type WorkSteps } from "../../core/steps.ts";
 import type { WorldFloor } from "./city-floors.ts";
 import { indoorWalk, projectWalkFloor } from "./indoor-walk.ts";
 import type { WalkFloor, WalkPoint } from "./indoor-walk.ts";
@@ -10,7 +10,7 @@ import { walkable } from "./floor-architecture.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
 import { commonAreaGroup } from "@noopolis/model";
 import type { Society, Team } from "@noopolis/model";
-import { liveNoise } from "../../contract/live-frame.ts";
+import { liveNoise } from "../../core/live-frame.ts";
 import { floorVisitorSpaces, outsideVisitorSpaces, visitorReservations } from "./visitor-spaces.ts";
 import type { DrawnSeat, Point3 } from "./interior-types.ts";
 import type { StreetPaths } from "./street-paths-graph.ts";

@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { isHousehold } from "@noopolis/model";
-import { gridSociety } from "../../../simulation/catalog/index.ts";
-import { applyWorldActivities, neighborVisits, type Residents } from "../../../simulation/world/index.ts";
-import { streetContext } from "../../engines/street/layout/street-paths-context.ts";
-import { streetLocator } from "./live-anchors.ts";
-import { streetNavigation } from "./street-site-navigation.ts";
-import { floorInWorld } from "./city-floors.ts";
-import { anchorsOnly } from "../three/city-mesh.ts";
-import { trafficInstances } from "../three/traffic-models.ts";
-import { housePhase, isBedtime } from "./house-routines.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { applyWorldActivities, neighborVisits, type Residents } from "../../../../simulation/world/index.ts";
+import { streetContext } from "./street-paths-context.ts";
+import { streetLocator } from "../../../shared/layout/live-anchors.ts";
+import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
+import { floorInWorld } from "../../../shared/layout/city-floors.ts";
+import { anchorsOnly } from "../../../shared/three/city-mesh.ts";
+import { trafficInstances } from "../../../shared/three/traffic-models.ts";
+import { housePhase, isBedtime } from "../../../shared/layout/house-routines.ts";
 
 test("housePhase maps local minutes to sleep, kitchen, living and day windows", () => {
   assert.equal(housePhase(undefined), "day");

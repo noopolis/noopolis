@@ -1,5 +1,5 @@
-import { skins } from "../contract/skins.ts";
-import { blueprints } from "../contract/layouts.ts";
+import { skins } from "../core/skins.ts";
+import { blueprints } from "../core/layouts.ts";
 import { choosePlace, openPlaceFinder } from "../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";

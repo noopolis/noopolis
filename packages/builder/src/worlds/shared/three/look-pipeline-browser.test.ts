@@ -13,7 +13,7 @@ test("current, detailed and pixel looks render cleanly and release all GPU memor
     stdin: {
       contents: `
         import { sceneRenderer } from "./scene-renderer.ts";
-        import { pinLook } from "../../contract/look.ts";
+        import { pinLook } from "../../core/look.ts";
         window.__runLookCheck = async () => {
           const canvas = document.createElement("canvas");
           canvas.width = 480;

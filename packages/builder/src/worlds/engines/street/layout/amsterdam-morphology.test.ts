@@ -6,7 +6,7 @@ import {
 } from "@noopolis/model";
 import { amsterdamSociety, registryDocument } from "../../../../simulation/catalog/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
-import { skins } from "../../../contract/skins.ts";
+import { skins } from "../../../core/skins.ts";
 import * as cityLayoutModule from "../../../shared/layout/city-layout.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { drawnStreetModel } from "../three/street-drawing.ts";

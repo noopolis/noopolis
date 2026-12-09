@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { BUILDING_USES, placePurpose, teamFields, validateSociety } from "@noopolis/model";
-import { blankProject } from "../../../simulation/catalog/index.ts";
-import { DIRECT_BUILDING_KINDS, placeCityBuilding } from "../../../simulation/world/index.ts";
-import { streetMesh } from "../../engines/street/layout/city-blocks.ts";
-import { streetLettering } from "../../engines/street/three/street-drawing.ts";
-import { interiorMesh } from "./city-interiors.ts";
-import { cityLayout, floorPlan } from "./city-layout.ts";
+import { blankProject } from "../../../../simulation/catalog/index.ts";
+import { DIRECT_BUILDING_KINDS, placeCityBuilding } from "../../../../simulation/world/index.ts";
+import { streetMesh } from "./city-blocks.ts";
+import { streetLettering } from "../three/street-drawing.ts";
+import { interiorMesh } from "../../../shared/layout/city-interiors.ts";
+import { cityLayout, floorPlan } from "../../../shared/layout/city-layout.ts";
 import {
   EVERYDAY_VENUE_USES,
   isVisitorVenueUse,
@@ -14,8 +14,8 @@ import {
   VENUE_SIGN_FINISHES,
   venueFloorColor,
   venueRoomSpec,
-} from "./city-venues.ts";
-import type { InteriorPlace } from "./interior-types.ts";
+} from "../../../shared/layout/city-venues.ts";
+import type { InteriorPlace } from "../../../shared/layout/interior-types.ts";
 
 test("everyday city venues declare building uses, open hours, signage, exterior styles and room specs", () => {
   for (const use of EVERYDAY_VENUE_USES) {

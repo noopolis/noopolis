@@ -5,7 +5,7 @@ import type { WalkFloor } from "../layout/indoor-walk.ts";
 import type { CutawayPlace, Edge, Point3 } from "../layout/interior-types.ts";
 import { floorFacing, floorWalls } from "../layout/floor-architecture.ts";
 import { floorInWorld, floorInWorldInSteps } from "../layout/city-floors.ts";
-import type { WorkSteps } from "../../contract/steps.ts";
+import type { WorkSteps } from "../../core/steps.ts";
 import type { FullWorldFloor } from "../layout/city-floors.ts";
 import { inFootprint, wallEdges } from "../layout/footprint-geometry.ts";
 import type { Point2 } from "../layout/footprint-geometry.ts";

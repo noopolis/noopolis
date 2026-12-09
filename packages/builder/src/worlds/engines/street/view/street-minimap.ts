@@ -1,7 +1,7 @@
 // Small overview minimap for real-map cities: baked once per city from the decoded CityMap onto a small canvas
 // in short idle slices after the world loads, then only the camera view rectangle and followed agent dot redraw.
 import { drawIcons, minimapTones } from "../../../../ui/index.ts";
-import { onPreferencesChange, readPreferences, updatePreferences } from "../../../contract/preferences.ts";
+import { onPreferencesChange, readPreferences, updatePreferences } from "../../../core/preferences.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { iconNode } from "../../../shared/view/icon-node.ts";
 import { cityMapFor, mapAreaCropKey } from "../layout/city-map-crop.ts";

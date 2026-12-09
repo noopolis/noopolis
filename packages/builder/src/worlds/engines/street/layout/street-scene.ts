@@ -1,6 +1,6 @@
 // The shapes of a built street scene, as metropolisScene, neighborhoodScene and cityMapScene return it.
 // Every street file that reads a scene imports these names instead of declaring a private view.
-import type { Steps } from "../../../contract/steps.ts";
+import type { Steps } from "../../../core/steps.ts";
 import type { authoredPublicServices, MapArea, Person, RailService, Society, Team, TrainModel, TransportKindId, VehicleModel } from "@noopolis/model";
 import type { CityDistrict, CityLayout, CityPlace, PlacePlan } from "../../../shared/layout/city-layout.ts";
 import type { ParcelShell } from "../../../shared/layout/city-layout-types.ts";

@@ -18,7 +18,7 @@ import { SkyDraws } from "./sky-draws.ts";
 import { AxisCamera } from "./axis-camera.ts";
 import { createCityWeather } from "../layout/city-weather.ts";
 import { sceneCamera } from "../layout/scene-camera.ts";
-import { pinQuality } from "../../contract/quality.ts";
+import { pinQuality } from "../../core/quality.ts";
 pinQuality("high");
 const w = ${size.width}, h = ${size.height}, city = { bounds: [-850, 850, -700, 700], ground: 0, height: 30, seed: "amsterdam", unit: 2.4 };
 const canvas = document.querySelector("canvas");

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { characterRoleIds, outfitIds, type OutfitId } from "@noopolis/model";
-import { skins } from "../../../contract/skins.ts";
-import { dressingOf } from "../../../contract/dressing.ts";
+import { skins } from "../../../core/skins.ts";
+import { dressingOf } from "../../../core/dressing.ts";
 import { registryWorld } from "../../../../simulation/catalog/index.ts";
 import { drawnStreetModel } from "./street-drawing.ts";
 

@@ -1,7 +1,7 @@
 // Pure load aggregators for the Transit and Activity heatmap layers.
 // Reuses HeatmapSceneIndex, live frame crowd/flows, and TrafficLoadSnapshot.
-import type { FlowSample, LiveCrowdSample } from "../../../contract/live-flows.ts";
-import type { LiveAgent } from "../../../contract/live-frame.ts";
+import type { FlowSample, LiveCrowdSample } from "../../../core/live-flows.ts";
+import type { LiveAgent } from "../../../core/live-frame.ts";
 import {
   createHeatmapSceneIndex,
   isTransitMode,

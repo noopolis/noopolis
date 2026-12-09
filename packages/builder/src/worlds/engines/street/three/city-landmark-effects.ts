@@ -1,6 +1,6 @@
 // Generic dynamic night-time effects for landmarks (hourly facade sparkles and rotating summit beacons).
 // Any city landmark may declare `nightEffect`; no city-specific branches live here.
-import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
+import { finishSteps, type WorkSteps } from "../../../core/steps.ts";
 import { asMesh, type CityMesh } from "../../../shared/three/city-mesh.ts";
 import type { TrafficItem } from "../../../shared/three/scene-input.ts";
 import type { CityMap } from "../layout/city-map-data.ts";

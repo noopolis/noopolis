@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { normalizeLiveFrame } from "../../contract/live-frame.ts";
+import { normalizeLiveFrame } from "../../core/live-frame.ts";
 import { footFlowState, pedestrianFlow } from "./street-foot-flow.ts";
 import type { FootAgent } from "./street-foot-flow.ts";
 import { trafficInstances } from "../three/traffic-models.ts";

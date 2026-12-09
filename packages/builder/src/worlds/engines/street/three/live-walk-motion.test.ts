@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { normalizeLiveFrame } from "../../../contract/live-frame.ts";
+import { normalizeLiveFrame } from "../../../core/live-frame.ts";
 import { frameTransition } from "../../../../simulation/live/index.ts";
 import type { FrameSampler } from "../../../../simulation/live/index.ts";
 import type { LiveFrame } from "../../../../simulation/live/index.ts";

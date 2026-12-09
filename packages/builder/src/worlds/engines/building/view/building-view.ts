@@ -1,7 +1,7 @@
 // The building world view (office building, summit hall, robot mind): walks floors and rooms, keeps the
 // room and agent buttons over the three.js drawing, frames the camera and hands live frames to the scene.
 import { isometric, mindHome, type Society } from "@noopolis/model";
-import type { LiveFrame, WorldActions, WorldInspect, WorldUi, WorldView } from "../../../contract/world-engine.ts";
+import type { LiveFrame, WorldActions, WorldInspect, WorldUi, WorldView } from "../../../core/world-engine.ts";
 import { buildingLayout, type BuildingRoom } from "../../../shared/layout/building-layout.ts";
 import { moveCamera, sceneCamera, screenToPlane, type CameraPose, type Point as WorldPoint, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { zoomAt as zoomTo } from "../../../shared/three/city-cutaway.ts";
@@ -21,7 +21,7 @@ import { scenePainter } from "../../../shared/view/scene-painter.ts";
 import type { BuildingScene } from "./scene-types.ts";
 import { summitCamera, type SummitFocus } from "./summit-camera.ts";
 import { renderRatio } from "../../../shared/three/quality.ts";
-import { onLookChange } from "../../../contract/look.ts";
+import { onLookChange } from "../../../core/look.ts";
 
 // The view state fields this engine keeps its camera, floor and room in.
 export interface BuildingUi extends WorldUi, CameraPose {

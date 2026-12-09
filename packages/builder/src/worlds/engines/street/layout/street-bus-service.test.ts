@@ -5,7 +5,7 @@ import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { liveChecks, projectFiles } from "../../../../simulation/export/index.ts";
 import { sessionInput, liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { emptySociety, parseProjectWorld, parseWorldSource, teamFields } from "@noopolis/model";
-import { normalizeLiveFrame } from "../../../contract/live-frame.ts";
+import { normalizeLiveFrame } from "../../../core/live-frame.ts";
 import { streetPose } from "../three/street-movement.ts";
 import type { StreetLocate } from "../three/street-movement.ts";
 import type { StreetRoute, TransitRequest } from "./street-router-types.ts";

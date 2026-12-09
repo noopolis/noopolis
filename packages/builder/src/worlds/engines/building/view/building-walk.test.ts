@@ -8,7 +8,8 @@ import { emptyWorkspace, setLayout, teamFields, validateSociety, type Society } 
 import { buildingLayout, type BuildingLayout } from "../../../shared/layout/building-layout.ts";
 import { buildingFloor } from "../../../shared/layout/building-floor.ts";
 import { buildingLocator } from "../../../shared/layout/live-anchors.ts";
-import { agentPose, normalizeLiveFrame, type AgentPose, type LiveAgent, type Located } from "../../../contract/live-frame.ts";
+import { normalizeLiveFrame, type LiveAgent } from "../../../core/live-frame.ts";
+import { agentPose, type AgentPose, type Located } from "../../../shared/layout/agent-pose.ts";
 import { designFiles } from "../../../../simulation/export/index.ts";
 import { frameTransition, type LiveFrame, type SessionInput } from "../../../../simulation/live/index.ts";
 import { blankProject } from "../../../../simulation/catalog/index.ts";

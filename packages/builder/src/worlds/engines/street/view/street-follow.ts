@@ -1,5 +1,5 @@
 import type { Society } from "@noopolis/model";
-import type { WorldDressing } from "../../../contract/world-engine.ts";
+import type { WorldDressing } from "../../../core/world-engine.ts";
 import { iconNode } from "../../../shared/view/icon-node.ts";
 import { vehiclePlace, type TrackedVehicle } from "../layout/street-place-index.ts";
 import type { StreetActor } from "../three/street-vehicle-picking.ts";

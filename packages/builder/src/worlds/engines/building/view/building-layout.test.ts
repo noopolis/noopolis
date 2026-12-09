@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { sceneKind } from "@noopolis/model";
-import { buildingLayout } from "./building-layout.ts";
-import { buildingMesh } from "../three/building-mesh.ts";
-import { summitScene } from "../../engines/building/view/summit-scene.ts";
-import { sceneCamera as cityCamera } from "./scene-camera.ts";
-import { placeAt } from "../view/scene-picking.ts";
-import { summitWorld, evianReplay } from "../../../simulation/summit/index.ts";
-import { amsterdamAssembly, gridSociety, projectFromTemplate, registryTemplate } from "../../../simulation/catalog/index.ts";
-import type { Bounds, CameraPose, Point } from "./scene-camera.ts";
-import type { PickMesh } from "../view/scene-picking.ts";
-import { must } from "./layout-test-support.ts";
+import { buildingLayout } from "../../../shared/layout/building-layout.ts";
+import { buildingMesh } from "../../../shared/three/building-mesh.ts";
+import { summitScene } from "./summit-scene.ts";
+import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
+import { placeAt } from "../../../shared/view/scene-picking.ts";
+import { summitWorld, evianReplay } from "../../../../simulation/summit/index.ts";
+import { amsterdamAssembly, gridSociety, projectFromTemplate, registryTemplate } from "../../../../simulation/catalog/index.ts";
+import type { Bounds, CameraPose, Point } from "../../../shared/layout/scene-camera.ts";
+import type { PickMesh } from "../../../shared/view/scene-picking.ts";
+import { must } from "../../../shared/layout/layout-test-support.ts";
 
 interface Staged { bounds: Bounds; height: number; mesh: PickMesh }
 

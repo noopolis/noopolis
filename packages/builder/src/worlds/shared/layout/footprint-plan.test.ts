@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { finishSteps } from "../../contract/steps.ts";
+import { finishSteps } from "../../core/steps.ts";
 import { lazyFootprint, type FootprintInput } from "./footprint-plan.ts";
 import type { PlanRoom } from "./interior-types.ts";
 

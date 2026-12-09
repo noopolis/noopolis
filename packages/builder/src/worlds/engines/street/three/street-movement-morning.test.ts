@@ -11,7 +11,7 @@ import { streetLocator } from "../../../shared/layout/live-anchors.ts";
 import { engineSource, frameTransition, seatedFiles } from "../../../../simulation/live/index.ts";
 import type { FleetCar } from "../layout/street-vehicles.ts";
 import type { LiveFrame, SessionInput, SimEvent, SimSample } from "../../../../simulation/live/index.ts";
-import { normalizeLiveFrame } from "../../../contract/live-frame.ts";
+import { normalizeLiveFrame } from "../../../core/live-frame.ts";
 import { metropolisScene } from "../layout/street-models.ts";
 import { streetPose } from "./street-movement.ts";
 import type { StreetPose } from "./street-movement.ts";

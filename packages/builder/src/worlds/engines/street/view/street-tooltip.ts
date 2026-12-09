@@ -1,6 +1,6 @@
 import type { Society } from "@noopolis/model";
 import { count } from "../../../../ui/index.ts";
-import type { WorldDressing } from "../../../contract/world-engine.ts";
+import type { WorldDressing } from "../../../core/world-engine.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { placeAt, type PickOverlay } from "../../../shared/view/scene-picking.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";

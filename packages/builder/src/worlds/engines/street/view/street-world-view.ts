@@ -1,6 +1,6 @@
 import { cityHome, dressedArchitecture, openingDaylight, sceneLayout } from "@noopolis/model";
-import type { MountSteps, WorldMount, WorldPoint, WorldView } from "../../../contract/world-engine.ts";
-import { word } from "../../../contract/dressing.ts";
+import type { MountSteps, WorldMount, WorldPoint, WorldView } from "../../../core/world-engine.ts";
+import { word } from "../../../core/dressing.ts";
 import { cameraKey, eyeCamera, sceneCamera as cityCamera, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { Bounds4 } from "../../../shared/layout/indoor-walk.ts";
 import { cameraFlight, framingPose } from "../../../shared/view/camera-flight.ts";
@@ -28,7 +28,7 @@ import { actorId, actorPose, floorCamera, labelInside, required, roomFocus, trac
 import type { ActorPose, FollowEntry, Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
 import { bindStreetWorldInput } from "./street-world-input.ts";
 import { renderRatio } from "../../../shared/three/quality.ts";
-import { onLookChange } from "../../../contract/look.ts";
+import { onLookChange } from "../../../core/look.ts";
 import { mountMapCredit } from "./map-credit.ts";
 
 const still = { x: 0, y: 0 };

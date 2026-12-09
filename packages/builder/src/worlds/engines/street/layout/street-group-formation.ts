@@ -1,6 +1,6 @@
 // Pure layout offsets so linked group walkers move side by side (couples), in a tight
 // cluster (families/friends), or in a 2-to-3 abreast herd trailing behind a flagged guide (tours).
-import { liveNoise } from "../../../contract/live-frame.ts";
+import { liveNoise } from "../../../core/live-frame.ts";
 
 export interface GroupWalkerPose {
   id: string;

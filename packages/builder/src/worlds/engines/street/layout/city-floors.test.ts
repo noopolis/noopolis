@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "vitest";
-import { gridSociety } from "../../../simulation/catalog/index.ts";
-import { streetMesh } from "../../engines/street/layout/city-blocks.ts";
-import { floorInPlan, floorInWorld } from "./city-floors.ts";
-import { cityLayout } from "./city-layout.ts";
-import type { CityPlace } from "./city-layout.ts";
-import type { CutawayPlace } from "./interior-types.ts";
+import { gridSociety } from "../../../../simulation/catalog/index.ts";
+import { streetMesh } from "./city-blocks.ts";
+import { floorInPlan, floorInWorld } from "../../../shared/layout/city-floors.ts";
+import { cityLayout } from "../../../shared/layout/city-layout.ts";
+import type { CityPlace } from "../../../shared/layout/city-layout.ts";
+import type { CutawayPlace } from "../../../shared/layout/interior-types.ts";
 
 const built = (place: CityPlace): place is CityPlace & CutawayPlace => !!place.shell;
 
