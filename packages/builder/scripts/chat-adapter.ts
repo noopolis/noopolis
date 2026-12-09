@@ -54,11 +54,15 @@ export const toolRounds = (messages: readonly ChatMessage[]): number => {
 };
 
 /** Text-only chat messages for small models: `extra` ends the system prompt, earlier actions read as decision
- * JSON and tool results as user text. */
+ * JSON and tool results as user text. Only the current wake is sent (the system prompt, the last user message and
+ * the rounds after it): a session's history grows every wake and would soon overflow a small model's context, while
+ * what an agent should keep reaches each wake through its memory. */
 export function textOnly(request: ChatRequest, extra = ""): { role: "system" | "user" | "assistant"; content: string }[] {
   const out: { role: "system" | "user" | "assistant"; content: string }[] = [];
   if (request.messages[0]?.role !== "system" && extra) out.push({ role: "system", content: extra.trim() });
-  for (const message of request.messages) {
+  let wake = request.messages.length;
+  while (wake > 0 && request.messages[wake - 1]?.role !== "user") wake -= 1;
+  for (const message of request.messages.filter((item, index) => item.role === "system" || index >= wake - 1)) {
     if (message.role === "system") out.push({ role: "system", content: message.content + extra });
     else if (message.role === "tool") out.push({ role: "user", content: "Result: " + message.content });
     else if (message.role === "assistant") {

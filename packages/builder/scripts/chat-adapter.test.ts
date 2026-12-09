@@ -42,6 +42,18 @@ describe("chat adapter", () => {
     ]);
   });
 
+  it("sends a small model only the current wake, however long the session has run", () => {
+    const earlier = [
+      { role: "user" as const, content: "It is 07:30. What do you do next?" },
+      { role: "assistant" as const, content: "", tool_calls: [{ id: "c1", type: "function" as const, function: { name: "world_go", arguments: "{\"place\":\"park\"}" } }] },
+      { role: "tool" as const, content: "On the way", tool_call_id: "c1" },
+      { role: "assistant" as const, content: "Off to the park." },
+    ];
+    const wakes = Array.from({ length: 40 }, () => earlier).flat();
+    const text = textOnly({ messages: [{ role: "system", content: "You are Ada." }, ...wakes, { role: "user", content: "It is 09:00. What do you do next?" }], tools: [goTool] });
+    expect(text).toEqual([{ role: "system", content: "You are Ada." }, { role: "user", content: "It is 09:00. What do you do next?" }]);
+  });
+
   it("reads <tool_call> blocks and bare JSON calls, and only for offered tools", () => {
     expect(parseToolCalls("Sure.\n<tool_call>\n{\"name\": \"world_go\", \"arguments\": {\"place\": \"east-market\"}}\n</tool_call>", ["world_go"], 1))
       .toEqual({ text: "Sure.", calls: [{ id: "call-1-0", name: "world_go", arguments: { place: "east-market" } }] });
