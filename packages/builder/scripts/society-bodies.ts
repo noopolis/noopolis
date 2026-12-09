@@ -15,6 +15,8 @@ export interface AgentMindSpec {
   home: string;
   /** What the person does, as the profile says ("Student"). */
   role?: string;
+  /** The profile's goal and instructions: what an LLM body works toward. */
+  brief?: string;
 }
 
 export interface Whereabouts { place?: string; to?: string; moving: boolean }
@@ -68,3 +70,9 @@ export function mechanicalAction(spec: AgentMindSpec, view: WorldView, beat: num
 /** What the narrator is told about one action: the time, who, where they were and what they did, in world words only. */
 export const narratorPrompt = (time: string, spec: Pick<AgentMindSpec, "name" | "role">, from: string, action: Pick<BodyAction, "text">): string =>
   ["Time: " + time, "Who: " + spec.name + (spec.role ? ", " + spec.role : ""), "At: " + from, "Did: " + spec.name + " " + action.text].join("\n");
+
+/** An LLM body's system prompt: who it is, what its profile asks of it, and how it acts. */
+export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief">, network: string, contacts: string): string =>
+  "You are " + spec.name + (spec.role ? ", " + spec.role : "") + ", living in a city." + (spec.brief ? " " + spec.brief : "")
+  + " Each wake, decide what to do and do it: walk somewhere with world_go, or stay. Talk to people on Moltnet network " + network + ": "
+  + contacts + ". Keep what matters in memory. End with one line saying what you do."
