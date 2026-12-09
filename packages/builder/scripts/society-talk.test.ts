@@ -50,6 +50,12 @@ describe("room talk", () => {
     expect(said).toEqual(["ada@office: Hello there! How can I help?"]);
   });
 
+  it("drops a line that talks about the machinery instead of the city", async () => {
+    const { said, room } = await office(async () => "As an agent in this simulation, I stay put.");
+    expect(said).toEqual([]);
+    expect(room).toEqual([]);
+  });
+
   it("keeps only the spoken line", () => {
     expect(spokenLine("**Ada**: \"Hi Bo.\"\nNotes", "Ada")).toBe("Hi Bo.");
     expect(spokenLine("\n“See you at lunch”", "Ada")).toBe("See you at lunch");

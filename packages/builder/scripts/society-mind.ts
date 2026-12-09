@@ -7,7 +7,8 @@ import type { RunModel } from "../src/workbench/shared/index.ts";
 import { NETWORK, roomOf } from "./society-fake.ts";
 import { modelSource, type LocalAsk, type ModelSource } from "./society-models.ts";
 import { assistantText, type AgentTool, type PiSession, type SocietyModule } from "./society-payload.ts";
-import { placeRoom, roomTalk } from "./society-talk.ts";
+import { inWorld, IN_WORLD } from "./in-world.ts";
+import { placeRoom, roomTalk, spokenLine } from "./society-talk.ts";
 
 export type SocietyEvent =
   | { kind: "act"; agent: string; body: string; text: string; reason: string; beat: number; time: string; go?: { to: string; act_id: string } }
@@ -112,15 +113,12 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     sessions.set(spec.id, open);
     return open;
   };
-  let narrator: Promise<PiSession> | undefined;
-  const narratorSession = (): Promise<PiSession> => {
+  // Narration and room talk: one line from the narrator's model, a fresh session for every line.
+  const narratorLine = async (systemPrompt: string, prompt: string): Promise<string> => {
     const run = options.narrator;
-    if (!run) return Promise.reject(Error("The narrator voice needs a model. Add one in Settings > Providers."));
-    narrator ??= sourceOf(run).then((source) => new mind.Session({
-      getApiKey: () => source.key || "none", model: source.model, streamFn: source.stream(null), tools: [],
-      systemPrompt: "You narrate a city. Say in one short line, under 80 characters, what the person just did and why, using the time and places given. No preamble.",
-    }));
-    return narrator;
+    if (!run) throw Error("The narrator voice needs a model. Add one in Settings > Providers.");
+    const source = await sourceOf(run);
+    return promptFor(new mind.Session({ getApiKey: () => source.key || "none", model: source.model, streamFn: source.stream(null), tools: [], systemPrompt }), prompt);
   };
 
   let beat = 0;
@@ -133,8 +131,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     return keys.reduce((scrubbed, key) => scrubbed.split(key).join("[redacted]"), text);
   };
   const narrate = async (spec: AgentMindSpec, action: BodyAction, at: number, from: string): Promise<void> => {
-    const line = await promptFor(await narratorSession(), ["Time: " + view.time, "Who: " + spec.name + " (" + spec.body + " body)", "At: " + from, "Action: " + action.text, "Reason: " + action.reason].join("\n"));
-    if (!stopped && line) post({ kind: "voice", agent: spec.id, text: line.split("\n")[0]?.slice(0, 96) ?? line, beat: at });
+    const said = await narratorLine("You narrate a city. Say in one short line, under 20 words, what the person just did, using the time and places given. No preamble. " + IN_WORLD,
+      ["Time: " + view.time, "Who: " + spec.name + (spec.role ? ", " + spec.role : ""), "At: " + from, "Did: " + spec.name + " " + action.text].join("\n"));
+    const line = inWorld(spokenLine(said, spec.name));
+    if (!stopped && line) post({ kind: "voice", agent: spec.id, text: line, beat: at });
   };
   const acted = (spec: AgentMindSpec, action: BodyAction, at: number): void => {
     if (last.get(spec.id) === action.text) return;
@@ -161,14 +161,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       state("thought");
     }
   };
-  // Voiced agents in one place talk to each other on the narrator's model, a fresh session for every line.
-  const narratorRun = options.narrator;
-  const talk = narratorRun && roomTalk({
+  // Voiced agents in one place talk to each other on the narrator's model.
+  const talk = options.narrator && roomTalk({
     agents, view, transport,
-    speak: async (systemPrompt, prompt) => {
-      const source = await sourceOf(narratorRun);
-      return promptFor(new mind.Session({ getApiKey: () => source.key || "none", model: source.model, streamFn: source.stream(null), tools: [], systemPrompt }), prompt);
-    },
+    speak: narratorLine,
     said: (agent, place, text) => { if (!stopped) post({ kind: "say", agent, place, where: placeName(view, place), text, beat }); },
     failed: (error) => state(scrub(error)),
   });
