@@ -57,7 +57,8 @@ test(
     await page.locator(".city-pane").waitFor();
     const text = () => page.locator(".map-title p").first().innerText();
     const expectedSummary = await text();
-    assert.match(expectedSummary, /^3 homes · 1 school · \d+ workplaces · 1 park · 10 residents$/);
+    // A grid of three households has no park (gridSociety places parks from four households up).
+    assert.match(expectedSummary, /^3 homes · 1 school · \d+ workplaces · 10 residents$/);
     await choosePlace(page, "north");
     await page.locator('[data-city-scope="north"] .city-building:visible').first().waitFor();
     assert.equal(await text(), expectedSummary);
