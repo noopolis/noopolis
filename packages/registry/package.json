@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "prepack": "cd ../.. && pnpm registry"
+    "prepack": "cd ../.. && pnpm generate"
   },
   "keywords": [
     "noopolis",

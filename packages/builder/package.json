@@ -6,9 +6,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --configLoader native",
-    "build": "vite build",
+    "build": "vite build --configLoader native",
     "preview": "vite preview",
-    "prepack": "npm run build 1>&2",
+    "prepack": "cd ../.. && pnpm generate",
     "test": "vitest run"
   },
   "dependencies": {
@@ -72,7 +72,8 @@
       "types": "./types/src/worlds/manifest.d.ts",
       "default": "./src/worlds/manifest.ts"
     },
-    "./drivers/*": "./scripts/*-driver.ts"
+    "./drivers/*": "./scripts/*-driver.ts",
+    "./generated": "./scripts/generated-files.ts"
   },
   "imports": {
     "#registry": "./scripts/marketplace.js",

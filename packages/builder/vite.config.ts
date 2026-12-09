@@ -5,7 +5,7 @@ import react from "@vitejs/plugin-react";
 import { marketplace } from "./scripts/vite-marketplace.ts";
 import { offlineOutput, staticPages } from "./scripts/vite-static.ts";
 import { appShell } from "./scripts/vite-shell.ts";
-import { buildProjectChecks } from "./scripts/build-project-checks.ts";
+import { generatedFiles } from "./scripts/generated-files.ts";
 
 // The editor builds from the model's TypeScript source, so a workspace build never bundles a stale dist/.
 const model = path.dirname(createRequire(import.meta.url).resolve("@noopolis/model/package.json"));
@@ -23,7 +23,7 @@ export default defineConfig({
     react(),
     appShell(),
     marketplace(),
-    { name: "noopolis-export-tools", apply: "build", buildStart: async () => { await buildProjectChecks(); } },
+    generatedFiles(),
     staticPages(),
   ],
   // The session compile worker is a module worker; the offline file inlines it as a blob (vite-static.ts). The browser

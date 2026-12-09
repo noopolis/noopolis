@@ -2,7 +2,6 @@ import path from "node:path";
 import type { Plugin } from "vite";
 import { isLibraryFile } from "@noopolis/model";
 import { officialLibraryFiles, type OrganizationExample } from "./official-library.ts";
-import { loadOrganizations, loadRegistry, marketplaceRepository } from "./marketplace-source.js";
 
 const moduleId = "#registry";
 const virtualId = "\0noopolis-marketplace";
@@ -13,6 +12,8 @@ export function marketplace(): Plugin {
   let directory = "", files: Map<string, string> | null = null;
   async function examples(): Promise<Map<string, string>> {
     if (!files) {
+      // Loaded here rather than with the config: it reads the generated files, which generatedFiles() writes first.
+      const { loadOrganizations, loadRegistry, marketplaceRepository } = await import("./marketplace-source.js");
       const organizationExamples: OrganizationExample[] = await loadOrganizations(directory);
       catalog = { organizationExamples, marketplaceRepository };
       const { entries, projects } = await loadRegistry(directory);

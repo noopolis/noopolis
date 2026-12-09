@@ -21,9 +21,23 @@ function contents(result: { outputFiles?: { contents: Uint8Array }[] }): Uint8Ar
   return output.contents;
 }
 
+const root = new URL("../", import.meta.url);
+const exports = new URL("../noopolis/exports/", root);
+const model = path.dirname(createRequire(import.meta.url).resolve("@noopolis/model/package.json"));
+
+/** Where the payload is written (git ignores it; generated-files.ts keeps it current). */
+export const checkPayloadFile = fileURLToPath(new URL("src/simulation/export/project-check-payload.json", root));
+
+/** The files and folders the payload is built from: when one is newer than the payload, it is rebuilt. */
+export const checkPayloadSources = (): string[] => [
+  path.join(model, "src"),
+  ...["build-project-checks.ts", "package-file.ts", "weather-mcp.ts", "play-session.mjs", "verify-clearance.mjs",
+    "project-wiring.mjs", "native-checks.mjs", "tool-probe.mjs"].map((name) => fileURLToPath(new URL("scripts/" + name, root))),
+  ...["newsroom.Simfile", "newsroom-check.mjs", "newsroom-delivery.mjs"].map((name) => fileURLToPath(new URL(name, exports))),
+  fileURLToPath(new URL("../../pnpm-lock.yaml", root)),
+];
+
 export async function buildProjectChecks(): Promise<void> {
-  const root = new URL("../", import.meta.url);
-  const exports = new URL("../noopolis/exports/", root);
   const license = await readFile(packageFile("yaml", "LICENSE"), "utf8");
   const support = await build({
     stdin: {
@@ -36,7 +50,7 @@ export async function buildProjectChecks(): Promise<void> {
         'export { stripComposedWorld } from "./src/export/composed-world.ts";',
       ].join("\n"),
       // The model's source, read as data: the checks carry the same functions the export used.
-      resolveDir: path.dirname(createRequire(import.meta.url).resolve("@noopolis/model/package.json")),
+      resolveDir: model,
     },
     absWorkingDir: fileURLToPath(root),
     // Bundle the TypeScript source as the JavaScript source was, without a strict-mode prologue.
@@ -64,7 +78,5 @@ export async function buildProjectChecks(): Promise<void> {
     newsroomDelivery: await readFile(new URL("newsroom-delivery.mjs", exports), "utf8"),
     support: packed(contents(support)),
   };
-  await writePayload(new URL("src/simulation/export/project-check-payload.json", root), JSON.stringify(payload, null, 2) + "\n");
+  await writePayload(pathToFileURL(checkPayloadFile), JSON.stringify(payload, null, 2) + "\n");
 }
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await buildProjectChecks();

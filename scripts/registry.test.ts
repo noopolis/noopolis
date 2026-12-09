@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import {
   blueprintRegistry, chosenSkin, entryFolder, entryRef, kindFolders, parseEntryRef, registryBlueprintCatalog, registryKinds, registryLayoutCatalog, registrySkinCatalog,
@@ -8,12 +8,12 @@ import {
 } from "@noopolis/model";
 import { readRegistryEntries } from "@noopolis/model/folder";
 import { registryDocument } from "@noopolis/builder/presets";
-import { registryDrift, registryJson, registryRoot } from "./build-registry.ts";
+import { registryJson, registryRoot } from "@noopolis/builder/generated";
 
 const entries = await readRegistryEntries(registryRoot);
 
 test("registry.json lists every entry folder as its manifest says", async () => {
-  assert.equal(await registryDrift(), false, "Run pnpm registry.");
+  assert.equal(await readFile(path.join(registryRoot, "registry.json"), "utf8"), await registryJson(), "Run pnpm generate.");
   const listed = (JSON.parse(await registryJson()) as { entries: { kind: string; slug: string }[] }).entries;
   for (const kind of registryKinds)
     for (const slug of await readdir(path.join(registryRoot, kindFolders[kind])))

@@ -16,7 +16,7 @@ const full: Step[] = [
   { name: "build", command: ["pnpm", "build"] },
   { name: "dependency rules", command: ["pnpm", "lint:deps"] },
   { name: "eslint", command: [...eslint, "."] },
-  { name: "types", command: [bin("tsc"), "-b"] },
+  { name: "types", command: ["pnpm", "typecheck"] },
   // The test step includes the registry drift check.
   { name: "tests", command: [bin("vitest"), "run"] },
 ];
@@ -42,7 +42,7 @@ function changedFiles(): string[] {
 function fastSteps(): Step[] {
   const changed = changedFiles();
   const lintable = changed.filter((file) => /\.(js|jsx|mjs|cjs|ts)$/.test(file));
-  const steps: Step[] = [{ name: "types", command: [bin("tsc"), "-b"] }];
+  const steps: Step[] = [{ name: "types", command: ["pnpm", "typecheck"] }];
   if (lintable.length) steps.push({ name: "eslint (changed)", command: [...eslint, "--no-warn-ignored", ...lintable] });
   if (lintable.length)
     steps.push({ name: "tests (related)", command: [bin("vitest"), "related", "--run", "--passWithNoTests", ...lintable] });
