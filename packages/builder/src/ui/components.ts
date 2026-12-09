@@ -17,7 +17,6 @@ export {
   tokenizeCode,
   validateCode,
   type CodeLanguage,
-  type CodeToken,
-  type CodeTokenKind,
   type CodeValidation,
 } from "./code-highlight.ts";
+export type { CodeToken, CodeTokenKind } from "./code-tokens.ts";
