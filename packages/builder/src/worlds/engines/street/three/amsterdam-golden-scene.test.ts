@@ -1,0 +1,32 @@
+// The Amsterdam golden for its drawn scene and passing trains.
+// city-golden-test-support.ts says how to take new values.
+import { describe, it } from "vitest";
+import { validateSociety } from "@noopolis/model";
+import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { cityMap } from "../layout/city-map-data.ts";
+import { cityMapScene } from "../layout/city-map-scene.ts";
+import { passingTrains } from "../layout/city-map-trains.ts";
+import { goldenCheck, hash, type Golden } from "./city-golden-test-support.ts";
+
+const GOLDEN: Golden = {
+  // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
+  // clear of lanes, rails, buildings and trees, and sidewalk-offset waiting poses.
+  sceneFaces: 23774,
+  // Hashed at 12 significant digits so the arm64 Mac and the x64 runner agree.
+  scene: "923cb5177cfe59ce",
+  trains: "57c84a2de0f0ab15",
+};
+
+describe("Amsterdam golden: scene", () => {
+  const project = validateSociety(amsterdamSociety());
+  const map = cityMap("amsterdam");
+  const check = goldenCheck("Amsterdam scene", GOLDEN);
+
+  it("draws the same scene", () => {
+    const scene = cityMapScene(project, true, true);
+    check("sceneFaces", scene.mesh.faces.length);
+    check("scene", hash({ faces: scene.mesh.faces, buildings: [...scene.buildings.values()].map((b) => [b.id, b.x, b.z, b.entrance, b.anchor, b.shell]),
+      districts: [...scene.districts.values()].map((d) => [d.id, d.name, d.bounds]), landmarks: scene.landmarks, scenery: scene.scenery }, 12));
+    check("trains", hash(passingTrains(map)));
+  });
+}, 600_000);

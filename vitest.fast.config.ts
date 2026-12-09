@@ -66,7 +66,7 @@ export const nightlyOnly = [
   "packages/builder/src/worlds/engines/street/layout/street-pedestrian-navigation.test.ts",
   "packages/builder/src/worlds/engines/street/layout/tokyo-landmark-station.test.ts",
   "packages/builder/src/worlds/engines/street/three/city-backdrop.test.ts",
-  "packages/builder/src/worlds/engines/street/three/city-golden.test.ts",
+  "packages/builder/src/worlds/engines/street/three/amsterdam-golden-*.test.ts",
   "packages/builder/src/worlds/engines/street/three/city-junction-audit.test.ts",
   "packages/builder/src/worlds/engines/street/three/city-rail-height.test.ts",
   "packages/builder/src/worlds/engines/street/three/city-road-junctions.test.ts",
