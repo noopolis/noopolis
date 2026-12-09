@@ -43,7 +43,8 @@ const GOLDEN: Record<string, string | number> = {
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
   // clear of lanes, rails, buildings and trees, and sidewalk-offset waiting poses.
   sceneFaces: 23774,
-  scene: "25430e208c1b696e",
+  // Hashed at 12 significant digits so the arm64 Mac and the x64 runner agree.
+  scene: "923cb5177cfe59ce",
   trains: "57c84a2de0f0ab15",
   // The preset uses workplace meeting rooms and reuses the Rembrandtplein interchange as a population gateway.
   // Errand drivers never take an open square as their home curb, and its visitors stand on spots around its middle.
@@ -82,7 +83,9 @@ const GOLDEN: Record<string, string | number> = {
 
 // A value as one string: typed arrays by their bytes, maps and sets as lists, functions left out. Values here hold
 // no cycles (a scene's graph and sites are digested through their plain parts).
-function hash(value: unknown): string {
+// `digits` hashes plain numbers at that many significant digits: the drawn scene's trigonometry can differ in the
+// last bit between the Mac (arm64) and the Linux runner (x64).
+function hash(value: unknown, digits?: number): string {
   const sha = createHash("sha256");
   sha.update(JSON.stringify(value, (_key, v: unknown) => {
     if (ArrayBuffer.isView(v)) {
@@ -91,6 +94,7 @@ function hash(value: unknown): string {
     }
     if (v instanceof Map) return [...v];
     if (v instanceof Set) return [...v];
+    if (digits && typeof v === "number") return Number(v.toPrecision(digits));
     return typeof v === "function" ? undefined : v;
   }));
   return sha.digest("hex").slice(0, 16);
@@ -150,7 +154,7 @@ describe("Amsterdam golden", () => {
     const scene = cityMapScene(project, true, true);
     check("sceneFaces", scene.mesh.faces.length);
     check("scene", hash({ faces: scene.mesh.faces, buildings: [...scene.buildings.values()].map((b) => [b.id, b.x, b.z, b.entrance, b.anchor, b.shell]),
-      districts: [...scene.districts.values()].map((d) => [d.id, d.name, d.bounds]), landmarks: scene.landmarks, scenery: scene.scenery }));
+      districts: [...scene.districts.values()].map((d) => [d.id, d.name, d.bounds]), landmarks: scene.landmarks, scenery: scene.scenery }, 12));
     check("trains", hash(passingTrains(map)));
   });
 
