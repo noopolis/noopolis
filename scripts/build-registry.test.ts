@@ -83,3 +83,15 @@ test("each city folder holds its configuration, areas and baked map, naming regi
     assert.ok(city.timeZone, id + " declares a timeZone");
   }
 });
+
+test("a population that cites its size adds up to it: its top-level groups sum to the head count it states and cites", () => {
+  for (const entry of entries) {
+    if (entry.kind !== "population" || !entry.settings.sources) continue;
+    const stated = /^([\d,]+) /.exec(entry.description)?.[1];
+    assert.ok(stated, entryRef(entry) + " states its head count first");
+    const total = (entry.settings.groups ?? [])
+      .reduce((sum, group) => sum + (group.parent === undefined && "count" in group.size ? group.size.count : 0), 0);
+    assert.equal(total.toLocaleString("en-US"), stated, entryRef(entry));
+    assert.ok(entry.settings.sources.some((source) => source.includes(stated + " people")), entryRef(entry) + " cites " + stated);
+  }
+});
