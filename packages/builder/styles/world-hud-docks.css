@@ -82,6 +82,8 @@
 .live-strip .sky-dial { flex: none; border-radius: 50%; }
 .live-strip .sky-dial-pending { width: 36px; height: 36px; background: var(--soft); }
 .live-strip .live-clock { display: grid; min-width: 0; text-align: left; }
+/* The clock column keeps one width while its time and sky text change, so the dock's buttons never move. */
+.editor-deck [data-pane="world"] .live-strip .live-clock { width: 112px; }
 .live-strip .live-time {
   display: flex; align-items: center; gap: var(--space-1); color: var(--ink-strong);
   font-size: var(--text-lg); font-weight: var(--weight-strong); line-height: var(--leading-tight); font-variant-numeric: tabular-nums;

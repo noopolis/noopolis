@@ -25,8 +25,9 @@
 /* A skeleton line inside real text: one line box tall, so the text that replaces it takes the same room. */
 .skeleton-text { width: 60%; }
 .skeleton-text.short { width: 45%; }
+/* Where the playback dock lands (world-hud-docks.css .live-mount), so it does not jump when the app takes over. */
 .skeleton-dock {
-  position: absolute; right: var(--space-4); bottom: var(--space-5);
+  position: absolute; right: 48px; bottom: var(--space-5);
   display: flex; align-items: center; gap: var(--space-3);
   width: 272px; height: 58px; padding: var(--space-2); border-radius: var(--radius-lg);
   background: var(--glass-strong); border: 1px solid var(--glass-line);
