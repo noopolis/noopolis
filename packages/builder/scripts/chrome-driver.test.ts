@@ -49,18 +49,21 @@ test("every reload of a file:// page starts with the localStorage the previous d
     assert.deepEqual(seen, Array.from({ length: 10 }, (_, i) => String(i)));
   });
 
-// A lost context reads back zeros, which a picture test takes for an empty scene: the CI runner's Vulkan switches
-// once lost every context before its first draw and the clouds read as a clear sky.
-test("a page's WebGL keeps its context and reads back what it drew, on the GPU when NOOPOLIS_GPU asks",
+// A lost context reads back zeros, which a picture test takes for an empty scene. On the CI runner, Vulkan switches
+// that also moved Chrome's compositor to Vulkan lost the context of every canvas on a page, and the clouds read as a
+// clear sky. A canvas outside the page kept its context, so this one is on the page and shown for a few frames.
+test("a canvas on the page keeps its WebGL context and reads back what it drew, on the GPU when NOOPOLIS_GPU asks",
   { skip: !driver, timeout: 30000 }, async t => {
     const browser = await launchChrome();
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage();
-    const drawn = await page.evaluate(() => {
-      const gl = document.createElement("canvas").getContext("webgl2");
+    await page.setContent("<!doctype html><canvas width=8 height=8></canvas>");
+    const drawn = await page.evaluate(async () => {
+      const gl = document.querySelector("canvas")?.getContext("webgl2", { preserveDrawingBuffer: true });
       if (!gl) return null;
-      gl.clearColor(1, .5, 0, 1);
+      gl.clearColor(1, 0, 1, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
       const pixel = new Uint8Array(4);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       const info = gl.getExtension("WEBGL_debug_renderer_info");
@@ -69,6 +72,6 @@ test("a page's WebGL keeps its context and reads back what it drew, on the GPU w
     });
     assert.ok(drawn, "no WebGL2 context");
     assert.equal(drawn.lost, false, "context lost on " + drawn.renderer);
-    assert.deepEqual(drawn.pixel, [255, 128, 0, 255]);
+    assert.deepEqual(drawn.pixel, [255, 0, 255, 255]);
     if (gpuGl) assert.doesNotMatch(drawn.renderer, /SwiftShader|llvmpipe/i, "NOOPOLIS_GPU drew in software");
   });

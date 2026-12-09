@@ -202,7 +202,8 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
 
 Browser tests run against `dist/offline.html` (run `pnpm build` after a source change), one file per two cores less
 one, so a 4-core CI runner runs one at a time. Reproduce a slow CI runner with `NOOPOLIS_CPU_THROTTLE=4 pnpm
-test:browser` (and `NOOPOLIS_SWIFTSHADER=1` for software WebGL; golden renders then differ from the macOS baselines),
+test:browser` (and `NOOPOLIS_SWIFTSHADER=1` for software WebGL; golden renders then differ from the macOS baselines;
+`NOOPOLIS_GPU=1` draws on a Linux machine's GPU through ANGLE's Vulkan backend, like the 4090 CI runner),
 or for real in an Ubuntu 24.04 container with Google Chrome on 4 cores at `--cpus=1.6`, which matches GitHub's
 `ubuntu-latest` and its Linux baselines. Under software GL every drawn frame is expensive: a page clock that runs
 animation frames draws each one, so run it only for the moment a test must freeze. Use the drivers in `scripts/`:
