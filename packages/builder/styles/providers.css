@@ -1,0 +1,32 @@
+/* Settings > Providers, and the model choice the mind pickers share. */
+#dialog:has(.app-settings-form[data-settings-tab="providers"]) { width: min(46rem, calc(100% - 1.25rem)); }
+.app-settings-tabs { margin: 0 var(--space-4) var(--space-2); }
+.providers-panel { display: grid; gap: var(--space-3); min-width: 0; }
+.providers-summary b { color: var(--text-strong); }
+.providers-gpu { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
+.providers-gpu[data-webgpu="false"] { color: var(--warning); }
+.providers-list, .providers-checklist ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); min-width: 0; }
+.providers-row, .providers-provider { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2); border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-sm); background: var(--surface-panel); min-width: 0; }
+.providers-provider { display: grid; }
+.providers-provider-head { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.providers-toggle { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.providers-row-name { display: grid; flex: 1; min-width: 0; }
+.providers-row-name small { color: var(--text-muted); font-size: var(--text-xs); }
+.providers-row .providers-progress, .providers-row .providers-error { flex-basis: 100%; }
+.providers-tag { padding: 0 var(--space-1); border: var(--border-width) solid var(--line-control); border-radius: var(--radius-pill); font-size: var(--text-xs); color: var(--text-muted); }
+.providers-search, .providers-form, .providers-install, .providers-key { display: flex; flex-wrap: wrap; gap: var(--space-1); min-width: 0; }
+.providers-key { flex: 1 1 14rem; flex-wrap: nowrap; }
+.providers-panel :is(input:not([type="checkbox"]), .providers-select), .providers-empty .button { min-height: 32px; min-width: 0; padding: 0 var(--space-2); border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-sm); background: var(--well); color: var(--ink-strong); font: inherit; }
+.providers-search input, .providers-form input { flex: 1 1 10rem; }
+.providers-checklist { display: grid; gap: var(--space-1); max-height: 16rem; overflow-y: auto; }
+.providers-checklist label { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-size: var(--text-sm); }
+.providers-progress { display: grid; gap: 2px; min-width: 0; }
+.providers-progress progress { width: 100%; height: 6px; accent-color: var(--brand); }
+.providers-progress small { color: var(--text-muted); font-size: var(--text-xs); }
+.providers-error, .providers-ok { margin: 0; font-size: var(--text-xs); }
+.providers-error { color: var(--negative); }
+.providers-error p { margin: 0; }
+.providers-ok { color: var(--positive); }
+.providers-hint code { display: block; margin-top: var(--space-1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--well); color: var(--text-strong); white-space: pre-wrap; word-break: break-all; }
+.providers-empty, .providers-recommended { display: grid; gap: var(--space-2); min-width: 0; }
+.providers-empty p { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }

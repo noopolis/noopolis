@@ -4,8 +4,8 @@ import * as React from "react";
 import { clearAgentModel, promptPreview, readAgentModel, setAgentModel, type Person, type Society } from "@noopolis/model";
 import { ToggleSwitch } from "../../ui/components.ts";
 import {
-  agentSettings, applyAgentSettings, daimonEngine, daimonEngines, editProject, memorySettings, openTextEditor, runtimeLabel,
-  runtimeLines, runtimeName, runtimes, type AgentSettings,
+  agentSettings, applyAgentSettings, daimonEngine, daimonEngines, editProject, memorySettings, modelRef, ModelChoice, openTextEditor,
+  runtimeLabel, runtimeLines, runtimeName, runtimes, splitRef, type AgentSettings,
 } from "../shared/index.ts";
 import { Card, DocRow, InlineText, Row, Section } from "./kit.tsx";
 
@@ -16,39 +16,24 @@ const editAgent = (id: string, change: (person: Person, society: Society) => voi
     change(person, society);
   });
 
-// Model providers Spawnfile knows without an endpoint (SPEC 2.5); a declared one outside the list is kept.
-const PROVIDERS = ["anthropic", "openai", "google", "xai", "openrouter"];
-
+// The agent's model: one of the models set up in Settings > Providers. The export keeps only the provider and
+// model id; keys and endpoints stay in this browser.
 function ModelRows({ person, fail }: { person: Person; fail: (error: unknown) => void }): React.JSX.Element {
   const model = readAgentModel(person);
-  const [provider, setProvider] = React.useState(model?.provider ?? "");
-  React.useEffect(() => setProvider(model?.provider ?? ""), [model?.provider]);
-  const providers = provider && !PROVIDERS.includes(provider) ? [provider, ...PROVIDERS] : PROVIDERS;
-  const write = (nextProvider: string, name: string): void => {
+  const write = (ref: string): void => {
     try {
       editAgent(person.id, (p) => {
-        if (!nextProvider || !name) return clearAgentModel(p);
+        if (!ref) return clearAgentModel(p);
+        const { provider, model: name } = splitRef(ref);
         const kept = readAgentModel(p);
-        setAgentModel(p, { provider: nextProvider, name, ...(kept?.provider === nextProvider ? { auth: kept.auth, endpoint: kept.endpoint } : {}) });
+        setAgentModel(p, { provider, name, ...(kept?.provider === provider ? { auth: kept.auth, endpoint: kept.endpoint } : {}) });
       });
     } catch (error) { fail(error); }
   };
   return (
-    <>
-      <Row label="Model" htmlFor="mind-provider">
-        <select id="mind-provider" className="insp-inline" aria-label="Model provider" value={provider}
-          onChange={(event) => { setProvider(event.target.value); if (!event.target.value || model?.name) write(event.target.value, model?.name ?? ""); }}>
-          <option value="">Runtime default</option>
-          {providers.map((id) => <option key={id} value={id}>{id}</option>)}
-        </select>
-      </Row>
-      {provider && (
-        <Row label="Model name" htmlFor="mind-model-name">
-          <InlineText id="mind-model-name" label="Model name" value={model?.name ?? ""} placeholder="claude-sonnet-4-5"
-            onCommit={(name) => write(provider, name)} />
-        </Row>
-      )}
-    </>
+    <Row label="Model" htmlFor="mind-model">
+      <ModelChoice id="mind-model" name="model" label="Model" none="Run default" value={model ? modelRef(model.provider, model.name) : ""} onChange={write} />
+    </Row>
   );
 }
 

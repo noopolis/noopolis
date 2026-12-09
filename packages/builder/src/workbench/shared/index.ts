@@ -70,6 +70,7 @@ export {
   onMindEvent,
   saveAgentMind,
   startProfileRun,
+  agentModels,
   stopProfileRun,
   type AgentMind,
   type MindBody,
@@ -80,3 +81,6 @@ export {
   type Whereabouts,
   withSteeredAgents,
 } from "./society-minds.ts";
+export * from "./model-providers.ts";
+export { gpuSupport, installModel, isModelCached, localModelsPort, removeModel, type GpuSupport, type InstallProgress, type LocalModel } from "./local-models.ts";
+export { addBrowserModel, InstallProgressBar, ModelChoice, RecommendedModel, useConfiguredModels, useInstall, type InstallState, type ModelChoiceProps } from "./ModelInstall.tsx";

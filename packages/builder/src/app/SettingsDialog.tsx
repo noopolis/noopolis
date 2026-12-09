@@ -1,6 +1,7 @@
-// App settings dialog: browser-scoped user preferences rendered inside the shared #dialog host.
+// App settings dialog: browser-scoped user preferences rendered inside the shared #dialog host. The General tab
+// holds the view preferences; the Providers tab the models agents may run on (loaded only when opened).
 import * as React from "react";
-import { Icon, ToggleSwitch } from "../ui/components.ts";
+import { Icon, SegmentedTabs, ToggleSwitch } from "../ui/components.ts";
 import {
   effectiveCameraTransition,
   lookChoices,
@@ -51,7 +52,12 @@ function handleRadioKey<T extends string>(
   buttons[options.indexOf(next)]?.focus();
 }
 
-function SettingsDialog(): React.JSX.Element {
+export type SettingsTab = "general" | "providers";
+const TABS = [{ value: "general", label: "General" }, { value: "providers", label: "Providers" }] as const;
+const ProvidersPanel = React.lazy(() => import("../workbench/providers/index.ts").then((mod) => ({ default: mod.ProvidersPanel })));
+
+function SettingsDialog({ initial }: { initial: SettingsTab }): React.JSX.Element {
+  const [tab, setTab] = React.useState<SettingsTab>(initial);
   const [prefs, setPrefs] = React.useState<UserPreferences>(() => readPreferences());
   const [quality, setQuality] = React.useState<QualityChoice>(() => qualityChoice());
   const [look, setLook] = React.useState<RenderLook>(() => renderLook());
@@ -96,7 +102,7 @@ function SettingsDialog(): React.JSX.Element {
   }
 
   return (
-    <form className="app-settings-form" onSubmit={(e) => { e.preventDefault(); close(e.currentTarget); }}>
+    <form className="app-settings-form" data-settings-tab={tab} onSubmit={(e) => { e.preventDefault(); close(e.currentTarget); }}>
       <header className="form-head">
         <div className="form-head-who">
           <span className="form-head-avatar" aria-hidden="true">
@@ -104,7 +110,7 @@ function SettingsDialog(): React.JSX.Element {
           </span>
           <div className="form-head-titles">
             <h2 id="form-title">Settings</h2>
-            <p className="form-head-sub">Preferences saved in this browser</p>
+            <p className="form-head-sub">{tab === "providers" ? "Models and keys saved in this browser only" : "Preferences saved in this browser"}</p>
           </div>
         </div>
         <button type="button" className="icon-btn cancel" aria-label="Close settings" onClick={(e) => close(e.currentTarget)}>
@@ -112,6 +118,12 @@ function SettingsDialog(): React.JSX.Element {
         </button>
       </header>
 
+      <SegmentedTabs label="Settings" className="app-settings-tabs" value={tab} options={TABS} onChange={(next) => setTab(next === "providers" ? "providers" : "general")} />
+      {tab === "providers" ? (
+        <div className="form-body app-settings-body">
+          <React.Suspense fallback={<p className="app-settings-note">Loading providers…</p>}><ProvidersPanel /></React.Suspense>
+        </div>
+      ) : (
       <div className="form-body app-settings-body">
         <section className="app-settings-card">
           <Kicker>Camera transition</Kicker>
@@ -198,6 +210,7 @@ function SettingsDialog(): React.JSX.Element {
           <p className="app-settings-note">Visual detail in this browser. The simulation runs the same at every level.</p>
         </section>
       </div>
+      )}
 
       <footer className="form-foot">
         <button type="submit" className="button ink">Done</button>
@@ -206,7 +219,7 @@ function SettingsDialog(): React.JSX.Element {
   );
 }
 
-/** Opens the browser settings dialog inside #dialog. */
-export function openSettingsDialog(): HTMLDialogElement {
-  return openDialog(<SettingsDialog />);
+/** Opens the browser settings dialog inside #dialog, on the General or Providers tab. */
+export function openSettingsDialog(tab: SettingsTab = "general"): HTMLDialogElement {
+  return openDialog(<SettingsDialog initial={tab} />);
 }

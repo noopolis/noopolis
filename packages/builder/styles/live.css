@@ -58,10 +58,9 @@
 .mind-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-muted); transition: transform .12s; }
 .mind-switch input:checked { background: var(--brand); border-color: var(--brand-line); }
 .mind-switch input:checked::after { transform: translateX(18px); background: var(--text-on-accent); }
-.live-popover label.mind-run-row { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: var(--space-3); }
-.mind-run-row > span:first-child { color: var(--text-muted); }
-.mind-run-key { display: flex; gap: var(--space-1); min-width: 0; }
-.mind-run-key .button { min-height: 32px; padding: 4px 10px; }
+.live-popover .mind-run-row { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: var(--space-3); }
+.mind-run-row > label:first-child { color: var(--text-muted); }
+.mind-run-providers { min-height: 0; padding: 0 var(--space-1); font-size: inherit; }
 .live-popover .mind-run-note { margin-top: calc(var(--space-1) * -1); font-size: var(--text-xs); color: var(--text-faint); }
 .mind-run > .button { width: 100%; }
 .live-log.mind-run-log { margin: 0; border: 0; display: grid; }
@@ -75,7 +74,7 @@
 .live-settings details label { margin-top: var(--space-2); }
 .live-popover details summary { cursor: pointer; }
 .live-popover :is(input:not([type="checkbox"]), select, textarea), .live-transport button { color: var(--ink-strong); background: var(--well); border: 1px solid var(--glass-line); border-radius: var(--radius-sm); min-height: 32px; box-sizing: border-box; padding: 0 var(--space-2); min-width: 0; width: 100%; font: inherit; font-weight: var(--weight-regular); }
-.live-popover select.mind-model { appearance: none; -webkit-appearance: none; background-color: var(--well); background-image: linear-gradient(45deg, transparent 50%, var(--ink-strong) 50%), linear-gradient(135deg, var(--ink-strong) 50%, transparent 50%); background-position: calc(100% - 18px) 55%, calc(100% - 12px) 55%; background-size: 7px 7px, 7px 7px; background-repeat: no-repeat; padding-right: 28px; }
+.live-popover .mind-run-row select { appearance: none; -webkit-appearance: none; background-color: var(--well); background-image: linear-gradient(45deg, transparent 50%, var(--ink-strong) 50%), linear-gradient(135deg, var(--ink-strong) 50%, transparent 50%); background-position: calc(100% - 18px) 55%, calc(100% - 12px) 55%; background-size: 7px 7px, 7px 7px; background-repeat: no-repeat; padding-right: 28px; }
 .live-popover input[type="checkbox"] { accent-color: var(--live-progress-fill); }
 .live-fields > * { flex: 1; }
 .live-transport { justify-content: space-between; flex-wrap: wrap; }

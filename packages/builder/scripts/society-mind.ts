@@ -3,8 +3,10 @@
 // holds the city clock unless it was asked to wait. Model turns run on Daimon's browser session.
 import { mechanicalAction, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { agentMemory, withMemoryTurn } from "./society-memory.ts";
-import { fakeStream, NETWORK, roomOf } from "./society-fake.ts";
-import { assistantText, type AgentTool, type PiSession, type SocietyModule, type StreamFn } from "./society-payload.ts";
+import type { RunModel } from "../src/workbench/shared/index.ts";
+import { NETWORK, roomOf } from "./society-fake.ts";
+import { modelSource, type LocalAsk, type ModelSource } from "./society-models.ts";
+import { assistantText, type AgentTool, type PiSession, type SocietyModule } from "./society-payload.ts";
 
 export type SocietyEvent =
   | { kind: "act"; agent: string; body: string; text: string; reason: string; beat: number; time: string; go?: { to: string; act_id: string } }
@@ -14,8 +16,10 @@ export type SocietyEvent =
 export interface SocietyOptions {
   agents: AgentMindSpec[];
   places: MindPlace[];
-  key: string;
-  model: string;
+  /** Each LLM body's model, by agent id; the narrator speaks on `narrator`. */
+  models: Record<string, RunModel>;
+  narrator: RunModel | null;
+  local: LocalAsk | null;
   seed: string;
   beatMs: number;
   wait: boolean;
@@ -35,10 +39,16 @@ async function promptFor(session: PiSession, text: string): Promise<string> {
 
 export async function startSociety(mind: SocietyModule, options: SocietyOptions) {
   const { agents, post } = options;
-  const [provider = "faux", modelId = "faux-1"] = options.model.split("/");
-  const fake = provider === "faux";
-  const model = fake ? mind.registerFauxProvider().getModel() : await mind.resolveBrowserModel({ provider, model: modelId });
-  const streamFor = (spec: AgentMindSpec | null): StreamFn => (fake ? fakeStream(mind, spec, agents, options.places) : mind.streamSimple);
+  const sources = new Map<string, Promise<ModelSource>>();
+  const sourceOf = (run: RunModel): Promise<ModelSource> => {
+    let source = sources.get(run.ref);
+    if (!source) {
+      source = modelSource(mind, run, { agents, places: options.places }, options.local);
+      sources.set(run.ref, source);
+    }
+    return source;
+  };
+  const keys = [...Object.values(options.models), options.narrator].flatMap((run) => (run && "key" in run && run.key ? [run.key] : []));
   const rooms = agents.flatMap((a, i) => agents.slice(i + 1).map((b) => ({ id: roomOf(a.id, b.id), name: roomOf(a.id, b.id), members: [a.id, b.id], visibility: "private", write_policy: "members" })));
   const transport = mind.memoryTransport({
     networkId: NETWORK,
@@ -69,9 +79,12 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     },
   });
   const sessions = new Map<string, { session: PiSession; wake: { current: string } }>();
-  const llmSession = (spec: AgentMindSpec) => {
+  const llmSession = async (spec: AgentMindSpec) => {
     let open = sessions.get(spec.id);
     if (open) return open;
+    const run = options.models[spec.id];
+    if (!run) throw Error(spec.name + " has no model. Add one in Settings > Providers.");
+    const source = await sourceOf(run);
     const wake = { current: spec.id + "-wake-0" };
     const talk = mind.createBrowserMoltnetTools({
       agentId: spec.id, engineKind: "pi", hash: mind.browserHash, receipts: mind.memoryToolReceiptStore(), wakeContext: wake,
@@ -81,9 +94,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     open = {
       wake,
       session: new mind.Session({
-        getApiKey: () => options.key,
-        model,
-        streamFn: streamFor(spec),
+        getApiKey: () => source.key || "none",
+        model: source.model,
+        streamFn: source.stream(spec),
         systemPrompt: "You are " + spec.name + ", living in a city. Each wake, decide what to do and do it: walk somewhere with world_go, or stay. Talk to people on Moltnet network " + NETWORK + ": " + contacts + ". Keep what matters in memory. End with one line saying what you do.",
         tools: [...talk, goTool(spec), ...agentMemory(mind, spec.id).tools],
       }),
@@ -91,10 +104,16 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     sessions.set(spec.id, open);
     return open;
   };
-  const narrator = new mind.Session({
-    getApiKey: () => options.key, model, streamFn: streamFor(null), tools: [],
-    systemPrompt: "You narrate a city. Say in one short line, under 80 characters, what the person just did and why, using the time and places given. No preamble.",
-  });
+  let narrator: Promise<PiSession> | undefined;
+  const narratorSession = (): Promise<PiSession> => {
+    const run = options.narrator;
+    if (!run) return Promise.reject(Error("The narrator voice needs a model. Add one in Settings > Providers."));
+    narrator ??= sourceOf(run).then((source) => new mind.Session({
+      getApiKey: () => source.key || "none", model: source.model, streamFn: source.stream(null), tools: [],
+      systemPrompt: "You narrate a city. Say in one short line, under 80 characters, what the person just did and why, using the time and places given. No preamble.",
+    }));
+    return narrator;
+  };
 
   let beat = 0;
   let stopped = false;
@@ -103,10 +122,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const state = (note: string): void => post({ kind: "state", phase: stopped ? "idle" : "running", holding: options.wait && thinking > 0, note });
   const scrub = (error: unknown): string => {
     const text = error instanceof Error ? error.message : String(error);
-    return options.key ? text.split(options.key).join("[redacted]") : text;
+    return keys.reduce((scrubbed, key) => scrubbed.split(key).join("[redacted]"), text);
   };
   const narrate = async (spec: AgentMindSpec, action: BodyAction, at: number, from: string): Promise<void> => {
-    const line = await promptFor(narrator, ["Time: " + view.time, "Who: " + spec.name + " (" + spec.body + " body)", "At: " + from, "Action: " + action.text, "Reason: " + action.reason].join("\n"));
+    const line = await promptFor(await narratorSession(), ["Time: " + view.time, "Who: " + spec.name + " (" + spec.body + " body)", "At: " + from, "Action: " + action.text, "Reason: " + action.reason].join("\n"));
     if (!stopped && line) post({ kind: "voice", agent: spec.id, text: line.split("\n")[0]?.slice(0, 96) ?? line, beat: at });
   };
   const acted = (spec: AgentMindSpec, action: BodyAction, at: number): void => {
@@ -118,7 +137,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     if (spec.voice) void narrate(spec, action, at, from).catch((error: unknown) => state(scrub(error)));
   };
   const think = async (spec: AgentMindSpec, at: number): Promise<void> => {
-    const open = llmSession(spec);
+    const open = await llmSession(spec);
     open.wake.current = spec.id + "-wake-" + at;
     thinking += 1;
     state("thinking");

@@ -1,8 +1,9 @@
-// Mind run settings. The key stays in this form and the worker. It is never written to storage.
+// Mind run settings. Models and keys come from Settings > Providers; the run's default model is for agents
+// without one of their own and for the narrator voice.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
-import models from "./mind-models.json" with { type: "json" };
-import { mindWorker, onMindEvent, startProfileRun, stopProfileRun } from "../shared/index.ts";
+import { Action } from "../../ui/components.ts";
+import { agentModels, mindWorker, ModelChoice, onMindEvent, startProfileRun, stopProfileRun, useConfiguredModels } from "../shared/index.ts";
 
 type Phase = "idle" | "running" | "waiting";
 type Line = { agent: string; text: string };
@@ -13,16 +14,14 @@ const holdClock = (holding: boolean): void => {
 };
 
 const hooked = new Set<string>();
-const groups = models.reduce<Record<string, string[]>>((all, model) => {
-  (all[model.provider] ??= []).push(model.id);
-  return all;
-}, {});
 
 type Recorded = { agent: string; asked: number; applied: number };
 
 export function MindRunPanel({ project, cityTick }: { project: Society; cityTick: number }): React.JSX.Element {
   const projectId = project.id, people = project.people;
-  const keyRef = React.useRef<HTMLInputElement>(null);
+  const configured = useConfiguredModels();
+  const [model, setModel] = React.useState("");
+  const chosen = configured.some((row) => row.ref === model) ? model : configured[0]?.ref ?? "";
   const city = React.useRef(cityTick);
   city.current = cityTick;
   const liveTick = (): number => Number(document.querySelector(".live-dock")?.getAttribute("data-live-tick") ?? city.current);
@@ -44,7 +43,6 @@ export function MindRunPanel({ project, cityTick }: { project: Society; cityTick
   const [wait, setWait] = React.useState(false);
   const waitRef = React.useRef(wait);
   waitRef.current = wait;
-  const [showKey, setShowKey] = React.useState(false);
 
   function worker(): Worker {
     const current = mindWorker(projectId);
@@ -69,17 +67,20 @@ export function MindRunPanel({ project, cityTick }: { project: Society; cityTick
 
   function start(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    const key = keyRef.current?.value ?? "";
-    const model = new FormData(event.currentTarget).get("model");
     pending.current = [];
     setRecords([]);
     if (mode === "profiles") {
-      const count = startProfileRun(project, { key, model: String(model ?? "faux/faux-1"), wait });
+      const { missing } = agentModels(project, chosen);
+      if (missing.length) {
+        setStatus((old) => ({ ...old, note: "No model for " + missing.join(", ") + ". Add one in Settings > Providers." }));
+        return;
+      }
+      const count = startProfileRun(project, { model: chosen, wait });
       setStatus({ phase: "running", agent: "", tick: 0, holding: false, lines: [], note: count ? "started" : "no profiles" });
       return;
     }
     if (wait) holdClock(true);
-    worker().postMessage({ type: "start", societyId: projectId, mode, key, wait, model: String(model ?? "faux-1") });
+    worker().postMessage({ type: "start", societyId: projectId, mode, key: "", wait });
   }
 
   function stop(): void {
@@ -111,23 +112,15 @@ export function MindRunPanel({ project, cityTick }: { project: Society; cityTick
           <span><b>Wait for agents</b><small>Hold the city clock until each mind answers.</small></span>
           <input name="wait" type="checkbox" role="switch" checked={wait} onChange={(event) => { setWait(event.target.checked); holdClock(event.target.checked); }} />
         </label>
-        <label className="mind-run-row">
-          <span>Model</span>
-          <select className="mind-model" name="model" defaultValue="faux/faux-1">
-            {Object.entries(groups).map(([provider, ids]) => (
-              <optgroup key={provider} label={provider}>{ids.map((id) => <option key={provider + id} value={provider + "/" + id}>{id}</option>)}</optgroup>
-            ))}
-          </select>
-        </label>
-        <label className="mind-run-row">
-          <span>Key</span>
-          <span className="mind-run-key">
-            <input ref={keyRef} name="key" type={showKey ? "text" : "password"} autoComplete="off" placeholder="Provider API key" />
-            <button type="button" className="button quiet" onClick={() => setShowKey((shown) => !shown)}>{showKey ? "Hide" : "Show"}</button>
-          </span>
-        </label>
+        <div className="mind-run-row">
+          <label htmlFor="mind-run-model">Default model</label>
+          <ModelChoice id="mind-run-model" name="model" label="Default model" value={chosen} onChange={setModel} />
+        </div>
       </div>
-      <small className="mind-run-note">The key stays in this panel and the mind worker. It is never saved.</small>
+      <small className="mind-run-note">
+        For agents without a model of their own, and the narrator voice. Models and keys live in this browser only.{" "}
+        <Action action="app-settings" id="providers" label="Providers" className="button quiet mind-run-providers" />
+      </small>
       {running
         ? <button type="button" className="button outline" onClick={stop}>Stop</button>
         : <button type="submit" className="button ink">Start mind run</button>}
