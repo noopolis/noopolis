@@ -2,7 +2,7 @@
 // preset asset, or a whole design. Reading checks untrusted JSON and returns typed definitions.
 import { mergeConnections, type ConnectionInput } from "./access.ts";
 import { portraitOf, traitsOf } from "./model.ts";
-import { FORMAT } from "./model-schema.ts";
+import { COLORS, FORMAT } from "./model-schema.ts";
 import type { Person, Society } from "./schema.ts";
 import { validateSociety } from "./validation.ts";
 
@@ -114,10 +114,14 @@ function readAsset(kind: AssetKind, asset: unknown): AssetDefinition {
 export function readDefinition(kind: string, document: unknown): LibraryDefinition {
   const doc = isLoose(document) ? document : {};
   if (kind === "agent" && doc.format === AGENT_FORMAT && doc.agent) {
-    const agent: Loose = { role: "", story: "", goal: "", instructions: "", tools: [], ...(isLoose(doc.agent) ? doc.agent : {}), teamIds: [] };
+    const agent: Loose = { role: "", story: "", goal: "", instructions: "", tools: [], ...(isLoose(doc.agent) ? doc.agent : {}) };
     delete agent.toolContext;
-    const id = agent.id === "profile" ? "profile-1" : "profile";
-    const [person] = validateSociety({ id, name: "Profile", description: "", teams: [], people: [agent], relations: [] }).people;
+    // Checked as the one member of an organization: an agent with no world is no body, so it keeps its runtime.
+    const id = agent.id === "profile" || agent.id === "profile-team" ? "profile-1" : "profile";
+    const team = { id: id + "-team", name: "Profile", parentId: null, color: COLORS[0], description: "", mode: "swarm", dynamics: "" };
+    agent.teamIds = [team.id];
+    const [person] = validateSociety({ id, name: "Profile", description: "", projectType: "organization", rootGroupId: team.id,
+      teams: [team], people: [agent], relations: [] }).people;
     if (person) return agentDefinition(person);
   }
   if (isAssetKind(kind) && doc.format === ASSET_FORMAT) return readAsset(kind, doc.asset);
