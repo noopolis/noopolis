@@ -15,8 +15,8 @@ function Hosted({ provider, entry }: { provider: HostedProvider; entry: Provider
     ...hostedModels(provider, "embedding").map((id) => ({ id, kind: "embedding" as const })),
   ];
   function save(next: string): void {
+    if (next.trim() !== (entry?.key ?? "")) setTest(null);
     updateProvider(base, (old) => ({ ...old, key: next.trim() || undefined }));
-    setTest(null);
   }
   async function run(): Promise<void> {
     setTest("testing");

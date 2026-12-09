@@ -102,7 +102,7 @@ function SettingsDialog({ initial }: { initial: SettingsTab }): React.JSX.Elemen
   }
 
   return (
-    <form className="app-settings-form" data-settings-tab={tab} onSubmit={(e) => { e.preventDefault(); close(e.currentTarget); }}>
+    <div className="app-settings-form" data-settings-tab={tab}>
       <header className="form-head">
         <div className="form-head-who">
           <span className="form-head-avatar" aria-hidden="true">
@@ -213,9 +213,9 @@ function SettingsDialog({ initial }: { initial: SettingsTab }): React.JSX.Elemen
       )}
 
       <footer className="form-foot">
-        <button type="submit" className="button ink">Done</button>
+        <button type="button" className="button ink" onClick={(e) => close(e.currentTarget)}>Done</button>
       </footer>
-    </form>
+    </div>
   );
 }
 

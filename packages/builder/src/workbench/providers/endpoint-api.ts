@@ -39,6 +39,6 @@ export async function discoverModels(baseUrl: string, key: string, send: typeof 
 
 /** The CORS fix for a preset, written for this page's origin. */
 export function corsHint(preset: EndpointPreset | undefined, origin: string): string {
-  const page = origin === "null" || !origin ? "*" : origin;
+  const page = !origin || origin === "null" || origin.startsWith("file:") ? "*" : origin;
   return (preset?.cors ?? "Allow this page's origin ({origin}) in the server's CORS settings.").split("{origin}").join(page);
 }

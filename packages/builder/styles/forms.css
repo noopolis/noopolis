@@ -14,7 +14,8 @@ dialog::backdrop {
   background: var(--forms-dialog-fill-2);
   backdrop-filter: blur(6px);
 }
-dialog form {
+dialog form,
+dialog .app-settings-form {
   display: flex;
   flex-direction: column;
   max-height: min(88dvh, 850px);

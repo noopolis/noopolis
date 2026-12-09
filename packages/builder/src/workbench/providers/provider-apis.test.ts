@@ -43,6 +43,7 @@ describe("OpenAI-compatible endpoints", () => {
     expect(await discoverModels("not a url", "", offline)).toMatchObject({ ok: false, cors: false });
     expect(corsHint(PRESETS[0], "https://noopolis.org")).toBe("Start Ollama with this page allowed: OLLAMA_ORIGINS=\"https://noopolis.org\" ollama serve");
     expect(corsHint(PRESETS[0], "null")).toContain("OLLAMA_ORIGINS=\"*\"");
+    expect(corsHint(PRESETS[0], "file://")).toContain("OLLAMA_ORIGINS=\"*\"");
   });
 });
 
