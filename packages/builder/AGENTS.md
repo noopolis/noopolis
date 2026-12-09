@@ -20,22 +20,28 @@ Layers, lowest first; a folder imports only the ones above it in this table:
 |---|---|
 | `ui/` | The design system, domain-free. `index.ts`: icon outlines and painting, escaping, counts, page flags (no JSX, so plain Node can load it). `components.ts`: `Icon`, `CanvasIcon`, `Action`, `FormDialog`, `Field`, `SelectField`, `Choice`. |
 | `worlds/` | The drawing engines behind a typed seam (see Worlds). Other folders import only `worlds/contract/index.ts` (also skins and live-frame helpers) and `worlds/manifest.ts`. |
-| `simulation/` | The in-browser bridge to the Simfile and Spawnfile engines, one feature per folder, in order: `live/` (engine payload, session input and runtime, bundled into the engine worker), `export/` (`projectFiles`, downloads, folder saves, export checks), `world/` (population, activities, transport, routines), `summit/` (archive, replay, evaluation), `catalog/` (registry entries through `#registry`, world generators, templates, project catalog, Library listings). Each imports only earlier ones. |
+| `simulation/` | The in-browser bridge to the Simfile and Spawnfile engines, one feature per folder, in order: `live/` (engine payload, session input and runtime, bundled into the engine worker), `export/` (`projectFiles`, downloads, folder saves, export checks), `world/` (population, activities, transport, routines), `summit/` (archive, replay, evaluation), `catalog/` (registry entries through `#registry`, world generators, templates, project catalog, Library listings), then `scenarios/` (tests only: a preset built, exported and run through the live session). Each imports only earlier ones, tests included. |
 | `workbench/` | React feature slices: `editor/` (canvas pane, wires, Add palette), `inspector/` (inspector tabs built on `kit.tsx`, node forms, editing actions; agents are edited inline in the tabs, see `docs/agent-config-map.md`), `library/`, `world-pane/` (hosts a WorldEngine, World builder), `timeline/` (live playback, the law history, replay), `outline/` (the project outline: skin, behavior and contents, with rename and organization removal; other features render sections into it through the app), `civics/` (the Government section, role and rulebook editors, loaded lazily behind a skeleton), `home/`, `agents/`, `bulletin/`. Features never import each other; `shared/` holds what two need: routes and navigation, `ViewState`, the `#dialog` host, the Library agent form, the long-text editor, inline project edits (`editProject`), portraits, world covers. |
 | `app/` | The shell: boot (`entry.ts`, `main.ts`), the action dispatcher that composes features, page state, workspace storage and events, top bar, the editor deck. |
 | `assets/` | Images referenced by `styles/` and `index.html`. |
 
 Each folder (and each simulation and workbench feature) has an `index.ts` barrel; files import their own folder
-directly and everything else through barrels. Tests sit beside the files they cover and may import higher layers
-for fixtures. `.dependency-cruiser.cjs` enforces it (`LAYERS`, `SIMULATION`, nested barrels, features apart, no
-JSX behind Node). Harness code that a test bundles with esbuild names module files directly and must not reach the
+directly and everything else through barrels, tests also through another folder's `*-test-support.ts` helpers.
+Tests sit beside the files they cover and may import higher top-level layers for fixtures, but inside `worlds/`
+and `simulation/` they keep the folder order: a test that needs a later folder lives in that folder or in
+`scenarios/`, so no two folders import each other. `.dependency-cruiser.cjs` enforces it (`LAYERS`, `SIMULATION`,
+`WORLD_LAYERS`, nested barrels, features apart, no JSX behind Node, src imports only leaf scripts;
+`scripts/dependency-rules.test.ts` proves the order rules). Harness code that a test bundles with esbuild names module files directly and must not reach the
 Node-only marketplace loader behind `simulation/catalog`, so `workbench/shared` never imports the catalog.
 
 ## Worlds
 
 ```
 worlds/
-  contract/    WorldEngine and its types, skin dressing, runWorldContractTests, typed DOM-free services
+  core/        the lowest layer: WorldEngine and its types, steps, skins and dressing, looks and quality,
+               live frame reading, runWorldContractTests; imports nothing else in worlds/
+  contract/    the facade other folders import (index.ts): core, layout services (services.ts) and the
+               layout preview (preview.ts), on top of the engines
   engines/     street (city, metropolis, real cities), building (building, summit, mind), hierarchy
     <id>/      index.ts (the engine as the contract sees it), and up to three folders:
                layout/  pure geometry: scene builders, router, solids, no vertex buffers, no DOM, no three.js
@@ -48,7 +54,11 @@ worlds/
                software painter, live layer, orbit input, camera flight, floor navigation, wall outlines)
   host/        mounts whichever engine the manifest hands it, thumbnails (the pane markup is workbench/world-pane)
   manifest.ts  worldEngines, `as const satisfies Record<EngineId, WorldEngine>`, plus DOM helpers
+  scenarios/   tests only: what two engines draw together
 ```
+
+The folders stack in this order, tests included: `core/`, `shared/`, `engines/`, `host/`, `contract/`, the
+files at the root, `scenarios/`. Each imports only the ones before it (`WORLD_LAYERS`).
 
 - A registry skin names its engine (`look.engine`); `manifest.test.ts` fails when an engine folder is
   missing from the manifest.
@@ -155,7 +165,7 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   loading line reads it. The build makes two outputs: the split site and, with dynamic imports inlined, the
   offline file, whose shell sits before its code (plain ASCII text) and the one deferred script that runs it from a
   blob, so the browser compiles it off the main thread.
-- Display tiers (`worlds/contract/quality.ts`, `shared/three/quality.ts`) are looks only. `?quality=low|medium|high`
+- Display tiers (`worlds/core/quality.ts`, `shared/three/quality.ts`) are looks only. `?quality=low|medium|high`
   pins one; automated browsers default to high, and golden renders pin it. The tier is chosen once per page;
   dynamic resolution steps one size at a time, at most once per 4 s, and back up only after 8 s.
 

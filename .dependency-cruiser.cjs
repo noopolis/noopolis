@@ -3,8 +3,9 @@ const SRC = "^packages/builder/src/";
 
 // Builder feature folders, lowest layer first. A folder imports only folders before it.
 const LAYERS = ["ui", "worlds", "simulation", "workbench/shared", "workbench", "app"];
-// simulation/ features, lowest first: each imports only the ones before it, through their barrels.
-const SIMULATION = ["live", "export", "world", "summit", "catalog"];
+// simulation/ features, lowest first: each imports only the ones before it, through their barrels. Tests follow
+// the order too, so no two features import each other; scenarios/ holds the tests that run several together.
+const SIMULATION = ["live", "export", "world", "summit", "catalog", "scenarios"];
 // workbench/shared/ is a layer of its own below the workbench features.
 const layerPath = (folder) => (folder === "workbench" ? `${SRC}workbench/(?!shared/)` : `${SRC}${folder}/`);
 // A folder's public entry: its index barrel, or for simulation/ and workbench/ each feature's own barrel.
@@ -12,7 +13,12 @@ const BARRELS = [`${SRC}[^/]+/index\\.ts$`, `${SRC}ui/components\\.ts$`, `${SRC}
 
 const TEST = "\\.test\\.[jt]s$";
 // Tests and the helpers only tests import (named *-test-support.ts).
-const TEST_CODE = [TEST, "-test-support\\.ts$"];
+const TEST_SUPPORT = "-test-support\\.ts$";
+const TEST_CODE = [TEST, TEST_SUPPORT];
+// The scripts src/ may import: the browser test drivers and the clearance checker, which import nothing from src/,
+// and the Node registry reader behind #registry (marketplace.js), which reaches only below simulation/catalog.
+const LEAF_SCRIPTS = "^packages/builder/scripts/([a-z-]+-driver\\.ts|verify-clearance\\.mjs)$";
+const REGISTRY_READER = "^packages/builder/scripts/marketplace(-source)?\\.js$";
 // Files that run on their own rather than being imported.
 const ENTRY_POINTS = [
   `${SRC}app/entry\\.ts$`, // index.html
@@ -21,7 +27,7 @@ const ENTRY_POINTS = [
   "^packages/builder/scripts/mind-session-worker\\.ts$", // one worker per society, started when a mind run opens
   `${SRC}simulation/(live/engine|export/check)-payload-browser\\.ts$`, // #engine-payload and #check-payload under the browser condition
   `${SRC}worlds/engines/street/layout/city-maps-browser\\.ts$`, // #city-maps under the browser condition
-  `${SRC}simulation/(world|catalog)/[a-z]+-test-support\\.ts$`, // typed helpers the world and catalog tests share
+  `${SRC}simulation/(world|catalog)/[a-z-]+-test-support\\.ts$`, // typed helpers and fixtures the world and catalog tests share
   `${SRC}worlds/.+/[a-z-]+-test-support\\.ts$`, // the painter, fixtures and guards the world tests share
   `${SRC}ui/[a-z-]+-test-support\\.ts$`, // colour arithmetic the token tests share
   "^packages/noopolis/exports/", // copied into exported projects as text
@@ -56,6 +62,18 @@ const THREE_JS = "(^|/)node_modules/three/";
 const DOM_MODULES = [`${SRC}(ui|simulation|workbench|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
 // three/ may read ui/ palettes; the layers above worlds and React stay out.
 const ABOVE_WORLDS = [`${SRC}(simulation|workbench|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
+// worlds/ folders, lowest first, tests included: each imports only the ones before it, so no two import each other.
+// core/ holds the types and frame reading every engine shares, contract/ the facade other folders use, manifest
+// the files at the worlds/ root, scenarios/ the tests that run two engines together.
+const WORLD_LAYERS = ["core", "shared", "engines", "host", "contract", "manifest", "scenarios"];
+const worldLayerPath = (layer) => (layer === "manifest" ? `${WORLDS}[^/]+$` : `${WORLDS}${layer}/`);
+const worldLayerRules = WORLD_LAYERS.slice(0, -1).map((layer, index) => ({
+  name: "worlds-" + layer,
+  comment: `worlds/${layer} imports only the worlds folders listed before it in WORLD_LAYERS, tests included.`,
+  severity: "error",
+  from: { path: worldLayerPath(layer) },
+  to: { path: WORLD_LAYERS.slice(index + 1).map(worldLayerPath) },
+}));
 const worldRules = [
   {
     name: "worlds-through-entries",
@@ -100,20 +118,6 @@ const worldRules = [
     to: { path: `${WORLDS}engines/`, pathNot: `${WORLDS}engines/$1/` },
   },
   {
-    name: "shared-serves-engines",
-    comment: "shared/ never imports an engine, the host or the manifest.",
-    severity: "error",
-    from: { path: `${WORLDS}shared/`, pathNot: TEST_CODE },
-    to: { path: [`${WORLDS}(engines|host)/`, `${WORLDS}manifest\\.ts$`] },
-  },
-  {
-    name: "contract-types-inside",
-    comment: "Engines, shared/ and the host use the contract's types and dressing, never its service barrel.",
-    severity: "error",
-    from: { path: `${WORLDS}(engines|shared|host)/` },
-    to: { path: `${WORLDS}contract/index\\.ts$` },
-  },
-  {
     name: "host-gets-engines",
     comment: "The host mounts the engines the manifest hands it and imports none.",
     severity: "error",
@@ -134,7 +138,7 @@ const simulationRules = SIMULATION.slice(0, -1).map((feature, index) => ({
   name: "simulation-" + feature,
   comment: `simulation/${feature} imports only the simulation features listed before it in SIMULATION.`,
   severity: "error",
-  from: { path: `${SRC}simulation/${feature}/`, pathNot: TEST },
+  from: { path: `${SRC}simulation/${feature}/` },
   to: { path: `${SRC}simulation/(${SIMULATION.slice(index + 1).join("|")})/` },
 }));
 
@@ -148,10 +152,10 @@ const nestedRules = [
   },
   {
     name: "nested-barrels",
-    comment: "Inside simulation/ and workbench/, a feature reaches another feature only through its index.ts.",
+    comment: "Inside simulation/ and workbench/, a feature reaches another only through its index.ts, tests also through its test helpers. Tests in simulation/scenarios/ reach any file.",
     severity: "error",
-    from: { path: `${SRC}(simulation|workbench)/([^/]+)/` },
-    to: { path: `${SRC}$1/`, pathNot: [`${SRC}$1/$2/`, `${SRC}$1/[^/]+/index\\.ts$`] },
+    from: { path: `${SRC}(simulation|workbench)/([^/]+)/`, pathNot: `${SRC}simulation/scenarios/` },
+    to: { path: `${SRC}$1/`, pathNot: [`${SRC}$1/$2/`, `${SRC}$1/[^/]+/index\\.ts$`, TEST_SUPPORT] },
   },
   {
     name: "workbench-features-apart",
@@ -223,10 +227,38 @@ module.exports = {
     },
     {
       name: "feature-barrels",
-      comment: "Builder folders import each other only through the other folder's index.js.",
+      comment: "Builder folders import each other only through the other folder's index.js, tests also through its test helpers.",
       severity: "error",
       from: { path: `${SRC}([^/]+)/` },
-      to: { path: SRC, pathNot: [`${SRC}$1/`, ...BARRELS, WORLD_ENTRIES] },
+      to: { path: SRC, pathNot: [`${SRC}$1/`, ...BARRELS, WORLD_ENTRIES, TEST_SUPPORT] },
+    },
+    {
+      name: "test-support-in-tests",
+      comment: "Only tests import the *-test-support.ts helpers.",
+      severity: "error",
+      from: { pathNot: TEST_CODE },
+      to: { path: TEST_SUPPORT },
+    },
+    {
+      name: "src-imports-leaf-scripts",
+      comment: "The builder's src/ imports only the scripts in LEAF_SCRIPTS.",
+      severity: "error",
+      from: { path: SRC },
+      to: { path: "^packages/builder/scripts/", pathNot: [LEAF_SCRIPTS, REGISTRY_READER] },
+    },
+    {
+      name: "registry-reader-below-catalog",
+      comment: "The registry reader serves simulation/catalog and reaches only what sits below it, so no folder cycle runs through it.",
+      severity: "error",
+      from: { path: REGISTRY_READER },
+      to: { path: [`${SRC}(simulation/(world|summit|catalog|scenarios)|workbench|app)/`], reachable: true },
+    },
+    {
+      name: "leaf-scripts-stay-leaves",
+      comment: "The scripts src/ imports never reach back into src/, so no folder cycle runs through scripts/.",
+      severity: "error",
+      from: { path: LEAF_SCRIPTS },
+      to: { path: SRC, reachable: true },
     },
     {
       name: "outside-through-barrels",
@@ -236,6 +268,7 @@ module.exports = {
       to: { path: SRC, pathNot: [...BARRELS, WORLD_ENTRIES] },
     },
     ...worldRules,
+    ...worldLayerRules,
     ...layerRules,
     ...simulationRules,
     ...nestedRules,

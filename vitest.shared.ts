@@ -36,7 +36,7 @@ export const serialTests = [
   "scripts/*-long-tasks-browser.test.ts",
   "scripts/*-load-budget-browser.test.ts",
   "scripts/{app-shell,crowd-flow-timing,moonlight,rush-frames}-browser.test.ts",
-  "src/simulation/live/{city-traffic,live-groups}.test.ts",
+  "src/simulation/scenarios/{city-traffic,live-groups}.test.ts",
   "src/workbench/timeline/timeline-traffic-browser.test.ts",
   "src/worlds/engines/street/layout/{city-map-traffic,city-map-visit,stadium-bowl,street-traffic-placement}.test.ts",
   "src/worlds/engines/street/layout/{city-transit-lower,paris-landmark-arc-de-triomphe}.test.ts",
