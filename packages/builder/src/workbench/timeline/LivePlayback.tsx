@@ -3,19 +3,20 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { civicEventOf, mergeRoadChanges, type Society } from "@noopolis/model";
-import { checkWorldInput, compileSession, frameTransition, loadEngine, openWorldWorker, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
+import { checkWorldInput, frameTransition, loadEngine, openWorldWorker, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { lawLogLine, type LawEntry } from "./LawPanel.tsx";
 import { LiveStripDock } from "./LiveStripDock.tsx";
 import { SessionActivitySidebar, type SessionActivitySavedState } from "./SessionActivitySidebar.tsx";
 import { TimelineDrawer } from "./TimelineDrawer.tsx";
 import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
-import { defaultPlaybackSpeed, stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
+import { stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
 import { SpeedMeter } from "./live-speed-meter.ts";
-import { afterLayers, attachComposedWorld, composedWorld, enrichLiveFrame, recordLiveFrame, trackLayer, worldsSettled } from "../shared/index.ts";
+import { attachComposedWorld, composedWorld, enrichLiveFrame, recordLiveFrame, trackLayer } from "../shared/index.ts";
 import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, mindHoldsClock, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
+import { usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
 
 // The world the dock draws into.
 function isLiveFrame(frame: object): frame is LiveFrame {
@@ -45,32 +46,9 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   // The session input compiles on a worker once the world's layout is in, while the meshes mount: the main thread
   // stays free, and a large city's compile (a second or more) no longer waits for the mount to start.
   // The dock reads as busy while an input compiles, so a test or a script knows a restart may still come.
-  const [prepared, setPrepared] = React.useState<PreparedInput | null>(null), [compiling, setCompiling] = React.useState(true), world = useSteeredProject(project);
-  React.useEffect(() => {
-    // The last input stays until the new one is ready, so an edit with the same input keeps the session playing.
-    let open = true;
-    const done = trackLayer("session");
-    setCompiling(true);
-    void afterLayers(["layout"]).then(() => compileSession(world)).then((input) => {
-      if (!open) return;
-      setPrepared(input);
-      setCompiling(false);
-      done();
-    });
-    return () => { open = false; done(); };
-  }, [world, revision]);
+  const world = useSteeredProject(project), { prepared, compiling } = usePreparedSession(world, revision);
   const worker = React.useRef<Worker | null>(null), busy = React.useRef(false);
-  // The engines download once the world's own chunk is in, and a worker starts reading them while the main
-  // thread compiles the input; the session then opens on that worker.
-  const warm = React.useRef<Worker | null>(null);
-  React.useEffect(() => {
-    let open = true;
-    if (!hasSession(project)) return;
-    void worldsSettled().then(loadEngine).then(() => {
-      if (open && !worker.current && !warm.current) warm.current = openWorldWorker();
-    }, () => {});
-    return () => { open = false; warm.current?.terminate(); warm.current = null; };
-  }, []);
+  const warm = useWarmWorker(project, worker);
   const [stepping, setStepping] = React.useState(false), [seekingLabel, setSeekingLabel] = React.useState(""), [seeking, setSeeking] = React.useState(false);
   const seekTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null), pendingSeek = React.useRef<number | null>(null), seekTargetText = React.useRef("");
   const clearSeekTimer = (): void => { if (seekTimer.current) { clearTimeout(seekTimer.current); seekTimer.current = null; } };
@@ -105,39 +83,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const runningRef = React.useRef(running), autoPausedByEdit = React.useRef(false);
   runningRef.current = running;
   const commandRef = React.useRef<(type: "step" | "loop" | "restart") => void>(() => {});
-  React.useEffect(() => {
-    const onPlayback = (event: Event): void => {
-      const action = event instanceof CustomEvent ? (event.detail as { action?: string } | null)?.action : undefined;
-      if (action === "pause-for-edit" && runningRef.current) { autoPausedByEdit.current = true; setRunning(false); }
-      else if (action === "resume-from-edit" && autoPausedByEdit.current) { autoPausedByEdit.current = false; setRunning(true); }
-    };
-    const onCaptureStep = (): void => {
-      if (!runningRef.current && worker.current && !busy.current) commandRef.current("step");
-    };
-    window.addEventListener("noopolis:live-playback", onPlayback);
-    if (captureMode()) window.addEventListener("noopolis:capture-step", onCaptureStep);
-    return () => {
-      window.removeEventListener("noopolis:live-playback", onPlayback);
-      window.removeEventListener("noopolis:capture-step", onCaptureStep);
-    };
-  }, []);
-  const [visible, setVisible] = React.useState(() => !document.hidden);
-  React.useEffect(() => {
-    const changed = (): void => setVisible(!document.hidden);
-    document.addEventListener("visibilitychange", changed);
-    return () => document.removeEventListener("visibilitychange", changed);
-  }, []);
-  const [speed, setSpeedState] = React.useState(() => defaultPlaybackSpeed(project));
-  const speedOverridden = React.useRef(false);
-  const setSpeed = (next: number): void => {
-    speedOverridden.current = true;
-    setSpeedState(next);
-  };
-  React.useEffect(() => {
-    if (!speedOverridden.current && prepared?.input) {
-      setSpeedState(defaultPlaybackSpeed(project, prepared.input));
-    }
-  }, [project, prepared?.input]);
+  usePlaybackEvents(runningRef, autoPausedByEdit, setRunning, worker, busy, commandRef);
+  const visible = usePageVisible(), [speed, setSpeed] = usePlaybackSpeed(project, prepared?.input);
   const [panel, setPanel] = React.useState<"" | "settings" | "laws">("");
   const [timelineOpen, setTimelineOpen] = React.useState(false), [localActivity, setLocalActivity] = React.useState(false);
   const timelineHistory = React.useRef(new TimelineHistory());
