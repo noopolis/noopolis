@@ -9,6 +9,14 @@ export interface MoltnetTransport {
 export interface MemoryRuntime {
   prepareTurn: (request: object) => Promise<{ promptText: string }>;
 }
+/** Mneme's browser ledger: the same JSONL files a local run writes, by name. */
+export interface MemoryLedger { readText: (name: string) => Promise<string> }
+/** Text files by path: where Daimon keeps each agent's runtime home in the browser. */
+export interface FileStore { list: (prefix: string) => Promise<string[]> }
+export interface RunFile { path: string; text: string }
+export interface WakeResult { text: string }
+/** One Daimon agent on the core turn loop, the loop local agents run. */
+export interface AgentLoop { wake: (event: { id: string; kind: "manual" | "message" | "schedule"; text: string; from?: string }) => Promise<WakeResult> }
 export interface MemoryBinding { bind: (input: object) => void; release: () => void }
 export interface SessionEvent { type: string; message?: { role?: string; content?: unknown } }
 export interface PiSession {
@@ -27,7 +35,16 @@ export interface SocietyModule {
   createBrowserMoltnetTools: (options: object) => AgentTool[];
   memoryToolReceiptStore: () => unknown;
   browserHash: unknown;
-  openBrowserMemory: (options: object) => { runtime: MemoryRuntime };
+  openBrowserMemory: (options: object) => { runtime: MemoryRuntime; ledger: MemoryLedger };
+  piBrowserMind: (options: object) => object;
+  startBrowserAgentLoop: (options: object) => AgentLoop;
+  BrowserTurnRecorder: new (options: object) => object;
+  browserRuntimeHomeFiles: (store: FileStore, root: string) => object;
+  scrubbedRuntimeHomeFiles: (home: object, scrub: (text: string) => string) => object;
+  runtimeHomeLedgerStorage: (store: FileStore, root: string) => object;
+  indexedDbFileStore: (name: string) => FileStore;
+  memoryFileStore: () => FileStore;
+  exportBrowserFiles: (store: FileStore, root: string) => Promise<RunFile[]>;
   createMemoryAgentTools: (options: object) => AgentTool[];
   createMemoryToolBinding: (ref: object) => MemoryBinding;
   readMemoryContext: (event: object) => object;
@@ -52,6 +69,15 @@ export function societyModule(raw: Record<string, unknown>): SocietyModule {
     memoryToolReceiptStore: need(raw, "memoryToolReceiptStore") as SocietyModule["memoryToolReceiptStore"],
     browserHash: need(raw, "browserHash"),
     openBrowserMemory: need(raw, "openBrowserMemory") as SocietyModule["openBrowserMemory"],
+    piBrowserMind: need(raw, "piBrowserMind") as SocietyModule["piBrowserMind"],
+    startBrowserAgentLoop: need(raw, "startBrowserAgentLoop") as SocietyModule["startBrowserAgentLoop"],
+    BrowserTurnRecorder: need(raw, "BrowserTurnRecorder") as SocietyModule["BrowserTurnRecorder"],
+    browserRuntimeHomeFiles: need(raw, "browserRuntimeHomeFiles") as SocietyModule["browserRuntimeHomeFiles"],
+    scrubbedRuntimeHomeFiles: need(raw, "scrubbedRuntimeHomeFiles") as SocietyModule["scrubbedRuntimeHomeFiles"],
+    runtimeHomeLedgerStorage: need(raw, "runtimeHomeLedgerStorage") as SocietyModule["runtimeHomeLedgerStorage"],
+    indexedDbFileStore: need(raw, "indexedDbFileStore") as SocietyModule["indexedDbFileStore"],
+    memoryFileStore: need(raw, "memoryFileStore") as SocietyModule["memoryFileStore"],
+    exportBrowserFiles: need(raw, "exportBrowserFiles") as SocietyModule["exportBrowserFiles"],
     createMemoryAgentTools: need(raw, "createMemoryAgentTools") as SocietyModule["createMemoryAgentTools"],
     createMemoryToolBinding: need(raw, "createMemoryToolBinding") as SocietyModule["createMemoryToolBinding"],
     readMemoryContext: need(raw, "readMemoryContext") as SocietyModule["readMemoryContext"],
