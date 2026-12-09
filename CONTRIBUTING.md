@@ -8,7 +8,7 @@ workspaces.
 
 ```sh
 pnpm install
-pnpm verify        # the full check (build, dependency rules, ESLint, types, tests); CI only type-checks
+pnpm verify        # the full check (build, dependency rules, ESLint, types, tests); CI on pull requests type-checks and runs the fast tests
 pnpm verify:fast   # only the files changed on your branch
 ```
 
