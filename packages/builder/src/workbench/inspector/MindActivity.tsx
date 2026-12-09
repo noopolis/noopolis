@@ -18,7 +18,7 @@ export function Conversations({ society, history }: { society: Society; history:
         <ul className="mind-contacts" data-mind-contacts aria-label="Talked to">
           {history.contacts.length
             ? history.contacts.map((id) => (
-              <li key={id}><button type="button" className="mind-contact" data-action="select" data-id={id}><Who society={society} id={id} /><span className="t-clip">{name(id)}</span></button></li>
+              <li key={id}><button type="button" className="mind-contact" data-action="select" data-id={id}><Who society={society} id={id} /><span className="t-clip" title={name(id)}>{name(id)}</span></button></li>
             ))
             : <li><Empty icon="people">No one yet. Contacts appear once this mind talks on Moltnet.</Empty></li>}
         </ul>
@@ -30,7 +30,7 @@ export function Conversations({ society, history }: { society: Society; history:
               <li key={message.room + index} className="mind-message">
                 <Who society={society} id={message.from} />
                 <div>
-                  <div className="mind-message-head"><b className="t-clip">{name(message.from)}</b><small className="t-clip">#{message.room}</small></div>
+                  <div className="mind-message-head"><b className="t-clip" title={name(message.from)}>{name(message.from)}</b><small className="t-clip">#{message.room}</small></div>
                   <p>{message.text}</p>
                 </div>
               </li>

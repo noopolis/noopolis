@@ -57,7 +57,7 @@ function TieRow({ s, n, tie }: { s: Society; n: GraphNode; tie: Relation }): Rea
       <button type="button" className="tie-face" data-action="select" data-id={other.id} aria-label={"Open " + other.name}><Face s={s} n={other} /></button>
       <div className="tie-main">
         <div className="tie-line">
-          <b className="t-clip">{other.name}</b>
+          <b className="t-clip" title={other.name}>{other.name}</b>
           <Strength tie={tie} name={other.name} />
         </div>
         <div className="tie-line tie-sub">

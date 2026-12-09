@@ -37,7 +37,7 @@ function Now({ society, person }: { society: Society; person: Person }): React.J
     <div className="mind-now" data-mind-now data-tick={seen?.tick ?? ""} data-place={where?.place ?? ""} data-to={where?.to ?? ""}
       data-progress={where?.progress ?? ""} data-state={!where ? "away" : where.place ? "at" : "moving"}>
       <span className="mind-now-dot" aria-hidden="true" />
-      <b className="t-clip">{text}</b>
+      <b className="t-clip" title={text}>{text}</b>
       {progress !== null && <span className="mind-now-bar" aria-label={progress + "% of the way"}><i style={{ width: progress + "%" }} /></span>}
       {seen?.time && <time>{seen.time}</time>}
     </div>

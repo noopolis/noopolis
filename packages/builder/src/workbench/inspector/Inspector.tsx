@@ -86,8 +86,8 @@ export function Inspector({ data, project, ui }: { data: Workspace; project: Soc
             <span className="inspect-avatar inspect-avatar-glyph"><Icon name={group ? groupIcon(group) : "globe"} /></span>
           )}
           <div className="inspect-titles">
-            <h2 className="t-clip">{node.name}</h2>
-            <p className="t-clip">{subtitle}</p>
+            <h2 className="t-clip" title={node.name}>{node.name}</h2>
+            <p className="t-clip" title={subtitle}>{subtitle}</p>
           </div>
         </div>
         <div className="inspect-actions">
