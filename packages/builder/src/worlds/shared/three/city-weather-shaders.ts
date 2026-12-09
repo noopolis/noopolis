@@ -167,13 +167,15 @@ void main(){
   gl_FragColor=vec4(shadow,cloudGroundAt(q).r,0.,1.);
 }`;
 
-// Four bilinear taps half a texel apart smooth the march's dither as the buffer stretches.
+// Four bilinear taps half a texel apart smooth the march's dither as the buffer stretches. `share` scales the clouds
+// for the draw that lays them over the scene and for the one that only lightens it (CloudPasses.composite, glow).
 export const compositeFragment = `precision mediump float;
 uniform sampler2D clouds;
 uniform vec2 texel;
+uniform vec4 share;
 varying vec2 uv;
 void main(){
   vec2 d=texel*.5;
-  gl_FragColor=.25*(texture2D(clouds,uv+vec2(-d.x,-d.y))+texture2D(clouds,uv+vec2(d.x,-d.y))+texture2D(clouds,uv+vec2(-d.x,d.y))
+  gl_FragColor=share*.25*(texture2D(clouds,uv+vec2(-d.x,-d.y))+texture2D(clouds,uv+vec2(d.x,-d.y))+texture2D(clouds,uv+vec2(-d.x,d.y))
     +texture2D(clouds,uv+d));
 }`;

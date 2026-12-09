@@ -22,7 +22,7 @@ export class SkyDraws {
     skyShadowSlope: { value: [0, 0, 0] },
     skyHazeAxis: { value: [0, 0, 0, 0] },
     skyHaze: { value: [0, 0, 0, 0] },
-    skyShade: { value: [0, 0] },
+    skyShade: { value: [0, 0, 0] },
   };
   // A level pinned by a harness measuring the cost of each; null follows the tier and the governor.
   pinnedLevel: number | null = null;
@@ -51,7 +51,7 @@ export class SkyDraws {
     const u = this.uniforms;
     this.drawn = false;
     if (!sky) {
-      u.skyShade.value[0] = u.skyShade.value[1] = 0;
+      u.skyShade.value[0] = u.skyShade.value[1] = u.skyShade.value[2] = 0;
       u.skyHaze.value[3] = 0;
       u.skyHazeAxis.value.fill(0);
       u.skyShadow.value = this.empty;
@@ -69,6 +69,7 @@ export class SkyDraws {
     u.skyShadowSlope.value[2] = sky.ground;
     u.skyShade.value[0] = sky.shadowStrength;
     u.skyShade.value[1] = sky.wet;
+    u.skyShade.value[2] = sky.glow;
     // Haze: optical depth grows with distance behind the ground at the view's centre, seen from a camera as far off as
     // the view is wide.
     const f = view.front, density = sky.hazeDensity, c = view.right[0], sn = -view.right[2], ct = -view.down[1], st = f[1];
@@ -80,9 +81,11 @@ export class SkyDraws {
     for (let i = 0; i < 4; i++) u.skyHaze.value[i] = sky.haze[i] ?? 0;
   }
 
-  // The clouds, after everything else.
+  // The clouds, after everything else: laid over the scene by day, and as a glow that only lightens it by night.
   emit(emit: Emit): void {
-    if (this.drawn && this.passes) emit(this.passes.triangle, this.passes.composite, false);
+    if (!this.drawn || !this.passes) return;
+    if (this.passes.overShare > 0) emit(this.passes.triangle, this.passes.composite, false);
+    if (this.passes.glowShare > 0) emit(this.passes.triangle, this.passes.glow, false);
   }
 
   dispose(): void {

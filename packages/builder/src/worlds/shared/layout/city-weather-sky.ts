@@ -30,6 +30,9 @@ export interface SkyFrame {
   // Sunlit tops and shaded bases, straight RGB.
   lit: Float32Array;
   shade: Float32Array;
+  // The share of the clouds drawn as a glow that only lightens what lies under it, from none by day to all at night:
+  // a night cloud is never darker than the ground it covers, and lit windows and lamps keep their colour through it.
+  glow: number;
   // Clouds thin out while the view, in world units across, narrows from fadeFar to fadeNear: the camera drops under them.
   fadeNear: number;
   fadeFar: number;
@@ -63,6 +66,8 @@ export interface Sky {
   update(t: number, weather: SkyWeather, reading: WeatherState, k: number, tickSeconds?: number, cloudSecPerTick?: number, skyEpoch?: number): SkyFrame;
 }
 
+// The least a cloud shows at night, straight RGB: a little over the night ground, so the deck still reads.
+const nightCloud = [.2, .22, .29] as const;
 const wrap = (v: number, period: number): number => v - Math.floor(v / period) * period;
 // Default simulation tick duration in seconds (5s street tick) when callers supply ticks alone.
 const DEFAULT_TICK_SECONDS = 5;
@@ -89,7 +94,7 @@ export function createSky(scene: WeatherScene, unit: number): Sky {
   const frame: SkyFrame = {
     revision: 0, cloudBase: ground + altitude, cloudDepth: Math.min(800 / unit, altitude * .8, radius * 1.4), domain: new Float32Array(domain), map,
     tile, tileCells: Math.max(3, Math.round(tile / (radius * 3.2))), drift: new Float32Array(2), evolve: 0,
-    lit: new Float32Array(3), shade: new Float32Array(3), fadeNear: Math.max(altitude * .6, radius * 3), fadeFar: 0,
+    lit: new Float32Array(3), shade: new Float32Array(3), glow: 0, fadeNear: Math.max(altitude * .6, radius * 3), fadeFar: 0,
     shadowSize: 128, shadowFrame: new Float32Array([bounds[0], bounds[2], width, depth]),
     shadowSlope: new Float32Array([sunDirection[0] / sunDirection[1], sunDirection[2] / sunDirection[1]]), shadowStrength: 0, ground,
     haze: new Float32Array(4), hazeDensity: 0, wet: 0,
@@ -160,8 +165,13 @@ export function createSky(scene: WeatherScene, unit: number): Sky {
     frame.shade[0] = clamp(.58 - .3 * storm - .44 * night + .04 * dusk + .06 * gold - .06 * blue);
     frame.shade[1] = clamp(.63 - .3 * storm - .47 * night - .02 * gold);
     frame.shade[2] = clamp(.72 - .28 * storm - .5 * night - .04 * gold + .12 * blue);
-    // At night the city's lights catch the cloud bases.
+    // At night the city's lights catch the cloud bases, and the clouds keep a tone over the night ground's.
     frame.shade[0] += .07 * night * w.cover; frame.shade[1] += .035 * night * w.cover;
+    for (let i = 0; i < 3; i++) {
+      const floor = night * (nightCloud[i] ?? 0);
+      frame.lit[i] = Math.max(frame.lit[i] ?? 0, floor); frame.shade[i] = Math.max(frame.shade[i] ?? 0, floor);
+    }
+    frame.glow = night;
     if (solar) {
       const [dx, dy, dz] = solar.shadowDirection;
       const climb = Math.max(0.24, dy);
