@@ -66,12 +66,25 @@ const workerUrl = /new URL\(""\+new URL\("[^"]*?([^/"]+-worker-[^"/]+\.js)",impo
 const chunkImport = /import\("\.\/([^"/]+\.js)"\)/g;
 const jsonAssetUrl = /new URL\("[^"]+\.json",import\.meta\.url\)\.href/g;
 const blobUrl = (code: string): string => "URL.createObjectURL(new Blob([" + JSON.stringify(code) + "],{type:\"text/javascript\"}))";
+// The browser model engines (named by ENGINE_CHUNKS in vite.config.ts) are not inlined: a browser model needs the
+// network to download anyway, so the offline file imports the same pinned versions from jsDelivr when one is used.
+export const ENGINE_CHUNKS: Readonly<Record<string, string>> = { "engine-webllm": "@mlc-ai/web-llm", "engine-transformers": "@huggingface/transformers" };
+async function engineUrl(chunk: string): Promise<string | null> {
+  const name = Object.keys(ENGINE_CHUNKS).find((prefix) => chunk.startsWith(prefix + "-"));
+  if (!name) return null;
+  const versions = (JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as { dependencies: Record<string, string> }).dependencies;
+  const pkg = ENGINE_CHUNKS[name] ?? "";
+  return "https://cdn.jsdelivr.net/npm/" + pkg + "@" + (versions[pkg] ?? "") + "/+esm";
+}
 async function inlined(code: string, assets: () => string): Promise<string> {
   const workers = new Map<string, string>(), read = (name: string): Promise<string> => readFile(path.join(assets(), name), "utf8");
   for (const [, name = ""] of code.matchAll(workerUrl)) {
     const worker = (await read(name)).replace(jsonAssetUrl, '""'), chunks = new Map<string, string>();
-    for (const [, chunk = ""] of worker.matchAll(chunkImport)) chunks.set(chunk, await read(chunk));
-    workers.set(name, worker.replace(chunkImport, (_, chunk: string) => "import(" + blobUrl(chunks.get(chunk) ?? "") + ")"));
+    for (const [, chunk = ""] of worker.matchAll(chunkImport)) {
+      const url = await engineUrl(chunk);
+      chunks.set(chunk, url ? "import(" + JSON.stringify(url) + ")" : "import(" + blobUrl(await read(chunk)) + ")");
+    }
+    workers.set(name, worker.replace(chunkImport, (_, chunk: string) => chunks.get(chunk) ?? ""));
   }
   return code
     .replaceAll("__VITE_PRELOAD__", "void 0")
