@@ -5,7 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "vitest";
 import type { Browser } from "playwright-core";
-import { driver, launchChrome, playwrightDisabledFeatures } from "./chrome-driver.ts";
+import { driver, gpuGl, launchChrome, playwrightDisabledFeatures } from "./chrome-driver.ts";
 
 const switches = async (browser: Browser): Promise<string[]> => {
   const page = await browser.newPage();
@@ -47,4 +47,28 @@ test("every reload of a file:// page starts with the localStorage the previous d
       seen.push(await page.evaluate(() => (window as Window & { started?: string | null }).started ?? null));
     }
     assert.deepEqual(seen, Array.from({ length: 10 }, (_, i) => String(i)));
+  });
+
+// A lost context reads back zeros, which a picture test takes for an empty scene: the CI runner's Vulkan switches
+// once lost every context before its first draw and the clouds read as a clear sky.
+test("a page's WebGL keeps its context and reads back what it drew, on the GPU when NOOPOLIS_GPU asks",
+  { skip: !driver, timeout: 30000 }, async t => {
+    const browser = await launchChrome();
+    t.onTestFinished(() => browser.close());
+    const page = await browser.newPage();
+    const drawn = await page.evaluate(() => {
+      const gl = document.createElement("canvas").getContext("webgl2");
+      if (!gl) return null;
+      gl.clearColor(1, .5, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      const pixel = new Uint8Array(4);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      const info = gl.getExtension("WEBGL_debug_renderer_info");
+      const renderer = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "");
+      return { lost: gl.isContextLost(), pixel: [...pixel], renderer };
+    });
+    assert.ok(drawn, "no WebGL2 context");
+    assert.equal(drawn.lost, false, "context lost on " + drawn.renderer);
+    assert.deepEqual(drawn.pixel, [255, 128, 0, 255]);
+    if (gpuGl) assert.doesNotMatch(drawn.renderer, /SwiftShader|llvmpipe/i, "NOOPOLIS_GPU drew in software");
   });
