@@ -11,7 +11,7 @@ export interface SunLight {
   direction: Vec3;
   /** Unit vector used for shadow projection (elevation clamped to avoid infinite grazing shadows). */
   shadowDirection: Vec3;
-  /** Solar elevation above the horizon in degrees. */
+  /** The elevation in degrees the lighting follows: the simulation's daylight placed on the sun's path (cityLighting). */
   elevation: number;
   /** Solar azimuth clockwise from North in degrees. */
   azimuth: number;
@@ -66,6 +66,9 @@ const rgbCss = (c: Vec3): string => `rgb(${Math.round(clamp(c[0], 0, 255))},${Ma
 
 const DEG = Math.PI / 180;
 const MIN_SHADOW_ELEVATION = 6.5;
+// The simulation's daylight on the elevations the curves below read: its night sits where blue hour begins and its full
+// day at the real sun, or at least this high when the real sun is lower than the simulation's day.
+const NIGHT_ELEVATION = -8.5, DAY_ELEVATION = 12;
 
 // Legacy ambient-only lighting when no minute/location solar context is supplied (keeps unit and lamp tests stable).
 function legacyLighting(daylight: DaylightLevel | null | undefined, weather?: CloudCover | null): CityLight {
@@ -105,7 +108,10 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
     ...(sunContext.utcOffsetMinutes !== undefined ? { utcOffsetMinutes: sunContext.utcOffsetMinutes } : {}),
     ...(sunContext.timeZone ? { timeZone: sunContext.timeZone } : {}),
   });
-  const el = pos.elevation;
+  // The simulation's clock decides how dark it is, so its night lights the windows and lamps whatever the real sun at
+  // that minute does; the real sun keeps only its bearing and its colour.
+  const real = pos.elevation, light = daylight.light;
+  const el = light === undefined || !Number.isFinite(light) ? real : mix(NIGHT_ELEVATION, Math.max(real, DAY_ELEVATION), clamp(light));
   const cloud = clamp(weather?.cloud ?? 0);
   const rain = clamp(weather?.rain ?? 0);
   const fog = clamp(weather?.fog ?? 0);
@@ -124,9 +130,9 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
   const lowSunHue: Vec3 = [1.22, 0.54, 0.19];
   const midSunHue: Vec3 = [1.08, 0.78, 0.46];
   const highSunHue: Vec3 = [1.0, 0.95, 0.87];
-  const sunHue = el < 10
-    ? mix3(lowSunHue, midSunHue, smoothstep(1.0, 10.0, el))
-    : mix3(midSunHue, highSunHue, smoothstep(10.0, 28.0, el));
+  const sunHue = real < 10
+    ? mix3(lowSunHue, midSunHue, smoothstep(1.0, 10.0, real))
+    : mix3(midSunHue, highSunHue, smoothstep(10.0, 28.0, real));
   const directPower = mix(1.06, 0.72, smoothstep(5.0, 35.0, el)) * sunAbove * clearness;
   const sunColor: Vec3 = [sunHue[0] * directPower, sunHue[1] * directPower, sunHue[2] * directPower];
 
@@ -151,7 +157,7 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
   const exposure = 1.0 + 0.14 * golden - 0.03 * smoothstep(25.0, 65.0, el);
 
   // Shadow projection direction shares azimuth but clamps minimum elevation to 6.5 deg for crisp long shadows.
-  const shadowEl = Math.max(el, MIN_SHADOW_ELEVATION) * DEG;
+  const shadowEl = Math.max(real, MIN_SHADOW_ELEVATION) * DEG;
   const azRad = pos.azimuth * DEG;
   const cosSh = Math.cos(shadowEl);
   const shadowDirection: Vec3 = [cosSh * Math.sin(azRad), Math.sin(shadowEl), -cosSh * Math.cos(azRad)];
@@ -180,7 +186,8 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
   const avgSun = 0.55 * smoothstep(0.0, 35.0, el) + 0.35 * sunAbove;
 
   const sun: SunLight = {
-    direction: pos.direction,
+    // A real sun under that floor would light the city from below the horizon while the simulation's day is up.
+    direction: real >= MIN_SHADOW_ELEVATION ? pos.direction : shadowDirection,
     shadowDirection,
     elevation: el,
     azimuth: pos.azimuth,
