@@ -10,7 +10,7 @@ import { strToU8, unzipSync, zipSync } from "fflate";
 import { parse, stringify } from "yaml";
 import { bulletinFiles, registryWorld } from "../catalog/index.ts";
 import { amsterdamAssembly, metropolisGrid } from "../cities/index.ts";
-import type { ProjectFiles, Society } from "@noopolis/model";
+import { setAgentMind, type ProjectFiles, type Society } from "@noopolis/model";
 import { designFiles } from "../export/io.ts";
 
 const sha256Hex = (value: string): string => createHash("sha256").update(value).digest("hex");
@@ -53,6 +53,8 @@ function failsAt(label: string) {
 
 test("An extracted project enforces the designed MCP permissions against a local tool server", async (t) => {
   const project: Society = registryWorld("society/new-york-times-square");
+  // Tool permissions deploy with LLM agents: make the whole cast LLM agents, so every one exports a manifest.
+  for (const person of project.people) setAgentMind(person, { body: "llm" });
   const desk = project.teams.find((g) => g.id === "news-desk");
   assert.ok(desk);
   desk.toolsets = [{ id: "press", name: "Press", connections: [{
@@ -61,6 +63,8 @@ test("An extracted project enforces the designed MCP permissions against a local
   const editor = project.people.find((p) => p.id === "mara");
   assert.ok(editor);
   editor.disabledTools = { press: ["print"] };
+  // The packaged MCP filter guards PicoClaw and OpenClaw agents.
+  editor.runtime = "picoclaw";
   const dir = await extract(t, designFiles(project));
   const passed = await run(dir);
   assert.match(passed.stdout, /ok \d+ - The packaged MCP filter forwards allowed calls/);
@@ -84,12 +88,14 @@ test("A matching design and manifest still fail if the room or the world grant h
   const surface = publisher?.surfaces?.moltnet?.[0];
   assert.ok(publisher && surface);
   surface.rooms = { missing: { wake: "never" } };
-  const native = parse(text(files, "agents/kit/Spawnfile")) as Record<string, unknown>;
+  // The checks match the design against the organization the preview seats, which holds every person.
+  const seatedKit = "preview/organization/agents/kit/Spawnfile";
+  const native = parse(text(files, seatedKit)) as Record<string, unknown>;
   native.surfaces = publisher.surfaces;
-  await writeFile(path.join(dir, "agents/kit/Spawnfile"), stringify(native));
+  await writeFile(path.join(dir, seatedKit), stringify(native));
   await writeFile(path.join(dir, "noopolis.json"), JSON.stringify(design));
   await assert.rejects(run(dir), failsAt("Unknown room press-wire/missing"));
-  await writeFile(path.join(dir, "agents/kit/Spawnfile"), text(files, "agents/kit/Spawnfile"));
+  await writeFile(path.join(dir, seatedKit), text(files, seatedKit));
   const original = JSON.parse(text(files, "noopolis.json")) as Design;
   const board = parse(text(files, "board/Simfile")) as Record<string, unknown>;
   board.spawnfile = "../teams/local-newsroom/Spawnfile";
@@ -122,6 +128,8 @@ test("a downloaded city's structural checks verify its authored simulation clock
 
 test("exported project checks resolve data.places and data.routes sidecars and catch sidecar tampering or drift", async (t) => {
   const project: Society = registryWorld("society/new-york-times-square");
+  // Tool permissions deploy with LLM agents: make the whole cast LLM agents, so every one exports a manifest.
+  for (const person of project.people) setAgentMind(person, { body: "llm" });
   const placesJson = JSON.stringify({
     newsroom: { label: "Newsroom" },
     archive: { label: "Archive" },
