@@ -1,5 +1,6 @@
-// Usage: node scripts/build-registry.ts [--check]
-// Writes packages/registry/registry.json, the index of every entry manifest. --check only reports drift.
+// Usage: node --conditions=noopolis-source scripts/build-registry.ts [--check]
+// Writes packages/registry/registry.json, the git-ignored index of every entry manifest; pnpm install runs it.
+// --check only reports drift.
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
