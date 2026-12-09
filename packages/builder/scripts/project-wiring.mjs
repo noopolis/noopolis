@@ -275,11 +275,12 @@ for (const name of worldFiles) test(name + " binds its clock and world grants to
     assert.ok(Number.isSafeInteger(route.travel_ticks) && route.travel_ticks > 0, "Invalid travel time for " + id);
   }
   for (const place of Object.values(world.presence || {})) assert.ok(places.has(place), "Unknown starting place " + place);
-  // With a seated organization the root world links only the deployable LLM agents, or nothing.
-  if (seated === root) assert.equal(world.spawnfile, design.spawnfile, "Linked organization changed");
-  else assert.ok(world.spawnfile === undefined || world.spawnfile === "./Spawnfile", "Linked organization changed");
+  // A world links the organization it was designed with, which deploys only the LLM agents next to a seated one.
+  // A simulation of mechanical NPCs deploys none, so none of its worlds links one.
+  if (seated === root || existsSync(path.join(root, "Spawnfile"))) assert.equal(world.spawnfile, design.spawnfile, "Linked organization changed");
+  else assert.equal(world.spawnfile, undefined, "Linked organization changed");
   if (world.spawnfile !== undefined || seated !== root) {
-    const agents = seated === root ? linkedAgents(path.dirname(inside(root, name)), world.spawnfile) : linkedAgents(seated, "Spawnfile");
+    const agents = world.spawnfile !== undefined ? linkedAgents(path.dirname(inside(root, name)), world.spawnfile) : linkedAgents(seated, "Spawnfile");
     for (const id of simfileAgentIds(readWorld(name)))
       assert.ok(agents.has(id), "World grant refers to an unknown agent: " + id);
   }

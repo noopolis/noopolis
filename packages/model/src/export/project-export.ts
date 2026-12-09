@@ -1,8 +1,8 @@
 // What a design exports, and what the browser runs. A simulation's people are mechanical bodies unless promoted to
 // LLM agents (project/agent-body.ts). The browser seats every person in its organization: mechanical bodies make
 // their scripted choices and talk in rooms through it, bound to the browser-only `mechanical` runtime. The exported
-// project deploys only its LLM agents: the root Spawnfile holds them and the teams they belong to, and the root
-// Simfile links it only when there is one. The browser's full organization travels under preview/organization/,
+// project deploys only its LLM agents: the root Spawnfile holds them and the teams they belong to, and its
+// Simfiles link it only when there is one. The browser's full organization travels under preview/organization/,
 // named by live-session.json's `organization`, so the preview replays the same run over the same world files.
 import { isLlmAgent, isSimulation } from "../project/agent-body.ts";
 import type { Person, ProjectFiles, Society } from "../project/schema.ts";
@@ -41,6 +41,7 @@ function deployableView(society: Society, agents: readonly Person[]): Society {
 }
 
 const unlink = (simfile: string): string => simfile.replace(/^spawnfile:.*\n/mu, "");
+const isWorld = (path: string): boolean => path === "Simfile" || path.endsWith("/Simfile");
 
 /** The root Simfile as exported: a simulation with no LLM agent deploys no organization for it to link. */
 export const exportedSimfile = (society: Society, simfile: string): string =>
@@ -75,8 +76,10 @@ export function compileProject(society: Society, liveSession: LiveSessionFiles):
   let deployable: ProjectFiles;
   if (agents.length) deployable = compileOrganization(deployableView(society, agents), undefined, world);
   else {
+    // No organization is deployed, so no world links one: nested worlds lose their link like the root one.
     deployable = Object.fromEntries(Object.entries(browser).filter(([path]) =>
-      !ORGANIZATION.test(path) && !PREVIEW.test(path) && !path.startsWith("composed/")));
+      !ORGANIZATION.test(path) && !PREVIEW.test(path) && !path.startsWith("composed/"))
+      .map(([path, body]) => [path, isWorld(path) && typeof body === "string" ? unlink(body) : body]));
     if (world !== undefined) deployable.Simfile = exportedSimfile(society, world);
     if (society.follows?.length && browser.Moltnet !== undefined) deployable.Moltnet = browser.Moltnet;
   }
