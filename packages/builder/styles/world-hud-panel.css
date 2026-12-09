@@ -1,0 +1,381 @@
+/* Where you are: a compact breadcrumb trail pinned inside the top of the floating left panel. */
+.world-hud > .orbit-path,
+.city-pane .world-hud > .orbit-path {
+  order: -1;
+  position: static;
+  inset: auto;
+  transform: none;
+  z-index: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  max-width: none;
+  margin: -2px 0 calc(-1 * var(--space-1));
+  padding: 0 0 var(--space-2);
+  border: 0;
+  border-bottom: 1px solid var(--glass-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  overflow: visible;
+  white-space: normal;
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
+}
+.world-hud > .orbit-path[hidden] { display: none !important; }
+.world-hud > .orbit-path button,
+.city-pane .world-hud > .orbit-path button {
+  padding: 2px 5px;
+  margin-left: -4px;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-dim);
+  font-weight: var(--weight-medium);
+}
+.world-hud > .orbit-path button:hover,
+.city-pane .world-hud > .orbit-path button:hover {
+  color: var(--ink-strong);
+  background: var(--soft);
+}
+.world-hud > .orbit-path [aria-current],
+.city-pane .world-hud > .orbit-path [aria-current] {
+  padding: 2px 4px;
+  color: var(--ink-strong);
+  font-weight: var(--weight-strong);
+}
+.world-hud > .orbit-path .icon { width: 10px; height: 10px; opacity: .55; }
+
+/* Mode switch (Live | Edit world) and Edit palette docked in the left HUD. */
+.world-hud-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--glass-line);
+}
+.world-hud-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-md);
+  background: var(--well);
+}
+.world-hud-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: transparent;
+  color: var(--ink-dim);
+  font: var(--weight-medium) var(--text-xs) / 1 var(--sans, sans-serif);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+.world-hud-mode-btn:hover {
+  color: var(--ink-strong);
+  background: var(--soft);
+}
+.world-hud-mode-btn[aria-pressed="true"] {
+  background: var(--soft-on);
+  color: var(--ink-on-soft);
+  font-weight: var(--weight-strong);
+}
+.world-hud-mode-btn[data-id="edit"][aria-pressed="true"] {
+  background: var(--brand-fill);
+  color: var(--brand-ink);
+  box-shadow: inset 0 0 0 1px var(--brand-line);
+}
+.world-hud-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--positive);
+  flex: none;
+}
+.world-hud-mode-btn[data-id="live"][aria-pressed="false"] .world-hud-live-dot {
+  opacity: .45;
+}
+.world-hud-mode-btn .icon {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.world-hud-edit-palette {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.world-hud-edit-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-dim);
+  font: var(--weight-medium) var(--text-xs) / 1 var(--sans, sans-serif);
+}
+.world-hud-paused-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+  flex: none;
+}
+.world-hud-edit-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.world-hud-edit-tab {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-sm);
+  background: var(--soft);
+  color: var(--ink-soft);
+  font: var(--weight-medium) var(--text-xs) / 1 var(--sans, sans-serif);
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.world-hud-edit-tab:hover {
+  background: var(--soft-hover);
+  color: var(--ink-strong);
+}
+.world-hud-edit-tab[aria-pressed="true"] {
+  background: var(--brand-fill);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
+  font-weight: var(--weight-strong);
+}
+.world-hud-place-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--glass-line);
+}
+.world-hud-place-label {
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  line-height: 1;
+}
+.world-hud-place-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.world-hud-place-btn {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-sm);
+  background: var(--soft);
+  color: var(--ink-soft);
+  font: var(--weight-medium) var(--text-xs) / 1 var(--sans, sans-serif);
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.world-hud-place-btn:hover {
+  background: var(--brand-fill);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
+}
+
+/* HUD footer: view-layer chips and multi-floor stepper docked inside the top-left glass panel. */
+.world-hud-footer {
+  order: 4;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--glass-line);
+}
+.world-hud-footer:not(:has(.view-layers > button:not([hidden]), .view-layers > .map-layers-wrap, .floor-stepper:not([hidden]), .street-interior-close:not([hidden]))) {
+  display: none;
+}
+.world-hud-view-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.world-hud-view-row:not(:has(.view-layers > button:not([hidden]), .view-layers > .map-layers-wrap)) {
+  display: none;
+}
+.world-hud-footer-label {
+  flex: none;
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  line-height: 1;
+}
+.world-hud .view-layers {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.world-hud .view-layers:empty { display: none; }
+.world-hud .view-layers button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--ink-soft);
+  background: var(--soft);
+  font: var(--weight-medium) var(--text-xs) / 1 var(--sans, sans-serif);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.world-hud .view-layers button:hover {
+  color: var(--ink-strong);
+  background: var(--soft-hover);
+}
+.world-hud .view-layers button[aria-pressed="true"] {
+  color: var(--ink-on-soft);
+  background: var(--soft-on);
+}
+.world-hud .view-layers > button[data-sentiment-toggle] {
+  flex: none;
+  width: 24px;
+  padding: 0;
+  margin-left: -2px;
+  margin-right: -10px;
+  justify-content: center;
+  background: transparent;
+}
+.world-hud .view-layers > button[data-sentiment-toggle][aria-pressed="true"] {
+  color: var(--brand);
+  background: transparent;
+}
+.world-hud .view-layers > button[data-sentiment-toggle]:hover {
+  color: var(--ink-strong);
+  background: var(--soft-hover);
+}
+.world-hud .view-layers .icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: currentColor;
+  opacity: .82;
+}
+.world-hud .view-layers button[aria-pressed="true"] .icon { opacity: 1; }
+.world-hud .view-layers button[hidden] { display: none !important; }
+
+.world-hud .floor-stepper {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 30px;
+  align-items: stretch;
+  width: 100%;
+  height: 30px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-sm);
+  background: var(--well);
+  box-shadow: none;
+  backdrop-filter: none;
+  color: var(--ink-strong);
+  font: var(--weight-medium) var(--text-xs) / 1 var(--sans, sans-serif);
+}
+.world-hud .floor-stepper[hidden] { display: none !important; }
+.world-hud .floor-stepper button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font: var(--weight-medium) 16px / 1 var(--sans, sans-serif);
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.world-hud .floor-stepper button:enabled:hover {
+  color: var(--ink-strong);
+  background: var(--soft-hover);
+}
+.world-hud .floor-stepper button:disabled {
+  color: var(--ink-dim);
+  opacity: .35;
+  cursor: default;
+}
+.world-hud .floor-stepper select,
+.world-hud .floor-stepper output {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  border-left: 1px solid var(--glass-line);
+  border-right: 1px solid var(--glass-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-strong);
+  font: var(--weight-medium) var(--text-xs) / 28px var(--sans, sans-serif);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.world-hud .floor-stepper select {
+  cursor: pointer;
+  text-align-last: center;
+}
+.world-hud .floor-stepper select:hover {
+  background: var(--soft-hover);
+}
+.world-hud .street-interior-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-sm);
+  background: var(--soft);
+  color: var(--ink-soft);
+  font: var(--weight-medium) var(--text-xs) / 1 var(--sans, sans-serif);
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.world-hud .street-interior-close:hover {
+  background: var(--soft-hover);
+  color: var(--ink-strong);
+}
+.world-hud .street-interior-close .icon {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.world-hud .street-interior-close[hidden] { display: none !important; }

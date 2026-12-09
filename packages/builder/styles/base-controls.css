@@ -1,0 +1,162 @@
+/* Buttons, search rings, icons, tone colours, portraits and avatars. */
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible,
+[role]:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+/* Search fields draw one clean ring on the outer box, never a second ring on the inner input. */
+:is(.project-search, .palette-search, .place-finder-search, .search-box):focus-within {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+:is(.project-search, .palette-search, .place-finder-search, .search-box, .search-modal-bar) input:focus-visible {
+  outline: none;
+}
+::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
+}
+b,
+strong {
+  font-weight: 640;
+}
+.icon {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  padding: 6px;
+  color: var(--muted);
+}
+.icon-btn:hover,
+.button.subtle:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.button {
+  min-height: 34px;
+  padding: 7px 12px;
+  border-radius: 7px;
+  font-weight: 640;
+  font-size: var(--text-label);
+  white-space: nowrap;
+  transition: background-color 0.14s, border-color 0.14s, color 0.14s;
+}
+.button.outline,
+.button.soft {
+  border: 1px solid var(--base-outline-line);
+  background: var(--surface-raised);
+  color: var(--base-outline-ink);
+}
+.button.outline:hover,
+.button.soft:hover {
+  background: var(--surface-hover);
+  border-color: var(--base-outline-line-2);
+}
+.button.subtle,
+.button.quiet {
+  color: var(--muted);
+}
+.button.ink,
+.button.coral-action {
+  background: var(--coral);
+  border: 1px solid transparent;
+  color: var(--text-on-accent);
+  box-shadow: 0 1px 3px var(--base-ink-shadow);
+}
+.button.ink:hover,
+.button.coral-action:hover {
+  background: var(--accent-hover);
+}
+.kicker {
+  color: var(--muted);
+  font-size: var(--text-label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 720;
+  line-height: 1.4;
+}
+.blue {
+  --hue: var(--group-blue);
+  --group-fill: var(--base-blue-group-fill);
+  --group-border: var(--base-blue-group-border);
+  --icon-bg: var(--base-blue-icon-bg);
+}
+.coral {
+  --hue: var(--group-coral);
+  --group-fill: var(--base-coral-group-fill);
+  --group-border: var(--base-coral-group-border);
+  --icon-bg: var(--base-coral-icon-bg);
+}
+.green {
+  --hue: var(--group-green);
+  --group-fill: var(--base-green-group-fill);
+  --group-border: var(--base-green-group-border);
+  --icon-bg: var(--base-green-icon-bg);
+}
+.gold,
+.ink {
+  --hue: var(--group-gold);
+  --group-fill: var(--base-gold-group-fill);
+  --group-border: var(--base-gold-group-border);
+  --icon-bg: var(--base-gold-icon-bg);
+}
+.portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.robot-portrait {
+  background: radial-gradient(ellipse at 53% 43%, var(--base-robot-portrait-fill), var(--base-robot-portrait-fill-2) 61%, var(--base-robot-portrait-fill-3));
+}
+.photo {
+  background-image: url("../src/assets/cast.webp");
+  background-size: 300% 300%;
+  background-position: var(--px) var(--py);
+}
+.initials {
+  display: grid;
+  place-items: center;
+  background: var(--icon-bg, var(--base-initials-fill));
+  color: var(--hue, var(--lime));
+  font-weight: 650;
+}
+.avatar {
+  display: block;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 6px;
+  overflow: hidden;
+}
+hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 6px 0;
+}
