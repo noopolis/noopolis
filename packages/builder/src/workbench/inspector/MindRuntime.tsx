@@ -92,7 +92,7 @@ function RuntimeCard({ person }: { person: Person }): React.JSX.Element {
         </Row>
       )}
       {runtime === "scripted-voice"
-        ? <DocRow title="Speaking lines" meta={runtimeLines(person).length + " lines"} preview={runtimeLines(person).join("\n")} empty="No lines yet." onEdit={() => editLines()} />
+        ? <DocRow title="Speaking lines" meta={runtimeLines(person).length + " lines"} preview={runtimeLines(person).join("\n")} missing="No speaking lines" hint="What the scripted voice says, one line each." onEdit={() => editLines()} />
         : <ModelRows person={person} fail={fail} />}
       <div className="insp-switches">
         <ToggleSwitch label="Mneme memory" description="Keeps personal notes and recall across runs."
@@ -114,10 +114,10 @@ function RuntimeCard({ person }: { person: Person }): React.JSX.Element {
 const prose = (text: string): string => text.split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#")).join(" ");
 
 type Doc = "prompt" | "soul" | "seed";
-const DOCS: readonly { key: Doc; file: string; title: string; hint: string; empty: string }[] = [
-  { key: "prompt", file: "AGENTS.md", title: "Instructions", hint: "agents/<id>/AGENTS.md, the system document.", empty: "" },
-  { key: "soul", file: "SOUL.md", title: "Soul", hint: "agents/<id>/SOUL.md: personality, voice and tone.", empty: "No SOUL.md. Add one for a distinct voice." },
-  { key: "seed", file: "MEMORY.md", title: "Starting memory", hint: "agents/<id>/MEMORY.md: what the agent remembers on its first wake.", empty: "No MEMORY.md. The agent starts with no memory." },
+const DOCS: readonly { key: Doc; file: string; title: string; hint: string; tip: string }[] = [
+  { key: "prompt", file: "AGENTS.md", title: "Instructions", hint: "agents/<id>/AGENTS.md, the system document.", tip: "" },
+  { key: "soul", file: "SOUL.md", title: "Soul", hint: "agents/<id>/SOUL.md: personality, voice and tone.", tip: "Add one for a distinct voice." },
+  { key: "seed", file: "MEMORY.md", title: "Starting memory", hint: "agents/<id>/MEMORY.md: what the agent remembers on its first wake.", tip: "The agent starts with no memory." },
 ];
 
 function Documents({ society, person }: { society: Society; person: Person }): React.JSX.Element {
@@ -140,7 +140,7 @@ function Documents({ society, person }: { society: Society; person: Person }): R
     <Card className="insp-docs">
       {DOCS.map((doc) => (
         <DocRow key={doc.key} title={doc.file} meta={doc.key === "prompt" && person.prompt === undefined ? "Generated" : doc.title}
-          preview={prose(doc.key === "prompt" ? person.prompt ?? generated : person[doc.key] ?? "")} empty={doc.empty} onEdit={() => open(doc)} />
+          preview={prose(doc.key === "prompt" ? person.prompt ?? generated : person[doc.key] ?? "")} missing={"No " + doc.file} hint={doc.tip} onEdit={() => open(doc)} />
       ))}
     </Card>
   );

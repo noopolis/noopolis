@@ -145,11 +145,11 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
       <Section title="Personality"><Traits person={person} /></Section>
       <Section title="Purpose">
         <Card className="insp-docs">
-          <DocRow title="Current goal" preview={person.goal} empty="No goal yet. What is this agent working toward now?"
+          <DocRow title="Current goal" preview={person.goal} missing="No goal" hint="What this agent is working toward now."
             onEdit={() => prose(person, "goal", "Current goal", "Written into the agent's AGENTS.md under Goal.")} />
-          <DocRow title="Storyline" preview={person.story} empty="No storyline yet. Background and perspective."
+          <DocRow title="Storyline" preview={person.story} missing="No storyline" hint="Background and perspective."
             onEdit={() => prose(person, "story", "Storyline", "Written into the agent's AGENTS.md under Story.")} />
-          <DocRow title="Operating instructions" preview={person.instructions} empty="No standing instructions."
+          <DocRow title="Operating instructions" preview={person.instructions} missing="No instructions" hint="Standing instructions for this agent."
             onEdit={() => prose(person, "instructions", "Operating instructions", "Written into the agent's AGENTS.md under Instructions.")} />
         </Card>
       </Section>
