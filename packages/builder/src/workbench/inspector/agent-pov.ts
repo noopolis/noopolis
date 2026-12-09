@@ -4,7 +4,8 @@
 // Vitals and budget are NEVER accumulated imperatively; they are computed seek-deterministically via agent-needs.ts.
 import { availableConnections, scopes, type GitResource, type Person, type Society } from "@noopolis/model";
 import type { FrameAgent, LiveFrame } from "../../simulation/live/index.ts";
-import { createMentionResolver, feedText, timeText, weatherText, type FeedPart, type FrameReply, type MentionResolver } from "../shared/index.ts";
+import { createMentionResolver, feedText, timeText, weatherText, type FeedPart, type FrameReply } from "../shared/index.ts";
+import { describeActivity, isWaitingTransit, resolvePlacePart, type PovInput } from "./agent-pov-activity.ts";
 import { recordRoutineFrame, resetRoutineSession } from "./routine-session.ts";
 import { recordAgentSentiments, resetAgentSentiments, type SentimentMemoryLike } from "./agent-sentiment.ts";
 import {
@@ -65,18 +66,6 @@ interface AgentMemoryState {
   entries: PovEntry[];
 }
 
-export interface PovInput {
-  places: Record<string, unknown>;
-  cohortIds?: readonly string[] | undefined;
-  minutesPerTick?: number | undefined;
-  settings: {
-    startMinute?: number | undefined;
-    roadLabels?: Record<string, string> | undefined;
-    anchors?: Record<string, string> | undefined;
-    unmapped?: readonly string[] | undefined;
-  };
-}
-
 interface LiveStoreState {
   projectId: string;
   lastTick: number;
@@ -110,42 +99,6 @@ export function resetAgentPov(): void {
   resetAgentSentiments();
   for (const fn of listeners) fn();
 }
-
-const placeFallback = (id: string): string => id.replace(/^place[-_]?/i, "").replace(/[-_]+/g, " ");
-
-const resolvePlacePart = (resolver: MentionResolver | null, input: PovInput | null, id: string | undefined): FeedPart | undefined => {
-  if (!id) return undefined;
-  if (resolver) return resolver.resolvePlace(id, placeFallback(id));
-  const raw = input?.places?.[id];
-  return typeof raw === "object" && raw !== null && "label" in raw && typeof raw.label === "string" ? raw.label : placeFallback(id);
-};
-
-const isWaitingTransit = (fa: FrameAgent): boolean =>
-  Boolean(fa.stage && /wait|board|stop/i.test(fa.stage)) || Boolean(fa.awaitingEntry);
-
-const describeActivity = (
-  fa: FrameAgent | undefined,
-  input: PovInput | null,
-  resolver: MentionResolver | null,
-): { activity: string; activityParts: FeedPart[]; mode: string; place: string; placePart?: FeedPart | undefined } => {
-  if (!fa) return { activity: "Standing by", activityParts: ["Standing by"], mode: "Idle", place: "Starting location" };
-  const destPart = resolvePlacePart(resolver, input, fa.to);
-  const herePart = resolvePlacePart(resolver, input, fa.place || fa.from);
-  const here = herePart ? feedText([herePart]) : "";
-  const mode = fa.mode || (fa.footMoving ? "Walk" : "Idle");
-  if (isWaitingTransit(fa)) {
-    const line = fa.service ? ` (${fa.service})` : "";
-    const parts: FeedPart[] = destPart ? [`Waiting for transit${line} to `, destPart] : [`Waiting for transit${line}`];
-    return { activity: feedText(parts), activityParts: parts, mode, place: here || "Transit stop", placePart: herePart };
-  }
-  if (fa.to && (fa.progress ?? 1) < 0.99) {
-    const verb = mode === "Car" ? "Driving" : mode === "Bus" ? "Riding the bus" : mode === "Train" ? "Riding the train" : mode === "Bicycle" ? "Cycling" : "Walking";
-    const parts: FeedPart[] = destPart ? [`${verb} to `, destPart] : [`${verb} to destination`];
-    return { activity: feedText(parts), activityParts: parts, mode, place: here || "In transit", placePart: herePart };
-  }
-  const parts: FeedPart[] = herePart ? ["At ", herePart] : ["Working"];
-  return { activity: feedText(parts), activityParts: parts, mode: "At place", place: here || "Workspace", placePart: herePart };
-};
 
 const pushEntry = (state: AgentMemoryState, entry: Omit<PovEntry, "id">): void => {
   const prev = state.entries[0];

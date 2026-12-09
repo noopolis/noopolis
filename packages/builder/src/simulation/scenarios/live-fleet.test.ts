@@ -1,35 +1,21 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { promisify } from "node:util";
-import { parse, stringify } from "yaml";
+import { stringify } from "yaml";
 import type { ProjectFiles, Society } from "@noopolis/model";
 import { registryWorld } from "../catalog/index.ts";
-import { projectFiles, liveChecks } from "../export/index.ts";
+import { projectFiles } from "../export/index.ts";
 import { sessionInput } from "../live/live-input.ts";
 import { frameTransition } from "../live/live-motion.ts";
 import { vehicleDeclarations } from "../live/live-fleet.ts";
 import type { FleetWorld } from "../live/live-fleet.ts";
-import { engineModule, engineSource } from "../live/live-engine.ts";
+import { engineModule } from "../live/live-engine.ts";
 import type { LiveSession, LiveStep } from "../live/live-runtime.ts";
-import type { FrameVehicle, LiveFrame, SessionInput, SimEvent, SimSample } from "../live/live-types.ts";
-import { launchChrome } from "../../../scripts/chrome-driver.ts";
+import type { FrameVehicle, LiveFrame, SessionInput } from "../live/live-types.ts";
+
+import { at, found, crossingFiles, serviceFiles, type Observation } from "./live-fleet-test-support.ts";
 
 interface Engine { createSession(input: SessionInput): LiveSession; recordedTick(step: LiveStep): string }
-interface Observation { sample: SimSample; events: SimEvent[]; vehicles?: FrameVehicle[] }
 
-function at<T>(items: readonly T[] | undefined, index: number): T {
-  const item = items?.at(index);
-  assert.ok(item !== undefined, "nothing at " + index);
-  return item;
-}
-function found<T>(item: T | null | undefined): T {
-  assert.ok(item !== undefined && item !== null, "not found");
-  return item;
-}
 const text = (files: Readonly<ProjectFiles>, name: string): string => String(found(files[name]));
 const sampler = (before: LiveFrame | undefined, after: LiveFrame | undefined) => found(frameTransition(before, found(after)));
 
@@ -178,32 +164,6 @@ test("a queued vehicle and its occupants wait for the same native substep and fi
   assert.equal(sample(1), after);
 });
 
-function crossingFiles(blocked = false) {
-  const project: Society = registryWorld("organization/press-shift");
-  const trip = (id: string, origin: string, target: string, driver: string, start: number[], finish: number[]) => ({
-    from: origin, to: target, mode: "car", direction: "one_way", travel_ticks: 2,
-    clearance: { [driver]: blocked && driver === "mara" ? { blocked: true } : {
-      body: id, path: [[0, ...start], [1, ...finish]],
-    } },
-  });
-  const east = [0, 0, 4, 0], north = [4, 0, 0, 0];
-  found(project.worldFiles).Simfile = stringify({
-    simfile_version: "0.2", name: "crossing-cars", spawnfile: "./Spawnfile", clock: { seed: "cars", tick: "1m" },
-    places: { origin: {}, garage: {}, work: {}, station: {} }, presence: { mara: "origin", kit: "garage" },
-    bodies: { "car:mara": { place: "origin", at: east, size: [1, 1, 1] },
-      "car:kit": { place: "garage", at: north, size: [1, 1, 1] } },
-    routes: { east: trip("car:mara", "origin", "work", "mara", east, [8, 0, 4, 0]),
-      north: trip("car:kit", "garage", "station", "kit", north, [4, 0, 8, 0]) },
-    rules: { drive: { fire: "once", when: { event: "clock.sync" }, do: [
-      { action: "move", agent: "mara", to: "work", route: "east" },
-      { action: "move", agent: "kit", to: "station", route: "north" },
-    ] } },
-  });
-  project.liveDecisions = [];
-  project.liveSession = { ticks: 6, anchors: { origin: "desk", garage: "desk", work: "press", station: "press" } };
-  return projectFiles(project);
-}
-
 test("the downloaded session follows the native queue through each crossing and arrival", () => {
   const input = sessionInput(crossingFiles()), session = createSession(input);
   const results = Array.from({ length: input.settings.ticks }, () => session.step());
@@ -253,31 +213,6 @@ test("an unavailable private route does not create even a parked car for its blo
   } while (!observation.done);
 });
 
-function serviceFiles() {
-  const project: Society = registryWorld("organization/press-shift");
-  const stops = ["north", "east", "south", "west"].map((id, index) => ({
-    id, dwell_ticks: 1, travel_ticks: 2,
-    path: [0, .5, 1].map(p => {
-      const turn = (index + p) * Math.PI / 2;
-      return [p, 6 * Math.cos(turn), 0, 6 * Math.sin(turn), turn + Math.PI / 2];
-    }),
-  }));
-  found(project.worldFiles).Simfile = stringify({
-    simfile_version: "0.2", name: "scheduled-commute", spawnfile: "./Spawnfile", clock: { seed: "scheduled", tick: "1m" },
-    places: { desk: {}, press: {} }, presence: { mara: "desk", kit: "desk" },
-    services: { circle: { mode: "bus", stops } },
-    bodies: { "bus:circle": { at: at(at(stops, 0).path, 0).slice(1), size: [2, 1, 1], service: { line: "circle", start: "north" } } },
-    routes: { morning: { from: "desk", to: "press", travel_ticks: 1,
-      ride: { line: "circle", board: "east", alight: "west", access_ticks: 2, exit_ticks: 2 } } },
-    rules: { morning: { when: { event: "clock.sync" }, fire: "once", do: [
-      { action: "move", agent: "kit", to: "press", route: "morning", with: ["mara"] },
-    ] } },
-  });
-  project.liveSession = { ticks: 25 };
-  project.liveDecisions = [];
-  return projectFiles(project);
-}
-
 test("a new ride starts only at the observed departure, even when its bus is already waiting", () => {
   const atHome = { id: "mara", place: "home" };
   const boarded = { id: "mara", from: "home", to: "office", route: "work", service: "circle",
@@ -319,84 +254,4 @@ test("one bus persists between rides and the preview follows each physical board
   assert.deepEqual(createSession(input).step(1).frame.vehicles, at(rows, 0).frame.vehicles);
   assert.equal(frameTransition(at(rows, -1).frame, createSession(input).step(1).frame), null);
   assert.equal(rows.flatMap(row => row.events).filter(event => event.kind === "service.alighted").length, 2);
-});
-
-type Verify = (rows: Observation[]) => void;
-const agreements: [string, () => ProjectFiles, Verify][] = [
-  ["conflicting private cars", crossingFiles, rows => assert.ok(rows.some(row => found(row.vehicles).some(car => car.waiting)))],
-  ["a circulating service and its riders", serviceFiles, rows => {
-    assert.equal(at(at(rows, -1).vehicles, 0).lap, 2);
-    assert.equal(rows.flatMap(row => row.events).filter(e => e.kind === "service.boarded").length, 2);
-  }],
-];
-for (const [name, build, verify] of agreements) test("browser, downloaded and native sessions agree on " + name, {
-  skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 40000,
-}, async t => {
-  const browser = await launchChrome();
-  t.onTestFinished(() => browser.close());
-  const page = await browser.newPage({ offline: true });
-  const files = build(), input = sessionInput(files);
-  const rows = await page.evaluate(({ input, source }) => new Promise<string>((resolve, reject) => {
-    const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
-    const worker = new Worker(url);
-    let recording = "";
-    worker.onmessage = ({ data }: MessageEvent<{ type: string; chunk?: string; message?: string }>) => {
-      if (data.type === "chunk") recording += data.chunk;
-      else if (data.type === "complete" || data.type === "error") {
-        worker.terminate(); URL.revokeObjectURL(url);
-        if (data.type === "error") reject(Error(data.message)); else resolve(recording);
-      }
-    };
-    worker.onerror = event => { worker.terminate(); URL.revokeObjectURL(url); reject(Error(event.message)); };
-    worker.postMessage({ type: "record", input });
-  }), { input, source: engineSource() });
-  const services = (parse(input.world) as { services?: Record<string, { mode?: string }> }).services;
-  if (Object.values(services || {}).some(line => line.mode === "bus")) {
-    const replay = await page.evaluate(async ({ input, source }) => {
-      const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
-      const worker = new Worker(url);
-      const request = (command: object) => new Promise<{ tick: number; loop: number }>((resolve, reject) => {
-        worker.onmessage = ({ data }: MessageEvent<{ type: string; frame: { tick: number; loop: number }; message?: string }>) =>
-          data.type === "frame" ? resolve(data.frame) : reject(Error(data.message));
-        worker.onerror = e => reject(Error(e.message));
-        worker.postMessage(command);
-      });
-      try {
-        const first = await request({ type: "open", input });
-        let unsolicited = 0;
-        worker.onmessage = () => unsolicited++;
-        await new Promise(resolve => setTimeout(resolve, 700));
-        const next = await request({ type: "step" });
-        const restart = await request({ type: "restart" });
-        const loop = await request({ type: "loop" });
-        return { unsolicited, nextTick: next.tick, first, restart, loop };
-      } finally { worker.terminate(); URL.revokeObjectURL(url); }
-    }, { input, source: engineSource() });
-    assert.equal(replay.unsolicited, 0);
-    assert.equal(replay.nextTick, replay.first.tick + 1);
-    assert.deepEqual(replay.restart, replay.first);
-    assert.deepEqual(replay.loop, { ...replay.first, loop: 1 });
-  }
-  const dir = await mkdtemp(path.join(tmpdir(), "noopolis-driving-"));
-  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
-  const settings = files["live-session.json"];
-  for (const [file, contents] of Object.entries({ ...files, ...liveChecks(typeof settings === "string" ? settings : undefined) })) {
-    const dest = path.join(dir, file);
-    await mkdir(path.dirname(dest), { recursive: true });
-    await writeFile(dest, contents);
-  }
-  const run = (...args: string[]) => promisify(execFile)(process.execPath, args, { cwd: dir });
-  await run("preview/play.mjs", "--verify", "--record", "--acts");
-  assert.equal(await readFile(path.join(dir, "session.jsonl"), "utf8"), rows);
-  const observations = rows.trim().split("\n").map(line => JSON.parse(line) as Observation);
-  verify(observations);
-  if (process.env.NOOPOLIS_LIVE_SPAWNFILE && process.env.NOOPOLIS_LIVE_SIMFILE) {
-    await run(process.env.NOOPOLIS_LIVE_SPAWNFILE, "compile", ".", "--out", "cast");
-    await run(process.env.NOOPOLIS_LIVE_SIMFILE, "run", input.settings.world, "--local", "--ticks", String(input.settings.ticks),
-      "--run-id", "noopolis-live", "--acts", "session-acts.json", "--spawnfile-report", "cast/spawnfile-report.json", "--out", "native");
-    const native = JSON.parse(await readFile(path.join(dir, "native", "telemetry.json"), "utf8")) as { samples: unknown };
-    assert.deepEqual(native.samples, observations.map(row => row.sample));
-    const nativeLedger = (await readFile(path.join(dir, "native", "ledger.jsonl"), "utf8")).trim().split("\n").map(row => JSON.parse(row) as SimEvent);
-    assert.deepEqual(nativeLedger.filter(e => e.kind.startsWith("service.")), observations.flatMap(row => row.events.filter(e => e.kind.startsWith("service."))));
-  }
 });
