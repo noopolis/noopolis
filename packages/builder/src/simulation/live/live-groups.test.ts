@@ -8,7 +8,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, test } from "vitest";
 import { parse } from "yaml";
-import { compileProject, emptySociety, teamFields, validateSociety, type SimWorld, type Society } from "@noopolis/model";
+import { compileBrowserSession, compileProject, emptySociety, teamFields, validateSociety, type SimWorld, type Society } from "@noopolis/model";
 import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety } from "../catalog/index.ts";
 import { liveSessionFiles } from "./live-design.ts";
 import { prepareSession } from "./index.ts";
@@ -192,7 +192,7 @@ groups:
   for (const [id, name, householdRole] of [["parent", "Parent", "adult"], ["kid-a", "Kid A", "child"], ["kid-b", "Kid B", "child"]] as const) {
     tramSociety.people.push({ id, name, role: name, householdRole, story: "", goal: "", instructions: "", teamIds: ["home"], tools: [] });
   }
-  const compiled = compileProject(validateSociety(tramSociety), () => ({}));
+  const compiled = compileBrowserSession(validateSociety(tramSociety), () => ({}));
   const files = {
     ...compiled,
     Simfile: simfile,

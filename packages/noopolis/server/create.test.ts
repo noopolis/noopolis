@@ -24,7 +24,8 @@ test("create writes a registry society that the folder launcher opens", async (t
   const dir = path.join(await scratch(t), "amsterdam");
   const { entry, files } = await createProject({ kind: "society", name: "amsterdam", dir });
   assert.equal(entry.kind + "/" + entry.slug, "society/amsterdam");
-  assert.ok(files.includes("noopolis.json") && files.includes("Spawnfile"));
+  // Its residents are mechanical NPCs: no deployable organization, the whole cast seated in the preview.
+  assert.ok(files.includes("noopolis.json") && files.includes("preview/organization/Spawnfile") && !files.includes("Spawnfile"));
   const society = await opened(dir);
   assert.equal(society.name, "Amsterdam");
   assert.equal(society.projectType, "society");

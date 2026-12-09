@@ -23,6 +23,7 @@ test("a grid world's floors are their own plan, drawn exactly as before footprin
     }
   }
   // The digest of every neutral grid floor as the grid layout drew it before footprint frames: update it only with a
-  // change meant to redraw grid interiors.
-  assert.equal(createHash("sha1").update(drawn).digest("hex").slice(0, 12), "43b18ed16efd");
+  // change meant to redraw grid interiors. Interiors are seeded from each resident's record, so it last moved when
+  // the residents became mechanical NPCs with no runtime.
+  assert.equal(createHash("sha1").update(drawn).digest("hex").slice(0, 12), "ae7c1adf32b5");
 });

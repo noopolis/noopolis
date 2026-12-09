@@ -2,7 +2,7 @@
 // before, and the compiler takes it.
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { compileProject, danglingReferences, isOrganization, removeOrganization, validateSociety } from "@noopolis/model";
+import { compileBrowserSession, danglingReferences, isOrganization, removeOrganization, validateSociety } from "@noopolis/model";
 import { liveSessionFiles } from "../live/index.ts";
 import { registryDocument } from "./projects.ts";
 
@@ -19,6 +19,6 @@ for (const ref of ["blueprint/city", "society/g7-world", "society/rome"])
       assert.deepEqual(danglingReferences(s).filter((found) => !before.has(found)), [], id);
       assert.equal(s.teams.some((t) => plan.teams.includes(t.id)), false);
       // Compiling a 200-resident city takes a second; one removal per world proves the compiler takes the result.
-      if (index === 0) assert.ok(compileProject(s, liveSessionFiles)["Spawnfile"], id + " compiles");
+      if (index === 0) assert.ok(compileBrowserSession(s, liveSessionFiles)["Spawnfile"], id + " compiles");
     }
   });

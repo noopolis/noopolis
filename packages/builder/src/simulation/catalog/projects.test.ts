@@ -10,7 +10,7 @@ import {
 } from "./projects.ts";
 import { captureTemplate, placeTemplate } from "./templates.ts";
 import { projectFiles } from "../export/index.ts";
-import { demo, validateSociety } from "@noopolis/model";
+import { demo, setAgentMind, validateSociety } from "@noopolis/model";
 import { buildScene } from "@noopolis/model";
 import { presets, registryWorld, societyPresets } from "./presets.ts";
 import { at, manifest, must, textFile } from "./catalog-test-support.ts";
@@ -97,6 +97,7 @@ test("two copies of the newspaper have separate private rooms and agent connecti
   const project = blankProject("City");
   const newsroom = preset("preset-clank-and-slop");
   const roots = [placeTemplate(project, newsroom), placeTemplate(project, newsroom)];
+  for (const person of project.people) setAgentMind(person, { body: "llm" });
   const files = projectFiles(project);
   const networks = roots.map((id) => at(manifest(files, "teams/" + id + "/Spawnfile").networks, 0));
   assert.notEqual(at(networks, 0).id, at(networks, 1).id);

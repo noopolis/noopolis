@@ -3,7 +3,7 @@ import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { demo, readAgentModel, setAgentModel, setAgentRuntime } from "@noopolis/model";
+import { demo, readAgentModel, setAgentMind, setAgentModel, setAgentRuntime } from "@noopolis/model";
 import { sha256 } from "@noopolis/model/folder";
 import { resolveProjectSpawnfileDir } from "./live-run-project-paths.ts";
 import { stubProbes, tempFolder } from "./live-run-test-support.ts";
@@ -17,6 +17,7 @@ test("writing an agent model change back to the project emits Spawnfile executio
   const agent = society.people[0];
   assert.ok(agent);
 
+  setAgentMind(agent, { body: "llm" });
   setAgentRuntime(agent, "openclaw");
   setAgentModel(agent, {
     provider: "anthropic",

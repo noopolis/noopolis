@@ -4,7 +4,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
-import { civicEventOf, validateSociety, type Society } from "@noopolis/model";
+import { civicEventOf, setAgentMind, validateSociety, type Society } from "@noopolis/model";
 import { projectFiles } from "../export/index.ts";
 import { sessionInput } from "../live/index.ts";
 import { loadEngine, must, textFile } from "./world-test-support.ts";
@@ -27,6 +27,7 @@ async function playedLaws(project: Society, until: number): Promise<[number, str
 
 test("the Senate of Rome sits in the Curia and plays its agenda as Simfile acts", { timeout: 120_000 }, async () => {
   const rome = validateSociety(registryWorld("society/rome"));
+  for (const person of rome.people) setAgentMind(person, { body: "llm" });
   assert.equal(rome.civics?.government?.seat, "rome-curia");
   const files = projectFiles(rome);
   const team = textFile(files, "TEAM.md");

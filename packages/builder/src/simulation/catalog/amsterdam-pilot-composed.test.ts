@@ -5,12 +5,17 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
 import { test } from "vitest";
-import { validateSociety } from "@noopolis/model";
+import { setAgentMind, validateSociety, type Society } from "@noopolis/model";
 import { projectFiles } from "../export/index.ts";
 import { amsterdamPilotSociety } from "./amsterdam-pilot.ts";
 
 const simfileRoot = process.env.SIMFILE_PACKAGE_ROOT;
-const files = projectFiles(validateSociety(amsterdamPilotSociety()));
+// A composed run drives LLM agents, so the guide (a mechanical NPC as shipped) is made one, as the Mind tab does.
+const promoted = (society: Society): Society => {
+  for (const person of society.people) setAgentMind(person, { body: "llm" });
+  return society;
+};
+const files = projectFiles(promoted(validateSociety(amsterdamPilotSociety())));
 
 test("the exported Dam pilot Simfile declares its composed world sidecar", () => {
   const simfile = parse(String(files.Simfile)) as Record<string, unknown>;
@@ -97,7 +102,7 @@ const twoAgents = (reversed: boolean) => {
   society.people = reversed ? [asker, guide] : [guide, asker];
   const room = (society.teams[1] as { networks: { rooms: { members: string[] }[] }[] }).networks[0]!.rooms[0]!;
   room.members = ["dam-guide", "dam-asker"];
-  return projectFiles(validateSociety(society));
+  return projectFiles(promoted(validateSociety(society)));
 };
 
 test("a two-person export names its composed participants in the same order however they were listed", () => {

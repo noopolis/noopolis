@@ -1,11 +1,18 @@
 // The sidebar's agent settings export the same project the removed edit dialog did, and every setting in
 // docs/agent-config-map.md changes the compiled output where the map says.
 import assert from "node:assert/strict";
-import { clearAgentModel, demo, setAgentModel, type MemoryBinding, type Person, type Runtime, type Society } from "@noopolis/model";
+import { clearAgentModel, demo, setAgentMind, setAgentModel, type MemoryBinding, type Person, type Runtime, type Society } from "@noopolis/model";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { projectFiles } from "../../simulation/export/index.ts";
 import { agentSettings, applyAgentSettings, memorySettings, runtimeName, type AgentSettings } from "./agent-settings.ts";
+
+// The demo with every person an LLM agent: only LLM agents export their runtime, model, memory and documents.
+const llmDemo = (): Society => {
+  const s = demo();
+  for (const person of s.people) setAgentMind(person, { body: "llm" });
+  return s;
+};
 
 // The dialog's runtime and memory reader as it shipped before the sidebar took over, kept as the reference.
 function dialogSettings(form: FormData, p: Pick<Person, "runtime" | "memory">): { runtime: Runtime; memory: MemoryBinding[] } {
@@ -63,7 +70,7 @@ test("the sidebar's runtime and memory writes export the same project as the edi
   ];
   for (const start of starts)
     for (const choice of choices) {
-      const dialog = demo(), sidebar = demo();
+      const dialog = llmDemo(), sidebar = llmDemo();
       Object.assign(agent(dialog), structuredClone(start));
       Object.assign(agent(sidebar), structuredClone(start));
       Object.assign(agent(dialog), dialogSettings(form(choice), agent(dialog)));
@@ -73,15 +80,15 @@ test("the sidebar's runtime and memory writes export the same project as the edi
 });
 
 test("a new agent from the sidebar exports as the dialog's default new agent did", () => {
-  const sidebar = demo(), dialog = demo();
-  const base = { id: "new-agent", name: "New agent", role: "", portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [], teamIds: [agent(demo()).teamIds[0] ?? ""] };
+  const sidebar = llmDemo(), dialog = llmDemo();
+  const base = { mind: { body: "llm" as const }, id: "new-agent", name: "New agent", role: "", portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [], teamIds: [agent(demo()).teamIds[0] ?? ""] };
   sidebar.people.push({ ...base, runtime: "openclaw", memory: [] });
   dialog.people.push({ ...base, ...dialogSettings(form({ runtime: "openclaw", memory: false, dreams: false }), {}) });
   assert.deepEqual(projectFiles(sidebar), projectFiles(dialog));
 });
 
 test("each sidebar setting changes the compiled agent where the config map says", () => {
-  const s = demo(), p = agent(s);
+  const s = llmDemo(), p = agent(s);
   const spawnfile = (): Record<string, unknown> => parse(String(projectFiles(s)["agents/" + p.id + "/Spawnfile"])) as Record<string, unknown>;
   const doc = (): string => String(projectFiles(s)["agents/" + p.id + "/AGENTS.md"]);
 

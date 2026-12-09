@@ -4,7 +4,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { gridSociety } from "../../../../simulation/catalog/index.ts";
 import { liveChecks, projectFiles } from "../../../../simulation/export/index.ts";
-import { sessionInput, frameTransition } from "../../../../simulation/live/index.ts";
+import { seatedFiles, sessionInput, frameTransition } from "../../../../simulation/live/index.ts";
 import type { FrameVehicle, LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
 import { footprintsClear } from "../../../../../scripts/verify-clearance.mjs";
 import { emptyWorkspace, parseWorldSource } from "@noopolis/model";
@@ -60,7 +60,8 @@ test("Amsterdam rush hour clears the junction and every driver's car reaches its
   const project = rushHourCity(), files = projectFiles(project);
   const module = found(liveChecks(String(found(files["live-session.json"])))["preview/engine.mjs"]);
   const { createSession, sessionInput } = (await import("data:text/javascript;base64," + Buffer.from(module).toString("base64"))) as Engine;
-  const input = sessionInput(files), { bodies, routes } = parseWorldSource(input.world, input.worldFiles) as unknown as WorldFile, session = createSession(input);
+  // The pinned engine reads the root organization; seatedFiles hands it the one that seats the NPCs, as play.mjs does.
+  const input = sessionInput(seatedFiles(files)), { bodies, routes } = parseWorldSource(input.world, input.worldFiles) as unknown as WorldFile, session = createSession(input);
   assert.deepEqual(input.bodySizes, Object.fromEntries(Object.entries(bodies).map(([id, spec]) => [id, spec.size])));
   const plan = found(input.privateVehicles), owners = plan.parked.filter(v => v.mode === "car");
   assert.equal(owners.length, 10);

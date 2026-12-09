@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, writeFile, readFile, readdir, rm } from "node:fs/promis
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { bulletinFiles } from "@noopolis/builder/presets";
-import { demo, emptySociety } from "@noopolis/model";
+import { demo, emptySociety, setAgentMind } from "@noopolis/model";
 import { startNoopolis } from "./server.ts";
 import { loadWorkspace, saveWorkspace, type WorkspaceView } from "./workspace.ts";
 import type { RoomSummary as Outlet, Society } from "@noopolis/model";
@@ -28,8 +28,10 @@ test("folder saves publish a complete local revision and reject stale writes", a
   const root = await folder(t),
     first = (await loadWorkspace(root)).view;
   assert.deepEqual(await readdir(root), []);
-  const s = demo(),
-    saved = await saveWorkspace(root, { revision: first.revision, society: s });
+  const s = demo();
+  // LLM agents, so the saved revision deploys the whole organization.
+  for (const person of s.people) setAgentMind(person, { body: "llm" });
+  const saved = await saveWorkspace(root, { revision: first.revision, society: s });
   assert.match(await readFile(path.join(root, saved.target, "Spawnfile"), "utf8"), /kind: team/);
   assert.deepEqual((await loadWorkspace(root)).view.society, s);
   await assert.rejects(saveWorkspace(root, { revision: first.revision, society: s }), conflict);

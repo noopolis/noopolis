@@ -4,6 +4,7 @@ import { test } from "vitest";
 import { parse } from "yaml";
 import { setAgentMind, type ProjectFiles } from "@noopolis/model";
 import { registryDocument } from "../catalog/index.ts";
+import { sessionInput } from "../live/index.ts";
 import { designFiles } from "./io.ts";
 
 const AGENT = /^agents\/[^/]+\/Spawnfile$/u;
@@ -24,6 +25,9 @@ for (const ref of ["skin/metropolis", "society/berlin-alexanderplatz"]) {
     const seated = Object.keys(files).filter((name) => name.startsWith("preview/organization/agents/") && name.endsWith("/Spawnfile"));
     assert.equal(seated.length, society.people.length);
     assert.deepEqual([...new Set(seated.map((name) => runtimeOf(files, name)))], ["mechanical"]);
+    // The exported preview still seats everyone: the session reads the organization live-session.json names.
+    const seats = Object.keys(sessionInput(files).manifests).filter((name) => AGENT.test(name));
+    assert.equal(seats.length, society.people.length);
 
     const chosen = society.people[0]!;
     setAgentMind(chosen, { body: "llm" });
