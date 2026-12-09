@@ -34,5 +34,6 @@ pnpm registry
 pnpm test
 ```
 
-`pnpm registry` rewrites `registry.json`. The test suite fails when the index
-is stale or an entry does not load.
+`pnpm registry` rewrites `registry.json`, which `pnpm install` also generates; it
+is never committed. The test suite fails when the index is stale or an entry does
+not load.

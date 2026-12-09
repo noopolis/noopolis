@@ -35,7 +35,7 @@ folders, so this guide documents them instead of a nested `AGENTS.md`.
   (field values for included groups and people by id) instead of copying them.
 - Procedural worlds store only `{ "generator", "params", "seed" }`. The
   builder expands them (`@noopolis/builder/presets`); no expanded copy is kept.
-- `registry.json` is generated: run `pnpm registry` after editing a manifest.
-  `scripts/build-registry.test.ts` fails when it is stale, when a folder holds
+- `registry.json` is generated and git-ignored: `pnpm install` writes it, and `pnpm registry` rewrites it after
+  you edit a manifest. `scripts/build-registry.test.ts` fails when it is stale, when a folder holds
   unexpected files, or when an entry does not load in the skin it names.
 - No code lives here. dependency-cruiser enforces it.

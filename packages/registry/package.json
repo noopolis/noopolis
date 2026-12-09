@@ -4,6 +4,9 @@
   "description": "The Noopolis registry: societies, organizations, teams and skins as data, indexed by registry.json, and real cities as data folders.",
   "license": "MIT",
   "type": "module",
+  "scripts": {
+    "prepack": "cd ../.. && pnpm registry"
+  },
   "keywords": [
     "noopolis",
     "spawnfile",

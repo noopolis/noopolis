@@ -2,10 +2,18 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { packageFile } from "./package-file.ts";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 import { writePayload } from "./write-payload.ts";
+
+// gzip at level 9 as base64. The header names the system that wrote it (macOS and Linux differ), so it is pinned to
+// Unix and every machine writes the same bytes.
+function packed(bytes: Uint8Array): string {
+  const gzip = gzipSync(bytes, { level: 9 });
+  gzip[9] = 3;
+  return gzip.toString("base64");
+}
 
 function contents(result: { outputFiles?: { contents: Uint8Array }[] }): Uint8Array {
   const output = result.outputFiles?.[0];
@@ -44,7 +52,7 @@ export async function buildProjectChecks(): Promise<void> {
   const weather = await build({ entryPoints: [fileURLToPath(new URL("scripts/weather-mcp.ts", root))],
     platform: "node", target: "node22", format: "cjs", bundle: true, minify: true, write: false });
   const payload = {
-    weather: gzipSync(contents(weather), { level: 9 }).toString("base64"),
+    weather: packed(contents(weather)),
     weatherLicense: await readFile(packageFile("@modelcontextprotocol/sdk", "LICENSE"), "utf8"),
     liveRunner: await readFile(new URL("scripts/play-session.mjs", root), "utf8"),
     clearanceCheck: await readFile(new URL("scripts/verify-clearance.mjs", root), "utf8"),
@@ -54,7 +62,9 @@ export async function buildProjectChecks(): Promise<void> {
     newsroomWorld: await readFile(new URL("newsroom.Simfile", exports), "utf8"),
     newsroomCheck: await readFile(new URL("newsroom-check.mjs", exports), "utf8"),
     newsroomDelivery: await readFile(new URL("newsroom-delivery.mjs", exports), "utf8"),
-    support: gzipSync(contents(support), { level: 9 }).toString("base64"),
+    support: packed(contents(support)),
   };
   await writePayload(new URL("src/simulation/export/project-check-payload.json", root), JSON.stringify(payload, null, 2) + "\n");
 }
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await buildProjectChecks();

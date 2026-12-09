@@ -29,7 +29,7 @@ them.
 - Folder launcher, `noopolis create` and exported harness files: `packages/noopolis/`.
 - Presets: edit the entry folders in `packages/registry/` (an organization's
   Spawnfile lives in `organizations/<name>/source/`), then run `pnpm registry`
-  to rewrite `registry.json`. The registry test fails when it is out of date.
+  to rewrite `registry.json`, the index `pnpm install` generates and git ignores.
 - Website, docs and blog: `website/`.
 
 The repository root and each package have an `AGENTS.md` and a `CLAUDE.md`
