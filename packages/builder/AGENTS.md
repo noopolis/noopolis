@@ -179,7 +179,17 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   (`simulation/live/mind-clock.ts`).
   Each agent's mind is set in its profile (the inspector's Mind tab, `workbench/shared/society-minds.ts`): a body
   (mechanical rules or an LLM agent) and an optional narrator voice whose line takes the
-  agent's sentiment bubble. The run lives in the mind worker (`scripts/society-*.ts`); memories go only through
+  agent's sentiment bubble. An LLM body runs on its exported model when Settings > Providers has it set up, else
+  on the run's default model. Providers (`workbench/providers/`, the store in `workbench/shared/model-providers.ts`)
+  holds hosted keys, OpenAI-compatible endpoints and browser models in this browser's storage only; a project keeps
+  just the provider and model id. Hosted models go through Daimon's own catalog; endpoints and browser models go
+  through `scripts/chat-adapter.ts` (Pi context to OpenAI chat; browser models read tools from the prompt and answer
+  in `<tool_call>` blocks). Browser models run in one worker (`scripts/local-models-worker.ts`) that loads
+  Transformers.js or WebLLM only when one of their models is installed or used; the engines are worker chunks of
+  their own (`engine-*`), which the offline file imports from jsDelivr at the pinned versions instead of inlining,
+  and ONNX Runtime's WebAssembly comes from its CDN path. WebLLM's model list is the committed
+  `workbench/providers/webllm-catalog.json` (`node scripts/build-webllm-catalog.ts` after a WebLLM upgrade). The
+  run lives in the mind worker (`scripts/society-*.ts`); memories go only through
   Daimon's memory tools into Mneme's IndexedDB ledger, and messages through the in-browser Moltnet. Mechanical
   bodies on fixed rules are the world's own routine; every other body steers its walker: the session names it in
   `liveSession.agents` (`simulation/live/live-steered.ts`), Simfile runs it as an agent with no scripted trips, and

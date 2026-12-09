@@ -25,7 +25,7 @@ Bodies: **M** mechanical, **L** LLM agent, **V** narrator voice.
 | Runtime | Mind | inline select | agent Spawnfile `runtime` | Spawnfile compiler | L (others: collapsed) |
 | Daimon engine | Mind | inline select | `runtime.options.engine` (codex when unset) | Daimon | L |
 | Speaking lines | Mind | long-text editor | `runtime.options.lines` | scripted-voice harness | scripted voice |
-| Model | Mind | provider select and name | `execution.model.primary` | runtime adapter | L |
+| Model | Mind | one select of the models set up in Settings > Providers (provider and model id only) | `execution.model.primary` | runtime adapter | L |
 | Mneme memory | Mind | switch | agent Spawnfile `memory` bank | Mneme through the runtime | L |
 | Dreaming and interval | Mind | switch and inline | `memory[].consolidation` | Mneme through the runtime | L |
 | AGENTS.md | Mind | long-text editor (mono) | `agents/<id>/AGENTS.md`; generated when unset | runtime | L |
