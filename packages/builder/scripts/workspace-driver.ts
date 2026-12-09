@@ -6,11 +6,23 @@ import { STORAGE, type Workspace } from "@noopolis/model";
 // `if (!localStorage.getItem(key))` sometimes reads nothing that early in a reloaded document and puts the
 // seed back over what the test just saved.
 export async function openWithWorkspace(page: Page, url: string, workspace: Workspace,
-  session: Record<string, string> = {}): Promise<void> {
-  const seed = await page.addInitScript(({ key, value, session }) => {
+  session: Record<string, string> = {}, local: Record<string, string> = {}): Promise<void> {
+  const seed = await page.addInitScript(({ key, value, session, local }) => {
     localStorage.setItem(key, value);
+    for (const [name, saved] of Object.entries(local)) localStorage.setItem(name, saved);
     for (const [name, saved] of Object.entries(session)) sessionStorage.setItem(name, saved);
-  }, { key: STORAGE, value: JSON.stringify(workspace), session });
+  }, { key: STORAGE, value: JSON.stringify(workspace), session, local });
   try { await page.goto(url); }
   finally { await seed.dispose(); }
 }
+
+/** Settings > Providers as the mind tests use it: the scripted test model, and a hosted key that must never leak. */
+export const testProviders = (key = ""): Record<string, string> => ({
+  "noopolis-providers": JSON.stringify({
+    memorySearch: "",
+    providers: [
+      { id: "faux", type: "test", label: "Scripted test model", models: [{ id: "faux-1", kind: "chat" }] },
+      ...key ? [{ id: "openai", type: "hosted", label: "OpenAI", key, models: [] }] : [],
+    ],
+  }),
+});

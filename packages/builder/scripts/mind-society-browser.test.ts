@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { emptyWorkspace, validateSociety } from "@noopolis/model";
 import { test } from "vitest";
 import { driver, launchChrome } from "./chrome-driver.ts";
-import { openWithWorkspace } from "./workspace-driver.ts";
+import { openWithWorkspace, testProviders } from "./workspace-driver.ts";
 
 const KEY = "sk-test-secret-do-not-log";
 const ACTORS: Record<string, string> = { deterministic: "Deterministic", stochastic: "Stochastic", llm: "Model" };
@@ -17,7 +17,7 @@ async function open(mode: string, viewport: { width: number; height: number }, w
   const browser = await launchChrome();
   const page = await browser.newPage({ viewport });
   const url = new URL("../dist/offline.html?page=canvas&project=" + society.id + "#world", import.meta.url);
-  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: society.id, societies: [society] });
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: society.id, societies: [society] }, {}, testProviders(KEY));
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
   const play = page.getByRole("button", { name: "Play live simulation" });
   if (await play.count()) await play.click();
@@ -25,7 +25,6 @@ async function open(mode: string, viewport: { width: number; height: number }, w
   await page.locator("form[aria-label='Mind run']").waitFor();
   await page.getByRole("radio", { name: ACTORS[mode] ?? mode }).click();
   if (wait) await page.locator("input[name=wait]").check();
-  await page.locator("input[name=key]").fill(KEY);
   return { page, close: () => browser.close() };
 }
 
@@ -44,7 +43,7 @@ for (const mode of ["deterministic", "stochastic"] as const) {
     t.onTestFinished(close);
     await page.getByRole("button", { name: "Start mind run" }).click();
     await page.locator("[data-mind-note='done']").waitFor({ timeout: 60000 });
-    const leaked = await page.evaluate((secret) => (JSON.stringify(localStorage) + location.href + document.body.innerText).includes(secret), KEY);
+    const leaked = await page.evaluate((secret) => (Object.keys(localStorage).filter((name) => name !== "noopolis-providers").map((name) => localStorage.getItem(name)).join() + location.href + document.body.innerText).includes(secret), KEY);
     assert.equal(leaked, false);
   });
 }
@@ -79,7 +78,7 @@ test("model actors let the clock advance while they think", { skip: !driver, tim
     && toggle.y + toggle.height <= toggleLabel.y + toggleLabel.height, "switch");
   const chevron = await page.locator(".live-popover select").evaluate((node) => getComputedStyle(node).backgroundImage);
   assert.match(chevron, /linear-gradient/);
-  const leaked = await page.evaluate((secret) => (JSON.stringify(localStorage) + location.href + document.body.innerText).includes(secret), KEY);
+  const leaked = await page.evaluate((secret) => (Object.keys(localStorage).filter((name) => name !== "noopolis-providers").map((name) => localStorage.getItem(name)).join() + location.href + document.body.innerText).includes(secret), KEY);
   assert.equal(leaked, false);
 });
 
