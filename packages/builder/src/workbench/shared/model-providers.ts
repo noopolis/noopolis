@@ -32,13 +32,14 @@ export const BROWSER_PROVIDERS: Readonly<Record<BrowserEngine, { id: string; lab
   webllm: { id: "webllm", label: "WebLLM" },
 };
 
-/** The small chat model offered when nothing is configured: Transformers.js, 4-bit, about 0.5 GB. */
+/** The small chat model offered when nothing is configured: Transformers.js, 4-bit, under 1 GB. */
 export const RECOMMENDED_MODEL = {
   engine: "transformers" as const,
   id: "onnx-community/Qwen2.5-0.5B-Instruct",
   label: "Qwen2.5 0.5B Instruct",
-  dtype: { webgpu: "q4f16", wasm: "q8" },
-  bytes: { webgpu: 483_000_000, wasm: 512_000_000 },
+  // 4-bit weights with 32-bit math on the GPU: the q4f16 build replied with garbage on an Apple GPU.
+  dtype: { webgpu: "q4", wasm: "q8" },
+  bytes: { webgpu: 786_000_000, wasm: 512_000_000 },
 };
 
 const STORE = "noopolis-providers";

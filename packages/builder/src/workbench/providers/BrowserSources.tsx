@@ -31,7 +31,8 @@ function HubResult({ model, kind, gpu, installed }: { model: HubModel; kind: Mod
     try {
       const found = await repoQuantizations(model.id);
       setOptions(found);
-      setDtype(found.find(usable)?.dtype ?? "");
+      // q4 first: 16-bit math (q4f16, fp16) can overflow into garbage on some GPUs.
+      setDtype((found.find((q) => q.dtype === "q4") ?? found.find(usable))?.dtype ?? "");
       if (!found.length) setError("This repo has no ONNX weights Transformers.js can load.");
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
   }

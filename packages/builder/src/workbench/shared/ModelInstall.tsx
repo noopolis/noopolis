@@ -49,18 +49,18 @@ export function InstallProgressBar({ state }: { state: InstallState }): React.JS
   );
 }
 
-/** The recommended small chat model, installed in one click. Picks the 4-bit GPU build when WebGPU can run it. */
+/** The recommended small chat model, installed in one click. Picks the 4-bit GPU build when WebGPU is there. */
 export function RecommendedModel(): React.JSX.Element {
   const { state, install } = useInstall();
   async function start(): Promise<void> {
     const gpu = await gpuSupport();
-    const device = gpu.webgpu && gpu.f16 ? "webgpu" : "wasm";
+    const device = gpu.webgpu ? "webgpu" : "wasm";
     await install({ engine: RECOMMENDED_MODEL.engine, model: RECOMMENDED_MODEL.id, kind: "chat", dtype: RECOMMENDED_MODEL.dtype[device] }, RECOMMENDED_MODEL.bytes[device]);
   }
   return (
     <div className="providers-recommended" data-recommended-model>
       <button type="button" className="button ink" disabled={state.phase === "installing"} onClick={() => void start()}>
-        {state.phase === "installing" ? "Installing " + RECOMMENDED_MODEL.label : "Install " + RECOMMENDED_MODEL.label + " (about 0.5 GB)"}
+        {state.phase === "installing" ? "Installing " + RECOMMENDED_MODEL.label : "Install " + RECOMMENDED_MODEL.label + " (under 1 GB)"}
       </button>
       <InstallProgressBar state={state} />
     </div>
