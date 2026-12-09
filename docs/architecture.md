@@ -181,7 +181,7 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   and mind are art sets of the building engine, not engines of their own: the
   same cutaway building view draws them, with summit decks and the mind's
   voice as options.
-- `WorldEngine` (`worlds/contract/`) is the seam: `mount` with a canvas, the
+- `WorldEngine` (`worlds/core/`, exported by `worlds/contract/`) is the seam: `mount` with a canvas, the
   project, view state, callbacks and the skin's dressing returns a view
   (`draw`, `resize`, `zoom`, `fit`, `pick`, `setLiveFrame`, `dispose`), and
   `thumbnail` draws a still. `worlds/manifest.ts` lists the engines; the host
