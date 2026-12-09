@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { compileProject, emptyWorkspace, FORMAT, type Society } from "@noopolis/model";
+import { compileProject, emptyWorkspace, FORMAT, setAgentMind, type Society } from "@noopolis/model";
 import { openWithWorkspace } from "@noopolis/builder/drivers/workspace";
 import { liveSessionFiles } from "@noopolis/builder/live";
 import { gridSociety } from "@noopolis/builder/cities";
@@ -50,6 +50,8 @@ test("Live run floating panel opens over a live world in local mode, saves model
   const society = gridSociety(3) as Society;
   const firstAgent = society.people[0];
   assert.ok(firstAgent, "society has at least one agent");
+  // A sim exports only its LLM agents to Spawnfile: make the first one an LLM agent so it has a manifest to edit.
+  setAgentMind(firstAgent, { body: "llm" });
   const compiled = compileProject(society, liveSessionFiles);
   for (const [rel, content] of Object.entries(compiled)) {
     const abs = path.join(dir, rel);
