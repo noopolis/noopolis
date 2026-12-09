@@ -1,13 +1,8 @@
 // Unit tests for JSON and YAML syntax tokenization, live validation, formatting, and entry counting.
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import {
-  countCodeEntries,
-  formatCode,
-  tokenizeCode,
-  validateCode,
-  type CodeToken,
-} from "./code-highlight.ts";
+import { countCodeEntries, formatCode, tokenizeCode, validateCode } from "./code-highlight.ts";
+import { type CodeToken } from "./code-tokens.ts";
 
 function flattenKinds(lines: CodeToken[][]): Array<[string, string]> {
   return lines.flat().filter((tok) => tok.text.trim().length > 0).map((tok) => [tok.kind, tok.text]);
