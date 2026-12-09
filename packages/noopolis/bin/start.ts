@@ -1,11 +1,15 @@
 // The repo dev entry (`pnpm start`) accepts the same folder and port arguments as the installed launcher.
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { killActiveProbeProcesses } from "../server/live-run-exec.ts";
-import { BUILDER_ROOT, developmentFolder } from "../server/server.ts";
-import { main, parseArgs, type CliArgs } from "./noopolis.ts";
+import { ensureGenerated } from "@noopolis/builder/generated";
+import type { CliArgs } from "./noopolis.ts";
 
 try {
+  // The server and the CLI read the generated registry index and project checks as they load, so write them first.
+  await ensureGenerated();
+  const { killActiveProbeProcesses } = await import("../server/live-run-exec.ts");
+  const { BUILDER_ROOT, developmentFolder } = await import("../server/server.ts");
+  const { main, parseArgs } = await import("./noopolis.ts");
   const argv = process.argv.slice(2);
   const { folder, port, help }: Partial<CliArgs> = argv[0] === "create" ? {} : parseArgs(argv);
   const config = path.join(BUILDER_ROOT, "vite.config.ts");

@@ -18,7 +18,7 @@ are the source of truth. The zod schemas that check them live in
 Beside the kinds, `cities/<id>/` holds a real city as data (docs/cities.md): `city.json` (map origin and clip,
 anchors, typologies, landmark builders, transport, night light, climate), `areas.geo.json` (extent, districts,
 neighbourhoods, landmarks) and the baked `map.json` and `settled.json`, which only the bake writes. A city is not a
-Library entry: worlds reach it through the layout its `city.json` names. `scripts/build-registry.test.ts` checks each
+Library entry: worlds reach it through the layout its `city.json` names. `scripts/registry.test.ts` checks each
 city folder; `pnpm city:verify <id>` checks it against the fidelity checklist.
 
 Each entry folder holds `entry.json` (kind, slug, name, description, version,
@@ -35,7 +35,8 @@ folders, so this guide documents them instead of a nested `AGENTS.md`.
   (field values for included groups and people by id) instead of copying them.
 - Procedural worlds store only `{ "generator", "params", "seed" }`. The
   builder expands them (`@noopolis/builder/presets`); no expanded copy is kept.
-- `registry.json` is generated and git-ignored: `pnpm install` writes it, and `pnpm registry` rewrites it after
-  you edit a manifest. `scripts/build-registry.test.ts` fails when it is stale, when a folder holds
+- `registry.json` is generated and git-ignored: the dev server, the build, the tests, `pnpm typecheck` and
+  `pnpm install` rewrite it when it is missing or stale, and `pnpm generate` does it by hand.
+  `scripts/registry.test.ts` fails when it is stale, when a folder holds
   unexpected files, or when an entry does not load in the skin it names.
 - No code lives here. dependency-cruiser enforces it.

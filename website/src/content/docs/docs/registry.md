@@ -30,10 +30,10 @@ Add `packages/registry/organizations/<name>/source/` with an exported
 from another organization), then run:
 
 ```sh
-pnpm registry
+pnpm generate
 pnpm test
 ```
 
-`pnpm registry` rewrites `registry.json`, which `pnpm install` also generates; it
-is never committed. The test suite fails when the index is stale or an entry does
-not load.
+`pnpm generate` rewrites `registry.json`, which the dev server, the build and the
+tests also keep current; it is never committed. The test suite fails when the
+index is stale or an entry does not load.

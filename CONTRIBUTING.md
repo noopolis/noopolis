@@ -28,8 +28,8 @@ them.
 - Editor behaviour and styles: `packages/builder/`.
 - Folder launcher, `noopolis create` and exported harness files: `packages/noopolis/`.
 - Presets: edit the entry folders in `packages/registry/` (an organization's
-  Spawnfile lives in `organizations/<name>/source/`), then run `pnpm registry`
-  to rewrite `registry.json`, the index `pnpm install` generates and git ignores.
+  Spawnfile lives in `organizations/<name>/source/`), and the git-ignored
+  `registry.json` index follows: the dev server, the build and the tests rewrite it, or run `pnpm generate`.
 - Website, docs and blog: `website/`.
 
 The repository root and each package have an `AGENTS.md` and a `CLAUDE.md`

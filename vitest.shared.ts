@@ -22,6 +22,8 @@ const shared = defineProject({
   // Tests import modules they generate in temporary folders.
   server: { fs: { allow: [repo, realpathSync(tmpdir())] } },
   test: {
+    // Every project, run from the root or its own folder, first brings the generated files up to date.
+    globalSetup: [path.join(repo, "scripts/generated-setup.ts")],
     environment: "node",
     testTimeout: 120_000,
     hookTimeout: 120_000,

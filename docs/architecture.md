@@ -36,7 +36,8 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   Library: `societies/`, `organizations/`, `teams/`, `skins/` and `behaviors/`, flat
   within a kind, categories as `tags`. Each folder has an `entry.json` checked
   by its kind's zod schema in `@noopolis/model`. `registry.json` is the
-  generated index (`pnpm registry`, run by `pnpm install`), never committed.
+  generated index, never committed: every reader writes it first when it is missing or
+  stale (`packages/builder/scripts/generated-files.ts`, `pnpm generate`).
 - Kinds: a society is a world with several organizations in it; an
   organization is one chain of command, with a Spawnfile `source/` or a default
   world and skin it is usually shown in (the single newsrooms Press shift and
