@@ -7,7 +7,8 @@ on:
   pull_request:
   workflow_dispatch:
 # Jobs run on the self-hosted runner on the 4090 box (label ledeluge), which costs no GitHub minutes. Its pnpm store
-# lives in the runner's home and survives between runs, so the install only relinks (a few seconds).
+# survives between runs, and so does node_modules (the clean step keeps it and the frozen install brings it to this
+# lockfile), so the install takes a second or two.
 permissions:
   contents: read
 concurrency:
@@ -21,6 +22,9 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
+          clean: false
+      # Everything untracked goes except node_modules, which pnpm install --frozen-lockfile checks against the lockfile.
+      - run: git clean -ffdxq -e node_modules
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
@@ -28,11 +32,19 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       # Types and tests share no output, so they run at once; each one's log prints whole, then both must pass.
+      # The box has logged CPU machine check errors, and Node on it sometimes dies on a signal (exit 128 or more)
+      # with a V8 "unreachable code" crash. A command killed that way runs once more; an ordinary failure never does.
       - name: Types and fast tests
         run: |
-          (pnpm --filter @noopolis/model build && pnpm typecheck) > "$RUNNER_TEMP/types.log" 2>&1 &
+          again() {
+            "$@" && return 0 || rc=$?
+            [ "$rc" -ge 128 ] || return "$rc"
+            echo "::warning::'$*' crashed with exit $rc, running it once more"
+            "$@"
+          }
+          (again pnpm --filter @noopolis/model build && again pnpm typecheck) > "$RUNNER_TEMP/types.log" 2>&1 &
           types=$!
-          pnpm test:fast > "$RUNNER_TEMP/tests.log" 2>&1 && tests=0 || tests=$?
+          again pnpm test:fast > "$RUNNER_TEMP/tests.log" 2>&1 && tests=0 || tests=$?
           wait "$types" && typed=0 || typed=$?
           echo "::group::Types (exit $typed)"; cat "$RUNNER_TEMP/types.log"; echo "::endgroup::"
           echo "::group::Fast tests (exit $tests)"; cat "$RUNNER_TEMP/tests.log"; echo "::endgroup::"
