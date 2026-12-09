@@ -64,9 +64,10 @@ const GOLDEN: Record<string, string | number> = {
   // baked against the regional rail stops, and walk links along the Centraal tram loop step off its tracks. Commuters
   // who start parked in the city lots fill half of each lot, leaving the rest to cross-town drivers. Walk chords
   // through a carriageway step out to the kerb, keeping only the points that turn. Export-only agent fields leave the
-  // session (5b4f6cdf7).
-  sessionBytes: 2495654,
-  session: "71315ad1b7c5e8b9",
+  // session (5b4f6cdf7). The crowd adds up to its cited 230,000: 84,000 commuters, and residents counting the 3,200
+  // who leave by train.
+  sessionBytes: 2495639,
+  session: "36b1f64358172f77",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
