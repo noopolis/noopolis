@@ -118,8 +118,10 @@ test(
     const files = unzipSync(await readFile(await download.path()));
     const design: Society = JSON.parse(strFromU8(must(files["noopolis.json"]))).society;
     assert.deepEqual(design, saved);
-    assert.ok(files["teams/lakeside/teams/summit-venue/teams/canada/Spawnfile"]);
-    assert.equal(Object.keys(files).filter((path) => path.endsWith("/AGENTS.md")).length, 17);
+    // No agent runs on a model, so the whole cast is the browser preview's organization and there is no root Spawnfile.
+    assert.equal(files["Spawnfile"], undefined);
+    assert.ok(files["preview/organization/teams/lakeside/teams/summit-venue/teams/canada/Spawnfile"]);
+    assert.equal(Object.keys(files).filter((path) => path.startsWith("preview/organization/") && path.endsWith("/AGENTS.md")).length, 17);
   },
 );
 
