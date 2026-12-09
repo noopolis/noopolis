@@ -50,6 +50,11 @@ export function decisionSchema(tools: readonly DecisionTool[]): object {
   };
 }
 
+/** Tokens for a decision written in one go (WebLLM): `perField` for each field of the longest action, and room for
+ * the JSON around them. A flat cap cut a message off mid-text, and the call was lost. */
+export const decisionBudget = (tools: readonly DecisionTool[], perField: number): number =>
+  32 + perField * Math.max(1, ...tools.map((tool) => tool.fields.length));
+
 /** The actions, one line each, for the end of the system prompt. */
 export function decisionPrompt(tools: readonly DecisionTool[]): string {
   const listed = tools.map((tool) => "- " + tool.name + " {" + tool.fields.map((field) => field.name).join(", ") + "}: " + tool.description).join("\n");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decisionPrompt, decisionSchema, decisionTools, guidedDecision, readDecision, REPLY, type TextGenerator } from "./chat-decision.ts";
+import { decisionBudget, decisionPrompt, decisionSchema, decisionTools, guidedDecision, readDecision, REPLY, type TextGenerator } from "./chat-decision.ts";
 
 const tool = (name: string, parameters: object) => ({ type: "function" as const, function: { name, description: name + " it.", parameters } });
 const go = tool("world_go", { type: "object", properties: { place: { type: "string", enum: ["park", "east-market"] } }, required: ["place"] });
@@ -40,5 +40,11 @@ describe("decisions for small models", () => {
     expect(JSON.parse(prefixes.at(-1) + "\"}}")).toEqual({ name: "moltnet_send", arguments: { target: "Meet me at the park", text: "" } });
     const walk = await guidedDecision({ choose: async (_prefix, options) => options.at(-1) ?? "", write: async () => "" }, decisionTools([go]), 40);
     expect(walk).toEqual({ name: "world_go", arguments: { place: "east-market" } });
+  });
+
+  it("gives a decision written in one go room for every field of its longest action", () => {
+    const tools = [...decisionTools([go, send]), REPLY];
+    expect(decisionBudget(tools, 60)).toBe(32 + 60 * 2);
+    expect(decisionBudget([], 60)).toBe(92);
   });
 });

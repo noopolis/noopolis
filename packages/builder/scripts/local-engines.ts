@@ -2,7 +2,7 @@
 // check, remove, chat and embed. Each engine's library loads on first use, inside the models worker only.
 import type { InitProgressReport } from "@mlc-ai/web-llm";
 import type { InstallProgress, LocalModel } from "../src/workbench/shared/index.ts";
-import { decisionSchema, guidedDecision, readDecision, REPLY, type Decision, type DecisionTool } from "./chat-decision.ts";
+import { decisionBudget, decisionSchema, guidedDecision, readDecision, REPLY, type Decision, type DecisionTool } from "./chat-decision.ts";
 import { guidedGenerator, type GuidedPipe, type TextMessage } from "./transformers-guided.ts";
 
 export type Progress = (progress: InstallProgress) => void;
@@ -10,6 +10,7 @@ export type { TextMessage };
 
 interface Loaded {
   chat: (messages: TextMessage[], maxTokens: number) => Promise<string>;
+  /** `maxTokens` bounds each free field of the decision. */
   decide: (messages: TextMessage[], tools: DecisionTool[], maxTokens: number) => Promise<Decision>;
   embed: (texts: string[]) => Promise<number[][]>;
   dispose: () => Promise<void>;
@@ -82,7 +83,7 @@ async function loadWebllm(model: LocalModel, progress?: Progress): Promise<Loade
     // WebLLM holds the reply to the decision's JSON schema (XGrammar); text that still fails to parse is the reply.
     async decide(messages, tools, maxTokens) {
       const reply = await engine.chat.completions.create({
-        messages, max_tokens: maxTokens, temperature: 0, response_format: { type: "json_object", schema: JSON.stringify(decisionSchema(tools)) },
+        messages, max_tokens: decisionBudget(tools, maxTokens), temperature: 0, response_format: { type: "json_object", schema: JSON.stringify(decisionSchema(tools)) },
       });
       const text = reply.choices[0]?.message.content ?? "";
       return readDecision(text, tools) ?? { name: REPLY.name, arguments: { text } };
