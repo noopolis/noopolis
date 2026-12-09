@@ -1,7 +1,6 @@
-// The bodies that need no model: mechanical rules (fixed or seeded) and a small habit model. Every body, the LLM
-// agent too, acts through the same few actions: go to a place, wait where it is, or talk to someone. Fixed rules are
+// The body that needs no model: mechanical rules, fixed or seeded. Every body, the LLM agent too, acts through the same few actions: go to a place, wait where it is, or talk to someone. Fixed rules are
 // the world's own routine, so that body only reports it; every other body's go moves its walker.
-export type MindBody = "mechanical" | "custom" | "llm";
+export type MindBody = "mechanical" | "llm";
 export type MindRules = "deterministic" | "stochastic";
 export type PlaceKind = "home" | "shop" | "park" | "work";
 
@@ -64,22 +63,3 @@ export function mechanicalAction(spec: AgentMindSpec, view: WorldView, beat: num
   return goOrWait(spec, view, routine(spec, view, hash(seed + "/" + spec.id + "/" + turn) % 4), "the seeded rules drew it");
 }
 
-// Inputs: the hour as a circle, and the time spent where it is. One score per choice: stay, errand, park, home.
-const WEIGHTS: readonly (readonly [number, number, number, number])[] = [
-  [0.2, 0.9, -0.6, 0.4],
-  [1.1, -0.2, 0.5, 0.1],
-  [0.4, -0.8, 0.3, -0.2],
-  [-1.2, 0.3, 0.7, 0.0],
-];
-
-/** A small habit model: a fixed linear policy with a softmax over the clock. No reasoning. */
-export function habitAction(spec: AgentMindSpec, view: WorldView, beat: number): BodyAction {
-  const phase = (view.minute / 1440) * Math.PI * 2;
-  const settled = Math.min(1, (beat % 8) / 8);
-  const scores = WEIGHTS.map(([a, b, c, bias]) => a * Math.sin(phase) + b * Math.cos(phase) + c * settled + bias);
-  const top = Math.max(...scores);
-  const total = scores.reduce((sum, score) => sum + Math.exp(score - top), 0);
-  const best = scores.indexOf(top);
-  const target = [undefined, pick(view, "shop", spec.id)?.id, pick(view, "park", spec.id)?.id, spec.home][best];
-  return goOrWait(spec, view, target, "the habit model scores it " + Math.round((1 / total) * 100) + "%");
-}

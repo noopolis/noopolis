@@ -2,7 +2,7 @@
 // The profile choice is a browser setting; memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
 import type { Society } from "@noopolis/model";
-export type MindBody = "mechanical" | "custom" | "llm";
+export type MindBody = "mechanical" | "llm";
 export type MindRules = "deterministic" | "stochastic";
 
 export interface AgentMind {
@@ -76,6 +76,11 @@ export function onLiveFrame(listener: (projectId: string) => void): () => void {
   return () => frameListeners.delete(wrapped);
 }
 
+/** A stored mind as the app reads it. The retired "custom" body (a fixed habit model) loads as seeded mechanical rules. */
+function storedMind(mind: AgentMind): AgentMind {
+  return (mind.body as string) === "custom" ? { ...mind, body: "mechanical", rules: "stochastic" } : mind;
+}
+
 const storeKey = (projectId: string): string => "noopolis-minds/" + projectId;
 
 /** The agents whose mind was set in their profile. */
@@ -83,7 +88,8 @@ export function agentMinds(projectId: string): Record<string, AgentMind> {
   try {
     const raw = localStorage.getItem(storeKey(projectId));
     const parsed: unknown = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, AgentMind>) : {};
+    if (!parsed || typeof parsed !== "object") return {};
+    return Object.fromEntries(Object.entries(parsed as Record<string, AgentMind>).map(([id, mind]) => [id, storedMind(mind)]));
   } catch {
     return {};
   }
