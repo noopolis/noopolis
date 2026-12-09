@@ -36,8 +36,6 @@ describe("society capture", () => {
     const paths = files.map((file) => file.path.replace(/\/\d{13}-[^/]+\//, "/<turn>/").replace(/\/turns\/[^/]+\.json$/, "/turns/<turn>.json").replace(/\/world-trajectories\/[^/]+\.json$/, "/world-trajectories/<turn>.json"));
     for (const id of ["ari", "nora"]) {
       expect(paths).toContain("organization/raw/daimon/" + id + "/causal.jsonl");
-      expect(paths).toContain("organization/private/daimon/" + id + "/telemetry/turns.ndjson");
-      expect(paths).toContain("organization/private/daimon/" + id + "/telemetry/turns/<turn>.json");
       for (const name of ["manifest.json", "provider-exchange.json", "events.ndjson", "pi-session.jsonl"]) {
         expect(paths).toContain("organization/private/daimon/" + id + "/private-training/pi/raw/turns/<turn>/" + name);
       }
@@ -53,7 +51,7 @@ describe("society capture", () => {
     const exchanges = files.filter((file) => file.path.endsWith("/provider-exchange.json")).map((file) => JSON.parse(file.text) as { requests: { response?: { status: number } }[] });
     expect(exchanges.length).toBeGreaterThan(0);
     for (const exchange of exchanges) expect(exchange.requests.every((request) => request.response?.status === 200) && exchange.requests.length > 0).toBe(true);
-    for (const trace of lines(files.find((file) => file.path.endsWith("nora/telemetry/turns.ndjson")))) expect(trace).toMatchObject({ schema: "daimon.turn_trace.v1", agent_id: "nora" });
+    expect(paths.filter((entry) => !/^organization\/(raw\/(daimon|mneme)|private\/daimon)\/[a-z]+\/(causal\.jsonl|events\.jsonl|private-training\/pi\/raw\/turns\/<turn>\/)/.test(entry))).toEqual([]);
     for (const event of lines(files.find((file) => file.path === "organization/raw/daimon/nora/causal.jsonl"))) expect(event).toMatchObject({ version: "noopolis.causal-event.v1", principal_id: "agent:nora" });
     expect(lines(files.find((file) => file.path === "organization/raw/mneme/nora/events.jsonl")).length).toBeGreaterThan(0);
     expect(JSON.stringify(files)).not.toContain("sk-");

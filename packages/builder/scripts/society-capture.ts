@@ -7,9 +7,12 @@ import type { AgentLoop, MemoryBinding, MemoryRuntime, PiSession, RunFile, Socie
 /** Every turn's full provider exchange, kept for the run's export. Daimon's largest retention. */
 const RAW_TRAINING = { enabled: true, retention: { maxTurns: 100_000 } };
 
-/** A runtime-home file's path in the export: the causal ledger where Spawnfile exports it, the rest as private files. */
-export const exportPath = (agentId: string, path: string): string =>
-  path === "telemetry/causal.jsonl" ? "organization/raw/daimon/" + agentId + "/causal.jsonl" : "organization/private/daimon/" + agentId + "/" + path;
+/** Where a local `spawnfile artifacts export --include-private` puts a runtime-home file: the causal ledger in `raw/`,
+ * raw training captures in `private/`. Turn traces and world trajectories stay in the home, as they do locally. */
+export const exportPath = (agentId: string, path: string): string | null =>
+  path === "telemetry/causal.jsonl" ? "organization/raw/daimon/" + agentId + "/causal.jsonl"
+    : path.startsWith("private-training/pi/raw/") ? "organization/private/daimon/" + agentId + "/" + path
+      : null;
 
 export function runCapture(mind: SocietyModule, seed: string, keys: readonly string[]) {
   const runId = "noopolis-" + seed + "-" + new Date().toISOString().replace(/[:.]/g, "-");
@@ -32,7 +35,10 @@ export function runCapture(mind: SocietyModule, seed: string, keys: readonly str
     async files(agentIds: readonly string[]): Promise<RunFile[]> {
       const files: RunFile[] = [];
       for (const agentId of [...agentIds].sort()) {
-        for (const file of await mind.exportBrowserFiles(store, root(agentId))) files.push({ path: exportPath(agentId, file.path), text: file.text });
+        for (const file of await mind.exportBrowserFiles(store, root(agentId))) {
+          const path = exportPath(agentId, file.path);
+          if (path) files.push({ path, text: file.text });
+        }
         for (const file of await memoryLedgerFiles(mind, agentId)) files.push({ path: "organization/raw/mneme/" + agentId + "/" + file.name, text: file.text });
       }
       return files;
