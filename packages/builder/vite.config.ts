@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import path from "node:path";
-import { defineConfig } from "vite";
+import { defaultClientConditions, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { marketplace } from "./scripts/vite-marketplace.ts";
 import { offlineOutput, staticPages } from "./scripts/vite-static.ts";
@@ -13,7 +13,12 @@ const model = path.dirname(createRequire(import.meta.url).resolve("@noopolis/mod
 // The CLI's `pnpm start <folder>` adds the folder API plugin; this config knows nothing of it.
 export default defineConfig({
   base: "./",
-  resolve: { alias: [{ find: /^@noopolis\/model$/, replacement: path.join(model, "src/index.ts") }] },
+  resolve: {
+    alias: [{ find: /^@noopolis\/model$/, replacement: path.join(model, "src/index.ts") }],
+    // Transformers.js loads ONNX Runtime's 27 MB WebAssembly from its pinned CDN path when a browser model first
+    // runs, instead of the build copying it beside the page (scripts/local-engines.ts).
+    conditions: [...defaultClientConditions, "onnxruntime-web-use-extern-wasm"],
+  },
   plugins: [
     react(),
     appShell(),
@@ -21,8 +26,17 @@ export default defineConfig({
     { name: "noopolis-export-tools", apply: "build", buildStart: async () => { await buildProjectChecks(); } },
     staticPages(),
   ],
-  // The session compile worker is a module worker; the offline file inlines it as a blob (vite-static.ts).
-  worker: { format: "es" },
+  // The session compile worker is a module worker; the offline file inlines it as a blob (vite-static.ts). The browser
+  // model engines get chunks of their own, which the offline file loads from jsDelivr instead (ENGINE_CHUNKS).
+  worker: {
+    format: "es",
+    rollupOptions: {
+      output: {
+        manualChunks: (id: string) => (id.includes("/@mlc-ai/web-llm/") ? "engine-webllm"
+          : /\/(@huggingface\/transformers|onnxruntime-(web|common))\//.test(id) ? "engine-transformers" : undefined),
+      },
+    },
+  },
   build: {
     target: "es2022",
     cssCodeSplit: false,
