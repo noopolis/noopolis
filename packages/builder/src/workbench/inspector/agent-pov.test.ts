@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Person, Society } from "@noopolis/model";
-import { getAgentPov, recordLiveFrame, resetAgentPov, type PovInput } from "./agent-pov.ts";
+import { getAgentPov, recordLiveFrame, resetAgentPov } from "./agent-pov.ts";
+import { type PovInput } from "./agent-pov-activity.ts";
 
 const kit: Person = {
   id: "kit",

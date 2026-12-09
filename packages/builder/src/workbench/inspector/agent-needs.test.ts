@@ -3,7 +3,8 @@ import { test } from "vitest";
 import { teamFields, type Person, type Society } from "@noopolis/model";
 import { bodyIdFor, computeBodyNeeds, declaredNeeds, evaluateAgentUtility, getAllAgentVitals, getSocietyEconomySummary, hasMonetaryBudget, type BodyNeedsInput } from "./agent-needs.ts";
 import { classifyPlace } from "./agent-needs-places.ts";
-import { getAgentPov, recordLiveFrame, resetAgentPov, type PovInput } from "./agent-pov.ts";
+import { getAgentPov, recordLiveFrame, resetAgentPov } from "./agent-pov.ts";
+import { type PovInput } from "./agent-pov-activity.ts";
 
 const makePerson = (id: string, name: string, teamIds: string[], goal = ""): Person => ({
   id, name, role: "Agent", story: "", goal, instructions: "", teamIds, tools: [],
