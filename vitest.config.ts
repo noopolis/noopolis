@@ -1,5 +1,5 @@
 import { defineConfig } from "vitest/config";
-import { project, timedTests } from "./vitest.shared.ts";
+import { project, serialTests } from "./vitest.shared.ts";
 
 // Every workspace test in one run. `vitest.browser.config.ts` adds headless Chrome.
 export default defineConfig({
@@ -11,10 +11,10 @@ export default defineConfig({
       "packages/builder",
       "packages/noopolis",
       project({ test: { name: "repo", include: ["scripts/**/*.test.{js,ts}"] } }),
-      // The builder's timed tests run after every other file, one at a time, so no other test shares the machine.
+      // The builder's serial tests run after every other file, one at a time, so no other test shares the machine.
       project({
         root: "packages/builder",
-        test: { name: "builder-timed", include: timedTests, maxWorkers: 1, sequence: { groupOrder: 1 } },
+        test: { name: "builder-serial", include: serialTests, maxWorkers: 1, sequence: { groupOrder: 1 } },
       }),
     ],
   },

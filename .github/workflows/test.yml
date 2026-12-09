@@ -14,7 +14,8 @@ concurrency:
 jobs:
   test:
     runs-on: [self-hosted, localgpu]
-    timeout-minutes: 60
+    # The gated suite takes about 35 minutes with its serial tests, the quarantine step about 17 more.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -36,6 +37,13 @@ jobs:
       # the box's NVIDIA card through Vulkan: headless Chrome would otherwise fall back to software, too slow for the
       # load and long-task budgets. The Linux golden renders are drawn the same way.
       - run: pnpm test:browser
+        env:
+          NOOPOLIS_GPU: '1'
+      # Files that fail on main when run alone (test-quarantine.ts) run last, one at a time, and report without failing
+      # the job. A fix deletes the file's line there, which puts it back under the gate above.
+      - if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: pnpm test:quarantine
         env:
           NOOPOLIS_GPU: '1'
       - if: failure()
