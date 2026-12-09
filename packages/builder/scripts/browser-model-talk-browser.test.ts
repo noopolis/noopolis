@@ -8,6 +8,7 @@ import path from "node:path";
 import { emptyWorkspace, validateSociety } from "@noopolis/model";
 import { test } from "vitest";
 import { driver, launchChromeProfile } from "./chrome-driver.ts";
+import { inWorld } from "./in-world.ts";
 import { ENGINES, installFromProviders, SHOTS, wantsEngine } from "./model-install-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
@@ -49,11 +50,16 @@ for (const source of ENGINES) {
       throw Error(String(error) + " lines: " + JSON.stringify(lines.slice(-12)) + " note: " + await page.locator("form[aria-label='Mind run']").getAttribute("data-mind-note"));
     });
     const lines = await said.allInnerTexts();
+    const narration = await page.locator("[data-mind-lines] li[data-kind='voice']").allInnerTexts();
     const speakers = new Set(lines.map((line) => line.split("\n")[0]));
-    await writeFile(path.join(SHOTS, "browser-talk-" + source.engine + ".json"), JSON.stringify({ engine: source.engine, model: source.model, office: office.name, lines, seconds: Math.round((Date.now() - started) / 1000) }, null, 2));
+    await writeFile(path.join(SHOTS, "browser-talk-" + source.engine + ".json"), JSON.stringify({ engine: source.engine, model: source.model, office: office.name, lines, narration, seconds: Math.round((Date.now() - started) / 1000) }, null, 2));
     await said.last().scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(SHOTS, "browser-talk-" + source.engine + "-1280.png"), animations: "disabled" });
     assert.ok(speakers.size >= 2, JSON.stringify(lines));
     assert.ok(lines.every((line) => line.includes("says at " + office.name + ":")), JSON.stringify(lines));
+    // Every line ends on a whole sentence or word, and none names the machinery.
+    const spoken = (line: string): string => line.slice(line.indexOf("\u201c") + 1, line.lastIndexOf("\u201d"));
+    assert.ok(lines.every((line) => /[.!?]$|\.\.\.$/.test(spoken(line)) || spoken(line).length < 150), JSON.stringify(lines));
+    assert.ok([...lines, ...narration].every((line) => inWorld(spoken(line)) !== null), JSON.stringify([...lines, ...narration]));
   });
 }
