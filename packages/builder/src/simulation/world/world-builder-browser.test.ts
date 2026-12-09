@@ -58,6 +58,8 @@ test("the offline world builder places homes, residents and transit, then reopen
   const world: ExportedWorld = parse(strFromU8(must(zip[settings.world])));
   assert.equal(Object.values(world.bodies).filter(body => body.service).length, 2);
   assert.ok(world.navigation.foot_clearance);
-  assert.equal(saved.people.filter(p => zip["agents/" + p.id + "/Spawnfile"]).length, 6);
+  // No resident runs on a model: they are the browser preview's organization, with no root Spawnfile.
+  assert.equal(zip["Spawnfile"], undefined);
+  assert.equal(saved.people.filter(p => zip["preview/organization/agents/" + p.id + "/Spawnfile"]).length, 6);
   assert.deepEqual(errors, []);
 });
