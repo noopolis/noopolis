@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentMindSpec, Whereabouts } from "./society-bodies.ts";
 import type { MoltnetMessage } from "./society-payload.ts";
-import { placeRoom, roomTalk, spokenLine } from "./society-talk.ts";
+import { placeRoom, roomTalk, scopedTalk, spokenLine } from "./society-talk.ts";
 
 const agent = (id: string, name: string, voice = true): AgentMindSpec => ({ id, name, body: "mechanical", rules: "deterministic", voice, home: "home" });
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -62,5 +62,15 @@ describe("room talk", () => {
     const long = "Great day too, Mina. I'm busy planning today's activities for the class project and discussing our upcoming exams. How about you? What is your plan for the rest of the week at school";
     expect(spokenLine(long, "Ada")).toBe("Great day too, Mina. I'm busy planning today's activities for the class project and discussing our upcoming exams. How about you?");
     expect(spokenLine("word ".repeat(50), "Ada")).toMatch(/^(word ){31}word\.\.\.$/);
+  });
+
+  it("holds Moltnet tools to the agent's own network and rooms, and leaves other tools alone", async () => {
+    const send = { name: "moltnet_send", execute: async () => ({ content: [], details: {} }),
+      parameters: { type: "object", required: ["network", "target", "text"], properties: { network: { type: "string" }, target: { type: "string" }, text: { type: "string", minLength: 1 } } } };
+    const go = { name: "world_go", execute: send.execute, parameters: { type: "object", properties: { place: { type: "string" } } } };
+    const [scoped, same] = scopedTalk([send, go], "local", ["room:ada--bo", "room:place-office"]);
+    expect(scoped?.parameters).toEqual({ ...send.parameters, properties: { network: { type: "string", enum: ["local"] }, target: { type: "string", enum: ["room:ada--bo", "room:place-office"] }, text: { type: "string", minLength: 1 } } });
+    expect(scoped?.execute).toBe(send.execute);
+    expect(same).toBe(go);
   });
 });
