@@ -5,7 +5,7 @@ import { blankProject } from "../../simulation/catalog/index.ts";
 import { metropolisGrid } from "../../simulation/cities/index.ts";
 import { summitNeighborhood } from "../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { emptyWorkspace, validateSociety, type PublicTransport, type Society } from "@noopolis/model";
-import { paletteSections } from "./index.ts";
+import { paletteSections } from "./palette-sections.ts";
 import { authoredPublicServices, authoredStreetTraffic, configurePublicTransport, effectivePublicTransport, readPublicTransport } from "@noopolis/model";
 import { editorTransitCapacity, installWorldPackage, removeTransportPackage, transportAction } from "../../simulation/world/index.ts";
 import { projectFiles } from "../../simulation/export/index.ts";

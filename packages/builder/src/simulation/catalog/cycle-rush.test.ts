@@ -9,7 +9,7 @@ import { parseWorldSource, validateSociety, type SimOpening } from "@noopolis/mo
 import { auditCityCycleRides, type RiddenStretch } from "../../worlds/contract/index.ts";
 import { engineModule, prepareSession } from "../live/index.ts";
 import type { LiveSession, SessionInput } from "../live/index.ts";
-import { registryDocument } from "./index.ts";
+import { registryDocument } from "./projects.ts";
 
 /** The x and z of a navigation node, which the world lists as [x, y, z]. */
 function nodeAt(nodes: unknown, i: number): [number, number] {

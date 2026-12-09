@@ -1,6 +1,6 @@
 import { demo, setAgentMind, validateSociety, attachAsset, effectiveConnections, type Person, type Society, type Workspace } from "@noopolis/model";
 import { mergeWorkspace } from "@noopolis/model";
-import { documentPage, pageUrl, projectForUrl } from "./index.ts";
+import { documentPage, pageUrl, projectForUrl } from "./routes.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
