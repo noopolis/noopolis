@@ -53,6 +53,22 @@ describe("cityLighting solar model", () => {
     assert.deepEqual(night.sun.ambient, [0.36, 0.45, 0.66]);
   });
 
+  test("follows the simulation's night and day wherever the real sun stands at that minute", () => {
+    // 19:00 in April: the simulation's dusk is over while the Amsterdam sun is still 14 degrees up.
+    const night = cityLighting({ minute: 1140, light: 0 }, CLEAR, AMSTERDAM);
+    assert.ok(night.sun);
+    assert.equal(night.glow, 1, "windows and lamps light at the simulation's night");
+    assert.deepEqual(night.sun.color, [0, 0, 0]);
+    assert.equal(night.sun.shadowStrength, 0);
+    assert.deepEqual(night.sun.ambient, [0.36, 0.45, 0.66]);
+    // 16:50 in late December: the simulation's day is still up after the Amsterdam sunset.
+    const winter = cityLighting({ minute: 1010, light: 1 }, CLEAR, { ...AMSTERDAM, dayOfYear: dayOfYear(2026, 12, 21) });
+    assert.ok(winter.sun);
+    assert.equal(winter.glow, 0, "no night glow in the simulation's day");
+    assert.ok(winter.sun.shadowStrength > 0.7 && winter.sun.direction[1] > 0.1, "the sun lights the city from above the horizon");
+    assert.ok(winter.sun.direction[0] < -0.5, "from the real sun's bearing in the south-west");
+  });
+
   test("adds cool moonlight when the moon is up and full after dusk", () => {
     const doy = dayOfYear(2026, 2, 1);
     const minute = 23 * 60 + 9;
