@@ -97,8 +97,10 @@ test("a recorded city day lights the same streets and windows through dusk and a
   await frame(narrow, night);
   await keep(narrow, "city-night-narrow");
   assert.equal((await read(narrow)).tick, String(night.tick));
+  // Cleared, the world goes back to the light its session opens with.
+  const { openingDaylight } = await import("@noopolis/model");
   await frame(page, null);
-  assert.equal(await page.locator(".orbit-pane").getAttribute("data-day-phase"), null);
+  assert.equal(await page.locator(".orbit-pane").getAttribute("data-day-phase"), must(openingDaylight(gridSociety(1, { layout: "metropolis" }))).phase);
 });
 
 test("the Roman world keeps its canvas, moves avatars on trips and clears back to the baseline", options, async (t) => {
