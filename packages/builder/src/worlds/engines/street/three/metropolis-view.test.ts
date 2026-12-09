@@ -120,11 +120,11 @@ test("Apartment visits and cross-skin trips keep the real household and person i
     await world.locator('.city-resident[data-orbit-id="clara-silva"]').click();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "clara-silva");
     // The inspector lists the person's groups; choosing one travels there with the person still selected.
-    const groups = page.locator("#inspector .member-row[data-action=select]");
-    await groups.and(page.locator('[data-id="north-bakery"]')).click();
+    const groups = page.locator("#inspector [data-action=select]");
+    await groups.and(page.locator('[data-id="north-bakery"]')).first().click();
     await world.locator('[data-skin="metropolis"][data-city-scope="north-bakery"]').waitFor();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "clara-silva");
-    await groups.and(page.locator('[data-id="home-3"]')).click();
+    await groups.and(page.locator('[data-id="home-3"]')).first().click();
     await world.locator('[data-skin="metropolis"][data-city-scope="home-3"]').waitFor();
     assert.equal(await world.locator(".city-resident.chosen").getAttribute("data-orbit-id"), "clara-silva");
     assert.deepEqual(errors, []);
