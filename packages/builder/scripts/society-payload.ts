@@ -13,10 +13,12 @@ export interface MemoryBinding { bind: (input: object) => void; release: () => v
 export interface SessionEvent { type: string; message?: { role?: string; content?: unknown } }
 export interface PiSession {
   prompt: (text: string) => Promise<void>;
+  /** Pi's agent; assigning `state.tools` changes the tools the next turn offers. */
+  agent: { state: { tools: AgentTool[] } };
   subscribe: (listener: (event: SessionEvent) => void) => () => void;
 }
 export interface EventStream { push: (event: unknown) => void; end: (message: unknown) => void }
-export type StreamFn = (model: unknown, context: { messages?: { role: string; content: unknown }[] }, options?: unknown) => EventStream;
+export type StreamFn = (model: unknown, context: { messages?: { role: string; content: unknown }[]; tools?: { name: string; parameters?: unknown }[] }, options?: unknown) => EventStream;
 
 export interface SocietyModule {
   Session: new (options: object) => PiSession;

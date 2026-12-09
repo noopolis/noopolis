@@ -1,7 +1,7 @@
 // Each agent's mind as its profile sets it, and the one mind worker per society that runs them.
 // The body, rules and voice are saved in the project (person.mind); memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
-import { agentBody, readAgentModel, type AgentBody, type AgentRules, type Person, type Society } from "@noopolis/model";
+import { agentBody, readAgentModel, societyNetworks, type AgentBody, type AgentRules, type Person, type Society } from "@noopolis/model";
 import { localModelsPort } from "./local-models.ts";
 import { agentRunModel, modelRef, readProviders, type RunModel } from "./model-providers.ts";
 
@@ -171,6 +171,7 @@ export function profileRunAgents(project: Society) {
     ...agentMind(project, person),
     home: person.trips?.[0]?.from ?? person.teamIds?.find((id) => homes.has(id)) ?? "",
     ...(person.soul?.trim() ? { soul: person.soul.trim() } : {}),
+    phone: person.phone === true,
   }));
 }
 
@@ -186,7 +187,7 @@ export function startProfileRun(project: Society, options: { model: string; wait
   const local = [...Object.values(models), narrator].some((run) => run?.source === "browser");
   listen();
   running.add(project.id);
-  const message = { type: "society", agents, seeds: startingMemoryOf(project), places: mindPlaces(project), models, narrator, wait: options.wait, seed: project.id, beatMs: 1500 };
+  const message = { type: "society", agents, seeds: startingMemoryOf(project), places: mindPlaces(project), networks: societyNetworks(project), models, narrator, wait: options.wait, seed: project.id, beatMs: 1500 };
   if (local) {
     const port = localModelsPort();
     mindWorker(project.id).postMessage(message, [port]);

@@ -1,4 +1,5 @@
 // The worker side of a profile run: start and stop the society, and answer the profile panel.
+import type { NetworkSpec } from "@noopolis/model";
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { addMemory, editMemory, listMemories } from "./society-memory.ts";
 import type { RunModel } from "../src/workbench/shared/index.ts";
@@ -7,7 +8,7 @@ import { portAsk, type LocalAsk } from "./society-models.ts";
 import { societyModule, type SocietyModule } from "./society-payload.ts";
 
 export type SocietyRequest =
-  | { type: "society"; agents: AgentMindSpec[]; seeds?: Record<string, string>; places: MindPlace[]; models: Record<string, RunModel>; narrator: RunModel | null; wait: boolean; seed: string; beatMs: number }
+  | { type: "society"; agents: AgentMindSpec[]; seeds?: Record<string, string>; places: MindPlace[]; networks?: NetworkSpec[]; models: Record<string, RunModel>; narrator: RunModel | null; wait: boolean; seed: string; beatMs: number }
   | { type: "society-stop" }
   | { type: "society-world"; observation: WorldObservation }
   | { type: "ask"; id: number; op: "history" | "memories"; agent: string }

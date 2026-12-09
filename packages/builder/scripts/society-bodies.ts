@@ -15,6 +15,8 @@ export interface AgentMindSpec {
   rules: MindRules;
   voice: boolean;
   home: string;
+  /** A phone reaches the internet anywhere. */
+  phone?: boolean;
   /** What the person does, as the profile says ("Student"). */
   role?: string;
   /** The profile's goal and instructions: what an LLM body works toward. */
