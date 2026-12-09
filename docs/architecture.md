@@ -264,7 +264,8 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 - ESLint bans `any`, `@ts-nocheck`, raw HTML writes and JavaScript files in
   the builder source. The shrink-only lists that tracked the last JavaScript
   and raw HTML files emptied with the street port and were removed.
-- `pnpm verify` is the single pass/fail check and is exactly what CI runs.
+- `pnpm verify` is the single pass/fail check, which the nightly Full verify
+  runs. Pull request CI runs its fast part: types and the fast test tier.
 
 ## Model package (phase 2 of the rewrite)
 
