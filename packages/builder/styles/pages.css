@@ -58,6 +58,17 @@ a.button,
   display: block;
   color: var(--faint);
 }
+.network-reach {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.network-reach small {
+  display: block;
+  color: var(--faint);
+}
 .tool-list {
   border: 1px solid var(--line);
   border-radius: 7px;
