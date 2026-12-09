@@ -8,6 +8,12 @@ runtime and memory through the same `applyAgentSettings` as the Mind tab.
 
 Bodies: **M** mechanical, **L** LLM agent, **V** narrator voice.
 
+Every agent in a sim is a mechanical NPC until its Mind tab makes it an LLM agent. A mechanical agent has no runtime,
+model, memory or documents, and the deployable Spawnfile leaves it out; making it an LLM agent gives it Daimon, and
+only then do those settings show and export. The browser preview (`preview/organization/`) still seats every agent,
+the NPCs on the browser-only `mechanical` runtime. Organizations and teams have no world, so their members are LLM
+agents.
+
 | Setting | Tab | Editor | Compiles to | Read by | Bodies |
 |---|---|---|---|---|---|
 | Name | Profile | inline | design `name`; AGENTS.md title; team `members` labels | Spawnfile, Simfile | all |
@@ -19,10 +25,10 @@ Bodies: **M** mechanical, **L** LLM agent, **V** narrator voice.
 | Storyline | Profile | long-text editor | AGENTS.md Story | runtime | L, V |
 | Operating instructions | Profile | long-text editor | AGENTS.md Instructions | runtime | L |
 | Places and groups | Profile | inline list | team Spawnfile `members`; AGENTS.md Teams; Simfile places | Spawnfile, Simfile | all |
-| Body | Mind | segmented | browser storage only | in-browser mind run | all |
-| Rules | Mind | inline select | browser storage only | in-browser mind run | M |
-| Narrator voice | Mind | switch | browser storage only | in-browser mind run | all |
-| Runtime | Mind | inline select | agent Spawnfile `runtime` | Spawnfile compiler | L (others: collapsed) |
+| Body | Mind | segmented | design `mind.body` (mechanical when unset); only L agents export to the Spawnfile | in-browser mind run, export | all |
+| Rules | Mind | inline select | design `mind.rules` | in-browser mind run | M |
+| Narrator voice | Mind | switch | design `mind.voice` | in-browser mind run | all |
+| Runtime | Mind | inline select | agent Spawnfile `runtime` (Daimon when unset) | Spawnfile compiler | L |
 | Daimon engine | Mind | inline select | `runtime.options.engine` (codex when unset) | Daimon | L |
 | Speaking lines | Mind | long-text editor | `runtime.options.lines` | scripted-voice harness | scripted voice |
 | Model | Mind | one select of the models set up in Settings > Providers (provider and model id only) | `execution.model.primary` | runtime adapter | L |
@@ -40,8 +46,8 @@ Bodies: **M** mechanical, **L** LLM agent, **V** narrator voice.
 
 ## Flags
 
-- **In the browser only:** body, rules, narrator voice and browser memories drive this browser's mind runs and are
-  not exported. The Mind tab says so next to them.
+- **In the browser only:** browser memories drive this browser's mind runs and are not exported. Body, rules and
+  narrator voice are saved in the design (`noopolis.json`), so they travel with the export.
 - **Builder only:** portrait and household role shape the drawing and the household layout, not the agent.
 - **Supported by the stack, not yet in the sidebar:** agent `schedule` (cron, every, disabled), `execution.sandbox`,
   model fallbacks and the `identity` and `heartbeat` documents. An imported agent keeps them on export.
