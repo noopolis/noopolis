@@ -12,7 +12,7 @@ import { TimelineDrawer } from "./TimelineDrawer.tsx";
 import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
 import { SpeedMeter } from "./live-speed-meter.ts";
-import { attachComposedWorld, composedWorld, enrichLiveFrame, recordLiveFrame, trackLayer } from "../shared/index.ts";
+import { attachComposedWorld, composedWorld, enrichLiveFrame, mindRunFiles, recordLiveFrame, trackLayer } from "../shared/index.ts";
 import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, mindHoldsClock, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
@@ -343,7 +343,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     recorder.current = startSessionRecording(project.id, prepared?.input, roads.current.edits, setError, () => {
       recorder.current = null;
       setRecording(false);
-    });
+    }, () => mindRunFiles(project.id));
   }
   if (!target || (prepared ? !prepared.input && !prepared.error : !hasSession(project))) return null;
   const input = prepared?.input;

@@ -1,9 +1,10 @@
 // What the live dock reads from the world worker: its replies, the session input of a design, the
 // activity log lines of a frame and the clock and sky captions.
+import { strToU8, zipSync } from "fflate";
 import { readPublicTransport, type RoadChange, type Society } from "@noopolis/model";
 import { saveDownload } from "../../simulation/export/index.ts";
 import { openWorldWorker, prepareLoadedSession, type LiveFrame, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
-import { createMentionResolver, feedText, isMentionPart, timeText, weatherText, type ActResult, type FeedPart, type FrameReply, type WorkerMessage } from "../shared/index.ts";
+import { createMentionResolver, feedText, isMentionPart, timeText, weatherText, type ActResult, type FeedPart, type FrameReply, type RunFile, type WorkerMessage } from "../shared/index.ts";
 
 export type { ActResult, FrameReply, WorkerMessage };
 export { timeText, weatherText };
@@ -131,20 +132,34 @@ export function applySessionEdits(project: Society, next: Society): boolean {
   return placesChanged || transportChanged;
 }
 
+/** The run as one zip: the world recording and every file the run's agents wrote, at the paths a local run exports them. */
+export function runBundle(world: string, files: readonly RunFile[]): Uint8Array {
+  return zipSync(Object.fromEntries([["world/session.jsonl", strToU8(world)], ...files.map((file) => [file.path, strToU8(file.text)] as const)]));
+}
+
 export function startSessionRecording(
   projectId: string,
   input: SessionInput | undefined,
   roadChanges: readonly RoadChange[],
   onError: (message: string) => void,
   onDone: () => void,
+  runFiles: () => Promise<RunFile[]> = async () => [],
 ): Worker {
   const runner = openWorldWorker(), chunks: string[] = [];
   const finish = (): void => { runner.terminate(); onDone(); };
+  const save = async (): Promise<void> => {
+    const files = await runFiles();
+    if (!files.length) saveDownload(projectId + "-session.jsonl", new Blob(chunks), "application/x-ndjson");
+    else saveDownload(projectId + "-run.zip", new Uint8Array(runBundle(chunks.join(""), files)), "application/zip");
+  };
   runner.onmessage = (event) => {
     const data = replyOf(event);
     if (data.type === "chunk") { chunks.push(data.chunk); return; }
-    if (data.type === "complete") saveDownload(projectId + "-session.jsonl", new Blob(chunks), "application/x-ndjson");
-    else if ("message" in data) onError(data.message);
+    if (data.type === "complete") {
+      void save().catch((error: unknown) => onError(error instanceof Error ? error.message : String(error))).finally(finish);
+      return;
+    }
+    if ("message" in data) onError(data.message);
     finish();
   };
   runner.onerror = (e) => { onError(e.message || "The recording could not finish."); finish(); };
