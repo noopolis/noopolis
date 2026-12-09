@@ -8,7 +8,7 @@ import { NETWORK, roomOf } from "./society-fake.ts";
 import { modelSource, type LocalAsk, type ModelSource } from "./society-models.ts";
 import { assistantText, type AgentTool, type PiSession, type SocietyModule } from "./society-payload.ts";
 import { inWorld, IN_WORLD } from "./in-world.ts";
-import { placeRoom, roomTalk, spokenLine } from "./society-talk.ts";
+import { placeRoom, roomTalk, scopedTalk, spokenLine } from "./society-talk.ts";
 
 export type SocietyEvent =
   | { kind: "act"; agent: string; body: string; text: string; reason: string; beat: number; time: string; go?: { to: string; act_id: string } }
@@ -95,10 +95,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     if (!run) throw Error(spec.name + " has no model. Add one in Settings > Providers.");
     const source = await sourceOf(run);
     const wake = { current: spec.id + "-wake-0" };
-    const talk = mind.createBrowserMoltnetTools({
+    const talk = scopedTalk(mind.createBrowserMoltnetTools({
       agentId: spec.id, engineKind: "pi", hash: mind.browserHash, receipts: mind.memoryToolReceiptStore(), wakeContext: wake,
       moltnet: { transport, token: spec.id + "-token", networks: [{ id: NETWORK, rooms: roomsOf(spec.id).map((room) => room.id), dms: false }] },
-    });
+    }), NETWORK, roomsOf(spec.id).map((room) => "room:" + room.id));
     const contacts = agents.filter((agent) => agent.id !== spec.id).map((agent) => agent.name + " in room:" + roomOf(spec.id, agent.id)).join("; ");
     open = {
       wake,

@@ -3,9 +3,21 @@
 // model, so it works on any body (a mechanical one too). Tool use and real actions stay the ceiling, for LLM bodies.
 import { placeName, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
 import { inWorld, IN_WORLD } from "./in-world.ts";
-import type { MoltnetTransport } from "./society-payload.ts";
+import type { AgentTool, MoltnetTransport } from "./society-payload.ts";
 
 export const placeRoom = (place: string): string => "place-" + place;
+
+interface ToolSchema { properties?: Record<string, object> }
+/** Moltnet tools held to the agent's own network and rooms, so a small model picks them from a list as it picks
+ * places, instead of guessing ids. Tools without a network and target are left as they are. */
+export function scopedTalk<T extends AgentTool & { parameters?: unknown }>(tools: readonly T[], network: string, targets: readonly string[]): T[] {
+  return tools.map((tool) => {
+    const schema: ToolSchema | undefined = tool.parameters && typeof tool.parameters === "object" ? tool.parameters : undefined;
+    const fields = schema?.properties;
+    if (!fields?.network || !fields.target) return tool;
+    return { ...tool, parameters: { ...schema, properties: { ...fields, network: { ...fields.network, enum: [network] }, target: { ...fields.target, enum: [...targets] } } } };
+  });
+}
 /** The room lines a speaker reads before it answers. */
 export const HEARD = 6;
 /** Beats between two lines in one place, so a room talks at a walking pace. */
