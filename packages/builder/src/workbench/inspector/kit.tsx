@@ -76,10 +76,17 @@ export function InlineText({ label, value, onCommit, placeholder, required, id }
 }
 
 // A long value shown as a short preview with an Edit button that opens the focused editor.
-export function DocRow({ title, meta, preview, empty, onEdit }: {
-  title: string; meta?: string; preview: string; empty: string; onEdit: () => void;
+// A long text as one row: a short preview with Edit, or, when there is none, a muted "No ..." label with Add.
+export function DocRow({ title, meta, preview, missing, hint, onEdit }: {
+  title: string; meta?: string; preview: string; missing: string; hint?: string; onEdit: () => void;
 }): React.JSX.Element {
   const text = preview.trim();
+  if (!text) return (
+    <div className="insp-doc is-missing" title={hint}>
+      <span>{missing}</span>
+      <button type="button" className="insp-link" aria-label={"Add " + title} onClick={onEdit}><Icon name="plus" />Add</button>
+    </div>
+  );
   return (
     <div className="insp-doc">
       <div className="insp-doc-head">
@@ -87,7 +94,7 @@ export function DocRow({ title, meta, preview, empty, onEdit }: {
         {meta && <small>{meta}</small>}
         <button type="button" className="insp-link" aria-label={"Edit " + title} onClick={onEdit}><Icon name="edit" />Edit</button>
       </div>
-      <p className={"insp-doc-preview" + (text ? "" : " is-empty")}>{text || empty}</p>
+      <p className="insp-doc-preview">{text}</p>
     </div>
   );
 }
