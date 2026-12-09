@@ -3,6 +3,7 @@
 // the input back; the main thread only clones the design out and the input in. Both paths call `prepareSession`,
 // so a worker's input is byte-identical to one compiled in the page.
 import { cityEnvironment, compileProject, type Society } from "@noopolis/model";
+import { parse } from "yaml";
 import { loadStreetData, provideStreetData, streetLayoutParts, type StreetLayoutPart } from "../../worlds/contract/index.ts";
 import { liveSessionFiles } from "./live-design.ts";
 import { sessionInput } from "./live-input.ts";
@@ -15,11 +16,27 @@ export interface PreparedInput { key?: string; input?: SessionInput; error?: str
 export const hasSession = (project: Society): boolean =>
   !!project.people.length || !!project.worldFiles?.["Simfile"] || !!cityEnvironment(project) || !!project.population || !!project.populationSettings;
 
+// The session reads an agent manifest for who the agent is, its rooms and its tools. Its runtime, model, memory,
+// documents and summary are export settings, so the key leaves them out and editing them keeps the run going.
+const EXPORT_ONLY = ["runtime", "execution", "memory", "description"] as const;
+
+export function sessionKey(input: SessionInput): string {
+  const manifests = Object.fromEntries(Object.entries(input.manifests).map(([path, text]) => {
+    const manifest: unknown = parse(text);
+    if (!manifest || typeof manifest !== "object" || (manifest as { kind?: unknown }).kind !== "agent") return [path, text];
+    const kept: Record<string, unknown> = { ...manifest };
+    for (const field of EXPORT_ONLY) delete kept[field];
+    if (kept["workspace"] && typeof kept["workspace"] === "object") kept["workspace"] = { ...kept["workspace"], docs: undefined };
+    return [path, kept];
+  }));
+  return JSON.stringify({ ...input, manifests });
+}
+
 export function prepareSession(project: Society): PreparedInput {
   try {
     if (!hasSession(project)) return {};
     const input = sessionInput(compileProject(project, liveSessionFiles));
-    return { key: JSON.stringify(input), input };
+    return { key: sessionKey(input), input };
   } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
 }
 

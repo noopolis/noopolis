@@ -96,7 +96,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const recorder = React.useRef<Worker | null>(null);
   const [recording, setRecording] = React.useState(false);
   const frameRef = React.useRef<Frame | null>(null), previousFrame = React.useRef<Frame | null>(null), stepSentAt = React.useRef(0), skyEpoch = React.useRef(0);
-  const playback = React.useRef<Playback>({});
+  const playback = React.useRef<Playback>({}), sessionOf = React.useRef(""), resuming = React.useRef(false);
   const roads = React.useRef<{ edits: FrameRoadEdits; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], preview: null });
   const panelRef = React.useRef<HTMLElement | null>(null);
   const [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
@@ -209,10 +209,16 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     return () => { delete panelEl.dataset["composedMode"]; delete panelEl.dataset["composedTick"]; };
   }, [composedMode, target]);
   React.useEffect(() => {
-    setOutput(null); setError(""); setEntries([]); setLaws([]); previousFrame.current = null; frameRef.current = null; playback.current = {};
-    roads.current = { edits: [], preview: null };
-    timelineHistory.current.reset(prepared?.input?.settings.startMinute ?? 0);
-    setTimelineSnap(timelineHistory.current.snapshot());
+    // An edit to the same project reopens the run at its tick, keeping the frame, log and timeline in view meanwhile.
+    const resume = sessionOf.current === project.id && prepared?.input ? frameRef.current?.tick ?? 0 : 0;
+    sessionOf.current = project.id;
+    resuming.current = resume > 0;
+    if (!resume) {
+      setOutput(null); setEntries([]); setLaws([]); previousFrame.current = null; frameRef.current = null; playback.current = {};
+      timelineHistory.current.reset(prepared?.input?.settings.startMinute ?? 0);
+      setTimelineSnap(timelineHistory.current.snapshot());
+    }
+    setError(""); roads.current = { edits: [], preview: null };
     setSeeking(false);
     const input = prepared?.input;
     if (!prepared) return;
@@ -240,6 +246,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
           persist(false, { keepPlaying: true });
           return;
         }
+        if (resuming.current && (data.type === "seek-progress" || (data.type === "frame" && !data.sought))) return;
         if (data.type === "seek-progress") {
           const at = data.localMinute !== undefined ? ` (${timeText(data.localMinute)})` : "";
           setSeekingLabel(`Jumping to ${seekTargetText.current}${at}…`);
@@ -253,6 +260,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
           return;
         }
         pending(false);
+        resuming.current = false;
         setSeeking(false);
         clearSeekTimer();
         setSeekingLabel("");
@@ -282,6 +290,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       };
       opened.onerror = (event) => { pending(false); clearSeekTimer(); setSeekingLabel(""); pendingSeek.current = null; setError(event.message || "The world worker could not open."); setRunning(false); };
       opened.postMessage({ type: "open", input });
+      if (resume) opened.postMessage({ type: "seek", tick: resume, fidelity: "coarse" });
     };
     loadEngine().then(() => {
       if (!open) return;

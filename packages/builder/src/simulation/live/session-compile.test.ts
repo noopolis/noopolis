@@ -8,7 +8,7 @@ import { MessageChannel } from "node:worker_threads";
 import { entryRef, parseRegistryIndex, validateSociety, type Society } from "@noopolis/model";
 import registry from "@noopolis/registry/registry.json" with { type: "json" };
 import { amsterdamSociety, registryDocument } from "../catalog/index.ts";
-import { attachCompileWorker, prepareSession, type CompileCache, type CompileReply, type CompileRequest, type PreparedInput } from "./session-compile.ts";
+import { attachCompileWorker, prepareLoadedSession, prepareSession, type CompileCache, type CompileReply, type CompileRequest, type PreparedInput } from "./session-compile.ts";
 
 const projects = parseRegistryIndex(registry).entries.filter((entry) => entry.kind !== "behavior" && entry.kind !== "layout" && entry.kind !== "blueprint" && entry.kind !== "population").map((entry) => entryRef(entry));
 
@@ -66,4 +66,18 @@ test("a real map's layout goes back before its session even when the session was
     await compiled;
     assert.deepEqual(replies, ["layout", "floors", "end", "compiled"]);
   } finally { page.close(); worker.close(); }
+}, 120_000);
+
+test("export-only agent settings keep the session key, so editing them keeps the run; a trip changes it", async () => {
+  const base = validateSociety(registryDocument("skin/metropolis"));
+  const keyOf = async (project: Society): Promise<string | undefined> => (await prepareLoadedSession(validateSociety(project))).key;
+  const key = await keyOf(base);
+  assert.ok(key);
+  const exported = structuredClone(base);
+  Object.assign(exported.people[2]!, { runtime: { name: "daimon", options: { engine: "grok" } }, memory: [], soul: "Calm.", role: "Painter",
+    execution: { model: { primary: { provider: "openai", name: "gpt-5" } } } });
+  assert.equal(await keyOf(exported), key);
+  const moved = structuredClone(base);
+  moved.people[2]!.trips![0]!.departure = "08:40";
+  assert.notEqual(await keyOf(moved), key);
 }, 120_000);
