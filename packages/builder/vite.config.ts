@@ -10,6 +10,12 @@ import { generatedFiles } from "./scripts/generated-files.ts";
 // The editor builds from the model's TypeScript source, so a workspace build never bundles a stale dist/.
 const model = path.dirname(createRequire(import.meta.url).resolve("@noopolis/model/package.json"));
 
+// Loading an editor or model module runs nothing the page relies on: only the entry, its boot module and the
+// stylesheets act when imported. Declaring that lets the bundler drop every module a page never calls, so the
+// Projects page loads without the catalog, the cities or the street engine behind the barrels it imports.
+const actsOnLoad = (id: string): boolean =>
+  !/\/packages\/(builder|model)\/src\//.test(id) || /\/src\/app\/(entry|main)\.ts$/.test(id);
+
 // The CLI's `pnpm start <folder>` adds the folder API plugin; this config knows nothing of it.
 export default defineConfig({
   base: "./",
@@ -41,7 +47,7 @@ export default defineConfig({
     target: "es2022",
     cssCodeSplit: false,
     modulePreload: false,
-    rollupOptions: { output: [{}, offlineOutput] },
+    rollupOptions: { output: [{}, offlineOutput], treeshake: { moduleSideEffects: actsOnLoad } },
   },
   server: {
     host: "127.0.0.1", port: 55520, strictPort: true, cors: false,

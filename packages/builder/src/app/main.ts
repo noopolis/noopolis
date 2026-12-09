@@ -2,19 +2,18 @@
 import { entity, isPerson, prepareExample, type Society } from "@noopolis/model";
 import { applyTheme, readTheme } from "../ui/index.ts";
 import { setPreferenceStorage } from "../worlds/contract/index.ts";
-import { blankProject } from "../simulation/catalog/index.ts";
 import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
 import {
   bindNavigation, loadWorlds, openUrl, pageUrl, projectForUrl, syncPlace, visitScene, yieldToPage, type BuilderPage, type ViewState,
 } from "../workbench/shared/index.ts";
-import { createDispatcher } from "./actions.ts";
 import { mountBuilder } from "./App.tsx";
+import { loadWorkbench, loadedWorkbench, needsWorkbench } from "./lazy-workbench.ts";
 import type { EditorHandle, EditorTools } from "./EditorSurface.tsx";
 import { bindWorkspaceSession, canvasViews, forgetProjectView, memoryPackets, newState, saveView } from "./page-state.ts";
 import { createProjectActions } from "./project-actions.ts";
 import { syncLiveRunAgentFolder } from "./live-run-sync.ts";
-import type { Session, Shell } from "./shell.ts";
+import type { Dispatch, Session, Shell } from "./shell.ts";
 import { bindWorkspace } from "./workspace-events.ts";
 import { browserPreferenceStorage, openWorkspaceData, workspaceStorage } from "./workspace-storage.ts";
 
@@ -121,9 +120,13 @@ function select(id: string, reveal = false, showInspector = true, keepScene = fa
 const libraries = createLibraryStore(() => session.data, (next) => projects.writeLibrary(next));
 const shell: Shell = { session, ui, app, dialog, libraries, society, render, navigate, toast, select };
 const projects = createProjectActions(shell);
-const action = createDispatcher(shell, projects);
-const createBlank = (name: string, type: string, world: string): void => projects.openNew(blankProject(name, type, world));
 const report = (error: unknown): void => toast(message(error));
+// The handlers come with the workbench chunk, so the first action on a browsing page waits for it.
+let dispatch: Dispatch | undefined;
+const action: Dispatch = async (name, id, options) =>
+  (dispatch ??= (await loadWorkbench()).createDispatcher(shell, projects))(name, id, options);
+const createBlank = (name: string, type: string, world: string): void =>
+  void loadWorkbench().then(({ blankProject }) => projects.openNew(blankProject(name, type, world))).catch(report);
 const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
   persist: projects.persist,
   visitScene,
@@ -216,6 +219,10 @@ function render(keepWorld = false): void {
     openUrl(chooser.href, true);
     return;
   }
+  if (!loadedWorkbench() && needsWorkbench(ui)) {
+    void loadWorkbench().then(() => render(keepWorld), report);
+    return;
+  }
   ui.folder = page === "home" || session.folderId === s?.id ? session.folderState : null;
   ui.societyId = s?.id;
   if (s && (page === "map" || page === "agents" || page === "library")) {
@@ -261,11 +268,14 @@ function reloadWorkspace(): void {
   } catch { /* an unreadable workspace leaves the page as it is */ }
 }
 bindWorkspaceSession(dialog, ui, reloadWorkspace, society);
-// Pointing at or focusing a way into a project prefetches the world engines it will draw with, so the
-// world is often ready by the time its page opens. Browsing pages never download them otherwise.
+// Pointing at or focusing a way into a project, the Library or a starter prefetches the workbench chunk, and a way
+// into a project also the world engines it will draw with, so they are often ready by the time the page opens.
+// Browsing pages never download them otherwise.
 const intents = '[data-action="open-society"],[data-action="start-template"],[data-action="use-template"],a[href*="canvas"]';
 const prefetch = (event: Event): void => {
-  if (event.target instanceof Element && event.target.closest(intents)) loadWorlds().catch(() => {});
+  if (!(event.target instanceof Element)) return;
+  if (event.target.closest(intents + ',[data-action="starter"],a[href*="library"]')) loadWorkbench().catch(() => {});
+  if (event.target.closest(intents)) loadWorlds().catch(() => {});
 };
 app.addEventListener("pointerover", prefetch, { passive: true });
 app.addEventListener("focusin", prefetch);

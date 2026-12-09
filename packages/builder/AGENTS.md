@@ -22,7 +22,7 @@ Layers, lowest first; a folder imports only the ones above it in this table:
 | `worlds/` | The drawing engines behind a typed seam (see Worlds). Other folders import only `worlds/contract/index.ts` (also skins and live-frame helpers) and `worlds/manifest.ts`. |
 | `simulation/` | The in-browser bridge to the Simfile and Spawnfile engines, one feature per folder, in order: `live/` (engine payload, session input and runtime, bundled into the engine worker), `export/` (`projectFiles`, downloads, folder saves, export checks), `world/` (population, activities, transport, routines), `summit/` (archive, replay, evaluation), `cities/` (each built-in city's society, places and households, and the grid sample), `catalog/` (registry entries through `#registry`, world generators, templates, project catalog, Library listings), then `scenarios/` (tests only: a preset built, exported and run through the live session). Each imports only earlier ones, tests included. |
 | `workbench/` | React feature slices: `editor/` (canvas pane, wires, Add palette), `inspector/` (inspector tabs built on `kit.tsx`, node forms, editing actions; agents are edited inline in the tabs, see `docs/agent-config-map.md`), `library/`, `world-pane/` (hosts a WorldEngine, World builder), `timeline/` (live playback, the law history, replay), `outline/` (the project outline: skin, behavior and contents, with rename and organization removal; other features render sections into it through the app), `civics/` (the Government section, role and rulebook editors, loaded lazily behind a skeleton), `home/`, `agents/`, `bulletin/`. Features never import each other; `shared/` holds what two need: routes and navigation, `ViewState`, the `#dialog` host, the Library agent form, the long-text editor, inline project edits (`editProject`), portraits, world covers. |
-| `app/` | The shell: boot (`entry.ts`, `main.ts`), the action dispatcher that composes features, page state, workspace storage and events, top bar, the editor deck. |
+| `app/` | The shell: boot (`entry.ts`, `main.ts`), the on-demand workbench chunk, the action dispatcher that composes features, page state, workspace storage and events, top bar, the editor deck. |
 | `assets/` | Images referenced by `styles/` and `index.html`. |
 
 Each folder (and each simulation and workbench feature, and each folder inside `worlds/`) has an `index.ts` barrel;
@@ -164,6 +164,12 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   (`streetLayoutHeavy`).
 - The Simfile and Spawnfile engine payload is `#engine-payload`: the JSON at once in Node, a lazy chunk in
   browsers. Call `loadEngine()` before any synchronous engine function in browser code.
+- The Projects and About pages load only the shell (`app/BrowseWorkspace.tsx`, the home feature). The Library,
+  the project pages, the Projects chooser and every action handler come in the workbench chunk (`app/workbench.ts`),
+  which `app/lazy-workbench.ts` loads before a page needs it. The build treats editor and model modules as doing
+  nothing when loaded (`actsOnLoad` in `vite.config.ts`), so a page carries only what it calls: keep top-level code to
+  declarations, build costly values on first use, and keep a helper the shell needs out of a file that reaches the
+  catalog, the cities or the engines (`scripts/app-shell-browser.test.ts` holds the home page to its budget).
 - Work after the first paint reports itself with `trackLayer` (`workbench/shared/loading.ts`); the dock's
   loading line reads it. The build makes two outputs: the split site and, with dynamic imports inlined, the
   offline file, whose shell sits before its code (plain ASCII text) and the one deferred script that runs it from a
