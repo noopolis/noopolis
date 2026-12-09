@@ -1,6 +1,7 @@
 // The Library's tool and preset assets: the built-in ones, legacy bundles, toolsets saved in projects and
 // the user's own, and the MCP connections each one resolves to.
 import { connection, isProfileAsset, mergeConnections, type Connection, type ConnectionInput, type LibraryAsset, type Society } from "@noopolis/model";
+import { startingMemories, voices } from "./library-profiles.ts";
 
 // An asset listed in the Library, always with an id.
 export interface CatalogItem extends LibraryAsset { id: string }
@@ -70,20 +71,8 @@ const stock: CatalogItem[] = [
     description: "A reader and archive toolset for a reporting team.",
     members: [{ id: "reader-kit" }, { id: "archive-kit" }],
   },
-  {
-    id: "careful-observer",
-    kind: "personality",
-    name: "Careful observer",
-    description: "Patient, curious and attentive to detail.",
-    text: "Ask for firsthand accounts. Distinguish what you observed from what you inferred. Speak plainly and leave room for uncertainty.",
-  },
-  {
-    id: "field-notebook",
-    kind: "memory",
-    name: "Field notebook",
-    description: "A starting memory document for a neighbourhood reporter.",
-    text: "# Field notebook\n\nI learned the district by riding the evening bus. The archive keeps old route maps. I check dates before comparing them with the current timetable.\n",
-  },
+  ...voices,
+  ...startingMemories,
 ];
 
 // A tool bundle saved by an older version: a name and its server list.

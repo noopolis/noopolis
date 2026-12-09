@@ -35,8 +35,8 @@ agents.
 | Mneme memory | Mind | switch | agent Spawnfile `memory` bank | Mneme through the runtime | L |
 | Dreaming and interval | Mind | switch and inline | `memory[].consolidation` | Mneme through the runtime | L |
 | AGENTS.md | Mind | long-text editor (mono) | `agents/<id>/AGENTS.md`; generated when unset | runtime | L |
-| SOUL.md | Mind | long-text editor (mono) | `agents/<id>/SOUL.md`, `docs.soul` | runtime | L |
-| MEMORY.md | Mind | long-text editor (mono) | `agents/<id>/MEMORY.md`, `docs.memory` | runtime | L |
+| Voice (SOUL.md) | Mind | Library voice select and long-text editor (mono) | `agents/<id>/SOUL.md`, `docs.soul`; in a browser run, the agent's turns, room talk and narration | runtime, in-browser mind run | all |
+| Starting memory (MEMORY.md) | Mind | Library starting memory select and long-text editor (mono) | `agents/<id>/MEMORY.md`, `docs.memory`; planted once per text in the browser Mneme bank, one memory per point, when a run starts | runtime, in-browser mind run | all |
 | Browser memories | Mind | list and long-text editor | not exported (IndexedDB ledger) | in-browser mind run | L |
 | Daily trips | Routine | trip form | design `trips`; AGENTS.md Daily journeys | Simfile world, runtime | all |
 | Relationships | Ties | inline rows | AGENTS.md and TEAM.md Relations | runtime | L, V |
@@ -71,8 +71,8 @@ agents.
 | Dream on a schedule | Mind, Exported agent |
 | Dream interval | Mind, Exported agent |
 | AGENTS.md | Mind, Documents |
-| SOUL.md | Mind, Documents |
-| MEMORY.md | Mind, Documents |
+| SOUL.md | Mind, Voice |
+| MEMORY.md | Mind, Starting memory |
 | Remove | Profile footer, Remove agent |
 
 `agent-settings.test.ts` proves the Mind tab's writes export the same project as the old dialog for the same

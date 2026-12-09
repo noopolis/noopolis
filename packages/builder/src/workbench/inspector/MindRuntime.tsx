@@ -95,38 +95,26 @@ function RuntimeCard({ person }: { person: Person }): React.JSX.Element {
   );
 }
 
-// A Markdown document's opening prose, without its headings, for the short preview.
-const prose = (text: string): string => text.split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#")).join(" ");
-
-type Doc = "prompt" | "soul" | "seed";
-const DOCS: readonly { key: Doc; file: string; title: string; hint: string; tip: string }[] = [
-  { key: "prompt", file: "AGENTS.md", title: "Instructions", hint: "agents/<id>/AGENTS.md, the system document.", tip: "" },
-  { key: "soul", file: "SOUL.md", title: "Soul", hint: "agents/<id>/SOUL.md: personality, voice and tone.", tip: "Add one for a distinct voice." },
-  { key: "seed", file: "MEMORY.md", title: "Starting memory", hint: "agents/<id>/MEMORY.md: what the agent remembers on its first wake.", tip: "The agent starts with no memory." },
-];
-
+// The system document: generated from the profile unless written by hand. The voice and starting memory have their own sections.
 function Documents({ society, person }: { society: Society; person: Person }): React.JSX.Element {
   const generated = promptPreview(society, person.id);
-  const open = (doc: (typeof DOCS)[number]): void => {
-    const old = person[doc.key];
-    const base = doc.key === "prompt" ? generated : "";
+  const prose = (text: string): string => text.split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#")).join(" ");
+  const open = (): void => {
+    const old = person.prompt;
     openTextEditor({
-      title: doc.file, subtitle: person.name + " · " + doc.title, value: old ?? base, mono: true, hint: doc.hint.replace("<id>", person.id),
+      title: "AGENTS.md", subtitle: person.name + " · Instructions", value: old ?? generated, mono: true, hint: "agents/" + person.id + "/AGENTS.md, the system document.",
       // An unchanged generated document stays generated, as the edit form kept it.
       onSave: (text) => editAgent(person.id, (p) => {
-        if (text === (p[doc.key] ?? base)) return;
-        p[doc.key] = text;
+        if (text === (p.prompt ?? generated)) return;
+        p.prompt = text;
       }),
-      reset: doc.key === "prompt" && old !== undefined
-        ? { label: "Use generated", onReset: () => editAgent(person.id, (p) => { delete p.prompt; }) } : undefined,
+      reset: old !== undefined ? { label: "Use generated", onReset: () => editAgent(person.id, (p) => { delete p.prompt; }) } : undefined,
     });
   };
   return (
     <Card className="insp-docs">
-      {DOCS.map((doc) => (
-        <DocRow key={doc.key} title={doc.file} meta={doc.key === "prompt" && person.prompt === undefined ? "Generated" : doc.title}
-          preview={prose(doc.key === "prompt" ? person.prompt ?? generated : person[doc.key] ?? "")} missing={"No " + doc.file} hint={doc.tip} onEdit={() => open(doc)} />
-      ))}
+      <DocRow title="AGENTS.md" meta={person.prompt === undefined ? "Generated" : "Instructions"} preview={prose(person.prompt ?? generated)}
+        missing="No AGENTS.md" onEdit={open} />
     </Card>
   );
 }

@@ -35,7 +35,7 @@ export const categories: LibraryCategory[] = [
   ["societies", "Societies", "globe"], ["organizations", "Organizations", "org"], ["teams", "Teams", "people"],
   ["families", "Families", "home"], ["agents", "Agents", "agent"], ["skins", "Worlds", "map"],
   ["simulation", "Simulation packages", "globe"], ["server", "MCP servers", "code"], ["toolset", "Toolsets", "layers"],
-  ["bundle", "Tool bundles", "library"], ["personality", "Voice presets", "person"], ["memory", "Starting memories", "memory"],
+  ["bundle", "Tool bundles", "library"], ["personality", "Voices", "person"], ["memory", "Starting memories", "memory"],
 ];
 export const categoryHelp: Record<string, string> = {
   societies: "Complete worlds with organizations, households, laws and shared places.",
@@ -48,8 +48,8 @@ export const categoryHelp: Record<string, string> = {
   server: "An MCP server provides tools. Connect it to a society, group or individual agent.",
   toolset: "A toolset selects tools from MCP servers. Agents inherit toolsets installed on their society or group.",
   bundle: "A bundle installs several toolsets together on a society, group or individual agent.",
-  personality: "Personality and speaking instructions for an agent (saved to SOUL.md).",
-  memory: "Initial facts and context an agent starts with (saved to MEMORY.md).",
+  personality: "How an agent speaks: its own lines, its talk with others and the narration about it. Pick one in the agent's Mind tab (saved to SOUL.md).",
+  memory: "What an agent already knows on its first wake. Each point lands in its memory when a run starts (saved to MEMORY.md).",
 };
 
 const examples: readonly OrganizationExample[] = organizationExamples;
@@ -59,6 +59,16 @@ const officialAgents: LibraryItem[] = (newsroom?.design.people || []).map((agent
 }));
 
 export const entryRef = (library: SavedLibrary, entry: { id: string }): string => library.key + ":" + entry.id;
+
+/** The voices or starting memories an agent can pick: the built-in ones, My library's and imported libraries' loaded entries. */
+export function profilePresets(data: AssetSource & { libraries?: readonly SavedLibrary[] }, kind: "personality" | "memory"): CatalogItem[] {
+  const shared = (data.libraries || []).flatMap((library) => library.entries.flatMap((entry): CatalogItem[] => {
+    const definition = entry.definition ?? entry.cached;
+    return entry.kind === kind && definition && "asset" in definition && definition.asset.text
+      ? [{ ...definition.asset, id: entryRef(library, entry), name: entry.name }] : [];
+  }));
+  return [...catalog(data).filter((asset) => asset.kind === kind && asset.text), ...shared];
+}
 
 export function sharedItems(library: SavedLibrary): LibraryItem[] {
   return library.entries.map((entry) => ({ ...entry, id: entryRef(library, entry), shared: true, sourceName: library.name }));
