@@ -222,7 +222,9 @@ or for real in an Ubuntu 24.04 container with Google Chrome on 4 cores at `--cpu
 `ubuntu-latest` and its Linux baselines. The golden renders launch with `launchChrome({}, "software")` on Linux,
 so their baselines stay SwiftShader images even when the run draws on the GPU. A test that times the machine (long
 tasks, load, paint or frame budgets, milliseconds per tick) or compiles whole cities near its time limit joins
-`serialTests` in `vitest.shared.ts`: those files run as the `builder-serial` project after all others, one at a time. Under software GL every drawn frame is expensive: a page clock that runs
+`serialTests` in `vitest.shared.ts`: those files run as the `builder-serial` project after all others, one at a time.
+Pull requests run only the fast tier (`vitest.fast.config.ts`); a test that boots a whole city, starts Chrome or
+takes over 10 s joins its `nightlyOnly` list and runs in the nightly full run. Under software GL every drawn frame is expensive: a page clock that runs
 animation frames draws each one, so run it only for the moment a test must freeze. Use the drivers in `scripts/`:
 
 - `launchChrome()` (`chrome-driver.ts`) starts Chrome; never call `chromium.launch` yourself. It keeps `file://`
