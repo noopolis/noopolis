@@ -36,6 +36,7 @@ function vocabOf(pipe: GuidedPipe, size: number): string[] {
 export function guidedGenerator(pipe: GuidedPipe, messages: TextMessage[]): TextGenerator {
   const prompt = String(pipe.tokenizer.apply_chat_template(messages, { tokenize: false, add_generation_prompt: true }));
   const eos = [pipe.model.generation_config?.eos_token_id ?? []].flat();
+  const text = (ids: readonly bigint[]): string => (ids.length ? pipe.tokenizer.decode(ids, { skip_special_tokens: true }) : "");
   const run = async (prefix: string, maxTokens: number, rule: Rule, penalty: number): Promise<string> => {
     const inputs = pipe.tokenizer(prompt + prefix, { add_special_tokens: false });
     const start = inputs.input_ids.dims[1] ?? 0;
@@ -44,14 +45,14 @@ export function guidedGenerator(pipe: GuidedPipe, messages: TextMessage[]): Text
       const row = logits[0]?.data;
       if (!row) return logits;
       vocab ??= vocabOf(pipe, row.length);
-      const allowed = rule(pipe.tokenizer.decode((ids[0] ?? []).slice(start), { skip_special_tokens: true }));
+      const allowed = rule(text((ids[0] ?? []).slice(start)));
       for (let id = 0; id < row.length; id += 1) {
         if (allowed === "end" ? !eos.includes(id) : !allowed(vocab[id] ?? "")) row[id] = -Infinity;
       }
       return logits;
     };
     const out = await pipe.model.generate({ ...inputs, max_new_tokens: maxTokens, do_sample: false, repetition_penalty: penalty, logits_processor: [processor] }) as Ids;
-    return pipe.tokenizer.decode((out.tolist()[0] ?? []).slice(start), { skip_special_tokens: true });
+    return text((out.tolist()[0] ?? []).slice(start));
   };
   return {
     choose: (prefix, options) => run(prefix, Math.max(...options.map((option) => option.length)) + 1, (generated) => (options.includes(generated)

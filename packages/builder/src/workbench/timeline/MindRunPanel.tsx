@@ -6,7 +6,7 @@ import { Action } from "../../ui/components.ts";
 import { agentModels, mindWorker, ModelChoice, onMindEvent, startProfileRun, stopProfileRun, useConfiguredModels } from "../shared/index.ts";
 
 type Phase = "idle" | "running" | "waiting";
-type Line = { agent: string; text: string };
+type Line = { agent: string; text: string; kind?: string };
 type Status = { phase: Phase; agent: string; tick: number; holding: boolean; lines: Line[]; note: string };
 
 const holdClock = (holding: boolean): void => {
@@ -37,8 +37,9 @@ export function MindRunPanel({ project, cityTick }: { project: Society; cityTick
       return;
     }
     const who = names.get(event.agent ?? "") ?? event.agent ?? "";
-    const text = event.kind === "voice" ? "\u201c" + (event.text ?? "") + "\u201d" : (event.text ?? "") + " (" + (event.reason ?? "") + ")";
-    setStatus((old) => ({ ...old, lines: [...old.lines, { agent: who, text }].slice(-30) }));
+    const quoted = "\u201c" + (event.text ?? "") + "\u201d";
+    const text = event.kind === "voice" ? quoted : event.kind === "say" ? "says at " + (event.where ?? "") + ": " + quoted : (event.text ?? "") + " (" + (event.reason ?? "") + ")";
+    setStatus((old) => ({ ...old, lines: [...old.lines, { agent: who, text, kind: event.kind }].slice(-30) }));
   }), [projectId, names]);
   const [wait, setWait] = React.useState(false);
   const waitRef = React.useRef(wait);
@@ -126,7 +127,7 @@ export function MindRunPanel({ project, cityTick }: { project: Society; cityTick
         : <button type="submit" className="button ink">Start mind run</button>}
       {(status.lines.length > 0 || records.length > 0) && <span className="mind-run-caption">Activity</span>}
       <ul className="live-log mind-run-log" data-mind-lines>
-        {status.lines.map((line, index) => <li key={line.agent + index}><b>{line.agent}</b><span>{line.text}</span></li>)}
+        {status.lines.map((line, index) => <li key={line.agent + index} data-kind={line.kind}><b>{line.agent}</b><span>{line.text}</span></li>)}
         {records.map((row) => <li key={row.agent + row.asked} data-asked-tick={row.asked} data-applied-tick={row.applied}><b>{row.agent}</b><span>asked {row.asked}, applied {row.applied}</span></li>)}
       </ul>
     </form>

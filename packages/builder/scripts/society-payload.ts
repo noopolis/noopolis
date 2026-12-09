@@ -4,6 +4,7 @@ export interface AgentTool { name: string; execute: (id: string, params: object)
 export interface MoltnetMessage { from?: { id?: string }; parts: { text?: string }[]; created_at?: string }
 export interface MoltnetTransport {
   roomMessages: (id: string, page: object, call: object) => Promise<{ messages: MoltnetMessage[] }>;
+  send: (body: object, call: object) => Promise<unknown>;
 }
 export interface MemoryRuntime {
   prepareTurn: (request: object) => Promise<{ promptText: string }>;

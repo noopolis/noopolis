@@ -16,12 +16,14 @@ export interface AgentMind {
 export const defaultMind: AgentMind = { body: "mechanical", rules: "deterministic", voice: false };
 
 export interface MindEvent {
-  kind: "act" | "voice" | "state";
+  kind: "act" | "voice" | "say" | "state";
   go?: { to: string; act_id: string };
   time?: string;
   agent?: string;
   text?: string;
   reason?: string;
+  /** Where a "say" line was said, by name. */
+  where?: string;
   body?: string;
   beat?: number;
   phase?: "running" | "idle";
@@ -136,10 +138,10 @@ export function mindWorker(projectId: string): Worker {
         else pending?.reject(Error(data.error ?? "The mind worker failed."));
         return;
       }
-      if (data.kind !== "act" && data.kind !== "voice" && data.kind !== "state") return;
+      if (data.kind !== "act" && data.kind !== "voice" && data.kind !== "say" && data.kind !== "state") return;
       const event = data as MindEvent;
       if (event.kind === "act" && event.go && event.agent) window.dispatchEvent(new CustomEvent("noopolis-mind-go", { detail: { actor: event.agent, ...event.go } }));
-      if (event.kind === "voice") window.dispatchEvent(new CustomEvent("noopolis-mind-voice", { detail: { agent: event.agent, text: event.text } }));
+      if (event.kind === "voice" || event.kind === "say") window.dispatchEvent(new CustomEvent("noopolis-mind-voice", { detail: { agent: event.agent, text: event.text } }));
       if (event.kind === "state") window.dispatchEvent(new CustomEvent("noopolis-mind-hold", { detail: event.holding === true }));
       for (const listener of listeners) listener(projectId, event);
     });
@@ -196,7 +198,7 @@ export function startProfileRun(project: Society, options: { model: string; wait
   const minds = agentMinds(project.id);
   const homes = new Set(project.teams.filter((team) => team.groupType === "Household").map((team) => team.id));
   const agents = project.people.filter((person) => minds[person.id]).map((person) => ({
-    id: person.id, name: person.name, ...defaultMind, ...minds[person.id],
+    id: person.id, name: person.name, role: person.role, ...defaultMind, ...minds[person.id],
     home: person.trips?.[0]?.from ?? person.teamIds?.find((id) => homes.has(id)) ?? "",
   }));
   const { models } = agentModels(project, options.model);

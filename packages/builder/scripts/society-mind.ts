@@ -7,10 +7,12 @@ import type { RunModel } from "../src/workbench/shared/index.ts";
 import { NETWORK, roomOf } from "./society-fake.ts";
 import { modelSource, type LocalAsk, type ModelSource } from "./society-models.ts";
 import { assistantText, type AgentTool, type PiSession, type SocietyModule } from "./society-payload.ts";
+import { placeRoom, roomTalk } from "./society-talk.ts";
 
 export type SocietyEvent =
   | { kind: "act"; agent: string; body: string; text: string; reason: string; beat: number; time: string; go?: { to: string; act_id: string } }
   | { kind: "voice"; agent: string; text: string; beat: number }
+  | { kind: "say"; agent: string; place: string; where: string; text: string; beat: number }
   | { kind: "state"; phase: "running" | "idle"; holding: boolean; note: string };
 
 export interface SocietyOptions {
@@ -49,7 +51,12 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     return source;
   };
   const keys = [...Object.values(options.models), options.narrator].flatMap((run) => (run && "key" in run && run.key ? [run.key] : []));
-  const rooms = agents.flatMap((a, i) => agents.slice(i + 1).map((b) => ({ id: roomOf(a.id, b.id), name: roomOf(a.id, b.id), members: [a.id, b.id], visibility: "private", write_policy: "members" })));
+  const everyone = agents.map((agent) => agent.id);
+  // A private room per pair of agents, and one per place that everyone may talk in.
+  const rooms = [
+    ...agents.flatMap((a, i) => agents.slice(i + 1).map((b) => ({ id: roomOf(a.id, b.id), name: roomOf(a.id, b.id), members: [a.id, b.id], visibility: "private", write_policy: "members" }))),
+    ...options.places.map((place) => ({ id: placeRoom(place.id), name: place.name, members: everyone, visibility: "private", write_policy: "members" })),
+  ];
   const transport = mind.memoryTransport({
     networkId: NETWORK,
     tokens: agents.map((agent) => ({ value: agent.id + "-token", scopes: ["observe", "write"], agents: [agent.id] })),
@@ -74,6 +81,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     async execute(_id: string, params: object) {
       const to = "place" in params && typeof params.place === "string" ? params.place : "";
       if (!options.places.some((place) => place.id === to)) throw Error("No place " + to);
+      if (view.where(spec.id).place === to) return { content: [{ type: "text", text: "You are already at " + placeName(view, to) + ". Pick another place, or stay." }], details: {} };
       decided.set(spec.id, { kind: "go", to, text: "walks to " + placeName(view, to), reason: "its own decision" });
       return { content: [{ type: "text", text: "On the way to " + placeName(view, to) }], details: {} };
     },
@@ -153,6 +161,17 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       state("thought");
     }
   };
+  // Voiced agents in one place talk to each other on the narrator's model, a fresh session for every line.
+  const narratorRun = options.narrator;
+  const talk = narratorRun && roomTalk({
+    agents, view, transport,
+    speak: async (systemPrompt, prompt) => {
+      const source = await sourceOf(narratorRun);
+      return promptFor(new mind.Session({ getApiKey: () => source.key || "none", model: source.model, streamFn: source.stream(null), tools: [], systemPrompt }), prompt);
+    },
+    said: (agent, place, text) => { if (!stopped) post({ kind: "say", agent, place, where: placeName(view, place), text, beat }); },
+    failed: (error) => state(scrub(error)),
+  });
   const busy = new Set<string>();
   const tick = (): void => {
     if (stopped || !observed) return;
@@ -165,6 +184,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
         void think(spec, at).catch((error: unknown) => state(scrub(error))).finally(() => busy.delete(spec.id));
       }
     }
+    talk?.(at);
   };
   const timer = setInterval(tick, options.beatMs);
   state("started");

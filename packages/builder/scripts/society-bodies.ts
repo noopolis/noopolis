@@ -13,6 +13,8 @@ export interface AgentMindSpec {
   rules: MindRules;
   voice: boolean;
   home: string;
+  /** What the person does, as the profile says ("Student"). */
+  role?: string;
 }
 
 export interface Whereabouts { place?: string; to?: string; moving: boolean }
