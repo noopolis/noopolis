@@ -70,7 +70,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     name: "world_go",
     label: "Go",
     description: "Walk to a place in the city. Places: " + options.places.map((place) => place.id + " (" + place.name + ")").join(", "),
-    parameters: mind.Type.Object({ place: mind.Type.String({ description: "A place id from the list." }) }),
+    parameters: mind.Type.Object({ place: mind.Type.String({ description: "A place id from the list.", enum: options.places.map((place) => place.id) }) }),
     async execute(_id: string, params: object) {
       const to = "place" in params && typeof params.place === "string" ? params.place : "";
       if (!options.places.some((place) => place.id === to)) throw Error("No place " + to);

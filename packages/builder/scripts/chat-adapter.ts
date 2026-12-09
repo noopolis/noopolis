@@ -1,8 +1,7 @@
 // Daimon's model turns over an OpenAI-style chat call. A society session hands Pi a stream function; this one turns
 // Pi's context (system prompt, messages, tools) into OpenAI chat messages, asks a `complete` function for one reply
-// and hands Pi back one finished assistant message. Browser engines get the tools written into the system prompt
-// and answer with <tool_call> blocks (the Hermes format small chat models are trained on); endpoints that speak the
-// OpenAI API get the tools natively.
+// and hands Pi back one finished assistant message. Endpoints that speak the OpenAI API get the tools natively (a
+// reply with <tool_call> blocks is read too); browser models fill in one decision instead (`chat-decision.ts`).
 import type { EventStream, StreamFn } from "./society-payload.ts";
 
 export interface ChatToolCall { id: string; name: string; arguments: Record<string, unknown> }
@@ -19,7 +18,7 @@ interface PiPart { type?: string; text?: string; id?: string; name?: string; arg
 interface PiMessage { role: string; content?: unknown; toolCallId?: string }
 interface PiContext { systemPrompt?: string; messages?: PiMessage[]; tools?: { name: string; description?: string; parameters?: unknown }[] }
 
-// After this many tool rounds in one wake, a small model is asked for its closing line with no tools offered,
+// After this many tool rounds in one wake, a model is asked for its closing line with no tools offered,
 // so a model that keeps calling tools cannot hold a turn open forever.
 export const TOOL_ROUNDS = 3;
 
@@ -54,34 +53,20 @@ export const toolRounds = (messages: readonly ChatMessage[]): number => {
   return rounds;
 };
 
-const signature = (parameters: unknown): string => {
-  const schema = parameters as { properties?: Record<string, { type?: string }>; required?: string[] } | undefined;
-  return Object.entries(schema?.properties ?? {}).map(([name, value]) => name + (schema?.required?.includes(name) ? "" : "?") + ": " + (value.type ?? "any")).join(", ");
-};
-
-/** The tools written into the system prompt, one line each, for small models that only read text. */
-export function toolPrompt(tools: readonly ChatTool[]): string {
-  if (!tools.length) return "";
-  const listed = tools.map((tool) => "- " + tool.function.name + "(" + signature(tool.function.parameters) + "): " + tool.function.description).join("\n");
-  return "\n\n# Tools\n" + listed + "\n\nTo use a tool, reply with only:\n<tool_call>\n{\"name\": \"world_go\", \"arguments\": {\"place\": \"...\"}}\n</tool_call>"
-    + "\nOtherwise reply with one short sentence saying what you do.";
-}
-
-/** Text-only chat messages with the tools in the system prompt and tool results as user text. */
-export function textOnly(request: ChatRequest): { role: "system" | "user" | "assistant"; content: string }[] {
-  const offered = toolRounds(request.messages) < TOOL_ROUNDS ? request.tools : [];
+/** Text-only chat messages for small models: `extra` ends the system prompt, earlier actions read as decision
+ * JSON and tool results as user text. */
+export function textOnly(request: ChatRequest, extra = ""): { role: "system" | "user" | "assistant"; content: string }[] {
   const out: { role: "system" | "user" | "assistant"; content: string }[] = [];
-  const extra = toolPrompt(offered);
   if (request.messages[0]?.role !== "system" && extra) out.push({ role: "system", content: extra.trim() });
   for (const message of request.messages) {
     if (message.role === "system") out.push({ role: "system", content: message.content + extra });
-    else if (message.role === "tool") out.push({ role: "user", content: "<tool_response>\n" + message.content + "\n</tool_response>" });
+    else if (message.role === "tool") out.push({ role: "user", content: "Result: " + message.content });
     else if (message.role === "assistant") {
-      const calls = (message.tool_calls ?? []).map((call) => "<tool_call>\n" + JSON.stringify({ name: call.function.name, arguments: JSON.parse(call.function.arguments || "{}") as unknown }) + "\n</tool_call>");
+      const calls = (message.tool_calls ?? []).map((call) => JSON.stringify({ name: call.function.name, arguments: JSON.parse(call.function.arguments || "{}") as unknown }));
       out.push({ role: "assistant", content: [message.content, ...calls].filter(Boolean).join("\n") });
     } else out.push({ role: message.role, content: message.content });
   }
-  // Two user turns in a row confuse small chat templates: tool responses after a user line join it.
+  // Two user turns in a row confuse small chat templates: tool results after a user line join it.
   return out.reduce<typeof out>((merged, message) => {
     const last = merged[merged.length - 1];
     if (last && last.role === message.role && message.role !== "system") last.content += "\n" + message.content;

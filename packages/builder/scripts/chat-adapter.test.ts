@@ -5,6 +5,8 @@ import { societyModule, type AgentTool } from "./society-payload.ts";
 import { endpointComplete, localComplete } from "./society-models.ts";
 
 const goTool = { type: "function" as const, function: { name: "world_go", description: "Walk somewhere.", parameters: { type: "object" } } };
+const placeTool = { type: "function" as const, function: { ...goTool.function, parameters: { type: "object", properties: { place: { type: "string", enum: ["park", "east-market"] } }, required: ["place"] } } };
+const browserRun = { source: "browser" as const, ref: "transformers-js/q", provider: "transformers-js", model: "q", engine: "transformers" as const, dtype: "q4" };
 
 describe("chat adapter", () => {
   it("turns Pi's context into OpenAI chat messages and tools", () => {
@@ -26,19 +28,18 @@ describe("chat adapter", () => {
     expect(request.tools).toEqual([goTool]);
   });
 
-  it("writes tools into the prompt for text-only models and stops offering them after a few rounds", () => {
-    const base: ChatRequest = { messages: [{ role: "system", content: "You are Ada." }, { role: "user", content: "Wake." }], tools: [goTool] };
-    const first = textOnly(base);
-    expect(first[0]?.content).toContain("- world_go(): Walk somewhere.");
-    expect(first[0]?.content).toContain("<tool_call>");
-    const rounds = Array.from({ length: TOOL_ROUNDS }, (_, i) => [
-      { role: "assistant" as const, content: "", tool_calls: [{ id: "c" + i, type: "function" as const, function: { name: "world_go", arguments: "{}" } }] },
-      { role: "tool" as const, content: "ok", tool_call_id: "c" + i },
-    ]).flat();
-    const late = textOnly({ ...base, messages: [...base.messages, ...rounds] });
-    expect(late[0]?.content).toBe("You are Ada.");
-    expect(late.at(-1)).toEqual({ role: "user", content: "<tool_response>\nok\n</tool_response>" });
-    expect(late.some((message) => message.role === "assistant" && message.content.includes("<tool_call>"))).toBe(true);
+  it("gives text-only models one system prompt, earlier actions as decision JSON and results as user text", () => {
+    const rounds = [
+      { role: "assistant" as const, content: "", tool_calls: [{ id: "c1", type: "function" as const, function: { name: "world_go", arguments: "{\"place\":\"park\"}" } }] },
+      { role: "tool" as const, content: "ok", tool_call_id: "c1" },
+    ];
+    const text = textOnly({ messages: [{ role: "system", content: "You are Ada." }, { role: "user", content: "Wake." }, ...rounds], tools: [goTool] }, "\n\n# Actions");
+    expect(text).toEqual([
+      { role: "system", content: "You are Ada.\n\n# Actions" },
+      { role: "user", content: "Wake." },
+      { role: "assistant", content: "{\"name\":\"world_go\",\"arguments\":{\"place\":\"park\"}}" },
+      { role: "user", content: "Result: ok" },
+    ]);
   });
 
   it("reads <tool_call> blocks and bare JSON calls, and only for offered tools", () => {
@@ -63,15 +64,22 @@ describe("chat adapter", () => {
     await expect(endpointComplete("http://x/v1", "k", "m", failing)({ messages: [], tools: [] })).rejects.toThrow("The endpoint answered 500");
   });
 
-  it("runs a browser model's text through the worker and reads its calls", async () => {
-    const asked: object[] = [];
+  it("asks a browser model for one decision while tools are offered, then for its closing line", async () => {
+    const asked: { op?: string; tools?: { name: string }[] }[] = [];
     const complete = localComplete(async (request) => {
       asked.push(request);
-      return "<tool_call>{\"name\": \"world_go\", \"arguments\": {\"place\": \"park\"}}</tool_call>";
-    }, { source: "browser", ref: "transformers-js/q", provider: "transformers-js", model: "q", engine: "transformers", dtype: "q4" });
-    const reply = await complete({ messages: [{ role: "system", content: "You are Ada." }, { role: "user", content: "Wake." }], tools: [goTool] });
-    expect(reply.calls.map((call) => call.name)).toEqual(["world_go"]);
-    expect(asked[0]).toMatchObject({ op: "chat", engine: "transformers", model: "q", dtype: "q4" });
+      return "op" in request && request.op === "decide" ? { name: "world_go", arguments: { place: "park" } } : " Off to the park. ";
+    }, browserRun);
+    const wake = [{ role: "system" as const, content: "You are Ada." }, { role: "user" as const, content: "Wake." }];
+    expect(await complete({ messages: wake, tools: [placeTool] })).toEqual({ text: "", calls: [{ id: "call-1", name: "world_go", arguments: { place: "park" } }] });
+    expect(asked[0]).toMatchObject({ op: "decide", engine: "transformers", model: "q", dtype: "q4" });
+    expect(asked[0]?.tools?.map((tool) => tool.name)).toEqual(["world_go", "reply"]);
+    const rounds = Array.from({ length: TOOL_ROUNDS }, (_, i) => [
+      { role: "assistant" as const, content: "", tool_calls: [{ id: "c" + i, type: "function" as const, function: { name: "world_go", arguments: "{}" } }] },
+      { role: "tool" as const, content: "ok", tool_call_id: "c" + i },
+    ]).flat();
+    expect(await complete({ messages: [...wake, ...rounds], tools: [placeTool] })).toEqual({ text: "Off to the park.", calls: [] });
+    expect(asked[1]).toMatchObject({ op: "chat" });
   });
 
   it("drives Daimon's browser session: the model's tool call runs the agent's tool, then it answers", async () => {
@@ -79,16 +87,19 @@ describe("chat adapter", () => {
     const went: unknown[] = [];
     const tool: AgentTool & { label: string; description: string; parameters: unknown } = {
       name: "world_go", label: "Go", description: "Walk to a place.",
-      parameters: mind.Type.Object({ place: mind.Type.String() }),
+      parameters: mind.Type.Object({ place: mind.Type.String({ enum: ["park", "east-market"] }) }),
       async execute(_id, params) { went.push(params); return { content: [{ type: "text", text: "On the way" }], details: {} }; },
     };
     let turns = 0;
     const seen: ChatRequest[] = [];
-    const stream = chatStream(mind, { api: "browser", provider: "transformers-js", model: "q" }, async (request) => {
+    // The worker fills in decisions from the actions it is offered: the walk's places come from the tool's schema.
+    const complete = localComplete(async (request) => {
+      const tools = (request as { tools: { name: string; fields: { options?: string[] }[] }[] }).tools;
       turns += 1;
-      seen.push(request);
-      return turns === 1 ? parseToolCalls("<tool_call>{\"name\": \"world_go\", \"arguments\": {\"place\": \"east-market\"}}</tool_call>", ["world_go"], turns) : { text: "Off to the market.", calls: [] };
-    });
+      const place = tools.find((tool) => tool.name === "world_go")?.fields[0]?.options?.[1];
+      return turns === 1 && place ? { name: "world_go", arguments: { place } } : { name: "reply", arguments: { text: "Off to the market." } };
+    }, browserRun);
+    const stream = chatStream(mind, { api: "browser", provider: "transformers-js", model: "q" }, (request) => { seen.push(request); return complete(request); });
     const session = new mind.Session({ getApiKey: () => "none", model: mind.registerFauxProvider().getModel(), streamFn: stream, systemPrompt: "You are Ada.", tools: [tool] });
     let reply = "";
     session.subscribe((event) => {
