@@ -2,7 +2,7 @@ spawnfile_version: "0.1"
 kind: agent
 name: ada
 description: Mayor
-runtime: openclaw
+runtime: daimon
 workspace:
   docs:
     system: AGENTS.md

@@ -95,10 +95,13 @@ export function clearAgentModel(person: Person): void {
   else delete person.execution;
 }
 
-/** Reads the normalized runtime name from a person (defaults to openclaw). */
+/** The runtime an LLM agent runs on when none is picked. */
+export const DEFAULT_RUNTIME = "daimon";
+
+/** Reads the normalized runtime name from a person (defaults to Daimon). */
 export function agentRuntimeId(person: Pick<Person, "runtime">): string {
   const runtime = person.runtime;
-  return (typeof runtime === "object" && runtime !== null ? runtime.name : runtime) || "openclaw";
+  return (typeof runtime === "object" && runtime !== null ? runtime.name : runtime) || DEFAULT_RUNTIME;
 }
 
 /** Updates a person's runtime, preserving existing runtime options when the name is unchanged. */

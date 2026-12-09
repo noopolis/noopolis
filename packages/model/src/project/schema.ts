@@ -171,6 +171,12 @@ export const personSchema = z.looseObject({
   // its rank, reporting line and permissions and how a skin dresses it. A costume id saved before the catalog
   // (civilian, police, government, judge) still dresses the agent and grants nothing.
   civicRole: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).optional(),
+  // Who decides: a mechanical body by default; an LLM agent only when promoted (project/agent-body.ts).
+  mind: z.object({
+    body: z.enum(["mechanical", "llm"]).optional(),
+    rules: z.enum(["deterministic", "stochastic"]).optional(),
+    voice: z.boolean().optional(),
+  }).strict().optional(),
   runtime: runtimeSchema.optional(),
   execution: z.unknown().optional(),
   schedule: z.unknown().optional(),

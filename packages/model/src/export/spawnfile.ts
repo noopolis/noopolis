@@ -296,13 +296,14 @@ const teamManifest = (team: ExportTeam, personRef: (id: string) => string, teamR
   return lines.join("\n") + "\n";
 };
 
-// Compiles a design into its Spawnfile project: team and agent sources, documents, the Simfile and the
-// Moltnet receiver, plus the preview session that liveSession adds.
-export const compileProject = (society: Society, liveSession: LiveSessionFiles): ProjectFiles => {
+// Compiles a design's people as one Spawnfile organization: team and agent sources, documents, the Simfile and the
+// Moltnet receiver, plus the preview session that liveSession adds. simfile, when given, is the root world to keep.
+// project-export.ts decides who is seated: every person for the browser, LLM agents for the deployable project.
+export const compileOrganization = (society: Society, liveSession?: LiveSessionFiles, simfile?: string): ProjectFiles => {
   if (society.people?.length === 0 && (society.worldFiles?.Simfile || cityEnvironment(society))) {
     const files = worldFiles(society);
     if (!society.follows?.length) delete files.Moltnet;
-    return { ...files, ...liveSession(society, files) };
+    return { ...files, ...liveSession?.(society, files) };
   }
   const model = normalize(society);
   buildTree(model);
@@ -312,7 +313,7 @@ export const compileProject = (society: Society, liveSession: LiveSessionFiles):
   // An organization brings no world of its own, unless it carries one: a Simfile or a news replay's briefing.
   const ownWorld = !society.rootGroupId || !!society.worldFiles?.Simfile || !!society.newsReplay;
   const files: ProjectFiles = ownWorld ? worldFiles(society) : {};
-  if (typeof files.Simfile === "string") files.Simfile = civicSimfile(files.Simfile, society);
+  if (typeof files.Simfile === "string") files.Simfile = simfile ?? civicSimfile(files.Simfile, society);
   const groups = society.rootGroupId ? teams.values() : [rootTeam, ...teams.values()];
   for (const team of groups) {
     const isSociety = team === rootTeam;
@@ -342,7 +343,7 @@ export const compileProject = (society: Society, liveSession: LiveSessionFiles):
     if (person.toolNotes) files[path + "TOOLS.md"] = person.toolNotes;
   }
   addScriptedHarness(files, society, teams, teams.get(society.rootGroupId ?? "") || rootTeam);
-  Object.assign(files, liveSession(society, files));
+  if (liveSession) Object.assign(files, liveSession(society, files));
   return withComposedWorld(files, society, composedMembers([...people.keys()], teams, society.rootGroupId));
 };
 export function promptPreview(s: Society, id: string): string {
