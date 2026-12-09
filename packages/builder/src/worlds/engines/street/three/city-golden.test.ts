@@ -35,8 +35,9 @@ const GOLDEN: Record<string, string | number> = {
   // The packed layout also includes an empty station entrance map for Amsterdam, and open places their standing spots.
   // Main's NS rail corridors and portal places, and walk links with their walkable width, change the packed layout.
   // The walk network from before the kerb series, with footway chords bent out at the kerb, packs smaller; walk links
-  // along the Centraal forecourt tram loop step clear of its tracks.
-  layoutParts: "a7fb5a59c2f439da",
+  // along the Centraal forecourt tram loop step clear of its tracks, and walk chords through a carriageway step out to
+  // the kerb again.
+  layoutParts: "aa3506261fa25a6b",
   finishes: "0caa326b3abbdc02",
   floors: "0e768e79528a5f63",
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
@@ -59,9 +60,10 @@ const GOLDEN: Record<string, string | number> = {
   // cycle kind so riders keep to cycleways, which now stay ridden wherever they clear a tram bed by a rider's width.
   // The walk network from before the kerb series keeps far fewer walk nodes in the session; the road plan is
   // baked against the regional rail stops, and walk links along the Centraal tram loop step off its tracks. Commuters
-  // who start parked in the city lots fill half of each lot, leaving the rest to cross-town drivers.
-  sessionBytes: 2404609,
-  session: "debc5b1c3943c19f",
+  // who start parked in the city lots fill half of each lot, leaving the rest to cross-town drivers. Walk chords
+  // through a carriageway step out to the kerb in more, shorter links.
+  sessionBytes: 2588037,
+  session: "f74eeb78f6ec7815",
   tiles: 920,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.

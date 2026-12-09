@@ -142,13 +142,15 @@ export class SidewalkObstacles {
   }
 
   roadHit(x: number, z: number, excludeWayIndex = -1, margin = -0.02): RoadHit | undefined {
-    const k = cellKey(Math.floor(x / CELL), Math.floor(z / CELL));
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
     let best: RoadHit | undefined;
-    for (const seg of this.roads.get(k) ?? []) {
-      if (seg.wayIndex === excludeWayIndex) continue;
-      const hit = projectOnSegment([x, z], seg.a, seg.b);
-      if (hit.distance < seg.half + margin && (!best || hit.distance < best.dist)) {
-        best = { ...seg, dist: hit.distance, foot: hit.at };
+    for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
+      for (const seg of this.roads.get(cellKey(cx + ox, cz + oz)) ?? []) {
+        if (seg.wayIndex === excludeWayIndex) continue;
+        const hit = projectOnSegment([x, z], seg.a, seg.b);
+        if (hit.distance < seg.half + margin && (!best || hit.distance < best.dist)) {
+          best = { ...seg, dist: hit.distance, foot: hit.at };
+        }
       }
     }
     return best;
