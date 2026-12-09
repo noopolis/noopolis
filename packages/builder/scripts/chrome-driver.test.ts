@@ -71,6 +71,8 @@ test("a canvas on the page keeps its WebGL context and reads back what it drew, 
       return { lost: gl.isContextLost(), pixel: [...pixel], renderer };
     });
     assert.ok(drawn, "no WebGL2 context");
+    // The CI log names the card every browser test drew on.
+    console.info("WebGL renderer: " + drawn.renderer);
     assert.equal(drawn.lost, false, "context lost on " + drawn.renderer);
     assert.deepEqual(drawn.pixel, [255, 0, 255, 255]);
     if (gpuGl) assert.doesNotMatch(drawn.renderer, /SwiftShader|llvmpipe/i, "NOOPOLIS_GPU drew in software");
