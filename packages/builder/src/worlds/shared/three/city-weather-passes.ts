@@ -3,7 +3,7 @@
 // the lit materials read, and the clouds themselves into a low-resolution buffer the composite stretches over the
 // canvas. Nothing is allocated per frame: targets resize only when the canvas or level changes.
 import {
-  BufferAttribute, BufferGeometry, Camera, ClampToEdgeWrapping, CustomBlending, DataTexture, LinearFilter, Mesh, NoBlending,
+  BufferAttribute, BufferGeometry, Camera, ClampToEdgeWrapping, CustomBlending, DataTexture, LinearFilter, MaxEquation, Mesh, NoBlending,
   OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, RGFormat, RepeatWrapping, RGBAFormat, Scene, UnsignedByteType, Vector2,
   WebGLRenderTarget, type IUniform, type WebGLRenderer, type Wrapping,
 } from "three";
@@ -29,6 +29,11 @@ export class CloudPasses {
   // One triangle covering the canvas: every pass and the composite draw it.
   readonly triangle = new BufferGeometry();
   readonly composite: RawShaderMaterial;
+  // The same clouds drawn as a glow that only lightens the scene (SkyFrame.glow), after the composite.
+  readonly glow: RawShaderMaterial;
+  // The share of the clouds each of the two draws carries this frame.
+  overShare = 1;
+  glowShare = 0;
   // Frames that refreshed the noise and drew the clouds, for tests and cost reports.
   readonly counts = { noise: 0, clouds: 0, shadows: 0 };
   private readonly noise = target(noiseSize, RepeatWrapping);
@@ -77,12 +82,18 @@ export class CloudPasses {
     this.noiseMaterial = pass(noiseFragment, this.noiseUniforms);
     this.cloudMaterial = pass(cloudFragment, { ...this.column, ...this.view });
     this.shadowMaterial = pass(shadowFragment, { ...this.column, ...this.cast });
+    const stretch = { clouds: { value: null }, texel: { value: [0, 0] } };
     this.composite = new RawShaderMaterial({
-      vertexShader: passVertex, fragmentShader: compositeFragment, uniforms: { clouds: { value: null }, texel: { value: [0, 0] } },
+      vertexShader: passVertex, fragmentShader: compositeFragment, uniforms: { ...stretch, share: { value: [1, 1, 1, 1] } },
       blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor,
       blendDstAlpha: OneMinusSrcAlphaFactor, depthTest: false, depthWrite: false, transparent: false,
     });
-    this.materials = [this.noiseMaterial, this.cloudMaterial, this.shadowMaterial, this.composite];
+    this.glow = new RawShaderMaterial({
+      vertexShader: passVertex, fragmentShader: compositeFragment, uniforms: { ...stretch, share: { value: [0, 0, 0, 0] } },
+      blending: CustomBlending, blendEquation: MaxEquation, blendEquationAlpha: MaxEquation, depthTest: false, depthWrite: false,
+      transparent: false,
+    });
+    this.materials = [this.noiseMaterial, this.cloudMaterial, this.shadowMaterial, this.composite, this.glow];
     this.quad = new Mesh(this.triangle, this.noiseMaterial);
     this.quad.frustumCulled = false;
     this.scene.add(this.quad);
@@ -126,6 +137,10 @@ export class CloudPasses {
       } else if (this.clouds.width !== w || this.clouds.height !== h) this.clouds.setSize(w, h);
       const texel = (this.composite.uniforms["texel"] as IUniform<number[]>).value;
       texel[0] = 1 / w; texel[1] = 1 / h;
+      this.overShare = 1 - sky.glow; this.glowShare = sky.glow;
+      (this.composite.uniforms["share"] as IUniform<number[]>).value.fill(this.overShare);
+      const glow = (this.glow.uniforms["share"] as IUniform<number[]>).value;
+      glow[0] = glow[1] = glow[2] = this.glowShare; glow[3] = 0;
       this.draw(renderer, this.cloudMaterial, this.clouds);
       this.counts.clouds++;
       drawn = true;

@@ -1,5 +1,6 @@
 // The cloud layer on a real GPU, in headless Chrome: how it looks from straight overhead at each amount of cover,
-// that its shadows are cast from the same clouds, and that frames reuse every GPU resource.
+// that its shadows are cast from the same clouds, that frames reuse every GPU resource, and that by night it only
+// lightens what lies under it.
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { test, type TestContext } from "vitest";
@@ -12,7 +13,7 @@ const size = { width: 640, height: 480 };
 // Draws the clouds alone over a transparent canvas, looking straight down at a city 1.7 km wide, and reads back
 // cloud opacity on a coarse grid over the middle of the map (away from its fading edge).
 const harness = `
-import { Mesh, Scene, WebGLRenderer } from "three";
+import { Color, Mesh, Scene, WebGLRenderer } from "three";
 import { SkyDraws } from "./sky-draws.ts";
 import { AxisCamera } from "./axis-camera.ts";
 import { createCityWeather } from "../layout/city-weather.ts";
@@ -27,11 +28,11 @@ const sky = new SkyDraws(renderer), scene = new Scene(), camera = new AxisCamera
 mesh.frustumCulled = false;
 const view = sceneCamera(city.bounds, 30, { yaw: 0, tilt: Math.PI / 2 - 1e-3, zoom: 1, orbitPan: { x: 0, y: 0 } }, w, h);
 let forecast = createCityWeather(city);
-function draw(weather, t) {
-  const streams = forecast({ renderTick: t, weather, daylight: { light: 1 } }, view);
+function draw(weather, t, light = 1, clouds = true) {
+  const streams = forecast({ renderTick: t, weather, daylight: { light } }, view);
   sky.prepare(streams.sky, view);
   scene.clear();
-  sky.emit((g, m) => { mesh.geometry = g; mesh.material = m; scene.add(mesh); });
+  if (clouds) sky.emit((g, m) => { mesh.geometry = g; mesh.material = m; scene.add(mesh); });
   camera.set(view, 1e5);
   renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera);
   return streams.sky;
@@ -42,6 +43,26 @@ function alphaAt(sky, x, z) {
   const p = view.project([x, sky.cloudBase + sky.cloudDepth * .3, z]), i = Math.round(p.x), j = Math.round(p.y);
   return i < 0 || j < 0 || i >= w || j >= h ? NaN : pixels[((h - 1 - j) * w + i) * 4 + 3] / 255;
 }
+// The canvas cleared to one colour, then with the clouds over it: both read back, for the clouds' effect on it.
+window.over = (weather, light, colour) => {
+  renderer.setClearColor(new Color(...colour), 1);
+  const read = (clouds) => {
+    forecast = createCityWeather(city);
+    draw(weather, 200, light, clouds);
+    const gl = renderer.getContext(), out = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out);
+    return out;
+  };
+  const before = read(false), after = read(true);
+  renderer.setClearColor(0, 0);
+  let darker = 0, lighter = 0;
+  for (let i = 0; i < before.length; i += 4) {
+    let down = false, up = false;
+    for (let c = 0; c < 3; c++) { down ||= after[i + c] < before[i + c]; up ||= after[i + c] > before[i + c]; }
+    darker += down ? 1 : 0; lighter += up ? 1 : 0;
+  }
+  return { darker: darker / (w * h), lighter: lighter / (w * h), colour: [before[0], before[1], before[2]] };
+};
 window.look = (weather, t = 200, fresh = true) => {
   if (fresh) forecast = createCityWeather(city);
   const s = draw(weather, t), gl = renderer.getContext();
@@ -63,6 +84,8 @@ window.look = (weather, t = 200, fresh = true) => {
 
 interface Look { grid: number[][]; pairs: [number, number][]; counts: { noise: number; clouds: number; shadows: number };
   memory: { geometries: number; textures: number }; level: number }
+// Shares of the canvas the clouds made darker or lighter in any channel, and the colour under them.
+interface Over { darker: number; lighter: number; colour: number[] }
 
 async function open(t: TestContext) {
   const { build } = await import("esbuild");
@@ -79,8 +102,11 @@ async function open(t: TestContext) {
   t.onTestFinished(() => assert.deepEqual(errors, []));
   await page.setContent(`<!doctype html><html><body style="margin:0"><canvas style="width:${size.width}px;height:${size.height}px"></canvas></body></html>`);
   await page.addScriptTag({ content: bundle.outputFiles[0]?.text ?? "" });
-  return (weather: object, t = 200, fresh = true): Promise<Look> =>
+  const look = (weather: object, t = 200, fresh = true): Promise<Look> =>
     page.evaluate(([w, at, f]) => (window as unknown as { look(w: object, t: number, f: boolean): Look }).look(w, at, f), [weather, t, fresh] as const);
+  const over = (weather: object, light: number, colour: readonly number[]): Promise<Over> =>
+    page.evaluate(([w, l, c]) => (window as unknown as { over(w: object, l: number, c: readonly number[]): Over }).over(w, l, c), [weather, light, colour] as const);
+  return { look, over };
 }
 
 // Share of the grid above `cut`, and the sizes of its connected patches.
@@ -111,7 +137,7 @@ const spread = (v: number[]): number => Math.sqrt(mean(v.map((x) => (x - mean(v)
 const fair = { rain: 0, wet: 0, sun: .7, wind: .4, direction: 70 };
 
 test("cumulus grow and merge as cover rises, then close into a deck with thinner and thicker patches", options, async (t) => {
-  const look = await open(t);
+  const { look } = await open(t);
   const few = patches((await look({ ...fair, cloud: .2, deck: 0 })).grid, .5);
   const half = patches((await look({ ...fair, cloud: .5, deck: 0 })).grid, .5);
   const most = patches((await look({ ...fair, cloud: .8, deck: 0 })).grid, .5);
@@ -127,7 +153,7 @@ test("cumulus grow and merge as cover rises, then close into a deck with thinner
 });
 
 test("shadows are cast from the clouds above them, and frames reuse every GPU resource", options, async (t) => {
-  const look = await open(t);
+  const { look } = await open(t);
   const first = await look({ ...fair, cloud: .45 }, 30);
   const { pairs } = first, [ms, ma] = [mean(pairs.map((p) => p[0])), mean(pairs.map((p) => p[1]))];
   const cov = mean(pairs.map(([s, a]) => (s - ms) * (a - ma)));
@@ -138,4 +164,18 @@ test("shadows are cast from the clouds above them, and frames reuse every GPU re
   assert.deepEqual(last.memory, first.memory, "no texture or geometry made per frame");
   assert.equal(last.counts.clouds - first.counts.clouds, 30);
   assert.equal(last.level, 2, "a pinned high tier, one level less with the whole city in view");
+});
+
+test("a rainy night's deck never darkens the ground under it and leaves a lit window's colour as it is", options, async (t) => {
+  const { over } = await open(t);
+  const storm = { cloud: 1, deck: 1, rain: .9, wet: .9, sun: 0, wind: .4, direction: 70 };
+  const window = [1, .79, .48], ground = [.12, .15, .22];
+  const day = await over(storm, 1, window);
+  assert.ok(day.darker > .5, "by day the deck lies over most of the canvas: " + JSON.stringify(day));
+  const lit = await over(storm, 0, window);
+  assert.ok(lit.colour[0] === 255 && lit.colour[2]! > 100, "a warm window colour: " + JSON.stringify(lit));
+  assert.deepEqual([lit.darker, lit.lighter], [0, 0], "by night a lit window keeps its colour under the deck");
+  const dark = await over(storm, 0, ground);
+  assert.equal(dark.darker, 0, "by night no cloud is darker than the ground it covers");
+  assert.ok(dark.lighter > .5, "and the deck still shows over the night ground: " + JSON.stringify(dark));
 });
