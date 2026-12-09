@@ -14,7 +14,6 @@ export interface PresetCardProps {
   headerEnd?: React.ReactNode;
   description?: string | undefined;
   meta?: string | undefined;
-  extra?: React.ReactNode;
   actions?: React.ReactNode;
 }
 
@@ -31,7 +30,6 @@ export function PresetCard({
   headerEnd,
   description,
   meta,
-  extra,
   actions,
 }: PresetCardProps): React.JSX.Element {
   const classes = ("preset-card " + (as === "button" ? "preset-card-choice " : "") + className).trim();
@@ -68,7 +66,6 @@ export function PresetCard({
         </div>
         {description && <p className="preset-desc">{description}</p>}
         {meta && <div className="preset-counts">{meta}</div>}
-        {extra}
         {actions && <div className="card-actions">{actions}</div>}
       </div>
     </article>

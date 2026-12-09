@@ -5,7 +5,7 @@ import { libraryDesign, libraryKind, presetStats, skinExample, type LibraryItem 
 import { transportAction } from "../../simulation/world/index.ts";
 import { Action, Icon } from "../../ui/components.ts";
 import { count, iconPaths, type IconName } from "../../ui/index.ts";
-import { AppLink, Portrait, PresetCard, SkinPreview, bulletinUrl } from "../shared/index.ts";
+import { Portrait, PresetCard, SkinPreview } from "../shared/index.ts";
 import { LibraryCover } from "./LibraryCover.tsx";
 
 const symbols: Partial<Record<string, IconName>> = { agent: "agent", server: "code", toolset: "layers", bundle: "library",
@@ -90,10 +90,6 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
     ? <Action action={agent ? "remove-agent" : "remove-template"} id={ref} label={"Remove " + item.name + " from My library"} icon="x" only />
     : undefined;
 
-  const extra = item.id === "preset-local-newsroom"
-    ? <AppLink className="preset-bulletin" href={bulletinUrl()}>Explore bulletin distribution <Icon name="arrow" /></AppLink>
-    : undefined;
-
   const actions = (
     <>
       {canUseOnCanvas &&
@@ -134,7 +130,6 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
       headerEnd={headerEnd}
       description={description}
       meta={meta}
-      extra={extra}
       actions={actions}
     />
   );

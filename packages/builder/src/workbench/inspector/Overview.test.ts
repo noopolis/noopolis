@@ -18,7 +18,7 @@ function baseSociety(teams: Team[], extra: Partial<Society> = {}): Society {
   };
 }
 
-test("Overview hides empty Moltnet Distribution and newsroom bulletin on city Organization places", () => {
+test("Overview hides an empty Moltnet Distribution on city Organization places", () => {
   const parthenon: Team = {
     id: "parthenon",
     parentId: "athens",
@@ -33,14 +33,12 @@ test("Overview hides empty Moltnet Distribution and newsroom bulletin on city Or
 
   const placeHtml = renderToStaticMarkup(createElement(Overview, { s: society, n: parthenon, folder: null }));
   assert.doesNotMatch(placeHtml, /No Moltnet rooms are declared here/);
-  assert.doesNotMatch(placeHtml, /Explore the newsroom bulletin/);
 
   const rootHtml = renderToStaticMarkup(createElement(Overview, { s: society, n: society, folder: null }));
   assert.doesNotMatch(rootHtml, /No Moltnet rooms are declared here/);
-  assert.doesNotMatch(rootHtml, /Explore the newsroom bulletin/);
 });
 
-test("Overview shows Distribution and newsroom bulletin when public or press Moltnet rooms are declared", () => {
+test("Overview shows Distribution with no special page link when public Moltnet rooms are declared", () => {
   const newsroom: Team = {
     id: "desk",
     parentId: "newsroom",
@@ -61,14 +59,7 @@ test("Overview shows Distribution and newsroom bulletin when public or press Mol
   };
   const society = baseSociety([newsroom], { id: "newsroom", name: "Daily Newsroom", projectType: "organization" });
 
-  const prevLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
-  Object.defineProperty(globalThis, "location", { value: { href: "http://localhost/" }, configurable: true });
-  try {
-    const html = renderToStaticMarkup(createElement(Overview, { s: society, n: newsroom, folder: null }));
-    assert.match(html, /#bulletin/);
-    assert.match(html, /Explore the newsroom bulletin/);
-  } finally {
-    if (prevLocation) Object.defineProperty(globalThis, "location", prevLocation);
-    else delete (globalThis as { location?: unknown }).location;
-  }
+  const html = renderToStaticMarkup(createElement(Overview, { s: society, n: newsroom, folder: null }));
+  assert.match(html, /#bulletin/);
+  assert.doesNotMatch(html, /bulletin\/|Explore the newsroom bulletin/);
 });

@@ -143,10 +143,6 @@ Hermes Agent, OpenCode and OpenFang need additional adapters. OpenClaw and
 PicoClaw produce actual dream jobs. The current Daimon adapter retains
 the private bank and does not emit the requested dream timer.
 
-## Newsroom bulletin
-
-Follow Spool-8’s bulletin to Dial-6 through a public room or a private network copy. A bus-stop board uses a Simfile sense grant. The private copy needs a receiving Moltnet server at v0.1.20 or later. Download and open the example folder to edit the cast and inspect its source rooms. [Open the local distribution example](http://127.0.0.1:55520/bulletin).
-
 ## Share a library
 
 Open **Library** to browse the Noopolis examples, your saved definitions, or
@@ -210,9 +206,7 @@ schools, workplaces and public transit. Each resident belongs to a family and a
 school or workplace. Both memberships have private Moltnet rooms.
 **Export** downloads the nested Spawnfiles, Simfile and editable design.
 Each project ZIP includes offline wiring tests. From the extracted folder run
-`node --test checks/project.test.mjs`. The Evening bulletin example also includes
-a model-free press rehearsal. Run `node checks/newsroom.mjs --delivery --keep`
-with Spawnfile, Simfile and Moltnet installed to keep the world trace and delivery receipt.
+`node --test checks/project.test.mjs`.
 To write a city society to a folder, run
 `npx noopolis create society amsterdam ./my-city`. Choose a new output directory.
 

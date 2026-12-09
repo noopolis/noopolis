@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
 import { shellSkeleton, type ShellPage } from "./shell-skeleton.ts";
 
-const pages: ShellPage[] = ["home", "library", "about", "bulletin", "map", "agents"];
+const pages: ShellPage[] = ["home", "library", "about", "map", "agents"];
 
 test("every page's static shell has the full chrome and no loading message", () => {
   for (const page of pages) {

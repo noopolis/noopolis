@@ -1,7 +1,7 @@
 // Page links: which builder page a URL shows, the URL of a page, and scene links inside a page.
 import { legacyPages, pagePaths } from "@noopolis/model";
 
-export type BuilderPage = "home" | "map" | "agents" | "library" | "bulletin" | "about";
+export type BuilderPage = "home" | "map" | "agents" | "library" | "about";
 
 const byName = new Map<string, string>([
   ...Object.entries(legacyPages),
@@ -9,7 +9,7 @@ const byName = new Map<string, string>([
 ]);
 const pageNamed = (name: string | null | undefined): BuilderPage | undefined => {
   const page = name == null ? undefined : byName.get(name);
-  return page === "home" || page === "map" || page === "agents" || page === "library" || page === "bulletin" || page === "about"
+  return page === "home" || page === "map" || page === "agents" || page === "library" || page === "about"
     ? page : undefined;
 };
 
@@ -48,7 +48,6 @@ export function libraryTabUrl(tab: string, from: string = location.href): string
 
 export function documentPage(url: URL): BuilderPage {
   if (url.hash === "#presets") return "library";
-  if (url.searchParams.get("example") === "bulletin") return "bulletin";
   if (url.protocol === "file:") return pageNamed(url.searchParams.get("page")) || "home";
   return routeParts(url).page;
 }
@@ -56,7 +55,7 @@ export function documentPage(url: URL): BuilderPage {
 // A legacy place link can identify a project only when that place is unambiguous.
 export function projectForUrl<P extends { id: string; teams: { id: string }[] }>(projects: P[], url: URL): P | undefined {
   const page = documentPage(url);
-  if (page === "home" || page === "bulletin") return;
+  if (page === "home") return;
   if (url.searchParams.has("project"))
     return projects.find((project) => project.id === url.searchParams.get("project"));
   const place = url.searchParams.get("place");
@@ -91,13 +90,8 @@ export function canonicalUrl(here: URL): string {
   const url = new URL(sub ? libraryTabUrl(sub, here.href) : pageUrl(documentPage(here), here.href));
   url.search = here.search;
   if (documentPage(here) === "home") url.searchParams.delete("project");
-  if (url.searchParams.get("example") === "bulletin") url.searchParams.delete("example");
   if (here.hash !== "#presets") url.hash = here.hash;
   return url.href;
-}
-
-export function bulletinUrl(): string {
-  return pageUrl("bulletin");
 }
 
 /** The lazily served static URL of a captured preset cover image. */

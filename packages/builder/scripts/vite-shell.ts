@@ -6,7 +6,7 @@ import { legacyPages, pagePaths } from "@noopolis/model";
 import { shellSkeleton, type ShellPage } from "../src/app/index.ts";
 
 const app = /<div id="app">[\s\S]*?<!--\/shell--><\/div>|<div id="app"><\/div>/;
-const pages: readonly string[] = ["home", "library", "about", "bulletin", "map", "agents"];
+const pages: readonly string[] = ["home", "library", "about", "map", "agents"];
 
 /** The page a route name (a path segment or a legacy .html file) opens, as the app's router reads it. */
 export function routePage(route: string): ShellPage {

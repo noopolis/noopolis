@@ -1,0 +1,10 @@
+/* The Distribution section of the inspector Overview: one row per declared Moltnet room. */
+.outlet-room + .outlet-room {
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.outlet-room > small {
+  display: block;
+  color: var(--muted);
+}

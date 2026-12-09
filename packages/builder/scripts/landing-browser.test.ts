@@ -179,9 +179,6 @@ test(
     await page.waitForURL(/\/builder\/library/);
     await page.locator("#library-sidebar").waitFor();
 
-    await page.goto(`${site.origin}?example=bulletin`, { waitUntil: "domcontentloaded" });
-    await page.waitForURL(/\/builder\/bulletin/);
-
     await page.close();
 
     // 4. prefers-reduced-motion shows stills only and requests zero video files.

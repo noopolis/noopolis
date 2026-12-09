@@ -64,7 +64,7 @@ forecast it, news about it travels and arrives late or wrong, and they change wh
 | Bodily senses | Noopolis (sense set, bands) | Simfile world-surface senses, granted per body | `world_observe` (LLM); the mechanical controller reads its own grant |
 | Instruments and their readings | Noopolis (instrument entries) | Simfile: readings are generators with their own noise streams, served as senses | World server MCP, attached as a Spawnfile MCP connection |
 | Wiring | Noopolis | Simfile grants plus Spawnfile tool grants and Moltnet room membership | Whatever was wired, nothing else |
-| Published columns | The newsroom agent writes them | Moltnet carries them as room messages (transport only) | Rooms, follows, boards, as in the evening bulletin example |
+| Published columns | The newsroom agent writes them | Moltnet carries them as room messages (transport only) | Rooms, follows, boards, as in the Times Square newsroom example |
 | Mechanical reactions | Noopolis (traits, presets, rules) | Simfile mechanical controller, seeded | Bodies with no LLM mind |
 | LLM reactions | Noopolis writes a weather section into AGENTS.md | Spawnfile and Daimon | Tools only; the mind decides |
 | Memory of past weather | | Mneme, through Daimon | Never written by Simfile |
@@ -165,7 +165,7 @@ interface WeatherWire {
 - `mcp` compiles to a Simfile grant of the instrument sense to each participant and a Spawnfile MCP connection to
   the world server in their tools. Nobody else gets the grant, so the world server refuses them.
 - `room` means the source is an outlet, an agent who publishes: its column travels as Moltnet messages. Readers get
-  room membership or a follow, exactly the routes in the evening bulletin example (`workbench/bulletin`).
+  room membership or a follow, exactly the routes in the Times Square newsroom example.
 - `board` is a place that holds the last column; bodies standing there sense it (the bus-stop board route).
 
 Lateness and error come for free: the column is as old as the reading the writer used plus the time to write and

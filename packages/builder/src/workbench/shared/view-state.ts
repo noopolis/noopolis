@@ -1,5 +1,5 @@
 // The page's view state: one mutable object the shell renders from and every pane reads and updates.
-// A project page (map, agents, library) fills the editor fields; home, about and bulletin only the first group.
+// A project page (map, agents, library) fills the editor fields; home and about only the first group.
 import type { Position, SkinCamera } from "@noopolis/model";
 import type { MemoryNotes, WorkspaceFolder } from "../../simulation/export/index.ts";
 import type { WorldUi } from "../../worlds/contract/index.ts";
