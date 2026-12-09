@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test, type TestContext } from "vitest";
 import type { Page } from "playwright-core";
-import { compileProject, FORMAT, validateSociety } from "@noopolis/model";
+import { compileProject, FORMAT, setAgentMind, validateSociety } from "@noopolis/model";
 import { liveSessionFiles } from "@noopolis/builder/live";
 import { amsterdamPilotSociety } from "@noopolis/builder/cities";
 import { formatWorldFrameLine, WORLD_FRAMES_RELATIVE_PATH } from "../server/composed-staging.ts";
@@ -24,6 +24,8 @@ async function pilotFolder(t: TestContext): Promise<{ dir: string; society: Retu
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-composed-e2e-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const society = validateSociety(amsterdamPilotSociety());
+  // A composed run deploys the LLM agents: make the dam guide one, as a user does in its Mind tab.
+  setAgentMind(society.people[0]!, { body: "llm" });
   for (const [rel, content] of Object.entries(compileProject(society, liveSessionFiles))) {
     const abs = path.join(dir, rel);
     await mkdir(path.dirname(abs), { recursive: true });
