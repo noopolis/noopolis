@@ -35,7 +35,7 @@ function placement({ target, drop, parent, point }: ActionOptions): UseOptions {
 
 export function createDispatcher(shell: Shell, projects: ProjectActions): Dispatch {
   const { session, ui, app, dialog, libraries, society, render, navigate, toast, select } = shell;
-  const { writeLibrary, persist, openProject, openNew, removeProject } = projects;
+  const { writeLibrary, writeChanges, persist, openProject, openNew, removeProject } = projects;
   const current = (): Society => {
     const s = society();
     if (!s) throw Error("Open a project first.");
@@ -43,12 +43,13 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
   };
   const edit = createEditing({ society: current, ui, persist, toast, open: (href) => openUrl(href) });
   // The sidebar's inline edits: apply the change to the open project, keep the selection valid, save and redraw.
-  setProjectEditor((change) => {
+  setProjectEditor((change, { redraw = false }) => {
     const s = current();
     const note = change(s);
     repairLeads(s);
     if (ui.selected && !entity(s, ui.selected)) Object.assign(ui, { selected: s.id, focus: s.id, tab: "about" });
-    persist();
+    writeChanges(s, true, redraw);
+    render(!redraw);
     if (note) toast(note);
   });
 

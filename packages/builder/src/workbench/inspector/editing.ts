@@ -6,7 +6,7 @@ import {
 } from "@noopolis/model";
 import { robotFaces } from "../../ui/index.ts";
 import { blueprints, layouts, skins } from "../../worlds/contract/index.ts";
-import { confirmChange, pageUrl, sceneUrl, type ViewState } from "../shared/index.ts";
+import { confirmChange, editProject, pageUrl, sceneUrl, type ViewState } from "../shared/index.ts";
 import { relationForm, societyForm, teamForm } from "./forms.tsx";
 import { tripForm } from "./Routine.tsx";
 import { applyWorldEdit, saveGroup } from "./world-edit.ts";
@@ -176,7 +176,8 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
       case "edit-trip": {
         const person = entity(s, ui.selected);
         if (!isPerson(person)) return;
-        tripForm(person, action === "edit-trip" ? person.trips?.find((t) => t.id === id) : null, persist);
+        // A trip changes only the run, so the world stays mounted.
+        tripForm(person, action === "edit-trip" ? person.trips?.find((t) => t.id === id) : null, () => editProject(() => undefined));
         break;
       }
       case "new-relation":

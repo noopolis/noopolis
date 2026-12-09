@@ -9,12 +9,13 @@ import { Portrait, confirmChange, editProject, groupIcon, openTextEditor } from 
 import { Card, DocRow, Empty, InlineText, Row, Section, TabFrame } from "./kit.tsx";
 
 // Applies a change to this agent in the open project.
-const editAgent = (id: string, change: (person: Person, society: Society) => string | void): void =>
+// Names, faces, homes and groups are drawn on the map and canvas, so those edits redraw them.
+const editAgent = (id: string, change: (person: Person, society: Society) => string | void, redraw = false): void =>
   editProject((society) => {
     const person = society.people.find((p) => p.id === id);
     if (!person) throw Error("This agent is no longer in the project.");
     return change(person, society);
-  });
+  }, { redraw });
 
 function PortraitPicker({ person }: { person: Person }): React.JSX.Element | null {
   if (robotFaces) return null;
@@ -25,7 +26,7 @@ function PortraitPicker({ person }: { person: Person }): React.JSX.Element | nul
         const index = i - 1, title = i ? "Portrait " + i : "Initials";
         return (
           <button key={index} type="button" role="radio" aria-checked={index === current} aria-label={title} title={title}
-            onClick={() => editAgent(person.id, (p) => { p.portrait = index; })}>
+            onClick={() => editAgent(person.id, (p) => { p.portrait = index; }, true)}>
             <Portrait agent={{ id: "portrait-" + index, name: person.name || "Aa", portrait: index }} />
           </button>
         );
@@ -70,7 +71,7 @@ function Memberships({ society, person }: { society: Society; person: Person }):
       // A new first group moves the agent there on the canvas, as the edit form did.
       if (p.teamIds[0] !== first) delete p.position;
       if (p.toolContext && p.toolContext !== "@none" && !p.teamIds.includes(p.toolContext)) p.toolContext = "@none";
-    });
+    }, true);
   }
   return (
     <>
@@ -114,7 +115,7 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
         const node = s.people.find((p) => p.id === person.id);
         if (node) dropNode(s, node);
         return person.name + " removed.";
-      }));
+      }, { redraw: true }));
   };
   return (
     <TabFrame label="Profile" foot={
@@ -124,16 +125,16 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
         <Card>
           <Row label={robotFaces ? "Call sign" : "Name"} htmlFor="agent-name">
             <InlineText id="agent-name" label={robotFaces ? "Call sign or name" : "Full name"} value={person.name} required
-              onCommit={(name) => editAgent(person.id, (p) => { p.name = name; })} />
+              onCommit={(name) => editAgent(person.id, (p) => { p.name = name; }, true)} />
           </Row>
           <Row label="Role" htmlFor="agent-role">
             <InlineText id="agent-role" label="Role" value={person.role} placeholder="Lead editor, researcher…"
-              onCommit={(role) => editAgent(person.id, (p) => { p.role = role; })} />
+              onCommit={(role) => editAgent(person.id, (p) => { p.role = role; }, true)} />
           </Row>
           {households && (
             <Row label="Household" htmlFor="agent-household">
               <select id="agent-household" className="insp-inline" aria-label="Household role" value={householdRole(person, society.relations)}
-                onChange={(event) => editAgent(person.id, (p) => { p.householdRole = event.target.value; })}>
+                onChange={(event) => editAgent(person.id, (p) => { p.householdRole = event.target.value; }, true)}>
                 <option value="adult">Adult</option>
                 <option value="child">Child</option>
               </select>
