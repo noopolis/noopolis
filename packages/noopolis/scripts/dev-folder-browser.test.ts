@@ -15,12 +15,14 @@ const repo = fileURLToPath(new URL("../../../", import.meta.url));
 type Named = Window & { nameOfThisDocument?: string };
 
 // A disposable copy of the builder sources, so the test can edit a component. Returns the copy's root folder.
+// It keeps the files' times: a copied script newer than the copied check payload would have the dev server
+// rebuild the payload as it starts, and restart in the middle of the first page load.
 async function checkout(): Promise<string> {
   const base = await realpath(await mkdtemp(path.join(os.tmpdir(), "noopolis-app-")));
   const parts = ["package.json", "packages/registry", "packages/noopolis/exports",
     ...["package.json", "index.html", "vite.config.ts", "src", "scripts", "styles"].map((name) => "packages/builder/" + name)];
   for (const name of parts)
-    await cp(path.join(repo, name), path.join(base, name), { recursive: true, verbatimSymlinks: true });
+    await cp(path.join(repo, name), path.join(base, name), { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
   await symlink(path.join(repo, "node_modules"), path.join(base, "node_modules"), "dir");
   await symlink(path.join(repo, "packages/builder/node_modules"), path.join(base, "packages/builder/node_modules"), "dir");
   return base;
