@@ -2,7 +2,8 @@
 // Traits stay in Noopolis (decision 7): Simfile receives only genre-neutral instruments, access sets,
 // policies, cohorts, numeric parameters, anchors and goals (decisions 6 & 8).
 import type { SimAccessSet, SimCohort, SimInstrument, SimOuting, SimPolicy } from "../project/simfile.ts";
-import { drawMemberTraitsPrepared, prepareTraitCategories, type DrawnMemberTraits } from "./draws.ts";
+import { memberBuckets } from "./buckets.ts";
+import { prepareTraitCategories } from "./draws.ts";
 import {
   formatDurationMinutes,
   lowerDurationSpread,
@@ -16,7 +17,7 @@ import {
   type PopulationPlace,
 } from "./lower.ts";
 import { resolvePopulationGroups, type ResolvedLeafGroup } from "./merge.ts";
-import type { PopulationActivity, PopulationOuting, PopulationSettings, RailOrigin, TravelGroupKind } from "./schema.ts";
+import type { PopulationOuting, PopulationSettings, RailOrigin, TravelGroupKind } from "./schema.ts";
 import { splitBucketByTravelGroups } from "./travel-groups.ts";
 import { validatePopulation } from "./validate.ts";
 
@@ -71,36 +72,6 @@ const lowerOuting = (outing: PopulationOuting): SimOuting => ({
   id: outing.id, share: outing.share, at: outing.at, spread_minutes: outing.spreadMinutes, stay_minutes: outing.stayMinutes,
   ...(outing.from === "work" ? { from: "away" as const } : {}),
 });
-
-interface Bucket {
-  slug: string;
-  usePlanner: boolean;
-  activityIds: string[];
-  modes: Record<string, number>;
-  count: number;
-  speedSum: number;
-  marginSum: number;
-  marginCount: number;
-  likesSum: Record<string, number>;
-  aversionSum: number;
-}
-
-function matchesWhen(activity: PopulationActivity, drawn: DrawnMemberTraits): boolean {
-  if (!activity.when) return true;
-  for (const [catId, wanted] of Object.entries(activity.when)) {
-    const actual = drawn.values[catId] ?? [];
-    if (!wanted.some((value) => actual.includes(value))) return false;
-  }
-  return true;
-}
-
-function bucketSlug(usePlanner: boolean, hasPlanner: boolean, active: readonly string[], modeKey: string, index: number): string {
-  const parts: string[] = [];
-  if (hasPlanner) parts.push(usePlanner ? "planner" : "habit");
-  if (active.length) parts.push(...active);
-  if (modeKey) parts.push(`m${index}`);
-  return parts.join("-").replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "") || `part-${index}`;
-}
 
 function sortRecord<T>(record: Record<string, T>): Record<string, T> {
   return Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
@@ -167,6 +138,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
   };
 
   const preparedCategories = prepareTraitCategories(settings.categories ?? []);
+  const categoriesKey = JSON.stringify(settings.categories ?? []);
   const portalKind = (portal: string): string => `portal-${portal}`;
   const extraRailPlaces: PopulationPlace[] = [];
   for (const board of options.railBoardPlaces ?? []) {
@@ -183,59 +155,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
   const allPlaces = extraRailPlaces.length ? [...places, ...extraRailPlaces] : places;
 
   const compileLeaf = (leaf: ResolvedLeafGroup): void => {
-    const conditionalActivities = leaf.activities.filter((a) => a.when !== undefined);
-    const hasConditionals = conditionalActivities.length > 0;
-    const allActivityIds = leaf.activities.map((a) => a.id);
-    const buckets = new Map<string, Bucket>();
-    const modeVariants = new Map<string, number>();
-
-    for (let i = 0; i < leaf.count; i++) {
-      const drawn = drawMemberTraitsPrepared(preparedCategories, leaf, i, seed);
-      const usePlanner = hasPlanner && drawn.usePlanner === true;
-      let activeIds = allActivityIds;
-      const conditionalMatched: string[] = [];
-      if (hasConditionals) {
-        activeIds = [];
-        for (const activity of leaf.activities) {
-          if (matchesWhen(activity, drawn)) {
-            activeIds.push(activity.id);
-            if (activity.when !== undefined) conditionalMatched.push(activity.id);
-          }
-        }
-      }
-      const modeEntries = Object.entries(drawn.modes);
-      const modeKey = modeEntries.length === 0
-        ? ""
-        : modeEntries.length === 1
-          ? `${modeEntries[0]![0]}=${modeEntries[0]![1]}`
-          : modeEntries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join(",");
-      if (modeKey && !modeVariants.has(modeKey)) modeVariants.set(modeKey, modeVariants.size + 1);
-      const sig = `${usePlanner ? "1" : "0"}|${conditionalMatched.join(",")}|${modeKey}`;
-      let bucket = buckets.get(sig);
-      if (!bucket) {
-        bucket = {
-          slug: bucketSlug(usePlanner, hasPlanner, conditionalMatched, modeKey, modeVariants.get(modeKey) ?? 0),
-          usePlanner,
-          activityIds: activeIds,
-          modes: drawn.modes,
-          count: 0,
-          speedSum: 0,
-          marginSum: 0,
-          marginCount: 0,
-          likesSum: {},
-          aversionSum: 0,
-        };
-        buckets.set(sig, bucket);
-      }
-      bucket.count += 1;
-      bucket.speedSum += drawn.walkSpeedMultiplier;
-      if (drawn.marginMinutes !== undefined) {
-        bucket.marginSum += drawn.marginMinutes;
-        bucket.marginCount += 1;
-      }
-      for (const [tag, bonus] of Object.entries(drawn.likes)) bucket.likesSum[tag] = (bucket.likesSum[tag] ?? 0) + bonus;
-      bucket.aversionSum += drawn.crowdAversion;
-    }
+    const buckets = memberBuckets(preparedCategories, categoriesKey, leaf, seed, hasPlanner);
 
     const homeAnchor = safeAnchorName("home", placeIds);
     const workAnchor = leaf.work ? safeAnchorName("work", placeIds) : undefined;
