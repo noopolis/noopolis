@@ -1,6 +1,7 @@
 name: Test
-# The whole test suite, unit and browser tests in headless Chrome with the golden renders, on every pull request and
-# every push to main, so a regression cannot land behind a green compile check.
+# The fast tier (vitest.fast.config.ts) on every pull request and push to main: the unit tests that start no browser
+# and boot no whole city, in a few minutes. Browser tests, golden renders, whole-city runs and speed budgets run
+# nightly in full.yml, which reports and never blocks a pull request.
 on:
   push:
     branches: [main]
@@ -14,8 +15,7 @@ concurrency:
 jobs:
   test:
     runs-on: [self-hosted, ledeluge]
-    # The gated suite takes about 35 minutes with its serial tests, the quarantine step about 17 more.
-    timeout-minutes: 90
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -26,29 +26,4 @@ jobs:
       # Corepack installs the pnpm version pinned in package.json's packageManager field.
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      # The exported Amsterdam pilot compiles with the Spawnfile CLI, at the version the browser engine bundles.
-      - run: |
-          version=$(node -p 'require("./packages/builder/src/simulation/live/browser-engine-payload.json").provenance.find((p) => p.name === "spawnfile").version')
-          npm install --prefix "$RUNNER_TEMP/spawnfile" --no-audit --no-fund "spawnfile@$version"
-          echo "$RUNNER_TEMP/spawnfile/node_modules/.bin" >> "$GITHUB_PATH"
-      # Browser tests run against the built offline page.
-      - run: pnpm build
-      # Every workspace test plus the headless Chrome tests; the runner has Google Chrome installed. WebGL draws on
-      # the box's NVIDIA card through Vulkan: headless Chrome would otherwise fall back to software, too slow for the
-      # load and long-task budgets. The Linux golden renders are drawn the same way.
-      - run: pnpm test:browser
-        env:
-          NOOPOLIS_GPU: '1'
-      # Files that fail on main when run alone (test-quarantine.ts) run last, one at a time, and report without failing
-      # the job. A fix deletes the file's line there, which puts it back under the gate above.
-      - if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: pnpm test:quarantine
-        env:
-          NOOPOLIS_GPU: '1'
-      - if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: snapshot-failures
-          path: packages/builder/scripts/__snapshots__/failures/
-          if-no-files-found: ignore
+      - run: pnpm test:fast

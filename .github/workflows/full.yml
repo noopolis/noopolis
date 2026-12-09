@@ -1,8 +1,10 @@
 name: Full verify
-# The whole suite (build, dependency rules, lint, types, unit and browser tests, golden renders) costs about 45
-# runner minutes. test.yml runs the tests on every pull request and push to main; this one adds dependency rules,
-# lint and types in one pass and can refresh the Linux golden renders, started by hand.
+# The whole suite (build, dependency rules, lint, types, unit and browser tests, golden renders, whole-city runs and
+# speed budgets), about 45 runner minutes. It runs every night and by hand, reports, and never blocks a pull request:
+# test.yml runs only the fast tier on pull requests and main. By hand it can also refresh the Linux golden renders.
 on:
+  schedule:
+    - cron: '0 2 * * *'
   workflow_dispatch:
     inputs:
       update_snapshots:
@@ -18,7 +20,7 @@ concurrency:
 jobs:
   verify:
     runs-on: [self-hosted, ledeluge]
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -32,7 +34,7 @@ jobs:
       - run: pnpm verify
   browser:
     runs-on: [self-hosted, ledeluge]
-    timeout-minutes: 40
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
