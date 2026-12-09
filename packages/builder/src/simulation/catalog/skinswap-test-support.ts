@@ -43,5 +43,6 @@ export function skinSwapShard(shard: number): void {
       setSkin(dressed, dressed, skin);
       assert.deepEqual(projectText(compileProject(dressed, liveSessionFiles)), own.get(ref), ref + " dressed as " + skin);
     }
-  }, 300_000);
+    // A whole-registry run, nightly only: a shard takes 230 to 290 s alone and more beside other heavy files.
+  }, 600_000);
 }
