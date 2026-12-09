@@ -214,7 +214,8 @@ export function createNoopolisServer({ root, indexPath = INDEX_HTML, token = ran
     const url = req.url ?? "/";
     const pathname = url.split("?")[0] ?? "/";
     const name = pathname.slice(1).replace(/\/$/, "");
-    const route = routes.has(name);
+    // A Library tab has its own path (/library/agents), so a reload lands back on the tab.
+    const route = routes.has(name) || new RegExp("^" + pagePaths.library + "/[a-z-]+$").test(name);
     const asset = /^(assets|covers)\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(name)
       || isLibraryFile(name) || name === "marketplace.json";
     const type = mime[path.extname(name)];
