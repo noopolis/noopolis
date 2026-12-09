@@ -29,8 +29,8 @@ describe("chat adapter", () => {
   it("writes tools into the prompt for text-only models and stops offering them after a few rounds", () => {
     const base: ChatRequest = { messages: [{ role: "system", content: "You are Ada." }, { role: "user", content: "Wake." }], tools: [goTool] };
     const first = textOnly(base);
-    expect(first[0]?.content).toContain("<tools>");
-    expect(first[0]?.content).toContain("\"world_go\"");
+    expect(first[0]?.content).toContain("- world_go(): Walk somewhere.");
+    expect(first[0]?.content).toContain("<tool_call>");
     const rounds = Array.from({ length: TOOL_ROUNDS }, (_, i) => [
       { role: "assistant" as const, content: "", tool_calls: [{ id: "c" + i, type: "function" as const, function: { name: "world_go", arguments: "{}" } }] },
       { role: "tool" as const, content: "ok", tool_call_id: "c" + i },

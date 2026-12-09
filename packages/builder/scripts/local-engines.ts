@@ -45,7 +45,7 @@ async function loadTransformers(model: LocalModel, progress?: Progress): Promise
   }) as unknown as Pipe;
   return {
     async chat(messages, maxTokens) {
-      const out = await pipe(messages, { max_new_tokens: maxTokens, do_sample: false }) as { generated_text: string | { role: string; content: string }[] }[];
+      const out = await pipe(messages, { max_new_tokens: maxTokens, do_sample: false, repetition_penalty: 1.2 }) as { generated_text: string | { role: string; content: string }[] }[];
       const text = out[0]?.generated_text;
       return Array.isArray(text) ? text[text.length - 1]?.content ?? "" : text ?? "";
     },
@@ -64,7 +64,7 @@ async function loadWebllm(model: LocalModel, progress?: Progress): Promise<Loade
   });
   return {
     async chat(messages, maxTokens) {
-      const reply = await engine.chat.completions.create({ messages, max_tokens: maxTokens, temperature: 0 });
+      const reply = await engine.chat.completions.create({ messages, max_tokens: maxTokens, temperature: 0, frequency_penalty: 0.5 });
       return reply.choices[0]?.message.content ?? "";
     },
     async embed(texts) {

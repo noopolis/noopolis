@@ -1,12 +1,13 @@
 // A real model in the browser, end to end: find it on the Hugging Face Hub from Settings > Providers, install it
-// (a real download, about 0.5 GB, into a fresh profile's cache), give it to an LLM agent and let the agent take its
+// (a real download, under 1 GB, into a fresh profile's cache), give it to an LLM agent and let the agent take its
 // turns while the city clock runs. It needs the network and a GPU, so it runs only with NOOPOLIS_BROWSER_MODEL=1.
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { emptyWorkspace, validateSociety } from "@noopolis/model";
 import { test } from "vitest";
-import { driver, launchChrome } from "./chrome-driver.ts";
+import { driver, launchChromeProfile } from "./chrome-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 const MODEL = process.env.NOOPOLIS_BROWSER_MODEL_ID ?? "onnx-community/Qwen2.5-0.5B-Instruct";
@@ -19,9 +20,11 @@ test("an agent takes real turns on a browser model installed from the Hub", { sk
   project.liveSession = { ...project.liveSession, speed: 30 };
   const thinker = project.people[2];
   assert.ok(thinker);
-  const browser = await launchChrome({ args: ["--enable-unsafe-webgpu"] });
-  t.onTestFinished(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+  const profile = await mkdtemp(path.join(tmpdir(), "noopolis-model-"));
+  const browser = await launchChromeProfile(profile, { args: ["--enable-unsafe-webgpu"] });
+  t.onTestFinished(async () => { await browser.close(); await rm(profile, { recursive: true, force: true }); });
+  const page = await browser.newPage();
+  await page.setViewportSize({ width: 1280, height: 860 });
   const url = new URL("../dist/offline.html?page=canvas&project=" + project.id + "#world", import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
@@ -32,9 +35,12 @@ test("an agent takes real turns on a browser model installed from the Hub", { sk
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("button", { name: "Choose " + MODEL, exact: true }).click();
   const row = page.locator("[data-hub-model='" + MODEL + "']");
+  assert.equal(await row.getByRole("combobox", { name: "Quantization of " + MODEL }).inputValue(), "q4");
   await row.getByRole("button", { name: "Install" }).click();
   await row.locator("[data-install-progress]").waitFor({ timeout: 60000 });
-  await page.locator("[data-installed-model='" + MODEL + "'][data-cached='true']").waitFor({ timeout: 1_200_000 });
+  const installed = page.locator("[data-installed-model='" + MODEL + "']:not([data-cached='checking'])");
+  await installed.waitFor({ timeout: 1_200_000 });
+  assert.equal(await installed.getAttribute("data-cached"), "true");
   await page.locator("#dialog").screenshot({ path: shot("providers-installed-1280.png") });
   await page.getByRole("button", { name: "Done" }).click();
 
@@ -62,7 +68,8 @@ test("an agent takes real turns on a browser model installed from the Hub", { sk
   const acted = await line.first().innerText();
   const after = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
   const where = await page.locator("#inspector [data-mind-now]").getAttribute("data-state");
-  console.log(JSON.stringify({ model: MODEL, acted, ticks: [before, after], where, seconds: Math.round((Date.now() - started) / 1000) }));
+  await writeFile(shot("browser-model-result.json"), JSON.stringify({ model: MODEL, acted, ticks: [before, after], where, seconds: Math.round((Date.now() - started) / 1000) }, null, 2));
+  await line.first().scrollIntoViewIfNeeded();
   await page.screenshot({ path: shot("browser-model-agent-1280.png"), animations: "disabled" });
   assert.ok(after > before, before + " -> " + after);
 });

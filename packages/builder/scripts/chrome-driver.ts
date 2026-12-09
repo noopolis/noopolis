@@ -42,14 +42,25 @@ function watch(context: BrowserContext): BrowserContext {
 // origin keeps every reload on the storage the previous document wrote.
 const fileOrigin = ["--allow-file-access-from-files"];
 
-export async function launchChrome(options: LaunchOptions = {}): Promise<Browser> {
-  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
+function chromeArgs(options: LaunchOptions): { args: string[]; ignoreDefaultArgs?: string[] } {
   const args = ["--use-mock-keychain", "--password-store=basic", ...options.args ?? [], ...fileOrigin,
     ...glSwitches];
-  const features = disabledFeatures.length ? {
+  return disabledFeatures.length ? {
     ignoreDefaultArgs: ["--disable-features=" + playwrightDisabledFeatures.join(",")],
     args: [...args, "--disable-features=" + disabledFeatures.join(",")],
   } : { args };
+}
+
+/** Chrome on a real profile in `dir` (a fresh temporary folder): unlike a plain launch's incognito context, its
+ * storage quota holds a downloaded model in the browser cache. */
+export async function launchChromeProfile(dir: string, options: LaunchOptions = {}): Promise<BrowserContext> {
+  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
+  return chromium.launchPersistentContext(dir, { ...options, ...chromeArgs(options), channel: "chrome", headless: true });
+}
+
+export async function launchChrome(options: LaunchOptions = {}): Promise<Browser> {
+  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
+  const features = chromeArgs(options);
   const browser = await chromium.launch({ ...options, ...features, channel: "chrome", headless: true });
   if (throttle <= 1) return browser;
   const newContext = browser.newContext.bind(browser);

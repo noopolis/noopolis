@@ -54,12 +54,17 @@ export const toolRounds = (messages: readonly ChatMessage[]): number => {
   return rounds;
 };
 
-/** The tools written into the system prompt, for models that only read text. */
+const signature = (parameters: unknown): string => {
+  const schema = parameters as { properties?: Record<string, { type?: string }>; required?: string[] } | undefined;
+  return Object.entries(schema?.properties ?? {}).map(([name, value]) => name + (schema?.required?.includes(name) ? "" : "?") + ": " + (value.type ?? "any")).join(", ");
+};
+
+/** The tools written into the system prompt, one line each, for small models that only read text. */
 export function toolPrompt(tools: readonly ChatTool[]): string {
   if (!tools.length) return "";
-  const listed = tools.map((tool) => JSON.stringify({ name: tool.function.name, description: tool.function.description, parameters: tool.function.parameters })).join("\n");
-  return "\n\n# Tools\n\nYou may call one or more functions. The functions are listed in <tools></tools>:\n<tools>\n" + listed
-    + "\n</tools>\n\nTo call a function, reply with a JSON object inside <tool_call></tool_call> tags:\n<tool_call>\n{\"name\": \"world_go\", \"arguments\": {\"place\": \"...\"}}\n</tool_call>";
+  const listed = tools.map((tool) => "- " + tool.function.name + "(" + signature(tool.function.parameters) + "): " + tool.function.description).join("\n");
+  return "\n\n# Tools\n" + listed + "\n\nTo use a tool, reply with only:\n<tool_call>\n{\"name\": \"world_go\", \"arguments\": {\"place\": \"...\"}}\n</tool_call>"
+    + "\nOtherwise reply with one short sentence saying what you do.";
 }
 
 /** Text-only chat messages with the tools in the system prompt and tool results as user text. */

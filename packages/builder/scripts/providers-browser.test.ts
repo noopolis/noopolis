@@ -95,6 +95,7 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   const quantization = page.getByRole("combobox", { name: "Quantization of onnx-community/Qwen2.5-0.5B-Instruct" });
   await quantization.waitFor();
   assert.match(await quantization.innerText(), /q4f16 · 483 MB[\s\S]*q8 · 512 MB/);
+  assert.equal(await quantization.inputValue(), "q4");
   await page.locator("#dialog").screenshot({ path: shot("providers-browser-1280.png") });
   await page.getByRole("tab", { name: "WebLLM catalog" }).click();
   await page.getByRole("searchbox", { name: "Search the WebLLM catalog" }).fill("qwen2.5 0.5b");
