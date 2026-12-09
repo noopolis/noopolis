@@ -126,6 +126,7 @@ export function onMindEvent(listener: (projectId: string, event: MindEvent) => v
 }
 
 type Ask =
+  | { op: "export" }
   | { op: "history" | "memories"; agent: string }
   | { op: "edit-memory"; agent: string; memoryId: string; text: string }
   | { op: "add-memory"; agent: string; text: string };
@@ -137,6 +138,15 @@ export function askMind(projectId: string, request: Ask): Promise<unknown> {
     waiting.set(id, { resolve, reject });
     mindWorker(projectId).postMessage({ type: "ask", id, ...request });
   });
+}
+
+export interface RunFile { path: string; text: string }
+
+/** The society run's Daimon and Mneme files, at the paths a local run exports them; none when no mind ran. */
+export async function mindRunFiles(projectId: string): Promise<RunFile[]> {
+  if (!workers.has(projectId)) return [];
+  const files = await askMind(projectId, { op: "export" });
+  return Array.isArray(files) ? files.filter((file): file is RunFile => !!file && typeof file === "object" && typeof file.path === "string" && typeof file.text === "string") : [];
 }
 
 const SHOP = /market|bakery|pharmacy|grocery|shop|store|cafe/i;
