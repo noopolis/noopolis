@@ -82,7 +82,7 @@ test("a standalone city with no Spawnfile can reopen and keep native station edi
 test("a preview-only office can expand its roster, while a folder author's changed route or script survives", async t => {
   // The news desk laid out as a plain office building (the preset itself sits in Le Monde on the Paris map, whose
   // walks are a navigation network rather than routes).
-  const project: Society = { ...projectFromTemplate(presets.find((p: { id: string }) => p.id === "preset-news-desk")),
+  const project: Society = { ...projectFromTemplate(presets().find((p: { id: string }) => p.id === "preset-news-desk")),
     sceneRenderer: "building", worldLayout: "building" };
   const { folder, files, world, worldPath } = await projectFolder(t, project);
   assert.equal(files.Simfile, undefined);

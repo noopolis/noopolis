@@ -19,7 +19,7 @@ const locator = (b: BuildingLayout, project: Society): Locate => {
   const find = buildingLocator(b, project);
   return (place, id) => ({ at: [...(find(place, id).at ?? [])] });
 };
-const mind = (id: string): Society => projectFromTemplate(presets.find((p) => p.id === "preset-" + id + "-mind"));
+const mind = (id: string): Society => projectFromTemplate(presets().find((p) => p.id === "preset-" + id + "-mind"));
 const room = (b: BuildingLayout, groupId: string) => {
   const found = b.rooms.find((r) => r.groupId === groupId);
   assert.ok(found, groupId + " has a compartment");

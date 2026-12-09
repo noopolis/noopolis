@@ -14,7 +14,7 @@ const coversDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 const MAX_COVER_BYTES = 40_000;
 
 test("every society, organization, team and world preset in the registry has a small committed cover file", () => {
-  const allTemplates = [...societyPresets(), ...presets];
+  const allTemplates = [...societyPresets(), ...presets()];
   const expectedRegistryTemplates = registryEntries.filter(
     (entry) => entry.kind === "society" || entry.kind === "organization" || entry.kind === "team",
   );
@@ -96,7 +96,7 @@ test("card numbers are computed dynamically from preset data and update when pop
   assert.doesNotMatch(athens.text, /vehicle|tram|U-Bahn|bus/);
 
   // Organizations and teams report members, rooms/building and roles.
-  const newsroomTemplate = presets.find((t) => t.id === "preset-local-newsroom");
+  const newsroomTemplate = presets().find((t) => t.id === "preset-local-newsroom");
   assert.ok(newsroomTemplate);
   const newsroom = presetStats(libraryDesign(newsroomTemplate)!, libraryKind(newsroomTemplate));
   assert.equal(newsroom.residents, 5);
@@ -105,7 +105,7 @@ test("card numbers are computed dynamically from preset data and update when pop
   assert.match(newsroom.text, /office room/);
   assert.match(newsroom.text, /5 roles/);
 
-  const newsDeskTemplate = presets.find((t) => t.id === "preset-news-desk");
+  const newsDeskTemplate = presets().find((t) => t.id === "preset-news-desk");
   assert.ok(newsDeskTemplate);
   const newsDesk = presetStats(libraryDesign(newsDeskTemplate)!, libraryKind(newsDeskTemplate));
   assert.match(newsDesk.text, /2 members/);

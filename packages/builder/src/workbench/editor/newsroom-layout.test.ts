@@ -12,7 +12,7 @@ interface Segment { horizontal: boolean; at: number; start: number; end: number 
 interface LabelBox { left: number; right: number; top: number; bottom: number }
 
 function newsroom(): Society {
-  const p = structuredClone(must(presets.find((p) => p.id === "preset-local-newsroom")));
+  const p = structuredClone(must(presets().find((p) => p.id === "preset-local-newsroom")));
   return { ...templateProject(p), id: "old-society", description: "" };
 }
 function enclosed(parent: CanvasFrame, child: CanvasBox) {
