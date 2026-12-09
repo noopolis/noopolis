@@ -1,12 +1,18 @@
 // The one way browser tests start headless Chrome. They skip unless NOOPOLIS_PLAYWRIGHT names the Playwright
 // package (`pnpm test:browser` sets it). Two variables reproduce a slow CI machine locally:
 // NOOPOLIS_CPU_THROTTLE=4 slows every page's main thread fourfold through CDP, and NOOPOLIS_SWIFTSHADER=1
-// draws WebGL in software like GitHub's ubuntu runners.
+// draws WebGL in software like GitHub's ubuntu runners. NOOPOLIS_GPU=1 draws WebGL on a Linux machine's GPU through
+// ANGLE's Vulkan backend, where headless Chrome otherwise falls back to software (the CI runner's NVIDIA card).
 import type { Browser, BrowserContext, LaunchOptions, Page } from "playwright-core";
 
 export const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const throttle = Number(process.env.NOOPOLIS_CPU_THROTTLE) || 1;
 const softwareGl = !!process.env.NOOPOLIS_SWIFTSHADER;
+// Only WebGL moves to Vulkan. The Vulkan feature would also move Chrome's own compositor there, which finds no
+// surface to present to in headless mode and loses every page's WebGL context before its first draw.
+export const gpuGl = !!process.env.NOOPOLIS_GPU && !softwareGl;
+const glSwitches = softwareGl ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+  : gpuGl ? ["--use-angle=vulkan", "--enable-gpu", "--ignore-gpu-blocklist"] : [];
 
 // The features Playwright 1.65 disables. Chrome honours only the last --disable-features switch, so adding one
 // means repeating Playwright's list and dropping its own switch; chrome-driver.test.ts fails when the list drifts.
@@ -39,7 +45,7 @@ const fileOrigin = ["--allow-file-access-from-files"];
 export async function launchChrome(options: LaunchOptions = {}): Promise<Browser> {
   const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
   const args = ["--use-mock-keychain", "--password-store=basic", ...options.args ?? [], ...fileOrigin,
-    ...softwareGl ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []];
+    ...glSwitches];
   const features = disabledFeatures.length ? {
     ignoreDefaultArgs: ["--disable-features=" + playwrightDisabledFeatures.join(",")],
     args: [...args, "--disable-features=" + disabledFeatures.join(",")],
