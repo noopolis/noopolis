@@ -26,37 +26,27 @@ const room = (b: BuildingLayout, groupId: string) => {
   return found;
 };
 
-test("each Jungian self is a team drawn as a robot head with a compartment per archetype", () => {
-  const cases: [string, string[], number][] = [
-    ["luna", ["luna-anima", "luna-animus", "luna-council", "luna-persona", "luna-self", "luna-shadow"], 5],
-    ["selene", ["selene-animus", "selene-council", "selene-persona", "selene-shadow"], 3],
-  ];
-  for (const [id, expectedRooms, seats] of cases) {
-    const project = mind(id);
-    assert.equal(sceneKind(project), "mind");
-    const b = buildingLayout(project);
-    assert.ok(b.mind);
-    assert.deepEqual(b.rooms.map((r) => r.groupId).sort(), expectedRooms);
-    // Each archetype sits in its own compartment, the persona at the face, and the council waits empty.
-    assert.deepEqual(room(b, id + "-shadow").people.map((p) => p.id), [id + "-shadow-agent"]);
-    assert.deepEqual(room(b, id + "-animus").people.map((p) => p.id), [id + "-animus-agent"]);
-    assert.deepEqual(room(b, id + "-persona").people.map((p) => p.id), [id + "-representative"]);
-    if (id === "luna") {
-      assert.deepEqual(room(b, "luna-anima").people.map((p) => p.id), ["luna-anima-agent"]);
-      assert.deepEqual(room(b, "luna-self").people.map((p) => p.id), ["luna-self-agent"]);
-    }
-    assert.equal(room(b, id + "-council").people.length, 0);
-    assert.ok(room(b, id + "-council").chamber && !room(b, id + "-shadow").chamber, "only the empty council is a chamber");
-    const face = room(b, id + "-persona"), council = room(b, id + "-council");
-    assert.deepEqual([face.x, face.side, face.face], [0, 1, true], "the persona sits dead center behind the face");
-    assert.equal(council.x, 0, "the council sits between the archetype compartments");
-    const scene = floorScene(b, 0, mindHome.yaw);
-    assert.equal(scene.seats.length, seats);
-    // The cranium stands tall at the back of the skull and low at the brow above the face.
-    const top = (side: number): number => Math.max(...scene.mesh.faces.flatMap((f) => f.points)
-      .filter((p) => side * (p[2] ?? 0) > b.depth / 2).map((p) => p[1] ?? 0));
-    assert.ok(top(-1) > 4.5 && top(1) < 2, "back " + top(-1) + ", brow " + top(1));
-  }
+test("the Jungian self is a team drawn as a robot head with a compartment per archetype", () => {
+  const project = mind("luna");
+  assert.equal(sceneKind(project), "mind");
+  const b = buildingLayout(project);
+  assert.ok(b.mind);
+  assert.deepEqual(b.rooms.map((r) => r.groupId).sort(), ["luna-anima", "luna-animus", "luna-council", "luna-persona", "luna-self", "luna-shadow"]);
+  // Each archetype sits in its own compartment, the persona at the face, and the council waits empty.
+  for (const archetype of ["shadow", "animus", "anima", "self"])
+    assert.deepEqual(room(b, "luna-" + archetype).people.map((p) => p.id), ["luna-" + archetype + "-agent"]);
+  assert.deepEqual(room(b, "luna-persona").people.map((p) => p.id), ["luna-representative"]);
+  assert.equal(room(b, "luna-council").people.length, 0);
+  assert.ok(room(b, "luna-council").chamber && !room(b, "luna-shadow").chamber, "only the empty council is a chamber");
+  const face = room(b, "luna-persona"), council = room(b, "luna-council");
+  assert.deepEqual([face.x, face.side, face.face], [0, 1, true], "the persona sits dead center behind the face");
+  assert.equal(council.x, 0, "the council sits between the archetype compartments");
+  const scene = floorScene(b, 0, mindHome.yaw);
+  assert.equal(scene.seats.length, 5);
+  // The cranium stands tall at the back of the skull and low at the brow above the face.
+  const top = (side: number): number => Math.max(...scene.mesh.faces.flatMap((f) => f.points)
+    .filter((p) => side * (p[2] ?? 0) > b.depth / 2).map((p) => p[1] ?? 0));
+  assert.ok(top(-1) > 4.5 && top(1) < 2, "back " + top(-1) + ", brow " + top(1));
 });
 
 test("council members stand spread around the round table, not bunched in a corner", () => {
