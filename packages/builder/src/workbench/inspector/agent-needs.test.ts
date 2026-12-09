@@ -1,17 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { teamFields, type Person, type Society } from "@noopolis/model";
-import {
-  bodyIdFor,
-  classifyPlace,
-  computeBodyNeeds,
-  declaredNeeds,
-  evaluateAgentUtility,
-  getAllAgentVitals,
-  getSocietyEconomySummary,
-  hasMonetaryBudget,
-  type BodyNeedsInput,
-} from "./agent-needs.ts";
+import { bodyIdFor, computeBodyNeeds, declaredNeeds, evaluateAgentUtility, getAllAgentVitals, getSocietyEconomySummary, hasMonetaryBudget, type BodyNeedsInput } from "./agent-needs.ts";
+import { classifyPlace } from "./agent-needs-places.ts";
 import { getAgentPov, recordLiveFrame, resetAgentPov, type PovInput } from "./agent-pov.ts";
 
 const makePerson = (id: string, name: string, teamIds: string[], goal = ""): Person => ({

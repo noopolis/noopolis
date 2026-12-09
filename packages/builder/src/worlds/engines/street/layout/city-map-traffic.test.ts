@@ -9,7 +9,7 @@ import { cityMapScene } from "./city-map-scene.ts";
 import { cityById } from "./city-registry.ts";
 import { buildCityRoadTrafficPlan } from "./city-map-traffic.ts";
 import { stopClearanceIndex } from "./city-stop-clearance.ts";
-import { collectCityStopObstacles } from "./city-traffic-clearance.ts";
+import { collectCityStopObstacles } from "./city-stop-obstacles.ts";
 import { stopObstaclesHash, unpackBakedTraffic } from "./city-traffic-codec.ts";
 import { cityDriveSide, resolveCityTrafficProfile } from "./city-traffic-config.ts";
 
