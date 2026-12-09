@@ -1,6 +1,6 @@
 // An agent's runtime and private memory: what the sidebar's Mind tab and the Library form edit, written the one
 // way both share (applyAgentSettings), so the same settings always export the same Spawnfile.
-import type { MemoryBinding, Person, Runtime } from "@noopolis/model";
+import { DEFAULT_RUNTIME, type MemoryBinding, type Person, type Runtime } from "@noopolis/model";
 
 type AgentFields = Partial<Pick<Person, "runtime" | "memory">> | null | undefined;
 
@@ -19,7 +19,7 @@ export const daimonEngines: readonly (readonly [id: string, name: string])[] = [
 
 export function runtimeName(p: AgentFields): string {
   const runtime = p?.runtime;
-  return (typeof runtime === "object" ? runtime.name : runtime) || "openclaw";
+  return (typeof runtime === "object" ? runtime.name : runtime) || DEFAULT_RUNTIME;
 }
 export const runtimeLabel = (p: AgentFields): string => runtimes.find(([id]) => id === runtimeName(p))?.[1] || runtimeName(p);
 const optionsOf = (runtime: Runtime | undefined): Record<string, unknown> => (typeof runtime === "object" ? runtime.options ?? {} : {});

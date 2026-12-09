@@ -1,4 +1,4 @@
-// The local-runs pilot: one Grok agent on Daimon, and a crowd of 200 around the Dam.
+// The local-runs pilot: a dam guide and a crowd of 200 around the Dam. Every one is a mechanical NPC until someone makes the guide an LLM agent.
 import { applyBlueprint, teamFields } from "@noopolis/model";
 import type { Person, Society } from "@noopolis/model";
 import { cityTransitLineSpecs } from "../../worlds/contract/index.ts";
@@ -38,18 +38,12 @@ export function amsterdamPilotSociety(): Society {
     tools: [],
     // A composed run needs one Moltnet room, so its evidence export has a network to read.
     surfaces: { moltnet: [{ network: "dam-wire", rooms: { dam: { wake: "mentions" } } }] },
-    runtime: { name: "daimon", options: { engine: "grok" } },
-    execution: {
-      model: {
-        primary: { provider: "xai", name: "grok-4.6", auth: { method: "grok" }, reasoning_effort: "low" },
-      },
-    },
   };
   const society: Society = {
     id: "amsterdam-pilot",
     name: "Amsterdam pilot",
     projectType: "society",
-    description: "One Grok agent on Daimon, and 200 people around Dam Square.",
+    description: "A dam guide and 200 people around Dam Square.",
     liveSession: { speed: 60, simSecondsPerTick: 15, publicTransport: { lines: cityTransitLineSpecs("amsterdam") } },
     liveWeather: { mode: "climate", preset: "amsterdam" },
     teams: [{ ...district, groupType: "Circle", description: "The blocks around Dam Square.", dynamics: "Neighbors share the square." }, home],

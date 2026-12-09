@@ -1,4 +1,4 @@
-// The exported agent in the Mind tab: runtime, Daimon engine, model, Mneme memory and dreaming, and the identity
+// The exported LLM agent in the Mind tab: runtime, Daimon engine, model, Mneme memory and dreaming, and the identity
 // documents. Every control writes the agent's Spawnfile fields (docs/agent-config-map.md) through applyAgentSettings.
 import * as React from "react";
 import { clearAgentModel, promptPreview, readAgentModel, setAgentModel, type Person, type Society } from "@noopolis/model";
@@ -131,24 +131,25 @@ function Documents({ society, person }: { society: Society; person: Person }): R
   );
 }
 
-// The exported agent's settings. An LLM agent runs on them in this browser, so they show open; other bodies show a
-// one-line summary that opens the same controls.
+// The exported agent's settings, for an LLM agent only: a mechanical NPC has no runtime, model, memory or documents.
 export function MindRuntime({ society, person, llm }: { society: Society; person: Person; llm: boolean }): React.JSX.Element {
+  if (!llm) {
+    return (
+      <Section title="Exported agent">
+        <p className="insp-note" data-export-agent="none">A mechanical NPC exports no agent. Make it an LLM agent to give it a runtime, model and memory.</p>
+      </Section>
+    );
+  }
   const memory = memorySettings(person);
-  const [shown, setShown] = React.useState(false);
-  const open = llm || shown;
-  const summary = "Exports on " + runtimeLabel(person) + " with Mneme memory " + (memory.enabled ? "on" : "off") + ".";
   return (
     <>
-      <Section title="Exported agent" action={llm ? undefined : (
-        <button type="button" className="insp-link" aria-expanded={shown} onClick={() => setShown(!shown)}>{shown ? "Hide settings" : "Show settings"}</button>
-      )}>
-        {open && <RuntimeCard person={person} />}
+      <Section title="Exported agent">
+        <RuntimeCard person={person} />
         <p className="insp-note" data-export-memory={memory.enabled ? "on" : "off"}>
-          {summary} {llm ? "Browser memories below stay in this browser." : "Only an LLM agent body runs on these settings in this browser."}
+          {"Exports on " + runtimeLabel(person) + " with Mneme memory " + (memory.enabled ? "on" : "off") + "."} Browser memories below stay in this browser.
         </p>
       </Section>
-      {open && <Section title="Documents"><Documents society={society} person={person} /></Section>}
+      <Section title="Documents"><Documents society={society} person={person} /></Section>
     </>
   );
 }

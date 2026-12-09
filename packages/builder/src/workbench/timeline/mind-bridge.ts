@@ -36,14 +36,5 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, projectId:
   return hold;
 }
 
-/** The society as the live world runs it, compiled again when a profile changes which agents a mind steers. */
-export function useSteeredProject(project: Society): Society {
-  const [, changed] = React.useReducer((n: number) => n + 1, 0);
-  React.useEffect(() => {
-    const onProfile = (): void => changed();
-    window.addEventListener("noopolis-mind-profile", onProfile);
-    return () => window.removeEventListener("noopolis-mind-profile", onProfile);
-  }, []);
-  const steered = (withSteeredAgents(project).liveSession?.agents ?? []).join(" ");
-  return React.useMemo(() => withSteeredAgents(project), [project, steered]);
-}
+/** The society as the live world runs it, with the agents its minds steer named in the session. */
+export const useSteeredProject = (project: Society): Society => React.useMemo(() => withSteeredAgents(project), [project]);

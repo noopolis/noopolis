@@ -290,7 +290,6 @@ export function tokyoSociety(): Society {
         story: name + " lives in " + home.address + " and " + (child ? "attends " + site.name : "works as " + role.toLowerCase() + " at " + site.name) + ".",
         goal: "Keep daily routines on time across central Tokyo.",
         instructions: "Use your household room for family matters and your " + site.name + " room for daytime matters.",
-        runtime: { name: "picoclaw" },
       };
       return { person, stage, home, place, mode, shift: shift ? [minuteOf(shift[0]), minuteOf(shift[1])] : defaultShift(stage, days.length + m) };
     });

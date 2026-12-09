@@ -52,9 +52,12 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.getByRole("switch", { name: "Narrator voice" }).click();
   await page.locator(".mind-profile[data-mind-voice='narrator']").waitFor();
   await profile(page, thinker.id, thinker.name);
+  // Every catalog resident starts as a mechanical NPC with no exported agent; promoting it gives it Daimon.
+  await page.locator("#inspector [data-export-agent='none']").waitFor();
   await page.getByRole("tab", { name: "LLM agent" }).click();
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
-  // The choices are kept: after a reload the world runs with the LLM agent and the seeded body as its own walkers.
+  assert.equal(await page.locator("#mind-runtime").inputValue(), "daimon");
+  // The choices are saved in the project: after a reload the world runs with the LLM agent and the seeded body as its own walkers.
   await page.reload();
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
   await profile(page, thinker.id, thinker.name);

@@ -280,7 +280,6 @@ export function gridSociety(households = MAX_HOUSEHOLDS, options: GridSocietyOpt
       story: name + " lives in " + homeName + " in the " + q.name + " quarter.",
       goal: "Complete daily routines and coordinate with neighbors.",
       instructions: "Work at " + (orgById.get(workId)?.name ?? workId) + " and return to " + homeName + ".",
-      runtime: { name: "picoclaw" },
       tools: [],
       trips,
     });

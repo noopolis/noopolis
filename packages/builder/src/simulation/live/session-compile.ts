@@ -2,7 +2,7 @@
 // (street layout, routing, YAML), so the dock hands the design to a worker that runs this same function and posts
 // the input back; the main thread only clones the design out and the input in. Both paths call `prepareSession`,
 // so a worker's input is byte-identical to one compiled in the page.
-import { cityEnvironment, compileProject, type Society } from "@noopolis/model";
+import { cityEnvironment, compileBrowserSession, type Society } from "@noopolis/model";
 import { parse } from "yaml";
 import { loadStreetData, provideStreetData, streetLayoutParts, type StreetLayoutPart } from "../../worlds/contract/index.ts";
 import { liveSessionFiles } from "./live-design.ts";
@@ -35,7 +35,7 @@ export function sessionKey(input: SessionInput): string {
 export function prepareSession(project: Society): PreparedInput {
   try {
     if (!hasSession(project)) return {};
-    const input = sessionInput(compileProject(project, liveSessionFiles));
+    const input = sessionInput(compileBrowserSession(project, liveSessionFiles));
     return { key: sessionKey(input), input };
   } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
 }

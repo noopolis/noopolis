@@ -196,7 +196,6 @@ export function berlinZehlendorfSociety(): Society {
       story: name + " lives in " + homeName + " in " + q.name + ", Berlin-Zehlendorf.",
       goal: "Complete daily routines and coordinate with Zehlendorf neighbors.",
       instructions: "Work at " + (orgById.get(workId)?.name ?? workId) + " and return to " + homeName + ".",
-      runtime: { name: "picoclaw" },
       tools: [],
       trips,
     });

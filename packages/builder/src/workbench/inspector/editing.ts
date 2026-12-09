@@ -161,7 +161,7 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
         const parent = n ? (n.id === s.id ? s.rootGroupId || null : n.id) : selectedParent();
         const name = robotFaces ? suggestCallSign(s.people.map((p) => p.name)) : "New agent";
         const teamIds = parent ? [parent] : s.rootGroupId ? [s.rootGroupId] : [];
-        addPerson({ id: uid(name), name, role: "", portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [], runtime: "openclaw", memory: [], teamIds });
+        addPerson({ id: uid(name), name, role: "", portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [], teamIds });
         requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#inspector #agent-name")?.select());
         break;
       }

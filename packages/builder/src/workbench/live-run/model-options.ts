@@ -1,5 +1,5 @@
 // Maps Live Run model choices to Spawnfile execution.model.primary targets and resolves real local auth pills.
-import type { ExecutionModelTarget } from "@noopolis/model";
+import { DEFAULT_RUNTIME, type ExecutionModelTarget } from "@noopolis/model";
 import type { LiveRunAuthProbe } from "../../simulation/export/index.ts";
 
 export interface ModelOption {
@@ -93,9 +93,9 @@ const CODEX_ADAPTER_RUNTIMES = new Set(["openclaw", "picoclaw", "daimon", "herme
 export function resolveAuthBadge(
   target: ExecutionModelTarget | null,
   auth: readonly LiveRunAuthProbe[],
-  runtime = "openclaw",
+  runtime = DEFAULT_RUNTIME,
 ): AuthBadge | null {
-  const runtimeId = runtime.trim() || "openclaw";
+  const runtimeId = runtime.trim() || DEFAULT_RUNTIME;
   if (NO_LLM_AUTH_RUNTIMES.has(runtimeId)) {
     return null;
   }
