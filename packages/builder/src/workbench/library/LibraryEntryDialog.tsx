@@ -1,8 +1,8 @@
 // The details of a Library entry built on Base UI Modal: readable headings with filename tags,
 // copyable code/prompt blocks, primary footer actions, and safe scroll padding with zero clipping.
 import * as React from "react";
-import { isAssetKind, isProfileAsset, yamlText, type LibraryAsset, type LibraryDefinition, type Person, type Team } from "@noopolis/model";
-import { assetConnections, catalog, libraryDesign, libraryKind, type AssetSource, type LibraryItem } from "../../simulation/catalog/index.ts";
+import { isAssetKind, networkRecipes, yamlText, type LibraryAsset, type NetworkRecipe, type LibraryDefinition, type Person, type Team } from "@noopolis/model";
+import { libraryDesign, libraryKind, type LibraryItem } from "../../simulation/catalog/index.ts";
 import { CopyButton, Icon, Modal } from "../../ui/components.ts";
 import { count } from "../../ui/index.ts";
 import { Portrait } from "../shared/index.ts";
@@ -10,7 +10,6 @@ import { LibraryCover } from "./LibraryCover.tsx";
 import type { LibraryStore } from "./library-store.ts";
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
-const transportLabel: Record<string, string> = { streamable_http: "HTTP", sse: "SSE", stdio: "stdio" };
 
 function CodeSection({ heading, tag, content }: { heading: string; tag?: string | undefined; content: string }): React.JSX.Element {
   return (
@@ -94,39 +93,20 @@ function AgentDetails({ profile }: { profile: Person }): React.JSX.Element {
   </>;
 }
 
-function AssetDetails({ asset, data }: { asset: LibraryAsset; data: AssetSource }): React.JSX.Element {
-  if (isProfileAsset(asset)) {
-    return <CodeSection
-      heading={asset.kind === "personality" ? "Personality and voice" : "Starting memory"}
-      tag={asset.kind === "personality" ? "SOUL.md" : "MEMORY.md"}
-      content={asset.text || ""}
-    />;
-  }
-  const connections = assetConnections(data, asset);
-  const names = new Map(catalog(data).map((a) => [a.id, a.name]));
+function AssetDetails({ asset }: { asset: LibraryAsset }): React.JSX.Element {
+  return <CodeSection
+    heading={asset.kind === "personality" ? "Personality and voice" : "Starting memory"}
+    tag={asset.kind === "personality" ? "SOUL.md" : "MEMORY.md"}
+    content={asset.text || ""}
+  />;
+}
+
+function NetworkDetails({ recipe }: { recipe: NetworkRecipe }): React.JSX.Element {
+  const { does, reach } = networkRecipes[recipe];
   return <section className="detail-stack">
-    {asset.kind === "bundle" && !!asset.members?.length && <>
-      <h3>Included toolsets</h3>
-      <ul className="detail-list">{asset.members.map((m) => <li key={m.id}>{names.get(m.id) || m.id}</li>)}</ul>
-    </>}
-    <h3>{asset.kind === "server" ? "Connection and tools" : "Included tools"}</h3>
-    <div className="detail-connections">
-      {connections.map((c) => {
-        const endpoint = c.url || [c.command, ...(c.args || [])].join(" ");
-        return (
-          <div className="detail-connection" key={c.name}>
-            <div className="detail-connection-head">
-              <strong>{c.name}</strong>
-              {c.transport && <span className="detail-badge">{transportLabel[c.transport] || c.transport}</span>}
-              {endpoint && <CopyButton text={endpoint} label="Copy endpoint" />}
-            </div>
-            {endpoint && <code className="detail-endpoint">{endpoint}</code>}
-            <p>{c.tools?.join(" · ") || "All tools exposed by this server"}</p>
-          </div>
-        );
-      })}
-    </div>
-    {asset.notes && <CodeSection heading="Usage notes" content={asset.notes} />}
+    <h3>What it does</h3><p>{does}</p>
+    <h3>Who reaches it</h3><p>{reach}</p>
+    <p>Agents who reach it get two tools, post and read. They lose them when they leave.</p>
   </section>;
 }
 
@@ -162,7 +142,7 @@ function SimulationDetails({ item }: { item: LibraryItem }): React.JSX.Element {
 export interface LibraryEntryDialogProps {
   item: LibraryItem;
   tab: string;
-  data: AssetSource;
+  hasProject: boolean;
   personal: boolean;
   libraries: LibraryStore;
   onClose: () => void;
@@ -171,7 +151,7 @@ export interface LibraryEntryDialogProps {
 }
 
 export function LibraryEntryDialog({
-  item, tab, data, personal, libraries, onClose, onAgent, onAction,
+  item, tab, hasProject, personal, libraries, onClose, onAgent, onAction,
 }: LibraryEntryDialogProps): React.JSX.Element {
   const [definition, setDefinition] = React.useState<LibraryDefinition | undefined>(item.definition || item.cached);
   const [error, setError] = React.useState("");
@@ -201,6 +181,11 @@ export function LibraryEntryDialog({
       {isAssetKind(asset.kind) && !item.shared && (
         <button type="button" className="button ink" onClick={() => { onClose(); onAction("configure-asset", ref); }}>
           <Icon name="settings" />{personal ? "Edit item" : "Customize in My library"}
+        </button>
+      )}
+      {item.recipe && hasProject && (
+        <button type="button" className="button ink" onClick={() => { onClose(); onAction("install-network", item.recipe); }}>
+          <Icon name="plus" />Install on a place
         </button>
       )}
       {profile && (
@@ -237,7 +222,8 @@ export function LibraryEntryDialog({
       ) : (
         <>
           {item.description && <p className="detail-summary">{item.description}</p>}
-          {isAssetKind(asset.kind) && <AssetDetails asset={{ ...asset, kind: asset.kind }} data={data} />}
+          {isAssetKind(asset.kind) && <AssetDetails asset={{ ...asset, kind: asset.kind }} />}
+          {item.recipe && <NetworkDetails recipe={item.recipe} />}
           {tab === "simulation" && <SimulationDetails item={item} />}
         </>
       )}

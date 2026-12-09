@@ -2,14 +2,14 @@
 // personal library written out as a noopolis.library.v1 file.
 import { organizationExamples } from "#registry";
 import {
-  AGENT_FORMAT, ASSET_FORMAT, FORMAT, LIBRARY_FORMAT, agentDefinition, isAssetKind, isProfileAsset, kindCategory, readLibrary,
+  AGENT_FORMAT, ASSET_FORMAT, FORMAT, LIBRARY_FORMAT, NETWORK_RECIPES, agentDefinition, isAssetKind, isProfileAsset, kindCategory, networkRecipes, readLibrary,
   isEntryKind, type AgentDefinition, type LibraryDefinition, type LibraryEntry, type LibraryIndex, type Workspace,
 } from "@noopolis/model";
 import type { IconName } from "../../ui/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { worldPackages } from "../world/index.ts";
 import type { LibraryItem, OrganizationExample, ProjectLibrary, Template } from "./catalog-types.ts";
-import { assetConnections, catalog, type AssetSource, type CatalogItem } from "./library-assets.ts";
+import { catalog, type AssetSource, type CatalogItem } from "./library-assets.ts";
 import { presets, societyPresets } from "./presets.ts";
 import { libraryKind, projectFromTemplate } from "./projects.ts";
 
@@ -23,8 +23,7 @@ export interface StoredEntry extends LibraryEntry { cached?: LibraryDefinition }
 export interface SavedLibrary { id: string; key: string; url: string | null; name: string; entries: StoredEntry[]; revision: string }
 
 // The saved workspace with the Library fields typed.
-export interface LibraryWorkspace extends Omit<Workspace, "favourites" | "libraries" | "savedAgents">, ProjectLibrary,
-  Omit<AssetSource, "societies" | "toolBundles"> {
+export interface LibraryWorkspace extends Omit<Workspace, "favourites" | "libraries" | "savedAgents">, ProjectLibrary, AssetSource {
   libraries: SavedLibrary[];
   savedAgents: SavedAgent[];
 }
@@ -34,8 +33,8 @@ export type LibraryCategory = [id: string, name: string, icon: IconName];
 export const categories: LibraryCategory[] = [
   ["societies", "Societies", "globe"], ["organizations", "Organizations", "org"], ["teams", "Teams", "people"],
   ["families", "Families", "home"], ["agents", "Agents", "agent"], ["skins", "Worlds", "map"],
-  ["simulation", "Simulation packages", "globe"], ["server", "MCP servers", "code"], ["toolset", "Toolsets", "layers"],
-  ["bundle", "Tool bundles", "library"], ["personality", "Voices", "person"], ["memory", "Starting memories", "memory"],
+  ["simulation", "Simulation packages", "globe"], ["networks", "Networks", "nodes"],
+  ["personality", "Voices", "person"], ["memory", "Starting memories", "memory"],
 ];
 export const categoryHelp: Record<string, string> = {
   societies: "Complete worlds with organizations, households, laws and shared places.",
@@ -45,9 +44,7 @@ export const categoryHelp: Record<string, string> = {
   agents: "Individual citizens with roles, skills and memory you can add to any team.",
   skins: "Project any society into a different city layout, transport system and architectural style.",
   simulation: "World systems such as transit networks and schedules you can enable in a society.",
-  server: "An MCP server provides tools. Connect it to a society, group or individual agent.",
-  toolset: "A toolset selects tools from MCP servers. Agents inherit toolsets installed on their society or group.",
-  bundle: "A bundle installs several toolsets together on a society, group or individual agent.",
+  networks: "What agents can use from a place. Install one on a home or an organization; agents get its tools while they reach it.",
   personality: "How an agent speaks: its own lines, its talk with others and the narration about it. Pick one in the agent's Mind tab (saved to SOUL.md).",
   memory: "What an agent already knows on its first wake. Each point lands in its memory when a run starts (saved to MEMORY.md).",
 };
@@ -56,6 +53,12 @@ const examples: readonly OrganizationExample[] = organizationExamples;
 const newsroom = examples.find((example) => example.slug === "local-newsroom");
 const officialAgents: LibraryItem[] = (newsroom?.design.people || []).map((agent) => ({
   id: "official:" + agent.id, kind: "agent", name: agent.name, description: agent.role, definition: agentDefinition(agent),
+}));
+
+// The network recipes, listed as Library items.
+export const networkItems = (): LibraryItem[] => NETWORK_RECIPES.map((recipe) => ({
+  id: "network:" + recipe, kind: "network", recipe, name: networkRecipes[recipe].name,
+  description: networkRecipes[recipe].does + " " + networkRecipes[recipe].reach,
 }));
 
 export const entryRef = (library: SavedLibrary, entry: { id: string }): string => library.key + ":" + entry.id;
@@ -87,10 +90,8 @@ const templateKind = (item: Template): string =>
   item.teams.find((t) => t.id === item.root)?.groupType === "Household" ? "family" : libraryKind(item);
 const categoryOf = (kind: string): string | undefined => (isEntryKind(kind) ? kindCategory[kind] : undefined);
 
-function personalAssets(data: AssetSource): CatalogItem[] {
-  const legacy = catalog(data).filter((item) => item.id.startsWith("legacy-bundle-"));
-  return [...new Map([...legacy, ...(data.catalog || [])].map((a) => [a.id, a])).values()];
-}
+// The user's own presets; items an older version saved as tools are no longer listed.
+const personalAssets = (data: AssetSource): CatalogItem[] => (data.catalog || []).filter(isProfileAsset);
 
 // The entries of one source ("official", "personal" or an imported library's id), by category.
 export function libraryGroups(data: LibraryWorkspace, source: string): Record<string, LibraryItem[]> {
@@ -106,6 +107,7 @@ export function libraryGroups(data: LibraryWorkspace, source: string): Record<st
     for (const asset of catalog({})) put(asset.kind, asset);
     groups.skins = [...skins.all];
     groups.simulation = worldPackages;
+    groups.networks = networkItems();
   } else if (source === "personal") {
     for (const template of data.favourites) put(templateKind(template), template);
     for (const agent of personalAgents(data)) put("agent", agent);
@@ -135,9 +137,7 @@ export function personalLibrary(data: LibraryWorkspace, name: string): LibraryIn
   for (const a of data.savedAgents)
     add("agent", a.id, a.name, a.description, { format: AGENT_FORMAT, agent: a.definition.agent });
   for (const a of personalAssets(data)) {
-    if (!isAssetKind(a.kind)) continue;
-    const asset = isProfileAsset(a) ? a : { ...a, connections: assetConnections(data, a) };
-    add(a.kind, a.id, a.name, a.description, { format: ASSET_FORMAT, asset });
+    if (isAssetKind(a.kind)) add(a.kind, a.id, a.name, a.description, { format: ASSET_FORMAT, asset: a });
   }
   return readLibrary({ format: LIBRARY_FORMAT, id: slug(name) || "my-library", name, entries });
 }

@@ -1,9 +1,8 @@
 // Networks: what agents can use from a place. The internet, an organization's intranet and a household's are one
 // thing at three scales, a network that connects some agents. Installing one on a place gives the agents who reach
 // it its tools; who reaches it depends on where they are, so an agent gains or loses them as it moves.
-import type { Person, Society, Team } from "./schema.ts";
+import { NETWORK_RECIPES, type Person, type Society, type Team } from "./schema.ts";
 
-export const NETWORK_RECIPES = ["internet", "intranet", "household"] as const;
 export type NetworkRecipe = (typeof NETWORK_RECIPES)[number];
 
 /** Each recipe in plain words: what it does and who reaches it from where. */

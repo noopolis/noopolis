@@ -41,9 +41,7 @@ export interface LibraryBrowser {
 function matchesSearch(item: LibraryItem, search: string): boolean {
   if (!search) return true;
   const root = item.teams?.find((t) => t.id === item.root);
-  const endpoint = item.server?.url || item.server?.command || "";
-  const tools = item.server?.tools?.join(" ") || "";
-  return [item.name, item.description || root?.description, endpoint, tools].join(" ").toLowerCase().includes(search);
+  return [item.name, item.description || root?.description].join(" ").toLowerCase().includes(search);
 }
 
 // What the Library page shows for its state (library-state.ts): the source, categories, matches and the handlers.
@@ -219,7 +217,7 @@ export function LibraryResults({ library, project, data, libraries, world, onAct
       <section className="library-empty-state" role="status">
         <div className="empty-state-icon"><Icon name="star" /></div>
         <h2>Your library is empty</h2>
-        <p>Save custom agents, teams, voice presets, or toolsets here to reuse across projects. Customizing any built-in item automatically saves a copy in My library.</p>
+        <p>Save custom agents, teams and voice or memory presets here to reuse across projects. Customizing any built-in item automatically saves a copy in My library.</p>
         <div className="empty-state-actions">
           <button type="button" className="button ink" onClick={() => editor(null, null)}><Icon name="plus" />New agent</button>
           <button type="button" className="button outline" onClick={() => chooseSource("official", "societies")}>
@@ -240,7 +238,7 @@ export function LibraryResults({ library, project, data, libraries, world, onAct
       <p className="library-empty" role="status">This library has no entries yet.</p>
     )}
     {library.preview && <SkinWorldPreview key={library.preview.id} skin={library.preview} layout={library.layout} world={world} onClose={closeSkinPreview} />}
-    {entry && <LibraryEntryDialog item={entry} tab={tab} data={source === "official" ? {} : data} personal={source === "personal"}
+    {entry && <LibraryEntryDialog item={entry} tab={tab} hasProject={!!project} personal={source === "personal"}
       libraries={libraries} onClose={() => setEntry(null)} onAgent={editor} onAction={onAction} />}
   </>;
 }

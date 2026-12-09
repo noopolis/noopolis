@@ -28,6 +28,9 @@ test("two views share selection and exports while keeping separate cameras on de
   setAgentMind(agent, { body: "llm" });
   attachAsset(project, office, { id: "office-kit", name: "Office calendar", kind: "toolset",
     connections: [{ name: "calendar", command: "/usr/local/bin/calendar", transport: "stdio", tools: ["list-events"] }] });
+  // An imported project's own tools for local runs: every agent inherits them from the project.
+  attachAsset(project, project, { id: "reader-kit", name: "Reader tools", kind: "toolset",
+    connections: [{ name: "society-web", transport: "streamable_http", url: "http://society-web:8080/mcp", tools: ["search", "read"] }] });
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-builder-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   await writeFile(path.join(dir, "noopolis.json"), JSON.stringify({ format: FORMAT, society: project }));
@@ -72,8 +75,6 @@ test("two views share selection and exports while keeping separate cameras on de
   await world.getByRole("button", { name: "Project settings", exact: true }).click();
   assert.equal(await page.locator("#inspector").getAttribute("data-entity"), project.id);
   await button("Tools").click();
-  await button("Connect from Library").click();
-  await page.locator('.palette-entry[data-id="reader-kit"]').click();
   await page.locator(".access-row").filter({ hasText: "Reader tools" }).waitFor();
   await button("Simulation").click();
   await page.locator('#inspector [data-action="world-package"][data-id="weather"]').click();

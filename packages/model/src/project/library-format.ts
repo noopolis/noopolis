@@ -1,6 +1,5 @@
 // The Library file format: a noopolis.library.v1 index whose entries carry, or link to, an agent, a tool or
 // preset asset, or a whole design. Reading checks untrusted JSON and returns typed definitions.
-import { mergeConnections, type ConnectionInput } from "./access.ts";
 import { portraitOf, traitsOf } from "./model.ts";
 import { COLORS, FORMAT } from "./model-schema.ts";
 import type { Person, Society } from "./schema.ts";
@@ -10,11 +9,9 @@ export const LIBRARY_FORMAT = "noopolis.library.v1";
 export const AGENT_FORMAT = "noopolis.agent.v1";
 export const ASSET_FORMAT = "noopolis.asset.v1";
 
-// The kinds of Library assets and their labels.
+// The kinds of Library assets and their labels. What agents can use from a place is a network
+// (project/networks.ts), installed on the place itself rather than kept as a Library asset.
 export const assetKinds = {
-  server: "MCP server",
-  toolset: "Toolset",
-  bundle: "Tool bundle",
   personality: "Voice",
   memory: "Starting memory",
 } as const;
@@ -44,25 +41,17 @@ export type EntryKind = GroupKind | "agent" | AssetKind;
 // The Library category each entry kind is listed under.
 export const kindCategory: Record<EntryKind, string> = {
   society: "societies", organization: "organizations", team: "teams", family: "families", agent: "agents",
-  server: "server", toolset: "toolset", bundle: "bundle", personality: "personality", memory: "memory",
+  personality: "personality", memory: "memory",
 };
 export const isEntryKind = (kind: unknown): kind is EntryKind => typeof kind === "string" && Object.hasOwn(kindCategory, kind);
 
-// A component of a toolset or bundle: another asset, optionally narrowed to some of its tools.
-export interface AssetMember { id: string; tools?: string[] }
-
-// A Library asset: an MCP server, a toolset or bundle of them, or a voice or memory preset.
-// Its kind is an AssetKind, or whatever kind a toolset saved in a project names.
+// A Library asset: a voice or memory preset, its Markdown text.
 export interface LibraryAsset {
   id?: string | undefined;
   kind: string;
   name: string;
   description?: string | undefined;
-  notes?: string | undefined;
   text?: string | undefined;
-  server?: ConnectionInput | undefined;
-  members?: AssetMember[] | undefined;
-  connections?: ConnectionInput[] | undefined;
   // Set on entries of an imported library.
   shared?: boolean | undefined;
   icon?: string | undefined;
@@ -111,19 +100,8 @@ export function agentDefinition(profile: Person): AgentDefinition {
 
 function readAsset(kind: AssetKind, asset: unknown): AssetDefinition {
   if (!isLoose(asset) || asset.kind !== kind || !named(asset.name)) throw Error("The asset definition needs a matching kind and name.");
-  const result: LibraryAsset = { kind, name: asset.name, description: String(asset.description || ""), notes: String(asset.notes || "") };
-  if (isProfileAsset(result)) {
-    if (!named(asset.text)) throw Error("The profile needs a Markdown document.");
-    result.text = asset.text;
-  } else {
-    const inputs = asset.connections || (kind === "server" && asset.server ? [asset.server] : null);
-    if (!Array.isArray(inputs) || !inputs.length || (kind === "server" && inputs.length !== 1))
-      throw Error("The definition needs its MCP connections.");
-    result.connections = mergeConnections(inputs.map((input: unknown) => (isLoose(input) ? input : {})));
-    const [server] = result.connections;
-    if (kind === "server" && server) result.server = server;
-  }
-  return { format: ASSET_FORMAT, asset: result };
+  if (!named(asset.text)) throw Error("The profile needs a Markdown document.");
+  return { format: ASSET_FORMAT, asset: { kind, name: asset.name, description: String(asset.description || ""), text: asset.text } };
 }
 
 export function readDefinition(kind: string, document: unknown): LibraryDefinition {
