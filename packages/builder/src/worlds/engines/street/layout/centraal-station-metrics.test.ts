@@ -1,6 +1,5 @@
 // Headless metrics for station boarding visibility and place arrival (baseline / regression).
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
 import { test } from "vitest";
 import { compileProject, validateSociety } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
@@ -106,10 +105,11 @@ test("Amsterdam morning rush keeps platform poses and place arrivals", { timeout
     simTicks: toTick,
     minutesPerTick: perTick,
   };
-  writeFileSync("/tmp/station-doors-metrics.json", JSON.stringify(report, null, 2) + "\n");
-  assert.ok(platformVisibleFrames > 40, "expected visible riders boarding and waiting on platforms");
-  assert.ok(platformAgentTicks === 0 || platformVisibleFrames / platformAgentTicks > 0.35, "platform riders need visible poses");
-  assert.ok(cohortArrivals === 0 || cohortArrivalsWithAt / cohortArrivals > 0.95, "walker trips should end at places with a pose");
+  // The report rides on the messages rather than a shared temp file, which another user on the machine may own.
+  const seen = " " + JSON.stringify(report);
+  assert.ok(platformVisibleFrames > 40, "expected visible riders boarding and waiting on platforms" + seen);
+  assert.ok(platformAgentTicks === 0 || platformVisibleFrames / platformAgentTicks > 0.35, "platform riders need visible poses" + seen);
+  assert.ok(cohortArrivals === 0 || cohortArrivalsWithAt / cohortArrivals > 0.95, "walker trips should end at places with a pose" + seen);
   assert.ok(nsCentraalAlightedMorning > nsCentraalBoardedMorning,
     `NS at Centraal 08:00–09:00: alightings should exceed boardings (alighted ${nsCentraalAlightedMorning}, boarded ${nsCentraalBoardedMorning})`);
   assert.ok(nsCentraalBoardedMorning > 0,
