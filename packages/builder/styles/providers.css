@@ -14,7 +14,7 @@
 .providers-row-name small { color: var(--text-muted); font-size: var(--text-xs); }
 .providers-row .providers-progress, .providers-row .providers-error { flex-basis: 100%; }
 .providers-tag { padding: 0 var(--space-1); border: var(--border-width) solid var(--line-control); border-radius: var(--radius-pill); font-size: var(--text-xs); color: var(--text-muted); }
-.providers-search, .providers-form, .providers-install, .providers-key { display: flex; flex-wrap: wrap; gap: var(--space-1); min-width: 0; }
+dialog .providers-search, dialog .providers-form, .providers-install, .providers-key { display: flex; flex-direction: row; flex-wrap: wrap; gap: var(--space-1); min-width: 0; max-height: none; }
 .providers-key { flex: 1 1 14rem; flex-wrap: nowrap; }
 .providers-panel :is(input:not([type="checkbox"]), .providers-select), .providers-empty .button { min-height: 32px; min-width: 0; padding: 0 var(--space-2); border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-sm); background: var(--well); color: var(--ink-strong); font: inherit; }
 .providers-search input, .providers-form input { flex: 1 1 10rem; }
