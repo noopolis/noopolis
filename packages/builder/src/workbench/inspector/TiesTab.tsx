@@ -17,7 +17,7 @@ const editTie = (id: string, change: (r: Relation) => void): void =>
     const tie = s.relations.find((r) => r.id === id);
     if (!tie) throw Error("This relationship is gone.");
     change(tie);
-  });
+  }, { redraw: true });
 
 function KindSelect({ value, onChange, label }: { value: string; onChange: (kind: string) => void; label: string }): React.JSX.Element {
   const kinds = RELATIONS.includes(value) ? RELATIONS : [value, ...RELATIONS];
@@ -73,7 +73,7 @@ function TieRow({ s, n, tie }: { s: Society; n: GraphNode; tie: Relation }): Rea
           onClick={() => editProject((project) => {
             project.relations = project.relations.filter((r) => r.id !== tie.id);
             return "Relationship removed.";
-          })}><Icon name="x" /></button>
+          }, { redraw: true })}><Icon name="x" /></button>
       </div>
     </li>
   );
@@ -90,7 +90,7 @@ function AddTie({ s, n, relations }: { s: Society; n: GraphNode; relations: Rela
     editProject((project) => {
       project.relations.push({ id: uid("tie"), from: n.id, to, type: kind, note: "" });
       return "Relationship added.";
-    });
+    }, { redraw: true });
     setTo("");
   };
   const option = (other: GraphNode): React.JSX.Element =>
