@@ -313,7 +313,7 @@ reflections, and building/body cast shadows (`sun-shadow-pass.ts`, `sun-chunks.t
   every zoom without per-tile rebaking as the sun moves, and casts shadows from close-up robots and vehicles
   (`across <= 320` world units). Quality tiers (`worlds/core/quality.ts`): `high` uses 2048x2048 with 4-tap
   rotated PCF plus close bodies, `medium` uses 1024x1024 single-tap buildings only, `low` disables the shadow pass.
-  Screen-space normals (`cross(dFdx(pos), dFdy(pos))` in GLSL3) leave all vertex buffers and `city-golden.test.ts`
+  Screen-space normals (`cross(dFdx(pos), dFdy(pos))` in GLSL3) leave all vertex buffers and the `amsterdam-golden-*.test.ts`
   session/mesh digests unchanged.
 - **Mount and frame-budget guardrails:** `sceneRenderer.use()` warms one shader program per yielded mount step and
   pre-allocates the shadow FBO in its own final step; `SunShadowPass` reuses persistent pooled caster meshes and skips

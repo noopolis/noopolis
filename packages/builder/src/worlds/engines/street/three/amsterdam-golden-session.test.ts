@@ -1,0 +1,44 @@
+// The Amsterdam golden for its compiled live session.
+// city-golden-test-support.ts says how to take new values.
+import { describe, it } from "vitest";
+import { validateSociety } from "@noopolis/model";
+import { amsterdamSociety } from "../../../../simulation/catalog/index.ts";
+import { prepareSession } from "../../../../simulation/live/index.ts";
+import { goldenCheck, hash, type Golden } from "./city-golden-test-support.ts";
+
+const GOLDEN: Golden = {
+  // Updated for real baked GVB transit lines (13 lines, 37 transfer hubs), resident travel traits,
+  // goal actors with personal indoor standing spots, and removal of synthetic district stop/track furniture.
+  // The preset uses workplace meeting rooms and reuses the Rembrandtplein interchange as a population gateway.
+  // Errand drivers never take an open square as their home curb, and its visitors stand on spots around its middle.
+  // Car links carry class r, so the compiled session is larger.
+  // Lines run their full peak-headway fleets, a quarter of planners keep to trams and buses, and each tram direction
+  // keeps its own track of a double track.
+  // Every city with cohorts runs them as group flows (navigation.flow_groups).
+  // Trams ride the drawn tracks' curves to within a centimetre, so their courses keep more points.
+  // The preset runs the centre's real daytime 230,000 with its outings declared as data (CBS ODiN hours), and
+  // commuters who arrive on a square park their cars in garages. A tram turning at a terminus crosses to its other
+  // track along the rails, so its courses keep those points.
+  // A third of the trips go by bike (onderzoek.amsterdam.nl 2024): riders ride OSM cycleways, cycle lanes and
+  // residential streets, stop at the signals there and park at OSM bike racks and kerbside stands. Links carry their
+  // cycle kind so riders keep to cycleways, which now stay ridden wherever they clear a tram bed by a rider's width.
+  // The walk network from before the kerb series keeps far fewer walk nodes in the session; the road plan is
+  // baked against the regional rail stops, and walk links along the Centraal tram loop step off its tracks. Commuters
+  // who start parked in the city lots fill half of each lot, leaving the rest to cross-town drivers. Walk chords
+  // through a carriageway step out to the kerb, keeping only the points that turn. Export-only agent fields leave the
+  // session (5b4f6cdf7). The crowd adds up to its cited 230,000: 84,000 commuters, and residents counting the 3,200
+  // who leave by train.
+  sessionBytes: 2495639,
+  session: "36b1f64358172f77",
+};
+
+describe("Amsterdam golden: session", () => {
+  const project = validateSociety(amsterdamSociety());
+  const check = goldenCheck("Amsterdam session", GOLDEN);
+
+  it("compiles the same session", () => {
+    const prepared = prepareSession(project);
+    check("sessionBytes", prepared.key?.length ?? 0);
+    check("session", hash(prepared.key ?? prepared.error));
+  });
+}, 600_000);
