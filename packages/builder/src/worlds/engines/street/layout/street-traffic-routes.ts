@@ -4,6 +4,7 @@
 // offsets into the city's driving lane, and queues smoothly at live red signals with zero jump.
 import { ROAD_Y } from "./city-map-levels.ts";
 import type { SessionTrafficRoadMeta } from "./city-traffic-lower.ts";
+import { flowSlot, routeEndFade } from "./street-flow-slots.ts";
 import { buildSmoothedLaneCurve, sampleSmoothedLaneCurve } from "./street-road-curves.ts";
 
 export type RoadDriveSide = "left" | "right";
@@ -43,16 +44,14 @@ export interface FlowVehiclePose {
   readonly moving: boolean;
   readonly waiting: boolean;
   readonly architecture: string;
+  // Below 1 while the vehicle enters at the start of an open route or leaves at its end.
+  readonly alpha?: number;
 }
 
 const AMBER_TICKS = 1;
 const ROAD_FLOW_MODES = ["car", "van", "taxi"] as const;
 
 const wrap = (value: number, mod: number): number => ((value % mod) + mod) % mod;
-
-const GOLDEN_FRACTION = (Math.sqrt(5) - 1) / 2;
-/** Where along its route (0 to 1) the k-th flow vehicle runs at tick zero, the same for any number of vehicles. */
-export const flowSlot = (basePhase: number, k: number): number => wrap(basePhase + k * GOLDEN_FRACTION, 1);
 
 function hashString(text: string): number {
   let h = 2166136261;
@@ -363,6 +362,8 @@ export function visibleFlowVehicles(
           const [x, y, z, heading] = sampleRoadRoute(route, dist, driveSide, scale);
           if (x < minX || x > maxX || z < minZ || z > maxZ) { if (attempt === 0) break; continue; }
           if (accept && !accept(x, z, heading, mode)) continue;
+          const alpha = routeEndFade(route, dist, speed);
+          if (alpha <= 0) break;
           const id = `flow/${mode}/${route.index}/${k}`;
           out.push({
             id,
@@ -374,6 +375,7 @@ export function visibleFlowVehicles(
             moving: !waiting,
             waiting,
             architecture,
+            ...(alpha < 1 && { alpha }),
           });
           break;
         }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { flowSlot, visibleFlowVehicles, type ViewRoadRoute } from "./street-traffic-routes.ts";
+import { visibleFlowVehicles, type ViewRoadRoute } from "./street-traffic-routes.ts";
 
 const route: ViewRoadRoute = {
   index: 0, points: new Float32Array([0, 0, 400, 0]), cumLen: new Float32Array([0, 400]), length: 400,
@@ -19,10 +19,13 @@ test("a flow vehicle joining the road leaves every other vehicle where it was", 
   }
 });
 
-test("flow slots spread nearly evenly for any count", () => {
-  for (const count of [3, 8, 21]) {
-    const slots = Array.from({ length: count }, (_, k) => flowSlot(0.3, k)).sort((a, b) => a - b);
-    const gaps = slots.map((slot, i) => (slots[i + 1] ?? slots[0]! + 1) - slot);
-    assert.ok(Math.min(...gaps) > 0.3 / count, `smallest gap ${Math.min(...gaps)} for ${count}`);
+test("an ambient car wrapping from an open route's end to its start fades out and in instead of jumping", () => {
+  let previous: { at: readonly number[]; alpha: number } | undefined;
+  for (let tick = 0; tick < 400; tick += 0.1) {
+    const car = visibleFlowVehicles([route], route.length, [], "right", { car: 1 }, {}, [-10, 410, -10, 10], tick, 0.7, "modern", "landing")[0];
+    const now = car && { at: car.at, alpha: car.alpha ?? 1 };
+    if (previous && now && Math.abs((now.at[0] ?? 0) - (previous.at[0] ?? 0)) > 5)
+      assert.ok(previous.alpha < 0.5 && now.alpha < 0.5, `jumped while drawn at ${previous.alpha} and ${now.alpha}`);
+    previous = now;
   }
 });
