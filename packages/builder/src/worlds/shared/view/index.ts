@@ -10,6 +10,7 @@ export * from "./icon-node.ts";
 export * from "./live-layer.ts";
 export * from "./map-layers-picker.ts";
 export * from "./orbit-input.ts";
+export * from "./pan-bounds.ts";
 export * from "./robot-avatars.ts";
 export * from "./scene-labels.ts";
 export * from "./scene-painter.ts";
