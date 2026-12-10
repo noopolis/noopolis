@@ -1,6 +1,7 @@
 // Shown over the world while a seek into the past plays the session's recording: the recorded time, play and pause,
 // and the way back to the live run.
 import * as React from "react";
+import { Chip } from "@noopolis/ui/react";
 
 export interface ReplayBannerProps { tick: number; time: string; playing: boolean; onTogglePlay(): void; onBackToLive(): void }
 
@@ -10,10 +11,10 @@ export function ReplayBanner({ tick, time, playing, onTogglePlay, onBackToLive }
       <span className="live-replay-tag">Replay</span>
       <span className="live-replay-time">{time}</span>
       <span className="live-replay-note">Recorded, read-only</span>
-      <button type="button" className="live-replay-play" aria-label={playing ? "Pause replay" : "Play replay"} onClick={onTogglePlay}>
+      <Chip aria-label={playing ? "Pause replay" : "Play replay"} onClick={onTogglePlay}>
         <span aria-hidden="true">{playing ? "Ⅱ" : "▶"}</span>
-      </button>
-      <button type="button" className="live-replay-live" onClick={onBackToLive}>Back to live</button>
+      </Chip>
+      <Chip tone="live" onClick={onBackToLive}>Back to live</Chip>
     </div>
   );
 }

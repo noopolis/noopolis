@@ -74,40 +74,6 @@
 .lr-status-badge.running { color: var(--positive); }
 .lr-head-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 
-.lr-action-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line-control);
-  background: var(--surface-raised);
-  color: var(--text-strong);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-strong);
-  cursor: pointer;
-  white-space: nowrap;
-}
-.lr-action-btn.primary {
-  border-color: color-mix(in srgb, var(--positive) 45%, transparent);
-  background: color-mix(in srgb, var(--positive) 16%, transparent);
-  color: var(--positive);
-}
-.lr-action-btn.primary:hover:not(:disabled) {
-  border-color: var(--positive);
-  background: color-mix(in srgb, var(--positive) 24%, transparent);
-}
-.lr-action-btn.danger {
-  border-color: color-mix(in srgb, var(--negative) 45%, transparent);
-  background: color-mix(in srgb, var(--negative) 14%, transparent);
-  color: var(--negative);
-}
-.lr-action-btn.danger:hover:not(:disabled) {
-  border-color: var(--negative);
-  background: color-mix(in srgb, var(--negative) 22%, transparent);
-}
-.lr-action-btn:disabled { opacity: 0.42; cursor: not-allowed; }
 .lr-close-btn { width: 26px; height: 26px; padding: 4px; }
 
 .lr-body {

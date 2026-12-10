@@ -24,3 +24,4 @@ export * from "./display/SkyArt/index.ts";
 export * from "./forms/Field/index.ts";
 export * from "./forms/InlineText/index.ts";
 export * from "./forms/CodeEditor/index.ts";
+export * from "./primitives/Chip/index.ts";

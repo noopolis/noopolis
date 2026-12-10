@@ -1,6 +1,6 @@
 // Variant 1C Scrubber-First Jump Deck + Now Card: expanded timeline drawer under the 3D world.
 import * as React from "react";
-import { Icon } from "@noopolis/ui/react";
+import { Chip, Icon } from "@noopolis/ui/react";
 import type { SessionInput } from "../../simulation/live/index.ts";
 import {
   TIME_JUMP_PRESETS,
@@ -153,52 +153,47 @@ export function TimelineDrawer({
             {segments.map((rate) => {
               const active = rate === speed, limited = active && runningSpeed !== undefined;
               return (
-                <button
+                <Chip
                   key={rate}
-                  type="button"
                   role="radio"
                   aria-checked={active}
                   aria-label={active ? speedLabel(rate, runningSpeed) : formatSpeedOption(rate)}
-                  className={"tl-speed-btn" + (active ? " is-active" : "") + (limited ? " is-limited" : "")}
+                  selected={active}
+                  className={limited ? "is-limited" : undefined}
                   onClick={() => onSpeedChange(rate)}
                 >
                   {limited ? `${runningSpeed}×` : formatSpeedShort(rate)}
-                </button>
+                </Chip>
               );
             })}
           </div>
           {(inspectMinute !== null || replayMinute !== undefined) && !seeking && (
-            <button type="button" className="tl-live-return" onClick={() => { setInspectMinute(null); if (replayMinute !== undefined) onBackToLive?.(); }}>
+            <Chip tone="live" onClick={() => { setInspectMinute(null); if (replayMinute !== undefined) onBackToLive?.(); }}>
               Back to live ({formatTimeAt(snapshot.currentMinute)})
-            </button>
+            </Chip>
           )}
         </div>
 
         <div className="tl-jump-actions">
           {TIME_JUMP_PRESETS.map((preset) => (
-            <button
+            <Chip
               key={preset.label}
-              type="button"
-              className={"tl-jump-preset" + (activeTarget === preset.minute ? " is-selected" : "")}
+              selected={activeTarget === preset.minute}
               title={preset.title}
               disabled={seeking}
               onClick={() => triggerJump(preset.minute)}
             >
               {preset.label}
-            </button>
+            </Chip>
           ))}
           {seeking ? (
-            <button type="button" className="tl-jump-cta is-jumping" onClick={onCancelSeek}>
+            <Chip tone="warm" className="is-jumping" onClick={onCancelSeek}>
               {seekingLabel || "Jumping…"} · Stop here
-            </button>
+            </Chip>
           ) : (
-            <button
-              type="button"
-              className="tl-jump-cta"
-              onClick={() => triggerJump(activeTarget)}
-            >
+            <Chip tone="warm" onClick={() => triggerJump(activeTarget)}>
               Jump to {formatTimeAt(activeTarget)} ({supportsCoarseSeek ? "coarse" : "step"} · ~{jumpEstSec.toFixed(1)}s)
-            </button>
+            </Chip>
           )}
           <button
             type="button"

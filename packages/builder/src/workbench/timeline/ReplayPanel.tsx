@@ -7,7 +7,7 @@ import {
   archiveURL, evaluationFiles, forecastBrief, isSummitReplay, leadersIn, overlap, practice, publicBriefs, setInterests, summitRecord,
   topics, validationCases, asStory, isTopic, type SummitReference, type SummitReplay,
 } from "../../simulation/summit/index.ts";
-import { CanvasIcon } from "@noopolis/ui/react";
+import { Chip, Icon, Panel, PanelBody, PanelHeader, PanelTabs } from "@noopolis/ui/react";
 import { openDialog } from "../shared/index.ts";
 
 type Tab = "news" | "forecast" | "data";
@@ -40,7 +40,7 @@ function NewsView({ s, state }: { s: SummitReplay; state: ReplayState }): React.
   const reports = archive.filter((n) => n.day === selected);
   return <>
     <div className="replay-days" role="group" aria-label="News by day">{days.map((d) =>
-      <button key={d} type="button" data-day={d} aria-pressed={selected === d}>{formatDay(d)}</button>)}</div>
+      <Chip key={d} data-day={d} aria-pressed={selected === d} selected={selected === d}>{formatDay(d)}</Chip>)}</div>
     <div className="replay-dispatches">{reports.map((n) => <article key={n.id} className="replay-dispatch"><small>{n.publisher} · {n.day}</small>
       <h3>{n.title}</h3><p>{n.summary}</p><footer><Link title="Original report" url={n.url} /> <Link title={"GDELT " + n.id} url={archiveURL(n.day)} /></footer></article>)}</div>
     <div className="replay-bottom"><span>{archive.length} selected reports · GDELT archive</span><Button action="forecast" label="Forecast a statement" cls="button coral-action" /></div>
@@ -135,9 +135,6 @@ function ReplayPanel({ society, persist }: ReplayPanelProps): React.JSX.Element 
       if (typeof saved === "object" && saved !== null) Object.assign(saved, { revealed: true });
       persist();
       redraw(null);
-    } else if (isTab(action)) {
-      state.tab = action;
-      redraw('[data-replay="' + action + '"]');
     }
   }
   function change(event: React.ChangeEvent<HTMLElement>): void {
@@ -180,13 +177,16 @@ function ReplayPanel({ society, persist }: ReplayPanelProps): React.JSX.Element 
     persist();
     redraw('[data-replay="reveal"]');
   }
-  return <section key={version} ref={panel} className="replay-panel" onClick={click} onChange={change} onInput={input} onSubmit={submit}>
-    <header className="replay-header"><div><small>Évian · 15 June 2026</small><h2 id="replay-title">G7 newsroom replay</h2></div>
-      <button type="button" className="icon-btn" data-replay="close" aria-label="Close replay"><CanvasIcon name="x" /></button></header>
-    <div className="replay-tabs" role="group" aria-label="Replay sections">{Object.entries(groups).map(([id, label]) =>
-      <button key={id} data-replay={id} aria-pressed={state.tab === id}>{label}</button>)}</div>
-    <div className="replay-scroll">{state.tab === "news" ? <NewsView s={replay} state={state} />
-      : state.tab === "data" ? <DataView /> : <ForecastView s={replay} state={state} />}</div></section>;
+  const tabs = Object.entries(groups).map(([id, label]) => ({ id, label }));
+  return <Panel key={version} ref={panel} className="replay-panel" onClick={click} onChange={change} onInput={input} onSubmit={submit}>
+    <PanelHeader title="G7 newsroom replay" subtitle="Évian · 15 June 2026" titleId="replay-title">
+      <button type="button" className="icon-btn" data-replay="close" aria-label="Close replay"><Icon name="x" /></button>
+    </PanelHeader>
+    <PanelTabs tabs={tabs} current={state.tab} label="Replay sections"
+      onPick={(id) => { if (isTab(id)) { state.tab = id; redraw('[role="tab"][aria-selected="true"]'); } }} />
+    <PanelBody>{state.tab === "news" ? <NewsView s={replay} state={state} />
+      : state.tab === "data" ? <DataView /> : <ForecastView s={replay} state={state} />}</PanelBody>
+  </Panel>;
 }
 
 // Opens the replay in the page dialog for the project the page shows.

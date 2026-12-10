@@ -264,7 +264,7 @@ export function LiveRunPanel({ project, onAgentSaved, close }: LiveRunPanelProps
             <>
               <button
                 type="button"
-                className="lr-action-btn primary"
+                className="button ink"
                 disabled={!isLocalTarget || isRunning || isBusy}
                 onClick={() => void handleRunControl("start")}
               >
@@ -272,7 +272,7 @@ export function LiveRunPanel({ project, onAgentSaved, close }: LiveRunPanelProps
               </button>
               <button
                 type="button"
-                className="lr-action-btn danger"
+                className="button danger"
                 disabled={!isLocalTarget || !isRunning || isBusy}
                 onClick={() => void handleRunControl("stop")}
               >

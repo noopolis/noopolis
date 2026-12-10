@@ -79,69 +79,13 @@
   background: var(--tl-rail-bg);
 }
 
-.tl-speed-btn {
-  padding: 3px 7px;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--ink-dim);
-  font: var(--weight-medium) var(--text-sm) / 1.2 var(--mono);
-  cursor: pointer;
-}
-.tl-speed-btn:hover {
-  color: var(--ink-strong);
-  background: var(--soft);
-}
-.tl-speed-btn.is-active {
-  background: var(--surface-hover);
-  color: var(--ink-strong);
-}
-.tl-speed-btn.is-limited {
-  font-style: italic;
-}
 
-.tl-live-return {
-  padding: 3px 8px;
-  border: 1px solid var(--tl-live-line);
-  border-radius: var(--radius-sm);
-  background: var(--tl-live-soft);
-  color: var(--tl-live);
-  font: var(--weight-medium) var(--text-sm) / 1.2 var(--mono);
-  cursor: pointer;
-}
 
-.tl-jump-preset {
-  padding: 4px 8px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-xs);
-  background: var(--surface-raised);
-  color: var(--ink-soft);
-  font: var(--weight-medium) var(--text-sm) / 1.2 var(--mono);
-  cursor: pointer;
-}
-.tl-jump-preset:hover,
-.tl-jump-preset.is-selected {
-  border-color: var(--tl-amber-line);
-  color: var(--ink-strong);
-}
 
-.tl-jump-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--tl-amber-line);
-  border-radius: var(--radius-sm);
-  background: var(--tl-amber-soft);
-  color: var(--tl-amber);
-  font: var(--weight-strong) var(--text-sm) / 1.2 var(--mono);
-  cursor: pointer;
-}
-.tl-jump-cta:hover {
-  background: var(--soft-hover);
-}
 
 /* Collapse is the inverse of the dock's expand glyph: a quiet icon, not a labelled button. */
+.tl-speed-strip .ds-chip.is-limited { font-style: italic; }
+
 .tl-btn-collapse {
   display: grid;
   place-items: center;
@@ -183,22 +127,4 @@
 }
 .live-replay-tag { color: var(--tl-live); text-transform: uppercase; letter-spacing: 0.08em; }
 .live-replay-note { color: var(--ink-soft); white-space: nowrap; }
-.live-replay-play {
-  width: 26px;
-  height: 26px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-.live-replay-live {
-  padding: 5px 10px;
-  border: 1px solid var(--tl-live-line);
-  border-radius: var(--radius-sm);
-  background: var(--tl-live-soft);
-  color: var(--tl-live);
-  font: inherit;
-  cursor: pointer;
-}
 @media (max-width: 560px) { .live-replay-note { display: none; } }

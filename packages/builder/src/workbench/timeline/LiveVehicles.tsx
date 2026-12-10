@@ -2,7 +2,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { FrameVehicle, LiveFrame, SessionInput } from "../../simulation/live/index.ts";
-import { Icon } from "@noopolis/ui/react";
+import { Card, Icon } from "@noopolis/ui/react";
 import { dressingOf, skins, vehicleDescription, vehicleDisplay, vehicleNames } from "../../worlds/contract/index.ts";
 
 // A vehicle body as the frame reports it, with the fields the lists read.
@@ -55,7 +55,7 @@ export function LiveVehicles({ project, input, target, frame, search: controlled
       {rows.length > 0 ? (
         <ul className="activity-flat-list">
           {rows.map(row => (
-            <li key={row.id} className="activity-row-card" data-vehicle={row.id} data-vehicle-state={row.state}>
+            <li key={row.id} data-vehicle={row.id} data-vehicle-state={row.state}><Card><div className="activity-row-card">
               <span className="activity-row-icon" aria-hidden="true"><Icon name="car" /></span>
               <div className="activity-row-body">
                 <div className="activity-row-head">
@@ -75,7 +75,7 @@ export function LiveVehicles({ project, input, target, frame, search: controlled
                 </div>
                 <p className="activity-row-sub">{row.activity}</p>
               </div>
-            </li>
+            </div></Card></li>
           ))}
         </ul>
       ) : (
@@ -141,7 +141,7 @@ export function LiveTransit({ frame, stops, lines, minutesPerTick }: LiveTransit
                 const suffix = body.id.includes("/") ? " #" + body.id.split("/").pop() : "";
                 const title = line ? line.name + suffix : name + " " + (i + 1);
                 return (
-                  <li key={body.id} className="activity-row-card" data-service-vehicle={body.id} data-bus={mode === "bus" ? body.id : undefined}>
+                  <li key={body.id} data-service-vehicle={body.id} data-bus={mode === "bus" ? body.id : undefined}><Card><div className="activity-row-card">
                     <span className="activity-row-icon" aria-hidden="true"><Icon name={icon} /></span>
                     <div className="activity-row-body">
                       <div className="activity-row-head">
@@ -156,7 +156,7 @@ export function LiveTransit({ frame, stops, lines, minutesPerTick }: LiveTransit
                         {body.navigation === "blocked" && " · Route blocked"}
                       </p>
                     </div>
-                  </li>
+                  </div></Card></li>
                 );
               })}
             </ul>

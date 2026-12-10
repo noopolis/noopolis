@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Action, CopyButton, DockCard, Icon, LinkButton } from "@noopolis/ui/react";
+import { Action, Chip, CopyButton, DockCard, Icon, LinkButton } from "@noopolis/ui/react";
 import { Group, Item } from "./parts.tsx";
 
 const looks = [
@@ -8,9 +8,7 @@ const looks = [
 ] as const;
 // Buttons the app draws with classes of its own screen; each is a candidate to fold into a shared look.
 const strays = [
-  ["sidebar-action", "Sidebar action"], ["lr-action-btn", "Run action"], ["lr-action-btn primary", "Run action, primary"],
-  ["tl-jump-cta", "Jump to now"], ["live-replay-play", "▶"], ["outline-tool", "Outline tool"],
-  ["hud-chip", "HUD chip"], ["cross-match-chip", "Match chip"],
+  ["sidebar-action", "Sidebar action"], ["outline-tool", "Outline tool"], ["cross-match-chip", "Match chip"],
 ] as const;
 
 // Every button look: the shared ones, then the ones still styled screen by screen.
@@ -28,6 +26,15 @@ export function Buttons(): React.JSX.Element {
             <LinkButton icon="plus">Add</LinkButton>
             <LinkButton icon="edit">Edit</LinkButton>
             <CopyButton text="noopolis" className="button outline" />
+          </div>
+        </Item>
+        <Item label="Chip (a row of quick choices; neutral, selected, warm, live)">
+          <div className="gallery-wrap">
+            <Chip>1×</Chip>
+            <Chip selected>10×</Chip>
+            <Chip tone="warm">Jump to 09:00</Chip>
+            <Chip tone="live">Back to live</Chip>
+            <Chip disabled>Trends</Chip>
           </div>
         </Item>
         <Item label="DockCard (a dock list entry)">

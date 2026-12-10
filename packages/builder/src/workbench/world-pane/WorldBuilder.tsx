@@ -8,7 +8,7 @@ import {
   expandStreetLayoutForBuses, placeCivicPlaces, planWorldDraft, populationInfo, readWorldActivities, readWorldTransport, routineCandidates, sizeWorldDraft,
   type ActivityChoices, type Facility, type FacilityChoices, type WorldActivity, type WorldTotals,
 } from "../../simulation/world/index.ts";
-import { Icon, PanelHeader, PanelTabs } from "@noopolis/ui/react";
+import { Card, Icon, PanelHeader, PanelTabs } from "@noopolis/ui/react";
 import { worldActionTone } from "@noopolis/ui";
 import { skins } from "../../worlds/contract/index.ts";
 import type { ServicePatch } from "../shared/index.ts";
@@ -264,12 +264,12 @@ export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDraw
                 {eligible > 0 && (
                   <section className="wb-section" aria-label="Additional routines">
                     <div className="activity-section-head"><h3 className="t-caption activity-section-title">Unscheduled residents</h3></div>
-                    <div className="wb-option-card">
+                    <Card><div className="wb-option-body">
                       <label className="wb-check-row">
                         <input type="checkbox" checked={fillExisting} onChange={(e) => { setIssue(""); setFillExisting(e.target.checked); }} />
                         <span>Add daily routines for {eligible} {eligible === 1 ? "agent" : "agents"} without trips</span>
                       </label>
-                    </div>
+                    </div></Card>
                   </section>
                 )}
               </>

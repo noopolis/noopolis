@@ -12,64 +12,24 @@ dialog:has(.replay-panel) {
   flex-direction: column;
   max-height: min(88dvh, 800px);
 }
-.replay-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: start;
-  gap: 12px;
-  padding: 20px 22px 14px;
-}
-.replay-header h2 {
-  font-size: var(--text-display);
-  letter-spacing: -0.045em;
-  line-height: 1.14;
-}
 .replay-panel small,
 .replay-bottom span,
 .replay-splits span {
   font-size: var(--text-md);
   color: var(--muted);
 }
-.replay-header small {
-  display: block;
-  margin-bottom: 5px;
-  color: var(--lime);
-}
-.replay-tabs,
 .replay-days,
 .replay-checks {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-.replay-tabs {
-  border-bottom: 1px solid var(--line);
-  padding: 0 20px;
-}
-.replay-tabs button {
-  padding: 10px 8px;
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
-}
-.replay-tabs [aria-pressed="true"] {
-  color: var(--ink);
-  border-color: var(--lime);
-}
-.replay-scroll {
-  display: grid;
-  gap: 15px;
-  overflow: auto;
-  padding: 18px 22px 22px;
-  overscroll-behavior: contain;
-}
-.replay-days button,
 .replay-checks label {
   border: 1px solid var(--replay-button-line);
   border-radius: 6px;
   padding: 5px 8px;
   font-size: var(--text-md);
 }
-.replay-days button[aria-pressed="true"],
 .replay-checks label:has(:checked) {
   background: var(--replay-button-fill);
   color: var(--replay-open-ink);
@@ -201,13 +161,6 @@ dialog:has(.replay-panel) {
   font-size: var(--text-2xl);
 }
 @media (max-width: 600px) {
-  .replay-header,
-  .replay-scroll {
-    padding: 12px;
-  }
-  .replay-tabs {
-    padding: 0 8px;
-  }
   .replay-advice,
   .replay-splits {
     grid-template-columns: minmax(0, 1fr);
