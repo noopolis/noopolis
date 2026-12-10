@@ -47,7 +47,11 @@ const vehicles: Partial<Record<string, string>> = { "bus-service": "bus", "rail-
 export const paletteTabs: { id: string; name: string; icon: IconName; sections: string[] }[] = [
   { id: "basics", name: "Basics", icon: "plus", sections: ["Nodes"] },
   { id: "places", name: "Places", icon: "home", sections: ["Civic places"] },
-  { id: "presets", name: "Presets", icon: "globe", sections: ["Societies", "Organizations", "Teams", "Families", "Agents"] },
+  { id: "agents", name: "Agents", icon: "agent", sections: ["Agents"] },
+  { id: "teams", name: "Teams", icon: "team", sections: ["Teams"] },
+  { id: "families", name: "Families", icon: "people", sections: ["Families"] },
+  { id: "organizations", name: "Orgs", icon: "org", sections: ["Organizations"] },
+  { id: "societies", name: "Societies", icon: "globe", sections: ["Societies"] },
   { id: "mine", name: "Mine", icon: "star", sections: ["My projects", "My library"] },
   { id: "tools", name: "Tools", icon: "code", sections: ["Infrastructure", "Profiles"] },
   { id: "simulation", name: "Simulation", icon: "clock", sections: ["Simulation packages"] },
