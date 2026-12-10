@@ -1,5 +1,5 @@
 // The street scenes of the landing slideshow: low and locked views of trains, trams, buses and cars passing.
-import type { LandingShot } from "./landing-shots.ts";
+import type { LandingShot } from "./landing-shot-types.ts";
 
 export const LANDING_SCENES: readonly LandingShot[] = [
   {

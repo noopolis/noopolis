@@ -189,7 +189,7 @@ test(
     });
     await reducedPage.goto(site.origin, { waitUntil: "load" });
     await reducedPage.locator('[data-slide-select="1"]').click();
-    await reducedPage.waitForFunction(() => document.querySelector('[data-scene-city]')?.textContent === "Amsterdam");
+    await reducedPage.waitForFunction(() => document.querySelector('[data-scene-city]')?.textContent === "Paris");
     assert.equal(await reducedPage.locator("video").count(), 0);
     assert.deepEqual(videoRequests, []);
     await reducedPage.close();

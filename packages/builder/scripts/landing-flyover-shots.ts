@@ -1,6 +1,6 @@
 // The city fly-overs of the landing slideshow: one eased camera move per city that frames its famous landmarks,
 // from the first frame (which the dissolve opens on) to the last (which it closes on).
-import type { LandingShot } from "./landing-shots.ts";
+import type { LandingShot } from "./landing-shot-types.ts";
 
 type Aerial = Pick<LandingShot, "id" | "city" | "title" | "location" | "caption" | "targetTime" | "weather" | "keyframes" | "minWorldTravel">
   & Partial<LandingShot>;
@@ -17,7 +17,7 @@ export const LANDING_FLYOVERS: readonly LandingShot[] = [
     title: "Amsterdam",
     location: "Westerkerk & Dam",
     caption: "Evening glide from the Westerkerk tower over the Prinsengracht and Herengracht to the Royal Palace on Dam Square.",
-    targetTime: "19:20",
+    targetTime: "15:50",
     weather: sun(225),
     keyframes: [
       { t: 0, anchor: [-262, 9, -66], yaw: -0.62, tilt: 0.3, zoom: 17 },
@@ -62,7 +62,7 @@ export const LANDING_FLYOVERS: readonly LandingShot[] = [
     title: "Berlin",
     location: "Reichstag & Brandenburger Tor",
     caption: "Sunlit arc from the Brandenburger Tor across Pariser Platz to the Reichstag's glass dome.",
-    targetTime: "14:30",
+    targetTime: "15:30",
     weather: sun(140),
     keyframes: [
       { t: 0, anchor: [-574, 6, 112], yaw: 0.95, tilt: 0.3, zoom: 17 },

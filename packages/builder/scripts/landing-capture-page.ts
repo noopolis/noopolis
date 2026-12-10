@@ -20,6 +20,8 @@ html[data-capture-clean] .add-wrap,
 html[data-capture-clean] .orbit-nodes,
 html[data-capture-clean] .orbit-pages,
 html[data-capture-clean] .city-minimap,
+html[data-capture-clean] .map-dock,
+html[data-capture-clean] .gesture-hint,
 html[data-capture-clean] .map-credit,
 html[data-capture-clean] .load-progress,
 html[data-capture-clean] .city-route-warning,
@@ -133,7 +135,7 @@ export async function seekClockToTime(page: Page, targetTime: string): Promise<v
       return diff <= 12;
     },
     targetMinutes,
-    { timeout: 120000, polling: 150 },
+    { timeout: 360000, polling: 150 },
   );
   await activityBtn.click();
   await setCleanChrome(page, true);
