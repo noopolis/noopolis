@@ -17,13 +17,14 @@ agents.
 | Setting | Tab | Editor | Compiles to | Read by | Bodies |
 |---|---|---|---|---|---|
 | Name | Profile | inline | design `name`; AGENTS.md title; team `members` labels | Spawnfile, Simfile | all |
-| Role | Profile | inline | AGENTS.md Role; agent Spawnfile `description` | runtime | all |
+| Job | Profile | inline | design `role`; AGENTS.md Role; agent Spawnfile `description` | runtime | all |
+| Role | Profile | inline select of the role catalog (workplace and civic roles) | design `civicRole`; picking one starts the project's civic order | Simfile civics, skin dress | all |
 | Portrait | Profile | inline picker | `noopolis.json` only | builder drawing | all |
 | Household role | Profile | inline select | `noopolis.json`; household layout | builder world | all |
 | Traits | Profile | inline chips | AGENTS.md Personality | runtime | L, V |
-| Current goal | Profile | long-text editor | AGENTS.md Goal | runtime | L, V |
-| Storyline | Profile | long-text editor | AGENTS.md Story | runtime | L, V |
-| Operating instructions | Profile | long-text editor | AGENTS.md Instructions | runtime | L |
+| Goal | Profile | inline | AGENTS.md Goal | runtime | L, V |
+| Story | Profile | long-text editor | AGENTS.md Story | runtime | L, V |
+| Standing instructions | Profile | long-text editor | AGENTS.md Instructions | runtime | L |
 | Places and groups | Profile | inline list | team Spawnfile `members`; AGENTS.md Teams; Simfile places | Spawnfile, Simfile | all |
 | Body | Mind | segmented | design `mind.body` (mechanical when unset); only L agents export to the Spawnfile | in-browser mind run, export | all |
 | Rules | Mind | inline select | design `mind.rules` | in-browser mind run | M |

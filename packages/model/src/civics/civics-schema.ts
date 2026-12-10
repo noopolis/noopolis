@@ -86,6 +86,20 @@ export const defaultCivicRoles: readonly CivicRole[] = Object.freeze([
   { id: "civilian", name: "Civilian", rank: 9, reportsTo: null, dress: "civilian", permissions: ["read"] },
 ] satisfies CivicRole[]);
 
+// The roles of a workplace, from the top: a company or a team uses these alone, a society next to the civic ones.
+export const workplaceRoles: readonly CivicRole[] = Object.freeze([
+  { id: "ceo", name: "CEO", rank: 1, reportsTo: null, dress: "civilian", permissions: ["read"] },
+  { id: "manager", name: "Manager", rank: 2, reportsTo: "ceo", dress: "civilian", permissions: ["read"] },
+  { id: "lead", name: "Team lead", rank: 3, reportsTo: "manager", dress: "civilian", permissions: ["read"] },
+  { id: "member", name: "Team member", rank: 4, reportsTo: "lead", dress: "civilian", permissions: ["read"] },
+] satisfies CivicRole[]);
+
+/** The roles a project starts with: a society's civic roles and then the workplace ones; an organization or a
+ * team only the workplace ones. */
+export function startingRoles(project: { projectType?: string | undefined }): readonly CivicRole[] {
+  return project.projectType === "organization" || project.projectType === "team" ? workplaceRoles : [...defaultCivicRoles, ...workplaceRoles];
+}
+
 export const permissionLabels: Readonly<Record<CivicPermission, string>> = {
   read: "Read the rulebook",
   enact: "Enact, amend and repeal rules",

@@ -1,7 +1,7 @@
 // An agent's Profile tab: who the agent is, edited in place. Identity, portrait, personality, goal and story, and the
 // places and groups it belongs to. Long text opens the focused editor. Runtime settings live in the Mind tab.
 import * as React from "react";
-import { dropNode, entity, isHousehold, isSimulation, portraitOf, tone, traitsOf, type Person, type Society, type Team } from "@noopolis/model";
+import { civicRoles, dropNode, entity, isHousehold, startingCivics, workplaceRoles, type CivicRole, isSimulation, portraitOf, tone, traitsOf, type Person, type Society, type Team } from "@noopolis/model";
 import { robotFaces } from "@noopolis/ui";
 import { CanvasIcon, Card, DocRow, Empty, Icon, InlineText, PanelBody, Row, Section } from "@noopolis/ui/react";
 import { householdRole } from "../../worlds/contract/index.ts";
@@ -101,12 +101,33 @@ function Memberships({ society, person }: { society: Society; person: Person }):
   );
 }
 
-const prose = (person: Person, field: "goal" | "story" | "instructions", title: string, hint: string): void => {
+const prose = (person: Person, field: "story" | "instructions", title: string, hint: string): void => {
   openTextEditor({
     title, subtitle: person.name, value: person[field], hint,
     onSave: (text) => editAgent(person.id, (p) => { p[field] = text.trim(); }),
   });
 };
+
+// The catalog role a person holds. Picking one gives a project without a civic order its starting one.
+function RolePicker({ society, person }: { society: Society; person: Person }): React.JSX.Element {
+  const roles = civicRoles(society);
+  const workplace = new Set(workplaceRoles.map((role) => role.id));
+  const group = (inWorkplace: boolean) => roles.filter((role) => workplace.has(role.id) === inWorkplace);
+  const option = (role: CivicRole) => <option key={role.id} value={role.id}>{role.name}</option>;
+  return (
+    <select id="agent-role" className="ds-inline" aria-label="Role" value={person.civicRole && roles.some((r) => r.id === person.civicRole) ? person.civicRole : ""}
+      onChange={(event) => editAgent(person.id, (p, s) => {
+        const id = event.target.value;
+        if (id && !s.civics) s.civics = startingCivics(s);
+        if (id) p.civicRole = id;
+        else delete p.civicRole;
+      }, true)}>
+      <option value="">No role</option>
+      {group(true).length > 0 && <optgroup label="Work">{group(true).map(option)}</optgroup>}
+      {group(false).length > 0 && <optgroup label={workplace.size && group(true).length ? "City" : "Roles"}>{group(false).map(option)}</optgroup>}
+    </select>
+  );
+}
 
 export function ProfileTab({ society, person }: { society: Society; person: Person }): React.JSX.Element {
   const households = society.teams.some(isHousehold);
@@ -125,13 +146,20 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
       <RecentLines society={society} person={person} />
       <Section title="Identity">
         <Card>
-          <Row label={robotFaces ? "Call sign" : "Name"} htmlFor="agent-name">
-            <InlineText id="agent-name" label={robotFaces ? "Call sign or name" : "Full name"} value={person.name} required
+          <Row label="Name" htmlFor="agent-name">
+            <InlineText id="agent-name" label="Name" value={person.name} required
               onCommit={(name) => editAgent(person.id, (p) => { p.name = name; }, true)} />
           </Row>
-          <Row label="Role" htmlFor="agent-role">
-            <InlineText id="agent-role" label="Role" value={person.role} placeholder="Lead editor, researcher…"
+          <Row label="Job" htmlFor="agent-job">
+            <InlineText id="agent-job" label="Job" value={person.role} placeholder="Editor, baker, student…"
               onCommit={(role) => editAgent(person.id, (p) => { p.role = role; }, true)} />
+          </Row>
+          <Row label="Role" htmlFor="agent-role" hint="Their place in the city or the company: who they answer to and what they may do.">
+            <RolePicker society={society} person={person} />
+          </Row>
+          <Row label="Goal" htmlFor="agent-goal">
+            <InlineText id="agent-goal" label="Goal" value={person.goal} placeholder="What they want, such as Open a bakery"
+              onCommit={(goal) => editAgent(person.id, (p) => { p.goal = goal; })} />
           </Row>
           {households && (
             <Row label="Household" htmlFor="agent-household">
@@ -156,14 +184,12 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
       </Section>
       {isSimulation(society) && <Section title="Home and work"><Whereabouts society={society} person={person} /></Section>}
       <Section title="Personality"><Traits person={person} /></Section>
-      <Section title="Purpose">
+      <Section title="Background">
         <Card className="insp-docs">
-          <DocRow title="Current goal" preview={person.goal} missing="No goal" hint="What this agent is working toward now."
-            onEdit={() => prose(person, "goal", "Current goal", "Written into the agent's AGENTS.md under Goal.")} />
-          <DocRow title="Storyline" preview={person.story} missing="No storyline" hint="Background and perspective."
-            onEdit={() => prose(person, "story", "Storyline", "Written into the agent's AGENTS.md under Story.")} />
-          <DocRow title="Operating instructions" preview={person.instructions} missing="No instructions" hint="Standing instructions for this agent."
-            onEdit={() => prose(person, "instructions", "Operating instructions", "Written into the agent's AGENTS.md under Instructions.")} />
+          <DocRow title="Story" preview={person.story} missing="No story yet" hint="Their background and how they see things."
+            onEdit={() => prose(person, "story", "Story", "Their background and how they see things. They read it before they act.")} />
+          <DocRow title="Standing instructions" preview={person.instructions} missing="No instructions" hint="What they always do or avoid."
+            onEdit={() => prose(person, "instructions", "Standing instructions", "What they always do or avoid. They read it before they act.")} />
         </Card>
       </Section>
       <Section title="Places and groups"><Memberships society={society} person={person} /></Section>

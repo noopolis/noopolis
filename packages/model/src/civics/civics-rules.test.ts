@@ -1,8 +1,9 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { validateSociety } from "../project/validation.ts";
-import { checkCivics, civicRoles, dressOf, lawHistory, mayAct, ruleSentence, rulesInForce } from "./civics-rules.ts";
-import { defaultCivicRoles } from "./civics-schema.ts";
+import { checkCivics, civicRoles, dressOf, titleOf, lawHistory, mayAct, ruleSentence, rulesInForce } from "./civics-rules.ts";
+import { startingCivics } from "./civic-edits.ts";
+import { defaultCivicRoles, workplaceRoles } from "./civics-schema.ts";
 import { ward } from "./civics-test-support.ts";
 
 const broken = (edit: (s: ReturnType<typeof ward>) => void, message: RegExp) => {
@@ -15,10 +16,12 @@ test("a ward with a council, police and a civilian validates", () => {
   assert.equal(validateSociety(ward()).civics?.government?.seat, "hall");
 });
 
-test("without a catalog the default roles apply, and old costume ids still dress without permissions", () => {
+test("without a catalog the starting roles apply, and old costume ids still dress without permissions", () => {
   const s = ward();
   delete s.civics;
-  assert.deepEqual(civicRoles(s).map((r) => r.id), defaultCivicRoles.map((r) => r.id));
+  assert.deepEqual(civicRoles(s).map((r) => r.id), [...defaultCivicRoles, ...workplaceRoles].map((r) => r.id));
+  assert.deepEqual(civicRoles({ ...s, projectType: "organization" }).map((r) => r.name), ["CEO", "Manager", "Team lead", "Team member"]);
+  assert.deepEqual(startingCivics({ ...s, projectType: "team" }).roles.map((r) => r.id), workplaceRoles.map((r) => r.id));
   const officer = { civicRole: "police" };
   assert.equal(mayAct(s, officer, "enforce"), true);
   assert.equal(dressOf(s, { civicRole: "government" }), "government", "a costume id saved before the catalog still dresses");
@@ -69,4 +72,13 @@ test("the agenda plays in tick order and versions each rule", () => {
     { kind: "enact", id: "lanes-again", tick: 10, by: "ada", rule: { id: "bike-lanes", title: "Lanes", attributes: [], deontic: "must", aim: "ride", conditions: "", orElse: "" } });
   assert.deepEqual(lawHistory(civics).slice(3).map(({ version }) => version), [0, 2], "a re-enacted rule takes the next version");
   checkCivics({ teams: [], people: [], civics: undefined });
+});
+
+test("a person's title is their job and the role they hold, without saying the same twice", () => {
+  const s = ward();
+  assert.equal(titleOf(s, { role: "Editor", civicRole: "mayor" }), "Editor · Mayor");
+  assert.equal(titleOf(s, { role: "", civicRole: "mayor" }), "Mayor");
+  assert.equal(titleOf(s, { role: "mayor", civicRole: "mayor" }), "mayor");
+  assert.equal(titleOf(s, { role: "Baker" }), "Baker");
+  assert.equal(titleOf({ projectType: "organization" }, { role: "", civicRole: "ceo" }), "CEO");
 });

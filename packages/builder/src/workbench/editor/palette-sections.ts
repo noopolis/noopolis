@@ -113,6 +113,8 @@ export function paletteSections(data: LibraryWorkspace, s: Society, target: stri
       entry("new-team", target, "Group", "Team, organization, household or circle", "layers", "new", "", landmark("team", "green")),
       entry("new-relation", "", "Relationship", "A directed tie between two members", "relation", "", "connection",
         model({ kind: "pair", ids: ["palette-agent", "palette-peer"] })),
+      entry("government", "", "Government", "Roles, rules and the council in the city hall", "bank", "",
+        "mayor council city hall rulebook rules laws roles ceo manager boss"),
     ],
     Societies: [],
     Organizations: [],

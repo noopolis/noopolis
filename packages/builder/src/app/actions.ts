@@ -105,6 +105,14 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         saveView(ui);
         render(true);
         break;
+      case "government":
+        // The Add search's Government entry: the outline opens on its Government section.
+        ui.outline = true;
+        saveView(ui);
+        if (session.page !== "map") navigate("map");
+        else render(true);
+        requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-section="government"]')?.scrollIntoView({ block: "start" }));
+        break;
       case "set-behavior": {
         const project = current();
         if ((project.behavior ?? "") === id) break;

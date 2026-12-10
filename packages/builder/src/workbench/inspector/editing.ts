@@ -3,7 +3,7 @@
 // And the world actions: apply a world preset (layout and skin together), a skin (looks only) or a layout, each to the
 // chosen group or the project.
 import {
-  applyBlueprint, chosenSkin, civicPlaces, entities, entity, isCivicPlaceKind, kind, ownLayout, sceneHash, setLayout, setSkin, teamFields,
+  applyBlueprint, chosenSkin, civicPlaces, entities, entity, governmentPlaceKinds, isCivicPlaceKind, kind, ownLayout, sceneHash, setLayout, setSkin, teamFields,
   uid, type GraphNode, type Person, type Society, type Team,
 } from "@noopolis/model";
 import { blueprints, layouts, skins } from "../../worlds/contract/index.ts";
@@ -106,6 +106,9 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
           buildingUse: id, description: civicPlaces[id].visitors + " come here; " + civicPlaces[id].staff.toLowerCase() + "s work here." };
         ui.shelf = false;
         s.teams.push(team);
+        // The first city hall seats a government that has none.
+        if (s.civics && !s.civics.government && governmentPlaceKinds.includes(id))
+          s.civics.government = { name: s.name.trim() + " Council", seat: team.id };
         added(team);
         break;
       }

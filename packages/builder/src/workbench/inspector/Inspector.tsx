@@ -2,7 +2,7 @@
 // independently scrolling tab content (or pinned status + scrolling feed on Live). A new group or agent being set up
 // holds the sidebar with its setup panel until it is added or cancelled.
 import * as React from "react";
-import { entity, kind, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
+import { entity, kind, titleOf, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Action, Icon, PanelBody, PanelHeader, PanelTabs } from "@noopolis/ui/react";
 import { Portrait, groupIcon, installLiveObserve, type InspectorTab, type ViewState } from "../shared/index.ts";
@@ -98,7 +98,7 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
   const relations = project.relations.filter((r) => r.from === node.id || r.to === node.id);
   const saved = savedFrom(agent ? data.savedAgents : data.favourites, project.id + "/" + node.id);
   const noun = agent ? "agent" : group ? (group.groupType || "group").toLowerCase() : "society";
-  const subtitle = person ? person.role || "Agent" : group ? group.groupType || "Team" : "Society";
+  const subtitle = person ? titleOf(project, person) || "Agent" : group ? group.groupType || "Team" : "Society";
   const isFollowing = Boolean(person && followingId === person.id);
 
   const own = group && group.id !== project.rootGroupId;

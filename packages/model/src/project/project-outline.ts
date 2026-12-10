@@ -30,10 +30,19 @@ export function projectOutline(s: Society): OutlineSection[] {
   const groupKind = (team: Team): OutlineKind =>
     isOrganization(team) ? "organization" : team.groupType === "Household" ? "household" : "team";
   // An organization nests its groups; a team outside one (a district, a circle) lists only its own members.
+  // Everyone in a group and, when it nests its groups, in those too, each counted once.
+  const everyone = (team: Team, people = new Set<string>(), visited = new Set<string>()): Set<string> => {
+    if (visited.has(team.id)) return people;
+    visited.add(team.id);
+    for (const p of members(team)) people.add(p.id);
+    for (const child of byParent.get(team.id) ?? []) everyone(child, people, visited);
+    return people;
+  };
   const group = (team: Team, nested: boolean): OutlineItem => {
     const people = members(team);
+    const counted = nested ? everyone(team).size : people.length;
     return {
-      id: team.id, kind: groupKind(team), name: team.name, detail: plural(people.length, "agent"), focus: team.id,
+      id: team.id, kind: groupKind(team), name: team.name, detail: plural(counted, "agent"), focus: team.id,
       children: [...(nested ? (byParent.get(team.id) ?? []).map((child) => group(child, true)) : []),
         ...people.map((p) => ({ id: p.id, kind: "agent" as const, name: p.name, detail: p.role, focus: p.id, children: [] }))],
     };
