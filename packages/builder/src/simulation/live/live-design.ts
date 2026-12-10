@@ -51,8 +51,9 @@ function weighDecisions(decisions: LiveDecision[], chance: number): void {
   }
 }
 
-// The preview session files (the world, browser-agents.json and live-session.json) for a project.
-export function liveSessionFiles(declared: Society, projectFiles: Readonly<ProjectFiles>): Record<string, string> {
+// The preview session files (the world, browser-agents.json and live-session.json) for a project; without `crowd`,
+// the same files with no crowd placed, which play while the whole session compiles.
+export function liveSessionFiles(declared: Society, projectFiles: Readonly<ProjectFiles>, crowd = true): Record<string, string> {
   const project = withoutSteeredTrips(declared);
   const authoredSimfile = typeof projectFiles.Simfile === "string" ? upgradeSimfileSource(projectFiles.Simfile) : undefined;
   const source = authoredSimfile || simulationSource(project);
@@ -94,7 +95,7 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
     } else timing = addRoutines(project, world, decisions, warnings, behavior, getStreets);
   }
   const steered = !authored && !worldOnly && installSteeredAgents(project, world, getStreets()?.city.residentScale);
-  const addedPopulation = authored && !worldOnly && addPopulationPresence(project, world);
+  const addedPopulation = crowd && authored && !worldOnly && addPopulationPresence(project, world);
   const installedStreetService = installStreetService(project.liveSession ? { liveSession: project.liveSession } : {}, world);
   if (path !== "Simfile") world.spawnfile = "../" + (world.spawnfile || "Spawnfile").replace(/^\.\//, "");
   const settings = project.liveSession || {};
@@ -163,7 +164,7 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
   // A steered resident walks the network to wherever its mind sends it, so every place stands on a walk node.
   if (steered) bindAllPlaceWalkNodes(world, session, getStreets());
-  const gatewayAliases = authored ? undefined : installPopulationCohorts(project, world, session, getStreets);
+  const gatewayAliases = authored || !crowd ? undefined : installPopulationCohorts(project, world, session, getStreets);
   const hasRoadTraffic = !authored && !worldOnly && installCityTraffic(
     project, world, session, behavior, getStreets()?.city.residentScale ?? 1, getStreets(), gatewayAliases,
   );

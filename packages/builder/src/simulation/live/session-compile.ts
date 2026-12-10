@@ -2,7 +2,7 @@
 // (street layout, routing, YAML), so the dock hands the design to a worker that runs this same function and posts
 // the input back; the main thread only clones the design out and the input in. Both paths call `prepareSession`,
 // so a worker's input is byte-identical to one compiled in the page.
-import { cityEnvironment, compileBrowserSession, type Society } from "@noopolis/model";
+import { cityEnvironment, compileBrowserSession, type ProjectFiles, type Society } from "@noopolis/model";
 import { parse } from "yaml";
 import { loadStreetData, provideStreetData, streetLayoutParts, type StreetLayoutPart } from "../../worlds/contract/index.ts";
 import { liveSessionFiles } from "./live-design.ts";
@@ -10,11 +10,18 @@ import { sessionInput } from "./live-input.ts";
 import type { SessionInput } from "./live-types.ts";
 
 // A design's session input, keyed by its content, or why it cannot run; nothing when there is nothing to run.
-export interface PreparedInput { key?: string; input?: SessionInput; error?: string }
+// `crowdLater` marks the design's session without its crowd, which plays while the whole one compiles.
+export interface PreparedInput { key?: string; input?: SessionInput; error?: string; crowdLater?: boolean }
 
 // Whether a design has a session to play at all: a cheap check the dock makes before compiling it.
 export const hasSession = (project: Society): boolean =>
   !!project.people.length || !!project.worldFiles?.["Simfile"] || !!cityEnvironment(project) || !!project.population || !!project.populationSettings;
+
+/** Whether a design has a crowd (a population) and something else to play without it: its city, transit and agents
+ *  compile in a fraction of the crowd's time, so the page can play them first. */
+export const crowdCompilesLater = (project: Society): boolean =>
+  (project.population !== undefined || project.populationSettings !== undefined)
+  && (!!project.people.length || !!project.worldFiles?.["Simfile"] || !!cityEnvironment(project));
 
 // The session reads an agent manifest for who the agent is, its rooms and its tools. Its runtime, model, memory,
 // documents and summary are export settings, so the key leaves them out and editing them keeps the run going.
@@ -32,24 +39,29 @@ export function sessionKey(input: SessionInput): string {
   return JSON.stringify({ ...input, manifests });
 }
 
-export function prepareSession(project: Society): PreparedInput {
+/** A design's session input; without `crowd`, the same session with no crowd placed (`crowdLater`). */
+export function prepareSession(project: Society, crowd = true): PreparedInput {
   try {
     if (!hasSession(project)) return {};
-    const input = sessionInput(compileBrowserSession(project, liveSessionFiles));
-    return { key: sessionKey(input), input };
+    const files = crowd ? liveSessionFiles : (design: Society, from: ProjectFiles) => liveSessionFiles(design, from, false);
+    const input = sessionInput(compileBrowserSession(project, files));
+    return { key: sessionKey(input), input, ...(!crowd && { crowdLater: true }) };
   } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
 }
 
 // The same, once the layout's map data (a lazy chunk for a real-map city) is here.
-export const prepareLoadedSession = (project: Society): Promise<PreparedInput> =>
-  loadStreetData(project).then(() => prepareSession(project), (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }));
+export const prepareLoadedSession = (project: Society, crowd = true): Promise<PreparedInput> =>
+  loadStreetData(project).then(() => prepareSession(project, crowd), (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }));
 
-// The compile worker's messages: the page asks with a design and an id, the worker answers with that id. It also
-// lays a design's world out: each part of the layout as it is done, then a reply with no part.
-export type CompileRequest = { type: "compile"; id: number; project: Society }
+// The compile worker's messages: the page asks with a design and an id, the worker answers with that id. Asked for
+// an `early` session, it answers with the kept input when there is one, and otherwise says so ("uncached") and
+// answers with the session without its crowd. It also lays a design's world out: each part of the layout as it is
+// done, then a reply with no part.
+export type CompileRequest = { type: "compile"; id: number; project: Society; early?: boolean }
   | { type: "lay-out"; id: number; project: Society }
   | { type: "city-map"; city: string; text: string };
-export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
+export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "uncached"; id: number }
+  | { type: "laid-out"; id: number; part?: StreetLayoutPart };
 
 export interface CompilePort {
   onmessage: ((event: { data: CompileRequest }) => void) | null;
@@ -71,8 +83,8 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
   // even when it was asked first. (A compile that ran first would lay the world out itself, in the same task, and
   // the layout's parts would wait for the whole compile.)
   let laying: Promise<unknown> = Promise.resolve();
-  const compile = (project: Society): Promise<PreparedInput> => loadStreetData(project).catch(() => {})
-    .then(() => new Promise((next) => setTimeout(next))).then(() => laying).then(() => prepareLoadedSession(project));
+  const compile = (project: Society, crowd = true): Promise<PreparedInput> => loadStreetData(project).catch(() => {})
+    .then(() => new Promise((next) => setTimeout(next))).then(() => laying).then(() => prepareLoadedSession(project, crowd));
   port.onmessage = ({ data }) => {
     if (data.type === "city-map") {
       provideStreetData(data.city, data.text);
@@ -85,15 +97,19 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
       laying = Promise.all([laying, laid]);
       return;
     }
-    const reply = (prepared: PreparedInput): void => port.postMessage({ type: "compiled", id: data.id, prepared });
-    if (!cache) return void compile(data.project).then(reply);
+    const { id, project } = data, early = !!data.early && crowdCompilesLater(project);
+    const reply = (prepared: PreparedInput): void => port.postMessage({ type: "compiled", id, prepared });
     void (async () => {
-      const key = await cache.key(data.project).catch(() => null);
-      const kept = key && await cache.get(key).catch(() => null);
+      const key = cache && await cache.key(project).catch(() => null);
+      const kept = key && await cache?.get(key).catch(() => null);
       if (kept) return reply(kept);
-      const prepared = await compile(data.project);
+      if (early) {
+        port.postMessage({ type: "uncached", id });
+        return reply(await compile(project, false));
+      }
+      const prepared = await compile(project);
       reply(prepared);
-      if (key) await cache.put(key, prepared).catch(() => {});
+      if (key) await cache?.put(key, prepared).catch(() => {});
     })();
   };
 }
