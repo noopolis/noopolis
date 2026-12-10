@@ -103,7 +103,7 @@ test("amsterdam: Transit and Activity heatmaps toggle on/off, paint pixels, and 
   assert.ok(activityStats.coveragePct >= 4, `expected Activity density field to tint >= 4% of viewport, got ${activityStats.coveragePct.toFixed(2)}%`);
 
   // 4. Trigger a jump while Activity is enabled: the jump must show Activity (not override with Traffic) and keep it on after.
-  await page.getByRole("button", { name: "Expand timeline", exact: true }).click();
+  await page.getByRole("button", { name: "Show full timeline", exact: true }).click();
   await page.locator(".timeline-drawer").waitFor({ state: "visible" });
   await page.getByRole("button", { name: "12:30", exact: true }).click();
   await page.locator('.orbit-pane[data-traffic-jump="coarse"]').waitFor({ timeout: 20_000 });

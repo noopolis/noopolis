@@ -3,7 +3,7 @@ import * as React from "react";
 import { absolute, entity, tone, type CanvasFrame, type CanvasScene, type CanvasTile, type PortPin, type Society } from "@noopolis/model";
 import { count } from "../../ui/index.ts";
 import { Action, CanvasIcon } from "../../ui/components.ts";
-import { Avatar, groupIcon, pageUrl } from "../shared/index.ts";
+import { Avatar, groupIcon, needsModel, pageUrl } from "../shared/index.ts";
 
 // The view the canvas was drawn with; the controller updates selection and tool classes afterwards.
 export interface CanvasMarkupView { selected: string | null | undefined; tool: string | undefined; page: string }
@@ -34,6 +34,8 @@ function Actor({ society: s, view, tile: b }: { society: Society; view: CanvasMa
     <button className="actor-select" data-drag={p.id} data-action="select" data-id={p.id} aria-label={"Inspect " + p.name}>
       <span className="actor-image"><Avatar society={s} agent={p} />{lead && <i className="lead-marker" title="Group lead">◆</i>}</span>
       <b>{p.name}</b><small>{p.role || "Agent"}</small></button>
+    {needsModel(s, p) && <button type="button" className="actor-needs-model" data-action="select" data-id={p.id} data-tab="memory"
+      title={"Pick a model for " + p.name + " in its Mind tab"}>No model</button>}
     <Handles box={b} name={p.name} /></div>;
 }
 

@@ -20,7 +20,8 @@ export function bindWorkspace(app: HTMLElement, dialog: HTMLDialogElement, ui: V
   let lastNodeClick: { id: string | undefined; at: number } | null = null;
   const run = (name: string, id?: string, from?: Element): Promise<void> => {
     const label = from instanceof HTMLElement ? from.dataset["mentionLabel"] : undefined;
-    return action(name, id, { pane: from && pane(from), ...(label ? { label } : {}) }).catch((error: unknown) =>
+    const tab = from instanceof HTMLElement ? from.dataset["tab"] : undefined;
+    return action(name, id, { pane: from && pane(from), ...(label ? { label } : {}), ...(tab ? { tab } : {}) }).catch((error: unknown) =>
       toast(error instanceof Error ? error.message : String(error)));
   };
   app.addEventListener("change", (event) => {

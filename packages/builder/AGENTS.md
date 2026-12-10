@@ -194,15 +194,17 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   engine identity, computed in Node, which a crowd run's record names in its recompute recipe.
   The mind payload is built the same way from Daimon, Spawnfile and Mneme checkouts on their pushed `origin/main`,
   with dependencies installed (Moltnet comes from Daimon's installed `@noopolis/moltnet`):
-  `node scripts/build-mind-payload.ts <daimon> <spawnfile> <mneme>`. A mind run never holds the city clock unless
-  the run panel's "Wait for agents" is on; each answer records the tick it was asked on and the tick it was applied on
+  `node scripts/build-mind-payload.ts <daimon> <spawnfile> <mneme>`. Each agent's mind wakes while the session plays and
+  holds still while it is paused (`workbench/timeline/mind-run.ts`); there is no global run or default model. It never
+  holds the city clock unless Session settings' "Wait for agents" is on (off by default); each answer records the tick it was asked on and the tick it was applied on
   (`simulation/live/mind-clock.ts`).
   Each agent's mind is set in its profile (the inspector's Mind tab, `workbench/shared/society-minds.ts`) and saved in
   the design as `person.mind` (`@noopolis/model` `agent-body.ts`): a body (mechanical rules, the default, or an LLM
   agent) and an optional narrator voice whose line takes the agent's sentiment bubble. Only LLM agents carry a
   runtime (Daimon when promoted) and export to the deployable Spawnfile; the live session seats the NPCs on the
-  browser-only `mechanical` runtime (`compileBrowserSession`). An LLM body runs on its exported model when Settings > Providers has it set up, else
-  on the run's default model. Providers (`workbench/providers/`, the store in `workbench/shared/model-providers.ts`)
+  browser-only `mechanical` runtime (`compileBrowserSession`). An LLM body runs only on its own exported model when Settings > Providers has it set up;
+  without one it does not think, and its profile and its canvas card say so. Narrator voices speak on the first chat
+  model set up in Providers. Mind lines show in the Feed of the clock's Session activity panel. Providers (`workbench/providers/`, the store in `workbench/shared/model-providers.ts`)
   holds hosted keys, OpenAI-compatible endpoints and browser models in this browser's storage only; a project keeps
   just the provider and model id. Hosted models go through Daimon's own catalog; endpoints and browser models go
   through `scripts/chat-adapter.ts` (Pi context to OpenAI chat). Browser models fill in one decision per turn

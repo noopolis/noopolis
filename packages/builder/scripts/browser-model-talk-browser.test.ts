@@ -40,14 +40,13 @@ for (const source of ENGINES) {
     await installFromProviders(page, source);
     await page.getByRole("button", { name: "Done" }).click();
 
-    await page.getByRole("button", { name: "Open mind run" }).click();
-    await page.getByRole("combobox", { name: "Default model" }).selectOption(source.provider + "/" + source.model);
+    // The voiced minds wake again on the model just set up in Providers; their lines show in the clock panel's feed.
     const started = Date.now();
-    await page.getByRole("button", { name: "Start mind run" }).click();
+    await page.getByRole("button", { name: "Show session activity" }).click();
     const said = page.locator("[data-mind-lines] li[data-kind='say']");
     await said.nth(LINES - 1).waitFor({ timeout: 900_000 }).catch(async (error: unknown) => {
       const lines = await page.locator("[data-mind-lines] li").allInnerTexts();
-      throw Error(String(error) + " lines: " + JSON.stringify(lines.slice(-12)) + " note: " + await page.locator("form[aria-label='Mind run']").getAttribute("data-mind-note"));
+      throw Error(String(error) + " lines: " + JSON.stringify(lines.slice(-12)) + " note: " + await page.locator(".live-dock").getAttribute("data-mind-note"));
     });
     const lines = await said.allInnerTexts();
     const narration = await page.locator("[data-mind-lines] li[data-kind='voice']").allInnerTexts();

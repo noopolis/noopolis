@@ -60,7 +60,8 @@ for (const core of ["wasm", "js"]) {
     await opened(1).waitFor({ timeout: 60_000 });
     await page.locator(".live-dock[aria-busy=false]").waitFor();
     await page.getByRole("button", { name: "Show session activity" }).click();
-    await page.getByRole("button", { name: "Restart session" }).click();
+    await page.getByRole("button", { name: "Reset session" }).click();
+    await page.locator("#dialog").getByRole("button", { name: "Reset session" }).click();
     await opened(2).waitFor();
     await page.locator('.orbit-pane[data-live-tick]').waitFor();
   });

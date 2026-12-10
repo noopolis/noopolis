@@ -57,7 +57,7 @@ test("the offline editor keeps an older city's empty bus on the street across du
   // Floating panels sit over the render; mask them so only the paused city is compared. The activity sidebar is
   // glass over the canvas: under load Chrome composites it again a few seconds after the pause, with no new frame
   // or DOM change, and its control edges come out several colour levels apart.
-  const overlays = page.locator(".world-hud, .live-mount, .live-popover, .live-activity-sidebar, .view-picker, .add-wrap, .map-dock, .gesture-hint");
+  const overlays = page.locator(".world-hud, .live-mount, .view-picker, .add-wrap, .map-dock, .gesture-hint");
   const picture = () => page.locator("#orbit").screenshot({ mask: [overlays] });
   // The view draws the paused frame on its next animation frame; two frames later it is on screen.
   await painted(page);
@@ -94,6 +94,7 @@ test("the offline editor keeps an older city's empty bus on the street across du
     await (await pending).saveAs(path.join(dir, file));
     return readFile(path.join(dir, file));
   };
+  await page.getByRole("tab", { name: "Systems", exact: true }).click();
   const expected = await download("Download session", "browser.jsonl");
   const files = unzipSync(await download("Export", "project.zip"));
   for (const [name, contents] of Object.entries(files)) {

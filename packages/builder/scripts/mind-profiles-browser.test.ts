@@ -68,13 +68,12 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await now.and(page.locator("[data-place='" + HOME + "']")).waitFor({ timeout: 30000 });
 
   const before = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
-  await page.getByRole("button", { name: "Open mind run" }).click();
-  await page.getByRole("radio", { name: "Profiles" }).waitFor();
-  assert.equal(await page.getByRole("radio", { name: "Profiles" }).getAttribute("aria-checked"), "true");
-  assert.equal(await page.locator("input[name=wait]").isChecked(), false);
-  await page.getByRole("button", { name: "Start mind run" }).click();
+  // The minds wake on their own while the session plays. "Wait for agents" is a session setting, off by default.
+  await page.getByRole("button", { name: "Edit live session" }).click();
+  assert.equal(await page.getByRole("region", { name: "Session settings" }).getByRole("switch", { name: "Wait for agents" }).isChecked(), false);
+  await page.getByRole("button", { name: "Show session activity" }).click();
   await page.locator("[data-mind-lines]", { hasText: "“" }).waitFor({ timeout: 60000 });
-  await page.getByRole("button", { name: "Close mind run" }).click();
+  await page.getByRole("button", { name: "Close session panel" }).click();
 
   // The LLM agent decided to walk to the market: its own walker leaves home, moves on over ticks and arrives.
   await now.and(page.locator("[data-to='" + MARKET + "']")).waitFor({ timeout: 60000 });

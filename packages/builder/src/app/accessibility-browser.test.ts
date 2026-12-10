@@ -92,7 +92,7 @@ test("the government section, rulebook and law history pass axe", options, async
   const page = await open(t, await launch(t), validateSociety(registryDocument("blueprint/metropolis")));
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick="0"]').waitFor();
   await page.getByRole("button", { name: "Show law history" }).click();
-  await page.locator(".live-popover").waitFor();
+  await page.locator(".live-panel").waitFor();
   assert.deepEqual(await violations(page), [], "law history");
   await page.getByRole("button", { name: "Show law history" }).click();
   await page.getByRole("button", { name: "Show project outline" }).click();

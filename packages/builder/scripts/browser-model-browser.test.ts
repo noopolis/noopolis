@@ -46,15 +46,15 @@ for (const source of ENGINES) {
     await page.reload();
     await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
     await openProfile();
-    await page.getByRole("button", { name: "Open mind run" }).click();
+    // The mind wakes on its own while the session plays; its lines show in the clock panel's feed.
     const before = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
     const started = Date.now();
-    await page.getByRole("button", { name: "Start mind run" }).click();
+    await page.getByRole("button", { name: "Show session activity" }).click();
     // The agent's walk is its own decision: the activity line names the place, and the body heads there.
     const walk = page.locator("[data-mind-lines] li", { hasText: thinker.name }).filter({ hasText: "walks to " });
     await walk.first().waitFor({ timeout: 600_000 }).catch(async (error: unknown) => {
       const lines = await page.locator("[data-mind-lines] li").allInnerTexts();
-      throw Error(String(error) + " lines: " + JSON.stringify(lines) + " note: " + await page.locator("form[aria-label='Mind run']").getAttribute("data-mind-note"));
+      throw Error(String(error) + " lines: " + JSON.stringify(lines) + " note: " + await page.locator(".live-dock").getAttribute("data-mind-note"));
     });
     const acted = await walk.first().innerText();
     const chosen = /walks to (.+?)(?:\s*\(|$)/m.exec(acted)?.[1]?.trim() ?? "";

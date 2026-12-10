@@ -3,7 +3,7 @@
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
 import { agentBody, mindPlaceTeams, placeMembers, readAgentModel, societyNetworks, type AgentBody, type AgentRules, type Person, type Society } from "@noopolis/model";
 import { localModelsPort } from "./local-models.ts";
-import { agentRunModel, modelRef, readProviders, type RunModel } from "./model-providers.ts";
+import { agentRunModel, modelRef, readProviders, runModel, type ProvidersState, type RunModel } from "./model-providers.ts";
 
 export interface AgentMind {
   body: AgentBody;
@@ -174,14 +174,23 @@ const knownBy = (project: Society, person: Person): string[] => [...new Set([
   ...project.people.filter((other) => other.id !== person.id && other.teamIds.some((id) => person.teamIds.includes(id))).map((other) => other.id),
 ])];
 
-/** The configured model each LLM agent runs on: its own (its exported model id), else the run's default. */
-export function agentModels(project: Society, fallback: string): { models: Record<string, RunModel>; missing: string[] } {
+/** The model an agent with a model body thinks on: its own, picked in its profile from Settings > Providers, or none. */
+export function ownRunModel(person: Person, state: ProvidersState = readProviders()): RunModel | null {
+  const own = readAgentModel(person);
+  return own ? runModel(modelRef(own.provider, own.name), state) : null;
+}
+
+/** Whether an agent's mind is a model body with no model set up for it here, so it cannot think. */
+export const needsModel = (project: Society, person: Person, state?: ProvidersState): boolean =>
+  !!person.mind && agentBody(project, person) === "llm" && !ownRunModel(person, state);
+
+/** The configured model each LLM agent runs on, its own only; the names of those without one. */
+export function agentModels(project: Society): { models: Record<string, RunModel>; missing: string[] } {
   const state = readProviders();
   const models: Record<string, RunModel> = {}, missing: string[] = [];
   for (const person of project.people) {
     if (!person.mind || agentBody(project, person) !== "llm") continue;
-    const own = readAgentModel(person);
-    const run = agentRunModel(own ? modelRef(own.provider, own.name) : undefined, fallback, state);
+    const run = ownRunModel(person, state);
     if (run) models[person.id] = run;
     else missing.push(person.name);
   }
@@ -206,11 +215,14 @@ export function profileRunAgents(project: Society) {
 export const startingMemoryOf = (project: Society): Record<string, string> =>
   Object.fromEntries(project.people.flatMap((person) => (person.seed?.trim() ? [[person.id, person.seed]] : [])));
 
-/** Starts every agent whose mind was set in its profile. The city clock keeps running unless `wait` is set. */
-export function startProfileRun(project: Society, options: { model: string; wait: boolean }): number {
-  const agents = profileRunAgents(project);
-  const { models } = agentModels(project, options.model);
-  const narrator = agentRunModel(undefined, options.model);
+/** Wakes every agent whose mind was set in its profile, except a model body with no model. The city clock keeps
+ * running unless `wait` is set. Returns how many woke and who has no model. */
+export function startProfileRun(project: Society, options: { wait: boolean }): { started: number; missing: string[] } {
+  const { models, missing } = agentModels(project);
+  const asleep = new Set(project.people.filter((person) => needsModel(project, person)).map((person) => person.id));
+  const agents = profileRunAgents(project).filter((agent) => !asleep.has(agent.id));
+  // Narrator voices speak on the first chat model set up in Settings > Providers.
+  const narrator = agentRunModel(undefined, "");
   const local = [...Object.values(models), narrator].some((run) => run?.source === "browser");
   listen();
   running.add(project.id);
@@ -221,7 +233,12 @@ export function startProfileRun(project: Society, options: { model: string; wait
   } else mindWorker(project.id).postMessage(message);
   const note = frames.get(project.id);
   if (note) workers.get(project.id)?.postMessage({ type: "society-world", observation: observationOf(note) });
-  return agents.length;
+  return { started: agents.length, missing };
+}
+
+/** Holds a society's minds still while the session is paused, and lets them go on when it plays. */
+export function pauseProfileRun(projectId: string, paused: boolean): void {
+  if (running.has(projectId)) workers.get(projectId)?.postMessage({ type: "society-pause", paused });
 }
 
 export function stopProfileRun(projectId: string): void {

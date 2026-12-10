@@ -48,10 +48,8 @@ export interface ProjectView extends WorldUi, Partial<SkinCamera> {
   showVitals?: boolean;
   showSentiments?: boolean;
   inspectorOpen?: boolean;
-  // The right-hand Session Activity sidebar.
+  // The clock's Session activity panel, grown up from the clock in the world pane.
   sessionActivityOpen?: boolean;
-  // Reopen Session Activity when closing an Inspector that replaced it.
-  returnSessionActivity?: boolean;
   // The right-hand World Builder drawer.
   worldBuilderOpen?: boolean;
   // The right-hand floating Live Run drawer (local launcher only).

@@ -226,8 +226,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     waitedSince.set(id, since);
     return at - since < 20;
   };
+  let paused = false;
   const tick = (): void => {
-    if (stopped || !observed) return;
+    if (stopped || paused || !observed) return;
     const at = beat;
     beat += 1;
     for (const spec of agents) {
@@ -263,6 +264,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       }
       if (first) tick();
     },
+    pause(on: boolean): void { paused = on; },
     stop(): void { stopped = true; clearInterval(timer); state("stopped"); },
     /** Every LLM body's Daimon runtime home and Mneme ledger, at the paths a local run exports them. */
     files: async () => [...await capture.files([...sessions.keys()]), { path: WORLD_RECORD, text: world.record.map((entry) => JSON.stringify(entry)).join("\n") + "\n" }],

@@ -1,14 +1,14 @@
-// Tab views for the Session Activity right-hand frosted-glass sidebar:
-// Feed, People, Transit, Weather, and Systems.
+// Tab views for the clock's Session activity panel: Feed (with the minds' own lines), People, Transit and Weather.
+// Systems is in SessionSystemsTab.tsx.
 import * as React from "react";
 import type { Person, Society } from "@noopolis/model";
 import type { FrameAgent, LiveWeather, SessionInput } from "../../simulation/live/index.ts";
-import { CopyButton, Icon, SkyDial } from "../../ui/components.ts";
+import { Icon, SkyDial } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { FeedText, Portrait } from "../shared/index.ts";
 import { timeText, weatherText, type FrameReply, type LogLine } from "./live-log.ts";
-import { speedLabel } from "./live-speed-meter.ts";
 import { LiveTransit, LiveVehicles } from "./LiveVehicles.tsx";
+import type { MindRun } from "./mind-run.ts";
 import { SessionEconomyStrip } from "./SessionEconomyStrip.tsx";
 
 const placeLabel = (input: SessionInput, project: Society, id: string | undefined): string => {
@@ -25,12 +25,6 @@ const placeLabel = (input: SessionInput, project: Society, id: string | undefine
 const compassOf = (degrees: number): string => {
   const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
   return dirs[Math.round((((degrees % 360) + 360) % 360) / 45) % 8] ?? "N";
-};
-
-const formatTickStep = (minutesPerTick: number | undefined): string => {
-  if (typeof minutesPerTick !== "number" || !Number.isFinite(minutesPerTick) || minutesPerTick <= 0) return "1s / tick";
-  if (minutesPerTick < 1) return `${Math.round(minutesPerTick * 60)}s / tick`;
-  return `${minutesPerTick}m / tick`;
 };
 
 const agentStatus = (agent: FrameAgent | undefined, input: SessionInput, project: Society): { text: string; travelling: boolean } => {
@@ -51,12 +45,29 @@ const agentStatus = (agent: FrameAgent | undefined, input: SessionInput, project
 export interface SessionFeedTabProps {
   entries: readonly LogLine[];
   warnings: readonly string[];
+  /** What the agents' minds did and said, newest last. */
+  minds?: MindRun | undefined;
 }
 
-export function SessionFeedTab({ entries, warnings }: SessionFeedTabProps): React.JSX.Element {
+export function SessionFeedTab({ entries, warnings, minds }: SessionFeedTabProps): React.JSX.Element {
   const recent = entries.slice(-60).reverse();
   return (
     <div className="activity-tab-body">
+      {minds?.phase && (
+        <section className="activity-section" aria-label="Minds" data-mind-log data-mind-note={minds.note}>
+          <div className="activity-section-head">
+            <h3 className="t-caption activity-section-title">Minds</h3>
+            <span className="activity-count">{minds.lines.length}</span>
+          </div>
+          {minds.note && minds.note !== "started" && <p className="activity-mind-note">{minds.note}</p>}
+          <ul className="live-log mind-run-log" data-mind-lines>
+            {[...minds.lines].reverse().map((line, i) => (
+              <li key={minds.lines.length - i} data-kind={line.kind}><b>{line.agent}</b><p>{line.text}</p></li>
+            ))}
+          </ul>
+          {!minds.lines.length && <p className="pov-empty">{minds.phase === "running" ? "The minds are waking." : "Play the session to wake the minds."}</p>}
+        </section>
+      )}
       {warnings.length > 0 && (
         <section className="activity-section" aria-label="World notes">
           <div className="activity-section-head">
@@ -277,112 +288,6 @@ export function SessionWeatherTab({ project, output, weather, minute }: SessionW
           </dl>
         </section>
       )}
-    </div>
-  );
-}
-
-export interface SessionSystemsTabProps {
-  project: Society;
-  input: SessionInput;
-  output: FrameReply;
-  running: boolean;
-  speed: number;
-  runningSpeed?: number | undefined;
-  weather: LiveWeather | undefined;
-  getStateJson?: (() => string) | undefined;
-  onOpenSettings(): void;
-}
-
-export function SessionSystemsTab({ project, input, output, running, speed, runningSpeed, weather, getStateJson, onOpenSettings }: SessionSystemsTabProps): React.JSX.Element {
-  const bodies = output.frame.vehicles ?? [];
-  const transitActive = bodies.length > 0 || Boolean(input.settings.publicTransport?.buses?.count || input.settings.publicTransport?.rail);
-  const daylight = output.frame.daylight;
-  const networkCount = (project.networks?.length ?? 0) + project.teams.reduce((sum, t) => sum + (t.networks?.length ?? 0), 0);
-  const roomCount = (project.networks ?? []).reduce((sum, n) => sum + (n.rooms?.length ?? 0), 0)
-    + project.teams.reduce((sum, t) => sum + (t.networks ?? []).reduce((s, n) => s + (n.rooms?.length ?? 0), 0), 0);
-  const memoryAgents = project.people.filter((p) => Boolean(p.mnemeId || p.memory?.length)).length;
-
-  const systems: { id: string; name: string; active: boolean; detail: string }[] = [
-    {
-      id: "simfile",
-      name: "Simulation engine",
-      active: !output.done,
-      detail: `${input.settings.world} · Tick ${output.frame.tick + 1} of ${input.settings.ticks}`,
-    },
-    {
-      id: "clock",
-      name: "Clock & cadence",
-      active: running && !output.done,
-      detail: `${formatTickStep(input.minutesPerTick)} · ${speedLabel(speed, runningSpeed)}`,
-    },
-    {
-      id: "weather",
-      name: "Weather system",
-      active: Boolean(weather),
-      detail: weather ? `${weatherText(weather, daylight?.phase)} · ${Math.round(weather.wind * 100)}% wind` : "Off",
-    },
-    {
-      id: "daylight",
-      name: "Daylight cycle",
-      active: Boolean(daylight),
-      detail: daylight ? `${daylight.phase} · ${Math.round(daylight.light * 100)}% light` : "Off",
-    },
-    {
-      id: "transit",
-      name: "Transit network",
-      active: transitActive,
-      detail: transitActive ? `${bodies.length} active vehicle${bodies.length === 1 ? "" : "s"}` : "Off",
-    },
-    {
-      id: "moltnet",
-      name: "Moltnet rooms",
-      active: networkCount > 0 || roomCount > 0,
-      detail: roomCount > 0
-        ? `${roomCount} room${roomCount === 1 ? "" : "s"}`
-        : networkCount > 0
-          ? `${networkCount} network${networkCount === 1 ? "" : "s"}`
-          : "None configured",
-    },
-    {
-      id: "mneme",
-      name: "Memory (Mneme)",
-      active: memoryAgents > 0,
-      detail: memoryAgents > 0 ? `${memoryAgents} agent${memoryAgents === 1 ? "" : "s"} linked` : "Standby",
-    },
-  ];
-
-  return (
-    <div className="activity-tab-body">
-      <section className="activity-section" aria-label="Simulation systems">
-        <div className="activity-section-head">
-          <h3 className="t-caption activity-section-title">Connected systems</h3>
-          <span className="activity-count">{systems.filter((s) => s.active).length}/{systems.length}</span>
-        </div>
-        <ul className="activity-system-list">
-          {systems.map((sys) => (
-            <li key={sys.id} className="activity-system-row">
-              <span className={"pov-dot" + (sys.active ? " is-live" : "")} aria-hidden="true" />
-              <div className="activity-system-meta">
-                <strong>{sys.name}</strong>
-                <small>{sys.detail}</small>
-              </div>
-              <span className={"activity-system-state" + (sys.active ? " is-on" : "")}>
-                {sys.active ? "Active" : "Off"}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <div className="activity-systems-actions">
-        {getStateJson && (
-          <CopyButton text={getStateJson} label="Copy state" className="button outline" title="Copy live world and traffic state as JSON" />
-        )}
-        <button type="button" className="button outline" onClick={onOpenSettings}>
-          <Icon name="settings" />
-          <span>Session settings</span>
-        </button>
-      </div>
     </div>
   );
 }

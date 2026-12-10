@@ -22,6 +22,7 @@ async function waitFrames(page: import("playwright-core").Page, frames: number):
 
 async function jumpTo(page: import("playwright-core").Page, target: string): Promise<void> {
   await page.getByRole("button", { name: "Show session activity" }).click();
+  await page.locator(".activity-time-chip").click();
   await page.locator(".activity-time-input").fill(target);
   await page.locator(".activity-jump-btn").click();
   await page.waitForFunction(() => /22:/.test(document.querySelector(".live-time")?.textContent ?? "") && document.querySelector(".live-dock")?.getAttribute("aria-busy") === "false");

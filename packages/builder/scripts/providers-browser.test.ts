@@ -141,7 +141,7 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   await page.getByRole("tab", { name: "LLM agent" }).click();
   const picker = page.getByRole("combobox", { name: "Model", exact: true });
   const options = await picker.locator("option").allInnerTexts();
-  assert.deepEqual(options, ["Run default", "mock-chat · Mock", "claude-haiku-4-5 · Anthropic"]);
+  assert.deepEqual(options, ["No model", "mock-chat · Mock", "claude-haiku-4-5 · Anthropic"]);
   await picker.selectOption("mock/mock-chat");
   // The world takes a body that steers itself when it starts, as after the user reloads.
   await page.reload();
@@ -151,13 +151,13 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + thinker.id + "']").click();
   await page.locator("#inspector button[data-action='tab'][data-id='memory']").click();
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
-  await page.getByRole("button", { name: "Open mind run" }).click();
+  // The mind wakes on its own while the session plays: there is no run to start.
   const before = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
-  await page.getByRole("button", { name: "Start mind run" }).click();
   const now = page.locator("#inspector [data-mind-now]");
   await now.and(page.locator("[data-to='" + MARKET + "']")).waitFor({ timeout: 90000 }).catch(async (error: unknown) => {
-    throw Error(String(error) + " " + JSON.stringify(open.chats) + " " + await page.locator("form[aria-label='Mind run']").getAttribute("data-mind-note"));
+    throw Error(String(error) + " " + JSON.stringify(open.chats) + " " + await page.locator(".live-dock").getAttribute("data-mind-note"));
   });
+  await page.getByRole("button", { name: "Show session activity" }).click();
   await page.locator("[data-mind-lines]", { hasText: "walks to East Market" }).waitFor({ timeout: 30000 });
   await page.screenshot({ path: shot("providers-agent-endpoint-1280.png"), animations: "disabled" });
   assert.ok(Number(await page.locator(".orbit-pane").getAttribute("data-live-tick")) > before);

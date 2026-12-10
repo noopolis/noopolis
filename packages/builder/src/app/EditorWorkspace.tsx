@@ -32,8 +32,9 @@ export function EditorWorkspace({ data, project, ui, editor, onAction }: EditorW
   const activity = ui.page === "map" && !palette && !!ui.sessionActivityOpen;
   const worldBuilder = ui.page === "map" && !palette && !activity && !!ui.worldBuilderOpen;
   const liveRun = ui.page === "map" && !!ui.folder && hasLocalLauncher() && !palette && !activity && !worldBuilder && !!ui.liveRunOpen;
-  const inspector = !palette && !activity && !worldBuilder && !liveRun && !!ui.inspectorOpen;
-  const aside = palette || inspector || activity || worldBuilder;
+  const inspector = !palette && !worldBuilder && !liveRun && !!ui.inspectorOpen;
+  // Session activity grows up from the clock inside the world pane, so it is not an aside.
+  const aside = palette || inspector || worldBuilder;
   // The outline docks beside the work area on the project canvas, so the render keeps clear of it.
   const outline = ui.page === "map" && !!ui.outline;
   return (
@@ -44,7 +45,7 @@ export function EditorWorkspace({ data, project, ui, editor, onAction }: EditorW
         (worldBuilder ? " world-builder-open" : "") +
         (liveRun ? " live-run-open" : "") +
         (outline ? " outline-open" : "") +
-        (ui.mobileInspector || palette || activity || worldBuilder ? " show-mobile-inspector" : "")
+        (ui.mobileInspector || palette || worldBuilder ? " show-mobile-inspector" : "")
       }
       data-page={ui.page}
     >
