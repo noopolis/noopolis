@@ -8,7 +8,7 @@ import {
   placeAffordanceSchema, resolvedLayout, type AddedGroupType, resolvedSkin, sceneLayout, skinLayout, suggestGroupName, teamFields, uid, type PlaceAffordance,
   type Society, type Team,
 } from "@noopolis/model";
-import { ChoiceTiles, Field, SelectField, type ChoiceTile, type Choices } from "@noopolis/ui/react";
+import { ChoiceTiles, Field, SelectField, type ChoiceTile } from "@noopolis/ui/react";
 import { PromptField, modal, promptValue, requiredName, textValue } from "../shared/index.ts";
 import { mapBuildingChoice, streetOnMap } from "../../worlds/contract/index.ts";
 import { GroupPlace, placeMode } from "./GroupPlace.tsx";
