@@ -76,7 +76,7 @@
   --series-7: #d598c5;
 
   /* Floating glass over the world, and soft fills inside it. */
-  --glass: rgb(22 25 33 / 0.86);
+  --glass: rgb(22 25 33 / 0.78);
   --glass-strong: rgb(23 25 32 / 0.95);
   --glass-line: rgb(255 255 255 / 0.09);
   --glass-line-hover: rgb(255 255 255 / 0.16);
