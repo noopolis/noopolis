@@ -8,7 +8,7 @@ import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
 import { driver, launchChrome } from "./chrome-driver.ts";
-import { openWithWorkspace, testProviders } from "./workspace-driver.ts";
+import { openWithWorkspace, technicalDetails, testProviders } from "./workspace-driver.ts";
 
 const KEY = "sk-test-secret-do-not-log";
 const MARKET = "east-market";
@@ -25,7 +25,7 @@ async function society(): Promise<Society> {
 
 async function open(page: Page, project: Society): Promise<void> {
   const url = new URL("../dist/offline.html?page=canvas&project=" + project.id + "#world", import.meta.url);
-  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] }, {}, testProviders(KEY));
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] }, {}, { ...testProviders(KEY), ...technicalDetails });
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
 }
 

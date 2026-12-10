@@ -41,7 +41,7 @@ for (const source of ENGINES) {
       await page.locator("#inspector button[data-action='tab'][data-id='memory']").click();
     };
     await openProfile();
-    await page.getByRole("tab", { name: "LLM agent" }).click();
+    await page.getByRole("tab", { name: "AI model" }).click();
     await page.getByRole("combobox", { name: "Model", exact: true }).selectOption(source.provider + "/" + source.model);
     await page.reload();
     await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });

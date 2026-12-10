@@ -138,7 +138,7 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(thinker.name);
   await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + thinker.id + "']").click();
   await page.locator("#inspector button[data-action='tab'][data-id='memory']").click();
-  await page.getByRole("tab", { name: "LLM agent" }).click();
+  await page.getByRole("tab", { name: "AI model" }).click();
   const picker = page.getByRole("combobox", { name: "Model", exact: true });
   const options = await picker.locator("option").allInnerTexts();
   assert.deepEqual(options, ["No model", "mock-chat · Mock", "claude-haiku-4-5 · Anthropic"]);

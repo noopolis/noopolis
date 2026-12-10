@@ -3,24 +3,25 @@
 import * as React from "react";
 import { isSimulation, setAgentMind, type AgentBody, type Person, type Society } from "@noopolis/model";
 import { Card, PanelBody, Row, Section, SegmentedTabs, ToggleSwitch } from "@noopolis/ui/react";
-import { agentMind, askMind, editProject, liveWhereabouts, onLiveFrame, onMindEvent, type AgentMind, type MindHistory, type MindMemory, type ViewState } from "../shared/index.ts";
+import { agentMind, askMind, editProject, liveWhereabouts, onLiveFrame, onMindEvent, useTechnicalDetails, type AgentMind, type MindHistory, type MindMemory, type ViewState } from "../shared/index.ts";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Conversations, Memories } from "./MindActivity.tsx";
 import { MindPresets } from "./MindPresets.tsx";
 import { MindRuntime } from "./MindRuntime.tsx";
 import { RecallPacket } from "./Overview.tsx";
 
-const BODIES = [
-  { value: "mechanical", label: "Mechanical" },
-  { value: "llm", label: "LLM agent" },
-] as const;
+// Plain names by default; the technical ones with Settings > General > Technical details.
+const bodies = (technical: boolean): { value: AgentBody; label: string }[] => [
+  { value: "mechanical", label: technical ? "Mechanical" : "Routine" },
+  { value: "llm", label: technical ? "LLM agent" : "AI model" },
+];
 
 const BODY_NOTES: Record<AgentBody, string> = {
-  mechanical: "Follows fixed or seeded rules. No model.",
-  llm: "A model decides, talks on Moltnet and keeps memories.",
+  mechanical: "Follows its daily routine by set rules. No model.",
+  llm: "A model decides what it does, talks with others and keeps memories.",
 };
 
-const isBody = (value: string): value is AgentBody => BODIES.some((body) => body.value === value);
+const isBody = (value: string): value is AgentBody => value === "mechanical" || value === "llm";
 
 // Where the agent is in the running city, from the last live frame.
 function Now({ society, person }: { society: Society; person: Person }): React.JSX.Element {
@@ -45,6 +46,7 @@ function Now({ society, person }: { society: Society; person: Person }): React.J
 
 export function MindProfile({ society, person, ui, data }: { society: Society; person: Person; ui: ViewState; data: LibraryWorkspace }): React.JSX.Element {
   const mind = agentMind(society, person);
+  const technical = useTechnicalDetails();
   const [history, setHistory] = React.useState<MindHistory>({ messages: [], contacts: [] });
   const [memories, setMemories] = React.useState<MindMemory[] | null>(null);
   const [error, setError] = React.useState("");
@@ -93,15 +95,15 @@ export function MindProfile({ society, person, ui, data }: { society: Society; p
       <section className="mind-profile ds-stack" aria-label={"Mind of " + person.name} data-mind-body={mind.body} data-mind-voice={mind.voice ? "narrator" : "none"}>
         <Now society={society} person={person} />
         {isSimulation(society) && <Section title="Body" label="Body">
-          <SegmentedTabs label="Body" value={mind.body} options={BODIES} onChange={(value) => { if (isBody(value)) change({ body: value }); }} />
+          <SegmentedTabs label="Body" value={mind.body} options={bodies(technical)} onChange={(value) => { if (isBody(value)) change({ body: value }); }} />
           <Card>
             <p className="ds-card-note">{BODY_NOTES[mind.body]}</p>
             {mind.body === "mechanical" && (
               <Row label="Rules" htmlFor="mind-rules">
                 <select id="mind-rules" className="ds-inline" aria-label="Rules" value={mind.rules}
                   onChange={(event) => change({ rules: event.target.value === "stochastic" ? "stochastic" : "deterministic" })}>
-                  <option value="deterministic">Deterministic</option>
-                  <option value="stochastic">Seeded stochastic</option>
+                  <option value="deterministic">{technical ? "Deterministic" : "Same every run"}</option>
+                  <option value="stochastic">{technical ? "Seeded stochastic" : "Varies a little each run"}</option>
                 </select>
               </Row>
             )}

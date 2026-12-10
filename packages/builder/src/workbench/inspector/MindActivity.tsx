@@ -19,7 +19,7 @@ export function Conversations({ society, history }: { society: Society; history:
             ? history.contacts.map((id) => (
               <li key={id}><button type="button" className="mind-contact" data-action="select" data-id={id}><Who society={society} id={id} /><span className="t-clip" title={name(id)}>{name(id)}</span></button></li>
             ))
-            : <li><Empty icon="people">No one yet. Contacts appear once this mind talks on Moltnet.</Empty></li>}
+            : <li><Empty icon="people">No one yet. People appear here once this agent talks with them.</Empty></li>}
         </ul>
       </Section>
       <Section title={history.messages.length ? "Messages · " + history.messages.length : "Messages"}>
@@ -51,7 +51,7 @@ export function Memories({ person, memories, onSave, onAdd }: {
   const edit = (memory: MindMemory): void => {
     openTextEditor({
       title: "Memory", subtitle: person.name + " · in this browser", value: memory.text,
-      hint: "Saved through Daimon's memory tools into this browser's Mneme ledger.",
+      hint: "Kept in this browser's memory for this agent.",
       onSave: (text) => onSave(memory.id, text.trim()),
     });
   };
