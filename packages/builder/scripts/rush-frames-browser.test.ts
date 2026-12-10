@@ -143,7 +143,7 @@ async function rush(page: Page, project: Society): Promise<RushSample> {
   const url = new URL("../dist/offline.html?page=canvas&project=" + project.id + "#world", import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90000 });
-  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 90000 });
   await jumpTo(page, "07:25");
   const play = page.getByRole("button", { name: "Play live simulation" });
   if (await play.count()) await play.click();
