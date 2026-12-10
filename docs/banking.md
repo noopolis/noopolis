@@ -41,6 +41,18 @@ while installed (*entity component system*, *progressive disclosure*).
    section only while Banking is installed: opening balance, debit and credit card switches (which add and remove the
    card items) and the credit limit.
 
+## Live edits and loadouts
+
+- **Live edits:** while a run plays, the agent's Live tab shows its items, its balance and card debt, and its cards.
+  An operator may give or take an item, change a count, or switch a card on or off; the balance is read-only. Every
+  edit reaches the running world at once, for fixed, seeded and model bodies alike, and is an `edit` entry in the
+  world record (by `operator`, the change and the holding it leaves). Changes the run makes by itself (use, hand,
+  take, a bank move) are `holding` entries, so a timeline replay reads the holding of its moment from the record
+  (`holdingAt`), read-only. Starting values in the Tools tab stay as they are.
+- **Loadouts:** saving an agent keeps its items and `person.bank`; adding it to a city brings them along. Without
+  Banking the city neither shows nor runs its cards or account (`supportedItems`); they stay on the agent and come
+  back once the package is installed.
+
 ## Left out
 
 - Interest, fees, statements, loans and overdrafts.
