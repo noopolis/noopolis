@@ -19,18 +19,20 @@ const ringBox = (ring: readonly Point2[]): MapBox => [Math.min(...ring.map((p) =
 export function ringsOffWater(rings: MapRings, water: readonly { rings: MapRings; box: MapBox }[]): MapRings[] {
   const outer = rings[0];
   if (!outer || outer.length < 3) return [rings];
-  const near = water.filter(({ box }) => boxOverlaps(box, ringBox(outer)));
+  const reach = ringBox(outer), near = water.filter(({ box }) => boxOverlaps(box, reach));
   if (!near.length) return [rings];
   let pieces: { outer: Point2[]; holes: Point2[][] }[] = [{ outer: orientRing(outer, true), holes: rings.slice(1).map((hole) => orientRing(hole, true)) }];
   for (const { rings: [bank, ...islands] } of near) {
     if (!bank || bank.length < 3) continue;
     const cut = orientRing(bank, true), cutBox = ringBox(cut);
+    // An island in the water stays land, where the square reaches it (found once for every piece the water cuts).
+    const isles = islands.filter((island) => island.length >= 3 && pointInRing(ringCentre(island), cut))
+      .map((island) => ({ ring: orientRing(island, true), box: ringBox(island) }));
     pieces = pieces.flatMap((piece) => {
-      if (!boxOverlaps(ringBox(piece.outer), cutBox)) return [piece];
+      const pieceBox = ringBox(piece.outer);
+      if (!boxOverlaps(pieceBox, cutBox)) return [piece];
       const { pieces: left, hole } = subtractPolygon(piece.outer, cut);
-      // An island in the water stays land, where the square reaches it.
-      const land = islands.flatMap((island) => island.length < 3 || !pointInRing(ringCentre(island), cut) ? []
-        : clipPolygonPieces(orientRing(island, true), piece.outer));
+      const land = isles.flatMap(({ ring, box }) => boxOverlaps(box, pieceBox) ? clipPolygonPieces(ring, piece.outer) : []);
       // A pond the square already leaves open (a fountain's basin) is not cut again.
       const holes = hole && !piece.holes.some((h) => pointInRing(ringCentre(hole), h)) ? [...piece.holes, hole] : piece.holes;
       const kept = [...left, ...land], area = Math.abs(signedArea(piece.outer)), after = kept.reduce((sum, ring) => sum + Math.abs(signedArea(ring)), 0);
