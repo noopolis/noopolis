@@ -1,7 +1,10 @@
 // Each agent's mind as its profile sets it, and the one mind worker per society that runs them.
 // The body, rules and voice are saved in the project (person.mind); memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
-import { agentBody, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, societyNetworks, type AgentBody, type AgentRules, type Person, type Society } from "@noopolis/model";
+import {
+  agentBody, clothesOf, defaultBundles, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks,
+  type AgentBody, type AgentRules, type AttachedBundle, type DressRules, type Person, type Society, type WeatherNow,
+} from "@noopolis/model";
 import { localModelsPort } from "./local-models.ts";
 import { agentRunModel, modelRef, readProviders, runModel, type ProvidersState, type RunModel } from "./model-providers.ts";
 
@@ -44,7 +47,7 @@ export interface Whereabouts {
 }
 /** The city's lines as a mind run sees them: those that board at each place, and every stop's name. */
 interface Transit { lines: Record<string, { line: string; name: string }[]>; stops: Record<string, Record<string, string>> }
-interface LiveFrameNote { projectId: string; tick: number; time: string; agents: Whereabouts[]; transit?: Transit | undefined }
+interface LiveFrameNote { projectId: string; tick: number; time: string; agents: Whereabouts[]; transit?: Transit | undefined; weather?: WeatherNow | undefined }
 
 const frames = new Map<string, LiveFrameNote>();
 const running = new Set<string>();
@@ -70,7 +73,7 @@ const onFrame = (event: Event): void => {
     workers.get(note.projectId)?.postMessage({ type: "society-world", observation: observationOf(note) });
   }
 };
-const observationOf = (note: LiveFrameNote) => ({ time: note.time, minute: minuteOf(note.time), agents: note.agents, ...(note.transit && { transit: note.transit }) });
+const observationOf = (note: LiveFrameNote) => ({ time: note.time, minute: minuteOf(note.time), agents: note.agents, ...(note.transit && { transit: note.transit }), ...(note.weather && { weather: note.weather }) });
 
 /** Where an agent was on the last live frame, and at which tick. */
 export function liveWhereabouts(projectId: string, agentId: string): { tick: number; time: string; where: Whereabouts | undefined } | undefined {
@@ -156,13 +159,20 @@ export async function mindRunFiles(projectId: string): Promise<RunFile[]> {
 
 const SHOP = /market|bakery|pharmacy|grocery|shop|store|cafe/i;
 
-/** The places a mind may go: homes, shops, parks and workplaces, as the live world names them, each with its bundles. */
+/** The places a mind may go: homes, shops, parks and workplaces, as the live world names them, each with its bundles.
+ * While the Clothing package is installed every home carries a wardrobe. */
 function mindPlaces(project: Society) {
-  const teams = mindPlaceTeams(project).map((team) => ({
-    id: team.id, name: team.name, kind: team.groupType === "Household" ? "home" as const : SHOP.test(team.name) ? "shop" as const : "work" as const,
-    label: team.buildingUse ?? (team.groupType === "Household" ? "home" : team.groupType?.toLowerCase() ?? "place"),
-    bundles: team.bundles ?? [], members: placeMembers(project, team),
-  }));
+  const dressed = !!readClothing(project);
+  const withWardrobe = (bundles: AttachedBundle[]): AttachedBundle[] => (bundles.some((entry) => entry.bundle === "wardrobe") ? bundles
+    : [...(bundles.length ? bundles : defaultBundles(false)), { bundle: "wardrobe" }]);
+  const teams = mindPlaceTeams(project).map((team) => {
+    const home = team.groupType === "Household";
+    return {
+      id: team.id, name: team.name, kind: home ? "home" as const : SHOP.test(team.name) ? "shop" as const : "work" as const,
+      label: team.buildingUse ?? (home ? "home" : team.groupType?.toLowerCase() ?? "place"),
+      bundles: home && dressed ? withWardrobe(team.bundles ?? []) : team.bundles ?? [], members: placeMembers(project, team),
+    };
+  });
   return [...teams, ...(project.outdoorPlaces ?? []).map((place) => ({ id: place.id, name: place.name, kind: "park" as const, label: place.kind }))];
 }
 
@@ -197,6 +207,7 @@ export function agentModels(project: Society): { models: Record<string, RunModel
 
 /** Each agent whose mind was set in its profile, as the mind worker runs it: its voice (SOUL.md) shapes all it says. */
 export function profileRunAgents(project: Society) {
+  const clothing = !!readClothing(project);
   const homes = new Set(project.teams.filter((team) => team.groupType === "Household").map((team) => team.id));
   const banking = readBanking(project);
   return project.people.filter((person) => person.mind).map((person) => ({
@@ -207,8 +218,15 @@ export function profileRunAgents(project: Society) {
     items: person.items ?? [],
     ...(banking && { bank: openingBank(person, banking) }),
     ...(person.senses && { senses: person.senses }),
+    ...(clothing && { clothes: clothesOf(project, person) }),
     knows: knownBy(project, person),
   }));
+}
+
+/** The dress rule a run follows, present only while the Clothing package is installed. */
+export function clothingRules(project: Society): DressRules | undefined {
+  const settings = readClothing(project);
+  return settings && { coatBelowC: settings.coatBelowC ?? defaultDressRules.coatBelowC, umbrellaFrom: settings.umbrellaFrom ?? defaultDressRules.umbrellaFrom };
 }
 
 /** Every agent's starting memory (MEMORY.md) by agent id, planted in its Mneme bank when a run starts. */
@@ -226,7 +244,8 @@ export function startProfileRun(project: Society): { started: number; missing: s
   const local = [...Object.values(models), narrator].some((run) => run?.source === "browser");
   listen();
   running.add(project.id);
-  const message = { type: "society", agents, seeds: startingMemoryOf(project), places: mindPlaces(project), packages: installedPackages(project), networks: societyNetworks(project), models, narrator, seed: project.id, beatMs: 1500 };
+  const message = { type: "society", agents, seeds: startingMemoryOf(project), places: mindPlaces(project), packages: installedPackages(project), networks: societyNetworks(project), models, narrator, seed: project.id, beatMs: 1500,
+    ...(clothingRules(project) && { clothing: clothingRules(project) }) };
   if (local) {
     const port = localModelsPort();
     mindWorker(project.id).postMessage(message, [port]);

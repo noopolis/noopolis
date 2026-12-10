@@ -5,8 +5,8 @@ standing there perceives. Data and pure functions only; the run's verbs live in 
 
 | File | Holds |
 |---|---|
-| `bundle-schema.ts` | The bundle format (space, rules, spots, signs, things with actions, networks, staff, stop, capacity, params, needs), attached bundles, items, senses and templates. |
-| `starter-bundles.ts` | The eight starter bundles. `offeredBundles` leaves out those marked `auto` (the world adds them by itself, like the vehicle bundle every city bus and train carries). |
+| `bundle-schema.ts` | The bundle format (space, rules, spots, signs, things with actions that use up, give, wear or take off, networks, staff, stop, capacity, params, needs), attached bundles, items, senses and templates. |
+| `starter-bundles.ts` | The starter bundles. `offeredBundles` leaves out those marked `auto` (the world adds them by itself, like the vehicle bundle every city bus and train carries, or the wardrobe every home gets while Clothing is installed). |
 | `place-setup.ts` | `placeSetup`: attached bundles with params filled in, as the run, the wake and the editor read them. |
 | `items.ts` | Item helpers: references ("cash 4"), add, remove, presets and the networks items carry. |
 | `package-items.ts` | Items by package: `offeredItemPresets` (base presets plus installed packages'), `installedPackages`, a held item's package bundles. |

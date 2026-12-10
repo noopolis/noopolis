@@ -58,9 +58,11 @@ export type MoneyTarget = (typeof MONEY_TARGETS)[number];
 export const moneyMoveSchema = z.object({ from: z.enum(MONEY_SOURCES), to: z.enum(MONEY_TARGETS), sum: z.union([z.number(), z.string()]), max: z.union([z.number(), z.string()]).optional() });
 
 /** One action on a thing. `who` is enforced (staff only); `needs` items are used up ("cash {menu.price}"), `shows`
- * items are only shown ("debit card"); `takes` is world time ("1m") before what it gives is ready. A name, needs or gives
- * naming "{menu.item}" repeats per row. A name naming "{amount}" or "{person}" takes them from the agent ("withdraw 20").
- * `moves` moves money; `tells` reads the actor's account back. */
+ * items are only shown ("debit card"); `takes` is world time ("1m") before what it gives is ready. `wears` puts a
+ * garment on (in its slot, replacing what was there) and `takesOff` takes one off (project/clothing.ts). A name, needs,
+ * gives or garment naming "{menu.item}" repeats per row of that param; a list param repeats per entry
+ * ("{garments.item}"). A name naming "{amount}" or "{person}" takes them from the agent ("withdraw 20"). `moves` moves
+ * money; `tells` reads the actor's account back. */
 export const actionSchema = z.object({
   who: z.enum(["staff", "anyone"]).optional(),
   takes: z.string().regex(/^\d+m$/).optional(),
@@ -69,6 +71,8 @@ export const actionSchema = z.object({
   gives: givesSchema.optional(),
   moves: moneyMoveSchema.optional(),
   tells: z.literal("balance").optional(),
+  wears: z.string().optional(),
+  takesOff: z.string().optional(),
 });
 
 export const thingSchema = z.object({ label, at: z.string().optional(), actions: z.record(z.string(), actionSchema) });

@@ -38,6 +38,10 @@ export interface WakeInput {
   /** Whether `leave` steps out (to the street, off a vehicle). */
   leaveTo?: string | undefined;
   waiting?: string | undefined;
+  /** What it wears, while the Clothing package is installed: "a sweater, trousers and boots". */
+  wearing?: string | undefined;
+  /** How the weather feels in those clothes outdoors: "You feel cold and wet." */
+  feel?: string | undefined;
 }
 
 const plural = (n: number, one: string, many = one + "s"): string => n + " " + (n === 1 ? one : many);
@@ -99,7 +103,8 @@ export function wakeParts(input: WakeInput): WakeParts {
     : input.walkingTo ? "You are on your way to " + input.walkingTo + "." : "You are outside.";
   return {
     time: input.time,
-    where: where + (input.waiting ? " You are waiting for " + input.waiting + "." : ""),
+    where: where + (input.waiting ? " You are waiting for " + input.waiting + "." : "")
+      + (input.wearing ? " You wear " + input.wearing + "." : "") + (input.feel ? " " + input.feel : ""),
     rules: input.rules.trim() ? [input.rules.trim()] : [],
     people: input.people.map((person) => personEntry(person, input.spot)),
     things: input.things,

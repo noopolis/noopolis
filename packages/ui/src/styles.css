@@ -8,6 +8,7 @@
 @import "./display/DocRow/DocRow.css";
 @import "./display/Empty/Empty.css";
 @import "./display/Inventory/Inventory.css";
+@import "./display/Equipment/Equipment.css";
 @import "./display/Kicker/Kicker.css";
 @import "./display/Note/Note.css";
 @import "./display/DataTable/DataTable.css";

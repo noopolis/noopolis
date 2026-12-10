@@ -4,8 +4,9 @@
 // same seed and the same calls hears and holds the same.
 import {
   actionChoices, addItem, bankingPackage, bodyHearing, crowdQuiet, defaultBundles, hear, heldEntry, heldItemBundles, madeItem, mergedGist, openAccount, placeSetup, spotDistance,
-  thingEntry, type Account, type ActionSetup, type AttachedBundle, type Earshot, type Heard, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
+  thingEntry, type Account, type ActionSetup, type AttachedBundle, type Clothes, type DressRules, type Earshot, type Heard, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
 } from "@noopolis/model";
+import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { AgentMindSpec, MindPlace, WorldView } from "./society-bodies.ts";
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
@@ -34,6 +35,8 @@ export interface AgentState {
   outside: boolean;
   sitting: boolean;
   items: Item[];
+  /** What it wears, while the Clothing package is installed. */
+  clothes: Clothes;
   heard: HeardLine[];
   seenSigns: Set<string>;
   waitingFor?: string | undefined;
@@ -56,6 +59,8 @@ export interface WorldOptions {
   wake: (agentId: string, why: string) => void;
   /** The simulation packages installed ("banking"). */
   packages?: readonly string[];
+  /** The dress rule, present only while the Clothing package is installed. */
+  clothing?: DressRules | undefined;
 }
 
 const norm = (text: string): string => text.trim().toLowerCase().replace(/^@/, "").replace(/^the\s+/, "").replace(/\s+/g, " ");
@@ -77,7 +82,7 @@ export function createWorld(options: WorldOptions) {
   const specs = new Map(options.agents.map((agent) => [agent.id, agent]));
   const places = new Map(options.places.map((place) => [place.id, place]));
   const handles = atNames(options.agents);
-  const state = new Map<string, AgentState>(options.agents.map((agent) => [agent.id, { outside: false, sitting: false, items: [...agent.items ?? []], heard: [], seenSigns: new Set() }]));
+  const state = new Map<string, AgentState>(options.agents.map((agent) => [agent.id, { outside: false, sitting: false, items: [...agent.items ?? []], clothes: { ...agent.clothes }, heard: [], seenSigns: new Set() }]));
   const record: WorldEntry[] = [];
   const packages = options.packages ?? [];
   // Every agent's bank account while Banking is installed, and each paid place's till ("place:<id>").
@@ -274,6 +279,7 @@ export function createWorld(options: WorldOptions) {
       leaveTo: place?.setup.space === "vehicle" ? (leavableStop(where.riding) && stopNameOf(transit(), where.riding?.line ?? "", leavableStop(where.riding) ?? ""))
         : place && place.setup.space !== "open" && !agent.outside ? "the street" : undefined,
       waiting: agent.waitingFor,
+      ...(options.clothing && clothingWake(agent.clothes, view.weather, !place || place.setup.space === "open" || agent.outside)),
     };
   }
 
@@ -318,6 +324,15 @@ export function createWorld(options: WorldOptions) {
     },
     isStaff, newId, speak, digest, signsInSight, wakeInput, targets, settle, heldThings, accounts, opening, packages,
     wake: options.wake,
+    /** Puts a garment on or takes one off through a place's action, in the world record: "You put on the coat." */
+    dress: (id: string, dress: Dress, thing: string): string => {
+      const done = dressAgent(of(id).clothes, dress);
+      if (done.clothes !== of(id).clothes) {
+        of(id).clothes = done.clothes;
+        log("dress", { agent: id, thing, ...dress, place: placeOf(id)?.id });
+      }
+      return done.text;
+    },
     /** The agent an @name or a name means. */
     who: (name: string): string | undefined => {
       const want = name.trim().toLowerCase().replace(/^@/, "");

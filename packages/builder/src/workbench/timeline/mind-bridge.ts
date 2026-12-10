@@ -31,7 +31,10 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, projectId:
         ...(stops.get(agent.vehicleId) && { stop: stops.get(agent.vehicleId) as string }),
       } }),
     }));
-    window.dispatchEvent(new CustomEvent("noopolis-live-frame", { detail: { projectId, tick: output.frame.tick, time: frameTime(output, input) ?? "", agents, transit } }));
+    // The weather outdoors, for how a mind's clothes feel: air temperature and the rain and wind levels.
+    const sky = output.frame.weather;
+    const weather = sky && { rain: sky.rain, wind: sky.wind, ...(sky.temperature !== undefined && { temperature: sky.temperature }) };
+    window.dispatchEvent(new CustomEvent("noopolis-live-frame", { detail: { projectId, tick: output.frame.tick, time: frameTime(output, input) ?? "", agents, transit, ...(weather && { weather }) } }));
   }, [output, input, projectId, transit]);
 }
 

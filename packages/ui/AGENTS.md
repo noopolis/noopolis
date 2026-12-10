@@ -21,7 +21,7 @@ src/
   foundations/           text helpers, tones, themes, tooltips
   primitives/<Name>/     controls on Base UI: Action, Chip, CopyButton, Dialog, LinkButton, Menu, Segmented, Switch
   layout/<Name>/         Panel, RailTabs, Section, Card, Row, Settings
-  display/<Name>/        DataTable, DocRow, DockCard, Empty, Kicker, Note, PresetCard, SkyArt
+  display/<Name>/        DataTable, DocRow, DockCard, Empty, Equipment, Inventory, Kicker, Note, PresetCard, SkyArt
   forms/<Name>/          Field, InlineText, Select, CodeEditor
 ```
 

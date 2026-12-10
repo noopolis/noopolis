@@ -1,0 +1,53 @@
+# Clothing
+
+A simulation package. While it is installed, every resident wears an outfit in six body slots, the outfit shows in
+their wake, and with weather installed it changes how warm and wet they feel. Built on decisions 5 and 6 of
+[weather-addon.md](weather-addon.md): reactions include clothing (a coat below a temperature, an umbrella from
+drizzle), and the package adds one section to an agent's page only while installed.
+
+## Data
+
+- **Slots:** head, top, legs, feet, outerwear, accessory. One garment per slot.
+- **Garments** (`packages/model/src/project/clothing.ts`): era-neutral (hat, hood, shirt, tunic, sweater, trousers,
+  skirt, boots, sandals, coat, cloak, raincoat, umbrella, bag, basket and more). Each has `warmth` (degrees Celsius
+  added to how warm its wearer feels) and `rain` (rain bands it keeps off).
+- **Presets:** whole outfits (Everyday, Smart, Wrapped up, Light, Skirt and scarf, Tunic, Cloak and hood).
+- **Install state:** `liveSession.clothing`, present only while installed: the era (set at install from the world,
+  modern or historical) and optional dress thresholds (`coatBelowC`, default 12; `umbrellaFrom`, default 1).
+- **Person:** `person.clothes` is sparse: unset means the population's pick, `{ preset }` a chosen preset,
+  `{ worn }` every slot by hand. Removing the package keeps it, dormant, until the package comes back.
+- **Population default:** a seeded draw `hash(projectId, personId)` against the era's preset shares, so a resident's
+  outfit is stable when others are added or removed. Known practice: *stratified sampling with a stable hash*.
+
+## Behavior in a run
+
+- **Wake:** "You wear a sweater, trousers, boots and a coat." Outdoors (walking, an open space, or stepped out) with
+  weather, it adds how that feels: "You feel cold and wet." The wake's headings do not change.
+- **Felt weather** (`clothing-weather.ts`): air temperature plus the garments' warmth, less 6 degrees at full wind
+  and 3 when wet, banded freezing, cold, mild, warm, hot. The rain band (dry, drizzle, rain, pouring) less the
+  garments' rain protection gives dry, damp, wet, soaked. A weather with no temperature counts as 15 C.
+- **Changing clothes is an action as data.** The `wardrobe` bundle carries `wear <garment>` and `take off <garment>`
+  actions (`wears`, `takesOff` in the bundle format; a list param repeats an action per entry). While the package is
+  installed every home carries it. Any place given the bundle works the same; no place has its own code path.
+- **LLM bodies** see the wardrobe under Things and use it with the `use` verb.
+- **Bodies without a model** follow the dress rule over the same actions where they stand: a coat below
+  `coatBelowC`, off again 4 degrees above (hysteresis), an umbrella from `umbrellaFrom`, away when dry. Fixed rules
+  use the threshold as set; seeded rules shift it by a per-body draw of -3 to 3 degrees.
+- **Replay:** every change is a `dress` entry in the world record (agent, thing, garment, place). The rule reads only
+  the seed and the observed weather, so the same seed and frames dress the same.
+
+## Editor
+
+- Simulation panel and Add palette: Clothing installs and removes like the other packages.
+- Agent Tools tab: an **Outfit** section, only while installed. A paper doll (`Equipment` in `@noopolis/ui`) with a
+  tile per slot; click a tile to pick a garment or clear it. A preset select, a Reset back to the population, and a
+  strip with the outfit's source and its warmth and rain protection added up.
+
+## Not yet
+
+- Residents whose mind is left at the default (a mechanical body on fixed rules, no voice) run the world's own
+  routine outside the mind run, so they keep their starting outfit.
+- Weather is read at the city centre, not the body's position (the rain field in `weather-field.ts` could localise
+  it), and indoors a body feels nothing.
+- No settings dialog yet for the era or the dress thresholds; they keep their defaults unless edited in the project.
+- Garments are not items: they cannot be handed, bought or sold.

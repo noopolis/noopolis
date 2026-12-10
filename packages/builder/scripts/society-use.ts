@@ -45,6 +45,11 @@ function act(world: World, agentId: string, found: ThingSetup, said: string, act
   if (action.shows && !hasNeeds(me.items, action.shows)) return "Show a " + shown(action.shows) + " to use the " + found.label + ".";
   if (action.moves || action.tells) return bank(world, agentId, found, action, match, acted, place?.id);
   for (const need of action.needs) me.items = removeItem(me.items, need.label, need.count).items;
+  if (action.wears || action.takesOff) {
+    const done = world.dress(agentId, { wears: action.wears, takesOff: action.takesOff }, found.label);
+    if (/^You (put on|take off) /.test(done)) acted(agentId, done.replace(/^You put/, "puts").replace(/^You take/, "takes").replace(/\.$/, ""));
+    return done;
+  }
   if (!action.gives) {
     me.sitting = action.name === "sit";
     world.log("used", { agent: agentId, thing: found.label, action: action.name });

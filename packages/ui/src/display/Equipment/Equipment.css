@@ -1,0 +1,25 @@
+/* A paper doll: the body's slots down the middle over a faint figure, two more beside the chest. Tiles are the
+   inventory's slots (Inventory.css); an empty one is dashed with its slot's icon faint. */
+.ds-equipment { display: grid; gap: var(--space-3); }
+.ds-equipment-doll {
+  display: grid; justify-content: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) 0;
+  grid-template-columns: repeat(3, 72px);
+  grid-template-areas: ". head ." "left chest right" ". legs ." ". feet .";
+}
+.ds-equipment-doll::before {
+  content: ""; grid-column: 2; grid-row: 1 / -1; margin: calc(-1 * var(--space-2)) 0;
+  border-radius: var(--radius-pill); background: var(--well);
+}
+.ds-equipment-cell { display: grid; justify-items: center; align-content: start; gap: var(--space-1); min-width: 0; }
+.ds-equipment-cell.is-head { grid-area: head; }
+.ds-equipment-cell.is-chest { grid-area: chest; }
+.ds-equipment-cell.is-legs { grid-area: legs; }
+.ds-equipment-cell.is-feet { grid-area: feet; }
+.ds-equipment-cell.is-left { grid-area: left; }
+.ds-equipment-cell.is-right { grid-area: right; }
+.ds-equipment-slot { width: 64px; }
+.ds-equipment-slot.is-open { border-style: dashed; background: var(--surface-base); color: var(--text-faint); }
+.ds-equipment-slot.is-open .icon { opacity: .6; }
+.ds-equipment-slot[data-popup-open] { border-color: var(--slot-ink); box-shadow: 0 0 0 1px var(--slot-ink); }
+.ds-equipment-label { color: var(--text-faint); font-size: var(--text-sm); line-height: 1.2; }
+.ds-equipment-menu { min-width: 200px; }

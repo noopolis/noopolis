@@ -18,6 +18,8 @@ export interface ActionSetup {
   shows?: NeedSpec[];
   moves?: MoveSetup;
   tells?: "balance";
+  /** A garment this action puts on or takes off (project/clothing.ts). */
+  wears?: string; takesOff?: string;
 }
 export interface ThingSetup { id: string; label: string; at?: string; actions: ActionSetup[] }
 
@@ -125,9 +127,11 @@ function actionsOf(bundle: Bundle, key: string, params: Params): ActionSetup[] {
   if (!thing) return [];
   return Object.entries(thing.actions).flatMap(([name, action]) => {
     const gives = typeof action.gives === "string" ? { label: action.gives } : action.gives;
-    const over = rowsParam([name, action.needs, gives?.label, gives?.use, typeof action.moves?.sum === "string" ? action.moves.sum : undefined]);
+    const over = rowsParam([name, action.needs, gives?.label, gives?.use, typeof action.moves?.sum === "string" ? action.moves.sum : undefined, action.wears, action.takesOff]);
     const rowsValue = over ? params[over] : undefined;
-    const rows: (MenuRow | undefined)[] = over ? (isRows(rowsValue) ? rowsValue : []) : [undefined];
+    // A list param repeats per entry, each entry the row's item.
+    const rows: (MenuRow | undefined)[] = !over ? [undefined] : isRows(rowsValue) ? rowsValue
+      : isList(rowsValue) ? rowsValue.map((item) => item.trim()).filter(Boolean).map((item) => ({ item, price: 0 })) : [];
     return rows.map((row): ActionSetup => {
       const use = gives?.use ? fill(gives.use, params, row) : "";
       const label = gives ? fill(gives.label, params, row) : "";
@@ -140,6 +144,8 @@ function actionsOf(bundle: Bundle, key: string, params: Params): ActionSetup[] {
         ...(action.shows && { shows: readNeeds(fill(action.shows, params, row)) }),
         ...(moves && { moves }),
         ...(action.tells && { tells: action.tells }),
+        ...(action.wears && { wears: fill(action.wears, params, row) }),
+        ...(action.takesOff && { takesOff: fill(action.takesOff, params, row) }),
       };
     });
   });
