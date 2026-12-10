@@ -41,7 +41,8 @@ export function bucketKeyOf(minute: number): number {
 
 function classifyProfileKey(raw: string): "walk" | "bike" | "transit" | "car" {
   const key = raw.toLowerCase();
-  if (key.includes("bike") || key.includes("cycl")) return "bike";
+  // Two-wheelers on the cycle network: bicycles, e-bikes and the personal transport package's scooters.
+  if (key.includes("bike") || key.includes("cycl") || key.includes("scooter")) return "bike";
   if (
     key.includes("tram") || key.includes("bus") || key.includes("train")
     || key.includes("subway") || key.includes("metro") || key.includes("ferry")
