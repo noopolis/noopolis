@@ -24,6 +24,12 @@ sits in front of the shell, and no full-screen loading state exists.
    function the page would run, byte-identical for every registry entry); a built worker keeps compiled inputs in IndexedDB, so a
    second visit skips the compile. The Simfile and Spawnfile engines download meanwhile and a worker starts
    reading them.
+7. **Crowd.** A design with a population and nothing kept from an earlier visit plays first without its crowd:
+   the page's compile worker compiles the same session with no crowd placed (`crowdLater`), so the city, its transit
+   and its agents play within a second or two, while a second worker compiles the whole session. The dock then holds
+   the early session at its next tick, opens the whole one on its own worker, steps it to that tick at full fidelity
+   (the same state as playing from the start) and swaps workers; the crowd appears there. The dock reads as busy
+   (`aria-busy`) until the swap, and a second visit plays the kept whole session at once.
 
 The dock's loading line shows the first unfinished layer and how many started layers are done.
 

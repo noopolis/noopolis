@@ -1,11 +1,12 @@
 // Compiled session inputs kept in the browser (IndexedDB), so a second visit to a design plays without compiling
 // it again. An entry's key hashes the compiler's own code with the design, so any other build or any edit misses.
 // Only a built worker caches: under a dev server the worker's code is one module of many, and its hash would
-// miss changes to the files it imports. A few designs are kept; the oldest go first.
+// miss changes to the files it imports. A few designs are kept (a design with a crowd keeps two inputs, with and
+// without it); the oldest go first.
 import type { Society } from "@noopolis/model";
 import type { PreparedInput } from "./session-compile.ts";
 
-const database = "noopolis-session-cache", store = "inputs", keep = 6;
+const database = "noopolis-session-cache", store = "inputs", keep = 12;
 
 interface Entry { key: string; at: number; prepared: PreparedInput }
 
