@@ -1,4 +1,6 @@
-// Slide metadata for the landing page slideshow. Every clip is pre-recorded from the Noopolis app.
+// Slide metadata for the landing page slideshow. Every clip is pre-recorded from the Noopolis app
+// (packages/builder/scripts/capture-landing-media.ts); holdMs is how long a slide shows before the next dissolves
+// in, so each clip is still playing through its dissolve.
 export interface LandingSlide {
   readonly id: string;
   readonly kind: "video" | "still";
@@ -11,36 +13,49 @@ export interface LandingSlide {
 
 export const LANDING_SLIDES: readonly LandingSlide[] = [
   {
-    id: "berlin-tv-tower",
-    kind: "video",
-    shotLabel: "Aerial",
-    city: "Berlin",
-    location: "Fernsehturm & Museum Island",
-    alt: "Aerial fly-over from the Berlin TV tower across the Spree onto Museum Island and Berliner Dom at golden hour.",
-  },
-  {
     id: "amsterdam-canals",
     kind: "video",
     shotLabel: "Fly-over",
     city: "Amsterdam",
-    location: "Canal Ring & Westerkerk",
-    alt: "Golden-hour fly-over along Amsterdam's canal ring as a dusk rainstorm rolls in over Westerkerk.",
+    location: "Westerkerk & Dam",
+    holdMs: 8_600,
+    alt: "Evening glide from the Westerkerk tower over Amsterdam's canal ring to the Royal Palace on Dam Square.",
   },
   {
     id: "paris-eiffel",
     kind: "video",
     shotLabel: "Aerial",
     city: "Paris",
-    location: "Louvre, Seine & Tour Eiffel",
-    alt: "Dusk fly-over from the Louvre courtyard and glass pyramid along the Seine to the Eiffel Tower.",
+    location: "Tour Eiffel & Champ de Mars",
+    holdMs: 8_600,
+    alt: "Golden-hour orbit around the Eiffel Tower above the Seine and the Champ de Mars.",
   },
   {
-    id: "florence-ponte-vecchio",
+    id: "berlin-tv-tower",
     kind: "video",
     shotLabel: "Aerial",
-    city: "Florence",
-    location: "Ponte Vecchio, Arno & Duomo",
-    alt: "Morning rain clearing along the Arno from Ponte Vecchio past Palazzo Vecchio to the Florence Duomo.",
+    city: "Berlin",
+    location: "Fernsehturm & Museum Island",
+    holdMs: 8_600,
+    alt: "Afternoon orbit past the Berlin TV tower toward the Berliner Dom and Museum Island on the Spree.",
+  },
+  {
+    id: "berlin-reichstag",
+    kind: "video",
+    shotLabel: "Aerial",
+    city: "Berlin",
+    location: "Reichstag & Brandenburger Tor",
+    holdMs: 8_600,
+    alt: "Sunlit arc from the Brandenburg Gate across Pariser Platz to the Reichstag's glass dome.",
+  },
+  {
+    id: "new-york-midtown",
+    kind: "video",
+    shotLabel: "Aerial",
+    city: "New York",
+    location: "Midtown & Empire State Building",
+    holdMs: 8_600,
+    alt: "Late-afternoon orbit over Midtown Manhattan from the Empire State Building to One Vanderbilt and Grand Central.",
   },
   {
     id: "rome-forum",
@@ -48,7 +63,26 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     shotLabel: "Aerial",
     city: "Imperial Rome",
     location: "Forum Romanum & Colosseum",
-    alt: "Golden-hour fly-over across the Forum Romanum and Via Sacra toward the Colosseum in AD 320 Rome.",
+    holdMs: 8_600,
+    alt: "Golden-hour glide along the Via Sacra in AD 320 Rome to the Flavian Amphitheatre.",
+  },
+  {
+    id: "tokyo-marunouchi",
+    kind: "video",
+    shotLabel: "Aerial",
+    city: "Tokyo",
+    location: "Marunouchi & Tokyo Station",
+    holdMs: 8_600,
+    alt: "Morning orbit over the red-brick Marunouchi building of Tokyo Station and the towers around it.",
+  },
+  {
+    id: "florence-ponte-vecchio",
+    kind: "video",
+    shotLabel: "Aerial",
+    city: "Florence",
+    location: "Ponte Vecchio, Arno & Duomo",
+    holdMs: 7_600,
+    alt: "Morning rain clearing along the Arno from Ponte Vecchio past Palazzo Vecchio to the Florence Duomo.",
   },
   {
     id: "athens-acropolis",
@@ -56,6 +90,7 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     shotLabel: "Aerial",
     city: "Classical Athens",
     location: "Agora & Parthenon",
+    holdMs: 8_600,
     alt: "Dawn fly-over over the Athenian Agora rising up the Acropolis slope to the Parthenon.",
   },
   {
@@ -64,6 +99,7 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     shotLabel: "Street pass",
     city: "Berlin",
     location: "Alexanderplatz & Stadtbahn",
+    holdMs: 7_600,
     alt: "Low morning-rush pass over Alexanderplatz where S-Bahn trains, trams, buses, cars and pedestrians cross.",
   },
   {
@@ -72,8 +108,8 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     shotLabel: "Street pass",
     city: "Berlin",
     location: "Hauptbahnhof Stadtbahn",
-    holdMs: 22_000,
-    alt: "Platform-level view as S-Bahn trains arrive and depart at Berlin Hauptbahnhof.",
+    holdMs: 20_400,
+    alt: "Platform-level view as an S-Bahn train arrives, dwells and departs at Berlin Hauptbahnhof.",
   },
   {
     id: "berlin-alexanderplatz-crossing",
@@ -81,7 +117,7 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     shotLabel: "Street pass",
     city: "Berlin",
     location: "Spandauer Straße",
-    holdMs: 19_000,
-    alt: "Street-level morning traffic on Spandauer Straße near Alexanderplatz with trams, buses, cars and crossing pedestrians.",
+    holdMs: 17_400,
+    alt: "Street-level morning traffic on Spandauer Straße near Alexanderplatz with trams, buses and cars passing.",
   },
 ];
