@@ -103,7 +103,7 @@ async function gather(page: Page): Promise<void> {
     const lines = new Set<string>();
     Object.assign(window, { mindLog: lines });
     new MutationObserver(() => {
-      document.querySelectorAll("[data-mind-lines] li").forEach((line) => lines.add([...line.childNodes].map((part) => (part.textContent ?? "").trim()).filter(Boolean).join(" ").replace(/\s+/g, " ")));
+      document.querySelectorAll("[data-mind-lines] li").forEach((line) => lines.add(Array.from(line.childNodes).map((part) => (part.textContent ?? "").trim()).filter(Boolean).join(" ").replace(/\s+/g, " ")));
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
   });
 }
