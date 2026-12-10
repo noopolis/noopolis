@@ -1,0 +1,279 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "almagro-rivadavia",
+      "properties": {
+        "role": "extent",
+        "name": "Almagro between Avenida Corrientes and Avenida Rivadavia, with the Caballito edge at Parque Rivadavia"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -58.4125,
+              -34.5995
+            ],
+            [
+              -58.4125,
+              -34.6165
+            ],
+            [
+              -58.429,
+              -34.6165
+            ],
+            [
+              -58.429,
+              -34.6192
+            ],
+            [
+              -58.4345,
+              -34.6192
+            ],
+            [
+              -58.4345,
+              -34.613
+            ],
+            [
+              -58.43,
+              -34.613
+            ],
+            [
+              -58.43,
+              -34.5995
+            ],
+            [
+              -58.4125,
+              -34.5995
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "almagro",
+      "properties": {
+        "role": "district",
+        "name": "Almagro"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -58.4127,
+              -34.5997
+            ],
+            [
+              -58.4127,
+              -34.6163
+            ],
+            [
+              -58.4298,
+              -34.6163
+            ],
+            [
+              -58.4298,
+              -34.5997
+            ],
+            [
+              -58.4127,
+              -34.5997
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "caballito",
+      "properties": {
+        "role": "district",
+        "name": "Caballito"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -58.4343,
+              -34.6132
+            ],
+            [
+              -58.4343,
+              -34.619
+            ],
+            [
+              -58.4301,
+              -34.619
+            ],
+            [
+              -58.4301,
+              -34.6132
+            ],
+            [
+              -58.4343,
+              -34.6132
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "abasto",
+      "properties": {
+        "role": "neighbourhood",
+        "name": "Abasto",
+        "district": "almagro"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -58.4127,
+              -34.5997
+            ],
+            [
+              -58.4127,
+              -34.607
+            ],
+            [
+              -58.418,
+              -34.607
+            ],
+            [
+              -58.418,
+              -34.5997
+            ],
+            [
+              -58.4127,
+              -34.5997
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "medrano",
+      "properties": {
+        "role": "neighbourhood",
+        "name": "Medrano and Corrientes",
+        "district": "almagro"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -58.418,
+              -34.5997
+            ],
+            [
+              -58.418,
+              -34.607
+            ],
+            [
+              -58.4298,
+              -34.607
+            ],
+            [
+              -58.4298,
+              -34.5997
+            ],
+            [
+              -58.418,
+              -34.5997
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "rivadavia",
+      "properties": {
+        "role": "neighbourhood",
+        "name": "Rivadavia and Castro Barros",
+        "district": "almagro"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -58.4127,
+              -34.607
+            ],
+            [
+              -58.4127,
+              -34.6163
+            ],
+            [
+              -58.4298,
+              -34.6163
+            ],
+            [
+              -58.4298,
+              -34.607
+            ],
+            [
+              -58.4127,
+              -34.607
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "plaza-almagro",
+      "properties": {
+        "role": "landmark",
+        "name": "Plaza Almagro"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -58.41908,
+          -34.60592
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "basilica-maria-auxiliadora",
+      "properties": {
+        "role": "landmark",
+        "name": "Basílica María Auxiliadora y San Carlos"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -58.42289,
+          -34.61431
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "parque-rivadavia",
+      "properties": {
+        "role": "landmark",
+        "name": "Parque Rivadavia"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -58.43345,
+          -34.61783
+        ]
+      }
+    }
+  ]
+}

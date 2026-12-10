@@ -31,6 +31,8 @@ import berlinZehlendorfCity from "@noopolis/registry/cities/berlin-zehlendorf/ci
 import berlinZehlendorfAreas from "@noopolis/registry/cities/berlin-zehlendorf/areas.geo.json" with { type: "json" };
 import amsterdamNdsmCity from "@noopolis/registry/cities/amsterdam-ndsm/city.json" with { type: "json" };
 import amsterdamNdsmAreas from "@noopolis/registry/cities/amsterdam-ndsm/areas.geo.json" with { type: "json" };
+import buenosAiresAlmagroCity from "@noopolis/registry/cities/buenos-aires-almagro/city.json" with { type: "json" };
+import buenosAiresAlmagroAreas from "@noopolis/registry/cities/buenos-aires-almagro/areas.geo.json" with { type: "json" };
 import type { Point2 } from "./street-path-types.ts";
 
 const sources: Readonly<Record<string, readonly [config: unknown, areas: unknown]>> = {
@@ -47,6 +49,7 @@ const sources: Readonly<Record<string, readonly [config: unknown, areas: unknown
   "new-york": [newYorkCity, newYorkAreas],
   "berlin-zehlendorf": [berlinZehlendorfCity, berlinZehlendorfAreas],
   "amsterdam-ndsm": [amsterdamNdsmCity, amsterdamNdsmAreas],
+  "buenos-aires-almagro": [buenosAiresAlmagroCity, buenosAiresAlmagroAreas],
 };
 
 /** A city ready for laying out: its configuration, projection, areas and configured points in scene units. */
