@@ -35,9 +35,9 @@ export const LANDING_FLYOVERS: readonly LandingShot[] = [
     targetTime: "15:55",
     weather: sun(345),
     keyframes: [
-      { t: 0, anchor: [-1648, 60, -238], yaw: -1.32, tilt: 0.19, zoom: 16.5 },
-      { t: 0.5, anchor: [-1656, 62, -228], yaw: -0.95, tilt: 0.18, zoom: 17.5 },
-      { t: 1, anchor: [-1662, 70, -220], yaw: -0.6, tilt: 0.17, zoom: 19 },
+      { t: 0, anchor: [-1648, 64, -238], yaw: -1.32, tilt: 0.19, zoom: 15 },
+      { t: 0.5, anchor: [-1656, 65, -228], yaw: -0.95, tilt: 0.18, zoom: 15.5 },
+      { t: 1, anchor: [-1662, 66, -220], yaw: -0.6, tilt: 0.17, zoom: 16 },
     ],
     minWorldTravel: 20,
   }),
