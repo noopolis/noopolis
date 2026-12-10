@@ -41,11 +41,10 @@ test("a steered resident boards the bus at a stop place, rides and leaves for th
     const clara = step.frame.agents.find((agent) => agent.id === "clara-silva");
     const where = clara?.place ?? (clara?.service ? "riding " + clara.service : "walking to " + clara?.to);
     if (trail.at(-1) !== where) trail.push(where);
-    // Off at the first stop the bus stands at after the one it boarded at, as a mind's leave waits for.
-    const bus = step.frame.vehicles?.find((entry) => entry.id === clara?.vehicleId);
-    if (clara?.service === LINE && bus?.stop && bus.stop !== clara.board) {
+    // Asked once while riding, the run holds the leave until the bus stands at a stop past the one it boarded at.
+    if (clara?.stage === "riding" && !rode) {
       rode = true;
-      session.act([{ actor: "clara-silva", act_id: "leave-" + i, action: "leave" }]);
+      session.act([{ actor: "clara-silva", act_id: "leave-0", action: "leave" }]);
     }
   }
   assert.deepEqual(results.map((result) => (result as { accepted: boolean }).accepted), [true], JSON.stringify(results));

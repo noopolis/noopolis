@@ -98,7 +98,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     where: (id) => observed?.agents.find((agent) => agent.id === id) ?? { moving: false },
     get transit() { return transit; },
   };
-  /** Gets a rider off at the stop its vehicle stands at: a leave act for the live world. */
+  /** Gets a rider off at the next stop its vehicle stands at: a leave act the live run holds until then. */
   const leaveAt = (id: string, stop: string): void => {
     const spec = agents.find((agent) => agent.id === id);
     if (!stopped && spec) post({ kind: "act", agent: id, body: spec.body, text: "gets off at " + stop, reason: "its own decision", beat, time: view.time, go: { action: "leave", act_id: "mind-" + id + "-leave-" + beat } });
@@ -106,7 +106,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
 
   // The world layer: bundles at run time, spots, items, hearing. Wakes it asks for run on the next beat.
   const wakeNext = new Set<string>();
-  const world = createWorld({ seed: options.seed, agents, places: options.places.map(worldPlace), view, wake: (id) => { wakeNext.add(id); }, leave: leaveAt });
+  const world = createWorld({ seed: options.seed, agents, places: options.places.map(worldPlace), view, wake: (id) => { wakeNext.add(id); } });
   const decided = new Map<string, BodyAction>();
   // Each LLM body is a Daimon agent on the core turn loop, as in a local run: memory, causal stamps, turn traces and
   // raw training captures in its runtime home, all exportable with `files`.

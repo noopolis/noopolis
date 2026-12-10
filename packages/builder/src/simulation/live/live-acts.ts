@@ -21,13 +21,29 @@ const simfileAct = (act: BodyAct): { action: string; input: object } =>
     : act.action === "leave" ? { action: "affordance:leave", input: {} }
       : { action: "affordance:go", input: { to: act.to } };
 
-/** Requests wait here and join the next step's acts, addressed to the tick about to be stepped. */
-export function createActQueue(): { add(acts: readonly BodyAct[]): void; drain(tick: number): unknown[] } {
-  const pending: BodyAct[] = [];
+/** Riders whose vehicle stands at a stop other than the one they boarded at, as the frame shows them. */
+export function stoppedRiders(frame: {
+  agents: readonly { id: string; vehicleId?: string | undefined; board?: string | undefined }[];
+  vehicles?: readonly { id: string; stop?: string | undefined }[] | undefined;
+}): Set<string> {
+  const stops = new Map((frame.vehicles ?? []).filter((car) => car.stop).map((car) => [car.id, car.stop]));
+  return new Set(frame.agents.filter((agent) => agent.vehicleId && stops.has(agent.vehicleId) && stops.get(agent.vehicleId) !== agent.board)
+    .map((agent) => agent.id));
+}
+
+/**
+ * Requests wait here and join the next step's acts, addressed to the tick about to be stepped. Simfile holds a
+ * vehicle's doors only for the tick right after a frame showed it standing, and a mind answers later than that, so a
+ * leave waits here until the rider's vehicle stands at a stop and goes out on that very next tick.
+ */
+export function createActQueue(): { add(acts: readonly BodyAct[]): void; drain(tick: number, stopped: ReadonlySet<string>): unknown[] } {
+  let pending: BodyAct[] = [];
   return {
     add(acts) { pending.push(...acts); },
-    drain: (tick) => pending.splice(0).map((act) => ({
-      at_tick: tick, act_id: act.act_id, ...simfileAct(act), actor: act.actor, principal_id: "agent:" + act.actor,
-    })),
+    drain(tick, stopped) {
+      const due = pending.filter((act) => act.action !== "leave" || stopped.has(act.actor));
+      pending = pending.filter((act) => !due.includes(act));
+      return due.map((act) => ({ at_tick: tick, act_id: act.act_id, ...simfileAct(act), actor: act.actor, principal_id: "agent:" + act.actor }));
+    },
   };
 }
