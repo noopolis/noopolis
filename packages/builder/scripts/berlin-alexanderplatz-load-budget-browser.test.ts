@@ -7,7 +7,7 @@ import { emptyWorkspace, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../src/simulation/catalog/index.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
-import { budgetTimeout, mainThreadStalls, referenceWorkload } from "./workload-driver.ts";
+import { budgetTimeout, mainThreadStalls, referenceWorkload, sessionKept } from "./workload-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 const mapBudget = 45, liveBudget = 90;
@@ -66,6 +66,7 @@ test("Alexanderplatz, Berlin draws its cropped map and plays within budget, with
   assert.ok((cold.marks["map"] ?? Infinity) < mapBudget * reference, "the first map drawn at " + runs(cold.marks["map"]));
   assert.ok((cold.marks["live"] ?? Infinity) < liveBudget * reference, "the first live tick at " + runs(cold.marks["live"]));
 
+  await sessionKept(page);
   await page.goto(url);
   await page.locator(".orbit-pane[data-live-tick]").waitFor(ready);
   await page.waitForFunction(() => !!window.__marks && "live" in window.__marks);

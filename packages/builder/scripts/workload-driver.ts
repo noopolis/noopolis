@@ -30,3 +30,8 @@ export function mainThreadStalls(tasks: readonly (readonly [number, number])[], 
   const limit = 50 * Math.max(1, referenceMs / QUIET_REFERENCE_MS);
   return tasks.filter((task) => task[1] > limit).map((task) => [task[0], task[1]]);
 }
+
+/** Waits until the page has its whole session (the dock no longer busy compiling it, or taking it over from one played
+ *  without its crowd), so a second visit opens the session the page kept. */
+export const sessionKept = (page: { locator(selector: string): { waitFor(options: { state: "attached"; timeout: number }): Promise<void> } }): Promise<void> =>
+  page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 45000 });

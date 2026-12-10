@@ -6,7 +6,7 @@ import { emptyWorkspace } from "@noopolis/model";
 import { doralG20Summit } from "../src/simulation/summit/index.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
-import { referenceWorkload } from "./workload-driver.ts";
+import { referenceWorkload, sessionKept } from "./workload-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 const mapBudget = 55, liveBudget = 110;
@@ -54,6 +54,7 @@ test("Doral G20 summit draws its map and plays within budget, and a second visit
   assert.ok((cold.marks["map"] ?? Infinity) < mapBudget * reference, "the first map drawn at " + runs(cold.marks["map"]));
   assert.ok((cold.marks["live"] ?? Infinity) < liveBudget * reference, "the first live tick at " + runs(cold.marks["live"]));
 
+  await sessionKept(page);
   await page.goto(url);
   await page.locator(".orbit-pane[data-live-tick]").waitFor();
   await page.waitForFunction(() => "live" in (window as unknown as { __marks: object }).__marks);
