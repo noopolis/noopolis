@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { entity, type Society } from "@noopolis/model";
 import { count } from "@noopolis/ui";
-import { Action, CanvasIcon, Kicker } from "@noopolis/ui/react";
+import { Action, CanvasIcon } from "@noopolis/ui/react";
 import { hasSession } from "../../simulation/live/index.ts";
 import { skins, streetOnMap } from "../../worlds/contract/index.ts";
 
@@ -92,10 +92,9 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
   const focus = entity(s, focusId) || s;
   const live = !previewTitle && hasSession(s);
   const card = <header className="map-title world-card">
-    {previewTitle && <Kicker>{"Library · " + previewTitle}</Kicker>}
     <div className="title-line">
       <h1 className="canvas-heading">{focus.name}</h1>
-      {previewTitle ? <Action action="close-preview" label="Back to Library" icon="x" only canvas className="world-hud-settings-btn" /> : (
+      {!previewTitle && (
         <button
           type="button"
           className="icon-btn world-hud-settings-btn"
