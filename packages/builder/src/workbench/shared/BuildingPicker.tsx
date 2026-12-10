@@ -6,7 +6,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import {
-  buildingDetail, buildingDistance, buildingLabel, loadStreetData, mapBuildingChoice, mapBuildingChoices, placedBuilding, streetDataReady,
+  buildingDetail, buildingDistance, buildingLabel, loadStreetData, mapBuildingChoice, mapBuildingChoices, onMapLaidOut, placedBuilding, streetDataReady,
   type BuildingChoice, type BuildingWant,
 } from "../../worlds/contract/index.ts";
 
@@ -50,9 +50,14 @@ export function BuildingPicker({ s, want, value, name, onChange }: BuildingPicke
     void loadStreetData(s).then(() => { if (live) setReady(true); });
     return () => { live = false; };
   }, [ready, s]);
-  const [near, setNear] = React.useState<number | undefined>(undefined);
-  const places = landmarksOf(s, ready), nearName = places.find((place) => place.index === near)?.name;
-  const choices = React.useMemo(() => ready ? mapBuildingChoices(s, want, query, 40, near) : [], [ready, s, want, query, near]);
+  // The groups' buildings are known once the city is laid out, which an edit starts again: list them afresh then.
+  const [layouts, laidOut] = React.useReducer((n: number) => n + 1, 0);
+  React.useEffect(() => onMapLaidOut(laidOut), []);
+  // The place to look near keeps its name while the city lays itself out again after a pick.
+  const [near, setNear] = React.useState<{ name: string; index: number } | undefined>(undefined);
+  const known = landmarksOf(s, ready), places = near && !known.some((place) => place.index === near.index) ? [near, ...known] : known;
+  const choices = React.useMemo(() => ready ? mapBuildingChoices(s, want, query, 40, near?.index) : [],
+    [ready, s, want, query, near, layouts]);
   const saved = React.useMemo(() => ready && value !== undefined ? mapBuildingChoice(s, value) : undefined, [ready, s, value]);
   const home = want === "home";
   return <div className="building-picker">
@@ -62,7 +67,8 @@ export function BuildingPicker({ s, want, value, name, onChange }: BuildingPicke
         onChange={(event) => setQuery(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
     </label>
     {places.length > 0 && <label className="field building-near"><span>Near</span>
-      <select aria-label="Near" value={near ?? ""} onChange={(event) => setNear(event.currentTarget.value ? Number(event.currentTarget.value) : undefined)}>
+      <select aria-label="Near" value={near?.index ?? ""}
+        onChange={(event) => setNear(places.find((place) => String(place.index) === event.currentTarget.value))}>
         <option value="">The others, anywhere</option>
         {places.map((place) => <option key={place.index} value={place.index}>{place.name}</option>)}
       </select>
@@ -74,7 +80,7 @@ export function BuildingPicker({ s, want, value, name, onChange }: BuildingPicke
       </label>
       {saved && <Option choice={saved} checked={chosen === saved.index} onPick={() => setChosen(saved.index)} />}
       {choices.filter((choice) => choice.index !== saved?.index).map((choice) =>
-        <Option key={choice.index} choice={choice} checked={chosen === choice.index} onPick={() => setChosen(choice.index)} away={nearName} />)}
+        <Option key={choice.index} choice={choice} checked={chosen === choice.index} onPick={() => setChosen(choice.index)} away={near?.name} />)}
       {!ready && <p className="form-note">Loading the city's buildings…</p>}
       {ready && query && !choices.length && <p className="form-note">No free {home ? "home" : "building"} matches “{query}”.</p>}
     </div>
