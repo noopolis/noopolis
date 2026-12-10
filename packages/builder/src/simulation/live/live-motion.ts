@@ -21,6 +21,17 @@ function mixPose(a: Pose, b: Pose, amount: number): Pose {
     at(a, 3) + Math.atan2(Math.sin(difference), Math.cos(difference)) * amount];
 }
 
+// A rail car runs either end first. When its heading turns about by more than this between two samples it has
+// reversed at the end of its line: the body stays on the track's axis instead of spinning round in its place.
+const REVERSAL = 2.5;
+const RAIL_MODES = new Set(["train", "rail", "tram", "subway", "metro", "monorail", "funicular"]);
+function mixRailPose(a: Pose, b: Pose, amount: number): Pose {
+  let turn = Math.atan2(Math.sin(at(b, 3) - at(a, 3)), Math.cos(at(b, 3) - at(a, 3)));
+  if (Math.abs(turn) <= REVERSAL) return mixPose(a, b, amount);
+  turn -= Math.sign(turn) * Math.PI;
+  return [mix(at(a, 0), at(b, 0), amount), mix(at(a, 1), at(b, 1), amount), mix(at(a, 2), at(b, 2), amount), at(a, 3) + turn * amount];
+}
+
 const ROAD_VEHICLE_MODES = new Set(["car", "drive", "van", "taxi"]);
 
 // Simfile records a walker's or road vehicle's corners at the times they were reached.
@@ -124,7 +135,7 @@ export function frameTransition(before: LiveFrame | null | undefined, after: Liv
       if (!old) return [];
       const track = vehicleTracks?.[i];
       const car = (track && along(track, amount, next)) || old;
-      const where = nonEmpty(next.trail) ? sampleSteps(next.trail, amount, mixPose) : old.at;
+      const where = nonEmpty(next.trail) ? sampleSteps(next.trail, amount, RAIL_MODES.has(String(next.mode)) ? mixRailPose : mixPose) : old.at;
       const motion = track?.motion;
       if (motion && motion.length > 1) {
         const slice = Math.floor(amount * (motion.length - 1));
