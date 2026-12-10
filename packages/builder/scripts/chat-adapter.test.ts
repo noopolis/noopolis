@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatRequest, chatStream, parseToolCalls, textOnly, TOOL_ROUNDS, type ChatRequest } from "./chat-adapter.ts";
+import { chatRequest, chatStream, parseToolCalls, textOnly, TOOL_ROUNDS, type ChatMessage, type ChatRequest } from "./chat-adapter.ts";
 import { loadMindModule } from "./mind-payload.ts";
 import { societyModule, type AgentTool } from "./society-payload.ts";
 import { endpointComplete, localComplete } from "./society-models.ts";
@@ -82,6 +82,33 @@ describe("chat adapter", () => {
     expect(sent[1]?.body).toMatchObject({ temperature: 0 });
     const failing = (async () => new Response("nope", { status: 500 })) as typeof fetch;
     await expect(endpointComplete("http://x/v1", "k", "m", failing)({ messages: [], tools: [] })).rejects.toThrow("The endpoint answered 500");
+  });
+
+  it("sends an endpoint only the current wake, so a long session never outgrows a local model's context", async () => {
+    const bodies: { messages: ChatMessage[] }[] = [];
+    const send = (async (_url: string | URL | Request, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)) as { messages: ChatMessage[] });
+      return Response.json({ choices: [{ message: { content: "ok" } }] });
+    }) as typeof fetch;
+    const earlier: ChatMessage[] = Array.from({ length: 50 }, (_, i) => [
+      { role: "user" as const, content: "Wake " + i + ". " + "x".repeat(400) },
+      { role: "assistant" as const, content: "Stayed." },
+    ]).flat();
+    const now: ChatMessage[] = [{ role: "user", content: "Wake now." },
+      { role: "assistant", content: "", tool_calls: [{ id: "c1", type: "function", function: { name: "world_go", arguments: "{}" } }] },
+      { role: "tool", content: "ok", tool_call_id: "c1" }];
+    await endpointComplete("http://x/v1", "", "m", send)({ messages: [{ role: "system", content: "You are Ada." }, ...earlier, ...now], tools: [goTool] });
+    expect(bodies[0]?.messages).toEqual([{ role: "system", content: "You are Ada." }, ...now]);
+  });
+
+  it("drops a <tool_call> block an endpoint writes on its closing turn, when no tool can run", async () => {
+    const send = (async () => Response.json({ choices: [{ message: { content: "Done here.\n<tool_call>\n{\"name\": \"world_go\", \"arguments\": {\"place\": \"park\"}}\n</tool_call>" } }] })) as typeof fetch;
+    const rounds = Array.from({ length: TOOL_ROUNDS }, (_, i) => [
+      { role: "assistant" as const, content: "", tool_calls: [{ id: "c" + i, type: "function" as const, function: { name: "world_go", arguments: "{}" } }] },
+      { role: "tool" as const, content: "ok", tool_call_id: "c" + i },
+    ]).flat();
+    const reply = await endpointComplete("http://x/v1", "", "m", send)({ messages: [{ role: "user", content: "Wake." }, ...rounds], tools: [goTool] });
+    expect(reply).toEqual({ text: "Done here.", calls: [] });
   });
 
   it("asks a browser model for one decision while tools are offered, then for its closing line", async () => {
