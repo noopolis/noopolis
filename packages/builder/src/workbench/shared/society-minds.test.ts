@@ -31,3 +31,16 @@ test("a run dresses its minds only while Clothing is installed, in their own clo
   assert.deepEqual(first?.clothes, { head: "hat", top: "sweater", legs: "trousers", feet: "boots", outerwear: "coat" });
   assert.deepEqual(second?.clothes, clothesOf(s, s.people[1]!));
 });
+
+test("a run applies a loadout's parts only while their packages are installed, and again once they are", () => {
+  const s = society();
+  const cash = { id: "cash", kind: "money" as const, label: "cash", count: 5 }, card = { id: "card", kind: "token" as const, label: "credit card", count: 1 };
+  Object.assign(s.people[0]!, { items: [cash, card], clothes: { preset: "light" }, bank: { balance: 70 } });
+  setAgentMind(s.people[0]!, { rules: "stochastic" });
+  const [bare] = profileRunAgents(s);
+  assert.deepEqual([bare?.items, bare?.bank, bare?.clothes], [[cash], undefined, undefined]);
+  assert.equal(s.people[0]!.items?.length, 2);
+  s.liveSession = { banking: { balance: 100, creditLimit: 200 }, clothing: {} };
+  const [full] = profileRunAgents(s);
+  assert.deepEqual([full?.items, full?.bank, full?.clothes], [[cash, card], { balance: 70, creditLimit: 200 }, { top: "shirt", legs: "shorts", feet: "sandals" }]);
+});

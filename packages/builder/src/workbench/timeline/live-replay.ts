@@ -3,7 +3,7 @@
 // waits at its own tick. Back to live, or playing up to now, returns to it untouched.
 import * as React from "react";
 import { openSessionRecorder, type SessionRecorder } from "../../simulation/live/index.ts";
-import { onMindEvent } from "../shared/index.ts";
+import { onMindEvent, setReplayTick } from "../shared/index.ts";
 import type { FrameReply, LogLine } from "./live-log.ts";
 
 const LOG_KEPT = 4000, VOICES_KEPT = 2000, LOG_SHOWN = 80, VOICE_SHOWN_MS = 12000;
@@ -70,9 +70,10 @@ export function useLiveReplay(projectId: string, stepMs: number, prepare: (reply
   const land = (recorded: RecordedTick, previous: FrameReply["frame"] | null, playing: boolean): void => {
     const tick = recorded.frame.tick, from = viewRef.current && playing ? viewRef.current.tick : tick - Math.ceil(VOICE_SHOWN_MS / stepMs);
     sayVoices(voices.current, from, tick);
+    setReplayTick(projectId, tick);
     setView({ tick, playing, output: prepare(replyOfRecord(recorded)), previous, entries: logAt(log.current, tick) });
   };
-  const backToLive = (): void => { token.current++; setView(null); };
+  const backToLive = (): void => { token.current++; setReplayTick(projectId, undefined); setView(null); };
   const goTo = (tick: number, playing: boolean): void => {
     const mine = ++token.current;
     void store().read(tick).then((recorded) => { if (recorded && mine === token.current) land(recorded, null, playing); });

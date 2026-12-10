@@ -73,6 +73,7 @@ export {
   mindRunFiles,
   agentModels,
   stopProfileRun,
+  mindRunning,
   pauseProfileRun,
   needsModel,
   ownRunModel,
@@ -87,3 +88,4 @@ export {
 export * from "./model-providers.ts";
 export { gpuSupport, installModel, isModelCached, localModelsPort, removeModel, type GpuSupport, type InstallProgress, type LocalModel } from "./local-models.ts";
 export { addBrowserModel, InstallProgressBar, ModelChoice, RecommendedModel, useConfiguredModels, useInstall, type InstallState, type ModelChoiceProps } from "./ModelInstall.tsx";
+export { editLiveHolding, onReplayTick, readLiveHolding, replayTick, setReplayTick, type LiveHolding } from "./live-holding.ts";
