@@ -57,6 +57,18 @@ export interface UndergroundCutSpec {
   readonly entrances: readonly Point2[];
 }
 
+// A hall open through several storeys (a parliament's chamber, an atrium, a light well): its plan rectangle about the
+// origin (left, right, back, front), the floor it stands on and the highest floor it opens through. The floors above
+// its own leave the rectangle open, look down onto what stands in it and walk round its rim.
+export interface OpenWell {
+  rect: readonly [number, number, number, number];
+  from: number;
+  to: number;
+  // The colours of its own floor seen from above and of the rail round its rim.
+  floor?: string | undefined;
+  rail?: string | undefined;
+}
+
 export interface PlaceFrame {
   // The plan origin in the world, and the world heading of the plan's +x axis.
   x: number;
@@ -75,6 +87,8 @@ export interface PlaceFrame {
   levelNames?: readonly string[] | undefined;
   // Present when this place extends below ground and cuts the map surface open.
   underground?: UndergroundCutSpec | undefined;
+  // Halls open through several storeys.
+  wells?: readonly OpenWell[] | undefined;
   // Generic vertical links (lifts) serving subsets of floors in this building.
   lifts?: readonly VerticalLink[] | undefined;
   // Default destination floor for visitors/guests who are not assigned to a specific room (defaults to 0).

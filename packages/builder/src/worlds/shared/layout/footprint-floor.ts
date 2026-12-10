@@ -16,6 +16,7 @@ import type { Point2 } from "./footprint-geometry.ts";
 import { partsIn, triangles } from "./footprint-parts.ts";
 import { boardedHall, chequerHall, hoist, plankSeams, suiteDoors } from "./footprint-finish.ts";
 import { FloorWalls } from "./footprint-walls.ts";
+import { openWells, wellAisle, wellView } from "./footprint-wells.ts";
 import { projectWalkFloor } from "./indoor-walk.ts";
 import type { LocalPassage, WalkFloor } from "./indoor-walk.ts";
 import type { CutawayPlace, Edge, InteriorSeat, PlacedBed, Point3 } from "./interior-types.ts";
@@ -140,9 +141,11 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   if (rooms.some((room) => room.type === "attic")) hoist(shell, frame, k, ceiling - base, finish);
   walls.draw(shell);
   if (full && fixtures) furniture.push(...fixtures.faces.map((face) => ({ ...face, owner: place.id, points: face.points.map(plan) })));
+  if (full) furniture.push(...wellView(frame, index, k).map((face) => ({ ...face, owner: place.id, points: face.points.map(plan) })));
   for (const label of fixtures?.labels ?? []) labels.push({ name: label.name, at: plan(label.at) });
-  const faces = [...shell.faces.map((face) => ({ ...face, points: face.points.map(plan) })), ...furniture];
-  const walk = projectWalkFloor(walkable({ hallZ, passages, stairs, ...(lifts.length && { lifts }) }), index, base, k, plan);
+  const faces = [...openWells(shell.faces, frame, index, .14 * k).map((face) => ({ ...face, points: face.points.map(plan) })), ...furniture];
+  const aisle = wellAisle(frame, index, k);
+  const walk = projectWalkFloor(walkable({ hallZ, aisle, passages, stairs, ...(lifts.length && { lifts }) }), index, base, k, plan);
   const partitions = walls.edges().map(([a, b]): Edge => [plan(a), plan(b)]);
   return {
     id: place.id, ...walk, frame, ceiling, faces, ...(full && { robotBodies }), partitions, seats, beds, labels,

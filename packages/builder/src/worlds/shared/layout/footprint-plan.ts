@@ -8,7 +8,7 @@ import { nominalRoom } from "./city-interiors.ts";
 import { bandsOf, fitFloor, NARROW, prepareFloorGrid } from "./footprint-cells.ts";
 import { partsIn } from "./footprint-parts.ts";
 import type { PlanRoom } from "./interior-types.ts";
-import type { FloorFixtures, FootprintLayout, PlaceFrame } from "./place-frame.ts";
+import type { FloorFixtures, FootprintLayout, OpenWell, PlaceFrame } from "./place-frame.ts";
 import type { VerticalLink } from "./vertical-links.ts";
 
 // About 1.45 units a storey (3.5 m), the ground floor a quarter taller: room over the heads of people at the street's
@@ -47,7 +47,24 @@ export interface FootprintInput<R> {
   ceilings?: readonly number[] | undefined;
   lifts?: readonly VerticalLink[] | undefined;
   guestFloor?: number | undefined;
+  // Halls open through several storeys, centred on a world point, half their length along the plan's x axis and half
+  // their width across it; and a name for each floor.
+  wells?: readonly (Omit<OpenWell, "rect"> & { centre: Point2; half: Point2 })[] | undefined;
+  levelNames?: readonly string[] | undefined;
 }
+
+// What a frame keeps of its input as given: authored levels, ceilings, lifts, the guests' floor, wells and floor names.
+const framed = <R>(input: FootprintInput<R>, { local }: Footing): Partial<PlaceFrame> => ({
+  ...(input.levels && { customLevels: true }),
+  ...(input.ceilings && { ceilings: input.ceilings }),
+  ...(input.lifts?.length && { lifts: input.lifts }),
+  ...(input.guestFloor !== undefined && { guestFloor: input.guestFloor }),
+  ...(input.wells?.length && { wells: input.wells.map(({ centre, half: [hx, hz], ...well }): OpenWell => {
+    const [x, z] = local(centre);
+    return { ...well, rect: [x - hx, x + hx, z - hz, z + hz] };
+  }) }),
+  ...(input.levelNames && { levelNames: input.levelNames }),
+});
 
 // What fixes a footprint's grid: its outline, door, height, kind and scale, and a landmark's axis and hall.
 export type FootprintShape = Pick<FootprintInput<unknown>, "rings" | "door" | "base" | "eave" | "kind" | "scale" | "storeys" | "rows" | "axis"
@@ -70,7 +87,7 @@ export function storeyLevels(base: number, eave: number, count: number): number[
   return Array.from({ length: count + 1 }, (_, i) => base + story * (i ? GROUND + i - 1 : 0));
 }
 
-interface Footing { origin: Point2; yaw: number; ring: Point2[]; door: Point2; width: number; hallZ?: number }
+interface Footing { origin: Point2; yaw: number; ring: Point2[]; door: Point2; width: number; hallZ?: number; local(p: Point2): Point2 }
 
 // The box of a ring along a given axis, as orientedBox gives it along the long side.
 function boxAlong(ring: readonly Point2[], [ax, az]: Point2): { u: Point2; v: Point2; lo: Point2; hi: Point2 } {
@@ -97,7 +114,7 @@ function footingOf(input: FootprintShape): Footing {
   };
   // The street door stands at the -x end, so the stairs climb at the far end of the hall.
   if (local(input.door)[0] > 0) yaw += Math.PI;
-  return { origin, yaw, ring: keyhole(input.rings.map((r) => r.map(local))), door: local(input.door), width: hi[1] - lo[1],
+  return { origin, yaw, local, ring: keyhole(input.rings.map((r) => r.map(local))), door: local(input.door), width: hi[1] - lo[1],
     ...(input.hall && { hallZ: local(input.hall.through)[1] }) };
 }
 
@@ -117,10 +134,7 @@ function* planOn<R extends PlanRoom>(input: FootprintInput<R>, footing: Footing)
   for (let floor = floors.length; floor < storeys; floor++)
     floors.push(input.fill === false ? spares(input, floor, 2) : spares(input, floor, fitFloor(frame, []).free));
   frame.levels.push(...(input.levels ?? storeyLevels(input.base, input.eave, floors.length)));
-  if (input.levels) frame.customLevels = true;
-  if (input.ceilings) frame.ceilings = input.ceilings;
-  if (input.lifts?.length) frame.lifts = input.lifts;
-  if (input.guestFloor !== undefined) frame.guestFloor = input.guestFloor;
+  Object.assign(frame, framed(input, footing));
   if (input.fixtures) frame.fixtures = input.fixtures(frame, floors);
   return { frame, floors };
 }
@@ -166,11 +180,7 @@ export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>, arri
     return planned;
   }
   const plan = (): { frame: PlaceFrame; floors: R[][] } => planned ?? finishSteps(planSteps());
-  const frame: PlaceFrame = { x: footing.origin[0], z: footing.origin[1], yaw: footing.yaw, rings: [footing.ring],
-    ...(input.levels && { customLevels: true }),
-    ...(input.ceilings && { ceilings: input.ceilings }),
-    ...(input.lifts?.length && { lifts: input.lifts }),
-    ...(input.guestFloor !== undefined && { guestFloor: input.guestFloor }),
+  const frame: PlaceFrame = { x: footing.origin[0], z: footing.origin[1], yaw: footing.yaw, rings: [footing.ring], ...framed(input, footing),
     get levels() { return plan().frame.levels; }, get layout() { return plan().frame.layout; },
     get fixtures() { return plan().frame.fixtures; } };
   return {
@@ -191,11 +201,7 @@ export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>, arri
       const floors = rooms.map((pairs) => Array.from({ length: pairs.length / 2 }, (_, i) => room(pairs[2 * i]!, pairs[2 * i + 1]!)));
       let builtFixtures: FloorFixtures[] | undefined;
       const made: PlaceFrame = {
-        x: frame.x, z: frame.z, yaw: frame.yaw, rings: frame.rings, levels, layout,
-        ...(input.levels && { customLevels: true }),
-        ...(input.ceilings && { ceilings: input.ceilings }),
-        ...(input.lifts?.length && { lifts: input.lifts }),
-        ...(input.guestFloor !== undefined && { guestFloor: input.guestFloor }),
+        x: frame.x, z: frame.z, yaw: frame.yaw, rings: frame.rings, levels, layout, ...framed(input, footing),
       };
       if (input.fixtures) {
         const makeFixtures = input.fixtures;
