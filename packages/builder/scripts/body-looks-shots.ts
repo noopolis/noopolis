@@ -21,7 +21,8 @@ const mix: NonNullable<Society["bodyLooks"]> = { mix: [
 
 async function shoot(page: Page, file: string): Promise<void> {
   await page.screenshot({ path: file, type: "png" });
-  console.log(JSON.stringify({ file, ...(await readCaptureStats(page).catch(() => ({}))) }));
+  const looks = await page.locator(".orbit-pane").getAttribute("data-drawn-body-looks", { timeout: 1000 }).catch(() => null);
+  console.log(JSON.stringify({ file, looks, ...(await readCaptureStats(page).catch(() => ({}))) }));
 }
 
 async function pages(page: Page, open: () => Promise<Page>, origin: string, project: Society, out: string): Promise<void> {

@@ -76,7 +76,7 @@ async function measure(page: Page, seconds: number): Promise<string> {
   return JSON.stringify({
     fps: Math.round(1000 / mean * 10) / 10, gapP95: Math.round(percentile(gaps, .95) * 10) / 10, gapMax: Math.round(Math.max(...gaps)),
     workP95: Math.round(percentile(work, .95) * 10) / 10, workMax: Math.round(Math.max(...work)), frames: gaps.length,
-    walkers: await pane.getAttribute("data-drawn-walker-robots"), looks: await pane.getAttribute("data-body-looks"),
+    walkers: await pane.getAttribute("data-drawn-walker-robots"), looks: await pane.getAttribute("data-drawn-body-looks"),
   });
 }
 
