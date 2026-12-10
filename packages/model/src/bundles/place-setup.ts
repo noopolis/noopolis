@@ -36,6 +36,9 @@ export interface PlaceSetup {
   /** The city's lines board and let riders off for this place. */
   stop: boolean;
   capacity?: number;
+  /** What the till (the owner's account) opens with, and the wage it pays each staff member daily at `hour`. */
+  till?: number;
+  wages?: { sum: number; hour: number };
   bundles: string[];
 }
 
@@ -122,10 +125,14 @@ function moveOf(move: NonNullable<Bundle["things"]>[string]["actions"][string]["
   return sum === undefined ? undefined : { from: move.from, to: move.to, sum, ...(typeof max === "number" && { max }) };
 }
 
-function actionsOf(bundle: Bundle, key: string, params: Params): ActionSetup[] {
+/** Whether a package's part runs: always without a package, and with one only where it is installed (or where no
+ * package list is given). */
+const runs = (pkg: string | undefined, packages: readonly string[] | undefined): boolean => !pkg || !packages || packages.includes(pkg);
+
+function actionsOf(bundle: Bundle, key: string, params: Params, packages?: readonly string[]): ActionSetup[] {
   const thing = bundle.things?.[key];
   if (!thing) return [];
-  return Object.entries(thing.actions).flatMap(([name, action]) => {
+  return Object.entries(thing.actions).filter(([, action]) => runs(action.package, packages)).flatMap(([name, action]) => {
     const gives = typeof action.gives === "string" ? { label: action.gives } : action.gives;
     const over = rowsParam([name, action.needs, gives?.label, gives?.use, typeof action.moves?.sum === "string" ? action.moves.sum : undefined, action.wears, action.takesOff]);
     const rowsValue = over ? params[over] : undefined;
@@ -161,7 +168,7 @@ const networksOf = (bundle: Bundle, params: Params): NetworkRecipe[] => {
 export interface SetupOptions {
   /** Staff when a counter names none: the people who work at the place. */
   members?: readonly string[];
-  /** The simulation packages installed; a bundle a package provides is skipped without it. Unset: every bundle runs. */
+  /** The simulation packages installed; a bundle or action a package provides is skipped without it. Unset: all run. */
   packages?: readonly string[];
 }
 
@@ -172,7 +179,7 @@ export function placeSetup(attached: readonly AttachedBundle[], options: SetupOp
   let staffed = false;
   for (const entry of attached) {
     const bundle = bundleById(entry.bundle);
-    if (!bundle || (bundle.package && options.packages && !options.packages.includes(bundle.package))) continue;
+    if (!bundle || !runs(bundle.package, options.packages)) continue;
     const params = bundleParams(bundle, entry);
     setup.bundles.push(bundle.id);
     if (bundle.space) {
@@ -194,11 +201,21 @@ export function placeSetup(attached: readonly AttachedBundle[], options: SetupOp
       else { const text = fill(sign.text, params); if (text) setup.signs.push({ text, big: sign.big === true, ...(sign.at && { at: sign.at }) }); }
     }
     for (const [key, thing] of Object.entries(bundle.things ?? {})) {
+      const actions = actionsOf(bundle, key, params, options.packages);
+      // A thing whose every action belongs to a package not installed (a counter's card reader) is not there.
+      if (!actions.length && Object.keys(thing.actions).length) continue;
       let label = fill(thing.label, params) || key;
       for (let n = 2; setup.things.some((other) => other.label === label); n += 1) label = fill(thing.label, params) + " " + n;
-      setup.things.push({ id: bundle.id + "/" + key, label, actions: actionsOf(bundle, key, params), ...(thing.at && { at: thing.at }) });
+      setup.things.push({ id: bundle.id + "/" + key, label, actions, ...(thing.at && { at: thing.at }) });
     }
     for (const recipe of networksOf(bundle, params)) if (!setup.networks.includes(recipe)) setup.networks.push(recipe);
+    if (bundle.wages) {
+      const sum = numberOf(bundle.wages.sum, params), hour = numberOf(bundle.wages.at, params);
+      staffed = true;
+      if (sum && sum > 0 && hour !== undefined && hour >= 0 && hour < 24) setup.wages = { sum: Math.round(sum), hour: Math.floor(hour) };
+    }
+    const till = numberOf(bundle.till, params);
+    if (till !== undefined) setup.till = Math.max(0, Math.round(till));
     if (bundle.staff) { staffed = true; const value = params[bundle.staff.slice(1, -1)]; if (isList(value)) setup.staff.push(...value); }
     if (bundle.stop) setup.stop = true;
     const capacity = numberOf(bundle.capacity, params);

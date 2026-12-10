@@ -18,6 +18,17 @@ function oldProject() {
 }
 
 describe("network migration", () => {
+  it("drops the retired card payments bundle: every counter takes cards while Banking is installed", () => {
+    const s = oldProject();
+    const cafe = s.teams.find((t) => t.id === "cafe");
+    if (cafe) cafe.bundles = [{ bundle: "room-with-rules" }, { bundle: "card-payments" }];
+    const home = s.teams.find((t) => t.id === "home");
+    if (home) home.bundles = [{ bundle: "card-payments" }];
+    const next = validateSociety(JSON.parse(JSON.stringify(s)));
+    expect(next.teams.find((t) => t.id === "cafe")?.bundles?.map((entry) => entry.bundle)).toEqual(["room-with-rules", "network-access"]);
+    expect(next.teams.find((t) => t.id === "home")?.bundles).toEqual([{ bundle: "room-with-rules" }, { bundle: "network-access", params: { networks: ["household"] } }]);
+  });
+
   it("turns placeNetworks into a network-access bundle and phone into a phone item", () => {
     const s = validateSociety(JSON.parse(JSON.stringify(oldProject())));
     const cafe = s.teams.find((t) => t.id === "cafe");

@@ -16,6 +16,8 @@ export interface WakeNews {
   messages: number;
   /** The line that named the agent, as heard. */
   called?: string | undefined;
+  /** What happened to its money since it last woke: "Brewed paid your wage of 60." */
+  notes?: string[] | undefined;
 }
 
 export interface WakeInput {
@@ -61,7 +63,8 @@ export function thingEntry(thing: ThingSetup, mayStaff: boolean): string {
   const open = thing.actions.filter((action) => action.who === "anyone" || mayStaff);
   const staffOnly = thing.actions.length > 0 && thing.actions.every((action) => action.who === "staff");
   const actions = open.map((action) => {
-    const needs = [...action.needs.map((need) => need.label + " " + need.count), ...(action.shows ?? []).map((shown) => "show " + shown.label)];
+    const needs = [...action.needs.map((need) => need.label + " " + need.count), ...(action.shows ?? []).map((shown) => "show " + shown.label),
+      ...(typeof action.moves?.sum === "number" ? ["pays " + action.moves.sum] : [])];
     return action.name + (needs.length ? " (" + needs.join(", ") + ")" : "");
   });
   return thing.label + (thing.at ? " at the " + thing.at : "") + (staffOnly ? " (staff only)" : "") + (actions.length ? ": " + actions.join(" or ") : "");
@@ -93,7 +96,7 @@ function newsEntries(news: WakeNews): string[] {
     ...news.posts.filter((post) => post.count > 0).map((post) => plural(post.count, "post") + " on " + post.network),
     ...(news.messages ? [plural(news.messages, "message") + " to your phone"] : []),
   ];
-  return [...(news.called ? [news.called] : []), ...(parts.length ? [parts.join(", ") + ". Use read."] : [])];
+  return [...(news.called ? [news.called] : []), ...news.notes ?? [], ...(parts.length ? [parts.join(", ") + ". Use read."] : [])];
 }
 
 /** What a wake shows, before it is printed. Exits name what `go` and `leave` reach: "the street (leave)", "counter (here)", "Bus line (board)". */

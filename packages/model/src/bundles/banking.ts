@@ -1,10 +1,10 @@
 // The Banking simulation package (docs/banking.md): installed, every agent has an account; debit and credit cards are
-// items it may start with; cash machines, card payments and phone banking are bundles that run only while it is in.
+// items it may start with; cash machines, payroll and phone banking are bundles, and counters sell by card, only while it is in.
 import { z } from "zod";
 
 export const bankingPackage = {
   id: "banking", name: "Banking",
-  description: "Bank accounts for every agent, debit and credit cards, cash machines, card payments at counters that take them, and banking by phone.",
+  description: "Bank accounts for every agent, debit and credit cards, cash machines, card payments at every counter, wages paid from a place's till, and banking by phone.",
   icon: "bank",
 } as const;
 

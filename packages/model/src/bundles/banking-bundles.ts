@@ -1,9 +1,17 @@
 // The bundles the Banking package provides (docs/banking.md). Data only: the one generic `use` carries them out
-// through the account rules in bank.ts, and none runs or is offered unless Banking is installed.
+// through the account rules in bank.ts, and none runs or is offered unless Banking is installed. `byCard` is the
+// package's share of a counter: the card actions a seller gains while Banking is installed.
 import type { Bundle } from "./bundle-schema.ts";
 import { bankingPackage } from "./banking.ts";
 
 const banking = bankingPackage.id;
+
+type Action = NonNullable<Bundle["things"]>[string]["actions"][string];
+
+/** `name` paid by debit or by credit card into this place's till, the `sum` it costs, with what it `gives` in the same
+ * action; neither runs unless Banking is installed. */
+export const byCard = (name: string, sum: string, gives?: Action["gives"]): Record<string, Action> => Object.fromEntries((["debit", "credit"] as const).map((from) =>
+  [name + " by " + from + " card", { package: banking, moves: { from, to: "place", sum }, ...(gives && { gives }) }]));
 
 export const bankingBundles: Bundle[] = [
   {
@@ -25,18 +33,14 @@ export const bankingBundles: Bundle[] = [
     },
   },
   {
-    id: "card-payments", name: "Card payments", on: ["place"], package: banking,
-    description: "This place takes cards: pay a sum by debit or credit card at the reader, into the place's till. Staff hear of it.",
-    params: { reader: { type: "text", label: "Reader", default: "card reader" } },
-    things: {
-      reader: {
-        label: "{reader}",
-        actions: {
-          "pay {amount} by debit card": { moves: { from: "debit", to: "place", sum: "{amount}" } },
-          "pay {amount} by credit card": { moves: { from: "credit", to: "place", sum: "{amount}" } },
-        },
-      },
+    id: "payroll", name: "Payroll", on: ["place"], package: banking,
+    description: "This place pays its staff: its till opens with the owner's money, and each day at the payday hour it pays every staff member a wage. Staff are the counter's, else the people who work here.",
+    params: {
+      till: { type: "number", label: "Till opens with", default: 500, min: 0, max: 100000, step: 50 },
+      wage: { type: "number", label: "Wage a day", default: 60, min: 1, max: 10000, step: 5 },
+      payday: { type: "number", label: "Payday hour (0 to 23)", default: 18, min: 0, max: 23, step: 1 },
     },
+    till: "{till}", wages: { sum: "{wage}", at: "{payday}" },
   },
   {
     id: "phone-banking", name: "Phone banking", on: ["item"], package: banking,

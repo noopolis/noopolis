@@ -8,6 +8,9 @@ import { addItem, CASH, findItem, removeItem } from "./items.ts";
 export interface Account { balance: number; owed: number; limit: number }
 export const openAccount = (opening?: BankingSettings): Account => ({ balance: opening?.balance ?? 0, owed: 0, limit: opening?.creditLimit ?? 0 });
 
+/** The account id of a place's till: card sales pay into it, and its payroll pays wages from it. */
+export const tillOf = (placeId: string): string => "place:" + placeId;
+
 /** A money move with its sum settled. */
 export interface Move { from: MoneySource; to: MoneyTarget; sum: number; max?: number | undefined }
 /** The actor's side: what it holds and its account, if it has one. */

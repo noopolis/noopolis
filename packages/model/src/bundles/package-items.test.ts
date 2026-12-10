@@ -20,7 +20,7 @@ describe("items by package", () => {
 
   it("offers and runs a package's bundles only while it is installed", () => {
     expect(offeredBundles("place").map((bundle) => bundle.id)).not.toContain("cash-machine");
-    expect(offeredBundles("place", ["banking"]).map((bundle) => bundle.id)).toEqual(expect.arrayContaining(["cash-machine", "card-payments"]));
+    expect(offeredBundles("place", ["banking"]).map((bundle) => bundle.id)).toEqual(expect.arrayContaining(["cash-machine", "payroll"]));
     expect(placeSetup([{ bundle: "room-with-rules" }, { bundle: "cash-machine" }], { packages: [] }).things).toEqual([]);
     expect(placeSetup([{ bundle: "room-with-rules" }, { bundle: "cash-machine" }], { packages: ["banking"] }).things).toHaveLength(1);
   });
