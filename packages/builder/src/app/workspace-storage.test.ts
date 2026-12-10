@@ -81,7 +81,9 @@ test("a design naming a removed world preset reopens on the default world with e
 
 test("a broken design is set aside and named once, and an unreadable save says what happened", (t) => {
   const kept = emptySociety("Berlin");
-  const items = browserStorage(t, { ...emptyWorkspace(), societies: [kept, { ...emptySociety("Broken"), teams: "none" }] });
+  const items = browserStorage(t, { ...emptyWorkspace(), societies: [kept] });
+  const broken: unknown = { ...emptySociety("Broken"), teams: "none" };
+  items.set(STORAGE, JSON.stringify({ ...emptyWorkspace(), societies: [kept, broken] }));
   const opened = openWorkspaceData();
   assert.equal(opened.readError, "");
   assert.match(opened.notice, /"Broken" could not be opened/);
