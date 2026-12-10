@@ -123,7 +123,7 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
       : <><input type="hidden" name="seed" value={input.seed} />
         <Field title="Stop after (days)" name="days" type="number" min={0.1} max={Math.floor(MAX_WORLD_TICKS / perDay * 10) / 10} step={0.1} placeholder="Never" maxLength={null}
           value={length === undefined ? undefined : ticksShown(length, 1 / perDay)} /></>}</div>
-    <small>Leave it empty to keep the session running, day after day, until you pause or reset it.{technical && <> Each tick advances {world.clock.sim_per_tick || world.clock.tick} of simulated time. A full day is {perDay.toLocaleString()} ticks.</>}</small></>}
+    <small>Never keeps the session running, day after day, until you pause or reset it.{technical && <> Each tick advances {world.clock.sim_per_tick || world.clock.tick} of simulated time. A full day is {perDay.toLocaleString()} ticks.</>}</small></>}
     {shows("transit") && (services.buses.available || services.rail.available || services.buses.enabled || services.rail.mode) &&
       <section className="public-transport-settings" aria-label="Public transport"><h4>Public transport</h4>
         <PublicTransportFields settings={services} patch={serviceChanges} update={patch => setServiceChanges(old => ({ ...old, ...patch }))} />
@@ -160,7 +160,7 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
     {shows("weather") && <>{sky.mode === "native" ? <p>Weather follows the custom forecast in {source}.</p> : <label>Weather<select aria-label="Weather" value={weather} onChange={e => setWeather(e.target.value)}><option value="off">Off</option><option value="climate">Climate</option><option value="scripted">Fixed sequence</option><option value="weighted">Random rain</option></select></label>}
     {weather === "climate" && <><label>Climate<select name="climate" aria-label="Climate" defaultValue={String(config.preset ?? "temperate")}>
       {climatePresets.map(preset => <option key={preset.id} value={preset.id}>{preset.name}</option>)}</select>
-      <small>Fronts, showers, fog and wind drawn from the run seed and the season.</small></label>
+      <small>Fronts, showers, fog and wind come and go with the season.{technical && " Drawn from the run seed."}</small></label>
       {technical ? <label>Starting day of the year<NumberInput name="climateDay" min="0" max="364" defaultValue={Number(config.day ?? DEFAULT_CLIMATE_DAY)} required /><small>0 is 1 January.</small></label>
         : <div className="live-fields"><label>Season starts in<select name="climateMonth" value={climateMonth} onChange={e => setClimateMonth(Number(e.target.value))}>
           {monthNames.map((name, month) => <option key={name} value={month}>{name}</option>)}</select></label>
