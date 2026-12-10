@@ -1,6 +1,7 @@
 // The building engine's live adapter: where its rooms are, which seated figures a live agent
 // replaces, and where the weather has to stay outside.
-import { bodyLookResolver, sceneArchitecture, type Society } from "@noopolis/model";
+import { sceneArchitecture, type Society } from "@noopolis/model";
+import { liveBodyLooks } from "../../../core/index.ts";
 import { buildingLocator, atSeat, createCityWeather } from "../../../shared/layout/index.ts";
 import { footFlowState, liveLayer, type LiveLayer } from "../../../shared/view/index.ts";
 import type { AgentPose, BuildingLayout } from "../../../shared/layout/index.ts";
@@ -16,7 +17,7 @@ interface DrawnScene extends WeatherScene {
 type Weather = (frame: unknown, camera: unknown) => unknown;
 
 export function buildingLive(canvas: HTMLCanvasElement, b: BuildingLayout, project: Society) {
-  const layer: LiveLayer = liveLayer(canvas, project), architecture = sceneArchitecture(project), looks = bodyLookResolver(project);
+  const layer: LiveLayer = liveLayer(canvas, project), architecture = sceneArchitecture(project), looks = liveBodyLooks(project);
   const children = new Set(project.people.filter((p) => p.householdRole === "child").map((p) => p.id));
   let shifts = new Map<number, [number, number]>(), scene: DrawnScene | undefined, weather: Weather | undefined,
     weatherLayout: string | undefined, poses: AgentPose[] = [];

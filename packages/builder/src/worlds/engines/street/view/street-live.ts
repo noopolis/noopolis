@@ -3,8 +3,8 @@ import {
 } from "../../../shared/layout/index.ts";
 import type { Anchor, ResolveSite, UndergroundCutSpec, SceneCamera, CityLight } from "../../../shared/layout/index.ts";
 import { footFlowState, liveLayer, type LiveLayer } from "../../../shared/view/index.ts";
-import { bodyLookResolver, CITY_UNIT, sceneArchitecture, type Society } from "@noopolis/model";
-import { smooth, createSentimentTracker, deriveFrameSentiments, type LiveAgentSentiment } from "../../../core/index.ts";
+import { CITY_UNIT, sceneArchitecture, type Society } from "@noopolis/model";
+import { liveBodyLooks, smooth, createSentimentTracker, deriveFrameSentiments, type LiveAgentSentiment } from "../../../core/index.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
@@ -93,8 +93,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const architecture = city.dressedAs ?? sceneArchitecture(project);
   const canHaveRoadTraffic = Boolean(city.mapCity && architecture !== "roman" && project.behavior !== "behavior/historical-rome");
   const roadVehicles = withCarLook(city.mapCity ? cityById(city.mapCity).definition.traffic?.vehicles : undefined, project);
-  // The body each walker wears, when the world picks any but the robot (looks only).
-  const looks = bodyLookResolver(project);
+  // The body each walker wears (looks only); a body edit shows without drawing the world again.
+  const looks = liveBodyLooks(project);
   let lastSessionTraffic: unknown;
   let roadView: ViewRoadTraffic | null = null;
   const syncRoadView = (traffic: unknown): void => {

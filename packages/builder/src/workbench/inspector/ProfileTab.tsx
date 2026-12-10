@@ -145,7 +145,7 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
               <span className="insp-body-look">
                 {person.bodyLook && <ModelPortrait art={{ kind: "look", look: person.bodyLook }} />}
                 <BodyLookPicker id="agent-body-look" value={person.bodyLook}
-                  onChange={(look) => editAgent(person.id, (p) => { if (look) p.bodyLook = look; else delete p.bodyLook; }, true)} />
+                  onChange={(look) => editAgent(person.id, (p) => { if (look) p.bodyLook = look; else delete p.bodyLook; })} />
               </span>
             </Row>
           )}

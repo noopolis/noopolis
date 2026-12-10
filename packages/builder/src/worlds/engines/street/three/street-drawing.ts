@@ -1,9 +1,9 @@
 // The street scenes the view draws: the layout's scenes lettered with their names, with vertex buffers.
 import { asMesh, drawSignLine, floatParkName, mountRoofName } from "../../../shared/three/index.ts";
 import type { CityMesh, TrafficItem } from "../../../shared/three/index.ts";
-import { bodyLookResolver, societyOutfits, transportKindIds, transportKindOf } from "@noopolis/model";
+import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/model";
 import type { CharacterDressing, FurnitureDressing, HouseType, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
-import { skins, finishSteps, type WorkSteps } from "../../../core/index.ts";
+import { liveBodyLooks, skins, finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
 import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
 import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
@@ -129,8 +129,7 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
     scene.dressed = inventory;
     // The agents' clothes are looks only: the session never builds with them.
     scene.mesh.outfits = societyOutfits(project, skin.characters);
-    const looks = bodyLookResolver(project);
-    if (looks) scene.mesh.looks = looks;
+    scene.mesh.looks = liveBodyLooks(project);
     return scene;
   }
   const model: DrawnSceneBuilder = (project, furniture, includeDistricts) => finishSteps(inSteps(project, furniture, includeDistricts));
