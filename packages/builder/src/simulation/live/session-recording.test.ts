@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { RecordingStore, readRecordingLine, recordingLine, type RecordedTick } from "./session-recording.ts";
+import { openSessionRecorder } from "./session-recorder.ts";
+
+const recorded = (tick: number, agents = 3): RecordedTick & { frame: { tick: number; agents: { id: string; at: number[] }[] } } => ({
+  frame: { tick, agents: Array.from({ length: agents }, (_, i) => ({ id: "agent-" + i, at: [tick + i / 3, 0.315, 3 - tick * 1.7] })) },
+  simTime: tick * 15, localMinute: 480 + tick / 4, events: [{ kind: "presence.arrived", actor: "agent-0", tick }], messages: [], actResults: [],
+});
+
+test("the frame replayed at a tick is the frame recorded at that tick", () => {
+  const store = new RecordingStore();
+  for (let tick = 0; tick < 50; tick++) store.add(tick, recordingLine(recorded(tick)));
+  for (const tick of [0, 17, 49]) {
+    const found = store.read(tick);
+    assert.equal(found?.tick, tick);
+    const { frame, simTime, localMinute, events, messages, actResults } = readRecordingLine(found.line);
+    assert.deepEqual({ frame, simTime, localMinute, events, messages, actResults }, recorded(tick));
+  }
+});
+
+test("a tick between recorded ones reads the nearest before it, and after reads the next one", () => {
+  const store = new RecordingStore();
+  for (const tick of [2, 5, 9]) store.add(tick, recordingLine(recorded(tick)));
+  assert.equal(store.read(7)?.tick, 5);
+  assert.equal(store.read(0)?.tick, 2);
+  assert.equal(store.read(40)?.tick, 9);
+  assert.equal(store.read(5, true)?.tick, 9);
+  assert.equal(store.read(9, true), null);
+});
+
+test("a tick at or before the last one starts the history again from there", () => {
+  const store = new RecordingStore();
+  for (let tick = 0; tick < 10; tick++) store.add(tick, recordingLine(recorded(tick)));
+  store.add(4, recordingLine(recorded(4, 1)));
+  assert.deepEqual(store.stats().lastTick, 4);
+  assert.equal(readRecordingLine(store.read(8)!.line).frame.tick, 4);
+});
+
+test("over its budget the store thins the older half and keeps the whole span", () => {
+  const one = new RecordingStore();
+  one.add(0, recordingLine(recorded(0, 40)));
+  const budget = one.stats().bytes * 60;
+  const store = new RecordingStore(budget);
+  for (let tick = 0; tick < 400; tick++) store.add(tick, recordingLine(recorded(tick, 40)));
+  const stats = store.stats();
+  assert.ok(stats.bytes <= budget, JSON.stringify(stats));
+  assert.equal(stats.firstTick, 0);
+  assert.equal(stats.lastTick, 399);
+  assert.equal(store.read(398)?.tick, 398, "the newest ticks stay whole");
+  assert.ok(stats.count < 100, JSON.stringify(stats));
+});
+
+test("the page's recorder answers in place where there are no workers", async () => {
+  const recorder = openSessionRecorder();
+  for (let tick = 0; tick < 5; tick++) recorder.add(recorded(tick));
+  assert.deepEqual(recorder.range(), { first: 0, last: 4 });
+  assert.equal((await recorder.read(3))?.frame.tick, 3);
+  assert.equal((await recorder.read(3, true))?.frame.tick, 4);
+  recorder.clear();
+  assert.equal(await recorder.read(3), null);
+  recorder.dispose();
+});

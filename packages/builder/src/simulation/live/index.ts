@@ -18,3 +18,5 @@ export * from "./session-compile.ts";
 export * from "./session-compiler.ts";
 export * from "./street-clearance.ts";
 export * from "./world-population-presence.ts";
+export * from "./session-recorder.ts";
+export { readRecordingLine, recordingLine, type RecordedTick } from "./session-recording.ts";
