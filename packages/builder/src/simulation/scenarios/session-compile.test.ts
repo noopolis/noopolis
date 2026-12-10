@@ -84,7 +84,7 @@ test("export-only agent settings keep the session key, so editing them keeps the
   assert.notEqual(await keyOf(moved), key);
 }, 120_000);
 
-test("a crowd compiles later: an early ask says nothing is kept and answers without the crowd, then with the kept whole session", async () => {
+test("a crowd compiles later: an early ask answers without the crowd, and each is kept apart", async () => {
   const kept = new Map<string, PreparedInput>();
   const cache: CompileCache = {
     key: async (project) => JSON.stringify(project),
@@ -96,12 +96,10 @@ test("a crowd compiles later: an early ask says nothing is kept and answers with
   worker.on("message", (data: CompileRequest) => port.onmessage?.({ data }));
   attachCompileWorker(port, cache);
   let id = 0;
-  const ask = (project: Society, early: boolean): Promise<{ uncached: boolean; prepared: PreparedInput }> => new Promise((done) => {
+  const ask = (project: Society, early: boolean): Promise<PreparedInput> => new Promise((done) => {
     const asked = ++id;
-    let uncached = false;
     const take = (data: CompileReply): void => {
-      if (data.type === "uncached" && data.id === asked) uncached = true;
-      if (data.type === "compiled" && data.id === asked) { page.off("message", take); done({ uncached, prepared: data.prepared }); }
+      if (data.type === "compiled" && data.id === asked) { page.off("message", take); done(data.prepared); }
     };
     page.on("message", take);
     page.postMessage({ type: "compile", id: asked, project, early } satisfies CompileRequest);
@@ -111,11 +109,10 @@ test("a crowd compiles later: an early ask says nothing is kept and answers with
     const whole = prepareSession(project), without = prepareSession(project, false);
     assert.ok(whole.input?.world.includes("cohorts") && !without.input?.world.includes("cohorts"), "only the whole session places the crowd");
     assert.equal(without.crowdLater, true);
-    const first = await ask(project, true);
-    assert.equal(first.uncached, true, "an early ask says nothing is kept, so the page compiles the whole session alongside");
-    assert.equal(JSON.stringify(first.prepared), JSON.stringify(without));
-    assert.equal(JSON.stringify((await ask(project, false)).prepared), JSON.stringify(whole));
-    const again = await ask(project, true);
-    assert.deepEqual([again.uncached, JSON.stringify(again.prepared)], [false, JSON.stringify(whole)], "a kept whole session answers an early ask");
+    assert.equal(JSON.stringify(await ask(project, true)), JSON.stringify(without), "the session without its crowd");
+    assert.equal(JSON.stringify(await ask(project, false)), JSON.stringify(whole));
+    assert.equal(kept.size, 2);
+    assert.equal(JSON.stringify(await ask(project, true)), JSON.stringify(without), "kept apart from the whole session");
+    assert.equal(JSON.stringify(await ask(project, false)), JSON.stringify(whole));
   } finally { page.close(); worker.close(); }
 }, 120_000);

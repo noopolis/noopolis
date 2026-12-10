@@ -53,15 +53,13 @@ export function prepareSession(project: Society, crowd = true): PreparedInput {
 export const prepareLoadedSession = (project: Society, crowd = true): Promise<PreparedInput> =>
   loadStreetData(project).then(() => prepareSession(project, crowd), (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }));
 
-// The compile worker's messages: the page asks with a design and an id, the worker answers with that id. Asked for
-// an `early` session, it answers with the kept input when there is one, and otherwise says so ("uncached") and
-// answers with the session without its crowd. It also lays a design's world out: each part of the layout as it is
-// done, then a reply with no part.
+// The compile worker's messages: the page asks with a design and an id, the worker answers with that id; asked for
+// an `early` session of a design with a crowd, with the session without its crowd. It also lays a design's world
+// out: each part of the layout as it is done, then a reply with no part.
 export type CompileRequest = { type: "compile"; id: number; project: Society; early?: boolean }
   | { type: "lay-out"; id: number; project: Society }
   | { type: "city-map"; city: string; text: string };
-export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "uncached"; id: number }
-  | { type: "laid-out"; id: number; part?: StreetLayoutPart };
+export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
 
 export interface CompilePort {
   onmessage: ((event: { data: CompileRequest }) => void) | null;
@@ -97,17 +95,13 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
       laying = Promise.all([laying, laid]);
       return;
     }
-    const { id, project } = data, early = !!data.early && crowdCompilesLater(project);
+    const { id, project } = data, crowd = !data.early || !crowdCompilesLater(project);
     const reply = (prepared: PreparedInput): void => port.postMessage({ type: "compiled", id, prepared });
     void (async () => {
-      const key = cache && await cache.key(project).catch(() => null);
+      const whole = cache && await cache.key(project).catch(() => null), key = whole && (crowd ? whole : whole + "\nwithout crowd");
       const kept = key && await cache?.get(key).catch(() => null);
       if (kept) return reply(kept);
-      if (early) {
-        port.postMessage({ type: "uncached", id });
-        return reply(await compile(project, false));
-      }
-      const prepared = await compile(project);
+      const prepared = await compile(project, crowd);
       reply(prepared);
       if (key) await cache?.put(key, prepared).catch(() => {});
     })();

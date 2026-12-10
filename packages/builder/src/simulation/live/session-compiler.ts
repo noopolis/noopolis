@@ -7,7 +7,7 @@ import { adoptStreetLayoutPart, loadStreetData, offlineStreetData, streetLayoutH
 import { crowdCompilesLater, prepareLoadedSession, type CompileReply, type CompileRequest, type PreparedInput } from "./session-compile.ts";
 
 interface Compiler { name: string; worker?: Worker | null; maps: Set<string> }
-interface Request { at: Compiler; project: Society; done(prepared: PreparedInput): void; uncached?(): void }
+interface Request { at: Compiler; project: Society; done(prepared: PreparedInput): void }
 
 const page: Compiler = { name: "Noopolis session compiler", maps: new Set() };
 const crowd: Compiler = { name: "Noopolis crowd compiler", maps: new Set() };
@@ -42,7 +42,6 @@ function compiler(at: Compiler): Worker | null {
     started.onmessage = ({ data }: MessageEvent<CompileReply>) => {
       if (data.type === "laid-out") return laying.get(data.id)?.(data.part);
       const request = waiting.get(data.id);
-      if (data.type === "uncached") return request?.uncached?.();
       waiting.delete(data.id);
       request?.done(data.prepared);
     };
@@ -53,33 +52,30 @@ function compiler(at: Compiler): Worker | null {
   }
 }
 
-function ask(at: Compiler, project: Society, uncached?: () => void): Promise<PreparedInput> {
+function ask(at: Compiler, project: Society, early = false): Promise<PreparedInput> {
   const port = compiler(at);
   if (!port) return prepareLoadedSession(project);
   return new Promise((done) => {
     const id = ++next;
-    waiting.set(id, { at, project, done, ...(uncached && { uncached }) });
+    waiting.set(id, { at, project, done });
     try {
       handOfflineMap(at, port, project);
-      port.postMessage({ type: "compile", id, project, ...(uncached && { early: true }) } satisfies CompileRequest);
+      port.postMessage({ type: "compile", id, project, ...(early && { early }) } satisfies CompileRequest);
     }
     catch { fallBack(at); }
   });
 }
 
-/** A design's session input, compiled on a worker (or in place where there is none). With `early`, a design with a
- *  crowd and no input kept from an earlier visit hands `early` its session without the crowd first, and resolves
- *  with the whole session once the second worker has compiled it. */
-export function compileSession(project: Society, early?: (prepared: PreparedInput) => void): Promise<PreparedInput> {
+/** A design's session input, compiled on a worker (or in place where there is none; both keep what they compile
+ *  between visits). With `early`, a design with a crowd hands `early` its session without the crowd first, and
+ *  resolves with the whole session once the second worker has it; that starts then, so the page's first map and
+ *  frame have the machine to themselves. */
+export async function compileSession(project: Society, early?: (prepared: PreparedInput) => void): Promise<PreparedInput> {
   if (!early || !crowdCompilesLater(project) || !compiler(page)) return ask(page, project);
-  return new Promise((done) => {
-    let whole = false;
-    const finish = (prepared: PreparedInput): void => { whole = true; done(prepared); };
-    void ask(page, project, () => void ask(crowd, project).then(finish)).then((prepared) => {
-      if (!prepared.crowdLater) finish(prepared);
-      else if (!whole && prepared.input) early(prepared);
-    });
-  });
+  const first = await ask(page, project, true);
+  if (!first.crowdLater) return first;
+  if (first.input) early(first);
+  return ask(crowd, project);
 }
 
 /** Readies a design's world for the page: its data, and a real-map layout worked out on the worker and kept, so the
