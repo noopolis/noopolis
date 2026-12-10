@@ -3,8 +3,7 @@
    top center, Add node at the top right, camera at the bottom, playback at the bottom right. */
 .work-area { position: relative; }
 .editor-deck [data-pane="world"] { grid-template-rows: minmax(0, 1fr); }
-:is(.world-hud, .map-stage:has(.orbit-pane) :is(.canvas-tools, .stage-tools, .orbit-tools),
-  .editor-deck [data-pane="world"] .live-strip) {
+:is(.world-hud, .map-dock, .editor-deck [data-pane="world"] .live-strip) {
   border: 1px solid var(--glass-line);
   background: var(--glass);
   box-shadow: var(--glass-shadow);

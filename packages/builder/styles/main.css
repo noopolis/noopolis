@@ -53,6 +53,7 @@
 @import "./world-vitals.css";
 @import "./world-builder-dock.css";
 @import "./city-minimap.css";
+@import "./map-dock.css";
 @import "./outline.css";
 @import "./civics.css";
 @import "./shell.css";

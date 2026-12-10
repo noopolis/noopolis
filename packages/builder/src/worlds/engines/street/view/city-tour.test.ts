@@ -224,7 +224,7 @@ test("every street tool remains tappable beside Add in a phone, landscape and sp
   async function checkVisible(width: number, height: number): Promise<void> {
     const result = await world.evaluate(root => {
       const pane = (root.querySelector(".street-pane") ?? root).getBoundingClientRect();
-      const controls = [...root.querySelectorAll(".city-intervene-toggle, .view-layers > button, :is(.city-toolbar-panel, .building-toolbar) > :not(.street-tool-palette), .street-tool-palette button, .add-wrap > button, .stage-tools > button")]
+      const controls = [...root.querySelectorAll(".city-intervene-toggle, .view-layers > button, :is(.city-toolbar-panel, .building-toolbar) > :not(.street-tool-palette), .street-tool-palette button, .add-wrap > button, .map-dock-camera button")]
         .filter(el => el.getClientRects().length && !el.closest("[hidden]"));
       return controls.flatMap(el => {
         const rect = el.getBoundingClientRect(), name = el.getAttribute("aria-label") ||

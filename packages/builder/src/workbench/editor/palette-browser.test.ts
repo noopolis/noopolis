@@ -24,7 +24,7 @@ async function crowding(page: Page): Promise<string[]> {
       const art = card.querySelector(".dock-card-art"), link = card.querySelector(".skin-preview-link");
       if (art && link && hit(art.getBoundingClientRect(), link.getBoundingClientRect())) found.push("link over art: " + card.textContent);
     }
-    const floating = [...document.querySelectorAll(".world-hud, .view-dock > :not([hidden]), .live-strip, .stage-tools")];
+    const floating = [...document.querySelectorAll(".world-hud, .map-dock, .gesture-hint, .live-strip")];
     for (const [i, a] of floating.entries()) for (const b of floating.slice(i + 1))
       if (hit(a.getBoundingClientRect(), b.getBoundingClientRect())) found.push("meets: " + a.className + " / " + b.className);
     return found;
@@ -64,7 +64,7 @@ test("the Add dock and world HUD fit long names at laptop sizes and show rendere
     await page.locator("#toast.show").waitFor();
     assert.deepEqual(await page.evaluate(() => {
       const toast = document.querySelector("#toast")?.getBoundingClientRect();
-      return [...document.querySelectorAll(".view-dock > :not([hidden]), .live-strip, .stage-tools, .stage-bottom")]
+      return [...document.querySelectorAll(".map-dock, .gesture-hint, .live-strip")]
         .map((e) => [e.className, e.getBoundingClientRect()] as const)
         .filter(([, r]) => toast && r.width && toast.left < r.right && r.left < toast.right && toast.top < r.bottom && r.top < toast.bottom)
         .map(([name]) => name);

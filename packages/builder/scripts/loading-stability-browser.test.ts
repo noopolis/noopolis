@@ -18,7 +18,7 @@ const shellChrome: [shell: string, app: string][] = [
 ];
 // Controls whose place must hold from the app's first frame until every layer is in.
 const controls = ".topbar :is(a, button), .rail .rail-btn, .world-hud :is(h1, p, button, .stat-tile, .city-search), " +
-  ".live-strip > button, .stage-tools button, .add-wrap button, .canvas-tools > *, .view-dock button";
+  ".live-strip > button, .add-wrap button, .map-dock button";
 
 interface Watch { boxes: Record<string, string>[]; shift: number; cameras: string[] }
 

@@ -10,7 +10,7 @@ import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const shots = "/tmp/nightlife";
-const quiet = ".topbar,.rail,.workspace-sidebar,.outline-panel,.inspector,.world-hud,.view-dock,.stage-tools,.stage-bottom,.add-wrap,.orbit-nodes,.city-minimap,.map-credit,.live-mount{display:none!important}.shell,.map-panel,.map-stage,.orbit-pane{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important}";
+const quiet = ".topbar,.rail,.workspace-sidebar,.outline-panel,.inspector,.world-hud,.map-dock,.gesture-hint,.add-wrap,.orbit-nodes,.city-minimap,.map-credit,.live-mount{display:none!important}.shell,.map-panel,.map-stage,.orbit-pane{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important}";
 
 async function waitFrames(page: import("playwright-core").Page, frames: number): Promise<void> {
   await page.evaluate((n) => new Promise<void>((done) => {

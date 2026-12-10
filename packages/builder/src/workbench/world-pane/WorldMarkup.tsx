@@ -28,8 +28,9 @@ const placeBuildings = [
   ["park", "Park"],
 ] as const;
 
-// The HUD holds the group breadcrumb, the title card, follow chip, mode switch, toolbox, and the view/floor footer.
-// The view dock at the bottom holds the camera mode and gesture hint beside the zoom bar.
+// The HUD holds the group breadcrumb, the title card, follow chip, mode switch, toolbox, and the floor footer.
+// The map dock at the bottom left holds the minimap, the map layers, fit, zoom and camera mode, and the map credit;
+// the gesture hint sits alone at the bottom center.
 export function OrbitView({ card, actions, worldMode = "live" }: {
   card: React.ReactNode;
   actions?: React.ReactNode;
@@ -37,21 +38,25 @@ export function OrbitView({ card, actions, worldMode = "live" }: {
 }): React.JSX.Element {
   return <div className="orbit-pane"><div className="world-hud" data-world-mode={worldMode}><nav className="orbit-path" aria-label="Group path" hidden />{card}
     {actions}
-    <div className="world-hud-footer">
-      <div className="world-hud-view-row">
-        <span className="world-hud-footer-label">View</span>
-        <div className="view-layers" role="group" aria-label="Show on the map" />
-      </div>
-    </div></div>
+    <div className="world-hud-footer" /></div>
     <div className="orbit-space" tabIndex={0} role="group" aria-label="3D hierarchy. Choose Pan or Orbit. Scroll to explore.">
       <canvas id="orbit" aria-hidden="true" /><div className="orbit-nodes" /></div>
     <div className="orbit-pages" role="group" aria-label="More nodes" hidden>
       <button data-orbit-page="-1" aria-label="Previous nodes"><CanvasIcon name="left" /></button><output aria-live="polite" />
       <button data-orbit-page="1" aria-label="Next nodes"><CanvasIcon name="right" /></button></div>
-    <div className="view-dock"><div className="orbit-tools" role="group" aria-label="3D camera">
-      <button type="button" data-orbit-tool="pan" aria-pressed="true" title="Drag to pan. Hold Command to orbit."><CanvasIcon name="hand" />Pan</button>
-      <button type="button" data-orbit-tool="orbit" aria-pressed="false" title="Drag to orbit. Hold Command to pan."><CanvasIcon name="orbit" />Orbit</button>
-    </div><span className="gesture-hint"><span data-camera-hint="">Drag to pan</span><i />Scroll to zoom</span></div></div>;
+    <div className="map-dock" role="group" aria-label="Map controls">
+      <div className="view-layers" role="group" aria-label="Show on the map" />
+      <div className="map-dock-camera">
+        <Action action="fit" label="Fit view" icon="fit" only canvas />
+        <div className="map-dock-zoom" role="group" aria-label="Zoom"><Action action="zoom-out" label="Zoom out" icon="minus" only canvas />
+          <button type="button" data-action="fit" data-zoom="" title="Fit view">100%</button><Action action="zoom-in" label="Zoom in" icon="plus" only canvas /></div>
+        <div className="orbit-tools" role="group" aria-label="3D camera">
+          <button type="button" data-orbit-tool="pan" aria-pressed="true" title="Drag to pan. Hold Command to orbit."><CanvasIcon name="hand" />Pan</button>
+          <button type="button" data-orbit-tool="orbit" aria-pressed="false" title="Drag to orbit. Hold Command to pan."><CanvasIcon name="orbit" />Orbit</button>
+        </div>
+      </div>
+    </div>
+    <span className="gesture-hint"><span data-camera-hint="">Drag to pan</span><i />Scroll to zoom</span></div>;
 }
 
 export interface WorldMarkupProps {
@@ -160,7 +165,7 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
   </div> : null;
   return <>
     {!previewTitle && <div className="live-mount" />}
-    <div className="map-stage" ref={stage}><div className="stage-tools"><Action action="fit" label="Fit view" icon="fit" only canvas /></div>
+    <div className="map-stage" ref={stage}>
       {!previewTitle && <div className="add-wrap"><Action action="shelf" label="Add node" icon="plus" className="button coral-action" canvas /></div>}
       <OrbitView
         card={<>{card}{!previewTitle && skins.resolve(s).engine === "street" && <PendingToolbar />}</>}
@@ -168,9 +173,7 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
         worldMode={worldBuilderOpen ? "edit" : "live"}
       />
       {!previewTitle && !s.teams.length && !s.people.length && <div className="empty-canvas"><h2>Build your society</h2>
-        <Action action="shelf" label="Place your first group" icon="plus" className="button outline" canvas /></div>}
-      <div className="stage-bottom"><div className="canvas-tools"><Action action="zoom-out" label="Zoom out" icon="minus" only canvas />
-        <button data-action="fit" data-zoom="" title="Fit view">100%</button><Action action="zoom-in" label="Zoom in" icon="plus" only canvas /></div></div></div>
+        <Action action="shelf" label="Place your first group" icon="plus" className="button outline" canvas /></div>}</div>
   </>;
 }
 
