@@ -1,16 +1,10 @@
 import * as React from "react";
-import { Action, CopyButton, DockCard, Icon, LinkButton } from "@noopolis/ui/react";
+import { Action, ChipButton, CopyButton, DockCard, Icon, LinkButton } from "@noopolis/ui/react";
 import { Group, Item } from "./parts.tsx";
 
 const looks = [
   ["button ink", "Main action"], ["button outline", "Second action"], ["button quiet", "Quiet action"],
   ["button subtle", "Subtle action"], ["button coral-action", "Coral action"], ["button danger", "Danger"], ["button", "Plain button"],
-] as const;
-// Buttons the app draws with classes of its own screen; each is a candidate to fold into a shared look.
-const strays = [
-  ["lr-action-btn", "Run action"], ["lr-action-btn primary", "Run action, primary"],
-  ["tl-jump-cta", "Jump to now"], ["live-replay-play", "▶"],
-  ["hud-chip", "HUD chip"],
 ] as const;
 
 // Every button look: the shared ones, then the ones still styled screen by screen.
@@ -30,6 +24,15 @@ export function Buttons(): React.JSX.Element {
             <CopyButton text="noopolis" className="button outline" />
           </div>
         </Item>
+        <Item label="ChipButton (a row of quick choices; neutral, selected, gold, green, disabled)">
+          <div className="gallery-wrap">
+            <ChipButton mono>1×</ChipButton>
+            <ChipButton mono selected>10×</ChipButton>
+            <ChipButton mono tone="gold">Jump to 09:00</ChipButton>
+            <ChipButton mono tone="green">Back to live</ChipButton>
+            <ChipButton disabled>Trends</ChipButton>
+          </div>
+        </Item>
         <Item label="DockCard (a dock list entry)">
           <div className="gallery-dock">
             <DockCard art={<Icon name="home" />} title="Bakery" detail="A place people buy bread on the way to work." />
@@ -47,15 +50,3 @@ export function Buttons(): React.JSX.Element {
   );
 }
 
-// Buttons still styled screen by screen, shown last so the shared looks come first.
-export function Strays(): React.JSX.Element {
-  return (
-    <Group id="strays" title="Not shared yet" intro="Buttons found in the app with looks of their own. Outside their screen some look broken; each should become one of the shared looks above.">
-      {strays.map(([className, label]) => (
-        <Item key={className} label={"." + className.replace(" ", ".")}>
-          <button type="button" className={className}>{label}</button>
-        </Item>
-      ))}
-    </Group>
-  );
-}

@@ -29,17 +29,16 @@ dialog:has(> .civic-dialog) { width: min(720px, calc(100% - 26px)); }
 
 /* A world with a government gets a Laws button in the playback dock, between Timeline and Session. */
 .editor-deck [data-pane="world"] .live-strip:has(.live-laws) { width: 412px; }
-.law-panel { display: grid; gap: var(--space-2); }
 .law-panel p { margin: 0; }
-.law-panel h3 { margin: var(--space-2) 0 0; color: var(--ink-dim); }
 .law-replay { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .law-open { position: relative; cursor: pointer; }
 .law-open input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .law-scrub { display: grid; gap: var(--space-1); flex: 1 1 200px; font-size: var(--text-sm); }
-.law-history, .law-rules { list-style: none; margin: 0; padding: 0; max-height: 200px; overflow-y: auto; border-top: 1px solid var(--glass-line); }
-.law-history li { display: flex; gap: var(--space-2); padding: var(--space-1) 0; border-bottom: 1px solid var(--glass-line); line-height: var(--leading-normal); }
+.law-history, .law-rules { list-style: none; margin: 0; padding: 0; max-height: 200px; overflow-y: auto; }
+.law-history li { display: flex; gap: var(--space-2); padding: var(--space-2) var(--space-3); line-height: var(--leading-normal); }
+.law-history li + li, .law-rules li + li { border-top: var(--border-width) solid var(--line-subtle); }
 .law-history li span { flex: none; min-width: 24px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 .law-history .law-empty { color: var(--ink-dim); }
-.law-rules li { padding: var(--space-1) 0; border-bottom: 1px solid var(--glass-line); }
+.law-rules li { padding: var(--space-2) var(--space-3); }
 .law-rules small { color: var(--ink-dim); }
 .law-rules p { color: var(--ink-soft); font-size: var(--text-sm); line-height: var(--leading-normal); }

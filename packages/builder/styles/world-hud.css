@@ -108,7 +108,7 @@
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .world-kpis-economy[hidden] { display: none !important; }
-.world-kpis-expand.hud-chip { flex: none; min-height: 26px; padding: 0 var(--space-2); font-size: var(--text-sm); }
+.world-kpis-expand.ds-chip { flex: none; min-height: 26px; padding: 0 var(--space-2); font-size: var(--text-sm); }
 
 /* Toolbox: a search bar in Live mode, street edit tools directly in Edit mode. */
 .world-hud .city-toolbar {

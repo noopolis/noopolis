@@ -142,7 +142,7 @@ export function LiveRunTargets({ machine, targets, saving, onSelect, onSaveTarge
                     />
                   </label>
                   <div className="lr-form-actions">
-                    <button type="submit" className="lr-action-btn primary" disabled={saving}>
+                    <button type="submit" className="button ink" disabled={saving}>
                       {saving ? "Saving..." : "Save to project"}
                     </button>
                   </div>

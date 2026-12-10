@@ -2,6 +2,7 @@
 // world ledger recorded them (world.act events), and the rulebook in force at the tick shown. It follows the
 // live session, or replays a recorded session file with a tick slider.
 import * as React from "react";
+import { Card, Note, Section, Stack } from "@noopolis/ui/react";
 import { civicRecording, civicRoles, ruleSentence, rulesInForce, type LawEvent, type Society } from "@noopolis/model";
 import { createMentionResolver, feedText, FeedText, isMentionPart, type FeedPart } from "../shared/index.ts";
 import { sessionPlayback, type LogLine } from "./live-log.ts";
@@ -67,7 +68,7 @@ export function LawPanel({ project, live, tick }: LawPanelProps): React.JSX.Elem
       setProblem("");
     } catch (error) { setProblem("This file is not a recorded session: " + (error instanceof Error ? error.message : String(error))); }
   }
-  return <div className="law-panel">
+  return <Stack className="law-panel">
     <p className="t-meta">{civics.government ? civics.government.name + " · " : ""}{civics.rulebook.name}</p>
     <div className="law-replay">
       {replay ? <>
@@ -79,17 +80,23 @@ export function LawPanel({ project, live, tick }: LawPanelProps): React.JSX.Elem
         <input type="file" accept=".jsonl,.zip,application/x-ndjson,application/zip" aria-label="Recorded session file" onChange={(e) => void open(e.currentTarget.files?.[0])} />
       </label>}
     </div>
-    {problem && <p role="alert">{problem}</p>}
-    <h3 className="t-caption">Law history</h3>
-    <ol className="law-history" aria-label="Law history">
-      {shown.length ? shown.map((entry) => <li key={entry.event.change.id} data-change={entry.event.change.id}>
-        <span>{entry.tick}</span><p><FeedText parts={lawParts(project, entry)} /></p>
-      </li>) : <li className="law-empty">No changes yet{replay ? " at this tick" : ""}.</li>}
-    </ol>
-    <h3 className="t-caption">In force at tick {Math.max(at, 0)}</h3>
-    <ol className="law-rules" aria-label="Rulebook in force" tabIndex={0}>
-      {inForce.map((rule) => <li key={rule.id} data-rule={rule.id}><b>{rule.title}</b> <small>v{rule.version}</small>
-        <p>{ruleSentence(rule, roles)}</p></li>)}
-    </ol>
-  </div>;
+    {problem && <div role="alert"><Note error>{problem}</Note></div>}
+    <Section title="Law history">
+      <Card>
+        <ol className="law-history" aria-label="Law history">
+          {shown.length ? shown.map((entry) => <li key={entry.event.change.id} data-change={entry.event.change.id}>
+            <span>{entry.tick}</span><p><FeedText parts={lawParts(project, entry)} /></p>
+          </li>) : <li className="law-empty">No changes yet{replay ? " at this tick" : ""}.</li>}
+        </ol>
+      </Card>
+    </Section>
+    <Section title={"In force at tick " + Math.max(at, 0)}>
+      <Card>
+        <ol className="law-rules" aria-label="Rulebook in force" tabIndex={0}>
+          {inForce.map((rule) => <li key={rule.id} data-rule={rule.id}><b>{rule.title}</b> <small>v{rule.version}</small>
+            <p>{ruleSentence(rule, roles)}</p></li>)}
+        </ol>
+      </Card>
+    </Section>
+  </Stack>;
 }

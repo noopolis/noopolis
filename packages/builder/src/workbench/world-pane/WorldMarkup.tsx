@@ -75,7 +75,7 @@ const PendingKpis = ({ hasCrowd }: { hasCrowd: boolean }): React.JSX.Element => 
   <dl className="world-kpis">{kpiLabels.map((label) => <div key={label} className="stat-tile"><dt>{label}</dt><dd><b>–</b><small>–</small></dd></div>)}</dl>
   {hasCrowd && <p className="world-kpis-crowd">Crowd – · – on the move · – riding · – groups</p>}
   <div className="world-kpis-foot"><span>Change appears after a few minutes</span>
-    <button type="button" className="world-kpis-expand hud-chip" disabled tabIndex={-1}>Trends</button></div></div>;
+    <button type="button" className="world-kpis-expand ds-chip is-button" disabled tabIndex={-1}>Trends</button></div></div>;
 
 // The street engine's toolbox search before the engine arrives, where the engine puts it.
 const PendingToolbar = (): React.JSX.Element => <div className="city-toolbar" data-pending-hud="toolbar" aria-hidden="true">

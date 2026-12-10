@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Buttons, Strays } from "./Buttons.tsx";
+import { Buttons } from "./Buttons.tsx";
 import { Calendar } from "./Calendar.tsx";
 import { Cards } from "./Cards.tsx";
 import { Controls } from "./Controls.tsx";
@@ -12,7 +12,7 @@ import { Timeline } from "./Timeline.tsx";
 const sections = [
   ["colors", "Colours"], ["type", "Type"], ["space", "Space"], ["glass", "Glass"], ["icons", "Icons"], ["buttons", "Buttons"],
   ["controls", "Controls"], ["cards", "Cards"], ["panels", "Panels"], ["text-parts", "Section text"], ["settings", "Settings"], ["tables", "Tables"], ["timeline", "Timeline"], ["calendar", "Calendar"],
-  ["dialogs", "Dialogs"], ["layout", "Page layout"], ["strays", "Not shared yet"],
+  ["dialogs", "Dialogs"], ["layout", "Page layout"],
 ] as const;
 
 // Every shared part from @noopolis/ui, as the app draws it.
@@ -37,7 +37,6 @@ export function Gallery(): React.JSX.Element {
         <Timeline />
         <Calendar />
         <Layout />
-        <Strays />
       </main>
     </div>
   );

@@ -136,7 +136,7 @@ export function worldKpiPanel(): { element: HTMLElement; update(frame: KpiFrame)
   crowdLine.hidden = true;
   const economyBadge = node("span", "world-kpis-economy");
   economyBadge.hidden = true;
-  const toggle = node("button", "world-kpis-expand hud-chip", "Trends");
+  const toggle = node("button", "world-kpis-expand ds-chip is-button", "Trends");
   toggle.type = "button";
   toggle.setAttribute("aria-expanded", "false");
   const foot = node("div", "world-kpis-foot");
