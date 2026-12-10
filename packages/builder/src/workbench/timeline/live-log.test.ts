@@ -5,7 +5,7 @@ import type { SessionInput } from "../../simulation/live/index.ts";
 import { isMentionPart } from "../shared/index.ts";
 import { lawLine, lawLogLine, lawParts, type LawEntry } from "./LawPanel.tsx";
 import { strFromU8, unzipSync } from "fflate";
-import { eventLines, runBundle, type FrameReply } from "./live-log.ts";
+import { eventLines, runBundle, sessionPlayback, type FrameReply } from "./live-log.ts";
 
 const project: Society = {
   id: "press-shift",
@@ -223,4 +223,11 @@ test("a run bundle zips each file from its pieces, the playback under noopolis/"
     "world/ledger.jsonl": "a\nb\nc\n",
     "world/empty.json": "",
   });
+});
+
+test("a downloaded session reads back as its playback, from a run zip or bare JSONL", async () => {
+  const playback = "{\"tick\":0}\n{\"tick\":1}\n";
+  const bundle = runBundle([playback], [{ path: "world/ledger.jsonl", chunks: ["a\n"] }]);
+  assert.equal(sessionPlayback(new Uint8Array(await bundle.arrayBuffer())), playback);
+  assert.equal(sessionPlayback(new TextEncoder().encode(playback)), playback);
 });

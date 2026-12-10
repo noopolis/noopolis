@@ -4,7 +4,7 @@
 import * as React from "react";
 import { civicRecording, civicRoles, ruleSentence, rulesInForce, type LawEvent, type Society } from "@noopolis/model";
 import { createMentionResolver, feedText, FeedText, isMentionPart, type FeedPart } from "../shared/index.ts";
-import type { LogLine } from "./live-log.ts";
+import { sessionPlayback, type LogLine } from "./live-log.ts";
 
 export interface LawEntry { tick: number; event: LawEvent }
 
@@ -59,7 +59,7 @@ export function LawPanel({ project, live, tick }: LawPanelProps): React.JSX.Elem
   async function open(file: File | undefined): Promise<void> {
     if (!file) return;
     try {
-      const text = await file.text();
+      const text = sessionPlayback(new Uint8Array(await file.arrayBuffer()));
       const entries = civicRecording(project, text);
       const last = text.trimEnd().split("\n").length - 1;
       setReplay({ name: file.name, entries, last });
@@ -76,7 +76,7 @@ export function LawPanel({ project, live, tick }: LawPanelProps): React.JSX.Elem
         </label>
         <button type="button" className="button quiet" onClick={() => setReplay(null)}>Back to live</button>
       </> : <label className="button outline law-open">Replay a recorded session
-        <input type="file" accept=".jsonl,application/x-ndjson" aria-label="Recorded session file" onChange={(e) => void open(e.currentTarget.files?.[0])} />
+        <input type="file" accept=".jsonl,.zip,application/x-ndjson,application/zip" aria-label="Recorded session file" onChange={(e) => void open(e.currentTarget.files?.[0])} />
       </label>}
     </div>
     {problem && <p role="alert">{problem}</p>}
