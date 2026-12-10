@@ -36,8 +36,9 @@ interface Mounted extends WorldMount {
 }
 
 export function WorldPane(input: WorldPaneProps): React.JSX.Element {
-  // A real-map world draws its districts on the city's map in the city's looks, whatever an older save gave them.
-  const drawn = React.useMemo(() => streetDrawnProject(input.project), [input.project]);
+  // A real-map world draws its districts on the city's map in the city's looks, whatever an older save or an added
+  // Library society (Berlin inside Amsterdam) gave them. Edits change the project in place, so each revision looks again.
+  const drawn = React.useMemo(() => streetDrawnProject(input.project), [input.project, input.revision]);
   const props = { ...input, project: drawn };
   const { project, ui, revision, keepWorld } = props;
   const current = React.useRef<Mounted | null>(null), heldFor = React.useRef(-1);
