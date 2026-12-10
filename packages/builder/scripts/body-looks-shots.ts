@@ -1,10 +1,11 @@
 // Headless shots of body looks: the Library's Bodies page, an agent's Profile and the world's Simulation tab, and a
 // mixed crowd at rush hour close up and far away in each look format. Run after `pnpm --filter @noopolis/builder build`:
 //   node scripts/body-looks-shots.ts --out=<dir> [--cities=amsterdam,paris] [--time=08:10] [--formats=current,detailed,pixel]
+//   [--mix=people:.6,robot:.2] [--pages=0] [--robots=0] [--views=far:2.6:.7,near:26:.42,close:60:.42] [--anchor=0,0]
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { Page } from "playwright-core";
-import { emptyWorkspace, type Society } from "@noopolis/model";
+import { bodyLooksSchema, emptyWorkspace, type Society } from "@noopolis/model";
 import { amsterdamSociety, berlinSociety, parisSociety } from "../src/simulation/cities/index.ts";
 import { openWorldForCapture, readCaptureStats } from "./capture-helpers.ts";
 import { launchChrome } from "./chrome-driver.ts";
@@ -15,9 +16,8 @@ import { openWithWorkspace } from "./workspace-driver.ts";
 const arg = (name: string, fallback: string): string =>
   process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const cities: Record<string, () => Society> = { amsterdam: amsterdamSociety, paris: parisSociety, berlin: berlinSociety };
-const mix: NonNullable<Society["bodyLooks"]> = { mix: [
-  { look: "people", share: .55 }, { look: "dogs", share: .14 }, { look: "robots", share: .16 }, { look: "cats", share: .04 }, { look: "animals", share: .11 },
-] };
+const mix = bodyLooksSchema.parse({ mix: arg("mix", "people:.55,dogs:.14,robots:.16,cats:.04,animals:.11").split(",")
+  .map((part) => part.split(":")).map(([look = "", share = ""]) => ({ look, share: Number(share) })) });
 
 async function shoot(page: Page, file: string): Promise<void> {
   await page.screenshot({ path: file, type: "png" });
@@ -64,17 +64,18 @@ async function main(): Promise<void> {
       await page.close();
     }
     const formats = arg("formats", "current,detailed,pixel").split(",");
+    const [anchorX = 0, anchorZ = 0] = arg("anchor", "0,0").split(",").map(Number);
     for (const city of arg("cities", "amsterdam,paris").split(",")) {
       const base = cities[city]!();
       const runs: [string, Society, string][] = [["robots", base, "current"], ...formats.map((f): [string, Society, string] => ["mix", { ...base, bodyLooks: mix }, f])];
       for (const [label, project, look] of runs) {
-        for (const [distance, zoom] of [["far", 2.6], ["near", 26], ["close", 60]] as const) {
-          if (label === "robots" && distance === "far") continue;
+        for (const [distance = "", zoom = "", tilt = ""] of arg("views", "far:2.6:.7,near:26:.42,close:60:.42").split(",").map((v) => v.split(":"))) {
+          if (label === "robots" && (distance === "far" || arg("robots", "1") === "0")) continue;
           const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
           project.liveWeather = { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0 };
           await openWorldForCapture(page, site.origin, project, {
             targetTime: arg("time", "08:10"), settleTicks: 2, waitRenderFrames: 40, look,
-            camera: { anchor: [0, 0, 0], yaw: .6, tilt: distance === "far" ? .7 : .42, zoom },
+            camera: { anchor: [anchorX, 0, anchorZ], yaw: .6, tilt: Number(tilt), zoom: Number(zoom) },
           });
           await idleFor(page, 1500);
           await shoot(page, path.join(out, `${city}-${label}-${look}-${distance}.png`));

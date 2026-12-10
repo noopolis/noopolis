@@ -1,7 +1,7 @@
 // Frame rate of the morning rush with a mixed crowd of body looks, measured, not asserted against a budget: it prints
 // one line per city and camera (far overview, then zoomed in on the street) with frames per second and the main-thread
 // work per frame. NOOPOLIS_BODY_MIX picks the world's mix ("human:0.7,dog:0.2,robot:0.1"); unset, the world keeps its
-// robots. Nightly and by hand only (NOOPOLIS_GPU=1 on the 4090).
+// robots; NOOPOLIS_STREET_ZOOM sets the street camera zoom (60). Nightly and by hand only (NOOPOLIS_GPU=1 on the 4090).
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
@@ -92,7 +92,7 @@ async function rush(society: () => Society, street: boolean): Promise<string> {
     const project = { ...society(), ...(mix && { bodyLooks: mix }) };
     if (street) {
       const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, selected: project.rootGroupId || project.id,
-        orbitPan: { x: 0, y: 0 }, cityTourSeen: true, cityAnchor: [0, 0, 0], yaw: .6, tilt: .42, zoom: 60 };
+        orbitPan: { x: 0, y: 0 }, cityTourSeen: true, cityAnchor: [0, 0, 0], yaw: .6, tilt: .42, zoom: Number(process.env["NOOPOLIS_STREET_ZOOM"] ?? 60) };
       await page.addInitScript(({ key, value }) => { sessionStorage.setItem(key, value); }, { key: "noopolis.view.v2." + project.id, value: JSON.stringify(view) });
     }
     const url = new URL("../dist/offline.html?page=canvas&project=" + project.id + "#world", import.meta.url);
