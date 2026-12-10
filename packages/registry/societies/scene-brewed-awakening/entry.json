@@ -1,0 +1,118 @@
+{
+  "kind": "society",
+  "slug": "scene-brewed-awakening",
+  "name": "Brewed Awakening, Berlin",
+  "description": "A scene: the café at the top of the Berlin TV tower, reached by its lift, with Crema-12 and Max at the counter and regulars Gus and Dev coming up from their flats around Alexanderplatz.",
+  "version": "0.1.0",
+  "order": 9,
+  "tags": [
+    "scene",
+    "cafe",
+    "berlin"
+  ],
+  "skin": "skin/berlin",
+  "layout": "layout/berlin",
+  "behavior": "behavior/modern-city",
+  "population": "population/berlin-alexanderplatz",
+  "packages": [
+    "clothing",
+    "banking"
+  ],
+  "world": {
+    "file": "project.json",
+    "includes": [
+      {
+        "ref": "team/brewed-awakening",
+        "parent": "alt-berlin"
+      }
+    ],
+    "overrides": {
+      "teams": {
+        "brewed-awakening": {
+          "cityDistrict": "alt-berlin"
+        }
+      },
+      "people": {
+        "max-blackwood": {
+          "teamIds": [
+            "home-blackwood",
+            "brewed-awakening"
+          ],
+          "householdRole": "adult",
+          "trips": [
+            {
+              "id": "out",
+              "from": "home-blackwood",
+              "to": "brewed-awakening",
+              "departure": "06:30",
+              "mode": "Walk",
+              "minutes": 10,
+              "channels": []
+            },
+            {
+              "id": "back",
+              "from": "brewed-awakening",
+              "to": "home-blackwood",
+              "departure": "15:30",
+              "mode": "Walk",
+              "minutes": 10,
+              "channels": []
+            }
+          ]
+        },
+        "dev-hayes": {
+          "teamIds": [
+            "home-hayes"
+          ],
+          "householdRole": "adult",
+          "trips": [
+            {
+              "id": "coffee",
+              "from": "home-hayes",
+              "to": "brewed-awakening",
+              "departure": "08:30",
+              "mode": "Walk",
+              "minutes": 12,
+              "channels": []
+            },
+            {
+              "id": "standup",
+              "from": "brewed-awakening",
+              "to": "home-hayes",
+              "departure": "09:40",
+              "mode": "Walk",
+              "minutes": 12,
+              "channels": []
+            }
+          ]
+        },
+        "gus-ledger": {
+          "teamIds": [
+            "home-ledger"
+          ],
+          "householdRole": "adult",
+          "trips": [
+            {
+              "id": "paper",
+              "from": "home-ledger",
+              "to": "brewed-awakening",
+              "departure": "07:15",
+              "mode": "Walk",
+              "minutes": 15,
+              "channels": []
+            },
+            {
+              "id": "back",
+              "from": "brewed-awakening",
+              "to": "home-ledger",
+              "departure": "10:30",
+              "mode": "Walk",
+              "minutes": 15,
+              "channels": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

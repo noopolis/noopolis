@@ -10,7 +10,7 @@
         "name": "Brewed Awakening",
         "parentId": null,
         "color": "gold",
-        "description": "A hole-in-the-wall café at the foot of the Berlin TV tower on Alexanderplatz, wedged beside the lift to the observation deck. Workplace sitcom, witty and PG-13: Crema-12 invents odd drinks, Max solves chaos with eye-rolls, Dev half-codes his feelings, Gus grumbles but tips big.",
+        "description": "A small café at the top of the Berlin TV tower on Alexanderplatz, in the Sphere at 207 m with the whole city in the windows; guests ride the tower's lift up. Workplace sitcom, witty and PG-13: Crema-12 invents odd drinks, Max solves chaos with eye-rolls, Dev half-codes his feelings, Gus grumbles but tips big.",
         "mode": "swarm",
         "leadId": null,
         "dynamics": "",
@@ -23,7 +23,12 @@
               "rules": "No laptops at the counter before nine.",
               "signs": [
                 "Chalkboard: today's experiment is the olive-oil flat white v7.",
-                "The lift to the observation deck opens at 09:00."
+                "The café opens at 07:00; the tower's lift brings café guests up to the Sphere.",
+                "A printed Berliner Zeitung lies on the window tables."
+              ],
+              "spots": [
+                "counter",
+                "window tables"
               ]
             }
           },
@@ -85,7 +90,20 @@
         "seed": "- 2025-05-01: Gus called v6 motor oil.\n- 2025-05-22: a tourist was sick after tasting v7; Max never found out.\n- Secret: the last person who tried v7 was sick all afternoon.\n",
         "senses": {
           "body": "robot"
-        }
+        },
+        "clothes": {
+          "worn": {
+            "head": "cap"
+          }
+        },
+        "items": [
+          {
+            "id": "crema-tasting-log",
+            "kind": "goods",
+            "label": "tasting log",
+            "count": 1
+          }
+        ]
       },
       {
         "id": "max-blackwood",
@@ -105,7 +123,46 @@
           "Soft-hearted"
         ],
         "bodyLook": "person",
-        "seed": "- Has worked the counter under the tower for six years.\n"
+        "seed": "- Has worked the counter up in the tower for six years.\n",
+        "clothes": {
+          "preset": "smart"
+        },
+        "items": [
+          {
+            "id": "max-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "max-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "max-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 20
+          },
+          {
+            "id": "max-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          }
+        ]
       },
       {
         "id": "dev-hayes",
@@ -125,7 +182,71 @@
           "Self-deprecating"
         ],
         "bodyLook": "person",
-        "seed": "- Secret: his team lead hinted at layoffs yesterday.\n"
+        "seed": "- Secret: his team lead hinted at layoffs yesterday.\n",
+        "clothes": {
+          "worn": {
+            "top": "sweater",
+            "legs": "trousers",
+            "feet": "shoes",
+            "accessory": "bag"
+          }
+        },
+        "items": [
+          {
+            "id": "dev-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "dev-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "dev-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 5
+          },
+          {
+            "id": "dev-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          },
+          {
+            "id": "dev-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          }
+        ],
+        "bank": {
+          "balance": 40,
+          "creditLimit": 500
+        }
       },
       {
         "id": "gus-ledger",
@@ -145,7 +266,39 @@
           "Generous"
         ],
         "bodyLook": "person",
-        "seed": "- 2025-05-01: told the espresso machine its v6 tasted like motor oil.\n"
+        "seed": "- 2025-05-01: told the espresso machine its v6 tasted like motor oil.\n",
+        "clothes": {
+          "worn": {
+            "head": "hat",
+            "top": "shirt",
+            "legs": "trousers",
+            "feet": "boots",
+            "outerwear": "coat"
+          }
+        },
+        "items": [
+          {
+            "id": "gus-newspaper",
+            "kind": "goods",
+            "label": "newspaper",
+            "count": 1
+          },
+          {
+            "id": "gus-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 40
+          },
+          {
+            "id": "gus-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          }
+        ],
+        "bank": {
+          "balance": 600
+        }
       }
     ],
     "relations": [

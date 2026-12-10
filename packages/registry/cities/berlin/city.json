@@ -69,7 +69,8 @@
     "torstrasse-schule": { "street": "Torstraße", "number": 17 },
     "friedrichstrasse-buchhandlung": { "street": "Friedrichstraße", "number": 15 },
     "clank-and-slop": { "building": "Pressehaus" },
-    "lumen-household": { "street": "Oranienburger Straße", "number": 42 }
+    "lumen-household": { "street": "Oranienburger Straße", "number": 42 },
+    "brewed-awakening": { "building": "Berliner Fernsehturm" }
   },
   "typologies": [
     {
