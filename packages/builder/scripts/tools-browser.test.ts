@@ -85,6 +85,18 @@ async function startRun(page: Page, wait = true): Promise<void> {
   await page.getByRole("button", { name: "Start mind run" }).click();
 }
 
+/** Every line the run's activity log showed, in order, laid over the page for one picture (the log keeps only 30). */
+async function logShot(page: Page, lines: string[], name: string): Promise<void> {
+  await page.evaluate((all) => {
+    const sheet = document.createElement("section");
+    sheet.id = "run-log";
+    Object.assign(sheet.style, { position: "fixed", inset: "0 auto auto 0", width: "720px", zIndex: "99999", padding: "16px", background: "#14161b", color: "#d8dbe2", font: "13px/1.5 system-ui" });
+    for (const line of all) sheet.append(Object.assign(document.createElement("div"), { textContent: line }));
+    document.body.append(sheet);
+  }, lines);
+  await page.locator("#run-log").screenshot({ path: shot(name) });
+}
+
 /** The log keeps its last 30 lines; the page gathers every line it ever showed. */
 async function gather(page: Page): Promise<void> {
   await page.evaluate(() => {
@@ -138,15 +150,7 @@ test("a cafe scene: order, cash, a flat white made and taken, the gist on the te
     "makes a flat white at the espresso machine", "takes the flat white from the counter", "drinks the flat white", "talking at the counter"];
   const log = await seen(page, want);
   assert.ok(log.filter((line) => line.includes("reads what it heard")).every((line) => !line.includes("one flat white please")), log.join("\n"));
-  // Every line the run's activity log showed, in order, laid over the page for one picture (the log keeps only 30).
-  await page.evaluate((lines) => {
-    const sheet = document.createElement("section");
-    sheet.id = "cafe-log";
-    Object.assign(sheet.style, { position: "fixed", inset: "0 auto auto 0", width: "720px", zIndex: "99999", padding: "16px", background: "#14161b", color: "#d8dbe2", font: "13px/1.5 system-ui" });
-    for (const line of lines) sheet.append(Object.assign(document.createElement("div"), { textContent: line }));
-    document.body.append(sheet);
-  }, log);
-  await page.locator("#cafe-log").screenshot({ path: shot("cafe-run.png") });
+  await logShot(page, log, "cafe-run.png");
 });
 
 test("a rider boards the city's bus at a stop place and gets off for another", { skip: !driver, timeout: 480000 }, async (t) => {
@@ -166,8 +170,8 @@ test("a rider boards the city's bus at a stop place and gets off for another", {
   t.onTestFinished(close);
   await startRun(page, false);
   await gather(page);
-  await seen(page, ["walks to the stop for the Bus line", "gets off at the stop for North Printshop", "rides the Bus line", "arrives at North Printshop"]);
-  await page.locator("[data-mind-lines]").screenshot({ path: shot("bus-run.png") });
+  const log = await seen(page, ["walks to the stop for the Bus line", "gets off at the stop for North Printshop", "rides the Bus line", "arrives at North Printshop"]);
+  await logShot(page, log, "bus-run.png");
 });
 
 test("the Bundles panel edits a place, previews its wake and saves a template; an agent holds items", { skip: !driver, timeout: 240000 }, async (t) => {
