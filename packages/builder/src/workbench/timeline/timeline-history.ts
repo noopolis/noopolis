@@ -84,6 +84,8 @@ function distillEvents(
   let encounterCount = 0;
   let delayCount = 0;
   let encounterSpot = "";
+  // A rule that only sent someone on their daily trip is routine, not news: its departure names it as the cause.
+  const departures = new Set(events.filter((e) => e.kind === "presence.left").flatMap((e) => e.cause_event_ids ?? []));
   for (let i = 0; i < events.length; i++) {
     const e = events[i]!;
     if (e.kind === "navigation.closed" || e.kind === "navigation.opened") {
@@ -100,7 +102,7 @@ function distillEvents(
       encounterCount++;
       if (e.kind === "encounter.delayed") delayCount++;
       if (!encounterSpot && e.target) encounterSpot = e.target;
-    } else if (e.kind === "rule.fired") {
+    } else if (e.kind === "rule.fired" && !(e.event_id && departures.has(e.event_id))) {
       const rule = (e.actor ?? "World rule").replaceAll("_", " ");
       out.push({
         id: e.event_id ?? `rule-${tick}-${i}`,
@@ -130,12 +132,15 @@ function distillEvents(
       minute,
       tick,
       kind: delayCount > 0 ? "world" : "agent",
-      title: delayCount > 0 ? `${delayCount} coarse delays` : `${encounterCount} coarse encounters`,
-      detail: encounterSpot ? `Around ${encounterSpot}` : "Co-presence events during coarse span",
+      title: delayCount > 0 ? plural(delayCount, "delay") + " on the way" : plural(encounterCount, "meeting"),
+      detail: (delayCount > 0 ? "People held up on their way" : "People crossing paths") +
+        (input?.settings.roadLabels?.[encounterSpot] ? " around " + input.settings.roadLabels[encounterSpot] : ""),
     });
   }
   return out;
 }
+
+const plural = (n: number, word: string): string => n + " " + word + (n === 1 ? "" : "s");
 
 const MAX_EVENTS = 120;
 
