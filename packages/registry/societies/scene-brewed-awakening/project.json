@@ -13,6 +13,11 @@
       "area": "alexanderplatz",
       "crop": true
     },
+    "worldFocus": {
+      "place": "brewed-awakening",
+      "floor": 2,
+      "lock": true
+    },
     "liveSession": {
       "startMinute": 420,
       "publicTransport": {

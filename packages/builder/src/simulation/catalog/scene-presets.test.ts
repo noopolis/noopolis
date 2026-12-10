@@ -44,6 +44,7 @@ test("Brewed Awakening sits in the Fernsehturm's Sphere, staffed by Crema-12 and
   assert.ok(cafe?.frame, "the café is laid out on a real building");
   assert.equal(cafe.frame.guestFloor, 2, "guests are served up in the Sphere");
   assert.ok(cafe.frame.lifts?.length, "the tower's lift serves it");
+  assert.deepEqual(project.worldFocus, { place: "brewed-awakening", floor: 2, lock: true }, "the scene opens locked on the Sphere");
   const sphere = cafe.plan.floors[2]?.flatMap((room) => room.people.map((person) => person.id)) ?? [];
   assert.deepEqual(sphere.sort(), ["crema-12", "max-blackwood"]);
 

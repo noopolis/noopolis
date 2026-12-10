@@ -26,6 +26,9 @@ export interface StreetUi extends WorldUi, CameraPose {
   showVitals?: boolean;
   showSentiments?: boolean;
   floorEntry?: { id: string; index: number } | null;
+  // The society's focus (worldFocus): shown once, and unlocked by the viewer to see the city.
+  cityFocused?: boolean;
+  cityUnlocked?: boolean;
 }
 
 // The editor callbacks this engine calls.

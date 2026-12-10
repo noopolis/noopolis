@@ -2,6 +2,7 @@
 // Objects stay loose: a design may carry fields this version does not read, and they survive a round trip.
 // validateSociety enforces the finer rules with friendly messages and then checks this shape.
 import { z } from "zod";
+import { mapAreaSchema, worldFocusSchema } from "./world-place-schema.ts";
 import { NETWORK_RECIPES, attachedBundleSchema, itemSchema, sensesSchema } from "../bundles/bundle-schema.ts";
 import { personBankSchema } from "../bundles/banking.ts";
 import { behaviorRefSchema, behaviorSettingsSchema } from "../behavior/behavior.ts";
@@ -323,14 +324,6 @@ export const newsReplaySchema = z.looseObject({
   archive: z.array(record),
 });
 
-export const mapAreaSchema = z.union([
-  z.strictObject({ area: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/), crop: z.boolean().optional() }),
-  z.strictObject({
-    polygon: z.array(z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)])).min(3),
-    crop: z.boolean().optional(),
-  }),
-]);
-
 export const societySchema = z.looseObject({
   ...nodeFields,
   description: z.string(),
@@ -367,9 +360,11 @@ export const societySchema = z.looseObject({
   // Where on a real city's map the society is laid out (docs/cities.md): an area of the city's areas.geo.json, or a
   // drawn polygon of latitude, longitude points. Without it, places take their real addresses across the whole map.
   mapArea: mapAreaSchema.optional(),
+  // The place the world opens framed on, at a floor (its guests' floor when unset). With `lock` the view stays there,
+  // that floor and no other, until the viewer chooses to see the city.
+  worldFocus: worldFocusSchema.optional(),
 });
 
-export type MapArea = z.infer<typeof mapAreaSchema>;
 export type Position = z.infer<typeof positionSchema>;
 export type Connection = z.infer<typeof connectionSchema>;
 export type Toolset = z.infer<typeof toolsetSchema>;
