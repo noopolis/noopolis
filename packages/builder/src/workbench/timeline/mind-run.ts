@@ -2,7 +2,7 @@
 // There is no run to start by hand: bodies, rules, models and narrator voices all come from the agents' profiles.
 import * as React from "react";
 import { readAgentModel, societyNetworks, type Society } from "@noopolis/model";
-import { onMindEvent, pauseProfileRun, startProfileRun, stopProfileRun, useConfiguredModels } from "../shared/index.ts";
+import { onMindEvent, ownRunModel, pauseProfileRun, startProfileRun, stopProfileRun, useConfiguredModels } from "../shared/index.ts";
 
 export interface MindLine { agent: string; text: string; kind: string }
 
@@ -15,33 +15,42 @@ export interface MindRun {
 
 const quote = (text: string | undefined): string => "“" + (text ?? "") + "”";
 
+// The settings each project's minds run on, kept past a remount of the clock (a view switch, a panel opening), so
+// minds already awake go on instead of waking for the first time again.
+const awake = new Map<string, { key: string; stop?: ReturnType<typeof setTimeout> }>();
+
 /** Wakes the society's minds while `playing`. The city clock never waits for them. */
 export function useProfileMinds(project: Society, playing: boolean): MindRun {
   const minded = project.people.filter((person) => person.mind);
-  // A model set up in Settings > Providers, or a profile's voice, starting memory or networks changed while the
-  // session plays, wakes the minds again on it.
-  const models = useConfiguredModels().map((model) => model.ref);
-  const key = minded.length ? JSON.stringify([models, societyNetworks(project),
-    minded.map((person) => [person.id, person.mind, readAgentModel(person), person.soul ?? "", person.seed ?? ""])]) : "";
-  const projectRef = React.useRef(project), started = React.useRef("");
+  // A model picked or set up in Settings > Providers, or a profile's voice, starting memory or networks changed
+  // while the session plays, wakes the minds again on it.
+  const narrator = useConfiguredModels()[0]?.ref ?? "";
+  const key = minded.length ? JSON.stringify([narrator, societyNetworks(project), minded.map((person) =>
+    [person.id, person.mind, readAgentModel(person), ownRunModel(person)?.ref ?? "", person.soul ?? "", person.seed ?? ""])]) : "";
+  const projectRef = React.useRef(project);
   projectRef.current = project;
   const [run, setRun] = React.useState<MindRun>({ phase: "", note: "", lines: [] });
   React.useEffect(() => {
+    const id = project.id, current = awake.get(id);
     if (!key) {
-      if (started.current) stopProfileRun(project.id);
-      started.current = "";
+      if (current) { clearTimeout(current.stop); stopProfileRun(id); awake.delete(id); }
       return;
     }
-    if (playing && started.current !== key) {
+    if (current?.stop !== undefined) { clearTimeout(current.stop); delete current.stop; }
+    if (playing && current?.key !== key) {
       const { started: count, missing } = startProfileRun(projectRef.current);
-      started.current = key;
+      awake.set(id, { key });
       const note = missing.length ? "No model for " + missing.join(", ") + ". Pick one in each agent's Mind tab." : count ? "started" : "";
       setRun((old) => ({ ...old, phase: count ? "running" : "idle", note }));
-    } else if (started.current) pauseProfileRun(project.id, !playing);
+    } else if (current) {
+      pauseProfileRun(id, !playing);
+      if (current.key === key) setRun((old) => (old.phase ? old : { ...old, phase: "running" }));
+    }
   }, [key, playing]);
+  // Leaving the project stops its minds; a remount that follows at once keeps them.
   React.useEffect(() => () => {
-    if (started.current) stopProfileRun(project.id);
-    started.current = "";
+    const current = awake.get(project.id);
+    if (current) current.stop = setTimeout(() => { stopProfileRun(project.id); awake.delete(project.id); }, 0);
   }, [project.id]);
   React.useEffect(() => {
     const names = new Map(project.people.map((person) => [person.id, person.name]));

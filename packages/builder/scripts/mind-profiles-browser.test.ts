@@ -137,11 +137,13 @@ test("profiles set each agent's body and voice, and show its messages and memori
     throw Error(String(error) + " " + await page.locator(".mind-profile").innerText());
   });
   assert.equal(await page.locator(".mind-memory", { hasText: noted }).count(), 0);
+  const editedId = await page.locator(".mind-memory", { hasText: edited }).getAttribute("data-memory-id");
+  assert.ok(editedId);
+  // After a reload the minds wake again (the fake model's first wake notes the meeting anew); the edit itself stays.
   await page.reload();
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
   await profile(page, thinker.id, thinker.name);
-  await page.locator(".mind-memory", { hasText: edited }).waitFor({ timeout: 30000 });
-  assert.equal(await page.locator(".mind-memory", { hasText: noted }).count(), 0);
+  await page.locator(".mind-memory[data-memory-id='" + editedId + "']", { hasText: edited }).waitFor({ timeout: 30000 });
   assert.equal(await page.locator(".mind-profile").getAttribute("data-mind-body"), "llm");
 
   const leaked = await page.evaluate((secret) => (Object.keys(localStorage).filter((name) => name !== "noopolis-providers").map((name) => localStorage.getItem(name)).join() + JSON.stringify(sessionStorage) + location.href + document.body.innerText).includes(secret), KEY);
