@@ -8,7 +8,7 @@ import { skins } from "../../worlds/contract/index.ts";
 import { FeedText, Portrait } from "../shared/index.ts";
 import { timeText, weatherText, type FrameReply, type LogLine } from "./live-log.ts";
 import { LiveTransit, LiveVehicles } from "./LiveVehicles.tsx";
-import type { MindRun } from "./mind-run.ts";
+import { thinkingText, type MindRun } from "./mind-run.ts";
 import { SessionEconomyStrip } from "./SessionEconomyStrip.tsx";
 
 const placeLabel = (input: SessionInput, project: Society, id: string | undefined): string => {
@@ -49,8 +49,15 @@ export interface SessionFeedTabProps {
   minds?: MindRun | undefined;
 }
 
+// Notes the minds send as they work, which the Minds section says otherwise (who is thinking) or not at all.
+const ROUTINE_NOTES = new Set(["started", "stopped", "thinking", "thought"]);
+
 export function SessionFeedTab({ entries, warnings, minds }: SessionFeedTabProps): React.JSX.Element {
-  const recent = entries.slice(-60).reverse();
+  // The crowd (drivers, commuters) stays out of the Feed until asked for, so the cast's lines stay in view.
+  const [showCrowd, setShowCrowd] = React.useState(false);
+  const crowd = entries.filter((e) => e.crowd).length;
+  const recent = (showCrowd ? entries : entries.filter((e) => !e.crowd)).slice(-60).reverse();
+  const thinking = minds ? thinkingText(minds.thinking) : "";
   return (
     <div className="activity-tab-body">
       {minds?.phase && (
@@ -59,10 +66,13 @@ export function SessionFeedTab({ entries, warnings, minds }: SessionFeedTabProps
             <h3 className="t-caption activity-section-title">Minds</h3>
             <span className="activity-count">{minds.lines.length}</span>
           </div>
-          {minds.note && minds.note !== "started" && <p className="activity-mind-note">{minds.note}</p>}
+          {minds.note && !ROUTINE_NOTES.has(minds.note) && <p className="activity-mind-note">{minds.note}</p>}
+          {thinking && <p className="activity-mind-note" data-mind-thinking>{thinking}</p>}
           <ul className="live-log mind-run-log" data-mind-lines>
             {[...minds.lines].reverse().map((line, i) => (
-              <li key={minds.lines.length - i} data-kind={line.kind}><b>{line.agent}</b><p>{line.text}</p></li>
+              <li key={minds.lines.length - i} data-kind={line.kind}>
+                <span className="activity-log-time">{line.time ?? ""}</span><b>{line.agent}</b><p>{line.text}</p>
+              </li>
             ))}
           </ul>
           {!minds.lines.length && <p className="pov-empty">{minds.phase === "running" ? "The minds are waking." : "Play the session to wake the minds."}</p>}
@@ -82,7 +92,12 @@ export function SessionFeedTab({ entries, warnings, minds }: SessionFeedTabProps
       <section className="activity-section" aria-label="Activity feed">
         <div className="activity-section-head">
           <h3 className="t-caption activity-section-title">Chronological feed</h3>
-          <span className="activity-count">{entries.length}</span>
+          <span className="activity-count">{entries.length - (showCrowd ? 0 : crowd)}</span>
+          {crowd > 0 && (
+            <button type="button" className="activity-crowd-toggle" aria-pressed={showCrowd} onClick={() => setShowCrowd((on) => !on)}>
+              {showCrowd ? "Hide crowd" : "Show crowd (" + crowd + ")"}
+            </button>
+          )}
         </div>
         {recent.length > 0 ? (
           <ol className="live-log">

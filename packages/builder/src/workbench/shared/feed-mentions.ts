@@ -65,12 +65,18 @@ export function createMentionResolver(project: Society, context?: MentionContext
     return (dot > 0 && cohortSet.has(id.slice(0, dot))) || Boolean(context?.liveAgentIds?.has(id));
   };
 
+  // A crowd member in words: "rush-drivers.308" is "Rush drivers #308".
+  const crowdLabel = (id: string): string => {
+    const words = id.replace(/\.(\d+)$/, " #$1").replace(/[-_.]+/g, " ").trim();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  };
+
   function resolveActor(rawId: string | undefined): FeedPart | undefined {
     if (!rawId) return undefined;
     const id = stripPrefix(rawId, "agent:");
     const person = peopleById.get(id);
     if (person) return { kind: "agent", id: person.id, label: person.name, action: "follow-agent" };
-    if (isCrowdId(id)) return { kind: "crowd", id, label: id, action: "follow-agent" };
+    if (isCrowdId(id)) return { kind: "crowd", id, label: crowdLabel(id), action: "follow-agent" };
     const team = teamsById.get(id);
     if (team) return { kind: "group", id: team.id, label: team.name, action: "visit-place" };
     return rawId;

@@ -24,9 +24,10 @@ import type { Transit } from "./society-transit.ts";
 
 export type SocietyEvent =
   | { kind: "act"; agent: string; body: string; text: string; reason: string; beat: number; time: string; go?: BodyGo }
-  | { kind: "voice"; agent: string; text: string; beat: number }
-  | { kind: "say"; agent: string; place: string; where: string; text: string; beat: number; verb?: SaidManner["verb"]; spot?: string; reason?: string }
-  | { kind: "state"; phase: "running" | "idle"; note: string }
+  | { kind: "voice"; agent: string; text: string; beat: number; time: string }
+  | { kind: "say"; agent: string; place: string; where: string; text: string; beat: number; time: string; verb?: SaidManner["verb"]; spot?: string; reason?: string }
+  // `agent` names the mind a "thinking" or "thought" note is about.
+  | { kind: "state"; phase: "running" | "idle"; note: string; agent?: string }
   // A change of clothes in the world record, so the world view dresses the figure from that tick on.
   | { kind: "worn"; agent: string; tick: number; clothes: Clothes };
 
@@ -142,7 +143,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       board: (id, line, name) => { decided.set(id, { kind: "board", line, text: "walks to the stop for the " + name, reason: "its own decision" }); },
       leave: leaveAt,
       acted: (id, text) => { if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its own decision", beat, time: view.time }); },
-      said: (id, place, text, manner) => { transcript(id, place, text); if (!stopped) post({ kind: "say", agent: id, place, where: placeName(view, place), text, beat, ...manner, reason: "its own decision" }); },
+      said: (id, place, text, manner) => { transcript(id, place, text); if (!stopped) post({ kind: "say", agent: id, place, where: placeName(view, place), text, beat, time: view.time, ...manner, reason: "its own decision" }); },
       wake: (id) => { wakeNext.add(id); },
     }, spec.id);
     const contacts = agents.filter((agent) => agent.id !== spec.id).map((agent) => agent.name + " @" + (world.handles.get(agent.id) ?? agent.id)).join(", ");
@@ -171,7 +172,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   let beat = 0;
   let stopped = false;
   const last = new Map<string, string>();
-  const state = (note: string): void => post({ kind: "state", phase: stopped ? "idle" : "running", note });
+  const state = (note: string, agent?: string): void => post({ kind: "state", phase: stopped ? "idle" : "running", note, ...(agent && { agent }) });
   const scrub = (error: unknown): string => {
     const text = error instanceof Error ? error.message : String(error);
     return keys.reduce((scrubbed, key) => scrubbed.split(key).join("[redacted]"), text);
@@ -179,7 +180,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const narrate = async (spec: AgentMindSpec, action: BodyAction, at: number, from: string): Promise<void> => {
     const said = await narratorLine(narratorSystem(spec), narratorPrompt(view.time, spec, from, action));
     const line = inWorld(spokenLine(said, spec.name));
-    if (!stopped && line) post({ kind: "voice", agent: spec.id, text: line, beat: at });
+    if (!stopped && line) post({ kind: "voice", agent: spec.id, text: line, beat: at, time: view.time });
   };
   const acted = (spec: AgentMindSpec, action: BodyAction, at: number): void => {
     if (last.get(spec.id) === action.text) return;
@@ -205,7 +206,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const think = async (spec: AgentMindSpec, at: number): Promise<void> => {
     const open = await llmSession(spec);
     open.wake.current = spec.id + "-wake-" + at;
-    state("thinking");
+    state("thinking", spec.id);
     try {
       const here = view.where(spec.id);
       const me = world.of(spec.id);
@@ -222,7 +223,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     } finally {
       holdings.note();
       shareWorn();
-      state("thought");
+      state("thought", spec.id);
     }
   };
   // Voiced agents in one place talk to each other on the narrator's model.
@@ -231,7 +232,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     speak: narratorLine,
     heard: (agent) => world.digest(world.of(agent).heard.slice(-6)),
     say: (agent, text) => { world.speak(agent, text, "normal"); const place = view.where(agent).place; if (place) transcript(agent, place, text); },
-    said: (agent, place, text) => { if (!stopped) post({ kind: "say", agent, place, where: placeName(view, place), text, beat }); },
+    said: (agent, place, text) => { if (!stopped) post({ kind: "say", agent, place, where: placeName(view, place), text, beat, time: view.time }); },
     failed: (error) => state(scrub(error)),
   });
   // A body without a model dresses for the weather through the wear and take off actions where it stands.

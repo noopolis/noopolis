@@ -118,14 +118,14 @@ test("eventLines turns presence, message, dm, rule, road and rejection events in
 
   // Crowd cohort member and outdoor place both resolve as mentions.
   assert.deepEqual(lines[4]!.parts, [
-    { kind: "crowd", id: "commuters.5", label: "commuters.5", action: "follow-agent" },
+    { kind: "crowd", id: "commuters.5", label: "Commuters #5", action: "follow-agent" },
     " arrived at ",
     { kind: "place", id: "courtyard", label: "Press Courtyard", action: "visit-place" },
   ]);
 
   // Live crowd member resolves, while unmapped place stays plain text.
   assert.deepEqual(lines[5]!.parts, [
-    { kind: "crowd", id: "visitor.3", label: "visitor.3", action: "follow-agent" },
+    { kind: "crowd", id: "visitor.3", label: "Visitor #3", action: "follow-agent" },
     " arrived at ",
     "Offstage Dock",
   ]);
@@ -217,4 +217,14 @@ test("a downloaded session reads back as its playback, from a run zip or bare JS
   await writeZip([{ path: "noopolis/session.jsonl", parts: [playback] }, { path: "world/ledger.jsonl", parts: ["a\n"] }], (bytes) => pieces.push(bytes));
   assert.equal(sessionPlayback(new Uint8Array(await new Blob(pieces as BlobPart[]).arrayBuffer())), playback);
   assert.equal(sessionPlayback(new TextEncoder().encode(playback)), playback);
+});
+
+test("a rule that only sends people on their way is told by who left, never as a raw row", () => {
+  const input: SessionInput = { ...baseInput, world: "rules:\n  c9: { fire: once, do: [{ action: move, agent: kit, to: press, route: c9 }] }\n  press_arrival: { do: [{ action: set, variable: printed, value: 1 }] }\n" };
+  const reply = frameReply({ events: [
+    { kind: "rule.fired", actor: "c9", target: "press", payload: { rule: "c9" } },
+    { kind: "presence.left", actor: "kit", target: "desk", payload: { place: "desk" } },
+    { kind: "rule.fired", actor: "press_arrival", target: "global", payload: { rule: "press_arrival" } },
+  ] });
+  assert.deepEqual(eventLines(reply, project, input).map((line) => line.text), ["Spool-8 left Copy desk", "press arrival"]);
 });

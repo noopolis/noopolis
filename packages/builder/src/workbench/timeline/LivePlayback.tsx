@@ -14,7 +14,7 @@ import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
 import { SpeedMeter } from "./live-speed-meter.ts";
 import { attachComposedWorld, composedWorld, enrichLiveFrame, mindRunFiles, recordLiveFrame, trackLayer, wornAtTick } from "../shared/index.ts";
-import { appliedActs, applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
+import { appliedActs, applySessionEdits, eventLines, keepFeed, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
 import { useCrowdHandover, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
@@ -153,7 +153,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const composedMode = React.useSyncExternalStore(composedWorld.subscribe, () => composedWorld.get().mode);
   const composedActive = composedMode !== "idle";
   // Each agent's mind wakes while the session plays and holds still while it is paused.
-  const minds = useProfileMinds(project, running && visible && !!output && !error && !composedActive);
+  const minds = useProfileMinds(project, running && visible && !!output && !error && !composedActive, output?.frame.tick);
   const showRef = React.useRef(show);
   showRef.current = show;
   React.useEffect(() => {
@@ -241,7 +241,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         const passed = data.events.flatMap((e): LawEntry[] => { const law = civicEventOf(design, e); return law ? [{ tick, event: law }] : []; });
         const time = frameTime(data, input);
         const lines = [...eventLines(data, design, input), ...passed.map((law) => lawLogLine(design, law, time))];
-        setEntries(old => [...(resetLog ? [] : old), ...lines].slice(-80));
+        setEntries(old => keepFeed([...(resetLog ? [] : old), ...lines]));
         setLaws(old => (resetLog ? passed : passed.length ? [...old, ...passed] : old));
         setTimelineSnap(timelineHistory.current.record(data.frame, data.localMinute, data.events, input));
         recordLiveFrame(data, design, input);

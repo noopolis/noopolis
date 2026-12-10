@@ -2,6 +2,7 @@
 // activity log lines of a frame and the clock and sky captions.
 import { strFromU8, unzipSync } from "fflate";
 import { readPublicTransport, type RoadChange, type Society } from "@noopolis/model";
+import { parse } from "yaml";
 import { saveDownload } from "../../simulation/export/index.ts";
 import { openWorldWorker, prepareLoadedSession, RUN_PLAYBACK, sessionLength, type AppliedActs, type LiveFrame, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
 import { createMentionResolver, feedText, isMentionPart, timeText, weatherText, type ActResult, type FeedPart, type FrameReply, type RunFile, type WorkerMessage } from "../shared/index.ts";
@@ -33,8 +34,35 @@ export interface LogLine {
   time?: string | undefined;
   actorId?: string | undefined;
   actorName?: string | undefined;
+  /** A line about a member of the crowd (drivers, commuters), not one of the cast. */
+  crowd?: true;
   text: string;
   parts: readonly FeedPart[];
+}
+
+/** The Feed's lines, the latest `cap` about the cast and the latest `cap` about the crowd, so the crowd never pushes the cast out. */
+export function keepFeed(lines: readonly LogLine[], cap = 80): LogLine[] {
+  let cast = 0, crowd = 0;
+  const kept: LogLine[] = [];
+  for (let at = lines.length - 1; at >= 0; at--) {
+    const line = lines[at]!;
+    if (line.crowd ? crowd++ < cap : cast++ < cap) kept.push(line);
+  }
+  return kept.reverse();
+}
+
+// The rules of a world that do nothing but send people on their way (a routine's trips): the Feed tells those moves
+// by who left and arrived, so the rule firing is no line of its own.
+const movingRules = new WeakMap<SessionInput, ReadonlySet<string>>();
+function movingRulesOf(input: SessionInput): ReadonlySet<string> {
+  let rules = movingRules.get(input);
+  if (!rules) {
+    let declared: Record<string, { do?: { action?: string }[] }> = {};
+    try { declared = (parse(input.world) as { rules?: typeof declared } | null)?.rules ?? {}; } catch { declared = {}; }
+    rules = new Set(Object.entries(declared).filter(([, rule]) => rule.do?.length && rule.do.every((step) => step.action === "move")).map(([id]) => id));
+    movingRules.set(input, rules);
+  }
+  return rules;
 }
 
 /** Where the session stands: "Tick 12 of 30", or "Tick 12" while it runs until paused or reset. */
@@ -54,6 +82,7 @@ function lineFromParts(tick: number, time: string | undefined, parts: readonly F
     tick,
     time,
     ...(mention ? { actorId: mention.id, actorName: mention.label } : {}),
+    ...(mention?.kind === "crowd" && { crowd: true as const }),
     text: feedText(parts),
     parts,
   };
@@ -99,7 +128,7 @@ export function eventLines(data: FrameReply, project: Society, input: SessionInp
             ? [actor, " · " + body]
             : ["World · " + body];
       lines.push(lineFromParts(tick, time, parts, actor ?? target));
-    } else if (e.kind === "rule.fired") {
+    } else if (e.kind === "rule.fired" && !movingRulesOf(input).has(e.payload.rule ?? e.actor ?? "")) {
       const rule = (e.actor ?? "").replaceAll("_", " ");
       const target = resolver.resolveTarget(e.target);
       lines.push(lineFromParts(tick, time, target ? [rule, " · ", target] : [rule], target));
