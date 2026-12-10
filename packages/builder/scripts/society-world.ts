@@ -36,6 +36,8 @@ export interface AgentState {
   place?: string | undefined;
   /** The stop its vehicle last stood at. */
   stopSeen?: string | undefined;
+  /** The minute it chose a line, until the frames show it on it. */
+  boarding?: number | undefined;
 }
 
 
@@ -134,6 +136,7 @@ export function createWorld(options: WorldOptions) {
     offers = offers.filter((offer) => view.minute - offer.minute <= 2 && nextTo(offer.from, offer.to));
     for (const [id, agent] of state) {
       const riding = view.where(id).riding;
+      if (riding) agent.boarding = undefined;
       if (!riding || !aboard(riding)) { agent.stopSeen = undefined; continue; }
       const stop = leavableStop(riding);
       if (!stop || stop === agent.stopSeen) continue;
@@ -290,8 +293,11 @@ export function createWorld(options: WorldOptions) {
       const stop = leavableStop(riding);
       return riding && stop ? stopNameOf(transit(), riding.line, stop) : undefined;
     },
-    /** Whether an agent is on a line: walking to its stop, waiting there or aboard. */
-    onLine: (id: string): boolean => view.where(id).riding !== undefined,
+    /** Whether an agent is on a line: just chose it, walks to its stop, waits there or rides. */
+    onLine: (id: string): boolean => {
+      const boarding = of(id).boarding;
+      return view.where(id).riding !== undefined || (boarding !== undefined && view.minute - boarding < 10);
+    },
     isStaff, newId, speak, digest, signsInSight, wakeInput, targets, settle,
     time: (): string => view.time,
     minute: (): number => view.minute,
