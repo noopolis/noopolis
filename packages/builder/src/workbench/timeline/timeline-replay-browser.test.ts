@@ -62,6 +62,7 @@ test("dropping the timeline in the past replays the recorded city, and Back to l
 
   // Morning, when the city moves: jump the live run to 07:00, let it go 60 ticks (15 minutes), then pause it.
   await page.getByRole("button", { name: "Show session activity" }).click();
+  await page.locator(".activity-time-chip").click();
   await page.locator(".activity-time-input").fill("07:00");
   await page.locator(".activity-jump-btn").click();
   await page.waitForFunction(() => {
@@ -77,7 +78,7 @@ test("dropping the timeline in the past replays the recorded city, and Back to l
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
   await painted(page);
   const live = await dockTick(page);
-  await page.getByRole("button", { name: "Expand timeline", exact: true }).click();
+  await page.getByRole("button", { name: "Show full timeline", exact: true }).click();
   await page.locator(".timeline-drawer").waitFor({ state: "visible" });
   await painted(page);
   if (SHOT_DIR) { mkdirSync(SHOT_DIR, { recursive: true }); await page.screenshot({ path: path.join(SHOT_DIR, "replay-before-live.png") }); }
