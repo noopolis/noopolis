@@ -8,7 +8,7 @@ import { hasLocalLauncher, restoreFolder } from "../simulation/export/index.ts";
 import { installWorldPackage, removeTransportPackage } from "../simulation/world/index.ts";
 import { togglePalette } from "../workbench/editor/index.ts";
 import { showStarter } from "../workbench/home/index.ts";
-import { changeAccess, createEditing, editSimulation, openRepoResourceForm } from "../workbench/inspector/index.ts";
+import { changeAccess, createEditing, editPersonalTransport, editSimulation, openRepoResourceForm } from "../workbench/inspector/index.ts";
 import { catalogAction, presetAction, saveAgent, useLibraryItem, type UseOptions } from "../workbench/library/index.ts";
 import { openUrl, setProjectEditor, type CanvasView, type InspectorTab } from "../workbench/shared/index.ts";
 import { openReplay } from "../workbench/timeline/index.ts";
@@ -204,6 +204,8 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
       }
       case "simulation-settings":
         return editSimulation(current(), persist);
+      case "personal-transport-settings":
+        return editPersonalTransport(current(), persist);
       case "remove-world-package":
       case "world-package": {
         const project = current();

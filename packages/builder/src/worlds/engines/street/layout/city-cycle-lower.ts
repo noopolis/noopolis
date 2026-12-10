@@ -1,8 +1,9 @@
 // Lowers a real city's cycle network onto the world: class `c` links for the OSM cycleways, cycle lanes and
 // quiet streets, the signals' road phase on the cycle nodes of each signalised junction, bike parking at OSM
-// racks (amenity=bicycle_parking) and at kerbside stands near riders' anchors, a `bike` movement profile that
-// rides in flow groups, and rider cohorts carved from the crowd at the city's cited cycling share.
-import type { BehaviorSettings, CityCyclingConfig, SimCohort, SimMovementProfile, SimOpening } from "@noopolis/model";
+// racks (amenity=bicycle_parking) and at kerbside stands near riders' anchors, and for each cycle vehicle the
+// personal transport package installs (bicycle, e-bike, scooter) a movement profile that rides in flow groups and
+// rider cohorts carved from the crowd at that vehicle's share.
+import { cycleVehicleIds, type CityCyclingConfig, type ResolvedVehicle, type SimCohort, type SimMovementProfile, type SimOpening } from "@noopolis/model";
 import { buildCycleNetwork, CYCLE_LINK_KINDS, type CycleLink, type CycleNetwork } from "./city-cycle-network.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
@@ -16,7 +17,9 @@ export interface SessionTrafficCycleMeta {
   readonly stops: Readonly<Record<number, string>>;
   readonly racks: Readonly<Record<string, { readonly at: [number, number, number]; readonly osm: boolean }>>;
   readonly share: number;
-  readonly source: CityCyclingConfig["source"];
+  readonly source?: CityCyclingConfig["source"] | undefined;
+  /** The movement profile of each cycle vehicle slot (`cycleVehicleIds` order); "" for a vehicle not installed. */
+  readonly profiles: readonly string[];
 }
 
 interface CycleWorld {
@@ -32,7 +35,8 @@ export interface CycleLowerInput {
   readonly world: CycleWorld;
   readonly map: CityMap;
   readonly cycling: CityCyclingConfig | undefined;
-  readonly behavior: BehaviorSettings | undefined;
+  /** The installed cycle-network vehicles and their resolved rules. */
+  readonly vehicles: readonly ResolvedVehicle[];
   readonly driveSide: "left" | "right";
   readonly signals: readonly (TrafficSignalSpec & { readonly node: number })[];
   readonly walkNodes: readonly number[];
@@ -48,7 +52,15 @@ const SIGNAL_REACH = 4.5;
  * How much a metre of each cycle link kind costs a rider choosing a route, against a metre of cycleway. Riders
  * take detours to stay on cycleways and painted lanes rather than ride a street among cars.
  */
-const CYCLE_CLASS_COSTS: Readonly<Record<string, number>> = { "cycle-lane": 1.15, "cycle-street": 3 };
+const CYCLE_CLASS_COSTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  "cycleways-first": { "cycle-lane": 1.15, "cycle-street": 3 },
+  shortest: {},
+  "avoid-streets": { "cycle-lane": 1.3, "cycle-street": 8 },
+};
+/** How many shared vehicles of one kind a dock (an OSM rack) holds: the shared fleet is the docks times this. */
+export const SHARED_DOCK_SIZE = 12;
+/** A private vehicle's parking never fills. */
+const PRIVATE_CAPACITY = 100000;
 const CYCLE_CLASSES: Readonly<Record<CycleLink["kind"], readonly string[]>> = { cycleway: ["c"], lane: ["c", "cycle-lane"], street: ["c", "cycle-street"] };
 const RACK_SNAP = 14, RACK_SPACING = 12, MAX_RACKS = 400, STAND_REACH = 20, MAX_STANDS = 400, WALK_ATTACH = 30;
 
@@ -88,11 +100,11 @@ function cohortPlaces(cohort: SimCohort): string[] {
 
 /** Installs the cycle network, bike parking, the `bike` profile and rider cohorts. Returns the renderer's metadata. */
 export function installCityCycling(input: CycleLowerInput): SessionTrafficCycleMeta | undefined {
-  const { world, map, cycling, behavior, driveSide, signals, walkNodes, speedScale, residentScale: s, addLink } = input;
+  const { world, map, cycling, driveSide, signals, walkNodes, speedScale, residentScale: s, addLink } = input;
   const nav = world.navigation;
-  if (!cycling || cycling.share <= 0 || !nav?.nodes || !nav.links || !nav.flow_groups) return undefined;
-  if (behavior?.travelModes && !behavior.travelModes.includes("bicycle")) return undefined;
-  const network: CycleNetwork | undefined = buildCycleNetwork(map, driveSide, cycling.contraflow);
+  const vehicles = input.vehicles.filter((vehicle) => vehicle.share > 0 && cycleVehicleIds.some((id) => id === vehicle.id));
+  if (!vehicles.length || !nav?.nodes || !nav.links || !nav.flow_groups) return undefined;
+  const network: CycleNetwork | undefined = buildCycleNetwork(map, driveSide, cycling?.contraflow);
   if (!network) return undefined;
 
   // 1. Cycle nodes and class `c` links, lanes and shared streets also classed by kind for the riders' route costs.
@@ -119,6 +131,10 @@ export function installCityCycling(input: CycleLowerInput): SessionTrafficCycleM
   const rackNodes = new Set<number>();
   const rackAt: [number, number][] = [];
   world.places ??= {};
+  // Where each vehicle may wait: private ones at any rack or stand (or racks only), shared ones only at docks.
+  const restAt = (osm: boolean): Record<string, number> => Object.fromEntries(vehicles.flatMap((vehicle) =>
+    vehicle.sharing === "shared" ? (osm ? [[vehicle.profile, SHARED_DOCK_SIZE]] : [])
+      : osm || vehicle.parking === "racks-and-kerb" ? [[vehicle.profile, PRIVATE_CAPACITY]] : []));
   const addRack = (node: number, osm: boolean): string | undefined => {
     const [x, z] = cycleAt(node);
     const walk = walkGrid.nearest(x, z, WALK_ATTACH);
@@ -126,7 +142,8 @@ export function installCityCycling(input: CycleLowerInput): SessionTrafficCycleM
     const id = `${osm ? "bike-rack" : "bike-stand"}-${Object.keys(racks).length}`;
     addLink(node, walk, { classes: ["w"] });
     addLink(walk, node, { classes: ["w"] });
-    world.places![id] = { label: osm ? "Bike rack" : "Kerbside bike stand", kind: "square", at: node, classes: ["bike_parking"], rest_capacity: { bike: 100000 } };
+    world.places![id] = { label: osm ? "Bike rack" : "Kerbside bike stand", kind: "square", at: node,
+      classes: osm ? ["bike_parking", "bike_rack"] : ["bike_parking"], rest_capacity: restAt(osm) };
     racks[id] = { at: [round3(x), ROAD_Y, round3(z)], osm };
     rackNodes.add(node);
     rackAt.push([x, z]);
@@ -140,21 +157,24 @@ export function installCityCycling(input: CycleLowerInput): SessionTrafficCycleM
     if (node !== undefined) addRack(node, true);
   }
 
-  // 4. The bike profile, the riders' access set and their policies.
-  const speedKmh = behavior?.speedKmh?.bicycle ?? cycling.speedKmh ?? 15;
-  world.movement_profiles = {
-    ...world.movement_profiles,
-    bike: {
-      speed: Math.max(0.5, round3((speedKmh / 3.6) * speedScale)), size: [round3(1.75 * s), round3(0.6 * s), round3(1.7 * s)],
-      classes: ["c"], rest_classes: ["bike_parking"], switch_to: ["walk"], yield_priority: 12, flow_groups: true,
-      class_costs: { ...CYCLE_CLASS_COSTS },
-    },
-  };
+  // 4. Each vehicle's profile, its riders' access set and their policies. Bicycles keep the `cyclist` access set.
   world.access ??= {};
-  world.access["cyclist"] = { senses: ["sense:agenda", "sense:here"], affordances: ["affordance:go"], profile: "bike" };
   world.policies ??= {};
+  const accessOf = (vehicle: ResolvedVehicle): string => vehicle.id === "bicycle" ? "cyclist" : vehicle.profile + "-rider";
+  for (const vehicle of vehicles) {
+    const restClasses = vehicle.sharing === "shared" || vehicle.parking === "racks-only" ? ["bike_rack"] : ["bike_parking"];
+    world.movement_profiles = {
+      ...world.movement_profiles,
+      [vehicle.profile]: {
+        speed: Math.max(0.5, round3((vehicle.speedKmh / 3.6) * speedScale)), size: [round3(1.75 * s), round3(0.6 * s), round3(1.7 * s)],
+        classes: ["c"], rest_classes: restClasses, switch_to: ["walk"], yield_priority: 12, flow_groups: true,
+        class_costs: { ...CYCLE_CLASS_COSTS[vehicle.paths] },
+      },
+    };
+    world.access[accessOf(vehicle)] = { senses: ["sense:agenda", "sense:here"], affordances: ["affordance:go"], profile: vehicle.profile };
+  }
 
-  // 5. Carve riders from walking crowd cohorts at the cited share, and give each of their places a stand nearby.
+  // 5. Carve each vehicle's riders from walking crowd cohorts at its share, and give each of their places a stand nearby.
   const walking = (cohort: SimCohort): boolean => {
     const access = typeof cohort.access === "string" ? world.access?.[cohort.access] : undefined;
     const policy = typeof cohort.policy === "string" ? world.policies?.[cohort.policy] : undefined;
@@ -165,24 +185,28 @@ export function installCityCycling(input: CycleLowerInput): SessionTrafficCycleM
     if (!walking(cohort)) continue;
     const places = cohortPlaces(cohort);
     if (places.length && places.every((place) => place.startsWith("map-portal-"))) continue;
-    const count = Math.round((cohort.count ?? 0) * cycling.share);
-    if (count <= 0) continue;
-    const policyId = `${cohort.policy}-bike`;
-    if (!world.policies[policyId]) {
-      const base = world.policies[cohort.policy as string]!;
-      const modes = Object.fromEntries(Object.keys((base.modes ?? {}) as Record<string, number>).map((mode) => [mode, 0]));
-      // Riders choose by mode weights alone: no trip estimate or planner of the walking policy.
-      const policy = structuredClone(base);
-      delete policy["estimate"];
-      delete policy["planner"];
-      world.policies[policyId] = { ...policy, modes: { ...modes, bike: 1, walk: 0.5 } };
+    const total = cohort.count ?? 0;
+    for (const vehicle of vehicles) {
+      const count = Math.min(cohort.count ?? 0, Math.round(total * vehicle.share));
+      if (count <= 0) continue;
+      const policyId = `${cohort.policy}-${vehicle.profile}`;
+      if (!world.policies[policyId]) {
+        const base = world.policies[cohort.policy as string]!;
+        const modes = Object.fromEntries(Object.keys((base.modes ?? {}) as Record<string, number>).map((mode) => [mode, 0]));
+        // Riders choose by mode weights alone: no trip estimate or planner of the walking policy.
+        const policy = structuredClone(base);
+        delete policy["estimate"];
+        delete policy["planner"];
+        world.policies[policyId] = { ...policy, modes: { ...modes, [vehicle.profile]: 1, walk: 0.5 } };
+      }
+      cohort.count = (cohort.count ?? 0) - count;
+      const suffix = vehicle.id === "bicycle" ? "" : "-" + vehicle.profile;
+      riders.push([`${id}${suffix}-riders`, { ...structuredClone(cohort), count, seed: `${cohort.seed ?? id}-${vehicle.profile}`, access: accessOf(vehicle), policy: policyId }]);
     }
-    cohort.count = (cohort.count ?? 0) - count;
-    riders.push([`${id}-riders`, { ...structuredClone(cohort), count, seed: `${cohort.seed ?? id}-bike`, access: "cyclist", policy: policyId }]);
   }
   if (!riders.length) return undefined;
   for (const [id, cohort] of riders) world.cohorts![id] = cohort;
-  let stands = 0;
+  let stands = vehicles.some((vehicle) => vehicle.sharing === "private" && vehicle.parking === "racks-and-kerb") ? 0 : MAX_STANDS;
   for (const place of [...new Set(riders.flatMap(([, cohort]) => cohortPlaces(cohort)))].sort()) {
     const node = world.places[place]?.at, p = typeof node === "number" ? nav.nodes[node] : undefined;
     if (!p || stands >= MAX_STANDS || rackAt.some(([x, z]) => Math.hypot(x - p[0]!, z - p[2]!) < STAND_REACH)) continue;
@@ -192,5 +216,7 @@ export function installCityCycling(input: CycleLowerInput): SessionTrafficCycleM
 
   const links = network.links.map((link) =>
     `${base + link.from},${base + link.to},${CYCLE_LINK_KINDS.indexOf(link.kind)},${link.offset},${link.bridge ? 1 : 0}`).join(";");
-  return { links, stops, racks, share: cycling.share, source: cycling.source };
+  const profiles = cycleVehicleIds.map((id) => vehicles.find((vehicle) => vehicle.id === id)?.profile ?? "");
+  const share = vehicles.reduce((sum, vehicle) => sum + vehicle.share, 0);
+  return { links, stops, racks, share, ...(cycling?.source && { source: cycling.source }), profiles };
 }

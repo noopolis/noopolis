@@ -25,6 +25,9 @@ export const vehicleModels = [
   "double-decker-bus",
   // A Berlin BVG yellow low-floor articulated tram (Flexity Berlin).
   "yellow-tram",
+  // Personal vehicles: a black Dutch upright bike, a drop-bar racing bike, an e-bike with its battery on the down
+  // tube, a front-box cargo bike, a round-bodied moped and a boxy shared e-moped.
+  "omafiets", "racer-bike", "e-bike", "cargo-bike", "moped", "e-moped",
 ] as const;
 export type VehicleModel = (typeof vehicleModels)[number];
 

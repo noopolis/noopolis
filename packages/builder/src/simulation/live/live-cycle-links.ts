@@ -8,6 +8,8 @@ interface CycleIndex {
   /** Offset and bridge per cycle link, keyed by `linkKey`. */
   readonly links: ReadonlyMap<number, readonly [offset: number, bridge: number]>;
   readonly stops: ReadonlyMap<number, SessionTrafficSignalMeta>;
+  /** The vehicle slot of each riding profile (`SessionTrafficCycleMeta.profiles`). */
+  readonly slots: ReadonlyMap<string, number>;
 }
 
 const indexes = new WeakMap<SessionTrafficCycleMeta, CycleIndex>();
@@ -25,7 +27,9 @@ function cycleIndex(meta: SessionTrafficCycleMeta, signals: readonly SessionTraf
   const byId = new Map((signals ?? []).map((signal) => [signal.id, signal]));
   const stops = new Map<number, SessionTrafficSignalMeta>();
   for (const [node, id] of Object.entries(meta.stops)) { const signal = byId.get(id); if (signal) stops.set(Number(node), signal); }
-  const index = { links, stops };
+  const slots = new Map<string, number>();
+  (meta.profiles ?? []).forEach((profile, slot) => { if (profile) slots.set(profile, slot); });
+  const index = { links, stops, slots };
   indexes.set(meta, index);
   return index;
 }
@@ -36,7 +40,11 @@ export function cycleStopRed(signal: Pick<SessionTrafficSignalMeta, "cycleTicks"
   return phase >= signal.openTicks;
 }
 
-/** Rows of from x, from z, to x, to z, riders, offset, held at the end (1 or 0), bridge (1 or 0) per ridden cycle link. */
+const counts = [0, 0, 0, 0];
+/**
+ * Rows of from x, from z, to x, to z, riders, offset, held at the end (1 or 0), bridge (1 or 0) and vehicle slot
+ * (bicycle, e-bike, scooter) per ridden cycle link and vehicle.
+ */
 export function cycleLinkRows(
   flows: FlowSample | undefined, nodes: readonly number[] | undefined, tick: number,
   meta: SessionTrafficCycleMeta | undefined, signals: readonly SessionTrafficSignalMeta[] | undefined,
@@ -47,13 +55,19 @@ export function cycleLinkRows(
   for (const id in flows.byLink) {
     const link = flows.byLink[id]!;
     let riders = 0;
-    for (const profile in link.byProfile) if (profile !== "walk") riders += link.byProfile[profile]!;
+    counts.fill(0);
+    for (const profile in link.byProfile) {
+      if (profile === "walk") continue;
+      const n = link.byProfile[profile]!;
+      riders += n;
+      counts[index.slots.get(profile) ?? 0]! += n;
+    }
     const known = riders > 0 ? index.links.get(linkKey(link.from, link.to)) : undefined;
     if (!known) continue;
     const ax = nodes[link.from * 2], az = nodes[link.from * 2 + 1], bx = nodes[link.to * 2], bz = nodes[link.to * 2 + 1];
     if (!Number.isFinite(ax) || !Number.isFinite(az) || !Number.isFinite(bx) || !Number.isFinite(bz)) continue;
-    const stop = index.stops.get(link.to);
-    rows.push(ax!, az!, bx!, bz!, riders, known[0], stop && cycleStopRed(stop, tick) ? 1 : 0, known[1]);
+    const stop = index.stops.get(link.to), held = stop && cycleStopRed(stop, tick) ? 1 : 0;
+    for (let slot = 0; slot < counts.length; slot++) if (counts[slot]! > 0) rows.push(ax!, az!, bx!, bz!, counts[slot]!, known[0], held, known[1], slot);
   }
   return rows.length ? rows : undefined;
 }

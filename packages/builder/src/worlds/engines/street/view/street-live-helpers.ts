@@ -1,8 +1,8 @@
-import { DEFAULT_CLIMATE_DAY, type Society } from "@noopolis/model";
+import { DEFAULT_CLIMATE_DAY, personalVehicleLooks, readPersonalTransport, type RoadVehicleStyle, type Society } from "@noopolis/model";
 import type { LiveAgent, NormalizedLiveFrame } from "../../../core/index.ts";
 import type { SunContext } from "../../../shared/layout/index.ts";
 import { atSeat, liftCabSolids } from "../../../shared/layout/index.ts";
-import { cityMesh, type CityMesh } from "../../../shared/three/index.ts";
+import { cityMesh, DEFAULT_ROAD_VEHICLE_STYLE, type CityMesh } from "../../../shared/three/index.ts";
 import { cityById, cityOfProject } from "../layout/city-registry.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
 import type { WaitingAgent } from "../layout/street-platform-crowd.ts";
@@ -100,4 +100,11 @@ export function syncAbsentSeats(
       else delete overlay.hidden;
     }
   }
+}
+
+/** The city's road vehicle style with the car look the personal transport package chose, if any. */
+export function withCarLook(style: RoadVehicleStyle | undefined, project: Society): RoadVehicleStyle | undefined {
+  let carForm: RoadVehicleStyle["carForm"] | undefined;
+  try { carForm = personalVehicleLooks(readPersonalTransport(project)).car?.carForm; } catch { carForm = undefined; }
+  return carForm ? { ...style ?? DEFAULT_ROAD_VEHICLE_STYLE, carForm } : style;
 }

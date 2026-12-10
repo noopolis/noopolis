@@ -10,6 +10,7 @@ import { drawTourGuideFlag, finishTintedMesh, instanceEnamel } from "./robot-bod
 import type { RoadVehicleStyle, TransportKindId, VehicleModel } from "@noopolis/model";
 import { chrome, cream, glass, horse, plank, profile, timber, tyres, wheel, type Pair } from "./vehicle-parts.ts";
 import { carriage, oxWagon } from "./period-vehicles.ts";
+import { personalModels, personalSaddles } from "./personal-vehicle-models.ts";
 import { boat, ferry } from "./boat-models.ts";
 import { atBus, atMinibus, sirioTram } from "./florence-vehicles.ts";
 import { doubleDeckerBus, sbahnCar, yellowTram } from "./berlin-vehicles.ts";
@@ -119,7 +120,7 @@ const names: Readonly<Record<string, TrafficMode>> = { walk: "walk", drive: "dri
   bicycle: "cycle", cycle: "cycle", bus: "bus", rail: "rail", train: "train", tram: "tram", subway: "subway", ferry: "ferry", horse: "horse", mount: "horse", cart: "cart", boat: "boat" };
 const templates = new Map<string, CityMesh>();
 // Local saddle/support coordinates. Their height is the support surface, in model metres.
-const saddles: Partial<Record<DrawnModel, Pair>> = { bicycle: [-.13, .658], cart: [-.36, .62], horse: [-.10, .99] };
+const saddles: Partial<Record<DrawnModel, Pair>> = { bicycle: [-.13, .658], cart: [-.36, .62], horse: [-.10, .99], ...personalSaddles };
 // The transport kind a mode is, and the model it draws without a dressing.
 const kinds: Readonly<Record<TrafficMode, TransportKindId>> = { walk: "walk", drive: "car", van: "car", taxi: "car", signal: "car", cycle: "bicycle",
   bus: "bus", rail: "train", train: "train", tram: "tram", subway: "subway", ferry: "ferry", horse: "horse", cart: "cart", boat: "boat" };
@@ -256,9 +257,8 @@ function cafeTable(m: MeshSink): void {
   m.box(0.16, 0.52, 0.12, 0.05, 0.08, 0.05, "#d7ecf5");
   m.box(-0.12, 0.51, -0.1, 0.05, 0.06, 0.05, "#e7d2a8");
 }
-
 const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> = { car, van: (m, s) => { cityVan(m, s.roadVehicles, s.braking); },
-  table: (m) => { cafeTable(m); },
+  table: (m) => { cafeTable(m); }, ...personalModels<Style>((m, s, x, y) => { if (!s.parked && !s.bare) robot(m, s, x, y, true); }),
   taxi: (m, s) => { cityTaxi(m, s.roadVehicles, s.braking); }, "signal-green": (m) => { trafficSignalPost(m, "green"); },
   "signal-amber": (m) => { trafficSignalPost(m, "amber"); }, "signal-red": (m) => { trafficSignalPost(m, "red"); },
   bus, tram: railcar, train: railcar, bicycle: cycle, robot, cart, boat: (m) => { boat(m, false); }, sailboat: (m) => { boat(m, true); }, carriage, ferry,

@@ -1,6 +1,7 @@
 // engines/street/layout/'s public surface for the other worlds folders.
 export * from "./city-cycle-audit.ts";
 export * from "./city-cycle-lower.ts";
+export * from "./city-personal-transport.ts";
 export * from "./city-map-layout.ts";
 export * from "./city-map-levels.ts";
 export * from "./city-map-population.ts";

@@ -1,6 +1,7 @@
 // The world feature's public surface: population, activities, transport, daily routines and simulation packages.
 export * from "./daily-routines.ts";
 export * from "./org-flows.ts";
+export * from "./personal-transport.ts";
 export * from "./simulation.ts";
 export * from "./world-activities-records.ts";
 export * from "./world-activities.ts";

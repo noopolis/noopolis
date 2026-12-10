@@ -9,7 +9,8 @@ import { buildCityRoadTrafficPlan, mainRoadComponent, type TrafficPlace } from "
 import { cityOfProject } from "./city-registry.ts";
 import { cityRoadNorms } from "./city-traffic-config.ts";
 import { installTrafficDemand } from "./city-traffic-demand.ts";
-import { installCityCycling, type SessionTrafficCycleMeta } from "./city-cycle-lower.ts";
+import { installCityCycling, SHARED_DOCK_SIZE, type SessionTrafficCycleMeta } from "./city-cycle-lower.ts";
+import { carDemand, cityPersonalVehicles } from "./city-personal-transport.ts";
 import { sweptLaneClear, sweptLaneClearDirs } from "./city-traffic-clearance.ts";
 import { collectCityStopObstacles, type StopSceneLike } from "./city-stop-obstacles.ts";
 import { SidewalkObstacles } from "./city-map-sidewalk-obstacles.ts";
@@ -19,6 +20,7 @@ import { rethreadWalkGates, type WalkChains } from "./city-traffic-walk-chains.t
 import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
 import { ferryPiers, walkReach } from "../../../shared/layout/index.ts";
 import { packSessionTrafficRoad } from "./city-traffic-codec.ts";
+import { tagBoundaryWalkLinks } from "./city-traffic-walk-tags.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export interface SessionTrafficRoadMeta {
@@ -92,34 +94,6 @@ function addLink(links: unknown[][], linked: Set<string>, from: number, to: numb
   links.push(section ? [from, to, section, options] : [from, to, options]);
 }
 
-// Tags only walk links incident to `boundaryNodes` (home_curb nodes) plus crossing links so cars/vans/taxis
-// can never enter the walk component while keeping thousands of interior walk links compact (Branch 2).
-function tagBoundaryWalkLinks(
-  nav: NonNullable<LowerTrafficWorld["navigation"]>,
-  boundaryNodes: ReadonlySet<number>,
-): void {
-  const links = nav.links ?? [];
-  for (const link of links) {
-    const [from, to, third, fourth] = link;
-    if (typeof from !== "number" || typeof to !== "number") continue;
-    const isWalkStr = typeof third === "string" && third.startsWith("walk/");
-    const isUntaggedObj = third !== null && typeof third === "object" && !("classes" in (third as Record<string, unknown>));
-    const isUntagged = third === undefined || isUntaggedObj;
-    if (!isWalkStr && !isUntagged) continue;
-    const isCrossing = isWalkStr && third.includes("crossing");
-    if (!isCrossing && !boundaryNodes.has(from) && !boundaryNodes.has(to)) continue;
-    const classes = isCrossing ? ["w", "x"] : ["w"];
-    if (isWalkStr) {
-      if (fourth && typeof fourth === "object") (fourth as Record<string, unknown>).classes = classes;
-      else link[3] = { classes };
-    } else if (isUntaggedObj) {
-      (third as Record<string, unknown>).classes = classes;
-    } else {
-      link[2] = { classes };
-    }
-  }
-}
-
 function bindMissingPlaces(world: LowerTrafficWorld, session: LowerTrafficSession, streets: TrafficLocate | undefined, nodes: readonly number[][], walkComponent: readonly number[]): void {
   if (!streets) return;
   const used = new Set<number>();
@@ -142,6 +116,8 @@ export function installCityRoadTraffic(
   gatewayAliases?: ReadonlyMap<string, string>,
 ): boolean {
   const city = cityOfProject(project);
+  // The personal transport package decides which private vehicles run and how; vans and taxis always do.
+  const vehicles = city ? cityPersonalVehicles(project, behavior) : [];
   if (!city) return false;
   const nav = world.navigation;
   if (!nav?.nodes?.length || !nav.links?.length) return false;
@@ -160,6 +136,7 @@ export function installCityRoadTraffic(
   const stopObstacles = collectCityStopObstacles(streets?.city);
   const plan = buildCityRoadTrafficPlan(map, city, behavior, placeCoords, stopObstacles, residentScale);
   if (!plan || !plan.parking.length) return false;
+  const { profile: demand, atHome: carAtHome, shared: sharedCars } = carDemand(plan.profile, vehicles);
 
   world.places ??= {};
   const homeCurbNodes = new Set<number>();
@@ -291,6 +268,8 @@ export function installCityRoadTraffic(
       : tp.kind === "garage" ? { car: Math.max(96, tp.capacity * 10), van: 18, taxi: 18 }
       : tp.kind === "surface" ? { car: Math.max(48, tp.capacity * 6), van: 12, taxi: 12 }
       : { car: Math.max(28, tp.capacity * 5), van: 10, taxi: 10 };
+    // A shared car fleet holds a few bays in each car park.
+    if (sharedCars && restCapacity.car !== undefined) restCapacity.car = SHARED_DOCK_SIZE;
     world.places![tp.id] = { label: tp.label, kind: "square", at: rNode, classes: [...tp.classes], rest_capacity: restCapacity };
     session.trafficPlaces![tp.id] = { id: tp.id, label: tp.label, kind: tp.kind, at: [tp.at[0], ROAD_Y, tp.at[1]], capacity: tp.capacity, spots: tp.spots };
     return rNode;
@@ -306,7 +285,7 @@ export function installCityRoadTraffic(
   const speedScale = worldUnitsPerMeter(residentScale);
   const presetWalk = typeof world.movement?.walk_speed === "number" ? world.movement.walk_speed : undefined;
   const walkSpeed = presetWalk ?? Math.min(3, Math.max(0.3, round3(plan.profile.walkSpeedMs * speedScale)));
-  const carSpeed = Math.max(0.8, round3((plan.profile.speedKmh / 3.6) * speedScale));
+  const carSpeed = Math.max(0.8, round3((demand.speedKmh / 3.6) * speedScale));
   const s = residentScale;
 
   world.movement = { ...world.movement, walk_speed: walkSpeed };
@@ -322,7 +301,7 @@ export function installCityRoadTraffic(
   world.movement_profiles = {
     ...mergedProfiles,
     walk: { speed: walkSpeed, size: walkSize, classes: ["w", "x"], yield_priority: 20 },
-    car: { speed: carSpeed, size: [round3(2.34 * s), round3(1.04 * s), round3(1.0 * s)], classes: ["r", "s"], rest_classes: ["parking", "home_curb"], switch_to: ["walk"], yield_priority: 5 },
+    car: { speed: carSpeed, size: [round3(2.34 * s), round3(1.04 * s), round3(1.0 * s)], classes: ["r", "s"], rest_classes: carAtHome ? ["parking", "home_curb"] : ["parking"], switch_to: ["walk"], yield_priority: 5 },
     van: { speed: carSpeed, size: [round3(2.86 * s), round3(1.10 * s), round3(1.32 * s)], classes: ["r", "s"], rest_classes: ["depot", "loading", "parking"], switch_to: ["walk"], yield_priority: 4 },
     taxi: { speed: carSpeed, size: [round3(2.38 * s), round3(1.04 * s), round3(1.05 * s)], classes: ["r", "s"], rest_classes: ["taxi_rank", "parking"], switch_to: ["walk"], yield_priority: 6 },
     tram: { speed: Math.max(1.2, round3((26 / 3.6) * speedScale)), size: [round3(4.0 * s), round3(0.95 * s), round3(1.2 * s)], classes: ["t", "s"], yield_priority: 30 },
@@ -384,10 +363,12 @@ export function installCityRoadTraffic(
     addLink(nav.links!, linked, rNode, place.at, { classes: ["r"] }, "road/curb/" + placeId);
     return true;
   };
-  installTrafficDemand({ cityId: city.id, profile: plan.profile, world, startMinute: session.startMinute, parkingIds, depotIds, rankIds, ensureHomeCurb, gatewayAliases });
-  // 8. The cycle network, bike parking and rider cohorts at the city's cited cycling share.
+  // Drivers who may not leave a car at home start and end at car parks.
+  const homeCurb = carAtHome ? ensureHomeCurb : (): boolean => false;
+  installTrafficDemand({ cityId: city.id, profile: demand, world, startMinute: session.startMinute, parkingIds, depotIds, rankIds, ensureHomeCurb: homeCurb, gatewayAliases });
+  // 8. The cycle network, bike parking and each cycle vehicle's riders at its share.
   const cycle = installCityCycling({
-    world, map, cycling: city.definition.traffic?.cycling, behavior, driveSide: plan.profile.driveSide,
+    world, map, cycling: city.definition.traffic?.cycling, vehicles, driveSide: plan.profile.driveSide,
     signals: plan.signals.map((sig) => ({ ...sig, node: roadOffset + sig.node })), walkNodes: walkAttachNodes,
     speedScale, residentScale, addLink: (from, to, options) => addLink(nav.links!, linked, from, to, options),
   });
