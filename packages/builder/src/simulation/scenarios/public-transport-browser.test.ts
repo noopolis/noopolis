@@ -14,6 +14,7 @@ import type { SimBody } from "../live/index.ts";
 import { must } from "../world/world-test-support.ts";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
+import { sessionDownload } from "../../../scripts/session-download-driver.ts";
 
 // The exported world parts this test reads.
 interface ExportedWorld {
@@ -81,7 +82,7 @@ test("a city can install a bus fleet, change rail, download its running day and 
     return readFile(await (await saved).path());
   };
   await page.getByRole("tab", { name: "Systems", exact: true }).click();
-  const day = await download("Download session");
+  const day = sessionDownload(await download("Download session"));
   const zip = unzipSync(await download("Export"));
   const settings: { publicTransport: unknown; world: string; ticks: number } = JSON.parse(strFromU8(must(zip["live-session.json"])));
   assert.deepEqual(settings.publicTransport, await stored());

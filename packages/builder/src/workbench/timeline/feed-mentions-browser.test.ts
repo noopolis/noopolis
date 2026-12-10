@@ -148,8 +148,10 @@ test("clicking an agent mention in law history works during recorded session rep
   await page.getByRole("tab", { name: "Systems", exact: true }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download session" }).click();
-  const file = path.join(dir, "city-session.jsonl");
-  await (await download).saveAs(file);
+  // Law history opens the download as it was saved: a run zip.
+  const saved = await download;
+  const file = path.join(dir, saved.suggestedFilename());
+  await saved.saveAs(file);
 
   await page.getByRole("button", { name: "Show law history" }).click();
   const lawRegion = page.getByRole("region", { name: "Law history" });
