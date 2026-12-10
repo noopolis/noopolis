@@ -27,7 +27,8 @@ export function exportLibrary(data: LibraryWorkspace): void {
   });
 }
 
-function addAgent(project: Society, profile: Person, parent: string | null, point?: Position): Person {
+/** Adds a Library agent to a project, its loadout (items, outfit, bank settings) included. */
+export function addAgent(project: Society, profile: Person, parent: string | null, point?: Position): Person {
   const agent: Person = { ...structuredClone(profile), id: uid(profile.name), teamIds: parent ? [parent] : [] };
   if (point && !parent) agent.position = point;
   const people = [...project.people, agent];
