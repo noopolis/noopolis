@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { behaviorRefSchema, behaviorSettingsSchema } from "../behavior/behavior.ts";
 import { civicsSchema } from "../civics/civics-schema.ts";
+import { bodyLookIdSchema, bodyLooksSchema } from "../skins/body-looks.ts";
 import { populationRefSchema, populationSettingsSchema } from "../population/schema.ts";
 import { placeAffordanceSchema } from "./place-kinds.ts";
 import { transitLineSpecSchema } from "./transit-lines.ts";
@@ -179,6 +180,8 @@ export const personSchema = z.looseObject({
   // its rank, reporting line and permissions and how a skin dresses it. A costume id saved before the catalog
   // (civilian, police, government, judge) still dresses the agent and grants nothing.
   civicRole: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).optional(),
+  // The body this person wears in the world, over the world's mix (skins/body-looks.ts). Looks only.
+  bodyLook: bodyLookIdSchema.optional(),
   // Who decides: a mechanical body by default; an LLM agent only when promoted (project/agent-body.ts).
   mind: z.object({
     body: z.enum(["mechanical", "llm"]).optional(),
@@ -335,6 +338,8 @@ export const societySchema = z.looseObject({
   populationSettings: populationSettingsSchema.optional(),
   // Roles, government and the versioned rulebook. checkCivics gives the friendly messages.
   civics: civicsSchema.optional(),
+  // The looks the world's bodies wear, as shares (skins/body-mix.ts). Unset, everyone is today's robot. Looks only.
+  bodyLooks: bodyLooksSchema.optional(),
   // Optional v0.1 world ontology seams: realms, polities (may be empty) and place-to-place corridors.
   realms: z.array(realmStubSchema).optional(),
   polities: z.array(polityStubSchema).optional(),
