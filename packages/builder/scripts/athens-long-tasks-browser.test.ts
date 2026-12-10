@@ -14,6 +14,8 @@ test("Athens opens, plays at 60x, opens the Parthenon and pans with no long task
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const project = athensSociety();
+  // Cities open at 1x; this check needs the city to move at 60x.
+  project.liveSession = { ...project.liveSession, speed: 60 };
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));

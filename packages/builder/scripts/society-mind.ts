@@ -1,7 +1,7 @@
 // A society whose agents each have their own body and an optional narrator voice. LLM bodies act on the live world
 // through the eight verbs (society-verbs.ts) over the world layer (society-world.ts); a go to another place becomes a
-// Simfile `affordance:go` act on the city's own walker. The run never holds the city clock unless it was asked to
-// wait. Model turns run on Daimon's browser session.
+// Simfile `affordance:go` act on the city's own walker. The run never holds the city clock.
+// Model turns run on Daimon's browser session.
 import { reachableNetworks, wakeParts, type AttachedBundle, type NetworkSpec } from "@noopolis/model";
 import { bodyPrompt, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { agentMemory } from "./society-memory.ts";
@@ -22,7 +22,7 @@ export type SocietyEvent =
   | { kind: "act"; agent: string; body: string; text: string; reason: string; beat: number; time: string; go?: BodyGo }
   | { kind: "voice"; agent: string; text: string; beat: number }
   | { kind: "say"; agent: string; place: string; where: string; text: string; beat: number }
-  | { kind: "state"; phase: "running" | "idle"; holding: boolean; note: string };
+  | { kind: "state"; phase: "running" | "idle"; note: string };
 
 export interface SocietyOptions {
   agents: AgentMindSpec[];
@@ -39,7 +39,6 @@ export interface SocietyOptions {
   local: LocalAsk | null;
   seed: string;
   beatMs: number;
-  wait: boolean;
   post: (event: SocietyEvent) => void;
 }
 
@@ -153,9 +152,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
 
   let beat = 0;
   let stopped = false;
-  let thinking = 0;
   const last = new Map<string, string>();
-  const state = (note: string): void => post({ kind: "state", phase: stopped ? "idle" : "running", holding: options.wait && thinking > 0, note });
+  const state = (note: string): void => post({ kind: "state", phase: stopped ? "idle" : "running", note });
   const scrub = (error: unknown): string => {
     const text = error instanceof Error ? error.message : String(error);
     return keys.reduce((scrubbed, key) => scrubbed.split(key).join("[redacted]"), text);
@@ -189,7 +187,6 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const think = async (spec: AgentMindSpec, at: number): Promise<void> => {
     const open = await llmSession(spec);
     open.wake.current = spec.id + "-wake-" + at;
-    thinking += 1;
     state("thinking");
     try {
       const here = view.where(spec.id);
@@ -204,7 +201,6 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const choice = decided.get(spec.id);
       if (!stopped) acted(spec, choice ?? { kind: "wait", text: reply || "stays put", reason: "its own decision" }, at);
     } finally {
-      thinking -= 1;
       state("thought");
     }
   };

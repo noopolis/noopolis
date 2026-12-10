@@ -14,7 +14,7 @@ import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
 import { SpeedMeter } from "./live-speed-meter.ts";
 import { attachComposedWorld, composedWorld, enrichLiveFrame, mindRunFiles, recordLiveFrame, trackLayer } from "../shared/index.ts";
-import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, mindHoldsClock, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
+import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
 import { useCrowdHandover, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
@@ -82,14 +82,14 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const roads = React.useRef<{ edits: FrameRoadEdits; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], preview: null });
   const panelRef = React.useRef<HTMLElement | null>(null);
   const [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
-  const mindHold = useMindBridge(worker, project.id, output, prepared?.input);
+  useMindBridge(worker, project.id, output, prepared?.input);
   const [running, setRunning] = React.useState(() => !captureMode() && !reducedMotion());
   const runningRef = React.useRef(running), autoPausedByEdit = React.useRef(false);
   runningRef.current = running;
   const commandRef = React.useRef<(type: "step" | "loop" | "restart") => void>(() => {});
   usePlaybackEvents(runningRef, autoPausedByEdit, setRunning, worker, busy, commandRef);
   const visible = usePageVisible(), [speed, setSpeed] = usePlaybackSpeed(project, prepared?.input);
-  const [panel, setPanel] = React.useState<"" | "settings" | "laws">(""), [waitForAgents, setWaitForAgents] = React.useState(false);
+  const [panel, setPanel] = React.useState<"" | "settings" | "laws">("");
   const [timelineOpen, setTimelineOpen] = React.useState(false), [localActivity, setLocalActivity] = React.useState(false);
   const timelineHistory = React.useRef(new TimelineHistory());
   const [timelineSnap, setTimelineSnap] = React.useState<TimelineSnapshot>(() => timelineHistory.current.snapshot());
@@ -153,7 +153,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const composedMode = React.useSyncExternalStore(composedWorld.subscribe, () => composedWorld.get().mode);
   const composedActive = composedMode !== "idle";
   // Each agent's mind wakes while the session plays and holds still while it is paused.
-  const minds = useProfileMinds(project, running && visible && !!output && !error && !composedActive, waitForAgents);
+  const minds = useProfileMinds(project, running && visible && !!output && !error && !composedActive);
   const showRef = React.useRef(show);
   showRef.current = show;
   React.useEffect(() => {
@@ -336,7 +336,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     dispatchSeek(worker.current, prepared.input, output.frame.tick, liveMinute, targetMinute);
   }
   React.useEffect(() => {
-    if (!visible || !target || !running || !output || error || composedActive || mindHold || replayed) return;
+    if (!visible || !target || !running || !output || error || composedActive || replayed) return;
     if (output.done) {
       if (!busy.current) setRunning(false);
       return;
@@ -346,9 +346,9 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     const previous = previousFrame.current;
     const immediate = !reducedMotion() && (!previous || previous.loop !== output.frame.loop || previous.tick + 1 !== output.frame.tick);
     const delay = immediate ? 0 : Math.max(0, stepMs - (stepSentAt.current ? performance.now() - stepSentAt.current : 0));
-    const clock = setTimeout(() => { if (!mindHoldsClock()) command("step"); }, delay);
+    const clock = setTimeout(() => command("step"), delay);
     return () => clearTimeout(clock);
-  }, [target, running, output, stepMs, error, visible, composedActive, mindHold, !replayed, handover.holdAt]);
+  }, [target, running, output, stepMs, error, visible, composedActive, !replayed, handover.holdAt]);
   React.useEffect(() => {
     if (!view) return;
     heading.current?.focus({ preventScroll: true });
@@ -397,7 +397,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   };
   return <>
     {createPortal(<LiveStripDock project={project} output={output} failure={failure} stepping={stepping} compiling={compiling || handover.busy} running={showsRunning && !composedActive} speed={speed} runningSpeed={runningSpeed} stepMs={stepMs} minute={minute} sky={sky} weather={w} face={face} view={timelineOpen ? "" : view} timelineOpen={timelineOpen} minds={minds} triggerRef={trigger} settingsTriggerRef={settingsTrigger} onToggleRun={toggleRun} onToggleView={toggleView} onExpandTimeline={() => { setPanel(""); setActivity(false); setTimelineOpen(true); }}>
-      {view && <SessionActivityPanel view={view} project={project} input={input} output={shown} target={target} failure={failure} running={showsRunning} speed={speed} runningSpeed={runningSpeed} recording={recording} weather={w} minute={minute} entries={replayed?.entries ?? entries} laws={laws} minds={minds} wait={waitForAgents} headingRef={heading} seekingLabel={seekingLabel} savedState={activityState} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onRestart={() => command("restart")} onDownload={downloadRun} onWaitChange={setWaitForAgents} onSaveSettings={save} close={close} />}
+      {view && <SessionActivityPanel view={view} project={project} input={input} output={shown} target={target} failure={failure} running={showsRunning} speed={speed} runningSpeed={runningSpeed} recording={recording} weather={w} minute={minute} entries={replayed?.entries ?? entries} laws={laws} minds={minds} headingRef={heading} seekingLabel={seekingLabel} savedState={activityState} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onRestart={() => command("restart")} onDownload={downloadRun} onSaveSettings={save} close={close} />}
     </LiveStripDock>, target)}
     {timelineOpen && input && !failure && createPortal(<TimelineDrawer snapshot={timelineSnap} input={input} currentTick={shown?.frame.tick ?? 0} running={showsRunning} speed={speed} runningSpeed={runningSpeed} seeking={seeking} seekingLabel={seekingLabel} supportsCoarseSeek={Boolean(output?.supportsCoarseSeek)} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} replayMinute={replayed ? minute : undefined} onBackToLive={replay.backToLive} onCancelSeek={cancelSeek} onCollapse={() => setTimelineOpen(false)} />, drawerHost)}
     {replayed && createPortal(<ReplayBanner tick={replayed.tick} time={minute === undefined ? "" : timeText(minute)} playing={replayed.playing} onTogglePlay={replay.togglePlay} onBackToLive={replay.backToLive} />, drawerHost)}

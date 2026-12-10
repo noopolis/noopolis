@@ -29,7 +29,7 @@ describe("society capture", () => {
       events.push(event);
       if (event.kind === "act" && (wakes += 1) === 4) acted();
     };
-    const started = await startSociety(mind, { agents: [agent("nora", "Nora Lin"), agent("ari", "Ari Moss")], places, models: { nora: test, ari: test }, narrator: null, local: null, seed: "evening", beatMs: 5, wait: false, post });
+    const started = await startSociety(mind, { agents: [agent("nora", "Nora Lin"), agent("ari", "Ari Moss")], places, models: { nora: test, ari: test }, narrator: null, local: null, seed: "evening", beatMs: 5, post });
     started.observe({ time: "07:30", minute: 450, agents: [{ id: "nora", place: "home-1", moving: false }, { id: "ari", place: "home-1", moving: false }] });
     await done;
     started.stop();

@@ -50,6 +50,8 @@ test("dropping the timeline in the past replays the recorded city, and Back to l
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const project = amsterdamSociety();
+  // Cities open at 1x; this check needs the city to move at 60x.
+  project.liveSession = { ...project.liveSession, speed: 60 };
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, offline: true });
   await page.emulateMedia({ colorScheme: "dark" });
   const errors: string[] = [];

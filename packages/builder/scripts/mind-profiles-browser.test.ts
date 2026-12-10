@@ -11,7 +11,6 @@ import { driver, launchChrome } from "./chrome-driver.ts";
 import { openWithWorkspace, testProviders } from "./workspace-driver.ts";
 
 const KEY = "sk-test-secret-do-not-log";
-const HOME = "home-1";
 const MARKET = "east-market";
 // A fresh folder per run: a fixed /tmp name collides with other users of a shared runner.
 const SHOTS = process.env.NOOPOLIS_SHOTS ?? mkdtempSync(path.join(tmpdir(), "noopolis-mind-shots-"));
@@ -39,7 +38,7 @@ async function profile(page: Page, id: string, name: string): Promise<void> {
   await page.locator("section[aria-label='Mind of " + name + "'] [data-mind-memories]:not([data-mind-memories='loading'])").waitFor({ timeout: 60000 });
 }
 
-test("profiles set each agent's body and voice, and show its messages and memories", { skip: !driver, timeout: 300000 }, async (t) => {
+test("profiles set each agent's body and voice, and show its messages and memories", { skip: !driver, timeout: 420000 }, async (t) => {
   const project = await society();
   const [plain, narrated, thinker] = project.people;
   assert.ok(plain && narrated && thinker);
@@ -68,22 +67,18 @@ test("profiles set each agent's body and voice, and show its messages and memori
   // The choices are saved in the project: after a reload the world runs with the LLM agent and the seeded body as its own walkers.
   await page.reload();
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
+  // The minds wake on their own as the session plays: hold it while the profile opens, so the walk is seen whole.
+  await page.getByRole("button", { name: "Pause live simulation" }).click();
   await profile(page, thinker.id, thinker.name);
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
   const now = page.locator("#inspector [data-mind-now]");
-  // The minds wake as soon as the session plays, so the LLM agent may already be on its way from home.
-  await now.and(page.locator("[data-place='" + HOME + "'], [data-to='" + MARKET + "']")).waitFor({ timeout: 30000 });
-
   const before = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
-  // The minds wake on their own while the session plays. "Wait for agents" is a session setting, off by default.
-  await page.getByRole("button", { name: "Edit live session" }).click();
-  assert.equal(await page.getByRole("region", { name: "Session settings" }).getByRole("switch", { name: "Wait for agents" }).isChecked(), false);
-  await page.getByRole("button", { name: "Show session activity" }).click();
-  await page.locator("[data-mind-lines]", { hasText: "“" }).waitFor({ timeout: 60000 });
-  await page.getByRole("button", { name: "Close session panel" }).click();
+  await page.getByRole("button", { name: "Play live simulation" }).click();
 
   // The LLM agent decided to walk to the market: its own walker leaves home, moves on over ticks and arrives.
-  await now.and(page.locator("[data-to='" + MARKET + "']")).waitFor({ timeout: 60000 });
+  await now.and(page.locator("[data-to='" + MARKET + "']")).waitFor({ timeout: 150000 }).catch(async (error: unknown) => {
+    throw Error(String(error) + " " + await now.evaluate((el) => el.outerHTML) + " " + await page.locator(".live-dock").evaluate((el) => JSON.stringify(el.dataset)));
+  });
   const read = async () => ({ tick: Number(await now.getAttribute("data-tick")), place: await now.getAttribute("data-place"), progress: Number(await now.getAttribute("data-progress") || 0) });
   const leaving = await read();
   assert.equal(leaving.place, "");
@@ -97,6 +92,11 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.screenshot({ path: shot("mind-llm-walking-1280.png"), animations: "disabled" });
   await now.and(page.locator("[data-place='" + MARKET + "']")).waitFor({ timeout: 180000 });
   assert.ok(Number(await now.getAttribute("data-tick")) > walking.tick);
+
+  // The minds' lines show in the session activity.
+  await page.getByRole("button", { name: "Show session activity" }).click();
+  await page.locator("[data-mind-lines]", { hasText: "“" }).waitFor({ timeout: 60000 });
+  await page.getByRole("button", { name: "Close session panel" }).click();
 
   // The LLM agent's message and the contact it talked to, from the in-browser Moltnet.
   await page.locator("#inspector [data-mind-messages]", { hasText: "meet me at East Market" }).waitFor({ timeout: 60000 });

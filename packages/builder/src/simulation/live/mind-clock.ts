@@ -1,5 +1,5 @@
-// A society's clock beside its minds. The sim clock never waits for a mind unless the run asks it to:
-// a mind is a slow talker, and its answer lands on the tick it arrives, with the tick it was asked on.
+// A society's clock beside its minds. The sim clock never waits for a mind: a mind is a slow talker, and its
+// answer lands on the tick it arrives, with the tick it was asked on.
 
 export interface MindWake {
   decision_id: string;
@@ -42,8 +42,6 @@ export interface MindDecision {
 }
 
 export interface MindClockView {
-  /** True only when the run waits for minds and one is still open. */
-  holding: boolean;
   tick: number;
   /** Minds asked and not answered yet. */
   open: MindWake[];
@@ -54,20 +52,19 @@ export interface MindClockView {
 
 /**
  * The organization decides in order: it leaves a decision tick only once that tick's minds have answered.
- * The world's own tick does not wait for that unless `wait` is set; then the clock holds until every open mind answers.
+ * The world's own tick never waits for that.
  */
-export function createMindClock(organization: MindOrganization, world: MindWorld, options: { wait?: boolean } = {}) {
-  const wait = options.wait === true;
+export function createMindClock(organization: MindOrganization, world: MindWorld) {
   let tick = 0;
   let decisionTick = 0;
   let open: { wake: MindWake; asked: number }[] = [];
   let due: { actions: unknown[]; messages: unknown[]; decisions: MindDecision[] } = { actions: [], messages: [], decisions: [] };
   const decisions: MindDecision[] = [];
 
-  const view = (holding: boolean): MindClockView => ({ holding, tick, open: open.map((row) => row.wake), ...due });
+  const view = (): MindClockView => ({ tick, open: open.map((row) => row.wake), ...due });
   const advance = (): MindClockView => {
     world.step(due.actions);
-    const done = view(false);
+    const done = view();
     due = { actions: [], messages: [], decisions: [] };
     tick += 1;
     return done;
@@ -84,7 +81,7 @@ export function createMindClock(organization: MindOrganization, world: MindWorld
         open = result.wakes.map((wake) => ({ wake, asked: tick }));
         if (open.length === 0) decisionTick += 1;
       }
-      return wait && open.length > 0 ? view(true) : advance();
+      return advance();
     },
     settle(decisionId: string, actions: readonly MindAction[]): MindClockView {
       const row = open.find((candidate) => candidate.wake.decision_id === decisionId);
@@ -96,9 +93,8 @@ export function createMindClock(organization: MindOrganization, world: MindWorld
       due.actions.push(...answered.actions);
       due.messages.push(...answered.messages);
       due.decisions.push(decision);
-      if (open.length > 0) return view(wait);
-      decisionTick += 1;
-      return wait ? advance() : view(false);
+      if (open.length === 0) decisionTick += 1;
+      return view();
     },
   };
 }
