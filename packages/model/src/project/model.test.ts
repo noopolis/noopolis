@@ -45,7 +45,8 @@ test("incomplete projects remain editable drafts, and cycles fail validation", (
   first.mode = "swarm";
   first.leadId = null;
   assert.doesNotThrow(() => validateSociety(s));
-  assert.throws(() => projectFiles(s), /empty/);
+  // An empty group is a place, not an agent team: the export leaves it out instead of failing.
+  assert.ok(!Object.keys(projectFiles(s)).some((path) => path.startsWith("teams/engineering/")));
   first.parentId = first.id;
   assert.throws(() => validateSociety(s));
 });
