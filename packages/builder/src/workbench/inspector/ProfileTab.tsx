@@ -1,12 +1,12 @@
 // An agent's Profile tab: who the agent is, edited in place. Identity, portrait, personality, goal and story, and the
-// places and groups it belongs to. Long text opens the focused editor. Runtime settings live in the Mind tab.
+// places and groups it belongs to. Long text opens the focused editor. Its body is in the Look tab, its mind in Mind.
 import * as React from "react";
-import { civicRoles, dropNode, entity, isHousehold, startingCivics, workplaceRoles, type CivicRole, isSimulation, portraitOf, tone, traitsOf, type Person, type Society, type Team } from "@noopolis/model";
+import { civicRoles, dropNode, entity, isHousehold, isSimulation, startingCivics, workplaceRoles, type CivicRole, portraitOf, tone, traitsOf, type Person, type Society, type Team } from "@noopolis/model";
 import { robotFaces } from "@noopolis/ui";
 import { CanvasIcon, Card, DocRow, Empty, Icon, InlineText, PanelBody, Row, Section } from "@noopolis/ui/react";
 import { householdRole } from "../../worlds/contract/index.ts";
 import { Whereabouts } from "./Whereabouts.tsx";
-import { BodyLookPicker, ModelPortrait, Portrait, confirmChange, editProject, groupIcon, openTextEditor } from "../shared/index.ts";
+import { Portrait, confirmChange, editProject, groupIcon, openTextEditor } from "../shared/index.ts";
 import { RecentLines } from "./RecentLines.tsx";
 
 // Applies a change to this agent in the open project.
@@ -168,15 +168,6 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
                 <option value="adult">Adult</option>
                 <option value="child">Child</option>
               </select>
-            </Row>
-          )}
-          {isSimulation(society) && (
-            <Row label="Body" htmlFor="agent-body-look" hint="How this agent looks in the world. Looks only: it moves and acts the same.">
-              <span className="insp-body-look">
-                {person.bodyLook && <ModelPortrait art={{ kind: "look", look: person.bodyLook }} />}
-                <BodyLookPicker id="agent-body-look" value={person.bodyLook}
-                  onChange={(look) => editAgent(person.id, (p) => { if (look) p.bodyLook = look; else delete p.bodyLook; })} />
-              </span>
             </Row>
           )}
         </Card>

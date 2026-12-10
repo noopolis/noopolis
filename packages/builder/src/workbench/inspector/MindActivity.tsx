@@ -1,25 +1,66 @@
-// What a mind did in this browser's runs: who it talked to and what was said on Moltnet, and the memories Mneme keeps.
+// What a mind did in this browser's runs, read from its run: who it talked to and what was said (the Talk tab),
+// and the memories it learned (read by the Memory tab). Loaded on demand.
 import * as React from "react";
 import type { Person, Society } from "@noopolis/model";
-import { Empty, Icon, Section } from "@noopolis/ui/react";
-import { Avatar, openTextEditor, type MindHistory, type MindMemory } from "../shared/index.ts";
+import { Empty, PanelBody, Section } from "@noopolis/ui/react";
+import { askMind, Avatar, onMindEvent, type MindHistory, type MindMemory } from "../shared/index.ts";
+import { RecentLines } from "./RecentLines.tsx";
+
+/** The agent's learned memories, reloaded when a run starts or the agent acts; null while loading. */
+export function useMindMemories(society: Society, person: Person): { memories: MindMemory[] | null; reload: () => void; error: string } {
+  const [memories, setMemories] = React.useState<MindMemory[] | null>(null);
+  const [error, setError] = React.useState("");
+  const reload = React.useCallback(() => {
+    void askMind(society.id, { op: "memories", agent: person.id }).then((value) => setMemories(value as MindMemory[]), (failure: unknown) => setError(String(failure)));
+  }, [society.id, person.id]);
+  React.useEffect(reload, [reload]);
+  React.useEffect(() => onMindEvent((projectId, event) => {
+    if (projectId !== society.id) return;
+    // A run starts once starting memories are planted.
+    if ((event.kind === "state" && event.note === "started") || (event.kind === "act" && event.agent === person.id)) reload();
+  }), [society.id, person.id, reload]);
+  return { memories, reload, error };
+}
+
+function useMindHistory(society: Society, person: Person): { history: MindHistory; error: string } {
+  const [history, setHistory] = React.useState<MindHistory>({ messages: [], contacts: [] });
+  const [error, setError] = React.useState("");
+  const load = React.useCallback(() => {
+    void askMind(society.id, { op: "history", agent: person.id }).then((value) => setHistory(value as MindHistory), (failure: unknown) => setError(String(failure)));
+  }, [society.id, person.id]);
+  React.useEffect(load, [load]);
+  React.useEffect(() => onMindEvent((projectId, event) => { if (projectId === society.id && event.kind === "act") load(); }), [society.id, load]);
+  return { history, error };
+}
 
 function Who({ society, id }: { society: Society; id: string }): React.JSX.Element {
   const person = society.people.find((p) => p.id === id);
   return person ? <Avatar society={society} agent={person} /> : <span className="avatar insp-initial">{id.slice(0, 1).toUpperCase()}</span>;
 }
 
-export function Conversations({ society, history }: { society: Society; history: MindHistory }): React.JSX.Element {
+type Line = MindHistory["messages"][number];
+
+// "said to Jan", "heard it", or the chat room it was written in.
+const where = (room: string): string => (room.startsWith("said:") || room.startsWith("heard:") ? "" : " in " + room);
+// A chat message carries its full date; a line said aloud only the clock time.
+const clock = (time: string): string => /T(\d{2}:\d{2})/u.exec(time)?.[1] ?? time;
+
+export function TalkTab({ society, person }: { society: Society; person: Person }): React.JSX.Element {
+  const { history, error } = useMindHistory(society, person);
   const name = (id: string): string => society.people.find((p) => p.id === id)?.name ?? id;
+  const heading = (line: Line): string => line.dir === "said"
+    ? (line.to?.length ? "said to " + line.to.map(name).join(", ") : "said, no one heard") + where(line.room)
+    : line.dir === "heard" ? "to " + person.name + where(line.room) : where(line.room).trim();
   return (
-    <>
+    <PanelBody label="Talk">
+      <RecentLines society={society} person={person} />
       <Section title="Talked to">
         <ul className="mind-contacts" data-mind-contacts aria-label="Talked to">
           {history.contacts.length
             ? history.contacts.map((id) => (
               <li key={id}><button type="button" className="mind-contact" data-action="select" data-id={id}><Who society={society} id={id} /><span className="t-clip" title={name(id)}>{name(id)}</span></button></li>
             ))
-            : <li><Empty icon="people">No one yet. People appear here once this agent talks with them.</Empty></li>}
+            : <li><Empty icon="people">No one yet. The people {person.name} talks with during a run show here.</Empty></li>}
         </ul>
       </Section>
       <Section title={history.messages.length ? "Messages · " + history.messages.length : "Messages"}>
@@ -29,53 +70,19 @@ export function Conversations({ society, history }: { society: Society; history:
               <li key={message.room + index} className="mind-message">
                 <Who society={society} id={message.from} />
                 <div>
-                  <div className="mind-message-head"><b className="t-clip" title={name(message.from)}>{name(message.from)}</b><small className="t-clip">#{message.room}</small></div>
+                  <div className="mind-message-head">
+                    <b className="t-clip" title={name(message.from)}>{name(message.from)}</b>
+                    <small className="t-clip">{heading(message)}</small>
+                    {message.time && <time>{clock(message.time)}</time>}
+                  </div>
                   <p>{message.text}</p>
                 </div>
               </li>
             ))
-            : <li><Empty icon="relation">No messages in this run.</Empty></li>}
+            : <li><Empty icon="relation">No messages yet. What {person.name} says and hears during a run shows here.</Empty></li>}
         </ol>
       </Section>
-    </>
-  );
-}
-
-export function Memories({ person, memories, onSave, onAdd }: {
-  person: Person;
-  memories: MindMemory[] | null;
-  onSave: (id: string, text: string) => Promise<void>;
-  onAdd: (text: string) => Promise<void>;
-}): React.JSX.Element {
-  const [note, setNote] = React.useState("");
-  const edit = (memory: MindMemory): void => {
-    openTextEditor({
-      title: "Memory", subtitle: person.name + " · in this browser", value: memory.text,
-      hint: "Kept in this browser's memory for this agent.",
-      onSave: (text) => onSave(memory.id, text.trim()),
-    });
-  };
-  return (
-    <Section title={memories?.length ? "Memories in this browser · " + memories.length : "Memories in this browser"}>
-      <form className="mind-add" onSubmit={(event) => {
-        event.preventDefault();
-        const text = note.trim();
-        if (text) void onAdd(text).then(() => setNote(""));
-      }}>
-        <input aria-label="New memory" value={note} placeholder="Add a memory for this agent" onChange={(event) => setNote(event.target.value)} />
-        <button type="submit" className="button outline" disabled={!note.trim()}><Icon name="plus" />Add</button>
-      </form>
-      <ul className="mind-memories" data-mind-memories={memories === null ? "loading" : String(memories.length)} aria-label="Memories">
-        {memories?.map((memory) => (
-          <li key={memory.id} className="mind-memory" data-memory-id={memory.id}>
-            <Icon name="memory" />
-            <p>{memory.text}</p>
-            <button type="button" className="icon-btn" aria-label={"Edit memory: " + memory.text} title="Edit memory" onClick={() => edit(memory)}><Icon name="edit" /></button>
-          </li>
-        ))}
-        {memories === null && <li className="ds-note" aria-busy="true">Loading memories…</li>}
-        {memories?.length === 0 && <li><Empty icon="memory">No memories yet. Runs and notes you add land here.</Empty></li>}
-      </ul>
-    </Section>
+      {error && <p className="ds-error" role="alert">{error}</p>}
+    </PanelBody>
   );
 }

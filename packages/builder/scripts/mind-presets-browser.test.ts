@@ -60,23 +60,29 @@ test("a starting memory picked in the Mind tab lands in the agent's memory list 
   await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(agent.name);
   await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + agent.id + "']").click();
   await page.locator("#inspector[data-entity='" + agent.id + "']").waitFor();
-  await page.locator("#inspector button[data-action='tab'][data-id='memory']").click();
-  const mind = page.locator("section[aria-label='Mind of " + agent.name + "']");
-  await mind.locator("[data-mind-memories='0']").waitFor({ timeout: 60000 });
+  // A tab that does not fit the panel sits under More, out of sight; its button still takes the press.
+  const openTab = (id: string): Promise<void> => page.locator("#inspector button[data-action='tab'][data-id='" + id + "']").dispatchEvent("click");
+  await openTab("memories");
+  const memory = page.locator("#inspector");
+  await memory.locator("[data-mind-memories='0']").waitFor({ timeout: 60000 });
 
-  // The narrator voice puts the agent in the run; the voice and the starting memory come from the Library.
-  await page.getByRole("switch", { name: "Narrator voice" }).click();
+  // The narrator voice puts the agent in the run; the voice and the starting memories come from the Library.
+  await page.getByRole("combobox", { name: "Starting memories", exact: true }).selectOption({ label: "Corner shopkeeper" });
+  await memory.locator("[data-starting-memories='4']").waitFor();
+  await openTab("memory");
+  const mind = page.locator("section[aria-label='Mind of " + agent.name + "']");
+  await page.getByRole("switch", { name: "Narrator" }).click();
   await page.getByRole("combobox", { name: "Voice", exact: true }).selectOption({ label: "Noir narrator" });
-  await page.getByRole("combobox", { name: "Starting memory", exact: true }).selectOption({ label: "Corner shopkeeper" });
-  await mind.locator("[data-starting-memories='4']").waitFor();
   await mind.getByRole("region", { name: "Voice", exact: true }).scrollIntoViewIfNeeded();
   await page.locator("#inspector").screenshot({ path: shot("mind-voice-memory-1440.png"), animations: "disabled" });
 
-  // No run to start: the minds wake with these profile settings while the session plays.
+  // No run to start: the minds wake with these profile settings while the session plays. The run plants the starting
+  // memories, which the one list still shows once each, as starting memories.
   const play = page.getByRole("button", { name: "Play live simulation" });
   if (await play.count()) await play.click();
-  const list = mind.getByRole("list", { name: "Memories", exact: true });
-  await list.locator("[data-memory-id]").nth(3).waitFor({ timeout: 60000 });
+  await openTab("memories");
+  await memory.locator("[data-mind-memories='4']").waitFor({ timeout: 60000 });
+  const list = memory.getByRole("list", { name: "Memories", exact: true });
   const listed = await list.locator(".mind-memory p").allInnerTexts();
   assert.deepEqual([...listed].sort(), [...points].sort());
   await list.scrollIntoViewIfNeeded();

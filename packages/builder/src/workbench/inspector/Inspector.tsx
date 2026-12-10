@@ -2,7 +2,7 @@
 // independently scrolling tab content (or pinned status + scrolling feed on Live). A new group or agent being set up
 // holds the sidebar with its setup panel until it is added or cancelled.
 import * as React from "react";
-import { entity, kind, titleOf, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
+import { entity, isSimulation, kind, titleOf, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Action, Icon, PanelBody, PanelHeader, PanelTabs } from "@noopolis/ui/react";
 import { Portrait, groupIcon, installLiveObserve, type InspectorTab, type ViewState } from "../shared/index.ts";
@@ -21,12 +21,16 @@ import { Routine } from "./Routine.tsx";
 import { TiesTab } from "./TiesTab.tsx";
 import { SimulationPanel } from "./SimulationPanel.tsx";
 import { BodyLooksCard } from "./BodyLooksCard.tsx";
+import { LookTab } from "./LookTab.tsx";
 import { ToolsPanel } from "./ToolsPanel.tsx";
 
 // Here, not in the barrel: the build drops a module's load-time calls unless one of its exports is used.
 installLiveObserve({ enrich: enrichLiveFrame, record: recordLiveFrame });
 
 const MindProfile = React.lazy(() => import("./MindProfile.tsx").then((module) => ({ default: module.MindProfile })));
+const MemoryTab = React.lazy(() => import("./MemoryTab.tsx").then((module) => ({ default: module.MemoryTab })));
+const TalkTab = React.lazy(() => import("./MindActivity.tsx").then((module) => ({ default: module.TalkTab })));
+const loading = (what: string): React.JSX.Element => <PanelBody><p aria-busy="true">{"Loading " + what}</p></PanelBody>;
 
 interface SavedEntry { source?: unknown }
 const savedFrom = (list: unknown[], source: string): boolean =>
@@ -40,10 +44,11 @@ function Content({ s, n, ui, type, relations, data }: ContentProps): React.JSX.E
   if (ui.tab === "live" && person) return <AgentPovPanel society={s} person={person} />;
   if (ui.tab === "relations") return <TiesTab s={s} n={n} relations={relations} target={ui.connectTarget} />;
   if (ui.tab === "routine" && person) return <Routine society={s} person={person} />;
-  if (ui.tab === "memory" && person) {
-    return <React.Suspense fallback={<PanelBody><p aria-busy="true">Loading mind</p></PanelBody>}><MindProfile society={s} person={person} ui={ui} data={data} /></React.Suspense>;
-  }
-  if (person && ui.tab !== "tools") return <ProfileTab society={s} person={person} />;
+  if (ui.tab === "memory" && person) return <React.Suspense fallback={loading("mind")}><MindProfile society={s} person={person} data={data} /></React.Suspense>;
+  if (ui.tab === "memories" && person) return <React.Suspense fallback={loading("memories")}><MemoryTab society={s} person={person} ui={ui} data={data} /></React.Suspense>;
+  if (ui.tab === "talk" && person) return <React.Suspense fallback={loading("conversations")}><TalkTab society={s} person={person} /></React.Suspense>;
+  if ((ui.tab === "look" || ui.tab === "tools") && person) return <LookTab society={s} person={person} data={data} />;
+  if (person) return <ProfileTab society={s} person={person} />;
   const group = type === "team" && n.id !== s.rootGroupId ? n as Team : null;
   if (group && ui.tab === "place") return <GroupPlaceTab s={s} team={group} ui={ui} />;
   if (type === "team" && ui.tab === "members") return <GroupMembers s={s} team={n as Team} ui={ui} />;
@@ -102,16 +107,19 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
   const isFollowing = Boolean(person && followingId === person.id);
 
   const own = group && group.id !== project.rootGroupId;
-  const tabs: [InspectorTab, string][] = [
-    ["about", agent ? "Profile" : "Overview"],
-    ...(agent ? [["live", "Live"] as [InspectorTab, string]] : []),
-    ...(own ? [["place", "Place"], ["members", "Members"], ["dynamics", "How they work"]] as [InspectorTab, string][] : []),
-    ["relations", "Ties"],
-    // A group's tools sit in its How they work tab.
-    ...(own ? [] : [["tools", "Tools"] as [InspectorTab, string]]),
-  ];
+  // An agent's tabs: who they are, what they see now, their body and things, ties, day, mind, memories and talk.
+  const tabs: [InspectorTab, string][] = agent
+    ? [["about", "Profile"], ["live", "Live"], ["look", isSimulation(project) ? "Look" : "Tools"], ["relations", "Ties"], ["memory", "Mind"],
+      ["memories", "Memory"], ["routine", "Routine"], ["talk", "Talk"]]
+    : [
+      ["about", "Overview"],
+      ...(own ? [["place", "Place"], ["members", "Members"], ["dynamics", "How they work"]] as [InspectorTab, string][] : []),
+      ["relations", "Ties"],
+      // A group's tools sit in its How they work tab.
+      ...(own ? [] : [["tools", "Tools"] as [InspectorTab, string]]),
+    ];
   if (node === project || node.id === project.rootGroupId) tabs.push(["simulation", "Simulation"]);
-  if (agent) tabs.push(["routine", "Routine"], ["memory", "Mind"]);
+  const current = agent && ui.tab === "tools" ? "look" : ui.tab;
 
   function toggleFollow(): void {
     if (!person) return;
@@ -145,7 +153,7 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
           />
           <Action action="close-inspector" icon="x" label="Close inspector" only />
       </PanelHeader>
-      <PanelTabs tabs={tabs.map(([id, label]) => ({ id, label }))} current={ui.tab} label="Inspector sections" action="tab" />
+      <PanelTabs tabs={tabs.map(([id, label]) => ({ id, label }))} current={current} label="Inspector sections" action="tab" />
       <Content s={project} n={node} ui={ui} type={type} relations={relations} data={data} />
     </aside>
   );

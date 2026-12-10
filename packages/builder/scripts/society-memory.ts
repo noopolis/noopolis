@@ -1,7 +1,8 @@
 // One agent's memories in the browser: Mneme's IndexedDB ledger, read and written only through Daimon's memory tools.
 import type { AgentTool, MemoryBinding, MemoryLedger, MemoryRuntime, SocietyModule } from "./society-payload.ts";
 
-export interface MemoryEntry { id: string; text: string }
+// secret: Mneme holds it as sensitive or secret, so the recall policy redacts it from others.
+export interface MemoryEntry { id: string; text: string; secret?: boolean }
 
 interface AgentMemory {
   runtime: MemoryRuntime;
@@ -62,17 +63,17 @@ const tool = (bank: AgentMemory, name: "memory_register" | "memory_forget"): Age
   };
 };
 
-export const registerArgs = (text: string, memoryId?: string): object => ({
+export const registerArgs = (text: string, memoryId?: string, sensitivity = "normal"): object => ({
   scope: "current",
   kind: "text",
   content: { kind: "text", text },
   visibility: "private",
-  sensitivity: "normal",
+  sensitivity,
   source_type: "operator",
   ...(memoryId ? { memory_id: memoryId } : {}),
 });
 
-interface LedgerEvent { id: string; type: string; scope: string; content?: { text?: unknown }; parentEventIds?: string[] }
+interface LedgerEvent { id: string; type: string; scope: string; sensitivity?: string; content?: { text?: unknown }; parentEventIds?: string[] }
 
 /**
  * The memories registered for the agent that nothing has forgotten, newest first, read from its Mneme ledger. The
@@ -87,14 +88,18 @@ const registered = async (bank: AgentMemory): Promise<(LedgerEvent & { text: str
 };
 
 export async function listMemories(mind: SocietyModule, agentId: string): Promise<MemoryEntry[]> {
-  return (await registered(agentMemory(mind, agentId))).map((event) => ({ id: event.id, text: event.text }));
+  return (await registered(agentMemory(mind, agentId))).map((event) => ({
+    id: event.id, text: event.text, ...(event.sensitivity && event.sensitivity !== "normal" ? { secret: true } : {}),
+  }));
 }
 
 /** A new revision of the memory in its own scope, then a tombstone on the old one, so the list keeps one line. */
 export async function editMemory(mind: SocietyModule, agentId: string, id: string, text: string): Promise<void> {
   await withMemoryTurn(mind, agentId, "manual", "Profile edit", async (bank) => {
-    const scope = (await registered(bank)).find((event) => event.id === id)?.scope ?? "current";
-    await tool(bank, "memory_register").execute("profile-edit", { ...registerArgs(text, id), scope });
+    // The new revision keeps the old one's scope and secrecy.
+    const old = (await registered(bank)).find((event) => event.id === id);
+    const scope = old?.scope ?? "current";
+    await tool(bank, "memory_register").execute("profile-edit", { ...registerArgs(text, id, old?.sensitivity), scope });
     await tool(bank, "memory_forget").execute("profile-forget", { scope, event_ids: [id], reason: "edited in the profile" });
   });
 }

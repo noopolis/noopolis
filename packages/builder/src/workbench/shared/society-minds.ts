@@ -37,11 +37,13 @@ export interface MindEvent {
 }
 
 export interface MindHistory {
-  messages: { from: string; text: string; room: string }[];
+  // dir: said or heard; to: who it was said to; time: when, on the clock.
+  messages: { from: string; text: string; room: string; dir?: "said" | "heard"; to?: string[]; time?: string }[];
   contacts: string[];
 }
 
-export interface MindMemory { id: string; text: string }
+// secret: held as sensitive or secret in its Mneme ledger.
+export interface MindMemory { id: string; text: string; secret?: boolean }
 
 export interface Whereabouts {
   id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number;

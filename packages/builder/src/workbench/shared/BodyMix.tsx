@@ -95,11 +95,14 @@ export function BodyMixEditor({ project }: { project: Society }): React.JSX.Elem
 }
 
 /** A person's own look, or the world's mix. */
-export function BodyLookPicker({ value, onChange, id }: { value: BodyLookId | undefined; onChange: (look: BodyLookId | undefined) => void; id?: string }): React.JSX.Element {
+// mix names the look the world's mix gives this body, shown beside World mix.
+export function BodyLookPicker({ value, onChange, id, mix }: {
+  value: BodyLookId | undefined; onChange: (look: BodyLookId | undefined) => void; id?: string; mix?: string | undefined;
+}): React.JSX.Element {
   return (
     <select id={id} className="ds-inline" aria-label="Body look" value={value ?? ""}
       onChange={(event) => onChange(event.target.value ? event.target.value as BodyLookId : undefined)}>
-      <option value="">World mix</option>
+      <option value="">{mix ? "World mix: " + mix : "World mix"}</option>
       {bodyFamilies.map((family) => (
         <optgroup key={family.id} label={family.name}>
           {bodyLooks.filter((look) => look.family === family.id).map((look) => <option key={look.id} value={look.id}>{look.name}</option>)}
