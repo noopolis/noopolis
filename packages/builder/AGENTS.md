@@ -227,6 +227,11 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   bodies on fixed rules are the world's own routine; every other body steers its walker: the session names it in
   `liveSession.agents` (`simulation/live/live-steered.ts`), Simfile runs it as an agent with no scripted trips, and
   its go decisions reach the live worker as `affordance:go` acts (`live-acts.ts`).
+- Timeline replay: while a session runs, the live world worker sends each settled frame straight to a record worker
+  (the shim in `live-engine.ts`, `session-recorder.ts`), which keeps one deflated `noopolis.world-live-frame.v1` line
+  per tick, the line a local run writes to `raw/noopolis-world-live-frames.jsonl`, within 128 MB (over it, the older
+  half loses every other tick). Dropping the timeline in the past replays those lines read-only
+  (`workbench/timeline/live-replay.ts`) while the live run waits at its tick; ahead of now stays a live jump.
 - Golden renders: `scripts/render-snapshots.test.ts` compares each skin preset
   with `scripts/__snapshots__/<skin>-<platform>.png`. After an intended visual
   change, run `NOOPOLIS_UPDATE_SNAPSHOTS=1 pnpm test:browser`, look at the new
