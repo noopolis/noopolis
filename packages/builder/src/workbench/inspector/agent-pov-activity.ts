@@ -11,7 +11,18 @@ export interface PovInput {
     roadLabels?: Record<string, string> | undefined;
     anchors?: Record<string, string> | undefined;
     unmapped?: readonly string[] | undefined;
+    transitLines?: Readonly<Record<string, { name: string; ref?: string; mode: string }>> | undefined;
   };
+}
+
+/** A service an agent waits for, in words: "the lift", "the tram M2", and the vehicle it comes in. */
+export function serviceWords(service: string | undefined, input: PovInput | null): { label: string; vehicle: string } {
+  if (!service) return { label: "transit", vehicle: "ride" };
+  if (service.startsWith("lift/")) return { label: "the lift", vehicle: "lift" };
+  const line = input?.settings.transitLines?.[service];
+  const vehicle = line?.mode.toLowerCase() || "ride";
+  if (line) return { label: line.ref ? "the " + vehicle + " " + line.ref : "the " + line.name, vehicle };
+  return { label: "the " + (service.split("/").at(-1) ?? service).replace(/[-_]+/g, " "), vehicle };
 }
 
 const placeFallback = (id: string): string => id.replace(/^place[-_]?/i, "").replace(/[-_]+/g, " ");
@@ -37,8 +48,8 @@ export const describeActivity = (
   const here = herePart ? feedText([herePart]) : "";
   const mode = fa.mode || (fa.footMoving ? "Walk" : "Idle");
   if (isWaitingTransit(fa)) {
-    const line = fa.service ? ` (${fa.service})` : "";
-    const parts: FeedPart[] = destPart ? [`Waiting for transit${line} to `, destPart] : [`Waiting for transit${line}`];
+    const { label } = serviceWords(fa.service, input);
+    const parts: FeedPart[] = destPart ? [`Waiting for ${label} to `, destPart] : [`Waiting for ${label}`];
     return { activity: feedText(parts), activityParts: parts, mode, place: here || "Transit stop", placePart: herePart };
   }
   if (fa.to && (fa.progress ?? 1) < 0.99) {

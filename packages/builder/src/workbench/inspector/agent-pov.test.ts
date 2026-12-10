@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Person, Society } from "@noopolis/model";
 import { getAgentPov, recordLiveFrame, resetAgentPov } from "./agent-pov.ts";
-import { type PovInput } from "./agent-pov-activity.ts";
+import { describeActivity, serviceWords, type PovInput } from "./agent-pov-activity.ts";
 
 const kit: Person = {
   id: "kit",
@@ -56,7 +56,7 @@ test("recordLiveFrame captures bus wait frustration, rain perceptions, and speec
   const pov = getAgentPov(society, kit);
   assert.equal(pov.live, true);
   assert.equal(pov.mood, "Impatient");
-  assert.match(pov.activity, /Waiting for transit/);
+  assert.match(pov.activity, /^Waiting for the Line 4 to Newsroom$/);
   assert.ok(pov.feed.some((e) => e.kind === "perception" && /behind schedule/i.test(e.text)));
   assert.ok(pov.feed.some((e) => e.kind === "thought" && /morning edition/i.test(e.text)));
   assert.ok(pov.feed.some((e) => e.kind === "speech" && /Bus is late/i.test(e.text)));
@@ -114,4 +114,22 @@ test("recordLiveFrame attaches structured agent and place mentions without match
   assert.deepEqual(pov.nearbyParts, [
     { kind: "agent", id: "mara", label: "Pica-4", action: "follow-agent" },
   ]);
+});
+
+test("a waiting rider reads the service in words: the lift, a line by its mode and number, never its id", () => {
+  const lines: PovInput = { ...input, settings: { transitLines: { "u2": { name: "U2 Pankow", ref: "U2", mode: "Subway" } } } };
+  assert.deepEqual(serviceWords("lift/brewed-awakening/main-lift", lines), { label: "the lift", vehicle: "lift" });
+  assert.deepEqual(serviceWords("u2", lines), { label: "the subway U2", vehicle: "subway" });
+  const waiting = describeActivity({ id: "lena", place: "stop1", to: "desk", stage: "waiting", service: "lift/brewed-awakening/main-lift" }, lines, null);
+  assert.equal(waiting.activity, "Waiting for the lift to Newsroom");
+  resetAgentPov();
+  for (let tick = 1; tick <= 3; tick++) {
+    recordLiveFrame({
+      type: "frame", simTime: tick, localMinute: 490 + tick, events: [], messages: [], actResults: [], done: false, warnings: [],
+      frame: { tick, loop: 0, agents: [{ id: "kit", place: "stop1", to: "desk", stage: "waiting", service: "lift/brewed-awakening/main-lift" }] },
+    }, society, lines);
+  }
+  const thoughts = getAgentPov(society, kit).feed.filter((e) => e.kind === "thought").map((e) => e.text).join(" ");
+  assert.match(thoughts, /If this lift doesn't show soon/);
+  assert.doesNotMatch(thoughts, /bus/);
 });

@@ -5,7 +5,7 @@
 import { availableConnections, type Person, type Society } from "@noopolis/model";
 import type { FrameAgent, LiveFrame } from "../../simulation/live/index.ts";
 import { createMentionResolver, feedText, timeText, weatherText, type FeedPart, type FrameReply } from "../shared/index.ts";
-import { describeActivity, isWaitingTransit, resolvePlacePart, type PovInput } from "./agent-pov-activity.ts";
+import { describeActivity, isWaitingTransit, resolvePlacePart, serviceWords, type PovInput } from "./agent-pov-activity.ts";
 import { recordRoutineFrame, resetRoutineSession } from "./routine-session.ts";
 import { recordAgentSentiments, resetAgentSentiments, type SentimentMemoryLike } from "./agent-sentiment.ts";
 import {
@@ -189,7 +189,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
         const waitParts: FeedPart[] = ["Still waiting at ", placePart ?? place, "; transit is running behind schedule."];
         pushEntry(mem, { tick, time: clock, kind: "perception", label: "Saw", text: feedText(waitParts), parts: waitParts });
         pushEntry(mem, { tick, time: clock, kind: "feeling", label: "Felt", text: "Annoyed by the delay and checking the clock." });
-        pushEntry(mem, { tick, time: clock, kind: "thought", label: "Thought", text: person.goal ? `If this bus doesn't show soon, I'll fall behind on: ${person.goal}` : "This delay is eating into the morning." });
+        pushEntry(mem, { tick, time: clock, kind: "thought", label: "Thought", text: person.goal ? `If this ${serviceWords(fa?.service, input).vehicle} doesn't show soon, I'll fall behind on: ${person.goal}` : "This delay is eating into the morning." });
       }
     } else {
       mem.waitTicks = 0;
