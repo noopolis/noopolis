@@ -2,7 +2,7 @@
 // of rows, staff picked from the society's people, networks. Each field saves when it changes or loses focus.
 import * as React from "react";
 import { bundleParams, GOODS_USES, networkRecipes, type Bundle, type AttachedBundle, type MenuRow, type NetworkRecipe, type ParamField, type ParamValue, type Person } from "@noopolis/model";
-import { Icon } from "../../ui/components.ts";
+import { Icon } from "@noopolis/ui/react";
 import { InlineText, Row } from "./kit.tsx";
 
 type Commit = (name: string, value: ParamValue) => void;

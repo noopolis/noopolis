@@ -1,7 +1,7 @@
 // Installing a browser model, and the model choice every mind picker shares: only models configured in
 // Settings > Providers, and with none configured, an offer to install the recommended small browser model.
 import * as React from "react";
-import { Action } from "../../ui/components.ts";
+import { Action } from "@noopolis/ui/react";
 import { gpuSupport, installModel, type InstallProgress, type LocalModel } from "./local-models.ts";
 import { BROWSER_PROVIDERS, configuredModels, onProvidersChange, RECOMMENDED_MODEL, updateProvider, type ConfiguredModel } from "./model-providers.ts";
 

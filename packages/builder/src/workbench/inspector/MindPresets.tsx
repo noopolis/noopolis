@@ -3,7 +3,7 @@
 // one memory per point.
 import * as React from "react";
 import { memoryEntries, type Person } from "@noopolis/model";
-import { Icon } from "../../ui/components.ts";
+import { Icon } from "@noopolis/ui/react";
 import { profilePresets, type CatalogItem, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { editProject, openTextEditor } from "../shared/index.ts";
 import { Card, DocRow, Row, Section } from "./kit.tsx";

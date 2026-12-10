@@ -7,7 +7,7 @@ import {
   type LibraryItem, type LibraryWorkspace, type SavedAgent,
 } from "../../simulation/catalog/index.ts";
 import { saveDownload } from "../../simulation/export/index.ts";
-import { Field } from "../../ui/components.ts";
+import { Field } from "@noopolis/ui/react";
 import { modal, type BuilderPage, type ViewState } from "../shared/index.ts";
 import { catalogAction } from "./asset-actions.tsx";
 import type { LibraryStore } from "./library-store.ts";

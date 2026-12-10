@@ -6,7 +6,7 @@ import {
   blueprintRegistry, districtRecord, layoutEngine, minuteOf, placeAffordanceKinds, placeApparatusKinds, placeNeeds, rendererRegistry,
   type MapArea, type PlaceAffordance, type Society, type Team,
 } from "@noopolis/model";
-import type { Choices } from "../../ui/components.ts";
+import type { Choices } from "@noopolis/ui/react";
 import { behaviors, blueprints, layouts, mapAreas, skins } from "../../worlds/contract/index.ts";
 import { SkinSample } from "./SkinSample.tsx";
 

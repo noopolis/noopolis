@@ -1,6 +1,6 @@
 // The three kinds of project and how each reads in lists, apart from the catalog's templates so lists stay light.
 import type { Society } from "@noopolis/model";
-import type { IconName } from "../../ui/index.ts";
+import type { IconName } from "@noopolis/ui";
 
 export type ProjectKind = "society" | "organization" | "team";
 export const projectKinds: Record<ProjectKind, { name: string; icon: IconName }> = {

@@ -7,7 +7,7 @@ import {
   archiveURL, evaluationFiles, forecastBrief, isSummitReplay, leadersIn, overlap, practice, publicBriefs, setInterests, summitRecord,
   topics, validationCases, asStory, isTopic, type SummitReference, type SummitReplay,
 } from "../../simulation/summit/index.ts";
-import { CanvasIcon } from "../../ui/components.ts";
+import { CanvasIcon } from "@noopolis/ui/react";
 import { openDialog } from "../shared/index.ts";
 
 type Tab = "news" | "forecast" | "data";

@@ -8,7 +8,7 @@ import {
   behaviorSummary, corridorRuleLines, organizationRemoval, projectBehavior, projectOutline, removeOrganization, renameNode, resolvedSkin,
   restoreSociety, sceneLayout, validateSociety, type BehaviorSettings, type OrganizationRemoval, type OutlineItem, type OutlineKind, type Society,
 } from "@noopolis/model";
-import { Action, Icon } from "../../ui/components.ts";
+import { Action, Icon } from "@noopolis/ui/react";
 import { behaviors, blueprints, dressingOf, layouts, skins, word } from "../../worlds/contract/index.ts";
 import { WorldCover, type ViewState } from "../shared/index.ts";
 import { OutlineRows } from "./OutlineTree.tsx";

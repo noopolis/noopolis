@@ -1,7 +1,7 @@
 // Local and custom providers: any OpenAI-compatible endpoint (Ollama, LM Studio, llama.cpp server, vLLM) with a
 // base URL and an optional key. Connect lists its models from /models; tick the ones agents may use.
 import * as React from "react";
-import { SettingsSection } from "../../ui/components.ts";
+import { SettingsSection } from "@noopolis/ui/react";
 import { updateProvider, type ProviderEntry, type ProvidersState } from "../shared/index.ts";
 import { corsHint, discoverModels, normalizeBase, PRESETS, type Discovery } from "./endpoint-api.ts";
 import { KeyField, ModelChecklist } from "./KeyField.tsx";

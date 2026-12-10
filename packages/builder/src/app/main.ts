@@ -1,6 +1,6 @@
 // Boot: reads the saved workspace and the open folder, binds navigation and input, and paints the shell.
 import { entity, isPerson, prepareExample, type Society } from "@noopolis/model";
-import { applyTheme, installTooltips, readTheme } from "../ui/index.ts";
+import { applyTheme, installTooltips, readTheme } from "@noopolis/ui";
 import { setPreferenceStorage } from "../worlds/contract/index.ts";
 import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";

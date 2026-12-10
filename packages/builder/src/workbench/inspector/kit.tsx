@@ -1,8 +1,8 @@
 // The inspector's shared parts, so every tab reads as one system: a frame with an optional pinned head, one scrolling
 // body and a docked footer; titled sections; cards of aligned label and value rows; inline text; document rows.
 import * as React from "react";
-import type { IconName } from "../../ui/index.ts";
-import { Icon } from "../../ui/components.ts";
+import type { IconName } from "@noopolis/ui";
+import { Icon } from "@noopolis/ui/react";
 import { Kicker } from "../shared/index.ts";
 
 export function TabFrame({ head, foot, children, label }: {

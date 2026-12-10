@@ -1,6 +1,6 @@
 // A person's portrait inside a world: a robot face canvas (painted by drawRobotAvatars) or a photo tile.
 import { initials, portraitOf, tone, type Person, type Society } from "@noopolis/model";
-import { robotFaces } from "../../../ui/index.ts";
+import { robotFaces } from "@noopolis/ui";
 
 export type Portrait =
   | { kind: "robot"; id: string }

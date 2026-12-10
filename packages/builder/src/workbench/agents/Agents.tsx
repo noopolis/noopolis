@@ -1,8 +1,8 @@
 // The Agents page: every agent in the open project, filtered by name or role.
 import * as React from "react";
 import { entity, tone, type Society } from "@noopolis/model";
-import { count } from "../../ui/index.ts";
-import { Action, Icon } from "../../ui/components.ts";
+import { count } from "@noopolis/ui";
+import { Action, Icon } from "@noopolis/ui/react";
 import { Portrait, type ViewState } from "../shared/index.ts";
 
 export function Agents({ project, ui }: { project: Society; ui: ViewState }): React.JSX.Element {

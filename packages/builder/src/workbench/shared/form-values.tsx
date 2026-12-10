@@ -1,6 +1,6 @@
 // Reading submitted dialog fields.
 import * as React from "react";
-import { Field } from "../../ui/components.ts";
+import { Field } from "@noopolis/ui/react";
 
 export const textValue = (f: FormData, key: string): string => String(f.get(key) || "").trim();
 

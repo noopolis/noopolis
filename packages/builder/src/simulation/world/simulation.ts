@@ -2,7 +2,7 @@ import { isMap, parseDocument, type Document } from "yaml";
 import { DEFAULT_STREET_TICK, simulationSource, yamlText, defaultForecast, normalizeForecast, weatherDeclarations, daylightDeclarations, daylightState,
   forecastState, weatherClock, authoredTransportModes, effectivePublicTransport, modernTransitCity, transportPackageKind, transportPackages,
   personalTransportPackage, type Forecast, type SimWorld, type Society } from "@noopolis/model";
-import type { IconName } from "../../ui/index.ts";
+import type { IconName } from "@noopolis/ui";
 import { transitCapacity, type TransitCapacity } from "../../worlds/contract/index.ts";
 import { applyWorldTransport } from "./world-transport.ts";
 import { installPersonalTransport, personalTransportAvailable, personalTransportInstalled, removePersonalTransport } from "./personal-transport.ts";

@@ -1,7 +1,4 @@
-@import "../src/ui/colors.css";
-@import "../src/ui/app-colors.css";
-@import "../src/ui/world-colors.css";
-@import "../src/ui/tokens.css";
+@import "@noopolis/ui/tokens.css";
 @import "./base.css";
 @import "./base-ui.css";
 @import "./base-settings.css";

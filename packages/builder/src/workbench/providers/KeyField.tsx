@@ -1,7 +1,7 @@
 // A provider key and a list of models to make available, shared by endpoints and hosted providers. The key field
 // is a password field that can be shown; it never autocompletes into another site's form.
 import * as React from "react";
-import { DataTable, type TableColumn } from "../../ui/components.ts";
+import { DataTable, type TableColumn } from "@noopolis/ui/react";
 import type { ModelKind, ProviderEntry } from "../shared/index.ts";
 import { updateProvider } from "../shared/index.ts";
 

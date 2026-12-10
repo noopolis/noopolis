@@ -62,12 +62,11 @@ export default tseslint.config(
     },
   },
   {
-    // ui/ is the design system: it imports React and its own files, never a workspace package or another folder.
-    files: ["packages/builder/src/ui/**/*.{ts,tsx}"],
+    // @noopolis/ui is the design system: it imports React, Base UI and its own files, never another workspace package.
+    files: ["packages/ui/src/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": ["error", { patterns: [
-        { group: ["@noopolis/*"], message: "ui/ knows no project document or registry." },
-        { group: ["../*"], message: "ui/ imports only its own files." },
+        { group: ["@noopolis/*"], message: "@noopolis/ui knows no project document or registry." },
       ] }],
     },
   },
@@ -79,7 +78,7 @@ export default tseslint.config(
     rules: { "no-restricted-syntax": ["error", ...builderSelectors] },
   },
   {
-    // Interface colours are tokens in src/ui/ (colors.css); the app, simulation and workbench name a token instead
+    // Interface colours are tokens in @noopolis/ui (packages/ui/src/tokens/colors.css); the app, simulation and workbench name a token instead
     // of writing a colour. World engines paint their scenes in worlds/, which keeps its own palettes.
     files: ["packages/builder/src/{app,simulation,workbench}/**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}", "**/*-test-support.ts"],
@@ -87,7 +86,7 @@ export default tseslint.config(
       "no-restricted-syntax": ["error", ...builderSelectors, ...[
         "Literal[value=/#[0-9a-fA-F]{3,8}\\b|\\b(rgba?|hsla?)\\(/]",
         "TemplateElement[value.raw=/#[0-9a-fA-F]{3,8}\\b|\\b(rgba?|hsla?)\\(/]",
-      ].map((selector) => ({ selector, message: "Use a colour token from src/ui/colors.css, not a raw colour." }))],
+      ].map((selector) => ({ selector, message: "Use a colour token from @noopolis/ui (tokens/colors.css), not a raw colour." }))],
     },
   },
   {

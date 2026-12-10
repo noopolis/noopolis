@@ -1,7 +1,7 @@
 // The Projects page canvas: the welcome choices, or the chooser (StartProject.tsx) once one is picked.
 import * as React from "react";
 import { isProjectKind, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Action, Icon } from "../../ui/components.ts";
+import { Action, Icon } from "@noopolis/ui/react";
 import type { ViewState } from "../shared/index.ts";
 import type { CreateProject, StartProjectProps } from "./StartProject.tsx";
 

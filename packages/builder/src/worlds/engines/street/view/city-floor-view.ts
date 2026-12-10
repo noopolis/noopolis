@@ -6,7 +6,7 @@ import {
 } from "../../../shared/layout/index.ts";
 import type { LocalStairs } from "../../../shared/layout/index.ts";
 import type { BackdropFocus, Span } from "../../../shared/three/index.ts";
-import { drawIcons } from "../../../../ui/index.ts";
+import { drawIcons } from "@noopolis/ui";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import type { StreetUi } from "./street-view-types.ts";
 

@@ -1,5 +1,5 @@
 import type { Team } from "@noopolis/model";
-import type { IconName } from "../../ui/index.ts";
+import type { IconName } from "@noopolis/ui";
 
 const colourIcons: Readonly<Record<string, IconName>> = { blue: "code", coral: "pen", green: "compass", gold: "layers" };
 

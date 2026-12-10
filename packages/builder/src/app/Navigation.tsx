@@ -3,8 +3,8 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { hasLocalLauncher } from "../simulation/export/index.ts";
 import { isSummitReplay } from "../simulation/summit/index.ts";
-import { type IconName } from "../ui/index.ts";
-import { Action, Icon } from "../ui/components.ts";
+import { type IconName } from "@noopolis/ui";
+import { Action, Icon } from "@noopolis/ui/react";
 import { AppLink, pageUrl, type BuilderPage, type ViewState } from "../workbench/shared/index.ts";
 
 type PageLink = [page: BuilderPage, icon: IconName, name: string];

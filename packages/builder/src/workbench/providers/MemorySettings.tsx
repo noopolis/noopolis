@@ -1,7 +1,7 @@
 // Settings > Memory: the embedding model agents' memories are searched with. Only embedding models added under
 // Providers are offered; Off keeps word search.
 import * as React from "react";
-import { SettingsRow, SettingsSection } from "../../ui/components.ts";
+import { SettingsRow, SettingsSection } from "@noopolis/ui/react";
 import { configuredModels, setMemorySearch } from "../shared/index.ts";
 import { useProviders } from "./use-providers.ts";
 

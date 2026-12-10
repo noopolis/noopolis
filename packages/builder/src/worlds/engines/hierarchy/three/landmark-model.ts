@@ -1,6 +1,6 @@
 // The landmark models of the hierarchy graph: one small building per group kind, as faces in the
 // group's local space (x across, y up, z deep) with their material names. Windows belong to their wall.
-import { palettes } from "../../../../ui/index.ts";
+import { palettes } from "@noopolis/ui";
 
 export type Vec3 = readonly [number, number, number];
 export type Surface = "roof" | "wall" | "side" | "ridge" | "trim" | "base" | "ground" | "paving" | "glass" | "lit" | "brick" | "wood";

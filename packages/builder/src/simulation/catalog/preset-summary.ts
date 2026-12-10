@@ -8,7 +8,7 @@ import {
   type RegistryEntry,
   type Society,
 } from "@noopolis/model";
-import { count } from "../../ui/index.ts";
+import { count } from "@noopolis/ui";
 import {
   behaviors,
   buildingLayout,

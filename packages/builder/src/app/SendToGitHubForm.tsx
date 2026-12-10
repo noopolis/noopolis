@@ -3,7 +3,7 @@
 import * as React from "react";
 import { slugifyRepoId, type Society } from "@noopolis/model";
 import { designFiles, loadExportTools, sendProjectToGitHub } from "../simulation/export/index.ts";
-import { Choice, Field } from "../ui/components.ts";
+import { Choice, Field } from "@noopolis/ui/react";
 import { modal } from "../workbench/shared/index.ts";
 
 function GitHubFormBody({ project }: { project: Society }): React.JSX.Element {

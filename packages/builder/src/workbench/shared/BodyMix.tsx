@@ -6,7 +6,7 @@ import {
   bodyFamilies, bodyLooks, bodyMixLabel, bodyMixPresets, isBodyFamilyId, isSimulation, bodyLook,
   type BodyLookId, type BodyMixEntry, type Society,
 } from "@noopolis/model";
-import { Icon } from "../../ui/components.ts";
+import { Icon } from "@noopolis/ui/react";
 import { editProject } from "./project-edits.ts";
 
 type MixTarget = BodyMixEntry["look"];

@@ -3,8 +3,8 @@
 import * as React from "react";
 import { bundleById, isAssetKind, yamlText, type LibraryAsset, type LibraryDefinition, type Person, type Team } from "@noopolis/model";
 import { libraryDesign, libraryKind, type LibraryItem } from "../../simulation/catalog/index.ts";
-import { CopyButton, Icon, Modal } from "../../ui/components.ts";
-import { count } from "../../ui/index.ts";
+import { CopyButton, Icon, Modal } from "@noopolis/ui/react";
+import { count } from "@noopolis/ui";
 import { Portrait } from "../shared/index.ts";
 import { LibraryCover } from "./LibraryCover.tsx";
 import type { LibraryStore } from "./library-store.ts";

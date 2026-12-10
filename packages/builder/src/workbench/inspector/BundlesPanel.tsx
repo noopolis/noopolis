@@ -5,7 +5,7 @@ import * as React from "react";
 import {
   bundleById, checkBundles, defaultBundles, offeredBundles, previewWake, recipesFor, type AttachedBundle, type GraphNode, type ParamValue, type Society, type Team,
 } from "@noopolis/model";
-import { Action, Icon } from "../../ui/components.ts";
+import { Action, Icon } from "@noopolis/ui/react";
 import { placeTemplates, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { editProject } from "../shared/index.ts";
 import { AgentItems } from "./AgentItems.tsx";

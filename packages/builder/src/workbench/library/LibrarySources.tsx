@@ -3,7 +3,7 @@
 import * as React from "react";
 import { assetKinds } from "@noopolis/model";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Dropdown, Icon, Modal, SegmentedTabs } from "../../ui/components.ts";
+import { Dropdown, Icon, Modal, SegmentedTabs } from "@noopolis/ui/react";
 import { pageUrl } from "../shared/index.ts";
 import { exportLibrary } from "./library-actions.tsx";
 import type { LibraryStore } from "./library-store.ts";

@@ -20,7 +20,7 @@ const harness = `
 import "../../styles/main.css";
 import { renderWorldPane } from "../workbench/world-pane/index.ts";
 import { initialView } from "../workbench/shared/index.ts";
-import { drawIcons } from "../ui/index.ts";
+import { drawIcons } from "@noopolis/ui";
 import { skins } from "./core/skins.ts";
 import { gridSociety } from "../simulation/cities/index.ts";
 import { worldEngines } from "./manifest.ts";

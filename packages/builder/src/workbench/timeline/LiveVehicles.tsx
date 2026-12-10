@@ -2,7 +2,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { FrameVehicle, LiveFrame, SessionInput } from "../../simulation/live/index.ts";
-import { Icon } from "../../ui/components.ts";
+import { Icon } from "@noopolis/ui/react";
 import { dressingOf, skins, vehicleDescription, vehicleDisplay, vehicleNames } from "../../worlds/contract/index.ts";
 
 // A vehicle body as the frame reports it, with the fields the lists read.

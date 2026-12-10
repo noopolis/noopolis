@@ -3,8 +3,8 @@
 // organizations offer removal.
 import * as React from "react";
 import type { OutlineItem, OutlineKind } from "@noopolis/model";
-import type { IconName } from "../../ui/index.ts";
-import { Icon } from "../../ui/components.ts";
+import type { IconName } from "@noopolis/ui";
+import { Icon } from "@noopolis/ui/react";
 
 const icons: Readonly<Record<OutlineKind, IconName>> = {
   organization: "org", team: "team", household: "home", agent: "person", place: "park", transport: "bus",

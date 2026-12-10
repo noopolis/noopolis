@@ -2,7 +2,7 @@
 // size) or WebLLM's prebuilt catalog (VRAM need and download size). Install downloads straight from Hugging Face
 // into the browser cache with progress; an installed model joins the available list.
 import * as React from "react";
-import { DataTable, type TableColumn } from "../../ui/components.ts";
+import { DataTable, type TableColumn } from "@noopolis/ui/react";
 import {
   BROWSER_PROVIDERS, InstallProgressBar, useInstall, type GpuSupport, type ModelKind, type ProvidersState,
 } from "../shared/index.ts";

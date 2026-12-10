@@ -5,8 +5,8 @@ import * as React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { entity, type Society } from "@noopolis/model";
-import { count } from "../../ui/index.ts";
-import { Action, CanvasIcon } from "../../ui/components.ts";
+import { count } from "@noopolis/ui";
+import { Action, CanvasIcon } from "@noopolis/ui/react";
 import { hasSession } from "../../simulation/live/index.ts";
 import { skins, streetOnMap } from "../../worlds/contract/index.ts";
 

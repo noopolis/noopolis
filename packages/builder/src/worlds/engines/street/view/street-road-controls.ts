@@ -1,6 +1,6 @@
 import { roadAt, roadFurniture, roadShape, sectionPreview } from "../three/street-road-furniture.ts";
 import type { RoadShape, SectionPreview } from "../three/street-road-furniture.ts";
-import { drawIcons } from "../../../../ui/index.ts";
+import { drawIcons } from "@noopolis/ui";
 import { iconNode } from "../../../shared/view/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import type { CityMesh } from "../../../shared/three/index.ts";

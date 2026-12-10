@@ -1,6 +1,6 @@
 // The Open a folder starter panel: open a local Noopolis folder or design file in the browser, or launch with the CLI.
 import * as React from "react";
-import { Action, Icon } from "../../ui/components.ts";
+import { Action, Icon } from "@noopolis/ui/react";
 import type { ViewState } from "../shared/index.ts";
 
 const CLI_COMMAND = "npx noopolis ./your-folder";

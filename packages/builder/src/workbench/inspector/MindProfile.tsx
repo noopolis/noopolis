@@ -2,7 +2,7 @@
 // what its mind did here (Moltnet messages, Mneme memories). Loaded on demand.
 import * as React from "react";
 import { isSimulation, setAgentMind, type AgentBody, type Person, type Society } from "@noopolis/model";
-import { SegmentedTabs, ToggleSwitch } from "../../ui/components.ts";
+import { SegmentedTabs, ToggleSwitch } from "@noopolis/ui/react";
 import { agentMind, askMind, editProject, liveWhereabouts, onLiveFrame, onMindEvent, type AgentMind, type MindHistory, type MindMemory, type ViewState } from "../shared/index.ts";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Card, Row, Section, TabFrame } from "./kit.tsx";

@@ -4,7 +4,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LiveWeather, SessionInput } from "../../simulation/live/index.ts";
-import { Icon } from "../../ui/components.ts";
+import { Icon } from "@noopolis/ui/react";
 import { weatherText, type FrameReply } from "./live-log.ts";
 import { speedLabel } from "./live-speed-meter.ts";
 import { hasTransitSettings, LiveSettings, type LiveSettingsSection } from "./LiveSettings.tsx";

@@ -4,7 +4,7 @@ import * as React from "react";
 import {
   BODY_KINDS, carriedNetworks, itemPresets, itemText, societyNetworks, uid, type BodyKind, type Item, type Person, type Senses, type Society,
 } from "@noopolis/model";
-import { Icon, ToggleSwitch } from "../../ui/components.ts";
+import { Icon, ToggleSwitch } from "@noopolis/ui/react";
 import { editProject } from "../shared/index.ts";
 import { Card, Row, Section } from "./kit.tsx";
 

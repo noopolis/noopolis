@@ -6,8 +6,8 @@ import {
   isProjectKind, libraryKind, presetCoverId, presetStats, projectFromTemplate, projectKinds, projectTemplates, sharedItems, skinExample,
   type LibraryWorkspace, type ProjectKind,
 } from "../../simulation/catalog/index.ts";
-import { count } from "../../ui/index.ts";
-import { Action, Icon } from "../../ui/components.ts";
+import { count } from "@noopolis/ui";
+import { Action, Icon } from "@noopolis/ui/react";
 import { blueprints, skins } from "../../worlds/contract/index.ts";
 import { PresetCard, SkinPreview, SocietyPreview, WorldCover, type ViewState } from "../shared/index.ts";
 import { OpenFolder } from "./OpenFolder.tsx";

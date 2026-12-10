@@ -1,4 +1,4 @@
-import { iconPaths } from "../../../../ui/index.ts";
+import { iconPaths } from "@noopolis/ui";
 import type { FinderProjection } from "../layout/street-finder-geometry.ts";
 import type { PlaceEntry } from "../layout/street-place-index.ts";
 import type { ActorPose } from "./street-view-types.ts";

@@ -1,7 +1,7 @@
 // Models that run inside this browser: what is installed (and still cached), the recommended small model, and
 // the two places to find more: the Hugging Face Hub for Transformers.js and WebLLM's prebuilt catalog.
 import * as React from "react";
-import { SettingsRow, SettingsSection } from "../../ui/components.ts";
+import { SettingsRow, SettingsSection } from "@noopolis/ui/react";
 import {
   engineOf, gpuSupport, isModelCached, RecommendedModel, removeModel, updateProvider, type GpuSupport, type LocalModel,
   type ProviderEntry, type ProviderModel, type ProvidersState,

@@ -4,7 +4,7 @@ import {
   applyBlueprint, chosenSkin, civicPlaces, dropNode, entity, isCivicPlaceKind, kind, ownLayout, repairLeads, sceneHash, setLayout, setSkin, teamFields,
   suggestCallSign, uid, type GraphNode, type Person, type Relation, type Society, type Team,
 } from "@noopolis/model";
-import { robotFaces } from "../../ui/index.ts";
+import { robotFaces } from "@noopolis/ui";
 import { blueprints, layouts, skins } from "../../worlds/contract/index.ts";
 import { confirmChange, editProject, pageUrl, sceneUrl, type ViewState } from "../shared/index.ts";
 import { relationForm, societyForm, teamForm } from "./forms.tsx";

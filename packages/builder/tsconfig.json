@@ -15,11 +15,12 @@
   },
   "include": [
     "src",
+    "styles/*.test.ts",
     "src/**/*.json",
     "scripts/marketplace.js",
     "scripts/marketplace-source.js",
     "scripts/verify-clearance.mjs",
     "scripts/*-driver.ts"
   ],
-  "references": [{ "path": "../model" }]
+  "references": [{ "path": "../model" }, { "path": "../ui" }]
 }

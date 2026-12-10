@@ -3,7 +3,7 @@
 import { assetKinds, civicPlaceKindIds, civicPlaces, isAssetKind, type LibraryDefinition, type PlaceDressings, type Society } from "@noopolis/model";
 import { catalog, libraryKind, portableItems, projectKinds, projectTemplates, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { transportAction, worldPackages } from "../../simulation/world/index.ts";
-import { count, iconPaths, type IconName } from "../../ui/index.ts";
+import { count, iconPaths, type IconName } from "@noopolis/ui";
 import { blueprints, skins } from "../../worlds/contract/index.ts";
 import type { ModelArt } from "../../worlds/manifest.ts";
 import type { ViewState } from "../shared/index.ts";

@@ -1,7 +1,7 @@
 // Month view for an agent's Routine calendar: Monday-first month grid showing weekday/weekend/off patterns,
 // special events by day, simulated history and a selected-day detail card.
 import * as React from "react";
-import { Icon } from "../../ui/components.ts";
+import { Icon } from "@noopolis/ui/react";
 import { formatClock } from "./routine-calendar.ts";
 import type { RoutineMonthDay, RoutineMonthView as MonthViewData } from "./routine-calendar-types.ts";
 

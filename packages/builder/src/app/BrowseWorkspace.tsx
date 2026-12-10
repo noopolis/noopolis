@@ -4,7 +4,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
-import { Action, Icon } from "../ui/components.ts";
+import { Action, Icon } from "@noopolis/ui/react";
 import { About, SavedProjects, Welcome, type CreateProject, type WelcomeProps } from "../workbench/home/index.ts";
 import { useLibraryState, type LibraryAction, type LibraryState, type LibraryStore } from "../workbench/library/index.ts";
 import type { ViewState } from "../workbench/shared/index.ts";

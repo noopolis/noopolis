@@ -4,7 +4,7 @@ import {
   BUILDING_USES, COLORS, GROUP_TYPES, RELATIONS, children, chosenSkin, defaultSkin, descendants, skinLayout, entities, mapSymbols, ownLayout, placeAffordanceSchema,
   promptPreview, resolvedLayout, resolvedSkin, uid, type GraphNode, type PlaceAffordance, type Relation, type Society, type Team,
 } from "@noopolis/model";
-import { Field, SelectField, type Choices } from "../../ui/components.ts";
+import { Field, SelectField, type Choices } from "@noopolis/ui/react";
 import { PromptField, modal, promptValue, requiredName, textValue } from "../shared/index.ts";
 import { isDistrictGroup, type TeamEdit, type WorldEdit } from "./world-edit.ts";
 export type { TeamEdit } from "./world-edit.ts";

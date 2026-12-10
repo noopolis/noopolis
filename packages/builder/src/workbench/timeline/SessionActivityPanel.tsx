@@ -4,8 +4,8 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LiveWeather, SessionInput } from "../../simulation/live/index.ts";
-import { Icon, PanelHeader, PanelTabs } from "../../ui/components.ts";
-import type { IconName } from "../../ui/index.ts";
+import { Icon, PanelHeader, PanelTabs } from "@noopolis/ui/react";
+import type { IconName } from "@noopolis/ui";
 import { confirmChange } from "../shared/index.ts";
 import { LawPanel, type LawEntry } from "./LawPanel.tsx";
 import { LiveSettings } from "./LiveSettings.tsx";

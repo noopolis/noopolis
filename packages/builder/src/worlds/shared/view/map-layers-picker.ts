@@ -1,6 +1,6 @@
 // Google Maps-style unified Map Layers picker: holds Traffic (with All/People/Vehicles filter),
 // Walkways, Vitals, and Moods in one floating popover beside the Street plan projection switch.
-import { drawIcons } from "../../../ui/index.ts";
+import { drawIcons } from "@noopolis/ui";
 import { iconNode } from "./icon-node.ts";
 
 export type TrafficFilter = "all" | "people" | "vehicles";

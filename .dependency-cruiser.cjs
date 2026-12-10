@@ -2,14 +2,14 @@
 const SRC = "^packages/builder/src/";
 
 // Builder feature folders, lowest layer first. A folder imports only folders before it.
-const LAYERS = ["ui", "worlds", "simulation", "workbench/shared", "workbench", "app"];
+const LAYERS = ["worlds", "simulation", "workbench/shared", "workbench", "app"];
 // simulation/ features, lowest first: each imports only the ones before it, through their barrels. Tests follow
 // the order too, so no two features import each other; scenarios/ holds the tests that run several together.
 const SIMULATION = ["live", "export", "world", "summit", "cities", "catalog", "scenarios"];
 // workbench/shared/ is a layer of its own below the workbench features.
 const layerPath = (folder) => (folder === "workbench" ? `${SRC}workbench/(?!shared/)` : `${SRC}${folder}/`);
 // A folder's public entry: its index barrel, or for simulation/ and workbench/ each feature's own barrel.
-const BARRELS = [`${SRC}[^/]+/index\\.ts$`, `${SRC}ui/components\\.ts$`, `${SRC}(simulation|workbench)/[^/]+/index\\.ts$`];
+const BARRELS = [`${SRC}[^/]+/index\\.ts$`, `${SRC}(simulation|workbench)/[^/]+/index\\.ts$`];
 
 const TEST = "\\.test\\.[jt]s$";
 // Tests and the helpers only tests import (named *-test-support.ts).
@@ -32,6 +32,7 @@ const ENTRY_POINTS = [
   "^packages/noopolis/exports/", // copied into exported projects as text
   "^packages/model/src/(folder/)?index\\.ts$", // the package entries; other workspaces load the built dist/
   "^packages/model/src/[a-z]+/[a-z]+-test-support\\.ts$", // fixtures the model tests share
+  "^packages/ui/src/.+-test-support\\.ts$", // helpers the design system's tests share
   "^packages/model/scripts/[^/]+\\.ts$", // payload generator and the tool filter it bundles
   "^packages/noopolis/bin/",
   "^packages/noopolis/server/[a-z-]+-test-support\\.ts$", // helpers shared by the live-run server tests
@@ -62,8 +63,8 @@ const LAYOUT = `${WORLDS}(engines/[^/]+|shared)/layout/`;
 // Meshes and three.js renderers: an engine's three/ folder and the pieces two engines share in shared/three/.
 const THREE = `${WORLDS}(engines/[^/]+|shared)/three/`;
 const THREE_JS = "(^|/)node_modules/three/";
-const DOM_MODULES = [`${SRC}(ui|simulation|workbench|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
-// three/ may read ui/ palettes; the layers above worlds and React stay out.
+const DOM_MODULES = [`${SRC}(simulation|workbench|app)/`, "(^|/)packages/ui/src/", "(^|/)node_modules/(react|react-dom|wouter)/"];
+// three/ may read @noopolis/ui palettes; the layers above worlds and React stay out.
 const ABOVE_WORLDS = [`${SRC}(simulation|workbench|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
 // worlds/ folders, lowest first, tests included: each imports only the ones before it, so no two import each other.
 // core/ holds the types and frame reading every engine shares, contract/ the facade other folders use, manifest
@@ -165,7 +166,7 @@ const nestedRules = [
     comment: "Plain Node loads simulation/ and worlds/ behind the CLI server and cannot compile JSX.",
     severity: "error",
     from: { path: `${SRC}(simulation|worlds)/`, pathNot: TEST_CODE },
-    to: { path: ["\\.tsx$", `${SRC}ui/components\\.ts$`] },
+    to: { path: ["\\.tsx$", "(^|/)packages/ui/src/react\\.ts$"] },
   },
   {
     name: "nested-barrels",

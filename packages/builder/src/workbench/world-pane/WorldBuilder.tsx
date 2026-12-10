@@ -8,8 +8,8 @@ import {
   expandStreetLayoutForBuses, placeCivicPlaces, planWorldDraft, populationInfo, readWorldActivities, readWorldTransport, routineCandidates, sizeWorldDraft,
   type ActivityChoices, type Facility, type FacilityChoices, type WorldActivity, type WorldTotals,
 } from "../../simulation/world/index.ts";
-import { Icon, PanelHeader, PanelTabs } from "../../ui/components.ts";
-import { worldActionTone } from "../../ui/index.ts";
+import { Icon, PanelHeader, PanelTabs } from "@noopolis/ui/react";
+import { worldActionTone } from "@noopolis/ui";
 import { skins } from "../../worlds/contract/index.ts";
 import type { ServicePatch } from "../shared/index.ts";
 import { WorldCivicPlaces } from "./WorldCivicPlaces.tsx";

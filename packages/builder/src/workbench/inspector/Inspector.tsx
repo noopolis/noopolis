@@ -3,7 +3,7 @@
 import * as React from "react";
 import { entity, kind, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Action, Icon, PanelHeader, PanelTabs } from "../../ui/components.ts";
+import { Action, Icon, PanelHeader, PanelTabs } from "@noopolis/ui/react";
 import { Portrait, groupIcon, installLiveObserve, type InspectorTab, type ViewState } from "../shared/index.ts";
 import { enrichLiveFrame, recordLiveFrame } from "./agent-pov.ts";
 import { AgentPovPanel } from "./AgentPovPanel.tsx";

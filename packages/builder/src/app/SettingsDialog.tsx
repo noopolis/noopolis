@@ -2,7 +2,7 @@
 // view preferences, Providers the models agents may run on, Memory the model that searches agent memories (the
 // last two load only when opened).
 import * as React from "react";
-import { Icon, Segmented, SegmentedTabs, SettingsRow, SettingsSection, ToggleSwitch } from "../ui/components.ts";
+import { Icon, Segmented, SegmentedTabs, SettingsRow, SettingsSection, ToggleSwitch } from "@noopolis/ui/react";
 import {
   effectiveCameraTransition,
   lookChoices,

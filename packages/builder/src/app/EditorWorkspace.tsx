@@ -11,7 +11,7 @@ import { LazyLiveRunPanel } from "../workbench/live-run/index.ts";
 import { ProjectOutline, type OutlineAction } from "../workbench/outline/index.ts";
 import type { ViewState } from "../workbench/shared/index.ts";
 import { WorldBuilderDrawer } from "../workbench/world-pane/index.ts";
-import { Action } from "../ui/components.ts";
+import { Action } from "@noopolis/ui/react";
 import { EditorSurface, type EditorSurfaceProps } from "./EditorSurface.tsx";
 import { TopBar, WorkspaceNav } from "./Navigation.tsx";
 

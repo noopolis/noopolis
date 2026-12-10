@@ -2,7 +2,7 @@
 // documents. Every control writes the agent's Spawnfile fields (docs/agent-config-map.md) through applyAgentSettings.
 import * as React from "react";
 import { clearAgentModel, promptPreview, readAgentModel, setAgentModel, type Person, type Society } from "@noopolis/model";
-import { ToggleSwitch } from "../../ui/components.ts";
+import { ToggleSwitch } from "@noopolis/ui/react";
 import {
   agentSettings, applyAgentSettings, daimonEngine, daimonEngines, editProject, memorySettings, modelRef, ModelChoice, openTextEditor,
   needsModel, runtimeLabel, runtimeLines, runtimeName, runtimes, splitRef, type AgentSettings,

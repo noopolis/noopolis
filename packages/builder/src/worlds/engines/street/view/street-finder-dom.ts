@@ -1,5 +1,5 @@
 // The elements of the place finder dialog: its markup, a result row and the dialog's place in the pane.
-import { iconPaths, type IconName } from "../../../../ui/index.ts";
+import { iconPaths, type IconName } from "@noopolis/ui";
 import type { PlaceEntry } from "../layout/street-place-index.ts";
 
 const svgNamespace = "http://www.w3.org/2000/svg";

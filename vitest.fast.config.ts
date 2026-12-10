@@ -98,6 +98,7 @@ export default defineConfig({
     sequence: { hooks: "list" },
     projects: [
       fast("model"),
+      fast("ui"),
       fast("builder"),
       fast("noopolis"),
       project({ test: { name: "repo", include: ["scripts/**/*.test.{js,ts}"], exclude: [...configDefaults.exclude] } }),

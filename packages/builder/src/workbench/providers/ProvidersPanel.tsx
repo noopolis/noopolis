@@ -3,7 +3,7 @@
 // the memory search setting under Settings > Memory. The browser source fills the dialog's height so only its model
 // table scrolls.
 import * as React from "react";
-import { SegmentedTabs } from "../../ui/components.ts";
+import { SegmentedTabs } from "@noopolis/ui/react";
 import { BrowserModels } from "./BrowserModels.tsx";
 import { EndpointProviders } from "./EndpointProviders.tsx";
 import { HostedProviders } from "./HostedProviders.tsx";

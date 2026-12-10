@@ -1,7 +1,7 @@
 // The building pane's DOM controls: the room finder, the path back from a room, and the heading,
 // summary and accessible name that say which floor or room is shown.
 import type { Society } from "@noopolis/model";
-import { count, drawIcons } from "../../../../ui/index.ts";
+import { count, drawIcons } from "@noopolis/ui";
 import type { BuildingLayout, BuildingRoom } from "../../../shared/layout/index.ts";
 
 export function floorName(floor: readonly BuildingRoom[], i: number): string {

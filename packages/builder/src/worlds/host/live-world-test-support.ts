@@ -31,7 +31,7 @@ import "../../../styles/main.css";
 import { renderWorldPane } from "../../workbench/world-pane/index.ts";
 import {mountScene} from "../manifest.ts";
 import { initialView } from "../../workbench/shared/index.ts";
-import {drawIcons} from "../../ui/index.ts";
+import {drawIcons} from "@noopolis/ui";
 import { gridSociety } from "../../simulation/cities/index.ts";
 import {summitWorld} from "../../simulation/summit/summit-worlds.ts";
 

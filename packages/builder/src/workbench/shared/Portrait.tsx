@@ -1,6 +1,6 @@
 import * as React from "react";
 import { initials, portraitOf, type Person } from "@noopolis/model";
-import { robotFaces } from "../../ui/index.ts";
+import { robotFaces } from "@noopolis/ui";
 import { withWorlds } from "./worlds.ts";
 
 // An agent's face: its robot portrait, or a photo tile with ?faces=portraits.

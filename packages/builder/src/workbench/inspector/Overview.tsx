@@ -1,7 +1,7 @@
 // The inspector's Overview tab for groups and the society, and the Mind tab's recall packet.
 import * as React from "react";
 import { children, descendants, entity, roomSummaries, tone, type GraphNode, type Person, type Society, type Team } from "@noopolis/model";
-import { Action, CanvasIcon } from "../../ui/components.ts";
+import { Action, CanvasIcon } from "@noopolis/ui/react";
 import { Avatar, Kicker, groupIcon, type FolderState, type ViewState } from "../shared/index.ts";
 import { isDistrictGroup } from "./world-edit.ts";
 

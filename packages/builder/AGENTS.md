@@ -14,11 +14,11 @@ organization sources) as data. The builder never imports the `noopolis` CLI pack
 ## Source folders
 
 Strict TypeScript and React throughout; the three world engines draw with three.js (`docs/three-migration.md`).
-Layers, lowest first; a folder imports only the ones above it in this table:
+The design system is its own package, `@noopolis/ui` (`packages/ui/`): import `@noopolis/ui` for plain helpers and
+`@noopolis/ui/react` for components. Layers, lowest first; a folder imports only the ones above it in this table:
 
 | Folder | Holds |
 |---|---|
-| `ui/` | The design system, domain-free. `index.ts`: icon outlines and painting, escaping, counts, page flags (no JSX, so plain Node can load it). `components.ts`: `Icon`, `CanvasIcon`, `Action`, `FormDialog`, `Field`, `SelectField`, `Choice`, and the settings layout (`SettingsSection`, `SettingsRow`, `Segmented`, `DataTable`: a compact table that scrolls inside its own box, styled in `styles/base-settings.css`). |
 | `worlds/` | The drawing engines behind a typed seam (see Worlds). Other folders import only `worlds/contract/index.ts` (also skins and live-frame helpers) and `worlds/manifest.ts`. |
 | `simulation/` | The in-browser bridge to the Simfile and Spawnfile engines, one feature per folder, in order: `live/` (engine payload, session input and runtime, bundled into the engine worker), `export/` (`projectFiles`, downloads, folder saves, export checks), `world/` (population, activities, transport, routines), `summit/` (archive, replay, evaluation), `cities/` (each built-in city's society, places and households, and the grid sample), `catalog/` (registry entries through `#registry`, world generators, templates, project catalog, Library listings), then `scenarios/` (tests only: a preset built, exported and run through the live session). Each imports only earlier ones, tests included. |
 | `workbench/` | React feature slices: `editor/` (canvas pane, wires, Add palette), `inspector/` (inspector tabs built on `kit.tsx`, node forms, editing actions; agents are edited inline in the tabs, see `docs/agent-config-map.md`), `library/`, `world-pane/` (hosts a WorldEngine, World builder), `timeline/` (live playback, the law history, replay), `outline/` (the project outline: skin, behavior and contents, with rename and organization removal; other features render sections into it through the app), `civics/` (the Government section, role and rulebook editors, loaded lazily behind a skeleton), `home/`, `agents/`. Features never import each other; `shared/` holds what two need: routes and navigation, `ViewState`, the `#dialog` host, the Library agent form, the long-text editor, inline project edits (`editProject`), portraits, world covers. |
@@ -184,7 +184,7 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   excepted), no JavaScript files in `src/`, no raw HTML writes and no `dangerouslySetInnerHTML` (ESLint). Panes
   are React components; dialogs render through the `#dialog` host in `workbench/shared`.
 - Plain Node (`pnpm start`, the CLI server) loads `simulation/` and `worlds/`: no `.tsx` there and no import of
-  `ui/components.ts` (`packages/noopolis/server/node-load.test.ts`).
+  `@noopolis/ui/react` (`packages/noopolis/server/node-load.test.ts`).
 - `scripts/*.mjs` (play session, project wiring, clearance, tool probe, native
   checks) are copied as text into exported projects: plain JavaScript with
   `// @ts-check` and JSDoc. `scripts/marketplace*.js` stay JavaScript because
@@ -250,10 +250,10 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
 - Styles: dark canvas, directional wires, named group frames, character
   portraits, the same group colours and names across views, keyboard
   navigation, compact screens and a self-contained offline build.
-- Colours are tokens in `src/ui/`: semantic roles in `colors.css` (surfaces, text, accent, status, groups, data
+- Colours are tokens in `@noopolis/ui` (`packages/ui/src/tokens/`): semantic roles in `colors.css` (surfaces, text, accent, status, groups, data
   series, tonal actions), feature tints in `app-colors.css` and `world-colors.css`, canvas paint in
-  `canvas-colors.ts`. `ui/colors.test.ts` holds the roles to WCAG 2.2 AA and apart under simulated colour
-  blindness and rejects raw colours in stylesheets; ESLint rejects them in app, simulation and workbench code.
+  `canvas-colors.ts`. `tokens/colors.test.ts` holds the roles to WCAG 2.2 AA and apart under simulated colour
+  blindness; `styles/stylesheets.test.ts` rejects raw colours and raw font sizes and weights in stylesheets; ESLint rejects them in app, simulation and workbench code.
   A colour that carries meaning also gets a sign, icon, shape, label or line style. `accessibility-browser.test.ts`
   runs axe-core over the main pages.
 

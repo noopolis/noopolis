@@ -2,7 +2,7 @@ import { robotHardware } from "../layout/index.ts";
 import type { RobotHardware } from "../layout/index.ts";
 import { drawRobot } from "./robot-portrait.ts";
 import type { Look } from "./robot-paint.ts";
-import { robotFaces } from "../../../ui/index.ts";
+import { robotFaces } from "@noopolis/ui";
 
 const selector = "canvas[data-robot]";
 const neutralPortraits = new Map<string, HTMLCanvasElement>();

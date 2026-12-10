@@ -3,7 +3,7 @@
 import * as React from "react";
 import { assetKinds, bundleById, defaultBundles, entity, isAssetKind, isProfileAsset, mindPlaceTeams, uid, type GraphNode, type Society } from "@noopolis/model";
 import { catalog, placeTemplates, saveAsset, type CatalogItem, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Field, SelectField, type Choices } from "../../ui/components.ts";
+import { Field, SelectField, type Choices } from "@noopolis/ui/react";
 import { modal, type ViewState } from "../shared/index.ts";
 import { AssetFields } from "./AssetFields.tsx";
 

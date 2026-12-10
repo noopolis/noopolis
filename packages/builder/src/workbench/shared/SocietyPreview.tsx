@@ -1,6 +1,6 @@
 import * as React from "react";
 import { absolute, bounds, buildScene, type CanvasBox, type Society } from "@noopolis/model";
-import { count } from "../../ui/index.ts";
+import { count } from "@noopolis/ui";
 
 // A small diagram of a society's real groups, agents and ties, drawn from its canvas layout.
 export function SocietyPreview({ society: s }: { society: Society }): React.JSX.Element {

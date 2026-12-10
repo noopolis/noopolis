@@ -1,7 +1,7 @@
 // An agent's Routine tab (Day timeline + Month calendar + Special events + Crowd goals) and the trip form.
 import * as React from "react";
 import { TRAVEL_MODES, uid, validTrip, type Person, type Society, type Trip } from "@noopolis/model";
-import { Action, Field, Icon, SegmentedTabs, type TabOption } from "../../ui/components.ts";
+import { Action, Field, Icon, SegmentedTabs, type TabOption } from "@noopolis/ui/react";
 import { Kicker, confirmChange, modal, textValue } from "../shared/index.ts";
 import { subscribeAgentPov } from "./agent-pov.ts";
 import { buildRoutineCalendar, parseIsoDate } from "./routine-calendar.ts";

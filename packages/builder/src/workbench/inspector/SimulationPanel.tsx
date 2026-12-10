@@ -1,8 +1,8 @@
 // The Simulation tab and its settings form.
 import * as React from "react";
 import { daylightState, forecastState, personalTransportPackage, type Society } from "@noopolis/model";
-import { count, type IconName } from "../../ui/index.ts";
-import { Action, CodeEditor, Icon, SegmentedTabs, countCodeEntries, type TabOption } from "../../ui/components.ts";
+import { count, type IconName } from "@noopolis/ui";
+import { Action, CodeEditor, Icon, SegmentedTabs, countCodeEntries, type TabOption } from "@noopolis/ui/react";
 import {
   simulationSections,
   simulationSettings,

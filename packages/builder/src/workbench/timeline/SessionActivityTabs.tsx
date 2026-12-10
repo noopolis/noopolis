@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { Person, Society } from "@noopolis/model";
 import type { FrameAgent, LiveWeather, SessionInput } from "../../simulation/live/index.ts";
-import { Icon, SkyDial } from "../../ui/components.ts";
+import { Icon, SkyDial } from "@noopolis/ui/react";
 import { skins } from "../../worlds/contract/index.ts";
 import { FeedText, Portrait } from "../shared/index.ts";
 import { timeText, weatherText, type FrameReply, type LogLine } from "./live-log.ts";

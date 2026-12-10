@@ -1,7 +1,7 @@
 // Hosted providers: paste a key, test it with one cheap request, and tick the chat and embedding models agents
 // may use. Runs reach these through Daimon's own provider catalog.
 import * as React from "react";
-import { SettingsRow, SettingsSection } from "../../ui/components.ts";
+import { SettingsRow, SettingsSection } from "@noopolis/ui/react";
 import { updateProvider, type ProviderEntry, type ProvidersState } from "../shared/index.ts";
 import { HOSTED, hostedModels, testKey, type HostedProvider, type TestResult } from "./hosted-catalog.ts";
 import { KeyField, ModelChecklist } from "./KeyField.tsx";

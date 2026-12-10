@@ -2,7 +2,7 @@
 // place, and a docked row that adds a tie to another agent or group.
 import * as React from "react";
 import { RELATIONS, entities, entity, isPerson, tone, uid, type GraphNode, type Relation, type Society } from "@noopolis/model";
-import { CanvasIcon, Icon } from "../../ui/components.ts";
+import { CanvasIcon, Icon } from "@noopolis/ui/react";
 import { Avatar, editProject, groupIcon, openTextEditor } from "../shared/index.ts";
 import { Empty, Section, TabFrame } from "./kit.tsx";
 

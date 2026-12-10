@@ -1,7 +1,7 @@
 // What a mind did in this browser's runs: who it talked to and what was said on Moltnet, and the memories Mneme keeps.
 import * as React from "react";
 import type { Person, Society } from "@noopolis/model";
-import { Icon } from "../../ui/components.ts";
+import { Icon } from "@noopolis/ui/react";
 import { Avatar, openTextEditor, type MindHistory, type MindMemory } from "../shared/index.ts";
 import { Empty, Section } from "./kit.tsx";
 

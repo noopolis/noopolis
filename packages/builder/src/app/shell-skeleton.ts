@@ -5,7 +5,7 @@
 // React.createElement and no imports beyond React and the plain helpers of ui/, because the Vite config loads it in
 // plain Node.
 import { createElement as h, type ReactElement } from "react";
-import { iconPaths, type IconName } from "../ui/index.ts";
+import { iconPaths, type IconName } from "@noopolis/ui";
 
 export type ShellPage = "home" | "library" | "about" | "map" | "agents";
 

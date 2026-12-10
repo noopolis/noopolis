@@ -1,5 +1,5 @@
 import type { Person, Society } from "@noopolis/model";
-import { drawIcons } from "../../../ui/index.ts";
+import { drawIcons } from "@noopolis/ui";
 import type { LiveAgentVitals } from "../../core/index.ts";
 import type { Bounds4, Point, SceneCamera } from "../layout/index.ts";
 import { iconNode } from "./icon-node.ts";

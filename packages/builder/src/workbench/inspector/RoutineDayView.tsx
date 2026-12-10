@@ -1,8 +1,8 @@
 // Day view for an agent's Routine calendar: Plan vs Actual live strip, Special events/incidents
 // and a vertical 24-hour timeline with clickable place navigation and the live "now" marker.
 import * as React from "react";
-import type { IconName } from "../../ui/index.ts";
-import { Icon } from "../../ui/components.ts";
+import type { IconName } from "@noopolis/ui";
+import { Icon } from "@noopolis/ui/react";
 import { formatClock } from "./routine-calendar.ts";
 import type {
   RoutineBlock,

@@ -21,7 +21,7 @@ import {
   type LiveRunMachineStats,
   type LiveRunStatus,
 } from "../../simulation/export/index.ts";
-import { Icon } from "../../ui/components.ts";
+import { Icon } from "@noopolis/ui/react";
 import { getSessionStats, subscribeSessionStats, type BrowserSessionStats } from "../shared/index.ts";
 import { LiveRunAgents } from "./LiveRunAgents.tsx";
 import { LiveRunReplay } from "./LiveRunReplay.tsx";

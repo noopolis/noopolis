@@ -2,8 +2,8 @@
 // places and groups it belongs to. Long text opens the focused editor. Runtime settings live in the Mind tab.
 import * as React from "react";
 import { dropNode, entity, isHousehold, isSimulation, portraitOf, tone, traitsOf, type Person, type Society, type Team } from "@noopolis/model";
-import { robotFaces } from "../../ui/index.ts";
-import { CanvasIcon, Icon } from "../../ui/components.ts";
+import { robotFaces } from "@noopolis/ui";
+import { CanvasIcon, Icon } from "@noopolis/ui/react";
 import { householdRole } from "../../worlds/contract/index.ts";
 import { BodyLookPicker, ModelPortrait, Portrait, confirmChange, editProject, groupIcon, openTextEditor } from "../shared/index.ts";
 import { Card, DocRow, Empty, InlineText, Row, Section, TabFrame } from "./kit.tsx";

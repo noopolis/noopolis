@@ -1,7 +1,7 @@
 // The About page: plain-English orientation to Noopolis, its building blocks, the ecosystem stack,
 // and the founding documents.
 import * as React from "react";
-import { Icon } from "../../ui/components.ts";
+import { Icon } from "@noopolis/ui/react";
 
 const steps = [
   ["1", "Start with a preset", "Pick a ready-made society, newsroom, or squad, or build your own structure from scratch."],

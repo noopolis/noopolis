@@ -1,7 +1,7 @@
 // The action dispatcher: every data-action click, canvas drop and key lands here and is routed to the
 // workbench feature that owns it.
 import { entity, isPerson, kind, repairLeads, sceneHash, setBehavior, setToolContext, type Society } from "@noopolis/model";
-import { toggleTheme } from "../ui/index.ts";
+import { toggleTheme } from "@noopolis/ui";
 import { behaviors } from "../worlds/contract/index.ts";
 import { availableProjectName, portableItems, projectFromTemplate, projectTemplates } from "../simulation/catalog/index.ts";
 import { hasLocalLauncher, restoreFolder } from "../simulation/export/index.ts";

@@ -3,8 +3,8 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { folderDismissed } from "../../simulation/export/index.ts";
 import { projectKindOf, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { count } from "../../ui/index.ts";
-import { Action, Icon } from "../../ui/components.ts";
+import { count } from "@noopolis/ui";
+import { Action, Icon } from "@noopolis/ui/react";
 import type { ViewState } from "../shared/index.ts";
 
 function ProjectRow({ project, active, onOpen }: { project: Society; active: boolean; onOpen?: () => void }): React.JSX.Element {

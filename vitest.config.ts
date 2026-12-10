@@ -8,6 +8,7 @@ export default defineConfig({
     sequence: { hooks: "list" },
     projects: [
       "packages/model",
+      "packages/ui",
       "packages/builder",
       "packages/noopolis",
       project({ test: { name: "repo", include: ["scripts/**/*.test.{js,ts}"] } }),

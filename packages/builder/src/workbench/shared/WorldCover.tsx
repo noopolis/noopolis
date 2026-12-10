@@ -5,7 +5,7 @@ import type { SkinDefinition, Society } from "@noopolis/model";
 import { skins } from "../../worlds/contract/index.ts";
 import { coverUrl, skinPreviewUrl } from "./routes.ts";
 import { withWorlds } from "./worlds.ts";
-import { Icon } from "../../ui/components.ts";
+import { Icon } from "@noopolis/ui/react";
 
 const scenes: Partial<Record<string, string>> = { city: "Neighborhood", house: "Household", summit: "Summit hall" };
 

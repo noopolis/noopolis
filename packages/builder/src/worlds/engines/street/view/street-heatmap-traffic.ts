@@ -1,6 +1,6 @@
 // The Traffic layer of the street heatmap: people ribbons on one side of each corridor, vehicles on the other,
 // a dashed pulse where transit runs, and dashed rings on congestion hotspots.
-import type { TrafficHeatmapPalette } from "../../../../ui/index.ts";
+import type { TrafficHeatmapPalette } from "@noopolis/ui";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import type { TrafficFilter } from "../../../shared/view/index.ts";
 import type { TrafficLoadSnapshot } from "../layout/street-traffic-loads.ts";

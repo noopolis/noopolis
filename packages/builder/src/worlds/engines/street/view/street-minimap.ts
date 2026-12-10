@@ -1,6 +1,6 @@
 // Small overview minimap for real-map cities: baked once per city from the decoded CityMap onto a small canvas
 // in short idle slices after the world loads, then only the camera view rectangle and followed agent dot redraw.
-import { drawIcons, minimapTones } from "../../../../ui/index.ts";
+import { drawIcons, minimapTones } from "@noopolis/ui";
 import { onPreferencesChange, readPreferences, updatePreferences } from "../../../core/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import { iconNode } from "../../../shared/view/index.ts";

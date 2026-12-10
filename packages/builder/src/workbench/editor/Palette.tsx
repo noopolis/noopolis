@@ -3,7 +3,7 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { destinations, projectRoot, skinExample, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { streetOnMap } from "../../worlds/contract/index.ts";
-import { Action, DockCard, Dropdown, Icon, PanelHeader, SkyArt } from "../../ui/components.ts";
+import { Action, DockCard, Dropdown, Icon, PanelHeader, SkyArt } from "@noopolis/ui/react";
 import { AppLink, ModelPortrait, SkinPreview, SkinPreviewLink, WorldCover, pageUrl, type ViewState } from "../shared/index.ts";
 import { paletteSections, paletteTabs, type PaletteEntry, type PaletteSection } from "./palette-sections.ts";
 

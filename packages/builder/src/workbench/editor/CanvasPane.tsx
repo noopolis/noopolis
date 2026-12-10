@@ -2,8 +2,8 @@
 // The markup is drawn once per scene; the canvas controller moves, selects and connects nodes on it.
 import * as React from "react";
 import { buildCanvasScene, entity, type CanvasScene, type Society } from "@noopolis/model";
-import { count } from "../../ui/index.ts";
-import { Action } from "../../ui/components.ts";
+import { count } from "@noopolis/ui";
+import { Action } from "@noopolis/ui/react";
 import type { ViewState } from "../shared/index.ts";
 import { mountCanvas, type CanvasActions, type CanvasGraph } from "./canvas.ts";
 import { CastStrip, MapContent, type CanvasMarkupView } from "./CanvasContent.tsx";

@@ -1,8 +1,8 @@
 // The canvas markup: group frames with their members, ports, tie labels and the agent strip under the canvas.
 import * as React from "react";
 import { absolute, entity, tone, type CanvasFrame, type CanvasScene, type CanvasTile, type PortPin, type Society } from "@noopolis/model";
-import { count } from "../../ui/index.ts";
-import { Action, CanvasIcon } from "../../ui/components.ts";
+import { count } from "@noopolis/ui";
+import { Action, CanvasIcon } from "@noopolis/ui/react";
 import { Avatar, groupIcon, needsModel, pageUrl } from "../shared/index.ts";
 
 // The view the canvas was drawn with; the controller updates selection and tool classes afterwards.
