@@ -56,12 +56,17 @@ export function bindWorkspace(app: HTMLElement, dialog: HTMLDialogElement, ui: V
     } else lastNodeClick = null;
     void run(b.dataset["action"] ?? "", b.dataset["id"], b);
   });
+  // When the last letter key went down: a shortcut letter in the middle of a word is typing, not a command.
+  let lastLetter = -Infinity;
   document.addEventListener("keydown", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (dialog.open || target?.closest("dialog") || event.ctrlKey || event.altKey || event.metaKey) return;
     const typing = !!target?.matches("input,textarea,select,[contenteditable=true]");
+    const letter = event.key.length === 1, now = event.timeStamp, burst = letter && now - lastLetter < 600;
+    if (letter) lastLetter = now;
     if (ui.page === "map" && !typing && !event.repeat) {
-      if (event.key.toLowerCase() === "n") {
+      // N opens Add to sim only from the canvas or the world the user is working in, never from stray typing.
+      if (event.key.toLowerCase() === "n" && !burst && target?.closest(".viewport, .orbit-pane")) {
         event.preventDefault();
         if (ui.shelf) app.querySelector<HTMLElement>("#component-search")?.focus();
         else void run("shelf");
