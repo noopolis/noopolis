@@ -7,9 +7,10 @@ import { resolveRealTransitStops } from "./city-stop-real.ts";
 import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-format.ts";
 import {
   buildCourse, hubLineCounts, isDenseTransitNetwork, offsetPolyline, resolveCityTransit, routedHubIds, routedStopIndices,
-  sliceLineSegments, stitchCircuitPaths, type ResolvedTransitLine, type ResolvedTransitNetwork,
+  sliceLineSegments, type ResolvedTransitLine, type ResolvedTransitNetwork,
 } from "./city-transit-hubs.ts";
 import { viaductProfile } from "./city-transit-elevation.ts";
+import { stitchCircuitPaths } from "./city-transit-stitch.ts";
 import { traceTramCircuitOnRails } from "./city-tram-track.ts";
 import { alignSegmentToUndergroundStations, undergroundLineElevation } from "./city-transit-underground-track.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -262,7 +263,7 @@ export function installCityTransitLines(
       });
     }
 
-    stitchCircuitPaths(circuit.map((entry) => entry.path));
+    stitchCircuitPaths(circuit.map((entry) => entry.path), line.mode === "train" || line.mode === "subway");
 
     const runningTicks = circuit.reduce((sum, s) => sum + s.dwellTicks + s.travelTicks, 0);
     // The fleet runs the line at its declared peak headway, at most one vehicle a stop: the planner's
