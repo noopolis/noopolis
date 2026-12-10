@@ -6,7 +6,7 @@
   .shell.world-builder-open { --wb-dock: min(315px, calc(100vw - 32px)); }
   .shell.world-builder-open .work-area { margin-right: var(--wb-dock); }
   .shell.world-builder-open .world-builder-drawer { width: var(--wb-dock); box-shadow: none; }
-  /* Add node no longer needs to clear an overlay. */
+  /* Add to sim no longer needs to clear an overlay. */
   .shell.world-builder-open[data-page="map"] .map-stage .add-wrap { right: 20px; }
   /* The builder takes the canvas half's place, so the world keeps the whole work area. */
   .shell.world-builder-open .editor-deck[data-view="split"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }

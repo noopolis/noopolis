@@ -96,8 +96,8 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
         <div className="inspect-who">
           <span className="inspect-avatar inspect-avatar-glyph" aria-hidden="true"><Icon name="plus" /></span>
           <div className="inspect-titles">
-            <h2 className="t-clip">Add to canvas</h2>
-            <p className="t-clip">Click, or drag onto the canvas</p>
+            <h2 className="t-clip">Add to sim</h2>
+            <p className="t-clip">Click, or drag into place</p>
           </div>
         </div>
         <div className="inspect-actions">

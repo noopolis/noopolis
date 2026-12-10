@@ -51,7 +51,7 @@ test("the Add dock and world HUD fit long names at laptop sizes and show rendere
     // The sky dial draws the observed hour beside the clock.
     await page.locator(".live-strip .sky-dial").waitFor();
     assert.deepEqual(await crowding(page), [], viewport.width + " world");
-    await page.getByRole("button", { name: "Add node", exact: true }).click();
+    await page.getByRole("button", { name: "Add to sim", exact: true }).click();
     const agent = page.locator('.palette-entry[data-action="new-person"] .model-portrait img');
     await agent.waitFor();
     assert.match(await agent.getAttribute("src") ?? "", /^data:image\/png/);

@@ -7,13 +7,13 @@
   width: 224px; padding: 8px; border-radius: var(--radius-lg);
 }
 .map-dock [hidden] { display: none !important; }
-/* The expanded timeline fills the bottom of the pane, so the dock (without its minimap) moves under Add node. */
+/* The expanded timeline fills the bottom of the pane, so the dock (without its minimap) moves under Add to sim. */
 .map-panel:has(.timeline-drawer) .map-dock { top: 64px; right: 16px; bottom: auto; left: auto; }
 .shell.inspect-open[data-page="map"] .map-panel:has(.timeline-drawer) .map-dock {
   right: calc(var(--inspect-width, clamp(320px, 26vw, 372px)) + var(--space-3) + 16px);
 }
 .map-panel:has(.timeline-drawer) .map-dock .map-layers-popover { top: 0; bottom: auto; left: auto; right: calc(100% + 12px); }
-/* The heatmap legend, which also sits under Add node, moves below the dock. */
+/* The heatmap legend, which also sits under Add to sim, moves below the dock. */
 @container orbit-stage (min-width: 701px) {
   .map-panel:has(.timeline-drawer) .traffic-legend-card { top: 186px; }
 }

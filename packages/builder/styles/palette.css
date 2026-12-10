@@ -1,6 +1,6 @@
 /* The Add dock floats as one glass card over the right of the work area, so the render keeps its size. It is the
    clock's Session activity card in look: the same header, spacing and right edge as the Add button.
-   Add node hides beneath it while it is open. Every size comes from the tokens in src/ui/tokens.css. */
+   Add to sim hides beneath it while it is open. Every size comes from the tokens in src/ui/tokens.css. */
 .shell.palette-open .add-wrap { visibility: hidden; }
 .shell .inspector.component-palette {
   position: fixed; z-index: 13; top: calc(var(--header-height, 48px) + var(--space-4)); right: var(--space-5); bottom: var(--space-5);

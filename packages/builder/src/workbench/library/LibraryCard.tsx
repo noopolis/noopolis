@@ -83,7 +83,7 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
   const actions = (
     <>
       {canUseOnCanvas &&
-        <Action action={asset ? "assign-asset" : "use-template"} id={ref} label={asset ? "Add to…" : "Add to canvas"} icon="plus" className="button ink preset-add" />}
+        <Action action={asset ? "assign-asset" : "use-template"} id={ref} label={asset ? "Add to…" : "Add to sim"} icon="plus" className="button ink preset-add" />}
       {canStartTemplate &&
         <Action action="start-template" id={ref} label={agent ? "Create team with agent" : "Create " + noun} icon="plus"
           className={canUseOnCanvas ? "button outline preset-add" : "button ink preset-add"} />}

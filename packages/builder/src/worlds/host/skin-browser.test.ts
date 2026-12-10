@@ -98,7 +98,7 @@ test(
     await scope("airport").waitFor();
     assert.match(await page.getByLabel("Find a room").innerText(), /Terminal operations/);
     await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
-    await page.getByRole("button", { name: "Add node", exact: true }).click();
+    await page.getByRole("button", { name: "Add to sim", exact: true }).click();
     await page.getByRole("tab", { name: "Worlds" }).click();
     const airport = await signPoint(page.getByRole("button", { name: "Open Regional Airport", exact: true }));
     const street = page.locator(".city-pane .orbit-space"), bounds = must(await street.boundingBox());
@@ -224,7 +224,7 @@ test("new projects, the Worlds palette and settings edit the saved design offlin
   assert.equal(await page.getByLabel("Organization name").inputValue(), "Test summit");
   await page.getByRole("button", { name: "Create organization", exact: true }).click();
   await page.locator('.orbit-pane[data-skin="summit"]').waitFor();
-  await page.getByRole("button", { name: "Add node", exact: true }).click();
+  await page.getByRole("button", { name: "Add to sim", exact: true }).click();
   await page.getByRole("tab", { name: "Worlds" }).click();
   // World presets first, then the views no preset bundles.
   assert.equal(await page.locator(".palette-entry:visible").count(), blueprints.all.length + skins.all.filter((each) => !blueprints.get(each.id)).length);
@@ -255,7 +255,7 @@ test("new projects, the Worlds palette and settings edit the saved design offlin
   const s = await page.evaluate((key: string): Society => JSON.parse(localStorage.getItem(key) ?? "null").societies[0], STORAGE);
   assert.equal(s.name, "Test summit");
   assert.ok(!s.sceneRenderer);
-  await page.getByRole("button", { name: "Add node", exact: true }).click();
+  await page.getByRole("button", { name: "Add to sim", exact: true }).click();
   await page.getByRole("link", { name: /Browse Library/ }).click();
   await page.getByRole("button", { name: /^Worlds\b/ }).click();
   const card = page.getByRole("article", { name: "Hierarchy", exact: true });

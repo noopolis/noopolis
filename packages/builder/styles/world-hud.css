@@ -1,6 +1,6 @@
 /* The world render fills its pane and every control floats over it as soft glass:
    the world toolbox (name, live figures, tools) at the top left, the view picker at the
-   top center, Add node at the top right, camera at the bottom, playback at the bottom right. */
+   top center, Add to sim at the top right, camera at the bottom, playback at the bottom right. */
 .work-area { position: relative; }
 .editor-deck [data-pane="world"] { grid-template-rows: minmax(0, 1fr); }
 :is(.world-hud, .map-dock, .editor-deck [data-pane="world"] .live-strip) {

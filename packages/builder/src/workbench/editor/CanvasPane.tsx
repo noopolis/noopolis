@@ -92,7 +92,7 @@ function CanvasMarkup({ society: s, view, scene, stage }: CanvasMarkupProps): Re
       <Action action="tool" label="Select and move nodes" icon="pointer" className={view.tool === "select" ? "on" : ""} id="select" only canvas />
       <Action action="tool" label="Pan canvas" icon="hand" className={view.tool === "pan" ? "on" : ""} id="pan" only canvas /><i />
       <Action action="fit" label="Fit view" icon="fit" only canvas /></div>
-      <div className="add-wrap"><Action action="shelf" label="Add node" icon="plus" className="button coral-action" canvas /></div>
+      <div className="add-wrap"><Action action="shelf" label="Add to sim" icon="plus" className="button coral-action" canvas /></div>
       <MapContent society={s} view={view} scene={scene} />
       <div className="stage-bottom"><div className="canvas-tools"><Action action="zoom-out" label="Zoom out" icon="minus" only canvas />
         <button data-action="fit" data-zoom="" title="Fit view">100%</button><Action action="zoom-in" label="Zoom in" icon="plus" only canvas /></div>
