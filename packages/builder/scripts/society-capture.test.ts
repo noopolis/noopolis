@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { loadMindModule } from "./mind-payload.ts";
+import { listMemories } from "./society-memory.ts";
 import { startSociety, type SocietyEvent } from "./society-mind.ts";
 import { societyModule, type RunFile, type SocietyModule } from "./society-payload.ts";
 
@@ -55,5 +56,7 @@ describe("society capture", () => {
     for (const event of lines(files.find((file) => file.path === "organization/raw/daimon/nora/causal.jsonl"))) expect(event).toMatchObject({ version: "noopolis.causal-event.v1", principal_id: "agent:nora" });
     expect(lines(files.find((file) => file.path === "organization/raw/mneme/nora/events.jsonl")).length).toBeGreaterThan(0);
     expect(JSON.stringify(files)).not.toContain("sk-");
+    // The ledger holds the loop's turn notes too; an agent's memory list shows only what it registered.
+    expect((await listMemories(mind, "nora")).map((memory) => memory.text)).toEqual(["Asked Ari Moss to meet at East Market."]);
   }, 30000);
 });
