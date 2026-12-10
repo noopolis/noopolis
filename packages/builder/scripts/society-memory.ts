@@ -47,14 +47,8 @@ export async function withMemoryTurn<T>(mind: SocietyModule, agentId: string, ki
   }
 }
 
-type Content = { kind?: string; text?: string; scope?: string; event_ids?: string[] };
-const contents = (details: unknown): Content[] => {
-  if (!details || typeof details !== "object" || !("content" in details) || !Array.isArray(details.content)) return [];
-  return details.content.filter((item): item is Content => !!item && typeof item === "object");
-};
-
-// A search with no match comes back denied and empty; a refused write is an error.
-const tool = (bank: AgentMemory, name: "memory_search" | "memory_register" | "memory_forget"): AgentTool => {
+// A refused write is an error.
+const tool = (bank: AgentMemory, name: "memory_register" | "memory_forget"): AgentTool => {
   const found = bank.tools.find((item) => item.name === name);
   if (!found) throw Error("Daimon offers no " + name);
   return {
@@ -62,7 +56,7 @@ const tool = (bank: AgentMemory, name: "memory_search" | "memory_register" | "me
     async execute(id, params) {
       const result = await found.execute(id, params);
       const details = result.details;
-      if (details && typeof details === "object" && "decision" in details && details.decision === "deny" && name !== "memory_search") throw Error("Mneme refused " + name);
+      if (details && typeof details === "object" && "decision" in details && details.decision === "deny") throw Error("Mneme refused " + name);
       return result;
     },
   };
@@ -78,20 +72,28 @@ export const registerArgs = (text: string, memoryId?: string): object => ({
   ...(memoryId ? { memory_id: memoryId } : {}),
 });
 
-const search = async (bank: AgentMemory): Promise<Content[]> => {
-  const found = await tool(bank, "memory_search").execute("profile-list", { scope: "all", query: "*", limit: 50 });
-  return contents(found.details).filter((item) => item.kind === "memory" && item.text && item.event_ids?.[0]);
+interface LedgerEvent { id: string; type: string; scope: string; content?: { text?: unknown }; parentEventIds?: string[] }
+
+/**
+ * The memories registered for the agent that nothing has forgotten, newest first, read from its Mneme ledger. The
+ * ledger also holds the turn loop's own notes (each wake claimed, its output observed, recalls, tool summaries), as a
+ * local Daimon run's does; those are not memories the agent keeps.
+ */
+const registered = async (bank: AgentMemory): Promise<(LedgerEvent & { text: string })[]> => {
+  const events = (await bank.ledger.readText("memory/events.jsonl")).split("\n").filter(Boolean).map((line) => JSON.parse(line) as LedgerEvent);
+  const forgotten = new Set(events.filter((event) => event.type === "memory.forgotten").flatMap((event) => event.parentEventIds ?? []));
+  return events.flatMap((event) => event.type === "memory.registered" && !forgotten.has(event.id) && typeof event.content?.text === "string" && event.content.text
+    ? [{ ...event, text: event.content.text }] : []).reverse();
 };
 
 export async function listMemories(mind: SocietyModule, agentId: string): Promise<MemoryEntry[]> {
-  return withMemoryTurn(mind, agentId, "manual", "Profile", async (bank) =>
-    (await search(bank)).map((item) => ({ id: item.event_ids?.[0] ?? "", text: item.text ?? "" })));
+  return (await registered(agentMemory(mind, agentId))).map((event) => ({ id: event.id, text: event.text }));
 }
 
 /** A new revision of the memory in its own scope, then a tombstone on the old one, so the list keeps one line. */
 export async function editMemory(mind: SocietyModule, agentId: string, id: string, text: string): Promise<void> {
   await withMemoryTurn(mind, agentId, "manual", "Profile edit", async (bank) => {
-    const scope = (await search(bank)).find((item) => item.event_ids?.includes(id))?.scope ?? "current";
+    const scope = (await registered(bank)).find((event) => event.id === id)?.scope ?? "current";
     await tool(bank, "memory_register").execute("profile-edit", { ...registerArgs(text, id), scope });
     await tool(bank, "memory_forget").execute("profile-forget", { scope, event_ids: [id], reason: "edited in the profile" });
   });
