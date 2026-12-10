@@ -1,22 +1,15 @@
-/* The map dock: one glass card at the bottom left. The minimap carries fit, zoom and camera mode along its top
-   and the map data credit along its bottom, where no other panel covers it; the map layers sit below it. Without
-   a minimap the camera row, the layers and the credit stack as plain rows. Its glass comes from world-hud.css. */
+/* The map dock: one glass card at the bottom left, always there. The minimap on top, then fit, zoom and camera mode,
+   the map layers and the map data credit as rows of their own. The expanded timeline lifts it above, in the same
+   corner. Its glass comes from world-hud.css. */
 .map-dock {
   position: absolute; z-index: 8; left: 16px; bottom: var(--space-5);
   display: flex; flex-direction: column; gap: 6px;
   width: 224px; padding: 8px; border-radius: var(--radius-lg);
 }
 .map-dock [hidden] { display: none !important; }
-/* The expanded timeline fills the bottom of the pane, so the dock (without its minimap) moves under Add to sim. */
-.map-panel:has(.timeline-drawer) .map-dock { top: 64px; right: 16px; bottom: auto; left: auto; }
-.shell.inspect-open[data-page="map"] .map-panel:has(.timeline-drawer) .map-dock {
-  right: calc(var(--inspect-width, clamp(320px, 26vw, 372px)) + var(--space-3) + 16px);
-}
-.map-panel:has(.timeline-drawer) .map-dock .map-layers-popover { top: 0; bottom: auto; left: auto; right: calc(100% + 12px); }
-/* The heatmap legend, which also sits under Add to sim, moves below the dock. */
-@container orbit-stage (min-width: 701px) {
-  .map-panel:has(.timeline-drawer) .traffic-legend-card { top: 186px; }
-}
+/* The expanded timeline fills the bottom of the pane: the dock (without its minimap) stays in its corner, above it.
+   The drawer writes its height as --timeline-drawer-height. */
+.map-panel:has(.timeline-drawer) .map-dock { bottom: calc(var(--timeline-drawer-height, 280px) + 12px + var(--space-3)); }
 
 /* Ways of showing the map: Layers, Street plan and the other view toggles share one row. */
 .map-dock .view-layers { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -70,29 +63,8 @@
   text-align: center; text-wrap: balance;
 }
 
-/* A shown minimap: the camera row overlays its top edge and the credit its bottom edge. Narrow and short panes,
-   the expanded timeline and the open Add palette hide the minimap, and the rows fall back to the plain card. */
-@container orbit-stage (min-width: 701px) {
-  @media (min-height: 561px) {
-    :is(.shell:not(.palette-open), .skin-world-viewer) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) {
-      position: relative; display: grid; grid-template: auto 1fr auto / minmax(0, 1fr);
-    }
-    :is(.shell:not(.palette-open), .skin-world-viewer) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) > * { grid-column: 1; }
-    :is(.shell:not(.palette-open), .skin-world-viewer) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) > .city-minimap { grid-row: 1 / -1; }
-    :is(.shell:not(.palette-open), .skin-world-viewer) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) > .map-dock-camera {
-      grid-row: 1; z-index: 1; justify-self: start; gap: 2px; height: auto; margin: 4px; padding: 2px;
-      border: 1px solid var(--glass-line); border-radius: var(--radius-sm); background: var(--glass-strong);
-    }
-    :is(.shell:not(.palette-open), .skin-world-viewer) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) .map-dock-camera :is(.icon-btn, .orbit-tools button) { width: 24px; height: 24px; min-height: 24px; padding: 5px; }
-    :is(.shell:not(.palette-open), .skin-world-viewer) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) .orbit-tools .icon { width: 14px; height: 14px; }
-    :is(.shell:not(.palette-open), .skin-world-viewer) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) [data-zoom] { width: 38px; height: 24px; font-size: var(--text-sm); }
-    :is(.shell:not(.palette-open), .skin-world-viewer) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) > .map-credit {
-      grid-row: 3; z-index: 1; align-self: end; margin: 1px; padding: 6px 4px 3px; pointer-events: none;
-      border-radius: 0 0 var(--radius-md) var(--radius-md); background: linear-gradient(transparent, var(--glass-strong) 55%);
-      color: var(--ink-dim); font-size: var(--text-sm);
-    }
-  }
-}
+/* A shown minimap sits on top; the camera row and the layers follow as rows of their own, so nothing covers it. */
+.map-dock .city-minimap { order: -1; }
 
 /* The gesture hint sits alone at the bottom center, on the dock's baseline. */
 .map-stage:has(.orbit-pane) .gesture-hint {
