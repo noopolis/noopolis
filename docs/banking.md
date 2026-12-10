@@ -1,8 +1,8 @@
 # Banking
 
 Banking is a simulation package. Installed, every agent has a bank account, debit and credit cards become items an
-agent may start with, cash machines and card payments become place bundles, and every phone banks. Removed, none of
-it runs; the cards agents hold stay valid items that nothing offers any more.
+agent may start with, every counter sells by card, cash machines and payroll become place bundles, and every phone
+banks. Removed, none of it runs; the cards agents hold stay valid items that nothing offers any more.
 
 Known practice: a *double-entry ledger* in miniature (every move has a source and a destination), and the add-on
 shape of `weather-addon.md` decisions 3, 5 and 6: an installed package adds one section to an entity's page, only
@@ -18,28 +18,48 @@ while installed (*entity component system*, *progressive disclosure*).
    the item picker reads only that. `installedPackages(project)` tells the run and the bundle picker what is in. Other
    packages (Clothing) add one entry to `packageContents`.
 3. **Accounts.** Each agent's account opens with its own Bank section values (`person.bank`), else the package's
-   defaults. An account holds a balance and, for the credit card, a debt and a limit. A place paid by card gets a till
-   (`place:<id>`). Rules (`bundles/bank.ts`): no overdraft, a credit card never goes past its limit, paying off never
-   goes past the debt, sums are whole and above 0.
+   defaults. An account holds a balance and, for the credit card, a debt and a limit. A place has a till
+   (`tillOf(id)`, `place:<id>`), the owner's account: a place with payroll opens it with its own sum, one paid only by
+   card opens it at 0 on the first sale. Rules (`bundles/bank.ts`): no overdraft (a till included), a credit card never
+   goes past its limit, paying off never goes past the debt, sums are whole and above 0.
 4. **Actions are data.** The bundle format gained, per action: `shows` (items shown, not used up: "debit card"),
    `moves` (money from `cash`, `account`, `debit` or `credit` to `cash`, `account`, `credit`, `person` or `place`, a
    `sum` and an optional `max`) and `tells: balance`. An action name may hold `{amount}` and `{person}`, which the
-   agent fills in ("withdraw 20", "transfer 15 to @max"). A bundle may name the `package` that provides it; it is
-   offered and run only while that package is installed. No place has code of its own.
-5. **Bundles.** `cash-machine` (withdraw, deposit, check balance, with a debit card shown; a cap per withdrawal),
-   `card-payments` (a place that takes cards: pay a sum by debit or credit card into its till; its staff are woken)
-   and `phone-banking`, which the package adds to every phone (`packageItemBundles`): check balance, transfer to a
-   person, pay off the card.
-6. **Every body, one path.** The `use` verb (LLM bodies) and the mechanical bank errand both go through `useThing`
+   agent fills in ("withdraw 20", "transfer 15 to @max"). An action that `moves` and `gives` hands the item over in the
+   same action, once the money has moved. A bundle may name the `package` that provides it; it is offered and run only
+   while that package is installed. So may a single action: a base bundle carries a package's actions, and a thing whose
+   every action is left out is not there. No place has code of its own.
+5. **Cards at counters.** `byCard(name, sum, gives)` (`bundles/banking-bundles.ts`) is the package's share of a
+   counter: a debit and a credit action into the till, scoped to Banking. The `machine` bundle sells each menu row
+   for cash as before, and by card ("buy ticket by debit card": the price moves, the ticket comes). `counter-service`
+   gains a card reader at the counter ("pay for flat white by credit card", the menu price); staff still make the item.
+   Its staff read "Ana Lima paid 4 by card" in their next wake. The old `card-payments` bundle (a free sum at a
+   reader) is retired: every counter takes cards, and loading a project drops it (`bundle-migration.ts`).
+6. **Bundles.** `cash-machine` (withdraw, deposit, check balance, with a debit card shown; a cap per withdrawal),
+   `payroll` (decision 7) and `phone-banking`, which the package adds to every phone (`packageItemBundles`): check
+   balance, transfer to a person, pay off the card.
+7. **Wages.** A place with the `payroll` bundle pays every staff member a wage once a day at its payday hour, from its
+   till. Staff are the counter's picked staff, else the people who work at the place (`placeMembers`), as everywhere
+   else. The package's defaults are the bundle's (till 500, wage 60 a day, payday 18); each place sets its own in the
+   bundle's form. The world clock pays (`builder/scripts/society-wages.ts`), never a body, so fixed, seeded and model
+   runs are paid alike, whether the staff member came in that day or not; staff not in the run are skipped. A till
+   short of a wage pays that person nothing: the record gets an `unpaid` entry and the person reads "Bakery could not
+   pay your wage of 60: its till is short" in their next wake. A paid wage reads "Bakery paid your wage of 60".
+8. **Every body, one path.** The `use` verb (LLM bodies) and the mechanical errands go through `useThing`
    (`builder/scripts/society-use.ts`). A mechanical body standing where a machine pays out cash, holding under 10,
-   takes cash out: fixed rules take 20, seeded rules draw the sum from the run's seed.
-7. **Truth vs observation.** The wake never shows a balance; an agent learns it by checking (machine or phone).
-8. **Replay.** Every move is a `bank` entry in the world record (agent, from, to, sum, party).
+   takes cash out: fixed rules take 20, seeded rules draw the sum from the run's seed. Otherwise, standing where a
+   counter sells by card, it buys an item it does not hold yet with a card it holds: fixed rules take the menu's
+   first (debit before credit), seeded rules draw one from the run's seed.
+9. **Truth vs observation.** The wake never shows a balance; an agent learns it by checking (machine or phone). Money
+   news (a wage, a transfer in, a card sale for staff) shows in the wake's New line once, then clears.
+10. **Replay.** Every move is a `bank` entry in the world record (agent, from, to, sum, party); a wage's agent is the
+   till. The opening accounts include each payroll till.
    `replayAccounts(opening, record)` rebuilds every account from the record alone with the same `accountChange`,
    and refuses a record that breaks the rules.
-9. **Editor.** Cards show in the inventory with their own icons (`card`, `credit`). The agent's Tools tab shows a Bank
+11. **Editor.** Cards show in the inventory with their own icons (`card`, `credit`). The agent's Tools tab shows a Bank
    section only while Banking is installed: opening balance, debit and credit card switches (which add and remove the
-   card items) and the credit limit.
+   card items) and the credit limit. A place's Bundles panel offers Payroll only while Banking is installed: till,
+   wage a day and payday hour.
 
 ## Live edits and loadouts
 
@@ -47,7 +67,7 @@ while installed (*entity component system*, *progressive disclosure*).
   An operator may give or take an item, change a count, or switch a card on or off; the balance is read-only. Every
   edit reaches the running world at once, for fixed, seeded and model bodies alike, and is an `edit` entry in the
   world record (by `operator`, the change and the holding it leaves). Changes the run makes by itself (use, hand,
-  take, a bank move) are `holding` entries, so a timeline replay reads the holding of its moment from the record
+  take, a bank move, a wage) are `holding` entries, so a timeline replay reads the holding of its moment from the record
   (`holdingAt`), read-only. Starting values in the Tools tab stay as they are.
 - **Loadouts:** saving an agent keeps its items and `person.bank`; adding it to a city brings them along. Without
   Banking the city neither shows nor runs its cards or account (`supportedItems`); they stay on the agent and come
@@ -56,6 +76,8 @@ while installed (*entity component system*, *progressive disclosure*).
 ## Left out
 
 - Interest, fees, statements, loans and overdrafts.
-- Card payments at a `machine` bundle (it still takes cash); a place takes cards by carrying `card-payments`.
+- Wages by role or by hours worked: one wage a day per place, paid whether the staff member came in or not.
+- An owner who takes money out of a till, or tops it up during a run.
+- Fractional prices by card: a card sale needs a whole price above 0.
 - Spawnfile export of accounts for deployed agents: banking runs in the browser world layer only.
-- Mechanical bodies pay only cash at counters; only their cash errand uses the bank.
+- Mechanical bodies paying staff at a `counter-service` reader: they buy by card only where the sale hands the item over.
