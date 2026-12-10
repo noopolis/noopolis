@@ -11,6 +11,7 @@ standing there perceives. Data and pure functions only; the run's verbs live in 
 | `items.ts` | Item helpers: references ("cash 4"), add, remove, presets and the networks items carry. |
 | `package-items.ts` | Items by package: `offeredItemPresets` (base presets plus installed packages'), `installedPackages`, a held item's package bundles. |
 | `banking.ts`, `bank.ts`, `banking-bundles.ts` | The Banking package (docs/banking.md): install state and account settings, the account rules and replay, its bundles. |
+| `place-money.ts` | A shop's or bar's money for its sidebar: whether it takes cards, its till and its wages, read and set over the counter and payroll bundles. |
 | `live-edit.ts` | Live edits and loadouts: an agent's holding, operator edits checked against installed packages, their world record entries, `holdingAt` (a replay reads the record, never recomputes), `supportedItems` (a package's items hide where it is not installed). |
 | `action-args.ts` | Actions the agent fills in ("withdraw {amount}"): the matcher and the grammar's choices. |
 | `bundle-checks.ts` | One space bundle per place, `needs` met, bundles fit where attached. |

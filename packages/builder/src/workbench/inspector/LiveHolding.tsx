@@ -59,8 +59,20 @@ export function LiveHoldingView({ society, holding, replaying, error, onEdit: ed
   const account = readBanking(society) ? holding.account : undefined;
   const clothes = clothingInstalled(society) ? holding.clothes : undefined;
   const holds = (label: string): boolean => !!findItem(holding.items, label);
+  const cash = holding.items.filter((item) => item.kind === "money").reduce((sum, item) => sum + item.count, 0);
   return (
     <Section title={replaying ? "Held at this moment" : "Holding now"} label="Holding now">
+      <Card>
+        <Row label="Cash">{String(cash)}</Row>
+        {account && <>
+          <Row label="Bank balance" hint="What its account holds; it learns this only by checking.">{String(account.balance)}</Row>
+          {account.limit > 0 && <Row label="Card debt">{account.owed + " of " + account.limit}</Row>}
+          <div className="ds-switches">
+            <ToggleSwitch label="Debit card" checked={holds(DEBIT_CARD)} disabled={replaying} onCheckedChange={(on) => edit({ op: "card", card: DEBIT_CARD, on })} />
+            <ToggleSwitch label="Credit card" checked={holds(CREDIT_CARD)} disabled={replaying} onCheckedChange={(on) => edit({ op: "card", card: CREDIT_CARD, on })} />
+          </div>
+        </>}
+      </Card>
       <Inventory label="Items held now" slots={itemSlots(holding.items)} selected={selected} onSelect={setSelected} readOnly={replaying}
         addLabel="Give item" choices={itemChoices(presets)}
         onAdd={(name) => { const make = presets[name]; if (make) edit({ op: "add", item: { id: uid(name), ...make() } }); }}
@@ -70,16 +82,6 @@ export function LiveHoldingView({ society, holding, replaying, error, onEdit: ed
         <Equipment label="Worn now" slots={outfitSlots(clothes)} readOnly={replaying}
           onPick={(_, garment) => edit({ op: "wear", garment })}
           onClear={(slot) => { if (isClothingSlot(slot)) edit({ op: "take-off", slot }); }} />
-      )}
-      {account && (
-        <Card>
-          <Row label="Balance" hint="What its account holds; it learns this only by checking.">{String(account.balance)}</Row>
-          {account.limit > 0 && <Row label="Card debt">{account.owed + " of " + account.limit}</Row>}
-          <div className="ds-switches">
-            <ToggleSwitch label="Debit card" checked={holds(DEBIT_CARD)} disabled={replaying} onCheckedChange={(on) => edit({ op: "card", card: DEBIT_CARD, on })} />
-            <ToggleSwitch label="Credit card" checked={holds(CREDIT_CARD)} disabled={replaying} onCheckedChange={(on) => edit({ op: "card", card: CREDIT_CARD, on })} />
-          </div>
-        </Card>
       )}
       {error && <Note error>{error}</Note>}
       <Note>{replaying

@@ -17,6 +17,7 @@ export type SocietyRequest =
   | { type: "ask"; id: number; op: "add-memory"; agent: string; text: string }
   | { type: "ask"; id: number; op: "export" }
   | { type: "ask"; id: number; op: "holding"; agent: string; tick?: number }
+  | { type: "ask"; id: number; op: "till"; place: string }
   | { type: "ask"; id: number; op: "edit"; agent: string; edit: LiveEdit };
 
 let mind: Promise<SocietyModule> | undefined;
@@ -43,6 +44,7 @@ async function answer(request: Extract<SocietyRequest, { type: "ask" }>): Promis
     case "add-memory": return addMemory(loaded, request.agent, request.text);
     case "export": return (society ?? stopped)?.files() ?? [];
     case "holding": return (society ?? stopped)?.holding(request.agent, request.tick) ?? null;
+    case "till": return (society ?? stopped)?.till(request.place) ?? null;
     case "edit":
       if (!society) throw Error("The run is not live.");
       return society.edit(request.agent, request.edit);

@@ -16,12 +16,15 @@ const draw = (liveSession: Record<string, unknown> | undefined, replaying = fals
 test("the Live tab shows the outfit and the account only where their packages are installed", () => {
   const bare = draw(undefined);
   assert.match(bare, /aria-label="Items held now"/);
-  assert.doesNotMatch(bare, /aria-label="Worn now"|Balance|Debit card/);
+  assert.doesNotMatch(bare, /aria-label="Worn now"|Bank balance|Debit card/);
   const full = draw({ banking: { balance: 100, creditLimit: 200 }, clothing: {} });
   assert.match(full, /aria-label="Worn now"/);
   assert.match(full, /Outerwear: Coat\. Click to change\./);
-  assert.match(full, /Balance/);
+  assert.match(full, /Bank balance/);
   assert.match(full, /5 of 200/);
+  // Money reads first: cash and the bank balance before the items.
+  assert.ok(full.indexOf(">Cash<") < full.indexOf("Bank balance") && full.indexOf("Bank balance") < full.indexOf("Items held now"));
+  assert.match(full, />Cash<[^]*?>12</);
 });
 
 test("a replay shows the moment's holding read-only", () => {
