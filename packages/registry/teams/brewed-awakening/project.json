@@ -64,6 +64,14 @@
               "tables": 4,
               "terrace": 0
             }
+          },
+          {
+            "bundle": "payroll",
+            "params": {
+              "till": 500,
+              "wage": 60,
+              "payday": 18
+            }
           }
         ]
       }

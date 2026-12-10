@@ -2,7 +2,7 @@
 // and working there, opened with the Clothing and Banking packages and every character dressed and carrying items.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { bankingInstalled, clothingInstalled, compileProject, parseWorldSource, tickMinutes, validateSociety, type Society } from "@noopolis/model";
+import { bankingInstalled, clothingInstalled, compileProject, parseWorldSource, teamSetup, tickMinutes, validateSociety, type Society } from "@noopolis/model";
 import { cityMapScene } from "../../worlds/contract/index.ts";
 import { liveSessionFiles, sessionInput } from "../live/index.ts";
 import { registryEntries } from "#registry";
@@ -57,4 +57,13 @@ test("Brewed Awakening sits in the Fernsehturm's Sphere, staffed by Crema-12 and
   const paper = project.people.find((person) => person.id === "gus-ledger")?.trips?.find((trip) => trip.to === "brewed-awakening");
   const arrives = minute(paper?.departure ?? "") + (route?.travel_ticks ?? 0) * tickMinutes(world.clock);
   assert.ok(Math.abs(arrives - 450) <= 8, "Gus arrives at " + Math.floor(arrives / 60) + ":" + String(Math.round(arrives % 60)).padStart(2, "0"));
+});
+
+test("Brewed Awakening ships with Payroll: its till pays Crema-12 and Max a wage at 18:00", () => {
+  const project = validateSociety(registryDocument("society/scene-brewed-awakening"));
+  const cafe = project.teams.find((team) => team.id === "brewed-awakening");
+  assert.ok(cafe);
+  const setup = teamSetup(project, cafe);
+  assert.deepEqual([setup.till, setup.wages], [500, { sum: 60, hour: 18 }]);
+  assert.deepEqual(setup.staff, ["crema-12", "max-blackwood"]);
 });
