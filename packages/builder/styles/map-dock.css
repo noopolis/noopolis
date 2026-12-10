@@ -7,11 +7,11 @@
 }
 .map-dock [hidden] { display: none !important; }
 /* The expanded timeline fills the bottom of the pane, so the dock (without its minimap) moves under Add node. */
-.map-panel[data-timeline-expanded="true"] .map-dock { top: 64px; right: 16px; bottom: auto; left: auto; }
-.shell.inspect-open[data-page="map"] .map-panel[data-timeline-expanded="true"] .map-dock {
+.map-panel:has(.timeline-drawer) .map-dock { top: 64px; right: 16px; bottom: auto; left: auto; }
+.shell.inspect-open[data-page="map"] .map-panel:has(.timeline-drawer) .map-dock {
   right: calc(var(--inspect-width, clamp(320px, 26vw, 372px)) + var(--space-3) + 16px);
 }
-.map-panel[data-timeline-expanded="true"] .map-dock .map-layers-popover { top: 0; bottom: auto; left: auto; right: calc(100% + 12px); }
+.map-panel:has(.timeline-drawer) .map-dock .map-layers-popover { top: 0; bottom: auto; left: auto; right: calc(100% + 12px); }
 
 /* Ways of showing the map: Layers, Street plan and the other view toggles share one row. */
 .map-dock .view-layers { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -92,7 +92,7 @@
   /* Playback sits right above the row, outside the stage, so the popover opens above it. */
   .map-dock .map-layers-popover { left: 0; bottom: calc(100% + 66px); }
   .orbit-pane > .street-edit-status { left: 8px; bottom: 128px; }
-  .map-panel[data-timeline-expanded="true"] .map-dock { display: none; }
+  .map-panel:has(.timeline-drawer) .map-dock { display: none; }
 }
 /* The smallest phones fit the view with the zoom figure alone. */
 @container orbit-stage (max-width: 375px) {
