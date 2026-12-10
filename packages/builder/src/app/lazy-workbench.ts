@@ -3,7 +3,7 @@
 import { choosingStart } from "../workbench/home/index.ts";
 import type { ViewState } from "../workbench/shared/index.ts";
 
-type Workbench = typeof import("./workbench.ts");
+export type Workbench = typeof import("./workbench.ts");
 let loaded: Workbench | undefined;
 let loading: Promise<Workbench> | undefined;
 

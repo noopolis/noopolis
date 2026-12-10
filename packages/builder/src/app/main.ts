@@ -8,7 +8,7 @@ import {
   bindNavigation, loadWorlds, openUrl, pageUrl, projectForUrl, syncPlace, visitScene, yieldToPage, type BuilderPage, type ViewState,
 } from "../workbench/shared/index.ts";
 import { mountBuilder } from "./App.tsx";
-import { loadWorkbench, loadedWorkbench, needsWorkbench } from "./lazy-workbench.ts";
+import { loadWorkbench, loadedWorkbench, needsWorkbench, type Workbench } from "./lazy-workbench.ts";
 import type { EditorHandle, EditorTools } from "./EditorSurface.tsx";
 import { bindWorkspaceSession, canvasViews, forgetProjectView, memoryPackets, newState, saveView } from "./page-state.ts";
 import { createProjectActions } from "./project-actions.ts";
@@ -119,10 +119,11 @@ const libraries = createLibraryStore(() => session.data, (next) => projects.writ
 const shell: Shell = { session, ui, app, dialog, libraries, society, render, navigate, toast, select };
 const projects = createProjectActions(shell);
 const report = (error: unknown): void => toast(message(error));
-// The handlers come with the workbench chunk, so the first action on a browsing page waits for it.
+// The handlers come with the workbench chunk, so the first action on a browsing page waits for it. They are set up as
+// soon as the chunk draws a page, so the sidebar's inline edits work before any action.
 let dispatch: Dispatch | undefined;
-const action: Dispatch = async (name, id, options) =>
-  (dispatch ??= (await loadWorkbench()).createDispatcher(shell, projects))(name, id, options);
+const handlers = (workbench: Workbench): Dispatch => (dispatch ??= workbench.createDispatcher(shell, projects));
+const action: Dispatch = async (name, id, options) => handlers(await loadWorkbench())(name, id, options);
 const createBlank = (name: string, type: string, world: string): void =>
   void loadWorkbench().then(({ blankProject }) => projects.openNew(blankProject(name, type, world))).catch(report);
 const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
@@ -216,6 +217,8 @@ function render(keepWorld = false): void {
     void loadWorkbench().then(() => render(keepWorld), report);
     return;
   }
+  const workbench = loadedWorkbench();
+  if (workbench) handlers(workbench);
   ui.folder = page === "home" || session.folderId === s?.id ? session.folderState : null;
   ui.societyId = s?.id;
   if (s && (page === "map" || page === "agents" || page === "library")) {
