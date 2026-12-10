@@ -20,7 +20,8 @@ test("a train reversing at the end of its line stays on the track's axis instead
 
 test("a train whose recorded heading turns about as it pulls in keeps lying along its track", () => {
   // The recording turns the heading round over the last samples while the train still runs straight along x.
-  const trail = [3.05, 3.6, 4.2, 4.8, 5.4, 6.13].map((heading, i) => [-790 - i * 6, 4.5, -312, heading]);
+  // It then stops and the recording turns the heading on round where it stands.
+  const trail = [3.05, 3.6, 4.2, 4.8, 5.4, 5.8, 6.0, 6.13].map((heading, i) => [-790 - Math.min(i, 5) * 6, 4.5, -312, heading]);
   const arriving = { id: "line-s3/2", mode: "train", service: "line-s3", at: trail[0]! };
   const sample = frameTransition(frame(29, [arriving]), frame(30, [{ ...arriving, at: trail.at(-1)!, trail }]));
   assert.ok(sample);

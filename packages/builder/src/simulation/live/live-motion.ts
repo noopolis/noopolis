@@ -32,18 +32,20 @@ function mixRailPose(a: Pose, b: Pose, amount: number): Pose {
   return [mix(at(a, 0), at(b, 0), amount), mix(at(a, 1), at(b, 1), amount), mix(at(a, 2), at(b, 2), amount), at(a, 3) + turn * amount];
 }
 
-// A recording can also turn a rail car's heading round over several samples while the car still runs along its
-// track. Where it moves, its body lies along that move, the end nearer the recorded heading first.
+// A recording can also turn a rail car's heading round over several samples, as it pulls in or where it stands. A
+// rail car never turns on the spot: its body lies along its last move (or its first heading, before it has moved),
+// the end nearer the recorded heading first.
 const RAIL_MOVE = 0.05;
 function railTrail(trail: NonEmpty<Pose>): NonEmpty<Pose> {
-  const axis = (from: Pose | undefined, to: Pose | undefined): number | undefined => {
-    if (!from || !to) return undefined;
-    const dx = at(to, 0) - at(from, 0), dz = at(to, 2) - at(from, 2);
+  const moves = trail.map((pose, i) => {
+    const from = trail[i - 1];
+    if (!from) return undefined;
+    const dx = at(pose, 0) - at(from, 0), dz = at(pose, 2) - at(from, 2);
     return Math.hypot(dx, dz) > RAIL_MOVE ? Math.atan2(dz, dx) : undefined;
-  };
+  });
+  let along = moves.find(move => move !== undefined) ?? at(trail[0], 3);
   const [first, ...rest] = trail.map((pose, i): Pose => {
-    const along = axis(trail[i - 1], pose) ?? axis(pose, trail[i + 1]);
-    if (along === undefined) return pose;
+    along = moves[i] ?? along;
     const facing = Math.cos(at(pose, 3) - along) >= 0 ? along : along + Math.PI;
     return [at(pose, 0), at(pose, 1), at(pose, 2), facing];
   });
