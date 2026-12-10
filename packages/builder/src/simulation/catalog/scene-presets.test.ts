@@ -45,6 +45,12 @@ test("Brewed Awakening sits in the Fernsehturm's Sphere, staffed by Crema-12 and
   assert.equal(cafe.frame.guestFloor, 2, "guests are served up in the Sphere");
   assert.ok(cafe.frame.lifts?.length, "the tower's lift serves it");
   assert.deepEqual(project.worldFocus, { place: "brewed-awakening", floor: 2, lock: true }, "the scene opens locked on the Sphere");
+  // Gus and Dev live a short walk away: closer than two thirds of the 368 m tower's height (about 250 m).
+  const metres = 368 / (cafe.shell.base + cafe.shell.height), scene = cityMapScene(project, false, false);
+  for (const home of ["home-hayes", "home-ledger"]) {
+    const flat = scene.buildings.get(home)!, walk = Math.hypot(flat.x - cafe.x, flat.z - cafe.z) * metres;
+    assert.ok(walk < 250, home + " is " + Math.round(walk) + " m from the tower");
+  }
   const sphere = cafe.plan.floors[2]?.flatMap((room) => room.people.map((person) => person.id)) ?? [];
   assert.deepEqual(sphere.sort(), ["crema-12", "max-blackwood"]);
 
@@ -57,5 +63,5 @@ test("Brewed Awakening sits in the Fernsehturm's Sphere, staffed by Crema-12 and
   assert.equal(ride && typeof ride === "object" && "line" in ride ? ride.line : undefined, "lift/brewed-awakening/main-lift", "Gus rides the tower's lift");
   const paper = project.people.find((person) => person.id === "gus-ledger")?.trips?.find((trip) => trip.to === "brewed-awakening");
   const arrives = minute(paper?.departure ?? "") + (route?.travel_ticks ?? 0) * tickMinutes(world.clock);
-  assert.ok(Math.abs(arrives - 450) <= 8, "Gus arrives at " + Math.floor(arrives / 60) + ":" + String(Math.round(arrives % 60)).padStart(2, "0"));
+  assert.ok(Math.abs(arrives - 447) <= 3, "Gus arrives at " + Math.floor(arrives / 60) + ":" + String(Math.round(arrives % 60)).padStart(2, "0"));
 });

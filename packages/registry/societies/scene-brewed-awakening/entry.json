@@ -72,7 +72,7 @@
               "to": "brewed-awakening",
               "departure": "08:30",
               "mode": "Walk",
-              "minutes": 12,
+              "minutes": 4,
               "channels": []
             },
             {
@@ -81,7 +81,7 @@
               "to": "home-hayes",
               "departure": "09:40",
               "mode": "Walk",
-              "minutes": 12,
+              "minutes": 4,
               "channels": []
             }
           ]
@@ -96,9 +96,9 @@
               "id": "paper",
               "from": "home-ledger",
               "to": "brewed-awakening",
-              "departure": "07:15",
+              "departure": "07:22",
               "mode": "Walk",
-              "minutes": 15,
+              "minutes": 4,
               "channels": []
             },
             {
@@ -107,7 +107,7 @@
               "to": "home-ledger",
               "departure": "10:30",
               "mode": "Walk",
-              "minutes": 15,
+              "minutes": 4,
               "channels": []
             }
           ]
