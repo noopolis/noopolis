@@ -51,13 +51,20 @@ test("over its budget the store thins the older half and keeps the whole span", 
   assert.ok(stats.count < 100, JSON.stringify(stats));
 });
 
-test("the page's recorder answers in place where there are no workers", async () => {
+test("a world worker's frames reach the recording over the channel the page hands it", async () => {
   const recorder = openSessionRecorder();
-  for (let tick = 0; tick < 5; tick++) recorder.add(recorded(tick));
+  let world: MessagePort | undefined;
+  recorder.connect({ postMessage: (message: { port: MessagePort }) => { world = message.port; } });
+  for (let tick = 0; tick < 5; tick++) world?.postMessage({ type: "add", tick: recorded(tick) });
+  for (let tick = 0; tick < 5; tick++) recorder.saw(tick);
   assert.deepEqual(recorder.range(), { first: 0, last: 4 });
-  assert.equal((await recorder.read(3))?.frame.tick, 3);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const { frame, simTime } = (await recorder.read(3))!;
+  assert.deepEqual({ frame, simTime }, { frame: recorded(3).frame, simTime: recorded(3).simTime });
   assert.equal((await recorder.read(3, true))?.frame.tick, 4);
-  recorder.clear();
-  assert.equal(await recorder.read(3), null);
+  world?.postMessage({ type: "add", tick: recorded(0) });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal((await recorder.read(3))?.frame.tick, 0, "a new session's tick 0 starts the recording again");
+  world?.close();
   recorder.dispose();
 });

@@ -107,8 +107,28 @@ const SEEK_WORKER_SHIM = `\n;(() => {
   };
 })();\n`;
 
+// Sends each settled frame on to a session recording too, once the page hands the worker a port ({ type:
+// "record-to", port }): the copy is made on the worker's thread, so recording costs the page nothing.
+const RECORD_WORKER_SHIM = `\n;(() => {
+  const orig = self.onmessage;
+  if (typeof orig !== "function") return;
+  const post = self.postMessage.bind(self);
+  let record = null;
+  self.onmessage = (event) => {
+    const data = event && event.data;
+    if (data && data.type === "record-to") { record = data.port; return; }
+    return orig.call(self, event);
+  };
+  self.postMessage = (message, transfer) => {
+    post(message, transfer);
+    if (!record || !message || message.type !== "frame") return;
+    const { frame, simTime, localMinute, events, messages, actResults } = message;
+    record.postMessage({ type: "add", tick: { frame, simTime, localMinute, events, messages, actResults } });
+  };
+})();\n`;
+
 export function openWorldWorker(): Worker {
-  const url = URL.createObjectURL(new Blob([engineSource(), SEEK_WORKER_SHIM], { type: "text/javascript" }));
+  const url = URL.createObjectURL(new Blob([engineSource(), SEEK_WORKER_SHIM, RECORD_WORKER_SHIM], { type: "text/javascript" }));
   try { return new Worker(url, { name: "Noopolis world" }); }
   finally { URL.revokeObjectURL(url); }
 }

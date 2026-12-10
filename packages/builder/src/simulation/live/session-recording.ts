@@ -102,18 +102,21 @@ export class RecordingStore {
   }
 }
 
+/** A tick the live world worker sends straight to the recording, on the port the page gave it. */
+export interface RecordingAdd { type: "add"; tick: RecordedTick }
 export type RecordingRequest =
-  | { type: "add"; tick: RecordedTick }
-  | { type: "read"; id: number; tick: number; after?: boolean }
-  | { type: "clear" };
+  | { type: "source"; port: MessagePort }
+  | { type: "read"; id: number; tick: number; after?: boolean };
 export interface RecordingReply { id: number; found: { tick: number; line: string } | null }
 export interface RecordingPort { onmessage: ((event: { data: RecordingRequest }) => void) | null; postMessage(reply: RecordingReply): void }
 
-/** Answers the recorder's requests on a port: the record worker's, or the page's own where there is no worker. */
+/**
+ * Answers the recorder on a port (the record worker's, or the page's own where there is no worker): records what
+ * each source port sends and reads ticks back. A new session's tick 0 starts the recording again.
+ */
 export function attachRecordingPort(port: RecordingPort, store = new RecordingStore()): void {
   port.onmessage = ({ data }) => {
-    if (data.type === "add") store.add(data.tick.frame.tick, recordingLine(data.tick));
-    else if (data.type === "clear") store.clear();
+    if (data.type === "source") data.port.onmessage = ({ data: add }: MessageEvent<RecordingAdd>) => store.add(add.tick.frame.tick, recordingLine(add.tick));
     else port.postMessage({ id: data.id, found: store.read(data.tick, data.after) });
   };
 }

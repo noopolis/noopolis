@@ -1,4 +1,4 @@
-// Replay of a live session from its recording: each live tick is recorded as it is shown, and a seek into the past
+// Replay of a live session from its recording: the world worker records each tick it settles, and a seek into the past
 // plays the recording read-only (the frame, the log and the agents' voice lines as they were) while the live run
 // waits at its own tick. Back to live, or playing up to now, returns to it untouched.
 import * as React from "react";
@@ -34,6 +34,9 @@ export interface ReplayView {
 
 export interface LiveReplay {
   view: ReplayView | null;
+  /** Records a live world worker's ticks from now on. */
+  connect(world: Worker): void;
+  /** Notes a live tick the dock showed, with its log lines. */
   record(data: FrameReply, lines: readonly LogLine[]): void;
   reset(): void;
   /** Replays the past moment `targetMinute` names; false when it is now or ahead, for a live jump instead. */
@@ -50,7 +53,8 @@ function sayVoices(voices: readonly Voice[], from: number, to: number): void {
   for (const [agent, text] of latest) window.dispatchEvent(new CustomEvent("noopolis-mind-voice", { detail: { agent, text } }));
 }
 
-export function useLiveReplay(projectId: string, stepMs: number): LiveReplay {
+/** `prepare` readies a recorded frame for the world the way the dock readies a live one. */
+export function useLiveReplay(projectId: string, stepMs: number, prepare: (reply: FrameReply) => FrameReply): LiveReplay {
   const recorder = React.useRef<SessionRecorder<RecordedTick> | null>(null), log = React.useRef<LogLine[]>([]), voices = React.useRef<Voice[]>([]);
   const liveTick = React.useRef(0), token = React.useRef(0);
   const [view, setView] = React.useState<ReplayView | null>(null);
@@ -66,7 +70,7 @@ export function useLiveReplay(projectId: string, stepMs: number): LiveReplay {
   const land = (recorded: RecordedTick, previous: FrameReply["frame"] | null, playing: boolean): void => {
     const tick = recorded.frame.tick, from = viewRef.current && playing ? viewRef.current.tick : tick - Math.ceil(VOICE_SHOWN_MS / stepMs);
     sayVoices(voices.current, from, tick);
-    setView({ tick, playing, output: replyOfRecord(recorded), previous, entries: logAt(log.current, tick) });
+    setView({ tick, playing, output: prepare(replyOfRecord(recorded)), previous, entries: logAt(log.current, tick) });
   };
   const backToLive = (): void => { token.current++; setView(null); };
   const goTo = (tick: number, playing: boolean): void => {
@@ -87,20 +91,21 @@ export function useLiveReplay(projectId: string, stepMs: number): LiveReplay {
   }, [view, stepMs]);
   return {
     view,
+    connect: (world) => store().connect(world),
     record(data, lines) {
       const tick = data.frame.tick;
       if (tick <= liveTick.current && log.current.length) log.current = log.current.filter((line) => line.tick < tick);
       liveTick.current = tick;
       log.current.push(...lines);
       if (log.current.length > LOG_KEPT) log.current.splice(0, log.current.length - LOG_KEPT);
-      store().add({ frame: data.frame, simTime: data.simTime, localMinute: data.localMinute, events: data.events, messages: data.messages, actResults: data.actResults });
+      store().saw(tick);
     },
     reset() {
       backToLive();
       log.current = [];
       voices.current = [];
       liveTick.current = 0;
-      recorder.current?.clear();
+      recorder.current?.reset();
     },
     seekPast(targetMinute, tick, minute, minutesPerTick) {
       const first = store().range().first, wanted = pastTick(targetMinute, tick, minute, minutesPerTick);

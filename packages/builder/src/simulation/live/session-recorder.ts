@@ -1,19 +1,23 @@
-// The page's side of a live session recording: hands each tick to the record worker when the page is idle, as the
-// object itself (the worker writes and deflates its line, so the page builds no big string), and reads ticks back
-// for replay. Without workers (plain Node) the same store answers in place.
+// The page's side of a live session recording. The live world worker sends each settled frame straight to the record
+// worker over a channel the page sets up, so recording costs the page nothing per tick; the page only notes which
+// ticks it saw and reads ticks back for replay. Without workers (plain Node) the same store answers in place.
 import { attachRecordingPort, readRecordingLine, type RecordedTick, type RecordingPort, type RecordingReply, type RecordingRequest } from "./session-recording.ts";
 
 export interface SessionRecorder<T extends RecordedTick = RecordedTick> {
-  add(tick: T): void;
+  /** Has a live world worker send its settled frames to the recording from now on. */
+  connect(world: { postMessage(message: unknown, transfer: Transferable[]): void }): void;
+  /** Notes a tick the live run showed; one at or before the first starts the range again. */
+  saw(tick: number): void;
   /** The tick recorded at `tick` or the nearest before it; with `after`, the first one after it. */
   read(tick: number, after?: boolean): Promise<T | null>;
-  clear(): void;
-  /** The first and last recorded ticks, -1 when nothing is recorded. */
+  /** The first and last ticks the live run showed since the session opened, -1 before any. */
   range(): { first: number; last: number };
+  /** A new session: the range is empty until its first tick (which also starts the recording again). */
+  reset(): void;
   dispose(): void;
 }
 
-interface Channel { send(request: RecordingRequest): void; onReply(listener: (reply: RecordingReply) => void): void; close(): void }
+interface Channel { send(request: RecordingRequest, transfer?: Transferable[]): void; onReply(listener: (reply: RecordingReply) => void): void; close(): void }
 
 function inPlace(): Channel {
   let listener: (reply: RecordingReply) => void = () => {};
@@ -27,7 +31,7 @@ function channel(): Channel {
   try {
     const worker = new Worker(new URL("./session-record-worker.ts", import.meta.url), { type: "module", name: "Noopolis session recording" });
     return {
-      send: (request) => worker.postMessage(request),
+      send: (request, transfer = []) => worker.postMessage(request, transfer),
       onReply: (listener) => { worker.onmessage = ({ data }: MessageEvent<RecordingReply>) => listener(data); },
       close: () => worker.terminate(),
     };
@@ -36,22 +40,19 @@ function channel(): Channel {
   }
 }
 
-// Idle callbacks run first come, first served, so a clear never overtakes the ticks before it.
-const idle = (work: () => void): void => {
-  if (typeof requestIdleCallback === "function") requestIdleCallback(work, { timeout: 1000 });
-  else work();
-};
-
 export function openSessionRecorder<T extends RecordedTick = RecordedTick>(): SessionRecorder<T> {
   const port = channel(), waiting = new Map<number, (line: string | null) => void>();
   let asked = 0, first = -1, last = -1;
   port.onReply(({ id, found }) => { waiting.get(id)?.(found?.line ?? null); waiting.delete(id); });
   return {
-    add(tick) {
-      const at = tick.frame.tick;
-      if (first < 0 || at <= first) first = at;
-      last = at;
-      idle(() => port.send({ type: "add", tick }));
+    connect(world) {
+      const { port1, port2 } = new MessageChannel();
+      world.postMessage({ type: "record-to", port: port1 }, [port1]);
+      port.send({ type: "source", port: port2 }, [port2]);
+    },
+    saw(tick) {
+      if (first < 0 || tick <= first) first = tick;
+      last = tick;
     },
     read(tick, after = false) {
       const id = ++asked;
@@ -60,8 +61,8 @@ export function openSessionRecorder<T extends RecordedTick = RecordedTick>(): Se
         port.send({ type: "read", id, tick, after });
       });
     },
-    clear() { first = last = -1; idle(() => port.send({ type: "clear" })); },
     range: () => ({ first, last }),
+    reset() { first = last = -1; },
     dispose() {
       port.close();
       for (const resolve of waiting.values()) resolve(null);

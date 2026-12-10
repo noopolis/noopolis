@@ -97,7 +97,10 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const togglePanel = (next: "settings" | "laws"): void => { if (showActivity) setActivity(false); setPanel(panel === next ? "" : next); };
   const stepMs = stepIntervalMs(prepared?.input?.minutesPerTick, speed), timing = weatherTiming(prepared?.input?.minutesPerTick, speed);
   // A seek into the past plays the recording (read-only) while the live run waits; `shown` is what the dock shows.
-  const replay = useLiveReplay(project.id, stepMs), replayed = replay.view, shown = replayed?.output ?? output;
+  const readyFrame = (data: FrameReply, input: NonNullable<PreparedInput["input"]>): Frame => withWalkLinks(enrichLiveFrame(projectRef.current,
+    !data.frame.daylight && Number.isFinite(data.localMinute) ? { ...data.frame, localMinute: data.localMinute ?? 0 } : data.frame, input.settings.anchors), input.walkNodes, input.settings);
+  const replay = useLiveReplay(project.id, stepMs, (data) => prepared?.input ? { ...data, frame: readyFrame(data, prepared.input) } : data);
+  const replayed = replay.view, shown = replayed?.output ?? output;
   const showsRunning = replayed ? replayed.playing : running;
   // The speed the clock really runs at when the engine steps slower than chosen; the controls show it.
   const meter = React.useRef(new SpeedMeter()), [runningSpeed, setRunningSpeed] = React.useState<number | undefined>();
@@ -220,9 +223,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         if (data.type === "error") { pendingSeek.current = null; setError(data.message); setRunning(false); return; }
         if (data.type !== "frame") return;
         roads.current.preview = null;
-        if (!data.frame.daylight && Number.isFinite(data.localMinute)) data.frame = { ...data.frame, localMinute: data.localMinute ?? 0 };
         const design = projectRef.current, tick = data.frame.tick;
-        data.frame = withWalkLinks(enrichLiveFrame(design, data.frame, input.settings.anchors), input.walkNodes, input.settings);
+        data.frame = readyFrame(data, input);
         const prevTick = frameRef.current?.tick ?? -1, resetLog = tick === 0 || (!!data.sought && tick < prevTick);
         previousFrame.current = data.sought ? null : frameRef.current; frameRef.current = data.frame;
         if (data.sought || tick === 0 || tick < prevTick) skyEpoch.current++;
@@ -243,6 +245,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       };
       opened.onerror = (event) => { pending(false); clearSeekTimer(); setSeekingLabel(""); pendingSeek.current = null; setError(event.message || "The world worker could not open."); setRunning(false); };
       opened.postMessage({ type: "open", input });
+      replay.connect(opened);
       if (resume) opened.postMessage({ type: "seek", tick: resume, fidelity: "coarse" });
     };
     loadEngine().then(() => {
