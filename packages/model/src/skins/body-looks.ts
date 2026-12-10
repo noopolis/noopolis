@@ -46,7 +46,7 @@ export const bodyLooks: readonly BodyLook[] = [
   { id: "hexapod", name: "Hexapod", family: "robots", motion: "scuttles", description: "A six-legged crawler robot with a round shell and a sensor eye bar." },
   { id: "patrol-bot", name: "Patrol robot", family: "robots", motion: "glides", description: "A tall egg-shaped security robot with a light ring and a camera band." },
   { id: "person", name: "People", family: "people", motion: "walks", description: "Tiny people with simple faces: children, adults and elders of every build and skin tone, in everyday clothes." },
-  { id: "dog", name: "Dogs", family: "dogs", motion: "trots", description: "Terriers, retrievers, dachshunds and shepherds in their own coats, with wagging tails." },
+  { id: "dog", name: "Dogs", family: "dogs", motion: "trots", description: "Retrievers, shepherds, terriers and spaniels in their own coats, with wagging tails." },
   { id: "cat", name: "Cats", family: "cats", motion: "trots", description: "Black, ginger, grey tabby and white cats with upright tails." },
   { id: "pigeon", name: "Pigeon", family: "animals", motion: "hops", description: "A city pigeon in grey and green, bobbing its head as it walks." },
   { id: "duck", name: "Duck", family: "animals", motion: "waddles", description: "A mallard duck from the canals, waddling side to side." },

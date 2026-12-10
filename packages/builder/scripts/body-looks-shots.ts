@@ -24,7 +24,7 @@ async function shoot(page: Page, file: string): Promise<void> {
   console.log(JSON.stringify({ file, ...(await readCaptureStats(page).catch(() => ({}))) }));
 }
 
-async function pages(page: Page, origin: string, project: Society, out: string): Promise<void> {
+async function pages(page: Page, open: () => Promise<Page>, origin: string, project: Society, out: string): Promise<void> {
   const person = project.people[3] ?? project.people[0]!;
   const withLook: Society = { ...project, people: project.people.map((p) => p.id === person.id ? { ...p, bodyLook: "robot-dog" } : p) };
   await openWithWorkspace(page, origin + "library/?project=" + project.id, { ...emptyWorkspace(), active: project.id, societies: [withLook] });
@@ -33,12 +33,13 @@ async function pages(page: Page, origin: string, project: Society, out: string):
   await idleFor(page, 1500);
   await shoot(page, path.join(out, "library-bodies.png"));
   await page.locator(".body-card").nth(10).scrollIntoViewIfNeeded();
-  await idleFor(page, 1500);
+  await page.locator(".body-card").nth(10).locator(".model-portrait img").waitFor({ timeout: 30000 });
+  await page.locator(".body-card").nth(14).locator(".model-portrait img").waitFor({ timeout: 30000 });
+  await idleFor(page, 800);
   await shoot(page, path.join(out, "library-bodies-2.png"));
   for (const [name, selected, tab] of [["profile", person.id, "about"], ["simulation-tab", project.id, "simulation"]] as const) {
     const view = { view: "map", selected, focus: selected, tab, inspectorOpen: true, outline: false, cityTourSeen: true };
-    const tabPage = await page.context().newPage();
-    await tabPage.setViewportSize({ width: 1280, height: 800 });
+    const tabPage = await open();
     await tabPage.addInitScript(({ key, value }) => sessionStorage.setItem(key, value), { key: "noopolis.view.v2." + project.id, value: JSON.stringify(view) });
     await openWithWorkspace(tabPage, origin + "canvas/?project=" + project.id + "#canvas", { ...emptyWorkspace(), active: project.id, societies: [withLook] });
     await tabPage.locator(name === "profile" ? "#agent-body-look" : ".body-looks-card").waitFor({ timeout: 60000 });
@@ -58,7 +59,7 @@ async function main(): Promise<void> {
   try {
     if (arg("pages", "1") === "1") {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
-      await pages(page, site.origin, { ...amsterdamSociety(), bodyLooks: mix }, out);
+      await pages(page, () => browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 }), site.origin, { ...amsterdamSociety(), bodyLooks: mix }, out);
       await page.close();
     }
     const formats = arg("formats", "current,detailed,pixel").split(",");
