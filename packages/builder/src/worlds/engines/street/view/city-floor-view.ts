@@ -143,8 +143,20 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
   const closeLabel = document.createElement("span");
   closeLabel.textContent = "Close interior";
   closeButton.append(iconNode("x"), closeLabel);
+  // An opened building of the city's map that no place stands in yet takes a new group: the app's add form opens with
+  // this building chosen (data-action new-team, its target the building's id).
+  const placeButton = document.createElement("button");
+  placeButton.type = "button";
+  placeButton.className = "street-interior-close street-interior-place";
+  placeButton.dataset["action"] = "new-team";
+  placeButton.hidden = true;
+  const placeLabel = document.createElement("span");
+  placeLabel.textContent = "Move a group in here";
+  placeButton.append(iconNode("plus"), placeLabel);
   if (onClose) {
-    (pane.querySelector(".world-hud-footer") || pane.querySelector(".world-hud") || pane).append(closeButton);
+    (pane.querySelector(".world-hud-footer") || pane.querySelector(".world-hud") || pane).append(placeButton, closeButton);
+    drawIcons(placeButton);
+    signal.addEventListener("abort", () => placeButton.remove(), { once: true });
     drawIcons(closeButton);
     closeButton.addEventListener("click", () => onClose(), { signal });
     signal.addEventListener("abort", () => closeButton.remove(), { once: true });
@@ -175,6 +187,9 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
     nav.sync(target?.id ?? "", level, amount ? target?.plan.floors.length || 0 : 0, visible, false, target?.frame?.levelNames);
     const showClose = !!onClose && !!target && visible;
     if (closeButton.hidden === showClose) closeButton.hidden = !showClose;
+    const free = showClose && /^map\/\d+$/.test(target.id);
+    if (placeButton.hidden === free) placeButton.hidden = !free;
+    if (free && placeButton.dataset["target"] !== target.id) placeButton.dataset["target"] = target.id;
     drawnAt = performance.now();
     const low = Math.floor(nav.position), count = target?.plan.floors.length ?? 0;
     waiting = !!target && !!amount && !cut.ready(target, [low, Math.round(nav.position), ...(nav.position > low ? [low + 1] : [])]

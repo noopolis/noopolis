@@ -21,6 +21,9 @@ export interface EditingContext {
 }
 
 const isPerson = (n: GraphNode | undefined): n is Person => !!n && "teamIds" in n;
+// The map building a new group was asked for from the world ("map/<index>"), if any.
+const mapBuildingIndex = (target: string | undefined): number | undefined =>
+  /^map\/\d+$/.test(target ?? "") ? Number(target?.slice(4)) : undefined;
 
 export function createEditing({ society, ui, persist, toast, open }: EditingContext) {
   function focusAfterWorldChange(s: Society, node: GraphNode): void {
@@ -148,7 +151,7 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
         teamForm(
           s,
           t,
-          n && kind(s, n) === "team" ? n.id : ui.focus === s.id ? s.rootGroupId || null : ui.focus,
+          n && kind(s, n) === "team" ? n.id : s.teams.some((team) => team.id === ui.focus) ? ui.focus : s.rootGroupId || null,
           (v, world, people) => {
             let team: Team | undefined;
             changeWorld(s, t ?? s, () => { team = saveGroup(s, v, t, world); });
@@ -156,6 +159,7 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
             if (team) saved(team, t);
           },
           () => t && removeNode(t),
+          mapBuildingIndex(ui.connectTarget),
         );
         break;
       }

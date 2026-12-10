@@ -10,7 +10,7 @@ import {
 } from "@noopolis/model";
 import { ChoiceTiles, Field, SelectField, type ChoiceTile, type Choices } from "@noopolis/ui/react";
 import { PromptField, modal, promptValue, requiredName, textValue } from "../shared/index.ts";
-import { streetOnMap } from "../../worlds/contract/index.ts";
+import { mapBuildingChoice, streetOnMap } from "../../worlds/contract/index.ts";
 import { GroupPlace, placeMode } from "./GroupPlace.tsx";
 import { isDistrictGroup, type TeamEdit, type WorldEdit } from "./world-edit.ts";
 import { AffordanceFields, DistrictFields, WorldFields } from "./world-fields.tsx";
@@ -60,9 +60,11 @@ export function inheritedWorld(s: Society, parent: Society | Team | null): { lay
 // A line of help under a field in "More".
 const Help = ({ children: text }: { children: string }): React.JSX.Element => <p className="form-note field-help">{text}</p>;
 
-interface GroupFieldsProps { s: Society; t: Team | null; parent: string | null; projectRoot: boolean; generated: string; firstType: string }
+interface GroupFieldsProps {
+  s: Society; t: Team | null; parent: string | null; projectRoot: boolean; generated: string; firstType: string; building: number | undefined;
+}
 
-function GroupFields({ s, t, parent, projectRoot, generated, firstType }: GroupFieldsProps): React.JSX.Element {
+function GroupFields({ s, t, parent, projectRoot, generated, firstType, building }: GroupFieldsProps): React.JSX.Element {
   const [type, setType] = React.useState(t?.groupType || firstType);
   const [landmark, setLandmark] = React.useState(t?.mapSymbol || "");
   const touched = React.useRef({ name: !!t, purpose: !!t });
@@ -103,7 +105,7 @@ function GroupFields({ s, t, parent, projectRoot, generated, firstType }: GroupF
         <Help>Each gets a name that fits. Change them in their profiles.</Help>
       </>}
       {projectRoot && world}
-      <GroupPlace key={mode.mode + type} s={s} mode={mode} team={t} />
+      <GroupPlace key={mode.mode + type} s={s} mode={mode} building={t ? t.mapBuilding : building} team={t} />
       <details className="form-more">
         <summary>More</summary>
         <SelectField title="Colour" name="color" choices={COLORS.map((v, i) => [v, colourNames[i] ?? v])} value={t?.color || COLORS[s.teams.length % 4]} />
@@ -130,20 +132,22 @@ function GroupFields({ s, t, parent, projectRoot, generated, firstType }: GroupF
   );
 }
 
-/** The group form: a new group inside `parent`, or the group `t`. */
+/** The group form: a new group inside `parent` (in the map building `building`, when one was clicked), or the group `t`. */
 export function teamForm(
   s: Society,
   t: Team | null,
   parent: string | null,
   onSave: (team: TeamEdit, world: WorldEdit | undefined, people: number) => void,
   remove: () => void,
-  firstType = firstGroupType(s, s.teams.find((team) => team.id === parent)),
+  building?: number,
 ): void {
+  const firstType = building !== undefined && mapBuildingChoice(s, building)?.use !== "house" ? "Organization"
+    : firstGroupType(s, s.teams.find((team) => team.id === parent));
   const projectRoot = !!t && t.id === s.rootGroupId;
   const generated = t ? promptPreview(s, t.id) : "";
   modal(
     t ? "Edit group" : "New group",
-    <GroupFields s={s} t={t} parent={parent} projectRoot={projectRoot} generated={generated} firstType={firstType} />,
+    <GroupFields s={s} t={t} parent={parent} projectRoot={projectRoot} generated={generated} firstType={firstType} building={building} />,
     t ? "Save group" : "Create group",
     (f) => {
       const name = requiredName(f), lead = textValue(f, "lead"), building = textValue(f, "mapBuilding");

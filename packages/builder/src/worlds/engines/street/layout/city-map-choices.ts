@@ -20,6 +20,8 @@ export interface BuildingChoice {
   street?: string | undefined;
   area?: string | undefined;
   storeys: number;
+  // What the map says it is used for: a house is a home.
+  use: string;
   // Distance from the society's places, in units.
   distance: number;
 }
@@ -47,7 +49,7 @@ function candidates(map: CityMap, want: BuildingWant, areas: { name: string; rin
       if (hit) { street = streets[hit.line]?.name; break; }
     }
     const area = areas.find((each) => insideArea(each.ring, b.centre))?.name;
-    return { index: b.index, title: mapBuildingTitle(map, b), street, area, storeys: Math.max(1, Math.round((b.top - b.base) / STOREY)) };
+    return { index: b.index, title: mapBuildingTitle(map, b), street, area, use: b.use, storeys: Math.max(1, Math.round((b.top - b.base) / STOREY)) };
   });
   byWant.set(want, list);
   return list;
@@ -90,7 +92,7 @@ export function mapBuildingChoice(project: Society, index: number): BuildingChoi
   const streets = map.ways.filter((way) => way.name);
   const hit = near.near(b.centre, 30);
   return {
-    index, title: mapBuildingTitle(map, b), street: hit ? streets[hit.line]?.name : undefined,
+    index, title: mapBuildingTitle(map, b), use: b.use, street: hit ? streets[hit.line]?.name : undefined,
     area: areas.find((each) => insideArea(each.ring, b.centre))?.name, storeys: Math.max(1, Math.round((b.top - b.base) / STOREY)), distance: 0,
   };
 }

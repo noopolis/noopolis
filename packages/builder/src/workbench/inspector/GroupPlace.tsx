@@ -42,11 +42,12 @@ function LotKind({ household, use }: { household: boolean; use: string | undefin
 }
 
 /** The "Where it goes" part of the group form, for the mode `placeMode` gives. */
-export function GroupPlace({ s, mode, team }: { s: Society; mode: PlaceMode; team: Team | null }): React.JSX.Element | null {
+export function GroupPlace({ s, mode, team, building }: { s: Society; mode: PlaceMode; team: Team | null; building: number | undefined }):
+  React.JSX.Element | null {
   if (mode.mode === "none") return null;
   return <fieldset className="group-place" aria-label="Where it goes">
     <legend>Where it goes</legend>
-    {mode.mode === "map" ? <BuildingPicker key={mode.want} s={s} want={mode.want} value={team?.mapBuilding} />
+    {mode.mode === "map" ? <BuildingPicker key={mode.want} s={s} want={mode.want} value={building} />
       : <LotKind household={mode.household} use={team?.buildingUse} />}
   </fieldset>;
 }
