@@ -1,7 +1,7 @@
 /* The clock and its panel. The clock keeps one width open or closed. Opening it turns the dock into one card as tall
    as the world, like every side panel: the panel on top, the clock row at the bottom. Add to sim hides beneath it. */
 .shell:has(.live-dock[data-open]) .map-stage .add-wrap { visibility: hidden; }
-.editor-deck [data-pane="world"] { --clock-width: 404px; --clock-top: var(--float-inset); }
+.editor-deck [data-pane="world"] { --clock-width: 452px; --clock-top: var(--float-inset); }
 .editor-deck [data-pane="world"] .live-dock { width: var(--clock-width); max-width: 100%; }
 .editor-deck [data-pane="world"] .live-dock > .live-strip { width: 100%; }
 .editor-deck [data-pane="world"] .live-strip .live-clock { flex: 1 1 auto; min-width: 0; }
@@ -77,9 +77,9 @@ button.activity-system-row[aria-expanded="true"] > .icon { transform: rotate(180
 }
 
 /* The playback speeds, always on the clock row: one tap from real time to a minute or five per second. */
-.live-strip .live-speeds { flex: none; display: inline-flex; align-items: center; gap: 2px; padding: 0 var(--space-1); border-left: 1px solid var(--glass-line); }
+.live-strip .live-speeds { flex: none; display: inline-flex; align-items: center; gap: 0; padding: 0 var(--space-1); border-left: 1px solid var(--glass-line); }
 .live-strip .live-speeds button {
-  min-width: 30px; height: 24px; padding: 0 var(--space-1); border: 0; border-radius: var(--radius-sm);
+  min-width: 26px; height: 24px; padding: 0 var(--space-1); border: 0; border-radius: var(--radius-sm);
   color: var(--ink-dim); font-size: var(--text-sm); font-variant-numeric: tabular-nums;
 }
 .live-strip .live-speeds button + button { border-left: 0; }
