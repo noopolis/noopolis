@@ -38,6 +38,8 @@ function bubbleNode(line: ShownLine, person: Person, sign: boolean): SpeechNode 
   el.dataset["tab"] = "about";
   el.dataset["speechAgent"] = person.id;
   el.dataset["speechLine"] = String(line.id);
+  // Clicking opens the speaker's profile (data-action select) at this line (the event the profile listens for).
+  el.addEventListener("click", () => window.dispatchEvent(new CustomEvent("noopolis-speech-open", { detail: { agent: person.id, text: line.text } })));
   const said = person.name + " says: " + line.text;
   el.title = said;
   el.setAttribute("aria-label", said + ". Open " + person.name + "'s profile");
@@ -142,7 +144,7 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
       boxes.push({ w: node.w, h: node.h, ax: s.ax, ay: s.ay });
       shown.push({ s, node, key });
     }
-    const spots = placeSpeech(boxes, { hard: [...faces, ...cards], soft: occupied }, { w: camera.w, h: camera.h, right });
+    const spots = placeSpeech(boxes, [...occupied, ...faces, ...cards], { w: camera.w, h: camera.h, right });
 
     const speaking = new Set<string>();
     shown.forEach(({ s, node }, i) => {

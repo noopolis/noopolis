@@ -1,31 +1,34 @@
 import { describe, expect, it } from "vitest";
+import type { Occupied } from "./scene-labels.ts";
 import { placeSpeech } from "./city-speech-place.ts";
 
 const bounds = { w: 800, h: 600 };
-const none = { hard: [], soft: [] };
+const clear = (at: { x: number; y: number }, w: number, h: number, box: Occupied): boolean =>
+  at.x + w <= box.x - 3 || at.x >= box.x + box.w + 3 || at.y + h <= box.y - 3 || at.y >= box.y + box.h + 3;
 
 describe("speech bubble placement", () => {
   it("sits a bubble centred just above its speaker", () => {
-    expect(placeSpeech([{ w: 100, h: 40, ax: 400, ay: 300 }], none, bounds)).toEqual([{ x: 350, y: 260 }]);
+    expect(placeSpeech([{ w: 100, h: 40, ax: 400, ay: 300 }], [], bounds)).toEqual([{ x: 350, y: 260 }]);
   });
 
   it("stacks bubbles over one spot without overlap, the first placed nearest the head", () => {
-    const [newest, older] = placeSpeech([{ w: 100, h: 40, ax: 400, ay: 300 }, { w: 100, h: 40, ax: 405, ay: 300 }], none, bounds);
+    const [newest, older] = placeSpeech([{ w: 100, h: 40, ax: 400, ay: 300 }, { w: 100, h: 40, ax: 405, ay: 300 }], [], bounds);
     expect(newest).toEqual({ x: 350, y: 260 });
-    expect(older!.y + 40).toBeLessThanOrEqual(newest!.y - 3);
+    expect(clear(older!, 100, 40, { ...newest!, w: 100, h: 40 })).toBe(true);
   });
 
-  it("keeps clear of faces, and of labels while there is room", () => {
-    const face = { x: 380, y: 250, w: 40, h: 20 };
-    const [moved] = placeSpeech([{ w: 100, h: 40, ax: 400, ay: 300 }], { hard: [face], soft: [] }, bounds);
-    expect(moved!.y + 40 <= face.y - 3 || moved!.x >= face.x + face.w + 3 || moved!.x + 100 <= face.x - 3).toBe(true);
-    // A label covering every spot within reach gives way: the line is what the viewer came to read.
+  it("never covers a name, a label or a face it can get clear of", () => {
+    const name = { x: 330, y: 250, w: 140, h: 18 }, face = { x: 385, y: 300, w: 30, h: 20 };
+    const neighbour = { x: 300, y: 200, w: 90, h: 18 };
+    const [at] = placeSpeech([{ w: 100, h: 40, ax: 400, ay: 300 }], [name, face, neighbour], bounds);
+    for (const box of [name, face, neighbour]) expect(clear(at!, 100, 40, box)).toBe(true);
+  });
+
+  it("on a screen full of labels still keeps bubbles apart, and stays on screen left of a card", () => {
     const wall = { x: 0, y: 0, w: 800, h: 600 };
-    expect(placeSpeech([{ w: 100, h: 40, ax: 400, ay: 300 }], { hard: [], soft: [wall] }, bounds)).toEqual([{ x: 350, y: 260 }]);
-  });
-
-  it("stays on screen and left of a card on the right", () => {
-    const [at] = placeSpeech([{ w: 200, h: 40, ax: 790, ay: 20 }], none, { ...bounds, right: 700 });
-    expect(at).toEqual({ x: 500, y: 4 });
+    const [a, b] = placeSpeech([{ w: 100, h: 40, ax: 400, ay: 300 }, { w: 100, h: 40, ax: 400, ay: 300 }], [wall], bounds);
+    expect(a).toEqual({ x: 350, y: 260 });
+    expect(clear(b!, 100, 40, { ...a!, w: 100, h: 40 })).toBe(true);
+    expect(placeSpeech([{ w: 200, h: 40, ax: 790, ay: 20 }], [], { ...bounds, right: 700 })).toEqual([{ x: 500, y: 4 }]);
   });
 });
