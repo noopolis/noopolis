@@ -76,29 +76,46 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor();
   await page.locator('.city-minimap[data-minimap-ready="true"]').waitFor();
 
-  // Assert minimap sits in the bottom-left corner without overlapping other HUD controls.
-  const minimapCheck = await page.evaluate(() => {
+  // The map dock holds the minimap, Layers, Street plan, fit, zoom and the map credit in the bottom-left corner,
+  // clear of every other panel, and the gesture hint sits alone at the bottom center.
+  const dockCheck = await page.evaluate(() => {
     const paneRect = document.querySelector(".orbit-pane")!.getBoundingClientRect();
-    const mapRect = document.querySelector(".city-minimap")!.getBoundingClientRect();
+    const dock = document.querySelector(".map-dock")!;
+    const dockRect = dock.getBoundingClientRect();
     const overlaps = (a: DOMRect, b: DOMRect): boolean =>
       !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
-    const others = [".stage-tools", ".stage-bottom", ".view-dock", ".live-strip", ".map-credit", ".world-hud"];
-    const collisions: string[] = [];
-    for (const sel of others) {
-      const el = document.querySelector(sel);
-      if (!el) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0 && overlaps(mapRect, r)) collisions.push(sel);
-    }
+    const docked = [".city-minimap", "[data-map-layers-trigger]", "[data-city-plan]", '[data-action="fit"][aria-label]',
+      '[data-action="zoom-in"]', "[data-zoom]", ".orbit-tools", ".map-credit"].filter((sel) => !dock.querySelector(sel));
+    const collisions = [".live-strip", ".world-hud", ".gesture-hint", ".add-wrap"].filter((sel) => {
+      const r = document.querySelector(sel)?.getBoundingClientRect();
+      return r && r.width > 0 && r.height > 0 && overlaps(dockRect, r);
+    });
+    const credit = document.querySelector(".map-credit")!.getBoundingClientRect();
+    const hint = document.querySelector(".gesture-hint")!.getBoundingClientRect();
     return {
-      isLeft: mapRect.left < paneRect.left + paneRect.width * 0.35,
-      isBottom: mapRect.top > paneRect.top + paneRect.height * 0.5,
-      collisions,
+      isLeft: dockRect.left < paneRect.left + paneRect.width * 0.35,
+      isBottom: dockRect.bottom > paneRect.top + paneRect.height * 0.9,
+      docked, collisions,
+      creditShown: document.elementFromPoint(credit.x + credit.width / 2, credit.y + credit.height / 2)?.closest(".map-dock") === dock,
+      hintCenter: Math.round(hint.left + hint.width / 2 - (paneRect.left + paneRect.width / 2)),
+      hintBottom: Math.round(paneRect.bottom - hint.bottom) === Math.round(paneRect.bottom - dockRect.bottom),
     };
   });
-  assert.equal(minimapCheck.isLeft, true, "minimap must sit on the left side of the world view");
-  assert.equal(minimapCheck.isBottom, true, "minimap must sit in the bottom half of the world view");
-  assert.deepEqual(minimapCheck.collisions, [], "minimap must not overlap other HUD controls");
+  assert.equal(dockCheck.isLeft, true, "the map dock must sit on the left side of the world view");
+  assert.equal(dockCheck.isBottom, true, "the map dock must sit at the bottom of the world view");
+  assert.deepEqual(dockCheck.docked, [], "the minimap, layers, street plan, fit, zoom, camera and credit sit in the map dock");
+  assert.deepEqual(dockCheck.collisions, [], "the map dock must not overlap other HUD controls");
+  assert.equal(dockCheck.creditShown, true, "nothing covers the map credit");
+  assert.ok(Math.abs(dockCheck.hintCenter) <= 1, "the gesture hint is centered, off by " + dockCheck.hintCenter);
+  assert.equal(dockCheck.hintBottom, true, "the gesture hint shares the dock's baseline");
+
+  // The Layers popover opens beside the dock and its Transit and Activity heatmaps still switch on.
+  await page.getByRole("button", { name: "Map layers", exact: true }).click();
+  for (const [name, flag] of [["Show transit heatmap", "data-show-transit"], ["Show activity heatmap", "data-show-activity"]] as const) {
+    await page.getByRole("button", { name, exact: true }).click();
+    assert.equal(await pane.getAttribute(flag), "true", name);
+  }
+  await page.keyboard.press("Escape");
 
   // 1. Zoom in on Oude Kerk first, then follow a far-away resident to trigger a full fly-to arc.
   await choosePlace(page, "oude-kerk");

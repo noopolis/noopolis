@@ -48,18 +48,12 @@ export function mountStreetMinimap(
   root.dataset["minimapCity"] = cityId;
   root.hidden = true;
 
-  const head = document.createElement("div");
-  head.className = "city-minimap-head";
-  const title = document.createElement("span");
-  title.className = "city-minimap-title";
-  title.textContent = cityLabel(cityId);
   const hideBtn = document.createElement("button");
   hideBtn.type = "button";
   hideBtn.className = "city-minimap-hide";
   hideBtn.setAttribute("aria-label", "Hide minimap");
   hideBtn.title = "Hide minimap";
   hideBtn.append(iconNode("x"));
-  head.append(title, hideBtn);
 
   const stage = document.createElement("div");
   stage.className = "city-minimap-stage";
@@ -80,8 +74,9 @@ export function mountStreetMinimap(
   overlayCanvas.setAttribute("aria-hidden", "true");
 
   stage.append(baseCanvas, overlayCanvas);
-  root.append(head, stage);
-  pane.append(root);
+  // The map dock (workbench/world-pane) holds the minimap above the layers and camera controls.
+  root.append(stage, hideBtn);
+  (pane.querySelector(".map-dock") ?? pane).prepend(root);
   drawIcons(root);
 
   let visible = readPreferences().showMinimap;
@@ -121,14 +116,13 @@ export function mountStreetMinimap(
     bakedTheme = theme;
     baking = false;
     root.dataset["minimapReady"] = "true";
-    root.hidden = !visible;
     drawOverlay();
   }
 
   function startBake(): void {
     if (disposed || !visible || baking) return;
     const theme = activeTheme();
-    if (bakedTheme === theme) { root.hidden = false; drawOverlay(); return; }
+    if (bakedTheme === theme) { drawOverlay(); return; }
     const cacheKey = `${cityId}:${cropKey}:${theme}:${districtKey}`;
     const cached = baseCache.get(cacheKey);
     if (cached) { finishBake(cached, theme); return; }
@@ -169,7 +163,9 @@ export function mountStreetMinimap(
   function syncVisibility(nextVisible: boolean): void {
     visible = nextVisible;
     root.dataset["minimapVisible"] = visible ? "true" : "false";
-    if (!visible) { clearScheduled(); root.hidden = true; return; }
+    // The minimap takes its place in the dock at once and fills in when baked, so the controls below never move.
+    root.hidden = !visible;
+    if (!visible) { clearScheduled(); return; }
     startBake();
   }
 

@@ -1,0 +1,100 @@
+/* The map dock: the minimap, map layers, fit, zoom and camera mode in one glass card at the bottom left, with
+   the map data credit at its foot, where no other panel covers it. Its glass comes from world-hud.css. */
+.map-dock {
+  position: absolute; z-index: 8; left: 16px; bottom: var(--space-5);
+  display: flex; flex-direction: column; gap: 6px;
+  width: 224px; padding: 8px; border-radius: var(--radius-lg);
+}
+.map-dock [hidden] { display: none !important; }
+/* The expanded timeline fills the bottom of the pane, so the dock (without its minimap) moves under Add node. */
+.map-panel[data-timeline-expanded="true"] .map-dock { top: 64px; right: 16px; bottom: auto; left: auto; }
+.shell.inspect-open[data-page="map"] .map-panel[data-timeline-expanded="true"] .map-dock {
+  right: calc(var(--inspect-width, clamp(320px, 26vw, 372px)) + var(--space-3) + 16px);
+}
+.map-panel[data-timeline-expanded="true"] .map-dock .map-layers-popover { top: 0; bottom: auto; left: auto; right: calc(100% + 12px); }
+
+/* Ways of showing the map: Layers, Street plan and the other view toggles share one row. */
+.map-dock .view-layers { display: flex; flex-wrap: wrap; gap: 4px; }
+.map-dock .view-layers:empty { display: none; }
+.map-dock .map-layers-wrap { position: static; flex: 1 1 0; display: flex; min-width: 0; }
+.map-dock .view-layers > button, .map-dock .map-layers-trigger {
+  flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-width: 0; height: 28px; min-height: 28px; padding: 0 8px;
+  border: 1px solid var(--glass-line); border-radius: var(--radius-sm);
+  color: var(--ink-soft); background: var(--soft);
+  font: var(--weight-medium) var(--text-xs) / 1 var(--sans, sans-serif); white-space: nowrap; cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.map-dock .view-layers > button:hover,
+.map-dock .map-layers-trigger:is(:hover, [aria-expanded="true"]) { color: var(--ink-strong); background: var(--soft-hover); }
+.map-dock .view-layers > button[aria-pressed="true"] {
+  color: var(--ink-on-soft); background: var(--soft-on); border-color: transparent;
+}
+.map-dock .view-layers > button[data-sentiment-toggle] { flex: 0 0 28px; padding: 0; }
+.map-dock :is(.view-layers > button, .map-layers-trigger) .icon { width: 14px; height: 14px; flex: none; opacity: .82; }
+.map-dock .view-layers > button[aria-pressed="true"] .icon { opacity: 1; }
+.map-dock .map-layers-popover { left: calc(100% + 12px); bottom: 0; }
+/* An open popover rises above the toolbox. */
+.map-dock:has(.map-layers-popover:not([hidden])) { z-index: 11; }
+
+/* Fit, zoom and the camera mode on one row the width of the minimap. */
+.map-dock-camera { display: flex; align-items: center; justify-content: space-between; gap: 4px; height: 30px; }
+.map-dock-zoom { display: flex; align-items: center; }
+.map-dock .map-dock-camera .icon-btn { width: 30px; height: 30px; padding: 7px; border-radius: var(--radius-sm); }
+.map-dock [data-zoom] {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 46px; height: 30px; padding: 0; border-radius: var(--radius-sm);
+  color: var(--ink-soft); font: var(--weight-medium) var(--text-sm) / 1 var(--mono); font-variant-numeric: tabular-nums;
+}
+.map-dock [data-zoom]:hover { color: var(--ink-strong); background: var(--soft-hover); }
+.map-stage .map-dock .orbit-tools {
+  position: static; transform: none; gap: 2px; padding: 0; border: 0; background: none; box-shadow: none;
+}
+.map-dock .orbit-tools button {
+  justify-content: center; gap: 0; width: 30px; height: 30px; min-height: 30px; padding: 0;
+  border: 0; border-radius: var(--radius-sm); color: var(--ink-soft); background: transparent; font-size: 0;
+  cursor: pointer; transition: background .15s, color .15s;
+}
+.map-dock .orbit-tools button:hover { color: var(--ink-strong); background: var(--soft-hover); }
+.map-dock .orbit-tools button[aria-pressed="true"] { color: var(--ink-strong); background: var(--world-hud-orbit-tools-fill); }
+
+/* The map data credit (OpenStreetMap's licence asks for it) as small print under the controls. */
+.map-dock .map-credit {
+  margin: -1px 0 -2px; color: var(--text-faint); font: 500 10px / 1.3 var(--sans, sans-serif);
+  text-align: center; text-wrap: balance;
+}
+
+/* The gesture hint sits alone at the bottom center, on the dock's baseline. */
+.map-stage:has(.orbit-pane) .gesture-hint {
+  position: absolute; z-index: 7; left: 50%; bottom: var(--space-5); transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px;
+  border: 1px solid var(--glass-line); border-radius: var(--radius-md);
+  background: var(--glass); backdrop-filter: blur(14px) saturate(1.15);
+  color: var(--ink-dim); font: var(--weight-medium) var(--text-xs) / 1 var(--sans, sans-serif);
+  white-space: nowrap; pointer-events: none;
+}
+@container orbit-stage (max-width: 1180px) {
+  .map-stage:has(.orbit-pane) .gesture-hint { display: none; }
+}
+
+/* Narrow panes, where playback sits above the bottom row: the dock becomes one row of icons along the bottom,
+   the credit beneath it, and the layers open upward. */
+@container orbit-stage (max-width: 700px) {
+  .map-dock {
+    left: 8px; bottom: 6px; width: auto; max-width: calc(100% - 16px);
+    display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 8px; row-gap: 2px; padding: 4px 6px;
+  }
+  .map-dock .view-layers { flex-wrap: nowrap; }
+  .map-dock .view-layers > button, .map-dock .map-layers-trigger { flex: none; width: auto; padding: 0 7px; font-size: 0; gap: 3px; }
+  .map-dock .map-layers-wrap { flex: none; }
+  .map-dock-camera { gap: 6px; }
+  .map-dock .map-credit { grid-column: 1 / -1; }
+  /* Playback sits right above the row, outside the stage, so the popover opens above it. */
+  .map-dock .map-layers-popover { left: 0; bottom: calc(100% + 66px); }
+  .orbit-pane > .street-edit-status { left: 8px; bottom: 128px; }
+  .map-panel[data-timeline-expanded="true"] .map-dock { display: none; }
+}
+/* The smallest phones fit the view with the zoom figure alone. */
+@container orbit-stage (max-width: 375px) {
+  .map-dock-camera > [data-action="fit"] { display: none; }
+}

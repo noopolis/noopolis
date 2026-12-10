@@ -22,8 +22,8 @@ const startMinute = 7 * 60 + 45, ticksPerMinute = 4, lastTick = 160;
 // Where the Sprinters stand at Centraal: the camera looks along this platform.
 const stop = { x: 226.7, z: -269.7, heading: 0.5403 };
 // The shot shows the world alone, without the editor around it.
-const worldOnly = `.topbar, .rail, .workspace-sidebar, .outline-panel, .inspector, .world-hud, .view-dock, .stage-tools,
-  .stage-bottom, .add-wrap, .orbit-nodes, .orbit-pages, .city-minimap, .map-credit, .street-tooltip, #toast { display: none !important; }`;
+const worldOnly = `.topbar, .rail, .workspace-sidebar, .outline-panel, .inspector, .world-hud, .map-dock, .gesture-hint,
+  .add-wrap, .orbit-nodes, .orbit-pages, .city-minimap, .map-credit, .street-tooltip, #toast { display: none !important; }`;
 
 interface Engine { createSession(input: SessionInput): LiveSession }
 
