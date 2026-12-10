@@ -1,6 +1,6 @@
 // The body that needs no model: mechanical rules, fixed or seeded. Every body, the LLM agent too, acts through the same few actions: go to a place, wait where it is, or talk to someone. Fixed rules are
 // the world's own routine, so that body only reports it; every other body's go moves its walker.
-import type { Item, Senses } from "@noopolis/model";
+import type { Clothes, Item, Senses, WeatherNow } from "@noopolis/model";
 import { IN_WORLD } from "./in-world.ts";
 import type { Riding, Transit } from "./society-transit.ts";
 
@@ -21,6 +21,8 @@ export interface AgentMindSpec {
   items?: Item[];
   /** Its body's hearing: a human when unset. */
   senses?: Senses;
+  /** What it wears when the run starts, while the Clothing package is installed. */
+  clothes?: Clothes;
   /** The people it knows by sight and name (its ties and groups), so it names them when it half hears them. */
   knows?: string[];
   /** What the person does, as the profile says ("Student"). */
@@ -41,6 +43,8 @@ export interface WorldView {
   where(agentId: string): Whereabouts;
   /** The city's lines, when the live world has any. */
   transit?: Transit | undefined;
+  /** The weather outdoors, when the world has weather. */
+  weather?: WeatherNow | undefined;
 }
 
 export type BodyAction =

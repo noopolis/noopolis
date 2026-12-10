@@ -220,6 +220,11 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       if (found.at && (me().spot !== found.at || me().outside)) return "Go to the " + found.at + " to use the " + found.label + ".";
       if (!hasNeeds(me().items, action.needs)) return "You need " + action.needs.map((need) => need.label + " " + need.count).join(", ") + " for that.";
       for (const need of action.needs) me().items = removeItem(me().items, need.label, need.count).items;
+      if (action.wears || action.takesOff) {
+        const done = world.dress(agentId, { wears: action.wears, takesOff: action.takesOff }, found.label);
+        if (/^You (put on|take off) /.test(done)) options.acted(agentId, done.replace(/^You put/, "puts").replace(/^You take/, "takes").replace(/\.$/, ""));
+        return done;
+      }
       if (!action.gives) {
         me().sitting = action.name === "sit";
         world.log("used", { agent: agentId, thing: found.label, action: action.name });

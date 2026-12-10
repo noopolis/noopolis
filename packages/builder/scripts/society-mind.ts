@@ -2,7 +2,7 @@
 // through the eight verbs (society-verbs.ts) over the world layer (society-world.ts); a go to another place becomes a
 // Simfile `affordance:go` act on the city's own walker. The run never holds the city clock.
 // Model turns run on Daimon's browser session.
-import { reachableNetworks, wakeParts, type AttachedBundle, type NetworkSpec } from "@noopolis/model";
+import { reachableNetworks, wakeParts, type AttachedBundle, type DressRules, type NetworkSpec, type WeatherNow } from "@noopolis/model";
 import { bodyPrompt, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { agentMemory } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
@@ -16,6 +16,7 @@ import { networkRoom, networkRooms } from "./society-networks.ts";
 import { placeRoom, roomTalk, spokenLine } from "./society-talk.ts";
 import { verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
+import { mechanicalDress } from "./society-clothing.ts";
 import type { Transit } from "./society-transit.ts";
 
 export type SocietyEvent =
@@ -39,6 +40,8 @@ export interface SocietyOptions {
   local: LocalAsk | null;
   seed: string;
   beatMs: number;
+  /** The dress rule, present only while the Clothing package is installed. */
+  clothing?: DressRules | undefined;
   post: (event: SocietyEvent) => void;
 }
 
@@ -48,7 +51,7 @@ export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
 export interface AgentHistory { messages: HistoryMessage[]; contacts: string[] }
 /** A body act for the live world: walk to a place, board a line at the stop serving this place, or get off. */
 export type BodyGo = { act_id: string } & ({ to: string } | { action: "board"; line: string } | { action: "leave"; to?: string });
-export interface WorldObservation { time: string; minute: number; agents: (Whereabouts & { id: string })[]; transit?: Transit }
+export interface WorldObservation { time: string; minute: number; agents: (Whereabouts & { id: string })[]; transit?: Transit; weather?: WeatherNow }
 
 async function promptFor(session: PiSession, text: string): Promise<string> {
   let reply = "";
@@ -96,6 +99,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     places: options.places,
     where: (id) => observed?.agents.find((agent) => agent.id === id) ?? { moving: false },
     get transit() { return transit; },
+    get weather() { return observed?.weather; },
   };
   /** Gets a rider off at the next stop, or the stop serving place `to`: a leave act the live run holds until then. */
   const leaveAt = (id: string, stop: string, to?: string): void => {
@@ -105,7 +109,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
 
   // The world layer: bundles at run time, spots, items, hearing. Wakes it asks for run on the next beat.
   const wakeNext = new Set<string>();
-  const world = createWorld({ seed: options.seed, agents, places: options.places.map(worldPlace), view, wake: (id) => { wakeNext.add(id); } });
+  const world = createWorld({ seed: options.seed, agents, places: options.places.map(worldPlace), view, wake: (id) => { wakeNext.add(id); }, clothing: options.clothing });
   const decided = new Map<string, BodyAction>();
   // Each LLM body is a Daimon agent on the core turn loop, as in a local run: memory, causal stamps, turn traces and
   // raw training captures in its runtime home, all exportable with `files`.
@@ -213,6 +217,15 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     said: (agent, place, text) => { if (!stopped) post({ kind: "say", agent, place, where: placeName(view, place), text, beat }); },
     failed: (error) => state(scrub(error)),
   });
+  // A body without a model dresses for the weather through the wear and take off actions where it stands.
+  const dress = (spec: AgentMindSpec, at: number): void => {
+    if (!options.clothing) return;
+    const change = mechanicalDress(world.placeOf(spec.id)?.setup, world.of(spec.id).clothes, view.weather, options.clothing, { seed: options.seed, id: spec.id, rules: spec.rules });
+    if (!change) return;
+    const done = world.dress(spec.id, change.dress, change.thing);
+    const text = /^You (put on|take off) /.test(done) && done.replace(/^You put/, "puts").replace(/^You take/, "takes").replace(/\.$/, "");
+    if (text && !stopped) post({ kind: "act", agent: spec.id, body: spec.body, text, reason: "the dress rule", beat: at, time: view.time });
+  };
   const busy = new Set<string>();
   // An agent waiting for something sleeps through the regular beats until it happens, at most five turns.
   const waitedSince = new Map<string, number>();
@@ -228,7 +241,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const at = beat;
     beat += 1;
     for (const spec of agents) {
-      if (spec.body === "mechanical") acted(spec, mechanicalAction(spec, view, at, options.seed), at);
+      if (spec.body === "mechanical") {
+        dress(spec, at);
+        acted(spec, mechanicalAction(spec, view, at, options.seed), at);
+      }
       else if (!busy.has(spec.id) && (wakeNext.has(spec.id) || (at % 4 === 0 && !waitingTooLong(spec.id, at)))) {
         wakeNext.delete(spec.id);
         busy.add(spec.id);
