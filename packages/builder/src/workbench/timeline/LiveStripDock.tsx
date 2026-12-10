@@ -70,6 +70,7 @@ export function LiveStripDock({
         )}
         <button
           type="button"
+          className="live-clock"
           ref={triggerRef}
           aria-label="Show session activity"
           aria-expanded={view === "activity"}

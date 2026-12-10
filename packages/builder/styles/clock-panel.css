@@ -1,7 +1,12 @@
-/* The clock and its panel. Opening the clock turns the dock into one card that grows upward: the panel on top,
-   the clock row at the bottom, right-aligned so play, the dial and the buttons stay exactly where they were. */
+/* The clock and its panel. The clock keeps one width open or closed. Opening it turns the dock into one card that
+   grows upward to just under the Add button, so it is as tall as the world: the panel on top, the clock row at the bottom. */
+.editor-deck [data-pane="world"] { --clock-width: 336px; --clock-top: 64px; }
+.editor-deck [data-pane="world"] .live-dock { width: var(--clock-width); max-width: 100%; }
+.editor-deck [data-pane="world"] .live-dock > .live-strip { width: 100%; }
+.editor-deck [data-pane="world"] .live-strip .live-clock { flex: 1 1 auto; min-width: 0; }
+.editor-deck [data-pane="world"] .live-mount:has(> .live-dock[data-open]) { top: var(--clock-top); display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; }
 .editor-deck [data-pane="world"] .live-dock[data-open] {
-  display: flex; flex-direction: column; width: min(408px, calc(100vw - 32px)); max-width: 100%;
+  display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; max-height: 100%;
   border: 1px solid var(--glass-line); border-radius: var(--radius-lg); overflow: hidden;
   background: var(--world-hud-live-popover-fill); box-shadow: 0 16px 40px var(--world-hud-live-popover-shadow); backdrop-filter: blur(14px);
 }
@@ -9,7 +14,7 @@
   justify-content: flex-end; width: auto; border: 0; border-top: 1px solid var(--line-subtle); border-radius: 0;
   background: transparent; box-shadow: none; backdrop-filter: none;
 }
-.live-panel { display: flex; flex-direction: column; min-height: 0; height: min(540px, calc(100dvh - 220px)); }
+.live-panel { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
 .live-panel .live-panel-head { border-bottom-color: var(--line-subtle); }
 .live-panel .activity-tabs { flex: none; }
 .live-panel .activity-scroll { flex: 1 1 0; }
@@ -64,14 +69,7 @@ button.activity-system-row[aria-expanded="true"] > .icon { transform: rotate(180
 .editor-deck [data-pane="world"] .live-strip .live-timeline-toggle { width: 34px; height: 34px; }
 .editor-deck [data-pane="world"] .live-strip .live-timeline-toggle .icon { width: 16px; height: 16px; }
 
-/* Wider panes keep the map dock in the bottom left, so the open card stops 256px from the left edge. */
-@container (min-width: 621px) {
-  .editor-deck [data-pane="world"] .live-mount:has(> .live-dock[data-open]) { left: 256px; max-width: none; }
-  .editor-deck [data-pane="world"] .live-dock[data-open] { margin-left: auto; }
-}
 @container (max-width: 620px) {
-  .editor-deck [data-pane="world"] .live-mount:has(> .live-dock[data-open]) { max-width: calc(100% - 16px); }
-  .editor-deck [data-pane="world"] .live-dock[data-open] { width: calc(100vw - 16px); }
+  .editor-deck [data-pane="world"] .live-dock { width: min(var(--clock-width), calc(100vw - 16px)); }
   .editor-deck [data-pane="world"] .live-strip .live-timeline-toggle { width: 30px; height: 30px; }
-  .live-panel { height: min(520px, calc(100dvh - 250px)); }
 }
