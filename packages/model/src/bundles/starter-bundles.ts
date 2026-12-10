@@ -1,5 +1,5 @@
-// The starter bundles (TOOLS_DESIGN.md section 2). Data only: the eight verbs and the hearing rule are the only
-// code, and every action here is carried out by the one generic `use`.
+// The starter bundles (TOOLS_DESIGN.md section 2), and the wardrobe the Clothing package adds to homes. Data only:
+// the eight verbs and the hearing rule are the only code, and every action here is carried out by the one generic `use`.
 import { bundleSchema, type Bundle } from "./bundle-schema.ts";
 
 const starters: Bundle[] = [
@@ -73,6 +73,13 @@ const starters: Bundle[] = [
       menu: { type: "menu", label: "Sells", default: [{ item: "ticket", price: 3 }] },
     },
     things: { machine: { label: "{machine}", actions: { "buy {menu.item}": { needs: "cash {menu.price}", gives: { label: "{menu.item}", use: "{menu.use}" } } } } },
+  },
+  {
+    id: "wardrobe", name: "Wardrobe", on: ["place"],
+    description: "Clothes to change into: wear a garment (it replaces what is in its slot) or take one off.",
+    params: { garments: { type: "list", label: "Garments", default: ["coat", "cloak", "raincoat", "sweater", "hat", "umbrella"] } },
+    things: { wardrobe: { label: "wardrobe", actions: { "wear {garments.item}": { wears: "{garments.item}" }, "take off {garments.item}": { takesOff: "{garments.item}" } } } },
+    auto: "Every home carries it while the Clothing package is installed.",
   },
 ];
 

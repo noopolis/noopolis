@@ -7,7 +7,11 @@ export interface SpotSetup { name: string; outside: boolean }
 export interface SignSetup { text: string; at?: string; big: boolean }
 export interface ItemSpec { label: string; kind: ItemKind; use?: string }
 export interface NeedSpec { label: string; count: number }
-export interface ActionSetup { name: string; who: "staff" | "anyone"; takes: number; needs: NeedSpec[]; gives?: ItemSpec }
+export interface ActionSetup {
+  name: string; who: "staff" | "anyone"; takes: number; needs: NeedSpec[]; gives?: ItemSpec;
+  /** A garment this action puts on or takes off (project/clothing.ts). */
+  wears?: string; takesOff?: string;
+}
 export interface ThingSetup { id: string; label: string; at?: string; actions: ActionSetup[] }
 
 export interface PlaceSetup {
@@ -96,9 +100,11 @@ function actionsOf(bundle: Bundle, key: string, params: Params): ActionSetup[] {
   if (!thing) return [];
   return Object.entries(thing.actions).flatMap(([name, action]) => {
     const gives = typeof action.gives === "string" ? { label: action.gives } : action.gives;
-    const over = rowsParam([name, action.needs, gives?.label, gives?.use]);
+    const over = rowsParam([name, action.needs, gives?.label, gives?.use, action.wears, action.takesOff]);
     const rowsValue = over ? params[over] : undefined;
-    const rows: (MenuRow | undefined)[] = over ? (isRows(rowsValue) ? rowsValue : []) : [undefined];
+    // A list param repeats per entry, each entry the row's item.
+    const rows: (MenuRow | undefined)[] = !over ? [undefined] : isRows(rowsValue) ? rowsValue
+      : isList(rowsValue) ? rowsValue.map((item) => item.trim()).filter(Boolean).map((item) => ({ item, price: 0 })) : [];
     return rows.map((row): ActionSetup => {
       const use = gives?.use ? fill(gives.use, params, row) : "";
       const label = gives ? fill(gives.label, params, row) : "";
@@ -107,6 +113,8 @@ function actionsOf(bundle: Bundle, key: string, params: Params): ActionSetup[] {
         name: fill(name, params, row), who: action.who ?? "anyone", takes: Number(action.takes?.slice(0, -1) ?? 0),
         needs: action.needs ? readNeeds(fill(action.needs, params, row)) : [],
         ...(label && { gives: { label, kind, ...(use && { use }) } }),
+        ...(action.wears && { wears: fill(action.wears, params, row) }),
+        ...(action.takesOff && { takesOff: fill(action.takesOff, params, row) }),
       };
     });
   });

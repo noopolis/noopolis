@@ -13,10 +13,11 @@ const cafe: AttachedBundle[] = [
 ];
 
 describe("bundles", () => {
-  it("lists the eight starters and offers only those a browser run carries out", () => {
-    expect([...starterBundles.keys()]).toEqual(["open-space", "room-with-rules", "counter-service", "seating", "transit-stop", "boardable-vehicle", "network-access", "machine"]);
+  it("lists the starters and offers only those a browser run carries out", () => {
+    expect([...starterBundles.keys()]).toEqual(["open-space", "room-with-rules", "counter-service", "seating", "transit-stop", "boardable-vehicle", "network-access", "machine", "wardrobe"]);
     expect(offeredBundles("place").map((b) => b.id)).toContain("transit-stop");
     expect(offeredBundles("place").map((b) => b.id)).not.toContain("boardable-vehicle");
+    expect(offeredBundles("place").map((b) => b.id)).not.toContain("wardrobe");
     expect(offeredBundles("item").map((b) => b.id)).toEqual(["network-access"]);
   });
 
@@ -34,6 +35,16 @@ describe("bundles", () => {
     expect(setup.networks).toEqual(["internet"]);
     const machine = setup.things.find((thing) => thing.label === "espresso machine");
     expect(machine?.actions).toEqual([{ name: "make flat white", who: "staff", takes: 1, needs: [], gives: { label: "flat white", kind: "goods", use: "drink" } }]);
+  });
+
+  it("gives a wardrobe a wear and a take off action per garment in its list", () => {
+    const wardrobe = placeSetup([{ bundle: "room-with-rules" }, { bundle: "wardrobe", params: { garments: ["coat", " umbrella ", ""] } }]).things.find((thing) => thing.label === "wardrobe");
+    expect(wardrobe?.actions).toEqual([
+      { name: "wear coat", who: "anyone", takes: 0, needs: [], wears: "coat" },
+      { name: "wear umbrella", who: "anyone", takes: 0, needs: [], wears: "umbrella" },
+      { name: "take off coat", who: "anyone", takes: 0, needs: [], takesOff: "coat" },
+      { name: "take off umbrella", who: "anyone", takes: 0, needs: [], takesOff: "umbrella" },
+    ]);
   });
 
   it("gives a vending machine a buy action that needs cash", () => {

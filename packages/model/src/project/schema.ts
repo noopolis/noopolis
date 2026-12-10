@@ -7,6 +7,7 @@ import { behaviorRefSchema, behaviorSettingsSchema } from "../behavior/behavior.
 import { civicsSchema } from "../civics/civics-schema.ts";
 import { bodyLookIdSchema, bodyLooksSchema } from "../skins/body-looks.ts";
 import { populationRefSchema, populationSettingsSchema } from "../population/schema.ts";
+import { personClothesSchema } from "./clothing.ts";
 import { placeAffordanceSchema } from "./place-kinds.ts";
 import { transitLineSpecSchema } from "./transit-lines.ts";
 
@@ -178,6 +179,9 @@ export const personSchema = z.looseObject({
   items: z.array(itemSchema).optional(),
   // Its body's hearing (bundles/hearing.ts); a human when unset.
   senses: sensesSchema.optional(),
+  // What it wears while the Clothing package is installed: a preset or every slot by hand (clothing.ts). Unset
+  // means the population's pick.
+  clothes: personClothesSchema.optional(),
   // Read only to migrate: a phone item with network-access replaces it (bundles/bundle-migration.ts).
   phone: z.boolean().optional(),
   // The role the agent holds in the project's role catalog (civics.roles, or the default catalog). The role sets
@@ -242,6 +246,8 @@ export const liveSessionSchema = z.looseObject({
   publicTransport: publicTransportSchema.optional(),
   // Which private vehicles residents own or share, their looks and rules (personal-transport.ts).
   personalTransport: z.unknown().optional(),
+  // The Clothing package's settings, present only while installed (clothing.ts).
+  clothing: z.unknown().optional(),
   parking: z.record(z.string(), record).optional(),
   checks: z.array(z.unknown()).optional(),
   // Residents a mind steers: Simfile agents moved only by their own go acts, not the resident planner.

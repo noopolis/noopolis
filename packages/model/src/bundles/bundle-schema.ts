@@ -46,12 +46,16 @@ export const signSchema = z.union([z.string(), z.object({ text: label, at: z.str
 export const givesSchema = z.union([z.string(), z.object({ label, kind: z.enum(ITEM_KINDS).optional(), use: z.string().optional() })]);
 
 /** One action on a thing. `who` is enforced (staff only); `needs` items are used up ("cash {menu.price}"); `takes`
- * is world time ("1m") before what it gives is ready. A name, needs or gives naming "{menu.item}" repeats per row. */
+ * is world time ("1m") before what it gives is ready. `wears` puts a garment on (in its slot, replacing what was
+ * there) and `takesOff` takes one off (project/clothing.ts). A name, needs, gives or garment naming "{menu.item}"
+ * repeats per row of that param; a list param repeats per entry ("{garments.item}"). */
 export const actionSchema = z.object({
   who: z.enum(["staff", "anyone"]).optional(),
   takes: z.string().regex(/^\d+m$/).optional(),
   needs: z.string().optional(),
   gives: givesSchema.optional(),
+  wears: z.string().optional(),
+  takesOff: z.string().optional(),
 });
 
 export const thingSchema = z.object({ label, at: z.string().optional(), actions: z.record(z.string(), actionSchema) });
