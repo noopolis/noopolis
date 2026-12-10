@@ -1,5 +1,5 @@
 // Saving and opening projects: browser storage writes, the folder draft, and opening or removing a project.
-import { chosenSkin, sceneHash, sceneKind, settleWhereabouts, withoutProject, type Society } from "@noopolis/model";
+import { chosenSkin, isSimulation, nativeWorld, sceneHash, sceneKind, settleWhereabouts, withoutProject, type Society } from "@noopolis/model";
 import { readFolderDraft, draftKey } from "../simulation/export/index.ts";
 import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
 import type { Shell } from "./shell.ts";
@@ -16,6 +16,15 @@ export interface ProjectActions {
 
 // The people each open project had when it was last saved. Anyone new since then is someone the user just added.
 const knownPeople = new Map<string, Set<string>>();
+
+/** A new city's first session opens at 07:00, before the morning commute, and plays at a minute per second, so the
+ * day is watchable from the first Play. Settings a design already has, and organizations, are left as they are. */
+export function morningStart(project: Society): void {
+  if (!isSimulation(project) || project.newsReplay || project.worldFiles?.Simfile !== undefined) return;
+  if (nativeWorld(project)?.variables?.local_minute?.initial !== undefined) return;
+  const settings = project.liveSession ?? {};
+  project.liveSession = { ...settings, startMinute: settings.startMinute ?? 7 * 60, speed: settings.speed ?? 60 };
+}
 
 /** Notes who an open project has before the user edits it; the page calls it on every render. */
 export function noteKnownPeople(project: Society): void {
@@ -75,6 +84,7 @@ export function createProjectActions({ session, ui, app, dialog, society, render
     navigate("map", view, project.id);
   }
   function openNew(project: Society): void {
+    morningStart(project);
     const folder = session.folderState;
     const fillFolder = folder?.source === "empty" && !session.folderId && !readFolderDraft(folder);
     if (fillFolder) session.folderId = project.id;

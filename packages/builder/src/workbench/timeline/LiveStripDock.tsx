@@ -6,6 +6,8 @@ import type { LiveWeather } from "../../simulation/live/index.ts";
 import { Icon, SkyDial } from "@noopolis/ui/react";
 import { LoadProgress } from "../shared/index.ts";
 import { timeText, type FrameReply } from "./live-log.ts";
+import { formatSpeedOption, formatSpeedShort, speedSegments } from "./live-speed.ts";
+import { ModelNotice } from "./ModelNotice.tsx";
 
 export type ClockView = "activity" | "settings" | "laws";
 
@@ -33,13 +35,15 @@ export interface LiveStripDockProps {
   /** The open panel, drawn above the clock. */
   children?: React.ReactNode;
   onToggleRun(): void;
+  /** Picks a playback speed from the pills on the clock row. */
+  onSpeedChange?(speed: number): void;
   onToggleView(next: ClockView): void;
   onExpandTimeline(): void;
 }
 
 export function LiveStripDock({
   project, output, failure, stepping, compiling, running, speed, runningSpeed, stepMs, minute, sky, weather, face, view,
-  timelineOpen, minds, triggerRef, settingsTriggerRef, children, onToggleRun, onToggleView, onExpandTimeline,
+  timelineOpen, minds, triggerRef, settingsTriggerRef, children, onToggleRun, onSpeedChange, onToggleView, onExpandTimeline,
 }: LiveStripDockProps): React.JSX.Element {
   return (
     <div
@@ -56,6 +60,7 @@ export function LiveStripDock({
       data-mind-note={minds.phase ? minds.note : undefined}
     >
       {view && children}
+      {!view && !timelineOpen && !failure && <ModelNotice project={project} running={running} />}
       <div className="live-strip" hidden={timelineOpen}>
         {!failure && (
           <button
@@ -89,6 +94,14 @@ export function LiveStripDock({
             {(sky || (!output && !failure)) && <span className="live-sky">{sky || " "}</span>}
           </span>
         </button>
+        {!failure && onSpeedChange && (
+          <span className="live-speeds" role="radiogroup" aria-label="Playback speed">
+            {speedSegments(speed).map((rate) => (
+              <button key={rate} type="button" role="radio" aria-checked={rate === speed} title={formatSpeedOption(rate)}
+                aria-label={formatSpeedOption(rate)} onClick={() => onSpeedChange(rate)}>{formatSpeedShort(rate)}</button>
+            ))}
+          </span>
+        )}
         {!failure && (
           <button
             type="button"
