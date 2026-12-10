@@ -2,7 +2,7 @@
 // OpenAI-compatible endpoints and browser models go through the chat adapter; the test model is the fake stream.
 import type { RunModel } from "../src/workbench/shared/index.ts";
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
-import { chatStream, parseToolCalls, textOnly, toolRounds, TOOL_ROUNDS, type ChatReply, type Complete } from "./chat-adapter.ts";
+import { chatStream, currentWake, parseToolCalls, textOnly, toolRounds, TOOL_ROUNDS, type ChatReply, type Complete } from "./chat-adapter.ts";
 import { decisionPrompt, decisionTools, REPLY, type Decision, type DecisionTargets } from "./chat-decision.ts";
 import { fakeStream } from "./society-fake.ts";
 import type { SocietyModule, StreamFn } from "./society-payload.ts";
@@ -45,7 +45,7 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
   return async (request, signal, hooks) => {
     turn += 1;
     const tools = toolRounds(request.messages) < TOOL_ROUNDS ? request.tools : [];
-    const payload: object = { model, messages: request.messages, ...(tools.length && { tools }), stream: false };
+    const payload: object = { model, messages: currentWake(request.messages), ...(tools.length && { tools }), stream: false };
     const response = await send(baseUrl.replace(/\/+$/, "") + "/chat/completions", {
       method: "POST",
       headers: { "content-type": "application/json", ...(key && { authorization: "Bearer " + key }) },
