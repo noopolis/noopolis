@@ -76,18 +76,25 @@ async function measure(page: Page, seconds: number): Promise<string> {
   return JSON.stringify({
     fps: Math.round(1000 / mean * 10) / 10, gapP95: Math.round(percentile(gaps, .95) * 10) / 10, gapMax: Math.round(Math.max(...gaps)),
     workP95: Math.round(percentile(work, .95) * 10) / 10, workMax: Math.round(Math.max(...work)), frames: gaps.length,
-    walkers: await pane.getAttribute("data-drawn-walker-robots"), looks: await pane.getAttribute("data-drawn-body-looks"),
+    walkers: await pane.getAttribute("data-drawn-walkers"), bodies: await pane.getAttribute("data-drawn-walker-robots"),
+    looks: await pane.getAttribute("data-drawn-body-looks"),
   });
 }
 
-for (const [name, society] of [["Amsterdam", amsterdamSociety], ["Paris", parisSociety], ["Berlin", berlinSociety]] as const) {
-  test(name + " rush frame rate with body looks", { skip: !driver, timeout: 300000 }, async (t) => {
-    const browser = await launchChrome();
-    t.onTestFinished(() => browser.close());
+// Opens the city at the morning rush and measures it: from the default overview, or with a street camera close
+// enough that walkers are drawn as bodies (the same view state the Library screenshots use).
+async function rush(society: () => Society, street: boolean): Promise<string> {
+  const browser = await launchChrome();
+  try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await arm(page);
     const mix = mixOf(process.env["NOOPOLIS_BODY_MIX"]);
     const project = { ...society(), ...(mix && { bodyLooks: mix }) };
+    if (street) {
+      const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, selected: project.rootGroupId || project.id,
+        orbitPan: { x: 0, y: 0 }, cityTourSeen: true, cityAnchor: [0, 0, 0], yaw: .6, tilt: .42, zoom: 60 };
+      await page.addInitScript(({ key, value }) => { sessionStorage.setItem(key, value); }, { key: "noopolis.view.v2." + project.id, value: JSON.stringify(view) });
+    }
     const url = new URL("../dist/offline.html?page=canvas&project=" + project.id + "#world", import.meta.url);
     await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
     await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 120000 });
@@ -96,12 +103,15 @@ for (const [name, society] of [["Amsterdam", amsterdamSociety], ["Paris", parisS
     const play = page.getByRole("button", { name: "Play live simulation" });
     if (await play.count()) await play.click();
     await settle(page, 3000);
-    console.log("FPS", name, "far", await measure(page, 12));
-    const box = await page.locator("#orbit").boundingBox();
-    assert.ok(box);
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    for (let i = 0; i < 9; i++) { await page.mouse.wheel(0, -240); await painted(page); }
-    await settle(page, 2500);
-    console.log("FPS", name, "near", await measure(page, 12));
+    return await measure(page, 12);
+  } finally {
+    await browser.close();
+  }
+}
+
+for (const [name, society] of [["Amsterdam", amsterdamSociety], ["Paris", parisSociety], ["Berlin", berlinSociety]] as const) {
+  test(name + " rush frame rate with body looks", { skip: !driver, timeout: 400000 }, async () => {
+    console.log("FPS", name, "far", await rush(society, false));
+    console.log("FPS", name, "street", await rush(society, true));
   });
 }
