@@ -96,6 +96,8 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   people split exactly by the shares, the crowd by a seeded hash of each member's id (`body-mix.ts`). Looks
   only: the session never reads them. Each look draws its own model at two levels of detail and moves by its
   own gait in the scene shader (`shared/layout/body-gait.ts`), so it works in every render look format.
+  A person or pet is generated from a seed of its id (build, age, face, hair, clothes, breed, coat) out of
+  shared instanced parts, and carries its own eight colours per instance (`shared/layout/look-palette.ts`).
 - A project chooses its skin explicitly (`sceneRenderer`). Another skin on the
   same engine keeps the world's layout (`worldLayout`, the skin that laid it
   out), so a skin change never moves anything the simulation reads. Tests

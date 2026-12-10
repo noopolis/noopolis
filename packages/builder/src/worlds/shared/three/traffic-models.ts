@@ -23,7 +23,7 @@ import {
   buildOpenVehicle, isEnclosedVehicle, isTransitModel, vehicleCanopyMesh, vehicleSeats, vehicleSeatWorld,
   type EnclosedVehicleModel,
 } from "./vehicle-interiors.ts";
-import { lookModel, lookPose, riddenMesh, riderLook, type BodyLookOf } from "./body-look-models.ts";
+import { lookModel, lookPose, lookWhole, riddenMesh, riderLook, type BodyLookOf } from "./body-look-models.ts";
 
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
 export type TrafficMode = "walk" | "drive" | "van" | "taxi" | "signal" | "cycle" | "bus" | "rail" | "train" | "tram" | "subway" | "ferry" | "horse" | "cart" | "boat";
@@ -365,7 +365,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
         const seat = seats[index]!, riderHardware = robotHardware(riderId), look = looks && lookModel(looks(riderId), riderId, lookPose(seat.posture));
         return { id: riderId, hardware: riderHardware, posture: seat.posture, idle: true, heading,
           at: vehicleSeatWorld(at, turn, scale, seat), scale: scale * seat.scale * Math.min(1, look?.scale ?? 1),
-          ink: look?.ink ?? materialRgb(robotEnamel(riderHardware)), fallbackMesh: look?.mid ?? seatedRobotMesh(riderHardware), ...(look && { look }) };
+          ink: look?.ink ?? materialRgb(robotEnamel(riderHardware)), fallbackMesh: look ? lookWhole(look) : seatedRobotMesh(riderHardware), ...(look && { look }) };
       });
     }
     const open = !pose.underground && (!!riders?.length || isTransitModel(model)) && !(model === "car" && !!roadVehicles);

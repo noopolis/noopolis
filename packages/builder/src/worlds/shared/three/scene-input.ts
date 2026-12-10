@@ -1,6 +1,6 @@
 // What a street or building view hands the scene painter: the built meshes, cutaway layers at an opacity,
 // traffic bodies and the street's district titles. The three.js and software painters both read these.
-import type { Point } from "../layout/index.ts";
+import type { Palette, Point } from "../layout/index.ts";
 import type { BackdropFocus, CityMesh, MeshFace } from "./city-mesh.ts";
 
 export type SceneMesh = CityMesh;
@@ -25,6 +25,8 @@ export interface TrafficItem {
   turn: readonly number[];
   step: number;
   ink: readonly number[];
+  // A body look's own colours (look-palette.ts).
+  palette?: Palette | undefined;
   roomLight?: number | undefined;
   deformation?: readonly number[] | null | undefined;
   alpha?: number | undefined;

@@ -1,0 +1,172 @@
+// Dogs and cats in the trot frame (legs below 0.3, body over x in [-0.42, 0.42], head ahead, tail behind), as rounded
+// lofts in breed proportions. The coat is the instance paint; markings (a saddle, a white chest, spots, patches,
+// stripes, siamese points) are palette slots 1 and 2, the eyes slot 3 and a collar slot 4, so each breed's few
+// shared models wear every coat its breed comes in. Resting (seated or asleep) lies down with the paws ahead.
+import { ball, limb, paletteOf, pickOf, shell, slot, tinted, type Material, type MeshSink, type Palette, type Section } from "./look-kit.ts";
+
+const [mark, second, eyes, collar] = slot as [string, string, string, string];
+const nose = "#1d1a18", pupil = "#121010", whisker = "#e9e5dc";
+
+type Ears = "up" | "tall" | "bat" | "flop" | "long" | "fold";
+type Tail = "otter" | "bushy" | "curl" | "up" | "stub" | "thin" | "pompon";
+type Marking = "none" | "saddle" | "chest" | "points" | "spots" | "patches" | "stripes" | "tricolor" | "mask";
+interface Pet {
+  legH: number; bodyR: number; bodyW: number; headR: number; snout: number; ears: Ears; tail: Tail; marking: Marking;
+  fluff?: "poodle" | "long"; muzzle?: Material;
+}
+
+export type DogBreed = "retriever" | "shepherd" | "husky" | "poodle" | "dachshund" | "corgi" | "beagle" | "frenchie" | "terrier" | "dalmatian" | "spaniel";
+export const dogBreeds: readonly DogBreed[] = ["retriever", "shepherd", "husky", "poodle", "dachshund", "corgi", "beagle", "frenchie", "terrier",
+  "dalmatian", "spaniel", "retriever", "shepherd"];
+const dogs: Readonly<Record<DogBreed, Pet>> = {
+  retriever: { legH: .3, bodyR: .14, bodyW: .13, headR: .12, snout: .13, ears: "flop", tail: "otter", marking: "none" },
+  shepherd: { legH: .32, bodyR: .14, bodyW: .12, headR: .11, snout: .15, ears: "tall", tail: "bushy", marking: "saddle", muzzle: mark },
+  husky: { legH: .3, bodyR: .14, bodyW: .13, headR: .115, snout: .12, ears: "up", tail: "curl", marking: "chest", muzzle: mark },
+  poodle: { legH: .36, bodyR: .12, bodyW: .1, headR: .1, snout: .12, ears: "flop", tail: "pompon", marking: "none", fluff: "poodle" },
+  dachshund: { legH: .14, bodyR: .1, bodyW: .09, headR: .095, snout: .14, ears: "long", tail: "thin", marking: "none" },
+  corgi: { legH: .14, bodyR: .13, bodyW: .12, headR: .11, snout: .1, ears: "bat", tail: "stub", marking: "chest" },
+  beagle: { legH: .26, bodyR: .12, bodyW: .11, headR: .11, snout: .1, ears: "long", tail: "up", marking: "tricolor", muzzle: tinted },
+  frenchie: { legH: .2, bodyR: .14, bodyW: .14, headR: .13, snout: .035, ears: "bat", tail: "stub", marking: "mask", muzzle: mark },
+  terrier: { legH: .24, bodyR: .11, bodyW: .1, headR: .1, snout: .09, ears: "fold", tail: "up", marking: "patches" },
+  dalmatian: { legH: .34, bodyR: .13, bodyW: .11, headR: .105, snout: .13, ears: "flop", tail: "thin", marking: "spots" },
+  spaniel: { legH: .26, bodyR: .13, bodyW: .12, headR: .11, snout: .1, ears: "long", tail: "stub", marking: "patches" },
+};
+export const dogScale: Readonly<Record<DogBreed, number>> = {
+  retriever: .72, shepherd: .78, husky: .72, poodle: .62, dachshund: .55, corgi: .56, beagle: .56, frenchie: .5, terrier: .46, dalmatian: .74, spaniel: .58,
+};
+// Coat, markings and second markings each breed comes in.
+const white = "#f1ece2", black = "#232020", tan = "#b5783e";
+const dogCoats: Readonly<Record<DogBreed, readonly (readonly [string, string, string?])[]>> = {
+  retriever: [["#c8964f", "#c8964f"], ["#e3c48f", "#e3c48f"], [black, black], ["#5a3a26", "#5a3a26"], ["#d9b47a", "#d9b47a"]],
+  shepherd: [["#b5783e", "#231e1c"], ["#c48a4a", "#2a2320"], [black, "#2a2523"]],
+  husky: [["#7d8088", white], ["#2e2e33", white], ["#9a5a32", white], ["#b8b4ae", white]],
+  poodle: [[white, white], ["#1f1d1d", "#1f1d1d"], ["#d9a46a", "#d9a46a"], ["#9a9a9a", "#9a9a9a"], ["#6b4a35", "#6b4a35"]],
+  dachshund: [["#9a4a26", "#9a4a26"], [black, tan], ["#5a3424", "#5a3424"]],
+  corgi: [["#c8742f", white], ["#a8642e", white], [black, white]],
+  beagle: [[white, "#b5743a", "#262220"], [white, "#c4874a", "#2e2826"]],
+  frenchie: [["#c9a06a", "#262220"], ["#4a3a2e", "#262220"], ["#e8d6b6", "#3a302a"], [white, "#262220"]],
+  terrier: [[white, "#b5743a"], [white, black], ["#c9a46a", "#8a5a32"]],
+  dalmatian: [[white, "#1d1b1b"], [white, "#6b3a26"]],
+  spaniel: [[white, "#6b3a26"], [white, black], [white, "#c4743a"], ["#6b3a26", "#6b3a26"]],
+};
+const collars = ["#c9453f", "#3f6fb0", "#3e8f62", "#e0b13a", "#8a5aa8", "#e07a3e"] as const;
+
+export type CatCoat = "solid" | "tabby" | "tuxedo" | "siamese" | "calico" | "longhair";
+export const catCoats: readonly CatCoat[] = ["solid", "tabby", "tabby", "tuxedo", "siamese", "calico", "longhair", "solid"];
+const cat: Pet = { legH: .24, bodyR: .11, bodyW: .1, headR: .11, snout: .035, ears: "up", tail: "up", marking: "none" };
+const catLooks: Readonly<Record<CatCoat, Partial<Pet>>> = {
+  solid: {}, tabby: { marking: "stripes" }, tuxedo: { marking: "chest", muzzle: mark }, siamese: { marking: "points", muzzle: mark },
+  calico: { marking: "patches" }, longhair: { fluff: "long", tail: "bushy", bodyR: .12, bodyW: .115 },
+};
+const catColors: Readonly<Record<CatCoat, readonly (readonly [string, string, string?])[]>> = {
+  solid: [["#26231f", "#26231f"], ["#d9893f", "#d9893f"], ["#8e8e8a", "#8e8e8a"], ["#f1ece2", "#f1ece2"], ["#6d5a48", "#6d5a48"]],
+  tabby: [["#d9893f", "#9a5a26"], ["#9a9590", "#4a4642"], ["#a88a62", "#5a4632"]],
+  tuxedo: [["#232020", white], ["#5a5a5e", white]],
+  siamese: [["#efe3cc", "#4a3a30"], ["#f1ece2", "#6a6a78"]],
+  calico: [[white, "#d9893f", "#26231f"]],
+  longhair: [["#8e8e8a", "#8e8e8a"], ["#d9893f", "#d9893f"], ["#26231f", "#26231f"], ["#e8dcc6", "#e8dcc6"]],
+};
+const catEyes = ["#8fb14a", "#d9b23a", "#5a9ac8", "#c98a3a"] as const;
+
+// A pet's palette and coat from its id: the coat as paint, then markings, second markings, eyes and collar.
+function coatOf(coats: readonly (readonly [string, string, string?])[], eyeList: readonly string[], id: string): { coat: string; palette: Palette } {
+  const [coat, first, extra] = pickOf(coats, id, 61);
+  return { coat, palette: paletteOf([first, extra ?? first, pickOf(eyeList, id, 62), pickOf(collars, id, 63)]) };
+}
+export const dogCoat = (breed: DogBreed, id: string): { coat: string; palette: Palette } => coatOf(dogCoats[breed], ["#3a2618", "#5a3a22", "#2a1c14"], id);
+export const catCoat = (kind: CatCoat, id: string): { coat: string; palette: Palette } => coatOf(catColors[kind], catEyes, id);
+
+function ears(m: MeshSink, p: Pet, hx: number, hy: number, sides: number): void {
+  const r = p.headR;
+  for (const side of [-1, 1]) {
+    const z = side * r * .55, paint = p.marking === "points" || p.marking === "tricolor" ? mark : tinted;
+    if (p.ears === "flop" || p.ears === "long") {
+      const length = p.ears === "long" ? .13 : .08;
+      shell(m, "y", [[hx - r * .05, hy - r * .4 - length, side * r * .95, .035, .016], [hx - r * .1, hy - r * .2, side * r * .97, .045, .02],
+        [hx - r * .2, hy + r * .55, side * r * .78, .03, .02]], paint, sides, .75);
+    } else if (p.ears === "fold") {
+      shell(m, "x", [[hx - r * .2, hy + r * .78, z * 1.1, .035, .012], [hx + r * .25, hy + r * .62, z * 1.15, .03, .01]], paint, sides, .8);
+    } else {
+      const [base, tip] = p.ears === "tall" ? [.04, 1.75] : p.ears === "bat" ? [.05, 1.55] : [.032, 1.4];
+      shell(m, "y", [[hx - r * .25, hy + r * .55, z, base * .7, base], [hx - r * .3, hy + r * tip, z * 1.15, .006, .006]], paint, 4, 1);
+    }
+  }
+}
+
+function tail(m: MeshSink, p: Pet, cy: number, sides: number): void {
+  const top = cy + p.bodyR * .6, paint = p.marking === "points" ? mark : tinted;
+  switch (p.tail) {
+    case "otter": limb(m, [-.42, top, 0, .045], [-.66, cy - .14, 0, .016], paint, sides); return;
+    case "bushy": limb(m, [-.42, top, 0, .05], [-.64, cy - .16, 0, .035], paint, sides, .065); return;
+    case "curl": limb(m, [-.42, top, 0, .04], [-.48, top + .16, 0, .035], paint, sides, .05); ball(m, -.4, top + .17, 0, .05, .04, .04, mark, sides); return;
+    case "up": limb(m, [-.42, top, 0, .03], [-.52, top + .24, 0, .016], paint, sides); return;
+    case "thin": limb(m, [-.42, top - .02, 0, .028], [-.68, cy - .08, 0, .01], paint, sides); return;
+    case "pompon": limb(m, [-.42, top, 0, .022], [-.47, top + .14, 0, .016], paint, sides); ball(m, -.47, top + .17, 0, .055, .055, .055, tinted, sides); return;
+    default: ball(m, -.44, top, 0, .045, .04, .04, paint, sides);
+  }
+}
+
+function markings(m: MeshSink, p: Pet, cy: number, near: boolean): void {
+  const { bodyR: r, bodyW: w } = p, sides = near ? 10 : 6, dots = near ? 1 : .5;
+  if (p.marking === "saddle" || p.marking === "tricolor") shell(m, "x", [[-.36, cy + r * .3, 0, w * 1.03, r * .74], [.22, cy + r * .32, 0, w * 1.04, r * .72]],
+    p.marking === "tricolor" ? second : mark, sides, .8);
+  if (p.marking === "chest" || p.marking === "tricolor") shell(m, "x", [[-.2, cy - r * .4, 0, w * .85, r * .66], [.42, cy - r * .1, 0, w * .7, r * .9]], p.marking === "chest" ? mark : tinted, sides, .8);
+  if (p.marking === "spots" || p.marking === "patches") {
+    const spots: readonly (readonly [number, number, number])[] = p.marking === "spots"
+      ? [[-.3, .7, .3], [-.12, .9, -.4], [.05, .6, .7], [.2, .95, .1], [-.2, .2, .9], [.3, .5, -.8], [-.36, .4, -.6], [.12, .3, -.9], [0, 1, -.1], [-.05, .5, .85]]
+      : [[-.2, .8, .4], [.2, .7, -.5], [-.32, .5, -.7]];
+    spots.slice(0, Math.ceil(spots.length * dots)).forEach(([x, up, across], i) => {
+      const y = cy + r * up * .9, z = across * w * Math.sqrt(Math.max(0, 1 - up * up * .7)), size = p.marking === "spots" ? .028 : .085;
+      ball(m, x, y, z, size, size * .45, size, i === 2 && p.marking === "patches" ? second : mark, near ? 8 : 5);
+    });
+  }
+  if (p.marking === "stripes") for (const x of near ? [-.3, -.16, -.02, .12, .26] : [-.25, 0, .2])
+    shell(m, "x", [[x - .018, cy, 0, w * 1.02, r * 1.02], [x + .018, cy, 0, w * 1.02, r * 1.02]], mark, sides, .8);
+}
+
+function pet(m: MeshSink, p: Pet, rest: boolean, near: boolean): void {
+  const sides = near ? 10 : 6, { bodyR: r, bodyW: w, headR: hr } = p;
+  const legH = rest ? .02 : p.legH, cy = legH + r, legR = Math.max(.03, w * .34);
+  shell(m, "x", (near ? [[-.45, cy + .01, 0, w * .5, r * .5], [-.4, cy, 0, w * .88, r * .9], [-.2, cy - .004, 0, w * .96, r * .96],
+    [.08, cy, 0, w * .96, r * .97], [.3, cy + .015, 0, w, r], [.42, cy + .04, 0, w * .8, r * .82], [.47, cy + .06, 0, w * .45, r * .5]]
+    : [[-.45, cy + .01, 0, w * .55, r * .55], [-.36, cy, 0, w * .92, r * .94], [.3, cy + .015, 0, w, r], [.46, cy + .05, 0, w * .5, r * .55]]) as Section[], tinted, sides, .85);
+  const hx = .55, hy = cy + r + (rest ? .04 : .09);
+  limb(m, [.36, cy + r * .3, 0, w * .72], [hx - hr * .3, hy - hr * .2, 0, hr * .72], tinted, sides);
+  ball(m, hx, hy, 0, hr * 1.02, hr * .94, hr * .9, p.marking === "points" ? mark : tinted, near ? 12 : 7);
+  if (p.snout > .05) shell(m, "x", [[hx + hr * .4, hy - hr * .3, 0, hr * .52, hr * .46], [hx + hr * .45 + p.snout, hy - hr * .42, 0, hr * .38, hr * .34]], p.muzzle ?? tinted, sides, .8);
+  else ball(m, hx + hr * .78, hy - hr * .3, 0, hr * .32, hr * .28, hr * .45, p.muzzle ?? tinted, sides);
+  const tip = hx + hr * .45 + Math.max(p.snout, .03);
+  ball(m, tip, hy - hr * .36, 0, .02, .018, .026, nose, 6);
+  for (const side of [-1, 1]) {
+    const ex = hx + hr * .72, ey = hy + hr * .16, ez = side * hr * .44;
+    m.box(ex, ey - .012, ez, .014, .026, .026, near ? eyes : pupil);
+    if (near) m.box(ex + .006, ey - .01, ez, .006, .022, .008, pupil);
+  }
+  ears(m, p, hx, hy, sides);
+  tail(m, p, cy, sides);
+  markings(m, p, cy, near);
+  const paws = p.marking === "points" || p.marking === "chest" ? mark : tinted;
+  if (rest) for (const side of [-1, 1]) {
+    limb(m, [.28, .05, side * w * .55, legR], [.5, .035, side * w * .5, legR * .85], tinted, sides);
+    ball(m, .52, .03, side * w * .5, legR * 1.1, .028, legR, paws, sides);
+    ball(m, -.25, .06, side * w * .85, .08, .05, .04, tinted, sides);
+  } else for (const x of [-.3, .3]) for (const side of [-1, 1]) {
+    const z = side * w * .6;
+    limb(m, [x, cy - r * .3, z, legR * (x < 0 ? 1.25 : 1.1)], [x + .012, .045, z, legR * .78], tinted, sides, x < 0 ? legR * 1.05 : undefined);
+    ball(m, x + .03, .026, z, legR * 1.15, .026, legR * 1.02, paws, sides);
+  }
+  if (p.fluff === "poodle") {
+    ball(m, hx - hr * .1, hy + hr * .65, 0, hr * .75, hr * .5, hr * .7, tinted, sides);
+    ball(m, .32, cy + .02, 0, .16, r * 1.15, w * 1.25, tinted, sides);
+  }
+  if (p.fluff === "long") ball(m, .4, cy + r * .2, 0, .12, r * 1.05, w * 1.3, tinted, sides);
+  if (!near) return;
+  shell(m, "y", [[.44, hy - hr * .95, 0, w * .66, w * .68], [.45, hy - hr * .82, 0, w * .66, w * .68]], collar, 10, .8);
+  if (p.snout <= .05 || p.ears === "up") for (const side of [-1, 1]) for (const k of [-1, 1])
+    m.box(tip - .01, hy - hr * .38 + k * .008, side * .07, .006, .003, .1, whisker);
+}
+
+/** A dog of a breed, walking or resting. */
+export const drawDog = (m: MeshSink, breed: DogBreed, rest: boolean, near: boolean): void => pet(m, dogs[breed], rest, near);
+/** A cat with a coat pattern, walking or resting. */
+export const drawCat = (m: MeshSink, coat: CatCoat, rest: boolean, near: boolean): void => pet(m, { ...cat, ...catLooks[coat] }, rest, near);

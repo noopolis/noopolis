@@ -8,7 +8,7 @@ import type { CityMesh, MeshFace } from "./city-mesh.ts";
 import { detailedRobotParts } from "./robot-body.ts";
 import { trafficInstances } from "./traffic-models.ts";
 import { materialRgb } from "./city-mesh.ts";
-import { robotEnamel, robotHardware } from "../layout/index.ts";
+import { robotEnamel, robotHardware, unpackRgb, type Palette } from "../layout/index.ts";
 import type { BodyLookId } from "@noopolis/model";
 import { lookModel } from "./body-look-models.ts";
 
@@ -20,24 +20,28 @@ export type PortraitSpec =
   | { kind: "look"; look: BodyLookId }
   | { kind: "object"; key: string; build: () => Object3D };
 
-export interface PortraitPart { mesh: CityMesh; ink?: readonly [number, number, number]; at?: readonly [number, number, number]; heading?: number }
+export interface PortraitPart { mesh: CityMesh; ink?: readonly [number, number, number]; palette?: Palette; at?: readonly [number, number, number]; heading?: number; scale?: number }
 
 const color = new Color();
 const tintOf = (face: MeshFace): number | undefined => {
   const tint: unknown = (face as MeshFace & { tint?: unknown }).tint;
   return typeof tint === "number" ? tint : undefined;
 };
+const slotOf = (face: MeshFace): number => {
+  const slot: unknown = (face as MeshFace & { slot?: unknown }).slot;
+  return typeof slot === "number" ? slot : 0;
+};
 
 // The baked faces of shared world meshes as one flat-coloured three.js mesh, tinted parts in their ink.
 export function partsObject(parts: readonly PortraitPart[]): Object3D {
   const position: number[] = [], tint: number[] = [];
-  for (const { mesh, ink, at = [0, 0, 0], heading = 0 } of parts) {
-    const c = Math.cos(heading), s = Math.sin(heading);
+  for (const { mesh, ink, palette, at = [0, 0, 0], heading = 0, scale = 1 } of parts) {
+    const c = Math.cos(heading) * scale, s = Math.sin(heading) * scale;
     for (const face of mesh.faces) {
-      const shade = tintOf(face);
-      const [r, g, b] = shade !== undefined && ink ? ink.map((n) => n * shade) : face.paint.rgb;
+      const shade = tintOf(face), slot = slotOf(face), own = slot && palette ? unpackRgb(palette[slot - 1] ?? 0) : ink;
+      const [r, g, b] = shade !== undefined && own ? own.map((n) => n * shade) : face.paint.rgb;
       color.setRGB(r ?? 0, g ?? 0, b ?? 0, SRGBColorSpace);
-      const points = face.points.map(([x = 0, y = 0, z = 0]) => [at[0] + x * c - z * s, at[1] + y, at[2] + x * s + z * c]);
+      const points = face.points.map(([x = 0, y = 0, z = 0]) => [at[0] + x * c - z * s, at[1] + y * scale, at[2] + x * s + z * c]);
       const first = points[0];
       if (!first) continue;
       for (let i = 1; i + 1 < points.length; i++)
@@ -55,15 +59,18 @@ function robotPart(id: string, at?: readonly [number, number, number], heading?:
   return detailedRobotParts(hardware).map((mesh) => ({ mesh, ink, ...at ? { at } : {}, ...heading !== undefined ? { heading } : {} }));
 }
 
-// A look shown by three bodies that wear it, so a card shows its variety (ages, breeds, paints).
+// A look shown by a few bodies that wear it, so a card shows its variety (ages, builds, breeds, coats).
 function lookParts(look: BodyLookId): PortraitPart[] {
   if (look === "robot") return robotPart("portrait-robot", undefined, 0.35);
-  const spots: readonly [number, number, number][] = [[0, 0, 0], [-.55, 0, .5], [.5, 0, -.55]];
-  return spots.flatMap((spot, i): PortraitPart[] => {
+  const spots: readonly [number, number, number][] = [[0, 0, 0], [-.55, 0, .5], [.5, 0, -.55], [-.6, 0, -.45], [.55, 0, .55]];
+  const shown = look === "person" || look === "dog" || look === "cat" ? spots : spots.slice(0, 3);
+  return shown.flatMap((spot, i): PortraitPart[] => {
     const model = lookModel(look, "portrait-" + look + "-" + i, "standing", i === 2 && look === "person");
-    // Spread by the model's own reach, so three horses stand as close as three pigeons.
-    const reach = Math.max(.35, (model?.near.radius ?? 1) - .22) * .8;
-    return model ? [{ mesh: model.near, ink: model.ink, at: [spot[0] * reach, 0, spot[2] * reach], heading: 0.35 + i * 0.4 }] : [];
+    if (!model) return [];
+    // Spread by the model's own reach and size, so three horses stand as close as three pigeons.
+    const reach = Math.max(.35, ((model.near[0]?.radius ?? 1) - .22) * model.scale) * .8, size = model.scale;
+    return model.near.map((mesh) => ({ mesh, ink: model.ink, palette: model.palette, at: [spot[0] * reach, 0, spot[2] * reach] as const,
+      heading: 0.35 + i * 0.4, scale: size }));
   });
 }
 

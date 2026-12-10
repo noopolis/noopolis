@@ -3,61 +3,69 @@
 // today's robot models. Looks only: the same id always draws the same body, and nothing here moves it.
 import type { BodyLookId, BodyLookOf } from "@noopolis/model";
 import { cityMesh, materialRgb, type CityMesh } from "./city-mesh.ts";
-import { finishTintedMesh } from "./robot-body-geometry.ts";
-import { gaitKinds, robotSeatHeight, type BodyGait } from "../layout/index.ts";
-import { dogCoats, catCoats, horseCoats, idHash, lookMesh, pickOf, pigeonGreys, robotPaints, shirtColors, type LookDraw } from "./look-kit.ts";
-import { drawPerson, personVariant, type PersonPose } from "./look-people.ts";
+import { gaitKinds, robotSeatHeight, type BodyGait, type Palette } from "../layout/index.ts";
+import { finishLookMesh, horseCoats, idHash, lookMesh, paletteOf, pickOf, pigeonGreys, robotPaints, type LookDraw } from "./look-kit.ts";
+import { personModel, type PersonPose } from "./look-people.ts";
 import { coffeeBot, deliveryBot, drone, robotDog, vacuumBot } from "./look-robots.ts";
 import { android, hexapod, patrolBot, tinBot } from "./look-robots-2.ts";
-import { cat, dog, dogBreeds, dogScale, duck, gull, horse, pigeon } from "./look-animals.ts";
+import { duck, gull, horse, pigeon } from "./look-animals.ts";
+import { catCoat, catCoats, dogBreeds, dogCoat, dogScale, drawCat, drawDog } from "./look-pets.ts";
 
 export type { BodyLookOf };
 export type LookPose = PersonPose;
 
 export interface LookModel {
   look: BodyLookId;
-  // The plain model, drawn from afar and by the crowd.
+  // The plain body, drawn from afar and by the crowd.
   mid: CityMesh;
-  // The model drawn close up, in place of the plain one.
-  near: CityMesh;
+  // More plain parts drawn at the body's place (a person's head, hair, hat and bag), each shared across the crowd.
+  parts: readonly CityMesh[];
+  // The parts drawn close up, in place of the plain ones.
+  near: readonly CityMesh[];
   ink: readonly [number, number, number];
+  // The body's own colours (look-palette.ts): a person's skin, hair, clothes and shoes; a pet's markings.
+  palette: Palette;
   // Size against today's robot, on top of the body's own scale.
   scale: number;
 }
 
-interface Variant { key: string; gait: BodyGait; scale: number; paints: readonly string[]; draw: LookDraw }
+interface Built { mid: readonly CityMesh[]; near: readonly CityMesh[]; paint: string; palette: Palette; scale: number }
 
-const g = gaitKinds;
-const fixed = ["#b9b4ab"] as const;
-const robotLook = (key: string, gait: BodyGait, draw: LookDraw, scale = 1): Variant => ({ key, gait, scale, paints: robotPaints, draw });
+const g = gaitKinds, none = paletteOf([]);
+const single = (key: string, gait: BodyGait, draw: LookDraw, paint: string, scale = 1, palette = none): Built =>
+  ({ mid: [lookMesh(key, false, gait, draw)], near: [lookMesh(key, true, gait, draw)], paint, palette, scale });
 
-function variant(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, child: boolean): Variant {
-  const rest = pose !== "standing";
+function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, child: boolean): Built {
+  const rest = pose !== "standing", robot = (draw: LookDraw, gait: BodyGait, scale = 1): Built =>
+    single(look, gait, draw, pickOf(robotPaints, id, 1), scale);
   switch (look) {
     case "person": {
-      const v = personVariant(id, child);
-      return { key: "person/" + v + "/" + pose, gait: [g.biped, 0], scale: 1, paints: shirtColors, draw: (m, near) => drawPerson(m, v, pose, near) };
+      const p = personModel(id, child, pose);
+      return { mid: p.mid, near: p.near, paint: p.shirt, palette: p.palette, scale: p.scale };
     }
-    case "coffee-bot": return robotLook(look, [g.glide, 0], coffeeBot);
-    case "robot-dog": return robotLook(look, [g.trot, 0], robotDog, .8);
-    case "vacuum-bot": return robotLook(look, [g.glide, 0], vacuumBot);
-    case "delivery-bot": return robotLook(look, [g.glide, 0], deliveryBot);
-    case "drone": return robotLook(look, [g.hover, 0], drone);
-    case "android": return robotLook(look, [g.biped, 0], android);
-    case "tin-bot": return robotLook(look, [g.biped, 1], tinBot, .95);
-    case "hexapod": return robotLook(look, [g.hexapod, 0], hexapod);
-    case "patrol-bot": return robotLook(look, [g.glide, 0], patrolBot);
+    case "coffee-bot": return robot(coffeeBot, [g.glide, 0]);
+    case "robot-dog": return robot(robotDog, [g.trot, 0], .8);
+    case "vacuum-bot": return robot(vacuumBot, [g.glide, 0]);
+    case "delivery-bot": return robot(deliveryBot, [g.glide, 0]);
+    case "drone": return robot(drone, [g.hover, 0]);
+    case "android": return robot(android, [g.biped, 0]);
+    case "tin-bot": return robot(tinBot, [g.biped, 1], .95);
+    case "hexapod": return robot(hexapod, [g.hexapod, 0]);
+    case "patrol-bot": return robot(patrolBot, [g.glide, 0]);
     case "dog": {
-      const breed = pickOf(dogBreeds, id, 3);
-      return { key: "dog/" + breed + "/" + rest, gait: [g.trot, 1], scale: dogScale[breed], paints: dogCoats, draw: (m, near) => dog(m, breed, rest, near) };
+      const breed = pickOf(dogBreeds, id, 3), { coat, palette } = dogCoat(breed, id);
+      return single("dog/" + breed + "/" + rest, [g.trot, 1], (m, near) => drawDog(m, breed, rest, near), coat, dogScale[breed], palette);
     }
-    case "cat": return { key: "cat/" + rest, gait: [g.trot, .25], scale: .36, paints: catCoats, draw: (m, near) => cat(m, rest, near) };
-    case "horse": return { key: "horse/" + rest, gait: [g.trot, .2], scale: 1.8, paints: horseCoats, draw: (m, near) => horse(m, rest, near) };
-    case "pigeon": return { key: "pigeon/" + rest, gait: [g.hop, 0], scale: .55, paints: pigeonGreys, draw: (m, near) => pigeon(m, rest, near) };
-    case "gull": return { key: "gull/" + rest, gait: [g.hop, 0], scale: .8, paints: fixed, draw: (m, near) => gull(m, rest, near) };
+    case "cat": {
+      const kind = pickOf(catCoats, id, 4), { coat, palette } = catCoat(kind, id);
+      return single("cat/" + kind + "/" + rest, [g.trot, .25], (m, near) => drawCat(m, kind, rest, near), coat, kind === "longhair" ? .4 : .36, palette);
+    }
+    case "horse": return single("horse/" + rest, [g.trot, .2], (m, near) => horse(m, rest, near), pickOf(horseCoats, id, 1), 1.8);
+    case "pigeon": return single("pigeon/" + rest, [g.hop, 0], (m, near) => pigeon(m, rest, near), pickOf(pigeonGreys, id, 1), .55);
+    case "gull": return single("gull/" + rest, [g.hop, 0], (m, near) => gull(m, rest, near), "#b9b4ab", .8);
     case "duck": {
       const drake = idHash(id, 5) % 2 === 0;
-      return { key: "duck/" + drake + "/" + rest, gait: [g.waddle, 0], scale: .7, paints: fixed, draw: (m, near) => duck(m, drake, rest, near) };
+      return single("duck/" + drake + "/" + rest, [g.waddle, 0], (m, near) => duck(m, drake, rest, near), "#b9b4ab", .7);
     }
   }
 }
@@ -79,12 +87,36 @@ export function lookModel(look: BodyLookId, id: string, pose: LookPose = "standi
   const key = look + "|" + pose + (child ? "|c|" : "||") + id;
   let model = bodies.get(key);
   if (!model) {
-    const v = variant(look, id, pose, child);
-    model = { look, mid: lookMesh(v.key, false, v.gait, v.draw), near: lookMesh(v.key, true, v.gait, v.draw), ink: ink(pickOf(v.paints, id, 1)), scale: v.scale };
+    const b = build(look, id, pose, child), [mid = cityMesh(), ...parts] = b.mid;
+    model = { look, mid, parts, near: b.near, ink: ink(b.paint), palette: b.palette, scale: b.scale };
     if (bodies.size >= maxBodies) bodies.clear();
     bodies.set(key, model);
   }
   return model;
+}
+
+const ids = new WeakMap<CityMesh, number>();
+let nextId = 0;
+const idOf = (mesh: CityMesh): number => {
+  let id = ids.get(mesh);
+  if (id === undefined) ids.set(mesh, id = nextId++);
+  return id;
+};
+const merged = new Map<string, CityMesh>();
+
+/** A look's plain parts as one model (offset along x and y), for riders seated in vehicles and on saddles. */
+export function lookWhole(model: LookModel, under?: CityMesh, dx = 0, dy = 0): CityMesh {
+  const meshes = [model.mid, ...model.parts], key = (under ? idOf(under) + "+" : "") + meshes.map(idOf).join(",") + "@" + dx + "," + dy;
+  let mesh = merged.get(key);
+  if (!mesh) {
+    const sink = cityMesh();
+    for (const face of under?.faces ?? []) sink.surface(face.points, face.paint, null, null);
+    for (const part of meshes) for (const face of part.faces) sink.surface(face.points.map(([x = 0, y = 0, z = 0]) => [x + dx, y + dy, z]), face.paint, null, null);
+    mesh = finishLookMesh(sink, model.mid.gait ?? [g.person, 1], (under?.radius ?? model.mid.radius ?? 1) + (under ? .2 : 0));
+    if (merged.size > 4000) merged.clear();
+    merged.set(key, mesh);
+  }
+  return mesh;
 }
 
 /** The pose a look model is drawn in for a body posture: seated, asleep, or standing for walking, working or riding. */
@@ -98,19 +130,6 @@ const riding: ReadonlySet<BodyLookId> = new Set(["person", "android", "tin-bot"]
 export const riderLook = (look: BodyLookId, id: string): LookModel | undefined =>
   riding.has(look) ? lookModel(look, id, "seated") : undefined;
 
-const ridden = new WeakMap<CityMesh, Map<CityMesh, CityMesh>>();
-
 /** A bare carrier with a seated rider look on its saddle (x along, y the seat surface), as one plain model. */
-export function riddenMesh(carrier: CityMesh, rider: LookModel, saddle: readonly [number, number]): CityMesh {
-  let byRider = ridden.get(carrier);
-  if (!byRider) ridden.set(carrier, byRider = new Map());
-  let mesh = byRider.get(rider.mid);
-  if (!mesh) {
-    const sink = cityMesh(), [dx, surface] = saddle, dy = surface - robotSeatHeight;
-    for (const face of carrier.faces) sink.surface(face.points, face.paint, null, null);
-    for (const face of rider.mid.faces) sink.surface(face.points.map(([x = 0, y = 0, z = 0]) => [x + dx, y + dy, z]), face.paint, null, null);
-    mesh = finishTintedMesh(sink, (carrier.radius ?? 1) + .2);
-    byRider.set(rider.mid, mesh);
-  }
-  return mesh;
-}
+export const riddenMesh = (carrier: CityMesh, rider: LookModel, saddle: readonly [number, number]): CityMesh =>
+  lookWhole(rider, carrier, saddle[0], saddle[1] - robotSeatHeight);
