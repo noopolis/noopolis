@@ -73,6 +73,10 @@ function SettingsDialog({ initial }: { initial: SettingsTab }): React.JSX.Elemen
     setPrefs(updatePreferences({ showMinimap: checked }));
   }
 
+  function toggleTechnical(checked: boolean): void {
+    setPrefs(updatePreferences({ showTechnical: checked }));
+  }
+
   function selectQuality(next: QualityChoice): void {
     if (next === quality) return;
     setQuality(next);
@@ -130,6 +134,11 @@ function SettingsDialog({ initial }: { initial: SettingsTab }): React.JSX.Elemen
                 control={<Segmented label="Render look" value={look} options={lookChoices} onChange={selectLook} />} />
               <SettingsRow label="Quality" description="Visual detail in this browser. The simulation runs the same at every level."
                 control={<Segmented label="Display quality" value={quality} options={qualityOptions} onChange={selectQuality} />} />
+            </SettingsSection>
+            <SettingsSection title="Advanced">
+              <SettingsRow label="Technical details" htmlFor="settings-technical"
+                description="Show simulation steps, engine names and file names in the session and timeline panels."
+                control={<ToggleSwitch bare id="settings-technical" label="Technical details" checked={prefs.showTechnical} onCheckedChange={toggleTechnical} />} />
             </SettingsSection>
           </>
         )}

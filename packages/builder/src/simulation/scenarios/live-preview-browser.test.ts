@@ -32,6 +32,8 @@ test("offline World plays, records, edits and ends the same project that it down
   page.on("request", req => { if (/^https?:/.test(req.url())) remote.push(req.url()); });
   await page.clock.install();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
+  // The tick fields show with technical details on (Settings > General).
+  await page.addInitScript(() => localStorage.setItem("noopolis.preferences.v1", JSON.stringify({ showTechnical: true })));
   await page.goto(new URL("../../../dist/offline.html", import.meta.url).href);
   await button("Play the newsroom").click();
   const dock = page.locator(".live-dock");

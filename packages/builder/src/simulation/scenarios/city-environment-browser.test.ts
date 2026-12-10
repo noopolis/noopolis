@@ -21,7 +21,9 @@ test("the offline city editor saves daylight and weather independently and downl
   page.on("request", req => { if (/^https?:/.test(req.url())) remote.push(req.url()); });
   const url = new URL("../../../dist/offline.html", import.meta.url);
   url.search = new URLSearchParams({ page: "canvas", project: project.id }).toString();
-  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
+  // The tick fields show with technical details on (Settings > General).
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] }, {},
+    { "noopolis.preferences.v1": JSON.stringify({ showTechnical: true }) });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const field = (name: string) => page.getByRole("combobox", { name, exact: true });
   const session = page.getByRole("region", { name: "Session settings" });
