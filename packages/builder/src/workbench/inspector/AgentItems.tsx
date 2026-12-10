@@ -2,9 +2,10 @@
 // its body's hearing, and the networks it reaches from where. Items move in a run only by hand, take and use.
 import * as React from "react";
 import {
-  BODY_KINDS, carriedNetworks, itemPresets, itemText, societyNetworks, uid, type BodyKind, type Item, type Person, type Senses, type Society,
+  BODY_KINDS, ITEM_KIND_NAMES, carriedNetworks, itemPresets, itemText, societyNetworks, uid, type BodyKind, type Item, type Person, type Senses, type Society,
 } from "@noopolis/model";
-import { AddRow, Card, Empty, Icon, Note, Row, Section, ToggleSwitch } from "@noopolis/ui/react";
+import { Card, Icon, Inventory, Note, Row, Section, ToggleSwitch, type InventoryTone } from "@noopolis/ui/react";
+import type { IconName } from "@noopolis/ui";
 import { editProject } from "../shared/index.ts";
 
 const BODY_NOTES: Record<BodyKind, string> = {
@@ -32,35 +33,49 @@ function setSenses(person: Person, senses: Senses): void {
   else person.senses = senses;
 }
 
+// How each item looks in the inventory: its own icon when it has one, else its kind's, in its kind's colour.
+const ITEM_ICONS: Record<string, IconName> = { cash: "coin", phone: "phone", laptop: "laptop", ticket: "ticket", key: "key", newspaper: "newspaper" };
+const KIND_LOOKS: Record<Item["kind"], { icon: IconName; tone: InventoryTone }> = {
+  money: { icon: "coin", tone: "gold" }, tool: { icon: "cog", tone: "blue" }, token: { icon: "ticket", tone: "coral" }, goods: { icon: "cube", tone: "green" },
+};
+const itemIcon = (item: Pick<Item, "kind" | "label">): IconName => ITEM_ICONS[item.label.toLowerCase()] ?? KIND_LOOKS[item.kind].icon;
+
 function Items({ person }: { person: Person }): React.JSX.Element {
   const items = person.items ?? [];
-  const [preset, setPreset] = React.useState("");
-  const count = (item: Item, next: number): void => editAgent(person.id, (agent) => setItems(agent, (agent.items ?? []).map((entry) => (entry.id === item.id ? { ...entry, count: next } : entry))));
-  return (
+  const [selected, setSelected] = React.useState<string | undefined>();
+  const chosen = items.find((item) => item.id === selected);
+  const update = (change: (items: Item[]) => Item[]): void => editAgent(person.id, (agent) => setItems(agent, change(agent.items ?? [])));
+  const detail = chosen && (
     <Card>
-      {items.length ? items.map((item) => (
-        <Row key={item.id} label={itemText(item)} hint={item.kind + (item.bundles?.length ? ", reaches " + carriedNetworks([item]).map((c) => c.recipe).join(", ") : "")}>
-          <span className="insp-controls">
-            {item.kind !== "tool" && (
-              <input className="ds-inline" type="number" min={1} max={999} aria-label={"How many " + item.label} value={item.count}
-                onChange={(event) => count(item, Math.max(1, Math.floor(Number(event.target.value) || 1)))} />
-            )}
-            <button type="button" className="icon-btn" aria-label={"Remove " + item.label}
-              onClick={() => editAgent(person.id, (agent) => setItems(agent, (agent.items ?? []).filter((entry) => entry.id !== item.id)))}><Icon name="x" /></button>
-          </span>
-        </Row>
-      )) : <Empty icon="agent">Holds nothing when a run starts.</Empty>}
-      <AddRow addLabel="Add item" canAdd={Boolean(preset)} onAdd={() => {
-        const make = itemPresets[preset];
-        if (make) editAgent(person.id, (agent) => setItems(agent, [...agent.items ?? [], { id: uid(preset), ...make() }]));
-        setPreset("");
-      }}>
-        <select aria-label="Add an item" value={preset} onChange={(event) => setPreset(event.target.value)}>
-          <option value="">Add an item...</option>
-          {Object.keys(itemPresets).map((name) => <option key={name} value={name}>{name}</option>)}
-        </select>
-      </AddRow>
+      <Row label={itemText(chosen)} hint={ITEM_KIND_NAMES[chosen.kind] + (chosen.bundles?.length ? ", reaches " + carriedNetworks([chosen]).map((c) => c.recipe).join(", ") : "")}>
+        <span className="insp-controls">
+          {chosen.kind !== "tool" && (
+            <input className="ds-inline" type="number" min={1} max={999} aria-label={"How many " + chosen.label} value={chosen.count}
+              onChange={(event) => update((list) => list.map((entry) => (entry.id === chosen.id ? { ...entry, count: Math.max(1, Math.floor(Number(event.target.value) || 1)) } : entry)))} />
+          )}
+          <button type="button" className="icon-btn" aria-label={"Remove " + chosen.label}
+            onClick={() => { update((list) => list.filter((entry) => entry.id !== chosen.id)); setSelected(undefined); }}><Icon name="trash" /></button>
+        </span>
+      </Row>
     </Card>
+  );
+  return (
+    <Inventory
+      label="Items held"
+      slots={items.map((item) => ({ id: item.id, icon: itemIcon(item), label: item.label, count: item.count, showCount: item.kind === "money", tone: KIND_LOOKS[item.kind].tone }))}
+      selected={chosen?.id}
+      onSelect={setSelected}
+      addLabel="Add item"
+      choices={Object.entries(itemPresets).map(([name, make]) => ({ value: name, label: name, icon: itemIcon(make()) }))}
+      onAdd={(name) => {
+        const make = itemPresets[name];
+        if (!make) return;
+        const id = uid(name);
+        update((list) => [...list, { id, ...make() }]);
+        setSelected(id);
+      }}
+      detail={detail}
+    />
   );
 }
 

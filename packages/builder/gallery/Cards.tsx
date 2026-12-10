@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Action, Card, Chip, ChipButton, DockCard, Icon, Note, PresetCard, Row, Section } from "@noopolis/ui/react";
+import { Action, Card, Chip, ChipButton, DockCard, Icon, Inventory, Note, PresetCard, Row, Section } from "@noopolis/ui/react";
 import { Group, Item } from "./parts.tsx";
 
 const starts = [
@@ -85,6 +85,23 @@ export function Cards(): React.JSX.Element {
           <Card><Row label="Call sign">Pieter de Vries</Row><Row label="Role">Window host</Row></Card>
         </div>
       </Item>
+      <Item label="Inventory (an agent's items; pick a slot, + adds)">
+        <div className="gallery-sim"><GalleryInventory /></div>
+      </Item>
     </Group>
+  );
+}
+
+function GalleryInventory(): React.JSX.Element {
+  const [selected, setSelected] = React.useState<string | undefined>("cash");
+  return (
+    <Inventory label="Items held" selected={selected} onSelect={setSelected} addLabel="Add item" onAdd={() => undefined}
+      slots={[
+        { id: "cash", icon: "coin", label: "cash", count: 10, showCount: true, tone: "gold" },
+        { id: "phone", icon: "phone", label: "phone", tone: "blue" },
+        { id: "ticket", icon: "ticket", label: "ticket", count: 2, tone: "coral" },
+      ]}
+      choices={[{ value: "laptop", label: "laptop", icon: "laptop" }, { value: "key", label: "key", icon: "key" }, { value: "newspaper", label: "newspaper", icon: "newspaper" }]}
+      detail={selected && <Card><Row label={selected}>Picked</Row></Card>} />
   );
 }

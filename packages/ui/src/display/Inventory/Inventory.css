@@ -1,0 +1,31 @@
+/* A game-style inventory: square slots in a grid, each an icon in its kind's colour, a name and a count badge. */
+.ds-inventory { display: grid; gap: var(--space-3); }
+.ds-inventory-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: var(--space-2); }
+.ds-inventory-slot {
+  --slot-ink: var(--text-muted); --slot-fill: var(--well); --slot-line: var(--line-subtle);
+  position: relative; display: grid; place-items: center; align-content: center; gap: var(--space-1);
+  aspect-ratio: 1; min-width: 0; padding: var(--space-2) var(--space-1);
+  border: var(--border-width) solid var(--slot-line); border-radius: var(--radius-md);
+  background: var(--slot-fill); color: var(--slot-ink); cursor: pointer;
+  transition: border-color .12s, background-color .12s, transform .12s;
+}
+.ds-inventory-slot .icon { width: 24px; height: 24px; }
+.ds-inventory-slot.is-gold { --slot-ink: var(--group-gold); --slot-fill: var(--group-gold-fill); --slot-line: var(--group-gold-border); }
+.ds-inventory-slot.is-blue { --slot-ink: var(--group-blue); --slot-fill: var(--group-blue-fill); --slot-line: var(--group-blue-border); }
+.ds-inventory-slot.is-green { --slot-ink: var(--group-green); --slot-fill: var(--group-green-fill); --slot-line: var(--group-green-border); }
+.ds-inventory-slot.is-coral { --slot-ink: var(--group-coral); --slot-fill: var(--group-coral-fill); --slot-line: var(--group-coral-border); }
+.ds-inventory-slot:hover { border-color: var(--line-control); transform: translateY(-1px); }
+.ds-inventory-slot.is-selected { border-color: var(--slot-ink); box-shadow: 0 0 0 1px var(--slot-ink); }
+.ds-inventory-name {
+  max-width: 100%; overflow: hidden; color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-medium);
+  line-height: 1.2; white-space: nowrap; text-overflow: ellipsis;
+}
+.ds-inventory-count {
+  position: absolute; top: 4px; right: 4px; min-width: 18px; padding: 0 5px; border-radius: var(--radius-pill);
+  background: var(--surface-base); color: var(--text-strong); font: var(--weight-strong) var(--text-sm) / 18px var(--mono);
+  text-align: center; font-variant-numeric: tabular-nums;
+}
+.ds-inventory-slot.is-add { border-style: dashed; background: transparent; color: var(--text-faint); }
+.ds-inventory-slot.is-add:hover { border-color: var(--brand); color: var(--brand); }
+.ds-inventory-slot.is-empty { border-style: dashed; border-color: var(--line-subtle); background: transparent; opacity: .45; cursor: default; }
+.ds-inventory-slot.is-empty:hover { transform: none; }

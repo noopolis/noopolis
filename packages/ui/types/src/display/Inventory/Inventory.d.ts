@@ -1,0 +1,33 @@
+import * as React from "react";
+import type { IconName } from "../../icons/index.ts";
+export type InventoryTone = "neutral" | "gold" | "blue" | "green" | "coral";
+export interface InventorySlot {
+    id: string;
+    icon: IconName;
+    label: string;
+    /** Shown as a badge when more than one, or always for money. */
+    count?: number | undefined;
+    showCount?: boolean | undefined;
+    tone?: InventoryTone | undefined;
+}
+export interface InventoryChoice {
+    value: string;
+    label: string;
+    icon: IconName;
+}
+export interface InventoryProps {
+    /** What the grid holds, for screen readers: "Starting items". */
+    label: string;
+    slots: readonly InventorySlot[];
+    /** The grid shows at least this many slots, empty ones dashed. */
+    size?: number | undefined;
+    selected?: string | undefined;
+    onSelect(id: string | undefined): void;
+    addLabel: string;
+    choices: readonly InventoryChoice[];
+    onAdd(value: string): void;
+    /** What the selected slot shows under the grid: its name, count and remove. */
+    detail?: React.ReactNode;
+}
+/** A game-style inventory: a grid of slots with an icon and a count, empty slots, and a + slot to add from a list. */
+export declare function Inventory({ label, slots, size, selected, onSelect, addLabel, choices, onAdd, detail }: InventoryProps): React.JSX.Element;

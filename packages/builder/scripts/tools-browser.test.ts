@@ -203,8 +203,8 @@ test("the Bundles panel edits a place, previews its wake and saves a template; a
   assert.ok(dev);
   await select(page, dev.id);
   await page.locator("section[aria-label='Starting items']").waitFor();
-  await page.getByLabel("Add an item").selectOption("phone");
   await page.locator("section[aria-label='Starting items']").getByRole("button", { name: "Add item", exact: true }).click();
+  await page.getByRole("menuitem", { name: "phone" }).click();
   await page.locator("section[aria-label='Networks']").filter({ hasText: "Anywhere, with the phone" }).waitFor();
   await page.locator("#inspector").screenshot({ path: shot("agent-items.png") });
 });
