@@ -41,6 +41,30 @@ export function streetSceneModelInSteps(kind: string): StreetSceneSteps | undefi
 const mapped = (project: Society): string | undefined => cityOfLayout(sceneLayout(project))?.id;
 /** Whether the world runs on a real city's map (its road traffic then brings a crowd). */
 export const streetOnMap = (project: Society): boolean => mapped(project) !== undefined;
+/** A real-map world is drawn as one city: a district's own layout and skin (from older saves) give way to the city's. */
+export function streetDrawnProject(project: Society): Society {
+  if (!streetOnMap(project)) return project;
+  const own = (t: Society["teams"][number]): boolean =>
+    t.id !== project.rootGroupId && (t.sceneRenderer !== undefined || t.worldLayout !== undefined || t.blueprint !== undefined);
+  const districts = project.districts ?? [];
+  if (!project.teams.some(own) && !districts.some((d) => d.skin !== undefined || d.layout !== undefined)) return project;
+  const teams = project.teams.map((t) => {
+    if (!own(t)) return t;
+    const copy = { ...t };
+    delete copy.sceneRenderer;
+    delete copy.worldLayout;
+    delete copy.blueprint;
+    return copy;
+  });
+  const drawn: Society = { ...project, teams };
+  if (project.districts) drawn.districts = project.districts.map((d) => {
+    const copy = { ...d };
+    delete copy.skin;
+    delete copy.layout;
+    return copy;
+  });
+  return drawn;
+}
 export const streetDataReady = (project: Society): boolean => {
   const city = mapped(project);
   return !city || cityMapLoaded(city);
