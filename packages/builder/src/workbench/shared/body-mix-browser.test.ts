@@ -39,6 +39,7 @@ test("Apply mix redraws a robots-only world's walkers in their body looks", { sk
   const pause = page.getByRole("button", { name: "Pause live simulation" });
   if (await pause.count()) await pause.click();
   await page.getByRole("button", { name: "Show session activity" }).click();
+  await page.getByRole("button", { name: /^Jump to time/ }).click();
   await page.getByLabel("Target time").fill("08:10");
   await page.getByRole("button", { name: "Jump", exact: true }).click();
   await page.waitForFunction(() => /08:1\d/.test(document.querySelector(".live-dock .live-time")?.textContent ?? "")

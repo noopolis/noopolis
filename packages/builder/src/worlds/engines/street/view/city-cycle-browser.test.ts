@@ -83,7 +83,8 @@ test("the offline editor keeps an older city's empty bus on the street across du
     return n;
   }, [a, b].map(buffer => "data:image/png;base64," + buffer.toString("base64")) as [string, string]);
   assert.ok(await changedPixels(await picture(), rainy) <= 8, "The paused city does not change");
-  await page.getByRole("button", { name: "Restart" }).click();
+  await page.locator(".live-panel").getByRole("button", { name: "Reset session" }).click();
+  await page.locator("#dialog").getByRole("button", { name: "Reset session" }).click();
   await page.waitForSelector('.orbit-pane[data-live-tick="0"][data-day-phase="dusk"][data-live-buses="1"]');
   assert.equal(await sky.textContent(), initial);
   assert.match(await lap(), /· Lap 1$/);

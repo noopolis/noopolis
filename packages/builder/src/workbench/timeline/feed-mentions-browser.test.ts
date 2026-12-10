@@ -54,6 +54,12 @@ async function openWorld(t: TestContext, project: Society): Promise<Page> {
   return page;
 }
 
+/** Opens session activity on the clock; it stays open while an agent is followed or a place is opened. */
+async function showActivity(page: Page): Promise<void> {
+  const clock = page.getByRole("button", { name: "Show session activity" });
+  if (await clock.getAttribute("aria-expanded") !== "true") await clock.click();
+}
+
 async function stepToTick(page: Page, tick: number): Promise<void> {
   const raw = await page.locator(".live-dock").getAttribute("data-live-step-ms");
   const stepMs = Math.max(650, Number(raw) || 650);
@@ -69,7 +75,7 @@ test("clicking agent and place mentions in the live feed and POV timeline follow
   // Tick 6 has presence.left (Copy desk), presence.arrived (Print works) and room messages.
   await stepToTick(page, 6);
 
-  await page.getByRole("button", { name: "Show session activity" }).click();
+  await showActivity(page);
   const sidebar = page.getByRole("region", { name: "Session activity" });
   const feed = sidebar.locator(".live-log");
   await feed.waitFor();
@@ -98,7 +104,7 @@ test("clicking agent and place mentions in the live feed and POV timeline follow
   assert.equal(await page.locator("#inspector").getByRole("button", { name: "Stop following Spool-8", exact: true }).getAttribute("aria-pressed"), "true");
 
   // Clicking a place mention in the feed clears follow, flies to the place and opens its panel.
-  await page.getByRole("button", { name: "Show session activity" }).click();
+  await showActivity(page);
   await feed.getByRole("button", { name: "Go to Print works" }).first().click();
   await page.locator('.orbit-pane[data-city-scope="press"]').waitFor();
   await page.locator('#inspector[data-entity="press"]').waitFor();
@@ -107,7 +113,7 @@ test("clicking agent and place mentions in the live feed and POV timeline follow
   await pane.locator(".orbit-path").getByText("Print works", { exact: true }).waitFor();
 
   // Clicking a place mention inside the Inspector Live POV timeline navigates to that place too.
-  await page.getByRole("button", { name: "Show session activity" }).click();
+  await showActivity(page);
   await feed.getByRole("button", { name: "Follow Pica-4" }).first().click();
   await page.locator('.orbit-pane[data-following="mara"]').waitFor();
   await page.locator('#inspector[data-entity="mara"]').waitFor();
@@ -144,7 +150,7 @@ test("clicking an agent mention in law history works during recorded session rep
 
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-feed-replay-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
-  await page.getByRole("button", { name: "Show session activity" }).click();
+  await showActivity(page);
   await page.getByRole("tab", { name: "Systems", exact: true }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download session" }).click();
