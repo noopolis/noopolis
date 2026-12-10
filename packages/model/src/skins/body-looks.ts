@@ -32,6 +32,8 @@ export interface BodyLook {
   readonly family: BodyFamilyId;
   readonly motion: BodyMotion;
   readonly description: string;
+  // How common it is within its family when a mix names the whole family (1 unless set).
+  readonly weight?: number;
 }
 
 export const bodyLooks: readonly BodyLook[] = [
@@ -48,9 +50,9 @@ export const bodyLooks: readonly BodyLook[] = [
   { id: "person", name: "People", family: "people", motion: "walks", description: "Tiny people with simple faces: children, adults and elders of every build and skin tone, in everyday clothes." },
   { id: "dog", name: "Dogs", family: "dogs", motion: "trots", description: "Retrievers, shepherds, terriers and spaniels in their own coats, with wagging tails." },
   { id: "cat", name: "Cats", family: "cats", motion: "trots", description: "Black, ginger, grey tabby and white cats with upright tails." },
-  { id: "pigeon", name: "Pigeon", family: "animals", motion: "hops", description: "A city pigeon in grey and green, bobbing its head as it walks." },
-  { id: "duck", name: "Duck", family: "animals", motion: "waddles", description: "A mallard duck from the canals, waddling side to side." },
-  { id: "gull", name: "Gull", family: "animals", motion: "hops", description: "A white herring gull with grey wings and a yellow bill." },
+  { id: "pigeon", name: "Pigeon", family: "animals", motion: "hops", weight: 4, description: "A city pigeon in grey and green, bobbing its head as it walks." },
+  { id: "duck", name: "Duck", family: "animals", motion: "waddles", weight: 2, description: "A mallard duck from the canals, waddling side to side." },
+  { id: "gull", name: "Gull", family: "animals", motion: "hops", weight: 2, description: "A white herring gull with grey wings and a yellow bill." },
   { id: "horse", name: "Horse", family: "animals", motion: "trots", description: "A bay or grey horse with a dark mane, as mounted police and carriages keep them." },
 ];
 
