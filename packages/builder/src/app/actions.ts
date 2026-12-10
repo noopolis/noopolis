@@ -1,6 +1,6 @@
 // The action dispatcher: every data-action click, canvas drop and key lands here and is routed to the
 // workbench feature that owns it.
-import { entity, isPerson, kind, repairLeads, sceneHash, setBehavior, setToolContext, type Society } from "@noopolis/model";
+import { entity, isPerson, kind, repairLeads, restoreSociety, sceneHash, setBehavior, setToolContext, type Society } from "@noopolis/model";
 import { toggleTheme } from "@noopolis/ui";
 import { behaviors } from "../worlds/contract/index.ts";
 import { availableProjectName, portableItems, projectFromTemplate, projectTemplates } from "../simulation/catalog/index.ts";
@@ -42,14 +42,14 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
   };
   const edit = createEditing({ society: current, ui, persist, toast, open: (href) => openUrl(href) });
   // The sidebar's inline edits: apply the change to the open project, keep the selection valid, save and redraw.
-  setProjectEditor((change, { redraw = false }) => {
-    const s = current();
+  setProjectEditor(function edit(change, { redraw = false, undo = false }) {
+    const s = current(), before = undo ? structuredClone(s) : undefined;
     const note = change(s);
     repairLeads(s);
     if (ui.selected && !entity(s, ui.selected)) Object.assign(ui, { selected: s.id, focus: s.id, tab: "about" });
     writeChanges(s, true, redraw);
     render(!redraw);
-    if (note) toast(note);
+    if (note) toast(note, before && (() => edit((society) => { restoreSociety(society, before); return "Undone."; }, { redraw: true })));
   });
 
   async function action(name: string, id = "", options: ActionOptions = {}): Promise<void> {

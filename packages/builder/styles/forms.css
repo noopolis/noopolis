@@ -257,6 +257,15 @@ summary {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+/* A message that offers Undo takes clicks and keeps its button beside the text. */
+#toast.has-undo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-right: var(--space-2);
+}
+#toast.has-undo.show { pointer-events: auto; }
+.toast-undo { flex: none; font-weight: var(--weight-strong); }
 /* Over a world, the camera, view and playback docks hold the bottom edge; a message rises above them. */
 body:has(.orbit-pane) #toast { bottom: 96px; }
 

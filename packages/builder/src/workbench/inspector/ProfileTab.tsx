@@ -114,7 +114,7 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
         const node = s.people.find((p) => p.id === person.id);
         if (node) dropNode(s, node);
         return person.name + " removed.";
-      }, { redraw: true }));
+      }, { redraw: true, undo: true }));
   };
   return (
     <PanelBody label="Profile" foot={

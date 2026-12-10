@@ -35,7 +35,8 @@ export interface Shell {
   society(): Society | undefined;
   render(keepWorld?: boolean): void;
   navigate(page: BuilderPage, view?: string | null, projectId?: string): void;
-  toast(message: string): void;
+  // With `undo`, the message offers to take the change back.
+  toast(message: string, undo?: () => void): void;
   select(id: string, reveal?: boolean, showInspector?: boolean, keepScene?: boolean): void;
 }
 

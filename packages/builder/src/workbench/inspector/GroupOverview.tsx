@@ -1,9 +1,11 @@
 // A group's Overview tab: its name, purpose, colour, who leads it and which group it is part of, edited in place, with
 // the ways to look at it and the button that removes it.
 import * as React from "react";
-import { COLORS, children, descendants, dropNode, isPerson, tone, type Society, type Team } from "@noopolis/model";
+import {
+  COLORS, children, descendants, dropNode, isOrganization, isPerson, organizationRemoval, removeOrganization, tone, type Society, type Team,
+} from "@noopolis/model";
 import { Action, Card, Icon, InlineText, PanelBody, Row, Section } from "@noopolis/ui/react";
-import { confirmChange, editProject } from "../shared/index.ts";
+import { editProject } from "../shared/index.ts";
 import { isDistrictGroup } from "./world-edit.ts";
 
 const colourNames: Record<string, string> = { blue: "Blue", coral: "Coral", green: "Green", gold: "Gold" };
@@ -29,12 +31,19 @@ export function GroupOverview({ s, team, showInterior }: { s: Society; team: Tea
   const members = children(s, team.id), people = members.filter(isPerson);
   const inside = descendants(s, team.id);
   const parents = [...s.rootGroupId ? [] : [{ id: "", name: s.name }], ...s.teams.filter((group) => !inside.has(group.id))];
-  const remove = (): void => void confirmChange("Remove " + team.name + "?", "Its members move up one level. Its own relationships will be removed.", "Remove",
-    () => editProject((society) => {
-      const node = society.teams.find((group) => group.id === team.id);
-      if (node) dropNode(society, node);
-      return team.name + " removed.";
-    }, { redraw: true }));
+  // An organization leaves with its groups and the people who belong only to it; any other group's members move up
+  // one level. Either way the message offers Undo.
+  const remove = (): void => editProject((society) => {
+    const node = society.teams.find((group) => group.id === team.id);
+    if (!node) return;
+    if (!isOrganization(node)) {
+      dropNode(society, node);
+      return team.name + " removed. Its members moved up one level.";
+    }
+    const gone = organizationRemoval(society, node.id).removedPeople.length;
+    removeOrganization(society, node.id);
+    return team.name + " removed" + (gone ? ", with " + gone + (gone === 1 ? " person" : " people") + " who belonged only to it." : ".");
+  }, { redraw: true, undo: true });
   return <PanelBody label="Overview" foot={<button type="button" className="button quiet insp-remove" onClick={remove}><Icon name="trash" />Remove group</button>}>
     <Section title="About">
       <Card>

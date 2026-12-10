@@ -63,12 +63,24 @@ session.page = bindNavigation(app, (next) => {
   if (dialog.open) dialog.close();
   render();
 });
-function toast(text: string): void {
+// A short message over the page; with `undo`, it offers to take the change back and stays a while longer, and
+// while it is pointed at or focused.
+function toast(text: string, undo?: () => void): void {
   const el = pageElement("#toast", HTMLElement);
-  el.textContent = text;
+  const hide = (): void => { if (!el.matches(":hover, :focus-within")) el.classList.remove("show"); else toastTimer = setTimeout(hide, 1200); };
+  el.replaceChildren(text);
+  if (undo) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button quiet toast-undo";
+    button.textContent = "Undo";
+    button.addEventListener("click", () => { el.classList.remove("show"); undo(); }, { once: true });
+    el.append(button);
+  }
+  el.classList.toggle("has-undo", !!undo);
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 4400);
+  toastTimer = setTimeout(hide, undo ? 10000 : 4400);
 }
 function reset(s: Society | undefined): void {
   saveView(ui);

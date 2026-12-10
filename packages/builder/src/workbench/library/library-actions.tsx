@@ -49,7 +49,7 @@ export interface UseContext {
   navigate: (page: BuilderPage) => void;
   persist: (dirty?: boolean) => void;
   render: () => void;
-  toast: (message: string) => void;
+  toast: (message: string, undo?: () => void) => void;
   select: (id: string, reveal?: boolean) => void;
 }
 
