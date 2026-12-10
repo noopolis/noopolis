@@ -38,7 +38,7 @@ interface ContentProps { s: Society; n: GraphNode; ui: ViewState; type: "society
 function Content({ s, n, ui, type, relations, data }: ContentProps): React.JSX.Element {
   const person = type === "person" ? n as Person : null;
   if (ui.tab === "live" && person) return <AgentPovPanel society={s} person={person} />;
-  if (ui.tab === "relations") return <TiesTab s={s} n={n} relations={relations} />;
+  if (ui.tab === "relations") return <TiesTab s={s} n={n} relations={relations} target={ui.connectTarget} />;
   if (ui.tab === "routine" && person) return <Routine society={s} person={person} />;
   if (ui.tab === "memory" && person) {
     return <React.Suspense fallback={<PanelBody><p aria-busy="true">Loading mind</p></PanelBody>}><MindProfile society={s} person={person} ui={ui} data={data} /></React.Suspense>;

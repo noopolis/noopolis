@@ -1,8 +1,8 @@
 // The Ties tab: one compact row per relationship with the other end's face, its kind, strength and context edited in
-// place, and a docked row that adds a tie to another agent or group.
+// place, and a docked footer that adds a tie to another agent or group with one press on its kind.
 import * as React from "react";
-import { RELATIONS, entities, entity, isPerson, tone, uid, type GraphNode, type Relation, type Society } from "@noopolis/model";
-import { AddRow, CanvasIcon, Empty, Icon, PanelBody, Section } from "@noopolis/ui/react";
+import { COMMON_RELATIONS, RELATIONS, entities, entity, isPerson, tone, uid, type GraphNode, type Relation, type Society } from "@noopolis/model";
+import { AddRow, CanvasIcon, ChipButton, Empty, Icon, PanelBody, Section } from "@noopolis/ui/react";
 import { Avatar, editProject, groupIcon, openTextEditor } from "../shared/index.ts";
 
 function Face({ s, n }: { s: Society; n: GraphNode }): React.JSX.Element {
@@ -78,42 +78,55 @@ function TieRow({ s, n, tie }: { s: Society; n: GraphNode; tie: Relation }): Rea
   );
 }
 
-function AddTie({ s, n, relations }: { s: Society; n: GraphNode; relations: Relation[] }): React.JSX.Element {
+// Who the new tie goes to, then one press on its kind adds it: the common kinds as buttons, any other typed in.
+function AddTie({ s, n, relations, target }: { s: Society; n: GraphNode; relations: Relation[]; target?: string | undefined }): React.JSX.Element {
   const linked = new Set(relations.flatMap((r) => [r.from, r.to]));
   const others = entities(s).filter((other) => other.id !== s.id && other.id !== n.id);
   const people = others.filter(isPerson), groups = others.filter((other) => !isPerson(other));
-  const [to, setTo] = React.useState("");
-  const [kind, setKind] = React.useState(RELATIONS[0] ?? "Consults");
-  const add = (): void => {
-    if (!to) return;
+  const [to, setTo] = React.useState(others.some((other) => other.id === target) ? target ?? "" : "");
+  const [custom, setCustom] = React.useState("");
+  const toName = others.find((other) => other.id === to)?.name;
+  const add = (kind: string): void => {
+    if (!to || !kind.trim()) return;
     editProject((project) => {
-      project.relations.push({ id: uid("tie"), from: n.id, to, type: kind, note: "" });
-      return "Relationship added.";
+      project.relations.push({ id: uid("tie"), from: n.id, to, type: kind.trim(), note: "" });
+      return n.name + " " + kind.trim().toLowerCase() + " " + (toName ?? "") + ".";
     }, { redraw: true });
     setTo("");
+    setCustom("");
   };
   const option = (other: GraphNode): React.JSX.Element =>
     <option key={other.id} value={other.id}>{other.name}{linked.has(other.id) ? " (linked)" : ""}</option>;
   return (
-    <AddRow addLabel="Add tie" canAdd={Boolean(to)} onAdd={add}>
+    <div className="add-tie">
       <select aria-label="Tie to" value={to} onChange={(event) => setTo(event.target.value)}>
-        <option value="">Tie to…</option>
+        <option value="">Tie {n.name} to…</option>
         {people.length > 0 && <optgroup label="Agents">{people.map(option)}</optgroup>}
         {groups.length > 0 && <optgroup label="Groups">{groups.map(option)}</optgroup>}
       </select>
-      <KindSelect label="Kind of new tie" value={kind} onChange={setKind} />
-    </AddRow>
+      <div className="tie-kinds" role="group" aria-label={toName ? n.name + " and " + toName + ": add as" : "Pick who first, then how they are tied"}>
+        {COMMON_RELATIONS.map((kind) => (
+          <ChipButton key={kind} disabled={!to} onClick={() => add(kind)}
+            aria-label={toName ? "Add tie: " + n.name + " " + kind.toLowerCase() + " " + toName : kind}>{kind}</ChipButton>
+        ))}
+      </div>
+      <AddRow addLabel="Add this tie" canAdd={Boolean(to && custom.trim())} onAdd={() => add(custom)}>
+        <input aria-label="Other kind of tie" list="tie-kinds-more" placeholder="Other kind, such as Mentors" value={custom} disabled={!to}
+          onChange={(event) => setCustom(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") add(custom); }} />
+        <datalist id="tie-kinds-more">{RELATIONS.filter((kind) => !COMMON_RELATIONS.includes(kind)).map((kind) => <option key={kind}>{kind}</option>)}</datalist>
+      </AddRow>
+    </div>
   );
 }
 
-export function TiesTab({ s, n, relations }: { s: Society; n: GraphNode; relations: Relation[] }): React.JSX.Element {
+export function TiesTab({ s, n, relations, target }: { s: Society; n: GraphNode; relations: Relation[]; target?: string | undefined }): React.JSX.Element {
   const canAdd = n.id !== s.id && entities(s).length > 2;
   return (
-    <PanelBody label="Ties" foot={canAdd ? <AddTie s={s} n={n} relations={relations} /> : undefined}>
+    <PanelBody label="Ties" foot={canAdd ? <AddTie key={n.id + "/" + (target ?? "")} s={s} n={n} relations={relations} target={target} /> : undefined}>
       <Section title={relations.length ? "Relationships · " + relations.length : "Relationships"}>
         {relations.length
           ? <ul className="tie-list">{relations.map((tie) => <TieRow key={tie.id} s={s} n={n} tie={tie} />)}</ul>
-          : <Empty icon="relation">No relationships yet. Add one below to tie this {isPerson(n) ? "agent" : "group"} to others.</Empty>}
+          : <Empty icon="relation">No relationships yet. Pick someone below, then press how they are tied.</Empty>}
       </Section>
     </PanelBody>
   );

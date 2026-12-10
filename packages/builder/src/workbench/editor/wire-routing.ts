@@ -291,6 +291,40 @@ export function labelPosition(points: Point[], w: number, h: number, obstacles: 
       }
   }
   if (!best) throw Error("A wire label needs a route with at least one segment.");
+  // No spot on the wire is clear of faces and other labels: take the nearest clear spot beside it instead.
+  if (score >= 10000) best = clearSpot(points, w, h, obstacles, labels) ?? best;
   labels.push(best.box);
+  return best;
+}
+
+const toSegment = (p: Point, a: Point, b: Point): number => {
+  const dx = b.x - a.x, dy = b.y - a.y, span = dx * dx + dy * dy;
+  const t = span ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / span)) : 0;
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+};
+
+// The clear label spot nearest the route, searched in rings around each segment's middle; none within reach leaves
+// the label on the wire.
+function clearSpot(points: Point[], w: number, h: number, obstacles: Box[], labels: Box[]): LabelPlace | undefined {
+  const reach = 6 * h, step = h / 2;
+  const blocked = (box: Box): boolean =>
+    obstacles.some((o) => meets(box, { left: o.left + clearance, right: o.right - clearance, top: o.top + clearance, bottom: o.bottom - clearance }))
+    || labels.some((o) => meets(box, o));
+  let best: LabelPlace | undefined, score = Infinity;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    if (!a || !b) continue;
+    const mid = xy((a.x + b.x) / 2, (a.y + b.y) / 2);
+    for (let dy = -reach; dy <= reach; dy += step)
+      for (let dx = -reach; dx <= reach; dx += step) {
+        const x = mid.x + dx, y = mid.y + dy;
+        const gap = Math.min(...points.slice(1).map((q, n) => toSegment(xy(x, y), points[n] ?? q, q)));
+        if (gap >= score) continue;
+        const box = rect(x - w / 2, y - h / 2, w, h, 2);
+        if (blocked(box)) continue;
+        score = gap;
+        best = { x, y, box, direction: a.y === b.y ? (b.x > a.x ? "right" : "left") : b.y > a.y ? "down" : "up" };
+      }
+  }
   return best;
 }

@@ -3,16 +3,15 @@
 // And the world actions: apply a world preset (layout and skin together), a skin (looks only) or a layout, each to the
 // chosen group or the project.
 import {
-  applyBlueprint, chosenSkin, civicPlaces, entity, isCivicPlaceKind, kind, ownLayout, repairLeads, sceneHash, setLayout, setSkin, teamFields,
-  uid, type GraphNode, type Person, type Relation, type Society, type Team,
+  applyBlueprint, chosenSkin, civicPlaces, entities, entity, isCivicPlaceKind, kind, ownLayout, sceneHash, setLayout, setSkin, teamFields,
+  uid, type GraphNode, type Person, type Society, type Team,
 } from "@noopolis/model";
 import { blueprints, layouts, skins } from "../../worlds/contract/index.ts";
-import { confirmChange, pageUrl, sceneUrl, type ViewState } from "../shared/index.ts";
+import { pageUrl, sceneUrl, type ViewState } from "../shared/index.ts";
 import { confirmDraft } from "./draft-actions.ts";
 import { addPerson } from "./GroupMembers.tsx";
 import { placingOf, startGroup } from "./group-draft.ts";
 import { projectForm } from "./project-form.tsx";
-import { relationForm } from "./relation-form.tsx";
 import { openTripEditor } from "./trip-editor.ts";
 import { applyWorldEdit, districtWorldBlocked } from "./world-edit.ts";
 
@@ -66,15 +65,15 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
     toast(team.name + " added.");
   }
 
-  function saveRelation(edit: Relation, previous: Relation | null): void {
-    const s = society(), relation: Relation = { ...previous, ...edit };
-    if (previous) s.relations[s.relations.indexOf(previous)] = relation;
-    else s.relations.push(relation);
-    repairLeads(s);
-    ui.selected = relation.from;
+  // Ties are made and edited in the sidebar's Ties tab, never a dialog: open it on the tie's first end, with the
+  // other end picked (a dragged wire) or the tie's own row focused (its canvas label).
+  function openTies(from: string, focus: string): void {
+    ui.selected = from;
     ui.tab = "relations";
+    ui.inspectorOpen = true;
+    ui.mobileInspector = true;
     persist();
-    toast(previous ? "Changes saved." : "Relationship created.");
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(focus)?.focus({ preventScroll: false }));
   }
   function edit(action: string, id: string, target?: string): void {
     const s = society(),
@@ -164,21 +163,20 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
         openTripEditor(person.id, action === "edit-trip" ? id ?? null : null);
         break;
       }
-      case "new-relation":
+      case "new-relation": {
+        const from = [entity(s, id), entity(s, ui.selected), s.people[0]].find((node) => node && node.id !== s.id);
+        if (!from || entities(s).filter((node) => node.id !== s.id).length < 2) {
+          toast("Add two agents or groups first, then tie them.");
+          return;
+        }
+        openTies(from.id, ui.connectTarget ? ".tie-kinds button" : ".add-tie select");
+        break;
+      }
       case "edit-relation": {
-        const r = action === "edit-relation" ? s.relations.find((v) => v.id === id) ?? null : null;
-        relationForm(
-          s,
-          r,
-          id || ui.selected,
-          (v) => saveRelation(v, r),
-          () =>
-            confirmChange("Remove relationship?", "Both profiles will lose this relationship.", "Remove", () => {
-              s.relations = s.relations.filter((v) => v.id !== id);
-              persist();
-            }),
-          ui.connectTarget,
-        );
+        const tie = s.relations.find((v) => v.id === id);
+        if (!tie) return;
+        ui.connectTarget = undefined;
+        openTies(tie.from, '[data-relation="' + CSS.escape(tie.id) + '"] .tie-kind');
         break;
       }
     }
