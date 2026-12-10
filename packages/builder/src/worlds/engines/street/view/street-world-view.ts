@@ -26,6 +26,7 @@ import type { ActorPose, FollowEntry, Landmark, StreetActions, StreetUi } from "
 import { bindStreetWorldInput } from "./street-world-input.ts";
 import { renderRatio } from "../../../shared/three/index.ts";
 import { mountMapCredit } from "./map-credit.ts";
+import { placeZoomFloor } from "./street-pivot.ts";
 
 const still = { x: 0, y: 0 };
 
@@ -351,7 +352,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const { zoom, syncTools } = bindStreetWorldInput({
     space, pane, tools, planToggle, signal, project, city, ui, actions, classic, mesh, buildings, places, visits,
     follow, flight, tip, live, floors,
-    getCamera: () => camera, getWorldFit: () => worldFit, getOverlay: () => overlay, getTarget: () => target,
+    getCamera: () => camera, getWorldFit: () => worldFit,
+    zoomFloor: () => target && camera ? placeZoomFloor(target, floors.cameraFloor(target, floorIndex()), camera, ui) : undefined, getOverlay: () => overlay, getTarget: () => target,
     getSite: () => site, getDistrict: () => district, getLandmark: () => landmark, getTour: () => tour,
     floorIndex, setScope, go, open, closeInterior, up, fit, draw, inspectDriver,
   });
