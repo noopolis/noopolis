@@ -35,8 +35,8 @@
     top: auto; left: 0; right: 0; width: auto; height: var(--wb-sheet);
     border-radius: var(--radius-lg) var(--radius-lg) 0 0; border-bottom: 0;
   }
-  .world-builder-drawer .inspect-bar { min-height: 40px; padding-block: var(--space-1); }
-  .world-builder-drawer :is(.inspect-avatar, .inspect-titles p) { display: none; }
+  .world-builder-drawer .ds-panel-head { min-height: 40px; padding-block: var(--space-1); }
+  .world-builder-drawer :is(.ds-panel-avatar, .ds-panel-titles p) { display: none; }
   .world-builder-drawer .wb-foot { padding: var(--space-2) var(--space-3); }
   .shell.world-builder-open .world-hud-edit-status { display: none; }
   /* The street tools sit side by side without their hints, so they stay one row above the camera row. */

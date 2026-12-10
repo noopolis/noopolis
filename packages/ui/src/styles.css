@@ -1,5 +1,7 @@
 /* Every component's stylesheet, after the tokens. Import once: @import "@noopolis/ui/styles.css". */
-@import "./layout/Panel/Panel.css";
+@import "./layout/Panel/PanelShell.css";
+@import "./layout/Panel/PanelHeader.css";
+@import "./layout/Panel/PanelBody.css";
 @import "./layout/Section/Section.css";
 @import "./layout/Card/Card.css";
 @import "./layout/Row/Row.css";

@@ -18,17 +18,17 @@ export interface PanelHeaderProps {
 /** The header every side panel opens with: its picture or icon, its title and subtitle, and its actions. */
 export function PanelHeader({ title, subtitle, avatar, icon, titleId, titleRef, className, children }: PanelHeaderProps): React.JSX.Element {
   return (
-    <header className={className ? "inspect-bar " + className : "inspect-bar"}>
-      <div className="inspect-who">
-        {avatar ? <span className="inspect-avatar">{avatar}</span>
-          : <span className="inspect-avatar inspect-avatar-glyph" aria-hidden="true"><Icon name={icon ?? "globe"} /></span>}
-        <div className="inspect-titles">
+    <header className={className ? "ds-panel-head " + className : "ds-panel-head"}>
+      <div className="ds-panel-who">
+        {avatar ? <span className="ds-panel-avatar">{avatar}</span>
+          : <span className="ds-panel-avatar ds-panel-glyph" aria-hidden="true"><Icon name={icon ?? "globe"} /></span>}
+        <div className="ds-panel-titles">
           {/* A heading that takes focus when the panel opens names itself without a tooltip popping up. */}
           <h2 id={titleId} ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="t-clip" title={titleRef ? undefined : title}>{title}</h2>
           {subtitle !== undefined && <p className="t-clip" title={subtitle}>{subtitle}</p>}
         </div>
       </div>
-      <div className="inspect-actions">{children}</div>
+      <div className="ds-panel-actions">{children}</div>
     </header>
   );
 }

@@ -14,7 +14,7 @@ const model = path.dirname(createRequire(import.meta.url).resolve("@noopolis/mod
 // stylesheets act when imported. Declaring that lets the bundler drop every module a page never calls, so the
 // Projects page loads without the catalog, the cities or the street engine behind the barrels it imports.
 const actsOnLoad = (id: string): boolean =>
-  !/\/packages\/(builder|model)\/src\//.test(id) || /\/src\/app\/(entry|main)\.ts$/.test(id);
+  !/\/packages\/(builder|model|ui)\/src\//.test(id) || /\/src\/app\/(entry|main)\.ts$/.test(id);
 
 // The CLI's `pnpm start <folder>` adds the folder API plugin; this config knows nothing of it.
 export default defineConfig({

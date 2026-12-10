@@ -16,7 +16,6 @@
   background: transparent; box-shadow: none; backdrop-filter: none;
 }
 .live-panel { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
-.live-panel .live-panel-head { border-bottom-color: var(--line-subtle); }
 .live-panel .activity-scroll { flex: 1 1 0; }
 .live-panel .live-form { display: grid; align-content: start; gap: var(--space-3); }
 .live-panel .activity-seeking-status { flex: none; padding: 0 var(--space-3) var(--space-2); }

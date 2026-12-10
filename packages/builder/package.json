@@ -9,7 +9,8 @@
     "build": "vite build --configLoader native",
     "preview": "vite preview",
     "prepack": "cd ../.. && pnpm generate",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gallery": "vite --configLoader native --config gallery/vite.config.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

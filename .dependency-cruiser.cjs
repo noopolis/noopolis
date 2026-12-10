@@ -33,6 +33,7 @@ const ENTRY_POINTS = [
   "^packages/model/src/(folder/)?index\\.ts$", // the package entries; other workspaces load the built dist/
   "^packages/model/src/[a-z]+/[a-z]+-test-support\\.ts$", // fixtures the model tests share
   "^packages/ui/src/.+-test-support\\.ts$", // helpers the design system's tests share
+  "^packages/builder/gallery/main\\.tsx$", // the design system sample page (pnpm --filter @noopolis/builder gallery)
   "^packages/model/scripts/[^/]+\\.ts$", // payload generator and the tool filter it bundles
   "^packages/noopolis/bin/",
   "^packages/noopolis/server/[a-z-]+-test-support\\.ts$", // helpers shared by the live-run server tests
