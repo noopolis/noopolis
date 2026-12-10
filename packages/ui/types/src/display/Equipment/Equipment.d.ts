@@ -35,7 +35,9 @@ export interface EquipmentProps {
         note?: string | undefined;
         tone?: InventoryTone | undefined;
     } | undefined;
+    /** Shows what each slot holds without a menu to change it: a past moment of a run. */
+    readOnly?: boolean | undefined;
 }
 /** A game-style equipment screen: body slots laid out as a paper doll, each a tile that opens a compact menu to pick
- * what it holds or clear it, and a strip under the doll. */
-export declare function Equipment({ label, slots, onPick, onClear, summary }: EquipmentProps): React.JSX.Element;
+ * what it holds or clear it (a pen shows on hover and focus), and a strip under the doll. */
+export declare function Equipment({ label, slots, onPick, onClear, summary, readOnly }: EquipmentProps): React.JSX.Element;
