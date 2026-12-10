@@ -1,8 +1,8 @@
 // The drawn form of city solids: the six-float vertex buffer (position and colour, a negative blue for lamps)
 // and the vertex spans of each agent figure. Layout records the faces; this file only derives the buffers.
 import { citySolids, faceCorners } from "../layout/index.ts";
-import type { CitySolids, AxisView } from "../layout/index.ts";
-import type { OutfitId } from "@noopolis/model";
+import type { BodyGait, CitySolids, AxisView } from "../layout/index.ts";
+import type { BodyLookOf, OutfitId } from "@noopolis/model";
 import type { LightMap, TileSource } from "./map-tiles.ts";
 
 export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies, selfLit } from "../layout/index.ts";
@@ -16,8 +16,12 @@ export interface CityMesh extends CitySolids {
   deriveVertices(faces: number): boolean;
   // A body model's reach from its origin, set by the robot and vehicle builders for culling.
   radius?: number;
+  // How a body look's model moves (body-gait.ts); unset for robots and vehicles.
+  gait?: BodyGait;
   // The outfit a skin dresses each agent in, by person id, for the detailed bodies drawn over this scene.
   outfits?: ReadonlyMap<string, OutfitId>;
+  // The body look each agent wears, by id, when the world picks any but the robot (looks only).
+  looks?: BodyLookOf;
   // A static model drawn solid before the scene's own (a real map around it).
   backdrop?: Backdrop;
 }

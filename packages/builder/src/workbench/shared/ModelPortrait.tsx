@@ -3,7 +3,7 @@ import * as React from "react";
 import type { ModelArt } from "../../worlds/manifest.ts";
 import { withWorlds } from "./worlds.ts";
 
-export function ModelPortrait({ art, fallback }: { art: ModelArt; fallback?: React.ReactNode }): React.JSX.Element {
+export function ModelPortrait({ art, fallback, size }: { art: ModelArt; fallback?: React.ReactNode; size?: number }): React.JSX.Element {
   const host = React.useRef<HTMLSpanElement>(null);
   const key = JSON.stringify(art);
   const [url, setUrl] = React.useState<string | null>(null);
@@ -13,7 +13,7 @@ export function ModelPortrait({ art, fallback }: { art: ModelArt; fallback?: Rea
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry?.isIntersecting) return;
       observer.disconnect();
-      withWorlds((worlds) => setUrl(worlds.modelPortrait(art)));
+      withWorlds((worlds) => setUrl(worlds.modelPortrait(art, size)));
     }, { rootMargin: "120px" });
     observer.observe(target);
     return () => observer.disconnect();

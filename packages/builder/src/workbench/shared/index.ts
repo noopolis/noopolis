@@ -14,6 +14,7 @@ export { initialView } from "./initial-view.ts";
 export { SkinPreview, SkinPreviewLink, WorldCover, type FindSkinExample, type SkinPreviewExample } from "./WorldCover.tsx";
 export { PresetCard, type PresetCardProps } from "./PresetCard.tsx";
 export { ModelPortrait } from "./ModelPortrait.tsx";
+export { BodyLookPicker, BodyMixEditor, addToBodyMix, setBodyMix } from "./BodyMix.tsx";
 export { runInSlices, yieldToPage } from "./slices.ts";
 export { afterLayers, trackLayer, useLoading, type LoadLayer, type LoadState } from "./loading.ts";
 export { LoadProgress } from "./LoadProgress.tsx";

@@ -16,7 +16,7 @@ import {
   placeAt as pickPlace, drawRobotAvatar as paintRobotAvatar, drawRobotAvatars as paintRobotAvatars,
 } from "./shared/view/index.ts";
 import { modelPortrait as portrait, qualityProfile, resolutionScale } from "./shared/three/index.ts";
-import type { PlaceModel } from "@noopolis/model";
+import type { BodyLookId, PlaceModel } from "@noopolis/model";
 import { renderLook, type RenderLook } from "./core/index.ts";
 
 export const worldEngines = {
@@ -39,6 +39,7 @@ export type ModelArt =
   | { kind: "robot"; id: string }
   | { kind: "pair"; ids: readonly [string, string] }
   | { kind: "vehicle"; mode: string; architecture?: string | undefined }
+  | { kind: "look"; look: BodyLookId }
   | { kind: "landmark"; model: string; color?: string | undefined }
   | { kind: "place"; model: PlaceModel };
 export function modelPortrait(art: ModelArt, size?: number): string {

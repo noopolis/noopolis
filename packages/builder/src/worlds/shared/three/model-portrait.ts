@@ -9,12 +9,15 @@ import { detailedRobotParts } from "./robot-body.ts";
 import { trafficInstances } from "./traffic-models.ts";
 import { materialRgb } from "./city-mesh.ts";
 import { robotEnamel, robotHardware } from "../layout/index.ts";
+import type { BodyLookId } from "@noopolis/model";
+import { lookModel } from "./body-look-models.ts";
 
 // What a portrait shows. A landmark is built by the caller (an engine's model), the rest from shared models.
 export type PortraitSpec =
   | { kind: "robot"; id: string }
   | { kind: "pair"; ids: readonly [string, string] }
   | { kind: "vehicle"; mode: string; architecture?: string | undefined }
+  | { kind: "look"; look: BodyLookId }
   | { kind: "object"; key: string; build: () => Object3D };
 
 export interface PortraitPart { mesh: CityMesh; ink?: readonly [number, number, number]; at?: readonly [number, number, number]; heading?: number }
@@ -52,8 +55,19 @@ function robotPart(id: string, at?: readonly [number, number, number], heading?:
   return detailedRobotParts(hardware).map((mesh) => ({ mesh, ink, ...at ? { at } : {}, ...heading !== undefined ? { heading } : {} }));
 }
 
+// A look shown by three bodies that wear it, so a card shows its variety (ages, breeds, paints).
+function lookParts(look: BodyLookId): PortraitPart[] {
+  if (look === "robot") return robotPart("portrait-robot", undefined, 0.35);
+  const spots: readonly [number, number, number][] = [[0, 0, 0], [-.5, 0, .55], [.45, 0, -.6]];
+  return spots.flatMap((at, i): PortraitPart[] => {
+    const model = lookModel(look, "portrait-" + look + "-" + i, "standing", i === 2 && look === "person");
+    return model ? [{ mesh: model.near, ink: model.ink, at, heading: 0.35 + i * 0.4 }] : [];
+  });
+}
+
 function build(spec: PortraitSpec): Object3D | null {
   if (spec.kind === "object") return spec.build();
+  if (spec.kind === "look") return partsObject(lookParts(spec.look));
   if (spec.kind === "robot") return partsObject(robotPart(spec.id, undefined, 0.35));
   if (spec.kind === "pair") {
     return partsObject([...robotPart(spec.ids[0], [-0.3, 0, 0.36], 0.1), ...robotPart(spec.ids[1], [0.3, 0, -0.36], 1.6)]);
@@ -90,7 +104,7 @@ function release(root: Object3D): void {
 
 const pictures = new Map<string, string>();
 const keyOf = (spec: PortraitSpec): string => spec.kind === "object" ? "object/" + spec.key
-  : spec.kind === "robot" ? "robot/" + spec.id : spec.kind === "pair" ? "pair/" + spec.ids.join("/") : "vehicle/" + spec.mode + "/" + (spec.architecture ?? "");
+  : spec.kind === "robot" ? "robot/" + spec.id : spec.kind === "look" ? "look/" + spec.look : spec.kind === "pair" ? "pair/" + spec.ids.join("/") : "vehicle/" + spec.mode + "/" + (spec.architecture ?? "");
 
 // A square PNG data URL of the model seen from the world's three-quarter angle, or "" without WebGL.
 export function modelPortrait(spec: PortraitSpec, size = 128): string {

@@ -1,0 +1,75 @@
+// More robots, original designs: a slim android and a wind-up tin toy (biped frame: legs at |z| < 0.1 below 0.44,
+// arms at |z| >= 0.15), a six-legged crawler (hexapod frame) and an egg-shaped patrol robot (glide frame).
+import { shell } from "./robot-body-geometry.ts";
+import { ball, illuminated, tinted, type MeshSink } from "./look-kit.ts";
+
+const joint = "#3a4446", white = "#e9ecec", glass = "#1b2224", steel = "#9aa3a8";
+const core = illuminated("#8fe3ff");
+
+export function android(m: MeshSink, near: boolean): void {
+  for (const side of [-1, 1]) {
+    m.box(.03, 0, side * .065, .15, .045, .08, joint);
+    m.box(0, .045, side * .065, .075, .2, .07, white);
+    m.box(0, .24, side * .065, .08, .04, .075, joint);
+    m.box(0, .28, side * .065, .085, .18, .08, tinted);
+    m.box(0, .62, side * .19, .07, .14, .06, tinted);
+    m.box(0, .58, side * .19, .06, .04, .055, joint);
+    m.box(0, .44, side * .19, .055, .14, .05, white);
+    m.box(.005, .4, side * .19, .06, .05, .05, joint);
+  }
+  m.box(0, .44, 0, .15, .1, .2, joint);
+  m.box(0, .54, 0, .16, .24, .26, tinted);
+  m.box(.081, .62, 0, .01, .06, .06, core);
+  m.box(0, .78, 0, .05, .05, .05, joint);
+  const h = .83;
+  if (near) ball(m, 0, h + .11, 0, .1, .12, .09, white, 10);
+  else m.box(0, h, 0, .2, .22, .18, white);
+  m.box(.09, h + .05, 0, .03, .1, .15, glass);
+  m.box(.106, h + .1, 0, .005, .018, .1, core);
+  if (near) for (const side of [-1, 1]) m.box(0, h + .08, side * .095, .06, .06, .012, joint);
+}
+
+export function tinBot(m: MeshSink, near: boolean): void {
+  for (const side of [-1, 1]) {
+    m.box(.03, 0, side * .07, .17, .05, .1, "#2a2a2c");
+    m.box(0, .05, side * .07, .09, .38, .09, steel);
+    m.box(0, .46, side * .2, .07, .28, .06, steel);
+    m.box(.01, .4, side * .2, .07, .06, .07, "#2a2a2c");
+  }
+  m.box(0, .42, 0, .22, .38, .28, tinted);
+  m.box(.111, .52, 0, .01, .14, .14, "#f1e6c8");
+  m.box(.117, .56, 0, .006, .05, .006, "#c9453f");
+  if (near) for (const y of [.46, .76]) for (const z of [-.11, .11]) m.box(.112, y, z, .01, .015, .015, "#d8c070");
+  m.box(-.13, .56, 0, .04, .03, .03, steel);
+  m.box(-.16, .53, 0, .02, .09, .14, steel);
+  m.box(0, .8, 0, .05, .04, .05, "#2a2a2c");
+  m.box(0, .84, 0, .24, .2, .24, tinted);
+  for (const z of [-.05, .05]) m.box(.121, .95, z, .01, .04, .04, illuminated("#ffd966"));
+  m.box(.121, .89, 0, .01, .02, .1, "#2a2a2c");
+  for (const side of [-1, 1]) m.box(0, .9, side * .13, .06, .06, .02, steel);
+  m.box(0, 1.04, 0, .015, .1, .015, steel);
+  m.box(0, 1.14, 0, .04, .04, .04, illuminated("#e85d44"));
+}
+
+export function hexapod(m: MeshSink, near: boolean): void {
+  for (const x of [-.2, 0, .2]) for (const side of [-1, 1]) {
+    m.box(x, .14, side * .21, .045, .045, .12, joint);
+    m.box(x, 0, side * .27, .04, .18, .04, steel);
+    if (near) m.box(x, .13, side * .27, .055, .06, .055, joint);
+  }
+  shell(m, "y", [[0, .14, 0, .2, .13], [0, .2, 0, .24, .19], [0, .27, 0, .2, .16], [0, .31, 0, .1, .08]], tinted, near ? 12 : 8);
+  m.box(.21, .18, 0, .05, .06, .16, "#1b2224");
+  m.box(.236, .2, 0, .006, .02, .13, illuminated("#ff6a5a"));
+  if (near) m.box(0, .31, 0, .05, .04, .05, joint);
+}
+
+export function patrolBot(m: MeshSink, near: boolean): void {
+  const sides = near ? 16 : 10;
+  shell(m, "y", [[0, 0, 0, .2, .2], [0, .12, 0, .25, .25], [0, .4, 0, .26, .26], [0, .62, 0, .235, .235]], tinted, sides);
+  shell(m, "y", [[0, .62, 0, .235, .235], [0, .74, 0, .225, .225]], glass, sides);
+  shell(m, "y", [[0, .74, 0, .225, .225], [0, .86, 0, .205, .205]], white, sides);
+  shell(m, "y", [[0, .86, 0, .205, .205], [0, .9, 0, .2, .2]], illuminated("#6fb8ff"), sides);
+  shell(m, "y", [[0, .9, 0, .2, .2], [0, 1.0, 0, .15, .15], [0, 1.06, 0, .06, .06]], white, sides);
+  for (const z of [-.08, .08]) m.box(.225, .67, z, .01, .03, .03, illuminated("#ff6a5a"));
+  if (near) m.box(.22, .2, 0, .02, .1, .16, "#2e3536");
+}

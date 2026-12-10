@@ -1,0 +1,24 @@
+/* Body looks: the world's mix editor (Simulation tab, Library Bodies page), the person's look row and the look cards. */
+.body-looks-card { margin-top: var(--space-3); }
+.body-mix { display: grid; gap: var(--space-2); }
+.body-mix-now, .body-mix-hint { margin: 0; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-normal); }
+.body-mix-now b { color: var(--text-strong); font-weight: var(--weight-strong); }
+.body-mix-hint { color: var(--text-faint); font-size: var(--text-xs); }
+.body-mix-presets { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.body-mix-rows { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.body-mix-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px 40px 28px; gap: var(--space-1); align-items: center; }
+.body-mix-row select, .body-mix-row input {
+  min-width: 0; height: 30px; padding: 0 var(--space-1); border: var(--border-width) solid var(--glass-line);
+  border-radius: var(--radius-sm); color: var(--text-strong); background: var(--well); font: inherit; font-size: var(--text-sm);
+}
+.body-mix-share { color: var(--text-muted); font-size: var(--text-xs); text-align: right; font-variant-numeric: tabular-nums; }
+.body-mix-actions { display: flex; justify-content: space-between; gap: var(--space-2); }
+.body-mix-panel { display: grid; gap: var(--space-2); max-width: 560px; margin-bottom: var(--space-4); padding: var(--space-3);
+  border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-md); background: var(--soft); }
+.body-mix-panel h2 { margin: 0; color: var(--text-strong); font-size: var(--text-md); }
+.body-card-cover { display: grid; place-items: center; aspect-ratio: 16 / 10; background: radial-gradient(circle at 50% 70%, var(--soft-hover), transparent 70%); }
+.body-card-cover .model-portrait { display: grid; place-items: center; width: 70%; height: 100%; }
+.body-card-cover .model-portrait img { width: 100%; height: 100%; object-fit: contain; }
+.insp-body-look { display: flex; gap: var(--space-1); align-items: center; min-width: 0; }
+.insp-body-look .model-portrait { flex: none; width: 32px; height: 32px; }
+.insp-body-look .model-portrait img { width: 100%; height: 100%; object-fit: contain; }
