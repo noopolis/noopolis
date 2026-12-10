@@ -33,9 +33,8 @@ async function household(): Promise<Society> {
 const script = (...steps: [string, object][]): string => "Script: " + steps.map(([verb, args]) => verb + " " + JSON.stringify(args)).join(" | ");
 
 /**
- * The metropolis with a cafe: Max behind the counter, Dev ordering with cash, Gus on the terrace. The three share a
- * home that becomes the cafe, so they start inside: the bundled Simfile engine lets only the first walker a mind sends
- * into a place through its door (the others wait outside, near 98% of the way).
+ * The metropolis with a cafe: Max behind the counter, Dev ordering with cash, Gus on the terrace. The three live in
+ * the next household and each walks in through the cafe's door before taking a spot inside.
  */
 async function cafe(): Promise<{ society: Society; cafeId: string }> {
   const society = await metropolis();
@@ -48,20 +47,21 @@ async function cafe(): Promise<{ society: Society; cafeId: string }> {
     { bundle: "seating", params: { tables: 2, terrace: 1 } },
     { bundle: "network-access", params: { networks: ["internet"] } },
   ];
-  const [max, dev, gus] = society.people.filter((person) => person.teamIds.includes(place.id));
+  const [max, dev, gus] = society.people.filter((person) => person.teamIds.includes("home-2"));
   assert.ok(max && dev && gus);
+  const there: [string, object] = ["go", { to: place.name }];
   const cast = (person: Person, name: string, steps: [string, object][]): void => {
     person.name = name;
     person.instructions = script(...steps);
     setAgentMind(person, { body: "llm" });
   };
-  cast(max, "Max", [["go", { to: "counter" }], ["wait", { for: "table outside" }], ["say", { text: "@dev, what can I get you?" }],
+  cast(max, "Max", [there, ["go", { to: "counter" }], ["wait", { for: "table outside" }], ["say", { text: "@dev, what can I get you?" }],
     ["wait", { for: "flat white" }], ["take", { item: "cash 4" }], ["use", { thing: "espresso machine", action: "make flat white" }], ["say", { text: "@dev, flat white" }]]);
   place.bundles[1] = { ...place.bundles[1], bundle: "counter-service", params: { ...place.bundles[1]?.params, staff: [max.id] } };
-  cast(dev, "Dev", [["go", { to: "counter" }], ["wait", { for: "@dev" }], ["say", { text: "@max one flat white please" }],
+  cast(dev, "Dev", [there, ["go", { to: "counter" }], ["wait", { for: "@dev" }], ["say", { text: "@max one flat white please" }],
     ["hand", { item: "cash 4", to: "@max" }], ["take", { item: "flat white" }], ["use", { thing: "flat white", action: "drink" }]]);
   dev.items = [{ id: "dev-cash", kind: "money", label: "cash", count: 12 }];
-  cast(gus, "Gus", [["go", { to: "terrace 1" }], ["say", { text: "@max, a table outside please", volume: "shout" }], ["read", {}], ["read", {}], ["read", {}], ["read", {}]]);
+  cast(gus, "Gus", [there, ["go", { to: "terrace 1" }], ["say", { text: "@max, a table outside please", volume: "shout" }], ["read", {}], ["read", {}], ["read", {}], ["read", {}]]);
   return { society, cafeId: place.id };
 }
 
@@ -146,7 +146,7 @@ test("a cafe scene: order, cash, a flat white made and taken, the gist on the te
   t.onTestFinished(close);
   await startRun(page);
   await gather(page);
-  const want = ["says at the counter: \u201c@max one flat white please\u201d", "holds out cash 4 to Max", "takes cash 4 from Dev",
+  const want = ["Max arrives at Brewed Awakening", "Dev arrives at Brewed Awakening", "Gus arrives at Brewed Awakening", "says at the counter: \u201c@max one flat white please\u201d", "holds out cash 4 to Max", "takes cash 4 from Dev",
     "makes a flat white at the espresso machine", "takes the flat white from the counter", "drinks the flat white", "talking at the counter"];
   const log = await seen(page, want);
   assert.ok(log.filter((line) => line.includes("reads what it heard")).every((line) => !line.includes("one flat white please")), log.join("\n"));
