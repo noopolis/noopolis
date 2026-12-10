@@ -5,6 +5,7 @@ import { dropNode, entity, isHousehold, isSimulation, portraitOf, tone, traitsOf
 import { robotFaces } from "@noopolis/ui";
 import { CanvasIcon, Card, DocRow, Empty, Icon, InlineText, PanelBody, Row, Section } from "@noopolis/ui/react";
 import { householdRole } from "../../worlds/contract/index.ts";
+import { Whereabouts } from "./Whereabouts.tsx";
 import { BodyLookPicker, ModelPortrait, Portrait, confirmChange, editProject, groupIcon, openTextEditor } from "../shared/index.ts";
 
 // Applies a change to this agent in the open project.
@@ -162,6 +163,7 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
             onEdit={() => prose(person, "instructions", "Operating instructions", "Written into the agent's AGENTS.md under Instructions.")} />
         </Card>
       </Section>
+      {isSimulation(society) && <Section title="Home and work"><Whereabouts society={society} person={person} /></Section>}
       <Section title="Places and groups"><Memberships society={society} person={person} /></Section>
     </PanelBody>
   );

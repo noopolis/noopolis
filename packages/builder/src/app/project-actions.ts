@@ -1,5 +1,5 @@
 // Saving and opening projects: browser storage writes, the folder draft, and opening or removing a project.
-import { chosenSkin, sceneHash, withoutProject, type Society } from "@noopolis/model";
+import { chosenSkin, sceneHash, sceneKind, settleWhereabouts, withoutProject, type Society } from "@noopolis/model";
 import { readFolderDraft, draftKey } from "../simulation/export/index.ts";
 import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
 import type { Shell } from "./shell.ts";
@@ -14,6 +14,24 @@ export interface ProjectActions {
   removeProject(id: string): void;
 }
 
+// The people each open project had when it was last saved. Anyone new since then is someone the user just added.
+const knownPeople = new Map<string, Set<string>>();
+
+/** Notes who an open project has before the user edits it; the page calls it on every render. */
+export function noteKnownPeople(project: Society): void {
+  if (!knownPeople.has(project.id)) knownPeople.set(project.id, new Set(project.people.map((person) => person.id)));
+}
+
+/** Gives the people added since the last save a home and a workplace (whereabouts-defaults.ts in the model), so what
+ * a user adds lives a day as soon as it plays. Opening a project only notes who is there. */
+function settleAdded(project: Society): void {
+  const known = knownPeople.get(project.id);
+  knownPeople.set(project.id, new Set(project.people.map((person) => person.id)));
+  if (!known || sceneKind(project) === "hierarchy") return;
+  const added = project.people.filter((person) => !known.has(person.id));
+  if (added.length) settleWhereabouts(project, added);
+}
+
 export function createProjectActions({ session, ui, app, dialog, society, render, navigate, toast }: Shell): ProjectActions {
   function writeLibrary(next: LibraryWorkspace): void {
     if (session.readError) throw Error(session.readError);
@@ -22,6 +40,8 @@ export function createProjectActions({ session, ui, app, dialog, society, render
     render();
   }
   function writeChanges(project: Society | undefined, markDirty: boolean, geometryChanged = true, keepPlaying = false, draft?: Society): void {
+    const saving = draft ?? project;
+    if (saving) settleAdded(saving);
     if (draft) {
       if (session.readError) throw Error(session.readError);
       if (draft.id !== project?.id) throw Error("Open this project again before saving.");

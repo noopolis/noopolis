@@ -11,7 +11,7 @@ import { mountBuilder } from "./App.tsx";
 import { loadWorkbench, loadedWorkbench, needsWorkbench, type Workbench } from "./lazy-workbench.ts";
 import type { EditorHandle, EditorTools } from "./EditorSurface.tsx";
 import { bindWorkspaceSession, canvasViews, forgetProjectView, memoryPackets, newState, saveView } from "./page-state.ts";
-import { createProjectActions } from "./project-actions.ts";
+import { createProjectActions, noteKnownPeople } from "./project-actions.ts";
 import { syncLiveRunAgentFolder } from "./live-run-sync.ts";
 import type { Dispatch, Session, Shell } from "./shell.ts";
 import { bindWorkspace } from "./workspace-events.ts";
@@ -219,6 +219,7 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
 
 function render(keepWorld = false): void {
   const s = society(), page = session.page;
+  if (s) noteKnownPeople(s);
   if (!s && (page === "map" || page === "agents")) {
     const chooser = new URL(pageUrl("home"));
     if (session.data.societies.length) chooser.hash = "saved-projects";
