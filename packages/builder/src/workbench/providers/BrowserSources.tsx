@@ -2,12 +2,14 @@
 // size) or WebLLM's prebuilt catalog (VRAM need and download size). Install downloads straight from Hugging Face
 // into the browser cache with progress; an installed model joins the available list.
 import * as React from "react";
+import { DataTable, type TableColumn } from "../../ui/components.ts";
 import {
   BROWSER_PROVIDERS, InstallProgressBar, useInstall, type GpuSupport, type ModelKind, type ProvidersState,
 } from "../shared/index.ts";
 import { repoBytes, repoQuantizations, searchHub, sizeText, type HubModel, type Quantization } from "./hub-api.ts";
 import catalog from "./webllm-catalog.json" with { type: "json" };
 
+export type Finder = "hub" | "webllm";
 const KINDS = [{ value: "chat", label: "Chat" }, { value: "embedding", label: "Embeddings" }] as const;
 const isInstalled = (state: ProvidersState, provider: string, id: string): boolean =>
   state.providers.some((entry) => entry.id === provider && entry.models.some((model) => model.id === id));
@@ -38,12 +40,14 @@ function HubResult({ model, kind, gpu, installed }: { model: HubModel; kind: Mod
   }
   const picked = options?.find((q) => q.dtype === dtype);
   return (
-    <li className="providers-row" data-hub-model={model.id}>
-      <span className="providers-row-name">
-        <b className="t-clip">{model.id}</b>
-        <small>{model.downloads.toLocaleString("en")} downloads · {model.likes} likes</small>
-      </span>
-      {installed ? <span className="providers-tag">Installed</span>
+    <tr data-hub-model={model.id}>
+      <td>
+        <span className="providers-name t-clip" title={model.id}>{model.id}</span>
+        <InstallProgressBar state={state} />
+        {error && <p className="providers-error" role="alert">{error}</p>}
+      </td>
+      <td className="is-end is-optional providers-num">{model.downloads.toLocaleString("en")}</td>
+      <td className="is-end">{installed ? <span className="providers-tag">Installed</span>
         : !options ? <button type="button" className="button quiet" onClick={() => void choose()} aria-label={"Choose " + model.id}>Choose</button>
           : options.length > 0 && (
             <span className="providers-install">
@@ -53,14 +57,14 @@ function HubResult({ model, kind, gpu, installed }: { model: HubModel; kind: Mod
               <button type="button" className="button ink" disabled={!picked || state.phase === "installing"}
                 onClick={() => void install({ engine: "transformers", model: model.id, kind, dtype }, picked?.bytes)}>Install</button>
             </span>
-          )}
-      <InstallProgressBar state={state} />
-      {error && <p className="providers-error" role="alert">{error}</p>}
-    </li>
+          )}</td>
+    </tr>
   );
 }
 
-export function HubSearch({ state, gpu }: { state: ProvidersState; gpu: GpuSupport | null }): React.JSX.Element {
+const HUB_COLUMNS: readonly TableColumn[] = [{ label: "Model" }, { label: "Downloads", width: "6.5rem", align: "end", optional: true }, { label: "Install", width: "11rem", align: "end", hidden: true }];
+
+export function HubSearch({ state, gpu, source }: { state: ProvidersState; gpu: GpuSupport | null; source: React.ReactNode }): React.JSX.Element {
   const [query, setQuery] = React.useState("");
   const [kind, setKind] = React.useState<ModelKind>("chat");
   const [results, setResults] = React.useState<HubModel[] | null>(null);
@@ -70,19 +74,19 @@ export function HubSearch({ state, gpu }: { state: ProvidersState; gpu: GpuSuppo
     try { setResults(await searchHub(text, task)); } catch (failure) { setResults([]); setError(failure instanceof Error ? failure.message : String(failure)); }
   }, []);
   React.useEffect(() => { void search("", kind); }, [kind, search]);
+  const toolbar = (
+    <form className="providers-search" role="search" onSubmit={(event) => { event.preventDefault(); void search(query, kind); }}>
+      {source}
+      <input type="search" aria-label="Search the Hugging Face Hub" placeholder="Search Transformers.js models, e.g. qwen" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <KindSelect value={kind} onChange={setKind} />
+      <button type="submit" className="button outline">Search</button>
+    </form>
+  );
   return (
-    <div className="providers-finder" data-hub-search={results === null ? "loading" : results.length}>
-      <form className="providers-search" role="search" onSubmit={(event) => { event.preventDefault(); void search(query, kind); }}>
-        <input type="search" aria-label="Search the Hugging Face Hub" placeholder="Search Transformers.js models, e.g. qwen" value={query} onChange={(event) => setQuery(event.target.value)} />
-        <KindSelect value={kind} onChange={setKind} />
-        <button type="submit" className="button outline">Search</button>
-      </form>
-      {error && <p className="providers-error" role="alert">{error}</p>}
-      <ul className="providers-list">
-        {results?.map((model) => <HubResult key={model.id + kind} model={model} kind={kind} gpu={gpu} installed={isInstalled(state, BROWSER_PROVIDERS.transformers.id, model.id)} />)}
-      </ul>
-      {results?.length === 0 && !error && <p className="app-settings-note">No Transformers.js models match.</p>}
-    </div>
+    <DataTable label="Hugging Face Hub models" columns={HUB_COLUMNS} toolbar={toolbar} attributes={{ "data-hub-search": results === null ? "loading" : results.length }}
+      empty={error ? <span className="providers-error" role="alert">{error}</span> : results ? "No Transformers.js models match." : "Searching…"}>
+      {results?.map((model) => <HubResult key={model.id + kind} model={model} kind={kind} gpu={gpu} installed={isInstalled(state, BROWSER_PROVIDERS.transformers.id, model.id)} />)}
+    </DataTable>
   );
 }
 
@@ -99,35 +103,44 @@ function CatalogRow({ entry, gpu, installed }: { entry: (typeof catalog)[number]
   React.useEffect(() => { void sizeOf(entry.repo).then(setBytes); }, [entry.repo]);
   const kind: ModelKind = entry.kind === "embedding" ? "embedding" : "chat";
   return (
-    <li className="providers-row" data-webllm-model={entry.id}>
-      <span className="providers-row-name">
-        <b className="t-clip">{entry.id}</b>
-        <small>{[kind === "embedding" ? "Embeddings" : "Chat", "needs " + sizeText(entry.vramMB * 1e6) + " of GPU memory", bytes ? sizeText(bytes) + " download" : "", entry.lowResource ? "fits small GPUs" : ""].filter(Boolean).join(" · ")}</small>
-      </span>
-      {installed ? <span className="providers-tag">Installed</span>
+    <tr data-webllm-model={entry.id}>
+      <td>
+        <span className="providers-name t-clip" title={entry.id}>{entry.id}</span>
+        {entry.lowResource && <small className="providers-meta">Fits small GPUs</small>}
+        <InstallProgressBar state={state} />
+      </td>
+      <td className="is-end providers-num" title="GPU memory it needs">{sizeText(entry.vramMB * 1e6)}</td>
+      <td className="is-end is-optional providers-num">{bytes ? sizeText(bytes) + " download" : ""}</td>
+      <td className="is-end">{installed ? <span className="providers-tag">Installed</span>
         : <button type="button" className="button ink" disabled={!gpu?.webgpu || state.phase === "installing"} title={gpu?.webgpu ? undefined : "WebLLM needs WebGPU"}
-          onClick={() => void install({ engine: "webllm", model: entry.id, kind }, bytes || undefined)} aria-label={"Install " + entry.id}>Install</button>}
-      <InstallProgressBar state={state} />
-    </li>
+          onClick={() => void install({ engine: "webllm", model: entry.id, kind }, bytes || undefined)} aria-label={"Install " + entry.id}>Install</button>}</td>
+    </tr>
   );
 }
 
-export function WebllmCatalog({ state, gpu }: { state: ProvidersState; gpu: GpuSupport | null }): React.JSX.Element {
+const WEBLLM_COLUMNS: readonly TableColumn[] = [
+  { label: "Model" }, { label: "GPU memory", width: "6.5rem", align: "end" }, { label: "Size", width: "7.5rem", align: "end", optional: true },
+  { label: "Install", width: "5.5rem", align: "end", hidden: true },
+];
+const SHOWN = 60;
+
+export function WebllmCatalog({ state, gpu, source }: { state: ProvidersState; gpu: GpuSupport | null; source: React.ReactNode }): React.JSX.Element {
   const [query, setQuery] = React.useState("");
   const [kind, setKind] = React.useState<ModelKind>("chat");
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const rows = catalog.filter((entry) => entry.kind === kind && words.every((word) => entry.id.toLowerCase().includes(word)))
     .sort((a, b) => a.vramMB - b.vramMB);
-  return (
-    <div className="providers-finder" data-webllm-count={rows.length}>
-      <div className="providers-search">
-        <input type="search" aria-label="Search the WebLLM catalog" placeholder={"Search " + catalog.length + " WebLLM models, e.g. llama 1b"} value={query} onChange={(event) => setQuery(event.target.value)} />
-        <KindSelect value={kind} onChange={setKind} />
-      </div>
-      <p className="app-settings-note">{rows.length} {rows.length === 1 ? "model" : "models"}, smallest first{rows.length > 25 ? "; showing 25" : ""}. WebLLM runs on WebGPU only.</p>
-      <ul className="providers-list">
-        {rows.slice(0, 25).map((entry) => <CatalogRow key={entry.id} entry={entry} gpu={gpu} installed={isInstalled(state, BROWSER_PROVIDERS.webllm.id, entry.id)} />)}
-      </ul>
+  const toolbar = (
+    <div className="providers-search">
+      {source}
+      <input type="search" aria-label="Search the WebLLM catalog" placeholder={"Search " + catalog.length + " WebLLM models, e.g. llama 1b"} value={query} onChange={(event) => setQuery(event.target.value)} />
+      <KindSelect value={kind} onChange={setKind} />
     </div>
+  );
+  return (
+    <DataTable label="WebLLM catalog" columns={WEBLLM_COLUMNS} toolbar={toolbar} attributes={{ "data-webllm-count": rows.length }} empty="No WebLLM models match."
+      footer={rows.length + " " + (rows.length === 1 ? "model" : "models") + ", smallest first" + (rows.length > SHOWN ? "; search to see the other " + (rows.length - SHOWN) : "") + ". WebLLM runs on WebGPU only."}>
+      {rows.slice(0, SHOWN).map((entry) => <CatalogRow key={entry.id} entry={entry} gpu={gpu} installed={isInstalled(state, BROWSER_PROVIDERS.webllm.id, entry.id)} />)}
+    </DataTable>
   );
 }

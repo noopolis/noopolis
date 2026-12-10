@@ -2,7 +2,7 @@
 // view preferences, Providers the models agents may run on, Memory the model that searches agent memories (the
 // last two load only when opened).
 import * as React from "react";
-import { Icon, SegmentedTabs, ToggleSwitch } from "../ui/components.ts";
+import { Icon, Segmented, SegmentedTabs, SettingsRow, SettingsSection, ToggleSwitch } from "../ui/components.ts";
 import {
   effectiveCameraTransition,
   lookChoices,
@@ -20,11 +20,11 @@ import {
   type RenderLook,
   type UserPreferences,
 } from "../worlds/contract/index.ts";
-import { Kicker, openDialog } from "../workbench/shared/index.ts";
+import { openDialog } from "../workbench/shared/index.ts";
 
 const transitionOptions: readonly { id: CameraTransition; label: string; detail: string }[] = [
-  { id: "fly", label: "Fly", detail: "Zoom out, travel across the city, and zoom back in on far targets." },
-  { id: "cut", label: "Cut", detail: "Quick fade out and back in, like changing the channel." },
+  { id: "fly", label: "Fly", detail: "Zoom out, travel across the city and zoom back in." },
+  { id: "cut", label: "Cut", detail: "A quick fade, like changing the channel." },
 ];
 
 const qualityOptions: readonly { id: QualityChoice; label: string }[] = [
@@ -33,25 +33,6 @@ const qualityOptions: readonly { id: QualityChoice; label: string }[] = [
   { id: "high", label: "High" },
   { id: "auto", label: "Auto" },
 ];
-
-function handleRadioKey<T extends string>(
-  event: React.KeyboardEvent<HTMLButtonElement>,
-  options: readonly { id: T }[],
-  current: T,
-  onSelect: (next: T) => void,
-): void {
-  const delta = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1
-    : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
-  if (!delta) return;
-  event.preventDefault();
-  const index = options.findIndex((o) => o.id === current);
-  const next = options[(index + delta + options.length) % options.length];
-  if (!next) return;
-  onSelect(next.id);
-  const group = event.currentTarget.closest('[role="radiogroup"]');
-  const buttons = group ? Array.from(group.querySelectorAll<HTMLButtonElement>('[role="radio"]')) : [];
-  buttons[options.indexOf(next)]?.focus();
-}
 
 export type SettingsTab = "general" | "providers" | "memory";
 const TABS = [{ value: "general", label: "General" }, { value: "providers", label: "Providers" }, { value: "memory", label: "Memory" }] as const;
@@ -130,100 +111,29 @@ function SettingsDialog({ initial }: { initial: SettingsTab }): React.JSX.Elemen
         <SegmentedTabs label="Settings sections" className="agent-modal-tabs" value={tab} options={TABS}
           onChange={(next) => setTab(TABS.find((option) => option.value === next)?.value ?? "general")} />
       </div>
-      {tab !== "general" ? (
-        <div className="form-body app-settings-body">
+      <div className="form-body app-settings-body">
+        {tab !== "general" ? (
           <React.Suspense fallback={<p className="app-settings-note">Loading…</p>}>
             {tab === "providers" ? <ProvidersPanel /> : <MemorySettings onFindModels={() => setTab("providers")} />}
           </React.Suspense>
-        </div>
-      ) : (
-      <div className="form-body app-settings-body">
-        <section className="app-settings-card">
-          <Kicker>Camera transition</Kicker>
-          <div className="sim-segmented app-settings-two" role="radiogroup" aria-label="Camera transition">
-            {transitionOptions.map((option) => {
-              const active = activeTransition === option.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  tabIndex={active ? 0 : -1}
-                  className={"sim-segment" + (active ? " is-active" : "")}
-                  onClick={() => selectTransition(option.id)}
-                  onKeyDown={(e) => handleRadioKey(e, transitionOptions, activeTransition, selectTransition)}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-          <p className="app-settings-note">
-            {transitionOptions.find((o) => o.id === activeTransition)?.detail}
-            {reducedMotion && !prefs.cameraTransition ? " Cut is selected by default for reduced motion." : ""}
-          </p>
-        </section>
-
-        <section className="app-settings-card">
-          <Kicker>Map overlay</Kicker>
-          <ToggleSwitch
-            label="City minimap"
-            description="Show a small overview map in the corner of real cities. Click or drag to move the camera."
-            checked={prefs.showMinimap}
-            onCheckedChange={toggleMinimap}
-          />
-        </section>
-
-        <section className="app-settings-card">
-          <Kicker>Render look</Kicker>
-          <div className="sim-segmented app-settings-three" role="radiogroup" aria-label="Render look">
-            {lookChoices.map((option) => {
-              const active = look === option.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  tabIndex={active ? 0 : -1}
-                  className={"sim-segment" + (active ? " is-active" : "")}
-                  onClick={() => selectLook(option.id)}
-                  onKeyDown={(e) => handleRadioKey(e, lookChoices, look, selectLook)}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-          <p className="app-settings-note">{lookChoices.find((o) => o.id === look)?.detail}</p>
-        </section>
-
-        <section className="app-settings-card">
-          <Kicker>Display quality</Kicker>
-          <div className="sim-segmented" role="radiogroup" aria-label="Display quality">
-            {qualityOptions.map((option) => {
-              const active = quality === option.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  tabIndex={active ? 0 : -1}
-                  className={"sim-segment" + (active ? " is-active" : "")}
-                  onClick={() => selectQuality(option.id)}
-                  onKeyDown={(e) => handleRadioKey(e, qualityOptions, quality, selectQuality)}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-          <p className="app-settings-note">Visual detail in this browser. The simulation runs the same at every level.</p>
-        </section>
+        ) : (
+          <>
+            <SettingsSection title="Camera">
+              <SettingsRow label="Transition" description={(transitionOptions.find((o) => o.id === activeTransition)?.detail ?? "")
+                + (reducedMotion && !prefs.cameraTransition ? " Cut is the default for reduced motion." : "")}
+                control={<Segmented label="Camera transition" value={activeTransition} options={transitionOptions} onChange={selectTransition} />} />
+              <SettingsRow label="City minimap" htmlFor="settings-minimap" description="A small map of real cities in the corner. Click or drag it to move the camera."
+                control={<ToggleSwitch bare id="settings-minimap" label="City minimap" checked={prefs.showMinimap} onCheckedChange={toggleMinimap} />} />
+            </SettingsSection>
+            <SettingsSection title="Display">
+              <SettingsRow label="Render look" description={lookChoices.find((o) => o.id === look)?.detail}
+                control={<Segmented label="Render look" value={look} options={lookChoices} onChange={selectLook} />} />
+              <SettingsRow label="Quality" description="Visual detail in this browser. The simulation runs the same at every level."
+                control={<Segmented label="Display quality" value={quality} options={qualityOptions} onChange={selectQuality} />} />
+            </SettingsSection>
+          </>
+        )}
       </div>
-      )}
 
       <footer className="form-foot">
         <button type="button" className="button ink" onClick={(e) => close(e.currentTarget)}>Done</button>

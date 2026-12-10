@@ -25,7 +25,7 @@ export async function installFromProviders(page: Page, source: (typeof ENGINES)[
     await row.getByRole("button", { name: "Install" }).click();
     await row.locator("[data-install-progress]").waitFor({ timeout: 60000 });
   } else {
-    await page.getByRole("tab", { name: "WebLLM catalog" }).click();
+    await page.getByRole("combobox", { name: "Catalog" }).selectOption("webllm");
     await page.getByRole("searchbox", { name: "Search the WebLLM catalog" }).fill(source.model);
     await page.getByRole("button", { name: "Install " + source.model, exact: true }).click();
   }

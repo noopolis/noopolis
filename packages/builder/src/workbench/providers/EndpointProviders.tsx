@@ -1,7 +1,8 @@
 // Local and custom providers: any OpenAI-compatible endpoint (Ollama, LM Studio, llama.cpp server, vLLM) with a
 // base URL and an optional key. Connect lists its models from /models; tick the ones agents may use.
 import * as React from "react";
-import { Kicker, updateProvider, type ProviderEntry, type ProvidersState } from "../shared/index.ts";
+import { SettingsSection } from "../../ui/components.ts";
+import { updateProvider, type ProviderEntry, type ProvidersState } from "../shared/index.ts";
 import { corsHint, discoverModels, normalizeBase, PRESETS, type Discovery } from "./endpoint-api.ts";
 import { KeyField, ModelChecklist } from "./KeyField.tsx";
 
@@ -32,20 +33,18 @@ function Endpoint({ entry }: { entry: ProviderEntry }): React.JSX.Element {
   const models = result?.ok ? result.models : entry.models;
   const base = { id: entry.id, type: entry.type, label: entry.label, baseUrl: entry.baseUrl, key: entry.key };
   return (
-    <li className="providers-provider" data-endpoint={entry.id} data-endpoint-models={result?.ok ? result.models.length : ""}>
-      <div className="providers-provider-head">
-        <span className="providers-row-name"><b>{entry.label}</b><small className="t-clip">{entry.baseUrl}</small></span>
-        <button type="button" className="button quiet" onClick={() => void refresh()}>Refresh</button>
-        <button type="button" className="button quiet" aria-label={"Remove " + entry.label}
-          onClick={() => updateProvider(base, () => ({ ...base, baseUrl: undefined, key: undefined, models: [] }))}>Remove</button>
-      </div>
+    <SettingsSection title={entry.label} attributes={{ "data-endpoint": entry.id, "data-endpoint-models": result?.ok ? result.models.length : "" }} description={<span className="t-clip">{entry.baseUrl}</span>} actions={<>
+      <button type="button" className="button quiet" onClick={() => void refresh()}>Refresh</button>
+      <button type="button" className="button quiet" aria-label={"Remove " + entry.label}
+        onClick={() => updateProvider(base, () => ({ ...base, baseUrl: undefined, key: undefined, models: [] }))}>Remove</button>
+    </>}>
       <form className="providers-search" onSubmit={(event) => { event.preventDefault(); updateProvider(base, (old) => ({ ...old, key: key.trim() || undefined })); }}>
         <KeyField label={entry.label + " key"} value={key} onChange={setKey} placeholder="Key (optional)" />
         <button type="submit" className="button outline">Save key</button>
       </form>
       {result && !result.ok && <Failure result={result} baseUrl={entry.baseUrl ?? ""} />}
       <ModelChecklist provider={base} models={models} entry={entry} />
-    </li>
+    </SettingsSection>
   );
 }
 
@@ -75,8 +74,7 @@ export function EndpointProviders({ state }: { state: ProvidersState }): React.J
   }
   return (
     <>
-      <section className="app-settings-card" aria-label="Add an endpoint">
-        <Kicker>Add an OpenAI-compatible endpoint</Kicker>
+      <SettingsSection title="Add an OpenAI-compatible endpoint" description="The page calls the endpoint directly, so the server must allow this page's origin (CORS).">
         <form className="providers-form" onSubmit={(event) => void connect(event)}>
           <select className="providers-select" aria-label="Server" value={preset} onChange={(event) => pick(event.target.value)}>
             {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
@@ -88,9 +86,8 @@ export function EndpointProviders({ state }: { state: ProvidersState }): React.J
           <button type="submit" className="button ink">Connect</button>
         </form>
         {failure && <Failure result={failure} baseUrl={baseUrl} />}
-        <p className="app-settings-note">The page calls the endpoint directly, so the server must allow this page's origin (CORS).</p>
-      </section>
-      {endpoints.length > 0 && <ul className="providers-list">{endpoints.map((entry) => <Endpoint key={entry.id} entry={entry} />)}</ul>}
+      </SettingsSection>
+      {endpoints.map((entry) => <Endpoint key={entry.id} entry={entry} />)}
     </>
   );
 }

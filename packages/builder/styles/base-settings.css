@@ -1,0 +1,301 @@
+/* Settings layout primitives (src/ui/Settings.tsx, Segmented.tsx, DataTable.tsx): quiet titled sections of
+   hairline rows, a segmented radio control, and a compact table with a sticky header that scrolls on its own. */
+.ui-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ui-section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ui-section + .ui-section {
+  margin-top: var(--space-4);
+}
+.ui-section-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding-bottom: var(--space-2);
+}
+.ui-section-title {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.ui-section-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ui-section-actions .button {
+  min-height: 26px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+.ui-section-desc {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  min-width: 0;
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  color: var(--text-muted);
+}
+.ui-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  border-top: var(--border-width) solid var(--line-subtle);
+  padding-top: var(--space-2);
+}
+.ui-section-body:has(> .ui-row) {
+  gap: 0;
+  padding-top: 0;
+}
+.ui-section[data-fill] {
+  flex: 1 1 0;
+  min-height: 15rem;
+}
+.ui-section[data-fill] > .ui-section-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.ui-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-3) 0;
+}
+.ui-row + .ui-row {
+  border-top: var(--border-width) solid var(--line-subtle);
+}
+.ui-row-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ui-row-label {
+  min-width: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+  color: var(--text-strong);
+}
+.ui-row-desc {
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  color: var(--text-muted);
+}
+.ui-row-control {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.ui-row-detail {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-top: var(--space-2);
+}
+.ui-row-detail:empty {
+  display: none;
+}
+.ui-row-detail > .button {
+  justify-self: start;
+}
+
+.ui-segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: var(--border-width) solid var(--line-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--well);
+}
+.ui-segment {
+  min-height: 26px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-xs);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .12s, color .12s;
+}
+.ui-segment:hover {
+  color: var(--text-strong);
+}
+.ui-segment.is-active {
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  box-shadow: 0 1px 2px var(--shadow-sm);
+}
+
+.ui-table {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 0;
+}
+.ui-section[data-fill] .ui-table {
+  flex: 1;
+}
+.ui-table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.ui-table-tools > * {
+  flex: 1 1 auto;
+}
+.ui-table-scroll {
+  max-height: 16rem;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border: var(--border-width) solid var(--line-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-chrome);
+}
+.ui-section[data-fill] .ui-table-scroll {
+  flex: 1;
+  max-height: none;
+}
+.ui-table-scroll:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.ui-table table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-sm);
+}
+.ui-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 28px;
+  padding: 0 var(--space-3);
+  border-bottom: var(--border-width) solid var(--line-subtle);
+  background: var(--surface-panel);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  text-align: start;
+  white-space: nowrap;
+}
+.ui-table td {
+  height: 36px;
+  padding: var(--space-1) var(--space-3);
+  border-bottom: var(--border-width) solid var(--line-subtle);
+  color: var(--text-muted);
+  vertical-align: middle;
+  min-width: 0;
+  overflow: hidden;
+}
+.ui-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.ui-table tbody tr:hover td {
+  background: var(--surface-hover);
+}
+.ui-table :is(th, td).is-end {
+  text-align: end;
+}
+.ui-table td .button {
+  min-height: 26px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+.ui-table-empty td {
+  height: 64px;
+  text-align: center;
+  color: var(--text-faint);
+}
+.ui-table-foot {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-top: var(--border-width) solid var(--line-subtle);
+  font-size: var(--text-xs);
+  color: var(--text-faint);
+}
+/* A narrow table (a phone) turns each row into two lines: the first cell across, the rest under it. */
+@container (max-width: 30rem) {
+  .ui-table table,
+  .ui-table tbody {
+    display: block;
+  }
+  .ui-table colgroup,
+  .ui-table .is-optional {
+    display: none;
+  }
+  .ui-table thead {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface-panel);
+  }
+  .ui-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: var(--space-2);
+    border-bottom: var(--border-width) solid var(--line-subtle);
+  }
+  .ui-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .ui-table :is(th, td) {
+    display: block;
+    height: auto;
+    border-bottom: 0;
+  }
+  .ui-table th {
+    position: static;
+    line-height: 28px;
+  }
+  .ui-table td {
+    padding-block: var(--space-2);
+  }
+  .ui-table td:first-child {
+    grid-column: 1 / -1;
+    padding-bottom: 0;
+  }
+  .ui-table-empty td {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .ui-row {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-2);
+  }
+  .ui-row-control {
+    justify-content: flex-start;
+  }
+}
