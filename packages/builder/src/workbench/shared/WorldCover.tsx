@@ -5,6 +5,7 @@ import type { SkinDefinition, Society } from "@noopolis/model";
 import { skins } from "../../worlds/contract/index.ts";
 import { coverUrl, skinPreviewUrl } from "./routes.ts";
 import { withWorlds } from "./worlds.ts";
+import { Icon } from "../../ui/components.ts";
 
 const scenes: Partial<Record<string, string>> = { city: "Neighborhood", house: "Household", summit: "Summit hall" };
 
@@ -102,5 +103,5 @@ export function SkinPreview({ id, findExample, layout, caption = false, decorati
 
 export function SkinPreviewLink({ id, name, layout }: { id: string; name: string; layout?: string | undefined }): React.JSX.Element {
   return <a className="skin-preview-link" href={skinPreviewUrl(id, location.href, layout)} target="_blank" rel="noopener"
-    aria-label={"Preview " + name + " skin in a new tab"}>Preview skin <span aria-hidden="true">↗</span></a>;
+    aria-label={"Preview " + name + " skin in a new tab"} title="Preview in a new tab"><Icon name="eye" /></a>;
 }

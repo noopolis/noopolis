@@ -22,7 +22,9 @@ async function crowding(page: Page): Promise<string[]> {
     }
     for (const card of document.querySelectorAll(".palette-skin-entry")) {
       const art = card.querySelector(".dock-card-art"), link = card.querySelector(".skin-preview-link");
-      if (art && link && hit(art.getBoundingClientRect(), link.getBoundingClientRect())) found.push("link over art: " + card.textContent);
+      // The preview eye sits inside the picture's corner.
+      const a = art?.getBoundingClientRect(), l = link?.getBoundingClientRect();
+      if (a && l && (l.left < a.left || l.right > a.right || l.top < a.top || l.bottom > a.bottom)) found.push("eye outside art: " + card.textContent);
     }
     const floating = [...document.querySelectorAll(".world-hud, .map-dock, .gesture-hint, .live-strip")];
     for (const [i, a] of floating.entries()) for (const b of floating.slice(i + 1))

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { applyBlueprint, resolvedArtSet, resolvedLayout, resolvedSkin, sceneLayout, validateSociety, type Society } from "@noopolis/model";
 import { gridSociety } from "../../simulation/cities/index.ts";
-import { applyWorldEdit, saveGroup, type TeamEdit, type WorldEdit } from "./world-edit.ts";
+import { applyWorldEdit, districtWorldBlocked, saveGroup, type TeamEdit, type WorldEdit } from "./world-edit.ts";
 
 const ids = (s: Society): string[][] =>
   [s.people.map((p) => p.id), s.teams.map((t) => t.id), (s.outdoorPlaces ?? []).map((p) => p.id), s.people.flatMap((p) => p.teamIds)];
@@ -70,4 +70,18 @@ test("the society form lays a real-city world onto one of its areas, or back ont
   assert.ok(s.mapArea && "polygon" in s.mapArea);
   applyWorldEdit(s, s, custom({ blueprint: "amsterdam", mapArea: "" }));
   assert.equal(s.mapArea, undefined);
+});
+
+test("a district of a real-map world keeps the city's map and looks; only the whole city takes a world", () => {
+  const s = gridSociety(6);
+  applyBlueprint(s, s, "amsterdam");
+  const district = s.teams.find((team) => team.id !== s.rootGroupId);
+  assert.ok(district);
+  assert.match(districtWorldBlocked(s, district) ?? "", /whole city/);
+  assert.throws(() => applyWorldEdit(s, district, custom({ blueprint: "florence" })), /whole city/);
+  assert.equal(sceneLayout(s), "amsterdam");
+  applyWorldEdit(s, district, custom({}));
+  assert.equal(districtWorldBlocked(s, s), undefined);
+  applyWorldEdit(s, s, custom({ blueprint: "florence" }));
+  assert.equal(sceneLayout(s), "florence");
 });

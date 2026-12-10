@@ -21,7 +21,8 @@ export function bindWorkspace(app: HTMLElement, dialog: HTMLDialogElement, ui: V
   const run = (name: string, id?: string, from?: Element): Promise<void> => {
     const label = from instanceof HTMLElement ? from.dataset["mentionLabel"] : undefined;
     const tab = from instanceof HTMLElement ? from.dataset["tab"] : undefined;
-    return action(name, id, { pane: from && pane(from), ...(label ? { label } : {}), ...(tab ? { tab } : {}) }).catch((error: unknown) =>
+    const target = from instanceof HTMLElement ? from.dataset["target"] : undefined;
+    return action(name, id, { pane: from && pane(from), ...(label ? { label } : {}), ...(tab ? { tab } : {}), ...(target ? { target } : {}) }).catch((error: unknown) =>
       toast(error instanceof Error ? error.message : String(error)));
   };
   app.addEventListener("change", (event) => {
