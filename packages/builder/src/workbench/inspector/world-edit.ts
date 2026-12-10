@@ -60,11 +60,12 @@ type Clearable = "groupType" | "mapSymbol" | "buildingUse" | "cityDistrict" | "p
 interface TeamFields extends Pick<Team, "id" | "name" | "description" | "parentId" | "color" | "mode" | "dynamics"> {
   leadId: string | null;
 }
-export type TeamEdit = TeamFields & { [K in Clearable]?: string | undefined } & { affordances?: PlaceAffordance[] | undefined };
+export type TeamEdit = TeamFields & { [K in Clearable]?: string | undefined } & { affordances?: PlaceAffordance[] | undefined }
+  & { mapBuilding?: number | undefined };
 
 // A group edit leaves out the optional fields it clears.
 export function teamOf(edit: TeamEdit, previous: Team | null): Team {
-  const { groupType, mapSymbol, buildingUse, cityDistrict, prompt, affordances, ...base } = edit;
+  const { groupType, mapSymbol, buildingUse, cityDistrict, prompt, affordances, mapBuilding, ...base } = edit;
   const team: Team = previous ? { ...previous, ...base } : base;
   const fields = { groupType, mapSymbol, buildingUse, cityDistrict, prompt };
   for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
@@ -74,14 +75,17 @@ export function teamOf(edit: TeamEdit, previous: Team | null): Team {
   }
   if (affordances === undefined) delete team.affordances;
   else team.affordances = affordances;
+  if (mapBuilding === undefined) delete team.mapBuilding;
+  else team.mapBuilding = mapBuilding;
   return team;
 }
 
-/** Saves a group form: the group's fields, then its world one axis at a time, for a new group as for an old one. */
-export function saveGroup(s: Society, edit: TeamEdit, previous: Team | null, world: WorldEdit): Team {
+/** Saves a group form: the group's fields, then its world one axis at a time, for a new group as for an old one. A
+ *  form that shows no world fields leaves the world as it is. */
+export function saveGroup(s: Society, edit: TeamEdit, previous: Team | null, world: WorldEdit | undefined): Team {
   const team = teamOf(edit, previous);
   if (previous) s.teams[s.teams.indexOf(previous)] = team;
   else s.teams.push(team);
-  applyWorldEdit(s, team.id === s.rootGroupId ? s : team, world);
+  if (world) applyWorldEdit(s, team.id === s.rootGroupId ? s : team, world);
   return team;
 }

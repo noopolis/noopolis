@@ -21,6 +21,9 @@ const hints: Record<ProjectKind, string> = {
   team: "Build a team you can add to an organization or society.",
 };
 
+// The world presets that are not a real city's map.
+const madeUp = new Set(["city", "metropolis"]);
+
 const fieldValue = (form: HTMLFormElement, name: string): string => {
   const field = form.elements.namedItem(name);
   return field instanceof HTMLInputElement || field instanceof HTMLSelectElement ? field.value : "";
@@ -43,19 +46,22 @@ function BlankForm({ kind, onCreate }: { kind: ProjectKind; onCreate: CreateProj
         {projectKinds[kind].name} name
         <input name="name" autoComplete="off" placeholder={"Untitled " + kind} maxLength={120} />
       </label>
-      <label className="field">
-        <span>World</span>
-        <select name="world" value={world} onChange={e => setWorld(e.target.value)}>
-          <option value="">{kind === "society" ? "Default for this society" : "Automatic (match the project)"}</option>
-          <optgroup label="Worlds">
-            {blueprints.all.map((each) => <option key={"preset:" + each.id} value={each.id}>{each.name}</option>)}
-          </optgroup>
-          <optgroup label="Other views">
-            {skins.all.filter((each) => !blueprintRegistry.get(each.id)).map((each) => <option key={each.id} value={each.id}>{each.name}</option>)}
-          </optgroup>
-        </select>
-      </label>
-      <SkinPreview id={preset?.skin ?? world} layout={preset?.layout} findExample={skinExample} caption />
+      {kind === "society" && <>
+        <label className="field">
+          <span>Where it happens</span>
+          <select name="world" value={world} onChange={e => setWorld(e.target.value)}>
+            <option value="">An empty town you fill lot by lot</option>
+            <optgroup label="A real city">
+              {blueprints.all.filter((each) => !madeUp.has(each.id)).map((each) => <option key={"preset:" + each.id} value={each.id}>{each.name}</option>)}
+            </optgroup>
+            <optgroup label="Made-up places">
+              {blueprints.all.filter((each) => madeUp.has(each.id) && each.id !== "city").map((each) => <option key={"preset:" + each.id} value={each.id}>{each.name}</option>)}
+              {skins.all.filter((each) => !blueprintRegistry.get(each.id)).map((each) => <option key={each.id} value={each.id}>{each.name}</option>)}
+            </optgroup>
+          </select>
+        </label>
+        <SkinPreview id={preset?.skin ?? world} layout={preset?.layout} findExample={skinExample} caption />
+      </>}
       <div className="create-actions">
         <button type="submit" className="button coral-action">
           <Icon name="plus" />

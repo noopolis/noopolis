@@ -259,3 +259,50 @@ summary {
 }
 /* Over a world, the camera, view and playback docks hold the bottom edge; a message rises above them. */
 body:has(.orbit-pane) #toast { bottom: 96px; }
+
+/* The add forms: the group type as big buttons, where a group goes, a line of help under a field and the look row. */
+.group-types { margin-top: var(--space-1); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.form-body .group-place { display: grid; gap: var(--space-2); padding: var(--space-3); }
+.group-place .form-note { margin: 0; }
+.building-search { margin-bottom: 0; }
+.building-list {
+  display: grid;
+  max-height: 15rem;
+  overflow: auto;
+  border: var(--border-width) solid var(--line-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-chrome);
+  scrollbar-width: thin;
+}
+.building-list > .form-note { padding: var(--space-2) var(--space-3); }
+.building-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-width) solid var(--line-subtle);
+  cursor: pointer;
+}
+.building-option:last-child { border-bottom: 0; }
+.building-option:hover { background: var(--soft); }
+.building-option:has(input:checked) { background: var(--brand-soft); }
+.building-option input { accent-color: var(--brand); }
+.building-option > span { display: grid; gap: 2px; min-width: 0; }
+.building-option b { font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--text-strong); overflow-wrap: anywhere; }
+.building-option small { font-size: var(--text-sm); color: var(--text-muted); }
+.form-body .form-more summary { color: var(--text-muted); }
+.form-body .form-more[open] summary { color: var(--text-strong); }
+.field-help { margin: calc(var(--space-2) * -1) 0 var(--space-3); font-size: var(--text-sm); }
+.form-body > p.form-note b { color: var(--text-strong); }
+.agent-look-row { display: flex; align-items: center; gap: var(--space-2); }
+.agent-look-row select {
+  flex: 1;
+  min-height: var(--control-md);
+  padding: 0 var(--space-8) 0 var(--space-3);
+  border: var(--border-width) solid var(--forms-input-line);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-chrome);
+}
+.agent-look-row .model-portrait { width: 40px; height: 40px; flex: none; }
+.agent-look small { font-size: var(--text-sm); color: var(--text-muted); }

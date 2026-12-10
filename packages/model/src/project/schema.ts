@@ -150,6 +150,9 @@ export const teamSchema = z.looseObject({
   // Explicit multi-function place affordances; an explicit [] is authoritative and suppresses defaults.
   affordances: z.array(placeAffordanceSchema).optional(),
   cityDistrict: z.string().optional(),
+  // The real building of the city map this place stands in, by its index in the baked map, chosen in the add form.
+  // A place without one (or whose building is gone or taken) takes a free building of its kind near its district.
+  mapBuilding: z.number().int().nonnegative().optional(),
   summitRole: z.string().optional(),
   localRoomServers: z.boolean().optional(),
   // How this group's world runs when it is not the project's behavior.

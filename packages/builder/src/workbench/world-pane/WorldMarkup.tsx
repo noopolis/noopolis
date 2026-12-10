@@ -81,6 +81,20 @@ const PendingKpis = ({ hasCrowd }: { hasCrowd: boolean }): React.JSX.Element => 
 const PendingToolbar = (): React.JSX.Element => <div className="city-toolbar" data-pending-hud="toolbar" aria-hidden="true">
   <div className="city-toolbar-panel"><span className="city-search" /></div></div>;
 
+// The next step of an empty project, over the world: its first group, then the first person in it.
+function NextStep({ society: s }: { society: Society }): React.JSX.Element | null {
+  const groups = s.teams.filter((team) => team.id !== s.rootGroupId);
+  if (s.people.length) return null;
+  const society = s.projectType === "society" || !s.projectType;
+  if (!groups.length) return <div className="empty-canvas"><h2>{society ? "Build your society" : "Build your " + s.projectType}</h2>
+    <p>{society ? "Start with a home or a workplace and the people in it." : "Start with a department and the people in it."}</p>
+    <Action action="new-team" label="Place your first group" icon="plus" className="button coral-action" canvas />
+    <Action action="shelf" label="Or choose a ready-made one" className="button quiet" canvas /></div>;
+  const group = groups.at(-1);
+  return group ? <div className="empty-canvas next-step"><p>{group.name} has nobody in it yet.</p>
+    <Action action="new-person" id={group.id} label={"Add the first person"} icon="plus" className="button coral-action" canvas /></div> : null;
+}
+
 export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBuilderOpen, stage }: WorldMarkupProps): React.JSX.Element {
   const focus = entity(s, focusId) || s;
   const live = !previewTitle && hasSession(s);
@@ -171,8 +185,7 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
         actions={actions}
         worldMode={worldBuilderOpen ? "edit" : "live"}
       />
-      {!previewTitle && !s.teams.length && !s.people.length && <div className="empty-canvas"><h2>Build your society</h2>
-        <Action action="shelf" label="Place your first group" icon="plus" className="button outline" canvas /></div>}</div>
+      {!previewTitle && <NextStep society={s} />}</div>
   </>;
 }
 

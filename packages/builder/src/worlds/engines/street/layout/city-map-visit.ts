@@ -66,7 +66,7 @@ export function mapVisits(map: CityMap, skip: ReadonlySet<number>, paint: ShellP
     title: (id) => {
       if (parseUndergroundStationId(id)) return findUndergroundStation(map.city, { stationId: id })?.name;
       const b = whole(id);
-      return b && nameOf(map, b);
+      return b && mapBuildingTitle(map, b);
     },
     open: (id) => {
       if (parseUndergroundStationId(id)) {
@@ -84,7 +84,8 @@ const plainPaint: ShellPaint = (b) => [b.use === "church" ? "#5b3a32" : "#7a3529
 const piecesOf = (map: CityMap, b: MapBuilding): MapBuilding[] =>
   b.parts?.length ? b.parts.map((index) => map.buildings[index]!).filter(Boolean) : [b];
 
-function nameOf(map: CityMap, b: MapBuilding): string {
+/** What a map building is called: its mapped name, else what it is ("Canal house", "Shop"). */
+export function mapBuildingTitle(map: CityMap, b: MapBuilding): string {
   if (b.name) return b.name;
   const area = ringArea(b.rings[0] ?? []);
   switch (b.use) {
@@ -187,7 +188,7 @@ function visit(map: CityMap, b: MapBuilding, paint: ShellPaint): MapVisit | unde
   const city = cityById(map.city);
   const door = grandStation(b) ? nearestOnRing(city.arrival, outer).at : streetDoor(map, b, pieces), kind = b.use === "house" || b.use === "houseboat" ? "house" : "office";
   const landmark = mapLandmark(map, b);
-  if (landmark) return landmarkVisit(map, b, landmark, door, floor, nameOf(map, b));
+  if (landmark) return landmarkVisit(map, b, landmark, door, floor, mapBuildingTitle(map, b));
   // A home is laid out as the kind of house it is (city-map-homes.ts), any other building by its use.
   const home = b.use === "house" ? homePlan(city, b, footprintGrid({ rings: b.rings, door, base: floor, eave, kind, scale: RESIDENT_SCALE })) : undefined;
   const plan = home ? { floors: home.floors, what: home.what } : planOf(b, storeysOf(floor, eave), area), finish = home && homeFinish(home.type);
@@ -206,7 +207,7 @@ function visit(map: CityMap, b: MapBuilding, paint: ShellPaint): MapVisit | unde
   if (b.parts?.length) drawParts(shell, b, pieces.filter((piece) => !piece.shed), roofline + .1, paint);
   else drawMapBuilding(shell, { ...b, top: b.use === "houseboat" ? top : raised(b) }, ...paint(b), map.city);
   const [l, r, n, f] = frameBox(frame), x = (l + r) / 2, z = (n + f) / 2;
-  const name = nameOf(map, b);
+  const name = mapBuildingTitle(map, b);
   const building: StreetBuilding = {
     id, name, kind, use: b.use, members: [], plan: { floors: footprint.floors }, frame, district: "", x, z, side: 1, childSkin: null,
     shell: { width: r - l, depth: f - n, base: floor, height: Math.max(1, top - floor), first: 0, end: 0 },

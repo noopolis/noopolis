@@ -2,13 +2,13 @@
 // preset (layout and skin together), a skin (looks only) or a layout, each to the chosen group or the project.
 import {
   applyBlueprint, chosenSkin, civicPlaces, dropNode, entity, isCivicPlaceKind, kind, ownLayout, repairLeads, sceneHash, setLayout, setSkin, teamFields,
-  suggestCallSign, uid, type GraphNode, type Person, type Relation, type Society, type Team,
+  uid, type GraphNode, type Person, type Relation, type Society, type Team,
 } from "@noopolis/model";
-import { robotFaces } from "@noopolis/ui";
 import { blueprints, layouts, skins } from "../../worlds/contract/index.ts";
 import { confirmChange, editProject, pageUrl, sceneUrl, type ViewState } from "../shared/index.ts";
 import { relationForm, societyForm, teamForm } from "./forms.tsx";
 import { tripForm } from "./Routine.tsx";
+import { agentForm, startingPeople } from "./agent-form.tsx";
 import { applyWorldEdit, districtWorldBlocked, saveGroup } from "./world-edit.ts";
 
 export interface EditingContext {
@@ -21,6 +21,9 @@ export interface EditingContext {
 }
 
 const isPerson = (n: GraphNode | undefined): n is Person => !!n && "teamIds" in n;
+// The map building a new group was asked for from the world ("map/<index>"), if any.
+const mapBuildingIndex = (target: string | undefined): number | undefined =>
+  /^map\/\d+$/.test(target ?? "") ? Number(target?.slice(4)) : undefined;
 
 export function createEditing({ society, ui, persist, toast, open }: EditingContext) {
   function focusAfterWorldChange(s: Society, node: GraphNode): void {
@@ -136,7 +139,7 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
       case "edit-society": {
         if (s.rootGroupId) return edit("edit-team", s.rootGroupId);
         societyForm(s, (name, description, prompt, cityLandscape, world) => {
-          changeWorld(s, s, () => applyWorldEdit(s, s, world));
+          changeWorld(s, s, () => { if (world) applyWorldEdit(s, s, world); });
           Object.assign(s, { name, description, prompt, cityLandscape });
           persist();
         });
@@ -148,23 +151,23 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
         teamForm(
           s,
           t,
-          n && kind(s, n) === "team" ? n.id : ui.focus === s.id ? s.rootGroupId || null : ui.focus,
-          (v, world) => {
+          n && kind(s, n) === "team" ? n.id : s.teams.some((team) => team.id === ui.focus) ? ui.focus : s.rootGroupId || null,
+          (v, world, people) => {
             let team: Team | undefined;
             changeWorld(s, t ?? s, () => { team = saveGroup(s, v, t, world); });
+            if (team && !t) s.people.push(...startingPeople(s, team, people));
             if (team) saved(team, t);
           },
           () => t && removeNode(t),
+          mapBuildingIndex(ui.connectTarget) ?? mapBuildingIndex(id),
         );
         break;
       }
       case "new-person": {
-        // A new agent goes straight into the sidebar's Profile tab, its name ready to type over.
+        // A new agent starts from a short form (name, role, look), then opens in the sidebar's Profile tab.
         const parent = n ? (n.id === s.id ? s.rootGroupId || null : n.id) : selectedParent();
-        const name = robotFaces ? suggestCallSign(s.people.map((p) => p.name)) : "New agent";
-        const teamIds = parent ? [parent] : s.rootGroupId ? [s.rootGroupId] : [];
-        addPerson({ id: uid(name), name, role: "", portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [], teamIds });
-        requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#inspector #agent-name")?.select());
+        const group = s.teams.find((team) => team.id === parent);
+        agentForm(s, group, addPerson);
         break;
       }
       case "edit-person": {

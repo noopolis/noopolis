@@ -173,9 +173,12 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): { zoom(delta: num
     const { x, y } = localPoint(event);
     const camera = d.getCamera(), overlay = d.getOverlay();
     const hit = (event.target instanceof Element ? event.target.closest<HTMLElement>("[data-orbit-id]")?.dataset["orbitId"] : undefined) ||
-      live.districtAt(x, y) || (camera && placeAt(mesh, camera, x, y, overlay));
+      live.districtAt(x, y) || (camera && (placeAt(mesh, camera, x, y, overlay) || visits.pick(camera, x, y)));
     return { hit, target: d.getTarget(), site: d.getSite(), district: d.getDistrict() };
-  }, signal);
+  }, signal, (event) => {
+    const { x, y } = localPoint(event);
+    tip.showAt(x, y);
+  });
 
   window.addEventListener("noopolis:camera-pose", (event) => {
     if (!(event instanceof CustomEvent) || !event.detail || typeof event.detail !== "object") return;

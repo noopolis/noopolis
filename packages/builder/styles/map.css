@@ -238,3 +238,19 @@
 .group-add:hover {
   background: var(--map-group-add-fill);
 }
+/* Once the first group is placed, the next step waits under the world instead of over it. */
+.empty-canvas.next-step {
+  top: auto;
+  bottom: var(--space-10);
+  transform: translateX(-50%);
+  width: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--glass-line);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+.empty-canvas.next-step p { margin: 0; color: var(--text-strong); }
+.empty-canvas .button + .button { margin-left: var(--space-2); }

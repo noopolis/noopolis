@@ -27,3 +27,4 @@ export * from "./forms/Field/index.ts";
 export * from "./forms/InlineText/index.ts";
 export * from "./forms/AddRow/index.ts";
 export * from "./forms/CodeEditor/index.ts";
+export * from "./forms/ChoiceTiles/index.ts";

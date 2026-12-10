@@ -17,7 +17,7 @@ export function projectOnSegment(p: Point2, a: Point2, b: Point2): { at: Point2;
 /** Polylines bucketed by segment on a grid, for many nearest-point questions that only care within a reach. */
 export function lineIndex(lines: readonly (readonly Point2[])[], cell = 24): {
   // projectOnLine on line `line` when that line passes within `reach` of p (the same projection), else undefined.
-  near(p: Point2, reach: number, line?: number): Projection | undefined;
+  near(p: Point2, reach: number, line?: number): (Projection & { line: number }) | undefined;
 } {
   // Cells by a number (the map spans far fewer than 2^13 cells a side), segments as line and segment index.
   const cellKey = (i: number, j: number): number => (i + 4096) * 8192 + j + 4096;
@@ -51,7 +51,7 @@ export function lineIndex(lines: readonly (readonly Point2[])[], cell = 24): {
             const hit = projectOnSegment(p, points[segment]!, points[segment + 1]!);
             if (!best || hit.distance < best.distance || (hit.distance === best.distance && id < bestId)) [best, bestId] = [hit, id];
           }
-      return best && best.distance <= reach ? { ...best, segment: segments[bestId]![1] } : undefined;
+      return best && best.distance <= reach ? { ...best, segment: segments[bestId]![1], line: segments[bestId]![0] } : undefined;
     },
   };
 }

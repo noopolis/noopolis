@@ -28,3 +28,4 @@ export * from "./street-transit-service.ts";
 export * from "./vehicle-inspection.ts";
 // Two files name a TransitHub; other folders get the real-city one.
 export type { TransitHub } from "./city-transit-hubs.ts";
+export { buildingLabel, mapBuildingChoice, mapBuildingChoices, type BuildingChoice, type BuildingWant } from "./city-map-choices.ts";
