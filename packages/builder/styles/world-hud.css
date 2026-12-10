@@ -59,6 +59,7 @@
   background: var(--soft-hover); border-color: var(--glass-line); color: var(--ink-strong);
 }
 .world-hud-settings-btn .icon { width: 15px; height: 15px; }
+.world-hud .world-card > .ds-kicker { margin-bottom: var(--space-1); }
 .world-hud .world-card > p {
   margin-top: var(--space-1); overflow: visible; white-space: normal; text-overflow: clip;
   color: var(--ink-dim); font-size: var(--text-sm); line-height: var(--leading-normal);
