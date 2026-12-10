@@ -43,7 +43,10 @@ export function remapped(draw: (m: MeshSink) => void, map: (p: Point) => Point, 
     for (const face of source.faces) {
       const paint = dark && face.paint.emissive ? { css: face.paint.css, rgb: face.paint.rgb, emissive: false } : face.paint;
       if (surfaced(m)) m.surface(face.points.map(map), paint, null, null);
-      else m.face(face.points.map(map), paint.emissive ? { hex: paint.css, emissive: true } : paint.css);
+      else {
+        const hex = "#" + paint.rgb.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
+        m.face(face.points.map(map), paint.emissive ? { hex, emissive: true } : hex);
+      }
     }
   };
 }
