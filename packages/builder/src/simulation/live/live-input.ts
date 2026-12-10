@@ -19,7 +19,7 @@ interface InputWorld extends FleetWorld {
   variables?: Record<string, { scope?: string }>;
   bodies?: Record<string, { size?: unknown; place?: string }>;
   services?: Record<string, { mode?: string; terminal?: string; stops: { id: string; dwell_ticks?: unknown }[] }>;
-  navigation?: SimNavigation & { foot_spacing?: number; foot_clearance?: Record<string, number>; foot_starts?: Record<string, number>; nodes?: unknown[]; changes?: unknown[] };
+  navigation?: SimNavigation & { foot_spacing?: number; foot_clearance?: Record<string, number>; foot_starts?: Record<string, number>; foot_places?: Record<string, Record<string, number>>; nodes?: unknown[]; changes?: unknown[] };
   places?: Record<string, unknown>;
 }
 
@@ -91,6 +91,7 @@ export function sessionInput(exported: Readonly<ProjectFiles>): SessionInput {
   const pedestrianClearance = nav?.foot_spacing && {
     minimum: Object.values(nav.foot_clearance || {}).reduce((min, size) => Math.min(min, size), nav.foot_spacing),
     starts: Object.fromEntries(Object.entries(nav.foot_starts || {}).map(([id, node]) => [id, nav.nodes?.[node]])),
+    spots: Object.fromEntries(Object.entries(nav.foot_places || {}).map(([id, places]) => [id, Object.values(places).map((node) => nav.nodes?.[node])])),
   };
   const minutesPerTick = tickMinutes(parsed.clock);
   const walkNodes = walkNodePositions(nav?.nodes);

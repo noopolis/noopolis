@@ -17,6 +17,16 @@ test("portable pedestrian checks keep a waiting or arrived agent in occupied spa
   assert.throws(() => verify(sample(0, "waiting"), [{ kind: "presence.arrived", actor: "a", payload: { at } }]), /overlaps a/);
 });
 
+test("an arrival keeps standing only at its own declared spot, and goes in at a place's shared door", () => {
+  const home: Pose = [1, 0, 2, 0], desk: Pose = [5, 0, 2, 0], door: Pose = [9, 0, 2, 0];
+  const verify = pedestrianVerifier({ minimum: .65, starts: { a: home }, spots: { a: [desk] } });
+  const next = (at: Pose, tick: number): Sample => ({ tick, transit: [{ agent: "b", at: [at[0] + .1, 0, at[2], 0], stage: "waiting" }] });
+  verify({ tick: 1, transit: [] }, [{ kind: "presence.left", actor: "a" }, { kind: "presence.arrived", actor: "a", payload: { at: door } }]);
+  verify(next(door, 2), []);
+  verify({ tick: 3, transit: [] }, [{ kind: "presence.left", actor: "a" }, { kind: "presence.arrived", actor: "a", payload: { at: desk } }]);
+  assert.throws(() => verify(next(desk, 4), []), /b overlaps a on foot at tick 4/);
+});
+
 test("a passenger stepping out of a car cannot cross another pedestrian between ticks", () => {
   const walk = (a: Pose, b: Pose, from: number, to: number) => ({ stage: "egress", from, to, at: b, trail: [a, b], trailTimes: [0, 1] });
   const west: Pose = [-1, .3, 0, 0], east: Pose = [1, .3, 0, 0], north: Pose = [0, .3, -1, 0], south: Pose = [0, .3, 1, 0];

@@ -309,7 +309,7 @@ export interface SessionInput {
   publicVariables: string[];
   places: Record<string, unknown>;
   physicalWalk?: true;
-  pedestrianClearance?: { minimum: number; starts: Record<string, unknown> };
+  pedestrianClearance?: { minimum: number; starts: Record<string, unknown>; spots?: Record<string, unknown[]> };
   roadSections?: string[];
   roadChanges?: unknown[];
   /** Navigation node ground positions (x, z per node) to place each frame's walk links. */
