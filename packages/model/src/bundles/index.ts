@@ -1,0 +1,11 @@
+// Bundles, items, the hearing rule and the wake (TOOLS_DESIGN.md): what a place or an item carries, and what an
+// agent standing there perceives.
+export * from "./bundle-schema.ts";
+export * from "./starter-bundles.ts";
+export * from "./place-setup.ts";
+export * from "./items.ts";
+export * from "./bundle-checks.ts";
+export * from "./bundle-migration.ts";
+export * from "./hearing.ts";
+export * from "./wake.ts";
+export * from "./place-preview.ts";

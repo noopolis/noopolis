@@ -8,6 +8,7 @@ import { validRoadChange } from "./street-road-changes.ts";
 import { societySchema, type Society } from "./schema.ts";
 import { checkCivics } from "../civics/civics-rules.ts";
 import { validatePopulation } from "../population/validate.ts";
+import { migrateNetworks } from "../bundles/bundle-migration.ts";
 import { settleBodies } from "./agent-body.ts";
 
 type Loose = Record<string, unknown>;
@@ -216,6 +217,7 @@ export function validateSociety(input: unknown): Society {
   }
   checkCivics(s);
   if (s.populationSettings !== undefined) validatePopulation(s.populationSettings);
+  migrateNetworks(s);
   if (!societySchema.safeParse(s).success) fail();
   settleBodies(s);
   return s;

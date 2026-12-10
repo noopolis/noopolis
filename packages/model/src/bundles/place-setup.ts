@@ -1,0 +1,173 @@
+// A place's attached bundles with their params filled in: the one resolved setup the run, the wake and the editor's
+// preview read. Text naming "{param}" takes the param's value; an action naming "{menu.item}" repeats per menu row.
+import { ITEM_KINDS, NETWORK_RECIPES, type AttachedBundle, type Bundle, type ItemKind, type MenuRow, type NetworkRecipe, type ParamField, type ParamValue, type Space } from "./bundle-schema.ts";
+import { bundleById } from "./starter-bundles.ts";
+
+export interface SpotSetup { name: string; outside: boolean }
+export interface SignSetup { text: string; at?: string; big: boolean }
+export interface ItemSpec { label: string; kind: ItemKind; use?: string }
+export interface NeedSpec { label: string; count: number }
+export interface ActionSetup { name: string; who: "staff" | "anyone"; takes: number; needs: NeedSpec[]; gives?: ItemSpec }
+export interface ThingSetup { id: string; label: string; at?: string; actions: ActionSetup[] }
+
+export interface PlaceSetup {
+  space: Space;
+  /** How quiet the space is: 1 calm, down to 0.3. */
+  quiet: number;
+  rules: string;
+  spots: SpotSetup[];
+  signs: SignSetup[];
+  things: ThingSetup[];
+  networks: NetworkRecipe[];
+  staff: string[];
+  lines: string[];
+  capacity?: number;
+  bundles: string[];
+}
+
+const QUIET: Record<Space, number> = { open: 0.7, room: 1, vehicle: 0.8 };
+
+type Params = Record<string, ParamValue>;
+const isRows = (value: ParamValue | undefined): value is MenuRow[] => Array.isArray(value) && value.some((row) => typeof row === "object");
+const isList = (value: ParamValue | undefined): value is string[] => Array.isArray(value) && value.every((entry) => typeof entry === "string");
+
+const fieldDefault = (field: ParamField): ParamValue => (field.type === "people" ? [] : field.default);
+
+/** Every param of a bundle: the attached value where it has the right shape, else the form's default. */
+export function bundleParams(bundle: Bundle, attached?: AttachedBundle): Params {
+  const out: Params = {};
+  for (const [name, field] of Object.entries(bundle.params ?? {})) {
+    const given = attached?.params?.[name];
+    const fits = given !== undefined && (field.type === "text" ? typeof given === "string"
+      : field.type === "number" ? typeof given === "number"
+        : field.type === "menu" ? Array.isArray(given) && (given.length === 0 || isRows(given))
+          : isList(given));
+    out[name] = fits ? given : fieldDefault(field);
+  }
+  return out;
+}
+
+const rowText = (rows: readonly MenuRow[]): string => rows.map((row) => row.item + " " + row.price).join(", ");
+const valueText = (value: ParamValue | undefined): string =>
+  value === undefined ? "" : typeof value === "string" ? value : typeof value === "number" ? String(value) : isRows(value) ? rowText(value) : value.join(", ");
+
+const FIELD = /\{([a-z]+)(?:\.([a-z]+))?\}/gi;
+
+/** `text` with each "{param}" (or "{param.column}" of `row`) filled in. */
+export function fill(text: string, params: Params, row?: MenuRow): string {
+  return text.replace(FIELD, (_whole, name: string, column?: string) => {
+    if (column) return row ? String(row[column as keyof MenuRow] ?? "") : "";
+    return valueText(params[name]);
+  }).trim();
+}
+
+/** The rows param a text repeats over ("{menu.item}" repeats over menu), if any. */
+const rowsParam = (texts: readonly (string | undefined)[]): string | undefined => {
+  for (const text of texts) for (const match of (text ?? "").matchAll(FIELD)) if (match[2] && match[1]) return match[1];
+  return undefined;
+};
+
+/** A list param named alone ("{spots}"), whose entries each become one spot or sign. */
+const wholeList = (text: string, params: Params): string[] | undefined => {
+  const name = /^\{([a-z]+)\}$/i.exec(text)?.[1];
+  const value = name ? params[name] : undefined;
+  return name && isList(value) ? value.map((entry) => entry.trim()).filter(Boolean) : undefined;
+};
+
+const numberOf = (value: number | string | undefined, params: Params): number | undefined => {
+  if (value === undefined) return undefined;
+  const n = typeof value === "number" ? value : Number(fill(value, params));
+  return Number.isFinite(n) ? n : undefined;
+};
+
+/** "cash 4, ticket" as needs: a label and a count each. */
+export function readNeeds(text: string): NeedSpec[] {
+  return text.split(",").map((part) => part.trim()).filter(Boolean).map((part) => {
+    const match = /^(.*?)\s+(\d+)$/.exec(part);
+    return match?.[1] ? { label: match[1].trim(), count: Number(match[2]) } : { label: part, count: 1 };
+  });
+}
+
+const isItemKind = (value: unknown): value is ItemKind => typeof value === "string" && (ITEM_KINDS as readonly string[]).includes(value);
+
+function actionsOf(bundle: Bundle, key: string, params: Params): ActionSetup[] {
+  const thing = bundle.things?.[key];
+  if (!thing) return [];
+  return Object.entries(thing.actions).flatMap(([name, action]) => {
+    const gives = typeof action.gives === "string" ? { label: action.gives } : action.gives;
+    const over = rowsParam([name, action.needs, gives?.label, gives?.use]);
+    const rowsValue = over ? params[over] : undefined;
+    const rows: (MenuRow | undefined)[] = over ? (isRows(rowsValue) ? rowsValue : []) : [undefined];
+    return rows.map((row): ActionSetup => {
+      const use = gives?.use ? fill(gives.use, params, row) : "";
+      const label = gives ? fill(gives.label, params, row) : "";
+      const kind = isItemKind(gives?.kind) ? gives.kind : use ? "goods" : "token";
+      return {
+        name: fill(name, params, row), who: action.who ?? "anyone", takes: Number(action.takes?.slice(0, -1) ?? 0),
+        needs: action.needs ? readNeeds(fill(action.needs, params, row)) : [],
+        ...(label && { gives: { label, kind, ...(use && { use }) } }),
+      };
+    });
+  });
+}
+
+/** The networks an attached bundle gives, from its own list or its networks param. */
+const networksOf = (bundle: Bundle, params: Params): NetworkRecipe[] => {
+  if (!bundle.networks) return [];
+  const value = typeof bundle.networks === "string" ? wholeList(bundle.networks, params) ?? [] : bundle.networks;
+  return value.filter((recipe): recipe is NetworkRecipe => (NETWORK_RECIPES as readonly string[]).includes(recipe));
+};
+
+export interface SetupOptions {
+  /** Staff when a counter names none: the people who work at the place. */
+  members?: readonly string[];
+}
+
+/** One place's setup from its attached bundles, in order. Unknown bundle ids are skipped (checks report them). */
+export function placeSetup(attached: readonly AttachedBundle[], options: SetupOptions = {}): PlaceSetup {
+  const setup: PlaceSetup = { space: "room", quiet: QUIET.room, rules: "", spots: [], signs: [], things: [], networks: [], staff: [], lines: [], bundles: [] };
+  const rules: string[] = [];
+  let staffed = false;
+  for (const entry of attached) {
+    const bundle = bundleById(entry.bundle);
+    if (!bundle) continue;
+    const params = bundleParams(bundle, entry);
+    setup.bundles.push(bundle.id);
+    if (bundle.space) {
+      setup.space = bundle.space;
+      setup.quiet = numberOf(bundle.quiet, params) ?? QUIET[bundle.space];
+    }
+    if (bundle.rules) { const text = fill(bundle.rules, params); if (text) rules.push(text); }
+    for (const spot of bundle.spots ?? []) {
+      if (typeof spot === "string") {
+        for (const name of wholeList(spot, params) ?? [fill(spot, params)]) if (name) setup.spots.push({ name, outside: false });
+        continue;
+      }
+      const count = numberOf(spot.count, params);
+      const names = count === undefined ? [spot.name] : Array.from({ length: Math.max(0, Math.floor(count)) }, (_, i) => spot.name + " " + (i + 1));
+      for (const name of names) setup.spots.push({ name, outside: spot.outside === true });
+    }
+    for (const sign of bundle.signs ?? []) {
+      if (typeof sign === "string") for (const text of wholeList(sign, params) ?? [fill(sign, params)]) { if (text) setup.signs.push({ text, big: false }); }
+      else { const text = fill(sign.text, params); if (text) setup.signs.push({ text, big: sign.big === true, ...(sign.at && { at: sign.at }) }); }
+    }
+    for (const [key, thing] of Object.entries(bundle.things ?? {})) {
+      let label = fill(thing.label, params) || key;
+      for (let n = 2; setup.things.some((other) => other.label === label); n += 1) label = fill(thing.label, params) + " " + n;
+      setup.things.push({ id: bundle.id + "/" + key, label, actions: actionsOf(bundle, key, params), ...(thing.at && { at: thing.at }) });
+    }
+    for (const recipe of networksOf(bundle, params)) if (!setup.networks.includes(recipe)) setup.networks.push(recipe);
+    if (bundle.staff) { staffed = true; const value = params[bundle.staff.slice(1, -1)]; if (isList(value)) setup.staff.push(...value); }
+    if (bundle.stop) setup.lines.push(...(wholeList(bundle.stop.lines, params) ?? []));
+    const capacity = numberOf(bundle.capacity, params);
+    if (capacity !== undefined) setup.capacity = capacity;
+  }
+  if (staffed && !setup.staff.length) setup.staff.push(...(options.members ?? []));
+  setup.rules = rules.join(" ");
+  // Spots named twice (a counter from two bundles) are one spot.
+  setup.spots = setup.spots.filter((spot, i) => setup.spots.findIndex((other) => other.name === spot.name) === i);
+  return setup;
+}
+
+/** The bundles a place carries when its author attached none: open space outdoors, a plain room indoors. */
+export const defaultBundles = (outdoor: boolean): AttachedBundle[] => [{ bundle: outdoor ? "open-space" : "room-with-rules" }];
