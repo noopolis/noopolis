@@ -45,8 +45,8 @@ export const LANDING_FLYOVERS: readonly LandingShot[] = [
     id: "berlin-tv-tower",
     city: "berlin",
     title: "Berlin",
-    location: "Fernsehturm & Museum Island",
-    caption: "Afternoon orbit past the Fernsehturm toward the Berliner Dom and Museum Island on the Spree.",
+    location: "Fernsehturm & Rotes Rathaus",
+    caption: "Afternoon orbit around the Fernsehturm above Alexanderplatz and the red-brick Rotes Rathaus.",
     targetTime: "15:05",
     weather: sun(300),
     keyframes: [

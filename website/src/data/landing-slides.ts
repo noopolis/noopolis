@@ -35,9 +35,9 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     kind: "video",
     shotLabel: "Aerial",
     city: "Berlin",
-    location: "Fernsehturm & Museum Island",
+    location: "Fernsehturm & Rotes Rathaus",
     holdMs: 8_600,
-    alt: "Afternoon orbit past the Berlin TV tower toward the Berliner Dom and Museum Island on the Spree.",
+    alt: "Afternoon orbit around the Berlin TV tower above Alexanderplatz and the red-brick Rotes Rathaus.",
   },
   {
     id: "berlin-reichstag",
@@ -73,7 +73,7 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     city: "Tokyo",
     location: "Marunouchi & Tokyo Station",
     holdMs: 8_600,
-    alt: "Morning orbit over the red-brick Marunouchi building of Tokyo Station and the towers around it.",
+    alt: "Morning orbit over the Tokyo Station tracks to its red-brick Marunouchi building and the towers behind it.",
   },
   {
     id: "florence-ponte-vecchio",
