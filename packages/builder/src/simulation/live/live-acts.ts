@@ -4,7 +4,7 @@
 export type BodyAct =
   | { actor: string; act_id: string; action?: "go"; to: string }
   | { actor: string; act_id: string; action: "board"; line: string }
-  | { actor: string; act_id: string; action: "leave" };
+  | { actor: string; act_id: string; action: "leave"; to?: string };
 
 /** Whether a message from a mind run is a body act. */
 export function isBodyAct(value: unknown): value is BodyAct {
@@ -12,13 +12,13 @@ export function isBodyAct(value: unknown): value is BodyAct {
   const act = value as Record<string, unknown>;
   if (typeof act.actor !== "string" || typeof act.act_id !== "string") return false;
   if (act.action === "board") return typeof act.line === "string";
-  if (act.action === "leave") return true;
+  if (act.action === "leave") return act.to === undefined || typeof act.to === "string";
   return (act.action === undefined || act.action === "go") && typeof act.to === "string";
 }
 
 const simfileAct = (act: BodyAct): { action: string; input: object } =>
   act.action === "board" ? { action: "affordance:board", input: { line: act.line } }
-    : act.action === "leave" ? { action: "affordance:leave", input: {} }
+    : act.action === "leave" ? { action: "affordance:leave", input: act.to ? { to: act.to } : {} }
       : { action: "affordance:go", input: { to: act.to } };
 
 /** Riders whose vehicle stands at a stop other than the one they boarded at, as the frame shows them. */
@@ -31,19 +31,38 @@ export function stoppedRiders(frame: {
     .map((agent) => agent.id));
 }
 
+/** Refusals that mean "not this stop": the leave waits for the next one. */
+const NOT_THIS_STOP = new Set(["not_stopped", "unknown_place", "no_way"]);
+
 /**
  * Requests wait here and join the next step's acts, addressed to the tick about to be stepped. Simfile holds a
  * vehicle's doors only for the tick right after a frame showed it standing, and a mind answers later than that, so a
- * leave waits here until the rider's vehicle stands at a stop and goes out on that very next tick.
+ * leave waits here until the rider's vehicle stands at a stop, goes out on that very next tick, and waits again for
+ * the next stop while Simfile answers that this one does not lead where the rider asked.
  */
-export function createActQueue(): { add(acts: readonly BodyAct[]): void; drain(tick: number, stopped: ReadonlySet<string>): unknown[] } {
+export function createActQueue(): {
+  add(acts: readonly BodyAct[]): void;
+  drain(tick: number, stopped: ReadonlySet<string>): unknown[];
+  settle(results: readonly unknown[]): void;
+} {
   let pending: BodyAct[] = [];
+  const sent = new Map<string, BodyAct>();
   return {
     add(acts) { pending.push(...acts); },
     drain(tick, stopped) {
       const due = pending.filter((act) => act.action !== "leave" || stopped.has(act.actor));
       pending = pending.filter((act) => !due.includes(act));
-      return due.map((act) => ({ at_tick: tick, act_id: act.act_id, ...simfileAct(act), actor: act.actor, principal_id: "agent:" + act.actor }));
+      return due.map((act) => {
+        const act_id = sent.has(act.act_id) ? act.act_id + "-" + tick : act.act_id;
+        if (act.action === "leave") sent.set(act_id, act);
+        return { at_tick: tick, act_id, ...simfileAct(act), actor: act.actor, principal_id: "agent:" + act.actor };
+      });
+    },
+    settle(results) {
+      for (const result of results as { act_id?: string; accepted?: boolean; code?: string }[]) {
+        const act = result.act_id === undefined ? undefined : sent.get(result.act_id);
+        if (act && result.accepted === false && NOT_THIS_STOP.has(result.code ?? "")) pending.push(act);
+      }
     },
   };
 }

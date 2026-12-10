@@ -181,6 +181,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   function step(loop = 0): LiveStep {
     const { actions, messages } = organization?.step(world.tick, observed) || { actions: [], messages: [] };
     const { sample, events, actResults } = world.step([...actions, ...acts.drain(world.tick, stopped)]);
+    acts.settle(actResults);
     observed = Object.fromEntries(input.publicVariables.map(key => [key, sample.variables[key]]));
     if (world.done) events.push(...world.finish());
     const next = buildStep(sample, events, actions, messages, actResults, loop);

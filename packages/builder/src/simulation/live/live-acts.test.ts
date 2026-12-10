@@ -16,3 +16,14 @@ test("a leave waits until the rider's vehicle stands at a stop other than its bo
   expect(queue.drain(6, stoppedRiders(frame("s2")))).toEqual([{ at_tick: 6, act_id: "leave-1", action: "affordance:leave", input: {}, actor: "dev", principal_id: "agent:dev" }]);
   expect(queue.drain(7, stoppedRiders(frame("s2")))).toEqual([]);
 });
+
+test("a leave Simfile turns down at one stop waits for the next under a fresh act id", () => {
+  const queue = createActQueue();
+  queue.add([{ actor: "dev", act_id: "leave-1", action: "leave", to: "north-press" }]);
+  expect(queue.drain(6, stoppedRiders(frame("s2")))).toEqual([expect.objectContaining({ act_id: "leave-1", input: { to: "north-press" } })]);
+  queue.settle([{ act_id: "leave-1", accepted: false, code: "unknown_place" }]);
+  expect(queue.drain(7, stoppedRiders(frame()))).toEqual([]);
+  expect(queue.drain(9, stoppedRiders(frame("s3")))).toEqual([expect.objectContaining({ act_id: "leave-1-9" })]);
+  queue.settle([{ act_id: "leave-1-9", accepted: true }]);
+  expect(queue.drain(12, stoppedRiders(frame("s4")))).toEqual([]);
+});

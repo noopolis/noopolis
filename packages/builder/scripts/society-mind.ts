@@ -48,7 +48,7 @@ export interface HistoryMessage { from: string; text: string; room: string }
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
 export interface AgentHistory { messages: HistoryMessage[]; contacts: string[] }
 /** A body act for the live world: walk to a place, board a line at the stop serving this place, or get off. */
-export type BodyGo = { act_id: string } & ({ to: string } | { action: "board"; line: string } | { action: "leave" });
+export type BodyGo = { act_id: string } & ({ to: string } | { action: "board"; line: string } | { action: "leave"; to?: string });
 export interface WorldObservation { time: string; minute: number; agents: (Whereabouts & { id: string })[]; transit?: Transit }
 
 async function promptFor(session: PiSession, text: string): Promise<string> {
@@ -98,10 +98,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     where: (id) => observed?.agents.find((agent) => agent.id === id) ?? { moving: false },
     get transit() { return transit; },
   };
-  /** Gets a rider off at the next stop its vehicle stands at: a leave act the live run holds until then. */
-  const leaveAt = (id: string, stop: string): void => {
+  /** Gets a rider off at the next stop, or the stop serving place `to`: a leave act the live run holds until then. */
+  const leaveAt = (id: string, stop: string, to?: string): void => {
     const spec = agents.find((agent) => agent.id === id);
-    if (!stopped && spec) post({ kind: "act", agent: id, body: spec.body, text: "gets off at " + stop, reason: "its own decision", beat, time: view.time, go: { action: "leave", act_id: "mind-" + id + "-leave-" + beat } });
+    if (!stopped && spec) post({ kind: "act", agent: id, body: spec.body, text: "gets off at " + stop, reason: "its own decision", beat, time: view.time, go: { action: "leave", ...(to && { to }), act_id: "mind-" + id + "-leave-" + beat } });
   };
 
   // The world layer: bundles at run time, spots, items, hearing. Wakes it asks for run on the next beat.

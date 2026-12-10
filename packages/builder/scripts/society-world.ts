@@ -289,7 +289,10 @@ export function createWorld(options: WorldOptions) {
       const riding = view.where(id).riding;
       const stop = leavableStop(riding);
       return riding && stop ? stopNameOf(transit(), riding.line, stop) : undefined;
-    }, isStaff, newId, speak, digest, signsInSight, wakeInput, targets, settle,
+    },
+    /** Whether an agent is on a line: walking to its stop, waiting there or aboard. */
+    onLine: (id: string): boolean => view.where(id).riding !== undefined,
+    isStaff, newId, speak, digest, signsInSight, wakeInput, targets, settle,
     time: (): string => view.time,
     minute: (): number => view.minute,
     /** How many messages of a room an agent has read. */
