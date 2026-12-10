@@ -1,7 +1,7 @@
 // The Tools tab's networks: a place installs the internet or its own intranet; an agent carries a phone or not and
 // sees which networks it reaches from where. Agents get a network's tools only while they reach it.
 import * as React from "react";
-import { networkRecipes, recipesFor, setPlaceNetwork, societyNetworks, type GraphNode, type Person, type Society, type Team } from "@noopolis/model";
+import { hasPhone, networkRecipes, placeRecipes, recipesFor, setPhone, setPlaceNetwork, societyNetworks, type GraphNode, type Person, type Society, type Team } from "@noopolis/model";
 import { ToggleSwitch } from "../../ui/components.ts";
 import { editProject } from "../shared/index.ts";
 import { Card, Section } from "./kit.tsx";
@@ -22,7 +22,7 @@ function PlaceNetworks({ s, team }: { s: Society; team: Team }): React.JSX.Eleme
         {fits.map((recipe) => (
           <ToggleSwitch key={recipe} label={networkRecipes[recipe].name}
             description={networkRecipes[recipe].does + " " + networkRecipes[recipe].reach}
-            checked={team.placeNetworks?.includes(recipe) ?? false}
+            checked={placeRecipes(team).includes(recipe)}
             onCheckedChange={(on) => change((draft) => {
               const target = draft.teams.find((t) => t.id === team.id);
               if (!target) throw Error("This place is no longer in the project.");
@@ -39,19 +39,18 @@ function AgentNetworks({ s, person }: { s: Society; person: Person }): React.JSX
   const placeName = (id: string): string => s.teams.find((t) => t.id === id)?.name ?? id;
   const reach = societyNetworks(s).filter((n) => !n.members || n.members.includes(person.id)).map((n) => {
     const at = "At " + n.places.map(placeName).join(", ");
-    return { id: n.id, name: n.name, where: n.recipe === "internet" && person.phone ? "Anywhere, with the phone" : at };
+    return { id: n.id, name: n.name, where: n.recipe === "internet" && hasPhone(person) ? "Anywhere, with the phone" : at };
   });
   return (
     <>
       <Card>
         <div className="insp-switches">
           <ToggleSwitch label="Phone" description="A phone reaches the internet anywhere, when some place in the society has it."
-            checked={person.phone === true}
+            checked={hasPhone(person)}
             onCheckedChange={(on) => change((draft) => {
               const agent = draft.people.find((p) => p.id === person.id);
               if (!agent) throw Error("This agent is no longer in the project.");
-              if (on) agent.phone = true;
-              else delete agent.phone;
+              setPhone(agent, on);
               return undefined;
             })} />
         </div>

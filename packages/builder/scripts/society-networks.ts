@@ -1,6 +1,6 @@
 // Networks in a mind run (@noopolis/model project/networks.ts). Each network is a Moltnet room; an agent holds its
 // post and read tools only while it reaches the network, so the tool list is rebuilt before every turn.
-import { reachableNetworks, type NetworkReach, type NetworkSpec } from "@noopolis/model";
+import { reachableNetworks, type Item, type NetworkReach, type NetworkSpec } from "@noopolis/model";
 import type { Whereabouts } from "./society-bodies.ts";
 import type { AgentTool, MoltnetTransport, SocietyModule } from "./society-payload.ts";
 
@@ -23,10 +23,10 @@ export interface NetworkToolOptions {
 }
 
 const text = (value: string) => ({ content: [{ type: "text", text: value }], details: {} });
-const how = (reach: NetworkReach): string => (reach.how === "phone" ? " (on your phone)" : "");
+const how = (reach: NetworkReach): string => (reach.how === "item" ? " (on your " + (reach.item ?? "phone") + ")" : "");
 
 /** The networks an agent reaches where it is, and the tools for them: none when it reaches none. */
-export function networkTurn(options: NetworkToolOptions, agent: { id: string; phone?: boolean | undefined }, where: Whereabouts): { reach: NetworkReach[]; tools: AgentTool[]; note: string } {
+export function networkTurn(options: NetworkToolOptions, agent: { id: string; items?: readonly Item[] | undefined }, where: Whereabouts): { reach: NetworkReach[]; tools: AgentTool[]; note: string } {
   const reach = reachableNetworks(options.networks, agent, where);
   if (!reach.length) return { reach, tools: [], note: "" };
   const { type, transport } = options;

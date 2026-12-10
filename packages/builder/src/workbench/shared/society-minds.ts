@@ -181,7 +181,7 @@ export function profileRunAgents(project: Society) {
     ...agentMind(project, person),
     home: person.trips?.[0]?.from ?? person.teamIds?.find((id) => homes.has(id)) ?? "",
     ...(person.soul?.trim() ? { soul: person.soul.trim() } : {}),
-    phone: person.phone === true,
+    items: person.items ?? [],
   }));
 }
 
