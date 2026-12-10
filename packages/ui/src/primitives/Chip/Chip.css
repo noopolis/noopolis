@@ -12,7 +12,8 @@
 .ds-chip.is-green { --chip-fill: var(--group-green-fill); --chip-line: var(--group-green-border); --chip-ink: var(--group-green); font-weight: var(--weight-strong); }
 .ds-chip.is-gold { --chip-fill: var(--group-gold-fill); --chip-line: var(--group-gold-border); --chip-ink: var(--group-gold); font-weight: var(--weight-strong); }
 .ds-chip.is-strong { --chip-fill: var(--surface-raised); --chip-line: var(--line-subtle); --chip-ink: var(--text-strong); font-weight: var(--weight-strong); }
-.ds-chip.is-button { min-height: 28px; --chip-fill: var(--surface-panel); --chip-ink: var(--text-strong); cursor: pointer; transition: border-color .12s, color .12s; }
+.ds-chip.is-button { min-height: 28px; cursor: pointer; transition: border-color .12s, color .12s; }
+.ds-chip.is-button.is-neutral { --chip-fill: var(--surface-panel); --chip-ink: var(--text-strong); }
 .ds-chip.is-button:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
 .ds-chip.is-selected { --chip-fill: var(--surface-hover); --chip-line: var(--line-control); --chip-ink: var(--text-strong); }
 .ds-chip:disabled { opacity: 0.42; cursor: not-allowed; }

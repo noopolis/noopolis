@@ -11,10 +11,10 @@ export function ReplayBanner({ tick, time, playing, onTogglePlay, onBackToLive }
       <span className="live-replay-tag">Replay</span>
       <span className="live-replay-time">{time}</span>
       <span className="live-replay-note">Recorded, read-only</span>
-      <ChipButton aria-label={playing ? "Pause replay" : "Play replay"} onClick={onTogglePlay}>
+      <ChipButton mono aria-label={playing ? "Pause replay" : "Play replay"} onClick={onTogglePlay}>
         <span aria-hidden="true">{playing ? "Ⅱ" : "▶"}</span>
       </ChipButton>
-      <ChipButton tone="green" onClick={onBackToLive}>Back to live</ChipButton>
+      <ChipButton mono tone="green" onClick={onBackToLive}>Back to live</ChipButton>
     </div>
   );
 }

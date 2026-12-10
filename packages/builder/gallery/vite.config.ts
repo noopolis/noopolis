@@ -9,5 +9,7 @@ const named = (plugin: PluginOption): boolean =>
 
 export default mergeConfig({ ...app, plugins: (app.plugins ?? []).filter(named) }, {
   root: import.meta.dirname,
+  // Its own dependency cache: sharing the app's would overwrite the dev server's optimized modules and break it.
+  cacheDir: "../node_modules/.vite-gallery",
   server: { host: "localhost", port: 5191, strictPort: true },
 });
