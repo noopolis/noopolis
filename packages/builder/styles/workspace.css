@@ -306,8 +306,7 @@ h1 {
 .cast-caption .icon {
   color: var(--muted);
 }
-.cast-caption small,
-.tabs small {
+.cast-caption small {
   font: var(--text-md) var(--mono);
   color: var(--workspace-small-ink);
   background: var(--surface-hover);

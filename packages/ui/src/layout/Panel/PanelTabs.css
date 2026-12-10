@@ -1,0 +1,16 @@
+/* The row of text tabs under a side panel's header: the current tab is underlined in the accent. */
+.ds-tabs {
+  flex: none; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 12px;
+  border-bottom: var(--border-width) solid var(--line); overflow-x: auto; scrollbar-width: none;
+}
+.ds-tabs::-webkit-scrollbar { display: none; }
+.ds-tabs button {
+  position: relative; align-self: stretch; flex-shrink: 0; display: flex; align-items: center; gap: 3px; padding: 0 1px;
+  font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--faint); white-space: nowrap;
+}
+.ds-tabs button.current { color: var(--ink); }
+.ds-tabs button.current::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--lime); }
+.ds-tabs small {
+  padding: 1px 4px; border-radius: 4px; background: var(--surface-hover); color: var(--workspace-small-ink);
+  font: var(--text-md) var(--mono);
+}

@@ -1,43 +1,4 @@
 /* Inspector body: tabs, section content, traits, goals, members, the footer and memory entries. */
-.tabs {
-  flex: none;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--line);
-  gap: 10px;
-  min-height: 36px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.tabs::-webkit-scrollbar {
-  display: none;
-}
-.tabs button {
-  align-self: stretch;
-  position: relative;
-  font-size: var(--text-md);
-  font-weight: var(--weight-strong);
-  color: var(--faint);
-  gap: 3px;
-  padding: 0 1px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.tabs button.current {
-  color: var(--ink);
-}
-.tabs button.current:after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--lime);
-  bottom: -1px;
-}
-.tabs small {
-  font-size: var(--text-md);
-  padding: 1px 4px;
-}
 .ds-panel-content section > p,
 .memory-entry p,
 .directory p {

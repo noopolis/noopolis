@@ -9,3 +9,5 @@
 @import "./display/Note/Note.css";
 @import "./forms/InlineText/InlineText.css";
 @import "./primitives/LinkButton/LinkButton.css";
+@import "./layout/Panel/PanelTabs.css";
+@import "./layout/RailTabs/RailTabs.css";

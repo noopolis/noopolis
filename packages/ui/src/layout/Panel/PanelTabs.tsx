@@ -15,7 +15,7 @@ export interface PanelTabsProps<T extends string = string> {
 /** The row of text tabs under a side panel's header. */
 export function PanelTabs<T extends string>({ tabs, current, label, onPick, action, className }: PanelTabsProps<T>): React.JSX.Element {
   return (
-    <nav className={className ? "tabs " + className : "tabs"} role="tablist" aria-label={label}>
+    <nav className={className ? "ds-tabs " + className : "ds-tabs"} role="tablist" aria-label={label}>
       {tabs.map(({ id, label: name }) => (
         <button key={id} type="button" role="tab" aria-selected={current === id} className={current === id ? "current" : ""}
           data-action={action} data-id={action ? id : undefined} onClick={onPick && (() => onPick(id))}>

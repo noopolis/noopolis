@@ -54,7 +54,7 @@ test("Apply mix redraws a robots-only world's walkers in their body looks", { sk
   // The world card's settings open the world's Simulation tab, where the robot row becomes people and a second row
   // adds dogs at a fifth of the people.
   await page.getByRole("button", { name: "Project settings" }).click();
-  await page.locator('.inspector .tabs button[data-id="simulation"]').click();
+  await page.locator('.inspector .ds-tabs button[data-id="simulation"]').click();
   const editor = page.getByLabel("Body looks mix");
   await editor.scrollIntoViewIfNeeded();
   if (shots) await page.screenshot({ path: path.join(shots, "apply-mix-editor.png") });

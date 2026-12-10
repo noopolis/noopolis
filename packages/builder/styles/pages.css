@@ -71,12 +71,6 @@ a.button,
 .subchoice {
   margin-left: 18px;
 }
-.tabs {
-  overflow-x: auto;
-}
-.tabs button {
-  white-space: nowrap;
-}
 .ds-panel-content .tool-list label {
   display: flex;
   align-items: center;

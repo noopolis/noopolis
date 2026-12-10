@@ -7,6 +7,7 @@ export * from "./primitives/Menu/index.ts";
 export * from "./primitives/Segmented/index.ts";
 export * from "./primitives/Switch/index.ts";
 export * from "./layout/Panel/index.ts";
+export * from "./layout/RailTabs/index.ts";
 export * from "./layout/Section/index.ts";
 export * from "./layout/Card/index.ts";
 export * from "./layout/Row/index.ts";

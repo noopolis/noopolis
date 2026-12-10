@@ -3,7 +3,7 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { destinations, projectRoot, skinExample, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { streetOnMap } from "../../worlds/contract/index.ts";
-import { Action, DockCard, Dropdown, Icon, PanelHeader, SkyArt } from "@noopolis/ui/react";
+import { Action, DockCard, Dropdown, Icon, PanelHeader, RailTabs, SkyArt } from "@noopolis/ui/react";
 import { AppLink, ModelPortrait, SkinPreview, SkinPreviewLink, WorldCover, pageUrl, type ViewState } from "../shared/index.ts";
 import { paletteSections, paletteTabs, type PaletteEntry, type PaletteSection } from "./palette-sections.ts";
 
@@ -52,6 +52,7 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
   // tab has none, the first tab that does takes its place.
   const tab = needle && chosen && !hits(chosen) ? tabs.find((t) => hits(t) > 0) || chosen : chosen;
   const choose = (id: string): void => { ui.paletteTab = id; refresh(); };
+  const railTabs = tabs.map((t) => ({ id: t.id, label: t.name, icon: t.icon, badge: needle ? hits(t) : 0, badgeLabel: hits(t) + " matches" }));
   // Tabs holding several kinds offer pills that narrow the list to one of them.
   const kinds = (tab?.found || []).filter(([, items]) => items.length);
   const narrowed = tab ? ui.paletteSection?.[tab.id] : undefined;
@@ -116,16 +117,7 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
         </div>
       </div>
       <div className="palette-body">
-        <nav className="palette-rail" role="tablist" aria-orientation="vertical" aria-label="Component types">
-          {tabs.map((t) => (
-            <button key={t.id} type="button" role="tab" data-tab={t.id} aria-selected={t.id === tab?.id} className={t.id === tab?.id ? "current" : ""}
-              tabIndex={t.id === tab?.id ? 0 : -1} aria-controls="palette-results" onClick={() => choose(t.id)}>
-              <Icon name={t.icon} />
-              <span>{t.name}</span>
-              {needle && hits(t) > 0 && <small aria-label={hits(t) + " matches"}>{hits(t)}</small>}
-            </button>
-          ))}
-        </nav>
+        <RailTabs label="Component types" tabs={railTabs} current={tab?.id} onPick={choose} controls="palette-results" />
         <div className="palette-results" id="palette-results" role="tabpanel" aria-label={tab?.name}>
           {kinds.length > 1 && tab && (
             <div className="palette-kinds" role="group" aria-label={"Filter " + tab.name}>

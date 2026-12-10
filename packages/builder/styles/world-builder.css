@@ -29,12 +29,6 @@
   min-height: 0;
 }
 
-.world-builder-drawer .wb-tabs {
-  justify-content: flex-start;
-  gap: var(--space-4);
-  padding: 0 var(--space-3);
-}
-
 .wb-scroll {
   flex: 1 1 0;
   min-height: 0;
