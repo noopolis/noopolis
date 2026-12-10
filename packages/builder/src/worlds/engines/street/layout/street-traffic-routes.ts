@@ -50,6 +50,10 @@ const ROAD_FLOW_MODES = ["car", "van", "taxi"] as const;
 
 const wrap = (value: number, mod: number): number => ((value % mod) + mod) % mod;
 
+const GOLDEN_FRACTION = (Math.sqrt(5) - 1) / 2;
+/** Where along its route (0 to 1) the k-th flow vehicle runs at tick zero, the same for any number of vehicles. */
+export const flowSlot = (basePhase: number, k: number): number => wrap(basePhase + k * GOLDEN_FRACTION, 1);
+
 function hashString(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
@@ -348,10 +352,10 @@ export function visibleFlowVehicles(
       const rand = seededRng(mixSeed(seedHash, route.index, mIdx + 11));
       const basePhase = rand();
       const speed = baseSpeed * (0.9 + rand() * 0.2);
-      const slotGap = route.length / count;
       for (let k = 0; k < count; k++) {
-        const jitter = (rand() - 0.5) * Math.min(slotGap * 0.25, 2.0 * scale);
-        const baseRaw = basePhase * route.length + k * slotGap + jitter + renderTick * speed;
+        // Each vehicle keeps its own slot whatever the count: the golden-ratio sequence spreads any number of
+        // slots nearly evenly, so a vehicle joining or leaving the flow never moves the others along the road.
+        const baseRaw = flowSlot(basePhase, k) * route.length + renderTick * speed;
         const { dist: baseDist, waiting } = signalControlledDistance(baseRaw, route, signals, renderTick, speed, scale);
         const maxAttempts = accept ? 16 : 1;
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
