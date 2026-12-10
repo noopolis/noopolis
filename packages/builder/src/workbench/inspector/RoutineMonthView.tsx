@@ -38,6 +38,19 @@ function dayAriaLabel(day: RoutineMonthDay): string {
   return parts.join(", ");
 }
 
+/** The month's key; the Routine tab pins it above the month it scrolls. */
+export function RoutineLegend(): React.JSX.Element {
+  return (
+    <div className="routine-legend" aria-label="Calendar key">
+      <span className="routine-legend-item" data-pattern="weekday"><i aria-hidden="true">W</i> Weekday</span>
+      <span className="routine-legend-item" data-pattern="weekend"><i aria-hidden="true">O</i> Weekend / Off</span>
+      <span className="routine-legend-item" data-cue="event"><i aria-hidden="true">◆</i> Event</span>
+      <span className="routine-legend-item" data-cue="incident"><i aria-hidden="true">!</i> Incident</span>
+      <span className="routine-legend-item" data-cue="history"><i aria-hidden="true">✓</i> Simulated</span>
+    </div>
+  );
+}
+
 export function RoutineMonthView({
   month,
   selectedDayIndex,
@@ -61,13 +74,6 @@ export function RoutineMonthView({
 
   return (
     <div className="routine-month">
-      <div className="routine-legend" aria-label="Calendar key">
-        <span className="routine-legend-item" data-pattern="weekday"><i aria-hidden="true">W</i> Weekday</span>
-        <span className="routine-legend-item" data-pattern="weekend"><i aria-hidden="true">O</i> Weekend / Off</span>
-        <span className="routine-legend-item" data-cue="event"><i aria-hidden="true">◆</i> Event</span>
-        <span className="routine-legend-item" data-cue="incident"><i aria-hidden="true">!</i> Incident</span>
-        <span className="routine-legend-item" data-cue="history"><i aria-hidden="true">✓</i> Simulated</span>
-      </div>
 
       <div ref={gridRef} className="routine-grid" role="grid" aria-label={month.label}>
         <div className="routine-grid-row routine-grid-head" role="row">

@@ -119,6 +119,37 @@ function PlaceButton({ placeName, placeTargetId, className = "routine-place-btn"
   );
 }
 
+/** Where the agent is against its plan right now; the Routine tab pins it above the day it scrolls. */
+export function RoutineLiveCard({ comparison, currentMinute }: { comparison: RoutineLiveComparison; currentMinute: number }): React.JSX.Element {
+  return (
+    <section className="routine-live-card" data-status={comparison.status} aria-label="Live plan comparison">
+      <div className="routine-live-head">
+        <span className="routine-live-clock">
+          <Icon name="clock" />
+          <time>{formatClock(currentMinute)}</time>
+        </span>
+        <span className="routine-status-pill" data-status={comparison.status}>
+          <Icon name={statusIcon(comparison.status)} />
+          <span>{comparison.statusLabel}</span>
+        </span>
+      </div>
+      <div className="routine-live-rows">
+        <div className="routine-live-row">
+          <span className="routine-live-key">Actual</span>
+          <strong className="t-clip" title={comparison.actualLabel}>{comparison.actualLabel}</strong>
+        </div>
+        {comparison.plannedBlock && (
+          <div className="routine-live-row">
+            <span className="routine-live-key">Plan</span>
+            <span className="t-clip" title={planLabel(comparison.plannedBlock)}>{planLabel(comparison.plannedBlock)}</span>
+          </div>
+        )}
+      </div>
+      {comparison.detail && <p className="routine-live-detail">{comparison.detail}</p>}
+    </section>
+  );
+}
+
 export function RoutineDayView({ day, comparison, currentMinute, editableTrips }: RoutineDayViewProps): React.JSX.Element {
   const specialList = [...day.incidents, ...day.events].sort((a, b) => (a.startMinute ?? 0) - (b.startMinute ?? 0));
   const nowIndex = day.isToday
@@ -129,33 +160,6 @@ export function RoutineDayView({ day, comparison, currentMinute, editableTrips }
 
   return (
     <div className="routine-day">
-      {day.isToday && (
-        <section className="routine-live-card" data-status={comparison.status} aria-label="Live plan comparison">
-          <div className="routine-live-head">
-            <span className="routine-live-clock">
-              <Icon name="clock" />
-              <time>{formatClock(currentMinute)}</time>
-            </span>
-            <span className="routine-status-pill" data-status={comparison.status}>
-              <Icon name={statusIcon(comparison.status)} />
-              <span>{comparison.statusLabel}</span>
-            </span>
-          </div>
-          <div className="routine-live-rows">
-            <div className="routine-live-row">
-              <span className="routine-live-key">Actual</span>
-              <strong className="t-clip" title={comparison.actualLabel}>{comparison.actualLabel}</strong>
-            </div>
-            {comparison.plannedBlock && (
-              <div className="routine-live-row">
-                <span className="routine-live-key">Plan</span>
-                <span className="t-clip" title={planLabel(comparison.plannedBlock)}>{planLabel(comparison.plannedBlock)}</span>
-              </div>
-            )}
-          </div>
-          {comparison.detail && <p className="routine-live-detail">{comparison.detail}</p>}
-        </section>
-      )}
 
       {!day.isToday && day.simulated && day.historySummary && (
         <section className="routine-history-banner" aria-label="Simulated day summary">

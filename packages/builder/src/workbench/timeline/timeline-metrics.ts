@@ -1,5 +1,5 @@
 // Pure metric classifiers and formatting helpers for Timeline Variant 1C trend tracks and Now card.
-import type { LiveFidelity, LiveFrame, LiveWeather } from "../../simulation/live/index.ts";
+import type { LiveFrame, LiveWeather } from "../../simulation/live/index.ts";
 import { crowdCounts, normalizeLiveFrame } from "../../worlds/contract/index.ts";
 import { timeText, weatherText } from "./live-log.ts";
 
@@ -171,12 +171,6 @@ export function weatherLabelAt(point: TimelineWeatherPoint | undefined): { headl
   const parts = [`Cloud ${Math.round(point.cloud * 100)}%`, `Wind ${Math.round(point.wind * 100)}%`];
   if (point.rain >= 0.05) parts.push(`Rain ${Math.round(point.rain * 100)}%`);
   return { headline, detail: parts.join(" · ") };
-}
-
-export function fidelityBadgeLabel(level: LiveFidelity): string {
-  if (level === "coarse") return "Coarse link-load";
-  if (level === "summary") return "Summary";
-  return "Full physics";
 }
 
 export function formatTimeAt(minute: number): string {

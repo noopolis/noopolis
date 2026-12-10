@@ -1,5 +1,6 @@
 // Variant 1C Scrubber-First Jump Deck + Now Card: expanded timeline drawer under the 3D world.
 import * as React from "react";
+import { Icon } from "@noopolis/ui/react";
 import type { SessionInput } from "../../simulation/live/index.ts";
 import {
   TIME_JUMP_PRESETS,
@@ -12,13 +13,12 @@ import { speedLabel } from "./live-speed-meter.ts";
 import {
   bucketAtMinute,
   estimateJumpSeconds,
-  fidelityBadgeLabel,
   formatTimeAt,
   nearestEventAt,
   weatherLabelAt,
   type TimelineSnapshot,
 } from "./timeline-history.ts";
-import { TimelineTracks } from "./TimelineTracks.tsx";
+import { TimelineTracks, type TrackReadouts } from "./TimelineTracks.tsx";
 
 export interface TimelineDrawerProps {
   snapshot: TimelineSnapshot;
@@ -125,6 +125,17 @@ export function TimelineDrawer({
       ? `${vehicles.transit} transit · ${vehicles.cars} cars`
       : `${vehicles.transit} transit`;
 
+  // One value per track, beside it: one line each, so the column never jumps as the numbers change.
+  const readouts: TrackReadouts = {
+    at: `At ${formatTimeAt(displayMinute)}`,
+    events: nearEvent
+      ? { value: nearEvent.title, detail: `${formatTimeAt(nearEvent.minute)} · ${nearEvent.title}: ${nearEvent.detail}` }
+      : { value: "None yet", detail: "Closures, weather shifts and encounters appear here" },
+    weather: { value: weatherInfo.headline, detail: weatherInfo.detail },
+    people: { value: `${people.total} moving`, detail: peopleSub },
+    vehicles: { value: `${vehicles.total} moving`, detail: vehiclesSub },
+  };
+
   return (
     <section className="timeline-drawer" role="region" aria-label="Expanded timeline" data-fidelity={fidelity}>
       <div className="tl-jump-deck">
@@ -193,65 +204,24 @@ export function TimelineDrawer({
             type="button"
             className="tl-btn-collapse"
             aria-label="Collapse timeline"
+            title="Collapse timeline"
             onClick={onCollapse}
           >
-            Collapse
+            <Icon name="collapse" />
           </button>
         </div>
       </div>
 
-      <div className="tl-lower-grid">
-        <TimelineTracks
-          snapshot={snapshot}
-          displayMinute={displayMinute}
-          jumpTargetMinute={activeTarget}
-          jumpEstimateSec={jumpEstSec}
-          seeking={seeking}
-          onScrub={handleScrub}
-          onDrop={handleDrop}
-        />
-
-        <aside className="tl-now-card" aria-label="Readout at playhead">
-          <div className="tl-now-head">
-            <span className="tl-now-title">At {formatTimeAt(displayMinute)}</span>
-            <span className={"tl-now-fid" + (fidelity !== "full" ? " is-coarse" : "")}>
-              {fidelityBadgeLabel(fidelity)}
-            </span>
-          </div>
-
-          <div className="tl-now-grid">
-            <div className="tl-now-tile">
-              <div className="tl-now-k">Weather</div>
-              <div className="tl-now-v">{weatherInfo.headline}</div>
-              <div className="tl-now-s">{weatherInfo.detail}</div>
-            </div>
-            <div className="tl-now-tile">
-              <div className="tl-now-k">Vehicles</div>
-              <div className="tl-now-v">{vehicles.total} moving</div>
-              <div className="tl-now-s">{vehiclesSub}</div>
-            </div>
-            <div className="tl-now-tile tl-now-tile-wide">
-              <div className="tl-now-k">People travelling</div>
-              <div className="tl-now-v">{people.total} moving across city</div>
-              <div className="tl-now-s">{peopleSub}</div>
-            </div>
-          </div>
-
-          <div className="tl-now-event">
-            {nearEvent ? (
-              <>
-                <strong>{formatTimeAt(nearEvent.minute)} · {nearEvent.title}</strong>
-                <span>{nearEvent.detail}</span>
-              </>
-            ) : (
-              <>
-                <strong>No world events yet</strong>
-                <span>Closures, weather shifts and encounters appear here</span>
-              </>
-            )}
-          </div>
-        </aside>
-      </div>
+      <TimelineTracks
+        snapshot={snapshot}
+        displayMinute={displayMinute}
+        jumpTargetMinute={activeTarget}
+        jumpEstimateSec={jumpEstSec}
+        seeking={seeking}
+        onScrub={handleScrub}
+        onDrop={handleDrop}
+        readouts={readouts}
+      />
     </section>
   );
 }

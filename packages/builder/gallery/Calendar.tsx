@@ -5,7 +5,7 @@ import type { Person } from "@noopolis/model";
 import { Panel, PanelBody, PanelHeader } from "@noopolis/ui/react";
 import { berlinSociety } from "../src/simulation/cities/index.ts";
 import {
-  RoutineDayView, RoutineMonthBar, RoutineMonthView, buildRoutineCalendar, parseIsoDate,
+  RoutineDayView, RoutineLegend, RoutineLiveCard, RoutineMonthBar, RoutineMonthView, buildRoutineCalendar, parseIsoDate,
   type RecordedSessionEvent, type RoutineSessionSnapshot,
 } from "../src/workbench/inspector/index.ts";
 import { Group, Item } from "./parts.tsx";
@@ -57,20 +57,20 @@ function Sample({ person, model }: KemalSample): React.JSX.Element {
   const header = <PanelHeader title={person.name} subtitle={person.role} icon="agent" />;
   return (
     <>
-      <Item label="Month (RoutineMonthBar · RoutineMonthView); pick a day to show it beside">
+      <Item label="Month: bar and key pinned, the month scrolls">
         <Panel className="gallery-panel" aria-label="Routine month sample">
           {header}
-          <PanelBody label="Routine" head={<div className="routine-head" data-view="month"><RoutineMonthBar label={month.label} onShiftMonth={shiftMonth} /></div>}>
+          <PanelBody label="Routine" head={<div className="routine-head" data-view="month"><RoutineMonthBar label={month.label} onShiftMonth={shiftMonth} /><RoutineLegend /></div>}>
             <section className="routine-panel" data-view="month" aria-label="Routine calendar">
               <RoutineMonthView month={month} selectedDayIndex={dayIndex} onSelectDay={setDayIndex} onOpenDay={setDayIndex} />
             </section>
           </PanelBody>
         </Panel>
       </Item>
-      <Item label="Day (RoutineDayView)">
+      <Item label="Day: live card pinned, the day scrolls">
         <Panel className="gallery-panel" aria-label="Routine day sample">
           {header}
-          <PanelBody label="Routine">
+          <PanelBody label="Routine" head={day.isToday ? <div className="routine-head" data-view="day"><RoutineLiveCard comparison={model.comparison} currentMinute={model.currentMinute} /></div> : undefined}>
             <section className="routine-panel" data-view="day" aria-label="Routine calendar">
               <RoutineDayView day={day} comparison={model.comparison} currentMinute={model.currentMinute} editableTrips={model.editableTrips} />
             </section>

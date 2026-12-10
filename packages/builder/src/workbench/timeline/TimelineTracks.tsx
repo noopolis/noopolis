@@ -3,10 +3,10 @@ import * as React from "react";
 import {
   DAY_MINUTES,
   formatTimeAt,
-  type FidelitySpan,
   type TimelineBucket,
   type TimelineSnapshot,
 } from "./timeline-history.ts";
+import { buildRailSegments } from "./timeline-rail.ts";
 
 export interface TimelineTracksProps {
   snapshot: TimelineSnapshot;
@@ -17,6 +17,25 @@ export interface TimelineTracksProps {
   onScrub(minute: number, setTarget: boolean): void;
   /** Where a drag or click on the timeline let go. */
   onDrop?(minute: number): void;
+  /** The value of each track at the playhead, shown at the end of its row. */
+  readouts: TrackReadouts;
+}
+
+export interface TrackReadout {
+  value: string;
+  detail: string;
+}
+
+export interface TrackReadouts {
+  at: string;
+  events: TrackReadout;
+  weather: TrackReadout;
+  people: TrackReadout;
+  vehicles: TrackReadout;
+}
+
+function Readout({ readout }: { readout: TrackReadout }): React.JSX.Element {
+  return <span className="tl-row-value" title={readout.detail}>{readout.value}</span>;
 }
 
 const SVG_W = 1000;
@@ -24,95 +43,6 @@ const xOf = (minute: number): number => Math.max(0, Math.min(SVG_W, (minute / DA
 const pctOf = (minute: number): string => `${Math.max(0, Math.min(100, (minute / DAY_MINUTES) * 100)).toFixed(2)}%`;
 
 const TICKS = ["00:00", "04:00", "08:00", "12:00", "16:00", "20:00", "24:00"] as const;
-
-interface RailSegment {
-  key: string;
-  leftPct: number;
-  widthPct: number;
-  kind: "summary" | "coarse" | "full" | "jump-preview" | "future";
-  label: string;
-}
-
-function buildRailSegments(
-  spans: readonly FidelitySpan[],
-  startMinute: number,
-  horizonMinute: number,
-  jumpTargetMinute: number | null,
-  jumpEstimateSec: number | null,
-  seeking: boolean,
-): RailSegment[] {
-  const segs: RailSegment[] = [];
-  const sorted = [...spans].sort((a, b) => a.fromMinute - b.fromMinute);
-  if (sorted.length > 0 && sorted[0]!.fromMinute > 2) {
-    const end = sorted[0]!.fromMinute;
-    segs.push({
-      key: "pre",
-      leftPct: 0,
-      widthPct: (end / DAY_MINUTES) * 100,
-      kind: "future",
-      label: end >= 180 ? `00:00-${formatTimeAt(end)}` : "",
-    });
-  } else if (sorted.length === 0 && startMinute > 2) {
-    segs.push({
-      key: "pre-empty",
-      leftPct: 0,
-      widthPct: (startMinute / DAY_MINUTES) * 100,
-      kind: "future",
-      label: "",
-    });
-  }
-
-  for (let i = 0; i < sorted.length; i++) {
-    const s = sorted[i]!;
-    const wMin = Math.max(4, s.toMinute - s.fromMinute);
-    const widthPct = (wMin / DAY_MINUTES) * 100;
-    const label = widthPct >= 14
-      ? `${formatTimeAt(s.fromMinute)}-${formatTimeAt(s.toMinute)} ${s.level === "coarse" ? "Coarse" : s.level === "summary" ? "Summary" : "Full"}`
-      : widthPct >= 5
-        ? (s.level === "coarse" ? "Coarse" : s.level === "summary" ? "Sum" : "Full")
-        : "";
-    segs.push({
-      key: `span-${i}-${s.level}`,
-      leftPct: (s.fromMinute / DAY_MINUTES) * 100,
-      widthPct,
-      kind: s.level,
-      label,
-    });
-  }
-
-  const endOfRecorded = Math.max(horizonMinute, sorted.at(-1)?.toMinute ?? startMinute);
-  if (jumpTargetMinute !== null && jumpTargetMinute > endOfRecorded + 4) {
-    const wPct = ((jumpTargetMinute - endOfRecorded) / DAY_MINUTES) * 100;
-    const est = jumpEstimateSec !== null ? ` (~${jumpEstimateSec.toFixed(1)}s)` : "";
-    segs.push({
-      key: "jump-preview",
-      leftPct: (endOfRecorded / DAY_MINUTES) * 100,
-      widthPct: wPct,
-      kind: "jump-preview",
-      label: wPct >= 9 ? `${seeking ? "Jumping" : "Jump"}${est}` : "",
-    });
-    if (jumpTargetMinute < DAY_MINUTES - 4) {
-      const remPct = ((DAY_MINUTES - jumpTargetMinute) / DAY_MINUTES) * 100;
-      segs.push({
-        key: "future-tail",
-        leftPct: (jumpTargetMinute / DAY_MINUTES) * 100,
-        widthPct: remPct,
-        kind: "future",
-        label: remPct >= 14 ? `${formatTimeAt(jumpTargetMinute)}-24:00 Ahead` : "",
-      });
-    }
-  } else if (endOfRecorded < DAY_MINUTES - 4) {
-    const remPct = ((DAY_MINUTES - endOfRecorded) / DAY_MINUTES) * 100;
-    segs.push({
-      key: "future",
-      leftPct: (endOfRecorded / DAY_MINUTES) * 100,
-      widthPct: remPct,
-      kind: "future",
-      label: remPct >= 14 ? `${formatTimeAt(endOfRecorded)}-24:00 Ahead` : "",
-    });
-  }
-  return segs;
-}
 
 function weatherBandClass(b: TimelineBucket): string {
   const w = b.weather;
@@ -148,6 +78,7 @@ export function TimelineTracks({
   seeking,
   onScrub,
   onDrop,
+  readouts,
 }: TimelineTracksProps): React.JSX.Element {
   const areaRef = React.useRef<HTMLDivElement>(null);
   const railRef = React.useRef<HTMLDivElement>(null);
@@ -287,6 +218,7 @@ export function TimelineTracks({
             </div>
           )}
         </div>
+        <span className="tl-row-value tl-row-at">{readouts.at}</span>
       </div>
 
       <div className="tl-track-row">
@@ -306,6 +238,7 @@ export function TimelineTracks({
           })}
           {horizonX < SVG_W && <rect x={horizonX} y="0" width={SVG_W - horizonX} height="30" className="tl-future-veil" />}
         </svg>
+        <Readout readout={readouts.events} />
       </div>
 
       <div className="tl-track-row">
@@ -330,6 +263,7 @@ export function TimelineTracks({
         ) : (
           <div className="tl-track-guard">Weather unavailable in this world</div>
         )}
+        <Readout readout={readouts.weather} />
       </div>
 
       <div className="tl-track-row">
@@ -358,6 +292,7 @@ export function TimelineTracks({
           )}
           {horizonX < SVG_W && <rect x={horizonX} y="0" width={SVG_W - horizonX} height="44" className="tl-future-veil" />}
         </svg>
+        <Readout readout={readouts.people} />
       </div>
 
       <div className="tl-track-row">
@@ -371,6 +306,7 @@ export function TimelineTracks({
           {hasCars && carLinePts.length > 0 && <polyline points={polylinePoints(carLinePts)} className="tl-veh-car-line" />}
           {horizonX < SVG_W && <rect x={horizonX} y="0" width={SVG_W - horizonX} height="34" className="tl-future-veil" />}
         </svg>
+        <Readout readout={readouts.vehicles} />
       </div>
 
       <div className="tl-axis">
@@ -378,6 +314,7 @@ export function TimelineTracks({
         <div className="tl-ticks">
           {TICKS.map((label) => <span key={label}>{label}</span>)}
         </div>
+        <span />
       </div>
     </div>
   );

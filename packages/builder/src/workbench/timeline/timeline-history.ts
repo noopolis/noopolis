@@ -21,7 +21,6 @@ export {
   classifyVehicleCounts,
   DAY_MINUTES,
   estimateJumpSeconds,
-  fidelityBadgeLabel,
   formatTimeAt,
   weatherLabelAt,
   type PeopleModeCounts,

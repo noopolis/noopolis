@@ -39,6 +39,7 @@ export declare const iconPaths: {
     readonly check: "M3 12L9 18L21 5";
     readonly fit: "M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15";
     readonly expand: "M14 4H20V10M20 4L13.5 10.5M10 20H4V14M4 20L10.5 13.5";
+    readonly collapse: "M20 4L14 10M14 4V10H20M4 20L10 14M10 20V14H4";
     readonly reset: "M4 13A8 8 0 1 0 6.6 6.6L4 9.2M4 4V9.2H9.2";
     readonly relation: "M8 5H14A4 4 0 0 1 18 9V11M16 18H10A4 4 0 0 1 6 14V12M19.5 15A3.5 3.5 0 1 1 12.5 15A3.5 3.5 0 1 1 19.5 15ZM10.5 6A3 3 0 1 1 4.5 6A3 3 0 1 1 10.5 6Z";
     readonly memory: "M3 7C3 2 21 2 21 7C21 12 3 12 3 7ZM3 7V16C3 22 21 22 21 16V7M3 12C3 17 21 17 21 12";

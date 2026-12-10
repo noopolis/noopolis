@@ -296,8 +296,6 @@
   --tl-panel-bg: var(--glass-strong);
   --tl-panel-line: var(--glass-line-hover);
   --tl-deck-bg: var(--surface-panel);
-  --tl-now-bg: var(--surface-chrome);
-  --tl-tile-bg: var(--surface-panel);
   --tl-rail-bg: var(--surface-base);
   --tl-live: var(--positive);
   --tl-live-soft: color-mix(in srgb, var(--positive) 16%, transparent);

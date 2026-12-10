@@ -1,8 +1,9 @@
 /* Timeline Variant 1C track rows: jump rail, fidelity spans, target pin, playhead, and SVG trend series. */
 .tl-tracks-col {
+  --tl-label-w: 90px;
+  --tl-value-w: 168px;
   position: relative;
-  padding: 4px 12px 6px 14px;
-  border-right: 1px solid var(--line-subtle);
+  padding: 4px 14px 6px;
   user-select: none;
 }
 
@@ -10,10 +11,23 @@
 .tl-track-row,
 .tl-axis {
   display: grid;
-  grid-template-columns: 90px minmax(0, 1fr);
+  grid-template-columns: var(--tl-label-w) minmax(0, 1fr) var(--tl-value-w);
   align-items: center;
   gap: 8px;
 }
+
+/* Each track's value at the playhead: one line in a fixed column, so changing numbers never move it. */
+.tl-row-value {
+  overflow: hidden;
+  padding-left: 8px;
+  border-left: 1px solid var(--line-subtle);
+  color: var(--ink-strong);
+  font: var(--weight-medium) var(--text-sm) / 1.2 var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tl-row-at { color: var(--ink-dim); }
 
 .tl-hero-rail-row {
   padding: 13px 0 6px;
@@ -109,8 +123,8 @@
   position: absolute;
   top: 17px;
   bottom: 22px;
-  left: 112px;
-  right: 12px;
+  left: calc(14px + var(--tl-label-w) + 8px);
+  right: calc(14px + var(--tl-value-w) + 8px);
   pointer-events: none;
   z-index: 8;
 }
@@ -173,3 +187,7 @@
 
 .tl-axis { padding-top: 4px; color: var(--ink-dim); font: var(--weight-regular) var(--text-sm) / 1 var(--mono); }
 .tl-ticks { display: flex; justify-content: space-between; }
+
+@media (max-width: 760px) {
+  .tl-tracks-col { --tl-label-w: 72px; --tl-value-w: 112px; }
+}

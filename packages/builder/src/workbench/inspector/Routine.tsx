@@ -6,8 +6,8 @@ import { confirmChange, modal, textValue } from "../shared/index.ts";
 import { subscribeAgentPov } from "./agent-pov.ts";
 import { buildRoutineCalendar, parseIsoDate } from "./routine-calendar.ts";
 import { getRoutineSessionSnapshot } from "./routine-session.ts";
-import { RoutineDayView } from "./RoutineDayView.tsx";
-import { RoutineMonthBar, RoutineMonthView } from "./RoutineMonthView.tsx";
+import { RoutineDayView, RoutineLiveCard } from "./RoutineDayView.tsx";
+import { RoutineLegend, RoutineMonthBar, RoutineMonthView } from "./RoutineMonthView.tsx";
 import type { RoutineWeekday } from "./routine-calendar-types.ts";
 
 type CalendarView = "day" | "month";
@@ -154,6 +154,8 @@ export function Routine({ society, person }: { society: Society; person: Person 
           </button>
         </div>
       ) : monthData && <RoutineMonthBar label={monthData.label} onShiftMonth={shiftMonth} />}
+      {view === "day" && activeDay.isToday && <RoutineLiveCard comparison={model.comparison} currentMinute={model.currentMinute} />}
+      {view === "month" && monthData && <RoutineLegend />}
     </div>
   );
 

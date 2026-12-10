@@ -65,7 +65,7 @@ for (const city of CITIES) {
 
     // Verify Timeline 1C rows and Now card are rendered.
     assert.equal(await page.locator(".tl-hero-rail").isVisible(), true);
-    assert.equal(await page.locator(".tl-now-card").isVisible(), true);
+    assert.equal(await page.locator(".tl-row-at").isVisible(), true);
     assert.equal(await page.locator(".tl-track-row").count(), 4);
 
     // Toggle Traffic layer via unified Map Layers picker.

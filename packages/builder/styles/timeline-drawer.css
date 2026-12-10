@@ -141,137 +141,23 @@
   background: var(--soft-hover);
 }
 
+/* Collapse is the inverse of the dock's expand glyph: a quiet icon, not a labelled button. */
 .tl-btn-collapse {
-  padding: 4px 9px;
-  border: 1px solid var(--line-subtle);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
   border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  color: var(--ink-soft);
-  font: var(--weight-medium) var(--text-sm) / 1.2 var(--sans);
+  background: transparent;
+  color: var(--ink-dim);
   cursor: pointer;
 }
+.tl-btn-collapse .icon { width: 16px; height: 16px; }
 .tl-btn-collapse:hover {
   color: var(--ink-strong);
-  background: var(--surface-hover);
-}
-
-.tl-lower-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 256px;
-  min-height: 220px;
-}
-
-/* Right-hand "At HH:MM" readout card */
-.tl-now-card {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 9px 12px;
-  background: var(--tl-now-bg);
-}
-
-.tl-now-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.tl-now-title {
-  font: var(--weight-strong) var(--text-sm) / 1.2 var(--mono);
-  color: var(--ink-strong);
-}
-
-.tl-now-fid {
-  padding: 1px 6px;
-  border: 1px solid var(--tl-live-line);
-  border-radius: var(--radius-xs);
-  background: var(--tl-live-soft);
-  color: var(--tl-live);
-  font: var(--weight-medium) var(--text-sm) / 1.2 var(--mono);
-}
-.tl-now-fid.is-coarse {
-  border-color: var(--tl-amber-line);
-  background: var(--tl-amber-soft);
-  color: var(--tl-amber);
-}
-
-.tl-now-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.tl-now-tile {
-  padding: 5px 7px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-sm);
-  background: var(--tl-tile-bg);
-}
-
-.tl-now-tile-wide {
-  grid-column: 1 / -1;
-}
-
-.tl-now-k {
-  color: var(--ink-dim);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.tl-now-v {
-  margin-top: 1px;
-  color: var(--ink-strong);
-  font: var(--weight-strong) var(--text-sm) / 1.25 var(--mono);
-}
-
-.tl-now-s {
-  margin-top: 1px;
-  color: var(--ink-soft);
-  font: var(--weight-regular) var(--text-sm) / 1.25 var(--mono);
-}
-
-.tl-now-event {
-  padding: 5px 7px;
-  border: 1px solid var(--line-subtle);
-  border-left: 2px solid var(--tl-coral);
-  border-radius: var(--radius-xs);
-  background: var(--tl-tile-bg);
-  color: var(--ink-soft);
-  font-size: var(--text-sm);
-}
-.tl-now-event strong {
-  display: block;
-  color: var(--ink-strong);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-strong);
-}
-
-/* Compact dock button to expand Timeline 1C (sits inside .live-strip, fixed size for zero layout shift). */
-.editor-deck [data-pane="world"] .live-strip .live-timeline-toggle {
-  flex: none;
-  width: 76px;
-  height: 34px;
-  padding: 0;
-  justify-content: center;
-  border: 1px solid var(--glass-line);
-  border-radius: var(--radius-md);
   background: var(--soft);
-  color: var(--ink-strong);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-
-@media (max-width: 900px) {
-  .tl-lower-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .tl-tracks-col {
-    border-right: 0;
-    border-bottom: 1px solid var(--line-subtle);
-  }
 }
 
 /* A replay of the recorded session: read-only, over the top of the world, with the way back to live. */
