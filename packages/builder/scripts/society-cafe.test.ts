@@ -43,7 +43,7 @@ describe("a cafe scene on the scripted model", () => {
       if ("go" in event && event.go) going.add(event.agent);
       if (event.text.includes("drinks the flat white")) finish();
     };
-    const started = await startSociety(mind, { agents, places, models: { max: test, dev: test, gus: test }, narrator: null, local: null, seed: "cafe", beatMs: 5, wait: false, post });
+    const started = await startSociety(mind, { agents, places, models: { max: test, dev: test, gus: test }, narrator: null, local: null, seed: "cafe", beatMs: 5, post });
     let minute = 960;
     const observe = (): void => {
       const at = (id: string) => going.has(id) ? (minute > 965 ? { place: "cafe", moving: false } : { to: "cafe", moving: true }) : { place: "home-1", moving: false };
