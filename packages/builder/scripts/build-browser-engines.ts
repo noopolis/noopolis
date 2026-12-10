@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { writePayload } from "./write-payload.ts";
 
 interface BrowserExport { import?: string; default?: string }
@@ -28,6 +28,9 @@ function browserPackage(name: string, folder: string) {
   return { name, version: pkg.version, commit, publicEntry, dir };
 }
 const simfile = browserPackage("simfile", simfileDir), spawnfile = browserPackage("spawnfile", spawnfileDir);
+// The engine identity a crowd run's record pins, read from the built package the bundle takes it from, as its CLI reads it.
+const { engineIdentity } = await import(pathToFileURL(simfile.publicEntry(".")).href) as { engineIdentity(): { version: string; build_sha256: string } };
+const simfileEngine = engineIdentity();
 const packages = [simfile, spawnfile];
 const result = await build({
   absWorkingDir: root,
@@ -40,8 +43,8 @@ const result = await build({
     'import { openLiveSession, attachLiveWorker } from "./src/simulation/live/live-runtime.ts";',
     'export { sessionInput, referencedWorldFiles } from "./src/simulation/live/live-input.ts";',
     'export { recordedTick } from "./src/simulation/live/live-runtime.ts";',
-    "const engines = { createBrowserWorld, createBrowserOrganization };",
-    "export const createSession = (input, wasmCore) => openLiveSession(input, engines, wasmCore);",
+    "const engines = { createBrowserWorld, createBrowserOrganization, simfileEngine: " + JSON.stringify(simfileEngine) + " };",
+    "export const createSession = (input, wasmCore, record) => openLiveSession(input, engines, wasmCore, record);",
     'if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope) attachLiveWorker(self, engines);',
   ].join("\n"), resolveDir: root, sourcefile: "noopolis-browser-entry.js" },
   bundle: true, minify: true, legalComments: "eof", format: "iife", globalName: "NoopolisPreview", platform: "browser", target: "es2022", write: false, metafile: true,
