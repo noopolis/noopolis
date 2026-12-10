@@ -2,6 +2,7 @@
 // Objects stay loose: a design may carry fields this version does not read, and they survive a round trip.
 // validateSociety enforces the finer rules with friendly messages and then checks this shape.
 import { z } from "zod";
+import { NETWORK_RECIPES, attachedBundleSchema, itemSchema, sensesSchema } from "../bundles/bundle-schema.ts";
 import { behaviorRefSchema, behaviorSettingsSchema } from "../behavior/behavior.ts";
 import { civicsSchema } from "../civics/civics-schema.ts";
 import { bodyLookIdSchema, bodyLooksSchema } from "../skins/body-looks.ts";
@@ -10,9 +11,6 @@ import { placeAffordanceSchema } from "./place-kinds.ts";
 import { transitLineSpecSchema } from "./transit-lines.ts";
 
 const record = z.record(z.string(), z.unknown());
-
-// The network recipes a place may install (project/networks.ts).
-export const NETWORK_RECIPES = ["internet", "intranet", "household"] as const;
 
 export const positionSchema = z.looseObject({ x: z.number(), y: z.number(), space: z.unknown().optional() });
 
@@ -154,7 +152,9 @@ export const teamSchema = z.looseObject({
   localRoomServers: z.boolean().optional(),
   // How this group's world runs when it is not the project's behavior.
   behavior: behaviorRefSchema.optional(),
-  // The networks installed on this place (project/networks.ts).
+  // The bundles this place carries, in order (bundles/, TOOLS_DESIGN.md section 2).
+  bundles: z.array(attachedBundleSchema).optional(),
+  // Read only to migrate: a network-access bundle replaces it (bundles/bundle-migration.ts).
   placeNetworks: z.array(z.enum(NETWORK_RECIPES)).optional(),
 });
 
@@ -174,7 +174,11 @@ export const personSchema = z.looseObject({
   toolContext: z.string().optional(),
   disabledTools: z.record(z.string(), z.array(z.string())).optional(),
   householdRole: z.string().optional(),
-  // A phone reaches the internet anywhere (project/networks.ts).
+  // What the agent holds when a run starts (bundles/items.ts).
+  items: z.array(itemSchema).optional(),
+  // Its body's hearing (bundles/hearing.ts); a human when unset.
+  senses: sensesSchema.optional(),
+  // Read only to migrate: a phone item with network-access replaces it (bundles/bundle-migration.ts).
   phone: z.boolean().optional(),
   // The role the agent holds in the project's role catalog (civics.roles, or the default catalog). The role sets
   // its rank, reporting line and permissions and how a skin dresses it. A costume id saved before the catalog

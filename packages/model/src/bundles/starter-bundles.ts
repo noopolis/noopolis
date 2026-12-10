@@ -1,0 +1,88 @@
+// The starter bundles (TOOLS_DESIGN.md section 2). Data only: the eight verbs and the hearing rule are the only
+// code, and every action here is carried out by the one generic `use`.
+import { bundleSchema, type Bundle } from "./bundle-schema.ts";
+
+const starters: Bundle[] = [
+  {
+    id: "open-space", name: "Open space", on: ["place"], space: "open",
+    description: "Streets, squares, parks and platforms. Speech carries by distance; signs are read from where you stand.",
+    params: {
+      quiet: { type: "number", label: "Quiet (1 calm, 0.3 loud)", default: 0.7, min: 0.3, max: 1, step: 0.1 },
+      signs: { type: "list", label: "Signs", default: [] },
+    },
+    quiet: "{quiet}", signs: ["{signs}"],
+  },
+  {
+    id: "room-with-rules", name: "Room with rules", on: ["place"], space: "room",
+    description: "Walls that cut sound, a house rules text, spots to stand at and signs.",
+    params: {
+      rules: { type: "text", label: "House rules", default: "", long: true },
+      spots: { type: "list", label: "Spots", default: [] },
+      signs: { type: "list", label: "Signs and notices", default: [] },
+      quiet: { type: "number", label: "Quiet (1 calm, 0.3 loud)", default: 1, min: 0.3, max: 1, step: 0.1 },
+    },
+    quiet: "{quiet}", rules: "{rules}", spots: ["{spots}"], signs: ["{signs}"],
+  },
+  {
+    id: "counter-service", name: "Counter service", on: ["place"], needs: ["room-with-rules"],
+    description: "Staff, a menu with prices, the order rule and a machine staff make the menu's items with.",
+    params: {
+      rules: { type: "text", label: "Order rule", default: "Say your order at the counter. Wait until staff call your @name. Do not order out of turn.", long: true },
+      menu: { type: "menu", label: "Menu", default: [{ item: "flat white", price: 4, use: "drink" }, { item: "espresso", price: 3, use: "drink" }] },
+      staff: { type: "people", label: "Staff" },
+      machine: { type: "text", label: "Machine", default: "espresso machine" },
+    },
+    rules: "{rules}", staff: "{staff}", spots: ["counter"],
+    signs: [{ text: "Menu: {menu}", at: "counter", big: true }],
+    things: {
+      machine: { label: "{machine}", at: "counter", actions: { "make {menu.item}": { who: "staff", takes: "1m", gives: { label: "{menu.item}", kind: "goods", use: "{menu.use}" } } } },
+    },
+  },
+  {
+    id: "seating", name: "Seating", on: ["place"],
+    description: "Tables to sit at inside, and terrace tables past an open wall.",
+    params: {
+      tables: { type: "number", label: "Tables inside", default: 2, min: 0, max: 24, step: 1 },
+      terrace: { type: "number", label: "Terrace tables", default: 0, min: 0, max: 24, step: 1 },
+    },
+    spots: [{ name: "table", count: "{tables}" }, { name: "terrace", count: "{terrace}", outside: true }],
+    things: { chair: { label: "chair", actions: { sit: {}, stand: {} } } },
+  },
+  {
+    id: "transit-stop", name: "Transit stop", on: ["place"], needs: ["open-space"],
+    description: "Lines served, next arrivals shown, boarding from here.",
+    params: { lines: { type: "list", label: "Lines served", default: [] } },
+    stop: { lines: "{lines}" },
+    pending: "Boarding needs Simfile's board act.",
+  },
+  {
+    id: "boardable-vehicle", name: "Boardable vehicle", on: ["place"], space: "vehicle",
+    description: "A room that moves along a line. Leave only at stops. Seats are limited.",
+    params: { capacity: { type: "number", label: "Seats", default: 40, min: 1, max: 400, step: 1 } },
+    capacity: "{capacity}", quiet: 0.8,
+    pending: "Boarding needs Simfile's board act.",
+  },
+  {
+    id: "network-access", name: "Network access", on: ["place", "item"],
+    description: "Networks reached here (on a place) or anywhere (on an item, like a phone): the internet, an intranet or a household network.",
+    params: { networks: { type: "networks", label: "Networks", default: ["internet"] } },
+    networks: "{networks}",
+  },
+  {
+    id: "machine", name: "Machine", on: ["place"],
+    description: "Self-service: pay cash, get an item such as a ticket or a snack.",
+    params: {
+      machine: { type: "text", label: "Machine", default: "ticket machine" },
+      menu: { type: "menu", label: "Sells", default: [{ item: "ticket", price: 3 }] },
+    },
+    things: { machine: { label: "{machine}", actions: { "buy {menu.item}": { needs: "cash {menu.price}", gives: { label: "{menu.item}", use: "{menu.use}" } } } } },
+  },
+];
+
+/** The starter bundles by id, each checked against the format. */
+export const starterBundles: ReadonlyMap<string, Bundle> = new Map(starters.map((bundle) => [bundle.id, bundleSchema.parse(bundle)]));
+
+export const bundleById = (id: string): Bundle | undefined => starterBundles.get(id);
+
+/** The bundles the editor offers for a place or an item: none that the run cannot carry out yet. */
+export const offeredBundles = (on: "place" | "item"): Bundle[] => [...starterBundles.values()].filter((bundle) => bundle.on.includes(on) && !bundle.pending);

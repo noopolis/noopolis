@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { checkBundles } from "./bundle-checks.ts";
+import { addItem, carriedNetworks, itemPresets, readItemRef, removeItem } from "./items.ts";
+import type { AttachedBundle } from "./bundle-schema.ts";
+import { placeSetup } from "./place-setup.ts";
+import { offeredBundles, starterBundles } from "./starter-bundles.ts";
+
+const cafe: AttachedBundle[] = [
+  { bundle: "room-with-rules", params: { rules: "No dogs.", spots: ["door"], signs: ["Wifi: brewed"] } },
+  { bundle: "counter-service", params: { menu: [{ item: "flat white", price: 4, use: "drink" as const }], staff: ["max"] } },
+  { bundle: "seating", params: { tables: 2, terrace: 1 } },
+  { bundle: "network-access", params: { networks: ["internet"] } },
+];
+
+describe("bundles", () => {
+  it("lists the eight starters and offers only those a browser run carries out", () => {
+    expect([...starterBundles.keys()]).toEqual(["open-space", "room-with-rules", "counter-service", "seating", "transit-stop", "boardable-vehicle", "network-access", "machine"]);
+    expect(offeredBundles("place").map((b) => b.id)).not.toContain("transit-stop");
+    expect(offeredBundles("item").map((b) => b.id)).toEqual(["network-access"]);
+  });
+
+  it("resolves a cafe: rules in bundle order, spots, a menu sign, a staff machine per menu row", () => {
+    const setup = placeSetup(cafe);
+    expect(setup.space).toBe("room");
+    expect(setup.quiet).toBe(1);
+    expect(setup.rules).toBe("No dogs. Say your order at the counter. Wait until staff call your @name. Do not order out of turn.");
+    expect(setup.spots).toEqual([
+      { name: "door", outside: false }, { name: "counter", outside: false },
+      { name: "table 1", outside: false }, { name: "table 2", outside: false }, { name: "terrace 1", outside: true },
+    ]);
+    expect(setup.signs).toContainEqual({ text: "Menu: flat white 4", at: "counter", big: true });
+    expect(setup.staff).toEqual(["max"]);
+    expect(setup.networks).toEqual(["internet"]);
+    const machine = setup.things.find((thing) => thing.label === "espresso machine");
+    expect(machine?.actions).toEqual([{ name: "make flat white", who: "staff", takes: 1, needs: [], gives: { label: "flat white", kind: "goods", use: "drink" } }]);
+  });
+
+  it("gives a vending machine a buy action that needs cash", () => {
+    const setup = placeSetup([{ bundle: "open-space" }, { bundle: "machine" }]);
+    expect(setup.things[0]?.actions[0]).toEqual({ name: "buy ticket", who: "anyone", takes: 0, needs: [{ label: "cash", count: 3 }], gives: { label: "ticket", kind: "token" } });
+  });
+
+  it("falls back to the place's members as staff when the counter names none", () => {
+    expect(placeSetup([{ bundle: "room-with-rules" }, { bundle: "counter-service" }], { members: ["ana"] }).staff).toEqual(["ana"]);
+  });
+
+  it("checks one space per place, needs and where a bundle goes", () => {
+    expect(checkBundles(cafe, "place")).toEqual([]);
+    expect(checkBundles([{ bundle: "counter-service" }], "place").map((p) => p.message)).toEqual([
+      "Counter service needs Room with rules on the same place.", "Add one space bundle: open space, a room with rules or a vehicle.",
+    ]);
+    expect(checkBundles([{ bundle: "open-space" }, { bundle: "room-with-rules" }], "place")[0]?.message).toMatch(/exactly one space bundle/);
+    expect(checkBundles([{ bundle: "seating" }], "item")[0]?.message).toBe("Seating does not go on an item.");
+  });
+});
+
+describe("items", () => {
+  it("reads item references, moves counts and stacks money", () => {
+    expect(readItemRef("cash 4")).toEqual({ label: "cash", count: 4 });
+    expect(readItemRef("Flat White")).toEqual({ label: "flat white", count: 1 });
+    const wallet = [{ id: "c", kind: "money" as const, label: "cash", count: 12 }];
+    const { items, taken } = removeItem(wallet, "cash", 4);
+    expect(items[0]?.count).toBe(8);
+    expect(taken.count).toBe(4);
+    expect(addItem(items, taken)[0]?.count).toBe(12);
+    expect(() => removeItem(wallet, "cash", 20)).toThrow("You do not hold cash 20.");
+  });
+
+  it("makes a phone network access you carry", () => {
+    const phone = itemPresets.phone?.();
+    expect(phone && carriedNetworks([{ id: "p", ...phone }])).toEqual([{ recipe: "internet", item: "phone" }]);
+  });
+});
