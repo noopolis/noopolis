@@ -34,8 +34,7 @@ export interface AgentState {
   seenSigns: Set<string>;
   waitingFor?: string | undefined;
   place?: string | undefined;
-  /** Asked to get off its vehicle at the next stop; the stop its vehicle last stood at. */
-  leaving?: boolean | undefined;
+  /** The stop its vehicle last stood at. */
   stopSeen?: string | undefined;
 }
 
@@ -49,8 +48,6 @@ export interface WorldOptions {
   view: WorldView;
   /** Wakes an agent before its next beat. */
   wake: (agentId: string, why: string) => void;
-  /** Gets a rider off at the stop its vehicle stands at. */
-  leave?: (agentId: string, stop: string) => void;
 }
 
 const norm = (text: string): string => text.trim().toLowerCase().replace(/^@/, "").replace(/^the\s+/, "").replace(/\s+/g, " ");
@@ -137,14 +134,13 @@ export function createWorld(options: WorldOptions) {
     offers = offers.filter((offer) => view.minute - offer.minute <= 2 && nextTo(offer.from, offer.to));
     for (const [id, agent] of state) {
       const riding = view.where(id).riding;
-      if (!riding || !aboard(riding)) { agent.leaving = false; agent.stopSeen = undefined; continue; }
+      if (!riding || !aboard(riding)) { agent.stopSeen = undefined; continue; }
       const stop = leavableStop(riding);
       if (!stop || stop === agent.stopSeen) continue;
       agent.stopSeen = stop;
       const name = stopNameOf(transit(), riding.line, stop);
       log("stop", { agent: id, line: riding.line, stop: name });
-      if (agent.leaving) options.leave?.(id, name);
-      else if (agent.waitingFor && norm(agent.waitingFor) === norm(name)) { agent.waitingFor = undefined; options.wake(id, "at " + name); }
+      if (agent.waitingFor && norm(agent.waitingFor) === norm(name)) { agent.waitingFor = undefined; options.wake(id, "at " + name); }
     }
     for (const [id, agent] of state) {
       const goal = agent.waitingFor && /^\d{1,2}:\d{2}$/.test(agent.waitingFor) ? agent.waitingFor : undefined;

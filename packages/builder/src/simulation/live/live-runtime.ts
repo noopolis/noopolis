@@ -2,7 +2,7 @@ import { sampleWeather, sampleDaylight, mergeRoadChanges, type RoadChange } from
 import { parse } from "yaml";
 import { trackPrivateVehicles, vehicleDeclarations, type FleetWorld } from "./live-fleet.ts";
 import { stopFlowTracker } from "./live-stop-flows.ts";
-import { createActQueue, type BodyAct } from "./live-acts.ts";
+import { createActQueue, stoppedRiders, type BodyAct } from "./live-acts.ts";
 import { footObservation } from "./live-foot-observation.ts";
 import { recordRun } from "./live-record.ts";
 import type { BrowserEngines, BrowserOrganization, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveWeather,
@@ -67,6 +67,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     }
     : undefined;
   let observed: Record<string, number | undefined> = {};
+  let stopped: ReadonlySet<string> = new Set();
   function buildStep(
     sample: SimSample,
     events: SimEvent[],
@@ -179,10 +180,12 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   }
   function step(loop = 0): LiveStep {
     const { actions, messages } = organization?.step(world.tick, observed) || { actions: [], messages: [] };
-    const { sample, events, actResults } = world.step([...actions, ...acts.drain(world.tick)]);
+    const { sample, events, actResults } = world.step([...actions, ...acts.drain(world.tick, stopped)]);
     observed = Object.fromEntries(input.publicVariables.map(key => [key, sample.variables[key]]));
     if (world.done) events.push(...world.finish());
-    return buildStep(sample, events, actions, messages, actResults, loop);
+    const next = buildStep(sample, events, actions, messages, actResults, loop);
+    stopped = stoppedRiders(next.frame);
+    return next;
   }
   const supportsCoarseSeek = typeof world.seek === "function";
   const seekCoarse = supportsCoarseSeek

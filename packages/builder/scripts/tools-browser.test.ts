@@ -91,7 +91,7 @@ async function gather(page: Page): Promise<void> {
     const lines = new Set<string>();
     Object.assign(window, { mindLog: lines });
     new MutationObserver(() => {
-      document.querySelectorAll("[data-mind-lines] li").forEach((line) => lines.add((line.textContent ?? "").replace(/\s+/g, " ")));
+      document.querySelectorAll("[data-mind-lines] li").forEach((line) => lines.add([...line.childNodes].map((part) => (part.textContent ?? "").trim()).filter(Boolean).join(" ").replace(/\s+/g, " ")));
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
   });
 }
@@ -159,6 +159,8 @@ test("a rider boards the city's bus at a stop place and gets off for another", {
   const clara = society.people.find((person) => person.id === "clara-silva");
   assert.ok(clara);
   clara.instructions = script(["go", { to: "Bus line" }], ["leave", {}]);
+  // The bus takes hundreds of ticks of 15 seconds; at real time that is hours.
+  society.liveSession = { ...society.liveSession, speed: 300 };
   setAgentMind(clara, { body: "llm" });
   const { page, close } = await open(society, "world");
   t.onTestFinished(close);

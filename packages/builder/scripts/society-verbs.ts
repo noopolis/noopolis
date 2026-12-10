@@ -172,11 +172,10 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       if (!place) return "You are on the move. Leave once you are inside a place or aboard.";
       if (place.setup.space === "vehicle") {
         const stop = world.stopNow(agentId);
-        Object.assign(me(), { leaving: true, stopSeen: stop ?? me().stopSeen });
         world.log("leave", { agent: agentId, place: place.id, stop });
-        if (!stop) return "You get off at the next stop.";
-        options.leave(agentId, stop);
-        return "You get off at " + stop + ".";
+        // The live run holds the leave until the vehicle stands at a stop, and sends it on that tick.
+        options.leave(agentId, stop ?? "the next stop");
+        return "You get off at " + (stop ?? "the next stop") + ".";
       }
       if (place.setup.space === "open" || me().outside) return "You are already outside.";
       Object.assign(me(), { spot: undefined, since: world.time(), outside: true, sitting: false });
