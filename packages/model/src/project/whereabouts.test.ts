@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { dropNode, teamFields } from "./model.ts";
+import type { Person, Society, Team } from "./schema.ts";
+import { dailyPlan, livesAt, tripsOf, withDailyPlans, worksAt } from "./whereabouts.ts";
+import { settleWhereabouts } from "./whereabouts-defaults.ts";
+
+const place = (id: string, name: string, extra: Partial<Team> = {}): Team => ({ ...teamFields(id, name, "jordaan", "gold"), ...extra });
+const person = (id: string, teamIds: string[], extra: Partial<Person> = {}): Person =>
+  ({ id, name: id[0]?.toUpperCase() + id.slice(1) + " Doe", role: "", story: "", goal: "", instructions: "", teamIds, tools: [], ...extra });
+// A city district with homes, an office, a cafe and a school, and nobody with trips of their own.
+const city = (): Society => ({
+  id: "town", name: "Town", description: "", relations: [], people: [],
+  teams: [
+    { ...teamFields("jordaan", "Jordaan"), mapSymbol: "district" },
+    place("moreno", "Moreno family", { groupType: "Household", mapSymbol: "house" }),
+    place("kanaal", "Kanaal Labs", { groupType: "Organization", mapSymbol: "office" }),
+    place("design", "Design squad", { parentId: "kanaal" }),
+    place("bakery", "Reestraat Bakery & Cafe", { groupType: "Organization", buildingUse: "cafe" }),
+    place("school", "Westerpark School", { mapSymbol: "school", buildingUse: "school" }),
+  ],
+});
+const leg = (trips: ReturnType<typeof dailyPlan>, from: string, to: string) => trips.find((trip) => trip.from === from && trip.to === to);
+const minute = (time: string | undefined): number => Number(time?.slice(0, 2)) * 60 + Number(time?.slice(3));
+
+test("a household added to a city goes to work and school in the morning and comes home in the evening", () => {
+  const s = city();
+  const ana = person("ana", ["moreno"]), luis = person("luis", ["moreno"]), mia = person("mia", ["moreno"], { householdRole: "child" });
+  s.people.push(ana, luis, mia);
+  settleWhereabouts(s, s.people);
+  for (const adult of [ana, luis]) {
+    assert.equal(livesAt(s, adult)?.id, "moreno");
+    const work = worksAt(s, adult);
+    assert.ok(work && work.id !== "school" && work.id !== "moreno", adult.name + " works somewhere");
+    const day = dailyPlan(s, adult);
+    const out = leg(day, "moreno", work.id), back = leg(day, work.id, "moreno");
+    assert.ok(out && back, adult.name + " commutes both ways");
+    assert.ok(minute(out.departure) >= 6 * 60 && minute(out.departure) < 9 * 60, "leaves home in the morning");
+    assert.ok(minute(back.departure) >= 15 * 60 && minute(back.departure) < 19 * 60, "comes home after work");
+  }
+  assert.equal(worksAt(s, mia)?.id, "school", "the child studies at the school");
+  assert.ok(leg(dailyPlan(s, mia), "moreno", "school") && leg(dailyPlan(s, mia), "school", "moreno"));
+});
+
+test("a team member with no home gets one near the workplace and commutes to the team", () => {
+  const s = city();
+  const femke = person("femke", ["design"]);
+  s.people.push(femke);
+  const { homes } = settleWhereabouts(s, [femke]);
+  assert.equal(homes.length, 1);
+  assert.equal(homes[0]?.name, "Kanaal Labs homes", "one shared home for the company, not one per team");
+  assert.equal(homes[0]?.parentId, "jordaan", "the home stands in the company's district");
+  assert.equal(livesAt(s, femke)?.id, homes[0]?.id);
+  assert.equal(femke.teamIds[0], "design", "the canvas keeps the person in its team");
+  const day = dailyPlan(s, femke);
+  assert.ok(leg(day, homes[0]!.id, "design") && leg(day, "design", homes[0]!.id));
+  assert.ok(leg(day, "design", "bakery"), "lunch at the cafe near work");
+});
+
+test("someone added on their own gets a home of their own and a job nearby", () => {
+  const s = city();
+  const solo = person("sam", []);
+  s.people.push(solo);
+  settleWhereabouts(s, [solo]);
+  assert.equal(livesAt(s, solo)?.name, "Sam's home");
+  assert.ok(worksAt(s, solo));
+  assert.ok(dailyPlan(s, solo).length >= 2);
+});
+
+test("a chosen home and workplace win over memberships, work null means none, and own trips stand", () => {
+  const s = city();
+  const p = person("lena", ["moreno"], { home: "moreno", work: "bakery" });
+  s.people.push(p);
+  assert.equal(worksAt(s, p)?.id, "bakery");
+  assert.equal(dailyPlan(s, p)[0]?.departure.slice(0, 2), "07", "a cafe shift starts early");
+  p.work = null;
+  assert.deepEqual(dailyPlan(s, p), [], "no job, no commute");
+  settleWhereabouts(s, [p]);
+  assert.equal(p.work, null, "an explicit none is kept");
+  const own = [{ id: "x", from: "moreno", to: "school", departure: "10:00", minutes: 10, mode: "Walk", channels: [] }];
+  p.trips = own;
+  assert.equal(tripsOf(s, p), own);
+  assert.equal(withDailyPlans(s), s, "nothing to derive leaves the design as it was");
+});
+
+test("removing a workplace clears it so the person's day follows what is left", () => {
+  const s = city();
+  const p = person("bram", ["moreno"], { work: "bakery" });
+  s.people.push(p);
+  p.trips = dailyPlan(s, p);
+  dropNode(s, s.teams.find((team) => team.id === "bakery")!);
+  assert.equal(p.work, undefined);
+  assert.equal(p.trips, undefined);
+});

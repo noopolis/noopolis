@@ -176,6 +176,10 @@ export const personSchema = z.looseObject({
   traits: z.array(z.string()).optional(),
   travelPreferences: z.record(z.string(), z.number().nonnegative()).optional(),
   trips: z.array(tripSchema).optional(),
+  // Where the person lives and works or studies: place (group) ids. Unset, its household and first workplace stand
+  // in; work null means no job or school (whereabouts.ts). Its day follows from them unless it has trips of its own.
+  home: z.string().optional(),
+  work: z.string().nullable().optional(),
   toolContext: z.string().optional(),
   disabledTools: z.record(z.string(), z.array(z.string())).optional(),
   householdRole: z.string().optional(),

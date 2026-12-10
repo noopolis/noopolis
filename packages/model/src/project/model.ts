@@ -229,6 +229,10 @@ export function dropNode(s: Society, node: Team | Person): void {
       if (t.position?.space === "parent") delete t.position;
     }
     for (const p of s.people) {
+      // A home, workplace or trip at a place that is gone no longer holds: the person's day follows what is left.
+      if (p.home === node.id) delete p.home;
+      if (p.work === node.id) delete p.work;
+      if (p.trips?.some((trip) => trip.from === node.id || trip.to === node.id)) delete p.trips;
       if (!p.teamIds.includes(node.id)) continue;
       p.teamIds = p.teamIds.filter((id) => id !== node.id);
       if (p.toolContext === node.id) p.toolContext = "@none";
