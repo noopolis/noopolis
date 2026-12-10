@@ -55,6 +55,23 @@ drizzle), and the package adds one section to an agent's page only while install
   installed.
 - Only agents whose mind is set in the Mind tab run in the live world, so only they can be edited live.
 
+## On the figure
+
+- **What shows:** a named agent's outfit draws on its detailed figure: hat, cap, hood or headscarf; a shirt, tunic or
+  sweater; trousers, skirt or shorts; shoes, boots or sandals; a coat, raincoat, cloak or jacket; a bag, basket or
+  scarf; an umbrella, up only for a walker outdoors in rain (light rain and more), carried furled anywhere else, put away
+  seated. Robots and the people look both wear them, in the street and building engines alike.
+- **Over the era outfit:** a skin's era outfit stays the base. A worn top or legs garment takes the place of the era's
+  own, a head garment the era's headwear; outerwear sits a size larger over everything else.
+- **Cost:** only the detailed bodies near the camera wear garments; the crowd and far figures stay as they were. Each
+  garment is one shared part per garment, posture and chassis (robots) or the people look's own parts recoloured, so
+  a dressed street adds a draw per garment kind, never one per agent.
+- **Over time:** the mind worker sends each change of clothes the world record gains (`dress`, `edit` and `holding`
+  entries, read by `wornChanges` in `clothing-worn.ts`) to the page at its tick; the page adds the outfits of the
+  frame's tick to every frame it shows (`worn`), live or replayed, so a change shows from its tick on and a replay
+  dresses the figure as the record does. Agents with no change wear their starting outfit.
+- Without Clothing nothing is drawn and nothing changes.
+
 ## Not yet
 
 - Residents whose mind is left at the default (a mechanical body on fixed rules, no voice) run the world's own
@@ -63,3 +80,5 @@ drizzle), and the package adds one section to an agent's page only while install
   it), and indoors a body feels nothing.
 - No settings dialog yet for the era or the dress thresholds; they keep their defaults unless edited in the project.
 - Garments are not items: they cannot be handed, bought or sold.
+- Garments draw only while a run shows frames; the still world before Play keeps its era outfits. A sealed run opened
+  for replay (composed run) does not carry outfits yet. People keep their own shoes for boots and sandals in colour only.

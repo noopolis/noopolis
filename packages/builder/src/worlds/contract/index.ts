@@ -64,7 +64,7 @@ export {
   normalizeSeekState, normalizeWalkLinks, type FlowSample, type LinkLoadSample, type LiveCrowdSample, type LiveFidelity, type LiveSeekState,
 } from "../core/index.ts";
 export {
-  crowdCounts, liveCounts, liveNoise, liveSummary, mix, normalizeLiveFrame, routePoint, routeWaypoint, smooth, type CrowdCounts, type LiveAgent,
+  crowdCounts, liveCounts, liveNoise, liveSummary, mix, normalizeLiveFrame, liveWorn, routePoint, routeWaypoint, smooth, type CrowdCounts, type LiveAgent,
   type LiveAgentVitals, type LiveDaylight, type LiveEconomySummary, type LiveWeather, type NormalizedCrowd, type NormalizedFlows,
   type NormalizedLiveFrame, type Vec3,
 } from "../core/index.ts";

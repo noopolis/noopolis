@@ -76,7 +76,7 @@ export interface TrafficPose {
   stopName?: unknown;
   nextStopName?: unknown;
   vehicleModel?: string | undefined;
-  underground?: boolean | undefined;
+  underground?: boolean | undefined; inside?: unknown; // inside: in a building, where an umbrella stays furled
   roomLight?: number | undefined;
 }
 
@@ -372,7 +372,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     const stride = pose.stride;
     const gaitStep = typeof pose.step === "number" && Number.isFinite(pose.step) ? pose.step
       : typeof stride === "number" && Number.isFinite(stride) ? walkStepFromDistance(stride, scale) : 0;
-    const instance: TrafficInstance = { id, mode, model, at, heading, scale, turn,
+    const instance: TrafficInstance = { id, mode, model, at, heading, scale, turn, ...(pose.inside ? { indoors: true } : {}),
       step: mode === "walk" && body?.posture === "standing" && !body.idle ? gaitStep : 0,
       ink: (mode === "walk" ? body?.look?.ink : undefined) ?? materialRgb(mode === "drive" ? cityCarColor(roadVehicles, hardware.finish) : robotEnamel(hardware)),
       mesh: body?.look ? (saddle && body.carrierMesh ? riddenMesh(body.carrierMesh, body.look, saddle) : body.look.mid) : body?.posture === "sleeping" ? simpleSleepingRobot(hardware)

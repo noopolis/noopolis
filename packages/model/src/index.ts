@@ -26,6 +26,7 @@ export * from "./project/public-transport.ts";
 export * from "./project/personal-transport.ts";
 export * from "./project/clothing.ts";
 export * from "./project/clothing-weather.ts";
+export * from "./project/clothing-worn.ts";
 export * from "./project/transit-lines.ts";
 export * from "./project/rooms.ts";
 export * from "./project/routes.ts";

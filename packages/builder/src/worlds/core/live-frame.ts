@@ -1,5 +1,6 @@
 // A live frame is the whole input of a preview picture. Nothing here keeps time or draws chance.
-import type { WeatherReading } from "@noopolis/model";
+import type { Clothes, WeatherReading } from "@noopolis/model";
+import { normalizeWorn } from "./live-worn.ts";
 import { liveWeather } from "./live-weather.ts";
 import { normalizeCrowdSample, normalizeFidelity, normalizeFlows, normalizeSeekState, normalizeWalkLinks, normalizeCycleLinks, type FlowSample, type LiveCrowdSample, type LiveFidelity, type LiveSeekState } from "./live-flows.ts";
 import { isAgentSentiment, type LiveAgentSentiment } from "./live-sentiment.ts";
@@ -60,6 +61,8 @@ export interface NormalizedLiveFrame {
   vitals?: Readonly<Record<string, LiveAgentVitals>> | undefined;
   economy?: LiveEconomySummary | undefined;
   sentiments?: Readonly<Record<string, LiveAgentSentiment>> | undefined;
+  /** What named agents wear at this tick while Clothing is installed, where it differs from their starting outfit. */
+  worn?: Readonly<Record<string, Clothes>> | undefined;
 }
 
 function liveAgent(a: Fields, id: string, physicalWalk: boolean): LiveAgent {
@@ -169,6 +172,7 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
   const vitals = normalizeVitals(frame.vitals);
   const sentiments = normalizeSentiments(frame.sentiments);
   const economy = normalizeEconomy(frame.economy);
+  const worn = normalizeWorn(frame.worn);
   const crowd = normalizeCrowdSample(frame.crowd);
   const flows = normalizeFlows(frame.flows);
   const walkLinks = normalizeWalkLinks(frame.walkLinks), cycleLinks = normalizeCycleLinks(frame.cycleLinks);
@@ -202,6 +206,7 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
     ...(vitals ? { vitals } : {}),
     ...(sentiments ? { sentiments } : {}),
     ...(economy ? { economy } : {}),
+    ...(worn ? { worn } : {}),
   };
 }
 

@@ -1,5 +1,7 @@
 import { detailedRobotParts } from "./robot-body.ts";
 import { lookModel, lookPose, restingSize, type LookModel } from "./body-look-models.ts";
+import { wornKey, wornLook, type WornLook } from "./worn-look.ts";
+import type { WornNow } from "../../core/index.ts";
 import { robotBodyMotion, type BodyActivity } from "../layout/index.ts";
 import type { CityMesh, Posture } from "./city-mesh.ts";
 import type { Palette, Point, SceneCamera, RobotHardware } from "../layout/index.ts";
@@ -56,6 +58,8 @@ export interface BodyTraffic {
   body?: RobotBody | undefined;
   riders?: readonly SeatedRider[] | undefined;
   canopy?: BodyCanopy | undefined;
+  // A walker inside a building, where an umbrella stays furled.
+  indoors?: boolean | undefined;
 }
 
 // One detailed part of a body, placed like a traffic item.
@@ -148,6 +152,22 @@ function priority<K>(a: Candidate<K>, b: Candidate<K>): number {
     (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
+// What the frame's named agents wear (Clothing), when the live layer says.
+function wornOf(motion: unknown): WornNow | undefined {
+  if (!motion || typeof motion !== "object" || !("worn" in motion)) return undefined;
+  const worn = motion.worn;
+  return worn && typeof worn === "object" && "of" in worn && typeof worn.of === "function" && "rain" in worn && typeof worn.rain === "number"
+    ? worn as WornNow : undefined;
+}
+
+// The garments a detailed body wears: its Clothing outfit, the umbrella up only for a walker out in the rain.
+function dressOf<K>({ body, traffic, rider, id }: Candidate<K>, worn: WornNow | undefined): WornLook | undefined {
+  const clothes = worn?.of(id);
+  if (!clothes || !worn) return undefined;
+  const look = wornLook(clothes, body.posture, !!traffic && !rider && !body.carrierMesh && !traffic.indoors, worn.rain);
+  return wornKey(look) ? look : undefined;
+}
+
 // The render tick of the frame's motion, when the viewer allows movement.
 function motionTick(motion: unknown): number | undefined {
   if (!motion || typeof motion !== "object") return undefined;
@@ -155,13 +175,16 @@ function motionTick(motion: unknown): number | undefined {
   return "tick" in motion && typeof motion.tick === "number" ? motion.tick : undefined;
 }
 
-function bodyParts<K>({ body, item, idle, id, at, scale }: Candidate<K>, tick: number | undefined,
-  outfits: CityMesh["outfits"], looks: CityMesh["looks"]): BodyPart[] {
+function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined,
+  outfits: CityMesh["outfits"], looks: CityMesh["looks"], dress: WornLook | undefined): BodyPart[] {
+  const { body, item, idle, id, at, scale } = candidate;
   const heading = body.heading ?? item.heading ?? 0;
   const turn = body.heading === undefined && item.turn ? item.turn : [Math.cos(heading), Math.sin(heading)];
   const step = body.posture === "standing" ? item.step || 0 : 0;
   // A seated furnishing carries no look of its own; the scene's looks dress it by id.
-  const look = body.look ?? (looks && body === item ? lookModel(looks(id), id, lookPose(body.posture)) : undefined);
+  const own = body.look ?? (looks && body === item ? lookModel(looks(id), id, lookPose(body.posture)) : undefined);
+  // A dressed person wears its garments' parts in place of its own; other looks wear none.
+  const look = own && dress && own.look === "person" ? lookModel("person", id, own.pose, own.child, dress) ?? own : own;
   if (look) {
     const size = body.look ? scale : restingSize(look, scale), ink = body.look ? body.ink ?? item.ink ?? look.ink : look.ink;
     return look.near.map((mesh): BodyPart => ({ mesh, id, at, scale: size, turn, step, ink, palette: look.palette,
@@ -170,7 +193,7 @@ function bodyParts<K>({ body, item, idle, id, at, scale }: Candidate<K>, tick: n
   const ink = body.ink ?? item.ink ?? [];
   const motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick, body.activity) : null;
   const gaze = motion?.headYaw ? [Math.cos(heading + motion.headYaw), Math.sin(heading + motion.headYaw)] : turn;
-  return detailedRobotParts(body.hardware, body.posture, outfits?.get(id), Boolean(body.guide)).map((mesh, i): BodyPart =>
+  return detailedRobotParts(body.hardware, body.posture, outfits?.get(id), Boolean(body.guide), dress).map((mesh, i): BodyPart =>
     ({ mesh, id, at, scale, turn: i && i < 5 ? gaze : turn, step, ink, ...(item.roomLight ? { roomLight: item.roomLight } : {}), deformation: motion?.deformation }));
 }
 
@@ -183,6 +206,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   const candidates: Candidate<L | CityMesh>[] = [], layers = new Map<L | CityMesh, BodySection>();
   let base: BodySection | undefined, moving: Map<BodyTraffic, BodyPart[]> | undefined, detailedRiders: Map<SeatedRider, BodyPart[]> | undefined;
   let idleVisible = false;
+  const worn = wornOf(motion);
   function consider(body: RobotBody, item: ItemFields, owner: BodyTraffic | null, layer: L | CityMesh | null, rider?: SeatedRider): void {
     const id = body.id ?? item.driver ?? item.id ?? "";
     const scale = body.scale ?? item.scale, unit = camera.scale * scale;
@@ -221,7 +245,8 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     candidates.length = limit;
   }
   for (const candidate of candidates) {
-    const { item, body, layer, rider } = candidate, parts = bodyParts(candidate, motionTick(motion), mesh.outfits, mesh.looks);
+    const { item, body, layer, rider } = candidate;
+    const parts = bodyParts(candidate, motionTick(motion), mesh.outfits, mesh.looks, dressOf(candidate, worn));
     idleVisible ||= candidate.idle;
     if (rider) {
       detailedRiders ??= new Map();

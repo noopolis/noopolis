@@ -59,7 +59,8 @@ export function buildingLive(canvas: HTMLCanvasElement, b: BuildingLayout, proje
       for (const pose of poses) {
         if (pose.offstage || atSeat(pose)) continue;
         const alpha = !pose.inside || b.summit ? 1 : 1 - Math.min(1, Math.abs(position - pose.inside.floor) * 1.6);
-        if (alpha > .02) walkers.push({ ...pose, mode: "walk", child: children.has(pose.id), alpha });
+        // Every walker of a building is indoors, where an umbrella stays furled.
+        if (alpha > .02) walkers.push({ ...pose, mode: "walk", child: children.has(pose.id), alpha, inside: pose.inside ?? true });
       }
       const traffic = trafficInstances(walkers, architecture, {}, undefined, looks);
       layer.paint({ worldAgents: traffic.length }, []);

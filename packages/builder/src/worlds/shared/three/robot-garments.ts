@@ -7,7 +7,7 @@ import type { Point } from "../layout/index.ts";
 import { shell } from "./robot-body-geometry.ts";
 
 // What one outfit wears. Colours are the cloth's own; clothes are not tinted by the robot's enamel.
-interface Cut {
+export interface Cut {
   // Upper body: a close shirt or tunic, and whether its sleeves reach the wrist.
   top?: Material;
   long?: boolean;
@@ -15,6 +15,8 @@ interface Cut {
   skirt?: Material;
   hem?: number;
   trousers?: Material;
+  // Trousers cut above the knee.
+  shorts?: boolean;
   belt?: Material;
   // A toga's sash from the left shoulder across the chest, a drape over the left arm and an optional border.
   toga?: Material;
@@ -107,7 +109,8 @@ function standingLower(mesh: MeshSink, cut: Cut, trim: number): void {
   }
   if (cut.trousers) for (const side of [-1, 1]) {
     const z = side * .136 * (trim > 1 ? 1.13 : 1);
-    shell(mesh, "y", [[.004, .1, z, .068, .064], [0, .26, z, .072, .07], [-.022, .43, z, .088, .086]], cut.trousers, 8, .8);
+    shell(mesh, "y", cut.shorts ? [[.002, .3, z, .074, .072], [-.022, .43, z, .088, .086]]
+      : [[.004, .1, z, .068, .064], [0, .26, z, .072, .07], [-.022, .43, z, .088, .086]], cut.trousers, 8, .8);
   }
 }
 
@@ -117,7 +120,7 @@ function seatedLower(mesh: MeshSink, cut: Cut, trim: number): void {
   if (cut.trousers) for (const side of [-1, 1]) {
     const z = side * .136 * (trim > 1 ? 1.13 : 1);
     shell(mesh, "x", [[-.04, .43, z, .08, .074], [.1, .41, z, .078, .068], [.235, .37, z, .068, .066]], cut.trousers, 8, .82);
-    shell(mesh, "y", [[.23, .11, z, .066, .064], [.214, .35, z, .068, .066]], cut.trousers, 8, .75);
+    if (!cut.shorts) shell(mesh, "y", [[.23, .11, z, .066, .064], [.214, .35, z, .068, .066]], cut.trousers, 8, .75);
     return;
   }
   // A skirt folds over the lap and falls from the knees.
@@ -175,9 +178,19 @@ function bucket(mesh: MeshSink, cut: Cut, posture: Posture, trim: number): void 
   mesh.box(.04, .34, z, .012, .06, .11, "#3b2a1c");
 }
 
+/** An outfit's cut without its top or its lower garment, where a worn garment takes their place. */
+export function eraCut(outfit: OutfitId, withoutTop: boolean, withoutLower: boolean): Cut {
+  const cut = { ...cuts[outfit] };
+  if (withoutTop) for (const key of ["top", "long", "shirt", "tie", "collar", "badge", "belt"] as const) delete cut[key];
+  if (withoutLower) for (const key of ["skirt", "hem", "trousers", "shorts"] as const) delete cut[key];
+  return cut;
+}
+
 /** The clothes of an outfit for one posture, in the chassis' frame. `trim` is the chassis' width factor. */
-export function drawGarment(mesh: MeshSink, outfit: OutfitId, posture: Posture, trim: number): void {
-  const cut = cuts[outfit];
+export const drawGarment = (mesh: MeshSink, outfit: OutfitId, posture: Posture, trim: number): void => drawCut(mesh, cuts[outfit], posture, trim);
+
+/** The clothes of a cut for one posture, in the chassis' frame. */
+export function drawCut(mesh: MeshSink, cut: Cut, posture: Posture, trim: number): void {
   torso(mesh, cut, trim);
   sleeves(mesh, cut, posture, trim);
   if (seatedPose(posture)) seatedLower(mesh, cut, trim);
