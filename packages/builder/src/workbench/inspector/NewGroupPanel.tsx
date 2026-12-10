@@ -8,7 +8,8 @@ import { Card, ChoiceTiles, PanelBody, Row, Section, type ChoiceTile } from "@no
 import { BuildingPicker, type GroupDraft, type ViewState } from "../shared/index.ts";
 import { changeGroup, confirmDraft } from "./draft-actions.ts";
 import { DraftFoot, LiveText, Stepper, useDraftKeys } from "./draft-fields.tsx";
-import { MAX_PEOPLE, resizeGroup, retypeGroup } from "./group-draft.ts";
+import { joinGroup, MAX_PEOPLE, resizeGroup, retypeGroup } from "./group-draft.ts";
+import { JoinSomeone } from "./GroupMembers.tsx";
 import { ChosenBuilding, LotKind, placeMode } from "./GroupPlace.tsx";
 
 const typeTiles: Record<AddedGroupType, Omit<ChoiceTile<string>, "id">> = {
@@ -41,7 +42,7 @@ function Where({ s, team, ui }: { s: Society; team: Team; ui: ViewState }): Reac
   return <Section title="Where it is" action={<button type="button" className="ds-link" aria-expanded={listing} onClick={() => setListing(!listing)}>
     {listing ? "Hide the list" : "Pick from a list"}</button>}>
     <ChosenBuilding s={s} team={team} want={mode.want} />
-    <p className="draft-hint">Click a highlighted {mode.want === "home" ? "home" : "building"} on the map to move in there.</p>
+    <p className="draft-hint">Or click a highlighted {mode.want === "home" ? "home" : "building"} on the map.</p>
     {listing && <BuildingPicker s={s} want={mode.want} value={team.mapBuilding} onChange={pick} />}
   </Section>;
 }
@@ -52,6 +53,7 @@ export function NewGroupPanel({ s, ui, draft }: { s: Society; ui: ViewState; dra
   if (!team) return null;
   const parent = s.teams.find((group) => group.id === team.parentId);
   const people = draft.people.map((id) => s.people.find((p) => p.id === id)?.name).filter(Boolean);
+  const joined = s.people.filter((p) => p.teamIds.includes(team.id) && !draft.people.includes(p.id));
   return <PanelBody label="New group" foot={<DraftFoot ui={ui} add={"Add " + typeWord(s, team)} />}>
     <Section title="Kind of group">
       <ChoiceTiles label="Group type" value={team.groupType ?? "Team"} options={typesIn(parent)} className="group-types"
@@ -67,11 +69,22 @@ export function NewGroupPanel({ s, ui, draft }: { s: Society; ui: ViewState; dra
           <LiveText id="draft-group-purpose" label="Purpose" value={team.description ?? ""} onEnter={() => confirmDraft(ui)}
             onType={(text) => changeGroup(ui, draft, (_, t) => { t.description = text; draft.described = true; }, false)} />
         </Row>
-        <Row label="People" hint={people.length ? people.join(", ") : "Nobody yet. Add people once it is made."}>
-          <Stepper label="People" value={draft.people.length} min={0} max={MAX_PEOPLE}
+      </Card>
+    </Section>
+    <Section title="Who is in it">
+      <Card>
+        <Row label="New people" hint={people.length ? people.join(", ") : "None. Pick people already here below."}>
+          <Stepper label="New people" value={draft.people.length} min={0} max={MAX_PEOPLE}
             onChange={(count) => changeGroup(ui, draft, (society) => resizeGroup(society, draft, count), true)} />
         </Row>
+        {joined.length > 0 && <Row label="Already here">
+          <span className="draft-joined">{joined.map((p) => p.name).join(", ")}</span>
+        </Row>}
       </Card>
+      <JoinSomeone s={s} team={team} onJoin={(id) => changeGroup(ui, draft, (society, t) => {
+        const person = society.people.find((p) => p.id === id);
+        if (person) joinGroup(society, person, t.id);
+      }, true)} />
     </Section>
     <Where s={s} team={team} ui={ui} />
   </PanelBody>;

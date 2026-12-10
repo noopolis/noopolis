@@ -62,7 +62,8 @@
   .city-toolbar select { max-width: 96px; }
   .map-stage .stage-tools { left: 8px; top: 10px; }
   .map-stage .add-wrap { top: 10px; right: 8px; }
-  .map-stage .add-wrap button { padding: 6px; width: 29px; min-height: 29px; font-size: 0; gap: 0; }
+  .map-stage .add-wrap > button { padding: 6px; width: 29px; min-height: 29px; font-size: 0; gap: 0; }
+  .map-stage .next-addition { width: 200px; }
   .map-stage .stage-bottom { left: 8px; right: 8px; bottom: 8px; }
   .cast-caption > .icon, .cast-strip .view-all { display: none; }
 }

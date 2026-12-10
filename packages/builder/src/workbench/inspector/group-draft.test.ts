@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { validateSociety } from "@noopolis/model";
 import { gridSociety } from "../../simulation/cities/index.ts";
-import { dropGroup, MAX_PEOPLE, resizeGroup, retypeGroup, startGroup, startingCount } from "./group-draft.ts";
+import { dropGroup, joinGroup, MAX_PEOPLE, resizeGroup, retypeGroup, startGroup, startingCount } from "./group-draft.ts";
 
 const back = { selected: null, tab: "about" as const };
 
@@ -45,5 +45,32 @@ test("the head count stays within bounds and keeps the first people", () => {
   resizeGroup(s, draft, 1);
   assert.deepEqual(draft.people, [first]);
   assert.equal(new Set(s.people.map((p) => p.id)).size, s.people.length);
+  validateSociety(s);
+});
+
+test("someone already here joins a new club and keeps their home; cancelling leaves them as they were", () => {
+  const s = gridSociety(6), before = structuredClone(s);
+  const resident = s.people.find((p) => p.teamIds.some((id) => id !== s.rootGroupId));
+  assert.ok(resident);
+  const homes = [...resident.teamIds];
+  const { team, draft } = startGroup(s, { parent: null, type: "Circle", back });
+  joinGroup(s, resident, team.id);
+  assert.deepEqual(resident.teamIds, [...homes.filter((id) => id !== s.rootGroupId), team.id]);
+  validateSociety(s);
+  dropGroup(s, draft);
+  assert.deepEqual(s, before);
+});
+
+test("a new home takes in people with none, and a department starts empty for its organization's people", () => {
+  const s = gridSociety(6);
+  const { team: shop } = startGroup(s, { parent: null, type: "Organization", back });
+  const staff = s.people.filter((p) => p.teamIds.includes(shop.id));
+  const { team: home, draft } = startGroup(s, { parent: null, type: "Household", back });
+  const living = s.people.filter((p) => p.teamIds.includes(home.id));
+  assert.deepEqual([draft.people.length, living.length], [0, 2], "no one new: two of the staff move in");
+  assert.ok(living.every((p) => staff.includes(p) && p.teamIds.includes(shop.id)), "they keep their work");
+  assert.match(home.name, / family/);
+  const { team: unit, draft: department } = startGroup(s, { parent: shop.id, back });
+  assert.deepEqual([unit.groupType, department.people.length], ["Team", 0]);
   validateSociety(s);
 });

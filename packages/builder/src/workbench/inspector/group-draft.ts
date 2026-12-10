@@ -45,11 +45,26 @@ export function startGroup(s: Society, { parent, building, type: asked, back }: 
   const name = suggestGroupName(type, s.teams.map((team) => team.name), sceneLayout(s));
   const team: Team = { ...teamFields(uid(name), name, parent ?? s.rootGroupId ?? null, COLORS[s.teams.length % COLORS.length]),
     groupType: type, description: groupPurpose(type), ...(building !== undefined ? { mapBuilding: building } : {}) };
+  // A home for people who have none yet takes them in; a department starts empty, for people from its organization.
+  const homeless = type === "Household" ? s.people.filter((p) => !hasHome(s, p)).slice(0, startingCount.Household) : [];
   s.teams.push(team);
-  const people = startingPeople(s, team, startingCount[type] ?? 2);
+  for (const p of homeless) joinGroup(s, p, team.id);
+  const first = homeless[0];
+  if (first && first.name.includes(" ")) team.name = fresh(s, first.name.slice(first.name.indexOf(" ") + 1) + " family", team);
+  const count = parentTeam?.groupType === "Organization" ? 0 : Math.max(0, (startingCount[type] ?? 2) - homeless.length);
+  const people = startingPeople(s, team, count);
   s.people.push(...people);
   fitRoles(s, team, people.map((p) => p.id));
   return { team, draft: { kind: "group", id: team.id, people: people.map((p) => p.id), named: false, described: false, stale: false, back } };
+}
+
+// Whether someone lives in a household already.
+const hasHome = (s: Society, person: Person): boolean =>
+  person.teamIds.some((id) => s.teams.find((team) => team.id === id)?.groupType === "Household");
+// `name`, or `name 2` when another group has it.
+function fresh(s: Society, name: string, self: Team): string {
+  const taken = new Set(s.teams.filter((team) => team !== self).map((team) => team.name.toLowerCase()));
+  for (let n = 1; ; n++) if (!taken.has((n === 1 ? name : name + " " + n).toLowerCase())) return n === 1 ? name : name + " " + n;
 }
 
 const draftTeam = (s: Society, draft: GroupDraft): Team => {
@@ -89,10 +104,19 @@ export function resizeGroup(s: Society, draft: GroupDraft, count: number): void 
   }
 }
 
-/** Takes the new group and the people it started with out of the project. */
+/** Puts someone already in the project into a group as well, keeping the groups they are in. */
+export function joinGroup(s: Society, person: Person, groupId: string): void {
+  person.teamIds = [...person.teamIds.filter((id) => id !== s.rootGroupId && id !== groupId), groupId];
+}
+
+/** Takes the new group and the people it started with out of the project; those who joined it keep their groups. */
 export function dropGroup(s: Society, draft: GroupDraft): void {
   s.people = s.people.filter((p) => !draft.people.includes(p.id));
-  for (const p of s.people) p.teamIds = p.teamIds.filter((id) => id !== draft.id);
+  // Someone who joined it from elsewhere goes back to the groups they were in.
+  for (const p of s.people) {
+    p.teamIds = p.teamIds.filter((id) => id !== draft.id);
+    if (!p.teamIds.length && s.rootGroupId) p.teamIds = [s.rootGroupId];
+  }
   s.relations = s.relations.filter((r) => r.from !== draft.id && r.to !== draft.id && !draft.people.includes(r.from) && !draft.people.includes(r.to));
   s.teams = s.teams.filter((team) => team.id !== draft.id);
 }

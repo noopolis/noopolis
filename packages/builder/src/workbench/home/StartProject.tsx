@@ -3,7 +3,7 @@
 import * as React from "react";
 import { blueprintRegistry, type Society } from "@noopolis/model";
 import {
-  isProjectKind, libraryKind, presetCoverId, presetStats, projectFromTemplate, projectKinds, projectTemplates, sharedItems, skinExample,
+  isProjectKind, libraryKind, presetCoverId, presetStats, projectFromTemplate, projectKinds, placeExample, projectTemplates, sharedItems,
   type LibraryWorkspace, type ProjectKind,
 } from "../../simulation/catalog/index.ts";
 import { count } from "@noopolis/ui";
@@ -60,7 +60,7 @@ function BlankForm({ kind, onCreate }: { kind: ProjectKind; onCreate: CreateProj
             </optgroup>
           </select>
         </label>
-        <SkinPreview id={preset?.skin ?? world} layout={preset?.layout} findExample={skinExample} caption />
+        <SkinPreview id={preset?.skin ?? world} layout={preset?.layout} findExample={placeExample} caption />
       </>}
       <div className="create-actions">
         <button type="submit" className="button coral-action">
