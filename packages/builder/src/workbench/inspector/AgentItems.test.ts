@@ -12,10 +12,12 @@ const ada: Person = {
 const draw = (liveSession?: Record<string, unknown>): string =>
   renderToStaticMarkup(createElement(AgentItems, { s: { ...emptySociety("Town"), people: [ada], ...(liveSession && { liveSession }) }, person: ada }));
 
-test("the Tools tab hides a loadout's parts a city has not installed, and shows them once it has", () => {
+test("the Look tab hides a loadout's parts a city has not installed, and always offers an outfit", () => {
   const bare = draw();
   assert.match(bare, /aria-label="cash, 4"/);
-  assert.doesNotMatch(bare, /debit card|aria-label="Bank"|aria-label="Outfit"/);
+  assert.doesNotMatch(bare, /debit card|aria-label="Bank"/);
+  assert.match(bare, /aria-label="Outfit"/, "an outfit is picked right here; the first pick turns clothing on");
+  assert.match(bare, /first pick turns clothing on/);
   const full = draw({ banking: { balance: 100, creditLimit: 200 }, clothing: {} });
   assert.match(full, /aria-label="debit card"/);
   assert.match(full, /aria-label="Bank"/);
