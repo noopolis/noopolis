@@ -110,10 +110,13 @@ const fmtWhole = (value: number): string => (wholeNumber ??= new Intl.NumberForm
 
 export function crowdCaption(crowd: CrowdCounts | null): string {
   if (!crowd || crowd.total <= 0) return "";
-  let text = `Crowd ${fmtWhole(crowd.total)} · ${fmtWhole(crowd.moving)} on the move · ${fmtWhole(crowd.riding)} riding`;
-  if (crowd.groups !== undefined) text += ` · ${fmtWhole(crowd.groups)} ${crowd.groups === 1 ? "group" : "groups"}`;
-  if (crowd.driving !== undefined) text += ` · ${fmtWhole(crowd.driving)} driving`;
-  return text;
+  // Only what is happening: a count of nobody says nothing.
+  const parts = [`${fmtWhole(crowd.total)} in the crowd`];
+  if (crowd.moving > 0) parts.push(`${fmtWhole(crowd.moving)} on the move`);
+  if (crowd.riding > 0) parts.push(`${fmtWhole(crowd.riding)} riding`);
+  if (crowd.groups) parts.push(`${fmtWhole(crowd.groups)} ${crowd.groups === 1 ? "group" : "groups"}`);
+  if (crowd.driving) parts.push(`${fmtWhole(crowd.driving)} driving`);
+  return parts.join(" · ");
 }
 
 function economyCaption(economy: LiveEconomySummary | undefined): { text: string; title: string } | null {

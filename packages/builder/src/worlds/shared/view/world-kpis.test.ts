@@ -67,9 +67,9 @@ test("crowd counts stay separate from named agent KPIs and report total, moving 
   assert.deepEqual(frameKpis(sample), { moving: 1, staying: 1, vehicles: 1 });
   const counts = crowdCounts(sample);
   assert.deepEqual(counts, { total: 2000, moving: 573, riding: 41 });
-  assert.equal(crowdCaption(counts), "Crowd 2,000 · 573 on the move · 41 riding");
-  assert.equal(crowdCaption({ total: 5000, moving: 640, riding: 85, groups: 92 }), "Crowd 5,000 · 640 on the move · 85 riding · 92 groups");
-  assert.equal(crowdCaption({ total: 5000, moving: 14, riding: 0, groups: 1 }), "Crowd 5,000 · 14 on the move · 0 riding · 1 group");
+  assert.equal(crowdCaption(counts), "2,000 in the crowd · 573 on the move · 41 riding");
+  assert.equal(crowdCaption({ total: 5000, moving: 640, riding: 85, groups: 92 }), "5,000 in the crowd · 640 on the move · 85 riding · 92 groups");
+  assert.equal(crowdCaption({ total: 5000, moving: 14, riding: 0, groups: 1 }), "5,000 in the crowd · 14 on the move · 1 group");
   assert.equal(crowdCaption(null), "");
 });
 
@@ -84,5 +84,5 @@ test("crowd counts include driving total when traffic flow profiles are present"
   };
   const counts = crowdCounts(sample);
   assert.deepEqual(counts, { total: 500, moving: 100, riding: 0, driving: 18 });
-  assert.equal(crowdCaption(counts), "Crowd 500 · 100 on the move · 0 riding · 18 driving");
+  assert.equal(crowdCaption(counts), "500 in the crowd · 100 on the move · 18 driving");
 });
