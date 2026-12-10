@@ -134,7 +134,11 @@
   border-right: 1px solid var(--surface-base);
   font: var(--weight-medium) var(--text-sm) / 1 var(--sans);
   font-variant-numeric: tabular-nums;
+  container-type: inline-size;
 }
+/* A label wider than its segment ends in an ellipsis, and a sliver hides it; the colour still tells the kind. */
+.tl-hr-seg > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@container (max-width: 36px) { .tl-hr-seg > span { visibility: hidden; } }
 
 .tl-hr-summary {
   background: repeating-linear-gradient(-45deg, var(--tl-summary-stripe-a), var(--tl-summary-stripe-a) 4px, var(--tl-summary-stripe-b) 4px, var(--tl-summary-stripe-b) 8px);

@@ -219,7 +219,7 @@ export function TimelineTracks({
                 className={`tl-hr-seg tl-hr-${seg.kind}`}
                 style={{ left: `${seg.leftPct.toFixed(2)}%`, width: `${seg.widthPct.toFixed(2)}%` }}
               >
-                {seg.label}
+                <span>{seg.label}</span>
               </div>
             ))}
           </div>
