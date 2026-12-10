@@ -64,8 +64,9 @@ export const hash = (text: string): number => {
   return h >>> 0;
 };
 
+/** A place's name; a room of a place ("cafe/common") goes by the place's, and one the run does not list by none. */
 export const placeName = (view: WorldView, id: string | undefined): string =>
-  view.places.find((place) => place.id === id)?.name ?? id ?? "somewhere";
+  view.places.find((place) => place.id === id || place.id === id?.split("/")[0])?.name ?? "somewhere";
 
 const pick = (view: WorldView, kind: PlaceKind, key: string): MindPlace | undefined => {
   const choices = view.places.filter((place) => place.kind === kind);

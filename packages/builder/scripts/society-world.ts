@@ -123,7 +123,8 @@ export function createWorld(options: WorldOptions) {
   const placeOf = (id: string): WorldPlace | undefined => {
     const where = view.where(id);
     if (where.riding && aboard(where.riding)) return vehicleOf(where.riding);
-    return where.moving || !where.place ? undefined : places.get(where.place);
+    // A room of a place ("cafe/common") is in that place.
+    return where.moving || !where.place ? undefined : places.get(where.place) ?? places.get(where.place.split("/")[0] ?? "");
   };
   /** The lines that board where an agent stands. */
   const linesAt = (id: string): { line: string; name: string }[] => {

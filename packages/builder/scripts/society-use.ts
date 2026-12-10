@@ -155,13 +155,13 @@ function paidThisVisit(world: World, agentId: string): boolean {
 }
 
 /** A mechanical body's shop errand while Banking is installed: standing where a counter sells by card, it buys an item
- * it does not hold yet with a card it holds, once a visit, through the same `useThing` as a model body. Fixed rules
+ * it does not hold yet with a card it holds, once a visit and never where it works, through the same `useThing` as a model body. Fixed rules
  * take the first such sale (the menu's order, debit before credit) that goes through; seeded rules draw one from the
  * run's seed. At a counter whose staff make the order, it steps up to the counter to pay; when no model body among the
  * staff is there to make it, the counter serves it at once, so a café of bodies on rules still sells its coffee. */
 export function shopErrand(world: World, spec: AgentMindSpec, beat: number, seed: string, acted: Acted): string | undefined {
   const place = world.placeOf(spec.id);
-  if (!place || !world.accounts.has(spec.id) || paidThisVisit(world, spec.id)) return undefined;
+  if (!place || !world.accounts.has(spec.id) || world.isStaff(spec.id, place) || paidThisVisit(world, spec.id)) return undefined;
   const items = world.of(spec.id).items;
   const card = { debit: DEBIT_CARD, credit: CREDIT_CARD } as const;
   const thinking = place.setup.staff.some((id) => world.bodyOf(id) === "llm" && world.placeOf(id)?.id === place.id);

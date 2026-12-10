@@ -123,7 +123,8 @@ describe("banking in a run", () => {
 
   it("sends a body on rules to the counter to pay by card, once a visit, and the counter serves it when no model body makes the order", () => {
     const run = town();
-    run.where["ana"] = { place: "cafe", moving: false };
+    // The live world may put a guest in a room of the place: the café's common room is the café.
+    run.where["ana"] = { place: "cafe/common", moving: false };
     run.world.settle(new Map([["ana", "lobby"]]));
     const spec = { id: "ana", name: "Ana Lima", body: "mechanical" as const, rules: "deterministic" as const, voice: false, home: "home" };
     const lines: string[] = [];
