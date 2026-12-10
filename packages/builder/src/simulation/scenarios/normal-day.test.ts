@@ -2,10 +2,11 @@
 // member with no home of their own gets one and commutes, and an empty group never stops the run.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { settleWhereabouts, teamFields, type Person, type Society } from "@noopolis/model";
+import { compileProject, parseProjectWorld, settleWhereabouts, teamFields, validateSociety, type Person, type Society } from "@noopolis/model";
 import { blankProject } from "../catalog/index.ts";
+import { amsterdamSociety } from "../cities/index.ts";
 import { projectFiles } from "../export/index.ts";
-import { sessionInput } from "../live/index.ts";
+import { liveSessionFiles, sessionInput } from "../live/index.ts";
 import { loadEngine } from "../world/world-test-support.ts";
 
 const { createSession } = await loadEngine();
@@ -60,4 +61,18 @@ test("an empty group, a one-click cafe and a removed household never stop the ru
   project.teams = project.teams.filter((team) => team.id !== "moreno");
   for (const p of project.people) p.teamIds = p.teamIds.filter((id) => id !== "moreno");
   assert.doesNotThrow(() => createSession(sessionInput(projectFiles(project))).step());
+});
+
+test("in Amsterdam a family added to the Jordaan plans its way home, also to a flat up the stairs", () => {
+  const project = validateSociety(amsterdamSociety());
+  project.teams.push({ ...teamFields("moreno", "Moreno family"), groupType: "Household", mapSymbol: "house", parentId: "jordaan" });
+  const family = ["m1", "m2", "m3"].map((id) => person(id, ["moreno"]));
+  project.people.push(...family);
+  settleWhereabouts(project, family);
+  const world = parseProjectWorld(compileProject(project, liveSessionFiles), "preview/Simfile").world;
+  for (const { id } of family) {
+    const goals = world.actors?.[id]?.goals ?? [];
+    assert.ok(goals.some((goal) => goal.at !== "moreno"), id + " goes out");
+    assert.equal(goals.at(-1)?.at, "moreno", id + " ends the day at home");
+  }
 });

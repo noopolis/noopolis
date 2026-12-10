@@ -9,7 +9,7 @@ import {
 import { installStreetClearance } from "./street-clearance.ts";
 import { addPopulationPresence, sourceWithPopulation } from "./world-population-presence.ts";
 import { finalizeGroupProfiles } from "./live-group-guards.ts";
-import { bindAllPlaceWalkNodes, climbsIndoors, installResidentGoals, prepareGoalWorld } from "./live-goals.ts";
+import { bindAllPlaceWalkNodes, scriptedClimb, installResidentGoals, prepareGoalWorld } from "./live-goals.ts";
 import { installPopulationCohorts } from "./live-population.ts";
 import { addRoutines, decisionChoices, restoreParking } from "./live-routines.ts";
 import { installSteeredAgents, withoutSteeredTrips } from "./live-steered.ts";
@@ -82,11 +82,8 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
       const sites = tripSites(project);
       const people = project.people.flatMap((person) => {
         const trips = (person.trips ?? []).filter((trip) => {
-          const mode = String(trip.mode ?? "walk").trim().toLowerCase();
-          if (mode !== "walk" && mode !== "walking") return false;
           const to = tripPlace(trip.to, person, sites);
-          // A bus or bike home to an upstairs flat is still a street trip. Only a walk up into another building is scripted.
-          return !!to && !person.teamIds.includes(to) && climbsIndoors(getStreets, to, person.id);
+          return !!to && scriptedClimb(getStreets, person, trip, to);
         });
         return trips.length ? [{ ...person, trips }] : [];
       });

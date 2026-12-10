@@ -141,6 +141,15 @@ export function climbsIndoors(getStreets: LiveStreetsReader, place: string, acto
 }
 
 /**
+ * Whether a trip is a walk up into another building, which the session scripts as a climb instead of a planner
+ * goal. A bus or bike home to an upstairs flat, or a walk home to one, stays a street trip for the planner.
+ */
+export function scriptedClimb(getStreets: LiveStreetsReader, person: Person, trip: Trip, to: string): boolean {
+  const mode = String(trip.mode ?? "walk").trim().toLowerCase();
+  return (mode === "walk" || mode === "walking") && !person.teamIds.includes(to) && climbsIndoors(getStreets, to, person.id);
+}
+
+/**
  * Installs Simfile 0.2 `actors`, `policies`, `access`, `instruments.planner` and `movement.walk_speed`
  * for all named residents in `project`, letting the route planner choose walk, bike or transit with transfers.
  */
@@ -226,7 +235,7 @@ export function installResidentGoals(
   const groupWakeMin = new Map<string, number>();
   let wakeSlot = 0;
   for (const person of people) {
-    const rawTrips = (plannedByPerson.get(person.id) ?? []).filter((trip) => !climbsIndoors(getStreets, trip.to, person.id));
+    const rawTrips = (plannedByPerson.get(person.id) ?? []).filter((trip) => !scriptedClimb(getStreets, person, trip, trip.to));
     if (!rawTrips.length) continue;
     const aligned = namedGroups.alignedTrips.get(person.id);
     const stamped = aligned
