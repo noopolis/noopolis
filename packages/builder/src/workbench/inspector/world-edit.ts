@@ -1,9 +1,10 @@
 // What the society and group forms change about a node's world: a world preset (blueprint), or its layout,
 // skin and behavior one by one, and a district's realm, polity and overrides. An empty choice clears the field.
 import {
-  applyBlueprint, editDistrict, knownBlueprint, setBehavior, setLayout, setSkin, type DistrictEdit, type GraphNode, type PlaceAffordance,
+  applyBlueprint, editDistrict, knownBlueprint, ownLayout, ownSkin, setBehavior, setLayout, setSkin, type DistrictEdit, type GraphNode, type PlaceAffordance,
   type Society, type Team,
 } from "@noopolis/model";
+import { streetOnMap } from "../../worlds/contract/index.ts";
 
 export interface WorldEdit {
   // A blueprint id: applies layout and skin together. Empty applies the layout and skin choices below.
@@ -21,8 +22,18 @@ export interface WorldEdit {
 
 const isProject = (s: Society, node: GraphNode): boolean => node === s || node.id === s.rootGroupId;
 
+/** Why a group cannot take a world, skin or layout of its own: a world on a real city's map draws every district on that
+ *  one map in one look, so a world applies to the whole city only. Undefined when it can. */
+export function districtWorldBlocked(s: Society, node: GraphNode): string | undefined {
+  if (isProject(s, node) || !streetOnMap(s)) return undefined;
+  return node.name + " shares the city's map and looks. Apply a world to the whole city.";
+}
+
 /** Applies a world edit to a group or the project, one axis at a time, so a cleared choice really clears. */
 export function applyWorldEdit(s: Society, node: Society | Team, edit: WorldEdit): void {
+  const changes = knownBlueprint(edit.blueprint) || (edit.skin || undefined) !== ownSkin(s, node) || (edit.layout || undefined) !== ownLayout(s, node);
+  const blocked = changes ? districtWorldBlocked(s, node) : undefined;
+  if (blocked) throw Error(blocked);
   if (knownBlueprint(edit.blueprint)) applyBlueprint(s, node, edit.blueprint);
   else {
     setSkin(s, node, edit.skin || undefined);

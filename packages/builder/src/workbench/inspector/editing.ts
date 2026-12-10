@@ -9,7 +9,7 @@ import { blueprints, layouts, skins } from "../../worlds/contract/index.ts";
 import { confirmChange, editProject, pageUrl, sceneUrl, type ViewState } from "../shared/index.ts";
 import { relationForm, societyForm, teamForm } from "./forms.tsx";
 import { tripForm } from "./Routine.tsx";
-import { applyWorldEdit, saveGroup } from "./world-edit.ts";
+import { applyWorldEdit, districtWorldBlocked, saveGroup } from "./world-edit.ts";
 
 export interface EditingContext {
   society: () => Society;
@@ -108,6 +108,8 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
       case "set-layout": {
         const group = entity(s, target ?? ui.presetParent ?? ui.focus) || s;
         if (isPerson(group)) throw Error("Choose a group to change its world.");
+        const blocked = districtWorldBlocked(s, group);
+        if (blocked) throw Error(blocked);
         const change = { "apply-blueprint": applyBlueprint, "apply-skin": setSkin, "set-layout": setLayout }[action];
         changeWorld(s, group, () => change(s, group, id));
         ui.shelf = false;

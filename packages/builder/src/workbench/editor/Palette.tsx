@@ -2,6 +2,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { destinations, projectRoot, skinExample, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { streetOnMap } from "../../worlds/contract/index.ts";
 import { Action, DockCard, Dropdown, Icon, SkyArt } from "../../ui/components.ts";
 import { AppLink, ModelPortrait, SkinPreview, SkinPreviewLink, WorldCover, pageUrl, type ViewState } from "../shared/index.ts";
 import { paletteSections, paletteTabs, type PaletteEntry, type PaletteSection } from "./palette-sections.ts";
@@ -16,9 +17,9 @@ function EntryPicture({ item }: { item: PaletteEntry }): React.JSX.Element {
   return icon;
 }
 
-function PaletteButton({ item }: { item: PaletteEntry }): React.JSX.Element {
+function PaletteButton({ item, target }: { item: PaletteEntry; target?: string | undefined }): React.JSX.Element {
   const drag = item.drag ? { draggable: true } : {};
-  const data = { "data-action": item.action, "data-id": item.id, "data-match": item.match,
+  const data = { "data-action": item.action, "data-id": item.id, "data-match": item.match, ...target ? { "data-target": target } : {},
     ...item.drag ? { ["data-" + item.drag]: item.drag === "new" ? item.action : item.id } : {} };
   const wide = item.art.kind === "skin" || item.art.kind === "world";
   const button = <DockCard className={"palette-entry" + (item.art.kind === "icon" ? " icon-art" : "")} {...drag} data={data}
@@ -87,6 +88,8 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
   const places = destinations(project).filter(([id]) => !project.rootGroupId || id !== project.id)
     .map(([id, name]) => { const cut = name.lastIndexOf(" / "); return { value: id, label: cut < 0 ? name : name.slice(cut + 3), meta: cut < 0 ? undefined : name.slice(0, cut) }; });
   const retarget = (id: string): void => { ui.presetParent = id; setTarget(id); };
+  // A world on a real city's map draws every district on that one map in one look, so its worlds apply to the whole city.
+  const wholeCity = tab?.id === "skins" && streetOnMap(project);
   return (
     <aside className="inspector component-palette" aria-label="Component palette" onKeyDown={navigate}>
       <header className="inspect-bar palette-head">
@@ -117,7 +120,8 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
         </label>
         <div className="palette-target">
           <span data-palette-target>{tab?.id === "skins" ? "Apply to" : "Into"}</span>
-          <Dropdown label={tab?.id === "skins" ? "Apply world to" : "Add groups inside"} value={target} options={places} onChange={retarget} />
+          {wholeCity ? <b className="palette-target-fixed t-clip" title="Worlds apply to the whole city">{project.name}</b>
+            : <Dropdown label={tab?.id === "skins" ? "Apply world to" : "Add groups inside"} value={target} options={places} onChange={retarget} />}
         </div>
       </div>
       <nav className="tabs palette-tabs" role="tablist" aria-label="Component types">
@@ -141,7 +145,7 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
           <section key={name} data-section={name}>
             <h3 className="t-caption">{name}</h3>
             {items.map((item) => (
-              <PaletteButton key={item.action + "/" + item.id} item={item} />
+              <PaletteButton key={item.action + "/" + item.id} item={item} target={wholeCity ? project.id : undefined} />
             ))}
           </section>
         ))}
