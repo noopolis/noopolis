@@ -1,5 +1,5 @@
 import { detailedRobotParts } from "./robot-body.ts";
-import { lookModel, lookPose, type LookModel } from "./body-look-models.ts";
+import { lookModel, lookPose, restingSize, type LookModel } from "./body-look-models.ts";
 import { robotBodyMotion, type BodyActivity } from "../layout/index.ts";
 import type { CityMesh, Posture } from "./city-mesh.ts";
 import type { Palette, Point, SceneCamera, RobotHardware } from "../layout/index.ts";
@@ -163,7 +163,7 @@ function bodyParts<K>({ body, item, idle, id, at, scale }: Candidate<K>, tick: n
   // A seated furnishing carries no look of its own; the scene's looks dress it by id.
   const look = body.look ?? (looks && body === item ? lookModel(looks(id), id, lookPose(body.posture)) : undefined);
   if (look) {
-    const size = body.look ? scale : scale * Math.min(1, look.scale), ink = body.look ? body.ink ?? item.ink ?? look.ink : look.ink;
+    const size = body.look ? scale : restingSize(look, scale), ink = body.look ? body.ink ?? item.ink ?? look.ink : look.ink;
     return look.near.map((mesh): BodyPart => ({ mesh, id, at, scale: size, turn, step, ink, palette: look.palette,
       ...(item.roomLight ? { roomLight: item.roomLight } : {}) }));
   }
