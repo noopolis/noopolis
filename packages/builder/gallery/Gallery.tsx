@@ -1,15 +1,17 @@
 import * as React from "react";
 import { Buttons, Strays } from "./Buttons.tsx";
+import { Calendar } from "./Calendar.tsx";
 import { Cards } from "./Cards.tsx";
 import { Controls } from "./Controls.tsx";
 import { Foundations } from "./Foundations.tsx";
 import { Layout } from "./Layout.tsx";
 import { Surfaces } from "./Surfaces.tsx";
 import { Tables } from "./Tables.tsx";
+import { Timeline } from "./Timeline.tsx";
 
 const sections = [
   ["colors", "Colours"], ["type", "Type"], ["space", "Space"], ["glass", "Glass"], ["icons", "Icons"], ["buttons", "Buttons"],
-  ["controls", "Controls"], ["cards", "Cards"], ["panels", "Panels"], ["text-parts", "Section text"], ["settings", "Settings"], ["tables", "Tables"],
+  ["controls", "Controls"], ["cards", "Cards"], ["panels", "Panels"], ["text-parts", "Section text"], ["settings", "Settings"], ["tables", "Tables"], ["timeline", "Timeline"], ["calendar", "Calendar"],
   ["dialogs", "Dialogs"], ["layout", "Page layout"], ["strays", "Not shared yet"],
 ] as const;
 
@@ -32,6 +34,8 @@ export function Gallery(): React.JSX.Element {
         <Cards />
         <Surfaces />
         <Tables />
+        <Timeline />
+        <Calendar />
         <Layout />
         <Strays />
       </main>
