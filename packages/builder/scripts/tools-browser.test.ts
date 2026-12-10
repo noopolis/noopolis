@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { emptyWorkspace, setAgentMind, setPlaceNetwork, validateSociety, type Person, type Society } from "@noopolis/model";
+import { emptyWorkspace, setAgentMind, setAgentModel, setPlaceNetwork, validateSociety, type Person, type Society } from "@noopolis/model";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
 import { driver, launchChrome } from "./chrome-driver.ts";
@@ -26,8 +26,14 @@ async function household(): Promise<Society> {
   const home = society.teams.find((team) => team.id === HOME);
   assert.ok(home);
   setPlaceNetwork(society, home, "household", true);
-  for (const person of society.people) if (person.teamIds.includes(HOME)) setAgentMind(person, { body: "llm" });
+  for (const person of society.people) if (person.teamIds.includes(HOME)) scripted(person);
   return society;
+}
+
+/** A model body on the scripted test model, picked in the agent's own profile. */
+function scripted(person: Person): void {
+  setAgentMind(person, { body: "llm" });
+  setAgentModel(person, { provider: "faux", name: "faux-1" });
 }
 
 const script = (...steps: [string, object][]): string => "Script: " + steps.map(([verb, args]) => verb + " " + JSON.stringify(args)).join(" | ");
@@ -53,7 +59,7 @@ async function cafe(): Promise<{ society: Society; cafeId: string }> {
   const cast = (person: Person, name: string, steps: [string, object][]): void => {
     person.name = name;
     person.instructions = script(...steps);
-    setAgentMind(person, { body: "llm" });
+    scripted(person);
   };
   cast(max, "Max", [there, ["go", { to: "counter" }], ["wait", { for: "table outside" }], ["say", { text: "@dev, what can I get you?" }],
     ["wait", { for: "flat white" }], ["take", { item: "cash 4" }], ["use", { thing: "espresso machine", action: "make flat white" }], ["say", { text: "@dev, flat white" }]]);
@@ -73,16 +79,12 @@ async function open(society: Society, hash: string): Promise<{ page: Page; close
   return { page, close: () => browser.close() };
 }
 
-async function startRun(page: Page, wait = true): Promise<void> {
+/** Plays the session, which wakes every agent's mind from its profile, and opens the session activity. */
+async function startRun(page: Page): Promise<void> {
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
   const play = page.getByRole("button", { name: "Play live simulation" });
   if (await play.count()) await play.first().click();
-  await page.getByRole("button", { name: "Open mind run" }).click();
-  await page.locator("form[aria-label='Mind run']").waitFor();
-  await page.getByRole("radio", { name: "Profiles" }).click();
-  // The clock waits while the agents think, unless the scene is a long ride.
-  if (wait) await page.locator("input[name=wait]").check();
-  await page.getByRole("button", { name: "Start mind run" }).click();
+  await page.getByRole("button", { name: "Show session activity" }).click();
 }
 
 /** Every line the run's activity log showed, in order, laid over the page for one picture (the log keeps only 30). */
@@ -137,7 +139,7 @@ test("a housemate reads what another posted on the home network", { skip: !drive
   const lines = page.locator("[data-mind-lines]");
   await lines.filter({ hasText: "posts on Household 4 home network" }).waitFor({ timeout: 90000 });
   await lines.filter({ hasText: "reads Household 4 home network" }).filter({ hasText: "We are out of milk" }).waitFor({ timeout: 90000 });
-  await page.locator("section[aria-label='Mind run']").screenshot({ path: shot("run-post-and-read.png") });
+  await page.getByRole("region", { name: "Session activity" }).screenshot({ path: shot("run-post-and-read.png") });
 });
 
 test("a cafe scene: order, cash, a flat white made and taken, the gist on the terrace", { skip: !driver, timeout: 480000 }, async (t) => {
@@ -165,10 +167,10 @@ test("a rider boards the city's bus at a stop place and gets off for another", {
   clara.instructions = script(["go", { to: "Bus line" }], ["go", { to: "North Printshop" }]);
   // The bus takes hundreds of ticks of 15 seconds; at real time that is hours.
   society.liveSession = { ...society.liveSession, speed: 300 };
-  setAgentMind(clara, { body: "llm" });
+  scripted(clara);
   const { page, close } = await open(society, "world");
   t.onTestFinished(close);
-  await startRun(page, false);
+  await startRun(page);
   await gather(page);
   const log = await seen(page, ["walks to the stop for the Bus line", "gets off at the stop for North Printshop", "rides the Bus line", "arrives at North Printshop"]);
   await logShot(page, log, "bus-run.png");
