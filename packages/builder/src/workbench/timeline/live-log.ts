@@ -1,6 +1,6 @@
 // What the live dock reads from the world worker: its replies, the session input of a design, the
 // activity log lines of a frame and the clock and sky captions.
-import { strToU8, Zip, ZipDeflate } from "fflate";
+import { strFromU8, strToU8, unzipSync, Zip, ZipDeflate } from "fflate";
 import { readPublicTransport, type RoadChange, type Society } from "@noopolis/model";
 import { saveDownload } from "../../simulation/export/index.ts";
 import { openWorldWorker, prepareLoadedSession, type LiveFrame, type RecordFile, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
@@ -124,6 +124,8 @@ export function applySessionEdits(project: Society, next: Society): boolean {
   return placesChanged || transportChanged;
 }
 
+const RUN_PLAYBACK = "noopolis/session.jsonl";
+
 /**
  * The run as one zip: the timeline playback, the Simfile run record under `world/` (as `simfile run --local` writes it,
  * its inputs under `world-input/`) and every file the run's agents wrote, at the paths a local run exports them.
@@ -132,7 +134,7 @@ export function runBundle(playback: readonly string[], files: readonly RecordFil
   // Each file is compressed piece by piece, so no long run is ever held as one string or one buffer.
   const parts: Uint8Array[] = [];
   const zip = new Zip((error, data) => { if (error) throw error; parts.push(data); });
-  for (const file of [{ path: "noopolis/session.jsonl", chunks: playback }, ...files]) {
+  for (const file of [{ path: RUN_PLAYBACK, chunks: playback }, ...files]) {
     const entry = new ZipDeflate(file.path, { level: 6 });
     zip.add(entry);
     if (!file.chunks.length) entry.push(new Uint8Array(0), true);
@@ -140,6 +142,14 @@ export function runBundle(playback: readonly string[], files: readonly RecordFil
   }
   zip.end();
   return new Blob(parts as BlobPart[], { type: "application/zip" });
+}
+
+/** The timeline playback in a downloaded session: a run zip's playback, or the bare JSONL an edited run saves. */
+export function sessionPlayback(bytes: Uint8Array): string {
+  if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) return strFromU8(bytes);
+  const playback = unzipSync(bytes, { filter: (file) => file.name === RUN_PLAYBACK })[RUN_PLAYBACK];
+  if (!playback) throw Error("the run zip holds no " + RUN_PLAYBACK + ".");
+  return strFromU8(playback);
 }
 
 export function startSessionRecording(
