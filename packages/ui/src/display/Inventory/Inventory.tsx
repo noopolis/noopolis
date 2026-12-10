@@ -38,11 +38,13 @@ export interface InventoryProps {
   onAdd(value: string): void;
   onCount?(id: string, count: number): void;
   onRemove(id: string): void;
+  /** Shows the slots and their details without add, count or remove: a past moment of a run. */
+  readOnly?: boolean | undefined;
 }
 
 /** A game-style inventory: a grid of slots with an icon and a count, empty slots, and a + slot to add from a list. */
-export function Inventory({ label, slots, size = 8, selected, onSelect, addLabel, choices, onAdd, onCount, onRemove }: InventoryProps): React.JSX.Element {
-  const empty = Math.max(0, size - slots.length - 1);
+export function Inventory({ label, slots, size = 8, selected, onSelect, addLabel, choices, onAdd, onCount, onRemove, readOnly }: InventoryProps): React.JSX.Element {
+  const empty = Math.max(0, size - slots.length - (readOnly ? 0 : 1));
   const chosen = slots.find((slot) => slot.id === selected);
   return (
     <div className="ds-inventory">
@@ -66,7 +68,7 @@ export function Inventory({ label, slots, size = 8, selected, onSelect, addLabel
             </button>
           );
         })}
-        <Menu.Root>
+        {!readOnly && <Menu.Root>
           <Menu.Trigger className="ds-inventory-slot is-add" aria-label={addLabel} title={addLabel}>
             <Icon name="plus" />
           </Menu.Trigger>
@@ -82,16 +84,16 @@ export function Inventory({ label, slots, size = 8, selected, onSelect, addLabel
               </Menu.Popup>
             </Menu.Positioner>
           </Menu.Portal>
-        </Menu.Root>
+        </Menu.Root>}
         {Array.from({ length: empty }, (_, index) => <span key={"empty-" + index} className="ds-inventory-slot is-empty" aria-hidden="true" />)}
       </div>
-      {chosen && <SlotDetail slot={chosen} onCount={onCount} onRemove={() => { onRemove(chosen.id); onSelect(undefined); }} />}
+      {chosen && <SlotDetail slot={chosen} onCount={readOnly ? undefined : onCount} onRemove={readOnly ? undefined : () => { onRemove(chosen.id); onSelect(undefined); }} />}
     </div>
   );
 }
 
 // The selected slot, under the grid: its icon, name and note, a stepper when it counts, and remove.
-function SlotDetail({ slot, onCount, onRemove }: { slot: InventorySlot; onCount: InventoryProps["onCount"]; onRemove(): void }): React.JSX.Element {
+function SlotDetail({ slot, onCount, onRemove }: { slot: InventorySlot; onCount: InventoryProps["onCount"]; onRemove: (() => void) | undefined }): React.JSX.Element {
   const count = slot.count ?? 1;
   const set = (next: number): void => onCount?.(slot.id, Math.min(999, Math.max(1, next)));
   return (
@@ -109,7 +111,7 @@ function SlotDetail({ slot, onCount, onRemove }: { slot: InventorySlot; onCount:
           <button type="button" aria-label={"More " + slot.label} onClick={() => set(count + 1)}><Icon name="plus" /></button>
         </span>
       )}
-      <button type="button" className="ds-inventory-remove" aria-label={"Remove " + slot.label} title={"Remove " + slot.label} onClick={onRemove}><Icon name="trash" /></button>
+      {onRemove && <button type="button" className="ds-inventory-remove" aria-label={"Remove " + slot.label} title={"Remove " + slot.label} onClick={onRemove}><Icon name="trash" /></button>}
     </div>
   );
 }

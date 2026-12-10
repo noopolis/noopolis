@@ -36,15 +36,17 @@ export interface EquipmentProps {
   onClear(slot: string): void;
   /** The strip under the doll: an icon, a title and one short line. */
   summary?: { icon: IconName; title: string; note?: string | undefined; tone?: InventoryTone | undefined } | undefined;
+  /** Shows what each slot holds without a menu to change it: a past moment of a run. */
+  readOnly?: boolean | undefined;
 }
 
 /** A game-style equipment screen: body slots laid out as a paper doll, each a tile that opens a compact menu to pick
- * what it holds or clear it, and a strip under the doll. */
-export function Equipment({ label, slots, onPick, onClear, summary }: EquipmentProps): React.JSX.Element {
+ * what it holds or clear it (a pen shows on hover and focus), and a strip under the doll. */
+export function Equipment({ label, slots, onPick, onClear, summary, readOnly }: EquipmentProps): React.JSX.Element {
   return (
     <div className="ds-equipment">
       <div className="ds-equipment-doll" role="list" aria-label={label}>
-        {slots.map((slot) => <SlotTile key={slot.id} slot={slot} onPick={onPick} onClear={onClear} />)}
+        {slots.map((slot) => <SlotTile key={slot.id} slot={slot} onPick={onPick} onClear={onClear} readOnly={readOnly} />)}
       </div>
       {summary && (
         <div className={"ds-inventory-detail is-" + (summary.tone ?? "neutral")}>
@@ -59,15 +61,28 @@ export function Equipment({ label, slots, onPick, onClear, summary }: EquipmentP
   );
 }
 
-function SlotTile({ slot, onPick, onClear }: { slot: EquipmentSlot } & Pick<EquipmentProps, "onPick" | "onClear">): React.JSX.Element {
+function SlotTile({ slot, onPick, onClear, readOnly }: { slot: EquipmentSlot } & Pick<EquipmentProps, "onPick" | "onClear" | "readOnly">): React.JSX.Element {
   const worn = slot.choices.find((choice) => choice.value === slot.value);
   const name = slot.label + ": " + (worn?.label ?? "empty");
+  const look = "ds-inventory-slot ds-equipment-slot is-" + (worn ? slot.tone ?? "neutral" : "open");
+  const face = (
+    <>
+      <Icon name={worn?.icon ?? slot.icon} />
+      {worn && <span className="ds-inventory-name">{worn.label}</span>}
+    </>
+  );
+  if (readOnly) return (
+    <div role="listitem" className={"ds-equipment-cell is-" + slot.area}>
+      <span className={look + " is-readonly"} role="img" aria-label={name} title={name}>{face}</span>
+      <span className="ds-equipment-label" aria-hidden="true">{slot.label}</span>
+    </div>
+  );
   return (
     <div role="listitem" className={"ds-equipment-cell is-" + slot.area}>
       <Menu.Root>
-        <Menu.Trigger className={"ds-inventory-slot ds-equipment-slot is-" + (worn ? slot.tone ?? "neutral" : "open")} aria-label={name} title={name}>
-          <Icon name={worn?.icon ?? slot.icon} />
-          {worn && <span className="ds-inventory-name">{worn.label}</span>}
+        <Menu.Trigger className={look} aria-label={name} title={name + ". Click to change."}>
+          {face}
+          <span className="ds-equipment-edit" aria-hidden="true"><Icon name="edit" /></span>
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner sideOffset={6} align="center" className="ui-dropdown-positioner">
