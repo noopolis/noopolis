@@ -25,7 +25,7 @@ function fakePass(opened: SessionInput[], roads: RoadChange[][]): (pass: Session
       supportsCoarseSeek: true, wasmCoreActive: false, warnings: [], organization: null,
       get tick() { return tick; }, get done() { return tick >= pass.settings.ticks; },
       scheduleNavigation: (changes) => { roads.push(changes); return []; },
-      act: () => {}, runRecord: () => [],
+      act: () => {}, appliedActs: () => [], runRecord: () => [],
     };
   };
 }
@@ -39,11 +39,12 @@ test("a pass is whole days up to Simfile's bound, or about a day when the tick d
   assert.equal(sessionPassTicks(30, 7 / 60), 12343);
 });
 
-test("an open-ended session has no length and records the ticks it played within its first pass", () => {
+test("an open-ended session has no length and records every tick it played, past its first pass", () => {
   assert.equal(sessionLength(input.settings), undefined);
   assert.equal(sessionLength({ ticks: 30 }), 30);
-  assert.deepEqual(recordedInput(input, 3).settings, { version: 1, world: "Simfile", ticks: 3, startMinute: 0, warnings: [] });
-  assert.equal(recordedInput(input, 99).settings.ticks, 4);
+  assert.deepEqual(recordedInput(input, 3).settings, { ...input.settings, ticks: 3 });
+  assert.equal(recordedInput(input, 99).settings.ticks, 99);
+  assert.equal(recordedInput({ ...input, settings: { version: 1, world: "Simfile", ticks: 30, startMinute: 0, warnings: [] } }, 12).settings.ticks, 12);
   const limited = { ...input, settings: { version: 1, world: "Simfile", ticks: 3, startMinute: 0, warnings: [] } };
   assert.equal(recordedInput(limited, 99), limited);
 });

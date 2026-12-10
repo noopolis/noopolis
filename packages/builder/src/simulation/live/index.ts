@@ -12,6 +12,8 @@ export * from "./live-input.ts";
 export * from "./live-motion.ts";
 export { MAX_WORLD_TICKS, recordedInput, sessionLength } from "./live-passes.ts";
 export * from "./live-runtime.ts";
+export { RUN_PLAYBACK } from "./live-record.ts";
+export { DeflateSpool, writeZip, type ZipEntry } from "./run-zip.ts";
 export type * from "./live-streets.ts";
 export type * from "./live-types.ts";
 export * from "./live-walk-links.ts";

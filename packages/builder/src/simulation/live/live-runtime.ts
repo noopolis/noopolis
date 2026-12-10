@@ -5,9 +5,10 @@ import { stopFlowTracker } from "./live-stop-flows.ts";
 import { createActQueue, stoppedRiders } from "./live-acts.ts";
 import { footObservation } from "./live-foot-observation.ts";
 import { recordRun } from "./live-record.ts";
+export { recordedTick } from "./live-recorded-tick.ts";
 import { openPasses } from "./live-passes.ts";
-import type { BrowserEngines, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveSession, LiveStep, LiveWeather,
-  SessionInput, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
+import type { AppliedActs, BrowserEngines, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveSession, LiveStep, LiveWeather,
+  RecordSink, SessionInput, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
 export type { LiveSession, LiveStep, WorkerCommand, WorkerPort } from "./live-types.ts";
 
 // sampleWeather returns the six levels as finite numbers and whatever the climate adds, or nothing.
@@ -21,9 +22,13 @@ export function playLiveSession(input: SessionInput, engines: BrowserEngines): L
 
 // One Simfile world of `settings.ticks` ticks, as `simfile run --local` plays it. Both clocks advance once per step.
 // The scene only receives observations.
-export function openLiveSession(input: SessionInput, engines: BrowserEngines, wasmCore = true, record = false): LiveSession {
+// Given `replay`, each step submits the body acts a live run applied at that tick instead of the queued ones.
+export function openLiveSession(input: SessionInput, engines: BrowserEngines, wasmCore = true, record: boolean | RecordSink = false,
+  replay?: readonly AppliedActs[]): LiveSession {
   const { world: source, worldFiles, manifests, seed, settings } = input;
   const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, wasmCore, ...(worldFiles && { files: worldFiles }), ...(record && { record }) });
+  const replayed = replay && new Map(replay.map((entry) => [entry.tick, entry.acts]));
+  const applied: AppliedActs[] = [];
   const organization = settings.worldOnly ? null : engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
   const acts = createActQueue();
   const actors = new Set(organization?.agentIds);
@@ -162,14 +167,17 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     return { frame, sample, events, actions, messages, actResults, done: world.done };
   }
   function step(loop = 0): LiveStep {
-    const { actions, messages } = organization?.step(world.tick, observed) || { actions: [], messages: [] };
-    const { sample, events, actResults } = world.step([...actions, ...acts.drain(world.tick, stopped)]);
-    acts.settle(actResults);
+    const tick = world.tick;
+    const { actions, messages } = organization?.step(tick, observed) || { actions: [], messages: [] };
+    const bodyActs = replayed ? replayed.get(tick) ?? [] : acts.drain(tick, stopped);
+    const { sample, events, actResults } = world.step([...actions, ...bodyActs]);
+    if (!replayed) acts.settle(actResults);
+    if (bodyActs.length) applied.push({ tick, acts: bodyActs });
     observed = Object.fromEntries(input.publicVariables.map(key => [key, sample.variables[key]]));
     if (world.done) events.push(...world.finish());
     const next = buildStep(sample, events, actions, messages, actResults, loop);
     stopped = stoppedRiders(next.frame);
-    return next;
+    return bodyActs.length ? { ...next, bodyActs } : next;
   }
   const supportsCoarseSeek = typeof world.seek === "function";
   const seekCoarse = supportsCoarseSeek
@@ -194,18 +202,8 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     warnings: [...settings.warnings, ...world.warnings], organization,
     get wasmCoreActive() { return world.wasmCoreActive ?? false; },
     get tick() { return world.tick; }, get done() { return world.done; },
-    scheduleNavigation: changes => world.scheduleNavigation(changes), act: acts.add,
-    runRecord: () => world.record?.({ sourcePath: "Simfile", ...(engines.simfileEngine && { engine: engines.simfileEngine }) }) ?? [] };
-}
-
-export function recordedTick({ frame, sample, events, actions, messages, actResults }: LiveStep): string {
-  // A recording keeps where each vehicle is, not how it moved there.
-  const vehicles = frame.vehicles?.map((car) => {
-    const vehicle = { ...car };
-    for (const key of ["at", "trail", "motion", "arrivalMotion"] as const) delete vehicle[key];
-    return vehicle;
-  });
-  return JSON.stringify({ sample, events, actions, messages, actResults, ...(vehicles?.length && { vehicles }) }) + "\n";
+    scheduleNavigation: changes => world.scheduleNavigation(changes), act: acts.add, appliedActs: () => applied,
+    runRecord: () => world.recordParts?.({ sourcePath: "Simfile", ...(engines.simfileEngine && { engine: engines.simfileEngine }) }) ?? [] };
 }
 
 export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): void {
@@ -251,11 +249,12 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
   port.onmessage = ({ data }) => {
     try {
       if (data.type === "record") {
-        const changes: RoadChange[] = data.roadChanges || [];
-        // A recorded world refuses road edits, which simfile run --local cannot replay: an edited run keeps its playback only.
-        const take = openLiveSession(data.input, engines, true, !changes.length);
-        if (changes.length) take.scheduleNavigation(changes);
-        recordRun(data.input, take, recordedTick, (message) => port.postMessage(message), changes.length > 0);
+        void recordRun(data, (pass, record, replay) => openLiveSession(pass, engines, true, record, replay), (message, transfer) => port.postMessage(message, transfer))
+          .catch((error: unknown) => port.postMessage({ type: "error", message: error instanceof Error ? error.message : String(error) }));
+        return;
+      }
+      if (data.type === "applied-acts") {
+        port.postMessage({ type: "applied-acts", acts: session?.appliedActs() ?? [] });
         return;
       }
       if (data.type === "open") {

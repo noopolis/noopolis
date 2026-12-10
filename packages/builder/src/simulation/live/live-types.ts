@@ -186,7 +186,8 @@ export interface SimEvent {
 
 // The commands the page sends the engine worker.
 export type WorkerCommand =
-  | { type: "record"; input: SessionInput; roadChanges?: RoadChange[] }
+  | { type: "record"; input: SessionInput; roadChanges?: RoadChange[]; acts?: AppliedActs[]; files?: RunFileText[]; name: string }
+  | { type: "applied-acts" }
   | { type: "open"; input: SessionInput }
   | { type: "road"; id: string; closed: boolean }
   | { type: "act"; acts: BodyAct[] }
@@ -195,7 +196,7 @@ export type WorkerCommand =
   | { type: "restart" | "loop" | "step" };
 export interface WorkerPort {
   onmessage: ((event: { data: WorkerCommand }) => void) | null;
-  postMessage(message: unknown): void;
+  postMessage(message: unknown, transfer?: Transferable[]): void;
   __noopolisSeek?: boolean | "v2";
 }
 
@@ -217,20 +218,27 @@ export interface BrowserWorld {
   seek?(targetTick: number, options?: { fidelity?: LiveFidelity; handoff?: boolean; sampleEvery?: number; onSample?: (sample: SimSample) => void }): BrowserWorldSeekResult;
   finish(): SimEvent[];
   scheduleNavigation(changes: RoadChange[]): string[];
-  /** On a world opened with `record`, after `finish`: the files `simfile run --local` writes for the same run. */
-  record?(options: { sourcePath: string; engine?: SimfileEngine }): RecordFile[];
+  /** On a world opened with `record`, after `finish`: each file `simfile run --local` writes for the same run, as text and the sink's spools. */
+  recordParts?(options: { sourcePath: string; engine?: SimfileEngine }): RecordFileParts[];
 }
 /** The Simfile engine build bundled here, as `simfile run --local` from that build pins it. */
 export interface SimfileEngine { version: string; build_sha256: string }
-/** A file as text pieces: a long run's world record exceeds the longest string a JS engine holds. */
-export interface RecordFile { path: string; chunks: readonly string[] }
+/** Where a recorded world writes its record as it steps, read back once, in order, when the record is saved. */
+export interface RecordSpool { write(text: string): void }
+export interface RecordSink { spool(): RecordSpool }
+/** A record file as literal text and spools: a long run's world record exceeds what any one string or heap holds. */
+export interface RecordFileParts { path: string; parts: readonly (string | RecordSpool)[] }
+/** A file the run's agents wrote, at the path a local run exports it. */
+export interface RunFileText { path: string; text: string }
+/** The Simfile body acts a mind run had a step submit, by the tick on the session's count it was stepped with. */
+export interface AppliedActs { tick: number; acts: unknown[] }
 export interface BrowserOrganization {
   agentIds: string[];
   step(tick: number, observed: Record<string, number | undefined>): { actions: unknown[]; messages: unknown[] };
 }
 // The public browser exports of Simfile and Spawnfile, bundled into the engine worker.
 export interface BrowserEngines {
-  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number; files?: Readonly<Record<string, string>>; wasmCore?: boolean; record?: boolean }): BrowserWorld;
+  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number; files?: Readonly<Record<string, string>>; wasmCore?: boolean; record?: boolean | RecordSink }): BrowserWorld;
   createBrowserOrganization(manifests: Record<string, string>, options: { seed: string | undefined; root: string }): BrowserOrganization;
   simfileEngine?: SimfileEngine;
 }
@@ -338,6 +346,8 @@ export interface LiveStep {
   actions: unknown[];
   messages: unknown[];
   actResults: unknown[];
+  /** The body acts a mind run asked for that this step submitted, when there were any. */
+  bodyActs?: unknown[];
   done: boolean;
 }
 export interface LiveSession {
@@ -352,6 +362,8 @@ export interface LiveSession {
   scheduleNavigation(changes: RoadChange[]): string[];
   /** Moves a mind run asked for, applied on the next step. */
   act(acts: readonly BodyAct[]): void;
+  /** Every body act a mind run had applied so far, at the tick it was stepped with: what a replay submits again. */
+  appliedActs(): readonly AppliedActs[];
   /** On a session opened to record, after its last step: the Simfile run record, as `simfile run --local` writes it. */
-  runRecord(): RecordFile[];
+  runRecord(): RecordFileParts[];
 }

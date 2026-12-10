@@ -234,9 +234,12 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   each agent's Mneme ledger) into `<project>-run.zip`, at the same paths, with the timeline playback
   (`noopolis/session.jsonl`) and the world's Simfile run record: `simulation/live/live-record.ts` records the session
   through Simfile's own recorder, so `world/` holds the very files `simfile run --local` writes for the same Simfile,
-  seed, ticks and acts, and `world-input/` holds that Simfile, its files and `acts.json` to write them again. A run
-  with road edits keeps only its playback, since `simfile run --local` cannot replay them. Files travel as text
-  chunks and the zip streams, since a long run's record exceeds the longest string a JS engine holds. Mechanical
+  seed, ticks and acts, and `world-input/` holds that Simfile, its files and `acts.json` to write them again. The
+  record worker replays the body acts the live run applied (minds' go, board and leave), at the ticks it applied them,
+  so the record holds what happened. A run with road edits keeps only its playback, since `simfile run --local` cannot
+  replay them. A long run's record runs to gigabytes: Simfile writes it into spools that deflate as the run steps
+  (`run-zip.ts`), the worker writes a ZIP64 archive from them and hands the bytes to the page as blobs, so no host
+  holds the record as text. Mechanical
   bodies on fixed rules are the world's own routine; every other body steers its walker: the session names it in
   `liveSession.agents` (`simulation/live/live-steered.ts`), Simfile runs it as an agent with no scripted trips, and
   its go decisions reach the live worker as `affordance:go` acts (`live-acts.ts`).
@@ -249,8 +252,8 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   bounds one world to 100,000 ticks, so the dock plays it in passes (`playLiveSession`, `simulation/live/live-passes.ts`):
   each pass is a fresh world of whole days (`settings.passTicks`) seeded apart, its roads as the last left them, its ticks
   and clock shifted onto one count, so memory stays what one day holds. `createSession`, exports and the run download
-  still play one world of `settings.ticks`, as `simfile run --local` does; the download records the ticks played, within
-  the first pass. The timeline counts days and, past the first, keeps the last 24 hours.
+  still play one world of `settings.ticks`, as `simfile run --local` does; the download records every tick played, one
+  record per pass (`world/`, `world-2/`, ...). The timeline counts days and, past the first, keeps the last 24 hours.
 - Golden renders: `scripts/render-snapshots.test.ts` compares each skin preset
   with `scripts/__snapshots__/<skin>-<platform>.png`. After an intended visual
   change, run `NOOPOLIS_UPDATE_SNAPSHOTS=1 pnpm test:browser`, look at the new

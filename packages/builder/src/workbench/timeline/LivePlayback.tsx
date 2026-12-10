@@ -14,7 +14,7 @@ import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
 import { SpeedMeter } from "./live-speed-meter.ts";
 import { attachComposedWorld, composedWorld, enrichLiveFrame, mindRunFiles, recordLiveFrame, trackLayer, wornAtTick } from "../shared/index.ts";
-import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
+import { appliedActs, applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
 import { useCrowdHandover, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
@@ -196,6 +196,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       worker.current = opened;
       const receive = (event: MessageEvent): void => {
         const data = replyOf(event);
+        if (data.type === "applied-acts") return;
         if (data.type === "road-error") {
           panelRef.current?.querySelector("#orbit")?.dispatchEvent(new CustomEvent("noopolis-road-error", { detail: data }));
           return;
@@ -369,7 +370,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     recorder.current = startSessionRecording(project.id, prepared?.input && recordedInput(prepared.input, (output?.frame.tick ?? 0) + 1), roads.current.edits, setError, () => {
       recorder.current = null;
       setRecording(false);
-    }, () => mindRunFiles(project.id));
+    }, () => mindRunFiles(project.id), () => appliedActs(worker.current));
   }
   if (!target || (prepared ? !prepared.input && !prepared.error : !hasSession(project))) return null;
   const input = prepared?.input;

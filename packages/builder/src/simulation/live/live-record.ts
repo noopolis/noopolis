@@ -1,37 +1,90 @@
-// A recording pass over the live session: the playback lines the timeline replays, and the Simfile run record the
-// same run writes with `simfile run --local`, beside the inputs that command needs to write it again.
-import type { RecordFile, SessionInput } from "./live-types.ts";
+// A recording pass over the live session for download: the playback lines the timeline replays, and for each pass the
+// Simfile run record the same world writes with `simfile run --local`, beside the inputs that command needs to write it
+// again. The pass replays the body acts the live run applied at the ticks it applied them, so the record holds what
+// happened, minds included. Everything is deflated into spools as it steps and zipped a file at a time, so memory
+// holds the compressed run, never its text.
+import type { RoadChange } from "@noopolis/model";
+import { passSeed, shiftStep } from "./live-passes.ts";
+import { recordedTick } from "./live-recorded-tick.ts";
+import { DeflateSpool, writeZip, type ZipEntry } from "./run-zip.ts";
+import type { AppliedActs, LiveSession, RecordFileParts, RecordSink, RunFileText, SessionInput } from "./live-types.ts";
 
-const CHUNK = 65536;
+/** What the page asks the record worker for: the session as played so far, the acts minds applied and their files. */
+export interface RecordRequest {
+  input: SessionInput;
+  roadChanges?: RoadChange[];
+  acts?: readonly AppliedActs[];
+  files?: RunFileText[];
+}
+
+export type OpenPass = (input: SessionInput, record: false | RecordSink, replay: readonly AppliedActs[]) => LiveSession;
+export type Post = (message: object, transfer?: Transferable[]) => void;
+
+export const RUN_PLAYBACK = "noopolis/session.jsonl";
+
+/** Where pass `pass`'s record and its inputs go: `world/` and `world-input/` for the first, then numbered. */
+export const passFolders = (pass: number): { record: string; inputs: string } =>
+  pass === 0 ? { record: "world/", inputs: "world-input/" } : { record: "world-" + (pass + 1) + "/", inputs: "world-input-" + (pass + 1) + "/" };
+
+/** A JSON array written an item at a time, as `JSON.stringify(items, null, 2)` writes the whole. */
+export function jsonArraySpool(): { push(item: unknown): void; parts(): ZipEntry["parts"] } {
+  const spool = new DeflateSpool();
+  let count = 0;
+  return {
+    push(item) { spool.write((count++ ? ",\n" : "[\n") + JSON.stringify(item, null, 2).replace(/^/gm, "  ")); },
+    parts: () => (count ? [spool, "\n]\n"] : ["[]\n"]),
+  };
+}
 
 /** The run record under `world/`, and under `world-input/` the Simfile, its files and the acts it was given. */
-export function runRecordBundle(input: SessionInput, record: readonly RecordFile[], acts: readonly unknown[]): RecordFile[] {
+export function runRecordBundle(input: SessionInput, record: readonly RecordFileParts[], acts: ZipEntry["parts"], pass = 0): ZipEntry[] {
   if (!record.length) return [];
-  const inputs = Object.entries(input.worldFiles ?? {}).map(([reference, text]) => ({ path: "world-input/" + reference.replace(/^\.\//, ""), chunks: [text] }));
+  const { record: folder, inputs } = passFolders(pass);
+  const files = Object.entries(input.worldFiles ?? {}).map(([reference, text]) => ({ path: inputs + reference.replace(/^\.\//, ""), parts: [text] }));
   return [
-    ...record.map((file) => ({ path: "world/" + file.path, chunks: file.chunks })),
-    { path: "world-input/Simfile", chunks: [input.world] },
-    ...inputs,
-    { path: "world-input/acts.json", chunks: [JSON.stringify(acts, null, 2) + "\n"] },
+    ...record.map((file) => ({ path: folder + file.path, parts: file.parts })),
+    { path: inputs + "Simfile", parts: [input.world] },
+    ...files,
+    { path: inputs + "acts.json", parts: acts },
   ];
 }
 
-/** Steps every tick, streaming playback lines in chunks, then sends the run record files (none for an edited run). */
-export function recordRun<S extends { actions: unknown[] }>(
-  input: SessionInput,
-  take: { step(): S; runRecord(): RecordFile[] },
-  line: (step: S) => string,
-  post: (message: object) => void,
-  edited: boolean,
-): void {
-  const acts: unknown[] = [];
-  let chunk = "";
-  for (let tick = 0; tick < input.settings.ticks; tick++) {
-    const step = take.step();
-    acts.push(...step.actions);
-    chunk += line(step);
-    if (chunk.length >= CHUNK) { post({ type: "chunk", chunk }); chunk = ""; }
+// The road edits a pass plays: each section as the passes before left it, from its first tick, then its own edits.
+function passRoads(changes: readonly RoadChange[], base: number, ticks: number): RoadChange[] {
+  const carried = new Map<string, RoadChange>();
+  for (const change of changes) if (change.tick < base) carried.set(change.section, { ...change, tick: 0 });
+  return [...carried.values(), ...changes.filter((change) => change.tick >= base && change.tick < base + ticks).map((change) => ({ ...change, tick: change.tick - base }))];
+}
+
+/**
+ * Replays the session's `settings.ticks` ticks pass by pass (each `settings.passTicks`, or one pass), with the minds'
+ * acts at their ticks, and posts the download, a zip of the playback, each pass's record and the run's files, as
+ * `bytes` messages and a `complete`.
+ */
+export async function recordRun(request: RecordRequest, open: OpenPass, post: Post): Promise<void> {
+  const { input } = request;
+  const changes = request.roadChanges ?? [], acts = request.acts ?? [], runFiles = request.files ?? [];
+  // A recorded world refuses road edits, which simfile run --local cannot replay: an edited run keeps its playback only.
+  const edited = changes.length > 0;
+  const total = input.settings.ticks, passTicks = input.settings.passTicks || total;
+  const tickSeconds = (input.minutesPerTick ?? 1 / 60) * 60;
+  const playback = new DeflateSpool();
+  const world: ZipEntry[] = [];
+  for (let pass = 0, base = 0; base < total; pass++, base += passTicks) {
+    const ticks = Math.min(passTicks, total - base);
+    const passInput: SessionInput = { ...input, ...(pass > 0 && { seed: passSeed(input, pass) }), settings: { ...input.settings, ticks } };
+    const replay = acts.filter((entry) => entry.tick >= base && entry.tick < base + ticks).map((entry) => ({ ...entry, tick: entry.tick - base }));
+    const take = open(passInput, edited ? false : { spool: () => new DeflateSpool() }, replay);
+    if (edited) take.scheduleNavigation(passRoads(changes, base, ticks));
+    const submitted = jsonArraySpool();
+    for (let tick = 0; tick < ticks; tick++) {
+      const step = take.step();
+      for (const act of [...step.actions, ...(step.bodyActs ?? [])]) submitted.push(act);
+      playback.write(recordedTick(shiftStep(step, base, tickSeconds)));
+    }
+    if (!edited) world.push(...runRecordBundle(passInput, take.runRecord(), submitted.parts(), pass));
   }
-  if (chunk) post({ type: "chunk", chunk });
-  post({ type: "complete", files: edited ? [] : runRecordBundle(input, take.runRecord(), acts) });
+  const out = (bytes: Uint8Array): void => post({ type: "bytes", bytes }, [bytes.buffer]);
+  await writeZip([{ path: RUN_PLAYBACK, parts: [playback] }, ...world, ...runFiles.map((file) => ({ path: file.path, parts: [file.text] }))], out);
+  post({ type: "complete" });
 }

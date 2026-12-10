@@ -1,9 +1,9 @@
 // What the live dock reads from the world worker: its replies, the session input of a design, the
 // activity log lines of a frame and the clock and sky captions.
-import { strFromU8, strToU8, unzipSync, Zip, ZipDeflate } from "fflate";
+import { strFromU8, unzipSync } from "fflate";
 import { readPublicTransport, type RoadChange, type Society } from "@noopolis/model";
 import { saveDownload } from "../../simulation/export/index.ts";
-import { openWorldWorker, prepareLoadedSession, sessionLength, type LiveFrame, type RecordFile, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
+import { openWorldWorker, prepareLoadedSession, RUN_PLAYBACK, sessionLength, type AppliedActs, type LiveFrame, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
 import { createMentionResolver, feedText, isMentionPart, timeText, weatherText, type ActResult, type FeedPart, type FrameReply, type RunFile, type WorkerMessage } from "../shared/index.ts";
 
 export type { ActResult, FrameReply, WorkerMessage };
@@ -16,8 +16,9 @@ export type WorkerReply =
   | { type: "road-changed"; change: RoadChange; closedRoads: string[]; nextPass: boolean }
   | { type: "road-error"; id: string; message: string }
   | { type: "error"; message: string }
-  | { type: "chunk"; chunk: string }
-  | { type: "complete"; files?: RecordFile[] };
+  | { type: "applied-acts"; acts: AppliedActs[] }
+  | { type: "bytes"; bytes: Uint8Array }
+  | { type: "complete" };
 
 // The worker's replies are messages it built itself, so their shape is known.
 export const replyOf = (event: MessageEvent): WorkerReply => event.data as WorkerReply;
@@ -130,26 +131,6 @@ export function applySessionEdits(project: Society, next: Society): boolean {
   return placesChanged || transportChanged;
 }
 
-const RUN_PLAYBACK = "noopolis/session.jsonl";
-
-/**
- * The run as one zip: the timeline playback, the Simfile run record under `world/` (as `simfile run --local` writes it,
- * its inputs under `world-input/`) and every file the run's agents wrote, at the paths a local run exports them.
- */
-export function runBundle(playback: readonly string[], files: readonly RecordFile[]): Blob {
-  // Each file is compressed piece by piece, so no long run is ever held as one string or one buffer.
-  const parts: Uint8Array[] = [];
-  const zip = new Zip((error, data) => { if (error) throw error; parts.push(data); });
-  for (const file of [{ path: RUN_PLAYBACK, chunks: playback }, ...files]) {
-    const entry = new ZipDeflate(file.path, { level: 6 });
-    zip.add(entry);
-    if (!file.chunks.length) entry.push(new Uint8Array(0), true);
-    file.chunks.forEach((chunk, at) => entry.push(strToU8(chunk), at === file.chunks.length - 1));
-  }
-  zip.end();
-  return new Blob(parts as BlobPart[], { type: "application/zip" });
-}
-
 /** The timeline playback in a downloaded session: a run zip's playback, or the bare JSONL an edited run saves. */
 export function sessionPlayback(bytes: Uint8Array): string {
   if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) return strFromU8(bytes);
@@ -158,6 +139,12 @@ export function sessionPlayback(bytes: Uint8Array): string {
   return strFromU8(playback);
 }
 
+/**
+ * Records the session for download on a worker of its own: the run as one zip of the timeline playback, the Simfile run
+ * record under `world/` (none for a run with road edits), its inputs under `world-input/`, and every file the run's
+ * agents wrote, at the paths a local run exports them. The worker zips as it steps and hands the bytes over a piece at
+ * a time, so the page holds only the download, as blobs the browser may keep on disk.
+ */
 export function startSessionRecording(
   projectId: string,
   input: SessionInput | undefined,
@@ -165,25 +152,39 @@ export function startSessionRecording(
   onError: (message: string) => void,
   onDone: () => void,
   runFiles: () => Promise<RunFile[]> = async () => [],
+  appliedActs: () => Promise<AppliedActs[]> = async () => [],
 ): Worker {
-  const runner = openWorldWorker(), chunks: string[] = [];
+  const runner = openWorldWorker(), parts: Blob[] = [];
   const finish = (): void => { runner.terminate(); onDone(); };
-  const save = async (world: readonly RecordFile[]): Promise<void> => {
-    const files = [...world, ...(await runFiles()).map((file) => ({ path: file.path, chunks: [file.text] }))];
-    if (!files.length) saveDownload(projectId + "-session.jsonl", new Blob(chunks), "application/x-ndjson");
-    else saveDownload(projectId + "-run.zip", runBundle(chunks, files), "application/zip");
-  };
   runner.onmessage = (event) => {
     const data = replyOf(event);
-    if (data.type === "chunk") { chunks.push(data.chunk); return; }
+    if (data.type === "bytes") { parts.push(new Blob([data.bytes as BlobPart])); return; }
     if (data.type === "complete") {
-      void save(data.files ?? []).catch((error: unknown) => onError(error instanceof Error ? error.message : String(error))).finally(finish);
+      saveDownload(projectId + "-run.zip", new Blob(parts), "application/zip");
+      finish();
       return;
     }
     if ("message" in data) onError(data.message);
     finish();
   };
   runner.onerror = (e) => { onError(e.message || "The recording could not finish."); finish(); };
-  runner.postMessage({ type: "record", input, roadChanges });
+  void Promise.all([runFiles(), appliedActs()]).then(([files, acts]) => {
+    runner.postMessage({ type: "record", input, roadChanges, acts, files: files.map((file) => ({ path: file.path, text: file.text })) });
+  }, (error: unknown) => { onError(messageOf(error)); finish(); });
   return runner;
+}
+
+/** The body acts the live world applied so far, each at its tick, asked of the live world worker (none without one). */
+export function appliedActs(worker: Worker | null): Promise<AppliedActs[]> {
+  if (!worker) return Promise.resolve([]);
+  return new Promise((resolve) => {
+    const take = (event: MessageEvent): void => {
+      const data = replyOf(event);
+      if (data.type !== "applied-acts") return;
+      worker.removeEventListener("message", take);
+      resolve(data.acts);
+    };
+    worker.addEventListener("message", take);
+    worker.postMessage({ type: "applied-acts" });
+  });
 }
