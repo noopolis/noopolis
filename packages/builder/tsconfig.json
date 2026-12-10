@@ -16,7 +16,7 @@
   "include": [
     "src",
     "styles/*.test.ts",
-    "gallery",
+    "gallery/*.tsx",
     "src/**/*.json",
     "scripts/marketplace.js",
     "scripts/marketplace-source.js",

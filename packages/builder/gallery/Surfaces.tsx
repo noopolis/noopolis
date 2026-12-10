@@ -1,6 +1,6 @@
 import * as React from "react";
 import {
-  Card, CardNote, DataTable, DocRow, Empty, FormDialog, Field, InlineText, inlineControl, Kicker, LinkButton, Modal, Note, Panel, PanelBody,
+  Card, CardNote, DocRow, Empty, FormDialog, Field, InlineText, inlineControl, Kicker, LinkButton, Modal, Note, Panel, PanelBody,
   PanelHeader, PanelTabs, RailTabs, Row, Section, SettingsRow, SettingsSection, SkyArt, SkyDial, Stack, ToggleSwitch,
 } from "@noopolis/ui/react";
 import { Group, Item } from "./parts.tsx";
@@ -10,8 +10,6 @@ const railTabs = [
   { id: "basics", label: "Basics", icon: "plus" }, { id: "places", label: "Places", icon: "home" },
   { id: "agents", label: "Agents", icon: "agent", badge: 3, badgeLabel: "3 matches" }, { id: "teams", label: "Teams", icon: "team" },
 ] as const;
-const columns = [{ label: "Name" }, { label: "Place" }, { label: "Mood", align: "end" }] as const;
-const people = [["Pieter de Vries", "Bakery", "Calm"], ["Anouk Bakker", "Library", "Busy"], ["Sem Visser", "Home", "Tired"]] as const;
 
 // Panels, sections, cards, rows, settings, tables and dialogs: the parts screens are laid out with.
 export function Surfaces(): React.JSX.Element {
@@ -83,17 +81,12 @@ export function Surfaces(): React.JSX.Element {
           </div>
         </Item>
       </Group>
-      <Group id="settings" title="Settings and tables" intro="Settings pages and the Library use these; they still differ from the panel parts above.">
+      <Group id="settings" title="Settings" intro="Settings pages use these; they still differ from the panel parts above.">
         <Item label="SettingsSection · SettingsRow" wide>
           <SettingsSection title="Sound" description="What the city sounds like while it plays.">
             <SettingsRow label="Street sounds" description="Traffic, footsteps and bells." control={<ToggleSwitch label="Street sounds" bare checked={sound} onCheckedChange={setSound} />} />
             <SettingsRow label="Volume" htmlFor="gallery-volume" control={<input id="gallery-volume" type="range" defaultValue={60} />} />
           </SettingsSection>
-        </Item>
-        <Item label="DataTable" wide>
-          <DataTable label="People" columns={columns} footer="3 people">
-            {people.map(([who, where, mood]) => <tr key={who}><td>{who}</td><td>{where}</td><td className="is-end">{mood}</td></tr>)}
-          </DataTable>
         </Item>
       </Group>
       <Group id="dialogs" title="Dialogs" intro="Modal for messages and pickers; FormDialog for editing forms.">

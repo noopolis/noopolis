@@ -3,12 +3,14 @@ import { Buttons, Strays } from "./Buttons.tsx";
 import { Cards } from "./Cards.tsx";
 import { Controls } from "./Controls.tsx";
 import { Foundations } from "./Foundations.tsx";
+import { Layout } from "./Layout.tsx";
 import { Surfaces } from "./Surfaces.tsx";
+import { Tables } from "./Tables.tsx";
 
 const sections = [
   ["colors", "Colours"], ["type", "Type"], ["space", "Space"], ["glass", "Glass"], ["icons", "Icons"], ["buttons", "Buttons"],
-  ["controls", "Controls"], ["cards", "Cards"], ["panels", "Panels"], ["text-parts", "Section text"], ["settings", "Settings and tables"],
-  ["dialogs", "Dialogs"], ["strays", "Not shared yet"],
+  ["controls", "Controls"], ["cards", "Cards"], ["panels", "Panels"], ["text-parts", "Section text"], ["settings", "Settings"], ["tables", "Tables"],
+  ["dialogs", "Dialogs"], ["layout", "Page layout"], ["strays", "Not shared yet"],
 ] as const;
 
 // Every shared part from @noopolis/ui, as the app draws it.
@@ -29,6 +31,8 @@ export function Gallery(): React.JSX.Element {
         <Controls />
         <Cards />
         <Surfaces />
+        <Tables />
+        <Layout />
         <Strays />
       </main>
     </div>

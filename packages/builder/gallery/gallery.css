@@ -41,3 +41,7 @@
 .gallery-starts { width: 100%; }
 .gallery-recent { width: 280px; }
 .gallery-sim { width: 320px; }
+.gallery-frame { width: 576px; height: 360px; overflow: hidden; border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-base); }
+.gallery-frame iframe { width: 1440px; height: 900px; border: 0; transform: scale(.4); transform-origin: 0 0; }
+.gallery-frame-ask { display: grid; place-content: center; gap: var(--space-3); padding: var(--space-6); color: var(--text-muted); font-size: var(--text-md); }
+.gallery-frame-ask label { display: grid; gap: var(--space-1); }

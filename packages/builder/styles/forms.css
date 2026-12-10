@@ -143,6 +143,7 @@ summary {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  margin-bottom: var(--space-3);
   padding: var(--space-2) var(--space-3);
   border: var(--border-width) solid var(--glass-line);
   border-radius: var(--radius-sm);

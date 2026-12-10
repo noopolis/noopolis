@@ -9,7 +9,7 @@ const looks = [
 // Buttons the app draws with classes of its own screen; each is a candidate to fold into a shared look.
 const strays = [
   ["sidebar-action", "Sidebar action"], ["lr-action-btn", "Run action"], ["lr-action-btn primary", "Run action, primary"],
-  ["tl-jump-cta", "Jump to now"], ["live-replay-play", "Replay"], ["outline-tool", "Outline tool"],
+  ["tl-jump-cta", "Jump to now"], ["live-replay-play", "▶"], ["outline-tool", "Outline tool"],
   ["hud-chip", "HUD chip"], ["cross-match-chip", "Match chip"],
 ] as const;
 
