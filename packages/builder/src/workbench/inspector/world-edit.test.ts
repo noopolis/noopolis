@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { applyBlueprint, resolvedArtSet, resolvedLayout, resolvedSkin, sceneLayout, validateSociety, type Society } from "@noopolis/model";
 import { gridSociety } from "../../simulation/cities/index.ts";
+import { streetDrawnProject } from "../../worlds/contract/index.ts";
 import { applyWorldEdit, districtWorldBlocked, saveGroup, type TeamEdit, type WorldEdit } from "./world-edit.ts";
 
 const ids = (s: Society): string[][] =>
@@ -84,4 +85,19 @@ test("a district of a real-map world keeps the city's map and looks; only the wh
   assert.equal(districtWorldBlocked(s, s), undefined);
   applyWorldEdit(s, s, custom({ blueprint: "florence" }));
   assert.equal(sceneLayout(s), "florence");
+});
+
+test("a real-map world draws a district saved with another city on the city's own map", () => {
+  const s = gridSociety(6);
+  applyBlueprint(s, s, "amsterdam");
+  const district = s.teams.find((team) => team.id !== s.rootGroupId);
+  assert.ok(district);
+  applyBlueprint(s, district, "florence");
+  assert.equal(resolvedLayout(s, district), "florence");
+  const drawn = streetDrawnProject(s);
+  assert.equal(resolvedLayout(drawn, district), "amsterdam");
+  assert.equal(resolvedSkin(drawn, district), "amsterdam");
+  assert.equal(resolvedLayout(s, district), "florence");
+  const grid = gridSociety(6);
+  assert.equal(streetDrawnProject(grid), grid);
 });
