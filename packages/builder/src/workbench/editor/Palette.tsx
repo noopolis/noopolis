@@ -145,7 +145,7 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
           )}
           {matches.map(([name, items]) => (
             <section key={name} data-section={name}>
-              <h3 className="t-caption">{name}</h3>
+              {matches.length > 1 && <h3 className="t-caption">{name}</h3>}
               {items.map((item) => (
                 <PaletteButton key={item.action + "/" + item.id} item={item} target={wholeCity ? project.id : undefined} />
               ))}

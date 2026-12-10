@@ -65,6 +65,7 @@
 .palette-kinds button[aria-pressed="true"] { color: var(--ink-on-soft); background: var(--soft-on); }
 .palette-results h3 { margin: var(--space-4) var(--space-2) var(--space-1); color: var(--ink-dim); }
 .palette-results section { display: grid; gap: 2px; }
+.palette-results > section:only-of-type { padding-top: var(--space-2); }
 .palette-entry[draggable="true"] { cursor: grab; }
 /* Icon-only entries (tools and profiles) keep a smaller tile. */
 .palette-entry.icon-art .dock-card-art { width: 40px; height: 40px; margin-inline: var(--space-2); }
