@@ -2,9 +2,9 @@
 // its body's hearing, and the networks it reaches from where. Items move in a run only by hand, take and use.
 import * as React from "react";
 import {
-  BODY_KINDS, ITEM_KIND_NAMES, carriedNetworks, itemPresets, itemText, societyNetworks, uid, type BodyKind, type Item, type Person, type Senses, type Society,
+  BODY_KINDS, ITEM_KIND_NAMES, carriedNetworks, itemPresets, societyNetworks, uid, type BodyKind, type Item, type Person, type Senses, type Society,
 } from "@noopolis/model";
-import { Card, Icon, Inventory, Note, Row, Section, ToggleSwitch, type InventoryTone } from "@noopolis/ui/react";
+import { Card, Inventory, Note, Row, Section, ToggleSwitch, type InventoryTone } from "@noopolis/ui/react";
 import type { IconName } from "@noopolis/ui";
 import { editProject } from "../shared/index.ts";
 
@@ -43,27 +43,13 @@ const itemIcon = (item: Pick<Item, "kind" | "label">): IconName => ITEM_ICONS[it
 function Items({ person }: { person: Person }): React.JSX.Element {
   const items = person.items ?? [];
   const [selected, setSelected] = React.useState<string | undefined>();
-  const chosen = items.find((item) => item.id === selected);
   const update = (change: (items: Item[]) => Item[]): void => editAgent(person.id, (agent) => setItems(agent, change(agent.items ?? [])));
-  const detail = chosen && (
-    <Card>
-      <Row label={itemText(chosen)} hint={ITEM_KIND_NAMES[chosen.kind] + (chosen.bundles?.length ? ", reaches " + carriedNetworks([chosen]).map((c) => c.recipe).join(", ") : "")}>
-        <span className="insp-controls">
-          {chosen.kind !== "tool" && (
-            <input className="ds-inline" type="number" min={1} max={999} aria-label={"How many " + chosen.label} value={chosen.count}
-              onChange={(event) => update((list) => list.map((entry) => (entry.id === chosen.id ? { ...entry, count: Math.max(1, Math.floor(Number(event.target.value) || 1)) } : entry)))} />
-          )}
-          <button type="button" className="icon-btn" aria-label={"Remove " + chosen.label}
-            onClick={() => { update((list) => list.filter((entry) => entry.id !== chosen.id)); setSelected(undefined); }}><Icon name="trash" /></button>
-        </span>
-      </Row>
-    </Card>
-  );
+  const note = (item: Item): string => ITEM_KIND_NAMES[item.kind] + (item.bundles?.length ? ", reaches " + carriedNetworks([item]).map((c) => c.recipe).join(", ") : "");
   return (
     <Inventory
       label="Items held"
-      slots={items.map((item) => ({ id: item.id, icon: itemIcon(item), label: item.label, count: item.count, showCount: item.kind === "money", tone: KIND_LOOKS[item.kind].tone }))}
-      selected={chosen?.id}
+      slots={items.map((item) => ({ id: item.id, icon: itemIcon(item), label: item.label, count: item.count, showCount: item.kind === "money", tone: KIND_LOOKS[item.kind].tone, note: note(item), countable: item.kind !== "tool" }))}
+      selected={selected}
       onSelect={setSelected}
       addLabel="Add item"
       choices={Object.entries(itemPresets).map(([name, make]) => ({ value: name, label: name, icon: itemIcon(make()) }))}
@@ -74,7 +60,8 @@ function Items({ person }: { person: Person }): React.JSX.Element {
         update((list) => [...list, { id, ...make() }]);
         setSelected(id);
       }}
-      detail={detail}
+      onCount={(id, count) => update((list) => list.map((entry) => (entry.id === id ? { ...entry, count } : entry)))}
+      onRemove={(id) => update((list) => list.filter((entry) => entry.id !== id))}
     />
   );
 }

@@ -97,11 +97,11 @@ function GalleryInventory(): React.JSX.Element {
   return (
     <Inventory label="Items held" selected={selected} onSelect={setSelected} addLabel="Add item" onAdd={() => undefined}
       slots={[
-        { id: "cash", icon: "coin", label: "cash", count: 10, showCount: true, tone: "gold" },
-        { id: "phone", icon: "phone", label: "phone", tone: "blue" },
+        { id: "cash", icon: "coin", label: "cash", count: 10, showCount: true, tone: "gold", note: "Money", countable: true },
+        { id: "phone", icon: "phone", label: "phone", tone: "blue", note: "Tool, reaches internet" },
         { id: "ticket", icon: "ticket", label: "ticket", count: 2, tone: "coral" },
       ]}
       choices={[{ value: "laptop", label: "laptop", icon: "laptop" }, { value: "key", label: "key", icon: "key" }, { value: "newspaper", label: "newspaper", icon: "newspaper" }]}
-      detail={selected && <Card><Row label={selected}>Picked</Row></Card>} />
+      onCount={() => undefined} onRemove={() => undefined} />
   );
 }

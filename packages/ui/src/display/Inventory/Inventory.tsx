@@ -13,6 +13,10 @@ export interface InventorySlot {
   count?: number | undefined;
   showCount?: boolean | undefined;
   tone?: InventoryTone | undefined;
+  /** One short line under the name when selected: "Money", "Tool, reaches internet". */
+  note?: string | undefined;
+  /** Whether the selected slot gets a - count + stepper. */
+  countable?: boolean | undefined;
 }
 
 export interface InventoryChoice {
@@ -32,13 +36,14 @@ export interface InventoryProps {
   addLabel: string;
   choices: readonly InventoryChoice[];
   onAdd(value: string): void;
-  /** What the selected slot shows under the grid: its name, count and remove. */
-  detail?: React.ReactNode;
+  onCount?(id: string, count: number): void;
+  onRemove(id: string): void;
 }
 
 /** A game-style inventory: a grid of slots with an icon and a count, empty slots, and a + slot to add from a list. */
-export function Inventory({ label, slots, size = 8, selected, onSelect, addLabel, choices, onAdd, detail }: InventoryProps): React.JSX.Element {
+export function Inventory({ label, slots, size = 8, selected, onSelect, addLabel, choices, onAdd, onCount, onRemove }: InventoryProps): React.JSX.Element {
   const empty = Math.max(0, size - slots.length - 1);
+  const chosen = slots.find((slot) => slot.id === selected);
   return (
     <div className="ds-inventory">
       <div className="ds-inventory-grid" role="list" aria-label={label}>
@@ -80,7 +85,31 @@ export function Inventory({ label, slots, size = 8, selected, onSelect, addLabel
         </Menu.Root>
         {Array.from({ length: empty }, (_, index) => <span key={"empty-" + index} className="ds-inventory-slot is-empty" aria-hidden="true" />)}
       </div>
-      {detail && <div className="ds-inventory-detail">{detail}</div>}
+      {chosen && <SlotDetail slot={chosen} onCount={onCount} onRemove={() => { onRemove(chosen.id); onSelect(undefined); }} />}
+    </div>
+  );
+}
+
+// The selected slot, under the grid: its icon, name and note, a stepper when it counts, and remove.
+function SlotDetail({ slot, onCount, onRemove }: { slot: InventorySlot; onCount: InventoryProps["onCount"]; onRemove(): void }): React.JSX.Element {
+  const count = slot.count ?? 1;
+  const set = (next: number): void => onCount?.(slot.id, Math.min(999, Math.max(1, next)));
+  return (
+    <div className={"ds-inventory-detail is-" + (slot.tone ?? "neutral")}>
+      <span className="ds-inventory-detail-icon"><Icon name={slot.icon} /></span>
+      <span className="ds-inventory-detail-text">
+        <strong>{slot.label}</strong>
+        {slot.note && <span>{slot.note}</span>}
+      </span>
+      {slot.countable && onCount && (
+        <span className="ds-inventory-stepper">
+          <button type="button" aria-label={"Fewer " + slot.label} disabled={count <= 1} onClick={() => set(count - 1)}><Icon name="minus" /></button>
+          <input type="number" min={1} max={999} aria-label={"How many " + slot.label} value={count}
+            onChange={(event) => set(Math.floor(Number(event.target.value) || 1))} />
+          <button type="button" aria-label={"More " + slot.label} onClick={() => set(count + 1)}><Icon name="plus" /></button>
+        </span>
+      )}
+      <button type="button" className="ds-inventory-remove" aria-label={"Remove " + slot.label} title={"Remove " + slot.label} onClick={onRemove}><Icon name="trash" /></button>
     </div>
   );
 }

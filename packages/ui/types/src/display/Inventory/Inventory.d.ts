@@ -9,6 +9,10 @@ export interface InventorySlot {
     count?: number | undefined;
     showCount?: boolean | undefined;
     tone?: InventoryTone | undefined;
+    /** One short line under the name when selected: "Money", "Tool, reaches internet". */
+    note?: string | undefined;
+    /** Whether the selected slot gets a - count + stepper. */
+    countable?: boolean | undefined;
 }
 export interface InventoryChoice {
     value: string;
@@ -26,8 +30,8 @@ export interface InventoryProps {
     addLabel: string;
     choices: readonly InventoryChoice[];
     onAdd(value: string): void;
-    /** What the selected slot shows under the grid: its name, count and remove. */
-    detail?: React.ReactNode;
+    onCount?(id: string, count: number): void;
+    onRemove(id: string): void;
 }
 /** A game-style inventory: a grid of slots with an icon and a count, empty slots, and a + slot to add from a list. */
-export declare function Inventory({ label, slots, size, selected, onSelect, addLabel, choices, onAdd, detail }: InventoryProps): React.JSX.Element;
+export declare function Inventory({ label, slots, size, selected, onSelect, addLabel, choices, onAdd, onCount, onRemove }: InventoryProps): React.JSX.Element;
