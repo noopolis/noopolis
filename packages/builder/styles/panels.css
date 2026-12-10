@@ -1,9 +1,9 @@
 .inspector {
   position: fixed;
   z-index: 11;
-  top: calc(var(--header-height, 48px) + var(--space-3));
-  right: var(--space-3);
-  bottom: var(--space-3);
+  top: calc(var(--header-height, 48px) + var(--float-inset));
+  right: var(--float-inset);
+  bottom: var(--float-inset);
   width: var(--inspect-width, clamp(320px, 26vw, 372px));
   min-height: 0;
   min-width: 0;
@@ -18,10 +18,10 @@
 }
 /* Keep right-aligned map controls clear of the floating glass inspector. */
 .shell.inspect-open[data-page="map"] .map-stage .add-wrap {
-  right: calc(var(--inspect-width, clamp(320px, 26vw, 372px)) + var(--space-3) + 16px);
+  right: calc(var(--inspect-width, clamp(320px, 26vw, 372px)) + 2 * var(--float-inset));
 }
 .shell.inspect-open[data-page="map"] .editor-deck [data-pane="world"] .live-mount {
-  right: calc(var(--inspect-width, clamp(320px, 26vw, 372px)) + var(--space-3) + var(--space-4));
+  right: calc(var(--inspect-width, clamp(320px, 26vw, 372px)) + 2 * var(--float-inset));
 }
 @media (max-width: 1560px) {
   .shell.inspect-open[data-page="map"] .map-stage:has(.orbit-pane) .gesture-hint {
@@ -66,6 +66,8 @@
 }
 .inspect-avatar-glyph .icon { width: 16px; height: 16px; color: var(--brand); }
 .inspect-titles { display: grid; gap: 1px; min-width: 0; }
+/* A heading that takes focus when its panel opens (for screen readers) shows no focus box. */
+.inspect-titles h2[tabindex="-1"]:focus { outline: none; }
 .inspect-titles h2 {
   margin: 0;
   font-size: var(--text-md);

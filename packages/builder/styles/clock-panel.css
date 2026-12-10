@@ -1,6 +1,7 @@
-/* The clock and its panel. The clock keeps one width open or closed. Opening it turns the dock into one card that
-   grows upward to just under the Add button, so it is as tall as the world: the panel on top, the clock row at the bottom. */
-.editor-deck [data-pane="world"] { --clock-width: 336px; --clock-top: 64px; }
+/* The clock and its panel. The clock keeps one width open or closed. Opening it turns the dock into one card as tall
+   as the world, like every side panel: the panel on top, the clock row at the bottom. Add to sim hides beneath it. */
+.shell:has(.live-dock[data-open]) .map-stage .add-wrap { visibility: hidden; }
+.editor-deck [data-pane="world"] { --clock-width: 336px; --clock-top: var(--float-inset); }
 .editor-deck [data-pane="world"] .live-dock { width: var(--clock-width); max-width: 100%; }
 .editor-deck [data-pane="world"] .live-dock > .live-strip { width: 100%; }
 .editor-deck [data-pane="world"] .live-strip .live-clock { flex: 1 1 auto; min-width: 0; }

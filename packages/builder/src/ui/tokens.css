@@ -26,6 +26,8 @@
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
+  /* How far every floating panel and control sits from the edge of the work area. */
+  --float-inset: var(--space-3);
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 24px;

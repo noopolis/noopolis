@@ -3,7 +3,7 @@
    Add to sim hides beneath it while it is open. Every size comes from the tokens in src/ui/tokens.css. */
 .shell.palette-open .add-wrap { visibility: hidden; }
 .shell .inspector.component-palette {
-  position: fixed; z-index: 13; top: calc(var(--header-height, 48px) + var(--space-4)); right: var(--space-5); bottom: var(--space-5);
+  position: fixed; z-index: 13; top: calc(var(--header-height, 48px) + var(--float-inset)); right: var(--float-inset); bottom: var(--float-inset);
   width: min(452px, calc(100vw - 96px));
 }
 .component-palette .palette-head { flex: none; border-bottom-color: var(--line-subtle); }

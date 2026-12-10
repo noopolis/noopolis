@@ -149,8 +149,8 @@
   color: var(--map-on-ink);
 }
 .add-wrap {
-  top: 16px;
-  right: 20px;
+  top: var(--float-inset);
+  right: var(--float-inset);
 }
 .coral-action .icon {
   width: 15px;

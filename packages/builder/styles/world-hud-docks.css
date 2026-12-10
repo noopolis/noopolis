@@ -2,7 +2,7 @@
 .orbit-pane > .street-edit-status { left: 252px; bottom: 84px; border: 0; border-radius: 10px; background: var(--world-hud-street-edit-status-fill); backdrop-filter: blur(14px); }
 
 /* Playback dock: fixed width; play, the sky dial beside the clock, then session settings. */
-.editor-deck [data-pane="world"] .live-mount { top: auto; right: var(--space-5); bottom: var(--space-5); max-width: calc(100% - 40px); }
+.editor-deck [data-pane="world"] .live-mount { top: auto; right: var(--float-inset); bottom: var(--float-inset); max-width: calc(100% - 2 * var(--float-inset)); }
 .editor-deck [data-pane="world"] .live-strip {
   display: flex; align-items: center; gap: 4px;
   width: max-content; max-width: 100%; min-height: 56px; padding: var(--space-2); border-radius: var(--radius-lg); overflow: visible;
