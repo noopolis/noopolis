@@ -17,6 +17,8 @@ export interface AgentMindSpec {
   rules: MindRules;
   voice: boolean;
   home: string;
+  /** The day its home and workplace give it: each leg's minute of the day and where it goes (whereabouts.ts). */
+  day?: { at: number; to: string }[];
   /** What it holds when the run starts; a phone reaches the internet anywhere. */
   items?: Item[];
   /** Its body's hearing: a human when unset. */
@@ -87,10 +89,22 @@ export function goOrWait(spec: AgentMindSpec, view: WorldView, to: string | unde
 const routine = (spec: AgentMindSpec, view: WorldView, step: number): string | undefined =>
   [undefined, pick(view, "shop", spec.id)?.id, undefined, spec.home][step % 4];
 
-/** The world's fixed routine, as it walks the agent, or a seeded draw that replays the same for the same seed. */
+/** Where the agent's day has it at `minute`: home before the first leg, else the last leg it set off on, each leg
+ * moved by a seeded few minutes either way so seeded bodies keep the day without marching in step. */
+export function plannedPlace(spec: AgentMindSpec, minute: number, seed: string): string | undefined {
+  if (!spec.day?.length) return undefined;
+  let place: string | undefined = spec.home || undefined;
+  for (const leg of [...spec.day].sort((a, b) => a.at - b.at))
+    if (minute >= leg.at + (hash(seed + "/" + spec.id + "/" + leg.at) % 21) - 10) place = leg.to;
+  return place;
+}
+
+/** The world's fixed routine, as it walks the agent, or a seeded draw that replays the same for the same seed. A seeded
+ * body with a home and a workplace keeps its day, a little early or late. */
 export function mechanicalAction(spec: AgentMindSpec, view: WorldView, beat: number, seed: string): BodyAction {
   const turn = Math.floor(beat / 4);
   if (spec.rules === "deterministic") return goOrWait(spec, view, undefined, "the routine says so");
+  if (spec.day?.length) return goOrWait(spec, view, plannedPlace(spec, view.minute, seed), "its day says so");
   return goOrWait(spec, view, routine(spec, view, hash(seed + "/" + spec.id + "/" + turn) % 4), "the seeded rules drew it");
 }
 
