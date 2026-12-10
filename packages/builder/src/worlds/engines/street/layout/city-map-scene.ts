@@ -4,7 +4,7 @@
 import { authoredPublicServices } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
-import { citySolids } from "../../../shared/layout/index.ts";
+import { citySolids, type PlaceFrame } from "../../../shared/layout/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { GROUND_Y, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
@@ -37,10 +37,11 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     const first = mesh.vertexCount;
     const baseLift = map.hasTerrain && site.building ? site.building.base : 0;
     const shellBase = .34 + baseLift;
-    let top = 1.2 + baseLift, noRoofName = ancientCity;
+    let top = 1.2 + baseLift, noRoofName = ancientCity, inLandmark = false;
     if (site.building) {
       const landmark = mapLandmark(map, site.building);
       if (landmark) {
+        inLandmark = true;
         yield;
         mesh.tag(place.id);
         top = landmark.draw(mesh, map, site.building);
@@ -57,7 +58,8 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
       district: place.district, x: at[0], z: at[1], side: 1, ...(place.group && { group: place.group }),
       ...(place.cityArchitecture && { cityArchitecture: place.cityArchitecture }), childSkin: place.childSkin ?? null,
       shell: { width, depth, base: shellBase, height: Math.max(1, top - shellBase), first, end: mesh.vertexCount },
-      entrance, anchor: [at[0], top + .4, at[1]], unitSites: [], ...(finish && { finish }),
+      entrance, anchor: (inLandmark && footprint && floorAnchor(footprint.frame, at)) || [at[0], top + .4, at[1]], unitSites: [],
+      ...(finish && { finish }), ...(inLandmark && noRoofName && { unlettered: true }),
       ...(stay && { stay: [stay[0], stayY, stay[1]] as Point3, rest, parkPaths: rest.map((at): [Point3, Point3] => [[stay[0], stayY, stay[1]], at]) }),
     };
     if (site.building && !noRoofName) dressing?.roofName(mesh, building);
@@ -107,6 +109,13 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
   if (!furniture) return city;
   yield;
   return yield* furnishTransitInSteps(city, project, dressing, realStops, legacyStops);
+}
+
+// A place up inside a landmark (a café in a tower's sphere) is named where it is: at the middle of its guests' floor.
+function floorAnchor(frame: PlaceFrame, [x, z]: Point2): Point3 | undefined {
+  const floor = frame.guestFloor ?? 0, base = frame.levels[floor], next = frame.levels[floor + 1];
+  if (!floor || base === undefined) return undefined;
+  return [x, base + Math.min(1.6, ((next ?? base + 3) - base) / 2), z];
 }
 
 // Places drawn between pauses (each a building with its windows and roof sign).

@@ -180,13 +180,15 @@ export interface FloorSite {
     use: string;
     unitSites: readonly unknown[];
     plan: { floors: readonly (readonly { people: readonly { id: string }[] }[])[] };
+    // A building whose guests go up (a café in a tower's sphere) opens on that floor.
+    frame?: { guestFloor?: number | undefined } | undefined;
   };
 }
 
 export function metropolisFloor(site: FloorSite, personId?: string | null): number {
   const building = site.building;
-  if (!personId || (building.use === "apartments" && building.unitSites.length > 1)) return site.floor;
-  const floor = building.plan.floors.findIndex(rooms => rooms.some(room =>
-    (room.people || []).some(person => person.id === personId)));
-  return floor < 0 ? site.floor : floor;
+  if (building.use === "apartments" && building.unitSites.length > 1) return site.floor;
+  const floor = personId ? building.plan.floors.findIndex(rooms => rooms.some(room =>
+    (room.people || []).some(person => person.id === personId))) : -1;
+  return floor < 0 ? building.frame?.guestFloor ?? site.floor : floor;
 }
