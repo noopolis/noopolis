@@ -1,4 +1,5 @@
 import { detailedRobotParts } from "./robot-body.ts";
+import { lookModel, lookPose, type LookModel } from "./body-look-models.ts";
 import { robotBodyMotion, type BodyActivity } from "../layout/index.ts";
 import type { CityMesh, Posture } from "./city-mesh.ts";
 import type { Point, SceneCamera, RobotHardware } from "../layout/index.ts";
@@ -18,6 +19,8 @@ export interface RobotBody {
   guide?: boolean | undefined;
   // A vehicle or mount drawn under a rider, without its own robot.
   carrierMesh?: CityMesh | undefined;
+  // A body look other than the robot: its own models replace the robot's (body-look-models.ts).
+  look?: LookModel | undefined;
 }
 
 // A seated agent rendered inside an open-cabin vehicle, with a lightweight mesh when distant.
@@ -151,10 +154,14 @@ function motionTick(motion: unknown): number | undefined {
 }
 
 function bodyParts<K>({ body, item, idle, id, at, scale }: Candidate<K>, tick: number | undefined,
-  outfits: CityMesh["outfits"]): BodyPart[] {
+  outfits: CityMesh["outfits"], looks: CityMesh["looks"]): BodyPart[] {
   const heading = body.heading ?? item.heading ?? 0;
   const turn = body.heading === undefined && item.turn ? item.turn : [Math.cos(heading), Math.sin(heading)];
   const step = body.posture === "standing" ? item.step || 0 : 0;
+  // A seated furnishing carries no look of its own; the scene's looks dress it by id.
+  const look = body.look ?? (looks && body === item ? lookModel(looks(id), id, lookPose(body.posture)) : undefined);
+  if (look) return [{ mesh: look.near, id, at, scale: body.look ? scale : scale * Math.min(1, look.scale), turn, step,
+    ink: body.look ? body.ink ?? item.ink ?? look.ink : look.ink, ...(item.roomLight ? { roomLight: item.roomLight } : {}) }];
   const ink = body.ink ?? item.ink ?? [];
   const motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick, body.activity) : null;
   const gaze = motion?.headYaw ? [Math.cos(heading + motion.headYaw), Math.sin(heading + motion.headYaw)] : turn;
@@ -209,7 +216,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     candidates.length = limit;
   }
   for (const candidate of candidates) {
-    const { item, body, layer, rider } = candidate, parts = bodyParts(candidate, motionTick(motion), mesh.outfits);
+    const { item, body, layer, rider } = candidate, parts = bodyParts(candidate, motionTick(motion), mesh.outfits, mesh.looks);
     idleVisible ||= candidate.idle;
     if (rider) {
       detailedRiders ??= new Map();

@@ -59,6 +59,7 @@ export * from "./traffic-render.ts";
 export * from "./vertical-links.ts";
 export * from "./visitor-spaces.ts";
 export * from "./walk-gait.ts";
+export * from "./body-gait.ts";
 export * from "./walk-reach.ts";
 export * from "./walker-markers.ts";
 export * from "./zoom.ts";

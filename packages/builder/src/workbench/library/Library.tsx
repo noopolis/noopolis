@@ -7,6 +7,7 @@ import { Icon } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { closeSkinPreview, libraryTabUrl, openSkinPreview, type ViewState, type WorldSlot } from "../shared/index.ts";
 import { LibraryCard } from "./LibraryCard.tsx";
+import { BodiesHead, BodyCard } from "./BodyCard.tsx";
 import { LibraryEntryDialog } from "./LibraryEntryDialog.tsx";
 import { editLibraryAgent } from "./LibraryAgentForm.tsx";
 import { librarySourceKey, type LibraryState } from "./library-state.ts";
@@ -199,6 +200,7 @@ export function LibraryResults({ library, project, data, libraries, world, onAct
         {help && <p className="category-help">{help}</p>}
       </header>
     )}
+    {tab === "bodies" && <BodiesHead project={project} />}
     {otherMatches.length > 0 && (
       <div className="library-cross-matches" role="status">
         <span>Also matches in:</span>
@@ -211,7 +213,8 @@ export function LibraryResults({ library, project, data, libraries, world, onAct
     )}
     {items.length > 0 ? (
       <section className="library-grid" aria-label={label}>
-        {items.map((item) => <LibraryCard key={item.id} item={item} tab={tab} project={project} personal={source === "personal"} onOpen={open} />)}
+        {items.map((item) => tab === "bodies" ? <BodyCard key={item.id} item={item} project={project} />
+          : <LibraryCard key={item.id} item={item} tab={tab} project={project} personal={source === "personal"} onOpen={open} />)}
       </section>
     ) : emptyPersonal ? (
       <section className="library-empty-state" role="status">

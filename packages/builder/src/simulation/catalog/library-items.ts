@@ -2,7 +2,7 @@
 // personal library written out as a noopolis.library.v1 file.
 import { organizationExamples } from "#registry";
 import {
-  AGENT_FORMAT, ASSET_FORMAT, FORMAT, LIBRARY_FORMAT, NETWORK_RECIPES, agentDefinition, isAssetKind, isProfileAsset, kindCategory, networkRecipes, readLibrary,
+  AGENT_FORMAT, ASSET_FORMAT, FORMAT, LIBRARY_FORMAT, NETWORK_RECIPES, agentDefinition, bodyLooks, isAssetKind, isProfileAsset, kindCategory, networkRecipes, readLibrary,
   isEntryKind, type AgentDefinition, type LibraryDefinition, type LibraryEntry, type LibraryIndex, type Workspace,
 } from "@noopolis/model";
 import type { IconName } from "../../ui/index.ts";
@@ -32,7 +32,7 @@ export interface LibraryWorkspace extends Omit<Workspace, "favourites" | "librar
 export type LibraryCategory = [id: string, name: string, icon: IconName];
 export const categories: LibraryCategory[] = [
   ["societies", "Societies", "globe"], ["organizations", "Organizations", "org"], ["teams", "Teams", "people"],
-  ["families", "Families", "home"], ["agents", "Agents", "agent"], ["skins", "Worlds", "map"],
+  ["families", "Families", "home"], ["agents", "Agents", "agent"], ["skins", "Worlds", "map"], ["bodies", "Bodies", "footsteps"],
   ["simulation", "Simulation packages", "globe"], ["networks", "Networks", "nodes"],
   ["personality", "Voices", "person"], ["memory", "Starting memories", "memory"],
 ];
@@ -43,6 +43,7 @@ export const categoryHelp: Record<string, string> = {
   families: "Households whose members share a home, routines and neighborhood ties.",
   agents: "Individual citizens with roles, skills and memory you can add to any team.",
   skins: "Project any society into a different city layout, transport system and architectural style.",
+  bodies: "What people and agents look like in a world: robots, people, pets and city animals, each with its own walk. Looks only: give a world a mix, or one agent a look in its Profile.",
   simulation: "World systems such as transit networks and schedules you can enable in a society.",
   networks: "What agents can use from a place. Install one on a home or an organization; agents get its tools while they reach it.",
   personality: "How an agent speaks: its own lines, its talk with others and the narration about it. Pick one in the agent's Mind tab (saved to SOUL.md).",
@@ -106,6 +107,7 @@ export function libraryGroups(data: LibraryWorkspace, source: string): Record<st
     for (const agent of officialAgents) put("agent", agent);
     for (const asset of catalog({})) put(asset.kind, asset);
     groups.skins = [...skins.all];
+    groups.bodies = bodyLooks.map((look): LibraryItem => ({ id: look.id, kind: "body", name: look.name, description: look.description }));
     groups.simulation = worldPackages;
     groups.networks = networkItems();
   } else if (source === "personal") {

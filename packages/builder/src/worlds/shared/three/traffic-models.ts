@@ -24,6 +24,7 @@ import {
   buildOpenVehicle, isEnclosedVehicle, isTransitModel, vehicleCanopyMesh, vehicleSeats, vehicleSeatWorld,
   type EnclosedVehicleModel,
 } from "./vehicle-interiors.ts";
+import { lookModel, lookPose, type BodyLookOf } from "./body-look-models.ts";
 
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
 export type TrafficMode = "walk" | "drive" | "van" | "taxi" | "signal" | "cycle" | "bus" | "rail" | "train" | "tram" | "subway" | "ferry" | "horse" | "cart" | "boat";
@@ -321,7 +322,8 @@ function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware,
   return mesh;
 }
 
-export function trafficInstances(poses: readonly TrafficPose[], architecture = "modern", vehicles: VehicleModels = {}, roadVehicles?: RoadVehicleStyle): TrafficInstance[] {
+export function trafficInstances(poses: readonly TrafficPose[], architecture = "modern", vehicles: VehicleModels = {}, roadVehicles?: RoadVehicleStyle,
+  looks?: BodyLookOf): TrafficInstance[] {
   const rides = new Set<string>(), instances: TrafficInstance[] = [];
   for (const pose of poses) {
     const mode = names[String(pose.mode || "").toLowerCase()], poseId = pose.id, at = pose.at;
@@ -337,7 +339,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       rides.add(here);
     }
     const id = ride || poseId, hardware = robotHardware(String(pose.driver || poseId));
-    const scale = (typeof pose.scale === "number" && pose.scale > 0 ? pose.scale : 1) *
+    let scale = (typeof pose.scale === "number" && pose.scale > 0 ? pose.scale : 1) *
       (pose.child && pose.posture !== "sleeping" && (mode === "walk" || mode === "cycle") ? .77 : 1);
     const poseArch = pose.architecture || architecture;
     const braking = (mode === "drive" || mode === "van" || mode === "taxi") && isBrakingState(pose);
@@ -354,6 +356,9 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       body = { id: poseId, hardware, posture, ...(pose.guide && { guide: true }),
         ...(posture === "standing" && !pose.moving && isBodyActivity(pose.activity) && { activity: pose.activity }),
         idle: posture !== "standing" || (!pose.moving && !pose.stride) || pose.stage === "waiting" || pose.footFlow === "waiting" };
+      // A body look other than the robot draws its own model, size and paint (looks only).
+      const look = looks && lookModel(looks(poseId), poseId, lookPose(posture), !!pose.child);
+      if (look) { body.look = look; scale *= look.scale; }
     }
     else if (saddle && !pose.parked) {
       const [x, surface] = saddle, [ax = 0, ay = 0, az = 0] = at;
@@ -363,9 +368,10 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       const visibleCount = Math.min(occupants.length, seats.length);
       riders = occupants.slice(0, visibleCount).map((riderId, index): SeatedRider => {
         const seat = seats[index]!, riderHardware = robotHardware(riderId);
+        const look = looks && lookModel(looks(riderId), riderId, lookPose(seat.posture));
         return { id: riderId, hardware: riderHardware, posture: seat.posture, idle: true, heading,
-          at: vehicleSeatWorld(at, turn, scale, seat), scale: scale * seat.scale,
-          ink: materialRgb(robotEnamel(riderHardware)), fallbackMesh: seatedRobotMesh(riderHardware) };
+          at: vehicleSeatWorld(at, turn, scale, seat), scale: scale * seat.scale * Math.min(1, look?.scale ?? 1),
+          ink: look?.ink ?? materialRgb(robotEnamel(riderHardware)), fallbackMesh: look?.mid ?? seatedRobotMesh(riderHardware), ...(look && { look }) };
       });
     }
     const open = !pose.underground && (!!riders?.length || isTransitModel(model)) && !(model === "car" && !!roadVehicles);
@@ -374,8 +380,8 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       : typeof stride === "number" && Number.isFinite(stride) ? walkStepFromDistance(stride, scale) : 0;
     const instance: TrafficInstance = { id, mode, model, at, heading, scale, turn,
       step: mode === "walk" && body?.posture === "standing" && !body.idle ? gaitStep : 0,
-      ink: materialRgb(mode === "drive" ? cityCarColor(roadVehicles, hardware.finish) : robotEnamel(hardware)),
-      mesh: body?.posture === "sleeping" ? simpleSleepingRobot(hardware)
+      ink: body?.look?.ink ?? materialRgb(mode === "drive" ? cityCarColor(roadVehicles, hardware.finish) : robotEnamel(hardware)),
+      mesh: body?.look ? body.look.mid : body?.posture === "sleeping" ? simpleSleepingRobot(hardware)
         : body?.posture === "seated" ? seatedRobotMesh(hardware)
           : template(model, mode, hardware, pose.parked, false, open, Boolean(pose.guide), roadVehicles, braking) };
     if (body) instance.body = body;

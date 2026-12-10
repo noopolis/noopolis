@@ -8,7 +8,7 @@ import {
 } from "three";
 import type { ShadowQuality } from "../../core/index.ts";
 import {
-  screenToPlane, type AxisView, type Vec3, walkArmSwing, walkFootLift, walkLegSwing, walkStepBob,
+  bodyGaitShader, screenToPlane, type AxisView, type Vec3,
 } from "../layout/index.ts";
 import type { MoonLight, SunLight } from "../layout/index.ts";
 import { qualityProfile } from "./quality.ts";
@@ -32,18 +32,13 @@ in vec3 position;
 in vec4 itemAtScale;
 in vec3 itemTurnStep;
 in vec3 itemDeformation;
+in vec2 itemGait;
 uniform mat4 sunLightMatrix;
 ${robotMotionShader}
+${bodyGaitShader}
 vec3 worldPoint(vec3 p){
   p=robotMotionPoint(p,itemDeformation);
-  float s=itemTurnStep.z;
-  float armMask=step(.228,abs(p.z))*step(.36,p.y);
-  float legs=clamp((.44-p.y)/.36,0.,1.)*(1.-armMask);
-  float arms=armMask*clamp((.78-p.y)/.34,0.,1.);
-  float legSwing=legs*sign(p.z)*s;
-  float armSwing=-arms*sign(p.z)*s;
-  float bob=clamp((p.y-.32)/.14,0.,1.)*${walkStepBob}*abs(s);
-  p.xy+=vec2(${walkLegSwing}*legSwing+${walkArmSwing}*armSwing,${walkFootLift}*max(0.,legSwing)+bob);
+  p=bodyGaitPoint(p,itemTurnStep.z,itemGait);
   vec2 t=itemTurnStep.xy;
   return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
 }

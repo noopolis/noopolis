@@ -1,6 +1,6 @@
 // The building engine's live adapter: where its rooms are, which seated figures a live agent
 // replaces, and where the weather has to stay outside.
-import { sceneArchitecture, type Society } from "@noopolis/model";
+import { bodyLookResolver, sceneArchitecture, type Society } from "@noopolis/model";
 import { buildingLocator, atSeat, createCityWeather } from "../../../shared/layout/index.ts";
 import { footFlowState, liveLayer, type LiveLayer } from "../../../shared/view/index.ts";
 import type { AgentPose, BuildingLayout } from "../../../shared/layout/index.ts";
@@ -16,7 +16,7 @@ interface DrawnScene extends WeatherScene {
 type Weather = (frame: unknown, camera: unknown) => unknown;
 
 export function buildingLive(canvas: HTMLCanvasElement, b: BuildingLayout, project: Society) {
-  const layer: LiveLayer = liveLayer(canvas, project), architecture = sceneArchitecture(project);
+  const layer: LiveLayer = liveLayer(canvas, project), architecture = sceneArchitecture(project), looks = bodyLookResolver(project);
   const children = new Set(project.people.filter((p) => p.householdRole === "child").map((p) => p.id));
   let shifts = new Map<number, [number, number]>(), scene: DrawnScene | undefined, weather: Weather | undefined,
     weatherLayout: string | undefined, poses: AgentPose[] = [];
@@ -60,7 +60,7 @@ export function buildingLive(canvas: HTMLCanvasElement, b: BuildingLayout, proje
         const alpha = !pose.inside || b.summit ? 1 : 1 - Math.min(1, Math.abs(position - pose.inside.floor) * 1.6);
         if (alpha > .02) walkers.push({ ...pose, mode: "walk", child: children.has(pose.id), alpha });
       }
-      const traffic = trafficInstances(walkers, architecture);
+      const traffic = trafficInstances(walkers, architecture, {}, undefined, looks);
       layer.paint({ worldAgents: traffic.length }, []);
       return traffic;
     },

@@ -13,6 +13,7 @@ import { ProfileTab } from "./ProfileTab.tsx";
 import { Routine } from "./Routine.tsx";
 import { TiesTab } from "./TiesTab.tsx";
 import { SimulationPanel } from "./SimulationPanel.tsx";
+import { BodyLooksCard } from "./BodyLooksCard.tsx";
 import { ToolsPanel } from "./ToolsPanel.tsx";
 
 // Here, not in the barrel: the build drops a module's load-time calls unless one of its exports is used.
@@ -36,7 +37,7 @@ function Content({ s, n, ui, type, relations, data }: ContentProps): React.JSX.E
     return <React.Suspense fallback={<TabFrame><p aria-busy="true">Loading mind</p></TabFrame>}><MindProfile society={s} person={person} ui={ui} data={data} /></React.Suspense>;
   }
   if (person && ui.tab !== "tools") return <ProfileTab society={s} person={person} />;
-  if (ui.tab === "simulation" && (n === s || n.id === s.rootGroupId)) return <TabFrame><SimulationPanel s={s} /></TabFrame>;
+  if (ui.tab === "simulation" && (n === s || n.id === s.rootGroupId)) return <TabFrame><SimulationPanel s={s} /><BodyLooksCard s={s} /></TabFrame>;
   if (ui.tab === "tools") return <TabFrame><ToolsPanel s={s} n={n} /></TabFrame>;
   return <TabFrame><Overview s={s} n={n} folder={ui.folder} showInterior={ui.view !== "map"} /></TabFrame>;
 }

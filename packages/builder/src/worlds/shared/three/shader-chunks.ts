@@ -1,7 +1,7 @@
 // GLSL3 chunks and constants of the scene shader, shared with the software painter's lamps and weather so robots
 // move, lamps glow, sun lights and shadows fall, and weather blends consistently. Plain strings: no three.js import.
 
-import { lamplight, solidAlpha, walkArmSwing, walkFootLift, walkLegSwing, walkStepBob } from "../layout/index.ts";
+import { bodyGaitShader, lamplight, solidAlpha } from "../layout/index.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
 
@@ -32,27 +32,23 @@ vec3 robotMotionPoint(vec3 p, vec3 motion) {
   return p;
 }`;
 
-// Per-instance attributes of a moving body (14 floats) and the transform from its model to the world.
+// Per-instance attributes of a moving body (16 floats) and the transform from its model to the world: place and
+// size, heading and stride, paint, room light, breathing, and the look's gait (body-gait.ts).
 // The identity transforms are also used for the street and building assets.
-export const trafficInstanceFloats = 14;
+export const trafficInstanceFloats = 16;
 export const trafficAttributes = `
 in vec4 itemAtScale;
 in vec3 itemTurnStep;
 in vec3 itemInk;
 in float itemRoom;
 in vec3 itemDeformation;
+in vec2 itemGait;
 uniform bool trafficPass;
 ${robotMotionShader}
+${bodyGaitShader}
 vec3 worldPoint(vec3 p) {
   p=robotMotionPoint(p,itemDeformation);
-  float s=itemTurnStep.z;
-  float armMask=step(.228,abs(p.z))*step(.36,p.y);
-  float legs=clamp((.44-p.y)/.36,0.,1.)*(1.-armMask);
-  float arms=armMask*clamp((.78-p.y)/.34,0.,1.);
-  float legSwing=legs*sign(p.z)*s;
-  float armSwing=-arms*sign(p.z)*s;
-  float bob=clamp((p.y-.32)/.14,0.,1.)*${walkStepBob}*abs(s);
-  p.xy+=vec2(${walkLegSwing}*legSwing+${walkArmSwing}*armSwing,${walkFootLift}*max(0.,legSwing)+bob);
+  p=bodyGaitPoint(p,itemTurnStep.z,itemGait);
   vec2 t=itemTurnStep.xy;
   return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
 }`;

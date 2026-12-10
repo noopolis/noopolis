@@ -4,7 +4,7 @@
 // meshes; the renderer only uploads and draws it.
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
-import type { SkyFrame, MoonLight, SunLight } from "../layout/index.ts";
+import type { BodyGait, SkyFrame, MoonLight, SunLight } from "../layout/index.ts";
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
 // for the body's paint (sceneInkShader). The same array object means the same model on the GPU.
@@ -23,6 +23,8 @@ export interface BodyInstance {
   ink: Vec3;
   roomLight?: number;
   deformation: Vec3 | null;
+  // The look's gait (body-gait.ts); the robot walk when unset.
+  gait?: BodyGait | undefined;
 }
 
 // A model drawn through its visible spans, with the detailed bodies that replace figures in it.
