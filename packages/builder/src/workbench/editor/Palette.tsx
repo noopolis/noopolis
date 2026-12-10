@@ -2,7 +2,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { destinations, projectRoot, skinExample, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Action, DockCard, Icon, SkyArt } from "../../ui/components.ts";
+import { Action, DockCard, Dropdown, Icon, SkyArt } from "../../ui/components.ts";
 import { AppLink, ModelPortrait, SkinPreview, SkinPreviewLink, WorldCover, pageUrl, type ViewState } from "../shared/index.ts";
 import { paletteSections, paletteTabs, type PaletteEntry, type PaletteSection } from "./palette-sections.ts";
 
@@ -63,16 +63,15 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
   function navigate(event: React.KeyboardEvent<HTMLElement>): void {
     const element = event.target instanceof HTMLElement ? event.target : null;
     if (element?.getAttribute("role") === "tab") {
-      if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
+      if (!["ArrowRight", "ArrowLeft"].includes(event.key)) return;
       event.preventDefault();
-      const next = tabs.findIndex((t) => t.id === tab?.id) + (event.key === "ArrowDown" ? 1 : -1);
+      const next = tabs.findIndex((t) => t.id === tab?.id) + (event.key === "ArrowRight" ? 1 : -1);
       const picked = tabs[(next + tabs.length) % tabs.length];
       if (!picked) return;
       choose(picked.id);
       event.currentTarget.querySelector<HTMLElement>('[data-tab="' + picked.id + '"]')?.focus();
       return;
     }
-    if (element?.tagName === "SELECT") return;
     const entries = [...event.currentTarget.querySelectorAll<HTMLElement>(".palette-entry")];
     if (!entries.length) return;
     if (event.key === "Enter" && element?.id === "component-search") {
@@ -84,14 +83,24 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
       entries[Math.max(0, Math.min(entries.length - 1, next))]?.focus();
     }
   }
+  // Where new groups go (or which group a world applies to): the canvas focus by default, changed from the chip.
+  const places = destinations(project).filter(([id]) => !project.rootGroupId || id !== project.id)
+    .map(([id, name]) => { const cut = name.lastIndexOf(" / "); return { value: id, label: cut < 0 ? name : name.slice(cut + 3), meta: cut < 0 ? undefined : name.slice(0, cut) }; });
+  const retarget = (id: string): void => { ui.presetParent = id; setTarget(id); };
   return (
     <aside className="inspector component-palette" aria-label="Component palette" onKeyDown={navigate}>
-      <header className="inspect-bar">
-        <div>
-          <Icon name="plus" />
-          <b>Add to canvas</b>
+      <header className="inspect-bar palette-head">
+        <div className="inspect-who">
+          <span className="inspect-avatar inspect-avatar-glyph" aria-hidden="true"><Icon name="plus" /></span>
+          <div className="inspect-titles">
+            <h2 className="t-clip">Add to canvas</h2>
+            <p className="t-clip">Click, or drag onto the canvas</p>
+          </div>
         </div>
-        <Action action="shelf" label="Close palette" icon="x" only />
+        <div className="inspect-actions">
+          <AppLink href={pageUrl("library")} className="icon-btn" aria-label="Browse Library" title="Browse Library"><Icon name="library" /></AppLink>
+          <Action action="shelf" label="Close palette" icon="x" only />
+        </div>
       </header>
       <div className="palette-filters">
         <label className="palette-search">
@@ -100,24 +109,26 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
             id="component-search"
             type="search"
             aria-label="Search components"
-            placeholder="Search components…"
+            placeholder="Search"
             autoComplete="off"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
+        <div className="palette-target">
+          <span data-palette-target>{tab?.id === "skins" ? "Apply to" : "Into"}</span>
+          <Dropdown label={tab?.id === "skins" ? "Apply world to" : "Add groups inside"} value={target} options={places} onChange={retarget} />
+        </div>
       </div>
-      <div className="palette-body">
-        <nav className="palette-tabs" role="tablist" aria-label="Component types" aria-orientation="vertical">
-          {tabs.map((t) => (
-            <button key={t.id} type="button" role="tab" data-tab={t.id} aria-selected={t.id === tab?.id}
-              tabIndex={t.id === tab?.id ? 0 : -1} aria-controls="palette-results" onClick={() => choose(t.id)}>
-              <Icon name={t.icon} />
-              <span>{t.name}</span>
-              {needle && hits(t) > 0 && <small aria-label={hits(t) + " matches"}>{hits(t)}</small>}
-            </button>
-          ))}
-        </nav>
+      <nav className="tabs palette-tabs" role="tablist" aria-label="Component types">
+        {tabs.map((t) => (
+          <button key={t.id} type="button" role="tab" data-tab={t.id} aria-selected={t.id === tab?.id} className={t.id === tab?.id ? "current" : ""}
+            tabIndex={t.id === tab?.id ? 0 : -1} aria-controls="palette-results" onClick={() => choose(t.id)}>
+            {t.name}
+            {needle && hits(t) > 0 && <small aria-label={hits(t) + " matches"}>{hits(t)}</small>}
+          </button>
+        ))}
+      </nav>
       <div className="palette-results" id="palette-results" role="tabpanel" aria-label={tab?.name}>
         {kinds.length > 1 && tab && (
           <div className="palette-kinds" role="group" aria-label={"Filter " + tab.name}>
@@ -138,33 +149,6 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
           No matching components.
         </p>
       </div>
-      </div>
-      <footer className="palette-footer">
-        <label>
-          <span data-palette-target>
-            {tab?.id === "skins" ? "Apply world to" : "Add groups inside"}
-          </span>
-          <select
-            id="preset-parent"
-            value={target}
-            onChange={(e) => {
-              ui.presetParent = e.target.value;
-              setTarget(e.target.value);
-            }}
-          >
-            {destinations(project)
-              .filter(([id]) => !project.rootGroupId || id !== project.id)
-              .map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-          </select>
-        </label>
-        <AppLink href={pageUrl("library")}>
-          Browse Library <Icon name="arrow" />
-        </AppLink>
-      </footer>
     </aside>
   );
 }

@@ -1,49 +1,41 @@
-/* The Add dock floats as one glass card over the right of the work area, so the render keeps its size.
+/* The Add dock floats as one glass card over the right of the work area, so the render keeps its size. It is the
+   clock's Session activity card in look: the same header, text tabs, spacing and right edge as the Add button.
    Add node hides beneath it while it is open. Every size comes from the tokens in src/ui/tokens.css. */
 .shell.palette-open .add-wrap { visibility: hidden; }
 .shell .inspector.component-palette {
-  position: fixed; z-index: 13; top: calc(var(--header-height, 48px) + var(--space-3)); right: var(--space-3); bottom: var(--space-3);
-  width: min(440px, calc(100vw - 96px)); display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  position: fixed; z-index: 13; top: calc(var(--header-height, 48px) + var(--space-4)); right: var(--space-5); bottom: var(--space-5);
+  width: min(380px, calc(100vw - 96px)); display: flex; flex-direction: column; min-height: 0; overflow: hidden;
   border: 1px solid var(--glass-line); border-radius: var(--radius-lg);
-  background: var(--glass-strong); backdrop-filter: blur(18px) saturate(1.1);
-  box-shadow: 0 24px 60px var(--palette-component-palette-shadow), 0 1px 0 var(--palette-component-palette-shadow-2) inset;
+  background: var(--world-hud-live-popover-fill); backdrop-filter: blur(14px);
+  box-shadow: 0 16px 40px var(--world-hud-live-popover-shadow);
 }
-.component-palette .inspect-bar { height: 52px; padding: 0 var(--space-3) 0 var(--space-4); border-bottom: 0; }
-.component-palette .inspect-bar b { font-size: var(--text-lg); font-weight: var(--weight-strong); }
-.component-palette .inspect-bar > div > .icon { width: 16px; height: 16px; color: var(--lime); }
+.component-palette .palette-head { flex: none; border-bottom-color: var(--line-subtle); }
 
-.palette-filters { flex: none; padding: 0 var(--space-4) var(--space-3); border-bottom: 1px solid var(--glass-line); }
+/* Search and where new groups go share one row, like the clock's speed row. */
+.palette-filters { flex: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
 .palette-search {
-  display: flex; align-items: center; gap: var(--space-2); height: 40px; padding: 0 var(--space-3);
-  border-radius: var(--radius-md); color: var(--ink-dim); background: var(--well);
+  flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: var(--space-2); height: 30px; padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-pill); color: var(--text-faint); background: var(--surface-chrome);
 }
-.palette-search:focus-within { box-shadow: inset 0 0 0 1px var(--palette-search-shadow); }
-.palette-search > .icon { width: 16px; height: 16px; flex: none; }
+.palette-search:focus-within { border-color: var(--line-control); }
+.palette-search > .icon { width: 14px; height: 14px; flex: none; }
 .palette-search input {
-  width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--ink-strong); font-size: var(--text-md);
+  width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--text-strong); font-size: var(--text-sm);
 }
 .palette-search input:focus-visible { outline: 0; }
-
-.palette-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 88px minmax(0, 1fr); }
-.palette-tabs {
-  display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-2);
-  border-right: 1px solid var(--glass-line); overflow-y: auto; scrollbar-width: none;
+.palette-target { flex: 0 1 auto; min-width: 0; max-width: 55%; display: flex; align-items: center; gap: var(--space-1); color: var(--text-faint); font-size: var(--text-xs); }
+.palette-target > span { flex: none; }
+.palette-target .ui-dropdown-trigger {
+  min-height: 30px; height: 30px; padding: 0 var(--space-2) 0 10px; border-radius: var(--radius-pill); background: var(--surface-chrome);
+  font-size: var(--text-xs); font-weight: var(--weight-strong);
 }
-.palette-tabs [role="tab"] {
-  position: relative; display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-1);
-  border-radius: var(--radius-md); color: var(--ink-dim); font-size: var(--text-xs); font-weight: var(--weight-medium); line-height: var(--leading-tight);
-}
-.palette-tabs [role="tab"] span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.palette-tabs [role="tab"]:hover { color: var(--ink-strong); background: var(--soft); }
-.palette-tabs [role="tab"][aria-selected="true"] { color: var(--ink-strong); background: var(--soft-hover); }
-.palette-tabs [role="tab"] .icon { width: 18px; height: 18px; }
-.palette-tabs [role="tab"][aria-selected="true"] .icon { color: var(--lime); }
+.component-palette .palette-tabs { justify-content: space-between; gap: var(--space-1); padding: 0 var(--space-3); border-bottom-color: var(--line-subtle); }
 .palette-tabs small {
-  position: absolute; top: 2px; right: 2px; min-width: 18px; padding: 0 var(--space-1); border-radius: 9px;
-  color: var(--ink-strong); background: var(--palette-small-fill); font-size: var(--text-xs); line-height: 18px; text-align: center;
+  margin-left: 2px; min-width: 16px; padding: 0 4px; border-radius: 8px;
+  color: var(--ink-strong); background: var(--palette-small-fill); font-size: var(--text-xs); line-height: 16px; text-align: center;
 }
 
-.palette-results { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; padding: 0 var(--space-3) var(--space-4); }
+.palette-results { flex: 1 1 0; min-height: 0; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; padding: 0 var(--space-3) var(--space-3); }
 .palette-results [hidden] { display: none; }
 /* The kind pills scroll sideways under a fade, so a cut pill reads as more to come. */
 .palette-kinds {
@@ -76,22 +68,6 @@
 }
 .no-matches { padding: var(--space-4) var(--space-2); color: var(--ink-dim); font-size: var(--text-md); }
 
-.palette-footer {
-  flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-3);
-  padding: var(--space-3) var(--space-4); border-top: 1px solid var(--glass-line);
-}
-.palette-footer label { display: grid; gap: var(--space-1); min-width: 0; color: var(--ink-dim); font-size: var(--text-sm); }
-.palette-footer select {
-  width: 100%; min-width: 0; height: 36px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm);
-  color: var(--ink-strong); background: var(--well); font-size: var(--text-md); text-overflow: ellipsis;
-}
-.palette-footer a {
-  display: inline-flex; align-items: center; gap: var(--space-1); height: 36px; color: var(--ink-soft);
-  font-size: var(--text-sm); text-decoration: none; white-space: nowrap;
-}
-.palette-footer a:hover { color: var(--lime); }
-.palette-footer a .icon { width: 12px; height: 12px; }
 @media (max-width: 600px) {
   .shell .inspector.component-palette { top: calc(var(--header-height, 49px) + 6px); left: 6px; right: 6px; bottom: 49px; width: auto; border-radius: 16px; }
-  .component-palette .palette-body { grid-template-columns: 68px minmax(0, 1fr); }
 }
