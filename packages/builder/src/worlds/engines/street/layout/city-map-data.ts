@@ -277,8 +277,8 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
   if (terrain.hasTerrain) {
     // Seat every building onto the highest point of its terrain footprint so no corner, edge or floor sits below ground.
     const lifts = new Map<number, number>();
-    for (const b of buildings) {
-      if (b.hidden || b.use === "houseboat" || b.partOf !== undefined || !b.rings[0]?.length) continue;
+    yield* paced(buildings, (b) => {
+      if (b.hidden || b.use === "houseboat" || b.partOf !== undefined || !b.rings[0]?.length) return;
       const seat = seatOffsetForFootprint(b.rings, terrain.offsetAt);
       if (b.base < seat) {
         const delta = seat - b.base;
@@ -286,9 +286,9 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
         b.top += delta;
         lifts.set(b.index, delta);
       }
-    }
-    for (const b of buildings) {
-      if (b.hidden || b.use === "houseboat" || b.partOf === undefined || !b.rings[0]?.length) continue;
+    });
+    yield* paced(buildings, (b) => {
+      if (b.hidden || b.use === "houseboat" || b.partOf === undefined || !b.rings[0]?.length) return;
       const parentLift = lifts.get(b.partOf) ?? 0;
       const seat = seatOffsetForFootprint(b.rings, terrain.offsetAt);
       const delta = Math.max(parentLift, Math.max(0, seat - b.base));
@@ -296,13 +296,15 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
         b.base += delta;
         b.top += delta;
       }
-    }
+    });
     // A thin pad is the plateau surface. Anything standing on it rises to that top, or the pad cuts through it.
-    for (const upper of buildings) {
-      if (upper.hidden || !upper.centre || !upper.rings[0]?.length) continue;
+    // Lifting moves a building's base and top together, so which buildings are pads never changes.
+    const pads = buildings.filter((pad) => !pad.hidden && pad.top - pad.base <= 0.5 && !!pad.rings[0]?.length);
+    yield* paced(buildings, (upper) => {
+      if (upper.hidden || !upper.centre || !upper.rings[0]?.length) return;
       let floor = upper.base;
-      for (const pad of buildings) {
-        if (pad === upper || pad.hidden || pad.top - pad.base > 0.5 || !pad.rings[0]?.length) continue;
+      for (const pad of pads) {
+        if (pad === upper) continue;
         if (pad.top <= floor) continue;
         if (pointInRing(upper.centre, pad.rings[0])) floor = pad.top;
       }
@@ -310,7 +312,7 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
         upper.top += floor - upper.base;
         upper.base = floor;
       }
-    }
+    });
   }
   const map = {
     city: id,
