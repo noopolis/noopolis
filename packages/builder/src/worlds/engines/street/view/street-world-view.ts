@@ -138,7 +138,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     scopeHeight = target ? target.shell.base + target.shell.height + 1.8 : city.height;
     const districtBuildings = [...buildings.values()].filter(p => !area || parents(p.district).some(d => d.id === area.id));
     const text = describeScope({ mark, room, site, target, district, projectName: project.name, districtBuildings, classic,
-      districtWord: word(dressing, "district", "neighborhood"),
+      everyone: project.people.length, districtWord: word(dressing, "district", "neighborhood"),
       ...(target?.frame?.underground && { stationPeople: live.stationOccupancy(target.frame.underground) }) });
     showScope({ heading, subtitle, space, breadcrumb, planToggle }, text, !target && !district && !mark, [{ id: project.id, name: project.name },
       ...(district ? parents(district.id).filter(d => target || d.id !== district?.id) : []),
