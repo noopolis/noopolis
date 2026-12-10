@@ -14,7 +14,7 @@ import { assistantText, type AgentLoop, type AgentTool, type PiSession, type Soc
 import { inWorld } from "./in-world.ts";
 import { networkRoom, networkRooms } from "./society-networks.ts";
 import { placeRoom, roomTalk, spokenLine } from "./society-talk.ts";
-import { verbTools } from "./society-verbs.ts";
+import { verbTools, type SaidManner } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 import { bankErrand, shopErrand } from "./society-use.ts";
 import { payroll } from "./society-wages.ts";
@@ -25,7 +25,7 @@ import type { Transit } from "./society-transit.ts";
 export type SocietyEvent =
   | { kind: "act"; agent: string; body: string; text: string; reason: string; beat: number; time: string; go?: BodyGo }
   | { kind: "voice"; agent: string; text: string; beat: number }
-  | { kind: "say"; agent: string; place: string; where: string; text: string; beat: number }
+  | { kind: "say"; agent: string; place: string; where: string; text: string; beat: number; verb?: SaidManner["verb"]; spot?: string; reason?: string }
   | { kind: "state"; phase: "running" | "idle"; note: string }
   // A change of clothes in the world record, so the world view dresses the figure from that tick on.
   | { kind: "worn"; agent: string; tick: number; clothes: Clothes };
@@ -142,7 +142,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       board: (id, line, name) => { decided.set(id, { kind: "board", line, text: "walks to the stop for the " + name, reason: "its own decision" }); },
       leave: leaveAt,
       acted: (id, text) => { if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its own decision", beat, time: view.time }); },
-      said: (id, place, text) => { transcript(id, place, text); if (!stopped) post({ kind: "say", agent: id, place, where: placeName(view, place), text, beat }); },
+      said: (id, place, text, manner) => { transcript(id, place, text); if (!stopped) post({ kind: "say", agent: id, place, where: placeName(view, place), text, beat, ...manner, reason: "its own decision" }); },
       wake: (id) => { wakeNext.add(id); },
     }, spec.id);
     const contacts = agents.filter((agent) => agent.id !== spec.id).map((agent) => agent.name + " @" + (world.handles.get(agent.id) ?? agent.id)).join(", ");

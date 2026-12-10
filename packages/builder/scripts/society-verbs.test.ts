@@ -41,7 +41,7 @@ function cafe() {
   const networks = [{ id: "internet", recipe: "internet" as const, name: "Internet", places: ["cafe"], members: null }];
   const tools = (id: string) => verbTools({
     mind, world, transport, networks, phoneRoom: (a, b) => [a, b].sort().join("--"),
-    goPlace: (who, to) => gone.push(who + " -> " + to), board: (who, line) => gone.push(who + " boards " + line), leave: (who, stop) => gone.push(who + " off at " + stop), acted: (who, text) => log.push(who + " " + text), said: () => {}, wake: (who, why) => woken.push(who + ": " + why),
+    goPlace: (who, to) => gone.push(who + " -> " + to), board: (who, line) => gone.push(who + " boards " + line), leave: (who, stop) => gone.push(who + " off at " + stop), acted: (who, text) => log.push(who + " " + text), said: (who, _place, text, manner) => log.push(who + " " + (manner?.verb ?? "says") + (manner?.spot ? " at the " + manner.spot : "") + ": “" + text + "”"), wake: (who, why) => woken.push(who + ": " + why),
   }, id);
   const call = async (id: string, verb: string, params: object = {}): Promise<string> => {
     const tool = tools(id).find((entry) => entry.name === verb);
@@ -89,6 +89,11 @@ describe("the eight verbs in a cafe", () => {
     expect(drank).toBe("You drink the flat white.");
     expect(world.of("dev").items.map((item) => item.label + " " + item.count)).toEqual(["cash 8", "phone 1"]);
     expect(world.of("max").items.map((item) => item.label + " " + item.count)).toEqual(["cash 4"]);
+  });
+
+  it("reports a line said aloud once, with how and where it was said", async () => {
+    const { log } = await scene();
+    expect(log.filter((line) => line.includes("@max one flat white please"))).toEqual(["dev says at the counter: “@max one flat white please”"]);
   });
 
   it("lets the far agent on the terrace hear only the gist", async () => {

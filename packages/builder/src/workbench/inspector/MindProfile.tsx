@@ -59,7 +59,7 @@ export function MindProfile({ society, person, ui, data }: { society: Society; p
   React.useEffect(() => onMindEvent((projectId, event) => {
     // A run starts once starting memories are planted.
     if (projectId === society.id && event.kind === "state" && event.note === "started") loadMemories();
-    if (projectId !== society.id || event.kind !== "act") return;
+    if (projectId !== society.id || (event.kind !== "act" && event.kind !== "say")) return;
     loadHistory();
     if (event.agent === person.id) loadMemories();
   }), [society.id, person.id, loadHistory, loadMemories]);

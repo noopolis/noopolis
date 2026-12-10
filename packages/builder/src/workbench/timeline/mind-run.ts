@@ -2,7 +2,7 @@
 // There is no run to start by hand: bodies, rules, models and narrator voices all come from the agents' profiles.
 import * as React from "react";
 import { readAgentModel, societyNetworks, type Society } from "@noopolis/model";
-import { onMindEvent, ownRunModel, pauseProfileRun, startProfileRun, stopProfileRun, useConfiguredModels } from "../shared/index.ts";
+import { onMindEvent, ownRunModel, type MindEvent, pauseProfileRun, startProfileRun, stopProfileRun, useConfiguredModels } from "../shared/index.ts";
 
 export interface MindLine { agent: string; text: string; kind: string }
 
@@ -14,6 +14,14 @@ export interface MindRun {
 }
 
 const quote = (text: string | undefined): string => "“" + (text ?? "") + "”";
+
+/** A mind event as its one Feed line, after the agent's name. A line said aloud is one event, never also an act. */
+export function feedLineText(event: MindEvent): string {
+  const reason = event.reason ? " (" + event.reason + ")" : "";
+  if (event.kind === "voice") return quote(event.text);
+  if (event.kind === "say") return (event.verb ?? "says") + " at " + (event.spot ? "the " + event.spot : event.where ?? "") + ": " + quote(event.text) + reason;
+  return (event.text ?? "") + reason;
+}
 
 // The settings each project's minds run on, kept past a remount of the clock (a view switch, a panel opening), so
 // minds already awake go on instead of waking for the first time again.
@@ -61,10 +69,7 @@ export function useProfileMinds(project: Society, playing: boolean): MindRun {
         return;
       }
       const who = names.get(event.agent ?? "") ?? event.agent ?? "";
-      const text = event.kind === "voice" ? quote(event.text)
-        : event.kind === "say" ? "says at " + (event.where ?? "") + ": " + quote(event.text)
-          : (event.text ?? "") + (event.reason ? " (" + event.reason + ")" : "");
-      setRun((old) => ({ ...old, lines: [...old.lines, { agent: who, text, kind: event.kind }].slice(-30) }));
+      setRun((old) => ({ ...old, lines: [...old.lines, { agent: who, text: feedLineText(event), kind: event.kind }].slice(-30) }));
     });
   }, [project.id, project.people]);
   return key ? run : { phase: "", note: "", lines: [] };

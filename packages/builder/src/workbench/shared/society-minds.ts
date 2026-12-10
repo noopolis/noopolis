@@ -27,8 +27,10 @@ export interface MindEvent {
   agent?: string;
   text?: string;
   reason?: string;
-  /** Where a "say" line was said, by name. */
+  /** Where a "say" line was said, by name, and the spot in it; how it was said (says, shouts, whispers). */
   where?: string;
+  spot?: string;
+  verb?: string;
   body?: string;
   beat?: number;
   phase?: "running" | "idle";

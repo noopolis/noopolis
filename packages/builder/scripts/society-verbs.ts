@@ -27,10 +27,13 @@ export interface VerbOptions {
   leave: (agent: string, stop: string, to?: string) => void;
   /** A line for the run log: "hands cash 4 to Max". */
   acted: (agent: string, text: string) => void;
-  /** A line said aloud, for the city's speech bubbles. */
-  said: (agent: string, place: string, text: string) => void;
+  /** A line said aloud: the city's speech bubble and its one line in the run log, how and at which spot it was said. */
+  said: (agent: string, place: string, text: string, manner?: SaidManner) => void;
   wake: (agent: string, why: string) => void;
 }
+
+/** How a line was said aloud: its volume as a verb and the spot the speaker stands at. */
+export interface SaidManner { verb: "says" | "shouts" | "whispers"; spot?: string }
 
 export type VerbTool = AgentTool & { label: string; description: string; parameters: unknown };
 type Handler = (params: Record<string, string>) => Promise<string> | string;
@@ -128,8 +131,9 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       if (!place) return "You are on the move. Say it when you get there, or send it with on: phone.";
       const volume = isVolume(str(params, "volume")) ? str(params, "volume") as "whisper" | "normal" | "shout" : "normal";
       const { heardBy } = world.speak(agentId, said, volume, to);
-      options.said(agentId, place.id, said);
-      options.acted(agentId, (volume === "normal" ? "says" : volume === "shout" ? "shouts" : "whispers") + (me().spot ? " at the " + me().spot : "") + ": “" + said + "”");
+      // One line in the run log: the said line carries how and where, so no acted line repeats it.
+      const spot = me().spot;
+      options.said(agentId, place.id, said, { verb: volume === "normal" ? "says" : volume === "shout" ? "shouts" : "whispers", ...(spot && { spot }) });
       return heardBy.length ? "Said aloud. Within earshot: " + heardBy.map(world.nameOf).join(", ") + "." : "Said aloud. Nobody is close enough to hear.";
     };
 
