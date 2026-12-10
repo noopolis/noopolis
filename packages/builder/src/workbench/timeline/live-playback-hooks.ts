@@ -159,3 +159,16 @@ export function usePlaybackSpeed(project: Society, input: PreparedInput["input"]
  * jump skips the agents' scheduled departures, so anyone due to leave before the edit would stay home all day.
  */
 export const resumeSeek = (tick: number): { type: "seek"; tick: number; fidelity: "full" } => ({ type: "seek", tick, fidelity: "full" });
+
+// Projects the viewer paused in this page. Leaving the world for another view and coming back keeps them paused.
+const pausedProjects = new Set<string>();
+export const startsRunning = (projectId: string, autoplay: boolean): boolean => autoplay && !pausedProjects.has(projectId);
+export function rememberRunning(projectId: string, running: boolean): void {
+  if (running) pausedProjects.delete(projectId);
+  else pausedProjects.add(projectId);
+}
+export function useRememberedRunning(projectId: string, autoplay: () => boolean): [boolean, React.Dispatch<React.SetStateAction<boolean>>] {
+  const [running, setRunning] = React.useState(() => startsRunning(projectId, autoplay()));
+  React.useEffect(() => rememberRunning(projectId, running), [projectId, running]);
+  return [running, setRunning];
+}
