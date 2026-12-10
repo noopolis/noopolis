@@ -28,7 +28,6 @@ export interface MindEvent {
   body?: string;
   beat?: number;
   phase?: "running" | "idle";
-  holding?: boolean;
   note?: string;
 }
 
@@ -119,7 +118,6 @@ export function mindWorker(projectId: string): Worker {
       const event = data as MindEvent;
       if (event.kind === "act" && event.go && event.agent) window.dispatchEvent(new CustomEvent("noopolis-mind-go", { detail: { actor: event.agent, ...event.go } }));
       if (event.kind === "voice" || event.kind === "say") window.dispatchEvent(new CustomEvent("noopolis-mind-voice", { detail: { agent: event.agent, text: event.text } }));
-      if (event.kind === "state") window.dispatchEvent(new CustomEvent("noopolis-mind-hold", { detail: event.holding === true }));
       for (const listener of listeners) listener(projectId, event);
     });
     workers.set(projectId, worker);
@@ -215,9 +213,9 @@ export function profileRunAgents(project: Society) {
 export const startingMemoryOf = (project: Society): Record<string, string> =>
   Object.fromEntries(project.people.flatMap((person) => (person.seed?.trim() ? [[person.id, person.seed]] : [])));
 
-/** Wakes every agent whose mind was set in its profile, except a model body with no model. The city clock keeps
- * running unless `wait` is set. Returns how many woke and who has no model. */
-export function startProfileRun(project: Society, options: { wait: boolean }): { started: number; missing: string[] } {
+/** Wakes every agent whose mind was set in its profile, except a model body with no model. The city clock never
+ * waits for them. Returns how many woke and who has no model. */
+export function startProfileRun(project: Society): { started: number; missing: string[] } {
   const { models, missing } = agentModels(project);
   const asleep = new Set(project.people.filter((person) => needsModel(project, person)).map((person) => person.id));
   const agents = profileRunAgents(project).filter((agent) => !asleep.has(agent.id));
@@ -226,7 +224,7 @@ export function startProfileRun(project: Society, options: { wait: boolean }): {
   const local = [...Object.values(models), narrator].some((run) => run?.source === "browser");
   listen();
   running.add(project.id);
-  const message = { type: "society", agents, seeds: startingMemoryOf(project), places: mindPlaces(project), networks: societyNetworks(project), models, narrator, wait: options.wait, seed: project.id, beatMs: 1500 };
+  const message = { type: "society", agents, seeds: startingMemoryOf(project), places: mindPlaces(project), networks: societyNetworks(project), models, narrator, seed: project.id, beatMs: 1500 };
   if (local) {
     const port = localModelsPort();
     mindWorker(project.id).postMessage(message, [port]);

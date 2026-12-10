@@ -195,8 +195,8 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   The mind payload is built the same way from Daimon, Spawnfile and Mneme checkouts on their pushed `origin/main`,
   with dependencies installed (Moltnet comes from Daimon's installed `@noopolis/moltnet`):
   `node scripts/build-mind-payload.ts <daimon> <spawnfile> <mneme>`. Each agent's mind wakes while the session plays and
-  holds still while it is paused (`workbench/timeline/mind-run.ts`); there is no global run or default model. It never
-  holds the city clock unless Session settings' "Wait for agents" is on (off by default); each answer records the tick it was asked on and the tick it was applied on
+  holds still while it is paused (`workbench/timeline/mind-run.ts`); there is no global run or default model. The city
+  clock never waits for a mind; each answer records the tick it was asked on and the tick it was applied on
   (`simulation/live/mind-clock.ts`).
   Each agent's mind is set in its profile (the inspector's Mind tab, `workbench/shared/society-minds.ts`) and saved in
   the design as `person.mind` (`@noopolis/model` `agent-body.ts`): a body (mechanical rules, the default, or an LLM

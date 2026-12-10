@@ -14,6 +14,8 @@ test("Pompeii opens, plays at 60x, opens Basilica and pans with no long task on 
   const browser = await launchChrome(), site = await serveDist();
   t.onTestFinished(async () => { await browser.close(); await site.close(); });
   const project = pompeiiSociety();
+  // Cities open at 1x; this check needs the city to move at 60x.
+  project.liveSession = { ...project.liveSession, speed: 60 };
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));

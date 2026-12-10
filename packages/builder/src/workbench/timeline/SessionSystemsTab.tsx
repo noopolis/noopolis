@@ -1,10 +1,10 @@
 // The Systems tab of the clock panel: each connected system with its state. Clicking one opens its settings in
-// place: the session's own fields for the engine, weather, daylight and transit, the "Wait for agents" hold for the
-// clock, and links to the editors that own Moltnet rooms and agent memory. The session download sits at the end.
+// place: the session's own fields for the engine, weather, daylight and transit, and links to the editors that own
+// Moltnet rooms and agent memory. The session download sits at the end.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LiveWeather, SessionInput } from "../../simulation/live/index.ts";
-import { Icon, ToggleSwitch } from "../../ui/components.ts";
+import { Icon } from "../../ui/components.ts";
 import { weatherText, type FrameReply } from "./live-log.ts";
 import { speedLabel } from "./live-speed-meter.ts";
 import { hasTransitSettings, LiveSettings, type LiveSettingsSection } from "./LiveSettings.tsx";
@@ -17,9 +17,7 @@ export interface SessionSystemsTabProps {
   speed: number;
   runningSpeed?: number | undefined;
   weather: LiveWeather | undefined;
-  wait: boolean;
   recording: boolean;
-  onWaitChange(next: boolean): void;
   onSaveSettings(next: Society): Promise<void>;
   onDownload(): void;
 }
@@ -30,16 +28,10 @@ const formatTickStep = (minutesPerTick: number | undefined): string => {
   return `${minutesPerTick}m / tick`;
 };
 
-/** The clock's one setting of its own: hold the city clock until every awake mind answers. */
-export function WaitForAgents({ wait, onWaitChange }: { wait: boolean; onWaitChange(next: boolean): void }): React.JSX.Element {
-  return <ToggleSwitch label="Wait for agents" description="Hold the city clock until each mind answers. Off by default."
-    checked={wait} onCheckedChange={onWaitChange} />;
-}
-
 interface Row { id: string; name: string; active: boolean; detail: string; settings?: React.ReactNode }
 
 export function SessionSystemsTab({
-  project, input, output, running, speed, runningSpeed, weather, wait, recording, onWaitChange, onSaveSettings, onDownload,
+  project, input, output, running, speed, runningSpeed, weather, recording, onSaveSettings, onDownload,
 }: SessionSystemsTabProps): React.JSX.Element {
   const [open, setOpen] = React.useState("");
   const bodies = output.frame.vehicles ?? [];
@@ -49,14 +41,12 @@ export function SessionSystemsTab({
     ...project.teams.flatMap((team) => (team.networks ?? []).map((network) => ({ team: team.id, network })))];
   const roomCount = rooms.reduce((sum, { network }) => sum + (network.rooms?.length ?? 0), 0);
   const remembering = project.people.filter((p) => Boolean(p.mnemeId || p.memory?.length));
-  const minded = project.people.some((person) => person.mind);
   const section = (part: LiveSettingsSection): React.ReactNode =>
     <LiveSettings project={project} input={input} section={part} onSave={onSaveSettings} close={() => setOpen("")} />;
   const owners = [...new Set(rooms.map(({ team }) => team).filter(Boolean))];
   const systems: Row[] = [
     { id: "simfile", name: "Simulation engine", active: !output.done, detail: `${input.settings.world} · Tick ${output.frame.tick + 1} of ${input.settings.ticks}`, settings: section("engine") },
-    { id: "clock", name: "Clock & cadence", active: running && !output.done, detail: `${formatTickStep(input.minutesPerTick)} · ${speedLabel(speed, runningSpeed)}`,
-      ...(minded ? { settings: <WaitForAgents wait={wait} onWaitChange={onWaitChange} /> } : {}) },
+    { id: "clock", name: "Clock & cadence", active: running && !output.done, detail: `${formatTickStep(input.minutesPerTick)} · ${speedLabel(speed, runningSpeed)}` },
     { id: "weather", name: "Weather system", active: Boolean(weather), detail: weather ? `${weatherText(weather, daylight?.phase)} · ${Math.round(weather.wind * 100)}% wind` : "Off", settings: section("weather") },
     { id: "daylight", name: "Daylight cycle", active: Boolean(daylight), detail: daylight ? `${daylight.phase} · ${Math.round(daylight.light * 100)}% light` : "Off", settings: section("daylight") },
     { id: "transit", name: "Transit network", active: transitActive, detail: transitActive ? `${bodies.length} active vehicle${bodies.length === 1 ? "" : "s"}` : "Off",

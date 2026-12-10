@@ -8,7 +8,7 @@ import { portAsk, type LocalAsk } from "./society-models.ts";
 import { societyModule, type SocietyModule } from "./society-payload.ts";
 
 export type SocietyRequest =
-  | { type: "society"; agents: AgentMindSpec[]; seeds?: Record<string, string>; places: MindPlace[]; networks?: NetworkSpec[]; models: Record<string, RunModel>; narrator: RunModel | null; wait: boolean; seed: string; beatMs: number }
+  | { type: "society"; agents: AgentMindSpec[]; seeds?: Record<string, string>; places: MindPlace[]; networks?: NetworkSpec[]; models: Record<string, RunModel>; narrator: RunModel | null; seed: string; beatMs: number }
   | { type: "society-stop" }
   | { type: "society-pause"; paused: boolean }
   | { type: "society-world"; observation: WorldObservation }
@@ -75,7 +75,7 @@ export function handleSociety(data: unknown, post: (message: object) => void, po
       .then((started) => { if (mine === generation) society = started; else started.stop(); })
       .catch((error: unknown) => {
         const text = error instanceof Error ? error.message : String(error);
-        post({ kind: "state", phase: "idle", holding: false, note: keys.reduce((scrubbed, key) => scrubbed.split(key).join("[redacted]"), text) });
+        post({ kind: "state", phase: "idle", note: keys.reduce((scrubbed, key) => scrubbed.split(key).join("[redacted]"), text) });
       });
     return true;
   }

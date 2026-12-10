@@ -25,13 +25,6 @@ describe("mind society", () => {
     expect(report.frames[5]).toMatchObject([{ actor: "kit", variable: "printed", value: 1 }]);
   });
 
-  it("holds the clock for each mind only when the run waits for agents", async () => {
-    const report = await runMindSociety({ live: false, key: "sk-test", wait: true });
-    expect(report.decisions.map(({ asked, applied }) => [asked, applied])).toEqual([[0, 0], [1, 1]]);
-    expect(report.tick).toBe(2);
-    expect(report.frames[1]).toMatchObject([{ actor: "kit", variable: "printed", value: 1 }]);
-  });
-
   it.skipIf(process.env.NOOPOLIS_LIVE_MIND !== "1")("live smoke with the user's key", async () => {
     const key = process.env.NOOPOLIS_MIND_KEY ?? "";
     const provider = process.env.NOOPOLIS_MIND_PROVIDER ?? "";

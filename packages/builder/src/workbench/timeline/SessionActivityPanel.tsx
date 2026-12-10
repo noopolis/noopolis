@@ -15,7 +15,7 @@ import { speedLabel } from "./live-speed-meter.ts";
 import type { MindRun } from "./mind-run.ts";
 import type { ClockView } from "./LiveStripDock.tsx";
 import { SessionFeedTab, SessionPeopleTab, SessionTransitTab, SessionWeatherTab } from "./SessionActivityTabs.tsx";
-import { SessionSystemsTab, WaitForAgents } from "./SessionSystemsTab.tsx";
+import { SessionSystemsTab } from "./SessionSystemsTab.tsx";
 import { TimeJump } from "./TimeJump.tsx";
 
 export type SessionActivityTab = "feed" | "people" | "transit" | "weather" | "systems";
@@ -53,7 +53,6 @@ export interface SessionActivityPanelProps {
   entries: readonly LogLine[];
   laws: readonly LawEntry[];
   minds: MindRun;
-  wait: boolean;
   headingRef: React.RefObject<HTMLHeadingElement>;
   seekingLabel?: string;
   savedState?: React.RefObject<SessionActivitySavedState>;
@@ -62,7 +61,6 @@ export interface SessionActivityPanelProps {
   onSeekToMinute(targetMinute: number): void;
   onRestart(): void;
   onDownload(): void;
-  onWaitChange(next: boolean): void;
   onSaveSettings(next: Society): Promise<void>;
   close(): void;
 }
@@ -103,7 +101,6 @@ export function SessionActivityPanel(props: SessionActivityPanelProps): React.JS
       {view === "settings" && (
         <div className="activity-scroll live-form">
           {failure && <p className="activity-alert" role="alert">{failure}</p>}
-          {project.people.some((person) => person.mind) && <WaitForAgents wait={props.wait} onWaitChange={props.onWaitChange} />}
           {input && <LiveSettings project={project} input={input} onSave={props.onSaveSettings} close={close} />}
         </div>
       )}
@@ -118,8 +115,8 @@ export function SessionActivityPanel(props: SessionActivityPanelProps): React.JS
 }
 
 function ActivityView({
-  project, input, output, target, failure, running, speed, runningSpeed, recording, weather, minute, entries, minds, wait,
-  seekingLabel, savedState, activeTab, onTab, onToggleRun, onSpeedChange, onSeekToMinute, onDownload, onWaitChange, onSaveSettings,
+  project, input, output, target, failure, running, speed, runningSpeed, recording, weather, minute, entries, minds,
+  seekingLabel, savedState, activeTab, onTab, onToggleRun, onSpeedChange, onSeekToMinute, onDownload, onSaveSettings,
 }: SessionActivityPanelProps & { activeTab: SessionActivityTab; onTab(next: SessionActivityTab): void }): React.JSX.Element {
   const [vehicleSearch, setVehicleSearchState] = React.useState(() => savedState?.current?.vehicleSearch ?? "");
   const scrollRef = React.useRef<HTMLDivElement>(null);
@@ -182,7 +179,7 @@ function ActivityView({
         {activeTab === "weather" && <SessionWeatherTab project={project} output={output} weather={weather} minute={minute} />}
         {activeTab === "systems" && (
           <SessionSystemsTab project={project} input={input} output={output} running={running} speed={speed} runningSpeed={runningSpeed}
-            weather={weather} wait={wait} recording={recording} onWaitChange={onWaitChange} onSaveSettings={onSaveSettings} onDownload={onDownload} />
+            weather={weather} recording={recording} onSaveSettings={onSaveSettings} onDownload={onDownload} />
         )}
       </>}
     </div>

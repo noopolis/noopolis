@@ -15,13 +15,13 @@ export interface MindRun {
 
 const quote = (text: string | undefined): string => "“" + (text ?? "") + "”";
 
-/** Wakes the society's minds while `playing`; `wait` holds the city clock until each mind answers. */
-export function useProfileMinds(project: Society, playing: boolean, wait: boolean): MindRun {
+/** Wakes the society's minds while `playing`. The city clock never waits for them. */
+export function useProfileMinds(project: Society, playing: boolean): MindRun {
   const minded = project.people.filter((person) => person.mind);
   // A model set up in Settings > Providers, or a profile's voice, starting memory or networks changed while the
   // session plays, wakes the minds again on it.
   const models = useConfiguredModels().map((model) => model.ref);
-  const key = minded.length ? JSON.stringify([wait, models, societyNetworks(project),
+  const key = minded.length ? JSON.stringify([models, societyNetworks(project),
     minded.map((person) => [person.id, person.mind, readAgentModel(person), person.soul ?? "", person.seed ?? ""])]) : "";
   const projectRef = React.useRef(project), started = React.useRef("");
   projectRef.current = project;
@@ -33,7 +33,7 @@ export function useProfileMinds(project: Society, playing: boolean, wait: boolea
       return;
     }
     if (playing && started.current !== key) {
-      const { started: count, missing } = startProfileRun(projectRef.current, { wait });
+      const { started: count, missing } = startProfileRun(projectRef.current);
       started.current = key;
       const note = missing.length ? "No model for " + missing.join(", ") + ". Pick one in each agent's Mind tab." : count ? "started" : "";
       setRun((old) => ({ ...old, phase: count ? "running" : "idle", note }));

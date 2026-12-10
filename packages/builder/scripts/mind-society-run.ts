@@ -40,8 +40,8 @@ const agentTools = (mind: MindModule, transport: object, agentId: string, token:
   moltnet: { transport, token, networks: [{ id: "local", rooms: ["floor"], dms: false }] },
 });
 
-/** The sim clock runs on while Mara thinks, unless `wait` asks it to hold. */
-export async function runMindSociety(options: { live: boolean; key: string; wait?: boolean; provider?: string; model?: string }): Promise<MindSocietyReport> {
+/** The sim clock runs on while Mara thinks. */
+export async function runMindSociety(options: { live: boolean; key: string; provider?: string; model?: string }): Promise<MindSocietyReport> {
   const mind = await loadMindModule();
   const transport = mind.memoryTransport({
     networkId: "local",
@@ -57,9 +57,9 @@ export async function runMindSociety(options: { live: boolean; key: string; wait
     { type: "mind", agent: "kit", id: "kit-act", tick: 1, when: { message: { network: "local", room: "floor", from: "mara" } } },
   ]), { seed: "evening" }) as MindOrganization;
   const frames: unknown[][] = [];
-  const clock = createMindClock(organization, { step: (actions) => frames.push(actions) }, { wait: options.wait === true });
+  const clock = createMindClock(organization, { step: (actions) => frames.push(actions) });
   const first = clock.step();
-  if (first.open[0]?.decision_id !== "mara-speak" || first.holding !== (options.wait === true)) throw Error("Mara was not asked on tick 0");
+  if (first.open[0]?.decision_id !== "mara-speak") throw Error("Mara was not asked on tick 0");
   const budget = new mind.RunBudget({ maxTurns: 4 });
   budget.beginTurn();
   const provider = options.provider ?? "faux";
@@ -96,8 +96,8 @@ export async function runMindSociety(options: { live: boolean; key: string; wait
   if (read === undefined) throw Error("moltnet_read missing");
   const page = await read.execute("read-1", { network: "local", target: "room:floor" });
   if (!page.details.messages?.some((message) => message.parts.some((part) => part.text === TEXT))) throw Error("Kit's read missed the message");
-  if (clock.settle("kit-act", [{ type: "set", variable: "printed", value: 1 }]).holding) throw Error("clock still held");
-  if (!options.wait) clock.step();
+  clock.settle("kit-act", [{ type: "set", variable: "printed", value: 1 }]);
+  clock.step();
   const published = JSON.stringify({ frames, budget: budget.snapshot() });
   if (published.includes(options.key)) throw Error("key leaked into the record");
   return {
