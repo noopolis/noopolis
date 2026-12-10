@@ -50,13 +50,11 @@ test("Brewed Awakening sits in the Fernsehturm's Sphere, staffed by Crema-12 and
   // The 40 s lift is timed at the 5 s street tick, as the Fernsehturm's own test does.
   project.liveSession = { ...project.liveSession, simSecondsPerTick: 5 };
   const input = sessionInput(compileProject(project, liveSessionFiles));
-  const world = parseWorldSource(input.world, input.worldFiles) as unknown as {
-    clock: { sim_per_tick?: string };
-    routes: Record<string, { from: string; to: string; travel_ticks: number; ride?: { line: string } }>;
-  };
-  const route = Object.values(world.routes).find((r) => r.from === "home-ledger" && r.to === "brewed-awakening");
-  assert.equal(route?.ride?.line, "lift/brewed-awakening/main-lift", "Gus rides the tower's lift");
+  const world = parseWorldSource(input.world, input.worldFiles);
+  const route = Object.values(world.routes ?? {}).find((r) => r.from === "home-ledger" && r.to === "brewed-awakening");
+  const ride = route?.["ride"];
+  assert.equal(ride && typeof ride === "object" && "line" in ride ? ride.line : undefined, "lift/brewed-awakening/main-lift", "Gus rides the tower's lift");
   const paper = project.people.find((person) => person.id === "gus-ledger")?.trips?.find((trip) => trip.to === "brewed-awakening");
-  const arrives = minute(paper?.departure ?? "") + route.travel_ticks * tickMinutes(world.clock);
+  const arrives = minute(paper?.departure ?? "") + (route?.travel_ticks ?? 0) * tickMinutes(world.clock);
   assert.ok(Math.abs(arrives - 450) <= 8, "Gus arrives at " + Math.floor(arrives / 60) + ":" + String(Math.round(arrives % 60)).padStart(2, "0"));
 });
