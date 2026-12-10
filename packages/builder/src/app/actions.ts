@@ -8,7 +8,7 @@ import { hasLocalLauncher, restoreFolder } from "../simulation/export/index.ts";
 import { installWorldPackage, removeTransportPackage } from "../simulation/world/index.ts";
 import { togglePalette } from "../workbench/editor/index.ts";
 import { showStarter } from "../workbench/home/index.ts";
-import { changeAccess, createEditing, editPersonalTransport, editSimulation, openRepoResourceForm } from "../workbench/inspector/index.ts";
+import { changeAccess, createEditing, editPersonalTransport, editSimulation } from "../workbench/inspector/index.ts";
 import { catalogAction, presetAction, saveAgent, useLibraryItem, type UseOptions } from "../workbench/library/index.ts";
 import { openUrl, setProjectEditor, type CanvasView, type InspectorTab } from "../workbench/shared/index.ts";
 import { openReplay } from "../workbench/timeline/index.ts";
@@ -75,39 +75,6 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         { data: session.data, s, ui, persist, render, toast },
         options.target || (name === "assign-asset" && ui.shelf ? ui.assetTarget : undefined),
       );
-    if (["attach-repo", "edit-repo", "detach-repo"].includes(name)) {
-      const target = s && (name === "attach-repo" ? entity(s, id) : entity(s, ui.selected));
-      if (!s || !target || isPerson(target)) throw Error("Select a society, organization or team first.");
-      const list = target.resources || [];
-      if (name === "detach-repo") {
-        target.resources = list.filter((r) => r.id !== id);
-        if (!target.resources.length) delete target.resources;
-        persist();
-        render();
-        return toast("Removed repository.");
-      }
-      const existing = name === "edit-repo" ? list.find((r) => r.id === id) : undefined;
-      return openRepoResourceForm(
-        target,
-        existing,
-        (next) => {
-          const rest = (target.resources || []).filter((r) => r.id !== existing?.id && r.id !== next.id);
-          target.resources = [...rest, next];
-          persist();
-          render();
-          toast((existing ? "Updated " : "Attached ") + next.name + ".");
-        },
-        existing
-          ? () => {
-              target.resources = (target.resources || []).filter((r) => r.id !== existing.id);
-              if (!target.resources.length) delete target.resources;
-              persist();
-              render();
-              toast("Removed " + existing.name + ".");
-            }
-          : null,
-      );
-    }
     if (/^(new|edit)-/.test(name)) {
       ui.shelf = false;
       ui.connectTarget = options.target;

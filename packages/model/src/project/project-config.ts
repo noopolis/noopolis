@@ -81,13 +81,14 @@ export function agentSource(person: Person, wire?: (manifest: AgentManifest) => 
   if (person.soul !== undefined) docs.soul = "SOUL.md";
   if (person.toolNotes) docs.extras = { tools: "TOOLS.md" };
   if (person.seed) docs.memory = "MEMORY.md";
+  const repos = person.resources?.filter((r) => r.kind);
   const manifest: AgentManifest = {
     spawnfile_version: "0.1",
     kind: "agent",
     name: person.id,
     ...(person.summary ? { description: person.summary } : {}),
     runtime: person.runtime || DEFAULT_RUNTIME,
-    workspace: { docs },
+    workspace: { docs, ...(repos?.length ? { resources: repos } : {}) },
   };
   if (person.execution) manifest.execution = person.execution;
   if (person.memory?.length) manifest.memory = person.memory;

@@ -1,7 +1,7 @@
-// The Tools tab: the networks a place installs or an agent reaches, git repositories, and the tools an imported
+// The Tools tab: the networks a place installs or an agent reaches, and the tools an imported
 // project brings for local runs (installed and inherited toolsets, per-tool switches).
 import * as React from "react";
-import { availableConnections, entity, scopes, type GitResource, type GraphNode, type Person, type Society, type Toolset } from "@noopolis/model";
+import { availableConnections, entity, scopes, type GraphNode, type Person, type Society, type Toolset } from "@noopolis/model";
 import { Action, SelectField, type Choices } from "../../ui/components.ts";
 import { Kicker } from "../shared/index.ts";
 import { NetworksPanel } from "./NetworksPanel.tsx";
@@ -58,26 +58,6 @@ export function ToolsPanel({ s, n }: { s: Society; n: GraphNode }): React.JSX.El
     </div>
   );
   const hint = "Tools from an imported project. They run when the project is downloaded and run locally.";
-  const ownRepos = n.resources || [];
-  const inheritedRepos = scopes(s, n).filter((t) => t !== n && t.resources?.length);
-  const repoRow = (repo: GitResource, scope: GraphNode): React.JSX.Element => (
-    <div key={scope.id + "/repo/" + repo.id} className="access-row repo-row">
-      <span>
-        <strong>{repo.name}</strong>
-        <small>
-          {repo.mode === "readonly" ? "Read-only" : "Writable"} · {repo.sharing === "per_agent" ? "Per agent" : "Team"}
-          {repo.harness?.mcpTool ? " · MCP tool" : ""}
-          {scope !== n ? " · From " + scope.name : ""}
-        </small>
-      </span>
-      {scope === n && (
-        <div className="repo-row-actions">
-          <Action action="edit-repo" label={"Edit " + repo.name} icon="edit" id={repo.id} only />
-          <Action action="detach-repo" label={"Remove " + repo.name} icon="x" id={repo.id} only />
-        </div>
-      )}
-    </div>
-  );
   return (
     <>
       <NetworksPanel s={s} n={n} />
@@ -90,16 +70,6 @@ export function ToolsPanel({ s, n }: { s: Society; n: GraphNode }): React.JSX.El
         {own.map((a) => row(a, n))}
         {inherited.map((g) => (g.toolsets || []).map((a) => row(a, g)))}
       </section>}
-      <section className="repo-section">
-        <Kicker>Git repositories</Kicker>
-        <p>{isPerson(n) ? "Repositories inherited from this agent’s society or teams." : "Attach a git repository and harness contract that members inherit on export."}</p>
-        {ownRepos.map((r) => repoRow(r, n))}
-        {inheritedRepos.map((g) => (g.resources || []).map((r) => repoRow(r, g)))}
-        {!ownRepos.length && !inheritedRepos.length && <p>No repositories attached yet.</p>}
-        {!isPerson(n) && (
-          <Action action="attach-repo" label="Attach repository" icon="plus" className="button outline" id={n.id} />
-        )}
-      </section>
       {isPerson(n) && available.map((c) => (
         <fieldset key={c.name} className="tool-list">
           <legend>{c.name}</legend>
