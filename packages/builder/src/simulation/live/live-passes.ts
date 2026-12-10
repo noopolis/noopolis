@@ -79,7 +79,8 @@ export function openPasses(input: SessionInput, passTicks: number, open: (pass: 
     if (edits.length) live.scheduleNavigation(carriedRoadChanges(edits));
     return live;
   };
-  const shift = (step: LiveStep): LiveStep => shiftStep(step, base(), tickSeconds);
+  // A pass's last step ends its world, never the session.
+  const shift = (step: LiveStep): LiveStep => ({ ...shiftStep(step, base(), tickSeconds), done: false });
   const seekCoarse = (target: number, loop?: number, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff?: boolean): LiveStep => {
     const pass = current(), from = base();
     // A seek stops at the end of this pass; the caller's next chunk carries on in the next.

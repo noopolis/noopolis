@@ -55,6 +55,7 @@ test("passes follow one another on one count, with their own seeds and the roads
   session.scheduleNavigation([{ tick: 1, section: "s1", closed: true }]);
   const steps = Array.from({ length: 6 }, () => session.step());
   assert.deepEqual(steps.map((step) => step.frame.tick), [1, 2, 3, 4, 5, 6]);
+  assert.ok(steps.every((step) => !step.done), "the last step of a pass does not end the session");
   assert.equal(session.done, false);
   assert.equal(session.tick, 7);
   const sixth = steps.at(-1)!;

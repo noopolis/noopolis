@@ -31,6 +31,7 @@ function play(input: SessionInput, ticks: number): LiveStep[] {
   for (let tick = 0; tick < ticks; tick++) {
     if (session.done) break;
     const step = session.step();
+    assert.equal(step.done, false, "the session never ends on its own");
     if (tick < 3 || ticks - tick <= 3) steps.push(step);
   }
   return steps;
