@@ -1,0 +1,16 @@
+{
+  "kind": "team",
+  "slug": "brewed-awakening",
+  "name": "Brewed Awakening",
+  "description": "A hole-in-the-wall café at the foot of the Berlin TV tower: a coffee robot, its bartender and two regulars.",
+  "version": "0.1.0",
+  "order": 45,
+  "tags": [
+    "cafe"
+  ],
+  "skin": "skin/berlin",
+  "layout": "layout/berlin",
+  "world": {
+    "file": "project.json"
+  }
+}
