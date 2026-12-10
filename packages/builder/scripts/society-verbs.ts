@@ -68,7 +68,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         const lines = from ? agent.heard.slice(-READ) : agent.heard.filter((line) => !line.read);
         for (const line of lines) line.read = true;
         const heard = world.digest(lines);
-        if (heard.length) out.push("Heard:", ...heard.map((line) => "- " + line));
+        if (heard.length) { out.push("Heard:", ...heard.map((line) => "- " + line)); options.acted(agentId, "reads what it heard: " + heard.join(" ")); }
       }
       if (!from || from === "signs") {
         const signs = world.signsInSight(agentId).filter((sign) => from || !agent.seenSigns.has(sign));
@@ -80,7 +80,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         const cursor = world.cursor(agentId, networkRoom(net.id));
         const { lines, total } = await roomLines(networkRoom(net.id), from ? Math.max(0, cursor - READ) : cursor);
         world.setCursor(agentId, networkRoom(net.id), total);
-        if (lines.length) out.push("On " + net.name + ":", ...lines.slice(-READ).map((line) => "- " + line));
+        if (lines.length) { out.push("On " + net.name + ":", ...lines.slice(-READ).map((line) => "- " + line)); options.acted(agentId, "reads " + net.name + ": " + (lines.at(-1) ?? "")); }
       }
       if (!from || from === "phone") {
         for (const other of world.state.keys()) {

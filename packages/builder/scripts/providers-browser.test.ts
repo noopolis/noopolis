@@ -36,9 +36,9 @@ async function mockEndpoint(cors: boolean): Promise<Mock> {
     void body(request).then((text) => {
       const asked = JSON.parse(text) as { tools?: { function: { name: string } }[]; messages: { role: string }[] };
       chats.push({ tools: (asked.tools ?? []).map((tool) => tool.function.name), auth: request.headers.authorization });
-      const first = asked.messages.every((message) => message.role !== "tool") && (asked.tools ?? []).some((tool) => tool.function.name === "world_go");
+      const first = asked.messages.every((message) => message.role !== "tool") && (asked.tools ?? []).some((tool) => tool.function.name === "go");
       const message = first
-        ? { role: "assistant", content: null, tool_calls: [{ id: "go-1", type: "function", function: { name: "world_go", arguments: JSON.stringify({ place: MARKET }) } }] }
+        ? { role: "assistant", content: null, tool_calls: [{ id: "go-1", type: "function", function: { name: "go", arguments: JSON.stringify({ to: MARKET }) } }] }
         : { role: "assistant", content: "Off to East Market." };
       response.setHeader("content-type", "application/json").end(JSON.stringify({ choices: [{ message }] }));
     });
@@ -161,7 +161,7 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   await page.locator("[data-mind-lines]", { hasText: "walks to East Market" }).waitFor({ timeout: 30000 });
   await page.screenshot({ path: shot("providers-agent-endpoint-1280.png"), animations: "disabled" });
   assert.ok(Number(await page.locator(".orbit-pane").getAttribute("data-live-tick")) > before);
-  assert.ok(open.chats.some((chat) => chat.tools.includes("world_go") && chat.auth === undefined), JSON.stringify(open.chats));
+  assert.ok(open.chats.some((chat) => chat.tools.includes("go") && chat.auth === undefined), JSON.stringify(open.chats));
 
   // The project keeps only the model id: no key and no endpoint reach the export.
   const saved = await page.evaluate((key) => localStorage.getItem(key) ?? "", STORAGE);
