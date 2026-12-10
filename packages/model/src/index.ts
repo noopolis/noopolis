@@ -13,6 +13,7 @@ export * from "./project/library-format.ts";
 export * from "./project/networks.ts";
 export * from "./bundles/index.ts";
 export * from "./project/callsigns.ts";
+export * from "./project/suggested-names.ts";
 export * from "./project/city-architecture.ts";
 export * from "./project/city-environment.ts";
 export * from "./project/daylight-package.ts";

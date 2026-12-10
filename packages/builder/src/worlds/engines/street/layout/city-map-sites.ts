@@ -1,4 +1,4 @@
-// Where each place of a world on a real city's map stands: the city's anchor for it (a named landmark, open space or
+// Where each place of a world on a real city's map stands: the building chosen for it in the add form, the city's anchor for it (a named landmark, open space or
 // house number), an address in its description or, for a place the map cannot place by name, a free building of the
 // right kind near its district. A society laid onto an area of the city (`mapArea`) binds inside that area only
 // (city-map-area.ts).
@@ -22,7 +22,7 @@ const grounded = (map: CityMap, b: MapBuilding): boolean =>
   b.base - (map.hasTerrain ? map.groundOffset(b.centre[0], b.centre[1]) : 0) < 1;
 
 export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, descriptions: (place: CityPlace) => string,
-  mapArea?: MapArea): Map<string, MapSite> {
+  mapArea?: MapArea, chosen: (place: CityPlace) => number | undefined = () => undefined): Map<string, MapSite> {
   const sites = new Map<string, MapSite>(), taken = new Set<number>(), anchors = city.definition.anchors;
   // Inside the society's area, when it has one.
   const area = mapArea && areaRing(city, mapArea), within = (p: Point2): boolean => !area || insideArea(area, p);
@@ -98,7 +98,14 @@ export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, 
   }
 
   const list = [...places];
+  // A building chosen by hand comes first, while it stands free and inside the area.
   for (const place of list) {
+    const building = map.buildings[chosen(place) ?? -1];
+    const whole = building?.partOf !== undefined ? map.buildings[building.partOf] : building;
+    if (whole && !whole.hidden && !taken.has(whole.index)) claim(place, whole);
+  }
+  for (const place of list) {
+    if (sites.has(place.id)) continue;
     const anchor = anchors[place.id];
     if (anchor && "cover" in anchor) {
       const cover = covers.get(anchor.cover);

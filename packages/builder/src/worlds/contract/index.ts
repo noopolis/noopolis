@@ -6,7 +6,7 @@ export { dressingOf, plainDressing, transportKindOf, transportName, word } from 
 export { runWorldContractTests, type WorldContractFixture, type WorldContractReport } from "../core/index.ts";
 export { buildingLayout } from "../shared/layout/index.ts";
 export { buildingLocator, indoorWalkLength } from "../shared/layout/index.ts";
-export { cityLayout, householdRole } from "../shared/layout/index.ts";
+export { cityLayout, cityPlaces, householdRole } from "../shared/layout/index.ts";
 export { PEDESTRIAN_SHAPE_OFFSET } from "../shared/layout/index.ts";
 export { indoorTripFraction, streetClearancePath } from "../shared/layout/index.ts";
 export { anchorLiftTiming, tripIndoorFractions } from "../shared/layout/index.ts";
@@ -23,6 +23,7 @@ export { cityMapScene } from "../engines/street/layout/index.ts";
 export { resolveCityTransit, type ResolvedTransitNetwork } from "../engines/street/layout/index.ts";
 export { auditCityCycleRides, CYCLE_SURFACES, type CycleSurface, type RiddenStretch } from "../engines/street/layout/index.ts";
 export { cityMapLayout } from "../engines/street/layout/index.ts";
+export { buildingLabel, mapBuildingChoice, mapBuildingChoices, type BuildingChoice, type BuildingWant } from "../engines/street/layout/index.ts";
 export { sceneCamera } from "../shared/layout/index.ts";
 export * from "./services.ts";
 export { skins } from "../core/index.ts";
