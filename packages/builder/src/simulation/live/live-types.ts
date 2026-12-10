@@ -216,15 +216,22 @@ export interface BrowserWorld {
   seek?(targetTick: number, options?: { fidelity?: LiveFidelity; handoff?: boolean; sampleEvery?: number; onSample?: (sample: SimSample) => void }): BrowserWorldSeekResult;
   finish(): SimEvent[];
   scheduleNavigation(changes: RoadChange[]): string[];
+  /** On a world opened with `record`, after `finish`: the files `simfile run --local` writes for the same run. */
+  record?(options: { sourcePath: string; engine?: SimfileEngine }): RecordFile[];
 }
+/** The Simfile engine build bundled here, as `simfile run --local` from that build pins it. */
+export interface SimfileEngine { version: string; build_sha256: string }
+/** A file as text pieces: a long run's world record exceeds the longest string a JS engine holds. */
+export interface RecordFile { path: string; chunks: readonly string[] }
 export interface BrowserOrganization {
   agentIds: string[];
   step(tick: number, observed: Record<string, number | undefined>): { actions: unknown[]; messages: unknown[] };
 }
 // The public browser exports of Simfile and Spawnfile, bundled into the engine worker.
 export interface BrowserEngines {
-  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number; files?: Readonly<Record<string, string>>; wasmCore?: boolean }): BrowserWorld;
+  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number; files?: Readonly<Record<string, string>>; wasmCore?: boolean; record?: boolean }): BrowserWorld;
   createBrowserOrganization(manifests: Record<string, string>, options: { seed: string | undefined; root: string }): BrowserOrganization;
+  simfileEngine?: SimfileEngine;
 }
 
 // A private car, cart or bicycle: the moves that drive it and where it is parked before its first drive.

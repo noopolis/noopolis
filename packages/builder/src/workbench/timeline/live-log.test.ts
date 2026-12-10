@@ -4,7 +4,8 @@ import type { Society } from "@noopolis/model";
 import type { SessionInput } from "../../simulation/live/index.ts";
 import { isMentionPart } from "../shared/index.ts";
 import { lawLine, lawLogLine, lawParts, type LawEntry } from "./LawPanel.tsx";
-import { eventLines, type FrameReply } from "./live-log.ts";
+import { strFromU8, unzipSync } from "fflate";
+import { eventLines, runBundle, type FrameReply } from "./live-log.ts";
 
 const project: Society = {
   id: "press-shift",
@@ -209,4 +210,17 @@ test("lawParts and lawLogLine resolve structured actor and reported subject ment
     " against ",
     { kind: "agent", id: "kit", label: "Spool-8", action: "follow-agent" },
   ]);
+});
+
+test("a run bundle zips each file from its pieces, the playback under noopolis/", async () => {
+  const bundle = runBundle(["{\"tick\":0}\n", "{\"tick\":1}\n"], [
+    { path: "world/ledger.jsonl", chunks: ["a\n", "b\n", "c\n"] },
+    { path: "world/empty.json", chunks: [] },
+  ]);
+  const files = unzipSync(new Uint8Array(await bundle.arrayBuffer()));
+  assert.deepEqual(Object.fromEntries(Object.entries(files).map(([path, bytes]) => [path, strFromU8(bytes)])), {
+    "noopolis/session.jsonl": "{\"tick\":0}\n{\"tick\":1}\n",
+    "world/ledger.jsonl": "a\nb\nc\n",
+    "world/empty.json": "",
+  });
 });
