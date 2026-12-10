@@ -2,8 +2,9 @@
 // its paint, its size against today's robot and its two levels of detail. The robot look has none: it keeps
 // today's robot models. Looks only: the same id always draws the same body, and nothing here moves it.
 import type { BodyLookId, BodyLookOf } from "@noopolis/model";
-import { materialRgb, type CityMesh } from "./city-mesh.ts";
-import { gaitKinds, type BodyGait } from "../layout/index.ts";
+import { cityMesh, materialRgb, type CityMesh } from "./city-mesh.ts";
+import { finishTintedMesh } from "./robot-body-geometry.ts";
+import { gaitKinds, robotSeatHeight, type BodyGait } from "../layout/index.ts";
 import { dogCoats, catCoats, horseCoats, idHash, lookMesh, pickOf, pigeonGreys, robotPaints, shirtColors, type LookDraw } from "./look-kit.ts";
 import { drawPerson, personVariant, type PersonPose } from "./look-people.ts";
 import { coffeeBot, deliveryBot, drone, robotDog, vacuumBot } from "./look-robots.ts";
@@ -84,3 +85,27 @@ export function lookModel(look: BodyLookId, id: string, pose: LookPose = "standi
 /** The pose a look model is drawn in for a body posture: seated, asleep, or standing for walking, working or riding. */
 export const lookPose = (posture: string | undefined): LookPose =>
   posture === "seated" ? "seated" : posture === "sleeping" ? "sleeping" : "standing";
+
+// Looks that ride a bicycle, cart or horse in the robot's place. Other looks keep the robot rider there.
+const riding: ReadonlySet<BodyLookId> = new Set(["person", "android", "tin-bot"]);
+
+/** The seated look of a rider on a saddle, or undefined when the rider stays today's robot. */
+export const riderLook = (look: BodyLookId, id: string): LookModel | undefined =>
+  riding.has(look) ? lookModel(look, id, "seated") : undefined;
+
+const ridden = new WeakMap<CityMesh, Map<CityMesh, CityMesh>>();
+
+/** A bare carrier with a seated rider look on its saddle (x along, y the seat surface), as one plain model. */
+export function riddenMesh(carrier: CityMesh, rider: LookModel, saddle: readonly [number, number]): CityMesh {
+  let byRider = ridden.get(carrier);
+  if (!byRider) ridden.set(carrier, byRider = new Map());
+  let mesh = byRider.get(rider.mid);
+  if (!mesh) {
+    const sink = cityMesh(), [dx, surface] = saddle, dy = surface - robotSeatHeight;
+    for (const face of carrier.faces) sink.surface(face.points, face.paint, null, null);
+    for (const face of rider.mid.faces) sink.surface(face.points.map(([x = 0, y = 0, z = 0]) => [x + dx, y + dy, z]), face.paint, null, null);
+    mesh = finishTintedMesh(sink, (carrier.radius ?? 1) + .2);
+    byRider.set(rider.mid, mesh);
+  }
+  return mesh;
+}
