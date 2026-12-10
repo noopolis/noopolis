@@ -9,11 +9,11 @@ import { editProject, openTextEditor, useTechnicalDetails } from "../shared/inde
 
 const FIELDS = {
   soul: {
-    kind: "personality", title: "Voice", none: "No voice", file: "SOUL.md", plain: "Voice text",
+    kind: "personality", title: "Voice", none: "None", file: "SOUL.md", plain: "Voice text",
     note: "Shapes everything this agent says in a run: its own lines, its talk with others and the narration about it.",
   },
   seed: {
-    kind: "memory", title: "Starting memory", none: "No starting memory", file: "MEMORY.md", plain: "Memory notes",
+    kind: "memory", title: "Starting memory", none: "None", file: "MEMORY.md", plain: "Memory notes",
     note: "Each point lands in this agent's memory when a run starts.",
   },
 } as const;
