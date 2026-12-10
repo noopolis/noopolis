@@ -4,8 +4,9 @@ import { trackPrivateVehicles, vehicleDeclarations, type FleetWorld } from "./li
 import { stopFlowTracker } from "./live-stop-flows.ts";
 import { createActQueue, type GoRequest } from "./live-acts.ts";
 import { footObservation } from "./live-foot-observation.ts";
+import { recordRun } from "./live-record.ts";
 import type { BrowserEngines, BrowserOrganization, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveWeather,
-  SessionInput, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
+  RecordFile, SessionInput, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
 export type { WorkerCommand, WorkerPort } from "./live-types.ts";
 
 // sampleWeather returns the six levels as finite numbers and whatever the climate adds, or nothing.
@@ -32,12 +33,14 @@ export interface LiveSession {
   scheduleNavigation(changes: RoadChange[]): string[];
   /** Moves a mind run asked for, applied on the next step. */
   act(acts: readonly GoRequest[]): void;
+  /** On a session opened to record, after its last step: the Simfile run record, as `simfile run --local` writes it. */
+  runRecord(): RecordFile[];
 }
 
 // Both clocks advance once per step. The scene only receives observations.
-export function openLiveSession(input: SessionInput, engines: BrowserEngines, wasmCore = true): LiveSession {
+export function openLiveSession(input: SessionInput, engines: BrowserEngines, wasmCore = true, record = false): LiveSession {
   const { world: source, worldFiles, manifests, seed, settings } = input;
-  const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, wasmCore, ...(worldFiles && { files: worldFiles }) });
+  const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, wasmCore, ...(worldFiles && { files: worldFiles }), ...(record && { record }) });
   const organization = settings.worldOnly ? null : engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
   const acts = createActQueue();
   const actors = new Set(organization?.agentIds);
@@ -204,7 +207,8 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     warnings: [...settings.warnings, ...world.warnings], organization,
     get wasmCoreActive() { return world.wasmCoreActive ?? false; },
     get tick() { return world.tick; }, get done() { return world.done; },
-    scheduleNavigation: changes => world.scheduleNavigation(changes), act: acts.add };
+    scheduleNavigation: changes => world.scheduleNavigation(changes), act: acts.add,
+    runRecord: () => world.record?.({ sourcePath: "Simfile", ...(engines.simfileEngine && { engine: engines.simfileEngine }) }) ?? [] };
 }
 
 export function recordedTick({ frame, sample, events, actions, messages, actResults }: LiveStep): string {
@@ -260,14 +264,11 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
   port.onmessage = ({ data }) => {
     try {
       if (data.type === "record") {
-        const take = fresh(data.input, data.roadChanges || []);
-        let chunk = "";
-        for (let tick = 0; tick < data.input.settings.ticks; tick++) {
-          chunk += recordedTick(take.step());
-          if (chunk.length >= 65536) { port.postMessage({ type: "chunk", chunk }); chunk = ""; }
-        }
-        if (chunk) port.postMessage({ type: "chunk", chunk });
-        port.postMessage({ type: "complete" });
+        const changes: RoadChange[] = data.roadChanges || [];
+        // A recorded world refuses road edits, which simfile run --local cannot replay: an edited run keeps its playback only.
+        const take = openLiveSession(data.input, engines, true, !changes.length);
+        if (changes.length) take.scheduleNavigation(changes);
+        recordRun(data.input, take, recordedTick, (message) => port.postMessage(message), changes.length > 0);
         return;
       }
       if (data.type === "open") {

@@ -190,7 +190,8 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   `// @ts-check` and JSDoc. `scripts/marketplace*.js` stay JavaScript because
   the installed CLI loads them at runtime through `#registry`.
 - The live engine payload is built from the compiled public browser exports of
-  Simfile and Spawnfile: `node scripts/build-browser-engines.ts <simfile> <spawnfile>`.
+  Simfile and Spawnfile: `node scripts/build-browser-engines.ts <simfile> <spawnfile>`. It also pins Simfile's
+  engine identity, computed in Node, which a crowd run's record names in its recompute recipe.
   The mind payload is built the same way from Daimon, Spawnfile and Mneme checkouts on their pushed `origin/main`,
   with dependencies installed (Moltnet comes from Daimon's installed `@noopolis/moltnet`):
   `node scripts/build-mind-payload.ts <daimon> <spawnfile> <mneme>`. A mind run never holds the city clock unless
@@ -217,7 +218,12 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   is a Daimon agent on the core turn loop (`scripts/society-capture.ts`), so its runtime home holds the causal ledger,
   turn traces and raw training captures that a local Daimon writes; the session recorder's download (`live-log.ts`)
   bundles what a local `spawnfile artifacts export --include-private` holds (causal ledgers, raw training captures,
-  each agent's Mneme ledger) with the world recording into `<project>-run.zip`, at the same paths. Mechanical
+  each agent's Mneme ledger) into `<project>-run.zip`, at the same paths, with the timeline playback
+  (`noopolis/session.jsonl`) and the world's Simfile run record: `simulation/live/live-record.ts` records the session
+  through Simfile's own recorder, so `world/` holds the very files `simfile run --local` writes for the same Simfile,
+  seed, ticks and acts, and `world-input/` holds that Simfile, its files and `acts.json` to write them again. A run
+  with road edits keeps only its playback, since `simfile run --local` cannot replay them. Files travel as text
+  chunks and the zip streams, since a long run's record exceeds the longest string a JS engine holds. Mechanical
   bodies on fixed rules are the world's own routine; every other body steers its walker: the session names it in
   `liveSession.agents` (`simulation/live/live-steered.ts`), Simfile runs it as an agent with no scripted trips, and
   its go decisions reach the live worker as `affordance:go` acts (`live-acts.ts`).
