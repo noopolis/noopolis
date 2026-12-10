@@ -74,9 +74,9 @@ export function mountStreetMinimap(
   overlayCanvas.setAttribute("aria-hidden", "true");
 
   stage.append(baseCanvas, overlayCanvas);
-  // The map dock (workbench/world-pane) holds the minimap above the layers and camera controls.
+  // The map dock (workbench/world-pane) lays the camera controls and the map credit over the minimap.
   root.append(stage, hideBtn);
-  (pane.querySelector(".map-dock") ?? pane).prepend(root);
+  (pane.querySelector(".map-dock-map") ?? pane).prepend(root);
   drawIcons(root);
 
   let visible = readPreferences().showMinimap;

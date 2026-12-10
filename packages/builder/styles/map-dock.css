@@ -1,5 +1,6 @@
-/* The map dock: the minimap, map layers, fit, zoom and camera mode in one glass card at the bottom left, with
-   the map data credit at its foot, where no other panel covers it. Its glass comes from world-hud.css. */
+/* The map dock: one glass card at the bottom left. The minimap carries fit, zoom and camera mode along its top
+   and the map data credit along its bottom, where no other panel covers it; the map layers sit below it. Without
+   a minimap the camera row, the layers and the credit stack as plain rows. Its glass comes from world-hud.css. */
 .map-dock {
   position: absolute; z-index: 8; left: 16px; bottom: var(--space-5);
   display: flex; flex-direction: column; gap: 6px;
@@ -41,7 +42,8 @@
 /* An open popover rises above the toolbox. */
 .map-dock:has(.map-layers-popover:not([hidden])) { z-index: 11; }
 
-/* Fit, zoom and the camera mode on one row the width of the minimap. */
+/* Fit, zoom and the camera mode on one row; the frame that holds them and the minimap is no box of its own. */
+.map-dock-map { display: contents; }
 .map-dock-camera { display: flex; align-items: center; justify-content: space-between; gap: 4px; height: 30px; }
 .map-dock-zoom { display: flex; align-items: center; }
 .map-dock .map-dock-camera .icon-btn { width: 30px; height: 30px; padding: 7px; border-radius: var(--radius-sm); }
@@ -62,10 +64,34 @@
 .map-dock .orbit-tools button:hover { color: var(--ink-strong); background: var(--soft-hover); }
 .map-dock .orbit-tools button[aria-pressed="true"] { color: var(--ink-strong); background: var(--world-hud-orbit-tools-fill); }
 
-/* The map data credit (OpenStreetMap's licence asks for it) as small print under the controls. */
+/* The map data credit (OpenStreetMap's licence asks for it) as small print, last in the card. */
 .map-dock .map-credit {
-  margin: -1px 0 -2px; color: var(--text-faint); font: 500 10px / 1.3 var(--sans, sans-serif);
+  order: 2; margin: -1px 0 -2px; color: var(--text-faint); font: 500 10px / 1.3 var(--sans, sans-serif);
   text-align: center; text-wrap: balance;
+}
+
+/* A shown minimap: the camera row overlays its top edge and the credit its bottom edge. Narrow and short panes,
+   the expanded timeline and the open Add palette hide the minimap, and the rows fall back to the plain card. */
+@container orbit-stage (min-width: 701px) {
+  @media (min-height: 561px) {
+    .shell:not(.palette-open) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) {
+      position: relative; display: grid; grid-template: auto 1fr auto / minmax(0, 1fr);
+    }
+    .shell:not(.palette-open) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) > * { grid-column: 1; }
+    .shell:not(.palette-open) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) > .city-minimap { grid-row: 1 / -1; }
+    .shell:not(.palette-open) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) > .map-dock-camera {
+      grid-row: 1; z-index: 1; justify-self: start; gap: 2px; height: auto; margin: 4px; padding: 2px;
+      border: 1px solid var(--glass-line); border-radius: var(--radius-sm); background: var(--glass-strong);
+    }
+    .shell:not(.palette-open) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) .map-dock-camera :is(.icon-btn, .orbit-tools button) { width: 24px; height: 24px; min-height: 24px; padding: 5px; }
+    .shell:not(.palette-open) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) .orbit-tools .icon { width: 14px; height: 14px; }
+    .shell:not(.palette-open) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) [data-zoom] { width: 38px; height: 24px; font-size: var(--text-xs); }
+    .shell:not(.palette-open) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) > .map-credit {
+      grid-row: 3; z-index: 1; align-self: end; margin: 1px; padding: 6px 4px 3px; pointer-events: none;
+      border-radius: 0 0 var(--radius-md) var(--radius-md); background: linear-gradient(transparent, var(--glass-strong) 55%);
+      color: var(--ink-dim); font-size: 9px;
+    }
+  }
 }
 
 /* The gesture hint sits alone at the bottom center, on the dock's baseline. */
@@ -88,6 +114,8 @@
     left: 8px; bottom: 6px; width: auto; max-width: calc(100% - 16px);
     display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 8px; row-gap: 2px; padding: 4px 6px;
   }
+  .map-dock .view-layers { grid-area: 1 / 1; }
+  .map-dock-camera { grid-area: 1 / 2; }
   .map-dock .view-layers { flex-wrap: nowrap; }
   .map-dock .view-layers > button, .map-dock .map-layers-trigger { flex: none; width: auto; padding: 0 7px; font-size: 0; gap: 3px; }
   .map-dock .map-layers-wrap { flex: none; }

@@ -77,7 +77,8 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
   await page.locator('.city-minimap[data-minimap-ready="true"]').waitFor();
 
   // The map dock holds the minimap, Layers, Street plan, fit, zoom and the map credit in the bottom-left corner,
-  // clear of every other panel, and the gesture hint sits alone at the bottom center.
+  // clear of every other panel: fit, zoom and camera mode lie over the minimap's top edge, the credit over its
+  // bottom edge, and Street plan and Layers below it. The gesture hint sits alone at the bottom center.
   const dockCheck = await page.evaluate(() => {
     const paneRect = document.querySelector(".orbit-pane")!.getBoundingClientRect();
     const dock = document.querySelector(".map-dock")!;
@@ -91,11 +92,17 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
       return r && r.width > 0 && r.height > 0 && overlaps(dockRect, r);
     });
     const credit = document.querySelector(".map-credit")!.getBoundingClientRect();
+    const map = document.querySelector(".city-minimap-stage")!.getBoundingClientRect();
+    const camera = document.querySelector(".map-dock-camera")!.getBoundingClientRect();
+    const layers = document.querySelector(".map-dock .view-layers")!.getBoundingClientRect();
+    const inside = (r: DOMRect): boolean => r.left >= map.left && r.right <= map.right && r.top >= map.top && r.bottom <= map.bottom;
     const hint = document.querySelector(".gesture-hint")!.getBoundingClientRect();
     return {
       isLeft: dockRect.left < paneRect.left + paneRect.width * 0.35,
       isBottom: dockRect.bottom > paneRect.top + paneRect.height * 0.9,
       docked, collisions,
+      overlaid: inside(camera) && camera.top - map.top < 8 && inside(credit) && map.bottom - credit.bottom < 4,
+      layersBelow: layers.top >= map.bottom,
       creditShown: document.elementFromPoint(credit.x + credit.width / 2, credit.y + credit.height / 2)?.closest(".map-dock") === dock,
       hintCenter: Math.round(hint.left + hint.width / 2 - (paneRect.left + paneRect.width / 2)),
       hintBottom: Math.round(paneRect.bottom - hint.bottom) === Math.round(paneRect.bottom - dockRect.bottom),
@@ -106,6 +113,8 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
   assert.deepEqual(dockCheck.docked, [], "the minimap, layers, street plan, fit, zoom, camera and credit sit in the map dock");
   assert.deepEqual(dockCheck.collisions, [], "the map dock must not overlap other HUD controls");
   assert.equal(dockCheck.creditShown, true, "nothing covers the map credit");
+  assert.equal(dockCheck.overlaid, true, "the camera row lies along the minimap's top and the credit along its bottom");
+  assert.equal(dockCheck.layersBelow, true, "Street plan and Layers sit below the minimap");
   assert.ok(Math.abs(dockCheck.hintCenter) <= 1, "the gesture hint is centered, off by " + dockCheck.hintCenter);
   assert.equal(dockCheck.hintBottom, true, "the gesture hint shares the dock's baseline");
 
