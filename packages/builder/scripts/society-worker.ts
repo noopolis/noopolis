@@ -1,5 +1,5 @@
 // The worker side of a profile run: start and stop the society, and answer the profile panel.
-import type { DressRules, NetworkSpec } from "@noopolis/model";
+import type { DressRules, LiveEdit, NetworkSpec } from "@noopolis/model";
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { addMemory, editMemory, listMemories } from "./society-memory.ts";
 import type { RunModel } from "../src/workbench/shared/index.ts";
@@ -15,7 +15,9 @@ export type SocietyRequest =
   | { type: "ask"; id: number; op: "history" | "memories"; agent: string }
   | { type: "ask"; id: number; op: "edit-memory"; agent: string; memoryId: string; text: string }
   | { type: "ask"; id: number; op: "add-memory"; agent: string; text: string }
-  | { type: "ask"; id: number; op: "export" };
+  | { type: "ask"; id: number; op: "export" }
+  | { type: "ask"; id: number; op: "holding"; agent: string; tick?: number }
+  | { type: "ask"; id: number; op: "edit"; agent: string; edit: LiveEdit };
 
 let mind: Promise<SocietyModule> | undefined;
 const loadSociety = (): Promise<SocietyModule> => {
@@ -40,6 +42,10 @@ async function answer(request: Extract<SocietyRequest, { type: "ask" }>): Promis
     case "edit-memory": return editMemory(loaded, request.agent, request.memoryId, request.text);
     case "add-memory": return addMemory(loaded, request.agent, request.text);
     case "export": return (society ?? stopped)?.files() ?? [];
+    case "holding": return (society ?? stopped)?.holding(request.agent, request.tick) ?? null;
+    case "edit":
+      if (!society) throw Error("The run is not live.");
+      return society.edit(request.agent, request.edit);
   }
 }
 
