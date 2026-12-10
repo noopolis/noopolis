@@ -64,6 +64,11 @@ button.activity-system-row[aria-expanded="true"] > .icon { transform: rotate(180
 .editor-deck [data-pane="world"] .live-strip .live-timeline-toggle { width: 34px; height: 34px; }
 .editor-deck [data-pane="world"] .live-strip .live-timeline-toggle .icon { width: 16px; height: 16px; }
 
+/* Wider panes keep the map dock in the bottom left, so the open card stops 256px from the left edge. */
+@container (min-width: 621px) {
+  .editor-deck [data-pane="world"] .live-mount:has(> .live-dock[data-open]) { left: 256px; max-width: none; }
+  .editor-deck [data-pane="world"] .live-dock[data-open] { margin-left: auto; }
+}
 @container (max-width: 620px) {
   .editor-deck [data-pane="world"] .live-mount:has(> .live-dock[data-open]) { max-width: calc(100% - 16px); }
   .editor-deck [data-pane="world"] .live-dock[data-open] { width: calc(100vw - 16px); }
