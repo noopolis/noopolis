@@ -1,0 +1,76 @@
+{
+  "format": "noopolis.city.v1",
+  "id": "buenos-aires-almagro",
+  "name": "Buenos Aires, Almagro",
+  "layout": "buenos-aires-almagro",
+  "skin": "city",
+  "behavior": "modern-city",
+  "climate": "buenos-aires",
+  "timeZone": "America/Argentina/Buenos_Aires",
+  "map": {
+    "origin": [-34.6080, -58.4210],
+    "fetch": [
+      [-34.6095, -58.4300, -34.5995, -58.4212],
+      [-34.6095, -58.4212, -34.5995, -58.4125],
+      [-34.6150, -58.4300, -34.6095, -58.4212],
+      [-34.6150, -58.4212, -34.6095, -58.4125],
+      [-34.6192, -58.4345, -34.6130, -58.4290],
+      [-34.6130, -58.4345, -34.6095, -58.4300],
+      [-34.6165, -58.4290, -34.6150, -58.4125]
+    ],
+    "clip": "extent",
+    "maxBytes": 3000000
+  },
+  "arrival": [-34.6032, -58.4208],
+  "numbering": [-34.6112, -58.4100],
+  "quarters": [
+    [-34.6070, -58.4200],
+    [-34.6120, -58.4230],
+    [-34.6030, -58.4160],
+    [-34.6165, -58.4320]
+  ],
+  "labels": {
+    "aliases": {},
+    "skip": "^(garage|cochera|estacionamiento|parking)\\b|\\d{3}"
+  },
+  "anchors": {
+    "home-mara-julian": { "building": "Palacio Raggio" },
+    "dia-market": { "building": "Dia Market" },
+    "farmaplus": { "building": "FarmaPlus" }
+  },
+  "typologies": [
+    {
+      "id": "casa-chorizo",
+      "program": "narrow-house",
+      "shower": true,
+      "roof": "flat",
+      "when": { "maxWidth": 10.5, "minDepthRatio": 1.8, "maxHeight": 9 },
+      "what": "A casa chorizo: a long, narrow one-storey house on a deep lot, its rooms in a row along a side patio"
+    },
+    {
+      "id": "propiedad-horizontal",
+      "program": "flats",
+      "shower": true,
+      "roof": "flat",
+      "when": { "uses": ["house", "shop"] },
+      "what": "A propiedad horizontal block of the 1960s and 1970s: small flats off a lift lobby, a living room onto a narrow balcony"
+    }
+  ],
+  "roofs": {
+    "typologyUses": ["house", "shop", "civic"],
+    "byUse": {
+      "house": "flat",
+      "shop": "flat",
+      "civic": "flat",
+      "church": "gabled",
+      "works": "flat",
+      "station": "flat"
+    }
+  },
+  "landmarks": {},
+  "transport": {
+    "tram": false,
+    "bus": true
+  },
+  "night": { "windows": [] }
+}

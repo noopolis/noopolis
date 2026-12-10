@@ -15,6 +15,7 @@ export const layoutRules: readonly LayoutRule[] = Object.freeze([
   { id: "new-york", engine: "street" },
   { id: "berlin-zehlendorf", engine: "street" },
   { id: "amsterdam-ndsm", engine: "street" },
+  { id: "buenos-aires-almagro", engine: "street" },
   { id: "rome", engine: "street", family: "roman" },
   { id: "athens", engine: "street" },
   { id: "pompeii", engine: "street", family: "roman" },

@@ -1,0 +1,343 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "id": "scene-brewed-awakening",
+    "name": "Brewed Awakening, Berlin",
+    "projectType": "society",
+    "description": "The Brewed Awakening café up in the Berlin TV tower's Sphere, its staff and its two regulars, living around Alexanderplatz.",
+    "sceneRenderer": "berlin",
+    "worldLayout": "berlin",
+    "behavior": "behavior/modern-city",
+    "population": "population/berlin-alexanderplatz",
+    "mapArea": {
+      "area": "alexanderplatz",
+      "crop": true
+    },
+    "liveSession": {
+      "startMinute": 420,
+      "publicTransport": {
+        "lines": [
+          {
+            "id": "s3",
+            "name": "S3 Stadtbahn",
+            "ref": "S3",
+            "mode": "train",
+            "colour": "#055A99",
+            "operator": "S-Bahn Berlin",
+            "headway": {
+              "peak": 10,
+              "offPeak": 10,
+              "night": 20
+            },
+            "dwellSeconds": 25,
+            "hours": {
+              "from": "04:30",
+              "to": "01:30"
+            },
+            "speedKmh": 40,
+            "vehicleModel": "sbahn-br481",
+            "capacity": 400
+          },
+          {
+            "id": "s5",
+            "name": "S5 Stadtbahn",
+            "ref": "S5",
+            "mode": "train",
+            "colour": "#F25721",
+            "operator": "S-Bahn Berlin",
+            "headway": {
+              "peak": 10,
+              "offPeak": 10,
+              "night": 20
+            },
+            "dwellSeconds": 25,
+            "hours": {
+              "from": "04:30",
+              "to": "01:30"
+            },
+            "speedKmh": 40,
+            "vehicleModel": "sbahn-br481",
+            "capacity": 400
+          },
+          {
+            "id": "s7",
+            "name": "S7 Stadtbahn",
+            "ref": "S7",
+            "mode": "train",
+            "colour": "#8070B7",
+            "operator": "S-Bahn Berlin",
+            "headway": {
+              "peak": 10,
+              "offPeak": 10,
+              "night": 20
+            },
+            "dwellSeconds": 25,
+            "hours": {
+              "from": "04:30",
+              "to": "01:30"
+            },
+            "speedKmh": 40,
+            "vehicleModel": "sbahn-br481",
+            "capacity": 400
+          },
+          {
+            "id": "s9",
+            "name": "S9 Stadtbahn",
+            "ref": "S9",
+            "mode": "train",
+            "colour": "#9A3052",
+            "operator": "S-Bahn Berlin",
+            "headway": {
+              "peak": 20,
+              "offPeak": 20,
+              "night": 20
+            },
+            "dwellSeconds": 25,
+            "hours": {
+              "from": "04:30",
+              "to": "01:30"
+            },
+            "speedKmh": 40,
+            "vehicleModel": "sbahn-br481",
+            "capacity": 400
+          },
+          {
+            "id": "u2",
+            "name": "U2 Mitte",
+            "ref": "U2",
+            "mode": "subway",
+            "colour": "#DA421E",
+            "operator": "BVG",
+            "headway": {
+              "peak": 4,
+              "offPeak": 5,
+              "night": 15
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "04:30",
+              "to": "01:00"
+            },
+            "speedKmh": 32,
+            "vehicleModel": "metro-small",
+            "capacity": 320,
+            "underground": true
+          },
+          {
+            "id": "u5",
+            "name": "U5 Unter den Linden",
+            "ref": "U5",
+            "mode": "subway",
+            "colour": "#7E5330",
+            "operator": "BVG",
+            "headway": {
+              "peak": 5,
+              "offPeak": 5,
+              "night": 15
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "04:30",
+              "to": "01:00"
+            },
+            "speedKmh": 34,
+            "vehicleModel": "metro-large",
+            "capacity": 350,
+            "underground": true
+          },
+          {
+            "id": "u8",
+            "name": "U8 Alexanderplatz",
+            "ref": "U8",
+            "mode": "subway",
+            "colour": "#224F86",
+            "operator": "BVG",
+            "headway": {
+              "peak": 5,
+              "offPeak": 5,
+              "night": 15
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "04:30",
+              "to": "01:00"
+            },
+            "speedKmh": 32,
+            "vehicleModel": "metro-large",
+            "capacity": 320,
+            "underground": true
+          },
+          {
+            "id": "m1",
+            "name": "MetroTram M1",
+            "ref": "M1",
+            "mode": "tram",
+            "colour": "#BE1414",
+            "operator": "BVG",
+            "headway": {
+              "peak": 5,
+              "offPeak": 10,
+              "night": 30
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "00:00",
+              "to": "23:59"
+            },
+            "speedKmh": 18,
+            "vehicleModel": "yellow-tram",
+            "capacity": 180
+          },
+          {
+            "id": "m4",
+            "name": "MetroTram M4",
+            "ref": "M4",
+            "mode": "tram",
+            "colour": "#BE1414",
+            "operator": "BVG",
+            "headway": {
+              "peak": 5,
+              "offPeak": 5,
+              "night": 30
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "00:00",
+              "to": "23:59"
+            },
+            "speedKmh": 18,
+            "vehicleModel": "yellow-tram",
+            "capacity": 180
+          },
+          {
+            "id": "m5",
+            "name": "MetroTram M5",
+            "ref": "M5",
+            "mode": "tram",
+            "colour": "#BE1414",
+            "operator": "BVG",
+            "headway": {
+              "peak": 10,
+              "offPeak": 10,
+              "night": 30
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "00:00",
+              "to": "23:59"
+            },
+            "speedKmh": 18,
+            "vehicleModel": "yellow-tram",
+            "capacity": 180
+          },
+          {
+            "id": "bus-100",
+            "name": "Bus 100",
+            "ref": "100",
+            "mode": "bus",
+            "colour": "#95276E",
+            "operator": "BVG",
+            "headway": {
+              "peak": 5,
+              "offPeak": 7.5
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "05:00",
+              "to": "00:30"
+            },
+            "speedKmh": 16,
+            "vehicleModel": "double-decker-bus",
+            "capacity": 90
+          },
+          {
+            "id": "bus-200",
+            "name": "Bus 200",
+            "ref": "200",
+            "mode": "bus",
+            "colour": "#95276E",
+            "operator": "BVG",
+            "headway": {
+              "peak": 7.5,
+              "offPeak": 10
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "05:00",
+              "to": "00:30"
+            },
+            "speedKmh": 16,
+            "vehicleModel": "double-decker-bus",
+            "capacity": 90
+          }
+        ]
+      }
+    },
+    "liveWeather": {
+      "mode": "climate",
+      "preset": "berlin"
+    },
+    "polities": [
+      {
+        "id": "land-berlin",
+        "name": "Land Berlin"
+      }
+    ],
+    "districts": [
+      {
+        "id": "alt-berlin",
+        "name": "Alt-Berlin & Alexanderplatz",
+        "polityId": "land-berlin"
+      }
+    ],
+    "teams": [
+      {
+        "id": "alt-berlin",
+        "name": "Alt-Berlin & Alexanderplatz",
+        "parentId": null,
+        "color": "blue",
+        "description": "The civic core around Alexanderplatz and the Fernsehturm, where the Brewed Awakening cast live within a short walk of the tower.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Neighbors share the streets, bridges and squares between Alexanderplatz and the Spree.",
+        "groupType": "Circle"
+      },
+      {
+        "id": "home-blackwood",
+        "name": "Blackwood flat",
+        "parentId": "alt-berlin",
+        "color": "gold",
+        "description": "Max Blackwood's flat at Rochstraße 3, a few minutes' walk from the tower.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household"
+      },
+      {
+        "id": "home-hayes",
+        "name": "Hayes flat",
+        "parentId": "alt-berlin",
+        "color": "gold",
+        "description": "Dev Hayes's one-room flat at Rosa-Luxemburg-Straße 21.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household"
+      },
+      {
+        "id": "home-ledger",
+        "name": "Ledger flat",
+        "parentId": "alt-berlin",
+        "color": "gold",
+        "description": "Gus Ledger's flat in the Nikolaiviertel at Poststraße 4, where the old papers pile up.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household"
+      }
+    ],
+    "people": [],
+    "relations": [],
+    "prompt": "# Brewed Awakening, Berlin\n\nA small café at the top of the Fernsehturm, in the Sphere at 207 m. Crema-12 and Max open the counter at 07:00; guests ride the tower's 40 second lift up to the deck and climb to the Sphere. Gus comes up for his paper at about 07:30, Dev drops in before his 10:00 standup. Workplace sitcom, witty and PG-13.\n"
+  }
+}

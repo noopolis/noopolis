@@ -139,6 +139,28 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     settleTicks: 6,
     camera: { anchor: [-75, 0, -20], yaw: 2.0, tilt: 0.3, zoom: 10 },
   },
+  // Scenes: the place the cast shares, opened on the floor where they meet.
+  {
+    id: "society-scene-brewed-awakening",
+    ref: "society/scene-brewed-awakening",
+    seed: 42,
+    targetTime: "07:40",
+    camera: { floor: { place: "brewed-awakening", index: 2 }, zoom: 1.6, tilt: 0.5 },
+  },
+  {
+    id: "society-scene-office-day",
+    ref: "society/scene-office-day",
+    seed: 42,
+    targetTime: "09:10",
+    camera: { floor: { place: "slipway-office", index: 0 }, zoom: 1.4, tilt: 0.5 },
+  },
+  {
+    id: "society-scene-covid-couple",
+    ref: "society/scene-covid-couple",
+    seed: 42,
+    targetTime: "09:10",
+    camera: { floor: { place: "home-mara-julian", index: 0 }, zoom: 1.6, tilt: 0.5 },
+  },
 
   {
     id: "society-g7-world",
@@ -279,7 +301,7 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     id: "preset-brewed-awakening",
     ref: "team/brewed-awakening",
     seed: 42,
-    camera: { floor: { place: "brewed-awakening", index: 0 }, zoom: 1.6, tilt: 0.5 },
+    camera: { floor: { place: "brewed-awakening", index: 2 }, zoom: 1.6, tilt: 0.5 },
   },
   {
     id: "preset-luna-mind",

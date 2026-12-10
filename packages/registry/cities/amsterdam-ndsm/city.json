@@ -35,7 +35,8 @@
     "kraanspoor-archive": { "building": "Kraanspoor" },
     "timmerwerkplaats-cafe": { "building": "Timmerwerkplaats" },
     "lasloods-hall": { "building": "Lasloods" },
-    "centraal-ferry": { "building": "Centraal Station" }
+    "centraal-ferry": { "building": "Centraal Station" },
+    "slipway-office": { "building": "NDSM-loods" }
   },
   "typologies": [
     {

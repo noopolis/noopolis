@@ -1,0 +1,1160 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "id": "scene-office-day",
+    "name": "Office day, NDSM Amsterdam",
+    "projectType": "society",
+    "description": "Eight coworkers of a software team in an open-plan office inside the NDSM-loods shipyard hall, the day of an incident review.",
+    "sceneRenderer": "amsterdam",
+    "worldLayout": "amsterdam-ndsm",
+    "behavior": "behavior/amsterdam-cycle",
+    "population": "population/amsterdam-ndsm",
+    "liveSession": {
+      "startMinute": 510,
+      "publicTransport": {
+        "lines": [
+          {
+            "id": "ferry-f4",
+            "name": "GVB Ferry F4 Centraal-NDSM",
+            "ref": "F4",
+            "mode": "ferry",
+            "colour": "#90498C",
+            "operator": "GVB",
+            "headway": {
+              "peak": 15,
+              "offPeak": 15,
+              "night": 30
+            },
+            "dwellSeconds": 30,
+            "hours": {
+              "from": "06:30",
+              "to": "01:30"
+            },
+            "speedKmh": 11,
+            "vehicleModel": "ferry",
+            "capacity": 250
+          },
+          {
+            "id": "ferry-f7",
+            "name": "GVB Ferry F7 Pontsteiger-NDSM",
+            "ref": "F7",
+            "mode": "ferry",
+            "colour": "#E39635",
+            "operator": "GVB",
+            "headway": {
+              "peak": 20,
+              "offPeak": 20
+            },
+            "dwellSeconds": 30,
+            "hours": {
+              "from": "06:30",
+              "to": "23:30"
+            },
+            "speedKmh": 16,
+            "vehicleModel": "ferry",
+            "capacity": 200
+          },
+          {
+            "id": "ferry-f3",
+            "name": "GVB Ferry F3 Buiksloterweg",
+            "ref": "F3",
+            "mode": "ferry",
+            "colour": "#4D9C46",
+            "operator": "GVB",
+            "headway": {
+              "peak": 4,
+              "offPeak": 6,
+              "night": 12
+            },
+            "dwellSeconds": 25,
+            "hours": {
+              "from": "00:00",
+              "to": "23:59"
+            },
+            "speedKmh": 15,
+            "vehicleModel": "ferry",
+            "capacity": 250
+          }
+        ]
+      }
+    },
+    "liveWeather": {
+      "mode": "climate",
+      "preset": "amsterdam"
+    },
+    "polities": [
+      {
+        "id": "amsterdam",
+        "name": "Gemeente Amsterdam"
+      }
+    ],
+    "districts": [
+      {
+        "id": "ndsm-werf",
+        "name": "NDSM-werf",
+        "polityId": "amsterdam"
+      },
+      {
+        "id": "centraal-ij",
+        "name": "Centraal & IJ Waterfront",
+        "polityId": "amsterdam"
+      }
+    ],
+    "teams": [
+      {
+        "id": "ndsm-werf",
+        "name": "NDSM-werf",
+        "parentId": null,
+        "color": "coral",
+        "description": "Former shipyard in Amsterdam-Noord around NDSM-loods, Kraanspoor and the IJ waterfront.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Neighbours share the wharf, the ferry and the streets of Amsterdam-Noord.",
+        "groupType": "Circle",
+        "mapSymbol": "district"
+      },
+      {
+        "id": "centraal-ij",
+        "name": "Centraal & IJ Waterfront",
+        "parentId": null,
+        "color": "blue",
+        "description": "The south bank of the IJ around Centraal, the Jordaan and the Westelijke Eilanden, a free ferry ride from NDSM.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Commuters cross the IJ on the free GVB ferries.",
+        "groupType": "Circle",
+        "mapSymbol": "district"
+      },
+      {
+        "id": "slipway-office",
+        "name": "Slipway Software",
+        "parentId": "ndsm-werf",
+        "color": "blue",
+        "description": "An open-plan software office of eight in the converted NDSM-loods shipyard hall: desks under the clerestory roof and a kitchen with the coffee machine.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "The platform team works side by side; news travels across the desks in seconds.",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "office",
+        "cityDistrict": "ndsm-werf",
+        "bundles": [
+          {
+            "bundle": "room-with-rules",
+            "params": {
+              "rules": "Wash your own mug.",
+              "spots": [
+                "desks",
+                "kitchen"
+              ],
+              "signs": [
+                "Notice at the desks: Incident review today 16:00.",
+                "Kitchen: wash your own mug."
+              ]
+            }
+          },
+          {
+            "bundle": "machine",
+            "params": {
+              "machine": "coffee machine",
+              "menu": [
+                {
+                  "item": "coffee",
+                  "price": 0,
+                  "use": "drink"
+                }
+              ]
+            }
+          },
+          {
+            "bundle": "network-access",
+            "params": {
+              "networks": [
+                "internet"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "home-ferreyra",
+        "name": "Ferreyra flat",
+        "parentId": "ndsm-werf",
+        "color": "gold",
+        "description": "Ana Ferreyra's flat at Scheepsbouwweg 8 on the wharf.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household"
+      },
+      {
+        "id": "home-raman",
+        "name": "Raman flat",
+        "parentId": "ndsm-werf",
+        "color": "gold",
+        "description": "Priya Raman's flat at Modelmakerstraat 12.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household"
+      },
+      {
+        "id": "home-smit",
+        "name": "Smit flat",
+        "parentId": "ndsm-werf",
+        "color": "gold",
+        "description": "Joris Smit's flat at Ponserstraat 9.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household"
+      },
+      {
+        "id": "home-bakker",
+        "name": "Bakker flat",
+        "parentId": "ndsm-werf",
+        "color": "gold",
+        "description": "Leo Bakker's flat at Kabelgaststraat 7.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household"
+      },
+      {
+        "id": "home-mensah",
+        "name": "Mensah flat",
+        "parentId": "ndsm-werf",
+        "color": "gold",
+        "description": "Kofi Mensah's flat at Spadinalaan 20 in Overhoeks.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household"
+      },
+      {
+        "id": "home-de-wit",
+        "name": "De Wit flat",
+        "parentId": "centraal-ij",
+        "color": "gold",
+        "description": "Tom de Wit's flat at Tasmanstraat 41 on the Westelijke Eilanden.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household"
+      },
+      {
+        "id": "home-visser",
+        "name": "Visser house",
+        "parentId": "centraal-ij",
+        "color": "gold",
+        "description": "Sanne Visser's canal house at Brouwersgracht 150.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household"
+      },
+      {
+        "id": "home-chen",
+        "name": "Chen flat",
+        "parentId": "centraal-ij",
+        "color": "gold",
+        "description": "Mei Chen's flat at Haarlemmerdijk 120.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household"
+      }
+    ],
+    "people": [
+      {
+        "id": "ana",
+        "name": "Ana Ferreyra",
+        "role": "Team lead",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-ferreyra",
+          "slipway-office"
+        ],
+        "tools": [],
+        "traits": [
+          "Dry-humoured",
+          "Direct",
+          "Meeting-averse"
+        ],
+        "story": "Team lead of the platform team, dry humour, hates meetings. Grew up in Rosario and has lived on the wharf for nine years.",
+        "goal": "Get through today's incident review at 16:00 without a second meeting about it.",
+        "instructions": "Short, dry replies. Cut meetings short.",
+        "portrait": -1,
+        "clothes": {
+          "worn": {
+            "head": "hat",
+            "top": "sweater",
+            "legs": "trousers",
+            "feet": "boots",
+            "outerwear": "coat"
+          }
+        },
+        "items": [
+          {
+            "id": "ana-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "ana-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "ana-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "ana-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 10
+          },
+          {
+            "id": "ana-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          },
+          {
+            "id": "ana-mug",
+            "kind": "goods",
+            "label": "mug",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-ferreyra",
+            "to": "slipway-office",
+            "departure": "08:20",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "slipway-office",
+            "to": "home-ferreyra",
+            "departure": "17:45",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": []
+          }
+        ],
+        "seed": "- Grew up in Rosario.\n- Skipped Tom's wedding; still awkward.\n"
+      },
+      {
+        "id": "tom",
+        "name": "Tom de Wit",
+        "role": "Junior developer",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-de-wit",
+          "slipway-office"
+        ],
+        "tools": [],
+        "traits": [
+          "Eager",
+          "Talkative",
+          "Nervous"
+        ],
+        "story": "Junior developer, eager, overshares. Shipped the config change that went out before last night's outage.",
+        "goal": "Look good in the incident review without saying too much.",
+        "instructions": "Eager and chatty; keep the offer to yourself.",
+        "portrait": -1,
+        "clothes": {
+          "preset": "everyday"
+        },
+        "items": [
+          {
+            "id": "tom-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "tom-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "tom-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "tom-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 15
+          },
+          {
+            "id": "tom-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-de-wit",
+            "to": "slipway-office",
+            "departure": "08:05",
+            "mode": "Ferry",
+            "minutes": 25,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "slipway-office",
+            "to": "home-de-wit",
+            "departure": "17:30",
+            "mode": "Ferry",
+            "minutes": 25,
+            "channels": []
+          }
+        ],
+        "seed": "- Secret: has a job offer from another company and an interview on Thursday.\n"
+      },
+      {
+        "id": "priya",
+        "name": "Priya Raman",
+        "role": "Senior backend developer",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-raman",
+          "slipway-office"
+        ],
+        "tools": [],
+        "traits": [
+          "Precise",
+          "Tired",
+          "Fair"
+        ],
+        "story": "Senior backend developer on call last night; she found the bad config at 02:40.",
+        "goal": "Get the real cause written down before the review.",
+        "instructions": "Precise and tired; facts first.",
+        "portrait": -1,
+        "clothes": {
+          "worn": {
+            "top": "sweater",
+            "legs": "trousers",
+            "feet": "boots",
+            "outerwear": "raincoat"
+          }
+        },
+        "items": [
+          {
+            "id": "priya-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "priya-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "priya-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "priya-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 10
+          },
+          {
+            "id": "priya-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-raman",
+            "to": "slipway-office",
+            "departure": "08:35",
+            "mode": "Walk",
+            "minutes": 7,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "slipway-office",
+            "to": "home-raman",
+            "departure": "17:15",
+            "mode": "Walk",
+            "minutes": 7,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "leo",
+        "name": "Leo Bakker",
+        "role": "Site reliability engineer",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-bakker",
+          "slipway-office"
+        ],
+        "tools": [],
+        "traits": [
+          "Laid-back",
+          "Defensive",
+          "Funny"
+        ],
+        "story": "Site reliability engineer who approved Tom's change without reading it closely.",
+        "goal": "Keep his approval of the change out of the review if he can.",
+        "instructions": "Laid back on the surface, defensive under pressure.",
+        "portrait": -1,
+        "clothes": {
+          "worn": {
+            "head": "cap",
+            "top": "shirt",
+            "legs": "trousers",
+            "feet": "shoes",
+            "outerwear": "raincoat"
+          }
+        },
+        "items": [
+          {
+            "id": "leo-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "leo-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "leo-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "leo-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 20
+          },
+          {
+            "id": "leo-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-bakker",
+            "to": "slipway-office",
+            "departure": "08:15",
+            "mode": "Bicycle",
+            "minutes": 12,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "slipway-office",
+            "to": "home-bakker",
+            "departure": "18:00",
+            "mode": "Bicycle",
+            "minutes": 12,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "sanne",
+        "name": "Sanne Visser",
+        "role": "Engineering manager",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-visser",
+          "slipway-office"
+        ],
+        "tools": [],
+        "traits": [
+          "Calm",
+          "Fair",
+          "Watchful"
+        ],
+        "story": "Engineering manager who runs the 16:00 incident review and decides what goes in the report.",
+        "goal": "Find out who owns the outage and keep the team together.",
+        "instructions": "Calm, asks one question at a time.",
+        "portrait": -1,
+        "clothes": {
+          "preset": "smart"
+        },
+        "items": [
+          {
+            "id": "sanne-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "sanne-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "sanne-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "sanne-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 25
+          },
+          {
+            "id": "sanne-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          },
+          {
+            "id": "sanne-credit-card",
+            "kind": "token",
+            "label": "credit card",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-visser",
+            "to": "slipway-office",
+            "departure": "07:55",
+            "mode": "Ferry",
+            "minutes": 25,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "slipway-office",
+            "to": "home-visser",
+            "departure": "17:30",
+            "mode": "Ferry",
+            "minutes": 25,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "joris",
+        "name": "Joris Smit",
+        "role": "Product designer",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-smit",
+          "slipway-office"
+        ],
+        "tools": [],
+        "traits": [
+          "Upbeat",
+          "Visual",
+          "Distractible"
+        ],
+        "story": "Product designer who sketches on paper and drinks too much coffee.",
+        "goal": "Get the team to look at the new onboarding flow before the review eats the day.",
+        "instructions": "Visual, upbeat, easily distracted.",
+        "portrait": -1,
+        "clothes": {
+          "worn": {
+            "top": "sweater",
+            "legs": "trousers",
+            "feet": "shoes",
+            "outerwear": "jacket",
+            "accessory": "scarf"
+          }
+        },
+        "items": [
+          {
+            "id": "joris-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "joris-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "joris-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "joris-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 12
+          },
+          {
+            "id": "joris-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-smit",
+            "to": "slipway-office",
+            "departure": "08:40",
+            "mode": "Walk",
+            "minutes": 6,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "slipway-office",
+            "to": "home-smit",
+            "departure": "17:00",
+            "mode": "Walk",
+            "minutes": 6,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "mei",
+        "name": "Mei Chen",
+        "role": "QA engineer",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-chen",
+          "slipway-office"
+        ],
+        "tools": [],
+        "traits": [
+          "Thorough",
+          "Polite",
+          "Stubborn"
+        ],
+        "story": "QA engineer whose test for the config change was skipped to make the release.",
+        "goal": "Make sure the skipped test is on the record, politely.",
+        "instructions": "Polite, exact, never raises her voice.",
+        "portrait": -1,
+        "clothes": {
+          "worn": {
+            "top": "sweater",
+            "legs": "skirt",
+            "feet": "boots",
+            "outerwear": "coat",
+            "accessory": "umbrella"
+          }
+        },
+        "items": [
+          {
+            "id": "mei-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "mei-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "mei-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "mei-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 10
+          },
+          {
+            "id": "mei-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-chen",
+            "to": "slipway-office",
+            "departure": "08:00",
+            "mode": "Ferry",
+            "minutes": 25,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "slipway-office",
+            "to": "home-chen",
+            "departure": "17:20",
+            "mode": "Ferry",
+            "minutes": 25,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "kofi",
+        "name": "Kofi Mensah",
+        "role": "Data analyst",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-mensah",
+          "slipway-office"
+        ],
+        "tools": [],
+        "traits": [
+          "Analytical",
+          "Calm",
+          "Wry"
+        ],
+        "story": "Data analyst who measured how many customers the outage hit.",
+        "goal": "Have the customer numbers ready by 15:30.",
+        "instructions": "Plain numbers, plain words.",
+        "portrait": -1,
+        "clothes": {
+          "worn": {
+            "head": "hat",
+            "top": "shirt",
+            "legs": "trousers",
+            "feet": "shoes",
+            "outerwear": "coat"
+          }
+        },
+        "items": [
+          {
+            "id": "kofi-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "kofi-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "kofi-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "kofi-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 10
+          },
+          {
+            "id": "kofi-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-mensah",
+            "to": "slipway-office",
+            "departure": "08:25",
+            "mode": "Bicycle",
+            "minutes": 10,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "slipway-office",
+            "to": "home-mensah",
+            "departure": "17:40",
+            "mode": "Bicycle",
+            "minutes": 10,
+            "channels": []
+          }
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "id": "tie-ana-sanne",
+        "from": "ana",
+        "to": "sanne",
+        "type": "Reports to",
+        "note": "Ana runs the team day to day; Sanne carries it upward."
+      },
+      {
+        "id": "tie-tom-ana",
+        "from": "tom",
+        "to": "ana",
+        "type": "Reports to",
+        "note": "Ana hired him and still has not mentioned the wedding."
+      },
+      {
+        "id": "tie-priya-ana",
+        "from": "priya",
+        "to": "ana",
+        "type": "Reports to",
+        "note": ""
+      },
+      {
+        "id": "tie-leo-ana",
+        "from": "leo",
+        "to": "ana",
+        "type": "Reports to",
+        "note": ""
+      },
+      {
+        "id": "tie-joris-ana",
+        "from": "joris",
+        "to": "ana",
+        "type": "Reports to",
+        "note": ""
+      },
+      {
+        "id": "tie-mei-ana",
+        "from": "mei",
+        "to": "ana",
+        "type": "Reports to",
+        "note": ""
+      },
+      {
+        "id": "tie-kofi-ana",
+        "from": "kofi",
+        "to": "ana",
+        "type": "Reports to",
+        "note": ""
+      },
+      {
+        "id": "tie-priya-tom",
+        "from": "priya",
+        "to": "tom",
+        "type": "Mentors",
+        "note": "Priya reviews most of Tom's pull requests."
+      },
+      {
+        "id": "tie-leo-tom",
+        "from": "leo",
+        "to": "tom",
+        "type": "Works with",
+        "note": "Leo approved Tom's change; both hope the other speaks first."
+      },
+      {
+        "id": "tie-mei-priya",
+        "from": "mei",
+        "to": "priya",
+        "type": "Trusts",
+        "note": "Mei and Priya both know the test was skipped."
+      },
+      {
+        "id": "tie-joris-kofi",
+        "from": "joris",
+        "to": "kofi",
+        "type": "Works with",
+        "note": "They share the window desks and the coffee runs."
+      }
+    ],
+    "prompt": "# Office day, NDSM Amsterdam\n\nMonday 2 March 2026. Eight coworkers of Slipway Software at their desks in the NDSM-loods shipyard hall, half of them off the free ferry from Centraal and Pontsteiger. Last night's outage is the news at 09:00 and the incident review is at 16:00. Each decides for themselves when to go to the kitchen for coffee. Tom and Leo each hand Sanne a note: own up or deflect.\n"
+  }
+}

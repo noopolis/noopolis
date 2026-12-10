@@ -13,11 +13,13 @@ import { files as doral } from "./city-map-files-doral.ts";
 import { files as newYork } from "./city-map-files-new-york.ts";
 import { files as berlinZehlendorf } from "./city-map-files-berlin-zehlendorf.ts";
 import { files as amsterdamNdsm } from "./city-map-files-amsterdam-ndsm.ts";
+import { files as buenosAiresAlmagro } from "./city-map-files-buenos-aires-almagro.ts";
 import type { CityMapFiles } from "./city-map-settled.ts";
 
 const files: Readonly<Record<string, CityMapFiles>> = {
   amsterdam, florence, paris, berlin, tokyo, rome, athens, pompeii, evian, doral,
   "new-york": newYork, "berlin-zehlendorf": berlinZehlendorf, "amsterdam-ndsm": amsterdamNdsm,
+  "buenos-aires-almagro": buenosAiresAlmagro,
 };
 
 export const cityMapFiles = (id: string): CityMapFiles | undefined => files[id];
