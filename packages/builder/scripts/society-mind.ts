@@ -2,7 +2,7 @@
 // through the eight verbs (society-verbs.ts) over the world layer (society-world.ts); a go to another place becomes a
 // Simfile `affordance:go` act on the city's own walker. The run never holds the city clock unless it was asked to
 // wait. Model turns run on Daimon's browser session.
-import { reachableNetworks, wakeText, type AttachedBundle, type NetworkSpec } from "@noopolis/model";
+import { reachableNetworks, wakeParts, type AttachedBundle, type NetworkSpec } from "@noopolis/model";
 import { bodyPrompt, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { agentMemory } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
@@ -110,7 +110,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const source = await sourceOf(run);
     const wake = { current: spec.id + "-wake-0" };
     const verbs = verbTools({
-      type: mind.Type, world, transport, networks, phoneRoom: roomOf,
+      mind, world, transport, networks, phoneRoom: roomOf,
       goPlace: (id, to) => { decided.set(id, { kind: "go", to, text: "walks to " + placeName(view, to), reason: "its own decision" }); },
       acted: (id, text) => { if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its own decision", beat, time: view.time }); },
       said: (id, place, text) => { transcript(id, place, text); if (!stopped) post({ kind: "say", agent: id, place, where: placeName(view, place), text, beat }); },
@@ -184,7 +184,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       me.waitingFor = undefined;
       const reach = reachableNetworks(networks, { id: spec.id, items: me.items }, here);
       const news = await unread(spec.id, reach);
-      const ask = wakeText(world.wakeInput(spec.id, { reach: reach.map((n) => n.name + (n.how === "item" ? " (" + (n.item ?? "phone") + ")" : "")), ...news }));
+      const ask = mind.formatWorldWake(wakeParts(world.wakeInput(spec.id, { reach: reach.map((n) => n.name + (n.how === "item" ? " (" + (n.item ?? "phone") + ")" : "")), ...news })));
       world.log("wake", { agent: spec.id, beat: at, text: ask });
       decided.delete(spec.id);
       const reply = (await open.loop.wake({ id: open.wake.current, kind: "schedule", text: ask })).text.trim();

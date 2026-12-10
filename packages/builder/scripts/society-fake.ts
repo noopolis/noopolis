@@ -25,7 +25,7 @@ export function narratorLine(prompt: string): string {
 /** The first network a wake's Reach line names, if any. */
 export function reached(wake: string): string | undefined {
   const line = /^Reach: (.*)$/m.exec(wake)?.[1] ?? "none";
-  return line === "none" ? undefined : line.split(",")[0]?.replace(/\s*\(.*\)$/, "").trim();
+  return line === "none" ? undefined : line.split(",")[0]?.replace(/\.$/, "").replace(/\s*\(.*\)$/, "").trim();
 }
 
 /** The steps of a "Script:" in an agent's instructions. */
