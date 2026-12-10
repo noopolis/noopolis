@@ -83,6 +83,8 @@ export function eventLines(data: FrameReply, project: Society, input: SessionInp
   }
   for (const e of data.events) {
     if (e.kind === "presence.left" || e.kind === "presence.arrived") {
+      // At a session's first tick everyone is set down where their day starts: that is no journey, so no arrival.
+      if (e.kind === "presence.arrived" && Number(e.payload.tick ?? tick) === 0) continue;
       const actor = resolver.resolveActor(e.actor) ?? String(e.actor);
       const placeId = e.target ?? e.payload.place;
       const destination = resolver.resolvePlace(placeId) ?? String(placeId);
