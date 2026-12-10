@@ -45,11 +45,17 @@ while installed (*entity component system*, *progressive disclosure*).
    runs are paid alike, whether the staff member came in that day or not; staff not in the run are skipped. A till
    short of a wage pays that person nothing: the record gets an `unpaid` entry and the person reads "Bakery could not
    pay your wage of 60: its till is short" in their next wake. A paid wage reads "Bakery paid your wage of 60".
+   Each wage, paid or not, is also a Feed line naming the staff member, the place and what the till holds after it.
 8. **Every body, one path.** The `use` verb (LLM bodies) and the mechanical errands go through `useThing`
    (`builder/scripts/society-use.ts`). A mechanical body standing where a machine pays out cash, holding under 10,
    takes cash out: fixed rules take 20, seeded rules draw the sum from the run's seed. Otherwise, standing where a
-   counter sells by card, it buys an item it does not hold yet with a card it holds: fixed rules take the menu's
-   first (debit before credit), seeded rules draw one from the run's seed.
+   counter sells by card, it buys an item it does not hold yet with a card it holds, once a visit and never where it
+   works: fixed rules take the menu's first (debit before credit), seeded rules draw one from the run's seed. At a
+   `counter-service` reader it steps up to the counter to pay; when no model body among the staff is there to make the
+   order, the counter serves it at once (a `served` entry), so a café of bodies on rules still sells its coffee.
+   While Banking is installed the run takes every agent the world moves money for, on its default rules too: one with
+   a card or its own bank values, and the staff a place with payroll pays (`runsInWorld`). Without Banking only
+   agents whose mind is set in the Mind tab run.
 9. **Truth vs observation.** The wake never shows a balance; an agent learns it by checking (machine or phone). Money
    news (a wage, a transfer in, a card sale for staff) shows in the wake's New line once, then clears.
 10. **Replay.** Every move is a `bank` entry in the world record (agent, from, to, sum, party); a wage's agent is the
@@ -58,12 +64,15 @@ while installed (*entity component system*, *progressive disclosure*).
    and refuses a record that breaks the rules.
 11. **Editor.** Cards show in the inventory with their own icons (`card`, `credit`). The agent's Tools tab shows a Bank
    section only while Banking is installed: opening balance, debit and credit card switches (which add and remove the
-   card items) and the credit limit. A place's Bundles panel offers Payroll only while Banking is installed: till,
-   wage a day and payday hour.
+   card items) and the credit limit. Every place but a home shows a Money section in its own Tools tab
+   (`place-money.ts`): Takes cards (adds or removes its counter), Pays wages (adds or removes Payroll) with the till,
+   wage a day and payday hour, who is paid and, while a run plays, what the till holds now. Without Banking it offers
+   to install it in one click.
 
 ## Live edits and loadouts
 
-- **Live edits:** while a run plays, the agent's Live tab shows its items, its balance and card debt, and its cards.
+- **Live edits:** while a run plays, the agent's Live tab shows its cash, bank balance and card debt first, then its
+  cards and items.
   An operator may give or take an item, change a count, or switch a card on or off; the balance is read-only. Every
   edit reaches the running world at once, for fixed, seeded and model bodies alike, and is an `edit` entry in the
   world record (by `operator`, the change and the holding it leaves). Changes the run makes by itself (use, hand,
@@ -80,4 +89,3 @@ while installed (*entity component system*, *progressive disclosure*).
 - An owner who takes money out of a till, or tops it up during a run.
 - Fractional prices by card: a card sale needs a whole price above 0.
 - Spawnfile export of accounts for deployed agents: banking runs in the browser world layer only.
-- Mechanical bodies paying staff at a `counter-service` reader: they buy by card only where the sale hands the item over.
