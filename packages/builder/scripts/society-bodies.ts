@@ -65,8 +65,9 @@ export const hash = (text: string): number => {
 };
 
 /** A place's name; a room of a place ("cafe/common") goes by the place's, and one the run does not list by none. */
-export const placeName = (view: WorldView, id: string | undefined): string =>
-  view.places.find((place) => place.id === id || place.id === id?.split("/")[0])?.name ?? "somewhere";
+export const placeName = (view: WorldView, id: string | undefined): string => knownPlace(view, id) ?? "somewhere";
+const knownPlace = (view: WorldView, id: string | undefined): string | undefined =>
+  view.places.find((place) => place.id === id || place.id === id?.split("/")[0])?.name;
 
 const pick = (view: WorldView, kind: PlaceKind, key: string): MindPlace | undefined => {
   const choices = view.places.filter((place) => place.kind === kind);
@@ -76,7 +77,8 @@ const pick = (view: WorldView, kind: PlaceKind, key: string): MindPlace | undefi
 /** Going where one already is, or setting off while on the way, is waiting. */
 export function goOrWait(spec: AgentMindSpec, view: WorldView, to: string | undefined, reason: string): BodyAction {
   const here = view.where(spec.id);
-  if (here.moving) return { kind: "wait", text: "keeps walking to " + placeName(view, here.to), reason };
+  const heading = knownPlace(view, here.to);
+  if (here.moving) return { kind: "wait", text: "keeps walking" + (heading ? " to " + heading : ""), reason };
   if (!to || here.place === to) return { kind: "wait", text: "stays at " + placeName(view, here.place), reason };
   return { kind: "go", to, text: "walks to " + placeName(view, to), reason };
 }
