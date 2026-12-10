@@ -130,7 +130,7 @@
 .orbit-pages { right: 17px; bottom: 14px; padding: 1px; }
 .orbit-pages button { padding: 5px; }
 .orbit-pages .icon { width: 14px; height: 14px; }
-.orbit-pages output { font: var(--text-md) var(--mono); margin: 0 3px; color: var(--orbit-output-ink); }
+.orbit-pages output { font: var(--text-md) var(--sans); margin: 0 3px; color: var(--orbit-output-ink); font-variant-numeric: tabular-nums; }
 .orbit-pages button:disabled { opacity: 0.35; }
 .map-stage:has(.orbit-pages:not([hidden])) .gesture-hint { display: none; }
 @container orbit-stage (max-width: 570px) {

@@ -203,7 +203,8 @@
   box-shadow: 0 1px 2px var(--shadow-sm);
 }
 .ui-tab small {
-  font: var(--text-sm) var(--mono);
+  font: var(--text-sm) var(--sans);
+  font-variant-numeric: tabular-nums;
   color: var(--text-faint);
 }
 /* Copy button */

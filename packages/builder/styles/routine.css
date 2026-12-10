@@ -18,7 +18,7 @@
 .routine-day-heading strong { font-size: var(--text-sm); color: var(--text-strong); }
 .routine-day-heading small { font-size: var(--text-sm); color: var(--text-muted); }
 .routine-today-btn { height: 26px; padding: 0 8px; font-size: var(--text-sm); }
-.routine-mono { font-family: var(--mono); font-size: var(--text-sm); }
+.routine-mono { font-variant-numeric: tabular-nums; font-size: var(--text-sm); }
 
 /* Live Plan vs Actual strip */
 .routine-live-card {
@@ -32,7 +32,7 @@
 .routine-live-card[data-status="gave-up"] { border-left-color: var(--negative); background: var(--error-surface); border-color: var(--error-line); }
 .routine-live-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .routine-live-clock {
-  display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono);
+  display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums;
   font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--text-strong);
 }
 .routine-live-clock .icon { width: 13px; height: 13px; color: var(--brand); }
@@ -100,7 +100,7 @@
 .routine-rail { display: flex; flex-direction: column; align-items: flex-end; padding-top: 8px; position: relative; }
 .routine-rail::after { content: ""; position: absolute; top: 22px; bottom: -6px; right: 4px; width: 1px; background: var(--line-subtle); }
 .routine-slot:last-child .routine-rail::after { display: none; }
-.routine-rail-time { font-family: var(--mono); font-size: var(--text-sm); color: var(--text-faint); }
+.routine-rail-time { font-variant-numeric: tabular-nums; font-size: var(--text-sm); color: var(--text-faint); }
 .routine-block {
   position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 5px;
   padding: 8px 10px; border-radius: var(--radius-md); border: 1px solid var(--line-subtle); border-left-width: 3px;
@@ -158,7 +158,7 @@
 .routine-now-pill {
   align-self: flex-start; padding: 1px 6px; border-radius: var(--radius-pill);
   background: var(--surface-base); border: 1px solid var(--brand); color: var(--text-strong);
-  font-family: var(--mono); font-size: var(--text-sm); font-weight: var(--weight-strong); white-space: nowrap;
+  font-variant-numeric: tabular-nums; font-size: var(--text-sm); font-weight: var(--weight-strong); white-space: nowrap;
 }
 .routine-now-line[data-status="on-plan"] { background: var(--positive); }
 .routine-now-line[data-status="late"],
@@ -175,7 +175,7 @@
 .routine-legend { display: flex; flex-wrap: wrap; gap: 8px; font-size: var(--text-sm); color: var(--text-muted); }
 .routine-legend-item { display: inline-flex; align-items: center; gap: 4px; }
 .routine-legend-item i {
-  font-style: normal; font-family: var(--mono); font-size: var(--text-sm); font-weight: var(--weight-strong);
+  font-style: normal; font-variant-numeric: tabular-nums; font-size: var(--text-sm); font-weight: var(--weight-strong);
   padding: 0 4px; border-radius: 3px; border: 1px solid var(--line-subtle); color: var(--text-strong);
 }
 .routine-legend-item[data-pattern="weekday"] i { color: var(--group-blue); border-color: var(--group-blue-border); background: var(--group-blue-fill); }
@@ -199,7 +199,7 @@
 .routine-day-btn.is-outside { opacity: 0.45; }
 .routine-day-btn.is-today { box-shadow: 0 0 0 1.5px var(--brand); }
 .routine-day-btn.is-selected { border-color: var(--accent); border-style: solid; background: var(--surface-hover); }
-.routine-day-num { font-family: var(--mono); font-size: var(--text-sm); font-weight: var(--weight-strong); line-height: 1; }
+.routine-day-num { font-variant-numeric: tabular-nums; font-size: var(--text-sm); font-weight: var(--weight-strong); line-height: 1; }
 .routine-day-code { font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--text-muted); line-height: 1; }
 .routine-day-code[data-pattern="weekday"] { color: var(--group-blue); }
 .routine-day-code[data-pattern="custom"] { color: var(--group-coral); }
@@ -215,7 +215,7 @@
 }
 .routine-detail-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .routine-detail-head > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.routine-detail-head strong { font-family: var(--mono); font-size: var(--text-sm); color: var(--text-strong); }
+.routine-detail-head strong { font-variant-numeric: tabular-nums; font-size: var(--text-sm); color: var(--text-strong); }
 .routine-open-day { height: 26px; padding: 0 9px; font-size: var(--text-sm); }
 .routine-detail-history { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--text-strong); }
 .routine-detail-history .icon { width: 13px; height: 13px; color: var(--positive); flex: none; }

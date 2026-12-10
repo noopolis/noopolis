@@ -26,7 +26,8 @@
   border-radius: var(--radius-xs);
   background: var(--surface-panel);
   color: var(--text-faint);
-  font: var(--weight-medium) var(--text-sm)/1 var(--mono);
+  font: var(--weight-medium) var(--text-sm)/1 var(--sans);
+  font-variant-numeric: tabular-nums;
 }
 
 #library-sidebar {
@@ -83,7 +84,7 @@
 .library-types button:hover { color: var(--text-strong); background: var(--soft); }
 .library-types button[aria-pressed="true"] { color: var(--library-button-ink); background: var(--library-button-fill); font-weight: var(--weight-strong); }
 .library-types .icon { width: 15px; height: 15px; }
-.library-types small { font: var(--text-sm) var(--mono); color: var(--text-faint); margin-left: auto; }
+.library-types small { font: var(--text-sm) var(--sans); color: var(--text-faint); margin-left: auto; font-variant-numeric: tabular-nums; }
 .library-type-picker { display: none; }
 .library-source-actions { padding-block: 9px; gap: 2px; border-top: 1px solid var(--line); }
 .library-sidebar-body > .library-field { margin-top: auto; padding-top: 10px; }

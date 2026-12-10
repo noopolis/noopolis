@@ -20,7 +20,8 @@
   border-radius: 999px;
   background: var(--brand-fill);
   color: var(--brand-ink);
-  font: var(--weight-strong) var(--text-sm) / 1 var(--mono);
+  font: var(--weight-strong) var(--text-sm) / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
 }
 .map-layers-count[hidden] { display: none !important; }
 

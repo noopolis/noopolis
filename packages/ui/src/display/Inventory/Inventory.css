@@ -24,7 +24,7 @@
 }
 .ds-inventory-count {
   position: absolute; top: 4px; right: 4px; min-width: 18px; padding: 0 5px; border-radius: var(--radius-pill);
-  background: var(--surface-base); color: var(--text-strong); font: var(--weight-strong) var(--text-sm) / 18px var(--mono);
+  background: var(--surface-base); color: var(--text-strong); font: var(--weight-strong) var(--text-sm) / 18px var(--sans);
   text-align: center; font-variant-numeric: tabular-nums;
 }
 .ds-inventory-slot.is-add { border-style: dashed; background: transparent; color: var(--text-faint); }
@@ -58,7 +58,8 @@
 .ds-inventory-stepper .icon, .ds-inventory-remove .icon { width: 14px; height: 14px; }
 .ds-inventory-stepper input {
   width: 3.5ch; height: 100%; padding: 0; border: 0; background: transparent; color: var(--text-strong);
-  font: var(--weight-strong) var(--text-sm) var(--mono); text-align: center; appearance: textfield;
+  font: var(--weight-strong) var(--text-sm) var(--sans); text-align: center; appearance: textfield;
+  font-variant-numeric: tabular-nums;
 }
 .ds-inventory-stepper input::-webkit-inner-spin-button { appearance: none; }
 .ds-inventory-remove { width: var(--control-sm); height: var(--control-sm); border-radius: var(--radius-sm); }

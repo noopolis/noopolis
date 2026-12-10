@@ -90,7 +90,7 @@
   border-radius: var(--radius-pill);
   background: var(--surface-raised);
   color: var(--text-muted);
-  font: var(--weight-strong) var(--text-sm) / 1 var(--mono);
+  font: var(--weight-strong) var(--text-sm) / 1 var(--sans);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

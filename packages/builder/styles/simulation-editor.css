@@ -78,7 +78,7 @@ dialog:has(.sim-edit-form) {
   border-radius: var(--radius-pill);
   background: var(--soft);
   color: var(--text-faint);
-  font: var(--text-sm) / 1 var(--mono);
+  font: var(--text-sm) / 1 var(--sans);
   font-variant-numeric: tabular-nums;
 }
 
@@ -181,7 +181,8 @@ dialog:has(.sim-edit-form) {
   border: var(--border-width) solid var(--brand-line);
   background: var(--brand-fill);
   color: var(--brand-ink);
-  font: var(--weight-strong) var(--text-sm) / 1 var(--mono);
+  font: var(--weight-strong) var(--text-sm) / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
   letter-spacing: var(--tracking-caps);
 }
 

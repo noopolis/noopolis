@@ -64,7 +64,7 @@
 
 .tl-clock {
   min-width: 52px;
-  font: var(--weight-strong) var(--text-lg) / 1 var(--mono);
+  font: var(--weight-strong) var(--text-lg) / 1 var(--sans);
   font-variant-numeric: tabular-nums;
   color: var(--ink-strong);
 }
@@ -122,7 +122,8 @@
   box-shadow: var(--glass-shadow);
   backdrop-filter: blur(18px) saturate(1.15);
   color: var(--ink-strong);
-  font: var(--weight-medium) var(--text-sm) / 1.2 var(--mono);
+  font: var(--weight-medium) var(--text-sm) / 1.2 var(--sans);
+  font-variant-numeric: tabular-nums;
   pointer-events: auto;
 }
 .live-replay-tag { color: var(--tl-live); text-transform: uppercase; letter-spacing: 0.08em; }

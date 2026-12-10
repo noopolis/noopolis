@@ -105,7 +105,7 @@
 .world-kpis-economy {
   flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 7px;
   border: 1px solid var(--glass-line); border-radius: var(--radius-pill); background: var(--well);
-  color: var(--ink-soft); font: var(--weight-strong) var(--text-sm) / 1 var(--mono);
+  color: var(--ink-soft); font: var(--weight-strong) var(--text-sm) / 1 var(--sans);
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .world-kpis-economy[hidden] { display: none !important; }

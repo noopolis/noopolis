@@ -31,7 +31,8 @@
   border-radius: var(--radius-xs);
   background: var(--surface-raised);
   color: var(--text-muted);
-  font: var(--weight-medium) var(--text-sm)/1.2 var(--mono);
+  font: var(--weight-medium) var(--text-sm)/1.2 var(--sans);
+  font-variant-numeric: tabular-nums;
 }
 .detail-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .detail-badge {

@@ -39,7 +39,7 @@ export function About(): React.JSX.Element {
         <h2 id="about-how">How it works</h2>
         <div className="about-steps">
           {steps.map(([num, title, copy]) => (
-            <PresetCard key={num} leading={<Chip tone="brand" mono>{num}</Chip>} title={title} description={copy} />
+            <PresetCard key={num} leading={<Chip tone="brand">{num}</Chip>} title={title} description={copy} />
           ))}
         </div>
       </section>

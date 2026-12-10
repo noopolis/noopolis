@@ -53,7 +53,7 @@
 
 .tl-kpi-value {
   color: var(--ink-strong);
-  font: var(--weight-strong) var(--text-md) / 1 var(--mono);
+  font: var(--weight-strong) var(--text-md) / 1 var(--sans);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -132,7 +132,8 @@
   overflow: hidden;
   white-space: nowrap;
   border-right: 1px solid var(--surface-base);
-  font: var(--weight-medium) var(--text-sm) / 1 var(--mono);
+  font: var(--weight-medium) var(--text-sm) / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
 }
 
 .tl-hr-summary {
@@ -170,7 +171,8 @@
   border-radius: 999px;
   background: var(--surface-base);
   color: var(--tl-amber);
-  font: var(--weight-strong) var(--text-sm) / 1.2 var(--mono);
+  font: var(--weight-strong) var(--text-sm) / 1.2 var(--sans);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -194,7 +196,8 @@
   border-radius: 999px;
   background: var(--tl-live);
   color: var(--text-on-accent);
-  font: var(--weight-strong) var(--text-sm) / 1.2 var(--mono);
+  font: var(--weight-strong) var(--text-sm) / 1.2 var(--sans);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .tl-playhead.is-coarse .tl-scrub-pill { background: var(--tl-amber); }
@@ -237,10 +240,11 @@
   border-radius: var(--radius-xs);
   background: var(--well);
   color: var(--ink-dim);
-  font: var(--weight-regular) var(--text-sm) / 1 var(--mono);
+  font: var(--weight-regular) var(--text-sm) / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
 }
 
-.tl-axis { padding-top: 4px; color: var(--ink-dim); font: var(--weight-regular) var(--text-sm) / 1 var(--mono); }
+.tl-axis { padding-top: 4px; color: var(--ink-dim); font: var(--weight-regular) var(--text-sm) / 1 var(--sans); font-variant-numeric: tabular-nums; }
 .tl-ticks { display: flex; justify-content: space-between; }
 
 @media (max-width: 760px) {

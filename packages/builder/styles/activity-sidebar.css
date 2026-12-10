@@ -237,7 +237,7 @@
 }
 .activity-log-time {
   min-width: 34px;
-  font: var(--text-sm) var(--mono);
+  font: var(--text-sm) var(--sans);
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
 }

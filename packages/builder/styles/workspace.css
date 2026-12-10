@@ -307,7 +307,8 @@ h1 {
   color: var(--muted);
 }
 .cast-caption small {
-  font: var(--text-md) var(--mono);
+  font: var(--text-md) var(--sans);
+  font-variant-numeric: tabular-nums;
   color: var(--workspace-small-ink);
   background: var(--surface-hover);
   border-radius: 4px;
