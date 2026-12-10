@@ -1,0 +1,12 @@
+/* A panel's body: pinned head, one scrolling column and a docked foot. No row may widen the panel, so every
+   container in it may shrink below its content; long names then wrap or end in an ellipsis. */
+.ds-panel-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.ds-panel-body :where(div, section, header, footer, nav, article, aside, form, fieldset, label, ol, ul, li, dl, dd, p) { min-width: 0; }
+.ds-panel-pinned { flex: none; display: grid; gap: var(--space-2); padding: var(--space-3) 17px; border-bottom: var(--border-width) solid var(--line); }
+.ds-panel-scroll {
+  min-height: 0; flex: 1 1 0; overflow: auto;
+  scrollbar-width: thin; scrollbar-color: var(--panels-inspect-scroll-scrollbar-color) transparent;
+}
+.ds-panel-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 16px 17px 21px; }
+.ds-panel-foot { flex: none; display: block; padding: var(--space-3) 17px; border-top: var(--border-width) solid var(--line); background: var(--surface-chrome); }
+.ds-panel-foot button { width: 100%; }

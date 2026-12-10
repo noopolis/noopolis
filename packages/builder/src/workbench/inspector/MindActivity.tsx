@@ -1,9 +1,8 @@
 // What a mind did in this browser's runs: who it talked to and what was said on Moltnet, and the memories Mneme keeps.
 import * as React from "react";
 import type { Person, Society } from "@noopolis/model";
-import { Icon } from "@noopolis/ui/react";
+import { Empty, Icon, Section } from "@noopolis/ui/react";
 import { Avatar, openTextEditor, type MindHistory, type MindMemory } from "../shared/index.ts";
-import { Empty, Section } from "./kit.tsx";
 
 function Who({ society, id }: { society: Society; id: string }): React.JSX.Element {
   const person = society.people.find((p) => p.id === id);
@@ -74,7 +73,7 @@ export function Memories({ person, memories, onSave, onAdd }: {
             <button type="button" className="icon-btn" aria-label={"Edit memory: " + memory.text} title="Edit memory" onClick={() => edit(memory)}><Icon name="edit" /></button>
           </li>
         ))}
-        {memories === null && <li className="insp-note" aria-busy="true">Loading memories…</li>}
+        {memories === null && <li className="ds-note" aria-busy="true">Loading memories…</li>}
         {memories?.length === 0 && <li><Empty icon="memory">No memories yet. Runs and notes you add land here.</Empty></li>}
       </ul>
     </Section>

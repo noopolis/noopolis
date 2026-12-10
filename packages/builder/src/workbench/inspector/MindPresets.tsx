@@ -3,10 +3,9 @@
 // one memory per point.
 import * as React from "react";
 import { memoryEntries, type Person } from "@noopolis/model";
-import { Icon } from "@noopolis/ui/react";
+import { Card, DocRow, Icon, Row, Section } from "@noopolis/ui/react";
 import { profilePresets, type CatalogItem, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { editProject, openTextEditor } from "../shared/index.ts";
-import { Card, DocRow, Row, Section } from "./kit.tsx";
 
 const FIELDS = {
   soul: {
@@ -49,7 +48,7 @@ function Picker({ person, field, presets }: { person: Person; field: Field; pres
     <Section title={spec.title}>
       <Card>
         <Row label={spec.title} htmlFor={id}>
-          <select id={id} className="insp-inline" aria-label={spec.title} value={value}
+          <select id={id} className="ds-inline" aria-label={spec.title} value={value}
             onChange={(event) => { if (event.target.value !== CUSTOM) write(presets.find((preset) => preset.id === event.target.value)?.text); }}>
             <option value="">{spec.none}</option>
             {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
@@ -64,7 +63,7 @@ function Picker({ person, field, presets }: { person: Person; field: Field; pres
           </ul>
         )}
       </Card>
-      <p className="insp-note">{spec.note}</p>
+      <p className="ds-note">{spec.note}</p>
     </Section>
   );
 }

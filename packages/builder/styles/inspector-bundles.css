@@ -1,7 +1,7 @@
 /* The Tools tab's Bundles panel and an agent's items (src/workbench/inspector/BundlesPanel.tsx, AgentItems.tsx),
    built on inspector-kit.css. Dark tokens only. */
 .bundle-card { padding: 0; }
-.bundle-card > .insp-note { padding: 0 var(--space-3) var(--space-2); border-top: 0; }
+.bundle-card > .ds-note { padding: 0 var(--space-3) var(--space-2); border-top: 0; }
 .bundle-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
 .bundle-card-head b { font-size: var(--text-sm); color: var(--text-strong); }
 .bundle-params { display: grid; }

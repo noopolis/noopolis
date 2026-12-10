@@ -5,12 +5,11 @@ import * as React from "react";
 import {
   bundleById, checkBundles, defaultBundles, offeredBundles, previewWake, recipesFor, type AttachedBundle, type GraphNode, type ParamValue, type Society, type Team,
 } from "@noopolis/model";
-import { Action, Icon } from "@noopolis/ui/react";
+import { Action, Card, Icon, Section } from "@noopolis/ui/react";
 import { placeTemplates, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { editProject } from "../shared/index.ts";
 import { AgentItems } from "./AgentItems.tsx";
 import { BundleParams } from "./BundleParams.tsx";
-import { Card, Section } from "./kit.tsx";
 
 const isPerson = (n: GraphNode): boolean => "teamIds" in n;
 const isPlace = (s: Society, n: GraphNode): n is Team => s.teams.some((t) => t.id === n.id) && n.id !== s.rootGroupId && (n as Team).groupType !== "Circle";
@@ -42,7 +41,7 @@ function AddPicker({ team, templates }: { team: Team; templates: ReturnType<type
   };
   return (
     <div className="bundle-add">
-      <select className="insp-inline" aria-label="Add a bundle" value={choice} onChange={(event) => setChoice(event.target.value)}>
+      <select className="ds-inline" aria-label="Add a bundle" value={choice} onChange={(event) => setChoice(event.target.value)}>
         <option value="">Add from the library...</option>
         <optgroup label="Bundles">
           {offeredBundles("place").filter((bundle) => !attached.has(bundle.id)).map((bundle) => <option key={bundle.id} value={bundle.id}>{bundle.name}</option>)}
@@ -65,12 +64,12 @@ function WakePreview({ s, team }: { s: Society; team: Team }): React.JSX.Element
   return (
     <Section title="What an agent sees here" label="What an agent sees here">
       <Card>
-        <select className="insp-inline" aria-label="Sample agent" value={sample} onChange={(event) => setSample(event.target.value)}>
+        <select className="ds-inline" aria-label="Sample agent" value={sample} onChange={(event) => setSample(event.target.value)}>
           {s.people.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </select>
         <pre className="bundle-wake" aria-label="Wake preview">{previewWake(s, team, person)}</pre>
       </Card>
-      <p className="insp-note">The wake {person?.name ?? "an agent"} reads standing at the first spot here. Its headings never change; read, say, go, leave, wait, use, hand and take act on what it lists.</p>
+      <p className="ds-note">The wake {person?.name ?? "an agent"} reads standing at the first spot here. Its headings never change; read, say, go, leave, wait, use, hand and take act on what it lists.</p>
     </Section>
   );
 }
@@ -82,20 +81,20 @@ function PlaceBundles({ s, team, data }: { s: Society; team: Team; data: Library
   return (
     <>
       <Section title="Bundles" label="Bundles" className="bundles-panel"
-        action={<Action action="save-place-template" id={team.id} label="Save as template" icon="plus" className="insp-link" />}>
-        <p className="insp-note">What this place gives the agents in it: its space, rules, spots, things they can use and networks they reach.{team.bundles?.length ? "" : " It has none yet, so it runs as a plain room."}</p>
+        action={<Action action="save-place-template" id={team.id} label="Save as template" icon="plus" className="ds-link" />}>
+        <p className="ds-note">What this place gives the agents in it: its space, rules, spots, things they can use and networks they reach.{team.bundles?.length ? "" : " It has none yet, so it runs as a plain room."}</p>
         {bundles.map((entry, index) => {
           const bundle = bundleById(entry.bundle);
           return (
             <Card key={entry.bundle + index} className="bundle-card">
               <div className="bundle-card-head">
                 <b>{bundle?.name ?? entry.bundle}</b>
-                <button type="button" className="insp-link" aria-label={"Remove " + (bundle?.name ?? entry.bundle)}
+                <button type="button" className="ds-link" aria-label={"Remove " + (bundle?.name ?? entry.bundle)}
                   onClick={() => editBundles(team.id, (list) => list.filter((_, i) => i !== index), (bundle?.name ?? entry.bundle) + " removed from " + team.name + ".")}>
                   <Icon name="x" />
                 </button>
               </div>
-              {bundle && <p className="insp-note">{bundle.description}</p>}
+              {bundle && <p className="ds-note">{bundle.description}</p>}
               {bundle && <BundleParams bundle={bundle} attached={entry} people={s.people} recipes={recipes}
                 onChange={(params: Record<string, ParamValue>) => editBundles(team.id, (list) => list.map((item, i) => (i === index ? { ...item, params } : item)))} />}
             </Card>
@@ -115,5 +114,5 @@ export function BundlesPanel({ s, n, data }: { s: Society; n: GraphNode; data: L
     return person ? <AgentItems s={s} person={person} /> : null;
   }
   if (isPlace(s, n)) return <PlaceBundles s={s} team={n} data={data} />;
-  return <p className="insp-note">Bundles go on places: a home, a shop, an office. Agents carry items, such as a phone, in their own Tools tab.</p>;
+  return <p className="ds-note">Bundles go on places: a home, a shop, an office. Agents carry items, such as a phone, in their own Tools tab.</p>;
 }

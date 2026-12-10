@@ -94,9 +94,9 @@
 }
 
 .inspector .world-sections { display: grid; gap: 12px; }
-.inspect-content .field { display: grid; gap: 6px; margin: 10px 0 12px; }
-.inspect-content .field > span { font-size: var(--text-md); font-weight: var(--weight-medium); color: var(--muted); }
-.inspect-content .field select { width: 100%; }
+.ds-panel-content .field { display: grid; gap: 6px; margin: 10px 0 12px; }
+.ds-panel-content .field > span { font-size: var(--text-md); font-weight: var(--weight-medium); color: var(--muted); }
+.ds-panel-content .field select { width: 100%; }
 .simulation-field { padding-block: 5px; }
 .simulation-field summary { cursor: pointer; margin-bottom: 8px; }
 .simulation-field textarea { font-family: var(--mono); }

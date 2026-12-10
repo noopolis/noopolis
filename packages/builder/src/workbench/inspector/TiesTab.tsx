@@ -2,9 +2,8 @@
 // place, and a docked row that adds a tie to another agent or group.
 import * as React from "react";
 import { RELATIONS, entities, entity, isPerson, tone, uid, type GraphNode, type Relation, type Society } from "@noopolis/model";
-import { CanvasIcon, Icon } from "@noopolis/ui/react";
+import { CanvasIcon, Empty, Icon, PanelBody, Section } from "@noopolis/ui/react";
 import { Avatar, editProject, groupIcon, openTextEditor } from "../shared/index.ts";
-import { Empty, Section, TabFrame } from "./kit.tsx";
 
 function Face({ s, n }: { s: Society; n: GraphNode }): React.JSX.Element {
   if (isPerson(n)) return <Avatar society={s} agent={n} />;
@@ -111,12 +110,12 @@ function AddTie({ s, n, relations }: { s: Society; n: GraphNode; relations: Rela
 export function TiesTab({ s, n, relations }: { s: Society; n: GraphNode; relations: Relation[] }): React.JSX.Element {
   const canAdd = n.id !== s.id && entities(s).length > 2;
   return (
-    <TabFrame label="Ties" foot={canAdd ? <AddTie s={s} n={n} relations={relations} /> : undefined}>
+    <PanelBody label="Ties" foot={canAdd ? <AddTie s={s} n={n} relations={relations} /> : undefined}>
       <Section title={relations.length ? "Relationships · " + relations.length : "Relationships"}>
         {relations.length
           ? <ul className="tie-list">{relations.map((tie) => <TieRow key={tie.id} s={s} n={n} tie={tie} />)}</ul>
           : <Empty icon="relation">No relationships yet. Add one below to tie this {isPerson(n) ? "agent" : "group"} to others.</Empty>}
       </Section>
-    </TabFrame>
+    </PanelBody>
   );
 }

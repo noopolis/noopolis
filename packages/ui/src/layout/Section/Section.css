@@ -1,0 +1,6 @@
+/* A titled block and the stack of them a panel scrolls through. */
+.ds-section, .ds-stack { display: grid; gap: var(--space-2); min-width: 0; }
+.ds-stack { gap: 18px; }
+.ds-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 22px; }
+
+.ds-panel-content :is(.ds-section, .ds-stack) > p { margin: 0; }

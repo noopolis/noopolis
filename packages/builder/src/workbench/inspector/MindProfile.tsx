@@ -2,10 +2,9 @@
 // what its mind did here (Moltnet messages, Mneme memories). Loaded on demand.
 import * as React from "react";
 import { isSimulation, setAgentMind, type AgentBody, type Person, type Society } from "@noopolis/model";
-import { SegmentedTabs, ToggleSwitch } from "@noopolis/ui/react";
+import { Card, PanelBody, Row, Section, SegmentedTabs, ToggleSwitch } from "@noopolis/ui/react";
 import { agentMind, askMind, editProject, liveWhereabouts, onLiveFrame, onMindEvent, type AgentMind, type MindHistory, type MindMemory, type ViewState } from "../shared/index.ts";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Card, Row, Section, TabFrame } from "./kit.tsx";
 import { Conversations, Memories } from "./MindActivity.tsx";
 import { MindPresets } from "./MindPresets.tsx";
 import { MindRuntime } from "./MindRuntime.tsx";
@@ -90,36 +89,36 @@ export function MindProfile({ society, person, ui, data }: { society: Society; p
   }
 
   return (
-    <TabFrame label="Mind">
-      <section className="mind-profile insp-stack" aria-label={"Mind of " + person.name} data-mind-body={mind.body} data-mind-voice={mind.voice ? "narrator" : "none"}>
+    <PanelBody label="Mind">
+      <section className="mind-profile ds-stack" aria-label={"Mind of " + person.name} data-mind-body={mind.body} data-mind-voice={mind.voice ? "narrator" : "none"}>
         <Now society={society} person={person} />
         {isSimulation(society) && <Section title="Body" label="Body">
           <SegmentedTabs label="Body" value={mind.body} options={BODIES} onChange={(value) => { if (isBody(value)) change({ body: value }); }} />
           <Card>
-            <p className="insp-card-note">{BODY_NOTES[mind.body]}</p>
+            <p className="ds-card-note">{BODY_NOTES[mind.body]}</p>
             {mind.body === "mechanical" && (
               <Row label="Rules" htmlFor="mind-rules">
-                <select id="mind-rules" className="insp-inline" aria-label="Rules" value={mind.rules}
+                <select id="mind-rules" className="ds-inline" aria-label="Rules" value={mind.rules}
                   onChange={(event) => change({ rules: event.target.value === "stochastic" ? "stochastic" : "deterministic" })}>
                   <option value="deterministic">Deterministic</option>
                   <option value="stochastic">Seeded stochastic</option>
                 </select>
               </Row>
             )}
-            <div className="insp-switches">
+            <div className="ds-switches">
               <ToggleSwitch label="Narrator voice" description="A model says in one short line what the body just did and why."
                 checked={mind.voice} onCheckedChange={(checked) => change({ voice: checked })} />
             </div>
           </Card>
-          <p className="insp-note">Body and voice are saved in the project and drive its mind runs.</p>
+          <p className="ds-note">Body and voice are saved in the project and drive its mind runs.</p>
         </Section>}
         <MindPresets person={person} data={data} />
         <MindRuntime society={society} person={person} llm={mind.body === "llm"} />
         <Conversations society={society} history={history} />
         <Memories person={person} memories={memories} onSave={saveMemory} onAdd={addMemory} />
         <RecallPacket n={person} ui={ui} />
-        {error && <p className="insp-error" role="alert">{error}</p>}
+        {error && <p className="ds-error" role="alert">{error}</p>}
       </section>
-    </TabFrame>
+    </PanelBody>
   );
 }

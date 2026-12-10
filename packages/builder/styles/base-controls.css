@@ -94,14 +94,6 @@ strong {
 .button.coral-action:hover {
   background: var(--accent-hover);
 }
-.kicker {
-  color: var(--muted);
-  font-size: var(--text-md);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  font-weight: var(--weight-heavy);
-  line-height: 1.4;
-}
 .blue {
   --hue: var(--group-blue);
   --group-fill: var(--base-blue-group-fill);

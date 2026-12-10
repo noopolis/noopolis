@@ -2,15 +2,14 @@
 // of rows, staff picked from the society's people, networks. Each field saves when it changes or loses focus.
 import * as React from "react";
 import { bundleParams, GOODS_USES, networkRecipes, type Bundle, type AttachedBundle, type MenuRow, type NetworkRecipe, type ParamField, type ParamValue, type Person } from "@noopolis/model";
-import { Icon } from "@noopolis/ui/react";
-import { InlineText, Row } from "./kit.tsx";
+import { Icon, InlineText, Row } from "@noopolis/ui/react";
 
 type Commit = (name: string, value: ParamValue) => void;
 
 function DraftArea({ label, value, onCommit, rows }: { label: string; value: string; onCommit: (next: string) => void; rows: number }): React.JSX.Element {
   const [draft, setDraft] = React.useState(value);
   React.useEffect(() => setDraft(value), [value]);
-  return <textarea className="insp-inline bundle-area" aria-label={label} rows={rows} value={draft}
+  return <textarea className="ds-inline bundle-area" aria-label={label} rows={rows} value={draft}
     onChange={(event) => setDraft(event.target.value)} onBlur={() => { if (draft !== value) onCommit(draft); }} />;
 }
 
@@ -29,17 +28,17 @@ function MenuRows({ label, rows, onCommit }: { label: string; rows: MenuRow[]; o
       {rows.map((row, index) => (
         <div key={index} className="bundle-menu-row">
           <InlineText label={label + " item " + (index + 1)} value={row.item} required onCommit={(item) => change(index, { item })} />
-          <input className="insp-inline" type="number" min={0} step={0.5} aria-label={label + " price " + (index + 1)} value={row.price}
+          <input className="ds-inline" type="number" min={0} step={0.5} aria-label={label + " price " + (index + 1)} value={row.price}
             onChange={(event) => change(index, { price: Math.max(0, Number(event.target.value) || 0) })} />
-          <select className="insp-inline" aria-label={label + " use " + (index + 1)} value={row.use ?? ""}
+          <select className="ds-inline" aria-label={label + " use " + (index + 1)} value={row.use ?? ""}
             onChange={(event) => onCommit(rows.map((r, i) => (i === index ? withUse(r, event.target.value) : r)))}>
             <option value="">keep</option>
             {GOODS_USES.map((use) => <option key={use} value={use}>{use}</option>)}
           </select>
-          <button type="button" className="insp-link" aria-label={"Remove " + row.item} onClick={() => onCommit(rows.filter((_, i) => i !== index))}><Icon name="x" /></button>
+          <button type="button" className="ds-link" aria-label={"Remove " + row.item} onClick={() => onCommit(rows.filter((_, i) => i !== index))}><Icon name="x" /></button>
         </div>
       ))}
-      <button type="button" className="insp-link" onClick={() => onCommit([...rows, { item: "new item", price: 1 }])}><Icon name="plus" />Add a row</button>
+      <button type="button" className="ds-link" onClick={() => onCommit([...rows, { item: "new item", price: 1 }])}><Icon name="plus" />Add a row</button>
     </div>
   );
 }
@@ -56,7 +55,7 @@ function Field({ name, field, value, people, recipes, onCommit }: {
     case "number":
       return (
         <Row label={field.label}>
-          <input className="insp-inline" type="number" aria-label={field.label} value={typeof value === "number" ? value : field.default}
+          <input className="ds-inline" type="number" aria-label={field.label} value={typeof value === "number" ? value : field.default}
             {...(field.min !== undefined && { min: field.min })} {...(field.max !== undefined && { max: field.max })} step={field.step ?? 1}
             onChange={(event) => {
               const n = Number(event.target.value);

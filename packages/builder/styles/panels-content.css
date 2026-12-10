@@ -38,12 +38,7 @@
   font-size: var(--text-md);
   padding: 1px 4px;
 }
-.inspect-content {
-  padding: 16px 17px 21px;
-  display: grid;
-  gap: 18px;
-}
-.inspect-content section > p,
+.ds-panel-content section > p,
 .memory-entry p,
 .directory p {
   font-size: var(--text-md);
@@ -80,7 +75,7 @@
   background: var(--panels-goal-fill);
   border: 1px solid var(--panels-goal-line);
 }
-.goal .kicker,
+.goal .ds-kicker,
 .goal .icon {
   color: var(--panels-kicker-ink);
 }
@@ -148,14 +143,6 @@
   width: 14px;
   height: 14px;
 }
-.inspect-foot {
-  border-top: 1px solid var(--line);
-  flex: none;
-  padding: 12px 16px;
-}
-.inspect-foot button {
-  width: 100%;
-}
 .memory-entry {
   display: flex;
   flex-direction: column;
@@ -172,6 +159,6 @@
   margin: 0;
   font-size: var(--text-md);
 }
-.inspect-content section > .button {
+.ds-panel-content section > .button {
   margin-top: 10px;
 }

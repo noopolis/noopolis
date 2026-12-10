@@ -1,0 +1,2 @@
+.ds-note { margin: 0; font-size: var(--text-xs); color: var(--text-faint); line-height: var(--leading-normal); }
+.ds-error { margin: 0; padding: var(--space-2) var(--space-3); font-size: var(--text-sm); color: var(--negative); }

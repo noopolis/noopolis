@@ -1,8 +1,8 @@
 // The inspector's Overview tab for groups and the society, and the Mind tab's recall packet.
 import * as React from "react";
 import { children, descendants, entity, roomSummaries, tone, type GraphNode, type Person, type Society, type Team } from "@noopolis/model";
-import { Action, CanvasIcon } from "@noopolis/ui/react";
-import { Avatar, Kicker, groupIcon, type FolderState, type ViewState } from "../shared/index.ts";
+import { Action, CanvasIcon, Kicker } from "@noopolis/ui/react";
+import { Avatar, groupIcon, type FolderState, type ViewState } from "../shared/index.ts";
 import { isDistrictGroup } from "./world-edit.ts";
 
 const isPerson = (n: GraphNode): n is Person => "teamIds" in n;
@@ -103,20 +103,20 @@ export function Overview({ s, n, folder, showInterior = false }: { s: Society; n
 export function RecallPacket({ n, ui }: { n: Person; ui: ViewState }): React.JSX.Element {
   const record = ui.memories.get(ui.societyId + "/" + n.id);
   return (
-    <section className="insp-section" aria-label="Recall packet">
-      <header className="insp-section-head">
+    <section className="ds-section" aria-label="Recall packet">
+      <header className="ds-section-head">
         <Kicker>Recall packet</Kicker>
-        <Action action="memory-file" label={record ? "Open another" : "Open packet"} icon="open" className="insp-link" id={n.id} canvas />
+        <Action action="memory-file" label={record ? "Open another" : "Open packet"} icon="open" className="ds-link" id={n.id} canvas />
       </header>
       {record ? (
-        <div className="insp-card insp-packet">
+        <div className="ds-card insp-packet">
           <div className="memory-scope"><CanvasIcon name="memory" />{record.scope}</div>
-          <p className="insp-note">{record.source}</p>
+          <p className="ds-note">{record.source}</p>
           {record.sections.length ? record.sections.map((b, i) => (
             <article key={i} className="memory-entry"><b>{b.heading}</b><p>{b.text}</p></article>
-          )) : <p className="insp-note">No recalled sections.</p>}
+          )) : <p className="ds-note">No recalled sections.</p>}
         </div>
-      ) : <p className="insp-note">Open a prepared Mneme memory packet to see what {n.name} could recall.</p>}
+      ) : <p className="ds-note">Open a prepared Mneme memory packet to see what {n.name} could recall.</p>}
     </section>
   );
 }

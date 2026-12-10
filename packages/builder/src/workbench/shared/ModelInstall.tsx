@@ -97,7 +97,7 @@ export function ModelChoice({ id, name, label, value, none, onChange }: ModelCho
   }
   const known = !value || models.some((model) => model.ref === value);
   return (
-    <select id={id} name={name} className="insp-inline" aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+    <select id={id} name={name} className="ds-inline" aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
       {none !== undefined && <option value="">{none}</option>}
       {!known && <option value={value}>{value} (not set up here)</option>}
       {models.map((model) => <option key={model.ref} value={model.ref}>{model.label}</option>)}

@@ -4,9 +4,8 @@ import * as React from "react";
 import {
   BODY_KINDS, carriedNetworks, itemPresets, itemText, societyNetworks, uid, type BodyKind, type Item, type Person, type Senses, type Society,
 } from "@noopolis/model";
-import { Icon, ToggleSwitch } from "@noopolis/ui/react";
+import { Card, Icon, Row, Section, ToggleSwitch } from "@noopolis/ui/react";
 import { editProject } from "../shared/index.ts";
-import { Card, Row, Section } from "./kit.tsx";
 
 const BODY_NOTES: Record<BodyKind, string> = {
   human: "Hears at 1: a normal voice carries 10 m in a calm room.",
@@ -45,17 +44,17 @@ function Items({ person }: { person: Person }): React.JSX.Element {
             <li key={item.id}>
               <span>{itemText(item)}<small>{item.kind}{item.bundles?.length ? ", reaches " + carriedNetworks([item]).map((c) => c.recipe).join(", ") : ""}</small></span>
               {item.kind === "tool" ? <span /> : (
-                <input className="insp-inline" type="number" min={1} max={999} aria-label={"How many " + item.label} value={item.count}
+                <input className="ds-inline" type="number" min={1} max={999} aria-label={"How many " + item.label} value={item.count}
                   onChange={(event) => count(item, Math.max(1, Math.floor(Number(event.target.value) || 1)))} />
               )}
-              <button type="button" className="insp-link" aria-label={"Remove " + item.label}
+              <button type="button" className="ds-link" aria-label={"Remove " + item.label}
                 onClick={() => editAgent(person.id, (agent) => setItems(agent, (agent.items ?? []).filter((entry) => entry.id !== item.id)))}><Icon name="x" /></button>
             </li>
           ))}
         </ul>
-      ) : <p className="insp-note">Holds nothing when a run starts.</p>}
+      ) : <p className="ds-note">Holds nothing when a run starts.</p>}
       <div className="bundle-add">
-        <select className="insp-inline" aria-label="Add an item" value={preset} onChange={(event) => setPreset(event.target.value)}>
+        <select className="ds-inline" aria-label="Add an item" value={preset} onChange={(event) => setPreset(event.target.value)}>
           <option value="">Add an item...</option>
           {Object.keys(itemPresets).map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
@@ -74,7 +73,7 @@ function Body({ person }: { person: Person }): React.JSX.Element {
   return (
     <Card>
       <Row label="Body" hint={BODY_NOTES[senses.body]}>
-        <select className="insp-inline" aria-label="Body" value={senses.body}
+        <select className="ds-inline" aria-label="Body" value={senses.body}
           onChange={(event) => editAgent(person.id, (agent) => setSenses(agent, { body: event.target.value as BodyKind }))}>
           {BODY_KINDS.map((kind) => <option key={kind} value={kind}>{kind}</option>)}
         </select>
@@ -82,10 +81,10 @@ function Body({ person }: { person: Person }): React.JSX.Element {
       {senses.body === "robot" && (
         <>
           <Row label="Hearing">
-            <input className="insp-inline" type="number" min={0.5} max={5} step={0.1} aria-label="Hearing" value={senses.hearing ?? 1.5}
+            <input className="ds-inline" type="number" min={0.5} max={5} step={0.1} aria-label="Hearing" value={senses.hearing ?? 1.5}
               onChange={(event) => editAgent(person.id, (agent) => setSenses(agent, { ...senses, hearing: Math.min(5, Math.max(0.5, Number(event.target.value) || 1.5)) }))} />
           </Row>
-          <div className="insp-switches">
+          <div className="ds-switches">
             <ToggleSwitch label="Gist" description="Off: exact words or nothing." checked={senses.gist !== false}
               onCheckedChange={(on) => editAgent(person.id, (agent) => setSenses(agent, { ...senses, gist: on }))} />
           </div>
@@ -106,7 +105,7 @@ export function AgentItems({ s, person }: { s: Society; person: Person }): React
     <>
       <Section title="Starting items" label="Starting items">
         <Items person={person} />
-        <p className="insp-note">Cash pays at a counter by hand. A phone reaches the internet anywhere and carries messages.</p>
+        <p className="ds-note">Cash pays at a counter by hand. A phone reaches the internet anywhere and carries messages.</p>
       </Section>
       <Section title="Body" label="Body"><Body person={person} /></Section>
       <Section title="Networks" label="Networks">
@@ -114,7 +113,7 @@ export function AgentItems({ s, person }: { s: Society; person: Person }): React
           <ul className="network-reach" aria-label="Networks this agent reaches">
             {reach.map((n) => <li key={n.id}><strong>{n.name}</strong><small>{n.where}</small></li>)}
           </ul>
-        ) : <p className="insp-note">No network reaches this agent yet. Add network access to its home or workplace, or give it a phone.</p>}
+        ) : <p className="ds-note">No network reaches this agent yet. Add network access to its home or workplace, or give it a phone.</p>}
       </Section>
     </>
   );

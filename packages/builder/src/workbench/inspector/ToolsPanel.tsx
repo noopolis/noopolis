@@ -2,8 +2,7 @@
 // project brings for local runs (installed and inherited toolsets, per-tool switches).
 import * as React from "react";
 import { availableConnections, entity, scopes, type GraphNode, type Person, type Society, type Toolset } from "@noopolis/model";
-import { Action, SelectField, type Choices } from "@noopolis/ui/react";
-import { Kicker } from "../shared/index.ts";
+import { Action, type Choices, Kicker, SelectField } from "@noopolis/ui/react";
 import { BundlesPanel } from "./BundlesPanel.tsx";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 

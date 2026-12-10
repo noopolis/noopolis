@@ -1,13 +1,12 @@
 // An agent's Routine tab (Day timeline + Month calendar + Special events + Crowd goals) and the trip form.
 import * as React from "react";
 import { TRAVEL_MODES, uid, validTrip, type Person, type Society, type Trip } from "@noopolis/model";
-import { Action, Field, Icon, SegmentedTabs, type TabOption } from "@noopolis/ui/react";
-import { Kicker, confirmChange, modal, textValue } from "../shared/index.ts";
+import { Action, Field, Icon, Kicker, PanelBody, SegmentedTabs, type TabOption } from "@noopolis/ui/react";
+import { confirmChange, modal, textValue } from "../shared/index.ts";
 import { subscribeAgentPov } from "./agent-pov.ts";
 import { buildRoutineCalendar, parseIsoDate } from "./routine-calendar.ts";
 import { getRoutineSessionSnapshot } from "./routine-session.ts";
 import { RoutineDayView } from "./RoutineDayView.tsx";
-import { TabFrame } from "./kit.tsx";
 import { RoutineMonthBar, RoutineMonthView } from "./RoutineMonthView.tsx";
 import type { RoutineWeekday } from "./routine-calendar-types.ts";
 
@@ -72,7 +71,7 @@ export function Routine({ society, person }: { society: Society; person: Person 
 
   if (model.mode === "goals-only") {
     return (
-      <TabFrame label="Routine" foot={model.editableTrips ? addTrip : undefined}>
+      <PanelBody label="Routine" foot={model.editableTrips ? addTrip : undefined}>
       <section className="routine-panel routine-goals-only" aria-label="Agent goals">
         <div className="routine-header">
           <Kicker>{model.personKind === "crowd" ? "Crowd member goals" : "Goals"}</Kicker>
@@ -118,7 +117,7 @@ export function Routine({ society, person }: { society: Society; person: Person 
           <p className="routine-empty-note">No goals recorded.</p>
         )}
       </section>
-      </TabFrame>
+      </PanelBody>
     );
   }
 
@@ -159,7 +158,7 @@ export function Routine({ society, person }: { society: Society; person: Person 
   );
 
   return (
-    <TabFrame label="Routine" head={head} foot={model.editableTrips ? addTrip : undefined}>
+    <PanelBody label="Routine" head={head} foot={model.editableTrips ? addTrip : undefined}>
       <section className="routine-panel" data-view={view} aria-label="Routine calendar">
         {view === "day" && (
           <RoutineDayView day={activeDay} comparison={model.comparison} currentMinute={model.currentMinute} editableTrips={model.editableTrips} />
@@ -168,7 +167,7 @@ export function Routine({ society, person }: { society: Society; person: Person 
           <RoutineMonthView month={monthData} selectedDayIndex={activeDayIndex} onSelectDay={handleSelectMonthDay} onOpenDay={handleOpenDay} />
         )}
       </section>
-    </TabFrame>
+    </PanelBody>
   );
 }
 export function tripForm(p: Person, trip: Trip | null | undefined, persist: () => void): void {

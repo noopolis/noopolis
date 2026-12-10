@@ -5,7 +5,7 @@ export { bindNavigation, closeSkinPreview, openSkinPreview, openUrl } from "./na
 export { groupIcon } from "./group-icon.ts";
 export { SocietyPreview } from "./SocietyPreview.tsx";
 export { Portrait } from "./Portrait.tsx";
-export { Avatar, Kicker } from "./Kicker.tsx";
+export { Avatar } from "./Avatar.tsx";
 export { confirmChange, modal, openDialog } from "./dialog.tsx";
 export { PromptField, promptValue, requiredName, textValue } from "./form-values.tsx";
 export * from "./agent-settings.ts";

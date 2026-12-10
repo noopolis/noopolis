@@ -1,4 +1,5 @@
 @import "@noopolis/ui/tokens.css";
+@import "@noopolis/ui/styles.css";
 @import "./base.css";
 @import "./base-ui.css";
 @import "./base-settings.css";

@@ -2,12 +2,11 @@
 // documents. Every control writes the agent's Spawnfile fields (docs/agent-config-map.md) through applyAgentSettings.
 import * as React from "react";
 import { clearAgentModel, promptPreview, readAgentModel, setAgentModel, type Person, type Society } from "@noopolis/model";
-import { ToggleSwitch } from "@noopolis/ui/react";
+import { Card, DocRow, InlineText, Row, Section, ToggleSwitch } from "@noopolis/ui/react";
 import {
   agentSettings, applyAgentSettings, daimonEngine, daimonEngines, editProject, memorySettings, modelRef, ModelChoice, openTextEditor,
   needsModel, runtimeLabel, runtimeLines, runtimeName, runtimes, splitRef, type AgentSettings,
 } from "../shared/index.ts";
-import { Card, DocRow, InlineText, Row, Section } from "./kit.tsx";
 
 const editAgent = (id: string, change: (person: Person, society: Society) => void): void =>
   editProject((society) => {
@@ -34,7 +33,7 @@ function ModelRows({ person, needs, fail }: { person: Person; needs: boolean; fa
     <Row label="Model" htmlFor="mind-model">
       <ModelChoice id="mind-model" name="model" label="Model" none="No model" value={model ? modelRef(model.provider, model.name) : ""} onChange={write} />
     </Row>
-    {needs && <p className="insp-error" role="status" data-needs-model>No model picked, so this agent does not think when the session plays. Pick one above.</p>}
+    {needs && <p className="ds-error" role="status" data-needs-model>No model picked, so this agent does not think when the session plays. Pick one above.</p>}
   </>;
 }
 
@@ -63,7 +62,7 @@ function RuntimeCard({ society, person }: { society: Society; person: Person }):
     <Card>
       <Row label="Runtime" htmlFor="mind-runtime"
         hint={adapter ? "Export saves this target. Compiling it needs a compatible Spawnfile adapter." : undefined}>
-        <select id="mind-runtime" className="insp-inline" aria-label="Runtime" value={runtime}
+        <select id="mind-runtime" className="ds-inline" aria-label="Runtime" value={runtime}
           onChange={(event) => (event.target.value === "scripted-voice" && !runtimeLines(person).length
             ? editLines(event.target.value) : apply({ runtime: event.target.value }))}>
           {choices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
@@ -71,7 +70,7 @@ function RuntimeCard({ society, person }: { society: Society; person: Person }):
       </Row>
       {runtime === "daimon" && (
         <Row label="Engine" htmlFor="mind-engine">
-          <select id="mind-engine" className="insp-inline" aria-label="Daimon engine" value={daimonEngine(person)}
+          <select id="mind-engine" className="ds-inline" aria-label="Daimon engine" value={daimonEngine(person)}
             onChange={(event) => apply({ engine: event.target.value })}>
             {daimonEngines.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
@@ -80,7 +79,7 @@ function RuntimeCard({ society, person }: { society: Society; person: Person }):
       {runtime === "scripted-voice"
         ? <DocRow title="Speaking lines" meta={runtimeLines(person).length + " lines"} preview={runtimeLines(person).join("\n")} missing="No speaking lines" hint="What the scripted voice says, one line each." onEdit={() => editLines()} />
         : <ModelRows person={person} needs={needsModel(society, person)} fail={fail} />}
-      <div className="insp-switches">
+      <div className="ds-switches">
         <ToggleSwitch label="Mneme memory" description="Keeps personal notes and recall across runs."
           checked={settings.memory} onCheckedChange={(on) => apply({ memory: on, dreams: on && settings.dreams })} />
         <ToggleSwitch label="Dreaming" description={runtime === "daimon" ? "Asks Daimon to consolidate older memories on a schedule." : "Consolidates older memories on a schedule."}
@@ -91,7 +90,7 @@ function RuntimeCard({ society, person }: { society: Society; person: Person }):
           <InlineText id="mind-interval" label="Dream interval" value={memory.interval} placeholder="24h" onCommit={(interval) => apply({ interval })} />
         </Row>
       )}
-      {error && <p className="insp-error" role="alert">{error}</p>}
+      {error && <p className="ds-error" role="alert">{error}</p>}
     </Card>
   );
 }
@@ -125,7 +124,7 @@ export function MindRuntime({ society, person, llm }: { society: Society; person
   if (!llm) {
     return (
       <Section title="Exported agent">
-        <p className="insp-note" data-export-agent="none">A mechanical NPC exports no agent. Make it an LLM agent to give it a runtime, model and memory.</p>
+        <p className="ds-note" data-export-agent="none">A mechanical NPC exports no agent. Make it an LLM agent to give it a runtime, model and memory.</p>
       </Section>
     );
   }
@@ -134,7 +133,7 @@ export function MindRuntime({ society, person, llm }: { society: Society; person
     <>
       <Section title="Exported agent">
         <RuntimeCard society={society} person={person} />
-        <p className="insp-note" data-export-memory={memory.enabled ? "on" : "off"}>
+        <p className="ds-note" data-export-memory={memory.enabled ? "on" : "off"}>
           {"Exports on " + runtimeLabel(person) + " with Mneme memory " + (memory.enabled ? "on" : "off") + "."} Browser memories below stay in this browser.
         </p>
       </Section>

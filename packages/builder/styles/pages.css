@@ -77,7 +77,7 @@ a.button,
 .tabs button {
   white-space: nowrap;
 }
-.inspect-content .tool-list label {
+.ds-panel-content .tool-list label {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -85,11 +85,11 @@ a.button,
   font: var(--text-md) var(--mono);
   overflow-wrap: anywhere;
 }
-.inspect-content .tool-list {
+.ds-panel-content .tool-list {
   margin: 12px 0;
   padding: 6px 10px 10px;
 }
-.inspect-content .tool-list input {
+.ds-panel-content .tool-list input {
   margin: 0;
   accent-color: var(--lime);
 }

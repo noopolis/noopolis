@@ -48,7 +48,7 @@
 .mind-now-bar i { display: block; height: 100%; background: var(--info); }
 
 .mind-contacts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.mind-contacts li:has(.insp-empty) { flex: 1; }
+.mind-contacts li:has(.ds-empty) { flex: 1; }
 .mind-contact {
   display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px 3px 3px; border-radius: var(--radius-pill);
   border: var(--border-width) solid var(--line-subtle); background: var(--surface-panel); font-size: var(--text-sm); color: var(--text-strong);

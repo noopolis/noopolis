@@ -1,0 +1,9 @@
+/* Controls edited in place: quiet until hovered or focused. */
+.ds-inline {
+  width: 100%; min-height: 30px; padding: 4px var(--space-2); border: var(--border-width) solid transparent; border-radius: var(--radius-xs);
+  background-color: transparent; color: var(--text-strong); font: inherit; font-size: var(--text-md); font-weight: var(--weight-medium);
+}
+select.ds-inline { padding-right: var(--space-8); cursor: pointer; }
+.ds-inline::placeholder { color: var(--text-faint); font-weight: var(--weight-regular); }
+.ds-inline:hover { border-color: var(--line-subtle); background-color: var(--well); }
+.ds-inline:focus { outline: none; border-color: var(--accent-line); background-color: var(--well); }

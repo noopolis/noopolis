@@ -3,10 +3,9 @@
 import * as React from "react";
 import { dropNode, entity, isHousehold, isSimulation, portraitOf, tone, traitsOf, type Person, type Society, type Team } from "@noopolis/model";
 import { robotFaces } from "@noopolis/ui";
-import { CanvasIcon, Icon } from "@noopolis/ui/react";
+import { CanvasIcon, Card, DocRow, Empty, Icon, InlineText, PanelBody, Row, Section } from "@noopolis/ui/react";
 import { householdRole } from "../../worlds/contract/index.ts";
 import { BodyLookPicker, ModelPortrait, Portrait, confirmChange, editProject, groupIcon, openTextEditor } from "../shared/index.ts";
-import { Card, DocRow, Empty, InlineText, Row, Section, TabFrame } from "./kit.tsx";
 
 // Applies a change to this agent in the open project.
 // Names, faces, homes and groups are drawn on the map and canvas, so those edits redraw them.
@@ -118,7 +117,7 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
       }, { redraw: true }));
   };
   return (
-    <TabFrame label="Profile" foot={
+    <PanelBody label="Profile" foot={
       <button type="button" className="button quiet insp-remove" onClick={remove}><Icon name="trash" />Remove agent</button>
     }>
       <Section title="Identity">
@@ -133,7 +132,7 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
           </Row>
           {households && (
             <Row label="Household" htmlFor="agent-household">
-              <select id="agent-household" className="insp-inline" aria-label="Household role" value={householdRole(person, society.relations)}
+              <select id="agent-household" className="ds-inline" aria-label="Household role" value={householdRole(person, society.relations)}
                 onChange={(event) => editAgent(person.id, (p) => { p.householdRole = event.target.value; }, true)}>
                 <option value="adult">Adult</option>
                 <option value="child">Child</option>
@@ -164,6 +163,6 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
         </Card>
       </Section>
       <Section title="Places and groups"><Memberships society={society} person={person} /></Section>
-    </TabFrame>
+    </PanelBody>
   );
 }

@@ -2,7 +2,7 @@
 import * as React from "react";
 import { daylightState, forecastState, personalTransportPackage, type Society } from "@noopolis/model";
 import { count, type IconName } from "@noopolis/ui";
-import { Action, CodeEditor, Icon, SegmentedTabs, countCodeEntries, type TabOption } from "@noopolis/ui/react";
+import { Action, CodeEditor, countCodeEntries, Icon, Kicker, SegmentedTabs, type TabOption } from "@noopolis/ui/react";
 import {
   simulationSections,
   simulationSettings,
@@ -12,7 +12,7 @@ import {
   type SimulationSection,
   type SimulationValues,
 } from "../../simulation/world/index.ts";
-import { Kicker, openDialog } from "../shared/index.ts";
+import { openDialog } from "../shared/index.ts";
 
 const labels = { variables: "Variables", generators: "Generators", rules: "Rules" } as const;
 const singulars = { variables: "variable", generators: "generator", rules: "rule" } as const;

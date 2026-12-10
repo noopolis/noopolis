@@ -3,11 +3,10 @@
 import * as React from "react";
 import { entity, kind, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Action, Icon, PanelHeader, PanelTabs } from "@noopolis/ui/react";
+import { Action, Icon, PanelBody, PanelHeader, PanelTabs } from "@noopolis/ui/react";
 import { Portrait, groupIcon, installLiveObserve, type InspectorTab, type ViewState } from "../shared/index.ts";
 import { enrichLiveFrame, recordLiveFrame } from "./agent-pov.ts";
 import { AgentPovPanel } from "./AgentPovPanel.tsx";
-import { TabFrame } from "./kit.tsx";
 import { Overview } from "./Overview.tsx";
 import { ProfileTab } from "./ProfileTab.tsx";
 import { Routine } from "./Routine.tsx";
@@ -34,12 +33,12 @@ function Content({ s, n, ui, type, relations, data }: ContentProps): React.JSX.E
   if (ui.tab === "relations") return <TiesTab s={s} n={n} relations={relations} />;
   if (ui.tab === "routine" && person) return <Routine society={s} person={person} />;
   if (ui.tab === "memory" && person) {
-    return <React.Suspense fallback={<TabFrame><p aria-busy="true">Loading mind</p></TabFrame>}><MindProfile society={s} person={person} ui={ui} data={data} /></React.Suspense>;
+    return <React.Suspense fallback={<PanelBody><p aria-busy="true">Loading mind</p></PanelBody>}><MindProfile society={s} person={person} ui={ui} data={data} /></React.Suspense>;
   }
   if (person && ui.tab !== "tools") return <ProfileTab society={s} person={person} />;
-  if (ui.tab === "simulation" && (n === s || n.id === s.rootGroupId)) return <TabFrame><SimulationPanel s={s} /><BodyLooksCard s={s} /></TabFrame>;
-  if (ui.tab === "tools") return <TabFrame><ToolsPanel s={s} n={n} data={data} /></TabFrame>;
-  return <TabFrame><Overview s={s} n={n} folder={ui.folder} showInterior={ui.view !== "map"} /></TabFrame>;
+  if (ui.tab === "simulation" && (n === s || n.id === s.rootGroupId)) return <PanelBody><SimulationPanel s={s} /><BodyLooksCard s={s} /></PanelBody>;
+  if (ui.tab === "tools") return <PanelBody><ToolsPanel s={s} n={n} data={data} /></PanelBody>;
+  return <PanelBody><Overview s={s} n={n} folder={ui.folder} showInterior={ui.view !== "map"} /></PanelBody>;
 }
 
 export function Inspector({ data, project, ui }: { data: LibraryWorkspace; project: Society; ui: ViewState }): React.JSX.Element {

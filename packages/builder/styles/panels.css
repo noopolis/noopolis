@@ -32,7 +32,6 @@
 .inspect-bar > div,
 .section-label,
 .section-line,
-.inspect-foot,
 .tabs,
 .mode-chip,
 .memory-scope {
@@ -111,13 +110,6 @@
   border-color: var(--brand-line);
   background: var(--brand-fill);
   color: var(--brand-ink);
-}
-.inspect-scroll {
-  min-height: 0;
-  flex: 1;
-  overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--panels-inspect-scroll-scrollbar-color) transparent;
 }
 .identity {
   position: relative;

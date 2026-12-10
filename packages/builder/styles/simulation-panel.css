@@ -211,7 +211,7 @@
   white-space: nowrap;
 }
 
-.inspect-content .sim-pkg-desc,
+.ds-panel-content .sim-pkg-desc,
 .sim-pkg-desc {
   margin: 0;
   font-size: var(--text-xs);
@@ -219,7 +219,7 @@
   line-height: var(--leading-normal);
 }
 
-.inspect-content .sim-pkg-note,
+.ds-panel-content .sim-pkg-note,
 .sim-pkg-note {
   margin: 0;
   font-size: var(--text-xs);
@@ -337,7 +337,7 @@
   white-space: nowrap;
 }
 
-.inspect-content .sim-schema-empty,
+.ds-panel-content .sim-schema-empty,
 .sim-schema-empty {
   margin: 0;
   font-size: var(--text-xs);
@@ -378,7 +378,7 @@
   box-shadow: 0 1px 2px var(--shadow-sm);
 }
 
-.inspect-content .sim-card-note,
+.ds-panel-content .sim-card-note,
 .sim-card-note {
   margin: 0;
   font-size: var(--text-xs);

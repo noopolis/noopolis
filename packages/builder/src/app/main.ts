@@ -231,13 +231,13 @@ function render(keepWorld = false): void {
   const focusable = "button[data-action],button[data-orbit-id],.orbit-space";
   const previousElement = document.activeElement?.closest<HTMLElement>(focusable);
   const previous = previousElement?.dataset;
-  const scrollTop = app.querySelector(".inspect-scroll")?.scrollTop || 0;
+  const scrollTop = app.querySelector(".ds-panel-scroll")?.scrollTop || 0;
   const prior = app.querySelector<HTMLElement>("#inspector")?.dataset;
   if (page === "map" && s) syncPlace(s, ui.focus);
   paint({ data: session.data, libraries, project: s, ui, onAction: action, onCreate: createBlank, editor: {
     tools: canvasActions, revision: session.revision, liveRevision: session.liveRevision, keepWorld, inspect: select, onMount: attachEditor,
   } });
-  const scroll = app.querySelector("#inspector")?.querySelector(".inspect-scroll");
+  const scroll = app.querySelector("#inspector")?.querySelector(".ds-panel-scroll");
   if (scroll && ui.selected === prior?.["entity"] && ui.tab === prior?.["tab"]) scroll.scrollTop = scrollTop;
   if (previous && previousElement && !previousElement.isConnected)
     Array.from(app.querySelectorAll<HTMLElement>(focusable))
