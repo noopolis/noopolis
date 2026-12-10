@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { clothesOf, defaultDressRules, emptySociety, setAgentMind, type Person, type Society } from "@noopolis/model";
-import { agentMind, clothingRules, profileRunAgents, withSteeredAgents } from "./society-minds.ts";
+import { agentMind, clothingRules, profileRunAgents, runsInWorld, withSteeredAgents } from "./society-minds.ts";
 
 const person = (id: string): Person => ({ id, name: id, role: "", portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [], teamIds: [] });
 const society = (): Society => ({ ...emptySociety("S"), people: [person("a"), person("b"), person("c")] });
@@ -43,4 +43,17 @@ test("a run applies a loadout's parts only while their packages are installed, a
   s.liveSession = { banking: { balance: 100, creditLimit: 200 }, clothing: {} };
   const [full] = profileRunAgents(s);
   assert.deepEqual([full?.items, full?.bank, full?.clothes], [[cash, card], { balance: 70, creditLimit: 200 }, { top: "shirt", legs: "shorts", feet: "sandals" }]);
+});
+
+test("while Banking is installed the world run takes agents on default rules that hold a card or are paid a wage", () => {
+  const s = society();
+  const card = { id: "card", kind: "token" as const, label: "debit card", count: 1 };
+  s.people[0]!.items = [card];
+  s.people[1]!.teamIds = ["cafe"];
+  s.teams = [...s.teams, { id: "cafe", name: "Cafe", parentId: null, color: "gold", description: "", mode: "swarm", leadId: null, dynamics: "", groupType: "Team",
+    bundles: [{ bundle: "room-with-rules" }, { bundle: "counter-service", params: { staff: ["b"] } }, { bundle: "payroll" }] }];
+  assert.deepEqual(profileRunAgents(s).map((agent) => agent.id), []);
+  s.liveSession = { banking: { balance: 100, creditLimit: 200 } };
+  assert.deepEqual(profileRunAgents(s).map((agent) => [agent.id, agent.body, agent.rules]), [["a", "mechanical", "deterministic"], ["b", "mechanical", "deterministic"]]);
+  assert.equal(runsInWorld(s)(s.people[2]!), false);
 });

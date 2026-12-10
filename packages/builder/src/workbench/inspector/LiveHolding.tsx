@@ -7,7 +7,7 @@ import {
   CREDIT_CARD, DEBIT_CARD, clothingInstalled, findItem, offeredItemPresets, readBanking, uid, type Holding, type LiveEdit, type Person, type Society,
 } from "@noopolis/model";
 import { Card, Equipment, Inventory, Note, Row, Section, ToggleSwitch } from "@noopolis/ui/react";
-import { editLiveHolding, mindRunning, onLiveFrame, onReplayTick, readLiveHolding, replayTick, type LiveHolding } from "../shared/index.ts";
+import { editLiveHolding, mindRunning, onLiveFrame, onReplayTick, readLiveHolding, replayTick, runsInWorld, type LiveHolding } from "../shared/index.ts";
 import { isClothingSlot, itemChoices, itemSlots, outfitSlots } from "./holding-looks.ts";
 
 /** The agent's holding now, or at the tick a replay shows; asked again on every live frame, one question at a time. */
@@ -39,8 +39,8 @@ export function LiveHoldingSection({ society, person }: { society: Society; pers
   const { live, replaying, refresh } = useLiveHolding(society.id, person.id);
   const [error, setError] = React.useState("");
   if (!live) {
-    return mindRunning(society.id) && !person.mind
-      ? <Note>Only agents with a mind set in the Mind tab run in the live world, so this one has nothing to edit here.</Note>
+    return mindRunning(society.id) && !runsInWorld(society)(person)
+      ? <Note>Only agents with a mind set in the Mind tab, a card or a wage run in the live world, so this one has nothing to edit here.</Note>
       : null;
   }
   const edit = (change: LiveEdit): void => {

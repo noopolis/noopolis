@@ -78,6 +78,7 @@ export {
   pauseProfileRun,
   needsModel,
   ownRunModel,
+  runsInWorld,
   type AgentMind,
   type MindEvent,
   type MindHistory,
