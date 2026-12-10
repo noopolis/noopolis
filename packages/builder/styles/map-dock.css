@@ -12,6 +12,10 @@
   right: calc(var(--inspect-width, clamp(320px, 26vw, 372px)) + var(--space-3) + 16px);
 }
 .map-panel:has(.timeline-drawer) .map-dock .map-layers-popover { top: 0; bottom: auto; left: auto; right: calc(100% + 12px); }
+/* The heatmap legend, which also sits under Add node, moves below the dock. */
+@container orbit-stage (min-width: 701px) {
+  .map-panel:has(.timeline-drawer) .traffic-legend-card { top: 186px; }
+}
 
 /* Ways of showing the map: Layers, Street plan and the other view toggles share one row. */
 .map-dock .view-layers { display: flex; flex-wrap: wrap; gap: 4px; }
