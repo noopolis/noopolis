@@ -55,7 +55,7 @@ test("the Add dock and world HUD fit long names at laptop sizes and show rendere
     const agent = page.locator('.palette-entry[data-action="new-person"] .model-portrait img');
     await agent.waitFor();
     assert.match(await agent.getAttribute("src") ?? "", /^data:image\/png/);
-    await page.getByRole("tab", { name: "Simulation" }).click();
+    await page.getByRole("tab", { name: "World systems" }).click();
     await page.locator('.palette-entry[data-id="weather"] .dock-card-art svg').waitFor();
     await page.locator('.palette-entry[data-id="bus-service"] .model-portrait img').waitFor();
     assert.deepEqual(await crowding(page), [], viewport.width + " simulation");
