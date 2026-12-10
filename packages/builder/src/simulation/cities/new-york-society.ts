@@ -322,7 +322,6 @@ export function newYorkSociety(): Society {
     population: "population/new-york-midtown",
     liveWeather: { mode: "climate", preset: "new-york" },
     liveSession: {
-      speed: 60,
       publicTransport: transitLines.length ? { lines: transitLines } : { buses: {}, rail: { mode: "train" } },
     },
     polities: [{ id: "nyc", name: "City of New York" }],

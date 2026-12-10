@@ -170,7 +170,6 @@ export function amsterdamNdsmSociety(): Society {
     population: "population/amsterdam-ndsm",
     liveWeather: { mode: "climate", preset: "amsterdam" },
     liveSession: {
-      speed: 60,
       publicTransport: transitLines.length ? { lines: transitLines } : { buses: {}, rail: { mode: "train" } },
     },
     polities: [{ id: "amsterdam", name: "Gemeente Amsterdam" }],

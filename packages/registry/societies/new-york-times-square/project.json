@@ -18,7 +18,6 @@
       "preset": "new-york"
     },
     "liveSession": {
-      "speed": 60,
       "startMinute": 525,
       "publicTransport": {
         "lines": [

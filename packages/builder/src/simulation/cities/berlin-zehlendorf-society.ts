@@ -254,7 +254,6 @@ export function berlinZehlendorfSociety(): Society {
     population: "population/berlin-zehlendorf",
     liveWeather: { mode: "climate", preset: "berlin" },
     liveSession: {
-      speed: 60,
       publicTransport: transitLines.length ? { lines: transitLines } : { buses: {}, rail: { mode: "train" } },
     },
     polities: [{ id: "land-berlin", name: "Land Berlin" }],
