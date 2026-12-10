@@ -2,6 +2,7 @@
 // with ONLY the cognitive timeline scrolling independently below.
 import * as React from "react";
 import type { Person, Society } from "@noopolis/model";
+import { Card, Chip, Note, PanelBody, Row, SegmentedTabs, type ChipTone, type TabOption } from "@noopolis/ui/react";
 import { FeedText } from "../shared/index.ts";
 import { getAgentPov, subscribeAgentPov, type PovEntry, type PovKind } from "./agent-pov.ts";
 
@@ -23,7 +24,11 @@ const matchesFilter = (entry: PovEntry, filter: Filter): boolean => {
   return entry.kind === "tool";
 };
 
-const kindClass = (kind: PovKind): string => "pov-chip pov-" + kind;
+const kindTone: Record<PovKind, ChipTone> = {
+  perception: "blue", feeling: "coral", thought: "brand", speech: "green", action: "strong", tool: "gold",
+};
+const filterTabs: readonly TabOption[] = filters.map(([value, label]) => ({ value, label }));
+const isFilter = (value: string): value is Filter => filters.some(([id]) => id === value);
 
 type NeedTone = "positive" | "warning" | "negative" | "info";
 
@@ -59,109 +64,76 @@ export function AgentPovPanel({ society, person }: AgentPovPanelProps): React.JS
     { key: "mood", label: "Mood", value: Math.round(needs.mood), hint: "Reacts to weather, fatigue, hunger and social state" },
   ];
 
-  return (
-    <div className="pov-panel">
-      <div className="pov-pinned">
-        <section className="pov-now" aria-label="Current state">
-          <div className="pov-now-head">
-            <span className={"pov-dot" + (pov.live ? " is-live" : "")} aria-hidden="true" />
-            <strong className="t-clip" title={pov.activity}>{pov.activity}</strong>
-            <span className="pov-mood-pill">{pov.mood}</span>
-          </div>
-          <p className="pov-desire-line" title={`${pov.desire} (utility ${Math.round(pov.utility.score)})`}>
-            <span className="pov-desire-tag">Wants</span>
-            {pov.desire}
-          </p>
-          <div className="pov-needs-strip" aria-label="Agent needs and budget">
-            <div className="pov-needs-bars">
-              {meters.map((m) => {
-                const tone = needTone(m.key, m.value);
-                return (
-                  <div
-                    key={m.key}
-                    className="pov-need"
-                    data-tone-level={tone}
-                    title={`${m.label}: ${m.value}% - ${m.hint}`}
-                  >
-                    <div className="pov-need-meta">
-                      <span className="pov-need-label">{m.label}</span>
-                      <span className="pov-need-val">{m.value}</span>
-                    </div>
-                    <div className="pov-need-track" role="progressbar" aria-label={m.label} aria-valuenow={m.value} aria-valuemin={0} aria-valuemax={100}>
-                      <span className="pov-need-fill" style={{ width: `${m.value}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            {hasBudget && (
-              <div className="pov-budget-row">
-                <span>Budget</span>
-                <small>{Math.round(needs.earnedToday ?? 0)} earned · {Math.round(needs.spentToday ?? 0)} spent today</small>
-                <span
-                  className="pov-budget-badge"
-                  data-tone-level={budgetTone(budgetCr)}
-                  title={`Budget: ${budgetCr} cr (earned +${Math.round(needs.earnedToday ?? 0)}, spent -${Math.round(needs.spentToday ?? 0)} today)`}
-                >
-                  {budgetCr} cr
-                </span>
-              </div>
-            )}
-          </div>
-          {(pov.nearby.length > 0 || pov.tools.length > 0) && (
-            <div className="pov-attention">
-              {pov.nearby.length > 0 && (
-                <span className="pov-ctx-chip">
-                  With {pov.nearbyParts?.length ? <FeedText parts={pov.nearbyParts} /> : pov.nearby.slice(0, 3).join(", ")}
-                </span>
-              )}
-              {pov.tools.map((t) => (
-                <span key={t.name} className="pov-ctx-chip">{t.name}</span>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {!pov.live && (
-          <p className="pov-hint" role="status">
-            Press Play in the world dock to stream live perceptions, delays, thoughts, and speech.
-          </p>
-        )}
-
-        <div className="pov-filters" role="tablist" aria-label="Filter stream">
-          {filters.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={filter === id}
-              className={"pov-filter" + (filter === id ? " is-active" : "")}
-              onClick={() => setFilter(id)}
-            >
-              {label}
-            </button>
-          ))}
+  const head = (
+    <>
+      <section className="pov-now" aria-label="Current state">
+        <div className="pov-now-head">
+          <span className={"pov-dot" + (pov.live ? " is-live" : "")} aria-hidden="true" />
+          <strong className="t-clip" title={pov.activity}>{pov.activity}</strong>
+          <Chip tone="brand">{pov.mood}</Chip>
         </div>
-      </div>
-
-      <div className="pov-feed-scroll">
-        {visible.length > 0 ? (
-          <ol className="pov-timeline" aria-label="Agent cognitive stream">
-            {visible.map((entry) => (
-              <li key={entry.id} className="pov-entry">
-                <div className="pov-entry-head">
-                  <span className={kindClass(entry.kind)}>{entry.label}</span>
-                  <time className="pov-time">{entry.time}</time>
+        <p className="pov-desire-line" title={`${pov.desire} (utility ${Math.round(pov.utility.score)})`}>
+          <span className="pov-desire-tag">Wants</span>
+          {pov.desire}
+        </p>
+        <Card>
+          <div className="pov-needs-bars" aria-label="Agent needs and budget">
+            {meters.map((m) => {
+              const tone = needTone(m.key, m.value);
+              return (
+                <div key={m.key} className="pov-need" data-tone-level={tone} title={`${m.label}: ${m.value}% - ${m.hint}`}>
+                  <div className="pov-need-meta">
+                    <span className="pov-need-label">{m.label}</span>
+                    <span className="pov-need-val">{m.value}</span>
+                  </div>
+                  <div className="pov-need-track" role="progressbar" aria-label={m.label} aria-valuenow={m.value} aria-valuemin={0} aria-valuemax={100}>
+                    <span className="pov-need-fill" style={{ width: `${m.value}%` }} />
+                  </div>
                 </div>
-                <p className="pov-entry-text"><FeedText parts={entry.parts ?? [entry.text]} /></p>
-                {entry.detail && <code className="pov-entry-detail">{entry.detail}</code>}
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="pov-empty" role="status">No events in this filter yet.</p>
+              );
+            })}
+          </div>
+          {hasBudget && (
+            <Row label="Budget" hint={`${Math.round(needs.earnedToday ?? 0)} earned · ${Math.round(needs.spentToday ?? 0)} spent today`}>
+              <span data-tone-level={budgetTone(budgetCr)} className="pov-budget-value"
+                title={`Budget: ${budgetCr} cr (earned +${Math.round(needs.earnedToday ?? 0)}, spent -${Math.round(needs.spentToday ?? 0)} today)`}>
+                {budgetCr} cr
+              </span>
+            </Row>
+          )}
+        </Card>
+        {(pov.nearby.length > 0 || pov.tools.length > 0) && (
+          <div className="pov-attention">
+            {pov.nearby.length > 0 && (
+              <Chip>With {pov.nearbyParts?.length ? <FeedText parts={pov.nearbyParts} /> : pov.nearby.slice(0, 3).join(", ")}</Chip>
+            )}
+            {pov.tools.map((t) => <Chip key={t.name}>{t.name}</Chip>)}
+          </div>
         )}
-      </div>
-    </div>
+      </section>
+      {!pov.live && <Note>Press Play in the world dock to stream live perceptions, delays, thoughts, and speech.</Note>}
+      <SegmentedTabs value={filter} onChange={(next) => { if (isFilter(next)) setFilter(next); }} options={filterTabs} label="Filter stream" />
+    </>
+  );
+
+  return (
+    <PanelBody label="Live" head={head}>
+      {visible.length > 0 ? (
+        <ol className="pov-timeline" aria-label="Agent cognitive stream">
+          {visible.map((entry) => (
+            <li key={entry.id} className="pov-entry">
+              <div className="pov-entry-head">
+                <Chip tone={kindTone[entry.kind]}>{entry.label}</Chip>
+                <time className="pov-time">{entry.time}</time>
+              </div>
+              <p className="pov-entry-text"><FeedText parts={entry.parts ?? [entry.text]} /></p>
+              {entry.detail && <code className="pov-entry-detail">{entry.detail}</code>}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="pov-empty" role="status">No events in this filter yet.</p>
+      )}
+    </PanelBody>
   );
 }

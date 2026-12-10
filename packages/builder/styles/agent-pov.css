@@ -1,18 +1,4 @@
-/* Agent Live POV sidebar panel: pinned status + filters, independently scrolling feed */
-.pov-panel {
-  flex: 1 1 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.pov-pinned {
-  flex: none;
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4) 17px var(--space-3);
-  border-bottom: var(--border-width) solid var(--glass-line);
-}
+/* The Live tab of an agent: current state in the pinned head, the cognitive stream in the scrolling body. */
 .pov-now {
   display: grid;
   gap: var(--space-3);
@@ -27,15 +13,6 @@
 }
 .pov-dot.is-live { background: var(--positive); }
 .pov-now-head strong { flex: 1; min-width: 0; font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--text-strong); line-height: 1.25; }
-.pov-mood-pill {
-  flex: none;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--brand-fill);
-  color: var(--brand-ink);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-strong);
-}
 .pov-desire-line {
   margin: calc(var(--space-2) * -1) 0 0 15px;
   font-size: var(--text-sm);
@@ -50,13 +27,6 @@
   margin-right: 6px;
   color: var(--text-faint);
 }
-.pov-needs-strip {
-  display: grid;
-  border: var(--border-width) solid var(--line-subtle);
-  border-radius: var(--radius-md);
-  background: var(--surface-panel);
-  overflow: hidden;
-}
 .pov-needs-bars {
   min-width: 0;
   display: grid;
@@ -64,16 +34,6 @@
   gap: var(--space-3) var(--space-4);
   padding: var(--space-3);
 }
-.pov-budget-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-top: var(--border-width) solid var(--line-subtle);
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-}
-.pov-budget-row small { flex: 1; min-width: 0; font-size: var(--text-sm); color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pov-need {
   --need-color: var(--info);
   display: grid;
@@ -118,40 +78,7 @@
   background: var(--need-color);
   transition: width 180ms ease;
 }
-.pov-budget-badge {
-  --budget-color: var(--info);
-  flex: none;
-  padding: 3px 7px;
-  border: var(--border-width) solid var(--glass-line);
-  border-radius: var(--radius-pill);
-  background: var(--surface-chrome);
-  color: var(--budget-color);
-  font: var(--weight-strong) var(--text-sm)/1.1 var(--mono);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.pov-budget-badge[data-tone-level="positive"] { --budget-color: var(--positive); }
-.pov-budget-badge[data-tone-level="warning"] { --budget-color: var(--warning); }
-.pov-budget-badge[data-tone-level="negative"] { --budget-color: var(--negative); }
-.pov-budget-badge[data-tone-level="info"] { --budget-color: var(--info); }
 .pov-attention { display: flex; flex-wrap: wrap; gap: 4px; }
-.pov-ctx-chip {
-  padding: 1px 7px;
-  border: var(--border-width) solid var(--line-subtle);
-  border-radius: var(--radius-pill);
-  background: var(--surface-chrome);
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-}
-.pov-hint {
-  margin: 0;
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-chrome);
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  line-height: 1.35;
-}
 /* The stream filter reads as the app's segmented control: one row, the panel's full width. */
 .pov-filters {
   display: flex;
@@ -160,31 +87,6 @@
   border: var(--border-width) solid var(--line-subtle);
   border-radius: var(--radius-sm);
   background: var(--surface-chrome);
-}
-.pov-filter {
-  flex: 1 1 auto;
-  min-height: 26px;
-  padding: 0 6px;
-  border-radius: var(--radius-xs);
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-}
-.pov-filter:hover { color: var(--text-strong); }
-.pov-filter.is-active {
-  background: var(--surface-panel);
-  color: var(--text-strong);
-  font-weight: var(--weight-strong);
-  box-shadow: 0 1px 2px var(--shadow-sm);
-}
-.pov-feed-scroll {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  padding: var(--space-3) 17px;
 }
 .pov-timeline {
   display: grid;
@@ -206,17 +108,8 @@
 .pov-entry-text { margin: 0; font-size: var(--text-sm); color: var(--text-strong); line-height: var(--leading-normal); }
 .pov-entry-detail { font: var(--text-sm)/1.4 var(--mono); color: var(--text-muted); overflow-wrap: anywhere; }
 .pov-empty { margin: var(--space-2) 0; color: var(--text-muted); font-size: var(--text-sm); }
-.pov-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 7px;
-  border-radius: var(--radius-pill);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-strong);
-}
-.pov-perception { background: var(--group-blue-fill); color: var(--group-blue); }
-.pov-feeling { background: var(--group-coral-fill); color: var(--group-coral); }
-.pov-thought { background: var(--brand-fill); color: var(--brand-ink); }
-.pov-speech { background: var(--group-green-fill); color: var(--group-green); }
-.pov-action { background: var(--surface-raised); color: var(--text-strong); }
-.pov-tool { background: var(--group-gold-fill); color: var(--group-gold); }
+.pov-budget-value { font: var(--weight-strong) var(--text-sm)/1.1 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-strong); }
+.pov-budget-value[data-tone-level="positive"] { color: var(--positive); }
+.pov-budget-value[data-tone-level="warning"] { color: var(--warning); }
+.pov-budget-value[data-tone-level="negative"] { color: var(--negative); }
+.pov-budget-value[data-tone-level="info"] { color: var(--info); }
