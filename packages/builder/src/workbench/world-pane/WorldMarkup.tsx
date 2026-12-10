@@ -29,8 +29,8 @@ const placeBuildings = [
 ] as const;
 
 // The HUD holds the group breadcrumb, the title card, follow chip, mode switch, toolbox, and the floor footer.
-// The map dock at the bottom left holds the minimap, the map layers, fit, zoom and camera mode, and the map credit;
-// the gesture hint sits alone at the bottom center.
+// The map dock at the bottom left holds the minimap with fit, zoom and camera mode along its top and the map credit
+// along its bottom, then the map layers; the gesture hint sits alone at the bottom center.
 export function OrbitView({ card, actions, worldMode = "live" }: {
   card: React.ReactNode;
   actions?: React.ReactNode;
@@ -45,8 +45,7 @@ export function OrbitView({ card, actions, worldMode = "live" }: {
       <button data-orbit-page="-1" aria-label="Previous nodes"><CanvasIcon name="left" /></button><output aria-live="polite" />
       <button data-orbit-page="1" aria-label="Next nodes"><CanvasIcon name="right" /></button></div>
     <div className="map-dock" role="group" aria-label="Map controls">
-      <div className="view-layers" role="group" aria-label="Show on the map" />
-      <div className="map-dock-camera">
+      <div className="map-dock-map"><div className="map-dock-camera">
         <Action action="fit" label="Fit view" icon="fit" only canvas />
         <div className="map-dock-zoom" role="group" aria-label="Zoom"><Action action="zoom-out" label="Zoom out" icon="minus" only canvas />
           <button type="button" data-action="fit" data-zoom="" title="Fit view">100%</button><Action action="zoom-in" label="Zoom in" icon="plus" only canvas /></div>
@@ -54,7 +53,8 @@ export function OrbitView({ card, actions, worldMode = "live" }: {
           <button type="button" data-orbit-tool="pan" aria-pressed="true" title="Drag to pan. Hold Command to orbit."><CanvasIcon name="hand" />Pan</button>
           <button type="button" data-orbit-tool="orbit" aria-pressed="false" title="Drag to orbit. Hold Command to pan."><CanvasIcon name="orbit" />Orbit</button>
         </div>
-      </div>
+      </div></div>
+      <div className="view-layers" role="group" aria-label="Show on the map" />
     </div>
     <span className="gesture-hint"><span data-camera-hint="">Drag to pan</span><i />Scroll to zoom</span></div>;
 }
