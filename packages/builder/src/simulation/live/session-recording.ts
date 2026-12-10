@@ -103,7 +103,7 @@ export class RecordingStore {
 }
 
 export type RecordingRequest =
-  | { type: "add"; tick: number; line: string }
+  | { type: "add"; tick: RecordedTick }
   | { type: "read"; id: number; tick: number; after?: boolean }
   | { type: "clear" };
 export interface RecordingReply { id: number; found: { tick: number; line: string } | null }
@@ -112,7 +112,7 @@ export interface RecordingPort { onmessage: ((event: { data: RecordingRequest })
 /** Answers the recorder's requests on a port: the record worker's, or the page's own where there is no worker. */
 export function attachRecordingPort(port: RecordingPort, store = new RecordingStore()): void {
   port.onmessage = ({ data }) => {
-    if (data.type === "add") store.add(data.tick, data.line);
+    if (data.type === "add") store.add(data.tick.frame.tick, recordingLine(data.tick));
     else if (data.type === "clear") store.clear();
     else port.postMessage({ id: data.id, found: store.read(data.tick, data.after) });
   };
