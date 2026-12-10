@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { civicEventOf, mergeRoadChanges, type Society } from "@noopolis/model";
-import { checkWorldInput, frameTransition, loadEngine, openWorldWorker, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
+import { checkWorldInput, frameTransition, loadEngine, openWorldWorker, recordedInput, sessionLength, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { lawLogLine, type LawEntry } from "./LawPanel.tsx";
 import { LiveStripDock, type ClockView } from "./LiveStripDock.tsx";
@@ -59,7 +59,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const dispatchSeek = (w: Worker, cur: NonNullable<PreparedInput["input"]>, tick: number, curMin: number, targetMin: number): void => {
     const jump = targetTickForTime({
       targetMinute: targetMin, startMinute: cur.settings.startMinute, currentTick: tick, currentMinute: curMin,
-      minutesPerTick: cur.minutesPerTick, maxTicks: cur.settings.ticks,
+      minutesPerTick: cur.minutesPerTick, maxTicks: sessionLength(cur.settings) ?? Infinity,
     });
     if (!jump.restart && jump.tick === tick) return;
     pending(true);
@@ -366,7 +366,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   function downloadRun(): void {
     if (recorder.current || prepared?.crowdLater) return;
     setRecording(true);
-    recorder.current = startSessionRecording(project.id, prepared?.input, roads.current.edits, setError, () => {
+    recorder.current = startSessionRecording(project.id, prepared?.input && recordedInput(prepared.input, (output?.frame.tick ?? 0) + 1), roads.current.edits, setError, () => {
       recorder.current = null;
       setRecording(false);
     }, () => mindRunFiles(project.id));

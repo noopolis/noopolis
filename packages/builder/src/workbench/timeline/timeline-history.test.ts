@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { LiveFrame } from "../../simulation/live/index.ts";
+import type { LiveFrame, SessionInput } from "../../simulation/live/index.ts";
 import {
   bucketAtMinute,
   classifyPeopleCounts,
@@ -97,5 +97,22 @@ describe("timeline-history", () => {
     assert.ok(snap.events.some((e) => e.title === "Rain starts"));
     assert.equal(bucketAtMinute(snap, 602)?.fidelity, "coarse");
     assert.ok(nearestEventAt(snap, 600));
+  });
+
+  test("a session that runs past midnight counts its days and keeps the last 24 hours behind the clock", () => {
+    const history = new TimelineHistory();
+    const input: SessionInput = {
+      settings: { version: 1, world: "Simfile", ticks: 30, passTicks: 1440, startMinute: 1380, warnings: [] }, minutesPerTick: 1,
+      world: "", manifests: {}, seed: undefined, organizationRoot: ".", publicVariables: [], places: {},
+    };
+    const at = (tick: number) => history.record({ tick, loop: 0, agents: [] }, (1380 + tick) % 1440, [], input);
+    at(0);
+    assert.equal(at(50).day, 1);
+    const next = at(70);
+    assert.equal(next.day, 2);
+    assert.equal(next.currentMinute, 10);
+    assert.equal(next.horizonMinute, 1440, "nothing on the scale lies ahead of the clock");
+    assert.equal(bucketAtMinute(next, 1430)?.tick, 50);
+    assert.equal(at(1440 + 70).day, 3);
   });
 });

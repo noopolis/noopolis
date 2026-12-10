@@ -3,7 +3,7 @@
 import { strFromU8, strToU8, unzipSync, Zip, ZipDeflate } from "fflate";
 import { readPublicTransport, type RoadChange, type Society } from "@noopolis/model";
 import { saveDownload } from "../../simulation/export/index.ts";
-import { openWorldWorker, prepareLoadedSession, type LiveFrame, type RecordFile, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
+import { openWorldWorker, prepareLoadedSession, sessionLength, type LiveFrame, type RecordFile, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
 import { createMentionResolver, feedText, isMentionPart, timeText, weatherText, type ActResult, type FeedPart, type FrameReply, type RunFile, type WorkerMessage } from "../shared/index.ts";
 
 export type { ActResult, FrameReply, WorkerMessage };
@@ -34,6 +34,12 @@ export interface LogLine {
   actorName?: string | undefined;
   text: string;
   parts: readonly FeedPart[];
+}
+
+/** Where the session stands: "Tick 12 of 30", or "Tick 12" while it runs until paused or reset. */
+export function tickCaption(tick: number, settings: SessionInput["settings"]): string {
+  const length = sessionLength(settings);
+  return "Tick " + (tick + 1).toLocaleString("en") + (length === undefined ? "" : " of " + length.toLocaleString("en"));
 }
 
 export function frameTime(data: FrameReply, input: SessionInput): string | undefined {

@@ -9,7 +9,7 @@ import type { IconName } from "@noopolis/ui";
 import { confirmChange } from "../shared/index.ts";
 import { LawPanel, type LawEntry } from "./LawPanel.tsx";
 import { LiveSettings } from "./LiveSettings.tsx";
-import { timeText, type FrameReply, type LogLine } from "./live-log.ts";
+import { tickCaption, timeText, type FrameReply, type LogLine } from "./live-log.ts";
 import { formatSpeedOption, formatSpeedShort, speedSegments } from "./live-speed.ts";
 import { speedLabel } from "./live-speed-meter.ts";
 import type { MindRun } from "./mind-run.ts";
@@ -71,7 +71,7 @@ export function SessionActivityPanel(props: SessionActivityPanelProps): React.JS
   const head = heads[view];
   const subtitle = failure ? "Session issue"
     : view === "settings" ? "Applying restarts the session"
-      : output && input ? [minute !== undefined ? timeText(minute) : "", `Tick ${output.frame.tick + 1} of ${input.settings.ticks}`].filter(Boolean).join(" · ")
+      : output && input ? [minute !== undefined ? timeText(minute) : "", tickCaption(output.frame.tick, input.settings)].filter(Boolean).join(" · ")
         : "Opening session…";
   const reset = (): void => {
     confirmChange("Reset session?", "The session goes back to its first tick. Its progress so far will be lost.", "Reset session", onRestart);

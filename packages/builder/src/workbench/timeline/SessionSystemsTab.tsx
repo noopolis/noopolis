@@ -5,7 +5,7 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LiveWeather, SessionInput } from "../../simulation/live/index.ts";
 import { Icon } from "@noopolis/ui/react";
-import { weatherText, type FrameReply } from "./live-log.ts";
+import { tickCaption, weatherText, type FrameReply } from "./live-log.ts";
 import { speedLabel } from "./live-speed-meter.ts";
 import { hasTransitSettings, LiveSettings, type LiveSettingsSection } from "./LiveSettings.tsx";
 
@@ -45,7 +45,7 @@ export function SessionSystemsTab({
     <LiveSettings project={project} input={input} section={part} onSave={onSaveSettings} close={() => setOpen("")} />;
   const owners = [...new Set(rooms.map(({ team }) => team).filter(Boolean))];
   const systems: Row[] = [
-    { id: "simfile", name: "Simulation engine", active: !output.done, detail: `${input.settings.world} · Tick ${output.frame.tick + 1} of ${input.settings.ticks}`, settings: section("engine") },
+    { id: "simfile", name: "Simulation engine", active: !output.done, detail: `${input.settings.world} · ${tickCaption(output.frame.tick, input.settings)}`, settings: section("engine") },
     { id: "clock", name: "Clock & cadence", active: running && !output.done, detail: `${formatTickStep(input.minutesPerTick)} · ${speedLabel(speed, runningSpeed)}` },
     { id: "weather", name: "Weather system", active: Boolean(weather), detail: weather ? `${weatherText(weather, daylight?.phase)} · ${Math.round(weather.wind * 100)}% wind` : "Off", settings: section("weather") },
     { id: "daylight", name: "Daylight cycle", active: Boolean(daylight), detail: daylight ? `${daylight.phase} · ${Math.round(daylight.light * 100)}% light` : "Off", settings: section("daylight") },

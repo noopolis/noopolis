@@ -324,11 +324,11 @@ export function TimelineTracks({
       </div>
 
       <div className="tl-axis">
-        <span>24h scale</span>
+        <span>{snapshot.day > 1 ? "Last 24 h" : "24h scale"}</span>
         <div className="tl-ticks">
           {TICKS.map((label) => <span key={label}>{label}</span>)}
         </div>
-        <span />
+        <span>Day {snapshot.day.toLocaleString("en")}</span>
       </div>
     </div>
   );

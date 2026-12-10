@@ -1,7 +1,7 @@
 // Variant 1C Scrubber-First Jump Deck + Now Card: expanded timeline drawer under the 3D world.
 import * as React from "react";
 import { ChipButton, Icon } from "@noopolis/ui/react";
-import type { SessionInput } from "../../simulation/live/index.ts";
+import { sessionLength, type SessionInput } from "../../simulation/live/index.ts";
 import {
   TIME_JUMP_PRESETS,
   formatSpeedOption,
@@ -79,7 +79,7 @@ export function TimelineDrawer({
     currentTick,
     currentMinute: snapshot.currentMinute,
     minutesPerTick: input.minutesPerTick,
-    maxTicks: input.settings.ticks,
+    maxTicks: sessionLength(input.settings) ?? Infinity,
   });
   const deltaTicks = jumpPlan.restart ? jumpPlan.tick : Math.max(0, jumpPlan.tick - currentTick);
   const jumpEstSec = estimateJumpSeconds(deltaTicks, supportsCoarseSeek);
