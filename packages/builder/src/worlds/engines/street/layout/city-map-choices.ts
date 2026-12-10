@@ -27,6 +27,8 @@ export interface BuildingChoice {
   storeys: number;
   // What the map says it is used for: a house is a home.
   use: string;
+  // What kind of place it is, in words ("Shop or cafe"), for a building known by its mapped name.
+  kind: string;
   // Distance from the society's places, in units.
   distance: number;
 }
@@ -39,6 +41,13 @@ const fits: Record<BuildingWant, (b: MapBuilding) => boolean> = {
   work: (b) => b.use === "civic" || b.use === "shop" || b.use === "works" || (b.use === "house" && ringArea(b.rings[0] ?? []) > 60),
 };
 const storeysOf = (b: MapBuilding): number => Math.max(1, Math.round((b.top - b.base) / STOREY));
+// A workplace's kind in the words a visitor uses: the map knows a shop, not whether it sells bread or coffee.
+const kindWordsOf: Readonly<Record<string, string>> = { shop: "Shop or cafe", civic: "Office or public building" };
+// Its title (its mapped name, else its kind) and its kind.
+function described(map: CityMap, b: MapBuilding): Pick<BuildingChoice, "title" | "kind"> {
+  const { name, ...unnamed } = b, kind = kindWordsOf[b.use] ?? mapBuildingTitle(map, unnamed);
+  return { title: name ?? kind, kind };
+}
 
 const neighbourhoods = (city: City): { name: string; ring: Point2[] }[] =>
   city.areas.filter((area) => area.role === "neighbourhood" && area.ring.length >= 3)
@@ -61,7 +70,7 @@ function candidates(map: CityMap, want: BuildingWant, city: City): Named[] {
       if (hit) { street = streets[hit.line]?.name; break; }
     }
     const area = areas.find((each) => insideArea(each.ring, b.centre))?.name;
-    return { index: b.index, title: mapBuildingTitle(map, b), street, area, use: b.use, storeys: storeysOf(b) };
+    return { index: b.index, ...described(map, b), street, area, use: b.use, storeys: storeysOf(b) };
   });
   byWant.set(want, list);
   return list;
@@ -82,6 +91,15 @@ function addressed(map: CityMap, numbers: StreetNumbers, choice: Named): Pick<Bu
   return {};
 }
 
+// The kinds of place a search may name, by the map use that holds them: the map knows a shop, not whether it is a cafe.
+const kindWords: [RegExp, string][] = [
+  [/^(caf|bar|restaurant|bak|shop|store|market|grocer|boutique)/, "shop"],
+  [/^(school|office|town hall|library|clinic|hospital|public|civic|bank)/, "civic"],
+  [/^(workshop|factory|warehouse|works|studio|garage)/, "works"],
+  [/^(home|house|apartment|flat)/, "house"],
+];
+const kindOf = (needle: string): string | undefined => kindWords.find(([words]) => words.test(needle))?.[1];
+
 // A search for "Pijlsteeg 7": the street part and the number.
 const numberedQuery = (needle: string): { street: string; number: number } | undefined => {
   const match = /^(.*\S)\s+(\d+)$/.exec(needle);
@@ -89,16 +107,17 @@ const numberedQuery = (needle: string): { street: string; number: number } | und
 };
 
 /** The free buildings of a design's city map that suit `want`, nearest its places first, at most `limit` of them;
- *  `query` keeps those whose address, name, street or neighbourhood holds it. The map must be loaded (loadStreetData). */
+ *  `query` keeps those whose address, name, street or neighbourhood holds it, or whose kind it names ("cafe", "school").
+ *  The map must be loaded (loadStreetData). */
 export function mapBuildingChoices(project: Society, want: BuildingWant, query = "", limit = 60): BuildingChoice[] {
   const { city, map } = projectMap(project), numbers = streetNumbers(map, city.numbering);
   const { free, centre: [x, z] } = freeSpace(project, city);
-  const needle = query.trim().toLowerCase(), numbered = numberedQuery(needle);
+  const needle = query.trim().toLowerCase(), numbered = numberedQuery(needle), kind = kindOf(needle);
   const found: (Named & { distance: number })[] = [];
   for (const each of candidates(map, want, city)) {
     const b = map.buildings[each.index];
     if (!b || !free(b)) continue;
-    const matches = !needle || [each.title, each.street, each.area].some((text) => text?.toLowerCase().includes(needle))
+    const matches = !needle || each.use === kind || [each.title, each.street, each.area].some((text) => text?.toLowerCase().includes(needle))
       || (!!numbered && !!each.street?.toLowerCase().includes(numbered.street) && homely(b)
         && String(numbers.numberOn(each.street, b) ?? "").startsWith(String(numbered.number)));
     if (matches) found.push({ ...each, distance: Math.hypot(b.centre[0] - x, b.centre[1] - z) });
@@ -132,10 +151,11 @@ export const buildingLabel = (choice: Pick<BuildingChoice, "title" | "street" | 
     : choice.near ? choice.title + " by " + choice.near
       : choice.title + (choice.street && choice.street !== choice.title ? " on " + choice.street : "");
 
-/** The line under a building's label: what it is (when the label is its address), its neighbourhood and its floors. */
-export const buildingDetail = (choice: Pick<BuildingChoice, "title" | "street" | "number" | "area" | "storeys">): string =>
-  [choice.street && choice.number ? choice.title : undefined, choice.area, choice.storeys + (choice.storeys === 1 ? " floor" : " floors")]
-    .filter(Boolean).join(" · ");
+/** The line under a building's label: what it is (its name, when the label is its address, and its kind), its
+ *  neighbourhood and its floors. */
+export const buildingDetail = (choice: Pick<BuildingChoice, "title" | "kind" | "street" | "number" | "area" | "storeys">): string =>
+  [choice.street && choice.number ? choice.title : undefined, choice.kind !== choice.title ? choice.kind : undefined, choice.area,
+    choice.storeys + (choice.storeys === 1 ? " floor" : " floors")].filter(Boolean).join(" · ");
 
 /** The choice a building of a design's map makes, for showing a saved or clicked building. */
 export function mapBuildingChoice(project: Society, index: number): BuildingChoice | undefined {
@@ -144,7 +164,7 @@ export function mapBuildingChoice(project: Society, index: number): BuildingChoi
   if (!b) return undefined;
   const streets = map.ways.filter((way) => way.name), hit = lineIndex(streets.map((way) => way.points)).near(b.centre, 30);
   const choice: Named = {
-    index, title: mapBuildingTitle(map, b), use: b.use, street: hit ? streets[hit.line]?.name : undefined,
+    index, ...described(map, b), use: b.use, street: hit ? streets[hit.line]?.name : undefined,
     area: neighbourhoods(city).find((each) => insideArea(each.ring, b.centre))?.name, storeys: storeysOf(b),
   };
   return { ...choice, ...addressed(map, streetNumbers(map, city.numbering), choice), distance: 0 };

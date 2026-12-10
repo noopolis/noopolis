@@ -92,8 +92,26 @@ export function suggestPersonName(taken: readonly string[], layout?: string, ran
 /** A person's name for a household: someone of that family when the household is named for one. */
 export function suggestMemberName(taken: readonly string[], household: string | undefined, layout?: string, random: Random = Math.random): string {
   const names = namesFor(layout), join = names.join ?? ((given: string, family: string) => given + " " + family);
-  const family = names.family.find((each) => household && (names.house?.(each) ?? each + " family") === household);
+  const family = householdFamily(household, layout);
   return family ? fresh(taken, () => join(freshGiven(names, taken, random), family)) : suggestPersonName(taken, layout, random);
+}
+
+/** The family a household is named for: one of the city's ("de Vries family", "House of Valerius"), or any name the
+ *  user gave it in the same form ("Okafor family"). */
+export function householdFamily(household: string | undefined, layout?: string): string | undefined {
+  const names = namesFor(layout), name = household?.trim() ?? "";
+  if (!name) return undefined;
+  const known = names.family.find((each) => (names.house?.(each) ?? each + " family") === name);
+  if (known) return known;
+  const own = /^(?:house (?:of|in) (.+)|(.+?) family)$/i.exec(name);
+  return own?.[1] ?? own?.[2];
+}
+
+/** `person` with the family name of `household`, keeping their first name: someone who moves into a family's home. */
+export function familyMemberName(person: string, household: string | undefined, layout?: string): string {
+  const names = namesFor(layout), join = names.join ?? ((given: string, family: string) => given + " " + family);
+  const family = householdFamily(household, layout), given = person.trim().split(/\s+/)[0];
+  return family && given ? join(given, family) : person;
 }
 
 const teams = ["Harbour Crew", "Night Desk", "Field Team", "Studio Team", "Repair Crew", "Kitchen Crew", "Research Desk", "Delivery Team"];

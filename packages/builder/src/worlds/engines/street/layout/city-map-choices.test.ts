@@ -41,4 +41,8 @@ test("a household moves into the home chosen for it, which then leaves the list"
 
   const work = mapBuildingChoices(project, "work", "", 20);
   assert.ok(work.length === 20 && work.every((each) => each.title));
+  // A search names the kind of place, and each result says what kind it is.
+  const cafes = mapBuildingChoices(project, "work", "cafe", 20), schools = mapBuildingChoices(project, "work", "school", 20);
+  assert.ok(cafes.length > 0 && cafes.every((each) => each.use === "shop" && buildingDetail(each).includes("Shop or cafe") || each.title.toLowerCase().includes("cafe")));
+  assert.ok(schools.length > 0 && schools.every((each) => each.use === "civic" || each.title.toLowerCase().includes("school")));
 });

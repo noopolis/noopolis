@@ -44,7 +44,7 @@ export function BuildingPicker({ s, want, value, name, onChange }: BuildingPicke
   return <div className="building-picker">
     {name && <input type="hidden" name={name} value={chosen ?? ""} />}
     <label className="field building-search"><span>Find a building</span>
-      <input type="search" aria-label="Find a building" placeholder="Address, street or neighbourhood" autoComplete="off" value={query}
+      <input type="search" aria-label="Find a building" placeholder="Address, street or kind (cafe, school)" autoComplete="off" value={query}
         onChange={(event) => setQuery(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
     </label>
     <div className="building-list" role="radiogroup" aria-label="Buildings" aria-busy={!ready}>

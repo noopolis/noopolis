@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { groupPurpose, suggestGroupName, suggestMemberName, suggestPersonName, suggestRole } from "./suggested-names.ts";
+import { familyMemberName, groupPurpose, householdFamily, suggestGroupName, suggestMemberName, suggestPersonName, suggestRole } from "./suggested-names.ts";
 
 const fixed = (n: number) => () => n;
 
@@ -42,4 +42,13 @@ test("a workplace's roles fit its building, else its name, and only one person r
   for (let i = 0; i < 4; i++) office.push(suggestRole("Organization", { use: "office" }, office));
   assert.deepEqual([office[0], new Set(office).size, office.includes("Shop assistant")], ["Manager", 4, false]);
   assert.equal(suggestRole("Household", { use: "cafe" }), "Resident");
+});
+
+test("a household's people share its family name, a city's or one the user typed", () => {
+  assert.equal(householdFamily("Okafor family", "amsterdam"), "Okafor");
+  assert.equal(householdFamily("House of Claudius", "pompeii"), "Claudius");
+  assert.equal(householdFamily("Book Club"), undefined);
+  assert.match(suggestMemberName([], "Okafor family", "amsterdam"), / Okafor$/);
+  assert.equal(familyMemberName("Femke Smit", "Okafor family", "amsterdam"), "Femke Okafor");
+  assert.equal(familyMemberName("Nikias of Melite", "House in Alopeke", "classical-athens"), "Nikias of Alopeke");
 });

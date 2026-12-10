@@ -30,7 +30,7 @@ function PaletteButton({ item, target }: { item: PaletteEntry; target?: string |
     ? <div className="palette-skin-entry">{button}<SkinPreviewLink id={art.skin ?? item.id} name={item.name} layout={art.layout} /></div> : button;
 }
 
-interface Tab { id: string; name: string; icon: (typeof paletteTabs)[number]["icon"]; sections: string[]; found: PaletteSection[] }
+interface Tab { id: string; name: string; icon: (typeof paletteTabs)[number]["icon"]; sections: string[]; help: string; found: PaletteSection[] }
 
 export interface PaletteProps { data: LibraryWorkspace; project: Society; ui: ViewState }
 
@@ -55,6 +55,8 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
   const railTabs = tabs.map((t) => ({ id: t.id, label: t.name, icon: t.icon, badge: needle ? hits(t) : 0, badgeLabel: hits(t) + " matches" }));
   // Tabs holding several kinds offer pills that narrow the list to one of them.
   const kinds = (tab?.found || []).filter(([, items]) => items.length);
+  // Start here reads as a list in order, with no pills to narrow it.
+  const pills = kinds.length > 1 && tab?.id !== "basics";
   const narrowed = tab ? ui.paletteSection?.[tab.id] : undefined;
   const kind = kinds.some(([name]) => name === narrowed) ? narrowed ?? null : null;
   const pick = (name: string | null): void => {
@@ -119,7 +121,8 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
       <div className="palette-body">
         <RailTabs label="Component types" tabs={railTabs} current={tab?.id} onPick={choose} controls="palette-results" />
         <div className="palette-results" id="palette-results" role="tabpanel" aria-label={tab?.name}>
-          {kinds.length > 1 && tab && (
+          {tab?.help && !needle && <p className="palette-help">{tab.help}</p>}
+          {pills && tab && (
             <div className="palette-kinds" role="group" aria-label={"Filter " + tab.name}>
               {[[null, "All"] as const, ...kinds.map(([name]) => [name, name] as const)].map(([name, label]) => (
                 <button key={label} type="button" aria-pressed={kind === name} onClick={() => pick(name)}>{label}</button>
@@ -130,7 +133,7 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
             <section key={name} data-section={name}>
               {matches.length > 1 && <h3 className="t-caption">{name}</h3>}
               {items.map((item) => (
-                <PaletteButton key={item.action + "/" + item.id} item={item} target={wholeCity ? project.id : undefined} />
+                <PaletteButton key={item.action + "/" + item.id + "/" + (item.target ?? "")} item={item} target={wholeCity ? project.id : item.target} />
               ))}
             </section>
           ))}

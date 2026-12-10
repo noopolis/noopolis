@@ -3,7 +3,7 @@
 // highlighted building on the map, pick one from the list, or let the city choose). Add keeps it; Cancel or Escape
 // takes it out again.
 import * as React from "react";
-import { ADDED_GROUP_TYPES, type AddedGroupType, type Society, type Team } from "@noopolis/model";
+import { ADDED_GROUP_TYPES, familyMemberName, sceneLayout, type AddedGroupType, type Society, type Team } from "@noopolis/model";
 import { Card, ChoiceTiles, PanelBody, Row, Section, type ChoiceTile } from "@noopolis/ui/react";
 import { BuildingPicker, type GroupDraft, type ViewState } from "../shared/index.ts";
 import { changeGroup, confirmDraft } from "./draft-actions.ts";
@@ -63,7 +63,13 @@ export function NewGroupPanel({ s, ui, draft }: { s: Society; ui: ViewState; dra
       <Card>
         <Row label="Name" htmlFor="draft-group-name">
           <LiveText id="draft-group-name" label="Name" value={team.name} required onEnter={() => confirmDraft(ui)}
-            onType={(name) => changeGroup(ui, draft, (_, t) => { t.name = name; draft.named = true; }, false)} />
+            onType={(name) => changeGroup(ui, draft, (society, t) => {
+              t.name = name;
+              draft.named = true;
+              // The new people of a household carry its family name.
+              if (t.groupType === "Household") for (const p of society.people)
+                if (draft.people.includes(p.id)) p.name = familyMemberName(p.name, name, sceneLayout(society));
+            }, false)} />
         </Row>
         <Row label="Purpose" htmlFor="draft-group-purpose">
           <LiveText id="draft-group-purpose" label="Purpose" value={team.description ?? ""} onEnter={() => confirmDraft(ui)}

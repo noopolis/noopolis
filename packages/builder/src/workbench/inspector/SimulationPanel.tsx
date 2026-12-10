@@ -41,7 +41,7 @@ export function SimulationPanel({ s }: { s: Society }): React.JSX.Element {
         </Card>
       </Section>
 
-      <Section title="Simulation packages">
+      <Section title="World systems">
         <Card>
           {worldPackages.map((item) => {
             const transit = transportAction(s, item.id);
