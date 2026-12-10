@@ -93,7 +93,7 @@ describe("banking in a run", () => {
     expect(world.wakeInput("ana", { reach: [], posts: [], messages: 0 }).things).toEqual(["ticket machine: buy ticket (cash 3) or buy map (cash 2)"]);
   });
 
-  it("sends mechanical bodies shopping by card: fixed rules buy the first item they lack, seeded rules replay their draw", () => {
+  it("sends mechanical bodies shopping by card once a visit: fixed rules buy the first item they lack, seeded rules replay their draw", () => {
     const at = (rules: MindRules) => {
       const run = town({ rules });
       run.where["ana"] = { place: "station", moving: false };
@@ -103,8 +103,14 @@ describe("banking in a run", () => {
     const spec = (rules: MindRules) => ({ id: "ana", name: "Ana Lima", body: "mechanical" as const, rules, voice: false, home: "home" });
     const fixed = at("deterministic");
     expect(shopErrand(fixed.world, spec("deterministic"), 0, "run-1", () => {})).toBe("Done: buy ticket by debit card. You now hold ticket.");
-    expect(shopErrand(fixed.world, spec("deterministic"), 1, "run-1", () => {})).toBe("Done: buy map by debit card. You now hold map.");
-    expect(shopErrand(fixed.world, spec("deterministic"), 2, "run-1", () => {})).toBeUndefined();
+    // Once a visit: the map waits for the next time it comes in.
+    expect(shopErrand(fixed.world, spec("deterministic"), 1, "run-1", () => {})).toBeUndefined();
+    fixed.where["ana"] = { place: "lobby", moving: false };
+    fixed.world.settle(new Map([["ana", "station"]]));
+    fixed.where["ana"] = { place: "station", moving: false };
+    fixed.world.settle(new Map([["ana", "lobby"]]));
+    expect(shopErrand(fixed.world, spec("deterministic"), 2, "run-1", () => {})).toBe("Done: buy map by debit card. You now hold map.");
+    expect(shopErrand(fixed.world, spec("deterministic"), 3, "run-1", () => {})).toBeUndefined();
     const draw = (seed: string): unknown => {
       const run = at("stochastic");
       shopErrand(run.world, spec("stochastic"), 3, seed, () => {});
@@ -113,6 +119,24 @@ describe("banking in a run", () => {
     expect(draw("seed-a")).toEqual(draw("seed-a"));
     expect(draw("seed-a")).toHaveLength(1);
     expect(shopErrand(town({ packages: [] }).world, spec("deterministic"), 0, "run-1", () => {})).toBeUndefined();
+  });
+
+  it("sends a body on rules to the counter to pay by card, once a visit, and the counter serves it when no model body makes the order", () => {
+    const run = town();
+    run.where["ana"] = { place: "cafe", moving: false };
+    run.world.settle(new Map([["ana", "lobby"]]));
+    const spec = { id: "ana", name: "Ana Lima", body: "mechanical" as const, rules: "deterministic" as const, voice: false, home: "home" };
+    const lines: string[] = [];
+    // Max, a model body behind the counter, makes orders himself: a body on rules does not buy there.
+    expect(shopErrand(run.world, spec, 0, "run-1", () => {})).toBeUndefined();
+    run.where["max"] = { place: "home", moving: false };
+    expect(shopErrand(run.world, spec, 1, "run-1", (id, text) => lines.push(run.world.nameOf(id) + " " + text))).toBe("Done: pay for flat white by debit card. You now hold flat white.");
+    expect(lines).toEqual(["Ana Lima pays 4 by debit card for the flat white at Brewed", "Ana Lima is handed the flat white at the counter"]);
+    expect(run.world.of("ana").spot).toBe("counter");
+    expect([run.world.accounts.get("ana")?.balance, run.world.accounts.get("place:cafe")?.balance]).toEqual([46, 4]);
+    expect(shopErrand(run.world, spec, 2, "run-1", () => {})).toBeUndefined();
+    expect(run.world.of("ana").items.filter((item) => item.label === "flat white")).toHaveLength(1);
+    expect(replayAccounts(run.world.opening, run.world.record)).toEqual(run.world.accounts);
   });
 
   it("banks by phone anywhere: balance, a transfer to a person and paying off the card", () => {

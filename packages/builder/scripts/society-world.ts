@@ -330,6 +330,8 @@ export function createWorld(options: WorldOptions) {
       return view.where(id).riding !== undefined || (boarding !== undefined && view.minute - boarding < 10);
     },
     isStaff, newId, speak, digest, signsInSight, wakeInput, targets, settle, heldThings, accounts, opening, packages,
+    /** The body an agent in the run thinks with: "mechanical" or "llm". */
+    bodyOf: (id: string) => specs.get(id)?.body,
     wake: options.wake,
     /** Tells an agent what happened to its money in its next wake, and wakes it. The last 12 notes are kept. */
     notify: (id: string, text: string): void => {
