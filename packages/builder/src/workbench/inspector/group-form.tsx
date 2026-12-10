@@ -24,10 +24,17 @@ const typeTiles: Record<AddedGroupType, Omit<ChoiceTile<string>, "id">> = {
   Team: { label: "Team", detail: "People who work side by side", icon: "team" },
   Circle: { label: "Circle", detail: "Friends who meet up", icon: "people" },
 };
-const types: ChoiceTile<string>[] = ADDED_GROUP_TYPES.map((id) => ({ id, ...typeTiles[id] }));
+// Inside an organization a team is one of its departments.
+const typesIn = (parent: Team | undefined): ChoiceTile<string>[] => ADDED_GROUP_TYPES.map((id) => ({ id, ...typeTiles[id],
+  ...(id === "Team" && parent?.groupType === "Organization" ? { label: "Department", detail: "A part of " + parent.name } : {}) }));
 
-/** The type a new group starts as: a household in a world people live in, else a team. */
-export const firstGroupType = (s: Society): string => s.projectType === "society" || streetOnMap(s) ? "Household" : "Team";
+/** The type a new group starts as: a department inside an organization, a household in a world people live in, else a
+ *  team. */
+export const firstGroupType = (s: Society, parent?: Team): string =>
+  parent?.groupType === "Organization" ? "Team" : s.projectType === "society" || streetOnMap(s) ? "Household" : "Team";
+
+// How many people a new group of each type starts with.
+const startingCount: Record<string, number> = { Household: 2, Organization: 3, Team: 3, Circle: 3 };
 
 // The world a form saves when it shows the world fields; undefined leaves the world as it is.
 export function worldOf(f: FormData, behavior: boolean, district: boolean): WorldEdit | undefined {
@@ -86,11 +93,15 @@ function GroupFields({ s, t, parent, projectRoot, generated, firstType }: GroupF
   return (
     <>
       {!projectRoot && <div className="field"><span>What kind of group?</span>
-        <ChoiceTiles label="Group type" name="groupType" value={type} options={types} onChange={pickType} className="group-types" /></div>}
+        <ChoiceTiles label="Group type" name="groupType" value={type} options={typesIn(parentGroup)} onChange={pickType} className="group-types" /></div>}
       <Field key={"name-" + suggested.name} title="Name" name="name" value={t?.name ?? suggested.name} required
         onInput={() => { touched.current.name = true; }} />
       <Field key={"purpose-" + suggested.purpose} title="Purpose" name="description" value={t?.description ?? suggested.purpose} area
         onInput={() => { touched.current.purpose = true; }} />
+      {!t && <>
+        <Field key={"people-" + type} title="People to start with" name="people" type="number" min={0} max={12} value={startingCount[type] ?? 2} />
+        <Help>Each gets a name that fits. Change them in their profiles.</Help>
+      </>}
       {projectRoot && world}
       <GroupPlace key={mode.mode + type} s={s} mode={mode} team={t} />
       <details className="form-more">
@@ -124,9 +135,9 @@ export function teamForm(
   s: Society,
   t: Team | null,
   parent: string | null,
-  onSave: (team: TeamEdit, world: WorldEdit | undefined) => void,
+  onSave: (team: TeamEdit, world: WorldEdit | undefined, people: number) => void,
   remove: () => void,
-  firstType = firstGroupType(s),
+  firstType = firstGroupType(s, s.teams.find((team) => team.id === parent)),
 ): void {
   const projectRoot = !!t && t.id === s.rootGroupId;
   const generated = t ? promptPreview(s, t.id) : "";
@@ -152,7 +163,7 @@ export function teamForm(
         leadId: lead || null,
         dynamics: textValue(f, "dynamics"),
         prompt: promptValue(f, "prompt", t?.prompt, generated),
-      }, worldOf(f, true, !!t && !projectRoot && isDistrictGroup(t)));
+      }, worldOf(f, true, !!t && !projectRoot && isDistrictGroup(t)), Math.max(0, Math.min(12, Number(textValue(f, "people")) || 0)));
     },
     t && !projectRoot ? remove : null,
     "group-form",

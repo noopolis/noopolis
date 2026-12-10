@@ -8,7 +8,7 @@ import { blueprints, layouts, skins } from "../../worlds/contract/index.ts";
 import { confirmChange, editProject, pageUrl, sceneUrl, type ViewState } from "../shared/index.ts";
 import { relationForm, societyForm, teamForm } from "./forms.tsx";
 import { tripForm } from "./Routine.tsx";
-import { agentForm } from "./agent-form.tsx";
+import { agentForm, startingPeople } from "./agent-form.tsx";
 import { applyWorldEdit, districtWorldBlocked, saveGroup } from "./world-edit.ts";
 
 export interface EditingContext {
@@ -149,9 +149,10 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
           s,
           t,
           n && kind(s, n) === "team" ? n.id : ui.focus === s.id ? s.rootGroupId || null : ui.focus,
-          (v, world) => {
+          (v, world, people) => {
             let team: Team | undefined;
             changeWorld(s, t ?? s, () => { team = saveGroup(s, v, t, world); });
+            if (team && !t) s.people.push(...startingPeople(s, team, people));
             if (team) saved(team, t);
           },
           () => t && removeNode(t),

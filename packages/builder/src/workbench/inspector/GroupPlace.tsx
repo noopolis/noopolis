@@ -4,10 +4,8 @@
 import * as React from "react";
 import { BUILDING_USES, type Society, type Team } from "@noopolis/model";
 import { ChoiceTiles, type ChoiceTile } from "@noopolis/ui/react";
-import {
-  buildingLabel, cityPlaces, loadStreetData, mapBuildingChoice, mapBuildingChoices, skins, streetDataReady, streetOnMap,
-  type BuildingChoice, type BuildingWant,
-} from "../../worlds/contract/index.ts";
+import { cityPlaces, skins, streetOnMap, type BuildingWant } from "../../worlds/contract/index.ts";
+import { BuildingPicker } from "../shared/index.ts";
 
 export type PlaceMode = { mode: "map"; want: BuildingWant } | { mode: "lot"; household: boolean } | { mode: "none" };
 
@@ -43,53 +41,12 @@ function LotKind({ household, use }: { household: boolean; use: string | undefin
   </>;
 }
 
-function Option({ choice, checked, onPick }: { choice: BuildingChoice; checked: boolean; onPick: () => void }): React.JSX.Element {
-  return <label className="building-option" data-building={choice.index}>
-    <input type="radio" checked={checked} onChange={onPick} />
-    <span><b>{buildingLabel({ ...choice, area: undefined })}</b>
-      <small>{[choice.area, choice.storeys + (choice.storeys === 1 ? " floor" : " floors")].filter(Boolean).join(" · ")}</small></span>
-  </label>;
-}
-
-function BuildingList({ s, want, value }: { s: Society; want: BuildingWant; value: number | undefined }): React.JSX.Element {
-  const [ready, setReady] = React.useState(() => streetDataReady(s));
-  const [query, setQuery] = React.useState("");
-  const [chosen, setChosen] = React.useState(value);
-  React.useEffect(() => {
-    if (ready) return;
-    let live = true;
-    void loadStreetData(s).then(() => { if (live) setReady(true); });
-    return () => { live = false; };
-  }, [ready, s]);
-  const choices = React.useMemo(() => ready ? mapBuildingChoices(s, want, query, 40) : [], [ready, s, want, query]);
-  const saved = React.useMemo(() => ready && value !== undefined ? mapBuildingChoice(s, value) : undefined, [ready, s, value]);
-  const home = want === "home";
-  return <div className="building-picker">
-    <input type="hidden" name="mapBuilding" value={chosen ?? ""} />
-    <label className="field building-search"><span>Find a building</span>
-      <input type="search" aria-label="Find a building" placeholder="Street, neighbourhood or name" autoComplete="off" value={query}
-        onChange={(event) => setQuery(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
-    </label>
-    <div className="building-list" role="radiogroup" aria-label="Buildings" aria-busy={!ready}>
-      <label className="building-option">
-        <input type="radio" checked={chosen === undefined} onChange={() => setChosen(undefined)} />
-        <span><b>Let the city choose</b><small>{home ? "A free home near the others" : "A free building that fits, near the others"}</small></span>
-      </label>
-      {saved && <Option choice={saved} checked={chosen === saved.index} onPick={() => setChosen(saved.index)} />}
-      {choices.filter((choice) => choice.index !== saved?.index).map((choice) =>
-        <Option key={choice.index} choice={choice} checked={chosen === choice.index} onPick={() => setChosen(choice.index)} />)}
-      {!ready && <p className="form-note">Loading the city's buildings…</p>}
-      {ready && query && !choices.length && <p className="form-note">No free {home ? "home" : "building"} matches “{query}”.</p>}
-    </div>
-  </div>;
-}
-
 /** The "Where it goes" part of the group form, for the mode `placeMode` gives. */
 export function GroupPlace({ s, mode, team }: { s: Society; mode: PlaceMode; team: Team | null }): React.JSX.Element | null {
   if (mode.mode === "none") return null;
   return <fieldset className="group-place" aria-label="Where it goes">
     <legend>Where it goes</legend>
-    {mode.mode === "map" ? <BuildingList key={mode.want} s={s} want={mode.want} value={team?.mapBuilding} />
+    {mode.mode === "map" ? <BuildingPicker key={mode.want} s={s} want={mode.want} value={team?.mapBuilding} />
       : <LotKind household={mode.household} use={team?.buildingUse} />}
   </fieldset>;
 }

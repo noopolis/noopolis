@@ -21,6 +21,17 @@ function LookField(): React.JSX.Element {
   </label>;
 }
 
+/** The people a new group starts with, named to fit the city (a household's family name) and its type. */
+export function startingPeople(s: Society, group: Team, count: number): Person[] {
+  const taken = s.people.map((p) => p.name), people: Person[] = [];
+  for (let i = 0; i < count; i++) {
+    const name = suggestMemberName([...taken, ...people.map((p) => p.name)], group.groupType === "Household" ? group.name : undefined, sceneLayout(s));
+    people.push({ id: uid(name), name, role: suggestRole(group.groupType), portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [],
+      teamIds: [group.id], ...(group.groupType === "Household" && i >= 2 ? { householdRole: "child" } : {}) });
+  }
+  return people;
+}
+
 /** Opens the new agent form for an agent joining `group` (none: the project itself); `onCreate` adds it. */
 export function agentForm(s: Society, group: Team | undefined, onCreate: (person: Person) => void): void {
   const taken = s.people.map((p) => p.name);

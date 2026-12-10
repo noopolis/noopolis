@@ -85,8 +85,9 @@ const PendingToolbar = (): React.JSX.Element => <div className="city-toolbar" da
 function NextStep({ society: s }: { society: Society }): React.JSX.Element | null {
   const groups = s.teams.filter((team) => team.id !== s.rootGroupId);
   if (s.people.length) return null;
-  if (!groups.length) return <div className="empty-canvas"><h2>Build your society</h2>
-    <p>Start with a home or a workplace. You add its people next.</p>
+  const society = s.projectType === "society" || !s.projectType;
+  if (!groups.length) return <div className="empty-canvas"><h2>{society ? "Build your society" : "Build your " + s.projectType}</h2>
+    <p>{society ? "Start with a home or a workplace and the people in it." : "Start with a department and the people in it."}</p>
     <Action action="new-team" label="Place your first group" icon="plus" className="button coral-action" canvas />
     <Action action="shelf" label="Or choose a ready-made one" className="button quiet" canvas /></div>;
   const group = groups.at(-1);
