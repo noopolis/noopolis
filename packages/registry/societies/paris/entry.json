@@ -14,6 +14,10 @@
   "layout": "layout/paris",
   "behavior": "behavior/paris-transit",
   "population": "population/paris-centre",
+  "packages": [
+    "clothing",
+    "banking"
+  ],
   "world": {
     "generator": "paris"
   }

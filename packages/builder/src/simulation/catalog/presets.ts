@@ -7,7 +7,7 @@ import type {
 import { captureTemplate } from "./templates.ts";
 import { amsterdamAssembly, amsterdamNdsmSociety, amsterdamPilotSociety, amsterdamSociety, athensSociety, berlinSociety, berlinZehlendorfSociety, cityGridPreview, florenceSociety, metropolisGridPreview, newYorkSociety, parisSociety, pompeiiSociety, romeSociety, tokyoSociety } from "../cities/index.ts";
 import type { PlacementFocus, RegistrySource, Template } from "./catalog-types.ts";
-import { applyDailyRoutines } from "../world/index.ts";
+import { applyDailyRoutines, installWorldPackage } from "../world/index.ts";
 import { evianReplay, evianG7Summit, evianTownSummit, doralG20Summit } from "../summit/index.ts";
 
 const registry: RegistrySource = { organizationExamples, registryEntries, registryProjects };
@@ -168,6 +168,7 @@ export const societyPresets = (): Template[] => builtSocietyPresets ??= registry
   if (layout) setLayout(s, s, layout);
   if (entry.behavior) s.behavior = entry.behavior;
   if (entry.population) s.population = entry.population;
+  for (const id of entry.packages ?? []) installWorldPackage(s, id);
   s.projectType ??= "society";
   applyDailyRoutines(s);
   const template = captureTemplate(s, s, "society-" + entry.slug);

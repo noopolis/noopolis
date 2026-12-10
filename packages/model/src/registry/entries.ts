@@ -84,7 +84,11 @@ const common = {
 
 // How projects created from an entry run, when not today's defaults, and the layout their world is laid out
 // on when it is not the skin engine's default layout.
-const runs = { behavior: refTo("behavior").optional(), layout: refTo("layout").optional(), population: refTo("population").optional() };
+const runs = {
+  behavior: refTo("behavior").optional(), layout: refTo("layout").optional(), population: refTo("population").optional(),
+  // The simulation packages a project created from it starts with installed; the simulation decides what agents may use.
+  packages: z.array(z.enum(["clothing", "banking"])).optional(),
+};
 
 export const societyEntrySchema = z.strictObject({
   kind: z.literal("society"), ...common, skin: refTo("skin"), ...runs, world: worldSchema,

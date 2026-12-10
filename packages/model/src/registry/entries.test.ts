@@ -6,7 +6,7 @@ import { blueprintRules, createBlueprintCatalog } from "../world/blueprints.ts";
 import { createLayoutCatalog, layoutRules } from "../world/layouts.ts";
 import {
   REGISTRY_FORMAT, behaviorEntrySchema, blueprintEntrySchema, layoutEntrySchema, organizationEntrySchema, parseEntryRef, parseRegistryIndex,
-  populationEntrySchema, skinEntrySchema, type SkinEntry,
+  populationEntrySchema, skinEntrySchema, societyEntrySchema, type SkinEntry,
 } from "./entries.ts";
 
 const common = { name: "Desk", description: "", version: "0.1.0", order: 1, tags: [] };
@@ -93,4 +93,10 @@ test("layout and blueprint catalogs join the model's rules with entries that agr
   assert.equal(createBlueprintCatalog(blueprints).get("tokyo")?.layout, "tokyo");
   assert.throws(() => createBlueprintCatalog([...blueprints.slice(1), { ...blueprints[0]!, layout: "layout/amsterdam" }]), /must bundle/);
   assert.equal(blueprintEntrySchema.safeParse({ ...blueprints[0], layout: "skin/city" }).success, false);
+});
+
+test("a society names the simulation packages its projects start with, and only known ones", () => {
+  const city = { kind: "society", slug: "town", ...common, skin: "skin/modern", world: { generator: "town" } };
+  assert.deepEqual(societyEntrySchema.parse({ ...city, packages: ["clothing", "banking"] }).packages, ["clothing", "banking"]);
+  assert.equal(societyEntrySchema.safeParse({ ...city, packages: ["teleport"] }).success, false);
 });
