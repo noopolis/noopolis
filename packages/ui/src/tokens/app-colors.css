@@ -84,7 +84,6 @@
   --library-skin-preview-action-fill: var(--brand-fill);
   --library-skin-preview-action-ink: var(--brand-ink);
   --library-p-line: var(--line-subtle);
-  --library-skin-preview-back-fill: var(--surface-raised);
 }
 :root {
   /* styles/nodes.css */
