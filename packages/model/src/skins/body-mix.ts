@@ -21,7 +21,9 @@ export function bodyMixShares(mix: readonly BodyMixEntry[]): [BodyLookId, number
   for (const entry of mix) {
     if (!(entry.share > 0)) continue;
     const looks = isBodyFamilyId(entry.look) ? familyLooks(entry.look) : isBodyLookId(entry.look) ? [entry.look] : [];
-    for (const look of looks) shares.set(look, (shares.get(look) ?? 0) + entry.share / looks.length);
+    const weight = (look: BodyLookId): number => looks.length > 1 ? bodyLook(look).weight ?? 1 : 1;
+    const total = looks.reduce((sum, look) => sum + weight(look), 0);
+    for (const look of looks) shares.set(look, (shares.get(look) ?? 0) + entry.share * weight(look) / total);
   }
   const total = [...shares.values()].reduce((sum, share) => sum + share, 0);
   // Catalog order, so the order shares were written in never changes who wears what.
