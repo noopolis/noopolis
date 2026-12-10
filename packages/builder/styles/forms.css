@@ -127,10 +127,10 @@ summary {
   min-height: 54px;
 }
 .field .ds-number { border-color: var(--forms-input-line); background: var(--surface-chrome); }
+/* A group of fields reads as a plain section: its legend is the heading, with no box around it. */
 .form-body fieldset {
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  padding: 8px;
+  border: 0;
+  padding: 0;
   margin: 0 0 13px;
   display: flex;
   flex-wrap: wrap;
@@ -262,7 +262,8 @@ body:has(.orbit-pane) #toast { bottom: 96px; }
 
 /* The add forms: the group type as big buttons, where a group goes, a line of help under a field and the look row. */
 .group-types { margin-top: var(--space-1); grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.form-body .group-place { display: grid; gap: var(--space-2); padding: var(--space-3); }
+.form-body fieldset > legend { padding: 0; margin-bottom: 5px; }
+.form-body .group-place { display: grid; gap: var(--space-2); }
 .group-place .form-note { margin: 0; }
 .building-search { margin-bottom: 0; }
 .building-list {
