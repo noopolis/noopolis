@@ -154,6 +154,13 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     targetTime: "09:10",
     camera: { floor: { place: "slipway-office", index: 0 }, zoom: 1.4, tilt: 0.5 },
   },
+  {
+    id: "society-scene-covid-couple",
+    ref: "society/scene-covid-couple",
+    seed: 42,
+    targetTime: "09:10",
+    camera: { floor: { place: "home-mara-julian", index: 0 }, zoom: 1.6, tilt: 0.5 },
+  },
 
   {
     id: "society-g7-world",
