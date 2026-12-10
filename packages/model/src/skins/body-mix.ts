@@ -69,7 +69,18 @@ export function bodyLookResolver(project: LookedProject): BodyLookOf | undefined
   const onlyRobots = shares.every(([look]) => look === "robot");
   if (onlyRobots && [...own.values()].every((look) => look === "robot")) return undefined;
   const named = splitByShares(shares, project.id, project.people.filter((person) => !own.has(person.id)).map((person) => person.id));
-  return (id) => own.get(id) ?? named.get(id) ?? mixLookOf(shares, project.id, id);
+  // The crowd is drawn every frame: each member's look is worked out once (bounded, dropped wholesale when full).
+  const crowd = new Map<string, BodyLookId>();
+  return (id) => {
+    const fixed = own.get(id) ?? named.get(id);
+    if (fixed) return fixed;
+    let look = crowd.get(id);
+    if (!look) {
+      if (crowd.size >= 100000) crowd.clear();
+      crowd.set(id, look = mixLookOf(shares, project.id, id));
+    }
+    return look;
+  };
 }
 
 /** A short label of a mix, such as "70% People, 20% Dogs, 10% Robots". */

@@ -69,17 +69,22 @@ function ink(hex: string): readonly [number, number, number] {
   return rgb;
 }
 
+// Crowds ask for the same bodies every frame: one model per body, dropped wholesale past a bound.
+const bodies = new Map<string, LookModel>();
+const maxBodies = 60000;
+
 /** The model of a body wearing a look, or undefined for today's robot. */
 export function lookModel(look: BodyLookId, id: string, pose: LookPose = "standing", child = false): LookModel | undefined {
   if (look === "robot") return undefined;
-  const v = variant(look, id, pose, child);
-  return {
-    look,
-    mid: lookMesh(v.key, false, v.gait, v.draw),
-    near: lookMesh(v.key, true, v.gait, v.draw),
-    ink: ink(pickOf(v.paints, id, 1)),
-    scale: v.scale,
-  };
+  const key = look + "|" + pose + (child ? "|c|" : "||") + id;
+  let model = bodies.get(key);
+  if (!model) {
+    const v = variant(look, id, pose, child);
+    model = { look, mid: lookMesh(v.key, false, v.gait, v.draw), near: lookMesh(v.key, true, v.gait, v.draw), ink: ink(pickOf(v.paints, id, 1)), scale: v.scale };
+    if (bodies.size >= maxBodies) bodies.clear();
+    bodies.set(key, model);
+  }
+  return model;
 }
 
 /** The pose a look model is drawn in for a body posture: seated, asleep, or standing for walking, working or riding. */

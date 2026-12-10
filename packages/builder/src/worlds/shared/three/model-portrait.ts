@@ -58,10 +58,12 @@ function robotPart(id: string, at?: readonly [number, number, number], heading?:
 // A look shown by three bodies that wear it, so a card shows its variety (ages, breeds, paints).
 function lookParts(look: BodyLookId): PortraitPart[] {
   if (look === "robot") return robotPart("portrait-robot", undefined, 0.35);
-  const spots: readonly [number, number, number][] = [[0, 0, 0], [-.5, 0, .55], [.45, 0, -.6]];
-  return spots.flatMap((at, i): PortraitPart[] => {
+  const spots: readonly [number, number, number][] = [[0, 0, 0], [-.55, 0, .5], [.5, 0, -.55]];
+  return spots.flatMap((spot, i): PortraitPart[] => {
     const model = lookModel(look, "portrait-" + look + "-" + i, "standing", i === 2 && look === "person");
-    return model ? [{ mesh: model.near, ink: model.ink, at, heading: 0.35 + i * 0.4 }] : [];
+    // Spread by the model's own reach, so three horses stand as close as three pigeons.
+    const reach = Math.max(.35, (model?.near.radius ?? 1) - .22) * .8;
+    return model ? [{ mesh: model.near, ink: model.ink, at: [spot[0] * reach, 0, spot[2] * reach], heading: 0.35 + i * 0.4 }] : [];
   });
 }
 
