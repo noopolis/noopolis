@@ -48,7 +48,7 @@ export interface AgentState {
 }
 
 
-export type WorldEntry = { minute: number; time: string; kind: string; agent?: string } & Record<string, unknown>;
+export type WorldEntry = { minute: number; time: string; tick: number; kind: string; agent?: string } & Record<string, unknown>;
 
 export interface WorldOptions {
   seed: string;
@@ -95,7 +95,7 @@ export function createWorld(options: WorldOptions) {
   const cursors = new Map<string, number>();
   let lineCount = 0, itemCount = 0;
 
-  const log = (kind: string, fields: Record<string, unknown>): void => { record.push({ minute: view.minute, time: view.time, kind, ...fields }); };
+  const log = (kind: string, fields: Record<string, unknown>): void => { record.push({ minute: view.minute, time: view.time, tick: view.tick ?? 0, kind, ...fields }); };
   const of = (id: string): AgentState => {
     const found = state.get(id);
     if (!found) throw Error("No agent " + id + " in this run.");

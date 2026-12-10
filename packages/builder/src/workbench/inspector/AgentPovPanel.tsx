@@ -5,6 +5,7 @@ import type { Person, Society } from "@noopolis/model";
 import { Card, Chip, Note, PanelBody, Row, SegmentedTabs, type ChipTone, type TabOption } from "@noopolis/ui/react";
 import { FeedText } from "../shared/index.ts";
 import { getAgentPov, subscribeAgentPov, type PovEntry, type PovKind } from "./agent-pov.ts";
+import { LiveHoldingSection } from "./LiveHolding.tsx";
 
 type Filter = "all" | "perception" | "thought" | "action" | "tool";
 
@@ -118,6 +119,7 @@ export function AgentPovPanel({ society, person }: AgentPovPanelProps): React.JS
 
   return (
     <PanelBody label="Live" head={head}>
+      <LiveHoldingSection society={society} person={person} />
       {visible.length > 0 ? (
         <ol className="pov-timeline" aria-label="Agent cognitive stream">
           {visible.map((entry) => (

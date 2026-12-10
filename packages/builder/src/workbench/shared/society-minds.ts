@@ -2,8 +2,8 @@
 // The body, rules and voice are saved in the project (person.mind); memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
 import {
-  agentBody, clothesOf, defaultBundles, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks,
-  type AgentBody, type AgentRules, type AttachedBundle, type DressRules, type Person, type Society, type WeatherNow,
+  agentBody, clothesOf, defaultBundles, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems,
+  type AgentBody, type AgentRules, type AttachedBundle, type DressRules, type LiveEdit, type Person, type Society, type WeatherNow,
 } from "@noopolis/model";
 import { localModelsPort } from "./local-models.ts";
 import { agentRunModel, modelRef, readProviders, runModel, type ProvidersState, type RunModel } from "./model-providers.ts";
@@ -73,7 +73,7 @@ const onFrame = (event: Event): void => {
     workers.get(note.projectId)?.postMessage({ type: "society-world", observation: observationOf(note) });
   }
 };
-const observationOf = (note: LiveFrameNote) => ({ time: note.time, minute: minuteOf(note.time), agents: note.agents, ...(note.transit && { transit: note.transit }), ...(note.weather && { weather: note.weather }) });
+const observationOf = (note: LiveFrameNote) => ({ time: note.time, minute: minuteOf(note.time), tick: note.tick, agents: note.agents, ...(note.transit && { transit: note.transit }), ...(note.weather && { weather: note.weather }) });
 
 /** Where an agent was on the last live frame, and at which tick. */
 export function liveWhereabouts(projectId: string, agentId: string): { tick: number; time: string; where: Whereabouts | undefined } | undefined {
@@ -137,7 +137,9 @@ type Ask =
   | { op: "export" }
   | { op: "history" | "memories"; agent: string }
   | { op: "edit-memory"; agent: string; memoryId: string; text: string }
-  | { op: "add-memory"; agent: string; text: string };
+  | { op: "add-memory"; agent: string; text: string }
+  | { op: "holding"; agent: string; tick?: number }
+  | { op: "edit"; agent: string; edit: LiveEdit };
 
 export function askMind(projectId: string, request: Ask): Promise<unknown> {
   asked += 1;
@@ -147,6 +149,9 @@ export function askMind(projectId: string, request: Ask): Promise<unknown> {
     mindWorker(projectId).postMessage({ type: "ask", id, ...request });
   });
 }
+
+/** Whether a society's minds run, awake or paused. */
+export const mindRunning = (projectId: string): boolean => running.has(projectId);
 
 export interface RunFile { path: string; text: string }
 
@@ -215,7 +220,8 @@ export function profileRunAgents(project: Society) {
     ...agentMind(project, person),
     home: person.trips?.[0]?.from ?? person.teamIds?.find((id) => homes.has(id)) ?? "",
     ...(person.soul?.trim() ? { soul: person.soul.trim() } : {}),
-    items: person.items ?? [],
+    // A package's items run only while it is installed; they stay on the agent either way.
+    items: supportedItems(person.items ?? [], installedPackages(project)),
     ...(banking && { bank: openingBank(person, banking) }),
     ...(person.senses && { senses: person.senses }),
     ...(clothing && { clothes: clothesOf(project, person) }),

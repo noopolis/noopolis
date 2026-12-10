@@ -21,5 +21,17 @@
 .ds-equipment-slot.is-open { border-style: dashed; background: var(--surface-base); color: var(--text-faint); }
 .ds-equipment-slot.is-open .icon { opacity: .6; }
 .ds-equipment-slot[data-popup-open] { border-color: var(--slot-ink); box-shadow: 0 0 0 1px var(--slot-ink); }
+/* A quiet pen in the corner says a tile opens a menu: shown on hover, keyboard focus and while open. */
+.ds-equipment-edit {
+  position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 18px; height: 18px;
+  border-radius: var(--radius-pill); background: var(--surface-base); color: var(--text-muted);
+  opacity: 0; transition: opacity .12s;
+}
+.ds-equipment-slot .ds-equipment-edit .icon { width: 12px; height: 12px; }
+.ds-equipment-slot:hover .ds-equipment-edit, .ds-equipment-slot:focus-visible .ds-equipment-edit,
+.ds-equipment-slot[data-popup-open] .ds-equipment-edit { opacity: 1; }
+@media (hover: none) { .ds-equipment-edit { opacity: .7; } }
+.ds-equipment-slot.is-readonly { cursor: default; }
+.ds-equipment-slot.is-readonly:hover { border-color: var(--slot-line); transform: none; }
 .ds-equipment-label { color: var(--text-faint); font-size: var(--text-sm); line-height: 1.2; }
 .ds-equipment-menu { min-width: 200px; }

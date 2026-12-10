@@ -2,7 +2,7 @@
 // through the eight verbs (society-verbs.ts) over the world layer (society-world.ts); a go to another place becomes a
 // Simfile `affordance:go` act on the city's own walker. The run never holds the city clock.
 // Model turns run on Daimon's browser session.
-import { reachableNetworks, wakeParts, type AttachedBundle, type DressRules, type NetworkSpec, type WeatherNow } from "@noopolis/model";
+import { reachableNetworks, wakeParts, type AttachedBundle, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
 import { bodyPrompt, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { agentMemory } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
@@ -18,6 +18,7 @@ import { verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 import { bankErrand } from "./society-use.ts";
 import { mechanicalDress } from "./society-clothing.ts";
+import { trackHoldings } from "./society-loadout.ts";
 import type { Transit } from "./society-transit.ts";
 
 export type SocietyEvent =
@@ -54,7 +55,7 @@ export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
 export interface AgentHistory { messages: HistoryMessage[]; contacts: string[] }
 /** A body act for the live world: walk to a place, board a line at the stop serving this place, or get off. */
 export type BodyGo = { act_id: string } & ({ to: string } | { action: "board"; line: string } | { action: "leave"; to?: string });
-export interface WorldObservation { time: string; minute: number; agents: (Whereabouts & { id: string })[]; transit?: Transit; weather?: WeatherNow }
+export interface WorldObservation { time: string; minute: number; tick?: number; agents: (Whereabouts & { id: string })[]; transit?: Transit; weather?: WeatherNow }
 
 async function promptFor(session: PiSession, text: string): Promise<string> {
   let reply = "";
@@ -99,6 +100,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const view: WorldView = {
     get time() { return observed?.time ?? ""; },
     get minute() { return observed?.minute ?? 0; },
+    get tick() { return observed?.tick ?? 0; },
     places: options.places,
     where: (id) => observed?.agents.find((agent) => agent.id === id) ?? { moving: false },
     get transit() { return transit; },
@@ -114,6 +116,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const wakeNext = new Set<string>();
   const packages = options.packages ?? [];
   const world = createWorld({ seed: options.seed, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id) => { wakeNext.add(id); }, clothing: options.clothing });
+  // What each agent holds, wears and carries in cards: operator edits and the run's own changes, in the record.
+  const holdings = trackHoldings(world, !!options.clothing);
   const decided = new Map<string, BodyAction>();
   // Each LLM body is a Daimon agent on the core turn loop, as in a local run: memory, causal stamps, turn traces and
   // raw training captures in its runtime home, all exportable with `files`.
@@ -209,6 +213,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const choice = decided.get(spec.id);
       if (!stopped) acted(spec, choice ?? { kind: "wait", text: reply || "stays put", reason: "its own decision" }, at);
     } finally {
+      holdings.note();
       state("thought");
     }
   };
@@ -257,6 +262,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       }
     }
     talk?.(at);
+    holdings.note();
   };
   // Starting memories land before the first beat, so the first wake already recalls them.
   const marks = options.marks ?? browserMarks();
@@ -282,6 +288,17 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       if (first) tick();
     },
     pause(on: boolean): void { paused = on; },
+    /** What an agent holds now, or at a past tick read from the record; null when it is not in this run. */
+    holding(agentId: string, tick?: number): { holding: Holding; tick: number } | null {
+      if (!holdings.has(agentId)) return null;
+      const holding = tick === undefined ? holdings.now(agentId) : holdings.at(agentId, tick);
+      return holding ? { holding, tick: tick ?? view.tick ?? 0 } : null;
+    },
+    /** An operator edit to an agent's holding, applied to the running world and recorded. */
+    edit(agentId: string, edit: LiveEdit): Holding {
+      if (!holdings.has(agentId)) throw Error("This agent is not in the run.");
+      return holdings.edit(agentId, edit);
+    },
     stop(): void { stopped = true; clearInterval(timer); state("stopped"); },
     /** Every LLM body's Daimon runtime home and Mneme ledger, at the paths a local run exports them. */
     files: async () => [...await capture.files([...sessions.keys()]), { path: WORLD_RECORD, text: world.record.map((entry) => JSON.stringify(entry)).join("\n") + "\n" }],

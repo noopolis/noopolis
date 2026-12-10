@@ -41,6 +41,8 @@ export interface Whereabouts { place?: string; to?: string; moving: boolean; rid
 export interface WorldView {
   time: string;
   minute: number;
+  /** The live frame the run last observed; the world record stamps each entry with it. */
+  tick?: number | undefined;
   places: readonly MindPlace[];
   where(agentId: string): Whereabouts;
   /** The city's lines, when the live world has any. */

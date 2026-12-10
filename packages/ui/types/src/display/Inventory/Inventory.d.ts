@@ -32,6 +32,8 @@ export interface InventoryProps {
     onAdd(value: string): void;
     onCount?(id: string, count: number): void;
     onRemove(id: string): void;
+    /** Shows the slots and their details without add, count or remove: a past moment of a run. */
+    readOnly?: boolean | undefined;
 }
 /** A game-style inventory: a grid of slots with an icon and a count, empty slots, and a + slot to add from a list. */
-export declare function Inventory({ label, slots, size, selected, onSelect, addLabel, choices, onAdd, onCount, onRemove }: InventoryProps): React.JSX.Element;
+export declare function Inventory({ label, slots, size, selected, onSelect, addLabel, choices, onAdd, onCount, onRemove, readOnly }: InventoryProps): React.JSX.Element;

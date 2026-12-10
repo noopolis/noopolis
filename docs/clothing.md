@@ -43,6 +43,18 @@ drizzle), and the package adds one section to an agent's page only while install
   tile per slot; click a tile to pick a garment or clear it. A preset select, a Reset back to the population, and a
   strip with the outfit's source and its warmth and rain protection added up.
 
+## Live edits and loadouts
+
+- **Live edits:** while a run plays, the agent's Live tab shows what it wears now on the same paper doll. Click a slot
+  to put a garment on or take it off. The change reaches the running world at once, for fixed, seeded and model bodies
+  alike, and is an `edit` entry in the world record (by `operator`, the change and the holding it leaves). Changes the
+  run makes by itself are `holding` entries. A timeline replay reads the outfit of its moment from the record
+  (`holdingAt`), read-only; nothing is recomputed. The Tools tab's starting outfit never changes.
+- **Loadouts:** saving an agent to the Library keeps `person.clothes` with it, and adding it to a city brings it along.
+  A city without Clothing neither shows nor applies the outfit; it stays on the agent and returns once the package is
+  installed.
+- Only agents whose mind is set in the Mind tab run in the live world, so only they can be edited live.
+
 ## Not yet
 
 - Residents whose mind is left at the default (a mechanical body on fixed rules, no voice) run the world's own
