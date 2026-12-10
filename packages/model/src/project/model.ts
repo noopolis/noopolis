@@ -1,3 +1,4 @@
+import { bundleById } from "../bundles/starter-bundles.ts";
 import { separateLocalRoomServers } from "./rooms.ts";
 import { commonArea, commonAreaGroup } from "./routine-places.ts";
 import { children, descendants, isPerson, kind } from "./model-schema.ts";
@@ -287,6 +288,10 @@ export function useSnapshot(s: Society, snapshot: TeamSnapshot, parentId: string
     t.id = renamed(t.id);
     t.leadId = (t.leadId && ids.get(t.leadId)) || null;
     const memberId = (id: string) => ids.get(id) || id;
+    // A place's bundles name people (a counter's staff) by id.
+    for (const { bundle, params = {} } of t.bundles || [])
+      for (const [name, field] of Object.entries(bundleById(bundle)?.params ?? {}))
+        if (field.type === "people" && params[name]) params[name] = (params[name] as string[]).map(memberId);
     for (const network of t.networks || []) {
       for (const room of network.rooms || [])
         if (Array.isArray(room.members)) room.members = room.members.map(memberId);
