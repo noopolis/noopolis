@@ -17,7 +17,7 @@ export type PortraitSpec =
   | { kind: "robot"; id: string }
   | { kind: "pair"; ids: readonly [string, string] }
   | { kind: "vehicle"; mode: string; architecture?: string | undefined }
-  | { kind: "look"; look: BodyLookId }
+  | { kind: "look"; look: BodyLookId; id?: string }
   | { kind: "object"; key: string; build: () => Object3D };
 
 export interface PortraitPart { mesh: CityMesh; ink?: readonly [number, number, number]; palette?: Palette; at?: readonly [number, number, number]; heading?: number; scale?: number }
@@ -59,13 +59,14 @@ function robotPart(id: string, at?: readonly [number, number, number], heading?:
   return detailedRobotParts(hardware).map((mesh) => ({ mesh, ink, ...at ? { at } : {}, ...heading !== undefined ? { heading } : {} }));
 }
 
-// A look shown by a few bodies that wear it, so a card shows its variety (ages, builds, breeds, coats).
-function lookParts(look: BodyLookId): PortraitPart[] {
-  if (look === "robot") return robotPart("portrait-robot", undefined, 0.35);
+// A look shown by a few bodies that wear it, so a card shows its variety (ages, builds, breeds, coats); with an id,
+// by that one body.
+function lookParts(look: BodyLookId, id?: string): PortraitPart[] {
+  if (look === "robot") return robotPart(id ?? "portrait-robot", undefined, 0.35);
   const spots: readonly [number, number, number][] = [[0, 0, 0], [-.55, 0, .5], [.5, 0, -.55], [-.6, 0, -.45], [.55, 0, .55]];
-  const shown = look === "person" || look === "dog" || look === "cat" ? spots : spots.slice(0, 3);
+  const shown = id ? spots.slice(0, 1) : look === "person" || look === "dog" || look === "cat" ? spots : spots.slice(0, 3);
   return shown.flatMap((spot, i): PortraitPart[] => {
-    const model = lookModel(look, "portrait-" + look + "-" + i, "standing", i === 2 && look === "person");
+    const model = lookModel(look, id ?? "portrait-" + look + "-" + i, "standing", i === 2 && look === "person");
     if (!model) return [];
     // Spread by the model's own reach and size, so three horses stand as close as three pigeons.
     const reach = Math.max(.35, ((model.near[0]?.radius ?? 1) - .22) * model.scale) * .8, size = model.scale;
@@ -76,7 +77,7 @@ function lookParts(look: BodyLookId): PortraitPart[] {
 
 function build(spec: PortraitSpec): Object3D | null {
   if (spec.kind === "object") return spec.build();
-  if (spec.kind === "look") return partsObject(lookParts(spec.look));
+  if (spec.kind === "look") return partsObject(lookParts(spec.look, spec.id));
   if (spec.kind === "robot") return partsObject(robotPart(spec.id, undefined, 0.35));
   if (spec.kind === "pair") {
     return partsObject([...robotPart(spec.ids[0], [-0.3, 0, 0.36], 0.1), ...robotPart(spec.ids[1], [0.3, 0, -0.36], 1.6)]);
@@ -113,7 +114,7 @@ function release(root: Object3D): void {
 
 const pictures = new Map<string, string>();
 const keyOf = (spec: PortraitSpec): string => spec.kind === "object" ? "object/" + spec.key
-  : spec.kind === "robot" ? "robot/" + spec.id : spec.kind === "look" ? "look/" + spec.look : spec.kind === "pair" ? "pair/" + spec.ids.join("/") : "vehicle/" + spec.mode + "/" + (spec.architecture ?? "");
+  : spec.kind === "robot" ? "robot/" + spec.id : spec.kind === "look" ? "look/" + spec.look + "/" + (spec.id ?? "") : spec.kind === "pair" ? "pair/" + spec.ids.join("/") : "vehicle/" + spec.mode + "/" + (spec.architecture ?? "");
 
 // A square PNG data URL of the model seen from the world's three-quarter angle, or "" without WebGL.
 export function modelPortrait(spec: PortraitSpec, size = 128): string {

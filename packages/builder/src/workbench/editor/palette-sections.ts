@@ -1,6 +1,6 @@
 // The Add palette's entries: nodes, Library templates, tools, simulation packages and worlds (world presets first,
 // then layouts and skins on their own), grouped in tabs.
-import { assetKinds, civicPlaceKindIds, civicPlaces, isAssetKind, type PlaceDressings, type Society } from "@noopolis/model";
+import { assetKinds, civicPlaceKindIds, civicPlaces, isAssetKind, type LibraryDefinition, type PlaceDressings, type Society } from "@noopolis/model";
 import { catalog, libraryKind, portableItems, projectKinds, projectTemplates, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { transportAction, worldPackages } from "../../simulation/world/index.ts";
 import { count, iconPaths, type IconName } from "../../ui/index.ts";
@@ -63,6 +63,12 @@ function civicPlaceEntries(dressed: PlaceDressings): PaletteEntry[] {
     return entry("add-place", kind, dressing?.name ?? label, "Open " + hours.join(" to ") + " · " + staff, "home", "",
       [label, visitors].join(" "), art);
   });
+}
+
+// An agent preset shows the body it wears in a world; without a look of its own that is its robot.
+function agentArt(id: string, definition: LibraryDefinition | undefined): ModelArt {
+  const look = definition && "agent" in definition ? definition.agent.bodyLook : undefined;
+  return look && look !== "robot" ? { kind: "look", look, id } : { kind: "robot", id };
 }
 
 const kindTitles: Partial<Record<string, string>> = { society: "Societies", organization: "Organizations", team: "Teams" };
@@ -134,7 +140,7 @@ export function paletteSections(data: LibraryWorkspace, s: Society, target: stri
       : { ...kindTitles, family: "Families", agent: "Agents" }[item.kind ?? ""];
     const symbol = itemSymbols[item.kind ?? ""] || "layers";
     const detail = item.sourceName || (data.savedAgents.some((a) => a.id === item.id) ? "My library" : "Noopolis library");
-    const art: EntryArt = isAsset ? { kind: "icon" } : item.kind === "agent" ? model({ kind: "robot", id: item.id })
+    const art: EntryArt = isAsset ? { kind: "icon" } : item.kind === "agent" ? model(agentArt(item.id, item.definition ?? item.cached))
       : landmark(landmarks[item.kind ?? ""] ?? "team");
     add(section, entry(isAsset ? "assign-asset" : "use-template", item.id, item.name, detail, symbol, isAsset ? "asset" : "preset", item.description, art));
   }

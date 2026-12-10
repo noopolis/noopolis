@@ -39,7 +39,7 @@ export type ModelArt =
   | { kind: "robot"; id: string }
   | { kind: "pair"; ids: readonly [string, string] }
   | { kind: "vehicle"; mode: string; architecture?: string | undefined }
-  | { kind: "look"; look: BodyLookId }
+  | { kind: "look"; look: BodyLookId; id?: string }
   | { kind: "landmark"; model: string; color?: string | undefined }
   | { kind: "place"; model: PlaceModel };
 export function modelPortrait(art: ModelArt, size?: number): string {
