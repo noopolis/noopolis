@@ -1,9 +1,9 @@
 // What the Library lists: its categories, the built-in, personal and imported entries in each, and the
 // personal library written out as a noopolis.library.v1 file.
-import { organizationExamples } from "#registry";
+import { organizationExamples, registryEntries, registryProjects } from "#registry";
 import {
-  AGENT_FORMAT, ASSET_FORMAT, FORMAT, LIBRARY_FORMAT, agentDefinition, bodyLooks, bundleById, bundleTemplateSchema, isAssetKind, isProfileAsset, kindCategory, offeredBundles, readLibrary,
-  isEntryKind, type AgentDefinition, type BundleTemplate, type LibraryDefinition, type LibraryEntry, type LibraryIndex, type Workspace,
+  AGENT_FORMAT, ASSET_FORMAT, FORMAT, LIBRARY_FORMAT, agentDefinition, bodyLooks, bundleById, bundleTemplateSchema, descendants, entryRef as registryRef, isAssetKind, isProfileAsset, kindCategory, offeredBundles, readLibrary,
+  isEntryKind, parseEntryRef, type AgentDefinition, type BundleTemplate, type LibraryDefinition, type LibraryEntry, type LibraryIndex, type Person, type TeamEntry, type Workspace,
 } from "@noopolis/model";
 import type { IconName } from "../../ui/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
@@ -63,10 +63,25 @@ export const categoryHelp: Record<string, string> = {
 };
 
 const examples: readonly OrganizationExample[] = organizationExamples;
-const newsroom = examples.find((example) => example.slug === "local-newsroom");
-const officialAgents: LibraryItem[] = (newsroom?.design.people || []).map((agent) => ({
-  id: "official:" + agent.id, kind: "agent", name: agent.name, description: agent.role, definition: agentDefinition(agent),
-}));
+const exampleDesign = (slug: string) => examples.find((example) => example.slug === slug)?.design;
+
+// The people a team entry names, as authored: its own project, or its group of an organization.
+function teamPeople(entry: TeamEntry): readonly Person[] {
+  if (!entry.subteam) return registryProjects[registryRef(entry)]?.people ?? [];
+  const design = exampleDesign(parseEntryRef(entry.subteam.of).slug), id = entry.subteam.id;
+  const groups = design && descendants(design, id);
+  return design?.people.filter((person) => person.teamIds.some((team) => groups?.has(team))) ?? [];
+}
+
+// The built-in agent presets: the local newsroom and everyone in an official team, each once. Characters authored
+// with a body of their own come first.
+let builtAgents: LibraryItem[] | undefined;
+const officialAgents = (): LibraryItem[] => builtAgents ??= [...new Map([
+  ...exampleDesign("local-newsroom")?.people ?? [],
+  ...registryEntries.filter((entry): entry is TeamEntry => entry.kind === "team").flatMap(teamPeople),
+].map((agent) => [agent.id, agent])).values()]
+  .sort((a, b) => Number(!a.bodyLook) - Number(!b.bodyLook))
+  .map((agent) => ({ id: "official:" + agent.id, kind: "agent", name: agent.name, description: agent.role, definition: agentDefinition(agent) }));
 
 // The starter bundles a browser run carries out, and the saved place templates, listed as Library items.
 export const bundleItems = (data: Pick<LibraryWorkspace, "placeTemplates"> = {}): LibraryItem[] => [
@@ -99,7 +114,7 @@ function personalAgents(data: Pick<LibraryWorkspace, "savedAgents">): LibraryIte
 
 // Every agent and asset an action can name by id: official agents, My library and imported libraries.
 export function portableItems(data: LibraryWorkspace): LibraryItem[] {
-  return [...officialAgents, ...personalAgents(data), ...(data.libraries || []).flatMap(sharedItems)];
+  return [...officialAgents(), ...personalAgents(data), ...(data.libraries || []).flatMap(sharedItems)];
 }
 
 const templateKind = (item: Template): string =>
@@ -119,7 +134,7 @@ export function libraryGroups(data: LibraryWorkspace, source: string): Record<st
   };
   if (source === "official") {
     for (const template of [...societyPresets(), ...presets()]) put(templateKind(template), template);
-    for (const agent of officialAgents) put("agent", agent);
+    for (const agent of officialAgents()) put("agent", agent);
     for (const asset of catalog({})) put(asset.kind, asset);
     groups.skins = [...skins.all];
     groups.bodies = bodyLooks.map((look): LibraryItem => ({ id: look.id, kind: "body", name: look.name, description: look.description }));
