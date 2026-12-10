@@ -47,7 +47,7 @@ export function GroupPlace({ s, mode, team, building }: { s: Society; mode: Plac
   if (mode.mode === "none") return null;
   return <fieldset className="group-place" aria-label="Where it goes">
     <legend>Where it goes</legend>
-    {mode.mode === "map" ? <BuildingPicker key={mode.want} s={s} want={mode.want} value={building} />
+    {mode.mode === "map" ? <BuildingPicker key={mode.want} s={s} want={mode.want} value={building} name="mapBuilding" />
       : <LotKind household={mode.household} use={team?.buildingUse} />}
   </fieldset>;
 }

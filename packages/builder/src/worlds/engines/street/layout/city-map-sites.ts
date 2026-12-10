@@ -4,16 +4,16 @@
 // (city-map-area.ts).
 import type { MapArea } from "@noopolis/model";
 import type { CityPlace } from "../../../shared/layout/index.ts";
+import { homely, streetNumbers } from "./city-map-addresses.ts";
 import { areaRing, districtShares, holdsRooms, insideArea, openGround, suits } from "./city-map-area.ts";
 import type { CityMap, MapBuilding, MapCover } from "./city-map-data.ts";
-import { lineIndex, ringArea, ringCentre } from "./city-map-plane.ts";
+import { ringArea, ringCentre } from "./city-map-plane.ts";
 import type { City } from "./city-registry.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 // A place on the map: the building it occupies, or the open ground (a square, a garden) it is.
 export interface MapSite { place: CityPlace; building?: MapBuilding; cover?: MapCover; ring: Point2[] }
 
-const homely = (b: MapBuilding): boolean => (b.use === "house" || b.use === "shop") && !b.outline && b.partOf === undefined && b.top > 3;
 const civic = (b: MapBuilding): boolean => b.use !== "houseboat" && b.use !== "ruin" && b.use !== "works" && !b.outline &&
   b.partOf === undefined && b.top > 3 && ringArea(b.rings[0] ?? []) > 12;
 
@@ -26,14 +26,7 @@ export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, 
   const sites = new Map<string, MapSite>(), taken = new Set<number>(), anchors = city.definition.anchors;
   // Inside the society's area, when it has one.
   const area = mapArea && areaRing(city, mapArea), within = (p: Point2): boolean => !area || insideArea(area, p);
-  const streets = new Map<string, Point2[][]>();
-  for (const way of map.ways) if (way.name) {
-    const pieces = streets.get(way.name);
-    if (pieces) pieces.push(way.points);
-    else streets.set(way.name, [way.points]);
-  }
-  const canals = new Map<string, Point2[][]>();
-  for (const canal of map.canals) if (canal.name) canals.set(canal.name, [...canals.get(canal.name) ?? [], canal.points]);
+  const numbers = streetNumbers(map, city.numbering), streets = numbers.streets, frontage = numbers.frontage;
   const named = new Map<string, MapBuilding>(), covers = new Map<string, MapCover>();
   for (const b of map.buildings) if (b.name && !b.hidden && !named.has(b.name)) named.set(b.name, b);
   for (const c of map.cover) if (c.name && (!covers.has(c.name) || ringArea(c.rings[0] ?? []) > ringArea(covers.get(c.name)!.rings[0] ?? []))) covers.set(c.name, c);
@@ -45,34 +38,6 @@ export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, 
     sites.set(place.id, { place, building, ring: building.rings[0] ?? [] });
   };
 
-  // The buildings fronting a street, on the odd or the even side, in house-number order from the street's start.
-  const fronting = new Map<string, MapBuilding[][]>();
-  function frontage(street: string): MapBuilding[][] | undefined {
-    const cached = fronting.get(street);
-    if (cached) return cached;
-    const pieces = streets.get(street);
-    if (!pieces) return undefined;
-    // A canal's two quays share its name: number along the water, the side telling odd from even.
-    const water = canals.get(street), line = chain(water ?? pieces, city.numbering);
-    const sides: [{ b: MapBuilding; at: number }[], { b: MapBuilding; at: number }[]] = [[], []];
-    const [l, r, n, f] = line.reduce(([a, b, c, d], [x, z]) => [Math.min(a, x), Math.max(b, x), Math.min(c, z), Math.max(d, z)],
-      [Infinity, -Infinity, Infinity, -Infinity]);
-    const seen = new Set<MapBuilding>(), along = lineIndex([line]), quay = lineIndex(pieces);
-    for (const b of map.buildingsNear((l + r) / 2, (n + f) / 2, Math.max(r - l, f - n) / 2 + 12)) {
-      if (seen.has(b) || !homely(b)) continue;
-      seen.add(b);
-      const hit = along.near(b.centre, water ? 40 : 30);
-      if (!hit) continue;
-      // The facade, not the centre, meets the street: a canal house is deep but stands on the quay.
-      if (!(b.rings[0] ?? []).some((p) => quay.near(p, 7.5))) continue;
-      const a = line[hit.segment]!, c = line[hit.segment + 1] ?? a;
-      const side = (c[0] - a[0]) * (b.centre[1] - a[1]) - (c[1] - a[1]) * (b.centre[0] - a[0]) > 0 ? 1 : 0;
-      sides[side].push({ b, at: hit.segment + hit.t });
-    }
-    const ordered = sides.map((list) => list.sort((p, q) => p.at - q.at).map(({ b }) => b));
-    fronting.set(street, ordered);
-    return ordered;
-  }
   function byAddress(street: string, number: number): MapBuilding | undefined {
     const sides = frontage(street);
     const side = sides?.[number % 2 ? 0 : 1]?.length ? sides[number % 2 ? 0 : 1] : sides?.[number % 2 ? 1 : 0];
@@ -175,29 +140,4 @@ export function stopGroups(sites: readonly MapSite[]): Map<string, Point2> {
   for (let i = 0; i < parts; i++)
     groups.set("part-" + (i + 1), ringCentre(sorted.slice(Math.floor(i * sorted.length / parts), Math.floor((i + 1) * sorted.length / parts))));
   return groups;
-}
-
-// Street pieces joined end to end into one line from the end where its numbers start, the end nearest the city's
-// `numbering` point (Amsterdam numbers its streets from the end nearest the IJ).
-function chain(pieces: readonly Point2[][], numbering: Point2): Point2[] {
-  const fromStart = (p: Point2): number => Math.hypot(p[0] - numbering[0], p[1] - numbering[1]);
-  const left = pieces.map((piece) => [...piece]);
-  const ends = left.flatMap((piece) => [piece[0]!, piece.at(-1)!]);
-  let start = ends[0]!;
-  for (const p of ends) if (fromStart(p) < fromStart(start)) start = p;
-  const line: Point2[] = [];
-  let at = start;
-  while (left.length) {
-    let best = 0, flip = false, gap = Infinity;
-    left.forEach((piece, i) => {
-      const a = Math.hypot(piece[0]![0] - at[0], piece[0]![1] - at[1]), b = Math.hypot(piece.at(-1)![0] - at[0], piece.at(-1)![1] - at[1]);
-      if (a < gap) [best, flip, gap] = [i, false, a];
-      if (b < gap) [best, flip, gap] = [i, true, b];
-    });
-    const [piece] = left.splice(best, 1);
-    const points = flip ? piece!.reverse() : piece!;
-    line.push(...points);
-    at = points.at(-1)!;
-  }
-  return line;
 }

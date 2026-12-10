@@ -1,17 +1,17 @@
-// A searchable list of a real city's free buildings for a group to move into: homes for a household, workplaces for a
-// team or an organization, nearest the society's places first, with "Let the city choose" on top. It submits the
-// chosen building's map index as a form field; the layout puts the group there (city-map-sites.ts).
+// A searchable list of a real city's free buildings to move into: homes for a household or a person's home, workplaces
+// for a team, an organization or a person's work, nearest the society's places first, with "Let the city choose" on top.
+// Each reads by its address, then what it is, its neighbourhood and its floors. It reports the chosen building's map
+// index (and, inside a form, submits it as a field); the layout puts the group there (city-map-sites.ts).
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import {
-  buildingLabel, loadStreetData, mapBuildingChoice, mapBuildingChoices, streetDataReady, type BuildingChoice, type BuildingWant,
+  buildingDetail, buildingLabel, loadStreetData, mapBuildingChoice, mapBuildingChoices, streetDataReady, type BuildingChoice, type BuildingWant,
 } from "../../worlds/contract/index.ts";
 
 function Option({ choice, checked, onPick }: { choice: BuildingChoice; checked: boolean; onPick: () => void }): React.JSX.Element {
   return <label className="building-option" data-building={choice.index}>
     <input type="radio" checked={checked} onChange={onPick} />
-    <span><b>{buildingLabel({ ...choice, area: undefined })}</b>
-      <small>{[choice.area, choice.storeys + (choice.storeys === 1 ? " floor" : " floors")].filter(Boolean).join(" · ")}</small></span>
+    <span><b>{buildingLabel(choice)}</b><small>{buildingDetail(choice)}</small></span>
   </label>;
 }
 
@@ -20,13 +20,13 @@ export interface BuildingPickerProps {
   want: BuildingWant;
   // The building chosen so far, by its map index; none leaves it to the city.
   value: number | undefined;
-  // The form field the choice submits as: the index, or empty for the city's choice.
+  // The form field the choice submits as, inside a form: the index, or empty for the city's choice.
   name?: string | undefined;
   onChange?: ((index: number | undefined) => void) | undefined;
 }
 
 /** A searchable list of a real city's free buildings that suit `want`, "Let the city choose" first. */
-export function BuildingPicker({ s, want, value, name = "mapBuilding", onChange }: BuildingPickerProps): React.JSX.Element {
+export function BuildingPicker({ s, want, value, name, onChange }: BuildingPickerProps): React.JSX.Element {
   const [ready, setReady] = React.useState(() => streetDataReady(s));
   const [query, setQuery] = React.useState("");
   const [chosen, choose] = React.useState(value);
@@ -42,9 +42,9 @@ export function BuildingPicker({ s, want, value, name = "mapBuilding", onChange 
   const saved = React.useMemo(() => ready && value !== undefined ? mapBuildingChoice(s, value) : undefined, [ready, s, value]);
   const home = want === "home";
   return <div className="building-picker">
-    <input type="hidden" name={name} value={chosen ?? ""} />
+    {name && <input type="hidden" name={name} value={chosen ?? ""} />}
     <label className="field building-search"><span>Find a building</span>
-      <input type="search" aria-label="Find a building" placeholder="Street, neighbourhood or name" autoComplete="off" value={query}
+      <input type="search" aria-label="Find a building" placeholder="Address, street or neighbourhood" autoComplete="off" value={query}
         onChange={(event) => setQuery(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
     </label>
     <div className="building-list" role="radiogroup" aria-label="Buildings" aria-busy={!ready}>

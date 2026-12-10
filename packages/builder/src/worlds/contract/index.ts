@@ -23,7 +23,7 @@ export { cityMapScene } from "../engines/street/layout/index.ts";
 export { resolveCityTransit, type ResolvedTransitNetwork } from "../engines/street/layout/index.ts";
 export { auditCityCycleRides, CYCLE_SURFACES, type CycleSurface, type RiddenStretch } from "../engines/street/layout/index.ts";
 export { cityMapLayout } from "../engines/street/layout/index.ts";
-export { buildingLabel, mapBuildingChoice, mapBuildingChoices, type BuildingChoice, type BuildingWant } from "../engines/street/layout/index.ts";
+export { buildingDetail, buildingLabel, freeMapBuildings, mapBuildingChoice, mapBuildingChoices, type BuildingChoice, type BuildingWant } from "../engines/street/layout/index.ts";
 export { sceneCamera } from "../shared/layout/index.ts";
 export * from "./services.ts";
 export { skins } from "../core/index.ts";
