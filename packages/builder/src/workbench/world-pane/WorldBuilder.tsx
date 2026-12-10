@@ -8,7 +8,7 @@ import {
   expandStreetLayoutForBuses, placeCivicPlaces, planWorldDraft, populationInfo, readWorldActivities, readWorldTransport, routineCandidates, sizeWorldDraft,
   type ActivityChoices, type Facility, type FacilityChoices, type WorldActivity, type WorldTotals,
 } from "../../simulation/world/index.ts";
-import { Card, Icon, PanelHeader, PanelTabs } from "@noopolis/ui/react";
+import { Card, Icon, NumberInput, PanelHeader, PanelTabs } from "@noopolis/ui/react";
 import { worldActionTone } from "@noopolis/ui";
 import { skins } from "../../worlds/contract/index.ts";
 import type { ServicePatch } from "../shared/index.ts";
@@ -33,7 +33,7 @@ function CountField({ label, value, change, min, max }: CountFieldProps): React.
   return (
     <label className="field">
       <span>{label}</span>
-      <input type="number" step="1" min={min} max={max} required value={String(value)}
+      <NumberInput step="1" min={min} max={max} required value={String(value)}
         onChange={(event) => change(event.target.value)} />
     </label>
   );

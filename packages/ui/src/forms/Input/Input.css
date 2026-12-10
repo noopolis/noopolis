@@ -8,6 +8,11 @@
   transition: border-color .12s, background-color .12s;
 }
 :where(textarea) { padding: var(--space-2) var(--space-3); line-height: 1.4; }
+/* Text areas grow with what is typed, up to half the screen, then scroll; no resize grip. */
+:where(textarea) { resize: none; field-sizing: content; max-block-size: 50dvh; }
+/* Number fields step with the keyboard or the stepper around them (NumberInput), never the browser's spinner. */
+:where(input[type="number"]) { appearance: textfield; font-variant-numeric: tabular-nums; }
+:where(input[type="number"])::-webkit-inner-spin-button, :where(input[type="number"])::-webkit-outer-spin-button { appearance: none; margin: 0; }
 :where(input, textarea)::placeholder { color: var(--text-faint); }
 :where(input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"],
   input[type="number"], input[type="password"], input[type="tel"], textarea):hover { border-color: var(--line-control); }

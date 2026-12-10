@@ -6,7 +6,7 @@ import {
   bodyFamilies, bodyLooks, bodyMixLabel, bodyMixPresets, isBodyFamilyId, isSimulation, bodyLook,
   type BodyLookId, type BodyMixEntry, type Society,
 } from "@noopolis/model";
-import { Card, ChipButton, Icon, Note, Row } from "@noopolis/ui/react";
+import { Card, ChipButton, Icon, Note, NumberInput, Row } from "@noopolis/ui/react";
 import { editProject } from "./project-edits.ts";
 
 type MixTarget = BodyMixEntry["look"];
@@ -73,7 +73,7 @@ export function BodyMixEditor({ project }: { project: Society }): React.JSX.Elem
                 onChange={(event) => change(draft.map((e, k) => k === i ? { ...e, look: event.target.value as MixTarget } : e))}>
                 <MixOptions />
               </select>
-              <input type="number" min={0} max={100} step={1} aria-label={"Share of " + targetName(entry.look) + " in percent"}
+              <NumberInput min={0} max={100} step={1} aria-label={"Share of " + targetName(entry.look) + " in percent"}
                 value={Math.round(entry.share * 100)}
                 onChange={(event) => change(draft.map((e, k) => k === i ? { ...e, share: Math.min(100, Math.max(0, Number(event.target.value) || 0)) / 100 } : e))} />
               <span className="body-mix-share">{total > 0 ? Math.round(Math.max(0, entry.share) / total * 100) : 0}%</span>

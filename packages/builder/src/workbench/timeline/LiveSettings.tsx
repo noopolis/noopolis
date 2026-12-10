@@ -7,7 +7,7 @@ import {
 } from "@noopolis/model";
 import { streetTrafficSetting } from "../../simulation/catalog/index.ts";
 import { MAX_WORLD_TICKS, type SessionInput } from "../../simulation/live/index.ts";
-import { Field } from "@noopolis/ui/react";
+import { Field, NumberInput } from "@noopolis/ui/react";
 import { applyWorldTransport, configureDaylight, configureWeather, readWorldTransport } from "../../simulation/world/index.ts";
 import { PublicTransportFields, useTechnicalDetails, type ServicePatch } from "../shared/index.ts";
 import { messageOf } from "./live-log.ts";
@@ -129,11 +129,11 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
         <PublicTransportFields settings={services} patch={serviceChanges} update={patch => setServiceChanges(old => ({ ...old, ...patch }))} />
       </section>}
     {shows("engine") && <><label>Agent decisions<select aria-label="Agent decisions" value={mode} onChange={e => setMode(e.target.value)}><option value="scripted">Follow the script</option><option value="weighted">Draw with probabilities</option></select></label>
-    {mode === "weighted" && <label>Chance of taking each scripted action (%)<input name="chance" type="number" min="0" max="100" defaultValue={project.liveSession?.chance ?? 70} required /></label>}
+    {mode === "weighted" && <label>Chance of taking each scripted action (%)<NumberInput name="chance" min="0" max="100" defaultValue={project.liveSession?.chance ?? 70} required /></label>}
     {!!routes.length && <details><summary>Travel times</summary>{routes.map(([id, route]) => {
       const title = (world.places?.[route.from]?.label || route.from) + " to " + (world.places?.[route.to]?.label || route.to);
       return <div className="live-fields" key={id}><label>{title} ({technical ? "ticks" : "minutes"})
-        <input name={"route-" + id} type="number" min={technical ? 1 : ticksShown(1, step)} max={technical ? 100000 : ticksShown(100000, step)} step={technical ? 1 : "any"}
+        <NumberInput name={"route-" + id} min={technical ? 1 : ticksShown(1, step)} max={technical ? 100000 : ticksShown(100000, step)} step={technical ? 1 : "any"}
           defaultValue={technical ? route.travel_ticks : ticksShown(route.travel_ticks ?? 1, step)} required /></label>
         <label>Transport for {title}<select name={"route-mode-" + id} defaultValue={route.mode || ""}>
           <option value="">Unspecified</option>
@@ -146,7 +146,7 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
     {selected && <details><summary>Daily trips</summary><label>Journey<select aria-label="Journey" value={tripIndex} onChange={e => setTripIndex(Number(e.target.value))}>{trips.map(({ person, trip }, i) =>
       <option key={person.id + trip.id} value={i}>{person.name} · {trip.from} to {trip.to}</option>)}</select></label>
       <div className="live-fields" key={tripIndex}><label>Departure<input name="departure" type="time" defaultValue={selected.trip.departure} required /></label>
-        <label>Travel minutes<input name="duration" type="number" min="1" max="1440" defaultValue={selected.trip.minutes} required /></label>
+        <label>Travel minutes<NumberInput name="duration" min="1" max="1440" defaultValue={selected.trip.minutes} required /></label>
         <label>Transport<select name="transport" defaultValue={selected.trip.mode}>
           {[...new Set([...TRAVEL_MODES, selected.trip.mode])].map(m => <option key={m}>{m}</option>)}
         </select></label></div></details>}</>}
@@ -161,15 +161,15 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
     {weather === "climate" && <><label>Climate<select name="climate" aria-label="Climate" defaultValue={String(config.preset ?? "temperate")}>
       {climatePresets.map(preset => <option key={preset.id} value={preset.id}>{preset.name}</option>)}</select>
       <small>Fronts, showers, fog and wind drawn from the run seed and the season.</small></label>
-      {technical ? <label>Starting day of the year<input name="climateDay" type="number" min="0" max="364" defaultValue={Number(config.day ?? DEFAULT_CLIMATE_DAY)} required /><small>0 is 1 January.</small></label>
+      {technical ? <label>Starting day of the year<NumberInput name="climateDay" min="0" max="364" defaultValue={Number(config.day ?? DEFAULT_CLIMATE_DAY)} required /><small>0 is 1 January.</small></label>
         : <div className="live-fields"><label>Season starts in<select name="climateMonth" value={climateMonth} onChange={e => setClimateMonth(Number(e.target.value))}>
           {monthNames.map((name, month) => <option key={name} value={month}>{name}</option>)}</select></label>
           <label>On day<select name="climateDate" key={climateMonth} defaultValue={climateMonth === startDay.month ? startDay.day : 1}>
             {Array.from({ length: daysInMonth(climateMonth) }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label></div>}</>}
-    {(weather === "scripted" || weather === "weighted") && <><label>{technical ? "Ticks between forecasts" : "Minutes between forecasts"}<input name="interval" type="number" min={technical ? 1 : ticksShown(1, step)} max={technical ? 1440 : ticksShown(1440, step)} step={technical ? 1 : "any"}
+    {(weather === "scripted" || weather === "weighted") && <><label>{technical ? "Ticks between forecasts" : "Minutes between forecasts"}<NumberInput name="interval" min={technical ? 1 : ticksShown(1, step)} max={technical ? 1440 : ticksShown(1440, step)} step={technical ? 1 : "any"}
       defaultValue={technical ? config.interval : ticksShown(Number(config.interval), step)} required /></label>
       {weather === "scripted" ? <label>Forecast sequence<input name="pattern" defaultValue={(config.pattern ?? []).join(", ")} required /><small>Use sun, cloud, wind or rain, separated by commas.</small></label> :
-        <label>Chance of rain per forecast (%)<input name="rain" type="number" min="0" max="100" defaultValue={config.chance} required /></label>}</>}
+        <label>Chance of rain per forecast (%)<NumberInput name="rain" min="0" max="100" defaultValue={config.chance} required /></label>}</>}
     </>}
     {shows("engine") && (technical ? <details><summary>Agent script</summary><label>Additional decisions (JSON)<textarea name="decisions" rows={6} defaultValue={JSON.stringify(project.liveDecisions || [], null, 2)} /></label></details>
       : <input type="hidden" name="decisions" value={JSON.stringify(project.liveDecisions || [])} />)}

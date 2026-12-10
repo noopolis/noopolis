@@ -1,5 +1,6 @@
 // City buses and rail service fields, shared by the World builder and the live session settings.
 import * as React from "react";
+import { NumberInput } from "@noopolis/ui/react";
 import type { WorldTransport } from "../../simulation/world/index.ts";
 
 // A transport edit in progress: the local modes chosen, the bus fleet and the rail service.
@@ -33,7 +34,7 @@ export function PublicTransportFields({
           onChange={event => update({ buses: { enabled: event.target.checked, count: bus.count ?? null } })} />City buses</label>
         {bus.enabled && <>
           <label className="field"><span>Buses in service</span>
-            <input name="busCount" type="number" min="1" max={onExpandLayout ? undefined : (maxBuses || undefined)} step="1" value={bus.count ?? ""}
+            <NumberInput name="busCount" min="1" max={onExpandLayout ? undefined : (maxBuses || undefined)} step="1" value={bus.count ?? ""}
               aria-describedby={id} placeholder={"Automatic (" + settings.buses.automatic + ")"}
               onChange={event => update({ buses: { enabled: true, count: event.target.value === "" ? null : Number(event.target.value) } })} />
           </label>
