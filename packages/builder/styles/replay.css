@@ -103,7 +103,6 @@ dialog:has(.replay-panel) {
   font: inherit;
 }
 .replay-leader textarea {
-  resize: vertical;
   font-weight: var(--weight-regular);
 }
 .replay-prior summary {

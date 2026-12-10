@@ -153,7 +153,6 @@ dialog:has(.agent-edit-form) {
   min-height: 260px;
   font: var(--text-sm) / 1.55 var(--mono);
   tab-size: 2;
-  resize: vertical;
 }
 
 @media (max-width: 480px) {
