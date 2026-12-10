@@ -144,8 +144,9 @@
   .live-strip .sky-dial { width: 28px; height: 28px; }
   .live-strip .live-time { font-size: var(--text-md); }
 }
-/* The toolbox never reaches the camera row; very short screens drop the live figures. */
-.world-hud { max-height: calc(100% - 80px); overflow-y: auto; scrollbar-width: none; }
+/* The toolbox stops above the map controls (their height is --map-dock-clearance, kept by dock-clearance.ts) and
+   scrolls inside; very short screens drop the live figures. */
+.world-hud { max-height: calc(100% - 24px - var(--map-dock-clearance, 56px)); overflow-y: auto; scrollbar-width: thin; }
 @media (max-height: 420px) {
   .world-kpis-block { display: none; }
 }

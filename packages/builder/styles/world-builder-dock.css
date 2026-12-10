@@ -14,7 +14,7 @@
   /* The builder beside the world already names the project and its sections, and editing pauses playback, so
      the toolbox keeps only what acts on the map: the mode switch, one scrolling row of buildings, the street
      tools and the view row. */
-  .shell.world-builder-open :is(.world-hud > .world-card, .world-hud-edit-tabs, [data-pane="world"] .live-mount) { display: none; }
+  .shell.world-builder-open :is(.world-hud > .world-card, [data-pane="world"] .live-mount) { display: none; }
   .shell.world-builder-open .world-hud-actions { padding-top: 0; border-top: 0; }
   .shell.world-builder-open .world-hud-place-section { flex-direction: row; align-items: center; gap: var(--space-2); }
   .shell.world-builder-open .world-hud-place-label { flex: none; }

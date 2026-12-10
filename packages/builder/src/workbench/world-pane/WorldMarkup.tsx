@@ -10,13 +10,6 @@ import { Action, CanvasIcon, Kicker } from "@noopolis/ui/react";
 import { hasSession } from "../../simulation/live/index.ts";
 import { skins, streetOnMap } from "../../worlds/contract/index.ts";
 
-const editSections = [
-  ["population", "Population"],
-  ["transit", "Transit"],
-  ["places", "Places"],
-  ["routines", "Routines"],
-] as const;
-
 const placeBuildings = [
   ["house", "House"],
   ["workplace", "Workplace"],
@@ -143,19 +136,6 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
       <div className="world-hud-edit-status">
         <span className="world-hud-paused-dot" aria-hidden="true" />
         <span>Simulation paused</span>
-      </div>
-      <div className="world-hud-edit-tabs" role="group" aria-label="Edit world sections">
-        {editSections.map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className="world-hud-edit-tab"
-            data-wb-section={id}
-            aria-pressed={id === "population"}
-          >
-            {label}
-          </button>
-        ))}
       </div>
       {skins.resolve(s).engine === "street" && (
         <div className="world-hud-place-section" aria-label="Place building">
