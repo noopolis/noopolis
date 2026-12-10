@@ -42,7 +42,7 @@ function bubbleNode(line: ShownLine, person: Person, sign: boolean): SpeechNode 
   el.addEventListener("click", () => window.dispatchEvent(new CustomEvent("noopolis-speech-open", { detail: { agent: person.id, text: line.text } })));
   const said = person.name + " says: " + line.text;
   el.title = said;
-  el.setAttribute("aria-label", said + ". Open " + person.name + "'s profile");
+  el.setAttribute("aria-label", said + (/[.!?…]$/.test(said) ? " " : ". ") + "Open " + person.name + "'s profile");
   const leader = document.createElement("span"), tail = document.createElement("span");
   leader.className = "city-speech-leader";
   tail.className = "city-speech-tail";

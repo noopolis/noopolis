@@ -22,8 +22,9 @@ export const readMs = (text: string): number => Math.max(3500, Math.min(12000, 1
 export const FADE_MS = 450;
 // Lines said in a burst go up one after another, so a conversation reads in order.
 const GAP_MS = 800;
-// A speaker's newer line may cut the one before short once that has been up this long.
+// Behind a backlog, a speaker's newer line may cut the one before short once that has been up this long.
 const MIN_UP_MS = 2400;
+const BACKLOG = 4;
 // A line still waiting this long after it was said is no longer worth showing.
 const STALE_MS = 30000;
 const KEPT_WAITING = 24;
@@ -54,12 +55,14 @@ export function createSpeechQueue(): SpeechQueue {
   const release = (now: number): void => {
     waiting = waiting.filter((line) => now - line.at < STALE_MS);
     // A longer backlog shortens the gap so the queue catches up instead of falling further behind.
-    const gap = waiting.length > 4 ? GAP_MS / 3 : GAP_MS;
+    const backlog = waiting.length > BACKLOG;
+    const gap = backlog ? GAP_MS / 3 : GAP_MS;
     while (waiting.length && now - lastUp >= gap) {
       const head = waiting[0]!;
       const current = up.find((line) => line.agent === head.agent && line.until > now);
-      // First in, first up: the head waits for its speaker's current line to be read, and holds the rest behind it.
-      if (current && now - current.since < MIN_UP_MS) break;
+      // First in, first up: the head waits for its speaker's current line to be read (only glanced at behind a
+      // backlog), and holds the rest behind it.
+      if (current && now < (backlog ? current.since + MIN_UP_MS : current.until)) break;
       waiting.shift();
       put(head, now);
     }

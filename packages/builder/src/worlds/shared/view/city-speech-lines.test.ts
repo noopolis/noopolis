@@ -21,17 +21,30 @@ describe("speech lines", () => {
     expect(texts(queue.shown(1600))).toEqual(["Morning.", "Black coffee.", "Oat milk, please."]);
   });
 
-  it("lets a speaker's next line replace the last once that one has been read a while", () => {
+  it("holds a speaker's next line until the last one is read", () => {
     const queue = createSpeechQueue();
     queue.say("max", "First.", 0);
     queue.shown(0);
     queue.say("max", "Second.", 100);
-    // Too soon: the first line stays and the second waits behind it.
-    expect(texts(queue.shown(1000))).toEqual(["First."]);
-    const [first, second] = queue.shown(2400);
+    queue.say("gus", "After.", 100);
+    // The first line stays its whole reading time; the second waits and holds the rest behind it, in order.
+    expect(texts(queue.shown(3400))).toEqual(["First."]);
+    const [first, second] = queue.shown(3500);
     expect(first).toMatchObject({ text: "First.", leaving: true });
     expect(second).toMatchObject({ text: "Second.", leaving: false });
-    expect(texts(queue.shown(2400 + FADE_MS))).toEqual(["Second."]);
+    expect(texts(queue.shown(3500 + FADE_MS))).toEqual(["Second."]);
+    expect(texts(queue.shown(4300))).toEqual(["Second.", "After."]);
+  });
+
+  it("cuts a speaker's line short behind a backlog so the queue catches up", () => {
+    const queue = createSpeechQueue();
+    queue.say("max", "First.", 0);
+    queue.shown(0);
+    for (const line of ["Two.", "Three.", "Four.", "Five.", "Six."]) queue.say("max", line, 100);
+    expect(texts(queue.shown(2399))).toEqual(["First."]);
+    const [first, second] = queue.shown(2400);
+    expect(first).toMatchObject({ text: "First.", leaving: true });
+    expect(second).toMatchObject({ text: "Two.", leaving: false });
   });
 
   it("fades a line once read and then drops it", () => {
