@@ -203,7 +203,8 @@ export function worldKpiPanel(): { element: HTMLElement; update(frame: KpiFrame)
       const crowdText = crowdCaption(crowdCounts(frame));
       if (crowdText) {
         if (crowdLine.hidden) crowdLine.hidden = false;
-        if (crowdLine.textContent !== crowdText) crowdLine.textContent = crowdText;
+        // One line that never wraps (nothing below it moves); the whole line shows as its tooltip.
+        if (crowdLine.textContent !== crowdText) { crowdLine.textContent = crowdText; crowdLine.title = crowdText; }
       } else if (!crowdLine.hidden) {
         crowdLine.hidden = true;
       }

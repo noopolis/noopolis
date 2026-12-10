@@ -93,10 +93,9 @@
 [data-kpi="vehicles"] { --series: var(--series-1); }
 .world-hud .world-card .world-kpis-crowd {
   margin: var(--space-2) 0 0;
-  min-height: 2.7em;
   color: var(--ink-soft); font-size: var(--text-sm); line-height: var(--leading-tight);
   font-variant-numeric: tabular-nums;
-  white-space: normal; overflow: visible; text-overflow: clip;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .world-hud .world-card .world-kpis-crowd[hidden] { display: none !important; }
 .world-kpis-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-2); }
