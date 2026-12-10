@@ -1,5 +1,6 @@
-// App settings dialog: browser-scoped user preferences rendered inside the shared #dialog host. The General tab
-// holds the view preferences; the Providers tab the models agents may run on (loaded only when opened).
+// App settings dialog: browser-scoped user preferences rendered inside the shared #dialog host. General holds the
+// view preferences, Providers the models agents may run on, Memory the model that searches agent memories (the
+// last two load only when opened).
 import * as React from "react";
 import { Icon, SegmentedTabs, ToggleSwitch } from "../ui/components.ts";
 import {
@@ -52,9 +53,16 @@ function handleRadioKey<T extends string>(
   buttons[options.indexOf(next)]?.focus();
 }
 
-export type SettingsTab = "general" | "providers";
-const TABS = [{ value: "general", label: "General" }, { value: "providers", label: "Providers" }] as const;
-const ProvidersPanel = React.lazy(() => import("../workbench/providers/index.ts").then((mod) => ({ default: mod.ProvidersPanel })));
+export type SettingsTab = "general" | "providers" | "memory";
+const TABS = [{ value: "general", label: "General" }, { value: "providers", label: "Providers" }, { value: "memory", label: "Memory" }] as const;
+const SUBTITLES: Record<SettingsTab, string> = {
+  general: "How worlds look and move in this browser",
+  providers: "Models agents may run on. Keys stay in this browser",
+  memory: "How agents search what they remember",
+};
+const providers = (): Promise<typeof import("../workbench/providers/index.ts")> => import("../workbench/providers/index.ts");
+const ProvidersPanel = React.lazy(() => providers().then((mod) => ({ default: mod.ProvidersPanel })));
+const MemorySettings = React.lazy(() => providers().then((mod) => ({ default: mod.MemorySettings })));
 
 function SettingsDialog({ initial }: { initial: SettingsTab }): React.JSX.Element {
   const [tab, setTab] = React.useState<SettingsTab>(initial);
@@ -110,7 +118,7 @@ function SettingsDialog({ initial }: { initial: SettingsTab }): React.JSX.Elemen
           </span>
           <div className="form-head-titles">
             <h2 id="form-title">Settings</h2>
-            <p className="form-head-sub">{tab === "providers" ? "Models and keys saved in this browser only" : "Preferences saved in this browser"}</p>
+            <p className="form-head-sub">{SUBTITLES[tab]}</p>
           </div>
         </div>
         <button type="button" className="icon-btn cancel" aria-label="Close settings" onClick={(e) => close(e.currentTarget)}>
@@ -118,10 +126,15 @@ function SettingsDialog({ initial }: { initial: SettingsTab }): React.JSX.Elemen
         </button>
       </header>
 
-      <SegmentedTabs label="Settings" className="app-settings-tabs" value={tab} options={TABS} onChange={(next) => setTab(next === "providers" ? "providers" : "general")} />
-      {tab === "providers" ? (
+      <div className="form-tabs-bar">
+        <SegmentedTabs label="Settings sections" className="agent-modal-tabs" value={tab} options={TABS}
+          onChange={(next) => setTab(TABS.find((option) => option.value === next)?.value ?? "general")} />
+      </div>
+      {tab !== "general" ? (
         <div className="form-body app-settings-body">
-          <React.Suspense fallback={<p className="app-settings-note">Loading providers…</p>}><ProvidersPanel /></React.Suspense>
+          <React.Suspense fallback={<p className="app-settings-note">Loading…</p>}>
+            {tab === "providers" ? <ProvidersPanel /> : <MemorySettings onFindModels={() => setTab("providers")} />}
+          </React.Suspense>
         </div>
       ) : (
       <div className="form-body app-settings-body">
@@ -219,7 +232,7 @@ function SettingsDialog({ initial }: { initial: SettingsTab }): React.JSX.Elemen
   );
 }
 
-/** Opens the browser settings dialog inside #dialog, on the General or Providers tab. */
+/** Opens the browser settings dialog inside #dialog, on the General, Providers or Memory tab. */
 export function openSettingsDialog(tab: SettingsTab = "general"): HTMLDialogElement {
   return openDialog(<SettingsDialog initial={tab} />);
 }

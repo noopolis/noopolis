@@ -222,7 +222,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         break;
       }
       case "app-settings":
-        await import("./SettingsDialog.tsx").then((mod) => mod.openSettingsDialog(id === "providers" ? "providers" : "general"));
+        await import("./SettingsDialog.tsx").then((mod) => mod.openSettingsDialog(id === "providers" || id === "memory" ? id : "general"));
         break;
       case "theme":
         toggleTheme();

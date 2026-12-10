@@ -1,9 +1,8 @@
 // Settings > Providers: what agents may run on. Three sources (this browser, local and custom endpoints, hosted
 // providers) feed one list of available models; chat models go to the agent pickers, embedding models only to
-// the memory search setting.
+// the memory search setting under Settings > Memory.
 import * as React from "react";
 import { SegmentedTabs } from "../../ui/components.ts";
-import { configuredModels, setMemorySearch, Kicker } from "../shared/index.ts";
 import { BrowserModels } from "./BrowserModels.tsx";
 import { EndpointProviders } from "./EndpointProviders.tsx";
 import { HostedProviders } from "./HostedProviders.tsx";
@@ -15,26 +14,6 @@ const SOURCES = [
   { value: "hosted", label: "Hosted" },
 ] as const;
 type Source = (typeof SOURCES)[number]["value"];
-
-function MemorySearch(): React.JSX.Element {
-  const state = useProviders();
-  const embeddings = configuredModels("embedding");
-  return (
-    <section className="app-settings-card" aria-label="Memory search model" data-memory-search={state.memorySearch || "off"}>
-      <Kicker>Memory search model</Kicker>
-      <select className="providers-select" aria-label="Memory search model" value={state.memorySearch}
-        onChange={(event) => setMemorySearch(event.target.value)} disabled={!embeddings.length}>
-        <option value="">Off</option>
-        {embeddings.map((model) => <option key={model.ref} value={model.ref}>{model.label}</option>)}
-      </select>
-      <p className="app-settings-note">
-        {embeddings.length
-          ? "An embedding model for searching agent memories by meaning. Saved for Mneme recall; runs keep word search until Daimon's browser memory takes an embedding model."
-          : "Add an embedding model above to choose one. Off keeps word search."}
-      </p>
-    </section>
-  );
-}
 
 export function ProvidersPanel(): React.JSX.Element {
   const [source, setSource] = React.useState<Source>("browser");
@@ -52,7 +31,6 @@ export function ProvidersPanel(): React.JSX.Element {
       {source === "browser" && <BrowserModels state={state} />}
       {source === "endpoints" && <EndpointProviders state={state} />}
       {source === "hosted" && <HostedProviders state={state} />}
-      <MemorySearch />
     </div>
   );
 }
