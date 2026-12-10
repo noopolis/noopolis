@@ -120,7 +120,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const packages = options.packages ?? [];
   const world = createWorld({ seed: options.seed, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id) => { wakeNext.add(id); }, clothing: options.clothing });
   // The world clock pays wages from every till with payroll, the same for every body.
-  const payday = payroll(world);
+  const payday = payroll(world, (staff, text) => {
+    const spec = agents.find((agent) => agent.id === staff);
+    if (!stopped && spec) post({ kind: "act", agent: staff, body: spec.body, text, reason: "payday", beat, time: view.time });
+  });
   // What each agent holds, wears and carries in cards: operator edits and the run's own changes, in the record.
   const holdings = trackHoldings(world, !!options.clothing);
   const shareWorn = (): void => { for (const change of holdings.worn()) if (!stopped) post({ kind: "worn", ...change }); };

@@ -26,14 +26,15 @@ function town(options: { till?: number; packages?: string[] } = {}) {
   const woken: string[] = [];
   const world = createWorld({ seed: "run-1", agents, places, view, packages, wake: (id, why) => woken.push(id + ": " + why) });
   world.settle(new Map());
-  return { world, view, woken, pay: payroll(world) };
+  const lines: string[] = [];
+  return { world, view, woken, lines, pay: payroll(world, (staff, text) => lines.push(world.nameOf(staff) + " " + text)) };
 }
 
 const bankEntries = (record: readonly { kind: string }[]) => record.filter((entry) => entry.kind === "bank");
 
 describe("wages", () => {
   it("pays each staff member from the till once a day at the payday hour, and the record replays it", () => {
-    const { world, pay, woken } = town();
+    const { world, pay, woken, lines } = town();
     pay(1020);
     pay(1079);
     expect(bankEntries(world.record)).toEqual([]);
@@ -48,6 +49,7 @@ describe("wages", () => {
     expect(woken).toContain("ida: Bakery paid your wage of 30");
     expect(world.wakeInput("ida", { reach: [], posts: [], messages: 0 }).news.notes).toEqual(["Bakery paid your wage of 30"]);
     expect(replayAccounts(world.opening, world.record)).toEqual(world.accounts);
+    expect(lines).toEqual(["Max Weber is paid a wage of 30 by Bakery (its till now holds 70)", "Ida Noor is paid a wage of 30 by Bakery (its till now holds 40)"]);
   });
 
   it("pays again the next day across midnight, from what card sales put in the till", () => {
@@ -66,7 +68,7 @@ describe("wages", () => {
   });
 
   it("pays nothing from an empty till, and the record and the staff's wake say so", () => {
-    const { world, pay, woken } = town({ till: 0 });
+    const { world, pay, woken, lines } = town({ till: 0 });
     pay(1070);
     pay(1090);
     expect(bankEntries(world.record)).toEqual([]);
@@ -74,6 +76,7 @@ describe("wages", () => {
     expect(world.accounts.get("place:bakery")?.balance).toBe(0);
     expect(woken).toContain("max: Bakery could not pay your wage of 30: its till is short");
     expect(world.wakeInput("max", { reach: [], posts: [], messages: 0 }).news.notes).toEqual(["Bakery could not pay your wage of 30: its till is short"]);
+    expect(lines[0]).toBe("Max Weber is not paid a wage of 30 by Bakery: its till is short");
   });
 
   it("runs no payroll and opens no till while Banking is not installed", () => {
