@@ -1,7 +1,7 @@
 // Each agent's mind, as its profile sets it, wakes when the session plays and holds still while it is paused.
 // There is no run to start by hand: bodies, rules, models and narrator voices all come from the agents' profiles.
 import * as React from "react";
-import { readAgentModel, type Society } from "@noopolis/model";
+import { readAgentModel, societyNetworks, type Society } from "@noopolis/model";
 import { onMindEvent, pauseProfileRun, startProfileRun, stopProfileRun, useConfiguredModels } from "../shared/index.ts";
 
 export interface MindLine { agent: string; text: string; kind: string }
@@ -18,9 +18,11 @@ const quote = (text: string | undefined): string => "“" + (text ?? "") + "”"
 /** Wakes the society's minds while `playing`; `wait` holds the city clock until each mind answers. */
 export function useProfileMinds(project: Society, playing: boolean, wait: boolean): MindRun {
   const minded = project.people.filter((person) => person.mind);
-  // A model set up in Settings > Providers after the session started wakes the minds again on it.
+  // A model set up in Settings > Providers, or a profile's voice, starting memory or networks changed while the
+  // session plays, wakes the minds again on it.
   const models = useConfiguredModels().map((model) => model.ref);
-  const key = minded.length ? JSON.stringify([wait, models, minded.map((person) => [person.id, person.mind, readAgentModel(person)])]) : "";
+  const key = minded.length ? JSON.stringify([wait, models, societyNetworks(project),
+    minded.map((person) => [person.id, person.mind, readAgentModel(person), person.soul ?? "", person.seed ?? ""])]) : "";
   const projectRef = React.useRef(project), started = React.useRef("");
   projectRef.current = project;
   const [run, setRun] = React.useState<MindRun>({ phase: "", note: "", lines: [] });
