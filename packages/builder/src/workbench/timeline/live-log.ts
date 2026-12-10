@@ -1,9 +1,9 @@
 // What the live dock reads from the world worker: its replies, the session input of a design, the
 // activity log lines of a frame and the clock and sky captions.
-import { strToU8, zipSync } from "fflate";
+import { strToU8, Zip, ZipDeflate } from "fflate";
 import { readPublicTransport, type RoadChange, type Society } from "@noopolis/model";
 import { saveDownload } from "../../simulation/export/index.ts";
-import { openWorldWorker, prepareLoadedSession, type LiveFrame, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
+import { openWorldWorker, prepareLoadedSession, type LiveFrame, type RecordFile, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
 import { createMentionResolver, feedText, isMentionPart, timeText, weatherText, type ActResult, type FeedPart, type FrameReply, type RunFile, type WorkerMessage } from "../shared/index.ts";
 
 export type { ActResult, FrameReply, WorkerMessage };
@@ -25,7 +25,7 @@ export type WorkerReply =
   | { type: "road-error"; id: string; message: string }
   | { type: "error"; message: string }
   | { type: "chunk"; chunk: string }
-  | { type: "complete" };
+  | { type: "complete"; files?: RecordFile[] };
 
 // The worker's replies are messages it built itself, so their shape is known.
 export const replyOf = (event: MessageEvent): WorkerReply => event.data as WorkerReply;
@@ -132,9 +132,22 @@ export function applySessionEdits(project: Society, next: Society): boolean {
   return placesChanged || transportChanged;
 }
 
-/** The run as one zip: the world recording and every file the run's agents wrote, at the paths a local run exports them. */
-export function runBundle(world: string, files: readonly RunFile[]): Uint8Array {
-  return zipSync(Object.fromEntries([["world/session.jsonl", strToU8(world)], ...files.map((file) => [file.path, strToU8(file.text)] as const)]));
+/**
+ * The run as one zip: the timeline playback, the Simfile run record under `world/` (as `simfile run --local` writes it,
+ * its inputs under `world-input/`) and every file the run's agents wrote, at the paths a local run exports them.
+ */
+export function runBundle(playback: readonly string[], files: readonly RecordFile[]): Blob {
+  // Each file is compressed piece by piece, so no long run is ever held as one string or one buffer.
+  const parts: Uint8Array[] = [];
+  const zip = new Zip((error, data) => { if (error) throw error; parts.push(data); });
+  for (const file of [{ path: "noopolis/session.jsonl", chunks: playback }, ...files]) {
+    const entry = new ZipDeflate(file.path, { level: 6 });
+    zip.add(entry);
+    if (!file.chunks.length) entry.push(new Uint8Array(0), true);
+    file.chunks.forEach((chunk, at) => entry.push(strToU8(chunk), at === file.chunks.length - 1));
+  }
+  zip.end();
+  return new Blob(parts as BlobPart[], { type: "application/zip" });
 }
 
 export function startSessionRecording(
@@ -147,16 +160,16 @@ export function startSessionRecording(
 ): Worker {
   const runner = openWorldWorker(), chunks: string[] = [];
   const finish = (): void => { runner.terminate(); onDone(); };
-  const save = async (): Promise<void> => {
-    const files = await runFiles();
+  const save = async (world: readonly RecordFile[]): Promise<void> => {
+    const files = [...world, ...(await runFiles()).map((file) => ({ path: file.path, chunks: [file.text] }))];
     if (!files.length) saveDownload(projectId + "-session.jsonl", new Blob(chunks), "application/x-ndjson");
-    else saveDownload(projectId + "-run.zip", new Uint8Array(runBundle(chunks.join(""), files)), "application/zip");
+    else saveDownload(projectId + "-run.zip", runBundle(chunks, files), "application/zip");
   };
   runner.onmessage = (event) => {
     const data = replyOf(event);
     if (data.type === "chunk") { chunks.push(data.chunk); return; }
     if (data.type === "complete") {
-      void save().catch((error: unknown) => onError(error instanceof Error ? error.message : String(error))).finally(finish);
+      void save(data.files ?? []).catch((error: unknown) => onError(error instanceof Error ? error.message : String(error))).finally(finish);
       return;
     }
     if ("message" in data) onError(data.message);
