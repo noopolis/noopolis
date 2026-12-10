@@ -5,7 +5,7 @@ import * as React from "react";
 import {
   bundleById, checkBundles, defaultBundles, offeredBundles, previewWake, recipesFor, type AttachedBundle, type GraphNode, type ParamValue, type Society, type Team,
 } from "@noopolis/model";
-import { Action, Card, Icon, Note, Row, Section } from "@noopolis/ui/react";
+import { Action, AddRow, Card, Icon, Note, Row, Section } from "@noopolis/ui/react";
 import { placeTemplates, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { editProject } from "../shared/index.ts";
 import { AgentItems } from "./AgentItems.tsx";
@@ -41,22 +41,19 @@ function AddPicker({ team, templates }: { team: Team; templates: ReturnType<type
   };
   return (
     <Card>
-      <Row label="Add">
-        <span className="insp-controls">
-          <select className="ds-inline" aria-label="Add a bundle" value={choice} onChange={(event) => setChoice(event.target.value)}>
-            <option value="">Add from the library...</option>
-            <optgroup label="Bundles">
-              {offeredBundles("place").filter((bundle) => !attached.has(bundle.id)).map((bundle) => <option key={bundle.id} value={bundle.id}>{bundle.name}</option>)}
+      <AddRow addLabel="Add bundle" canAdd={Boolean(choice)} onAdd={add}>
+        <select aria-label="Add a bundle" value={choice} onChange={(event) => setChoice(event.target.value)}>
+          <option value="">Add from the library...</option>
+          <optgroup label="Bundles">
+            {offeredBundles("place").filter((bundle) => !attached.has(bundle.id)).map((bundle) => <option key={bundle.id} value={bundle.id}>{bundle.name}</option>)}
+          </optgroup>
+          {templates.length > 0 && (
+            <optgroup label="My templates">
+              {templates.map((template) => <option key={template.id} value={"template:" + template.id}>{template.name}</option>)}
             </optgroup>
-            {templates.length > 0 && (
-              <optgroup label="My templates">
-                {templates.map((template) => <option key={template.id} value={"template:" + template.id}>{template.name}</option>)}
-              </optgroup>
-            )}
-          </select>
-          <button type="button" className="button ink" disabled={!choice} onClick={add}><Icon name="plus" />Add</button>
-        </span>
-      </Row>
+          )}
+        </select>
+      </AddRow>
     </Card>
   );
 }

@@ -28,11 +28,6 @@
 }
 .tie-strength button.is-on::before { border-color: var(--brand); background: var(--brand); }
 .tie-strength button:hover::before { border-color: var(--text-strong); }
-.tie-add { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 6px; }
-.tie-add select { min-height: 34px; min-width: 0; font-size: var(--text-sm); background-color: var(--well); }
-.tie-add .button { display: inline-flex; align-items: center; gap: var(--space-1); }
-.tie-add .button .icon { width: 12px; height: 12px; }
-.tie-add .button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Mind: where the agent is, then its body, the exported agent and what its mind did in this browser. */
 .mind-now {

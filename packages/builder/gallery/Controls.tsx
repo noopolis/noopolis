@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Choice, CodeEditor, Dropdown, Field, InlineText, Segmented, SegmentedTabs, SelectField, ToggleSwitch } from "@noopolis/ui/react";
+import { AddRow, Card, Choice, CodeEditor, Dropdown, Field, InlineText, Segmented, SegmentedTabs, SelectField, ToggleSwitch } from "@noopolis/ui/react";
 import { Group, Item } from "./parts.tsx";
 
 const speeds = [{ id: "slow", label: "Slow" }, { id: "normal", label: "Normal" }, { id: "fast", label: "Fast" }] as const;
@@ -31,6 +31,17 @@ export function Controls(): React.JSX.Element {
       </Item>
       <Item label="Dropdown">
         <Dropdown label="Mind" value={model} options={models} onChange={setModel} action={{ label: "Set up providers", icon: "settings", onSelect: () => undefined }} />
+      </Item>
+      <Item label="AddRow (pick, then +; the last row of a list)">
+        <Card>
+          <AddRow addLabel="Add item" canAdd onAdd={() => undefined}>
+            <select aria-label="Add an item" defaultValue="phone"><option value="">Add an item...</option><option value="phone">phone</option><option value="cash">cash</option></select>
+          </AddRow>
+          <AddRow addLabel="Add tie" canAdd={false} onAdd={() => undefined}>
+            <select aria-label="Tie to" defaultValue=""><option value="">Tie to...</option></select>
+            <select aria-label="Kind of new tie" defaultValue="Consults"><option>Consults</option></select>
+          </AddRow>
+        </Card>
       </Item>
       <Item label="InlineText (inside a row)">
         <InlineText label="Call sign" value={name} onCommit={setName} />

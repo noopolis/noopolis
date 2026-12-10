@@ -24,4 +24,5 @@ export * from "./display/PresetCard/index.ts";
 export * from "./display/SkyArt/index.ts";
 export * from "./forms/Field/index.ts";
 export * from "./forms/InlineText/index.ts";
+export * from "./forms/AddRow/index.ts";
 export * from "./forms/CodeEditor/index.ts";

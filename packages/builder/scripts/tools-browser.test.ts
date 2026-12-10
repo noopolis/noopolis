@@ -187,7 +187,7 @@ test("the Bundles panel edits a place, previews its wake and saves a template; a
   assert.equal(await panel.locator(".bundle-card").count(), 4);
   await page.locator("#inspector").screenshot({ path: shot("bundles-panel.png") });
   await panel.getByLabel("Add a bundle").selectOption("machine");
-  await panel.getByRole("button", { name: "Add", exact: true }).click();
+  await panel.getByRole("button", { name: "Add bundle", exact: true }).click();
   await panel.locator(".bundle-card").nth(4).waitFor();
   const preview = page.locator("pre[aria-label='Wake preview']");
   await preview.scrollIntoViewIfNeeded();
@@ -204,7 +204,7 @@ test("the Bundles panel edits a place, previews its wake and saves a template; a
   await select(page, dev.id);
   await page.locator("section[aria-label='Starting items']").waitFor();
   await page.getByLabel("Add an item").selectOption("phone");
-  await page.locator("section[aria-label='Starting items']").getByRole("button", { name: "Add", exact: true }).click();
+  await page.locator("section[aria-label='Starting items']").getByRole("button", { name: "Add item", exact: true }).click();
   await page.locator("section[aria-label='Networks']").filter({ hasText: "Anywhere, with the phone" }).waitFor();
   await page.locator("#inspector").screenshot({ path: shot("agent-items.png") });
 });

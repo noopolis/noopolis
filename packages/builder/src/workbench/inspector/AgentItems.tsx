@@ -4,7 +4,7 @@ import * as React from "react";
 import {
   BODY_KINDS, carriedNetworks, itemPresets, itemText, societyNetworks, uid, type BodyKind, type Item, type Person, type Senses, type Society,
 } from "@noopolis/model";
-import { Card, Empty, Icon, Note, Row, Section, ToggleSwitch } from "@noopolis/ui/react";
+import { AddRow, Card, Empty, Icon, Note, Row, Section, ToggleSwitch } from "@noopolis/ui/react";
 import { editProject } from "../shared/index.ts";
 
 const BODY_NOTES: Record<BodyKind, string> = {
@@ -50,19 +50,16 @@ function Items({ person }: { person: Person }): React.JSX.Element {
           </span>
         </Row>
       )) : <Empty icon="agent">Holds nothing when a run starts.</Empty>}
-      <Row label="Add">
-        <span className="insp-controls">
-          <select className="ds-inline" aria-label="Add an item" value={preset} onChange={(event) => setPreset(event.target.value)}>
-            <option value="">Add an item...</option>
-            {Object.keys(itemPresets).map((name) => <option key={name} value={name}>{name}</option>)}
-          </select>
-          <button type="button" className="button ink" disabled={!preset} onClick={() => {
-            const make = itemPresets[preset];
-            if (make) editAgent(person.id, (agent) => setItems(agent, [...agent.items ?? [], { id: uid(preset), ...make() }]));
-            setPreset("");
-          }}><Icon name="plus" />Add</button>
-        </span>
-      </Row>
+      <AddRow addLabel="Add item" canAdd={Boolean(preset)} onAdd={() => {
+        const make = itemPresets[preset];
+        if (make) editAgent(person.id, (agent) => setItems(agent, [...agent.items ?? [], { id: uid(preset), ...make() }]));
+        setPreset("");
+      }}>
+        <select aria-label="Add an item" value={preset} onChange={(event) => setPreset(event.target.value)}>
+          <option value="">Add an item...</option>
+          {Object.keys(itemPresets).map((name) => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </AddRow>
     </Card>
   );
 }

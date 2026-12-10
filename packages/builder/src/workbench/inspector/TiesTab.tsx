@@ -2,7 +2,7 @@
 // place, and a docked row that adds a tie to another agent or group.
 import * as React from "react";
 import { RELATIONS, entities, entity, isPerson, tone, uid, type GraphNode, type Relation, type Society } from "@noopolis/model";
-import { CanvasIcon, Empty, Icon, PanelBody, Section } from "@noopolis/ui/react";
+import { AddRow, CanvasIcon, Empty, Icon, PanelBody, Section } from "@noopolis/ui/react";
 import { Avatar, editProject, groupIcon, openTextEditor } from "../shared/index.ts";
 
 function Face({ s, n }: { s: Society; n: GraphNode }): React.JSX.Element {
@@ -95,15 +95,14 @@ function AddTie({ s, n, relations }: { s: Society; n: GraphNode; relations: Rela
   const option = (other: GraphNode): React.JSX.Element =>
     <option key={other.id} value={other.id}>{other.name}{linked.has(other.id) ? " (linked)" : ""}</option>;
   return (
-    <div className="tie-add">
+    <AddRow addLabel="Add tie" canAdd={Boolean(to)} onAdd={add}>
       <select aria-label="Tie to" value={to} onChange={(event) => setTo(event.target.value)}>
         <option value="">Tie to…</option>
         {people.length > 0 && <optgroup label="Agents">{people.map(option)}</optgroup>}
         {groups.length > 0 && <optgroup label="Groups">{groups.map(option)}</optgroup>}
       </select>
       <KindSelect label="Kind of new tie" value={kind} onChange={setKind} />
-      <button type="button" className="button outline" disabled={!to} onClick={add}><Icon name="plus" />Add</button>
-    </div>
+    </AddRow>
   );
 }
 
