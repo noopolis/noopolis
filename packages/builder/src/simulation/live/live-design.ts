@@ -111,10 +111,14 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
     if (decision.tick >= ticks) warnings.push("The agenda item " + decision.id.slice(6) + " at tick " + decision.tick + " comes after the session ends.");
     decisions.push({ ...decision });
   }
+  const explicitSpeed = typeof settings.speed === "number" && Number.isFinite(settings.speed) && settings.speed > 0
+    ? settings.speed
+    : undefined;
   const session: SessionSettings = {
     version: 1,
     world: path,
     ticks,
+    ...(explicitSpeed !== undefined ? { speed: explicitSpeed } : {}),
     startMinute: settings.startMinute ?? timing.startMinute,
     warnings,
   };
