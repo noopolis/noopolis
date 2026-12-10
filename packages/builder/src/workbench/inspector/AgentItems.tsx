@@ -44,7 +44,7 @@ function Items({ person }: { person: Person }): React.JSX.Element {
           {items.map((item) => (
             <li key={item.id}>
               <span>{itemText(item)}<small>{item.kind}{item.bundles?.length ? ", reaches " + carriedNetworks([item]).map((c) => c.recipe).join(", ") : ""}</small></span>
-              {item.kind !== "tool" && (
+              {item.kind === "tool" ? <span /> : (
                 <input className="insp-inline" type="number" min={1} max={999} aria-label={"How many " + item.label} value={item.count}
                   onChange={(event) => count(item, Math.max(1, Math.floor(Number(event.target.value) || 1)))} />
               )}
