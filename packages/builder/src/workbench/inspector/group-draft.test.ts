@@ -23,6 +23,9 @@ test("a new type renames an untouched group and keeps a name the user typed", ()
   retypeGroup(s, draft, "Organization");
   assert.equal(team.groupType, "Organization");
   assert.equal(draft.people.length, startingCount.Organization, "an untouched head count follows the type");
+  const staff = draft.people.map((id) => s.people.find((p) => p.id === id));
+  assert.equal(new Set(staff.map((p) => p?.name.split(" ")[0])).size, staff.length, "no first name twice");
+  assert.equal(new Set(staff.map((p) => p?.role)).size, staff.length, "each has a role of their own");
   assert.equal(s.people.filter((p) => p.teamIds.includes(team.id)).length, draft.people.length, "the old people are gone");
   team.name = "Night Bakers";
   draft.named = true;

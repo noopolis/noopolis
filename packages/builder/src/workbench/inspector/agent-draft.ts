@@ -3,7 +3,7 @@
 // is open. Cancelling takes it out again.
 import { isSimulation, sceneLayout, suggestCallSign, suggestMemberName, suggestRole, uid, type Person, type Society, type Team } from "@noopolis/model";
 import { robotFaces } from "@noopolis/ui";
-import type { AgentDraft, DraftReturn } from "../shared/index.ts";
+import { rolePlace, type AgentDraft, type DraftReturn } from "../shared/index.ts";
 
 /** Adds a new agent to `group` (none: the project itself). */
 export function startAgent(s: Society, group: Team | undefined, inline: boolean, back: DraftReturn): { person: Person; draft: AgentDraft } {
@@ -11,8 +11,10 @@ export function startAgent(s: Society, group: Team | undefined, inline: boolean,
   const name = isSimulation(s) || !robotFaces
     ? suggestMemberName(taken, group?.groupType === "Household" ? group.name : undefined, sceneLayout(s))
     : suggestCallSign(taken);
+  // A role its group has nobody in yet, where it can.
+  const roles = group ? s.people.filter((p) => p.teamIds.includes(group.id)).map((p) => p.role) : [];
   const person: Person = {
-    id: uid(name), name, role: suggestRole(group?.groupType), portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [],
+    id: uid(name), name, role: suggestRole(group?.groupType, rolePlace(s, group), roles), portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [],
     teamIds: group ? [group.id] : s.rootGroupId ? [s.rootGroupId] : [],
   };
   s.people.push(person);

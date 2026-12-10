@@ -5,7 +5,7 @@ import { Icon, inlineControl } from "@noopolis/ui/react";
 import type { ViewState } from "../shared/index.ts";
 import { cancelDraft, confirmDraft } from "./draft-actions.ts";
 
-/** Escape anywhere cancels the open draft, unless something else (a dialog, a menu) took it first. */
+/** Escape anywhere cancels the open draft, unless something else (a dialog, a menu) took it first; so does leaving the page. */
 export function useDraftKeys(ui: ViewState): void {
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -13,8 +13,14 @@ export function useDraftKeys(ui: ViewState): void {
       event.preventDefault();
       cancelDraft(ui);
     };
+    // Leaving the page before adding it takes it out, as Cancel does, so it is not saved half set up.
+    const onLeave = (): void => cancelDraft(ui);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("pagehide", onLeave);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pagehide", onLeave);
+    };
   }, [ui]);
 }
 

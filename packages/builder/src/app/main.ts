@@ -228,6 +228,8 @@ function render(keepWorld = false): void {
     const selected = entity(s, ui.selected);
     const agentTab = ui.tab === "memory" || ui.tab === "routine" || ui.tab === "live", groupTab = ui.tab === "place" || ui.tab === "members" || ui.tab === "dynamics";
     if (agentTab ? !(selected && isPerson(selected)) : groupTab && !!selected && isPerson(selected)) ui.tab = "about";
+    // A group's tools sit in its How they work tab.
+    if (ui.tab === "tools" && selected && !isPerson(selected) && selected.id !== s.id && selected.id !== s.rootGroupId) ui.tab = "dynamics";
   }
   const focusable = "button[data-action],button[data-orbit-id],.orbit-space";
   const previousElement = document.activeElement?.closest<HTMLElement>(focusable);

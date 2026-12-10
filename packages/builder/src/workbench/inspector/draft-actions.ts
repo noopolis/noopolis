@@ -1,7 +1,7 @@
 // What the setup panels do with a draft: change it live, confirm it or cancel it. Each change goes through editProject,
 // so the map and the canvas draw it at once; typing a name redraws only the canvas until the draft is confirmed.
 import { type Person, type Society, type Team } from "@noopolis/model";
-import { editProject, type AgentDraft, type Draft, type GroupDraft, type ViewState } from "../shared/index.ts";
+import { editProject, fitRoles, type AgentDraft, type Draft, type GroupDraft, type ViewState } from "../shared/index.ts";
 import { dropAgent } from "./agent-draft.ts";
 import { dropGroup, placingOf } from "./group-draft.ts";
 
@@ -16,8 +16,9 @@ export function changeGroup(ui: ViewState, draft: GroupDraft, change: (s: Societ
     const team = s.teams.find((group) => group.id === draft.id);
     if (!team) throw Error("This new group is no longer in the project.");
     change(s, team);
-    // A new type may change how its building is chosen.
+    // A new type may change how its building is chosen, a new name or building what its people do.
     ui.placing = placingOf(s, team);
+    fitRoles(s, team, draft.people);
     if (redraw) draft.stale = false;
   }, { redraw });
 }

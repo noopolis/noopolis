@@ -47,7 +47,7 @@ function Content({ s, n, ui, type, relations, data }: ContentProps): React.JSX.E
   const group = type === "team" && n.id !== s.rootGroupId ? n as Team : null;
   if (group && ui.tab === "place") return <GroupPlaceTab s={s} team={group} ui={ui} />;
   if (type === "team" && ui.tab === "members") return <GroupMembers s={s} team={n as Team} ui={ui} />;
-  if (type === "team" && ui.tab === "dynamics") return <GroupWork s={s} team={n as Team} folder={ui.folder} />;
+  if (type === "team" && ui.tab === "dynamics") return <GroupWork s={s} team={n as Team} folder={ui.folder} data={data} />;
   if (ui.tab === "simulation" && (n === s || n.id === s.rootGroupId)) return <PanelBody><SimulationPanel s={s} /><BodyLooksCard s={s} /></PanelBody>;
   if (ui.tab === "tools") return <PanelBody><ToolsPanel s={s} n={n} data={data} /></PanelBody>;
   if (group) return <GroupOverview s={s} team={group} showInterior={ui.view !== "map"} />;
@@ -107,7 +107,8 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
     ...(agent ? [["live", "Live"] as [InspectorTab, string]] : []),
     ...(own ? [["place", "Place"], ["members", "Members"], ["dynamics", "How they work"]] as [InspectorTab, string][] : []),
     ["relations", "Ties"],
-    ["tools", "Tools"],
+    // A group's tools sit in its How they work tab.
+    ...(own ? [] : [["tools", "Tools"] as [InspectorTab, string]]),
   ];
   if (node === project || node.id === project.rootGroupId) tabs.push(["simulation", "Simulation"]);
   if (agent) tabs.push(["routine", "Routine"], ["memory", "Mind"]);

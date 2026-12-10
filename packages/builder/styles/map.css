@@ -191,12 +191,18 @@
   background: var(--map-gesture-hint-fill);
   padding: 2px 4px;
 }
+/* The first step of an empty project: a solid card, so it reads over any city. */
 .empty-canvas {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   text-align: center;
-  width: 80%;
+  width: min(80%, 440px);
+  padding: var(--space-6) var(--space-6) var(--space-5);
+  border: var(--border-width) solid var(--glass-line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-lg);
 }
 .empty-canvas > i,
 .empty-state > .icon {

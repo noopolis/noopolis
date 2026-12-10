@@ -9,40 +9,43 @@ interface Names { given: readonly string[]; family: readonly string[]; join?: (g
 
 const locales: Record<string, Names> = {
   en: {
-    given: ["Maya", "James", "Olivia", "Ethan", "Ava", "Noah", "Grace", "Leo", "Zoe", "Sam", "Nina", "Owen"],
+    given: ["Maya", "James", "Olivia", "Ethan", "Ava", "Noah", "Grace", "Leo", "Zoe", "Sam", "Nina", "Owen", "Ruby", "Isaac", "Clara",
+      "Felix", "Iris", "Theo", "Hazel", "Miles", "Elena", "Jonah", "Priya", "Marcus"],
     family: ["Johnson", "Garcia", "Smith", "Chen", "Patel", "Williams", "Brown", "Rivera", "Okafor", "Kim"],
   },
   nl: {
-    given: ["Daan", "Sanne", "Lieke", "Jeroen", "Femke", "Bram", "Noor", "Pieter", "Anouk", "Thijs", "Maartje", "Joris"],
+    given: ["Daan", "Sanne", "Lieke", "Jeroen", "Femke", "Bram", "Noor", "Pieter", "Anouk", "Thijs", "Maartje", "Joris", "Sem", "Fleur",
+      "Ruben", "Iris", "Wouter", "Esther", "Koen", "Marit", "Gijs", "Floor", "Stijn", "Hanneke"],
     family: ["de Vries", "Jansen", "Bakker", "Visser", "Smit", "Meijer", "de Boer", "Mulder", "Bos", "Vos"],
   },
   de: {
-    given: ["Lukas", "Anna", "Jonas", "Lea", "Felix", "Marie", "Paul", "Sophie", "Jan", "Hannah"],
+    given: ["Lukas", "Anna", "Jonas", "Lea", "Felix", "Marie", "Paul", "Sophie", "Jan", "Hannah", "Moritz", "Clara", "Tobias", "Greta",
+      "Niklas", "Ida", "Emil", "Frieda"],
     family: ["Müller", "Schmidt", "Schneider", "Fischer", "Weber", "Becker", "Wagner", "Hoffmann"],
   },
   fr: {
-    given: ["Camille", "Louis", "Léa", "Hugo", "Chloé", "Jules", "Manon", "Lucas", "Inès", "Arthur"],
+    given: ["Camille", "Louis", "Léa", "Hugo", "Chloé", "Jules", "Manon", "Lucas", "Inès", "Arthur", "Margaux", "Théo", "Zoé", "Gabriel"],
     family: ["Martin", "Bernard", "Dubois", "Moreau", "Laurent", "Lefèvre", "Roux", "Fournier"],
   },
   it: {
-    given: ["Giulia", "Marco", "Chiara", "Luca", "Sofia", "Matteo", "Elena", "Andrea"],
+    given: ["Giulia", "Marco", "Chiara", "Luca", "Sofia", "Matteo", "Elena", "Andrea", "Francesca", "Lorenzo", "Alessia", "Davide"],
     family: ["Rossi", "Bianchi", "Romano", "Ricci", "Conti", "Gallo", "Esposito", "Marino"],
   },
   es: {
-    given: ["Valentina", "Mateo", "Martina", "Santiago", "Lucía", "Thiago", "Camila", "Joaquín"],
+    given: ["Valentina", "Mateo", "Martina", "Santiago", "Lucía", "Thiago", "Camila", "Joaquín", "Florencia", "Tomás", "Sofía", "Benjamín"],
     family: ["González", "Rodríguez", "Fernández", "López", "Martínez", "Pérez", "Gómez", "Díaz"],
   },
   ja: {
-    given: ["Haruto", "Yui", "Sota", "Hina", "Ren", "Aoi", "Yuto", "Mio"],
+    given: ["Haruto", "Yui", "Sota", "Hina", "Ren", "Aoi", "Yuto", "Mio", "Kaito", "Sakura", "Riku", "Yuna"],
     family: ["Sato", "Suzuki", "Takahashi", "Tanaka", "Watanabe", "Ito", "Yamamoto", "Nakamura"],
   },
   la: {
-    given: ["Marcus", "Julia", "Gaius", "Livia", "Lucius", "Cornelia", "Titus", "Octavia"],
+    given: ["Marcus", "Julia", "Gaius", "Livia", "Lucius", "Cornelia", "Titus", "Octavia", "Quintus", "Claudia", "Sextus", "Valeria"],
     family: ["Valerius", "Cornelius", "Fabius", "Julius", "Claudius", "Aemilius", "Caecilius", "Popidius"],
     house: (family) => "House of " + family,
   },
   grc: {
-    given: ["Nikias", "Theano", "Kleon", "Myrto", "Lysias", "Aspasia", "Demeas", "Phila"],
+    given: ["Nikias", "Theano", "Kleon", "Myrto", "Lysias", "Aspasia", "Demeas", "Phila", "Hermon", "Glyke", "Philon", "Lysistrate"],
     family: ["Melite", "Kollytos", "Kydathenaion", "Skambonidai", "Alopeke", "Kerameis"],
     join: (given, family) => given + " of " + family,
     house: (family) => "House in " + family,
@@ -73,17 +76,24 @@ function fresh(taken: readonly string[], make: () => string): string {
   for (let n = 2; ; n++) if (!used.has((first + " " + n).toLowerCase())) return first + " " + n;
 }
 
-/** A person's full name fitting the city of `layout`, not one of `taken`. */
+// A first name nobody in `taken` has yet, while the city has one left.
+function freshGiven(names: Names, taken: readonly string[], random: Random): string {
+  const used = new Set(taken.map((name) => name.trim().split(/\s+/)[0]?.toLowerCase()));
+  const free = names.given.filter((given) => !used.has(given.toLowerCase()));
+  return pick(free.length ? free : names.given, random);
+}
+
+/** A person's full name fitting the city of `layout`, not one of `taken`, with a first name nobody there has yet. */
 export function suggestPersonName(taken: readonly string[], layout?: string, random: Random = Math.random): string {
   const names = namesFor(layout), join = names.join ?? ((given: string, family: string) => given + " " + family);
-  return fresh(taken, () => join(pick(names.given, random), pick(names.family, random)));
+  return fresh(taken, () => join(freshGiven(names, taken, random), pick(names.family, random)));
 }
 
 /** A person's name for a household: someone of that family when the household is named for one. */
 export function suggestMemberName(taken: readonly string[], household: string | undefined, layout?: string, random: Random = Math.random): string {
   const names = namesFor(layout), join = names.join ?? ((given: string, family: string) => given + " " + family);
   const family = names.family.find((each) => household && (names.house?.(each) ?? each + " family") === household);
-  return family ? fresh(taken, () => join(pick(names.given, random), family)) : suggestPersonName(taken, layout, random);
+  return family ? fresh(taken, () => join(freshGiven(names, taken, random), family)) : suggestPersonName(taken, layout, random);
 }
 
 const teams = ["Harbour Crew", "Night Desk", "Field Team", "Studio Team", "Repair Crew", "Kitchen Crew", "Research Desk", "Delivery Team"];
@@ -112,10 +122,43 @@ export const groupPurpose = (type: string): string => purposes[type as AddedGrou
 
 const roles: Record<AddedGroupType, readonly string[]> = {
   Household: ["Resident"],
-  Organization: ["Shop assistant", "Manager", "Clerk", "Craftsperson", "Bookkeeper"],
+  Organization: ["Manager", "Clerk", "Bookkeeper", "Analyst"],
   Team: ["Team member"],
   Circle: ["Member"],
 };
-/** The role a new person in a group of `type` starts with; none outside a group. */
-export const suggestRole = (type: string | undefined, random: Random = Math.random): string =>
-  type ? pick(roles[type as AddedGroupType] ?? roles.Team, random) : "";
+// A workplace's roles by what it is, found in its building's use, else its name: the first is the one who runs it.
+const workRoles: [RegExp, readonly string[]][] = [
+  [/bak/i, ["Head baker", "Baker", "Shop assistant"]],
+  [/librar|archive/i, ["Head librarian", "Librarian", "Archivist"]],
+  [/book/i, ["Bookseller", "Shop assistant", "Buyer"]],
+  [/bicycle|repair|depot|mechanic/i, ["Head mechanic", "Mechanic", "Apprentice"]],
+  [/press|news/i, ["Editor", "Reporter", "Photographer"]],
+  [/design|studio/i, ["Studio lead", "Designer", "Illustrator"]],
+  [/print/i, ["Master printer", "Printer", "Typesetter"]],
+  [/tailor|textile/i, ["Master tailor", "Tailor", "Cutter"]],
+  [/cafe|restaurant|kitchen|bar\b/i, ["Owner", "Cook", "Barista", "Waiter"]],
+  [/clinic|hospital/i, ["Doctor", "Nurse", "Receptionist"]],
+  [/grocer|market|shop|mall|store/i, ["Shopkeeper", "Shop assistant", "Cashier", "Stock clerk"]],
+  [/workshop|works|granary/i, ["Foreman", "Craftsperson", "Apprentice"]],
+];
+// Map uses too broad to name a trade by: the group's name tells more.
+const broadUses = new Set(["house", "shop", "works", "civic"]);
+const rolesOf = (text: string): readonly string[] | undefined =>
+  text ? workRoles.find(([test]) => test.test(text))?.[1] : undefined;
+
+/** Where a person works, as far as their role goes: the building's use (an office, a cafe, a map "shop") and the
+ *  group's name. */
+export interface RolePlace { use?: string | undefined; name?: string | undefined }
+
+/** The role a new person in a group of `type` starts with, fitting its building and name; none outside a group. The
+ *  first person in a workplace runs it, the others take roles not in `taken` while any are left. */
+export function suggestRole(type: string | undefined, place: RolePlace = {}, taken: readonly string[] = [], random: Random = Math.random): string {
+  if (!type) return "";
+  const own = roles[type as AddedGroupType] ?? roles.Team, use = place.use ?? "";
+  // A building of a known kind (an office, a cafe) decides; a broad one or none leaves it to the name.
+  const list = type !== "Organization" ? own
+    : use && !broadUses.has(use) ? rolesOf(use) ?? own : rolesOf(place.name ?? "") ?? rolesOf(use) ?? own;
+  if (list.length === 1 || !taken.length) return list[0] as string;
+  const rest = list.slice(1), free = rest.filter((role) => !taken.includes(role));
+  return pick(free.length ? free : rest, random);
+}

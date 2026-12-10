@@ -99,7 +99,7 @@ export function Overview({ s, n, folder, showInterior = false }: { s: Society; n
       {!isPerson(n) && n.description && <section><Kicker>Purpose</Kicker><p>{n.description}</p></section>}
       {team && (
         <section>
-          <Kicker>Group dynamics</Kicker><p>{team.dynamics || "Describe how this group works together."}</p>
+          <Kicker>Group dynamics</Kicker>{team.dynamics ? <p>{team.dynamics}</p> : <p className="form-note">Not described yet.</p>}
           <span className="mode-chip"><CanvasIcon name={team.leadId ? "map" : "people"} />{team.leadId ? "Led by " + lead?.name : "Peer-led"}</span>
         </section>
       )}

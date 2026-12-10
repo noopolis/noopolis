@@ -135,7 +135,7 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
         if (ui.draft) confirmDraft(ui);
         const parent = n && kind(s, n) === "team" ? n.id : s.teams.some((team) => team.id === ui.focus) ? ui.focus : s.rootGroupId || null;
         const { team, draft } = startGroup(s, { parent, building: mapBuildingIndex(ui.connectTarget) ?? mapBuildingIndex(id),
-          back: { selected: ui.selected, tab: ui.tab } });
+          type: /^type\/(\w+)$/.exec(ui.connectTarget ?? "")?.[1], back: { selected: ui.selected, tab: ui.tab } });
         const dropped = ui.dropPosition?.(team);
         if (dropped) team.position = dropped;
         else ui.autoFit = true;

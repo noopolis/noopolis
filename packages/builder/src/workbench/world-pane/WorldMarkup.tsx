@@ -81,11 +81,17 @@ const PendingKpis = ({ hasCrowd }: { hasCrowd: boolean }): React.JSX.Element => 
 const PendingToolbar = (): React.JSX.Element => <div className="city-toolbar" data-pending-hud="toolbar" aria-hidden="true">
   <div className="city-toolbar-panel"><span className="city-search" /></div></div>;
 
-// The next step of an empty project, over the world: its first group, then the first person in it.
+// The next step of a new project, over the world: its first group, the first person in it, then, in a society of homes
+// and no work yet, a workplace for them.
 function NextStep({ society: s }: { society: Society }): React.JSX.Element | null {
   const groups = s.teams.filter((team) => team.id !== s.rootGroupId);
-  if (s.people.length) return null;
   const society = s.projectType === "society" || !s.projectType;
+  if (s.people.length) {
+    const home = groups.find((team) => team.groupType === "Household");
+    if (!society || !home || groups.some((team) => team.groupType && team.groupType !== "Household")) return null;
+    return <div className="empty-canvas next-step"><p>Next, give the {home.name} somewhere to work.</p>
+      <Action action="new-team" data-target="type/Organization" label="Add a workplace" icon="plus" className="button coral-action" canvas /></div>;
+  }
   if (!groups.length) return <div className="empty-canvas"><h2>{society ? "Build your society" : "Build your " + s.projectType}</h2>
     <p>{society ? "Start with a home or a workplace and the people in it." : "Start with a department and the people in it."}</p>
     <Action action="new-team" label="Place your first group" icon="plus" className="button coral-action" canvas />

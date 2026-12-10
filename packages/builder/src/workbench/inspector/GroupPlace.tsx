@@ -4,7 +4,7 @@
 import * as React from "react";
 import { BUILDING_USES, type Society, type Team } from "@noopolis/model";
 import { ChoiceTiles, type ChoiceTile } from "@noopolis/ui/react";
-import { buildingDetail, buildingLabel, cityPlaces, loadStreetData, mapBuildingChoice, placedBuilding, skins, streetDataReady, streetOnMap, type BuildingWant } from "../../worlds/contract/index.ts";
+import { buildingDetail, buildingLabel, cityPlaces, loadStreetData, mapBuildingChoice, onMapLaidOut, placedBuilding, skins, streetDataReady, streetOnMap, type BuildingWant } from "../../worlds/contract/index.ts";
 
 export type PlaceMode = { mode: "map"; want: BuildingWant } | { mode: "lot"; household: boolean } | { mode: "none" };
 
@@ -47,11 +47,14 @@ export function ChosenBuilding({ s, team, want }: { s: Society; team: Team; want
     void loadStreetData(s).then(() => { if (live) setReady(true); });
     return () => { live = false; };
   }, [ready, s]);
+  // The city's own pick shows once a worker has laid the map out with this group on it.
+  const [, laidOut] = React.useReducer((n: number) => n + 1, 0);
+  React.useEffect(() => onMapLaidOut(laidOut), []);
   const index = ready ? team.mapBuilding ?? placedBuilding(s, team.id) : undefined;
   const chosen = index === undefined ? undefined : mapBuildingChoice(s, index);
   const picked = team.mapBuilding === undefined;
   return <p className="chosen-building" aria-live="polite">
     <b>{chosen ? buildingLabel(chosen) : "The city picks a free " + (want === "home" ? "home" : "building")}</b>
-    <small>{chosen ? buildingDetail(chosen) + (picked ? " · picked by the city" : "") : "Near the others, or click one on the map."}</small>
+    <small>{chosen ? buildingDetail(chosen) + (picked ? " · picked by the city" : "") : "Near the others, once the map is ready."}</small>
   </p>;
 }

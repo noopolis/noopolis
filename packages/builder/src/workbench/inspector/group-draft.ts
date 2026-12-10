@@ -2,10 +2,10 @@
 // and the people it starts with, so the map and the canvas show it while the sidebar sets it up. A new type renames an
 // untouched name and purpose and remakes its people; cancelling takes the group and its people out again.
 import {
-  COLORS, groupPurpose, sceneLayout, suggestGroupName, suggestMemberName, suggestRole, teamFields, uid, type Person, type Society, type Team,
+  COLORS, groupPurpose, sceneLayout, suggestGroupName, suggestMemberName, teamFields, uid, type Person, type Society, type Team,
 } from "@noopolis/model";
 import { mapBuildingChoice, streetOnMap } from "../../worlds/contract/index.ts";
-import type { DraftReturn, GroupDraft, Placing } from "../shared/index.ts";
+import { fitRoles, type DraftReturn, type GroupDraft, type Placing } from "../shared/index.ts";
 import { placeMode } from "./GroupPlace.tsx";
 
 /** The type a new group starts as: a department inside an organization, a household in a world people live in, else a
@@ -17,12 +17,13 @@ export const firstGroupType = (s: Society, parent?: Team): string =>
 export const startingCount: Readonly<Record<string, number>> = { Household: 2, Organization: 3, Team: 3, Circle: 3 };
 export const MAX_PEOPLE = 12;
 
-/** The people a new group starts with, named to fit the city (a household's family name) and its type. */
+/** The people a new group starts with, named to fit the city (a household's family name); their roles follow from
+ *  `fitRoles` once they are in. */
 export function startingPeople(s: Society, group: Team, count: number, from = 0): Person[] {
   const taken = s.people.map((p) => p.name), people: Person[] = [];
   for (let i = from; i < from + count; i++) {
     const name = suggestMemberName([...taken, ...people.map((p) => p.name)], group.groupType === "Household" ? group.name : undefined, sceneLayout(s));
-    people.push({ id: uid(name), name, role: suggestRole(group.groupType), portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [],
+    people.push({ id: uid(name), name, role: "", portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [],
       teamIds: [group.id], ...(group.groupType === "Household" && i >= 2 ? { householdRole: "child" } : {}) });
   }
   return people;
@@ -34,18 +35,20 @@ export function placingOf(s: Society, team: Team): Placing | null {
   return mode.mode === "map" ? { id: team.id, want: mode.want } : null;
 }
 
-export interface GroupStart { parent: string | null; building?: number | undefined; back: DraftReturn }
+export interface GroupStart { parent: string | null; building?: number | undefined; type?: string | undefined; back: DraftReturn }
 
-/** Adds a new group inside `parent` (into the map building `building`, when one was clicked) with its people. */
-export function startGroup(s: Society, { parent, building, back }: GroupStart): { team: Team; draft: GroupDraft } {
+/** Adds a new group inside `parent` (into the map building `building`, when one was clicked; of `type`, when one was
+ *  asked for) with its people. */
+export function startGroup(s: Society, { parent, building, type: asked, back }: GroupStart): { team: Team; draft: GroupDraft } {
   const parentTeam = s.teams.find((team) => team.id === parent);
-  const type = building !== undefined && mapBuildingChoice(s, building)?.use !== "house" ? "Organization" : firstGroupType(s, parentTeam);
+  const type = asked ?? (building !== undefined && mapBuildingChoice(s, building)?.use !== "house" ? "Organization" : firstGroupType(s, parentTeam));
   const name = suggestGroupName(type, s.teams.map((team) => team.name), sceneLayout(s));
   const team: Team = { ...teamFields(uid(name), name, parent ?? s.rootGroupId ?? null, COLORS[s.teams.length % COLORS.length]),
     groupType: type, description: groupPurpose(type), ...(building !== undefined ? { mapBuilding: building } : {}) };
   s.teams.push(team);
   const people = startingPeople(s, team, startingCount[type] ?? 2);
   s.people.push(...people);
+  fitRoles(s, team, people.map((p) => p.id));
   return { team, draft: { kind: "group", id: team.id, people: people.map((p) => p.id), named: false, described: false, stale: false, back } };
 }
 
@@ -68,6 +71,7 @@ export function retypeGroup(s: Society, draft: GroupDraft, type: string): void {
   const people = startingPeople(s, team, count);
   s.people.push(...people);
   draft.people = people.map((p) => p.id);
+  fitRoles(s, team, draft.people);
 }
 
 /** Changes how many people the new group starts with, adding or taking out the last ones. */
@@ -81,6 +85,7 @@ export function resizeGroup(s: Society, draft: GroupDraft, count: number): void 
     const more = startingPeople(s, team, wanted - draft.people.length, draft.people.length);
     s.people.push(...more);
     draft.people = [...draft.people, ...more.map((p) => p.id)];
+    fitRoles(s, team, draft.people);
   }
 }
 
