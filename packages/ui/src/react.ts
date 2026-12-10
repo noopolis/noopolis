@@ -18,6 +18,7 @@ export * from "./display/DataTable/index.ts";
 export * from "./display/DocRow/index.ts";
 export * from "./display/DockCard/index.ts";
 export * from "./display/Empty/index.ts";
+export * from "./display/Equipment/index.ts";
 export * from "./display/Inventory/index.ts";
 export * from "./display/Kicker/index.ts";
 export * from "./display/Note/index.ts";

@@ -77,6 +77,14 @@ export declare const iconPaths: {
     readonly meal: "M7 3V11M5 3V8Q5 11 7 11Q9 11 9 8V3M7 11V21M16 3V21M16 3Q19 5 19 11H16";
     readonly timeline: "M3 17L8 12L13 15L21 7M3 20H21M16 7H21V12";
     readonly traffic: "M4 17C7 17 8 11 12 11C16 11 17 7 20 7M4 13C7 13 8 7 12 7C16 7 17 3 20 3M4 21H20";
+    readonly shirt: "M8 3L3 6.5L5.5 10.5L7.5 9.5V21H16.5V9.5L18.5 10.5L21 6.5L16 3Q12 6 8 3Z";
+    readonly coat: "M9 3L4.5 5.5L3.5 21H20.5L19.5 5.5L15 3M9 3L12 8L15 3M12 8V21M9.5 12V12.5M9.5 16V16.5";
+    readonly hat: "M2.5 17.5H21.5M6 17.5C6 10.5 7.5 6 12 6C16.5 6 18 10.5 18 17.5M6.3 13.5H17.7";
+    readonly trousers: "M6 3H18L19.5 21H14L12 9.5L10 21H4.5ZM6.2 6.5H17.8";
+    readonly boot: "M7 3H12.5V13.5L18.5 15.5Q21 16.4 21 18.8V20.5H7ZM7 17.5H21";
+    readonly umbrella: "M3 12.5A9 8 0 0 1 21 12.5ZM12 4.5V2.5M12 12.5V19A2.2 2.2 0 0 1 7.6 19";
+    readonly bag: "M5 8.5H19L18 21H6ZM9 8.5V6.5A3 3 0 0 1 15 6.5V8.5";
+    readonly scarf: "M5 5Q12 9 19 5V9Q12 13 5 9ZM8.5 10.5V20.5H12.5V11.5";
 };
 export type IconName = keyof typeof iconPaths;
 export declare function paintIcon(canvas: HTMLCanvasElement, color?: string): void;

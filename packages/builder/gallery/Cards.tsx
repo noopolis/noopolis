@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Action, Card, Chip, ChipButton, DockCard, Icon, Inventory, Note, PresetCard, Row, Section } from "@noopolis/ui/react";
+import { Action, Card, Chip, ChipButton, DockCard, Equipment, Icon, Inventory, Note, PresetCard, Row, Section, type EquipmentSlot } from "@noopolis/ui/react";
 import { Group, Item } from "./parts.tsx";
 
 const starts = [
@@ -88,6 +88,9 @@ export function Cards(): React.JSX.Element {
       <Item label="Inventory (an agent's items; pick a slot, + adds)">
         <div className="gallery-sim"><GalleryInventory /></div>
       </Item>
+      <Item label="Equipment (an agent's outfit; click a slot to pick or clear)">
+        <div className="gallery-sim"><GalleryEquipment /></div>
+      </Item>
     </Group>
   );
 }
@@ -103,5 +106,24 @@ function GalleryInventory(): React.JSX.Element {
       ]}
       choices={[{ value: "laptop", label: "laptop", icon: "laptop" }, { value: "key", label: "key", icon: "key" }, { value: "newspaper", label: "newspaper", icon: "newspaper" }]}
       onCount={() => undefined} onRemove={() => undefined} />
+  );
+}
+
+const outfitSlots: EquipmentSlot[] = [
+  { id: "head", label: "Head", area: "head", icon: "hat", choices: [{ value: "hat", label: "Hat", icon: "hat", note: "+2 warm" }, { value: "cap", label: "Cap", icon: "hat", note: "+1 warm" }] },
+  { id: "top", label: "Top", area: "chest", icon: "shirt", tone: "blue", choices: [{ value: "shirt", label: "Shirt", icon: "shirt", note: "+1 warm" }, { value: "sweater", label: "Sweater", icon: "shirt", note: "+4 warm" }] },
+  { id: "legs", label: "Legs", area: "legs", icon: "trousers", tone: "blue", choices: [{ value: "trousers", label: "Trousers", icon: "trousers", note: "+2 warm" }] },
+  { id: "feet", label: "Feet", area: "feet", icon: "boot", tone: "blue", choices: [{ value: "boots", label: "Boots", icon: "boot", note: "+2 warm, rain 1" }] },
+  { id: "outerwear", label: "Outerwear", area: "left", icon: "coat", tone: "gold", choices: [{ value: "coat", label: "Coat", icon: "coat", note: "+8 warm, rain 1" }] },
+  { id: "accessory", label: "Accessory", area: "right", icon: "bag", tone: "green", choices: [{ value: "umbrella", label: "Umbrella", icon: "umbrella", note: "rain 2" }, { value: "bag", label: "Bag", icon: "bag" }] },
+];
+
+function GalleryEquipment(): React.JSX.Element {
+  const [worn, setWorn] = React.useState<Record<string, string>>({ top: "sweater", legs: "trousers", feet: "boots", outerwear: "coat" });
+  return (
+    <Equipment label="Outfit" slots={outfitSlots.map((slot) => ({ ...slot, value: worn[slot.id] }))}
+      onPick={(slot, value) => setWorn((old) => ({ ...old, [slot]: value }))}
+      onClear={(slot) => setWorn((old) => Object.fromEntries(Object.entries(old).filter(([id]) => id !== slot)))}
+      summary={{ icon: "shirt", title: "Wrapped up", note: "Warmth +16, keeps off 2 rain bands" }} />
   );
 }
