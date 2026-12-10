@@ -1,28 +1,66 @@
-// Networks in the built app: two housemates on the scripted model, one posts on the home network and the other
-// reads it; and the install and edit screens, in headless Chrome.
+// Tools by place in the built app, in headless Chrome: housemates write and read their home network with say and
+// read; a cafe scene on the scripted model (an order at the counter, cash handed, a flat white made and taken, a far
+// agent on the terrace hearing only the gist); and the Bundles panel, its wake preview and an agent's items.
 import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { emptyWorkspace, setAgentMind, setPlaceNetwork, validateSociety, type Society } from "@noopolis/model";
+import { emptyWorkspace, setAgentMind, setPlaceNetwork, validateSociety, type Person, type Society } from "@noopolis/model";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
 import { driver, launchChrome } from "./chrome-driver.ts";
 import { openWithWorkspace, testProviders } from "./workspace-driver.ts";
 
-const shots = process.env.NOOPOLIS_SHOTS ?? await mkdtemp(path.join(tmpdir(), "noopolis-networks-"));
+const shots = process.env.NOOPOLIS_SHOTS ?? await mkdtemp(path.join(tmpdir(), "noopolis-tools-"));
 const shot = (name: string): string => path.join(shots, name);
 const HOME = "home-4";
 
+async function metropolis(): Promise<Society> {
+  const { registryDocument } = await import("../src/simulation/catalog/index.ts");
+  return validateSociety(registryDocument("skin/metropolis"));
+}
+
 /** The metropolis with one home of two (David and Ingrid) on the scripted model, its home network installed. */
 async function household(): Promise<Society> {
-  const { registryDocument } = await import("../src/simulation/catalog/index.ts");
-  const society = validateSociety(registryDocument("skin/metropolis"));
+  const society = await metropolis();
   const home = society.teams.find((team) => team.id === HOME);
   assert.ok(home);
   setPlaceNetwork(society, home, "household", true);
   for (const person of society.people) if (person.teamIds.includes(HOME)) setAgentMind(person, { body: "llm" });
   return society;
+}
+
+const script = (...steps: [string, object][]): string => "Script: " + steps.map(([verb, args]) => verb + " " + JSON.stringify(args)).join(" | ");
+
+/** The metropolis with a cafe: Max behind the counter, Dev ordering with cash, Gus on the terrace. */
+async function cafe(): Promise<{ society: Society; cafeId: string }> {
+  const society = await metropolis();
+  const place = society.teams.find((team) => team.groupType !== "Household" && team.groupType !== "Circle" && team.id !== society.rootGroupId && team.parentId);
+  assert.ok(place);
+  place.name = "Brewed Awakening";
+  place.bundles = [
+    { bundle: "room-with-rules", params: { rules: "No laptops at the counter.", signs: ["Wifi: brewed"] } },
+    { bundle: "counter-service", params: { menu: [{ item: "flat white", price: 4, use: "drink" }, { item: "espresso", price: 3, use: "drink" }] } },
+    { bundle: "seating", params: { tables: 2, terrace: 1 } },
+    { bundle: "network-access", params: { networks: ["internet"] } },
+  ];
+  const [max, dev, gus] = society.people.filter((person) => !person.teamIds.includes(place.id)).slice(0, 3);
+  assert.ok(max && dev && gus);
+  const cast = (person: Person, name: string, steps: [string, object][]): void => {
+    person.name = name;
+    person.instructions = script(...steps);
+    setAgentMind(person, { body: "llm" });
+  };
+  const there: [string, object] = ["go", { to: place.name }];
+  max.teamIds = [...max.teamIds, place.id];
+  cast(max, "Max", [there, ["go", { to: "counter" }], ["wait", { for: "table outside" }], ["say", { text: "@dev, what can I get you?" }],
+    ["wait", { for: "flat white" }], ["take", { item: "cash 4" }], ["use", { thing: "espresso machine", action: "make flat white" }], ["say", { text: "@dev, flat white" }]]);
+  place.bundles[1] = { ...place.bundles[1], bundle: "counter-service", params: { ...place.bundles[1]?.params, staff: [max.id] } };
+  cast(dev, "Dev", [there, ["go", { to: "counter" }], ["wait", { for: "@dev" }], ["say", { text: "@max one flat white please" }],
+    ["hand", { item: "cash 4", to: "@max" }], ["take", { item: "flat white" }], ["use", { thing: "flat white", action: "drink" }]]);
+  dev.items = [{ id: "dev-cash", kind: "money", label: "cash", count: 12 }];
+  cast(gus, "Gus", [there, ["go", { to: "terrace 1" }], ["say", { text: "@max, a table outside please", volume: "shout" }], ["read", {}], ["read", {}], ["read", {}], ["read", {}]]);
+  return { society, cafeId: place.id };
 }
 
 async function open(society: Society, hash: string): Promise<{ page: Page; close: () => Promise<void> }> {
@@ -33,67 +71,94 @@ async function open(society: Society, hash: string): Promise<{ page: Page; close
   return { page, close: () => browser.close() };
 }
 
-test("a housemate reads what another posted on the home network", { skip: !driver, timeout: 240000 }, async (t) => {
-  const society = await household();
-  const { page, close } = await open(society, "world");
-  t.onTestFinished(close);
+async function startRun(page: Page): Promise<void> {
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
   const play = page.getByRole("button", { name: "Play live simulation" });
   if (await play.count()) await play.first().click();
   await page.getByRole("button", { name: "Open mind run" }).click();
   await page.locator("form[aria-label='Mind run']").waitFor();
   await page.getByRole("radio", { name: "Profiles" }).click();
-  // The clock waits while the housemates think, so they are still home when they wake.
+  // The clock waits while the agents think.
   await page.locator("input[name=wait]").check();
   await page.getByRole("button", { name: "Start mind run" }).click();
+}
+
+async function select(page: Page, id: string): Promise<void> {
+  await page.evaluate((target) => {
+    const button = document.createElement("button");
+    button.dataset["action"] = "select";
+    button.dataset["id"] = target;
+    document.querySelector(".viewport")?.append(button);
+    button.click();
+    button.remove();
+  }, id);
+  await page.locator("#inspector").getByRole("button", { name: "Tools", exact: true }).click();
+}
+
+test("a housemate reads what another posted on the home network", { skip: !driver, timeout: 240000 }, async (t) => {
+  const { page, close } = await open(await household(), "world");
+  t.onTestFinished(close);
+  await startRun(page);
   const lines = page.locator("[data-mind-lines]");
   await lines.filter({ hasText: "posts on Household 4 home network" }).waitFor({ timeout: 90000 });
-  await lines.filter({ hasText: "We are out of milk. Can someone pick some up?" }).filter({ hasText: "reads Household 4 home network" }).waitFor({ timeout: 90000 });
-  await lines.filter({ hasText: "reads Household 4 home network" }).first().scrollIntoViewIfNeeded();
+  await lines.filter({ hasText: "reads Household 4 home network" }).filter({ hasText: "We are out of milk" }).waitFor({ timeout: 90000 });
   await page.locator("section[aria-label='Mind run']").screenshot({ path: shot("run-post-and-read.png") });
-  assert.match(await lines.innerText(), /posts on Household 4 home network/);
 });
 
-test("networks install from the Library and switch on and off in a place's Tools tab", { skip: !driver, timeout: 240000 }, async (t) => {
-  const society = await household();
+test("a cafe scene: order, cash, a flat white made and taken, the gist on the terrace", { skip: !driver, timeout: 480000 }, async (t) => {
+  const { society } = await cafe();
+  const { page, close } = await open(society, "world");
+  t.onTestFinished(close);
+  await startRun(page);
+  // The log keeps its last 30 lines; the page gathers every line it ever showed until the whole scene was seen.
+  await page.evaluate(() => {
+    const seen = new Set<string>();
+    Object.assign(window, { mindLog: seen });
+    new MutationObserver(() => {
+      document.querySelectorAll("[data-mind-lines] li").forEach((line) => seen.add((line.textContent ?? "").replace(/\s+/g, " ")));
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  const want = ["says at the counter: \u201c@max one flat white please\u201d", "holds out cash 4 to Max", "takes cash 4 from Dev",
+    "makes a flat white at the espresso machine", "takes the flat white from the counter", "drinks the flat white", "talking at the counter"];
+  const logged = (): Promise<string[]> => page.evaluate(() => [...(window as unknown as { mindLog: Set<string> }).mindLog]);
+  await page.waitForFunction((texts) => {
+    const log = [...(window as unknown as { mindLog: Set<string> }).mindLog];
+    return texts.every((text) => log.some((line) => line.includes(text)));
+  }, want, { timeout: 400000, polling: 500 }).catch(async (error: unknown) => { throw Error(String(error) + "\n" + (await logged()).join("\n")); });
+  const log = await logged();
+  assert.ok(log.filter((line) => line.includes("reads what it heard")).every((line) => !line.includes("one flat white please")), log.join("\n"));
+  await page.locator("section[aria-label='Mind run']").screenshot({ path: shot("cafe-run.png") });
+});
+
+test("the Bundles panel edits a place, previews its wake and saves a template; an agent holds items", { skip: !driver, timeout: 240000 }, async (t) => {
+  const { society, cafeId } = await cafe();
   const { page, close } = await open(society, "canvas");
   t.onTestFinished(close);
-  // The place's Tools tab: one switch per network that fits it.
   await page.locator(".viewport").waitFor({ timeout: 90000 });
-  await page.evaluate((id) => {
-    const select = document.createElement("button");
-    select.dataset["action"] = "select";
-    select.dataset["id"] = id;
-    document.querySelector(".viewport")?.append(select);
-    select.click();
-    select.remove();
-  }, HOME);
-  await page.locator("#inspector").getByRole("button", { name: "Tools", exact: true }).click();
-  const networks = page.locator("section[aria-label='Networks']");
-  await networks.waitFor();
-  assert.equal(await networks.getByRole("switch", { name: /Household intranet/ }).getAttribute("aria-checked"), "true");
-  await networks.getByRole("switch", { name: /Internet/ }).click();
-  await networks.getByRole("switch", { name: /Internet/ }).and(page.locator("[aria-checked=true]")).waitFor();
-  await page.locator("#inspector").screenshot({ path: shot("edit-place-tools.png") });
-  // An agent's Tools tab: its phone and the networks it reaches.
-  await page.evaluate(() => {
-    const select = document.createElement("button");
-    select.dataset["action"] = "select";
-    select.dataset["id"] = "david-okafor";
-    document.querySelector(".viewport")?.append(select);
-    select.click();
-    select.remove();
-  });
-  await page.locator("#inspector").getByRole("button", { name: "Tools", exact: true }).click();
-  await page.locator("ul[aria-label='Networks this agent reaches']").waitFor();
-  await page.locator("#inspector").screenshot({ path: shot("edit-agent-tools.png") });
-  // The Library lists the three recipes and installs one on a place.
-  await page.goto(new URL("../dist/offline.html?page=library&project=" + society.id, import.meta.url).href);
-  await page.getByRole("button", { name: /^Networks/ }).first().click();
-  await page.getByRole("article", { name: "Organization intranet" }).waitFor();
-  await page.screenshot({ path: shot("library-networks.png") });
-  await page.getByRole("article", { name: "Internet" }).getByRole("button", { name: "Install on…" }).click();
+  await select(page, cafeId);
+  const panel = page.locator("section[aria-label='Bundles']");
+  await panel.waitFor();
+  assert.equal(await panel.locator(".bundle-card").count(), 4);
+  await page.locator("#inspector").screenshot({ path: shot("bundles-panel.png") });
+  await panel.getByLabel("Add a bundle").selectOption("machine");
+  await panel.getByRole("button", { name: "Add", exact: true }).click();
+  await panel.locator(".bundle-card").nth(4).waitFor();
+  const preview = page.locator("pre[aria-label='Wake preview']");
+  await preview.scrollIntoViewIfNeeded();
+  assert.match(await preview.innerText(), /Things: espresso machine at the counter \(staff only\)/);
+  assert.match(await preview.innerText(), /ticket machine: buy ticket \(cash 3\)/);
+  await page.locator("section[aria-label='What an agent sees here']").screenshot({ path: shot("wake-preview.png") });
+  await panel.getByRole("button", { name: "Save as template" }).click();
   const dialog = page.locator("dialog[open]");
-  await dialog.getByLabel("Place").waitFor();
-  await dialog.screenshot({ path: shot("install-dialog.png") });
+  await dialog.getByLabel("Name").fill("Cafe");
+  await dialog.getByRole("button", { name: "Save to My library" }).click();
+  await panel.getByLabel("Add a bundle").locator("option", { hasText: "Cafe" }).waitFor({ state: "attached" });
+  const dev = society.people.find((person) => person.name === "Dev");
+  assert.ok(dev);
+  await select(page, dev.id);
+  await page.locator("ul[aria-label='Starting items']").waitFor();
+  await page.getByLabel("Add an item").selectOption("phone");
+  await page.locator("section[aria-label='Starting items']").getByRole("button", { name: "Add", exact: true }).click();
+  await page.locator("ul[aria-label='Networks this agent reaches']").filter({ hasText: "Anywhere, with the phone" }).waitFor();
+  await page.locator("#inspector").screenshot({ path: shot("agent-items.png") });
 });
