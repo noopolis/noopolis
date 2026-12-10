@@ -74,19 +74,19 @@
    the expanded timeline and the open Add palette hide the minimap, and the rows fall back to the plain card. */
 @container orbit-stage (min-width: 701px) {
   @media (min-height: 561px) {
-    .shell:not(.palette-open) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) {
+    :is(.shell:not(.palette-open), .skin-world-viewer) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) {
       position: relative; display: grid; grid-template: auto 1fr auto / minmax(0, 1fr);
     }
-    .shell:not(.palette-open) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) > * { grid-column: 1; }
-    .shell:not(.palette-open) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) > .city-minimap { grid-row: 1 / -1; }
-    .shell:not(.palette-open) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) > .map-dock-camera {
+    :is(.shell:not(.palette-open), .skin-world-viewer) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) > * { grid-column: 1; }
+    :is(.shell:not(.palette-open), .skin-world-viewer) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) > .city-minimap { grid-row: 1 / -1; }
+    :is(.shell:not(.palette-open), .skin-world-viewer) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) > .map-dock-camera {
       grid-row: 1; z-index: 1; justify-self: start; gap: 2px; height: auto; margin: 4px; padding: 2px;
       border: 1px solid var(--glass-line); border-radius: var(--radius-sm); background: var(--glass-strong);
     }
-    .shell:not(.palette-open) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) .map-dock-camera :is(.icon-btn, .orbit-tools button) { width: 24px; height: 24px; min-height: 24px; padding: 5px; }
-    .shell:not(.palette-open) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) .orbit-tools .icon { width: 14px; height: 14px; }
-    .shell:not(.palette-open) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) [data-zoom] { width: 38px; height: 24px; font-size: var(--text-sm); }
-    .shell:not(.palette-open) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) > .map-credit {
+    :is(.shell:not(.palette-open), .skin-world-viewer) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) .map-dock-camera :is(.icon-btn, .orbit-tools button) { width: 24px; height: 24px; min-height: 24px; padding: 5px; }
+    :is(.shell:not(.palette-open), .skin-world-viewer) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) .orbit-tools .icon { width: 14px; height: 14px; }
+    :is(.shell:not(.palette-open), .skin-world-viewer) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) [data-zoom] { width: 38px; height: 24px; font-size: var(--text-sm); }
+    :is(.shell:not(.palette-open), .skin-world-viewer) .map-panel:not(:has(.timeline-drawer)) .map-dock-map:has(> .city-minimap:not([hidden])) > .map-credit {
       grid-row: 3; z-index: 1; align-self: end; margin: 1px; padding: 6px 4px 3px; pointer-events: none;
       border-radius: 0 0 var(--radius-md) var(--radius-md); background: linear-gradient(transparent, var(--glass-strong) 55%);
       color: var(--ink-dim); font-size: var(--text-sm);
