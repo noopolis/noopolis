@@ -27,7 +27,7 @@ const moveHome = (id: string, home: string): void =>
 
 /** What the agent's day looks like, in one line. */
 function daySummary(society: Society, person: Person, work: Team | undefined): string {
-  if (person.trips?.length) return "Follows its own daily trips (Routine tab).";
+  if (person.trips?.length) return "Follows its own daily trips, set in Routine.";
   const day = dailyPlan(society, person);
   if (!work) return "Spends the day at home.";
   if (!day.length) return "Choose where it lives to give it a commute.";
@@ -64,19 +64,21 @@ export function Whereabouts({ society, person }: { society: Society; person: Per
   const schools = jobs.filter(isSchool), others = jobs.filter((team) => !isSchool(team));
   const workLabel = child ? "Studies at" : "Works at";
   return (
+    <>
     <Card>
       <Row label="Lives at" htmlFor="agent-home" hint="Where it sleeps and starts each day.">
         <PlacePicker id="agent-home" label="Lives at" value={home?.id} groups={[{ label: "Homes", places: homes }]}
           {...(home ? {} : { empty: homes.length ? "Choose a home…" : "No homes in this world yet" })}
           onPick={(id) => { if (id) moveHome(person.id, id); }}/>
       </Row>
-      <Row label={workLabel} htmlFor="agent-work" hint="Its opening hours set the day.">
+      <Row label={workLabel} htmlFor="agent-work" hint="Where it goes each weekday.">
         <PlacePicker id="agent-work" label={workLabel} value={work?.id} empty={child ? "No school" : "No job"}
           groups={child ? [{ label: "Schools", places: schools }, { label: "Other places", places: others }] : [{ label: "Workplaces", places: jobs }]}
           onPick={(id) => edit(person.id, (p) => { p.work = id || null; })}/>
       </Row>
-      {work && <Hours person={person} work={work}/>}
-      <Note>{daySummary(society, person, work)}</Note>
+      {work && !person.trips?.length && <Hours person={person} work={work}/>}
     </Card>
+    <Note>{daySummary(society, person, work)}</Note>
+    </>
   );
 }
