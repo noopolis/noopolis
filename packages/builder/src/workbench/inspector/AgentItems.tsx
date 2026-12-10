@@ -2,26 +2,18 @@
 // its body's hearing, and the networks it reaches from where. Items move in a run only by hand, take and use.
 import * as React from "react";
 import {
-  BODY_KINDS, ITEM_KIND_NAMES, carriedNetworks, itemPresets, societyNetworks, uid, type BodyKind, type Item, type Person, type Senses, type Society,
+  BODY_KINDS, ITEM_KIND_NAMES, carriedNetworks, clothingInstalled, itemPresets, societyNetworks, uid, type BodyKind, type Item, type Person, type Senses, type Society,
 } from "@noopolis/model";
 import { Card, Inventory, Note, Row, Section, ToggleSwitch, type InventoryTone } from "@noopolis/ui/react";
 import type { IconName } from "@noopolis/ui";
-import { editProject } from "../shared/index.ts";
+import { editAgent } from "./agent-edit.ts";
+import { AgentOutfit } from "./AgentOutfit.tsx";
 
 const BODY_NOTES: Record<BodyKind, string> = {
   human: "Hears at 1: a normal voice carries 10 m in a calm room.",
   dog: "Hears at 2, and understands names and tone only.",
   robot: "Hearing set per model. Without gist it gets exact words or nothing.",
 };
-
-function editAgent(id: string, change: (person: Person) => void): void {
-  editProject((draft) => {
-    const person = draft.people.find((p) => p.id === id);
-    if (!person) throw Error("This agent is no longer in the project.");
-    change(person);
-    return undefined;
-  });
-}
 
 function setItems(person: Person, items: Item[]): void {
   if (items.length) person.items = items;
@@ -105,6 +97,7 @@ export function AgentItems({ s, person }: { s: Society; person: Person }): React
         <Items person={person} />
         <Note>Cash pays at a counter by hand. A phone reaches the internet anywhere and carries messages.</Note>
       </Section>
+      {clothingInstalled(s) && <AgentOutfit s={s} person={person} />}
       <Section title="Body" label="Body"><Body person={person} /></Section>
       <Section title="Networks" label="Networks">
         {reach.length ? (
