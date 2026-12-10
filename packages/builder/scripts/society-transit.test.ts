@@ -16,7 +16,8 @@ const transit: Transit = { lines: { corner: [{ line: LINE, name: "Bus line" }] }
 function corner() {
   const where: Record<string, Whereabouts> = { dev: { place: "corner", moving: false }, gus: { place: "corner", moving: false } };
   const view: WorldView = { time: "08:00", minute: 480, places: [], where: (id) => where[id] ?? { moving: false }, transit };
-  const places = [worldPlace({ id: "corner", name: "Corner", kind: "work", bundles: [{ bundle: "open-space" }, { bundle: "transit-stop" }] })];
+  const places = [worldPlace({ id: "corner", name: "Corner", kind: "work", bundles: [{ bundle: "open-space" }, { bundle: "transit-stop" }] }),
+    worldPlace({ id: "depot", name: "Depot", kind: "work", bundles: [{ bundle: "open-space" }, { bundle: "transit-stop" }] })];
   const acts: string[] = [], woken: string[] = [];
   const world = createWorld({ seed: "ride", agents: [agent("dev", "Dev Rao"), agent("gus", "Gus Hale")], places, view, wake: (id, why) => woken.push(id + ": " + why) });
   const tools = (id: string) => verbTools({
@@ -38,10 +39,13 @@ function corner() {
 describe("riding the city's bus", () => {
   it("lists the line under Exits where it boards, and go boards it", async () => {
     const { world, call, acts } = corner();
-    expect(wakeText(world.wakeInput("dev", { reach: [], posts: [], messages: 0 }))).toContain("Exits: Bus line (board).");
+    expect(wakeText(world.wakeInput("dev", { reach: [], posts: [], messages: 0 }))).toContain("Exits: Bus line (board), Depot.");
     expect(world.targets("dev").fields["go.to"]).toContain("Bus line");
     expect(await call("dev", "go", { to: "bus line" })).toBe("You walk to the stop for the Bus line and wait for it.");
     expect(acts).toEqual(["dev boards " + LINE]);
+    // Named before the frames show it on the line, a place is where it rides to, not a walk.
+    expect(await call("dev", "go", { to: "Depot" })).toBe("You ride on and get off at the stop for Depot.");
+    expect(acts).toEqual(["dev boards " + LINE, "dev off at the stop for Depot (depot)"]);
   });
 
   it("makes the bus a room its riders talk in, and gets a rider off at the next stop it stands at", async () => {
