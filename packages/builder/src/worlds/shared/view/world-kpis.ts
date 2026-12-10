@@ -72,8 +72,8 @@ export function changeText(trend: KpiTrend | null): string {
 }
 
 export function windowText(trend: KpiTrend | null): string {
-  if (!trend) return "Change appears after a few minutes";
-  return "Change over the last " + (trend.minutes >= WINDOW ? "hour" : Math.round(trend.minutes) + " min");
+  if (!trend) return "Just started";
+  return "Last " + (trend.minutes >= WINDOW ? "hour" : Math.round(trend.minutes) + " min");
 }
 
 const clock = (minute: number): string =>
@@ -121,8 +121,8 @@ function economyCaption(economy: LiveEconomySummary | undefined): { text: string
   const total = fmtWhole(economy.totalCredits);
   const mood = Math.round(economy.averageMood), energy = Math.round(economy.averageEnergy);
   return {
-    text: `${total} cr`,
-    title: `Circulating budget: ${total} cr across ${economy.bodyCount} ${economy.bodyCount === 1 ? "body" : "bodies"} · Avg mood ${mood}% · Avg energy ${energy}%`,
+    text: `${total} credits`,
+    title: `Money held by all ${economy.bodyCount} ${economy.bodyCount === 1 ? "person" : "people"}: ${total} credits · average mood ${mood}% · average energy ${energy}%`,
   };
 }
 

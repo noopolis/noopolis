@@ -17,10 +17,10 @@ test("trends report the real change over the elapsed window, up to an hour, acro
   assert.deepEqual(kpiTrend(history, "moving"), { change: 4, minutes: 20 });
   assert.equal(changeText(kpiTrend(history, "moving")), "+4");
   assert.equal(changeText(kpiTrend(history, "staying")), "−4");
-  assert.equal(windowText(kpiTrend(history, "moving")), "Change over the last 20 min");
+  assert.equal(windowText(kpiTrend(history, "moving")), "Last 20 min");
   for (let tick = 3; tick < 20; tick++) recordKpis(history, frame(tick, (tick - 2) * 10, 6));
   assert.equal(changeText(kpiTrend(history, "moving")), "±0", "an hour later the window only holds the steady part");
-  assert.equal(windowText(kpiTrend(history, "moving")), "Change over the last hour");
+  assert.equal(windowText(kpiTrend(history, "moving")), "Last hour");
 });
 
 test("a restart or a new loop begins a fresh trend", () => {
