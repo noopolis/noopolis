@@ -38,16 +38,17 @@ describe("society bodies", () => {
   });
 
   it("gives an LLM body its role, goal and instructions", () => {
-    const prompt = bodyPrompt({ name: "Pica-4", role: "Editor", brief: "Publish the council story. Read each reporter's line and answer it." }, "local", "Relay-3 in room:a--b");
+    const prompt = bodyPrompt({ name: "Pica-4", role: "Editor", brief: "Publish the council story. Read each reporter's line and answer it." }, "Relay-3 @relay");
     expect(prompt).toContain("You are Pica-4, Editor, living in a city. Publish the council story. Read each reporter's line and answer it.");
-    expect(prompt).toContain("Moltnet network local: Relay-3 in room:a--b.");
-    expect(bodyPrompt({ name: "Ada" }, "local", "")).toMatch(/^You are Ada, living in a city\. Each wake/);
+    expect(prompt).toContain("Act with your verbs: read what is new, say things");
+    expect(prompt).toContain("People in the city: Relay-3 @relay.");
+    expect(bodyPrompt({ name: "Ada" }, "")).toMatch(/^You are Ada, living in a city\. Each wake/);
   });
 
   it("puts the profile's voice into everything said by or about the agent", () => {
     const soul = "# Dry wit\n\nSpeak in a dry, understated way.";
-    const plain = bodyPrompt({ name: "Ada" }, "local", "");
-    const voiced = bodyPrompt({ name: "Ada", soul }, "local", "");
+    const plain = bodyPrompt({ name: "Ada" }, "");
+    const voiced = bodyPrompt({ name: "Ada", soul }, "");
     expect(plain).not.toContain("voice");
     expect(voiced).toBe(plain + "\n\nSpeak in your own voice:\n" + soul);
     expect(narratorSystem({})).not.toContain("Narrate in this voice");

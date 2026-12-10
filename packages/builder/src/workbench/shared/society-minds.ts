@@ -1,7 +1,7 @@
 // Each agent's mind as its profile sets it, and the one mind worker per society that runs them.
 // The body, rules and voice are saved in the project (person.mind); memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
-import { agentBody, readAgentModel, societyNetworks, type AgentBody, type AgentRules, type Person, type Society } from "@noopolis/model";
+import { agentBody, mindPlaceTeams, placeMembers, readAgentModel, societyNetworks, type AgentBody, type AgentRules, type Person, type Society } from "@noopolis/model";
 import { localModelsPort } from "./local-models.ts";
 import { agentRunModel, modelRef, readProviders, type RunModel } from "./model-providers.ts";
 
@@ -151,13 +151,21 @@ export async function mindRunFiles(projectId: string): Promise<RunFile[]> {
 
 const SHOP = /market|bakery|pharmacy|grocery|shop|store|cafe/i;
 
-/** The places a mind may go: homes, shops, parks and workplaces, as the live world names them. */
-function mindPlaces(project: Society): { id: string; name: string; kind: "home" | "shop" | "park" | "work" }[] {
-  const teams = project.teams.filter((team) => team.groupType !== "Circle" && team.id !== project.rootGroupId).map((team) => ({
+/** The places a mind may go: homes, shops, parks and workplaces, as the live world names them, each with its bundles. */
+function mindPlaces(project: Society) {
+  const teams = mindPlaceTeams(project).map((team) => ({
     id: team.id, name: team.name, kind: team.groupType === "Household" ? "home" as const : SHOP.test(team.name) ? "shop" as const : "work" as const,
+    label: team.buildingUse ?? (team.groupType === "Household" ? "home" : team.groupType?.toLowerCase() ?? "place"),
+    bundles: team.bundles ?? [], members: placeMembers(project, team),
   }));
-  return [...teams, ...(project.outdoorPlaces ?? []).map((place) => ({ id: place.id, name: place.name, kind: "park" as const }))];
+  return [...teams, ...(project.outdoorPlaces ?? []).map((place) => ({ id: place.id, name: place.name, kind: "park" as const, label: place.kind }))];
 }
+
+/** The people an agent knows by name: its ties and everyone in its groups. */
+const knownBy = (project: Society, person: Person): string[] => [...new Set([
+  ...project.relations.flatMap((tie) => (tie.from === person.id ? [tie.to] : tie.to === person.id ? [tie.from] : [])),
+  ...project.people.filter((other) => other.id !== person.id && other.teamIds.some((id) => person.teamIds.includes(id))).map((other) => other.id),
+])];
 
 /** The configured model each LLM agent runs on: its own (its exported model id), else the run's default. */
 export function agentModels(project: Society, fallback: string): { models: Record<string, RunModel>; missing: string[] } {
@@ -182,6 +190,8 @@ export function profileRunAgents(project: Society) {
     home: person.trips?.[0]?.from ?? person.teamIds?.find((id) => homes.has(id)) ?? "",
     ...(person.soul?.trim() ? { soul: person.soul.trim() } : {}),
     items: person.items ?? [],
+    ...(person.senses && { senses: person.senses }),
+    knows: knownBy(project, person),
   }));
 }
 

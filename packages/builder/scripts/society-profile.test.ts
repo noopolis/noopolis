@@ -30,7 +30,7 @@ describe("a profile's Library voice and starting memory in a browser run", () =>
     bo.soul = reporter.text;
     const [adaSpec, boSpec, cySpec] = profileRunAgents(project);
     if (!adaSpec || !boSpec || !cySpec) throw Error("Every agent with a mind runs.");
-    const prompts = [adaSpec, boSpec, cySpec].map((spec) => bodyPrompt(spec, "local", ""));
+    const prompts = [adaSpec, boSpec, cySpec].map((spec) => bodyPrompt(spec, ""));
     expect(prompts[0]).toContain(noir.text.trim());
     expect(prompts[1]).toContain(reporter.text.trim());
     expect(prompts[2]).not.toContain("voice");

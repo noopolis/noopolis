@@ -1,5 +1,5 @@
-// The fake model a test runs on. A body's first wake talks, notes it and walks to the market; later wakes stay.
-// While it reaches a network, a wake starts there (the first agent posts a note once, the others read) and it stays.
+// The fake model a test runs on. A body's first wake talks aloud, notes it and walks to the market; later wakes stay.
+// While its wake says it reaches a network, a wake starts there (the first agent posts a note once, the others read).
 // The narrator reads the time, place and action it was given and says them back in one line.
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { registerArgs } from "./society-memory.ts";
@@ -20,13 +20,10 @@ export function narratorLine(prompt: string): string {
   return "At " + field(prompt, "Time") + " " + firstName(who) + " " + going + ".";
 }
 
-/** The network ids a turn's network_post tool offers. */
-function offered(tools: readonly { name: string; parameters?: unknown }[] | undefined): string[] {
-  const schema = tools?.find((tool) => tool.name === "network_post")?.parameters;
-  const network = schema && typeof schema === "object" && "properties" in schema && schema.properties && typeof schema.properties === "object"
-    && "network" in schema.properties ? schema.properties.network : undefined;
-  const ids = network && typeof network === "object" && "enum" in network ? network.enum : undefined;
-  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+/** The first network a wake's Reach line names, if any. */
+export function reached(wake: string): string | undefined {
+  const line = /^Reach: (.*)$/m.exec(wake)?.[1] ?? "none";
+  return line === "none" ? undefined : line.split(",")[0]?.replace(/\s*\(.*\)$/, "").trim();
 }
 
 export function fakeStream(mind: SocietyModule, spec: AgentMindSpec | null, agents: readonly AgentMindSpec[], places: readonly MindPlace[]): StreamFn {
@@ -45,22 +42,22 @@ export function fakeStream(mind: SocietyModule, spec: AgentMindSpec | null, agen
         .then(() => { stream.push({ type: "done", reason: "stop", message }); stream.end(message); });
       return stream;
     };
-    const [network] = offered(context.tools);
+    const network = spec ? reached(lastUserText(context)) : undefined;
     if (spec && network && context.messages?.at(-1)?.role === "user") {
       const first = agents[0]?.id === spec.id;
-      if (!first) return reply([{ type: "toolCall", id: "network-read-" + turn, name: "network_read", arguments: { network } }]);
+      if (!first) return reply([{ type: "toolCall", id: "read-" + turn, name: "read", arguments: { from: network } }]);
       if (!posted) {
         posted = true;
-        return reply([{ type: "toolCall", id: "network-post-" + turn, name: "network_post", arguments: { network, text: "We are out of milk. Can someone pick some up?" } }]);
+        return reply([{ type: "toolCall", id: "say-" + turn, name: "say", arguments: { on: network, text: "We are out of milk. Can someone pick some up?" } }]);
       }
     }
     turn += 1;
     const call = (name: string, args: object) => [{ type: "toolCall", id: name + "-" + turn, name, arguments: args }];
     let content: unknown[];
     if (!spec) content = [{ type: "text", text: narratorLine(lastUserText(context)) }];
-    else if (turn === 1 && peer) content = call("moltnet_send", { network: NETWORK, target: "room:" + roomOf(spec.id, peer.id), text: "Hi " + firstName(peer.name) + ", meet me at " + (market?.name ?? "the market") + "?" });
+    else if (turn === 1 && peer) content = call("say", { to: "@" + firstName(peer.name).toLowerCase(), text: "Hi " + firstName(peer.name) + ", meet me at " + (market?.name ?? "the market") + "?" });
     else if (turn === 2 && peer) content = call("memory_register", registerArgs("Asked " + peer.name + " to meet at " + (market?.name ?? "the market") + "."));
-    else if (turn === 3 && market && !network) content = call("world_go", { place: market.id });
+    else if (turn === 3 && market && !network) content = call("go", { to: market.name });
     else content = [{ type: "text", text: turn === 4 ? "Off to " + (market?.name ?? "the market") + "." : "Staying here for now." }];
     return reply(content);
   };
