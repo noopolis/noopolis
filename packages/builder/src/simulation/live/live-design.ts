@@ -1,4 +1,4 @@
-import { civicDecisions, installCivicVariables, parseProjectWorld, projectBehavior, readPublicTransport, tripSites, simfileAgentIds, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock,
+import { civicDecisions, installCivicVariables, sceneKind, withDailyPlans, parseProjectWorld, projectBehavior, readPublicTransport, tripSites, simfileAgentIds, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock,
   installRoadChanges, navigationCorridorClasses, prefixSidecarFiles, resolvedCorridorTable, roadSections, streetWorldPackage, tripPlace, upgradeSimfileSource } from "@noopolis/model";
 import type { ProjectFiles, PublicTransport, Society } from "@noopolis/model";
 import { parse } from "yaml";
@@ -55,7 +55,8 @@ function weighDecisions(decisions: LiveDecision[], chance: number): void {
 // The preview session files (the world, browser-agents.json and live-session.json) for a project; without `crowd`,
 // the same files with no crowd placed, which play while the whole session compiles.
 export function liveSessionFiles(declared: Society, projectFiles: Readonly<ProjectFiles>, crowd = true): Record<string, string> {
-  const project = withoutSteeredTrips(declared);
+  // Everyone without trips of their own lives the day their home and workplace give them (whereabouts.ts).
+  const project = withoutSteeredTrips(sceneKind(declared) === "hierarchy" ? declared : withDailyPlans(declared));
   const authoredSimfile = typeof projectFiles.Simfile === "string" ? upgradeSimfileSource(projectFiles.Simfile) : undefined;
   const source = authoredSimfile || simulationSource(project);
   const world = (authoredSimfile
