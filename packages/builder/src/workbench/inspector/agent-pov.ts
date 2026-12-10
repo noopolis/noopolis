@@ -2,7 +2,7 @@
 // weather, transit waits, road closures and tool bindings into a per-agent stream of perceptions,
 // feelings/desires, inner monologue, outer speech, physical actions and tool calls.
 // Vitals and budget are NEVER accumulated imperatively; they are computed seek-deterministically via agent-needs.ts.
-import { availableConnections, scopes, type GitResource, type Person, type Society } from "@noopolis/model";
+import { availableConnections, type Person, type Society } from "@noopolis/model";
 import type { FrameAgent, LiveFrame } from "../../simulation/live/index.ts";
 import { createMentionResolver, feedText, timeText, weatherText, type FeedPart, type FrameReply } from "../shared/index.ts";
 import { describeActivity, isWaitingTransit, resolvePlacePart, type PovInput } from "./agent-pov-activity.ts";
@@ -51,7 +51,6 @@ export interface AgentPovSnapshot {
   nearby: string[];
   nearbyParts?: readonly FeedPart[] | undefined;
   tools: { name: string; summary: string }[];
-  repos: GitResource[];
   feed: PovEntry[];
 }
 
@@ -362,15 +361,13 @@ export function getAgentPov(society: Society, person: Person): AgentPovSnapshot 
 
   const connections = availableConnections(society, person);
   const tools = connections.map((c) => ({ name: c.name, summary: c.tools?.join(" · ") || "All server tools" }));
-  const repos = scopes(society, person).flatMap((g) => g.resources || []);
 
   const feed: PovEntry[] = [...(mem?.entries || [])];
   if (!feed.length) {
     if (person.goal) feed.push({ id: "init-desire", tick: 0, time: clock, kind: "feeling", label: "Wants", text: person.goal });
     if (person.instructions) feed.push({ id: "init-thought", tick: 0, time: clock, kind: "thought", label: "Mindset", text: person.instructions });
     for (const t of tools) feed.push({ id: "init-tool-" + t.name, tick: 0, time: clock, kind: "tool", label: "Tool", text: `${t.name} connected`, detail: t.summary });
-    for (const r of repos) feed.push({ id: "init-repo-" + r.id, tick: 0, time: clock, kind: "tool", label: "Repo", text: `${r.name} mounted at ${r.mount}`, detail: r.harness?.test ? `Test: ${r.harness.test}` : r.url });
   }
 
-  return { live: Boolean(frame), tick: frame?.frame.tick ?? 0, time: clock, weather, place, activity, mode, mood, desire, needs, utility, nearby, nearbyParts, tools, repos, feed };
+  return { live: Boolean(frame), tick: frame?.frame.tick ?? 0, time: clock, weather, place, activity, mode, mood, desire, needs, utility, nearby, nearbyParts, tools, feed };
 }

@@ -5,7 +5,7 @@ import type { Connection, Person } from "./schema.ts";
 
 // The agent Spawnfile manifest that agentSource writes; wireTools adds the tool fields.
 export interface AgentManifest {
-  workspace: { docs: Record<string, unknown>; resources?: Record<string, string>[] };
+  workspace: { docs: Record<string, unknown>; resources?: object[] };
   environment?: { mcp_servers: Connection[]; secrets?: { name: string | undefined; required: boolean }[] };
   [key: string]: unknown;
 }
@@ -46,6 +46,7 @@ export function wireTools(person: Person, manifest: AgentManifest): boolean {
   const filtered = person.tools.filter(narrowed);
   if (!filtered.length) return false;
   manifest.workspace.resources = [
+    ...manifest.workspace.resources ?? [],
     {
       id: "noopolis-tool-access",
       kind: "bundle",

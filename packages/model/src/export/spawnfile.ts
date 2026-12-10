@@ -155,6 +155,7 @@ const normalize = (society: Society): ExportModel => {
     people.set(id, {
       id,
       teamIds,
+      resources: raw.resources,
       name: text(raw.name, `${at}.name`, { required: true }),
       role: text(raw.role, `${at}.role`),
       summary: manifestText(raw.role, `${at}.role`),

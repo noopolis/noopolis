@@ -4,6 +4,7 @@ import { roomSummaries, type RoomSummary } from "../project/rooms.ts";
 import type { Person, Society, Team } from "../project/schema.ts";
 import { validateSociety } from "../project/validation.ts";
 import type { LiveSessionFiles } from "../export/spawnfile.ts";
+import { manifestGitResources } from "../export/git-resources.ts";
 import { BROWSER_BODY_RUNTIME } from "../export/project-export.ts";
 import { DATA_FILE_MAX_CODE_UNITS, DATA_TOTAL_MAX_CODE_UNITS } from "../export/world-sidecars.ts";
 import { authoredNetworks, authoredTools, nativeWorldFiles, mergeCompanion, type ReadOptions, type SpawnfileDoc } from "./native.ts";
@@ -209,10 +210,11 @@ async function readSpawnfile(root: string, design?: Society, agentRefs?: AgentMa
   async function visit(source: Manifest, parent: string | null, slot: string, trail: Set<string>, shared: NonNullable<NonNullable<SpawnfileDoc["environment"]>["mcp_servers"]> = []): Promise<string> {
     const { doc, file, dir, inlineMemberId } = source;
     const visitKey = inlineMemberId !== undefined ? `${file}\0${inlineMemberId}` : file;
+    const declared = (doc.kind === "agent" ? doc.workspace : doc.shared?.workspace)?.resources || [];
+    const repos = manifestGitResources(declared);
+    const resources = repos.length ? repos : undefined;
     if (
-      [...(doc.workspace?.resources || []), ...(doc.shared?.workspace?.resources || [])].some(
-        (r) => r.id !== "noopolis-tool-access" || r.source !== "../../infrastructure/tool-access.tar",
-      )
+      declared.filter((r) => r.id !== "noopolis-tool-access" || r.source !== "../../infrastructure/tool-access.tar").length > repos.length
     )
       unmapped.add("External workspace resources and build inputs stay in the source folder.");
     if (trail.has(visitKey)) throw new BoundaryError("The Spawnfile team hierarchy contains a cycle.", 422);
@@ -235,6 +237,7 @@ async function readSpawnfile(root: string, design?: Society, agentRefs?: AgentMa
         goal: "",
         instructions,
         tools: [],
+        resources,
         toolsets: authoredTools(doc, shared, unmapped),
         nativePrompt: !!doc.workspace?.docs?.system,
         soul: doc.workspace?.docs?.soul ? await markdown(dir, doc.workspace.docs.soul) : undefined,
@@ -268,6 +271,7 @@ async function readSpawnfile(root: string, design?: Society, agentRefs?: AgentMa
       description: text(doc.description),
       dynamics: "",
       memory: doc.memory,
+      resources,
       prompt: doc.shared?.workspace?.docs?.system ? await markdown(dir, doc.shared.workspace.docs.system) : undefined,
       networks: authoredNetworks(doc, unmapped),
     };

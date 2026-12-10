@@ -108,7 +108,7 @@ export function AgentPovPanel({ society, person }: AgentPovPanelProps): React.JS
               </div>
             )}
           </div>
-          {(pov.nearby.length > 0 || pov.tools.length > 0 || pov.repos.length > 0) && (
+          {(pov.nearby.length > 0 || pov.tools.length > 0) && (
             <div className="pov-attention">
               {pov.nearby.length > 0 && (
                 <span className="pov-ctx-chip">
@@ -117,9 +117,6 @@ export function AgentPovPanel({ society, person }: AgentPovPanelProps): React.JS
               )}
               {pov.tools.map((t) => (
                 <span key={t.name} className="pov-ctx-chip">{t.name}</span>
-              ))}
-              {pov.repos.map((r) => (
-                <span key={r.id} className="pov-ctx-chip">{r.name}</span>
               ))}
             </div>
           )}

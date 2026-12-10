@@ -1,7 +1,9 @@
-// Git repository workspace resources and harness contracts: lowers attached repos into
-// Spawnfile's shared.workspace.resources (kind: git), TEAM.md harness guidance, optional
-// MCP repo-reader connections, and git-ready README/.gitignore export files.
-import type { Connection, GitResource, Society } from "../project/schema.ts";
+// Git repository workspace resources a design carries (the builder has no UI for them): writes them into Spawnfile's
+// workspace.resources, and git-ready README/.gitignore export files. An entry with `kind` came from a Spawnfile
+// manifest and is written back as it was read; the others are saved designs' repositories with a harness contract,
+// which also get TEAM.md guidance and optional MCP repo-reader connections.
+import { stringify } from "yaml";
+import { gitResourceSchema, type Connection, type GitResource, type Society } from "../project/schema.ts";
 
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
@@ -21,7 +23,17 @@ export function normalizeMountPath(mount: string, id: string): string {
   return "${workspace}/" + clean;
 }
 
+// The git entries of a Spawnfile manifest the design can carry. A URL holding a credential stays in the folder.
+export function manifestGitResources(resources: readonly unknown[] | undefined): GitResource[] {
+  return (resources ?? []).flatMap((entry) => {
+    const parsed = gitResourceSchema.safeParse(entry);
+    return parsed.success && parsed.data.kind === "git" && !/^https?:\/\/[^/]*@|:\/\/[^/@]*:[^/]*@|\?/i.test(parsed.data.url)
+      ? [parsed.data] : [];
+  });
+}
+
 export function normalizeGitResource(input: GitResource): GitResource {
+  if (input.kind) return input;
   const id = slugifyRepoId(input.id || input.name || "repo");
   const url = input.url.trim();
   const branch = input.branch?.trim() || undefined;
@@ -40,7 +52,7 @@ export function normalizeGitResource(input: GitResource): GitResource {
     : undefined;
   return {
     id,
-    name: input.name.trim() || id,
+    name: input.name?.trim() || id,
     url,
     ...(branch ? { branch } : {}),
     mount,
@@ -55,6 +67,10 @@ export function gitResourceYaml(resources: readonly GitResource[] | undefined): 
   if (!resources?.length) return [];
   const lines = ["    resources:"];
   for (const raw of resources) {
+    if (raw.kind) {
+      lines.push(...stringify([raw], { lineWidth: 0 }).trimEnd().split("\n").map((line) => "      " + line));
+      continue;
+    }
     const r = normalizeGitResource(raw);
     if (!r.url) continue;
     lines.push(
@@ -76,7 +92,7 @@ export function repoHarnessDoc(resources: readonly GitResource[] | undefined): s
   const blocks: string[] = [];
   for (const raw of resources) {
     const r = normalizeGitResource(raw);
-    if (!r.url) continue;
+    if (!r.url || r.kind) continue;
     const h = r.harness;
     const lines = [
       `### ${r.name} (\`${r.mount}\`)`,
@@ -119,7 +135,7 @@ export function repoMcpConnections(resources: readonly GitResource[] | undefined
 export function allSocietyResources(society: Society): GitResource[] {
   return [
     ...(society.resources || []),
-    ...society.teams.flatMap((team) => team.resources || []),
+    ...[...society.teams, ...society.people].flatMap((node) => node.resources || []),
   ].map(normalizeGitResource);
 }
 
@@ -131,7 +147,7 @@ export function projectGitScaffold(society: Society): Record<string, string> {
         "",
         "## Attached repositories",
         "",
-        ...repos.map((r) => `- **${r.name}** (\`${r.url}\`) mounted at \`${r.mount}\` (${r.mode}, ${r.sharing})`),
+        ...repos.map((r) => `- **${r.name ?? r.id}** (\`${r.url}\`) mounted at \`${r.mount}\` (${r.mode}, ${r.sharing ?? "per_agent"})`),
       ]
     : [];
   const readme = [
@@ -163,71 +179,3 @@ export function projectGitScaffold(society: Society): Record<string, string> {
 
   return { "README.md": readme, ".gitignore": gitignore };
 }
-
-export interface RepoHarnessPresetDefaults {
-  name: string;
-  branch?: string;
-  mount: string;
-  mode: "mutable" | "readonly";
-  sharing: "team" | "per_agent";
-  harness?: {
-    setup?: string;
-    test?: string;
-    lint?: string;
-    conventions?: string;
-    mcpTool?: boolean;
-  };
-}
-
-// Starter harness recipes shown in the builder UI so users can attach a working repo contract fast.
-export const repoHarnessPresets: readonly { label: string; description: string; defaults: RepoHarnessPresetDefaults }[] = [
-  {
-    label: "App codebase harness",
-    description: "Writable git repo with setup, lint, test commands, and branch-first PR conventions.",
-    defaults: {
-      name: "App repository",
-      branch: "main",
-      mount: "${workspace}/repos/app",
-      mode: "mutable",
-      sharing: "per_agent",
-      harness: {
-        setup: "pnpm install",
-        lint: "pnpm lint",
-        test: "pnpm test",
-        conventions: "Work on a feature branch, run lint and tests before pushing, and open a pull request.",
-        mcpTool: true,
-      },
-    },
-  },
-  {
-    label: "Newsroom / knowledge archive",
-    description: "Shared team repository where agents publish notes, drafts, and verified records.",
-    defaults: {
-      name: "Shared archive",
-      branch: "main",
-      mount: "${workspace}/repos/archive",
-      mode: "mutable",
-      sharing: "per_agent",
-      harness: {
-        test: "node scripts/check-entries.mjs",
-        conventions: "Write one dated Markdown entry per report and cite sources before committing.",
-        mcpTool: true,
-      },
-    },
-  },
-  {
-    label: "Read-only reference repo",
-    description: "Mounted read-only with an MCP reader tool so agents inspect docs and code safely.",
-    defaults: {
-      name: "Reference docs",
-      branch: "main",
-      mount: "${workspace}/repos/reference",
-      mode: "readonly",
-      sharing: "per_agent",
-      harness: {
-        conventions: "Read-only reference source; never attempt direct commits here.",
-        mcpTool: true,
-      },
-    },
-  },
-];

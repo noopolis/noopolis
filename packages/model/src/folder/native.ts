@@ -300,7 +300,7 @@ export function mergeCompanion(design: Society, native: Society | null | undefin
   for (const source of [...native.teams, ...native.people]) {
     const node = targets.get(source.name) ?? targets.get(source.id);
     if (!node) continue;
-    for (const key of ["networks", "surfaces", "memory", "schedule", "soul", "seed"])
+    for (const key of ["networks", "resources", "surfaces", "memory", "schedule", "soul", "seed"])
       if (source[key] !== undefined && node[key] === undefined && (key !== "networks" || source[key].length))
         node[key] = source[key];
     // Root Spawnfile runtime and execution intent are authoritative when present on disk.

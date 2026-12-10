@@ -90,12 +90,13 @@ export const repoHarnessSchema = z.looseObject({
 
 export const gitResourceSchema = z.looseObject({
   id: z.string(),
-  name: z.string(),
+  kind: z.literal("git").optional(),
+  name: z.string().optional(),
   url: z.string(),
   branch: z.string().optional(),
   mount: z.string(),
   mode: z.enum(["mutable", "readonly"]),
-  sharing: z.enum(["team", "per_agent"]),
+  sharing: z.enum(["team", "per_agent"]).optional(),
   harness: repoHarnessSchema.optional(),
 });
 
