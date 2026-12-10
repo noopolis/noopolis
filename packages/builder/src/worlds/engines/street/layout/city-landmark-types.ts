@@ -66,7 +66,8 @@ export interface MapLandmark {
   trackElevation?(map: CityMap, b: MapBuilding, x: number, z: number, baseY?: number): number | undefined;
   // Returns true where this landmark draws its own elevated track deck, rails and platforms (avoiding duplicate generic viaducts).
   trackDeck?(map: CityMap, b: MapBuilding, x: number, z: number): boolean;
-  plan(map: CityMap, b: MapBuilding, own: readonly (readonly StreetRoom[])[]): LandmarkPlan;
+  // `name`: the place that stands in it, when one does (a café in a tower names its counter after itself).
+  plan(map: CityMap, b: MapBuilding, own: readonly (readonly StreetRoom[])[], name?: string): LandmarkPlan;
 }
 
 /** What a landmark's plan sets of its footprint's planning, beside the outline, door, height and scale. */

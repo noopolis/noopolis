@@ -3,7 +3,7 @@
 // 32 m faceted stainless-steel sphere (203 m observation deck and 207 m rotating Sphere cafe/restaurant),
 // 118 m red-and-white banded antenna mast, night illumination, and 40 s high-speed passenger lifts.
 import {
-  citySolids, illuminated, selfLit, type CitySolids, type Material, inFootprint, orientedBox,
+  cafeTable, citySolids, illuminated, selfLit, type CitySolids, type Material, type MeshFace, inFootprint, orientedBox, type PlanRoom, roomPieces,
 } from "../../../shared/layout/index.ts";
 import type { FloorFixtures, PlaceFrame, VerticalLink } from "../../../shared/layout/index.ts";
 import { centreOf, edgesOf, facing, lathe, opening, polygon, prism } from "./amsterdam-landmark-kit.ts";
@@ -234,8 +234,25 @@ function perimeterWindows(m: CitySolids, frame: PlaceFrame, cx: number, cz: numb
   }
 }
 
+// The cafe's counter room comes from the furnishing kit (plan-furnish-cafe.ts); round the rest of the floor the kit's
+// tables for two stand along the panoramic glass, each under a warm pendant, with an inner ring beside the walk.
+function windowTables(frame: PlaceFrame, rooms: readonly PlanRoom[], cx: number, cz: number, r: number, k: number): MeshFace[] {
+  const local = citySolids(), clear = roomPieces(frame, rooms).map(({ strip }) => strip);
+  const [h0, h1] = frame.layout.hall;
+  const free = (x: number, z: number): boolean => inside(frame, x, z, .55)
+    && !clear.some(([l, rr, n, f]) => x > l - .7 && x < rr + .7 && z > n - .7 && z < f + .7);
+  for (const [ring, off, walk] of [[r * .8, 0, true], [r * .52, .5, false]] as const) {
+    const count = Math.floor(TAU * ring / (2.2 * k));
+    for (let i = 0; i < count; i++) {
+      const a = (i + off) * TAU / count, x = cx + ring * Math.cos(a), z = cz + ring * Math.sin(a);
+      if ((walk || z < h0 - .4 || z > h1 + .4) && free(x, z)) cafeTable(local, x / k, z / k, a + Math.PI / 2, true);
+    }
+  }
+  return local.faces.map((face) => ({ ...face, points: face.points.map(([x, y, z]) => [(x ?? 0) * k, (y ?? 0) * k, (z ?? 0) * k]) }));
+}
+
 /** Three-level interior fixtures for the Berliner Fernsehturm: base pavilion, 203 m observation deck, and 207 m Sphere cafe. */
-export function fernsehturmFixtures(frame: PlaceFrame): FloorFixtures[] {
+export function fernsehturmFixtures(frame: PlaceFrame, floors: readonly (readonly PlanRoom[])[] = []): FloorFixtures[] {
   const [z0, z1] = frame.layout.hall, [x0, x1] = frame.layout.hallRun;
   const midX = 0, midZ = (z0 + z1) / 2, k = frame.layout.scale;
   const outerR = Math.min(Math.abs(x0), Math.abs(x1), 6.0) - .28;
@@ -288,24 +305,9 @@ export function fernsehturmFixtures(frame: PlaceFrame): FloorFixtures[] {
 
   // Floor 2: Rotating Sphere Restaurant / Cafe at 207 m (Drehring, panoramic cafe tables, service bar, windows).
   const cafe = citySolids();
-  safeRing(cafe, frame, midX, midZ, 1.0, outerR * .62, FLOOR, LOOK.cafeCore, 30);
-  safeRing(cafe, frame, midX, midZ, outerR * .62, outerR * .98, FLOOR + .006, LOOK.woodRing, 30);
+  safeRing(cafe, frame, midX, midZ, 1.0, 1.7, FLOOR, LOOK.cafeCore, 30);
+  safeRing(cafe, frame, midX, midZ, 1.7, outerR * .98, FLOOR + .006, LOOK.woodRing, 30);
   if (inside(frame, 0, midZ - 1.25, .6)) lathe(cafe, 0, midZ - 1.25, [[.9, FLOOR], [.9, 1.9]], 16, P.oak);
-  if (inside(frame, -1.8, midZ - 1.32, .45)) {
-    cafe.box(-1.8, FLOOR, midZ - 1.32, 1.6, .74, .48, LOOK.barDark);
-    cafe.box(-1.8, FLOOR + .74, midZ - 1.32, 1.66, .05, .52, P.marble);
-  }
-  const tableR = outerR * .8;
-  for (let i = 0; i < 12; i++) {
-    const a = (i + .5) * TAU / 12, tx = midX + tableR * Math.cos(a), tz = midZ + tableR * Math.sin(a);
-    if (Math.abs(tz - midZ) < 1.35 * k && tx > -1) continue;
-    if (!inside(frame, tx, tz, .45)) continue;
-    lathe(cafe, tx, tz, [[.08, FLOOR], [.08, FLOOR + .52], [.34, FLOOR + .55]], 10, P.marble);
-    for (const s of [-1, 1]) {
-      const ca = a + s * .14, cx = midX + (tableR - .04) * Math.cos(ca), cz = midZ + (tableR - .04) * Math.sin(ca);
-      if (inside(frame, cx, cz, .16)) cafe.box(cx, FLOOR, cz, .24, .4, .24, P.crimson, ca);
-    }
-  }
   perimeterWindows(cafe, frame, midX, midZ, outerR, glass, false);
 
   return [
@@ -323,7 +325,7 @@ export function fernsehturmFixtures(frame: PlaceFrame): FloorFixtures[] {
       ],
     },
     {
-      faces: cafe.faces,
+      faces: [...cafe.faces, ...windowTables(frame, floors[2] ?? [], midX, midZ, outerR, k)],
       labels: [
         { name: "Drehring", at: [-outerR * .72, 1.1, midZ] },
       ],
@@ -333,7 +335,7 @@ export function fernsehturmFixtures(frame: PlaceFrame): FloorFixtures[] {
 
 const PAVILION_SPARES = [["waiting", "Wartebereich"], ["waiting", "Foyer"]] as const;
 const DECK_SPARES = [["waiting", "Panoramadeck"], ["waiting", "Aussichtsgalerie"]] as const;
-const CAFE_SPARES = [["cafe", "Fenstertische"], ["breakroom", "Kaffee-Lounge"]] as const;
+const CAFE_SPARES = [["cafe", "Fensterplätze"]] as const;
 
 const FERNSEHTURM_LIFTS: readonly VerticalLink[] = [
   { id: "main-lift", kind: "lift", floors: [0, 1], at: [0, 0], rideSeconds: FERNSEHTURM_LIFT_SECONDS, capacity: FERNSEHTURM_LIFT_CAPACITY },
@@ -344,7 +346,7 @@ export const FERNSEHTURM: MapLandmark = {
   top: 368 / CITY_UNIT + 2,
   noRoofName: true,
   draw: drawFernsehturm,
-  plan(_map, b, own) {
+  plan(_map, b, own, name) {
     const { u } = orientedBox(b.rings[0] ?? []);
     const allPeople = own.flat().flatMap((r) => r.people);
     const deckStaff = allPeople.filter((p) => /technician|engineer|tower host|deck/i.test(p.role ?? "") && !/cafe/i.test(p.role ?? ""));
@@ -353,7 +355,8 @@ export const FERNSEHTURM: MapLandmark = {
       floors: [
         [room("reception", "Eingangshalle", 2), room("ticket-hall", "Kasse", 2)],
         [{ type: "cafe", name: "Bar 203", people: deckStaff, share: 2 }, room("waiting", "Aussichtsetage (203 m)", 2)],
-        [{ type: "cafe", name: "Sphere Café (207 m)", people: cafeStaff, share: 2 }, room("cafe", "Telecafé", 2)],
+        // The Sphere is one open coffee shop round the lift core, named after the place that runs it.
+        [{ type: "cafe", name: name ?? "Sphere Café", people: cafeStaff, share: 4 }, room("cafe", "Fensterplätze", 3)],
       ],
       spare(floor, slot) {
         const list = floor === 0 ? PAVILION_SPARES : floor === 1 ? DECK_SPARES : CAFE_SPARES;
@@ -361,6 +364,7 @@ export const FERNSEHTURM: MapLandmark = {
         return room(type, name);
       },
       storeys: 3,
+      fill: false,
       eave: metres(10),
       levels: [.34, FERNSEHTURM_DECK_Y, FERNSEHTURM_CAFE_Y, metres(211.5)],
       ceilings: [metres(10), FERNSEHTURM_CAFE_Y, metres(211.5)],

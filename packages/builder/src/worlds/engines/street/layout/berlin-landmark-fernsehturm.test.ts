@@ -185,8 +185,9 @@ test("lift capacity holds at 12 riders per ride so a 13th rider waits in the lob
   }
   assert.equal(accessByFrom.size, 13, "all 13 visitors compile a lift route to Fernsehturm");
   const maxAccess = Math.max(...visitors.map((p) => accessByFrom.get(p.teamIds[0]!)!));
-  // Align all 13 departures around +13 of the 20-tick away phase (cab leaves at +2, next boards at +20).
-  const targetTick = Math.ceil((maxAccess + 12) / 20) * 20 + 13;
+  // Align all 13 departures on +8 of the 20-tick away phase (cab leaves at +2, next boards at +20): departures are whole
+  // minutes (12 ticks) and riders reach the lobby up to a minute after their estimate, so aim early in the gap.
+  const targetTick = Math.ceil((maxAccess + 12) / 20) * 20 + 8;
   const fmt = (m: number) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
   project.liveSession = { ...project.liveSession, startMinute: 540 };
   for (const person of project.people) {

@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import type { Person } from "@noopolis/model";
+import { citySolids } from "./city-solids.ts";
+import type { PlanRoom } from "./interior-types.ts";
+import { cafeTable, furnishCafe } from "./plan-furnish-cafe.ts";
+
+const barista = (id: string): Person => ({
+  id, name: id, role: "Barista", teamIds: ["cafe"], tools: [], traits: [],
+  story: "", goal: "", instructions: "", runtime: { name: "picoclaw" },
+});
+
+const tops = (faces: ReturnType<typeof citySolids>["faces"]): number =>
+  faces.filter((face) => face.points.length === 14).length;
+
+test("a staffed cafe room gets a counter with its staff behind it, a lit menu bar, a bar with stools and tables", () => {
+  const m = citySolids(), w = 7, d = 7;
+  const room: PlanRoom = { type: "cafe", name: "Brewed Awakening", people: [barista("crema"), barista("max")] };
+  const cafe = furnishCafe({ m, w, d, back: -d / 2, front: d / 2 - 1.2 }, room);
+  assert.equal(cafe.label, "Brewed Awakening");
+  assert.equal(cafe.seats.length, 2);
+  for (const seat of cafe.seats) {
+    assert.equal(seat.station, "counter");
+    assert.ok(seat.z < -d / 2 + 1.05 - .3, "the staff stand behind the counter");
+  }
+  assert.ok(m.faces.some((face) => face.paint.emissive), "warm pendants hang over the counter");
+  assert.ok(tops(m.faces) >= 2, `round tables fill the room (${tops(m.faces)})`);
+  for (const face of m.faces) for (const [x, , z] of face.points) {
+    assert.ok(Math.abs(x!) <= w / 2 + 1e-6, `furniture stays inside the side walls (${x})`);
+    assert.ok(z! >= -d / 2 - 1e-6 && z! <= d / 2, `furniture stays inside the room (${z})`);
+  }
+});
+
+test("a cafe room without staff is all tables, with no counter and no staff seats", () => {
+  const m = citySolids();
+  const cafe = furnishCafe({ m, w: 5, d: 5, back: -2.5, front: 1.3 }, { type: "cafe", name: "Window seats", people: [] });
+  assert.equal(cafe.seats.length, 0);
+  assert.ok(tops(m.faces) >= 2);
+  assert.ok(m.faces.some((face) => face.paint.emissive), "a warm pendant over each table");
+});
+
+test("a set table turns its chairs along its heading and hangs a lamp only when asked", () => {
+  const along = citySolids(), across = citySolids(), lit = citySolids();
+  cafeTable(along, 0, 0);
+  cafeTable(across, 0, 0, Math.PI / 2);
+  cafeTable(lit, 0, 0, 0, true);
+  const span = (faces: typeof along.faces, axis: 0 | 2): number => Math.max(...faces.flatMap((f) => f.points.map((p) => Math.abs(p[axis]!))));
+  assert.ok(span(along.faces, 0) > .75 && span(along.faces, 2) < .4, "chairs either side along x");
+  assert.ok(span(across.faces, 2) > .75 && span(across.faces, 0) < .4, "turned a quarter, chairs either side along z");
+  assert.ok(!along.faces.some((f) => f.paint.emissive) && lit.faces.some((f) => f.paint.emissive));
+});
