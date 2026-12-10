@@ -4,15 +4,16 @@
 import { orientedBox } from "../../../shared/layout/index.ts";
 import { centreOf } from "./amsterdam-landmark-kit.ts";
 import {
-  BRANDENBURGER_ATTIC, drawBrandenburgerTor, drawReichstag, drawRotesRathaus, metres, REICHSTAG_CORNICE,
+  BRANDENBURGER_ATTIC, drawBrandenburgerTor, drawReichstag, drawRotesRathaus, metres,
   ROTES_RATHAUS_CORNICE,
 } from "./berlin-landmark-civic.ts";
 import { drawAltesMuseum, drawBerlinerDom, drawKonzerthaus } from "./berlin-landmark-culture.ts";
 import {
   altesMuseumFixtures, berlinerDomFixtures, brandenburgerTorFixtures,
-  konzerthausFixtures, reichstagFixtures, rotesRathausFixtures,
+  konzerthausFixtures, rotesRathausFixtures,
 } from "./berlin-landmark-interiors.ts";
 import { FERNSEHTURM } from "./berlin-landmark-fernsehturm.ts";
+import { reichstagPlan } from "./berlin-landmark-reichstag.ts";
 import { HAUPTBAHNHOF } from "./berlin-landmark-hauptbahnhof.ts";
 import { PRESSEHAUS } from "./berlin-landmark-pressehaus.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
@@ -20,7 +21,7 @@ import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
 import {
   ALTES_MUSEUM_FINISH, BERLINER_DOM_FINISH, BRANDENBURGER_TOR_FINISH, KONZERTHAUS_FINISH,
-  REICHSTAG_FINISH, ROTES_RATHAUS_FINISH,
+  ROTES_RATHAUS_FINISH,
 } from "./skin-berlin-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
@@ -55,27 +56,10 @@ const BRANDENBURGER_TOR: MapLandmark = {
   },
 };
 
-const REICHSTAG_ROOMS: readonly (readonly (readonly [string, string])[])[] = [
-  [["office", "Fraktionsbüro"], ["meeting", "Westfoyer"], ["meeting", "Ostfoyer"], ["office", "Abgeordnetenbüro"]],
-  [["meeting", "Pressegalerie"], ["gallery", "Dachterrasse"], ["gallery", "Kuppelzugang"]],
-];
-
 const REICHSTAG: MapLandmark = {
   top: 48 / CITY_UNIT,
   draw: drawReichstag,
-  plan(_map, b) {
-    const { axis, through, gap } = courtyardSpan(b.rings, b.centre);
-    return {
-      floors: [
-        [room("council", "Plenarsaal", 3), room("meeting", "Westfoyer", 2), room("meeting", "Ostfoyer", 2)],
-        [room("meeting", "Besuchertribüne", 2), room("gallery", "Dachterrasse", 2)],
-      ],
-      spare: (floor, slot) => cycle(REICHSTAG_ROOMS[Math.min(floor, 1)]!)(floor, slot),
-      storeys: 2, eave: REICHSTAG_CORNICE, axis, hall: { width: Math.min(14, gap), through },
-      finish: REICHSTAG_FINISH, what: "Seat of the German Bundestag under Norman Foster's glass dome",
-      fixtures: reichstagFixtures,
-    };
-  },
+  plan: (map, b) => reichstagPlan(map, b, courtyardSpan(b.rings, b.centre)),
 };
 
 const BERLINER_DOM: MapLandmark = {

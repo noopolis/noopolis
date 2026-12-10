@@ -92,6 +92,38 @@ export const REICHSTAG_FINISH: InteriorFinish = {
   hall: ["#dad4c8", "#a49a89"],
 };
 
+// The Plenarsaal's Reichstag blue chairs on blue-grey carpet, the aluminium Bundesadler, Richter's Schwarz Rot Gold,
+// the roof terrace's pale stone and the dome's steel ramps and mirror facets.
+export interface ReichstagLook {
+  readonly carpet: string;
+  readonly chair: string;
+  readonly government: string;
+  readonly desk: string;
+  readonly dais: string;
+  readonly wall: string;
+  readonly eagle: string;
+  readonly flag: readonly [string, string, string];
+  readonly terrace: string;
+  readonly table: string;
+  readonly ramp: string;
+  readonly mirror: readonly [string, string];
+}
+
+export const REICHSTAG_LOOK: ReichstagLook = {
+  carpet: "#8f97a8",
+  chair: "#4d5ba6",
+  government: "#3a3f4c",
+  desk: "#d8d2c4",
+  dais: "#b9b3a6",
+  wall: "#e4e0d8",
+  eagle: "#858c93",
+  flag: ["#1d1d1f", "#b8312a", "#d9a72c"],
+  terrace: "#c9c6bf",
+  table: "#e9e6df",
+  ramp: "#d5dade",
+  mirror: ["#e8eef3", "#9fb0bf"],
+};
+
 export interface FernsehturmLook {
   readonly steelFacets: readonly [string, string, string, string];
   readonly steelBelt: string;

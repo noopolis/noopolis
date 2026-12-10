@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { citySolids, inFootprint, planFootprint } from "../../../shared/layout/index.ts";
 import type { Point2, PlaceFrame } from "../../../shared/layout/index.ts";
 import { berlinLandmarks } from "./berlin-landmark-builders.ts";
+import { landmarkFootprint } from "./city-landmark-types.ts";
 import { cityMap, type MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { RESIDENT_SCALE } from "./city-map-levels.ts";
@@ -79,14 +80,12 @@ test("each Berlin landmark builds a valid interior plan with non-empty floors an
     const door = b.rings[0]?.[0] ?? b.centre;
     const { frame, floors } = planFootprint({
       rings: b.rings, door, base: .34, eave: own.eave, kind: b.use === "house" ? "house" : "office",
-      scale: RESIDENT_SCALE, floors: own.floors, spare: own.spare, storeys: own.storeys, rows: 2,
-      ...(own.fill !== undefined && { fill: own.fill }),
-      axis: own.axis, hall: own.hall, fixtures: own.fixtures,
-      ...(own.levels && { levels: own.levels }), ...(own.ceilings && { ceilings: own.ceilings }),
-      ...(own.lifts && { lifts: own.lifts }), ...(own.guestFloor !== undefined && { guestFloor: own.guestFloor }),
+      scale: RESIDENT_SCALE, rows: 2, ...landmarkFootprint(own),
     });
     assert.equal(floors.length, own.storeys, key + " storey count");
     for (let i = 0; i < floors.length; i++) {
+      // A floor of fixtures alone (a roof terrace) has no rooms.
+      if (frame.fixtures?.[i]?.faces.length && !own.floors[i]?.length && i < own.floors.length) continue;
       assert.ok((floors[i]?.length ?? 0) > 0, key + " floor " + i + " non-empty");
     }
     assert.ok(frame.fixtures && frame.fixtures.length === own.storeys, key + " fixtures per floor");
