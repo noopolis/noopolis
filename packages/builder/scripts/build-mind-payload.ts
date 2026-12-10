@@ -36,7 +36,7 @@ const daimon = (relative: string): string => quote(file(daimonDir, relative));
 const spawnfile = (relative: string): string => quote(file(spawnfileDir, relative));
 const lines = [
   `export { PiBrowserSession as SessionPiBrowserSession, PiBrowserSession as HarnessPiBrowserSession, createPiBrowserMind, piBrowserMind, resolveBrowserModel } from ${daimon("src/pi/browser/index.ts")};`,
-  `export { RunBudget, createBrowserMoltnetTools, memoryToolReceiptStore, browserHash, openBrowserMemory, startBrowserAgentLoop, BrowserTurnRecorder, browserRuntimeHomeFiles, scrubbedRuntimeHomeFiles, runtimeHomeLedgerStorage, indexedDbFileStore, memoryFileStore, exportBrowserFiles } from ${daimon("src/browser/index.ts")};`,
+  `export { RunBudget, createBrowserMoltnetTools, memoryToolReceiptStore, browserHash, openBrowserMemory, startBrowserAgentLoop, BrowserTurnRecorder, browserRuntimeHomeFiles, scrubbedRuntimeHomeFiles, runtimeHomeLedgerStorage, indexedDbFileStore, memoryFileStore, exportBrowserFiles, createWorldVerbSpecs, formatWorldWake, parseWorldWake, WORLD_VERB_SCHEMAS, WORLD_VERBS_CONTRACT } from ${daimon("src/browser/index.ts")};`,
   `export { createMemoryAgentTools, createMemoryToolBinding } from ${daimon("src/pi/memoryToolSpecs.ts")};`,
   `export { readMemoryContext } from "@noopolis/mneme/core";`,
   `export { memoryTransport } from "@noopolis/moltnet";`,
