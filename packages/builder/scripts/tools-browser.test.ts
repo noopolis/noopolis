@@ -129,7 +129,7 @@ async function select(page: Page, id: string): Promise<void> {
     button.click();
     button.remove();
   }, id);
-  await page.locator("#inspector").getByRole("button", { name: "Tools", exact: true }).click();
+  await page.locator("#inspector").getByRole("tab", { name: "Tools", exact: true }).click();
 }
 
 test("a housemate reads what another posted on the home network", { skip: !driver, timeout: 240000 }, async (t) => {

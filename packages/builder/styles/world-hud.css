@@ -7,7 +7,7 @@
   border: 1px solid var(--glass-line);
   background: var(--glass);
   box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(14px) saturate(1.15);
+  backdrop-filter: blur(16px) saturate(1.15);
 }
 
 /* View picker: one soft switch centered in the page header, the same in every view. */

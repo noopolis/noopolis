@@ -8,7 +8,7 @@ import {
   expandStreetLayoutForBuses, placeCivicPlaces, planWorldDraft, populationInfo, readWorldActivities, readWorldTransport, routineCandidates, sizeWorldDraft,
   type ActivityChoices, type Facility, type FacilityChoices, type WorldActivity, type WorldTotals,
 } from "../../simulation/world/index.ts";
-import { Icon } from "../../ui/components.ts";
+import { Icon, PanelHeader, PanelTabs } from "../../ui/components.ts";
 import { worldActionTone } from "../../ui/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import type { ServicePatch } from "../shared/index.ts";
@@ -192,29 +192,14 @@ export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDraw
     <aside className="inspector world-builder-drawer" role="region" aria-labelledby="world-builder-title"
       onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
       <form className="wb-form" onSubmit={save}>
-        <header className="inspect-bar">
-          <div className="inspect-who">
-            <span className="inspect-avatar inspect-avatar-glyph" aria-hidden="true"><Icon name="globe" /></span>
-            <div className="inspect-titles">
-              <h2 id="world-builder-title" className="t-clip">World builder</h2>
-              <p className="t-clip">{project.name}</p>
-            </div>
-          </div>
-          <div className="inspect-actions">
-            <button type="button" className="icon-btn" aria-label="Close world builder" title="Close world builder" onClick={close}>
-              <Icon name="x" />
-            </button>
-          </div>
-        </header>
+        <PanelHeader title="World builder" subtitle={project.name} icon="globe" titleId="world-builder-title">
+          <button type="button" className="icon-btn" aria-label="Close world builder" title="Close world builder" onClick={close}>
+            <Icon name="x" />
+          </button>
+        </PanelHeader>
 
-        <nav className="tabs wb-tabs" role="tablist" aria-label="World builder sections">
-          {availableTabs.map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={visibleTab === id}
-              className={visibleTab === id ? "current" : ""} onClick={() => setActiveTab(id)}>
-              {label}
-            </button>
-          ))}
-        </nav>
+        <PanelTabs className="wb-tabs" tabs={availableTabs.map(([id, label]) => ({ id, label }))} current={visibleTab} label="World builder sections"
+          onPick={setActiveTab} />
 
         <div className="wb-scroll">
           <div className="wb-tab-body">

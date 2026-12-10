@@ -3,7 +3,7 @@
 import * as React from "react";
 import { entity, kind, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Action, Icon } from "../../ui/components.ts";
+import { Action, Icon, PanelHeader, PanelTabs } from "../../ui/components.ts";
 import { Portrait, groupIcon, installLiveObserve, type InspectorTab, type ViewState } from "../shared/index.ts";
 import { enrichLiveFrame, recordLiveFrame } from "./agent-pov.ts";
 import { AgentPovPanel } from "./AgentPovPanel.tsx";
@@ -84,19 +84,7 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
 
   return (
     <aside className="inspector" id="inspector" data-entity={ui.selected ?? undefined} data-tab={ui.tab} aria-label="Inspector">
-      <header className="inspect-bar">
-        <div className="inspect-who">
-          {person ? (
-            <span className="inspect-avatar"><Portrait agent={person} /></span>
-          ) : (
-            <span className="inspect-avatar inspect-avatar-glyph"><Icon name={group ? groupIcon(group) : "globe"} /></span>
-          )}
-          <div className="inspect-titles">
-            <h2 className="t-clip" title={node.name}>{node.name}</h2>
-            <p className="t-clip" title={subtitle}>{subtitle}</p>
-          </div>
-        </div>
-        <div className="inspect-actions">
+      <PanelHeader title={node.name} subtitle={subtitle} avatar={person && <Portrait agent={person} />} icon={group ? groupIcon(group) : "globe"}>
           {person && (
             <button
               type="button"
@@ -120,15 +108,8 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
             only
           />
           <Action action="close-inspector" icon="x" label="Close inspector" only />
-        </div>
-      </header>
-      <div className="tabs" aria-label="Inspector sections">
-        {tabs.map(([id, label]) => (
-          <button type="button" key={id} data-action="tab" data-id={id} className={ui.tab === id ? "current" : ""}>
-            {label}
-          </button>
-        ))}
-      </div>
+      </PanelHeader>
+      <PanelTabs tabs={tabs.map(([id, label]) => ({ id, label }))} current={ui.tab} label="Inspector sections" action="tab" />
       <Content s={project} n={node} ui={ui} type={type} relations={relations} data={data} />
     </aside>
   );

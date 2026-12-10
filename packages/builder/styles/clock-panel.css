@@ -8,7 +8,7 @@
 .editor-deck [data-pane="world"] .live-dock[data-open] {
   display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; max-height: 100%;
   border: 1px solid var(--glass-line); border-radius: var(--radius-lg); overflow: hidden;
-  background: var(--world-hud-live-popover-fill); box-shadow: 0 16px 40px var(--world-hud-live-popover-shadow); backdrop-filter: blur(14px);
+  background: var(--glass); box-shadow: var(--glass-shadow); backdrop-filter: blur(16px) saturate(1.15);
 }
 .editor-deck [data-pane="world"] .live-dock[data-open] > .live-strip {
   justify-content: flex-end; width: auto; border: 0; border-top: 1px solid var(--line-subtle); border-radius: 0;

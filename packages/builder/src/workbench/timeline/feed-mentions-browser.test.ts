@@ -117,7 +117,7 @@ test("clicking agent and place mentions in the live feed and POV timeline follow
   await feed.getByRole("button", { name: "Follow Pica-4" }).first().click();
   await page.locator('.orbit-pane[data-following="mara"]').waitFor();
   await page.locator('#inspector[data-entity="mara"]').waitFor();
-  await page.locator("#inspector").getByRole("button", { name: "Live", exact: true }).click();
+  await page.locator("#inspector").getByRole("tab", { name: "Live", exact: true }).click();
   const povTimeline = page.getByRole("list", { name: "Agent cognitive stream" });
   await povTimeline.getByRole("button", { name: "Go to Copy desk" }).first().click();
   await page.locator('.orbit-pane[data-city-scope="desk"]').waitFor();

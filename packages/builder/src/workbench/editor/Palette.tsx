@@ -3,7 +3,7 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { destinations, projectRoot, skinExample, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { streetOnMap } from "../../worlds/contract/index.ts";
-import { Action, DockCard, Dropdown, Icon, SkyArt } from "../../ui/components.ts";
+import { Action, DockCard, Dropdown, Icon, PanelHeader, SkyArt } from "../../ui/components.ts";
 import { AppLink, ModelPortrait, SkinPreview, SkinPreviewLink, WorldCover, pageUrl, type ViewState } from "../shared/index.ts";
 import { paletteSections, paletteTabs, type PaletteEntry, type PaletteSection } from "./palette-sections.ts";
 
@@ -92,19 +92,10 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
   const wholeCity = tab?.id === "skins" && streetOnMap(project);
   return (
     <aside className="inspector component-palette" aria-label="Component palette" onKeyDown={navigate}>
-      <header className="inspect-bar palette-head">
-        <div className="inspect-who">
-          <span className="inspect-avatar inspect-avatar-glyph" aria-hidden="true"><Icon name="plus" /></span>
-          <div className="inspect-titles">
-            <h2 className="t-clip">Add to sim</h2>
-            <p className="t-clip">Click, or drag into place</p>
-          </div>
-        </div>
-        <div className="inspect-actions">
-          <AppLink href={pageUrl("library")} className="icon-btn" aria-label="Browse Library" title="Browse Library"><Icon name="library" /></AppLink>
-          <Action action="shelf" label="Close palette" icon="x" only />
-        </div>
-      </header>
+      <PanelHeader className="palette-head" title="Add to sim" subtitle="Click, or drag into place" icon="plus">
+        <AppLink href={pageUrl("library")} className="icon-btn" aria-label="Browse Library" title="Browse Library"><Icon name="library" /></AppLink>
+        <Action action="shelf" label="Close palette" icon="x" only />
+      </PanelHeader>
       <div className="palette-filters">
         <label className="palette-search">
           <Icon name="search" />

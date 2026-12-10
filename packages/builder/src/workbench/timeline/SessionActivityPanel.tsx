@@ -4,7 +4,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LiveWeather, SessionInput } from "../../simulation/live/index.ts";
-import { Icon } from "../../ui/components.ts";
+import { Icon, PanelHeader, PanelTabs } from "../../ui/components.ts";
 import type { IconName } from "../../ui/index.ts";
 import { confirmChange } from "../shared/index.ts";
 import { LawPanel, type LawEntry } from "./LawPanel.tsx";
@@ -78,15 +78,7 @@ export function SessionActivityPanel(props: SessionActivityPanelProps): React.JS
   };
   return (
     <section className="live-panel" role="region" aria-label={head.title} data-view={view} data-tab={view === "activity" ? tab : undefined}>
-      <header className="inspect-bar live-panel-head">
-        <div className="inspect-who">
-          <span className="inspect-avatar inspect-avatar-glyph" aria-hidden="true"><Icon name={head.icon} /></span>
-          <div className="inspect-titles">
-            <h2 tabIndex={-1} ref={headingRef} className="t-clip">{head.title}</h2>
-            <p className="t-clip">{subtitle}</p>
-          </div>
-        </div>
-        <div className="inspect-actions">
+      <PanelHeader className="live-panel-head" title={head.title} subtitle={subtitle} icon={head.icon} titleRef={headingRef}>
           {view === "activity" && output && input && (
             <button type="button" className="icon-btn activity-reset-btn" aria-label="Reset session" title="Reset session" onClick={reset}>
               <Icon name="reset" />
@@ -95,8 +87,7 @@ export function SessionActivityPanel(props: SessionActivityPanelProps): React.JS
           <button type="button" className="icon-btn" aria-label="Close session panel" title="Close" onClick={close}>
             <Icon name="x" />
           </button>
-        </div>
-      </header>
+      </PanelHeader>
       {view === "activity" && <ActivityView {...props} activeTab={tab} onTab={setTab} />}
       {view === "settings" && (
         <div className="activity-scroll live-form">
@@ -161,13 +152,7 @@ function ActivityView({
     )}
     {seekingLabel && <p className="activity-seeking-status" role="status" aria-live="polite">{seekingLabel}</p>}
     {output && input && (
-      <div className="tabs activity-tabs" role="tablist" aria-label="Session sections">
-        {tabs.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={activeTab === id} className={activeTab === id ? "current" : ""} onClick={() => setActiveTab(id)}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <PanelTabs className="activity-tabs" tabs={tabs.map(([id, label]) => ({ id, label }))} current={activeTab} label="Session sections" onPick={setActiveTab} />
     )}
     <div ref={scrollRef} className="activity-scroll"
       onScroll={(event) => { if (savedState?.current) savedState.current.scrollByTab[activeTab] = event.currentTarget.scrollTop; }}>

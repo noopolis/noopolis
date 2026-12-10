@@ -278,7 +278,6 @@
   --world-hud-live-play-ink: var(--text-on-accent);
   --world-hud-live-play-fill: var(--accent);
   --world-hud-live-popover-fill: var(--glass-strong);
-  --world-hud-live-popover-shadow: var(--shadow-lg);
   /* Sentiment speech bubbles: crisp legibility over dark and light worlds, CVD-safe hues + distinct glyphs. */
   --sentiment-bubble-fill: var(--glass-strong);
   --sentiment-bubble-line: var(--glass-line-hover);

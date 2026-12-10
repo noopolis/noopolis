@@ -1,13 +1,10 @@
-/* The Add dock floats as one glass card over the right of the work area, so the render keeps its size. It is the
-   clock's Session activity card in look: the same header, spacing and right edge as the Add button.
+/* The Add dock floats as one glass card over the right of the work area, so the render keeps its size. It wears the
+   inspector's glass (panels.css) like every side panel: the same header, spacing and right edge as the Add button.
    Add to sim hides beneath it while it is open. Every size comes from the tokens in src/ui/tokens.css. */
 .shell.palette-open .add-wrap { visibility: hidden; }
 .shell .inspector.component-palette {
   position: fixed; z-index: 13; top: calc(var(--header-height, 48px) + var(--space-4)); right: var(--space-5); bottom: var(--space-5);
-  width: min(452px, calc(100vw - 96px)); display: flex; flex-direction: column; min-height: 0; overflow: hidden;
-  border: 1px solid var(--glass-line); border-radius: var(--radius-lg);
-  background: var(--world-hud-live-popover-fill); backdrop-filter: blur(14px);
-  box-shadow: 0 16px 40px var(--world-hud-live-popover-shadow);
+  width: min(452px, calc(100vw - 96px));
 }
 .component-palette .palette-head { flex: none; border-bottom-color: var(--line-subtle); }
 
