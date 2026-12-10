@@ -219,10 +219,14 @@ export interface DropTarget {
 
 export function bindStreetDrop(space: HTMLElement, project: Society,
   city: { buildings: ReadonlyMap<string, { unitSites: readonly { id: string; district?: string | undefined }[] }>; districts: ReadonlyMap<string, unknown> },
-  actions: DropActions, classic: boolean, context: (event: DragEvent) => DropTarget, signal: AbortSignal): void {
+  actions: DropActions, classic: boolean, context: (event: DragEvent) => DropTarget, signal: AbortSignal,
+  pointing?: (event: DragEvent) => void): void {
   const buildings = city.buildings, districtViews = city.districts;
   space.addEventListener("dragover", event => {
-    if (actions.drop && event.dataTransfer?.types.includes("application/x-noopolis")) event.preventDefault();
+    if (!actions.drop || !event.dataTransfer?.types.includes("application/x-noopolis")) return;
+    event.preventDefault();
+    // What a drop here lands in, named at the pointer.
+    pointing?.(event);
   }, { signal });
   space.addEventListener("drop", event => {
     const payload = event.dataTransfer?.getData("application/x-noopolis");
@@ -238,7 +242,8 @@ export function bindStreetDrop(space: HTMLElement, project: Society,
     if (payload.startsWith("preset:")) actions.dropPreset(payload.slice(7), parent === project.id ? null : parent);
     else if (payload.startsWith("asset:")) actions.dropAsset(payload.slice(6), entity);
     else if (payload.startsWith("skin:")) actions.dropSkin(payload.slice(5), group);
-    else actions.drop(payload, entity);
+    // A new group dropped on a building of the city's map that no place stands in moves into that building.
+    else actions.drop(payload, payload === "new-team" && /^map\/\d+$/.test(hit ?? "") ? hit ?? entity : entity);
   }, { signal });
 }
 

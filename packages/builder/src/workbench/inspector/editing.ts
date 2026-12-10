@@ -159,7 +159,7 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
             if (team) saved(team, t);
           },
           () => t && removeNode(t),
-          mapBuildingIndex(ui.connectTarget),
+          mapBuildingIndex(ui.connectTarget) ?? mapBuildingIndex(id),
         );
         break;
       }
