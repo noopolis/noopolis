@@ -10,6 +10,7 @@ import { placeTemplates, type LibraryWorkspace } from "../../simulation/catalog/
 import { editProject } from "../shared/index.ts";
 import { AgentItems } from "./AgentItems.tsx";
 import { BundleParams } from "./BundleParams.tsx";
+import { PlaceMoney } from "./PlaceMoney.tsx";
 
 const isPerson = (n: GraphNode): boolean => "teamIds" in n;
 const isPlace = (s: Society, n: GraphNode): n is Team => s.teams.some((t) => t.id === n.id) && n.id !== s.rootGroupId && (n as Team).groupType !== "Circle";
@@ -83,6 +84,7 @@ function PlaceBundles({ s, team, data }: { s: Society; team: Team; data: Library
   const recipes = recipesFor(s, team);
   return (
     <>
+      <PlaceMoney s={s} team={team} />
       <Section title="Bundles" label="Bundles"
         action={<Action action="save-place-template" id={team.id} label="Save as template" icon="plus" className="ds-link" />}>
         <Note>What this place gives the agents in it: its space, rules, spots, things they can use and networks they reach.{team.bundles?.length ? "" : " It has none yet, so it runs as a plain room."}</Note>

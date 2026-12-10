@@ -2,7 +2,7 @@
 // The body, rules and voice are saved in the project (person.mind); memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
 import {
-  agentBody, clothesOf, defaultBundles, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems,
+  CREDIT_CARD, DEBIT_CARD, agentBody, clothesOf, defaultBundles, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
   type AgentBody, type AgentRules, type AttachedBundle, type DressRules, type LiveEdit, type Person, type Society, type WeatherNow,
 } from "@noopolis/model";
 import { clearWorn, isWornChange, noteWorn } from "./live-worn.ts";
@@ -141,6 +141,7 @@ type Ask =
   | { op: "edit-memory"; agent: string; memoryId: string; text: string }
   | { op: "add-memory"; agent: string; text: string }
   | { op: "holding"; agent: string; tick?: number }
+  | { op: "till"; place: string }
   | { op: "edit"; agent: string; edit: LiveEdit };
 
 export function askMind(projectId: string, request: Ask): Promise<unknown> {
@@ -212,12 +213,26 @@ export function agentModels(project: Society): { models: Record<string, RunModel
   return { models, missing };
 }
 
-/** Each agent whose mind was set in its profile, as the mind worker runs it: its voice (SOUL.md) shapes all it says. */
+/** Who takes part in the world run: every agent whose mind was set in its profile and, while Banking is installed,
+ * every agent the world moves money for even on its default rules: one holding a card or its own bank values, and the
+ * staff a place with payroll pays. Without this a café regular with a debit card never buys and no wage is paid. */
+export function runsInWorld(project: Society): (person: Person) => boolean {
+  if (!readBanking(project)) return (person) => !!person.mind;
+  const packages = installedPackages(project);
+  const paid = new Set(mindPlaceTeams(project).flatMap((team) => {
+    const setup = teamSetup(project, team);
+    return setup.wages ? setup.staff : [];
+  }));
+  const carded = (person: Person): boolean => supportedItems(person.items ?? [], packages).some((item) => item.label === DEBIT_CARD || item.label === CREDIT_CARD);
+  return (person) => !!person.mind || !!person.bank || paid.has(person.id) || carded(person);
+}
+
+/** Each agent in the world run (`runsInWorld`), as the mind worker runs it: its voice (SOUL.md) shapes all it says. */
 export function profileRunAgents(project: Society) {
   const clothing = !!readClothing(project);
   const homes = new Set(project.teams.filter((team) => team.groupType === "Household").map((team) => team.id));
   const banking = readBanking(project);
-  return project.people.filter((person) => person.mind).map((person) => ({
+  return project.people.filter(runsInWorld(project)).map((person) => ({
     id: person.id, name: person.name, role: person.role, brief: [person.goal, person.instructions].map((text) => text.trim()).filter(Boolean).join(" "),
     ...agentMind(project, person),
     home: person.trips?.[0]?.from ?? person.teamIds?.find((id) => homes.has(id)) ?? "",

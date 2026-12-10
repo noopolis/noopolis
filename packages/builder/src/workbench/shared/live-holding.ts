@@ -34,6 +34,13 @@ export async function readLiveHolding(projectId: string, agentId: string, tick?:
   return isLiveHolding(value) ? value : null;
 }
 
+/** What a place's till holds in the running world; null when no run is live or the till has not opened. */
+export async function readLiveTill(projectId: string, placeId: string): Promise<number | null> {
+  if (!mindRunning(projectId)) return null;
+  const value = await askMind(projectId, { op: "till", place: placeId });
+  return typeof value === "number" ? value : null;
+}
+
 /** Changes what a running agent holds; the world records it as an operator edit. */
 export async function editLiveHolding(projectId: string, agentId: string, edit: LiveEdit): Promise<void> {
   if (!mindRunning(projectId)) throw Error("Press Play to edit the running world.");

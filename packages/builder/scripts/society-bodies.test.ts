@@ -26,6 +26,9 @@ describe("society bodies", () => {
   it("waits while walking and never sends an agent where it already is", () => {
     const walking = mechanicalAction(spec("deterministic"), view({ to: "east-market", moving: true }), 4, "a");
     expect(walking).toMatchObject({ kind: "wait", text: "keeps walking to East Market" });
+    // A stop or hub the run does not list, and a room of a listed place, read in plain words, never as raw ids.
+    expect(mechanicalAction(spec("deterministic"), view({ to: "hub-hackescher-markt", moving: true }), 4, "a").text).toBe("keeps walking");
+    expect(mechanicalAction(spec("deterministic"), view({ place: "east-market/common", moving: false }), 4, "a").text).toBe("stays at East Market");
     const home = Array.from({ length: 16 }, (_, beat) => mechanicalAction(spec("stochastic"), view(), beat, "a"));
     expect(home.some((action) => action.kind === "go" && action.to === "home-1")).toBe(false);
     const routine = Array.from({ length: 16 }, (_, beat) => mechanicalAction(spec("deterministic"), view(), beat, "a"));

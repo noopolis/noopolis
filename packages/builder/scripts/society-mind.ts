@@ -2,7 +2,7 @@
 // through the eight verbs (society-verbs.ts) over the world layer (society-world.ts); a go to another place becomes a
 // Simfile `affordance:go` act on the city's own walker. The run never holds the city clock.
 // Model turns run on Daimon's browser session.
-import { reachableNetworks, wakeParts, type AttachedBundle, type Clothes, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
+import { reachableNetworks, tillOf, wakeParts, type AttachedBundle, type Clothes, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
 import { bodyPrompt, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { agentMemory } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
@@ -120,7 +120,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const packages = options.packages ?? [];
   const world = createWorld({ seed: options.seed, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id) => { wakeNext.add(id); }, clothing: options.clothing });
   // The world clock pays wages from every till with payroll, the same for every body.
-  const payday = payroll(world);
+  const payday = payroll(world, (staff, text) => {
+    const spec = agents.find((agent) => agent.id === staff);
+    if (!stopped && spec) post({ kind: "act", agent: staff, body: spec.body, text, reason: "payday", beat, time: view.time });
+  });
   // What each agent holds, wears and carries in cards: operator edits and the run's own changes, in the record.
   const holdings = trackHoldings(world, !!options.clothing);
   const shareWorn = (): void => { for (const change of holdings.worn()) if (!stopped) post({ kind: "worn", ...change }); };
@@ -305,6 +308,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const holding = tick === undefined ? holdings.now(agentId) : holdings.at(agentId, tick);
       return holding ? { holding, tick: tick ?? view.tick ?? 0 } : null;
     },
+    /** What a place's till holds now; null before it opens (payroll opens it, else its first card sale). */
+    till(placeId: string): number | null { return world.accounts.get(tillOf(placeId))?.balance ?? null; },
     /** An operator edit to an agent's holding, applied to the running world and recorded. */
     edit(agentId: string, edit: LiveEdit): Holding {
       if (!holdings.has(agentId)) throw Error("This agent is not in the run.");

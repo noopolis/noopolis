@@ -2,7 +2,7 @@
 // There is no run to start by hand: bodies, rules, models and narrator voices all come from the agents' profiles.
 import * as React from "react";
 import { readAgentModel, societyNetworks, type Society } from "@noopolis/model";
-import { onMindEvent, ownRunModel, pauseProfileRun, startProfileRun, stopProfileRun, useConfiguredModels } from "../shared/index.ts";
+import { onMindEvent, ownRunModel, pauseProfileRun, runsInWorld, startProfileRun, stopProfileRun, useConfiguredModels } from "../shared/index.ts";
 
 export interface MindLine { agent: string; text: string; kind: string }
 
@@ -21,7 +21,7 @@ const awake = new Map<string, { key: string; stop?: ReturnType<typeof setTimeout
 
 /** Wakes the society's minds while `playing`. The city clock never waits for them. */
 export function useProfileMinds(project: Society, playing: boolean): MindRun {
-  const minded = project.people.filter((person) => person.mind);
+  const minded = project.people.filter(runsInWorld(project));
   // A model picked or set up in Settings > Providers, or a profile's voice, starting memory or networks changed
   // while the session plays, wakes the minds again on it.
   const narrator = useConfiguredModels()[0]?.ref ?? "";

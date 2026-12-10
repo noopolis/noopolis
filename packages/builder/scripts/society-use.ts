@@ -3,10 +3,10 @@
 // entries in the world record, so a replay rebuilds every account from it (`replayAccounts`).
 import {
   AMOUNT_CHOICES, balanceText, CREDIT_CARD, DEBIT_CARD, findItem, hasNeeds, matchAction, moveMoney, openAccount, removeItem, tillOf,
-  type Account, type ActionSetup, type Item, type ThingSetup,
+  type Account, type ActionSetup, type Item, type ItemSpec, type ThingSetup,
 } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
-import type { World } from "./society-world.ts";
+import type { World, WorldPlace } from "./society-world.ts";
 
 /** Lines for the run log: "withdraws 20 at the cash machine". */
 export type Acted = (agent: string, text: string) => void;
@@ -104,7 +104,11 @@ function bank(world: World, agentId: string, thing: ThingSetup, action: ActionSe
   if (party && done.other) world.accounts.set(party, done.other);
   const text = action.name.replace("{amount}", String(sum)).replace("{person}", party && move.to === "person" ? world.nameOf(party) : "");
   world.log("bank", { agent: agentId, from: move.from, to: move.to, sum, ...(party && { party }), thing: thing.label, action: text });
-  acted(agentId, text + " at the " + thing.label);
+  const sold = move.to === "place" && placeId ? world.places.get(placeId) : undefined;
+  const item = sold && soldItem(sold, action);
+  acted(agentId, sold && (move.from === "debit" || move.from === "credit")
+    ? "pays " + sum + " by " + move.from + " card" + (item ? " for the " + item.label : "") + " at " + sold.name
+    : text + " at the " + thing.label);
   if (move.to === "person" && party) world.notify(party, world.nameOf(agentId) + " sent you " + sum);
   const place = placeId && move.to === "place" ? world.placeOf(agentId) : undefined;
   for (const staff of place?.setup.staff ?? []) if (staff !== agentId) world.notify(staff, world.nameOf(agentId) + " paid " + sum + " by card");
@@ -131,25 +135,57 @@ export function bankErrand(world: World, spec: AgentMindSpec, beat: number, seed
   return undefined;
 }
 
+/** The item a card sale pays for: the one it hands over, else, at a counter whose staff make the order, the made item its
+ * name names ("pay for espresso by debit card" pays for what "make espresso" gives). */
+function soldItem(place: WorldPlace, action: ActionSetup): ItemSpec | undefined {
+  if (action.gives) return action.gives;
+  const made = place.setup.things.flatMap((thing) => thing.actions.flatMap((entry) => (entry.who === "staff" && entry.gives && action.name.includes(entry.gives.label) ? [entry.gives] : [])));
+  return made.sort((a, b) => b.label.length - a.label.length)[0];
+}
+
+/** Whether the agent already paid by card here since it last arrived: a body on rules buys once a visit. */
+function paidThisVisit(world: World, agentId: string): boolean {
+  for (let i = world.record.length - 1; i >= 0; i -= 1) {
+    const entry = world.record[i];
+    if (entry?.["agent"] !== agentId) continue;
+    if (entry.kind === "arrive") return false;
+    if (entry.kind === "bank" && entry["to"] === "place") return true;
+  }
+  return false;
+}
+
 /** A mechanical body's shop errand while Banking is installed: standing where a counter sells by card, it buys an item
- * it does not hold yet with a card it holds, through the same `useThing` as a model body. Fixed rules take the first
- * such sale (the menu's order, debit before credit) that goes through; seeded rules draw one from the run's seed. */
+ * it does not hold yet with a card it holds, once a visit and never where it works, through the same `useThing` as a model body. Fixed rules
+ * take the first such sale (the menu's order, debit before credit) that goes through; seeded rules draw one from the
+ * run's seed. At a counter whose staff make the order, it steps up to the counter to pay; when no model body among the
+ * staff is there to make it, the counter serves it at once, so a café of bodies on rules still sells its coffee. */
 export function shopErrand(world: World, spec: AgentMindSpec, beat: number, seed: string, acted: Acted): string | undefined {
   const place = world.placeOf(spec.id);
-  if (!place || !world.accounts.has(spec.id)) return undefined;
+  if (!place || !world.accounts.has(spec.id) || world.isStaff(spec.id, place) || paidThisVisit(world, spec.id)) return undefined;
   const items = world.of(spec.id).items;
   const card = { debit: DEBIT_CARD, credit: CREDIT_CARD } as const;
+  const thinking = place.setup.staff.some((id) => world.bodyOf(id) === "llm" && world.placeOf(id)?.id === place.id);
   const sales = place.setup.things.flatMap((thing) => thing.actions.flatMap((action) => {
     const from = action.moves?.from;
-    const fits = action.who === "anyone" && action.gives && !findItem(items, action.gives.label) && (from === "debit" || from === "credit") && findItem(items, card[from]);
-    return fits ? [{ thing: thing.label, said: action.name }] : [];
+    const item = soldItem(place, action);
+    const served = !action.gives && !thinking;
+    const fits = action.who === "anyone" && item && (action.gives || served) && !findItem(items, item.label) && (from === "debit" || from === "credit") && findItem(items, card[from]);
+    return fits ? [{ thing: thing.label, at: thing.at, said: action.name, item, served }] : [];
   }));
   const drawn = sales[hash(seed + "/" + spec.id + "/shop/" + beat) % Math.max(1, sales.length)];
   const tries = spec.rules === "deterministic" ? sales : drawn ? [drawn] : [];
+  const me = world.of(spec.id);
   for (const sale of tries) {
-    const before = world.record.length;
+    const before = world.record.length, spot = me.spot;
+    if (sale.at) { me.spot = sale.at; me.outside = false; }
     const told = useThing(world, spec.id, sale.thing, sale.said, acted);
-    if (world.record.slice(before).some((entry) => entry.kind === "bank")) return told;
+    if (!world.record.slice(before).some((entry) => entry.kind === "bank")) { me.spot = spot; continue; }
+    if (!sale.served) return told;
+    const item = world.madeItem(sale.item, world.newId(sale.item.label));
+    world.addItem(spec.id, item);
+    world.log("served", { agent: spec.id, place: place.id, thing: sale.thing, item: item.label });
+    acted(spec.id, "is handed the " + item.label + " at the " + (sale.at ?? sale.thing));
+    return told + " You now hold " + item.label + ".";
   }
   return undefined;
 }

@@ -123,7 +123,8 @@ export function createWorld(options: WorldOptions) {
   const placeOf = (id: string): WorldPlace | undefined => {
     const where = view.where(id);
     if (where.riding && aboard(where.riding)) return vehicleOf(where.riding);
-    return where.moving || !where.place ? undefined : places.get(where.place);
+    // A room of a place ("cafe/common") is in that place.
+    return where.moving || !where.place ? undefined : places.get(where.place) ?? places.get(where.place.split("/")[0] ?? "");
   };
   /** The lines that board where an agent stands. */
   const linesAt = (id: string): { line: string; name: string }[] => {
@@ -330,6 +331,8 @@ export function createWorld(options: WorldOptions) {
       return view.where(id).riding !== undefined || (boarding !== undefined && view.minute - boarding < 10);
     },
     isStaff, newId, speak, digest, signsInSight, wakeInput, targets, settle, heldThings, accounts, opening, packages,
+    /** The body an agent in the run thinks with: "mechanical" or "llm". */
+    bodyOf: (id: string) => specs.get(id)?.body,
     wake: options.wake,
     /** Tells an agent what happened to its money in its next wake, and wakes it. The last 12 notes are kept. */
     notify: (id: string, text: string): void => {

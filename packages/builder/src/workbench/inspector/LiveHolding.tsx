@@ -7,7 +7,7 @@ import {
   CREDIT_CARD, DEBIT_CARD, clothingInstalled, findItem, offeredItemPresets, readBanking, uid, type Holding, type LiveEdit, type Person, type Society,
 } from "@noopolis/model";
 import { Card, Equipment, Inventory, Note, Row, Section, ToggleSwitch } from "@noopolis/ui/react";
-import { editLiveHolding, mindRunning, onLiveFrame, onReplayTick, readLiveHolding, replayTick, type LiveHolding } from "../shared/index.ts";
+import { editLiveHolding, mindRunning, onLiveFrame, onReplayTick, readLiveHolding, replayTick, runsInWorld, type LiveHolding } from "../shared/index.ts";
 import { isClothingSlot, itemChoices, itemSlots, outfitSlots } from "./holding-looks.ts";
 
 /** The agent's holding now, or at the tick a replay shows; asked again on every live frame, one question at a time. */
@@ -39,8 +39,8 @@ export function LiveHoldingSection({ society, person }: { society: Society; pers
   const { live, replaying, refresh } = useLiveHolding(society.id, person.id);
   const [error, setError] = React.useState("");
   if (!live) {
-    return mindRunning(society.id) && !person.mind
-      ? <Note>Only agents with a mind set in the Mind tab run in the live world, so this one has nothing to edit here.</Note>
+    return mindRunning(society.id) && !runsInWorld(society)(person)
+      ? <Note>Only agents with a mind set in the Mind tab, a card or a wage run in the live world, so this one has nothing to edit here.</Note>
       : null;
   }
   const edit = (change: LiveEdit): void => {
@@ -59,8 +59,20 @@ export function LiveHoldingView({ society, holding, replaying, error, onEdit: ed
   const account = readBanking(society) ? holding.account : undefined;
   const clothes = clothingInstalled(society) ? holding.clothes : undefined;
   const holds = (label: string): boolean => !!findItem(holding.items, label);
+  const cash = holding.items.filter((item) => item.kind === "money").reduce((sum, item) => sum + item.count, 0);
   return (
     <Section title={replaying ? "Held at this moment" : "Holding now"} label="Holding now">
+      <Card>
+        <Row label="Cash">{String(cash)}</Row>
+        {account && <>
+          <Row label="Bank balance" hint="What its account holds; it learns this only by checking.">{String(account.balance)}</Row>
+          {account.limit > 0 && <Row label="Card debt">{account.owed + " of " + account.limit}</Row>}
+          <div className="ds-switches">
+            <ToggleSwitch label="Debit card" checked={holds(DEBIT_CARD)} disabled={replaying} onCheckedChange={(on) => edit({ op: "card", card: DEBIT_CARD, on })} />
+            <ToggleSwitch label="Credit card" checked={holds(CREDIT_CARD)} disabled={replaying} onCheckedChange={(on) => edit({ op: "card", card: CREDIT_CARD, on })} />
+          </div>
+        </>}
+      </Card>
       <Inventory label="Items held now" slots={itemSlots(holding.items)} selected={selected} onSelect={setSelected} readOnly={replaying}
         addLabel="Give item" choices={itemChoices(presets)}
         onAdd={(name) => { const make = presets[name]; if (make) edit({ op: "add", item: { id: uid(name), ...make() } }); }}
@@ -70,16 +82,6 @@ export function LiveHoldingView({ society, holding, replaying, error, onEdit: ed
         <Equipment label="Worn now" slots={outfitSlots(clothes)} readOnly={replaying}
           onPick={(_, garment) => edit({ op: "wear", garment })}
           onClear={(slot) => { if (isClothingSlot(slot)) edit({ op: "take-off", slot }); }} />
-      )}
-      {account && (
-        <Card>
-          <Row label="Balance" hint="What its account holds; it learns this only by checking.">{String(account.balance)}</Row>
-          {account.limit > 0 && <Row label="Card debt">{account.owed + " of " + account.limit}</Row>}
-          <div className="ds-switches">
-            <ToggleSwitch label="Debit card" checked={holds(DEBIT_CARD)} disabled={replaying} onCheckedChange={(on) => edit({ op: "card", card: DEBIT_CARD, on })} />
-            <ToggleSwitch label="Credit card" checked={holds(CREDIT_CARD)} disabled={replaying} onCheckedChange={(on) => edit({ op: "card", card: CREDIT_CARD, on })} />
-          </div>
-        </Card>
       )}
       {error && <Note error>{error}</Note>}
       <Note>{replaying
