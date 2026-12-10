@@ -11,6 +11,7 @@ import { emptyWorkspace } from "@noopolis/model";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { idleFor, painted, playToTick } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
+import { sessionDownload } from "../../../../../scripts/session-download-driver.ts";
 
 // One row of the recorded session: the bodies and variables of a sample.
 interface Sample { bodies: { id: string; passengers: unknown[]; lap: number }[]; variables: Record<string, number> }
@@ -95,7 +96,7 @@ test("the offline editor keeps an older city's empty bus on the street across du
     return readFile(path.join(dir, file));
   };
   await page.getByRole("tab", { name: "Systems", exact: true }).click();
-  const expected = await download("Download session", "browser.jsonl");
+  const expected = sessionDownload(await download("Download session", "browser-run"));
   const files = unzipSync(await download("Export", "project.zip"));
   for (const [name, contents] of Object.entries(files)) {
     const local = path.join(dir, name);

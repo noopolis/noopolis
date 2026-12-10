@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { unzipSync } from "fflate";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
 import { idleFor, playToTick } from "../../../scripts/time-driver.ts";
+import { sessionDownload } from "../../../scripts/session-download-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const exec = promisify(execFile);
@@ -55,7 +56,7 @@ test("offline World plays, records, edits and ends the same project that it down
     return readFile(path.join(dir, filename));
   }
   await page.getByRole("tab", { name: "Systems", exact: true }).click();
-  const browserRows = await download("Download session", "press-shift-session.jsonl");
+  const browserRows = sessionDownload(await download("Download session", "press-shift-run.zip"));
   const bytes = await download("Export", "press-shift.zip");
   const files = unzipSync(bytes), project = path.join(dir, "project");
   for (const [filename, body] of Object.entries(files)) {
@@ -102,7 +103,7 @@ test("offline World plays, records, edits and ends the same project that it down
   await button("Pause live simulation").click();
   await button("Show session activity").click();
   await page.getByRole("tab", { name: "Systems", exact: true }).click();
-  const edited = await download("Download session", "edited-session.jsonl");
+  const edited = sessionDownload(await download("Download session", "edited-session"));
   const editedRows = edited.toString().trim().split("\n").map(s => JSON.parse(s) as SessionRow);
   assert.deepEqual(editedRows[13]?.sample.occupancy.press, ["kit"]);
   assert.ok(editedRows.every(r => r.sample.variables.printed === 0 && r.sample.variables.weather_rain === 0));

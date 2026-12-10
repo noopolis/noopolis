@@ -11,6 +11,7 @@ import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { playToTick } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
+import { sessionDownload } from "../../../scripts/session-download-driver.ts";
 
 const options = { skip: !driver, timeout: 90000 };
 
@@ -143,9 +144,9 @@ test("a senator enacts a scheduled law: it shows in the history, the rulebook in
   await page.getByRole("tab", { name: "Systems", exact: true }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download session" }).click();
-  const file = path.join(dir, "rome-session.jsonl");
+  const file = path.join(dir, "rome-session");
   await (await download).saveAs(file);
-  const recorded = civicRecording(await saved(page), await readFile(file, "utf8"));
+  const recorded = civicRecording(await saved(page), sessionDownload(await readFile(file)).toString());
   assert.deepEqual(recorded.map(({ tick, event }) => [tick, event.change.id, event.version]), [[2, "enact-water-for-the-fountains", 1]]);
 
   await page.getByRole("button", { name: "Show law history" }).click();

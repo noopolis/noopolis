@@ -16,6 +16,7 @@ import { must } from "../../../shared/layout/layout-test-support.ts";
 import { streetContext } from "../layout/street-paths-context.ts";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
+import { sessionDownload } from "../../../../../scripts/session-download-driver.ts";
 
 // One line of a recorded session, as far as this test reads it.
 interface Row {
@@ -129,7 +130,7 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
     return readFile(await (await pending).path());
   }
   await page.getByRole("tab", { name: "Systems", exact: true }).click();
-  const recording = await download("Download session");
+  const recording = sessionDownload(await download("Download session"));
   const files = unzipSync(await download("Export"));
   const settings: { world: string; ticks: number } = JSON.parse(strFromU8(must(files["live-session.json"])));
   assert.deepEqual(parse(strFromU8(must(files[settings.world]))).navigation.changes, changes);
