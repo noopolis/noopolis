@@ -230,7 +230,7 @@ export function RoutineDayView({ day, comparison, currentMinute, editableTrips }
                   <div className="routine-block-top">
                     <span className="routine-kind-chip" data-kind={block.kind}>
                       <Icon name={blockIcon(block)} />
-                      <span>{block.kind === "commute" && block.mode ? block.mode : KIND_LABELS[block.kind]}</span>
+                      <span>{block.kind === "commute" && block.mode ? block.mode : block.kind === "work" && block.title === "School" ? "School" : KIND_LABELS[block.kind]}</span>
                     </span>
                     <span className="routine-block-meta">
                       {/* A trip leaves at its time and takes as long as the streets make it, so it shows no length. */}

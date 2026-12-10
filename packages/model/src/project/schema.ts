@@ -180,6 +180,8 @@ export const personSchema = z.looseObject({
   // in; work null means no job or school (whereabouts.ts). Its day follows from them unless it has trips of its own.
   home: z.string().optional(),
   work: z.string().nullable().optional(),
+  // The hours it keeps at work or school, "HH:MM" to "HH:MM"; unset, the place's own hours.
+  hours: z.tuple([z.string(), z.string()]).optional(),
   toolContext: z.string().optional(),
   disabledTools: z.record(z.string(), z.array(z.string())).optional(),
   householdRole: z.string().optional(),

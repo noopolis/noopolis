@@ -61,9 +61,20 @@ const near = (s: Society, from: Team, choices: Team[], key: string): Team | unde
 
 /** The hours a workplace keeps: a school day, an early shift at a cafe or shop, or office hours. */
 export function workHours(team: Team): { start: number; end: number } {
-  if (isSchool(team)) return { start: 510, end: 930 };
+  if (isSchool(team)) return { start: 510, end: 900 };
   if (SHIFT.test(nameOf(team))) return { start: 450, end: 960 };
-  return { start: 540, end: 1050 };
+  return { start: 540, end: 1020 };
+}
+
+const minuteOf = (time: string | undefined): number | undefined => {
+  const match = /^(\d{1,2}):(\d{2})$/u.exec(time ?? "");
+  return match ? Number(match[1]) * 60 + Number(match[2]) : undefined;
+};
+
+/** The hours a person keeps at its work or school: its own when set and sensible, else the place's. */
+export function hoursOf(person: Person, work: Team): { start: number; end: number } {
+  const start = minuteOf(person.hours?.[0]), end = minuteOf(person.hours?.[1]);
+  return start !== undefined && end !== undefined && start < end && end < 1440 ? { start, end } : workHours(work);
 }
 
 const trip = (id: string, from: string, to: string, minute: number): Trip =>
@@ -78,10 +89,10 @@ export function dailyPlan(s: Society, person: Person): Trip[] {
   const home = livesAt(s, person), work = worksAt(s, person);
   if (!home || !work || home.id === work.id) return [];
   const seed = hash(person.id);
-  const { start, end } = workHours(work);
+  const { start, end } = hoursOf(person, work);
   const trips = [trip("to-work", home.id, work.id, start - 30 + (seed % 16))];
   const places = workPlaces(s).filter((team) => team.id !== work.id && !isSchool(team));
-  const lunch = isChild(person) ? undefined : near(s, work, places.filter((team) => EAT.test(nameOf(team))), person.id + "/lunch");
+  const lunch = isChild(person) || start > 720 || end < 800 ? undefined : near(s, work, places.filter((team) => EAT.test(nameOf(team))), person.id + "/lunch");
   if (lunch) {
     const out = 735 + ((seed >> 4) % 4) * 5;
     trips.push(trip("lunch", work.id, lunch.id, out), trip("after-lunch", lunch.id, work.id, out + 40));

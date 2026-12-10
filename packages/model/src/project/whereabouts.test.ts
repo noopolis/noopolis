@@ -121,3 +121,14 @@ test("changing one leg of a derived day keeps the rest of the day", () => {
   setTrip(s, ana, null, "lunch");
   assert.ok(!ana.trips?.some((trip) => trip.id === "lunch") && ana.trips?.some((trip) => trip.to === "moreno"), "removing lunch keeps the way home");
 });
+
+test("a person's own hours set its day; the place's hours stand in until then", () => {
+  const s = city();
+  const ana = person("ana", ["moreno"], { work: "kanaal" });
+  s.people.push(ana);
+  const leaves = (): number => minute(tripsOf(s, ana).find((trip) => trip.id === "to-work")?.departure);
+  assert.ok(leaves() >= 8 * 60 + 30 && leaves() <= 8 * 60 + 45, "office hours start at 09:00");
+  ana.hours = ["06:00", "14:00"];
+  assert.ok(leaves() >= 5 * 60 + 30 && leaves() <= 5 * 60 + 45, "an early shift leaves before six");
+  assert.ok(minute(tripsOf(s, ana).find((trip) => trip.id === "home")?.departure) >= 14 * 60);
+});

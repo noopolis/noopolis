@@ -1,7 +1,7 @@
 // The Profile tab's Home and work section: where the agent lives and where it works or studies, picked from the
 // places in the world (never typed), and the ordinary day that follows from them, as the live session plays it.
 import * as React from "react";
-import { dailyPlan, homePlaces, isHousehold, isSchool, livesAt, workHours, workPlaces, worksAt, type Person, type Society, type Team } from "@noopolis/model";
+import { dailyPlan, homePlaces, hoursOf, isHousehold, isSchool, livesAt, workPlaces, worksAt, type Person, type Society, type Team } from "@noopolis/model";
 import { Card, Note, Row } from "@noopolis/ui/react";
 import { editProject, PlacePicker } from "../shared/index.ts";
 
@@ -31,10 +31,30 @@ function daySummary(society: Society, person: Person, work: Team | undefined): s
   const day = dailyPlan(society, person);
   if (!work) return "Spends the day at home.";
   if (!day.length) return "Choose where it lives to give it a commute.";
-  const hours = workHours(work), lunch = day.find((trip) => trip.id === "lunch");
+  const hours = hoursOf(person, work), lunch = day.find((trip) => trip.id === "lunch");
   const name = (id: string): string => society.teams.find((team) => team.id === id)?.name ?? id;
   return ["Leaves home " + day[0]?.departure, (isSchool(work) ? "school " : "works ") + clock(hours.start) + " to " + clock(hours.end),
     ...(lunch ? ["lunch at " + name(lunch.to)] : []), "home by " + clock(hours.end + 30)].join(", ") + ".";
+}
+
+/** The hours kept at work or school, the place's own until changed here. */
+function Hours({ person, work }: { person: Person; work: Team }): React.JSX.Element {
+  const { start, end } = hoursOf(person, work);
+  const set = (at: 0 | 1, time: string): void => {
+    if (!/^\d{2}:\d{2}$/u.test(time)) return;
+    const next: [string, string] = [clock(start), clock(end)];
+    next[at] = time;
+    edit(person.id, (p) => { p.hours = next; });
+  };
+  return (
+    <Row label="Hours" htmlFor="agent-hours-start" hint={person.hours ? "Its own hours." : "The hours " + work.name + " keeps."}>
+      <span className="whereabouts-hours">
+        <input id="agent-hours-start" className="ds-inline" type="time" aria-label="Starts at" value={clock(start)} onChange={(event) => set(0, event.currentTarget.value)}/>
+        <span aria-hidden="true">to</span>
+        <input className="ds-inline" type="time" aria-label="Ends at" value={clock(end)} onChange={(event) => set(1, event.currentTarget.value)}/>
+      </span>
+    </Row>
+  );
 }
 
 export function Whereabouts({ society, person }: { society: Society; person: Person }): React.JSX.Element {
@@ -55,6 +75,7 @@ export function Whereabouts({ society, person }: { society: Society; person: Per
           groups={child ? [{ label: "Schools", places: schools }, { label: "Other places", places: others }] : [{ label: "Workplaces", places: jobs }]}
           onPick={(id) => edit(person.id, (p) => { p.work = id || null; })}/>
       </Row>
+      {work && <Hours person={person} work={work}/>}
       <Note>{daySummary(society, person, work)}</Note>
     </Card>
   );
