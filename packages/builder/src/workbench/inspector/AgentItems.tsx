@@ -2,11 +2,11 @@
 // its body's hearing, and the networks it reaches from where. Items move in a run only by hand, take and use.
 import * as React from "react";
 import {
-  BODY_KINDS, ITEM_KIND_NAMES, carriedNetworks, clothingInstalled, offeredItemPresets, societyNetworks, uid, type BodyKind, type Item, type Person, type Senses, type Society,
+  BODY_KINDS, carriedNetworks, clothingInstalled, installedPackages, offeredItemPresets, societyNetworks, supportedItems, uid, type BodyKind, type Item, type Person, type Senses, type Society,
 } from "@noopolis/model";
-import { Card, Inventory, Note, Row, Section, ToggleSwitch, type InventoryTone } from "@noopolis/ui/react";
-import type { IconName } from "@noopolis/ui";
+import { Card, Inventory, Note, Row, Section, ToggleSwitch } from "@noopolis/ui/react";
 import { editAgent } from "./agent-edit.ts";
+import { itemChoices, itemSlots } from "./holding-looks.ts";
 import { AgentBank } from "./AgentBank.tsx";
 import { AgentOutfit } from "./AgentOutfit.tsx";
 
@@ -26,30 +26,21 @@ function setSenses(person: Person, senses: Senses): void {
   else person.senses = senses;
 }
 
-// How each item looks in the inventory: its own icon when it has one, else its kind's, in its kind's colour.
-const ITEM_ICONS: Record<string, IconName> = {
-  cash: "coin", phone: "phone", laptop: "laptop", ticket: "ticket", key: "key", newspaper: "newspaper", "debit card": "card", "credit card": "credit",
-};
-const KIND_LOOKS: Record<Item["kind"], { icon: IconName; tone: InventoryTone }> = {
-  money: { icon: "coin", tone: "gold" }, tool: { icon: "cog", tone: "blue" }, token: { icon: "ticket", tone: "coral" }, goods: { icon: "cube", tone: "green" },
-};
-const itemIcon = (item: Pick<Item, "kind" | "label">): IconName => ITEM_ICONS[item.label.toLowerCase()] ?? KIND_LOOKS[item.kind].icon;
-
 function Items({ s, person }: { s: Society; person: Person }): React.JSX.Element {
-  const items = person.items ?? [];
+  // A package's items show only while it is installed; edits keep the hidden ones on the agent.
+  const items = supportedItems(person.items ?? [], installedPackages(s));
   const [selected, setSelected] = React.useState<string | undefined>();
   const update = (change: (items: Item[]) => Item[]): void => editAgent(person.id, (agent) => setItems(agent, change(agent.items ?? [])));
   // Base items always; a package's items only while it is installed. Items already held stay, offered or not.
   const presets = offeredItemPresets(s);
-  const note = (item: Item): string => ITEM_KIND_NAMES[item.kind] + (item.bundles?.length ? ", reaches " + carriedNetworks([item]).map((c) => c.recipe).join(", ") : "");
   return (
     <Inventory
       label="Items held"
-      slots={items.map((item) => ({ id: item.id, icon: itemIcon(item), label: item.label, count: item.count, showCount: item.kind === "money", tone: KIND_LOOKS[item.kind].tone, note: note(item), countable: item.kind !== "tool" }))}
+      slots={itemSlots(items)}
       selected={selected}
       onSelect={setSelected}
       addLabel="Add item"
-      choices={Object.entries(presets).map(([name, make]) => ({ value: name, label: name, icon: itemIcon(make()) }))}
+      choices={itemChoices(presets)}
       onAdd={(name) => {
         const make = presets[name];
         if (!make) return;
