@@ -52,7 +52,11 @@ export interface SocietyOptions {
   post: (event: SocietyEvent) => void;
 }
 
-export interface HistoryMessage { from: string; text: string; room: string }
+/**
+ * One line an agent said or heard: dir says which, to names who it was said to (or who heard it), time is the clock
+ * time, room the chat room or "said:"/"heard:" and the place where it was spoken aloud.
+ */
+export interface HistoryMessage { from: string; text: string; room: string; dir?: "said" | "heard"; to?: string[]; time?: string }
 /** Where the world record lands in the run's export. */
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
 export interface AgentHistory { messages: HistoryMessage[]; contacts: string[] }
@@ -325,10 +329,31 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const contacts = new Set<string>();
       for (const room of [...roomsOf(agentId), ...nets.filter((net) => net.members.includes(agentId))]) {
         const page = await transport.roomMessages(room.id, { limit: 50 }, { token: agentId + "-token" });
-        for (const message of page.messages) messages.push({ from: message.from?.id ?? "", text: message.parts.map((part) => part.text ?? "").join(""), room: room.id });
+        for (const message of page.messages) {
+          const from = message.from?.id ?? "";
+          messages.push({ from, text: message.parts.map((part) => part.text ?? "").join(""), room: room.id, dir: from === agentId ? "said" : "heard",
+            ...(from === agentId ? { to: room.members.filter((member) => member !== agentId) } : {}), ...(message.created_at ? { time: message.created_at } : {}) });
+        }
         if (page.messages.length) for (const member of room.members) if (member !== agentId) contacts.add(member);
       }
-      for (const line of world.of(agentId).heard) messages.push({ from: line.speaker ?? line.who, text: line.band === "gist" ? "(" + line.text + ")" : line.text, room: "heard:" + line.place });
+      // Talk aloud, from the world record, so both the speaker and everyone who heard it keep the line after it is read.
+      const said = new Map<string, { entry: (typeof world.record)[number]; heardBy: string[] }>();
+      for (const entry of world.record) {
+        if (entry.kind === "say" && typeof entry["line"] === "string") said.set(entry["line"], { entry, heardBy: [] });
+        if (entry.kind === "heard" && typeof entry["line"] === "string" && entry.agent) said.get(entry["line"])?.heardBy.push(entry.agent);
+      }
+      for (const entry of world.record) {
+        const line = typeof entry["line"] === "string" ? said.get(entry["line"]) : undefined;
+        if (!line) continue;
+        const text = String(entry["text"] ?? "");
+        if (entry.kind === "say" && entry.agent === agentId) {
+          messages.push({ from: agentId, text, room: "said:" + String(entry["place"] ?? ""), dir: "said", to: line.heardBy, time: entry.time });
+          for (const who of line.heardBy) contacts.add(who);
+        } else if (entry.kind === "heard" && entry.agent === agentId && line.entry.agent) {
+          messages.push({ from: line.entry.agent, text: entry["band"] === "gist" ? "(" + text + ")" : text, room: "heard:" + String(line.entry["place"] ?? ""), dir: "heard", time: entry.time });
+          contacts.add(line.entry.agent);
+        }
+      }
       return { messages, contacts: [...contacts] };
     },
   };
