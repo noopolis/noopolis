@@ -1,7 +1,7 @@
 /* Timeline Variant 1C track rows: jump rail, fidelity spans, target pin, playhead, and SVG trend series. */
 .tl-tracks-col {
   --tl-label-w: 90px;
-  --tl-value-w: 168px;
+  --tl-value-w: 184px;
   position: relative;
   padding: 4px 14px 6px;
   user-select: none;
@@ -16,18 +16,73 @@
   gap: 8px;
 }
 
-/* Each track's value at the playhead: one line in a fixed column, so changing numbers never move it. */
+/* Each track's value at the playhead: an icon chip in the track's colour, the figure, and what it counts.
+   One line in a fixed column, so changing numbers never move it. */
 .tl-row-value {
-  overflow: hidden;
-  padding-left: 8px;
+  --tone: var(--ink-dim);
+  display: grid;
+  grid-template-columns: 24px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 10px;
   border-left: 1px solid var(--line-subtle);
+}
+.tl-row-value[data-tone="amber"] { --tone: var(--tl-amber); }
+.tl-row-value[data-tone="coral"] { --tone: var(--tl-coral); }
+.tl-row-value[data-tone="blue"] { --tone: var(--tl-blue); }
+.tl-row-value[data-tone="live"] { --tone: var(--tl-live); }
+.tl-row-value[data-tone="cyan"] { --tone: var(--tl-cyan); }
+
+.tl-kpi-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  color: color-mix(in srgb, var(--tone) 55%, var(--ink-dim));
+  transition: background-color 0.2s, color 0.2s;
+}
+.tl-kpi-icon .icon { width: 15px; height: 15px; }
+.tl-row-value[data-active="true"] .tl-kpi-icon {
+  background: color-mix(in srgb, var(--tone) 20%, transparent);
+  color: var(--tone);
+}
+
+.tl-kpi-value {
   color: var(--ink-strong);
-  font: var(--weight-medium) var(--text-sm) / 1.2 var(--mono);
+  font: var(--weight-strong) var(--text-md) / 1 var(--mono);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tl-kpi-unit {
+  overflow: hidden;
+  color: var(--ink-dim);
+  font: var(--weight-medium) var(--text-sm) / 1.2 var(--sans);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.tl-row-at { color: var(--ink-dim); }
+
+/* A little life when something is happening: the sun turns, movers breathe. */
+@media (prefers-reduced-motion: no-preference) {
+  .tl-row-value[data-active="true"][data-icon="sun"] .tl-kpi-icon .icon { animation: tl-kpi-turn 24s linear infinite; }
+  .tl-row-value[data-active="true"]:is([data-icon="footsteps"], [data-icon="bus"], [data-icon="car"], [data-icon="alert"]) .tl-kpi-icon::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 0 1px var(--tone);
+    opacity: 0;
+    animation: tl-kpi-pulse 2.4s ease-out infinite;
+  }
+}
+@keyframes tl-kpi-turn { to { transform: rotate(1turn); } }
+@keyframes tl-kpi-pulse {
+  0% { opacity: 0.7; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.35); }
+}
 
 .tl-hero-rail-row {
   padding: 13px 0 6px;
@@ -189,5 +244,6 @@
 .tl-ticks { display: flex; justify-content: space-between; }
 
 @media (max-width: 760px) {
-  .tl-tracks-col { --tl-label-w: 72px; --tl-value-w: 112px; }
+  .tl-tracks-col { --tl-label-w: 72px; --tl-value-w: 120px; }
+  .tl-kpi-unit { display: none; }
 }

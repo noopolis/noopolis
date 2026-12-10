@@ -164,13 +164,27 @@ export function estimateJumpSeconds(deltaTicks: number, supportsCoarse: boolean)
   return Math.max(0.2, Math.round((ticks / rate) * 10) / 10);
 }
 
-export function weatherLabelAt(point: TimelineWeatherPoint | undefined): { headline: string; detail: string } {
-  if (!point) return { headline: "No weather data", detail: "Weather inactive in this world" };
+export type WeatherIcon = "sun" | "moon" | "cloud" | "rain";
+
+export interface WeatherLabel {
+  headline: string;
+  /** The sky in a word or two, without the temperature. */
+  label: string;
+  /** The temperature, only when the engine reports one. */
+  temp?: string | undefined;
+  detail: string;
+  icon: WeatherIcon;
+}
+
+export function weatherLabelAt(point: TimelineWeatherPoint | undefined): WeatherLabel {
+  if (!point) return { headline: "No weather data", label: "No weather", detail: "Weather inactive in this world", icon: "cloud" };
   const label = weatherText({ cloud: point.cloud, rain: point.rain, wind: point.wind, sun: point.sun, wet: point.wet, direction: 0 }, point.phase);
-  const headline = point.tempC !== undefined ? `${label} · ${Math.round(point.tempC)}°C` : label;
+  const temp = point.tempC !== undefined ? `${Math.round(point.tempC)}°C` : undefined;
+  const headline = temp ? `${label} · ${temp}` : label;
   const parts = [`Cloud ${Math.round(point.cloud * 100)}%`, `Wind ${Math.round(point.wind * 100)}%`];
   if (point.rain >= 0.05) parts.push(`Rain ${Math.round(point.rain * 100)}%`);
-  return { headline, detail: parts.join(" · ") };
+  const icon: WeatherIcon = point.rain >= 0.25 ? "rain" : point.phase === "night" ? "moon" : point.cloud >= 0.6 ? "cloud" : "sun";
+  return { headline, label, temp, detail: parts.join(" · "), icon };
 }
 
 export function formatTimeAt(minute: number): string {

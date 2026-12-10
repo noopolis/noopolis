@@ -127,13 +127,13 @@ export function TimelineDrawer({
 
   // One value per track, beside it: one line each, so the column never jumps as the numbers change.
   const readouts: TrackReadouts = {
-    at: `At ${formatTimeAt(displayMinute)}`,
+    at: { icon: "clock", value: formatTimeAt(displayMinute), unit: replayMinute !== undefined ? "replay" : inspectMinute !== null ? "inspecting" : "now", detail: "Values at the playhead" },
     events: nearEvent
-      ? { value: nearEvent.title, detail: `${formatTimeAt(nearEvent.minute)} · ${nearEvent.title}: ${nearEvent.detail}` }
-      : { value: "None yet", detail: "Closures, weather shifts and encounters appear here" },
-    weather: { value: weatherInfo.headline, detail: weatherInfo.detail },
-    people: { value: `${people.total} moving`, detail: peopleSub },
-    vehicles: { value: `${vehicles.total} moving`, detail: vehiclesSub },
+      ? { icon: "alert", value: formatTimeAt(nearEvent.minute), unit: nearEvent.title, detail: `${nearEvent.title}: ${nearEvent.detail}`, active: Math.abs(nearEvent.minute - displayMinute) <= 15 }
+      : { icon: "alert", value: "None", unit: "yet", detail: "Closures, weather shifts and encounters appear here" },
+    weather: { icon: weatherInfo.icon, value: weatherInfo.temp ?? weatherInfo.label, unit: weatherInfo.temp ? weatherInfo.label : undefined, detail: weatherInfo.detail, active: weatherInfo.icon === "sun" },
+    people: { icon: "footsteps", value: String(people.total), unit: "moving", detail: peopleSub, active: people.total > 0 },
+    vehicles: { icon: vehicles.cars > vehicles.transit ? "car" : "bus", value: String(vehicles.total), unit: vehicles.cars > 0 ? `${vehicles.transit} transit · ${vehicles.cars} cars` : "transit", detail: vehiclesSub, active: vehicles.total > 0 },
   };
 
   return (

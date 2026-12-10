@@ -1,5 +1,7 @@
 // Aligned scrubber-first Jump rail + 4 SVG trend tracks (Events, Weather, People, Vehicles) for Timeline Variant 1C.
 import * as React from "react";
+import { Icon } from "@noopolis/ui/react";
+import type { IconName } from "@noopolis/ui";
 import {
   DAY_MINUTES,
   formatTimeAt,
@@ -22,20 +24,32 @@ export interface TimelineTracksProps {
 }
 
 export interface TrackReadout {
+  icon: IconName;
+  /** The figure itself, large: a count, a temperature or a time. */
   value: string;
+  /** What the figure counts, small beside it. */
+  unit?: string | undefined;
   detail: string;
+  /** Something is happening: the icon chip lights up. */
+  active?: boolean | undefined;
 }
 
 export interface TrackReadouts {
-  at: string;
+  at: TrackReadout;
   events: TrackReadout;
   weather: TrackReadout;
   people: TrackReadout;
   vehicles: TrackReadout;
 }
 
-function Readout({ readout }: { readout: TrackReadout }): React.JSX.Element {
-  return <span className="tl-row-value" title={readout.detail}>{readout.value}</span>;
+function Readout({ readout, tone }: { readout: TrackReadout; tone: string }): React.JSX.Element {
+  return (
+    <span className="tl-row-value" data-tone={tone} data-active={readout.active ? "true" : undefined} data-icon={readout.icon} title={readout.detail}>
+      <span className="tl-kpi-icon"><Icon name={readout.icon} /></span>
+      <strong className="tl-kpi-value">{readout.value}</strong>
+      {readout.unit && <span className="tl-kpi-unit">{readout.unit}</span>}
+    </span>
+  );
 }
 
 const SVG_W = 1000;
@@ -218,7 +232,7 @@ export function TimelineTracks({
             </div>
           )}
         </div>
-        <span className="tl-row-value tl-row-at">{readouts.at}</span>
+        <Readout readout={readouts.at} tone="amber" />
       </div>
 
       <div className="tl-track-row">
@@ -238,7 +252,7 @@ export function TimelineTracks({
           })}
           {horizonX < SVG_W && <rect x={horizonX} y="0" width={SVG_W - horizonX} height="30" className="tl-future-veil" />}
         </svg>
-        <Readout readout={readouts.events} />
+        <Readout readout={readouts.events} tone="coral" />
       </div>
 
       <div className="tl-track-row">
@@ -263,7 +277,7 @@ export function TimelineTracks({
         ) : (
           <div className="tl-track-guard">Weather unavailable in this world</div>
         )}
-        <Readout readout={readouts.weather} />
+        <Readout readout={readouts.weather} tone="blue" />
       </div>
 
       <div className="tl-track-row">
@@ -292,7 +306,7 @@ export function TimelineTracks({
           )}
           {horizonX < SVG_W && <rect x={horizonX} y="0" width={SVG_W - horizonX} height="44" className="tl-future-veil" />}
         </svg>
-        <Readout readout={readouts.people} />
+        <Readout readout={readouts.people} tone="live" />
       </div>
 
       <div className="tl-track-row">
@@ -306,7 +320,7 @@ export function TimelineTracks({
           {hasCars && carLinePts.length > 0 && <polyline points={polylinePoints(carLinePts)} className="tl-veh-car-line" />}
           {horizonX < SVG_W && <rect x={horizonX} y="0" width={SVG_W - horizonX} height="34" className="tl-future-veil" />}
         </svg>
-        <Readout readout={readouts.vehicles} />
+        <Readout readout={readouts.vehicles} tone="cyan" />
       </div>
 
       <div className="tl-axis">
