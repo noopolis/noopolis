@@ -1,5 +1,5 @@
-// The session record worker's entry: the live dock hands it each tick's line, and it keeps them deflated
-// (session-recording.ts), so recording costs the page one string per tick and no compression.
+// The session record worker's entry: the live world worker sends it each settled frame over a channel, and it keeps
+// each tick's line deflated (session-recording.ts) and reads them back for the page's replay.
 import { attachRecordingPort, type RecordingPort, type RecordingRequest } from "./session-recording.ts";
 
 const port: RecordingPort = { onmessage: null, postMessage: (reply) => globalThis.postMessage(reply) };
