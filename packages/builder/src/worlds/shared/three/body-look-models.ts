@@ -4,18 +4,21 @@
 import type { BodyLookId, BodyLookOf } from "@noopolis/model";
 import { cityMesh, materialRgb, type CityMesh } from "./city-mesh.ts";
 import { gaitKinds, robotSeatHeight, type BodyGait, type Palette } from "../layout/index.ts";
-import { finishLookMesh, horseCoats, idHash, lookMesh, paletteOf, pickOf, pigeonGreys, robotPaints, type LookDraw } from "./look-kit.ts";
+import { finishLookMesh, horseCoats, idHash, lookMesh, paletteOf, pickOf, pigeonGreys, robotPaints, type LookDraw, type MeshSink } from "./look-kit.ts";
 import { personModel, type PersonPose } from "./look-people.ts";
 import { coffeeBot, deliveryBot, drone, robotDog, vacuumBot } from "./look-robots.ts";
-import { android, hexapod, patrolBot, tinBot } from "./look-robots-2.ts";
+import { android, androidSeat, hexapod, patrolBot, tinBot, tinSeat } from "./look-robots-2.ts";
 import { duck, gull, horse, pigeon } from "./look-animals.ts";
-import { catCoat, catCoats, dogBreeds, dogCoat, dogScale, drawCat, drawDog } from "./look-pets.ts";
+import { catCoat, catCoats, dogBreeds, dogCoat, dogScale, drawCat, drawDog, type PetPose } from "./look-pets.ts";
+import { fitRest, remapped, restPlaced, type Rest, type RestFit, type RestPlace } from "./look-rest.ts";
 
 export type { BodyLookOf };
 export type LookPose = PersonPose;
 
 export interface LookModel {
   look: BodyLookId;
+  // Standing, or resting on the robot's seat or bed: a resting model is fitted to that furniture at `scale`.
+  pose: LookPose;
   // The plain body, drawn from afar and by the crowd.
   mid: CityMesh;
   // More plain parts drawn at the body's place (a person's head, hair, hat and bag), each shared across the crowd.
@@ -25,7 +28,7 @@ export interface LookModel {
   ink: readonly [number, number, number];
   // The body's own colours (look-palette.ts): a person's skin, hair, clothes and shoes; a pet's markings.
   palette: Palette;
-  // Size against today's robot, on top of the body's own scale.
+  // Size against today's robot, on top of the body's own scale. A resting model must be drawn at exactly this size.
   scale: number;
 }
 
@@ -35,40 +38,76 @@ const g = gaitKinds, none = paletteOf([]);
 const single = (key: string, gait: BodyGait, draw: LookDraw, paint: string, scale = 1, palette = none): Built =>
   ({ mid: [lookMesh(key, false, gait, draw)], near: [lookMesh(key, true, gait, draw)], paint, palette, scale });
 
+// A machine lies on its back like the classic robot: its top toward the pillow, its front looking up.
+const onBack = (draw: LookDraw): LookDraw => (m, near) => remapped((s) => draw(s, near), ([x = 0, y = 0, z = 0]) => [y, x, -z])(m);
+
+// How each look rests. Seated, `pose` draws it for the seat (or `seat` names where its thighs meet it), and a creature
+// may put its head past the seat's edge (`reach`); asleep, a humanoid lays its head on the pillow (`drape`), and a
+// machine or an animal lies on the mattress below it, at the foot of the bed.
+interface Resting extends RestFit { pose?: (draw: LookDraw, rest: Rest) => LookDraw; seat?: number }
+
+const places = new Map<string, RestPlace>();
+// A resting body fitted onto the robot's seat or bed (look-rest.ts), at no more than its walking size.
+function rested(key: string, gait: BodyGait, draw: LookDraw, rest: Rest, how: Resting, paint: string, size = 1, palette = none): Built {
+  const posed = how.pose ? how.pose(draw, rest) : draw, id = key + "/" + rest;
+  let place = places.get(id);
+  if (!place) {
+    place = how.seat !== undefined && rest === "seated" ? { scale: size, dx: 0, dy: robotSeatHeight - how.seat * size }
+      : fitRest((m) => { posed(m, true); posed(m, false); }, size, rest, how);
+    places.set(id, place);
+  }
+  const fitted = place;
+  return single(id, gait, (m, near) => restPlaced((s) => posed(s, near), fitted)(m), paint, fitted.scale, palette);
+}
+
+const asIs: Resting = {}, machine: Resting = { pose: (draw, rest) => rest === "sleeping" ? onBack(draw) : draw };
+const creature: Resting = { reach: true };
+
 function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, child: boolean): Built {
-  const rest = pose !== "standing", robot = (draw: LookDraw, gait: BodyGait, scale = 1): Built =>
-    single(look, gait, draw, pickOf(robotPaints, id, 1), scale);
+  const rest = pose === "standing" ? null : pose;
+  const robot = (draw: LookDraw, gait: BodyGait, scale = 1, how: Resting = asIs): Built => {
+    const paint = pickOf(robotPaints, id, 1);
+    return rest ? rested(look, gait, draw, rest, how, paint, scale) : single(look, gait, draw, paint, scale);
+  };
+  const animal = (key: string, gait: BodyGait, draw: (m: MeshSink, rest: boolean, near: boolean) => void, paint: string, scale: number,
+    palette = none): Built => rest ? rested(key, gait, (m, near) => draw(m, true, near), rest, creature, paint, scale, palette)
+    : single(key, gait, (m, near) => draw(m, false, near), paint, scale, palette);
   switch (look) {
     case "person": {
       const p = personModel(id, child, pose);
       return { mid: p.mid, near: p.near, paint: p.shirt, palette: p.palette, scale: p.scale };
     }
-    case "coffee-bot": return robot(coffeeBot, [g.glide, 0]);
-    case "robot-dog": return robot(robotDog, [g.trot, 0], .8);
+    case "coffee-bot": return robot(coffeeBot, [g.glide, 0], 1, machine);
+    case "robot-dog": return robot((m, near) => robotDog(m, near, !!rest), [g.trot, 0], .8, creature);
     case "vacuum-bot": return robot(vacuumBot, [g.glide, 0]);
     case "delivery-bot": return robot(deliveryBot, [g.glide, 0]);
     case "drone": return robot(drone, [g.hover, 0]);
-    case "android": return robot(android, [g.biped, 0]);
-    case "tin-bot": return robot(tinBot, [g.biped, 1], .95);
+    case "android": return robot((m, near) => android(m, near, rest === "seated"), [g.biped, 0], 1, { seat: androidSeat, ...humanoid });
+    case "tin-bot": return robot((m, near) => tinBot(m, near, rest === "seated"), [g.biped, 1], .95, { seat: tinSeat, ...humanoid });
     case "hexapod": return robot(hexapod, [g.hexapod, 0]);
-    case "patrol-bot": return robot(patrolBot, [g.glide, 0]);
+    case "patrol-bot": return robot(patrolBot, [g.glide, 0], 1, machine);
     case "dog": {
-      const breed = pickOf(dogBreeds, id, 3), { coat, palette } = dogCoat(breed, id);
-      return single("dog/" + breed + "/" + rest, [g.trot, 1], (m, near) => drawDog(m, breed, rest, near), coat, dogScale[breed], palette);
+      const breed = pickOf(dogBreeds, id, 3), { coat, palette } = dogCoat(breed, id), key = "dog/" + breed;
+      return animal(key, [g.trot, 1], (m, r, near) => drawDog(m, breed, r ? petPose(rest) : "standing", near), coat, dogScale[breed], palette);
     }
     case "cat": {
       const kind = pickOf(catCoats, id, 4), { coat, palette } = catCoat(kind, id);
-      return single("cat/" + kind + "/" + rest, [g.trot, .25], (m, near) => drawCat(m, kind, rest, near), coat, kind === "longhair" ? .4 : .36, palette);
+      return animal("cat/" + kind, [g.trot, .25], (m, r, near) => drawCat(m, kind, r ? petPose(rest) : "standing", near), coat,
+        kind === "longhair" ? .4 : .36, palette);
     }
-    case "horse": return single("horse/" + rest, [g.trot, .2], (m, near) => horse(m, rest, near), pickOf(horseCoats, id, 1), 1.8);
-    case "pigeon": return single("pigeon/" + rest, [g.hop, 0], (m, near) => pigeon(m, rest, near), pickOf(pigeonGreys, id, 1), .55);
-    case "gull": return single("gull/" + rest, [g.hop, 0], (m, near) => gull(m, rest, near), "#b9b4ab", .8);
+    case "horse": return animal("horse", [g.trot, .2], horse, pickOf(horseCoats, id, 1), 1.8);
+    case "pigeon": return animal("pigeon", [g.hop, 0], pigeon, pickOf(pigeonGreys, id, 1), .55);
+    case "gull": return animal("gull", [g.hop, 0], gull, "#b9b4ab", .8);
     case "duck": {
       const drake = idHash(id, 5) % 2 === 0;
-      return single("duck/" + drake + "/" + rest, [g.waddle, 0], (m, near) => duck(m, drake, rest, near), "#b9b4ab", .7);
+      return animal("duck/" + drake, [g.waddle, 0], (m, r, near) => duck(m, drake, r, near), "#b9b4ab", .7);
     }
   }
 }
+
+// A humanoid lies on its back with its head on the pillow, like the classic robot.
+const humanoid: Resting = { pose: (draw, rest) => rest === "sleeping" ? onBack(draw) : draw, drape: true };
+const petPose = (rest: Rest | null): PetPose => rest === "sleeping" ? "sleeping" : "lying";
 
 const inks = new Map<string, readonly [number, number, number]>();
 function ink(hex: string): readonly [number, number, number] {
@@ -88,7 +127,7 @@ export function lookModel(look: BodyLookId, id: string, pose: LookPose = "standi
   let model = bodies.get(key);
   if (!model) {
     const b = build(look, id, pose, child), [mid = cityMesh(), ...parts] = b.mid;
-    model = { look, mid, parts, near: b.near, ink: ink(b.paint), palette: b.palette, scale: b.scale };
+    model = { look, pose, mid, parts, near: b.near, ink: ink(b.paint), palette: b.palette, scale: b.scale };
     if (bodies.size >= maxBodies) bodies.clear();
     bodies.set(key, model);
   }
@@ -104,14 +143,14 @@ const idOf = (mesh: CityMesh): number => {
 };
 const merged = new Map<string, CityMesh>();
 
-/** A look's plain parts as one model (offset along x and y), for riders seated in vehicles and on saddles. */
-export function lookWhole(model: LookModel, under?: CityMesh, dx = 0, dy = 0): CityMesh {
-  const meshes = [model.mid, ...model.parts], key = (under ? idOf(under) + "+" : "") + meshes.map(idOf).join(",") + "@" + dx + "," + dy;
+/** A look's plain parts as one model (scaled by `size`, then offset along x and y), for riders seated in vehicles and on saddles. */
+export function lookWhole(model: LookModel, under?: CityMesh, dx = 0, dy = 0, size = 1): CityMesh {
+  const meshes = [model.mid, ...model.parts], key = (under ? idOf(under) + "+" : "") + meshes.map(idOf).join(",") + "@" + dx + "," + dy + "x" + size;
   let mesh = merged.get(key);
   if (!mesh) {
     const sink = cityMesh();
     for (const face of under?.faces ?? []) sink.surface(face.points, face.paint, null, null);
-    for (const part of meshes) for (const face of part.faces) sink.surface(face.points.map(([x = 0, y = 0, z = 0]) => [x + dx, y + dy, z]), face.paint, null, null);
+    for (const part of meshes) for (const face of part.faces) sink.surface(face.points.map(([x = 0, y = 0, z = 0]) => [x * size + dx, y * size + dy, z * size]), face.paint, null, null);
     mesh = finishLookMesh(sink, model.mid.gait ?? [g.person, 1], (under?.radius ?? model.mid.radius ?? 1) + (under ? .2 : 0));
     if (merged.size > 4000) merged.clear();
     merged.set(key, mesh);
@@ -132,4 +171,9 @@ export const riderLook = (look: BodyLookId, id: string): LookModel | undefined =
 
 /** A bare carrier with a seated rider look on its saddle (x along, y the seat surface), as one plain model. */
 export const riddenMesh = (carrier: CityMesh, rider: LookModel, saddle: readonly [number, number]): CityMesh =>
-  lookWhole(rider, carrier, saddle[0], saddle[1] - robotSeatHeight);
+  lookWhole(rider, carrier, saddle[0], saddle[1] - robotSeatHeight, rider.scale);
+
+/** The size a look draws at on a body of a scale: a resting look exactly at its fitted size, a standing one no larger
+ * than the robot whose place it takes. */
+export const restingSize = (model: LookModel, scale: number): number =>
+  scale * (model.pose === "standing" ? Math.min(1, model.scale) : model.scale);

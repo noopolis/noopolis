@@ -4,6 +4,7 @@
 // Close up it gains more sides and sections, soles, a belt, collars, buttons and pockets.
 import { accent, ball, hair, limb, lower, shell, shin, shoes, skin, sleeve, tinted, type Material, type MeshSink, type Section } from "./look-kit.ts";
 import type { Frame, Garment } from "./look-person-traits.ts";
+import { robotPillowHeight } from "../layout/index.ts";
 
 const belt = "#3a2c22", collar = "#f1eee8", button = "#2a2522", sole = "#d8d2c8";
 
@@ -34,7 +35,7 @@ function flare(m: MeshSink, f: Frame, paint: Material, hem: number, near: boolea
   shell(m, "y", rings, paint, near ? 12 : 6, .85);
 }
 
-function torso(m: MeshSink, f: Frame, garment: Garment, near: boolean): void {
+function torso(m: MeshSink, f: Frame, garment: Garment, seated: boolean, near: boolean): void {
   const { top, skirt, tail } = dress(garment), sides = near ? 14 : 6, open = garment === "jacket" || garment === "coat";
   const grow = open ? .01 : 0, front = f.depth * 1.08 + f.belly * .4 + grow;
   shell(m, "y", [[0, .385, 0, f.depth * .9, f.hip * .94], [0, .475, 0, f.depth, f.hip]], skirt ?? lower, sides, .8);
@@ -47,8 +48,9 @@ function torso(m: MeshSink, f: Frame, garment: Garment, near: boolean): void {
     [0, .455, 0, f.depth + grow, f.waist + grow], [f.belly * .4, .57, 0, f.depth + f.belly + grow, f.waist + f.belly * .3 + grow],
     [.006, .68, 0, front, f.chest + grow], [-.006, .765, 0, f.depth * .92, f.shoulder], [-.008, .8, 0, f.depth * .5, f.shoulder * .5],
   ]) as Section[], top, sides, .78);
-  if (skirt) flare(m, f, skirt, garment === "dress" ? .26 : .3, near);
-  if (tail) flare(m, f, tail, .22, near);
+  // Seated, the skirt or coat tail lies over the thighs instead (seatedLegs).
+  if (skirt && !seated) flare(m, f, skirt, garment === "dress" ? .26 : .3, near);
+  if (tail && !seated) flare(m, f, tail, .22, near);
   if (open) m.box(front - .004, .5, 0, .016, .27, garment === "coat" ? .05 : .07, tinted);
   if (garment === "hoodie") shell(m, "y", [
     [-f.depth * .8, .73, 0, .05, f.shoulder * .55], [-f.depth * .95, .8, 0, .06, f.shoulder * .6], [-f.depth * .85, .85, 0, .045, f.shoulder * .45],
@@ -85,7 +87,7 @@ function seatedLegs(m: MeshSink, f: Frame, garment: Garment, near: boolean): voi
     shoe(m, f, .25, z, near);
   }
   const skirt = dress(garment).skirt ?? dress(garment).tail;
-  if (skirt) shell(m, "x", [[-.04, .43, 0, Math.min(f.hip + .03, f.tune - .012), .06], [.27, .42, 0, Math.min(f.hip + .045, f.tune - .012), .05]], skirt, sides, .85);
+  if (skirt) shell(m, "x", [[-.04, .43, 0, Math.min(f.hip + .03, f.tune - .012), .05], [.27, .42, 0, Math.min(f.hip + .045, f.tune - .012), .045]], skirt, sides, .85);
 }
 
 function arms(m: MeshSink, f: Frame, garment: Garment, seated: boolean, near: boolean): void {
@@ -112,17 +114,22 @@ function arms(m: MeshSink, f: Frame, garment: Garment, seated: boolean, near: bo
 export function drawBody(m: MeshSink, f: Frame, garment: Garment, seated: boolean, near: boolean): void {
   if (seated) seatedLegs(m, f, garment, near);
   else standingLegs(m, f, garment, near);
-  torso(m, f, garment, near);
+  torso(m, f, garment, seated, near);
   arms(m, f, garment, seated, near);
   limb(m, [-.006, .79, 0, f.legR * .78], [-.002, f.headY - f.headR[1] * .5, 0, f.legR * .72], skin, near ? 10 : 6);
 }
 
-/** A person asleep under a blanket, head toward +X: one plain model (they lie still). */
+/**
+ * A person asleep under a blanket, head toward +X, in the robot's bed frame (robot-measures.ts): the blanket on the
+ * mattress at y = 0, its hem folded onto the pillow and the head resting on the pillow top. One plain model.
+ */
 export function drawSleeper(m: MeshSink, f: Frame, near: boolean): void {
-  const [rx, ry, rz] = f.headR;
-  shell(m, "x", [[-.62, .08, 0, .2, .07], [-.5, .1, 0, f.shoulder + .06, .1], [.05, .12, 0, f.shoulder + .07, .12], [.18, .1, 0, f.shoulder, .08]],
-    tinted, near ? 12 : 6, .7);
-  m.box(.36, .04, 0, .26, .05, .4, collar);
-  ball(m, .36, .14, 0, ry, rx * .95, rz, skin, near ? 10 : 6);
-  shell(m, "x", [[.3, .145, 0, rz * 1.06, rx], [.4, .15, 0, rz * 1.08, rx * 1.02], [.46, .15, 0, rz * .8, rx * .7]], hair, near ? 10 : 6, .8);
+  const [rx, ry, rz] = f.headR, pillow = robotPillowHeight, sides = near ? 12 : 6;
+  shell(m, "x", [[-.62, .07, 0, .2, .07], [-.5, .1, 0, f.shoulder + .06, .1], [.02, .12, 0, f.shoulder + .07, .12],
+    [.13, pillow + .07, 0, f.shoulder + .04, .07], [.2, pillow + .055, 0, f.shoulder - .01, .055]], tinted, sides, .7);
+  if (near) shell(m, "x", [[.17, pillow + .06, 0, f.shoulder + .01, .06], [.215, pillow + .065, 0, f.shoulder - .005, .06]], collar, sides, .7);
+  const headY = pillow + rx * .95;
+  ball(m, .34, headY, 0, ry, rx * .95, rz, skin, near ? 10 : 6);
+  shell(m, "x", [[.28, headY + .004, 0, rz * 1.06, rx * .96], [.38, headY + .008, 0, rz * 1.08, rx * .98], [.44, headY + .008, 0, rz * .8, rx * .7]],
+    hair, near ? 10 : 6, .8);
 }

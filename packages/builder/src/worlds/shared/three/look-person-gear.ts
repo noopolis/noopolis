@@ -2,12 +2,13 @@
 // part fitted to a build (look-person-traits.ts frameOf). Things held in a hand sit on the arm, past the walk's arm
 // line, so they swing with it; a backpack and a scarf stay on the body.
 import { accent, limb, shell, tinted, type MeshSink } from "./look-kit.ts";
-import type { Bag, Frame } from "./look-person-traits.ts";
+import { seatContact, type Bag, type Frame } from "./look-person-traits.ts";
 
 const leather = "#4a3324", strap = "#2c2622", wood = "#6b4a2e", metal = "#b9b4ab";
 
-/** A bag of a kind on a body of a frame: on the back, over the left shoulder, or in the right hand. */
-export function drawBag(m: MeshSink, f: Frame, bag: Exclude<Bag, "none">, near: boolean): void {
+/** A bag of a kind on a body of a frame: on the back, over the left shoulder, or in the right hand. Seated, a bag
+ * rests on the seat beside the hip, and a briefcase stands on it by the right leg. */
+export function drawBag(m: MeshSink, f: Frame, bag: Exclude<Bag, "none">, near: boolean, seated = false): void {
   const sides = near ? 10 : 5;
   if (bag === "backpack") {
     const x = -f.depth - f.belly * .2 - .055;
@@ -19,14 +20,14 @@ export function drawBag(m: MeshSink, f: Frame, bag: Exclude<Bag, "none">, near: 
     return;
   }
   if (bag === "briefcase") {
-    const z = f.armZ + .004;
-    m.box(.03, .2, z, .2, .16, .045, leather);
-    if (near) m.box(.03, .36, z, .07, .025, .016, metal);
+    const z = f.armZ + .004, y = seated ? seatContact(f) : .2;
+    m.box(.03, y, z, .2, .16, .045, leather);
+    if (near) m.box(.03, y + .16, z, .07, .025, .016, metal);
     return;
   }
   // A shoulder bag or tote hangs from the left shoulder at the hip, outside the arm.
   const z = -(f.armZ + f.armR + .03), tote = bag === "tote";
-  m.box(-.01, tote ? .34 : .4, z, tote ? .16 : .13, tote ? .19 : .12, .045, tote ? accent : leather);
+  m.box(-.01, tote ? Math.max(.34, seated ? seatContact(f) : 0) : .4, z, tote ? .16 : .13, tote ? .19 : .12, .045, tote ? accent : leather);
   if (near) {
     m.box(-.01, tote ? .53 : .52, z, .012, tote ? .22 : .24, .012, tote ? accent : strap);
     if (!tote) m.box(-.01, .74, -f.shoulder * .6, .012, .02, f.shoulder * .9 + f.armR, strap);

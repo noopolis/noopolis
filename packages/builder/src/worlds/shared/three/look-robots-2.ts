@@ -1,17 +1,28 @@
 // More robots, original designs: a slim android and a wind-up tin toy (biped frame: legs at |z| < 0.1 below 0.44,
 // arms at |z| >= 0.15), a six-legged crawler (hexapod frame) and an egg-shaped patrol robot (glide frame).
+// Seated, the bipeds fold their legs: thighs level on the seat at `androidSeat` and `tinSeat`, shins hanging.
 import { shell } from "./robot-body-geometry.ts";
 import { ball, illuminated, tinted, type MeshSink } from "./look-kit.ts";
 
 const joint = "#3a4446", white = "#e9ecec", glass = "#1b2224", steel = "#9aa3a8";
 const core = illuminated("#8fe3ff");
 
-export function android(m: MeshSink, near: boolean): void {
+export const androidSeat = .37, tinSeat = .36;
+
+export function android(m: MeshSink, near: boolean, seated = false): void {
   for (const side of [-1, 1]) {
-    m.box(.03, 0, side * .065, .15, .045, .08, joint);
-    m.box(0, .045, side * .065, .075, .2, .07, white);
-    m.box(0, .24, side * .065, .08, .04, .075, joint);
-    m.box(0, .28, side * .065, .085, .18, .08, tinted);
+    const z = side * .065;
+    if (seated) {
+      m.box(.085, androidSeat, z, .2, .085, .08, tinted);
+      m.box(.2, androidSeat, z, .05, .085, .075, joint);
+      m.box(.2, androidSeat - .2, z, .075, .2, .07, white);
+      m.box(.23, androidSeat - .245, z, .15, .045, .08, joint);
+    } else {
+      m.box(.03, 0, z, .15, .045, .08, joint);
+      m.box(0, .045, z, .075, .2, .07, white);
+      m.box(0, .24, z, .08, .04, .075, joint);
+      m.box(0, .28, z, .085, .18, .08, tinted);
+    }
     m.box(0, .62, side * .19, .07, .14, .06, tinted);
     m.box(0, .58, side * .19, .06, .04, .055, joint);
     m.box(0, .44, side * .19, .055, .14, .05, white);
@@ -29,10 +40,16 @@ export function android(m: MeshSink, near: boolean): void {
   if (near) for (const side of [-1, 1]) m.box(0, h + .08, side * .095, .06, .06, .012, joint);
 }
 
-export function tinBot(m: MeshSink, near: boolean): void {
+export function tinBot(m: MeshSink, near: boolean, seated = false): void {
   for (const side of [-1, 1]) {
-    m.box(.03, 0, side * .07, .17, .05, .1, "#2a2a2c");
-    m.box(0, .05, side * .07, .09, .38, .09, steel);
+    if (seated) {
+      m.box(.1, tinSeat, side * .07, .22, .09, .09, steel);
+      m.box(.21, tinSeat - .26, side * .07, .09, .26, .09, steel);
+      m.box(.24, tinSeat - .31, side * .07, .17, .05, .1, "#2a2a2c");
+    } else {
+      m.box(.03, 0, side * .07, .17, .05, .1, "#2a2a2c");
+      m.box(0, .05, side * .07, .09, .38, .09, steel);
+    }
     m.box(0, .46, side * .2, .07, .28, .06, steel);
     m.box(.01, .4, side * .2, .07, .06, .07, "#2a2a2c");
   }

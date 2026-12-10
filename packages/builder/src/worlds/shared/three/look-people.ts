@@ -2,10 +2,11 @@
 // of shared parts: body, head, hair, hat, beard and what they carry from afar, plus the face and glasses close up.
 // A crowd of thousands draws from a few dozen models, each instanced, in each person's own colours.
 import type { CityMesh } from "./city-mesh.ts";
-import { lookPart } from "./look-kit.ts";
-import { gaitKinds, type BodyGait, type Palette } from "../layout/index.ts";
-import { frameKey, frameOf, personOf } from "./look-person-traits.ts";
+import { lookPart as sharedPart, type MeshSink } from "./look-kit.ts";
+import { gaitKinds, robotSeatHeight, type BodyGait, type Palette } from "../layout/index.ts";
+import { frameKey, frameOf, personOf, seatContact } from "./look-person-traits.ts";
 import { drawBody, drawSleeper } from "./look-person-body.ts";
+import { restPlaced } from "./look-rest.ts";
 import { drawBeard, drawFace, drawGlasses, drawHair, drawHat, drawHead } from "./look-person-head.ts";
 import { drawBag, drawCane, drawScarf } from "./look-person-gear.ts";
 
@@ -24,10 +25,18 @@ export interface PersonModel {
 // Head-level parts never swing as arms or legs; they bob with the body.
 const still: BodyGait = [gaitKinds.person, 1];
 
-/** The model of a person by id, in a pose. */
+// Seated people are drawn in steps of height, so a crowd on chairs still shares its parts.
+const seatedScale = (scale: number): number => Math.round(scale * 20) / 20;
+
+/** The model of a person by id, in a pose. Seated, the thighs rest on the robot's seat; asleep, the head on its pillow. */
 export function personModel(id: string, child: boolean, pose: PersonPose): PersonModel {
   const p = personOf(id, child), f = frameOf(p.build, p.age), body = frameKey(p.build, p.age), head = p.age === "child" ? "kid" : "adult";
   const walk: BodyGait = [gaitKinds.person, f.tune], seated = pose === "seated";
+  // Asleep under a blanket a person is drawn at the robot's size, which the bed is made for.
+  const scale = pose === "sleeping" ? 1 : seated ? seatedScale(p.scale) : p.scale;
+  const lift = seated ? robotSeatHeight - seatContact(f) * scale : 0;
+  const lookPart = (key: string, gait: BodyGait, draw: (m: MeshSink) => void): CityMesh =>
+    sharedPart(seated ? key + "@" + body + "/" + scale : key, gait, seated ? restPlaced(draw, { scale, dx: 0, dy: lift }) : draw);
   const parts = (near: boolean): CityMesh[] => {
     const level = near ? "near" : "mid";
     if (pose === "sleeping") return [lookPart(`person/sleep/${body}/${level}`, still, (m) => drawSleeper(m, f, near))];
@@ -41,10 +50,11 @@ export function personModel(id: string, child: boolean, pose: PersonPose): Perso
     if (hat !== "none") list.push(lookPart(`person/hat/${head}/${hat}/${level}`, still, (m) => drawHat(m, p.age, hat, near)));
     if (beard !== "none") list.push(lookPart(`person/beard/${beard}/${level}`, still, (m) => drawBeard(m, p.age, beard, near)));
     if (near && glasses !== "none") list.push(lookPart(`person/glasses/${head}/${glasses}`, still, (m) => drawGlasses(m, p.age, glasses)));
-    if (bag !== "none") list.push(lookPart(`person/bag/${body}/${bag}/${level}`, walk, (m) => drawBag(m, f, bag, near)));
+    if (bag !== "none" && !(seated && bag === "backpack"))
+      list.push(lookPart(`person/bag/${body}/${bag}/${level}`, walk, (m) => drawBag(m, f, bag, near, seated)));
     if (p.cane && !seated) list.push(lookPart(`person/cane/${body}/${level}`, walk, (m) => drawCane(m, f, near)));
     if (p.scarf) list.push(lookPart(`person/scarf/${body}/${p.garment === "coat"}/${level}`, walk, (m) => drawScarf(m, f, p.garment === "coat", near)));
     return list;
   };
-  return { mid: parts(false), near: parts(true), shirt: p.shirt, palette: p.palette, scale: p.scale };
+  return { mid: parts(false), near: parts(true), shirt: p.shirt, palette: p.palette, scale };
 }

@@ -145,6 +145,9 @@ export function frameOf(build: Build, age: Age): Frame {
   };
 }
 
+/** The height in the person frame where a seated body meets its seat: the underside of its thighs. */
+export const seatContact = (f: Frame): number => .42 - f.legR * 1.2;
+
 /** The key of a person's body shape (build and age) for shared parts. */
 export const frameKey = (build: Build, age: Age): string =>
   (build === "tall" ? "average" : build === "short" ? "slim" : build) + (age === "child" ? "/kid" : "");
