@@ -42,8 +42,9 @@ agents.
 | Relationships | Ties | inline rows | AGENTS.md and TEAM.md Relations | runtime | L, V |
 | Relationship strength | Ties | inline (1 to 5) | Relations line, "strength N of 5" | runtime | L, V |
 | Relationship context | Ties | long-text editor | Relations line note | runtime | L, V |
-| Phone | Tools | switch | design `phone` | in-browser mind run (reaches the internet anywhere) | L |
-| Networks reached | Tools | read-only list, from the places' networks | design `placeNetworks` on places | in-browser mind run (post and read tools while in reach) | L |
+| Starting items | Tools | item rows (cash, phone, ticket...) | design `items` | in-browser mind run (hand, take and use move them; a phone reaches the internet anywhere) | L |
+| Body | Tools | select (human, dog, robot), robot hearing and gist | design `senses` | in-browser mind run (the hearing rule) | L |
+| Networks reached | Tools | read-only list, from the places' network-access bundles and carried items | design `bundles` on places | in-browser mind run (read and say {on} while in reach) | L |
 | Imported tools | Tools | rows, only when an imported project has them | Spawnfile MCP servers and skills | runtime | L |
 
 ## Flags

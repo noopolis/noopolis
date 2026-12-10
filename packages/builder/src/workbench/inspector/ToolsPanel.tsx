@@ -1,10 +1,11 @@
-// The Tools tab: the networks a place installs or an agent reaches, and the tools an imported
+// The Tools tab: a place's bundles or an agent's items and body, and the tools an imported
 // project brings for local runs (installed and inherited toolsets, per-tool switches).
 import * as React from "react";
 import { availableConnections, entity, scopes, type GraphNode, type Person, type Society, type Toolset } from "@noopolis/model";
 import { Action, SelectField, type Choices } from "../../ui/components.ts";
 import { Kicker } from "../shared/index.ts";
-import { NetworksPanel } from "./NetworksPanel.tsx";
+import { BundlesPanel } from "./BundlesPanel.tsx";
+import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 
 const isPerson = (n: GraphNode): n is Person => "teamIds" in n;
 const disabledTools = (n: GraphNode): Record<string, string[]> => (isPerson(n) && n.disabledTools) || {};
@@ -37,7 +38,7 @@ function toolContext(s: Society, n: Person): Choices {
   return [["", "All memberships"], ["@none", "No group tools"], ...n.teamIds.map((id): [string, string] => [id, entity(s, id)?.name ?? id])];
 }
 
-export function ToolsPanel({ s, n }: { s: Society; n: GraphNode }): React.JSX.Element {
+export function ToolsPanel({ s, n, data }: { s: Society; n: GraphNode; data: LibraryWorkspace }): React.JSX.Element {
   const section = React.useRef<HTMLElement>(null);
   const context = isPerson(n) ? n.toolContext || "" : "";
   React.useLayoutEffect(() => {
@@ -60,7 +61,7 @@ export function ToolsPanel({ s, n }: { s: Society; n: GraphNode }): React.JSX.El
   const hint = "Tools from an imported project. They run when the project is downloaded and run locally.";
   return (
     <>
-      <NetworksPanel s={s} n={n} />
+      <BundlesPanel s={s} n={n} data={data} />
       {(own.length > 0 || inherited.length > 0 || available.length > 0) && <section ref={section}>
         <Kicker>Local-run tools</Kicker>
         <p>{hint}</p>

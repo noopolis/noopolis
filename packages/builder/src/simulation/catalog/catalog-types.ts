@@ -1,5 +1,5 @@
 // The shapes the Library catalog hands out: templates captured from a project or a registry entry.
-import type { LibraryDefinition, NetworkRecipe, RegistryEntry, RegistryKind, Society, TeamSnapshot } from "@noopolis/model";
+import type { LibraryDefinition, RegistryEntry, RegistryKind, Society, TeamSnapshot } from "@noopolis/model";
 
 // An organization entry read from its Spawnfile source/ folder.
 export interface OrganizationExample {
@@ -39,8 +39,8 @@ export interface LibraryItem extends Partial<Template> {
   shared?: boolean | undefined;
   sourceName?: string | undefined;
   url?: string | undefined;
-  // A network recipe's id, for the Library's Networks.
-  recipe?: NetworkRecipe | undefined;
+  // A bundle's id, or "template:" and a saved place template's id, for the Library's Bundles.
+  bundle?: string | undefined;
   // A simulation package's declarations.
   variables?: unknown;
   generators?: unknown;

@@ -207,8 +207,13 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   just the provider and model id. Hosted models go through Daimon's own catalog; endpoints and browser models go
   through `scripts/chat-adapter.ts` (Pi context to OpenAI chat). Browser models fill in one decision per turn
   (`scripts/chat-decision.ts`): an action and its fields, held to the tools' schemas by WebLLM's JSON schema mode or,
-  on Transformers.js, by constrained choice (`scripts/transformers-guided.ts`). Voiced agents who share a place talk
-  in that place's Moltnet room on the narrator's model, each line answering the last (`scripts/society-talk.ts`). Browser models run in one worker (`scripts/local-models-worker.ts`) that loads
+  on Transformers.js, by constrained choice (`scripts/transformers-guided.ts`); this turn's targets reach that grammar
+  as enums, so the prompt and the schemas never change. Every LLM body gets the same eight verbs (read, say, go,
+  leave, wait, use, hand, take: `scripts/society-verbs.ts`, `TOOLS_DESIGN.md` at the ecosystem root) over the world
+  layer (`scripts/society-world.ts`): each place's bundles, spots, items, offers and the hearing rule, with every
+  change in the world record (`organization/raw/noopolis/world.jsonl` in the run export), and its wake has the fixed
+  headings of `@noopolis/model` `bundles/wake.ts`. Voiced agents who share a place talk on the narrator's model, each
+  line answering what the speaker heard and said through the same hearing rule (`scripts/society-talk.ts`). Browser models run in one worker (`scripts/local-models-worker.ts`) that loads
   Transformers.js or WebLLM only when one of their models is installed or used; the engines are worker chunks of
   their own (`engine-*`), which the offline file imports from jsDelivr at the pinned versions instead of inlining,
   and ONNX Runtime's WebAssembly comes from its CDN path. WebLLM's model list is the committed

@@ -2,8 +2,8 @@
 // personal library written out as a noopolis.library.v1 file.
 import { organizationExamples } from "#registry";
 import {
-  AGENT_FORMAT, ASSET_FORMAT, FORMAT, LIBRARY_FORMAT, NETWORK_RECIPES, agentDefinition, bodyLooks, isAssetKind, isProfileAsset, kindCategory, networkRecipes, readLibrary,
-  isEntryKind, type AgentDefinition, type LibraryDefinition, type LibraryEntry, type LibraryIndex, type Workspace,
+  AGENT_FORMAT, ASSET_FORMAT, FORMAT, LIBRARY_FORMAT, agentDefinition, bodyLooks, bundleById, bundleTemplateSchema, isAssetKind, isProfileAsset, kindCategory, offeredBundles, readLibrary,
+  isEntryKind, type AgentDefinition, type BundleTemplate, type LibraryDefinition, type LibraryEntry, type LibraryIndex, type Workspace,
 } from "@noopolis/model";
 import type { IconName } from "../../ui/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
@@ -26,14 +26,26 @@ export interface SavedLibrary { id: string; key: string; url: string | null; nam
 export interface LibraryWorkspace extends Omit<Workspace, "favourites" | "libraries" | "savedAgents">, ProjectLibrary, AssetSource {
   libraries: SavedLibrary[];
   savedAgents: SavedAgent[];
+  // Composed sets of bundles saved from a place ("Cafe"), applied to other places from the Bundles panel.
+  placeTemplates?: unknown[];
 }
+
+// A saved place template: a name and its bundles with their params.
+export interface PlaceTemplate extends BundleTemplate { id: string }
+
+/** The saved place templates that still read as templates. */
+export const placeTemplates = (data: Pick<LibraryWorkspace, "placeTemplates">): PlaceTemplate[] => (data.placeTemplates ?? []).flatMap((entry) => {
+  const read = bundleTemplateSchema.safeParse(entry);
+  const id = entry && typeof entry === "object" && "id" in entry && typeof entry.id === "string" ? entry.id : "";
+  return read.success && id ? [{ ...read.data, id }] : [];
+});
 
 // A Library category: its id, its name and its icon.
 export type LibraryCategory = [id: string, name: string, icon: IconName];
 export const categories: LibraryCategory[] = [
   ["societies", "Societies", "globe"], ["organizations", "Organizations", "org"], ["teams", "Teams", "people"],
   ["families", "Families", "home"], ["agents", "Agents", "agent"], ["skins", "Worlds", "map"], ["bodies", "Bodies", "footsteps"],
-  ["simulation", "Simulation packages", "globe"], ["networks", "Networks", "nodes"],
+  ["simulation", "Simulation packages", "globe"], ["bundles", "Bundles", "nodes"],
   ["personality", "Voices", "person"], ["memory", "Starting memories", "memory"],
 ];
 export const categoryHelp: Record<string, string> = {
@@ -45,7 +57,7 @@ export const categoryHelp: Record<string, string> = {
   skins: "Project any society into a different city layout, transport system and architectural style.",
   bodies: "What people and agents look like in a world: robots, people, pets and city animals, each with its own walk. Looks only: give a world a mix, or one agent a look in its Profile.",
   simulation: "World systems such as transit networks and schedules you can enable in a society.",
-  networks: "What agents can use from a place. Install one on a home or an organization; agents get its tools while they reach it.",
+  bundles: "What a place gives the agents in it: its space, rules, spots, things to use and networks. Add them to a place in its Tools tab, or save a place's set as a template.",
   personality: "How an agent speaks: its own lines, its talk with others and the narration about it. Pick one in the agent's Mind tab (saved to SOUL.md).",
   memory: "What an agent already knows on its first wake. Each point lands in its memory when a run starts (saved to MEMORY.md).",
 };
@@ -56,11 +68,14 @@ const officialAgents: LibraryItem[] = (newsroom?.design.people || []).map((agent
   id: "official:" + agent.id, kind: "agent", name: agent.name, description: agent.role, definition: agentDefinition(agent),
 }));
 
-// The network recipes, listed as Library items.
-export const networkItems = (): LibraryItem[] => NETWORK_RECIPES.map((recipe) => ({
-  id: "network:" + recipe, kind: "network", recipe, name: networkRecipes[recipe].name,
-  description: networkRecipes[recipe].does + " " + networkRecipes[recipe].reach,
-}));
+// The starter bundles a browser run carries out, and the saved place templates, listed as Library items.
+export const bundleItems = (data: Pick<LibraryWorkspace, "placeTemplates"> = {}): LibraryItem[] => [
+  ...offeredBundles("place").map((bundle) => ({ id: "bundle:" + bundle.id, kind: "bundle", bundle: bundle.id, name: bundle.name, description: bundle.description })),
+  ...placeTemplates(data).map((template) => ({
+    id: "template:" + template.id, kind: "bundle", bundle: "template:" + template.id, name: template.name,
+    description: "A place template: " + template.bundles.map((entry) => bundleById(entry.bundle)?.name ?? entry.bundle).join(", ") + ".",
+  })),
+];
 
 export const entryRef = (library: SavedLibrary, entry: { id: string }): string => library.key + ":" + entry.id;
 
@@ -109,11 +124,12 @@ export function libraryGroups(data: LibraryWorkspace, source: string): Record<st
     groups.skins = [...skins.all];
     groups.bodies = bodyLooks.map((look): LibraryItem => ({ id: look.id, kind: "body", name: look.name, description: look.description }));
     groups.simulation = worldPackages;
-    groups.networks = networkItems();
+    groups.bundles = bundleItems();
   } else if (source === "personal") {
     for (const template of data.favourites) put(templateKind(template), template);
     for (const agent of personalAgents(data)) put("agent", agent);
     for (const asset of personalAssets(data)) put(asset.kind, asset);
+    groups.bundles = bundleItems(data).filter((item) => item.bundle?.startsWith("template:"));
   } else {
     const library = data.libraries.find((item) => item.id === source);
     if (library) for (const item of sharedItems(library)) put(item.kind ?? "", item);
