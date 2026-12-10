@@ -45,12 +45,12 @@ export function Whereabouts({ society, person }: { society: Society; person: Per
   const workLabel = child ? "Studies at" : "Works at";
   return (
     <Card>
-      <Row label="Lives at" htmlFor="agent-home" hint="A home in this world. The agent sleeps here and leaves from here each morning.">
+      <Row label="Lives at" htmlFor="agent-home" hint="Where it sleeps and starts each day.">
         <PlacePicker id="agent-home" label="Lives at" value={home?.id} groups={[{ label: "Homes", places: homes }]}
           {...(home ? {} : { empty: homes.length ? "Choose a home…" : "No homes in this world yet" })}
           onPick={(id) => { if (id) moveHome(person.id, id); }}/>
       </Row>
-      <Row label={workLabel} htmlFor="agent-work" hint="A place in this world, or none. Its hours set the agent's day.">
+      <Row label={workLabel} htmlFor="agent-work" hint="Its opening hours set the day.">
         <PlacePicker id="agent-work" label={workLabel} value={work?.id} empty={child ? "No school" : "No job"}
           groups={child ? [{ label: "Schools", places: schools }, { label: "Other places", places: others }] : [{ label: "Workplaces", places: jobs }]}
           onPick={(id) => edit(person.id, (p) => { p.work = id || null; })}/>

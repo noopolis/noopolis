@@ -152,6 +152,7 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
         </Card>
         <PortraitPicker person={person} />
       </Section>
+      {isSimulation(society) && <Section title="Home and work"><Whereabouts society={society} person={person} /></Section>}
       <Section title="Personality"><Traits person={person} /></Section>
       <Section title="Purpose">
         <Card className="insp-docs">
@@ -163,7 +164,6 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
             onEdit={() => prose(person, "instructions", "Operating instructions", "Written into the agent's AGENTS.md under Instructions.")} />
         </Card>
       </Section>
-      {isSimulation(society) && <Section title="Home and work"><Whereabouts society={society} person={person} /></Section>}
       <Section title="Places and groups"><Memberships society={society} person={person} /></Section>
     </PanelBody>
   );
