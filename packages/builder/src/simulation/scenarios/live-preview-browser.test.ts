@@ -54,6 +54,7 @@ test("offline World plays, records, edits and ends the same project that it down
     await saved.saveAs(path.join(dir, filename));
     return readFile(path.join(dir, filename));
   }
+  await page.getByRole("tab", { name: "Systems", exact: true }).click();
   const browserRows = await download("Download session", "press-shift-session.jsonl");
   const bytes = await download("Export", "press-shift.zip");
   const files = unzipSync(bytes), project = path.join(dir, "project");
@@ -100,6 +101,7 @@ test("offline World plays, records, edits and ends the same project that it down
   await page.locator('.live-dock[aria-busy="false"]').waitFor();
   await button("Pause live simulation").click();
   await button("Show session activity").click();
+  await page.getByRole("tab", { name: "Systems", exact: true }).click();
   const edited = await download("Download session", "edited-session.jsonl");
   const editedRows = edited.toString().trim().split("\n").map(s => JSON.parse(s) as SessionRow);
   assert.deepEqual(editedRows[13]?.sample.occupancy.press, ["kit"]);
@@ -128,7 +130,7 @@ test("offline World plays, records, edits and ends the same project that it down
   }
   assert.equal(await actionChance.inputValue(), "0");
   await page.setViewportSize({ width: 390, height: 800 });
-  const popup = await page.locator(".live-popover").boundingBox();
+  const popup = await page.locator(".live-panel").boundingBox();
   assert.ok(popup && popup.x >= 0 && popup.x + popup.width <= 390);
   assert.deepEqual(errors, []);
   assert.deepEqual(remote, []);

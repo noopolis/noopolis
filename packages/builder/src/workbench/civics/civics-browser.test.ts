@@ -140,6 +140,7 @@ test("a senator enacts a scheduled law: it shows in the history, the rulebook in
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   await page.getByRole("button", { name: "Show session activity" }).click();
   await page.getByRole("list").filter({ hasText: "Quintus Valerius Proculus enacted Water for the fountains" }).first().waitFor();
+  await page.getByRole("tab", { name: "Systems", exact: true }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download session" }).click();
   const file = path.join(dir, "rome-session.jsonl");

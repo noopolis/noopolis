@@ -43,6 +43,7 @@ test("Amsterdam shows the crowd counter and draws walkers at overview zoom at 08
   const pauseDock = page.getByRole("button", { name: "Pause live simulation" });
   if (await pauseDock.count()) await pauseDock.click();
   await page.getByRole("button", { name: "Show session activity" }).click();
+  await page.getByRole("button", { name: /^Jump to time/ }).click();
   await page.getByLabel("Target time").fill("08:30");
   await page.getByRole("button", { name: "Jump", exact: true }).click();
   await page.waitForFunction(() => {

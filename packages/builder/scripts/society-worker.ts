@@ -10,6 +10,7 @@ import { societyModule, type SocietyModule } from "./society-payload.ts";
 export type SocietyRequest =
   | { type: "society"; agents: AgentMindSpec[]; seeds?: Record<string, string>; places: MindPlace[]; networks?: NetworkSpec[]; models: Record<string, RunModel>; narrator: RunModel | null; wait: boolean; seed: string; beatMs: number }
   | { type: "society-stop" }
+  | { type: "society-pause"; paused: boolean }
   | { type: "society-world"; observation: WorldObservation }
   | { type: "ask"; id: number; op: "history" | "memories"; agent: string }
   | { type: "ask"; id: number; op: "edit-memory"; agent: string; memoryId: string; text: string }
@@ -29,7 +30,7 @@ let stopped: Awaited<ReturnType<typeof startSociety>> | null = null;
 let local: LocalAsk | null = null;
 
 const isRequest = (data: unknown): data is SocietyRequest =>
-  !!data && typeof data === "object" && "type" in data && (data.type === "society" || data.type === "society-stop" || data.type === "society-world" || data.type === "ask");
+  !!data && typeof data === "object" && "type" in data && (data.type === "society" || data.type === "society-stop" || data.type === "society-pause" || data.type === "society-world" || data.type === "ask");
 
 async function answer(request: Extract<SocietyRequest, { type: "ask" }>): Promise<unknown> {
   const loaded = await loadSociety();
@@ -47,6 +48,10 @@ export function handleSociety(data: unknown, post: (message: object) => void, po
   if (!isRequest(data)) return false;
   if (data.type === "society-world") {
     society?.observe(data.observation);
+    return true;
+  }
+  if (data.type === "society-pause") {
+    society?.pause(data.paused);
     return true;
   }
   if (data.type === "society-stop") {

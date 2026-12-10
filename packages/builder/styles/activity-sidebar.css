@@ -1,5 +1,5 @@
-/* Session Activity right-hand frosted-glass sidebar (reuses .inspector box geometry). */
-.live-activity-sidebar .activity-toolbar {
+/* The clock panel's Session activity view: the playback row, tabs and tab bodies (clock-panel.css lays the panel out). */
+.live-panel .activity-toolbar {
   flex: none;
   display: flex;
   align-items: center;
@@ -78,18 +78,6 @@
   width: 14px;
   height: 14px;
 }
-.live-activity-sidebar .activity-time-jump {
-  flex: none;
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: var(--border-width) solid var(--line-subtle);
-}
-.activity-time-form {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
 .activity-time-input {
   flex: 1 1 0;
   min-width: 0;
@@ -134,41 +122,13 @@
   opacity: 0.5;
   cursor: default;
 }
-.activity-time-presets {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-1);
-}
-.activity-time-chip {
-  height: 24px;
-  padding: 0 4px;
-  border: var(--border-width) solid var(--line-subtle);
-  border-radius: var(--radius-pill);
-  background: var(--surface-chrome);
-  color: var(--text-muted);
-  font: inherit;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.activity-time-chip:hover:not(:disabled) {
-  border-color: var(--line-control);
-  background: var(--soft);
-  color: var(--text-strong);
-}
-.activity-time-chip:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 .activity-seeking-status {
   margin: 0;
   color: var(--text-faint);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
-.live-activity-sidebar .activity-tabs {
+.live-panel .activity-tabs {
   justify-content: space-between;
   gap: var(--space-1);
   padding: 0 var(--space-3);
@@ -227,20 +187,20 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
 }
-.live-activity-sidebar .live-conditions {
+.live-panel .live-conditions {
   margin: 0;
 }
-.live-activity-sidebar .stat-tile {
+.live-panel .stat-tile {
   padding: var(--space-2);
   border: var(--border-width) solid var(--line-subtle);
   border-radius: var(--radius-sm);
   background: var(--surface-chrome);
 }
-.live-activity-sidebar .stat-tile dt {
+.live-panel .stat-tile dt {
   font-size: var(--text-xs);
   color: var(--text-muted);
 }
-.live-activity-sidebar .stat-tile dd {
+.live-panel .stat-tile dd {
   margin: 2px 0 0;
   font-size: var(--text-md);
   font-weight: var(--weight-strong);
@@ -260,7 +220,7 @@
   font-size: var(--text-xs);
   line-height: var(--leading-normal);
 }
-.live-activity-sidebar .live-log {
+.live-panel .live-log {
   margin: 0;
   padding: 0 0 0 var(--space-3);
   border-top: 0;
@@ -268,7 +228,7 @@
   display: grid;
   gap: 0;
 }
-.live-activity-sidebar .live-log li {
+.live-panel .live-log li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
@@ -276,7 +236,7 @@
   padding: var(--space-2) 0;
   border-bottom: var(--border-width) solid var(--line-subtle);
 }
-.live-activity-sidebar .live-log li:last-child {
+.live-panel .live-log li:last-child {
   border-bottom: 0;
   padding-bottom: 0;
 }
@@ -286,7 +246,7 @@
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
 }
-.live-activity-sidebar .live-log li p {
+.live-panel .live-log li p {
   margin: 0;
   font-size: var(--text-sm);
   color: var(--text-strong);

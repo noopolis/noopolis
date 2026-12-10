@@ -110,6 +110,6 @@
 /* Floating surfaces share one baseline, so text inside them that sets nothing still lands on the scale. */
 :is(.component-palette, .world-hud, .live-dock, .view-dock, .stage-tools, .orbit-path) { line-height: var(--leading-normal); }
 :is(.component-palette, .world-hud, .live-dock) :is(b, strong, legend, summary, .button) { font-weight: var(--weight-strong); }
-.live-popover :not(h2, header > button, .stat-tile dd) { font-size: var(--text-sm); }
-.live-popover label > span, .live-popover .service-choice { font-weight: var(--weight-medium); }
-.live-popover .stat-tile dt { white-space: normal; }
+.live-form :not(h2, header > button, .stat-tile dd) { font-size: var(--text-sm); }
+.live-form label > span, .live-form .service-choice { font-weight: var(--weight-medium); }
+.live-form .stat-tile dt { white-space: normal; }

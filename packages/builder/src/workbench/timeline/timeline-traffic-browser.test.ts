@@ -39,7 +39,7 @@ for (const city of CITIES) {
     await painted(page);
 
     // Ensure we are at 08:00 full detail (jump to 08:00 if needed, then pause cleanly at 08:00).
-    const expandBtn = page.getByRole("button", { name: "Expand timeline", exact: true });
+    const expandBtn = page.getByRole("button", { name: "Show full timeline", exact: true });
     await expandBtn.waitFor({ state: "visible" });
     await expandBtn.click();
     await page.locator(".timeline-drawer").waitFor({ state: "visible" });
@@ -49,6 +49,7 @@ for (const city of CITIES) {
     if (!/^08:0\d/.test(currentClock)) {
       await page.getByRole("button", { name: "Collapse timeline", exact: true }).click();
       await page.getByRole("button", { name: "Show session activity" }).click();
+      await page.getByRole("button", { name: /^Jump to time/ }).click();
       await page.getByLabel("Target time").fill("08:00");
       await page.getByRole("button", { name: "Jump", exact: true }).click();
       await page.waitForFunction(() => {

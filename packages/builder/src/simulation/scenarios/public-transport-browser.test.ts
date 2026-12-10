@@ -67,7 +67,8 @@ test("a city can install a bus fleet, change rail, download its running day and 
   const pause = button("Pause live simulation");
   if (await pause.isVisible()) await pause.click();
   await button("Show session activity").click();
-  await button("Restart session").click();
+  await button("Reset session").click();
+  await page.locator("#dialog").getByRole("button", { name: "Reset session" }).click();
   await page.locator('.live-dock[data-live-tick="0"]').waitFor();
   await page.getByRole("tab", { name: "Transit", exact: true }).click();
   for (const name of ["Bus", "Tram"]) {
@@ -79,6 +80,7 @@ test("a city can install a bus fleet, change rail, download its running day and 
     await button(name).click();
     return readFile(await (await saved).path());
   };
+  await page.getByRole("tab", { name: "Systems", exact: true }).click();
   const day = await download("Download session");
   const zip = unzipSync(await download("Export"));
   const settings: { publicTransport: unknown; world: string; ticks: number } = JSON.parse(strFromU8(must(zip["live-session.json"])));

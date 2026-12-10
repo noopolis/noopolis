@@ -1,6 +1,6 @@
 // Boot: reads the saved workspace and the open folder, binds navigation and input, and paints the shell.
 import { entity, isPerson, prepareExample, type Society } from "@noopolis/model";
-import { applyTheme, readTheme } from "../ui/index.ts";
+import { applyTheme, installTooltips, readTheme } from "../ui/index.ts";
 import { setPreferenceStorage } from "../worlds/contract/index.ts";
 import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
@@ -32,6 +32,7 @@ await yieldToPage();
 setPreferenceStorage(browserPreferenceStorage);
 const opened = openWorkspaceData();
 applyTheme(readTheme(), false);
+installTooltips();
 // The page is set by the first reset, once navigation has read the address.
 const ui: ViewState = { memories: memoryPackets(), page: "home", focus: "" };
 const session: Session = {
@@ -99,11 +100,8 @@ function notifyWorldMode(open: boolean): void {
 function select(id: string, reveal = false, showInspector = true, keepScene = false): void {
   const s = society();
   if (!s || !entity(s, id)) return;
-  const hadActivity = !!ui.sessionActivityOpen || (!!ui.inspectorOpen && !!ui.returnSessionActivity);
   ui.shelf = false;
-  ui.sessionActivityOpen = false;
   ui.liveRunOpen = false;
-  if (showInspector) ui.returnSessionActivity = hadActivity;
   if (ui.worldBuilderOpen) {
     ui.worldBuilderOpen = false;
     syncBuilderUrl(false);
@@ -135,10 +133,8 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
     render(true);
   },
   setSessionActivity: (open: boolean) => {
-    ui.returnSessionActivity = false;
     if (open) {
-      ui.inspectorOpen = false;
-      ui.mobileInspector = false;
+      // The panel grows from the clock inside the world, so an open profile stays open beside it.
       ui.shelf = false;
       ui.liveRunOpen = false;
       if (ui.worldBuilderOpen) {
@@ -146,7 +142,6 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
         syncBuilderUrl(false);
         notifyWorldMode(false);
       }
-      ui.selected = null;
       ui.sessionActivityOpen = true;
     } else {
       ui.sessionActivityOpen = false;
@@ -161,8 +156,7 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
       ui.mobileInspector = false;
       ui.shelf = false;
       ui.sessionActivityOpen = false;
-      ui.returnSessionActivity = false;
-      ui.liveRunOpen = false;
+        ui.liveRunOpen = false;
       ui.selected = null;
       ui.worldBuilderOpen = true;
     } else {
@@ -177,8 +171,7 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
       ui.mobileInspector = false;
       ui.shelf = false;
       ui.sessionActivityOpen = false;
-      ui.returnSessionActivity = false;
-      if (ui.worldBuilderOpen) {
+        if (ui.worldBuilderOpen) {
         ui.worldBuilderOpen = false;
         syncBuilderUrl(false);
         notifyWorldMode(false);

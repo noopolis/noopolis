@@ -125,7 +125,6 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
       persist={tools.persistLive}
       activityOpen={!!ui.sessionActivityOpen}
       onActivityChange={tools.setSessionActivity}
-      selectedId={ui.selected}
     />
   </>;
 }

@@ -83,6 +83,7 @@ test("Amsterdam shows vitals-backed sentiment bubbles at a known tick, keeps lab
   const pauseBtn = page.getByRole("button", { name: "Pause live simulation" });
   if (await pauseBtn.count()) await pauseBtn.click();
   await page.getByRole("button", { name: "Show session activity" }).click();
+  await page.getByRole("button", { name: /^Jump to time/ }).click();
   await page.getByLabel("Target time").fill("08:25");
   await page.getByRole("button", { name: "Jump", exact: true }).click();
   await page.waitForFunction(() => {

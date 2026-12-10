@@ -82,9 +82,9 @@ test("clicking agent and place mentions in the live feed and POV timeline follow
   // Both mentions have visible underline non-colour cues at rest and pass axe in dark and light themes.
   assert.match(await agentMention.evaluate((el) => getComputedStyle(el).textDecorationLine), /underline/);
   assert.match(await placeMention.evaluate((el) => getComputedStyle(el).textDecorationLine), /underline/);
-  assert.deepEqual(await axeViolations(page, ".live-activity-sidebar"), [], "session activity feed passes axe in dark mode");
+  assert.deepEqual(await axeViolations(page, ".live-panel"), [], "session activity feed passes axe in dark mode");
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
-  assert.deepEqual(await axeViolations(page, ".live-activity-sidebar .live-log"), [], "feed mentions pass axe in light mode");
+  assert.deepEqual(await axeViolations(page, ".live-panel .live-log"), [], "feed mentions pass axe in light mode");
   await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
 
   // Keyboard activation of an agent mention selects it and engages the existing Following behavior.
@@ -145,6 +145,7 @@ test("clicking an agent mention in law history works during recorded session rep
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-feed-replay-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   await page.getByRole("button", { name: "Show session activity" }).click();
+  await page.getByRole("tab", { name: "Systems", exact: true }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download session" }).click();
   const file = path.join(dir, "city-session.jsonl");

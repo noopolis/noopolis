@@ -133,15 +133,13 @@ test("closing the agent sidebar returns to the timeline in the same tab, scroll 
     await openCity(page, society);
     const pane = page.locator(".orbit-pane");
 
-    // Open timeline sidebar, switch to People tab, edit the jump-time input, and scroll down.
+    // Open the clock's Session activity panel, switch to the People tab, and scroll down.
     await page.getByRole("button", { name: "Show session activity" }).click();
     const timeline = page.getByRole("region", { name: "Session activity" });
     await timeline.waitFor({ state: "visible" });
     await timeline.getByRole("tab", { name: /People/ }).click();
     assert.equal(await timeline.getAttribute("data-tab"), "people");
 
-    const timeInput = timeline.locator(".activity-time-input");
-    await timeInput.fill("14:15");
     const scrollBox = timeline.locator(".activity-scroll");
     const akira = timeline.getByRole("button", { name: "Inspect Akira Tanaka", exact: true });
     // Scroll the list until Akira's row sits just below its top, as a person would before clicking it; a click on a
@@ -154,19 +152,18 @@ test("closing the agent sidebar returns to the timeline in the same tab, scroll 
     });
     assert.ok(targetScroll >= 100, "scrolled the timeline list before clicking an agent (" + targetScroll + ")");
 
-    // Click first agent: opens agent Inspector sidebar and follows them indoors.
+    // Click first agent: opens the agent's profile and follows them indoors, while the clock panel stays open.
     await akira.click();
     await page.locator('#inspector[data-entity="akira-tanaka"]').waitFor();
     await page.locator('.orbit-pane[data-following="akira-tanaka"][data-cutaway="home-tanaka"]').waitFor();
-    assert.equal(await timeline.isVisible(), false);
+    assert.equal(await timeline.isVisible(), true);
 
-    // Close the agent sidebar: timeline immediately returns in the exact same tab, scroll and time input state.
+    // Close the profile: the panel is still on the same tab and scroll.
     await page.getByRole("button", { name: "Close inspector", exact: true }).click();
     await timeline.waitFor({ state: "visible" });
     assert.equal(await timeline.getAttribute("data-tab"), "people");
-    assert.equal(await timeInput.inputValue(), "14:15");
     const restoredScroll = await scrollBox.evaluate((el) => el.scrollTop);
-    assert.equal(restoredScroll, targetScroll, "timeline scroll position is preserved after closing inspector");
+    assert.equal(restoredScroll, targetScroll, "the panel keeps its scroll while a profile opens and closes");
 
     // Immediately click a second agent from the restored timeline without reopening anything.
     await timeline.getByRole("button", { name: "Inspect Kazuo Ito", exact: true }).click();
@@ -174,11 +171,10 @@ test("closing the agent sidebar returns to the timeline in the same tab, scroll 
     await page.locator('.orbit-pane[data-following="kazuo-ito"][data-cutaway="home-ito"][data-cut-depth="1"]').waitFor();
     assert.equal(await pane.getAttribute("data-floor-position"), "2");
 
-    // Closing the second agent sidebar returns to the timeline again.
+    // Closing the second profile leaves the panel as it was.
     await page.getByRole("button", { name: "Close inspector", exact: true }).click();
     await timeline.waitFor({ state: "visible" });
     assert.equal(await timeline.getAttribute("data-tab"), "people");
-    assert.equal(await timeInput.inputValue(), "14:15");
 
     // Explicitly closing the timeline, then opening an agent from Place Finder, must not reopen the timeline on close.
     await page.getByRole("button", { name: "Close session panel", exact: true }).click();

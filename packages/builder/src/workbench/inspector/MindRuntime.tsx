@@ -5,7 +5,7 @@ import { clearAgentModel, promptPreview, readAgentModel, setAgentModel, type Per
 import { ToggleSwitch } from "../../ui/components.ts";
 import {
   agentSettings, applyAgentSettings, daimonEngine, daimonEngines, editProject, memorySettings, modelRef, ModelChoice, openTextEditor,
-  runtimeLabel, runtimeLines, runtimeName, runtimes, splitRef, type AgentSettings,
+  needsModel, runtimeLabel, runtimeLines, runtimeName, runtimes, splitRef, type AgentSettings,
 } from "../shared/index.ts";
 import { Card, DocRow, InlineText, Row, Section } from "./kit.tsx";
 
@@ -18,7 +18,7 @@ const editAgent = (id: string, change: (person: Person, society: Society) => voi
 
 // The agent's model: one of the models set up in Settings > Providers. The export keeps only the provider and
 // model id; keys and endpoints stay in this browser.
-function ModelRows({ person, fail }: { person: Person; fail: (error: unknown) => void }): React.JSX.Element {
+function ModelRows({ person, needs, fail }: { person: Person; needs: boolean; fail: (error: unknown) => void }): React.JSX.Element {
   const model = readAgentModel(person);
   const write = (ref: string): void => {
     try {
@@ -30,14 +30,15 @@ function ModelRows({ person, fail }: { person: Person; fail: (error: unknown) =>
       });
     } catch (error) { fail(error); }
   };
-  return (
+  return <>
     <Row label="Model" htmlFor="mind-model">
-      <ModelChoice id="mind-model" name="model" label="Model" none="Run default" value={model ? modelRef(model.provider, model.name) : ""} onChange={write} />
+      <ModelChoice id="mind-model" name="model" label="Model" none="No model" value={model ? modelRef(model.provider, model.name) : ""} onChange={write} />
     </Row>
-  );
+    {needs && <p className="insp-error" role="status" data-needs-model>No model picked, so this agent does not think when the session plays. Pick one above.</p>}
+  </>;
 }
 
-function RuntimeCard({ person }: { person: Person }): React.JSX.Element {
+function RuntimeCard({ society, person }: { society: Society; person: Person }): React.JSX.Element {
   const [error, setError] = React.useState("");
   const settings = agentSettings(person);
   const memory = memorySettings(person);
@@ -78,7 +79,7 @@ function RuntimeCard({ person }: { person: Person }): React.JSX.Element {
       )}
       {runtime === "scripted-voice"
         ? <DocRow title="Speaking lines" meta={runtimeLines(person).length + " lines"} preview={runtimeLines(person).join("\n")} missing="No speaking lines" hint="What the scripted voice says, one line each." onEdit={() => editLines()} />
-        : <ModelRows person={person} fail={fail} />}
+        : <ModelRows person={person} needs={needsModel(society, person)} fail={fail} />}
       <div className="insp-switches">
         <ToggleSwitch label="Mneme memory" description="Keeps personal notes and recall across runs."
           checked={settings.memory} onCheckedChange={(on) => apply({ memory: on, dreams: on && settings.dreams })} />
@@ -132,7 +133,7 @@ export function MindRuntime({ society, person, llm }: { society: Society; person
   return (
     <>
       <Section title="Exported agent">
-        <RuntimeCard person={person} />
+        <RuntimeCard society={society} person={person} />
         <p className="insp-note" data-export-memory={memory.enabled ? "on" : "off"}>
           {"Exports on " + runtimeLabel(person) + " with Mneme memory " + (memory.enabled ? "on" : "off") + "."} Browser memories below stay in this browser.
         </p>

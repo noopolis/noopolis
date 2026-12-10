@@ -128,6 +128,7 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
     await button(name).click();
     return readFile(await (await pending).path());
   }
+  await page.getByRole("tab", { name: "Systems", exact: true }).click();
   const recording = await download("Download session");
   const files = unzipSync(await download("Export"));
   const settings: { world: string; ticks: number } = JSON.parse(strFromU8(must(files["live-session.json"])));

@@ -1,16 +1,16 @@
-// Compact bottom-right playback dock (.live-dock) with play/pause, sky dial, timeline toggle, laws and settings popover.
+// The clock over the world (.live-dock): play or pause, the sky dial and time, the full timeline and session settings.
+// Opening it grows its panel (session activity, settings or the law history) upward from the clock, inside the dock.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
-import type { LiveWeather, SessionInput } from "../../simulation/live/index.ts";
-import { SkyDial } from "../../ui/components.ts";
+import type { LiveWeather } from "../../simulation/live/index.ts";
+import { Icon, SkyDial } from "../../ui/components.ts";
 import { LoadProgress } from "../shared/index.ts";
-import { LawPanel, type LawEntry } from "./LawPanel.tsx";
-import { LiveSettings } from "./LiveSettings.tsx";
 import { timeText, type FrameReply } from "./live-log.ts";
+
+export type ClockView = "activity" | "settings" | "laws";
 
 export interface LiveStripDockProps {
   project: Society;
-  input: SessionInput | undefined;
   output: FrameReply | null;
   failure: string;
   stepping: boolean;
@@ -24,78 +24,45 @@ export interface LiveStripDockProps {
   sky: string;
   weather: LiveWeather | undefined;
   face: "dial" | "sundial";
-  panel: "" | "settings" | "laws";
-  showActivity: boolean;
+  view: ClockView | "";
   timelineOpen: boolean;
-  laws: readonly LawEntry[];
+  /** The minds' run state and its last note, for scripts and tests. */
+  minds: { phase: string; note: string };
   triggerRef: React.RefObject<HTMLButtonElement>;
   settingsTriggerRef: React.RefObject<HTMLButtonElement>;
-  headingRef: React.RefObject<HTMLHeadingElement>;
+  /** The open panel, drawn above the clock. */
+  children?: React.ReactNode;
   onToggleRun(): void;
-  onToggleActivity(): void;
+  onToggleView(next: ClockView): void;
   onExpandTimeline(): void;
-  onTogglePanel(next: "settings" | "laws"): void;
-  onClosePanel(): void;
-  onSaveSettings(next: Society): Promise<void>;
 }
 
-const titles: Readonly<Record<string, string>> = { settings: "Session settings", laws: "Law history", mind: "Mind run" };
-
 export function LiveStripDock({
-  project,
-  input,
-  output,
-  failure,
-  stepping,
-  compiling,
-  running,
-  speed,
-  runningSpeed,
-  stepMs,
-  minute,
-  sky,
-  weather,
-  face,
-  panel,
-  showActivity,
-  timelineOpen,
-  laws,
-  triggerRef,
-  settingsTriggerRef,
-  headingRef,
-  onToggleRun,
-  onToggleActivity,
-  onExpandTimeline,
-  onTogglePanel,
-  onClosePanel,
-  onSaveSettings,
+  project, output, failure, stepping, compiling, running, speed, runningSpeed, stepMs, minute, sky, weather, face, view,
+  timelineOpen, minds, triggerRef, settingsTriggerRef, children, onToggleRun, onToggleView, onExpandTimeline,
 }: LiveStripDockProps): React.JSX.Element {
-  const [Mind, setMind] = React.useState<React.ComponentType<{ project: Society; cityTick: number }> | null>(null);
-  const [mindOpen, setMindOpen] = React.useState(false);
-  React.useEffect(() => { if (panel) setMindOpen(false); }, [panel]);
-  function toggleMind(): void {
-    if (mindOpen) { setMindOpen(false); return; }
-    onClosePanel();
-    setMindOpen(true);
-    if (!Mind) void import("./MindRunPanel.tsx").then((mod) => setMind(() => mod.MindRunPanel));
-  }
   return (
     <div
       className="live-dock"
       aria-label="Live simulation"
       aria-busy={stepping || compiling}
+      data-open={view || undefined}
       data-live-tick={output?.frame.tick}
       data-live-loop={output?.frame.loop}
       data-live-speed={speed}
       data-live-speed-running={runningSpeed ?? speed}
       data-live-step-ms={Math.round(stepMs)}
+      data-mind-status={minds.phase || undefined}
+      data-mind-note={minds.phase ? minds.note : undefined}
     >
+      {view && children}
       <div className="live-strip" hidden={timelineOpen}>
         {!failure && (
           <button
             type="button"
             className="live-play"
             aria-label={running ? "Pause live simulation" : "Play live simulation"}
+            title={running ? "Pause" : "Play"}
             onClick={onToggleRun}
           >
             <span aria-hidden="true">{running ? "Ⅱ" : "▶"}</span>
@@ -105,8 +72,8 @@ export function LiveStripDock({
           type="button"
           ref={triggerRef}
           aria-label="Show session activity"
-          aria-expanded={showActivity}
-          onClick={onToggleActivity}
+          aria-expanded={view === "activity"}
+          onClick={() => onToggleView("activity")}
         >
           {minute !== undefined && !failure ? (
             <SkyDial face={face} state={{ minute, cloud: weather?.cloud ?? 0, rain: weather?.rain ?? 0, wind: weather?.wind ?? 0 }} />
@@ -118,18 +85,19 @@ export function LiveStripDock({
               <span className={"live-dot" + (running && !failure ? " on" : "")} />
               {failure ? "Session issue" : minute !== undefined ? timeText(minute) : "Opening"}
             </span>
-            {(sky || (!output && !failure)) && <span className="live-sky">{sky || "\u00A0"}</span>}
+            {(sky || (!output && !failure)) && <span className="live-sky">{sky || " "}</span>}
           </span>
         </button>
         {!failure && (
           <button
             type="button"
             className="live-timeline-toggle"
-            aria-label="Expand timeline"
+            aria-label="Show full timeline"
+            title="Show full timeline"
             aria-expanded={timelineOpen}
             onClick={onExpandTimeline}
           >
-            Timeline
+            <Icon name="expand" />
           </button>
         )}
         {project.civics && (
@@ -137,52 +105,24 @@ export function LiveStripDock({
             type="button"
             className="live-laws"
             aria-label="Show law history"
-            aria-expanded={panel === "laws"}
-            onClick={() => onTogglePanel("laws")}
+            aria-expanded={view === "laws"}
+            onClick={() => onToggleView("laws")}
           >
             Laws
           </button>
         )}
         <button
           type="button"
-          className="live-mind"
-          aria-label="Open mind run"
-          aria-expanded={mindOpen}
-          onClick={toggleMind}
-        >
-          Mind
-        </button>
-        <button
-          type="button"
           ref={settingsTriggerRef}
           aria-label="Edit live session"
-          aria-expanded={panel === "settings"}
-          onClick={() => onTogglePanel("settings")}
+          title="Session settings"
+          aria-expanded={view === "settings"}
+          onClick={() => onToggleView("settings")}
         >
           Session
         </button>
       </div>
-      {panel && (
-        <section className="live-popover" role="region" aria-label={titles[panel] ?? panel}>
-          <header>
-            <h2 tabIndex={-1} ref={headingRef}>{titles[panel]}</h2>
-            <button type="button" aria-label="Close session panel" onClick={onClosePanel}>×</button>
-          </header>
-          {failure && <p role="alert">{failure}</p>}
-          {panel === "laws" && <LawPanel project={project} live={laws} tick={output?.frame.tick} />}
-          {panel === "settings" && input && <LiveSettings project={project} input={input} onSave={onSaveSettings} close={onClosePanel} />}
-        </section>
-      )}
-      {mindOpen && Mind && (
-        <section className="live-popover" role="region" aria-label="Mind run">
-          <header>
-            <h2>Mind run</h2>
-            <button type="button" aria-label="Close mind run" onClick={() => setMindOpen(false)}>×</button>
-          </header>
-          <Mind project={project} cityTick={output?.frame.tick ?? 0} />
-        </section>
-      )}
-      {!panel && !mindOpen && !showActivity && !timelineOpen && <LoadProgress />}
+      {!view && !timelineOpen && <LoadProgress />}
     </div>
   );
 }

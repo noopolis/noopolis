@@ -6,8 +6,9 @@ import { civicEventOf, mergeRoadChanges, type Society } from "@noopolis/model";
 import { checkWorldInput, frameTransition, loadEngine, openWorldWorker, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { lawLogLine, type LawEntry } from "./LawPanel.tsx";
-import { LiveStripDock } from "./LiveStripDock.tsx";
-import { SessionActivitySidebar, type SessionActivitySavedState } from "./SessionActivitySidebar.tsx";
+import { LiveStripDock, type ClockView } from "./LiveStripDock.tsx";
+import { useProfileMinds } from "./mind-run.ts";
+import { SessionActivityPanel, type SessionActivitySavedState } from "./SessionActivityPanel.tsx";
 import { TimelineDrawer } from "./TimelineDrawer.tsx";
 import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
@@ -35,7 +36,7 @@ export interface LivePlaybackProps {
   target: HTMLElement | null;
   handle: React.RefObject<LiveView | null>;
   persist(placesChanged?: boolean, options?: { keepPlaying?: boolean }): void;
-  activityOpen?: boolean; onActivityChange?(open: boolean): void; selectedId?: string | null | undefined;
+  activityOpen?: boolean; onActivityChange?(open: boolean): void;
 }
 
 type Frame = FrameReply["frame"];
@@ -44,7 +45,7 @@ interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | null | 
 
 const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange, selectedId }: LivePlaybackProps): React.JSX.Element | null {
+export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange }: LivePlaybackProps): React.JSX.Element | null {
   // The session input compiles on a worker once the world's layout is in, while the meshes mount: the main thread
   // stays free, and a large city's compile (a second or more) no longer waits for the mount to start.
   // The dock reads as busy while an input compiles, so a test or a script knows a restart may still come.
@@ -88,14 +89,19 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const commandRef = React.useRef<(type: "step" | "loop" | "restart") => void>(() => {});
   usePlaybackEvents(runningRef, autoPausedByEdit, setRunning, worker, busy, commandRef);
   const visible = usePageVisible(), [speed, setSpeed] = usePlaybackSpeed(project, prepared?.input);
-  const [panel, setPanel] = React.useState<"" | "settings" | "laws">("");
+  const [panel, setPanel] = React.useState<"" | "settings" | "laws">(""), [waitForAgents, setWaitForAgents] = React.useState(false);
   const [timelineOpen, setTimelineOpen] = React.useState(false), [localActivity, setLocalActivity] = React.useState(false);
   const timelineHistory = React.useRef(new TimelineHistory());
   const [timelineSnap, setTimelineSnap] = React.useState<TimelineSnapshot>(() => timelineHistory.current.snapshot());
-  const activityState = React.useRef<SessionActivitySavedState>({ tab: "feed", timeInput: null, scrollByTab: {}, vehicleSearch: "" });
+  const activityState = React.useRef<SessionActivitySavedState>({ tab: "feed", scrollByTab: {}, vehicleSearch: "" });
   const showActivity = onActivityChange ? !!activityOpen : localActivity;
   const setActivity = (open: boolean): void => { if (open) setPanel(""); if (onActivityChange) onActivityChange(open); else setLocalActivity(open); };
-  const togglePanel = (next: "settings" | "laws"): void => { if (showActivity) setActivity(false); setPanel(panel === next ? "" : next); };
+  const view: ClockView | "" = showActivity ? "activity" : panel;
+  const toggleView = (next: ClockView): void => {
+    if (next === "activity") { setActivity(!showActivity); return; }
+    if (showActivity) setActivity(false);
+    setPanel(panel === next ? "" : next);
+  };
   const stepMs = stepIntervalMs(prepared?.input?.minutesPerTick, speed), timing = weatherTiming(prepared?.input?.minutesPerTick, speed);
   // A seek into the past plays the recording (read-only) while the live run waits; `shown` is what the dock shows.
   const readyFrame = (data: FrameReply, input: NonNullable<PreparedInput["input"]>): Frame => withWalkLinks(enrichLiveFrame(projectRef.current,
@@ -146,6 +152,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   // A composed run (or a sealed run opened for replay) draws the world: its frames replace the worker's, which waits.
   const composedMode = React.useSyncExternalStore(composedWorld.subscribe, () => composedWorld.get().mode);
   const composedActive = composedMode !== "idle";
+  // Each agent's mind wakes while the session plays and holds still while it is paused.
+  const minds = useProfileMinds(project, running && visible && !!output && !error && !composedActive, waitForAgents);
   const showRef = React.useRef(show);
   showRef.current = show;
   React.useEffect(() => {
@@ -341,16 +349,15 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     const clock = setTimeout(() => { if (!mindHoldsClock()) command("step"); }, delay);
     return () => clearTimeout(clock);
   }, [target, running, output, stepMs, error, visible, composedActive, mindHold, !replayed, handover.holdAt]);
-  const activeSurface = showActivity ? "activity" : panel;
   React.useEffect(() => {
-    if (!activeSurface) return;
+    if (!view) return;
     heading.current?.focus({ preventScroll: true });
     const escape = (e: KeyboardEvent): void => {
-      if (e.key === "Escape" && !(e.target instanceof Element && e.target.closest("dialog"))) { e.stopPropagation(); close(); }
+      if (e.key === "Escape" && !(e.target instanceof Element && e.target.closest("dialog, [data-escape-local]"))) { e.stopPropagation(); close(); }
     };
     document.addEventListener("keydown", escape, true);
     return () => document.removeEventListener("keydown", escape, true);
-  }, [activeSurface]);
+  }, [view]);
   function close(): void {
     if (showActivity) { trigger.current?.focus(); setActivity(false); return; }
     (panel === "settings" ? settingsTrigger : trigger).current?.focus();
@@ -381,7 +388,6 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     persist(applySessionEdits(project, next));
     setRunning(true);
   }
-  const sidebarHost = target.closest(".shell") ?? document.body;
   const drawerHost = target.closest<HTMLElement>(".map-panel") ?? target;
   const toggleRun = (): void => {
     if (replayed) { replay.togglePlay(); return; }
@@ -390,10 +396,11 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     setRunning(!running);
   };
   return <>
-    {createPortal(<LiveStripDock project={project} input={input} output={output} failure={failure} stepping={stepping} compiling={compiling || handover.busy} running={showsRunning && !composedActive} speed={speed} runningSpeed={runningSpeed} stepMs={stepMs} minute={minute} sky={sky} weather={w} face={face} panel={panel} showActivity={showActivity} timelineOpen={timelineOpen} laws={laws} triggerRef={trigger} settingsTriggerRef={settingsTrigger} headingRef={heading} onToggleRun={toggleRun} onToggleActivity={() => setActivity(!showActivity)} onExpandTimeline={() => { setPanel(""); setTimelineOpen(true); }} onTogglePanel={togglePanel} onClosePanel={close} onSaveSettings={save} />, target)}
+    {createPortal(<LiveStripDock project={project} output={output} failure={failure} stepping={stepping} compiling={compiling || handover.busy} running={showsRunning && !composedActive} speed={speed} runningSpeed={runningSpeed} stepMs={stepMs} minute={minute} sky={sky} weather={w} face={face} view={timelineOpen ? "" : view} timelineOpen={timelineOpen} minds={minds} triggerRef={trigger} settingsTriggerRef={settingsTrigger} onToggleRun={toggleRun} onToggleView={toggleView} onExpandTimeline={() => { setPanel(""); setActivity(false); setTimelineOpen(true); }}>
+      {view && <SessionActivityPanel view={view} project={project} input={input} output={shown} target={target} failure={failure} running={showsRunning} speed={speed} runningSpeed={runningSpeed} recording={recording} weather={w} minute={minute} entries={replayed?.entries ?? entries} laws={laws} minds={minds} wait={waitForAgents} headingRef={heading} seekingLabel={seekingLabel} savedState={activityState} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onRestart={() => command("restart")} onDownload={downloadRun} onWaitChange={setWaitForAgents} onSaveSettings={save} close={close} />}
+    </LiveStripDock>, target)}
     {timelineOpen && input && !failure && createPortal(<TimelineDrawer snapshot={timelineSnap} input={input} currentTick={shown?.frame.tick ?? 0} running={showsRunning} speed={speed} runningSpeed={runningSpeed} seeking={seeking} seekingLabel={seekingLabel} supportsCoarseSeek={Boolean(output?.supportsCoarseSeek)} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} replayMinute={replayed ? minute : undefined} onBackToLive={replay.backToLive} onCancelSeek={cancelSeek} onCollapse={() => setTimelineOpen(false)} />, drawerHost)}
     {replayed && createPortal(<ReplayBanner tick={replayed.tick} time={minute === undefined ? "" : timeText(minute)} playing={replayed.playing} onTogglePlay={replay.togglePlay} onBackToLive={replay.backToLive} />, drawerHost)}
-    {showActivity && createPortal(<SessionActivitySidebar project={project} input={input} output={shown} previousFrame={replayed ? replayed.previous : previousFrame.current} selectedId={selectedId} target={target} failure={failure} running={showsRunning} speed={speed} runningSpeed={runningSpeed} recording={recording} weather={w} minute={minute} savedState={activityState} entries={replayed?.entries ?? entries} headingRef={heading} seekingLabel={seekingLabel} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onRestart={() => command("restart")} onOpenSettings={() => { setActivity(false); setPanel("settings"); }} onDownload={downloadRun} close={close} />, sidebarHost)}
   </>;
 }
 

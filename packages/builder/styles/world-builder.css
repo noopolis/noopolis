@@ -238,13 +238,13 @@
   cursor: pointer;
 }
 
-.live-popover .service-choice {
+.live-form .service-choice {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.live-popover .public-transport-settings .field {
+.live-form .public-transport-settings .field {
   margin: 0;
 }
 

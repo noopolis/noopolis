@@ -50,6 +50,8 @@ export interface ActionOptions {
   point?: Point | null;
   // The pane a camera button belongs to.
   pane?: "world" | "canvas" | undefined;
+  // The inspector tab a select opens on (data-tab).
+  tab?: string | undefined;
   assetTarget?: string;
   // A tool access checkbox: the tool and whether it is on.
   key?: string;

@@ -320,3 +320,11 @@
   white-space: nowrap;
   max-width: 112px;
 }
+/* A model body with no model: a plain badge that opens the agent's Mind tab to pick one. */
+.actor-needs-model {
+  position: absolute; top: -8px; right: -8px; z-index: 1; pointer-events: auto; cursor: pointer;
+  padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--negative) 60%, transparent); border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--negative) 22%, var(--surface-raised)); color: var(--ink-strong);
+  font: var(--weight-strong) var(--text-xs) / 1.3 var(--sans, sans-serif); white-space: nowrap;
+}
+.actor-needs-model:hover { background: color-mix(in srgb, var(--negative) 34%, var(--surface-raised)); }

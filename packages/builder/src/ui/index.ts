@@ -5,3 +5,4 @@ export { count, palettes, robotFaces } from "./text.ts";
 export { tones, worldActionTone, type Tone } from "./tones.ts";
 export { applyTheme, isTheme, readTheme, THEME_STORAGE_KEY, themes, toggleTheme, type Theme } from "./theme.ts";
 export { layoutPreviewTones, minimapTones, trafficHeatmapTones, type MinimapPalette, type TrafficHeatmapPalette } from "./canvas-colors.ts";
+export { installTooltips, tipPosition, TOOLTIP_DELAY_MS } from "./tooltip.ts";
