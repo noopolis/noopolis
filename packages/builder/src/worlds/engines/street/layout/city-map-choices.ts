@@ -107,11 +107,14 @@ const numberedQuery = (needle: string): { street: string; number: number } | und
 };
 
 /** The free buildings of a design's city map that suit `want`, nearest its places first, at most `limit` of them;
- *  `query` keeps those whose address, name, street or neighbourhood holds it, or whose kind it names ("cafe", "school").
+ *  `query` keeps those whose address, name, street or neighbourhood holds it, or whose kind it names ("cafe", "school");
+ *  `near`, a map building, lists those nearest it first.
  *  The map must be loaded (loadStreetData). */
-export function mapBuildingChoices(project: Society, want: BuildingWant, query = "", limit = 60): BuildingChoice[] {
+export function mapBuildingChoices(project: Society, want: BuildingWant, query = "", limit = 60, near?: number): BuildingChoice[] {
   const { city, map } = projectMap(project), numbers = streetNumbers(map, city.numbering);
-  const { free, centre: [x, z] } = freeSpace(project, city);
+  const space = freeSpace(project, city), free = space.free;
+  // Nearest a chosen building ("near the bakery"), else nearest the society's places.
+  const [x, z] = (near === undefined ? undefined : map.buildings[near]?.centre) ?? space.centre;
   const needle = query.trim().toLowerCase(), numbered = numberedQuery(needle), kind = kindOf(needle);
   const found: (Named & { distance: number })[] = [];
   for (const each of candidates(map, want, city)) {
@@ -150,6 +153,12 @@ export const buildingLabel = (choice: Pick<BuildingChoice, "title" | "street" | 
   choice.street && choice.number ? choice.street + " " + choice.number
     : choice.near ? choice.title + " by " + choice.near
       : choice.title + (choice.street && choice.street !== choice.title ? " on " + choice.street : "");
+
+/** How far a building is, in metres, rounded as a walker reads it. */
+export const buildingDistance = (choice: Pick<BuildingChoice, "distance">): string => {
+  const metres = choice.distance * CITY_UNIT;
+  return metres < 100 ? Math.max(10, Math.round(metres / 10) * 10) + " m" : Math.round(metres / 50) * 50 + " m";
+};
 
 /** The line under a building's label: what it is (its name, when the label is its address, and its kind), its
  *  neighbourhood and its floors. */

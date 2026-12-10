@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { teamFields, validateSociety } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
-import { buildingDetail, buildingLabel, freeMapBuildings, mapBuildingChoice, mapBuildingChoices } from "./city-map-choices.ts";
+import { buildingDetail, buildingDistance, buildingLabel, freeMapBuildings, mapBuildingChoice, mapBuildingChoices } from "./city-map-choices.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
 
 test("a household moves into the home chosen for it, which then leaves the list", { timeout: 60000 }, () => {
@@ -45,4 +45,10 @@ test("a household moves into the home chosen for it, which then leaves the list"
   const cafes = mapBuildingChoices(project, "work", "cafe", 20), schools = mapBuildingChoices(project, "work", "school", 20);
   assert.ok(cafes.length > 0 && cafes.every((each) => each.use === "shop" && buildingDetail(each).includes("Shop or cafe") || each.title.toLowerCase().includes("cafe")));
   assert.ok(schools.length > 0 && schools.every((each) => each.use === "civic" || each.title.toLowerCase().includes("school")));
+  // Near a chosen building, the nearest come first, and each says how far it is.
+  const far = mapBuildingChoices(project, "work", "", 40).at(-1)!;
+  const near = mapBuildingChoices(project, "work", "", 5, far.index);
+  assert.ok(near.every((each, i) => i === 0 || each.distance >= near[i - 1]!.distance));
+  assert.ok(near[0]!.distance < far.distance);
+  assert.match(buildingDistance(near[0]!), /^\d+ m$/);
 });

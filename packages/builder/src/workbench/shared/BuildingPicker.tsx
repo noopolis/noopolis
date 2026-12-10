@@ -1,18 +1,30 @@
 // A searchable list of a real city's free buildings to move into: homes for a household or a person's home, workplaces
-// for a team, an organization or a person's work, nearest the society's places first, with "Let the city choose" on top.
+// for a team, an organization or a person's work, nearest the society's places (or one of them: "near the bakery")
+// first, with "Let the city choose" on top.
 // Each reads by its address, then what it is, its neighbourhood and its floors. It reports the chosen building's map
 // index (and, inside a form, submits it as a field); the layout puts the group there (city-map-sites.ts).
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import {
-  buildingDetail, buildingLabel, loadStreetData, mapBuildingChoice, mapBuildingChoices, streetDataReady, type BuildingChoice, type BuildingWant,
+  buildingDetail, buildingDistance, buildingLabel, loadStreetData, mapBuildingChoice, mapBuildingChoices, placedBuilding, streetDataReady,
+  type BuildingChoice, type BuildingWant,
 } from "../../worlds/contract/index.ts";
 
-function Option({ choice, checked, onPick }: { choice: BuildingChoice; checked: boolean; onPick: () => void }): React.JSX.Element {
+function Option({ choice, checked, onPick, away }: { choice: BuildingChoice; checked: boolean; onPick: () => void; away?: string | undefined }):
+  React.JSX.Element {
   return <label className="building-option" data-building={choice.index}>
     <input type="radio" checked={checked} onChange={onPick} />
-    <span><b>{buildingLabel(choice)}</b><small>{buildingDetail(choice)}</small></span>
+    <span><b>{buildingLabel(choice)}</b><small>{buildingDetail(choice) + (away ? " · " + buildingDistance(choice) + " from " + away : "")}</small></span>
   </label>;
+}
+
+// The places a building can be looked for near: the groups that stand in a building of the map.
+function landmarksOf(s: Society, ready: boolean): { name: string; index: number }[] {
+  if (!ready) return [];
+  return s.teams.flatMap((team) => {
+    const index = team.mapBuilding ?? placedBuilding(s, team.id);
+    return index === undefined || team.id === s.rootGroupId ? [] : [{ name: team.name, index }];
+  });
 }
 
 export interface BuildingPickerProps {
@@ -38,7 +50,9 @@ export function BuildingPicker({ s, want, value, name, onChange }: BuildingPicke
     void loadStreetData(s).then(() => { if (live) setReady(true); });
     return () => { live = false; };
   }, [ready, s]);
-  const choices = React.useMemo(() => ready ? mapBuildingChoices(s, want, query, 40) : [], [ready, s, want, query]);
+  const [near, setNear] = React.useState<number | undefined>(undefined);
+  const places = landmarksOf(s, ready), nearName = places.find((place) => place.index === near)?.name;
+  const choices = React.useMemo(() => ready ? mapBuildingChoices(s, want, query, 40, near) : [], [ready, s, want, query, near]);
   const saved = React.useMemo(() => ready && value !== undefined ? mapBuildingChoice(s, value) : undefined, [ready, s, value]);
   const home = want === "home";
   return <div className="building-picker">
@@ -47,6 +61,12 @@ export function BuildingPicker({ s, want, value, name, onChange }: BuildingPicke
       <input type="search" aria-label="Find a building" placeholder="Address, street or kind (cafe, school)" autoComplete="off" value={query}
         onChange={(event) => setQuery(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
     </label>
+    {places.length > 0 && <label className="field building-near"><span>Near</span>
+      <select aria-label="Near" value={near ?? ""} onChange={(event) => setNear(event.currentTarget.value ? Number(event.currentTarget.value) : undefined)}>
+        <option value="">The others, anywhere</option>
+        {places.map((place) => <option key={place.index} value={place.index}>{place.name}</option>)}
+      </select>
+    </label>}
     <div className="building-list" role="radiogroup" aria-label="Buildings" aria-busy={!ready}>
       <label className="building-option">
         <input type="radio" checked={chosen === undefined} onChange={() => setChosen(undefined)} />
@@ -54,7 +74,7 @@ export function BuildingPicker({ s, want, value, name, onChange }: BuildingPicke
       </label>
       {saved && <Option choice={saved} checked={chosen === saved.index} onPick={() => setChosen(saved.index)} />}
       {choices.filter((choice) => choice.index !== saved?.index).map((choice) =>
-        <Option key={choice.index} choice={choice} checked={chosen === choice.index} onPick={() => setChosen(choice.index)} />)}
+        <Option key={choice.index} choice={choice} checked={chosen === choice.index} onPick={() => setChosen(choice.index)} away={nearName} />)}
       {!ready && <p className="form-note">Loading the city's buildings…</p>}
       {ready && query && !choices.length && <p className="form-note">No free {home ? "home" : "building"} matches “{query}”.</p>}
     </div>
