@@ -59,13 +59,20 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.getByRole("tab", { name: "LLM agent" }).click();
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
   assert.equal(await page.locator("#mind-runtime").inputValue(), "daimon");
+  // A model body thinks only on a model picked for it here; until then its profile says so plainly.
+  await page.locator("#inspector [data-needs-model]").waitFor();
+  // Minds wake whenever the session plays, so pause first: the run under test is the one after the reload.
+  await page.getByRole("button", { name: "Pause live simulation" }).click();
+  await page.locator("#mind-model").selectOption("faux/faux-1");
+  await page.locator("#inspector [data-needs-model]").waitFor({ state: "detached" });
   // The choices are saved in the project: after a reload the world runs with the LLM agent and the seeded body as its own walkers.
   await page.reload();
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
   await profile(page, thinker.id, thinker.name);
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
   const now = page.locator("#inspector [data-mind-now]");
-  await now.and(page.locator("[data-place='" + HOME + "']")).waitFor({ timeout: 30000 });
+  // The minds wake as soon as the session plays, so the LLM agent may already be on its way from home.
+  await now.and(page.locator("[data-place='" + HOME + "'], [data-to='" + MARKET + "']")).waitFor({ timeout: 30000 });
 
   const before = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
   // The minds wake on their own while the session plays. "Wait for agents" is a session setting, off by default.
