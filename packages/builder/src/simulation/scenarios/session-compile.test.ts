@@ -1,7 +1,8 @@
 // The compile worker hands back exactly the input the page would compile: for every registry project, the reply
 // that crossed a message port (structured clone, as between a worker and the page), fresh and from the cache, is
 // byte-identical to compiling in place. A real-map world's layout goes back before its session, whichever was asked
-// first: the page draws the world from the layout and only plays it from the session.
+// first: the page draws the world from the layout and only plays it from the session. A design with a crowd plays
+// first without it until the whole session is compiled or kept.
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { MessageChannel } from "node:worker_threads";
@@ -81,4 +82,40 @@ test("export-only agent settings keep the session key, so editing them keeps the
   const moved = structuredClone(base);
   moved.people[2]!.trips![0]!.departure = "08:40";
   assert.notEqual(await keyOf(moved), key);
+}, 120_000);
+
+test("a crowd compiles later: an early ask says nothing is kept and answers without the crowd, then with the kept whole session", async () => {
+  const kept = new Map<string, PreparedInput>();
+  const cache: CompileCache = {
+    key: async (project) => JSON.stringify(project),
+    get: async (key) => kept.get(key) ?? null,
+    put: async (key, prepared) => { kept.set(key, structuredClone(prepared)); },
+  };
+  const { port1: page, port2: worker } = new MessageChannel();
+  const port = { onmessage: null as ((event: { data: CompileRequest }) => void) | null, postMessage: (message: CompileReply) => worker.postMessage(message) };
+  worker.on("message", (data: CompileRequest) => port.onmessage?.({ data }));
+  attachCompileWorker(port, cache);
+  let id = 0;
+  const ask = (project: Society, early: boolean): Promise<{ uncached: boolean; prepared: PreparedInput }> => new Promise((done) => {
+    const asked = ++id;
+    let uncached = false;
+    const take = (data: CompileReply): void => {
+      if (data.type === "uncached" && data.id === asked) uncached = true;
+      if (data.type === "compiled" && data.id === asked) { page.off("message", take); done({ uncached, prepared: data.prepared }); }
+    };
+    page.on("message", take);
+    page.postMessage({ type: "compile", id: asked, project, early } satisfies CompileRequest);
+  });
+  try {
+    const project = validateSociety(registryDocument("society/amsterdam-ndsm"));
+    const whole = prepareSession(project), without = prepareSession(project, false);
+    assert.ok(whole.input?.world.includes("cohorts") && !without.input?.world.includes("cohorts"), "only the whole session places the crowd");
+    assert.equal(without.crowdLater, true);
+    const first = await ask(project, true);
+    assert.equal(first.uncached, true, "an early ask says nothing is kept, so the page compiles the whole session alongside");
+    assert.equal(JSON.stringify(first.prepared), JSON.stringify(without));
+    assert.equal(JSON.stringify((await ask(project, false)).prepared), JSON.stringify(whole));
+    const again = await ask(project, true);
+    assert.deepEqual([again.uncached, JSON.stringify(again.prepared)], [false, JSON.stringify(whole)], "a kept whole session answers an early ask");
+  } finally { page.close(); worker.close(); }
 }, 120_000);

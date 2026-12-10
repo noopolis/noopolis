@@ -1,65 +1,84 @@
-// The page's side of the session compile worker: one worker for the page, started by the first request, a request
-// per design. It lays a real-map world out as the page opens it and compiles the session once the layout is in.
-// Where workers are missing (plain Node) or the worker fails, the design compiles (and lays out) in place with the
-// same functions.
+// The page's side of the session compile workers: one worker lays a real-map world out as the page opens it and
+// compiles the session once the layout is in; a design with a crowd compiles first without it there, while a
+// second worker compiles the whole session. Each starts with its first request. Where workers are missing (plain
+// Node) or a worker fails, the design compiles (and lays out) in place with the same functions.
 import type { Society } from "@noopolis/model";
 import { adoptStreetLayoutPart, loadStreetData, offlineStreetData, streetLayoutHeavy, type StreetLayoutPart } from "../../worlds/contract/index.ts";
-import { prepareLoadedSession, type CompileReply, type CompileRequest, type PreparedInput } from "./session-compile.ts";
+import { crowdCompilesLater, prepareLoadedSession, type CompileReply, type CompileRequest, type PreparedInput } from "./session-compile.ts";
 
-let worker: Worker | null | undefined;
+interface Compiler { name: string; worker?: Worker | null; maps: Set<string> }
+interface Request { at: Compiler; project: Society; done(prepared: PreparedInput): void; uncached?(): void }
+
+const page: Compiler = { name: "Noopolis session compiler", maps: new Set() };
+const crowd: Compiler = { name: "Noopolis crowd compiler", maps: new Set() };
 let next = 0;
-const sentMaps = new Set<string>();
-const waiting = new Map<number, { project: Society; done(prepared: PreparedInput): void }>();
+const waiting = new Map<number, Request>();
 const laying = new Map<number, (part?: StreetLayoutPart) => void>();
 
-function handOfflineMap(port: Worker, project: Society): void {
+function handOfflineMap(at: Compiler, port: Worker, project: Society): void {
   const offline = offlineStreetData(project);
-  if (!offline || sentMaps.has(offline.city)) return;
-  sentMaps.add(offline.city);
+  if (!offline || at.maps.has(offline.city)) return;
+  at.maps.add(offline.city);
   port.postMessage({ type: "city-map", ...offline } satisfies CompileRequest);
 }
 
-function fallBack(): void {
-  worker?.terminate();
-  worker = null;
-  sentMaps.clear();
-  for (const [id, { project, done }] of waiting) {
+function fallBack(at: Compiler): void {
+  at.worker?.terminate();
+  at.worker = null;
+  at.maps.clear();
+  for (const [id, request] of waiting) {
+    if (request.at !== at) continue;
     waiting.delete(id);
-    void prepareLoadedSession(project).then(done);
+    void prepareLoadedSession(request.project).then(request.done);
   }
-  for (const take of laying.values()) take();
+  if (at === page) for (const take of laying.values()) take();
 }
 
-function compiler(): Worker | null {
-  if (worker !== undefined) return worker;
+function compiler(at: Compiler): Worker | null {
+  if (at.worker !== undefined) return at.worker;
   try {
-    if (typeof Worker === "undefined") return (worker = null);
-    const started = new Worker(new URL("./session-compile-worker.ts", import.meta.url), { type: "module", name: "Noopolis session compiler" });
+    if (typeof Worker === "undefined") return (at.worker = null);
+    const started = new Worker(new URL("./session-compile-worker.ts", import.meta.url), { type: "module", name: at.name });
     started.onmessage = ({ data }: MessageEvent<CompileReply>) => {
       if (data.type === "laid-out") return laying.get(data.id)?.(data.part);
       const request = waiting.get(data.id);
+      if (data.type === "uncached") return request?.uncached?.();
       waiting.delete(data.id);
       request?.done(data.prepared);
     };
-    started.onerror = (event) => { event.preventDefault(); fallBack(); };
-    return (worker = started);
+    started.onerror = (event) => { event.preventDefault(); fallBack(at); };
+    return (at.worker = started);
   } catch {
-    return (worker = null);
+    return (at.worker = null);
   }
 }
 
-/** A design's session input, compiled on the worker (or in place where there is none). */
-export function compileSession(project: Society): Promise<PreparedInput> {
-  const port = compiler();
+function ask(at: Compiler, project: Society, uncached?: () => void): Promise<PreparedInput> {
+  const port = compiler(at);
   if (!port) return prepareLoadedSession(project);
   return new Promise((done) => {
     const id = ++next;
-    waiting.set(id, { project, done });
+    waiting.set(id, { at, project, done, ...(uncached && { uncached }) });
     try {
-      handOfflineMap(port, project);
-      port.postMessage({ type: "compile", id, project } satisfies CompileRequest);
+      handOfflineMap(at, port, project);
+      port.postMessage({ type: "compile", id, project, ...(uncached && { early: true }) } satisfies CompileRequest);
     }
-    catch { fallBack(); }
+    catch { fallBack(at); }
+  });
+}
+
+/** A design's session input, compiled on a worker (or in place where there is none). With `early`, a design with a
+ *  crowd and no input kept from an earlier visit hands `early` its session without the crowd first, and resolves
+ *  with the whole session once the second worker has compiled it. */
+export function compileSession(project: Society, early?: (prepared: PreparedInput) => void): Promise<PreparedInput> {
+  if (!early || !crowdCompilesLater(project) || !compiler(page)) return ask(page, project);
+  return new Promise((done) => {
+    let whole = false;
+    const finish = (prepared: PreparedInput): void => { whole = true; done(prepared); };
+    void ask(page, project, () => void ask(crowd, project).then(finish)).then((prepared) => {
+      if (!prepared.crowdLater) finish(prepared);
+      else if (!whole && prepared.input) early(prepared);
+    });
   });
 }
 
@@ -67,7 +86,7 @@ export function compileSession(project: Society): Promise<PreparedInput> {
  *  page lays nothing out. Resolves once the layout is kept; the floors it plans after follow. Where there is no
  *  worker, the page lays the world out when it first builds it. */
 export function layOutWorld(project: Society): Promise<void> {
-  const loaded = loadStreetData(project), port = streetLayoutHeavy(project) ? compiler() : null;
+  const loaded = loadStreetData(project), port = streetLayoutHeavy(project) ? compiler(page) : null;
   if (!port) return loaded;
   return new Promise((done, fail) => {
     const id = ++next;
@@ -78,9 +97,9 @@ export function layOutWorld(project: Society): Promise<void> {
       if (!part || "layout" in part) adopted.then(done, fail);
     });
     try {
-      handOfflineMap(port, project);
+      handOfflineMap(page, port, project);
       port.postMessage({ type: "lay-out", id, project } satisfies CompileRequest);
     }
-    catch { fallBack(); }
+    catch { fallBack(page); }
   });
 }
