@@ -1,0 +1,43 @@
+import { test } from "vitest";
+import assert from "node:assert/strict";
+import { gaitKinds, gaitPoint, robotGait } from "./body-gait.ts";
+import { trafficPoint } from "./traffic-render.ts";
+import { walkArmSwing, walkFootLift, walkLegSwing, walkStepBob } from "./walk-gait.ts";
+import type { Point } from "./scene-camera.ts";
+
+// The robot walk as it was before looks: every robot must stride exactly as before.
+function robotWalk([x = 0, y = 0, z = 0]: Point, s: number): Point {
+  const armMask = Math.abs(z) >= .228 && y >= .36 ? 1 : 0;
+  const legs = Math.min(1, Math.max(0, (.44 - y) / .36)) * (1 - armMask);
+  const arms = armMask ? Math.min(1, Math.max(0, (.78 - y) / .34)) : 0;
+  const legSwing = legs * Math.sign(z) * s, armSwing = -arms * Math.sign(z) * s;
+  const bob = Math.min(1, Math.max(0, (y - .32) / .14)) * walkStepBob * Math.abs(s);
+  return [x + walkLegSwing * legSwing + walkArmSwing * armSwing, y + walkFootLift * Math.max(0, legSwing) + bob, z];
+}
+
+const points: Point[] = [[0, .1, .1], [.05, .3, -.13], [0, .5, .25], [0, .7, -.3], [.1, 1, 0], [-.2, .02, .4]];
+
+test("the robot walks exactly as before, with or without a gait", () => {
+  for (const s of [-1, -.4, 0, .3, 1]) for (const p of points) {
+    assert.deepEqual(gaitPoint(p, s, robotGait), robotWalk(p, s));
+    assert.deepEqual(gaitPoint(p, s, undefined), robotWalk(p, s));
+  }
+  const placed = trafficPoint([0, .1, .1], { at: [1, 0, 2], scale: 1, turn: [1, 0], step: .5 });
+  const [x = 0, y = 0] = robotWalk([0, .1, .1], .5);
+  assert.deepEqual(placed, [1 + x, y, 2.1]);
+});
+
+test("every gait stands still at rest and moves once it walks", () => {
+  for (const kind of Object.values(gaitKinds)) {
+    for (const p of points) assert.deepEqual(gaitPoint(p, 0, [kind, 1]).map((n) => Math.round(n * 1e9) / 1e9), p.map((n) => Math.round(n * 1e9) / 1e9));
+    assert.ok(points.some((p) => gaitPoint(p, .8, [kind, 1]).some((n, i) => Math.abs(n - p[i]!) > 1e-3)), "gait " + kind + " moves");
+  }
+});
+
+test("a trot swings diagonal legs together and a tail wags", () => {
+  const trot = [gaitKinds.trot, 1] as const;
+  const frontLeft = gaitPoint([.3, 0, .1], 1, trot)[0]! - .3, backRight = gaitPoint([-.3, 0, -.1], 1, trot)[0]! + .3;
+  const frontRight = gaitPoint([.3, 0, -.1], 1, trot)[0]! - .3;
+  assert.ok(frontLeft > 0 && Math.abs(frontLeft - backRight) < 1e-9 && frontRight < 0);
+  assert.ok(gaitPoint([-.6, .45, 0], 1, trot)[2]! > .1);
+});
