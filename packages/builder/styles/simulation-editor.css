@@ -78,7 +78,7 @@ dialog:has(.sim-edit-form) {
   border-radius: var(--radius-pill);
   background: var(--soft);
   color: var(--text-faint);
-  font: var(--text-xs) / 1 var(--mono);
+  font: var(--text-sm) / 1 var(--mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -113,7 +113,7 @@ dialog:has(.sim-edit-form) {
 
 .sim-edit-hint {
   margin: 2px 0 0;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--text-faint);
   line-height: var(--leading-normal);
 }
@@ -125,7 +125,7 @@ dialog:has(.sim-edit-form) {
   border: var(--border-width) solid var(--error-line);
   background: var(--error-surface);
   color: var(--negative);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   line-height: var(--leading-normal);
 }
 
@@ -181,12 +181,12 @@ dialog:has(.sim-edit-form) {
   border: var(--border-width) solid var(--brand-line);
   background: var(--brand-fill);
   color: var(--brand-ink);
-  font: var(--weight-strong) var(--text-xs) / 1 var(--mono);
+  font: var(--weight-strong) var(--text-sm) / 1 var(--mono);
   letter-spacing: var(--tracking-caps);
 }
 
 .ui-code-label {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   color: var(--text-muted);
   overflow: hidden;
@@ -204,7 +204,7 @@ dialog:has(.sim-edit-form) {
   border-radius: var(--radius-xs);
   background: var(--surface-chrome);
   color: var(--text-muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   transition: background-color 0.14s, border-color 0.14s, color 0.14s;
 }
@@ -244,7 +244,7 @@ dialog:has(.sim-edit-form) {
   display: block;
   height: 20px;
   padding: 0 10px 0 8px;
-  font: var(--text-xs) / 20px var(--mono);
+  font: var(--text-sm) / 20px var(--mono);
   font-variant-numeric: tabular-nums;
   color: var(--text-faint);
 }
@@ -337,7 +337,7 @@ dialog:has(.sim-edit-form) {
   padding: 6px 10px;
   border-top: var(--border-width) solid var(--glass-line);
   background: var(--surface-chrome);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
 }
 
 .ui-code-status {
@@ -385,7 +385,7 @@ dialog:has(.sim-edit-form) {
 .ui-code-meta {
   flex: none;
   color: var(--text-faint);
-  font: var(--text-xs) / 1.2 var(--mono);
+  font: var(--text-sm) / 1.2 var(--mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

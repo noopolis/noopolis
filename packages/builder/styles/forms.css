@@ -73,7 +73,7 @@ dialog .app-settings-form {
 }
 .form-head-sub {
   margin: 0;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--text-muted);
   line-height: 1.25;
 }
@@ -148,7 +148,7 @@ summary {
 }
 .name-suggestion {
   color: var(--brand);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   padding: 2px 6px;
   border-radius: var(--radius-xs);

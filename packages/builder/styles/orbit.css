@@ -24,7 +24,7 @@
 }
 .orbit-space .camera-cut-veil[hidden] { display: none !important; }
 .orbit-space .map-credit {
-  position: absolute; right: 14px; bottom: 74px; font: var(--weight-medium) var(--text-xs) var(--sans, sans-serif); color: var(--text-faint);
+  position: absolute; right: 14px; bottom: 74px; font: var(--weight-medium) var(--text-sm) var(--sans, sans-serif); color: var(--text-faint);
   pointer-events: none; text-shadow: 0 1px 3px var(--city-district-shadow);
 }
 .orbit-space[data-mode="pan"], .orbit-space[data-mode="pan"] .orbit-hit { cursor: move; }

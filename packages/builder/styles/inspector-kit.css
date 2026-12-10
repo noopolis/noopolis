@@ -7,7 +7,7 @@
 
 .inspector .network-reach { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); line-height: var(--leading-normal); }
 .inspector .network-reach strong { display: block; font-size: var(--text-sm); font-weight: var(--weight-strong); }
-.inspector .network-reach small { display: block; font-size: var(--text-xs); color: var(--text-faint); }
+.inspector .network-reach small { display: block; font-size: var(--text-sm); color: var(--text-faint); }
 /* Rows of groups, places and people. */
 .insp-list { list-style: none; margin: 0; padding: 0; display: grid; border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-panel); overflow: hidden; }
 .insp-item { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px var(--space-1) 6px var(--space-3); }
@@ -15,7 +15,7 @@
 .insp-item-main { display: grid; justify-items: start; gap: 1px; min-width: 0; padding: 0; text-align: left; }
 .insp-item-main > * { max-width: 100%; }
 .insp-item-main b { font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--text-strong); }
-.insp-item-main small { font-size: var(--text-xs); color: var(--text-faint); }
+.insp-item-main small { font-size: var(--text-sm); color: var(--text-faint); }
 .insp-item-main:hover b { color: var(--brand); }
 .insp-glyph {
   width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-xs);
@@ -66,7 +66,7 @@ dialog:has(> .text-editor-form) { width: min(880px, calc(100% - 26px)); }
 .text-editor-area:not(.is-mono) { min-height: min(30dvh, 300px); }
 .text-editor-area.is-mono { font-family: var(--mono); font-size: var(--text-sm); tab-size: 2; }
 .text-editor-area:focus { outline: none; border-color: var(--accent-line); }
-.text-editor-meta { display: flex; justify-content: space-between; gap: var(--space-3); font-size: var(--text-xs); color: var(--text-faint); }
+.text-editor-meta { display: flex; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); color: var(--text-faint); }
 .text-editor-count { font-family: var(--mono); white-space: nowrap; }
 .text-editor-confirm { margin: 0 auto 0 0; font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--warning); }
 .text-editor-reset { margin-right: auto; }

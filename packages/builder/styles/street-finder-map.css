@@ -54,7 +54,7 @@
 .atlas-symbol[data-kind="region"] circle:not(.atlas-target) { fill:var(--street-finder-map-circle-fill-3);stroke:var(--street-finder-map-circle-stroke-4);stroke-width:1.6; }
 .atlas-symbol.is-active .atlas-name { fill: var(--street-finder-map-atlas-name-fill); stroke: var(--street-finder-map-atlas-name-stroke-2); }
 .atlas-symbol.is-active rect, .atlas-symbol.is-active circle:not(.atlas-target) { stroke: var(--street-finder-map-rect-stroke-2); stroke-width: 2.5; }
-.atlas-north { pointer-events: none; fill: var(--street-finder-map-atlas-north-fill); font: var(--weight-heavy) var(--text-xs) var(--sans,system-ui); }
+.atlas-north { pointer-events: none; fill: var(--street-finder-map-atlas-north-fill); font: var(--weight-heavy) var(--text-sm) var(--sans,system-ui); }
 .atlas-north path { fill: var(--street-finder-map-path-fill); stroke: var(--street-finder-map-path-stroke-2); stroke-width: .7; }
 .atlas-controls { position: absolute; bottom: 9px; right: 9px; display: flex; align-items: center; padding: 2px; border: 1px solid var(--street-finder-map-atlas-controls-line); border-radius: 7px; background: var(--street-finder-map-atlas-controls-fill); }
 .atlas-controls button { padding: 4px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 4px; color: var(--street-finder-map-button-ink); }

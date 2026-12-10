@@ -12,14 +12,14 @@
 .bundle-checks { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); padding: var(--space-1) 0; font-size: var(--text-sm); }
 .bundle-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; padding: var(--space-2) var(--space-3); }
 .bundles-panel > .bundle-add { padding: 0; }
-.bundle-problems { margin: 0; padding-left: var(--space-4); font-size: var(--text-xs); color: var(--negative); line-height: var(--leading-normal); }
+.bundle-problems { margin: 0; padding-left: var(--space-4); font-size: var(--text-sm); color: var(--negative); line-height: var(--leading-normal); }
 .bundle-wake {
   margin: 0; padding: var(--space-3); max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
-  font: var(--text-xs) / var(--leading-normal) var(--mono); color: var(--text-muted); background: var(--well);
+  font: var(--text-sm) / var(--leading-normal) var(--mono); color: var(--text-muted); background: var(--well);
 }
 .inspector .agent-items { display: grid; margin: 0; padding: 0; list-style: none; }
 .inspector .agent-items li {
   display: grid; grid-template-columns: minmax(0, 1fr) 64px auto; align-items: center; gap: var(--space-2);
   padding: var(--space-2) var(--space-3); font-size: var(--text-sm); border-bottom: var(--border-width) solid var(--line-subtle);
 }
-.inspector .agent-items small { display: block; font-size: var(--text-xs); color: var(--text-faint); }
+.inspector .agent-items small { display: block; font-size: var(--text-sm); color: var(--text-faint); }

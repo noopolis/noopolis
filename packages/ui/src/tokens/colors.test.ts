@@ -105,7 +105,7 @@ for (const { name, root, tonePrefix } of themeRoots) {
 test("central design tokens declare spacing, typography, radii and layout scales in tokens/tokens.css", () => {
   const rootTokens = tokenBlocks.get(":root") ?? new Map<string, string>();
   for (const required of [
-    "--sans", "--mono", "--text-xs", "--text-sm", "--text-md", "--text-lg", "--text-xl",
+    "--sans", "--mono", "--text-sm", "--text-md", "--text-lg", "--text-xl",
     "--space-1", "--space-2", "--space-3", "--space-4", "--space-6",
     "--radius-sm", "--radius-md", "--radius-lg", "--control-sm", "--topbar-height", "--z-modal",
   ]) {

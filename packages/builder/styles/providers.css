@@ -4,16 +4,16 @@
 dialog .app-settings-form { height: 100%; }
 .app-settings-form .app-settings-body { display: flex; flex-direction: column; padding: var(--space-4) var(--space-5); }
 .app-settings-form .form-foot { padding: var(--space-2) var(--space-5); }
-.app-settings-note { margin: 0; font-size: var(--text-xs); line-height: var(--leading-normal); color: var(--text-muted); }
+.app-settings-note { margin: 0; font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
 
 .providers-panel { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .providers-panel > .ui-section + .ui-section { margin-top: var(--space-1); }
 .providers-sources .ui-tab { white-space: nowrap; }
 .providers-panel[data-source="browser"] { flex: 1 1 0; min-height: 0; }
 .providers-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
-.providers-summary { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
+.providers-summary { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
 .providers-summary b { color: var(--text-strong); font-weight: var(--weight-strong); }
-.providers-gpu { padding: 1px var(--space-2); border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-pill); font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
+.providers-gpu { padding: 1px var(--space-2); border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-pill); font-size: var(--text-sm); color: var(--text-muted); white-space: nowrap; }
 .providers-gpu[data-webgpu="true"] { color: var(--positive); }
 .providers-gpu[data-webgpu="false"] { color: var(--warning); }
 .providers-recommended { display: grid; gap: var(--space-2); min-width: 0; }
@@ -21,9 +21,9 @@ dialog .app-settings-form { height: 100%; }
 .app-settings-form .providers-recommended .button { min-height: 28px; padding: 0 var(--space-3); font-size: var(--text-sm); }
 
 .providers-name { display: block; color: var(--text-strong); font-weight: var(--weight-medium); }
-.providers-meta { display: block; font-size: var(--text-xs); color: var(--text-faint); }
+.providers-meta { display: block; font-size: var(--text-sm); color: var(--text-faint); }
 .providers-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.providers-tag { padding: 0 var(--space-2); border: var(--border-width) solid var(--line-control); border-radius: var(--radius-pill); font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
+.providers-tag { padding: 0 var(--space-2); border: var(--border-width) solid var(--line-control); border-radius: var(--radius-pill); font-size: var(--text-sm); color: var(--text-muted); white-space: nowrap; }
 .providers-check { display: flex; align-items: center; gap: var(--space-2); min-width: 0; color: var(--text-strong); cursor: pointer; }
 .providers-check input { flex: none; accent-color: var(--brand); }
 
@@ -38,15 +38,15 @@ dialog .providers-search, dialog .providers-form, .providers-install, .providers
 
 .providers-progress { display: grid; gap: 2px; min-width: 0; }
 .providers-progress progress { width: 100%; height: 4px; accent-color: var(--brand); }
-.providers-progress small { color: var(--text-muted); font-size: var(--text-xs); }
-.providers-error, .providers-ok { margin: 0; font-size: var(--text-xs); }
+.providers-progress small { color: var(--text-muted); font-size: var(--text-sm); }
+.providers-error, .providers-ok { margin: 0; font-size: var(--text-sm); }
 .providers-error { color: var(--negative); }
 .providers-error p { margin: 0; }
 .providers-ok { color: var(--positive); }
 .providers-hint code { display: block; margin-top: var(--space-1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--well); color: var(--text-strong); white-space: pre-wrap; word-break: break-all; }
 .providers-empty { display: grid; gap: var(--space-2); min-width: 0; }
 .providers-empty .button { min-height: 32px; min-width: 0; padding: 0 var(--space-2); border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-sm); background: var(--well); color: var(--ink-strong); font: inherit; font-size: var(--text-sm); }
-.providers-empty p { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
+.providers-empty p { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
 
 @media (max-width: 480px) {
   .app-settings-form .app-settings-body { padding: var(--space-3) var(--space-4); }

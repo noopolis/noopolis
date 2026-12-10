@@ -5,4 +5,4 @@
 }
 .ds-row-label { font-size: var(--text-sm); color: var(--text-muted); }
 .ds-row-value { min-width: 0; }
-.ds-row-hint { grid-column: 1 / -1; margin: 0 0 var(--space-2); font-size: var(--text-xs); color: var(--text-faint); line-height: var(--leading-normal); }
+.ds-row-hint { grid-column: 1 / -1; margin: 0 0 var(--space-2); font-size: var(--text-sm); color: var(--text-faint); line-height: var(--leading-normal); }

@@ -52,12 +52,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: var(--weight-strong) var(--text-2xs) / 1.1 var(--sans, sans-serif);
+  font: var(--weight-strong) var(--text-sm) / 1.1 var(--sans, sans-serif);
   color: var(--ink-strong);
 }
 .city-vital-cr {
   flex: none;
-  font: var(--weight-strong) var(--text-2xs) / 1 var(--mono);
+  font: var(--weight-strong) var(--text-sm) / 1 var(--mono);
   font-variant-numeric: tabular-nums;
   color: var(--info);
   white-space: nowrap;
@@ -79,7 +79,7 @@
 .city-vital-bar[data-tone-level="negative"] { --vital-color: var(--negative); }
 .city-vital-bar[data-tone-level="info"] { --vital-color: var(--info); }
 .city-vital-key {
-  font: var(--weight-medium) var(--text-2xs) / 1 var(--mono);
+  font: var(--weight-medium) var(--text-sm) / 1 var(--mono);
   color: var(--ink-dim);
   letter-spacing: 0.02em;
 }
@@ -157,7 +157,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   white-space: normal;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   line-height: 14px;
 }

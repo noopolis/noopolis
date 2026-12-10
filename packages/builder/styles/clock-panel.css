@@ -25,7 +25,7 @@
 .activity-time-jump { flex: none; }
 .activity-time-chip {
   height: 28px; min-width: 58px; padding: 0 10px; border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-pill);
-  background: var(--surface-chrome); color: var(--text-strong); font: inherit; font-size: var(--text-xs); font-weight: var(--weight-strong);
+  background: var(--surface-chrome); color: var(--text-strong); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-strong);
   font-variant-numeric: tabular-nums; cursor: pointer;
 }
 .activity-time-chip:hover:not(:disabled), .activity-time-chip[aria-expanded="true"] { border-color: var(--line-control); background: var(--soft); }
@@ -40,13 +40,13 @@
 .activity-quarter-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
 .activity-hour-grid button, .activity-quarter-row button {
   height: 24px; padding: 0; border: 0; border-radius: var(--radius-xs, 4px); background: transparent; color: var(--text-muted);
-  font: inherit; font-size: var(--text-xs); font-variant-numeric: tabular-nums; cursor: pointer;
+  font: inherit; font-size: var(--text-sm); font-variant-numeric: tabular-nums; cursor: pointer;
 }
 .activity-hour-grid button:hover, .activity-quarter-row button:hover { background: var(--soft); color: var(--text-strong); }
 .activity-hour-grid button[aria-pressed="true"], .activity-quarter-row button[aria-pressed="true"] { background: var(--brand-fill); color: var(--brand-ink); font-weight: var(--weight-strong); }
 .activity-quarter-row { padding-top: var(--space-1); border-top: 1px solid var(--line-subtle); }
 .activity-time-actions { display: flex; justify-content: flex-end; gap: var(--space-1); }
-.activity-time-actions .button { min-height: 26px; height: 26px; padding: 0 10px; font-size: var(--text-xs); }
+.activity-time-actions .button { min-height: 26px; height: 26px; padding: 0 10px; font-size: var(--text-sm); }
 .activity-time-actions .activity-jump-btn { padding: 0 14px; }
 
 /* Connected systems open their settings in place. */
@@ -62,7 +62,7 @@ button.activity-system-row[aria-expanded="true"] > .icon { transform: rotate(180
 .activity-editor-links ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
 .activity-systems-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .activity-systems-actions .button { display: inline-flex; align-items: center; gap: var(--space-2); }
-.activity-mind-note { margin: 0; color: var(--text-muted); font-size: var(--text-xs); }
+.activity-mind-note { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
 
 /* The expand glyph that opens the full timeline. */
 .editor-deck [data-pane="world"] .live-strip .live-timeline-toggle { width: 34px; height: 34px; }
