@@ -22,7 +22,8 @@ export interface VerbOptions {
   /** The agent walks to the stop serving where it stands and boards the line there. */
   board: (agent: string, line: string, name: string) => void;
   /** The agent gets off its vehicle at the stop it stands at. */
-  leave: (agent: string, stop: string) => void;
+  /** Gets a rider off at the next stop, or at the stop serving place `to`. */
+  leave: (agent: string, stop: string, to?: string) => void;
   /** A line for the run log: "hands cash 4 to Max". */
   acted: (agent: string, text: string) => void;
   /** A line said aloud, for the city's speech bubbles. */
@@ -138,7 +139,15 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
   const go: Handler = (params) => {
       const to = str(params, "to");
       const place = world.placeOf(agentId);
-      if (place?.setup.space === "vehicle") return "You are riding the " + place.name + ". Leave at a stop first.";
+      const target = world.find([...world.places.values()].map((entry) => entry.name), to) ?? [...world.places.values()].find((entry) => entry.id === to)?.name;
+      const dest = [...world.places.values()].find((entry) => entry.name === target);
+      if (place?.setup.space === "vehicle" || (!place && world.onLine(agentId))) {
+        if (!dest) return "You are on the " + (place?.name ?? "line") + ". Name a place to get off for, or leave at a stop.";
+        // The live run holds the leave until the vehicle stands at a stop serving that place.
+        options.leave(agentId, "the stop for " + dest.name, dest.id);
+        world.log("leave", { agent: agentId, to: dest.id });
+        return "You ride on and get off at the stop for " + dest.name + ".";
+      }
       const line = world.linesAt(agentId).find((entry) => entry.name === world.find(world.linesAt(agentId).map((known) => known.name), to));
       if (line) {
         options.board(agentId, line.line, line.name);
@@ -156,8 +165,6 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         options.acted(agentId, "goes to the " + spot);
         return "You are at the " + spot + ".";
       }
-      const target = world.find([...world.places.values()].map((entry) => entry.name), to) ?? [...world.places.values()].find((entry) => entry.id === to)?.name;
-      const dest = [...world.places.values()].find((entry) => entry.name === target);
       if (dest) {
         if (place === dest) return "You are already at " + dest.name + ". Pick a spot here, or another place.";
         options.goPlace(agentId, dest.id);
@@ -173,7 +180,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       if (place.setup.space === "vehicle") {
         const stop = world.stopNow(agentId);
         world.log("leave", { agent: agentId, place: place.id, stop });
-        // The live run holds the leave until the vehicle stands at a stop, and sends it on that tick.
+        // The live run holds the leave until the vehicle stands at a stop that leads somewhere.
         options.leave(agentId, stop ?? "the next stop");
         return "You get off at " + (stop ?? "the next stop") + ".";
       }

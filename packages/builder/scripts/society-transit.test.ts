@@ -21,7 +21,7 @@ function corner() {
   const world = createWorld({ seed: "ride", agents: [agent("dev", "Dev Rao"), agent("gus", "Gus Hale")], places, view, wake: (id, why) => woken.push(id + ": " + why) });
   const tools = (id: string) => verbTools({
     mind, world, transport: { roomMessages: async () => ({ messages: [] }), send: async () => undefined }, networks: [], phoneRoom: (a, b) => a + "--" + b,
-    goPlace: () => {}, board: (who, line) => acts.push(who + " boards " + line), leave: (who, stop) => acts.push(who + " off at " + stop),
+    goPlace: () => {}, board: (who, line) => acts.push(who + " boards " + line), leave: (who, stop, to) => acts.push(who + " off at " + stop + (to ? " (" + to + ")" : "")),
     acted: () => {}, said: () => {}, wake: () => {},
   }, id);
   const call = async (id: string, verb: string, params: object = {}): Promise<string> =>
@@ -49,7 +49,9 @@ describe("riding the city's bus", () => {
     frame();
     expect(world.placeOf("dev")?.name).toBe("Bus line");
     expect(await call("dev", "say", { text: "Busy today" })).toBe("Said aloud. Within earshot: Gus Hale.");
-    expect(await call("dev", "go", { to: "Corner" })).toBe("You are riding the Bus line. Leave at a stop first.");
+    expect(await call("dev", "go", { to: "Nowhere" })).toBe("You are on the Bus line. Name a place to get off for, or leave at a stop.");
+    expect(await call("dev", "go", { to: "Corner" })).toBe("You ride on and get off at the stop for Corner.");
+    expect(acts.splice(0)).toEqual(["dev off at the stop for Corner (corner)"]);
     expect(await call("gus", "wait", { for: "Stop 2" })).toBe("You wait for Stop 2.");
     expect(await call("dev", "leave")).toBe("You get off at the next stop.");
     // The leave goes out at once; the live run holds it until the bus stands at a stop.

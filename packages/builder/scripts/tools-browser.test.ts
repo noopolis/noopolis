@@ -158,7 +158,7 @@ test("a rider boards the city's bus at a stop place and gets off for another", {
   }
   const clara = society.people.find((person) => person.id === "clara-silva");
   assert.ok(clara);
-  clara.instructions = script(["go", { to: "Bus line" }], ["leave", {}]);
+  clara.instructions = script(["go", { to: "Bus line" }], ["go", { to: "North Printshop" }]);
   // The bus takes hundreds of ticks of 15 seconds; at real time that is hours.
   society.liveSession = { ...society.liveSession, speed: 300 };
   setAgentMind(clara, { body: "llm" });
@@ -166,7 +166,7 @@ test("a rider boards the city's bus at a stop place and gets off for another", {
   t.onTestFinished(close);
   await startRun(page, false);
   await gather(page);
-  await seen(page, ["walks to the stop for the Bus line", "rides the Bus line", "gets off at", "arrives at North Printshop"]);
+  await seen(page, ["walks to the stop for the Bus line", "gets off at the stop for North Printshop", "rides the Bus line", "arrives at North Printshop"]);
   await page.locator("[data-mind-lines]").screenshot({ path: shot("bus-run.png") });
 });
 
