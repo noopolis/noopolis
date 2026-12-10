@@ -18,6 +18,18 @@ test("a train reversing at the end of its line stays on the track's axis instead
   }
 });
 
+test("a train whose recorded heading turns about as it pulls in keeps lying along its track", () => {
+  // The recording turns the heading round over the last samples while the train still runs straight along x.
+  const trail = [3.05, 3.6, 4.2, 4.8, 5.4, 6.13].map((heading, i) => [-790 - i * 6, 4.5, -312, heading]);
+  const arriving = { id: "line-s3/2", mode: "train", service: "line-s3", at: trail[0]! };
+  const sample = frameTransition(frame(29, [arriving]), frame(30, [{ ...arriving, at: trail.at(-1)!, trail }]));
+  assert.ok(sample);
+  for (let amount = 0.05; amount < 1; amount += 0.05) {
+    const heading = sample(amount).vehicles?.[0]?.at?.[3] ?? NaN;
+    assert.ok(offAxis(heading) < 0.05, `heading ${heading.toFixed(2)} at ${amount.toFixed(2)} turns the train across its track`);
+  }
+});
+
 test("a bus turning about still turns through its heading", () => {
   const bus = { id: "line-bus/1", mode: "bus", service: "line-bus", at: [0, 0, 0, 0] };
   const sample = frameTransition(frame(1, [bus]), frame(2, [{ ...bus, at: [0, 0, 0, Math.PI - 0.1],

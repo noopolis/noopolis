@@ -32,6 +32,24 @@ function mixRailPose(a: Pose, b: Pose, amount: number): Pose {
   return [mix(at(a, 0), at(b, 0), amount), mix(at(a, 1), at(b, 1), amount), mix(at(a, 2), at(b, 2), amount), at(a, 3) + turn * amount];
 }
 
+// A recording can also turn a rail car's heading round over several samples while the car still runs along its
+// track. Where it moves, its body lies along that move, the end nearer the recorded heading first.
+const RAIL_MOVE = 0.05;
+function railTrail(trail: NonEmpty<Pose>): NonEmpty<Pose> {
+  const axis = (from: Pose | undefined, to: Pose | undefined): number | undefined => {
+    if (!from || !to) return undefined;
+    const dx = at(to, 0) - at(from, 0), dz = at(to, 2) - at(from, 2);
+    return Math.hypot(dx, dz) > RAIL_MOVE ? Math.atan2(dz, dx) : undefined;
+  };
+  const [first, ...rest] = trail.map((pose, i): Pose => {
+    const along = axis(trail[i - 1], pose) ?? axis(pose, trail[i + 1]);
+    if (along === undefined) return pose;
+    const facing = Math.cos(at(pose, 3) - along) >= 0 ? along : along + Math.PI;
+    return [at(pose, 0), at(pose, 1), at(pose, 2), facing];
+  });
+  return [first ?? trail[0], ...rest];
+}
+
 const ROAD_VEHICLE_MODES = new Set(["car", "drive", "van", "taxi"]);
 
 // Simfile records a walker's or road vehicle's corners at the times they were reached.
@@ -135,7 +153,8 @@ export function frameTransition(before: LiveFrame | null | undefined, after: Liv
       if (!old) return [];
       const track = vehicleTracks?.[i];
       const car = (track && along(track, amount, next)) || old;
-      const where = nonEmpty(next.trail) ? sampleSteps(next.trail, amount, RAIL_MODES.has(String(next.mode)) ? mixRailPose : mixPose) : old.at;
+      const rail = RAIL_MODES.has(String(next.mode));
+      const where = nonEmpty(next.trail) ? sampleSteps(rail ? railTrail(next.trail) : next.trail, amount, rail ? mixRailPose : mixPose) : old.at;
       const motion = track?.motion;
       if (motion && motion.length > 1) {
         const slice = Math.floor(amount * (motion.length - 1));
