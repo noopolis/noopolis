@@ -130,10 +130,14 @@ function verifyWalkingTrails(sample, events, stationary, minimum) {
   }
 }
 
-// Include people standing at their last arrival after their foot course has ended.
-/** @param {{ minimum: number, starts?: Record<string, Pose> } | undefined} declaration */
+// Include people standing at their last arrival after their foot course has ended. Like the engine, a walker keeps
+// standing on the street only at a spot declared for it (its start, or its spot at a place); anywhere else it goes in.
+/** @param {{ minimum: number, starts?: Record<string, Pose>, spots?: Record<string, Pose[]> } | undefined} declaration */
 export function pedestrianVerifier(declaration) {
   const stationary = new Map(Object.entries(declaration?.starts || {}));
+  /** @param {string} id @param {Pose} at */
+  const keepsSpot = (id, at) => [declaration?.starts?.[id], ...(declaration?.spots?.[id] || [])]
+    .some(spot => !!spot && Math.hypot(at[0] - spot[0], at[1] - spot[1], at[2] - spot[2]) < (declaration?.minimum ?? 0));
   /** @param {Sample} sample @param {WorldEvent[]} events */
   return (sample, events) => {
     if (!declaration) return;
@@ -143,7 +147,10 @@ export function pedestrianVerifier(declaration) {
     verifyWalkingTrails(sample, events, stationary, limit);
     for (const event of events) {
       if (event.kind === "presence.left") stationary.delete(event.actor);
-      else if (event.kind === "presence.arrived" && event.payload?.at) stationary.set(event.actor, event.payload.at);
+      else if (event.kind === "presence.arrived" && event.payload?.at) {
+        if (keepsSpot(event.actor, event.payload.at)) stationary.set(event.actor, event.payload.at);
+        else stationary.delete(event.actor);
+      }
     }
     /** @param {string} id @param {Pose} at */
     function place(id, at) {
