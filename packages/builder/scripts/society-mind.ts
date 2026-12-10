@@ -241,6 +241,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const before = new Map(agents.map((agent) => [agent.id, world.of(agent.id).place]));
       observed = next;
       world.settle(before);
+      for (const spec of agents) {
+        const now = world.of(spec.id).place;
+        if (!first && now && now !== before.get(spec.id) && !stopped) post({ kind: "act", agent: spec.id, body: spec.body, text: "arrives at " + placeName(view, now), reason: "the walk ended", beat, time: view.time });
+      }
       if (first) tick();
     },
     stop(): void { stopped = true; clearInterval(timer); state("stopped"); },
