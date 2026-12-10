@@ -245,6 +245,12 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   per tick, the line a local run writes to `raw/noopolis-world-live-frames.jsonl`, within 128 MB (over it, the older
   half loses every other tick). Dropping the timeline in the past replays those lines read-only
   (`workbench/timeline/live-replay.ts`) while the live run waits at its tick; ahead of now stays a live jump.
+- Open-ended sessions: a design with no session length (`liveSession.ticks`) plays until it is paused or reset. Simfile
+  bounds one world to 100,000 ticks, so the dock plays it in passes (`playLiveSession`, `simulation/live/live-passes.ts`):
+  each pass is a fresh world of whole days (`settings.passTicks`) seeded apart, its roads as the last left them, its ticks
+  and clock shifted onto one count, so memory stays what one day holds. `createSession`, exports and the run download
+  still play one world of `settings.ticks`, as `simfile run --local` does; the download records the ticks played, within
+  the first pass. The timeline counts days and, past the first, keeps the last 24 hours.
 - Golden renders: `scripts/render-snapshots.test.ts` compares each skin preset
   with `scripts/__snapshots__/<skin>-<platform>.png`. After an intended visual
   change, run `NOOPOLIS_UPDATE_SNAPSHOTS=1 pnpm test:browser`, look at the new
