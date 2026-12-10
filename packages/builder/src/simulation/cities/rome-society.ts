@@ -158,7 +158,7 @@ function buildPerson(home: RomanHousehold, r: RomanResident, index: number): Per
 export function romeSociety(): Society {
   const s: Society = {
     id: "rome", name: "Imperial Rome (AD 320)", projectType: "society", description: "",
-    liveSession: { speed: 60, simSecondsPerTick: 30, startMinute: 375 },
+    liveSession: { simSecondsPerTick: 30, startMinute: 375 },
     liveWeather: { mode: "climate", preset: "rome" },
     teams: [], people: [], relations: [], outdoorPlaces: [],
     polities: [{ id: polityId, name: "Senatus Populusque Romanus" }],

@@ -44,7 +44,7 @@ export function amsterdamPilotSociety(): Society {
     name: "Amsterdam pilot",
     projectType: "society",
     description: "A dam guide and 200 people around Dam Square.",
-    liveSession: { speed: 60, simSecondsPerTick: 15, publicTransport: { lines: cityTransitLineSpecs("amsterdam") } },
+    liveSession: { simSecondsPerTick: 15, publicTransport: { lines: cityTransitLineSpecs("amsterdam") } },
     liveWeather: { mode: "climate", preset: "amsterdam" },
     teams: [{ ...district, groupType: "Circle", description: "The blocks around Dam Square.", dynamics: "Neighbors share the square." }, home],
     people: [agent],

@@ -3,7 +3,10 @@ import { test } from "vitest";
 import { parse, stringify } from "yaml";
 import { metersPerWorldUnit, parseWorldSource, validateSociety, type Society } from "@noopolis/model";
 import { registryWorld } from "../../simulation/catalog/index.ts";
-import { gridSociety } from "../../simulation/cities/index.ts";
+import {
+  amsterdamNdsmSociety, amsterdamPilotSociety, amsterdamSociety, athensSociety, berlinSociety, berlinZehlendorfSociety, florenceSociety,
+  gridSociety, newYorkSociety, parisSociety, pompeiiSociety, romeSociety, tokyoSociety,
+} from "../../simulation/cities/index.ts";
 import { projectFiles, liveChecks } from "../../simulation/export/index.ts";
 import { frameTransition, sessionInput } from "../../simulation/live/index.ts";
 import { createStreetRouter, metropolisScene, neighborhoodScene } from "../../worlds/contract/index.ts";
@@ -27,7 +30,7 @@ test("live playback defaults to real time (1s/s) when simulation specifies no sp
   const newsroom: Society = validateSociety(registryWorld("organization/press-shift"));
   const input = sessionInput(projectFiles(newsroom));
 
-  const speed = defaultPlaybackSpeed(newsroom, input);
+  const speed = defaultPlaybackSpeed(input);
   assert.equal(speed, REAL_TIME_SPEED);
   assert.equal(speed, 1);
   // Newsroom clock is 15s per tick (0.25 simulated minutes), so at 1x real time one tick takes 15,000ms.
@@ -39,17 +42,24 @@ test("live playback defaults to real time (1s/s) when simulation specifies no sp
   assert.equal(stepIntervalMs(5, 1), 300_000);
 });
 
-test("live playback respects an explicit simulation liveSession.speed override", () => {
+test("live playback opens at 1x even when a saved design still carries an old liveSession.speed", () => {
   const newsroom: Society = validateSociety(registryWorld("organization/press-shift"));
   newsroom.liveSession = { ...newsroom.liveSession, speed: 60 };
   const input = sessionInput(projectFiles(newsroom));
 
-  const speed = defaultPlaybackSpeed(newsroom, input);
-  assert.equal(speed, 60);
-  assert.equal(stepIntervalMs(input.minutesPerTick, speed), 250);
+  assert.equal(defaultPlaybackSpeed(input), 1);
+  assert.equal(defaultPlaybackSpeed(), 1);
+  assert.equal(stepIntervalMs(input.minutesPerTick, 60), 250);
   assert.ok(speedOptions(15).includes(15));
   assert.equal(formatSpeedOption(1), "1× · Real time (1s/s)");
   assert.equal(formatSpeedOption(60), "60× (1m/s)");
+});
+
+test("the built-in cities and city projects open at 1x: none saves a faster playback speed", () => {
+  const cities = [amsterdamNdsmSociety, amsterdamPilotSociety, amsterdamSociety, athensSociety, berlinSociety, berlinZehlendorfSociety,
+    florenceSociety, newYorkSociety, parisSociety, pompeiiSociety, romeSociety, tokyoSociety].map((city) => city());
+  const projects = ["society/berlin-alexanderplatz", "society/new-york-times-square"].map(registryWorld);
+  for (const city of [...cities, ...projects]) assert.equal(city.liveSession?.speed, undefined, city.name + " saves a playback speed");
 });
 
 test("live playback respects an explicit Simfile clock.speed override when liveSession.speed is unset", () => {
@@ -59,7 +69,7 @@ test("live playback respects an explicit Simfile clock.speed override when liveS
   if (newsroom.worldFiles) newsroom.worldFiles.Simfile = stringify(simfile);
 
   const input = sessionInput(projectFiles(newsroom));
-  assert.equal(defaultPlaybackSpeed(newsroom, input), 12);
+  assert.equal(defaultPlaybackSpeed(input), 12);
   assert.equal(stepIntervalMs(input.minutesPerTick, 12), 1_250);
 });
 

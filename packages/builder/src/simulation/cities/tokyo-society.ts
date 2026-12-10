@@ -258,7 +258,7 @@ function districtRooms(district: Team, groups: Team[]): void {
 export function tokyoSociety(): Society {
   const s: Society = {
     id: "tokyo", name: "Tokyo", projectType: "society", description: "",
-    liveSession: { speed: 60, simSecondsPerTick: 20, publicTransport: { lines: cityTransitLineSpecs("tokyo") } },
+    liveSession: { simSecondsPerTick: 20, publicTransport: { lines: cityTransitLineSpecs("tokyo") } },
     liveWeather: { mode: "climate", preset: "tokyo" },
     teams: [], people: [], relations: [], outdoorPlaces: [],
     polities: [{ id: "tokyo-metropolis", name: "Tokyo Metropolis" }],

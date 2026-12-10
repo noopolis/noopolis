@@ -195,7 +195,7 @@ function householdTies(days: Day[], oikos: string): Relation[] {
 export function athensSociety(): Society {
   const s: Society = {
     id: "athens", name: "Classical Athens (400 BC)", projectType: "society", description: "",
-    liveSession: { speed: 60, simSecondsPerTick: 15, startMinute: 420 },
+    liveSession: { simSecondsPerTick: 15, startMinute: 420 },
     liveWeather: { mode: "climate", preset: "athens", day: 195 },
     teams: [], people: [], relations: [], outdoorPlaces: [],
     polities: [{ id: polityId, name: "Polis of Athens" }],

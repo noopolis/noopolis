@@ -1,6 +1,5 @@
 // Live playback speed and real-time step timing helpers.
-// Default speed is 1x real time (1 simulated second per 1 real second) unless the simulation overrides it.
-import type { Society } from "@noopolis/model";
+// Playback opens at 1x real time (1 simulated second per 1 real second) unless the Simfile's clock sets a speed.
 import type { SessionInput } from "../../simulation/live/index.ts";
 
 export const REAL_TIME_SPEED = 1;
@@ -10,12 +9,9 @@ export const SPEED_SEGMENTS = [1, 10, 60, 300] as const;
 const validSpeed = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
 
-// Resolves the initial playback speed multiplier (simulated seconds per real second).
-export function defaultPlaybackSpeed(
-  project?: Pick<Society, "liveSession"> | null,
-  input?: Pick<SessionInput, "settings"> | null,
-): number {
-  return validSpeed(input?.settings.speed) ?? validSpeed(project?.liveSession?.speed) ?? REAL_TIME_SPEED;
+// The speed playback opens at (simulated seconds per real second): the Simfile clock's own speed, else 1x.
+export function defaultPlaybackSpeed(input?: Pick<SessionInput, "settings"> | null): number {
+  return validSpeed(input?.settings.speed) ?? REAL_TIME_SPEED;
 }
 
 // Computes the real-world milliseconds for one simulation tick at the given real-time speed multiplier.

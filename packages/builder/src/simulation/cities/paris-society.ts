@@ -144,7 +144,7 @@ export function parisSociety(): Society {
   const s: Society = {
     id: "paris", name: "Paris", projectType: "society", description: "",
     // A minute a second: central Paris runs real RATP Metro, RER and buses alongside Velib and walking.
-    liveSession: { speed: 60, simSecondsPerTick: 15, publicTransport: { lines: cityTransitLineSpecs("paris") } },
+    liveSession: { simSecondsPerTick: 15, publicTransport: { lines: cityTransitLineSpecs("paris") } },
     // Weather drawn from the climate calibrated to Meteo-France Paris-Montsouris normals.
     liveWeather: { mode: "climate", preset: "paris" },
     teams: [], people: [], relations: [], outdoorPlaces: [],
