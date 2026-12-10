@@ -1,0 +1,48 @@
+/* Setting up a new group or agent in the sidebar (NewGroupPanel, AgentStep) and a group's own tabs. */
+.draft-foot { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.draft-hint { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
+.draft-hint b { color: var(--text-strong); font-weight: var(--weight-strong); }
+.draft-stepper { display: inline-flex; align-items: center; gap: var(--space-1); }
+.draft-stepper output {
+  min-width: var(--space-6);
+  text-align: center;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}
+.draft-stepper .icon-btn { width: var(--control-sm); height: var(--control-sm); }
+.inspector.is-draft .ds-panel-head p { color: var(--brand-ink); }
+.inspector .group-types .ui-choice-tile { min-height: 0; }
+.inspector .building-list { max-height: 12rem; }
+
+.chosen-building {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--line-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+.chosen-building b { font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--text-strong); }
+.chosen-building small { font-size: var(--text-sm); color: var(--text-muted); }
+
+.group-colours { display: inline-flex; gap: var(--space-2); }
+.group-colour {
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0;
+  border: var(--border-width) solid var(--group-border);
+  border-radius: var(--radius-pill);
+  background: var(--hue);
+  color: var(--text-on-accent);
+}
+.group-colour[aria-checked="true"] { box-shadow: 0 0 0 2px var(--surface-panel), 0 0 0 4px var(--hue); }
+.group-colour svg { width: 14px; height: 14px; }
+.group-views { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.member-step { display: grid; gap: var(--space-2); }
+.insp-item.is-new { background: var(--brand-soft); }
