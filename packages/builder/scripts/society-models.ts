@@ -63,7 +63,10 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
       } catch { return []; }
     });
     const text = message?.content ?? "";
-    return calls.length ? { text, calls } : parseToolCalls(text, tools.map((tool) => tool.function.name), turn);
+    if (calls.length) return { text, calls };
+    // On the closing turn no tool runs, but a model that still writes a call block must not speak it as its line.
+    const parsed = parseToolCalls(text, request.tools.map((tool) => tool.function.name), turn);
+    return tools.length ? parsed : { text: parsed.text, calls: [] };
   };
 }
 

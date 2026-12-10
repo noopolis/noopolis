@@ -84,6 +84,16 @@ describe("chat adapter", () => {
     await expect(endpointComplete("http://x/v1", "k", "m", failing)({ messages: [], tools: [] })).rejects.toThrow("The endpoint answered 500");
   });
 
+  it("drops a <tool_call> block an endpoint writes on its closing turn, when no tool can run", async () => {
+    const send = (async () => Response.json({ choices: [{ message: { content: "Done here.\n<tool_call>\n{\"name\": \"world_go\", \"arguments\": {\"place\": \"park\"}}\n</tool_call>" } }] })) as typeof fetch;
+    const rounds = Array.from({ length: TOOL_ROUNDS }, (_, i) => [
+      { role: "assistant" as const, content: "", tool_calls: [{ id: "c" + i, type: "function" as const, function: { name: "world_go", arguments: "{}" } }] },
+      { role: "tool" as const, content: "ok", tool_call_id: "c" + i },
+    ]).flat();
+    const reply = await endpointComplete("http://x/v1", "", "m", send)({ messages: [{ role: "user", content: "Wake." }, ...rounds], tools: [goTool] });
+    expect(reply).toEqual({ text: "Done here.", calls: [] });
+  });
+
   it("asks a browser model for one decision while tools are offered, then for its closing line", async () => {
     const asked: { op?: string; tools?: { name: string }[] }[] = [];
     const complete = localComplete(async (request) => {
