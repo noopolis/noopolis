@@ -299,14 +299,17 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
     });
     // A thin pad is the plateau surface. Anything standing on it rises to that top, or the pad cuts through it.
     // Lifting moves a building's base and top together, so which buildings are pads never changes.
-    const pads = buildings.filter((pad) => !pad.hidden && pad.top - pad.base <= 0.5 && !!pad.rings[0]?.length);
+    const pads = buildings.flatMap((pad) => {
+      const ring = pad.rings[0];
+      return !pad.hidden && pad.top - pad.base <= 0.5 && ring?.length ? [{ pad, ring }] : [];
+    });
     yield* paced(buildings, (upper) => {
       if (upper.hidden || !upper.centre || !upper.rings[0]?.length) return;
       let floor = upper.base;
-      for (const pad of pads) {
+      for (const { pad, ring } of pads) {
         if (pad === upper) continue;
         if (pad.top <= floor) continue;
-        if (pointInRing(upper.centre, pad.rings[0])) floor = pad.top;
+        if (pointInRing(upper.centre, ring)) floor = pad.top;
       }
       if (floor > upper.base) {
         upper.top += floor - upper.base;
