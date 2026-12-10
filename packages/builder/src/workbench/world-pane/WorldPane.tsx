@@ -11,6 +11,7 @@ import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
 import { previewPose, showWorldPreview, type WorldPreview } from "./world-preview.ts";
 import { WorldMarkup } from "./WorldMarkup.tsx";
 import { useDockClearance } from "./dock-clearance.ts";
+import { useFirstViewLoading } from "./first-view-loading.ts";
 
 // A mounted world: the engine view and the element the live dock renders into.
 export interface WorldMount { graph: WorldGraph; liveMount: HTMLElement | null }
@@ -170,6 +171,7 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
     if (editBtn) editBtn.setAttribute("aria-pressed", String(editing));
   }, [ui.worldBuilderOpen]);
   useDockClearance(stage);
+  useFirstViewLoading(stage);
   const latest = React.useRef({ project, focus: ui.focus, actions });
   latest.current = { project, focus: ui.focus, actions };
   React.useEffect(() => {
