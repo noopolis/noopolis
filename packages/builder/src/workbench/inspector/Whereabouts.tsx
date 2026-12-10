@@ -3,7 +3,7 @@
 import * as React from "react";
 import { dailyPlan, homePlaces, isHousehold, isSchool, livesAt, workHours, workPlaces, worksAt, type Person, type Society, type Team } from "@noopolis/model";
 import { Card, Note, Row } from "@noopolis/ui/react";
-import { editProject } from "../shared/index.ts";
+import { editProject, PlacePicker } from "../shared/index.ts";
 
 const clock = (minute: number): string => String(Math.floor(minute / 60) % 24).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
 
@@ -41,24 +41,19 @@ export function Whereabouts({ society, person }: { society: Society; person: Per
   const home = livesAt(society, person), work = worksAt(society, person);
   const homes = homePlaces(society), jobs = workPlaces(society);
   const child = person.householdRole === "child";
-  const options = (teams: Team[]): React.JSX.Element[] => teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>);
   const schools = jobs.filter(isSchool), others = jobs.filter((team) => !isSchool(team));
+  const workLabel = child ? "Studies at" : "Works at";
   return (
     <Card>
       <Row label="Lives at" htmlFor="agent-home" hint="A home in this world. The agent sleeps here and leaves from here each morning.">
-        <select id="agent-home" className="ds-inline" aria-label="Lives at" value={home?.id ?? ""}
-          onChange={(event) => { if (event.target.value) moveHome(person.id, event.target.value); }}>
-          {!home && <option value="">{homes.length ? "Choose a home…" : "No homes in this world yet"}</option>}
-          {options(homes)}
-        </select>
+        <PlacePicker id="agent-home" label="Lives at" value={home?.id} groups={[{ label: "Homes", places: homes }]}
+          {...(home ? {} : { empty: homes.length ? "Choose a home…" : "No homes in this world yet" })}
+          onPick={(id) => { if (id) moveHome(person.id, id); }}/>
       </Row>
-      <Row label={child ? "Studies at" : "Works at"} htmlFor="agent-work" hint="A place in this world, or none. Its hours set the agent's day.">
-        <select id="agent-work" className="ds-inline" aria-label={child ? "Studies at" : "Works at"} value={work?.id ?? ""}
-          onChange={(event) => edit(person.id, (p) => { p.work = event.target.value || null; })}>
-          <option value="">{child ? "No school" : "No job"}</option>
-          {child && schools.length > 0 && <optgroup label="Schools">{options(schools)}</optgroup>}
-          {(child ? others : jobs).length > 0 && <optgroup label={child ? "Other places" : "Workplaces"}>{options(child ? others : jobs)}</optgroup>}
-        </select>
+      <Row label={workLabel} htmlFor="agent-work" hint="A place in this world, or none. Its hours set the agent's day.">
+        <PlacePicker id="agent-work" label={workLabel} value={work?.id} empty={child ? "No school" : "No job"}
+          groups={child ? [{ label: "Schools", places: schools }, { label: "Other places", places: others }] : [{ label: "Workplaces", places: jobs }]}
+          onPick={(id) => edit(person.id, (p) => { p.work = id || null; })}/>
       </Row>
       <Note>{daySummary(society, person, work)}</Note>
     </Card>
