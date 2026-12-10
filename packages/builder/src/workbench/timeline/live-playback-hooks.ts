@@ -153,3 +153,9 @@ export function usePlaybackSpeed(project: Society, input: PreparedInput["input"]
   }, [project, input]);
   return [speed, setSpeed];
 }
+
+/**
+ * How a session restarted by an edit catches up to the tick the old one had reached: every tick in full. A coarse
+ * jump skips the agents' scheduled departures, so anyone due to leave before the edit would stay home all day.
+ */
+export const resumeSeek = (tick: number): { type: "seek"; tick: number; fidelity: "full" } => ({ type: "seek", tick, fidelity: "full" });

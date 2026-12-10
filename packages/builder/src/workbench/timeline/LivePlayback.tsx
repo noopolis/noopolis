@@ -17,7 +17,7 @@ import { attachComposedWorld, composedWorld, enrichLiveFrame, mindRunFiles, reco
 import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
-import { useCrowdHandover, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
+import { resumeSeek, useCrowdHandover, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
 import { useLiveReplay } from "./live-replay.ts";
 import { ReplayBanner } from "./ReplayBanner.tsx";
 
@@ -257,7 +257,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       if (handed) { replay.connect(opened); return receive(handed); }
       opened.postMessage({ type: "open", input });
       replay.connect(opened);
-      if (resume) opened.postMessage({ type: "seek", tick: resume, fidelity: "coarse" });
+      if (resume) opened.postMessage(resumeSeek(resume));
     };
     if (upgrade) {
       // The whole session takes over at the next tick, the same state as if it had played from the start.

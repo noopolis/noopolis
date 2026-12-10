@@ -50,6 +50,19 @@ test("a household goes to work and school and comes home; a cafe's staff member 
   for (const [who, where] of expected) assert.ok(arrived.has(who + "@" + where), who + " reached " + where);
 });
 
+test("a session restarted by an edit catches up in full, so departures before the edit still happen", () => {
+  const project = village();
+  project.liveSession = { ...project.liveSession, startMinute: 7 * 60 };
+  const ana = project.people.find((p) => p.id === "ana");
+  const input = sessionInput(projectFiles(project)), session = createSession(input);
+  const target = Math.round((11 - 7) * 60 / (input.minutesPerTick ?? 1));
+  // What the worker does for a "full" seek: step every tick (live-runtime.ts), as resumeSeek asks after an edit.
+  let frame = session.step().frame;
+  while (frame.tick < target) frame = session.step().frame;
+  assert.equal(frame.agents.find((agent) => agent.id === "ana")?.place, ana?.work);
+  assert.equal(frame.agents.find((agent) => agent.id === "femke")?.place, "cafe");
+});
+
 test("an empty group, a one-click cafe and a removed household never stop the run", () => {
   const project = village();
   project.teams.push({ ...teamFields("empty", "New group"), groupType: "Team" },
