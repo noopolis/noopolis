@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Action, Card, Icon, Kicker, PresetCard, Row } from "@noopolis/ui/react";
+import { Action, Card, Chip, ChipButton, DockCard, Icon, Note, PresetCard, Row, Section } from "@noopolis/ui/react";
 import { Group, Item } from "./parts.tsx";
 
 const starts = [
@@ -9,10 +9,10 @@ const starts = [
 ] as const;
 const face = (initials: string, tone: string): React.JSX.Element => <span className={"avatar " + tone}><span className="initials">{initials}</span></span>;
 
-// Every kind of card the app draws, with the screen it comes from. Only Card and DockCard are shared parts so far.
+// Every kind of card the app draws. Each is one shared part: Card with Rows, PresetCard or DockCard.
 export function Cards(): React.JSX.Element {
   return (
-    <Group id="cards" title="Cards" intro="Every card kind in the app, with the screen it comes from. Only Card and DockCard are shared parts so far; the rest are candidates to fold together.">
+    <Group id="cards" title="Cards" intro="Three shared cards cover the app: Card with Rows for settings and lists, PresetCard for things you pick or browse, DockCard for entries in a dock list.">
       <Item label="Library: a city (PresetCard)">
         <div className="gallery-library">
           <PresetCard
@@ -40,40 +40,45 @@ export function Cards(): React.JSX.Element {
           />
         </div>
       </Item>
-      <Item label="Agents page (.directory-card)">
+      <Item label="Agents page (PresetCard as a choice)">
         <div className="people-grid gallery-people">
-          <button type="button" className="directory-card">{face("PV", "blue")}<b>Pieter de Vries</b><span>Window host</span><small>De Vries household</small></button>
-          <button type="button" className="directory-card is-selected">{face("AB", "coral")}<b>Anouk Bakker</b><span>Librarian</span><small>Library · Book club</small></button>
+          <PresetCard as="button" className="directory-card" cover={face("PV", "blue")} title="Pieter de Vries" description="Window host" meta="De Vries household" />
+          <PresetCard as="button" className="directory-card is-selected" cover={face("AB", "coral")} title="Anouk Bakker" description="Librarian" meta="Library · Book club" />
         </div>
       </Item>
-      <Item label="Home: start a project (.start-card)" wide>
+      <Item label="Home: start a project (PresetCard as a choice)" wide>
         <div className="welcome-tools gallery-starts">
           {starts.map(([id, label, detail]) => (
-            <button type="button" key={id} className={"welcome-action start-card " + id} aria-label={label}>
-              <span className="start-art" aria-hidden="true" />
-              <span className="start-copy"><strong>{label}<Icon name="right" /></strong><small>{detail}</small></span>
-            </button>
+            <PresetCard key={id} as="button" className={"start-card " + id} ariaLabel={label} cover={<span className="start-art" aria-hidden="true" />}
+              title={label} headerEnd={<Icon name="right" />} description={detail} />
           ))}
         </div>
       </Item>
-      <Item label="Home: a saved project (.project-row)">
+      <Item label="Home: a saved project (DockCard)">
         <div className="recent-list gallery-recent">
-          <div className="project-row is-active">
-            <button type="button" className="recent-project"><Icon name="map" /><span className="recent-copy"><strong className="t-clip">Amsterdam</strong><small className="t-clip">City · 63 agents</small></span></button>
-          </div>
-          <div className="project-row">
-            <button type="button" className="recent-project"><Icon name="people" /><span className="recent-copy"><strong className="t-clip">Newsroom</strong><small className="t-clip">Organization · 8 agents</small></span></button>
-          </div>
+          <div className="project-row is-active"><DockCard className="recent-project" art={<Icon name="map" />} title="Amsterdam" detail="City · 63 agents" mark="right" /></div>
+          <div className="project-row"><DockCard className="recent-project" art={<Icon name="people" />} title="Newsroom" detail="Organization · 8 agents" mark="right" /></div>
         </div>
       </Item>
-      <Item label="Simulation panel (.sim-card)">
-        <section className="sim-card gallery-sim">
-          <div className="sim-card-head">
-            <div className="sim-card-title"><Icon name="clock" /><Kicker>Simulation clock</Kicker></div>
-            <Action action="gallery" label="Edit" icon="settings" className="sim-pill-btn" />
-          </div>
-          <p className="sim-card-note">One minute of city time every second.</p>
-        </section>
+      <Item label="Simulation panel (Section, Card, Rows, Chip)">
+        <div className="gallery-sim">
+          <Section title="Simulation clock" action={<Action action="gallery" label="Edit" icon="settings" className="ds-link" />}>
+            <Card>
+              <Row label="Real tick">1s real</Row>
+              <Row label="World step">1m world</Row>
+              <Row label="Daylight" hint="Sun and light follow the clock."><Chip tone="brand">Built-in</Chip></Row>
+              <Row label="Weather" hint="Rain and wind."><Action action="gallery" label="Add" icon="plus" className="ds-link" /></Row>
+            </Card>
+            <Note>One minute of city time every second.</Note>
+          </Section>
+        </div>
+      </Item>
+      <Item label="Chips (Chip, ChipButton)">
+        <div className="gallery-wrap">
+          <Chip>Neutral</Chip><Chip tone="brand">Brand</Chip><Chip tone="green">Active</Chip><Chip tone="blue">Saw</Chip>
+          <Chip tone="coral">Felt</Chip><Chip tone="gold">Tool</Chip><Chip tone="strong">Said</Chip><Chip mono>daily_drift</Chip>
+          <ChipButton>Match <small>4</small></ChipButton>
+        </div>
       </Item>
       <Item label="Profile panel (Card, the reference)">
         <div className="gallery-sim">

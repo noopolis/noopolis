@@ -54,11 +54,6 @@
   color: var(--text-muted);
 }
 
-.sim-pkg-actions {
-  display: inline-flex;
-  gap: 6px;
-}
-
 @media (max-width: 520px) {
   .pt-rules {
     grid-template-columns: minmax(0, 1fr);

@@ -19,7 +19,7 @@ src/
   tokens/                colors.css, app-colors.css, world-colors.css, tokens.css, canvas-colors.ts, index.css
   icons/                 outlines (icons.ts) and the React icons (Icon.tsx)
   foundations/           text helpers, tones, themes, tooltips
-  primitives/<Name>/     controls on Base UI: Action, CopyButton, Dialog, LinkButton, Menu, Segmented, Switch
+  primitives/<Name>/     controls on Base UI: Action, Chip, CopyButton, Dialog, LinkButton, Menu, Segmented, Switch
   layout/<Name>/         Panel, RailTabs, Section, Card, Row, Settings
   display/<Name>/        DataTable, DocRow, DockCard, Empty, Kicker, Note, PresetCard, SkyArt
   forms/<Name>/          Field, InlineText, Select, CodeEditor

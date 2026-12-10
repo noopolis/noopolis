@@ -1,8 +1,8 @@
 // The Simulation tab and its settings form.
 import * as React from "react";
 import { daylightState, forecastState, personalTransportPackage, type Society } from "@noopolis/model";
-import { count, type IconName } from "@noopolis/ui";
-import { Action, CodeEditor, countCodeEntries, Icon, Kicker, SegmentedTabs, type TabOption } from "@noopolis/ui/react";
+import { count } from "@noopolis/ui";
+import { Action, Card, Chip, CodeEditor, countCodeEntries, Icon, LinkButton, Note, Row, Section, SegmentedTabs, type TabOption } from "@noopolis/ui/react";
 import {
   simulationSections,
   simulationSettings,
@@ -17,15 +17,6 @@ import { openDialog } from "../shared/index.ts";
 const labels = { variables: "Variables", generators: "Generators", rules: "Rules" } as const;
 const singulars = { variables: "variable", generators: "generator", rules: "rule" } as const;
 const keysOf = (value: unknown): string[] => (value && typeof value === "object" ? Object.keys(value) : []);
-
-function packageIcon(id: string): IconName {
-  if (id === "weather") return "globe";
-  if (id === "daylight") return "sun";
-  if (id === "bus-service") return "bus";
-  if (id === "rail-service") return "train";
-  if (id === personalTransportPackage.id) return "car";
-  return "layers";
-}
 
 export function SimulationPanel({ s }: { s: Society }): React.JSX.Element {
   const [schemaOpen, setSchemaOpen] = React.useState(false);
@@ -42,30 +33,16 @@ export function SimulationPanel({ s }: { s: Society }): React.JSX.Element {
     .join(" · ");
 
   return (
-    <div className="sim-panel">
-      <section className="sim-card sim-clock-card">
-        <div className="sim-card-head">
-          <div className="sim-card-title">
-            <Icon name="clock" />
-            <Kicker>Simulation clock</Kicker>
-          </div>
-          <Action action="simulation-settings" label="Edit" icon="settings" className="sim-pill-btn" />
-        </div>
-        <div className="sim-clock-stats">
-          <div className="sim-stat">
-            <span>Real tick</span>
-            <strong>{clock?.tick ? clock.tick + " real" : "Default"}</strong>
-          </div>
-          <div className="sim-stat">
-            <span>World step</span>
-            <strong>{clock?.sim_per_tick ? clock.sim_per_tick + " world" : "Real time"}</strong>
-          </div>
-        </div>
-      </section>
+    <>
+      <Section title="Simulation clock" action={<Action action="simulation-settings" label="Edit" icon="settings" className="ds-link" />}>
+        <Card>
+          <Row label="Real tick">{clock?.tick ? clock.tick + " real" : "Default"}</Row>
+          <Row label="World step">{clock?.sim_per_tick ? clock.sim_per_tick + " world" : "Real time"}</Row>
+        </Card>
+      </Section>
 
-      <section className="sim-group">
-        <Kicker>Simulation packages</Kicker>
-        <div className="sim-pkg-list">
+      <Section title="Simulation packages">
+        <Card>
           {worldPackages.map((item) => {
             const transit = transportAction(s, item.id);
             let control: React.JSX.Element;
@@ -74,127 +51,65 @@ export function SimulationPanel({ s }: { s: Society }): React.JSX.Element {
             if (transit) {
               if ("note" in transit) {
                 if (transit.note === "Defined in your Simfile") {
-                  control = <span className="sim-badge is-builtin">Built-in</span>;
+                  control = <Chip tone="brand">Built-in</Chip>;
                 } else {
-                  control = <span className="sim-badge is-muted">Unavailable</span>;
+                  control = <Chip>Unavailable</Chip>;
                   note = transit.note;
                 }
               } else if (transit.action === "remove-world-package") {
-                const remove = (
-                  <Action
-                    action={transit.action}
-                    label="Remove"
-                    icon="minus"
-                    className="sim-pill-btn is-remove"
-                    id={item.id}
-                    title={transit.label}
-                  />
-                );
+                const remove = <Action action={transit.action} label="Remove" icon="minus" className="ds-link" id={item.id} title={transit.label} />;
                 control = item.id === personalTransportPackage.id ? (
-                  <span className="sim-pkg-actions">
-                    <Action action="personal-transport-settings" label="Edit" icon="settings" className="sim-pill-btn" title="Edit personal transport" />
+                  <span className="insp-controls">
+                    <Action action="personal-transport-settings" label="Edit" icon="settings" className="ds-link" title="Edit personal transport" />
                     {remove}
                   </span>
                 ) : remove;
               } else {
-                control = (
-                  <Action
-                    action={transit.action}
-                    label="Add"
-                    icon="plus"
-                    className="sim-pill-btn is-add"
-                    id={item.id}
-                    title={transit.label}
-                  />
-                );
+                control = <Action action={transit.action} label="Add" icon="plus" className="ds-link" id={item.id} title={transit.label} />;
               }
             } else {
               const mode = item.id === "daylight"
                 ? daylightState(config, s.liveSession?.startMinute)
                 : forecastState(s, config).mode;
               if (mode === "native") {
-                control = <span className="sim-badge is-builtin">Built-in</span>;
+                control = <Chip tone="brand">Built-in</Chip>;
               } else if (mode !== "off") {
-                control = <span className="sim-badge is-active">Active</span>;
+                control = <Chip tone="green">Active</Chip>;
               } else {
-                control = (
-                  <Action
-                    action="world-package"
-                    label="Add"
-                    icon="plus"
-                    className="sim-pill-btn is-add"
-                    id={item.id}
-                    title={"Add " + item.name.toLowerCase()}
-                  />
-                );
+                control = <Action action="world-package" label="Add" icon="plus" className="ds-link" id={item.id} title={"Add " + item.name.toLowerCase()} />;
               }
             }
 
             return (
-              <article key={item.id} className="sim-card sim-pkg-card">
-                <div className="sim-pkg-head">
-                  <div className="sim-pkg-title">
-                    <span className="sim-pkg-icon" aria-hidden="true">
-                      <Icon name={packageIcon(item.id)} />
-                    </span>
-                    <strong>{item.name}</strong>
-                  </div>
-                  {control}
-                </div>
-                <p className="sim-pkg-desc">{item.description}</p>
-                {note && <p className="sim-pkg-note">{note}</p>}
-              </article>
+              <Row key={item.id} label={item.name} hint={note ? item.description + " " + note : item.description}>
+                {control}
+              </Row>
             );
           })}
-        </div>
-      </section>
+        </Card>
+      </Section>
 
-      <section className="sim-card sim-schema-card">
-        <button
-          type="button"
-          className="sim-schema-toggle"
-          aria-expanded={schemaOpen}
-          onClick={() => setSchemaOpen((open) => !open)}
-        >
-          <div className="sim-schema-summary">
-            <Kicker>Engine schema</Kicker>
-            <span>{schemaSummary}</span>
-          </div>
-          <span className={"sim-chevron" + (schemaOpen ? " is-open" : "")} aria-hidden="true">
-            <Icon name="down" />
-          </span>
-        </button>
-        {schemaOpen && (
-          <div className="sim-schema-body">
-            {sectionEntries.map(({ key, label, keys }) => (
-              <div key={key} className="sim-schema-section">
-                <div className="sim-schema-section-head">
-                  <strong>{label}</strong>
-                  <small>{keys.length}</small>
-                </div>
-                {keys.length ? (
-                  <div className="sim-chip-list">
-                    {keys.map((name) => (
-                      <span key={name} className="sim-chip" title={name}>{name}</span>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="sim-schema-empty">None defined</p>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      <Section title="Engine schema" action={
+        <LinkButton aria-expanded={schemaOpen} onClick={() => setSchemaOpen((open) => !open)}>
+          {schemaOpen ? "Hide" : "Show"}
+        </LinkButton>
+      }>
+        <Card>
+          <Row label="Defined">{schemaSummary}</Row>
+          {schemaOpen && sectionEntries.map(({ key, label, keys }) => (
+            <Row key={key} label={label}>
+              {keys.length ? (
+                <span className="insp-chips">{keys.map((name) => <Chip key={name} mono title={name}>{name}</Chip>)}</span>
+              ) : "None defined"}
+            </Row>
+          ))}
+        </Card>
+      </Section>
 
-      <section className="sim-card sim-quality-card">
-        <div className="sim-card-head">
-          <Kicker>App preferences</Kicker>
-          <Action action="app-settings" label="Settings" icon="cog" className="sim-pill-btn" />
-        </div>
-        <p className="sim-card-note">Display quality, camera transitions and the city minimap are configured in Settings.</p>
-      </section>
-    </div>
+      <Section title="App preferences" action={<Action action="app-settings" label="Settings" icon="cog" className="ds-link" />}>
+        <Note>Display quality, camera transitions and the city minimap are configured in Settings.</Note>
+      </Section>
+    </>
   );
 }
 

@@ -2,7 +2,7 @@
 import * as React from "react";
 import { entity, tone, type Society } from "@noopolis/model";
 import { count } from "@noopolis/ui";
-import { Action, Icon } from "@noopolis/ui/react";
+import { Action, Icon, PresetCard } from "@noopolis/ui/react";
 import { Portrait, type ViewState } from "../shared/index.ts";
 
 export function Agents({ project, ui }: { project: Society; ui: ViewState }): React.JSX.Element {
@@ -42,20 +42,17 @@ export function Agents({ project, ui }: { project: Society; ui: ViewState }): Re
       </label>
       <div className="people-grid">
         {roster.map((p) => (
-          <button
-            type="button"
+          <PresetCard
             key={p.id}
+            as="button"
             className={"directory-card" + (p.id === ui.selected ? " is-selected" : "")}
-            data-action="select"
-            data-id={p.id}
-          >
-            <span className={"avatar " + tone(project, p)}>
-              <Portrait agent={p} />
-            </span>
-            <b>{p.name}</b>
-            <span>{p.role || "Agent"}</span>
-            <small>{p.teamIds.map((id) => entity(project, id)?.name).join(" · ")}</small>
-          </button>
+            dataAction="select"
+            dataId={p.id}
+            cover={<span className={"avatar " + tone(project, p)}><Portrait agent={p} /></span>}
+            title={p.name}
+            description={p.role || "Agent"}
+            meta={p.teamIds.map((id) => entity(project, id)?.name).join(" · ")}
+          />
         ))}
         {!roster.length && <p>No matching agents.</p>}
       </div>

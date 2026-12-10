@@ -2,7 +2,7 @@
 // project brings for local runs (installed and inherited toolsets, per-tool switches).
 import * as React from "react";
 import { availableConnections, entity, scopes, type GraphNode, type Person, type Society, type Toolset } from "@noopolis/model";
-import { Action, type Choices, Kicker, SelectField } from "@noopolis/ui/react";
+import { Action, Card, type Choices, Note, Row, Section } from "@noopolis/ui/react";
 import { BundlesPanel } from "./BundlesPanel.tsx";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 
@@ -38,7 +38,7 @@ function toolContext(s: Society, n: Person): Choices {
 }
 
 export function ToolsPanel({ s, n, data }: { s: Society; n: GraphNode; data: LibraryWorkspace }): React.JSX.Element {
-  const section = React.useRef<HTMLElement>(null);
+  const section = React.useRef<HTMLDivElement>(null);
   const context = isPerson(n) ? n.toolContext || "" : "";
   React.useLayoutEffect(() => {
     const select = section.current?.querySelector('select[name="toolContext"]');
@@ -52,34 +52,43 @@ export function ToolsPanel({ s, n, data }: { s: Society; n: GraphNode; data: Lib
     return !off.includes("*") && !off.includes(key);
   };
   const row = (a: Toolset, scope: GraphNode): React.JSX.Element => (
-    <div key={scope.id + "/" + a.id} className="access-row">
-      <span>{a.name}<small>{scope === n ? "Installed here" : "Inherited from " + scope.name}</small></span>
+    <Row key={scope.id + "/" + a.id} label={a.name} hint={scope === n ? "Installed here" : "Inherited from " + scope.name}>
       {scope === n && <Action action="detach-asset" label={"Remove " + a.name} icon="x" id={a.id} only canvas />}
-    </div>
+    </Row>
   );
-  const hint = "Tools from an imported project. They run when the project is downloaded and run locally.";
+  const person = isPerson(n) ? n : null;
   return (
     <>
       <BundlesPanel s={s} n={n} data={data} />
-      {(own.length > 0 || inherited.length > 0 || available.length > 0) && <section ref={section}>
-        <Kicker>Local-run tools</Kicker>
-        <p>{hint}</p>
-        {isPerson(n) && n.teamIds.length > 0 && (
-          <SelectField title="Group tools for export" name="toolContext" choices={toolContext(s, n)} value={context} />
-        )}
-        {own.map((a) => row(a, n))}
-        {inherited.map((g) => (g.toolsets || []).map((a) => row(a, g)))}
-      </section>}
-      {isPerson(n) && available.map((c) => (
-        <fieldset key={c.name} className="tool-list">
-          <legend>{c.name}</legend>
-          {(c.tools || ["*"]).map((t) => (
-            <label key={t} className="choice">
-              <Saved data-access={c.name} value={t} checked={enabled(c.name, t)} />
-              {t === "*" ? "All server tools" : t}
-            </label>
-          ))}
-        </fieldset>
+      {(own.length > 0 || inherited.length > 0 || available.length > 0) && (
+        <div ref={section} className="ds-stack">
+          <Section title="Local-run tools">
+            <Note>Tools from an imported project. They run when the project is downloaded and run locally.</Note>
+            <Card>
+              {person && person.teamIds.length > 0 && (
+                <Row label="Group tools" htmlFor="tool-context">
+                  <select id="tool-context" className="ds-inline" aria-label="Group tools for export" name="toolContext" defaultValue={context}>
+                    {toolContext(s, person).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                  </select>
+                </Row>
+              )}
+              {own.map((a) => row(a, n))}
+              {inherited.map((g) => (g.toolsets || []).map((a) => row(a, g)))}
+            </Card>
+          </Section>
+        </div>
+      )}
+      {person && available.map((c) => (
+        <Section key={c.name} title={c.name}>
+          <Card>
+            {(c.tools || ["*"]).map((t) => (
+              <label key={t} className="ui-switch-row">
+                <span className="ui-switch-copy"><span className="ui-switch-label">{t === "*" ? "All server tools" : t}</span></span>
+                <Saved data-access={c.name} value={t} checked={enabled(c.name, t)} />
+              </label>
+            ))}
+          </Card>
+        </Section>
       ))}
     </>
   );

@@ -1,7 +1,7 @@
 // The Projects page canvas: the welcome choices, or the chooser (StartProject.tsx) once one is picked.
 import * as React from "react";
 import { isProjectKind, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Action, Icon } from "@noopolis/ui/react";
+import { Action, Icon, PresetCard } from "@noopolis/ui/react";
 import type { ViewState } from "../shared/index.ts";
 import type { CreateProject, StartProjectProps } from "./StartProject.tsx";
 
@@ -60,24 +60,19 @@ function StartChoices(): React.JSX.Element {
       </header>
       <div className="welcome-tools" role="group" aria-label="Start a project">
         {starts.map(([id, label, detail]) => (
-          <button
-            type="button"
+          <PresetCard
             key={id}
-            className={"welcome-action start-card " + id}
-            aria-label={label}
-            data-action="starter"
-            data-id={id}
-            aria-controls="starter-content"
-          >
-            <span className="start-art" aria-hidden="true" />
-            <span className="start-copy">
-              <strong>
-                {label}
-                <Icon name="right" />
-              </strong>
-              <small>{detail}</small>
-            </span>
-          </button>
+            as="button"
+            className={"start-card " + id}
+            ariaLabel={label}
+            dataAction="starter"
+            dataId={id}
+            ariaControls="starter-content"
+            cover={<span className="start-art" aria-hidden="true" />}
+            title={label}
+            headerEnd={<Icon name="right" />}
+            description={detail}
+          />
         ))}
       </div>
       <div className="welcome-secondary">

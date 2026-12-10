@@ -158,7 +158,7 @@
     padding: 2px 0 0;
   }
   .library-source-actions select { flex: 1; }
-  .library-source-actions .sidebar-action { padding: 4px 7px; }
+  .library-source-actions .button { padding: 4px 7px; }
 }
 @media (max-width: 500px) {
   .browse-shell[data-page="library"] .topbar { display: flex; flex-wrap: wrap; gap: .5rem; padding: .5rem; }

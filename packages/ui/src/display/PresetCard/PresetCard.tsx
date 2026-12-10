@@ -5,6 +5,7 @@ export interface PresetCardProps {
   as?: "article" | "button";
   className?: string | undefined;
   ariaLabel?: string | undefined;
+  ariaControls?: string | undefined;
   dataAction?: string | undefined;
   dataId?: string | undefined;
   dragProps?: React.HTMLAttributes<HTMLElement> | undefined;
@@ -21,6 +22,7 @@ export function PresetCard({
   as = "article",
   className = "",
   ariaLabel,
+  ariaControls,
   dataAction,
   dataId,
   dragProps,
@@ -36,7 +38,7 @@ export function PresetCard({
 
   if (as === "button") {
     return (
-      <button type="button" className={classes} data-action={dataAction} data-id={dataId} aria-label={ariaLabel}>
+      <button type="button" className={classes} data-action={dataAction} data-id={dataId} aria-label={ariaLabel} aria-controls={ariaControls}>
         {cover}
         <span className="preset-info">
           <span className="preset-name">

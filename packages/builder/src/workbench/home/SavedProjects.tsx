@@ -4,26 +4,23 @@ import type { Society } from "@noopolis/model";
 import { folderDismissed } from "../../simulation/export/index.ts";
 import { projectKindOf, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { count } from "@noopolis/ui";
-import { Action, Icon } from "@noopolis/ui/react";
+import { Action, DockCard, Icon } from "@noopolis/ui/react";
 import type { ViewState } from "../shared/index.ts";
 
 function ProjectRow({ project, active, onOpen }: { project: Society; active: boolean; onOpen?: () => void }): React.JSX.Element {
   const kind = projectKindOf(project);
   return (
     <div className={"project-row" + (active ? " is-active" : "")}>
-      <button
-        type="button"
+      <DockCard
         className="recent-project"
-        data-action="open-society"
-        data-id={project.id}
+        art={<Icon name={kind.icon} />}
+        title={project.name}
+        detail={kind.name + " · " + count(project.people.length, "agent")}
+        mark="right"
+        aria-current={active ? "true" : undefined}
+        data={{ "data-action": "open-society", "data-id": project.id }}
         onClick={onOpen}
-      >
-        <Icon name={kind.icon} />
-        <span className="recent-copy">
-          <strong className="t-clip">{project.name}</strong>
-          <small className="t-clip">{kind.name + " · " + count(project.people.length, "agent")}</small>
-        </span>
-      </button>
+      />
       <Action
         action="delete-project"
         label={"Delete " + project.name}
@@ -160,11 +157,11 @@ export function SavedProjects({ data, ui }: { data: LibraryWorkspace; ui: ViewSt
             action="reopen-folder"
             label="Reopen folder project"
             icon="open"
-            className="sidebar-action"
+            className="button quiet"
           />
         )}
-        <Action action="starter" id="team" label="New team" icon="people" className="sidebar-action" />
-        <Action action="import" label="Import project" icon="open" className="sidebar-action" />
+        <Action action="starter" id="team" label="New team" icon="people" className="button quiet" />
+        <Action action="import" label="Import project" icon="open" className="button quiet" />
       </footer>
     </section>
   );

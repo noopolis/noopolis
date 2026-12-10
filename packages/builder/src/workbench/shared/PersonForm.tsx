@@ -2,7 +2,7 @@
 import * as React from "react";
 import { isHousehold, portraitOf, promptPreview, suggestCallSign, traitsOf, uid, type Person, type Society, type Team } from "@noopolis/model";
 import { robotFaces } from "@noopolis/ui";
-import { Field, FormDialog, Icon, SegmentedTabs, SelectField, ToggleSwitch, type Choices, type TabOption } from "@noopolis/ui/react";
+import { Card, DockCard, Field, FormDialog, Icon, Note, Row, Section, SegmentedTabs, SelectField, ToggleSwitch, type Choices, type TabOption } from "@noopolis/ui/react";
 import { householdRole } from "../../worlds/contract/index.ts";
 import { memorySettings, readAgentSettings, runtimeName, runtimes } from "./agent-settings.ts";
 import { openDialog } from "./dialog.tsx";
@@ -49,22 +49,8 @@ function GroupPicker({
         {teams.map((team) => {
           const active = selected.includes(team.id);
           return (
-            <button
-              key={team.id}
-              type="button"
-              className="agent-group-card"
-              aria-pressed={active}
-              onClick={() => onToggle(team.id)}
-            >
-              <span className="agent-group-icon"><Icon name={groupIcon(team)} /></span>
-              <span className="agent-group-copy">
-                <strong className="t-clip">{team.name}</strong>
-                <small className="t-clip">{team.groupType || "Team"}</small>
-              </span>
-              <span className="agent-group-check" aria-hidden="true">
-                {active && <Icon name="check" />}
-              </span>
-            </button>
+            <DockCard key={team.id} art={<Icon name={groupIcon(team)} />} title={team.name} detail={team.groupType || "Team"}
+              mark={active ? "check" : "plus"} aria-pressed={active} className={active ? "is-on" : ""} onClick={() => onToggle(team.id)} />
           );
         })}
       </div>
@@ -85,17 +71,13 @@ function RuntimePanel({ person }: { person: Person | null }): React.JSX.Element 
   const needsAdapter = runtimes.some(([id, , extra]) => id === runtime && extra);
   return (
     <div className="agent-tab-stack">
-      <div className="agent-settings-card">
-        <SelectField
-          title="Runtime"
-          name="runtime"
-          choices={choices}
-          value={runtimeName(person)}
-          onChange={(event) => setRuntime(event.currentTarget.value)}
-        />
-        <p className="setting-note">
-          Engine that runs this agent when exported. Daimon, OpenClaw and PicoClaw work out of the box.
-        </p>
+      <Card>
+        <Row label="Runtime" htmlFor="agent-runtime" hint="Engine that runs this agent when exported. Daimon, OpenClaw and PicoClaw work out of the box.">
+          <select id="agent-runtime" className="ds-inline" aria-label="Runtime" name="runtime" defaultValue={runtimeName(person)}
+            onChange={(event) => setRuntime(event.currentTarget.value)}>
+            {choices.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </Row>
         <Field
           title="Speaking lines (one per round)"
           name="lines"
@@ -106,19 +88,14 @@ function RuntimePanel({ person }: { person: Person | null }): React.JSX.Element 
           disabled={!scripted}
           required={scripted}
         />
-        <p className="setting-note" data-runtime-note="" hidden={!needsAdapter}>
+        <p className="ds-card-note" data-runtime-note="" hidden={!needsAdapter}>
           Export saves this target. Compiling it requires a compatible Spawnfile adapter.
         </p>
-      </div>
+      </Card>
 
-      <div className="agent-settings-card agent-memory-card">
-        <div className="agent-card-head">
-          <h3>Private memory</h3>
-          <p className="setting-note">
-            Mneme stores personal notes across sessions; dreaming summarizes older memories on a schedule.
-          </p>
-        </div>
-        <div className="agent-switch-list">
+      <Section title="Private memory">
+        <Note>Mneme stores personal notes across sessions; dreaming summarizes older memories on a schedule.</Note>
+        <Card>
           <ToggleSwitch
             label="Use Mneme memory"
             description="Persist personal notes and recall across runs"
@@ -137,16 +114,16 @@ function RuntimePanel({ person }: { person: Person | null }): React.JSX.Element 
             disabled={!remembers}
             onCheckedChange={setDreams}
           />
-        </div>
-        {remembers && dreams && (
-          <div className="agent-interval-wrap">
-            <Field title="Dream interval" name="interval" value={memory.interval} placeholder="24h" />
-          </div>
-        )}
-        <p className="setting-note" data-dream-note="" hidden={!(runtime === "daimon" && remembers && dreams)}>
-          The Spawnfile records this schedule. Automatic dream jobs currently require OpenClaw or PicoClaw.
-        </p>
-      </div>
+          {remembers && dreams && (
+            <Row label="Dream interval" htmlFor="agent-interval">
+              <input id="agent-interval" className="ds-inline" aria-label="Dream interval" name="interval" defaultValue={memory.interval} placeholder="24h" maxLength={240} />
+            </Row>
+          )}
+          <p className="ds-card-note" data-dream-note="" hidden={!(runtime === "daimon" && remembers && dreams)}>
+            The Spawnfile records this schedule. Automatic dream jobs currently require OpenClaw or PicoClaw.
+          </p>
+        </Card>
+      </Section>
     </div>
   );
 }

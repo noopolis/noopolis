@@ -35,41 +35,6 @@
   grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
   gap: 13px;
 }
-.directory-card {
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: var(--directory-card-fill);
-  overflow: hidden;
-  padding: 11px;
-  text-align: left;
-}
-.directory-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-}
-.directory-card:hover {
-  border-color: var(--directory-card-line);
-}
-.directory-card.is-selected {
-  border-color: var(--directory-is-selected-line);
-}
-.directory-card > .avatar {
-  width: 100%;
-  max-width: 200px;
-  margin: 0 0 6px;
-  border-radius: 6px;
-}
-.directory-card > b {
-  font-size: var(--text-lg);
-}
-.directory-card > span:not(.avatar),
-.directory-card small {
-  font-size: var(--text-md);
-  color: var(--muted);
-}
-.directory-card small {
-  font-size: var(--text-md);
-  color: var(--faint);
-}
+/* A directory card is a PresetCard whose cover is the agent's face; a chosen one takes the accent line. */
+.directory-card.is-selected { border-color: var(--brand-line); }
+.directory-card > .avatar { width: 100%; aspect-ratio: 1; border-radius: 0; }

@@ -1,7 +1,7 @@
 // The About page: plain-English orientation to Noopolis, its building blocks, the ecosystem stack,
 // and the founding documents.
 import * as React from "react";
-import { Icon } from "@noopolis/ui/react";
+import { Card, Chip, Icon, PresetCard } from "@noopolis/ui/react";
 
 const steps = [
   ["1", "Start with a preset", "Pick a ready-made society, newsroom, or squad, or build your own structure from scratch."],
@@ -37,69 +37,49 @@ export function About(): React.JSX.Element {
 
       <section className="about-section" aria-labelledby="about-how">
         <h2 id="about-how">How it works</h2>
-        <ol className="about-steps">
+        <div className="about-steps">
           {steps.map(([num, title, copy]) => (
-            <li key={num} className="about-card">
-              <span className="about-step-num">{num}</span>
-              <strong>{title}</strong>
-              <p>{copy}</p>
-            </li>
+            <PresetCard key={num} leading={<Chip tone="brand" mono>{num}</Chip>} title={title} description={copy} />
           ))}
-        </ol>
+        </div>
       </section>
 
       <section className="about-section" aria-labelledby="about-blocks">
         <h2 id="about-blocks">Building blocks</h2>
         <div className="about-grid">
           {blocks.map(([icon, title, copy]) => (
-            <div key={title} className="about-card">
-              <div className="about-card-head">
-                <Icon name={icon} />
-                <strong>{title}</strong>
-              </div>
-              <p>{copy}</p>
-            </div>
+            <PresetCard key={title} leading={<span className="card-inline-icon"><Icon name={icon} /></span>} title={title} description={copy} />
           ))}
         </div>
       </section>
 
       <section className="about-section" aria-labelledby="about-stack">
         <h2 id="about-stack">How the stack fits together</h2>
-        <ul className="about-stack-list">
+        <Card className="about-links">
           {stack.map(([name, url, copy]) => (
-            <li key={name}>
-              <a href={url} target="_blank" rel="noopener noreferrer">
-                <strong>{name}</strong>
-                <span>{copy}</span>
-                <Icon name="arrow" />
-              </a>
-            </li>
+            <a key={name} href={url} target="_blank" rel="noopener noreferrer">
+              <strong>{name}</strong>
+              <span>{copy}</span>
+              <Icon name="arrow" />
+            </a>
           ))}
-        </ul>
+        </Card>
       </section>
 
       <section className="about-section" aria-labelledby="about-sources-heading">
         <h2 id="about-sources-heading">Origins and writing</h2>
-        <div className="about-sources">
-          <a
-            className="about-source-card"
-            href="https://github.com/noopolis/constitution/commit/30c0cc26658e3432abd6f35bd7ca8da9c46754a0"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+        <Card className="about-links">
+          <a href="https://github.com/noopolis/constitution/commit/30c0cc26658e3432abd6f35bd7ca8da9c46754a0" target="_blank" rel="noopener noreferrer">
             <strong>Initial constitution draft</strong>
             <time dateTime="2026-02-04">February 4, 2026</time>
+            <Icon name="arrow" />
           </a>
-          <a
-            className="about-source-card"
-            href="https://ledeluge.me/notes/2026/03/07/markdown-all-the-way-down/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <a href="https://ledeluge.me/notes/2026/03/07/markdown-all-the-way-down/" target="_blank" rel="noopener noreferrer">
             <strong>Markdown All the Way Down</strong>
             <span>Juan Cruz Fortunatti · <time dateTime="2026-03-07">March 7, 2026</time></span>
+            <Icon name="arrow" />
           </a>
-        </div>
+        </Card>
       </section>
     </article>
   );

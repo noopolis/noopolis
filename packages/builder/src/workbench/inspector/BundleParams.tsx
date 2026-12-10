@@ -2,7 +2,7 @@
 // of rows, staff picked from the society's people, networks. Each field saves when it changes or loses focus.
 import * as React from "react";
 import { bundleParams, GOODS_USES, networkRecipes, type Bundle, type AttachedBundle, type MenuRow, type NetworkRecipe, type ParamField, type ParamValue, type Person } from "@noopolis/model";
-import { Icon, InlineText, Row } from "@noopolis/ui/react";
+import { Icon, InlineText, LinkButton, Row } from "@noopolis/ui/react";
 
 type Commit = (name: string, value: ParamValue) => void;
 
@@ -35,10 +35,10 @@ function MenuRows({ label, rows, onCommit }: { label: string; rows: MenuRow[]; o
             <option value="">keep</option>
             {GOODS_USES.map((use) => <option key={use} value={use}>{use}</option>)}
           </select>
-          <button type="button" className="ds-link" aria-label={"Remove " + row.item} onClick={() => onCommit(rows.filter((_, i) => i !== index))}><Icon name="x" /></button>
+          <button type="button" className="icon-btn" aria-label={"Remove " + row.item} onClick={() => onCommit(rows.filter((_, i) => i !== index))}><Icon name="x" /></button>
         </div>
       ))}
-      <button type="button" className="ds-link" onClick={() => onCommit([...rows, { item: "new item", price: 1 }])}><Icon name="plus" />Add a row</button>
+      <LinkButton icon="plus" onClick={() => onCommit([...rows, { item: "new item", price: 1 }])}>Add a row</LinkButton>
     </div>
   );
 }
@@ -106,11 +106,11 @@ export function BundleParams({ bundle, attached, people, recipes, onChange }: {
   if (!fields.length) return null;
   const values = bundleParams(bundle, attached);
   return (
-    <div className="bundle-params">
+    <>
       {fields.map(([name, field]) => (
         <Field key={name} name={name} field={field} value={values[name]} people={people} recipes={recipes}
           onCommit={(key, value) => onChange({ ...attached.params, [key]: value })} />
       ))}
-    </div>
+    </>
   );
 }

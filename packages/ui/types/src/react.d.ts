@@ -1,5 +1,6 @@
 export { CanvasIcon, Icon } from "./icons/Icon.tsx";
 export * from "./primitives/Action/index.ts";
+export * from "./primitives/Chip/index.ts";
 export * from "./primitives/CopyButton/index.ts";
 export * from "./primitives/Dialog/index.ts";
 export * from "./primitives/LinkButton/index.ts";

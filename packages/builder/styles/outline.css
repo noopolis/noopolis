@@ -94,10 +94,9 @@
 }
 .outline-name strong { font-size: var(--text-md); font-weight: var(--weight-medium); line-height: var(--leading-tight); }
 .outline-name small { color: var(--ink-dim); font-size: var(--text-sm); line-height: var(--leading-normal); }
-.outline-tool { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 6px; color: var(--faint); opacity: 0; }
+.outline-tool { width: 26px; height: 26px; flex: none; opacity: 0; }
 .outline-tool .icon { width: 14px; height: 14px; }
 .outline-row:hover .outline-tool, .outline-row:focus-within .outline-tool { opacity: 1; }
-.outline-tool:hover { background: var(--surface-hover); color: var(--ink); }
 .outline-tool.danger:hover { color: var(--coral); }
 .outline-rename {
   flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--outline-rename-line); border-radius: 6px;

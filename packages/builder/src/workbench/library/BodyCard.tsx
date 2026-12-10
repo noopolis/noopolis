@@ -2,7 +2,7 @@
 // open world's mix. Looks only.
 import * as React from "react";
 import { bodyFamilies, bodyLook, isBodyLookId, isSimulation, type Society } from "@noopolis/model";
-import { Icon, PresetCard } from "@noopolis/ui/react";
+import { Icon, PresetCard, Section } from "@noopolis/ui/react";
 import type { LibraryItem } from "../../simulation/catalog/index.ts";
 import { BodyMixEditor, ModelPortrait, addToBodyMix } from "../shared/index.ts";
 
@@ -33,9 +33,8 @@ export function BodyCard({ item, project }: { item: LibraryItem; project: Societ
 export function BodiesHead({ project }: { project: Society | null | undefined }): React.JSX.Element | null {
   if (!project || !isSimulation(project)) return null;
   return (
-    <section className="body-mix-panel" aria-label={"Body looks of " + project.name}>
-      <h2>{project.name}: population mix</h2>
+    <Section className="body-mix-panel" title={project.name + ": population mix"} label={"Body looks of " + project.name}>
       <BodyMixEditor project={project} />
-    </section>
+    </Section>
   );
 }

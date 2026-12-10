@@ -48,44 +48,8 @@ a.button,
   min-height: 120px;
   tab-size: 2;
 }
-.access-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 0;
-}
-.access-row small {
-  display: block;
-  color: var(--faint);
-}
-.tool-list {
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  min-width: 0;
-}
-.tool-list legend {
-  font-size: var(--text-md);
-  padding: 0 5px;
-  color: var(--muted);
-}
 .subchoice {
   margin-left: 18px;
-}
-.ds-panel-content .tool-list label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 28px;
-  font: var(--text-md) var(--mono);
-  overflow-wrap: anywhere;
-}
-.ds-panel-content .tool-list {
-  margin: 12px 0;
-  padding: 6px 10px 10px;
-}
-.ds-panel-content .tool-list input {
-  margin: 0;
-  accent-color: var(--lime);
 }
 .agent-memory .setting-note {
   width: 100%;

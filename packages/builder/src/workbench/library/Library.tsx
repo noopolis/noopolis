@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { Person, SkinDefinition, Society } from "@noopolis/model";
 import { categories, categoryHelp, destinations, libraryGroups, type LibraryCategory, type LibraryItem, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Icon } from "@noopolis/ui/react";
+import { ChipButton, Icon } from "@noopolis/ui/react";
 import { skins } from "../../worlds/contract/index.ts";
 import { closeSkinPreview, libraryTabUrl, openSkinPreview, type ViewState, type WorldSlot } from "../shared/index.ts";
 import { LibraryCard } from "./LibraryCard.tsx";
@@ -205,9 +205,9 @@ export function LibraryResults({ library, project, data, libraries, world, onAct
       <div className="library-cross-matches" role="status">
         <span>Also matches in:</span>
         {otherMatches.map((m) => (
-          <button key={m.id} type="button" className="cross-match-chip" onClick={() => choose(m.id, true)}>
+          <ChipButton key={m.id} onClick={() => choose(m.id, true)}>
             {m.label} <small>{m.count}</small>
-          </button>
+          </ChipButton>
         ))}
       </div>
     )}

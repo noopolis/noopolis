@@ -6,7 +6,7 @@ import {
   bodyFamilies, bodyLooks, bodyMixLabel, bodyMixPresets, isBodyFamilyId, isSimulation, bodyLook,
   type BodyLookId, type BodyMixEntry, type Society,
 } from "@noopolis/model";
-import { Icon } from "@noopolis/ui/react";
+import { Card, ChipButton, Icon, Note, Row } from "@noopolis/ui/react";
 import { editProject } from "./project-edits.ts";
 
 type MixTarget = BodyMixEntry["look"];
@@ -56,34 +56,40 @@ export function BodyMixEditor({ project }: { project: Society }): React.JSX.Elem
     .find((id) => !draft.some((entry) => entry.look === id)) ?? "people";
   const dirty = JSON.stringify(draft) !== JSON.stringify(mix.length ? mix : [{ look: "robot", share: 1 }]);
   return (
-    <div className="body-mix" aria-label="Body looks mix">
-      <p className="body-mix-now">Wearing now: <b>{bodyMixLabel(mix)}</b></p>
-      <div className="body-mix-presets" role="group" aria-label="Ready mixes">
-        {bodyMixPresets.map((preset) => (
-          <button key={preset.id} type="button" className="cross-match-chip" onClick={() => setBodyMix(preset.mix)}>{preset.name}</button>
-        ))}
-      </div>
-      <ul className="body-mix-rows">
+    <div className="body-mix" role="group" aria-label="Body looks mix">
+      <Card>
+        <Row label="Wearing now"><span className="body-mix-now"><b>{bodyMixLabel(mix)}</b></span></Row>
+        <Row label="Ready mixes">
+          <span className="insp-chips" role="group" aria-label="Ready mixes">
+            {bodyMixPresets.map((preset) => (
+              <ChipButton key={preset.id} onClick={() => setBodyMix(preset.mix)}>{preset.name}</ChipButton>
+            ))}
+          </span>
+        </Row>
         {draft.map((entry, i) => (
-          <li key={i} className="body-mix-row">
-            <select aria-label={"Look " + (i + 1)} value={entry.look}
-              onChange={(event) => change(draft.map((e, k) => k === i ? { ...e, look: event.target.value as MixTarget } : e))}>
-              <MixOptions />
-            </select>
-            <input type="number" min={0} max={100} step={1} aria-label={"Share of " + targetName(entry.look) + " in percent"}
-              value={Math.round(entry.share * 100)}
-              onChange={(event) => change(draft.map((e, k) => k === i ? { ...e, share: Math.min(100, Math.max(0, Number(event.target.value) || 0)) / 100 } : e))} />
-            <span className="body-mix-share">{total > 0 ? Math.round(Math.max(0, entry.share) / total * 100) : 0}%</span>
-            <button type="button" className="icon-btn" aria-label={"Remove " + targetName(entry.look)}
-              onClick={() => change(draft.filter((_, k) => k !== i))}><Icon name="x" /></button>
-          </li>
+          <Row key={i} label={"Look " + (i + 1)}>
+            <span className="insp-controls">
+              <select aria-label={"Look " + (i + 1)} value={entry.look}
+                onChange={(event) => change(draft.map((e, k) => k === i ? { ...e, look: event.target.value as MixTarget } : e))}>
+                <MixOptions />
+              </select>
+              <input type="number" min={0} max={100} step={1} aria-label={"Share of " + targetName(entry.look) + " in percent"}
+                value={Math.round(entry.share * 100)}
+                onChange={(event) => change(draft.map((e, k) => k === i ? { ...e, share: Math.min(100, Math.max(0, Number(event.target.value) || 0)) / 100 } : e))} />
+              <span className="body-mix-share">{total > 0 ? Math.round(Math.max(0, entry.share) / total * 100) : 0}%</span>
+              <button type="button" className="icon-btn" aria-label={"Remove " + targetName(entry.look)}
+                onClick={() => change(draft.filter((_, k) => k !== i))}><Icon name="x" /></button>
+            </span>
+          </Row>
         ))}
-      </ul>
-      <div className="body-mix-actions">
-        <button type="button" className="button quiet" onClick={() => change([...draft, { look: unused(), share: .1 }])}><Icon name="plus" />Add a look</button>
-        <button type="button" className="button ink" disabled={!dirty} onClick={() => setBodyMix(draft)}>Apply mix</button>
-      </div>
-      <p className="body-mix-hint">Shares are relative and looks only: a person's own look in their Profile wins over the mix.</p>
+        <Row label="Change">
+          <span className="insp-controls">
+            <button type="button" className="button quiet" onClick={() => change([...draft, { look: unused(), share: .1 }])}><Icon name="plus" />Add a look</button>
+            <button type="button" className="button ink" disabled={!dirty} onClick={() => setBodyMix(draft)}>Apply mix</button>
+          </span>
+        </Row>
+      </Card>
+      <Note>Shares are relative and looks only: a person's own look in their Profile wins over the mix.</Note>
     </div>
   );
 }

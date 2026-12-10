@@ -4,7 +4,7 @@ import * as React from "react";
 import {
   BODY_KINDS, carriedNetworks, itemPresets, itemText, societyNetworks, uid, type BodyKind, type Item, type Person, type Senses, type Society,
 } from "@noopolis/model";
-import { Card, Icon, Row, Section, ToggleSwitch } from "@noopolis/ui/react";
+import { Card, Empty, Icon, Note, Row, Section, ToggleSwitch } from "@noopolis/ui/react";
 import { editProject } from "../shared/index.ts";
 
 const BODY_NOTES: Record<BodyKind, string> = {
@@ -38,32 +38,31 @@ function Items({ person }: { person: Person }): React.JSX.Element {
   const count = (item: Item, next: number): void => editAgent(person.id, (agent) => setItems(agent, (agent.items ?? []).map((entry) => (entry.id === item.id ? { ...entry, count: next } : entry))));
   return (
     <Card>
-      {items.length ? (
-        <ul className="agent-items" aria-label="Starting items">
-          {items.map((item) => (
-            <li key={item.id}>
-              <span>{itemText(item)}<small>{item.kind}{item.bundles?.length ? ", reaches " + carriedNetworks([item]).map((c) => c.recipe).join(", ") : ""}</small></span>
-              {item.kind === "tool" ? <span /> : (
-                <input className="ds-inline" type="number" min={1} max={999} aria-label={"How many " + item.label} value={item.count}
-                  onChange={(event) => count(item, Math.max(1, Math.floor(Number(event.target.value) || 1)))} />
-              )}
-              <button type="button" className="ds-link" aria-label={"Remove " + item.label}
-                onClick={() => editAgent(person.id, (agent) => setItems(agent, (agent.items ?? []).filter((entry) => entry.id !== item.id)))}><Icon name="x" /></button>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="ds-note">Holds nothing when a run starts.</p>}
-      <div className="bundle-add">
-        <select className="ds-inline" aria-label="Add an item" value={preset} onChange={(event) => setPreset(event.target.value)}>
-          <option value="">Add an item...</option>
-          {Object.keys(itemPresets).map((name) => <option key={name} value={name}>{name}</option>)}
-        </select>
-        <button type="button" className="button ink" disabled={!preset} onClick={() => {
-          const make = itemPresets[preset];
-          if (make) editAgent(person.id, (agent) => setItems(agent, [...agent.items ?? [], { id: uid(preset), ...make() }]));
-          setPreset("");
-        }}><Icon name="plus" />Add</button>
-      </div>
+      {items.length ? items.map((item) => (
+        <Row key={item.id} label={itemText(item)} hint={item.kind + (item.bundles?.length ? ", reaches " + carriedNetworks([item]).map((c) => c.recipe).join(", ") : "")}>
+          <span className="insp-controls">
+            {item.kind !== "tool" && (
+              <input className="ds-inline" type="number" min={1} max={999} aria-label={"How many " + item.label} value={item.count}
+                onChange={(event) => count(item, Math.max(1, Math.floor(Number(event.target.value) || 1)))} />
+            )}
+            <button type="button" className="icon-btn" aria-label={"Remove " + item.label}
+              onClick={() => editAgent(person.id, (agent) => setItems(agent, (agent.items ?? []).filter((entry) => entry.id !== item.id)))}><Icon name="x" /></button>
+          </span>
+        </Row>
+      )) : <Empty icon="agent">Holds nothing when a run starts.</Empty>}
+      <Row label="Add">
+        <span className="insp-controls">
+          <select className="ds-inline" aria-label="Add an item" value={preset} onChange={(event) => setPreset(event.target.value)}>
+            <option value="">Add an item...</option>
+            {Object.keys(itemPresets).map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+          <button type="button" className="button ink" disabled={!preset} onClick={() => {
+            const make = itemPresets[preset];
+            if (make) editAgent(person.id, (agent) => setItems(agent, [...agent.items ?? [], { id: uid(preset), ...make() }]));
+            setPreset("");
+          }}><Icon name="plus" />Add</button>
+        </span>
+      </Row>
     </Card>
   );
 }
@@ -105,15 +104,15 @@ export function AgentItems({ s, person }: { s: Society; person: Person }): React
     <>
       <Section title="Starting items" label="Starting items">
         <Items person={person} />
-        <p className="ds-note">Cash pays at a counter by hand. A phone reaches the internet anywhere and carries messages.</p>
+        <Note>Cash pays at a counter by hand. A phone reaches the internet anywhere and carries messages.</Note>
       </Section>
       <Section title="Body" label="Body"><Body person={person} /></Section>
       <Section title="Networks" label="Networks">
         {reach.length ? (
-          <ul className="network-reach" aria-label="Networks this agent reaches">
-            {reach.map((n) => <li key={n.id}><strong>{n.name}</strong><small>{n.where}</small></li>)}
-          </ul>
-        ) : <p className="ds-note">No network reaches this agent yet. Add network access to its home or workplace, or give it a phone.</p>}
+          <Card>
+            {reach.map((n) => <Row key={n.id} label={n.name}>{n.where}</Row>)}
+          </Card>
+        ) : <Note>No network reaches this agent yet. Add network access to its home or workplace, or give it a phone.</Note>}
       </Section>
     </>
   );
