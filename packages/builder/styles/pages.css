@@ -61,6 +61,7 @@ a.button,
 .network-reach {
   display: grid;
   gap: 8px;
+  font-size: var(--text-label);
   margin: 0;
   padding: 0;
   list-style: none;
