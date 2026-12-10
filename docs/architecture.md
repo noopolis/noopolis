@@ -90,6 +90,12 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   street view resolves outfits on the drawn scene's mesh (`mesh.outfits`) and
   the detailed bodies wear them as part of the chassis and helmet, so clothes
   follow every pose and stride. The session never reads them.
+- Bodies wear looks (`skins/body-looks.ts`): today's robot, more robots, people, pets and city animals. A
+  world picks a mix of shares (`bodyLooks`, looks or whole families) and a person may wear a look of their own
+  (`bodyLook`); without either everyone stays the robot. The mix is deterministic for the project id: named
+  people split exactly by the shares, the crowd by a seeded hash of each member's id (`body-mix.ts`). Looks
+  only: the session never reads them. Each look draws its own model at two levels of detail and moves by its
+  own gait in the scene shader (`shared/layout/body-gait.ts`), so it works in every render look format.
 - A project chooses its skin explicitly (`sceneRenderer`). Another skin on the
   same engine keeps the world's layout (`worldLayout`, the skin that laid it
   out), so a skin change never moves anything the simulation reads. Tests
