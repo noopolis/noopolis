@@ -1,5 +1,5 @@
 // Saving and opening projects: browser storage writes, the folder draft, and opening or removing a project.
-import { chosenSkin, isSimulation, nativeWorld, sceneHash, sceneKind, settleWhereabouts, withoutProject, type Society } from "@noopolis/model";
+import { chosenSkin, isSimulation, nativeWorld, sceneHash, sceneKind, settledState, settleSince, withoutProject, type SettledState, type Society } from "@noopolis/model";
 import { readFolderDraft, draftKey } from "../simulation/export/index.ts";
 import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
 import type { Shell } from "./shell.ts";
@@ -14,8 +14,9 @@ export interface ProjectActions {
   removeProject(id: string): void;
 }
 
-// The people each open project had when it was last saved. Anyone new since then is someone the user just added.
-const knownPeople = new Map<string, Set<string>>();
+// The people and workplaces each open project had when it was last saved. Anyone new since then is someone the user
+// just added; a workplace new since then may employ the household members who had none.
+const knownPeople = new Map<string, SettledState>();
 
 /** A new city's first session opens at 07:00, before the morning commute, and plays at a minute per second, so the
  * day is watchable from the first Play. Settings a design already has, and organizations, are left as they are. */
@@ -28,17 +29,16 @@ export function morningStart(project: Society): void {
 
 /** Notes who an open project has before the user edits it; the page calls it on every render. */
 export function noteKnownPeople(project: Society): void {
-  if (!knownPeople.has(project.id)) knownPeople.set(project.id, new Set(project.people.map((person) => person.id)));
+  if (!knownPeople.has(project.id)) knownPeople.set(project.id, settledState(project));
 }
 
-/** Gives the people added since the last save a home and a workplace (whereabouts-defaults.ts in the model), so what
- * a user adds lives a day as soon as it plays. Opening a project only notes who is there. */
+/** Gives the people added since the last save a home and a workplace, and a new workplace its neighbours
+ * (whereabouts-defaults.ts in the model), so what a user adds lives a day as soon as it plays. Opening a project only
+ * notes what is there. */
 function settleAdded(project: Society): void {
   const known = knownPeople.get(project.id);
-  knownPeople.set(project.id, new Set(project.people.map((person) => person.id)));
-  if (!known || sceneKind(project) === "hierarchy") return;
-  const added = project.people.filter((person) => !known.has(person.id));
-  if (added.length) settleWhereabouts(project, added);
+  if (known && sceneKind(project) !== "hierarchy") settleSince(project, known);
+  knownPeople.set(project.id, settledState(project));
 }
 
 export function createProjectActions({ session, ui, app, dialog, society, render, navigate, toast }: Shell): ProjectActions {

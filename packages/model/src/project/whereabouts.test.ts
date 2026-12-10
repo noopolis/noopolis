@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { dropNode, teamFields } from "./model.ts";
 import type { Person, Society, Team } from "./schema.ts";
 import { dailyPlan, livesAt, tripsOf, withDailyPlans, worksAt } from "./whereabouts.ts";
-import { settleWhereabouts } from "./whereabouts-defaults.ts";
+import { settledState, settleSince, settleWhereabouts } from "./whereabouts-defaults.ts";
 
 const place = (id: string, name: string, extra: Partial<Team> = {}): Team => ({ ...teamFields(id, name, "jordaan", "gold"), ...extra });
 const person = (id: string, teamIds: string[], extra: Partial<Person> = {}): Person =>
@@ -91,4 +91,20 @@ test("removing a workplace clears it so the person's day follows what is left", 
   dropNode(s, s.teams.find((team) => team.id === "bakery")!);
   assert.equal(p.work, undefined);
   assert.equal(p.trips, undefined);
+});
+
+test("a family added before any workplace takes a job and a school once they open, unless it chose none", () => {
+  const s = city();
+  s.teams = s.teams.filter((team) => team.id === "jordaan" || team.id === "moreno");
+  const ana = person("ana", ["moreno"]), luis = person("luis", ["moreno"], { work: null }), mia = person("mia", ["moreno"], { householdRole: "child" });
+  s.people.push(ana, luis, mia);
+  settleWhereabouts(s, s.people);
+  assert.equal(worksAt(s, ana), undefined, "nowhere to work yet");
+  const before = settledState(s);
+  s.teams.push(place("bakery", "Corner bakery", { groupType: "Organization" }), place("school", "Westerpark School", { mapSymbol: "school", buildingUse: "school" }));
+  settleSince(s, before);
+  assert.equal(worksAt(s, ana)?.id, "bakery");
+  assert.equal(worksAt(s, mia)?.id, "school");
+  assert.equal(worksAt(s, luis), undefined, "no job stays no job");
+  assert.ok(tripsOf(s, ana).some((trip) => trip.to === "bakery"));
 });
