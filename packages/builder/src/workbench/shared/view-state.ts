@@ -3,10 +3,11 @@
 import type { Position, SkinCamera } from "@noopolis/model";
 import type { MemoryNotes, WorkspaceFolder } from "../../simulation/export/index.ts";
 import type { WorldUi } from "../../worlds/contract/index.ts";
+import type { Draft, Placing } from "./drafts.ts";
 import type { BuilderPage } from "./routes.ts";
 
 export type CanvasView = "map" | "3d" | "split";
-export type InspectorTab = "about" | "live" | "relations" | "tools" | "simulation" | "routine" | "memory";
+export type InspectorTab = "about" | "live" | "relations" | "tools" | "simulation" | "routine" | "memory" | "place" | "members" | "dynamics";
 
 // A port the user armed to draw a tie from.
 export interface PendingPort { id: string; side: "in" | "out"; flank?: string }
@@ -66,6 +67,9 @@ export interface ProjectView extends WorldUi, Partial<SkinCamera> {
   presetParent?: string | null;
   assetTarget?: string | undefined;
   connectTarget?: string | undefined;
+  // A new group or agent being set up in the sidebar, and a group choosing its building on the map.
+  draft?: Draft | null;
+  placing?: Placing | null;
   // Where a node added from the canvas lands; undefined leaves it to the layout.
   dropPosition?: ((node: { id: string; teamIds?: string[]; parentId?: string | null }) => Position | undefined) | undefined;
 }

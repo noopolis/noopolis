@@ -1,5 +1,6 @@
-// The right-hand Inspector sidebar: pinned compact identity header (with Follow, Edit, Save, Close),
-// pinned tab bar, and independently scrolling tab content (or pinned status + scrolling feed on Live).
+// The right-hand Inspector sidebar: pinned compact identity header (with Follow, Save, Close), pinned tab bar, and
+// independently scrolling tab content (or pinned status + scrolling feed on Live). A new group or agent being set up
+// holds the sidebar with its setup panel until it is added or cancelled.
 import * as React from "react";
 import { entity, kind, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
@@ -8,6 +9,13 @@ import { Portrait, groupIcon, installLiveObserve, type InspectorTab, type ViewSt
 import { enrichLiveFrame, recordLiveFrame } from "./agent-pov.ts";
 import { AgentPovPanel } from "./AgentPovPanel.tsx";
 import { Overview } from "./Overview.tsx";
+import { NewAgentPanel } from "./AgentStep.tsx";
+import { cancelDraft } from "./draft-actions.ts";
+import { GroupMembers } from "./GroupMembers.tsx";
+import { GroupOverview } from "./GroupOverview.tsx";
+import { GroupPlaceTab } from "./GroupPlaceTab.tsx";
+import { GroupWork } from "./GroupWork.tsx";
+import { NewGroupPanel, typeWord } from "./NewGroupPanel.tsx";
 import { ProfileTab } from "./ProfileTab.tsx";
 import { Routine } from "./Routine.tsx";
 import { TiesTab } from "./TiesTab.tsx";
@@ -36,9 +44,31 @@ function Content({ s, n, ui, type, relations, data }: ContentProps): React.JSX.E
     return <React.Suspense fallback={<PanelBody><p aria-busy="true">Loading mind</p></PanelBody>}><MindProfile society={s} person={person} ui={ui} data={data} /></React.Suspense>;
   }
   if (person && ui.tab !== "tools") return <ProfileTab society={s} person={person} />;
+  const group = type === "team" && n.id !== s.rootGroupId ? n as Team : null;
+  if (group && ui.tab === "place") return <GroupPlaceTab s={s} team={group} ui={ui} />;
+  if (type === "team" && ui.tab === "members") return <GroupMembers s={s} team={n as Team} ui={ui} />;
+  if (type === "team" && ui.tab === "dynamics") return <GroupWork s={s} team={n as Team} folder={ui.folder} />;
   if (ui.tab === "simulation" && (n === s || n.id === s.rootGroupId)) return <PanelBody><SimulationPanel s={s} /><BodyLooksCard s={s} /></PanelBody>;
   if (ui.tab === "tools") return <PanelBody><ToolsPanel s={s} n={n} data={data} /></PanelBody>;
+  if (group) return <GroupOverview s={s} team={group} showInterior={ui.view !== "map"} />;
   return <PanelBody><Overview s={s} n={n} folder={ui.folder} showInterior={ui.view !== "map"} /></PanelBody>;
+}
+
+// The setup panel of the new group or agent being added, with Cancel in the header.
+function DraftPanel({ s, ui }: { s: Society; ui: ViewState }): React.JSX.Element | null {
+  const draft = ui.draft;
+  const node = draft && (draft.kind === "group" ? s.teams.find((team) => team.id === draft.id) : s.people.find((p) => p.id === draft.id));
+  if (!draft || !node) return null;
+  const group = draft.kind === "group" ? node as Team : null;
+  return (
+    <aside className="inspector is-draft" id="inspector" data-entity={draft.id} data-draft={draft.kind} aria-label="Inspector">
+      <PanelHeader title={group ? "New " + typeWord(s, group) : "New agent"} subtitle={node.name + " · on the map now, not added yet"}
+        icon={group ? groupIcon(group) : "person"}>
+        <button type="button" className="icon-btn" aria-label="Cancel" title="Cancel (Escape)" onClick={() => cancelDraft(ui)}><Icon name="x" /></button>
+      </PanelHeader>
+      {draft.kind === "group" ? <NewGroupPanel s={s} ui={ui} draft={draft} /> : <NewAgentPanel s={s} ui={ui} draft={draft} />}
+    </aside>
+  );
 }
 
 export function Inspector({ data, project, ui }: { data: LibraryWorkspace; project: Society; ui: ViewState }): React.JSX.Element {
@@ -55,6 +85,10 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
     return () => window.removeEventListener("noopolis:follow-state", onState);
   }, []);
 
+  const draft = ui.draft;
+  // An agent set up inside its group's Members tab shows there; any other draft holds the whole sidebar.
+  const inline = draft?.kind === "agent" && draft.inline && ui.selected === draft.group && ui.tab === "members";
+  if (draft && !inline) return <DraftPanel s={project} ui={ui} />;
   const node = entity(project, ui.selected) || project;
   const type = kind(project, node),
     agent = type === "person",
@@ -67,9 +101,11 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
   const subtitle = person ? person.role || "Agent" : group ? group.groupType || "Team" : "Society";
   const isFollowing = Boolean(person && followingId === person.id);
 
+  const own = group && group.id !== project.rootGroupId;
   const tabs: [InspectorTab, string][] = [
     ["about", agent ? "Profile" : "Overview"],
     ...(agent ? [["live", "Live"] as [InspectorTab, string]] : []),
+    ...(own ? [["place", "Place"], ["members", "Members"], ["dynamics", "How they work"]] as [InspectorTab, string][] : []),
     ["relations", "Ties"],
     ["tools", "Tools"],
   ];
@@ -97,7 +133,7 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
               <span>{isFollowing ? "Following" : "Follow"}</span>
             </button>
           )}
-          {!agent && <Action action={team ? "edit-team" : "edit-society"} label={"Edit " + noun} icon="edit" id={node.id} only />}
+          {!agent && !own && <Action action="edit-society" label={"Edit " + noun} icon="edit" id={node.id} only />}
           <Action
             action={agent ? "save-agent" : "favourite"}
             id={node.id}

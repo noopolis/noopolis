@@ -1,0 +1,84 @@
+// A group's Members tab: who is in it, each opened with a click or taken out with x, the groups inside it, and two ways
+// to add someone: a new person through the short agent step, shown right here, or someone already in the project.
+import * as React from "react";
+import { children, isPerson, tone, type Person, type Society, type Team } from "@noopolis/model";
+import { AddRow, CanvasIcon, Empty, Icon, PanelBody, Section } from "@noopolis/ui/react";
+import { Avatar, editProject, groupIcon, type ViewState } from "../shared/index.ts";
+import { AgentStep } from "./AgentStep.tsx";
+import { startAgent } from "./agent-draft.ts";
+import { cancelDraft, confirmDraft } from "./draft-actions.ts";
+
+/** Starts a new person in `group` (none: the project itself), set up inline in the Members tab or on its own. */
+export function addPerson(ui: ViewState, groupId: string | null, inline: boolean): void {
+  if (ui.draft) confirmDraft(ui);
+  editProject((society) => {
+    const group = society.teams.find((team) => team.id === groupId);
+    const { draft } = startAgent(society, group, inline, { selected: ui.selected, tab: ui.tab });
+    ui.draft = draft;
+    if (!inline) Object.assign(ui, { selected: draft.id, tab: "about", inspectorOpen: true });
+  }, { redraw: true });
+}
+
+function MemberItem({ s, person, team, editing }: { s: Society; person: Person; team: Team; editing: boolean }): React.JSX.Element {
+  const leave = (): void => editProject((society) => {
+    const p = society.people.find((each) => each.id === person.id);
+    if (!p) return;
+    p.teamIds = p.teamIds.filter((id) => id !== team.id);
+    if (!p.teamIds.length && society.rootGroupId) p.teamIds = [society.rootGroupId];
+    delete p.position;
+    return p.name + " left " + team.name + ".";
+  }, { redraw: true });
+  return <li className={"insp-item" + (editing ? " is-new" : "")}>
+    <Avatar society={s} agent={person} />
+    <button type="button" className="insp-item-main" data-action="select" data-id={person.id}>
+      <b className="t-clip" title={person.name}>{person.name}</b><small>{person.role || "No role yet"}</small>
+    </button>
+    {!editing && <button type="button" className="icon-btn insp-item-x" aria-label={"Take " + person.name + " out of " + team.name} onClick={leave}>
+      <Icon name="x" /></button>}
+  </li>;
+}
+
+export function GroupMembers({ s, team, ui }: { s: Society; team: Team; ui: ViewState }): React.JSX.Element {
+  const members = children(s, team.id), people = members.filter(isPerson), groups = members.filter((n): n is Team => !isPerson(n));
+  const draft = ui.draft?.kind === "agent" && ui.draft.inline && ui.draft.group === team.id ? ui.draft : null;
+  const others = s.people.filter((p) => !p.teamIds.includes(team.id));
+  const [joining, setJoining] = React.useState("");
+  const join = (): void => editProject((society) => {
+    const p = society.people.find((each) => each.id === joining);
+    if (!p) return;
+    p.teamIds = [...p.teamIds.filter((id) => id !== society.rootGroupId), team.id];
+    setJoining("");
+    return p.name + " joins " + team.name + ".";
+  }, { redraw: true });
+  return <PanelBody label="Members">
+    <Section title={"People · " + people.length} action={!draft &&
+      <button type="button" className="ds-link" onClick={() => addPerson(ui, team.id, true)}><Icon name="plus" />Add someone new</button>}>
+      {draft && <div className="member-step" role="group" aria-label="New person">
+        <AgentStep s={s} ui={ui} draft={draft} />
+        <div className="draft-foot">
+          <button type="button" className="button quiet" onClick={() => cancelDraft(ui)}>Cancel</button>
+          <button type="button" className="button ink" onClick={() => confirmDraft(ui)}>Add to {team.name}</button>
+        </div>
+      </div>}
+      {people.length ? <ul className="insp-list" aria-label="People">
+        {people.map((person) => <MemberItem key={person.id} s={s} person={person} team={team} editing={person.id === draft?.id} />)}
+      </ul> : !draft && <Empty icon="people">Nobody yet.</Empty>}
+      {others.length > 0 && !draft && <AddRow addLabel={"Add to " + team.name} canAdd={!!joining} onAdd={join}>
+        <select className="insp-add-select" aria-label="Someone already here" value={joining} onChange={(event) => setJoining(event.target.value)}>
+          <option value="">Someone already here…</option>
+          {others.map((p) => <option key={p.id} value={p.id}>{p.name}{p.role ? " · " + p.role : ""}</option>)}
+        </select>
+      </AddRow>}
+    </Section>
+    {groups.length > 0 && <Section title="Groups inside">
+      <ul className="insp-list" aria-label="Groups inside">
+        {groups.map((group) => <li key={group.id} className="insp-item">
+          <i className={"insp-glyph " + tone(s, group)}><CanvasIcon name={groupIcon(group)} /></i>
+          <button type="button" className="insp-item-main" data-action="select" data-id={group.id}>
+            <b className="t-clip" title={group.name}>{group.name}</b><small>{group.groupType || "Team"}</small>
+          </button>
+        </li>)}
+      </ul>
+    </Section>}
+  </PanelBody>;
+}

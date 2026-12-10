@@ -14,6 +14,7 @@ export { initialView } from "./initial-view.ts";
 export { SkinPreview, SkinPreviewLink, WorldCover, type FindSkinExample, type SkinPreviewExample } from "./WorldCover.tsx";
 export { ModelPortrait } from "./ModelPortrait.tsx";
 export { BuildingPicker, type BuildingPickerProps } from "./BuildingPicker.tsx";
+export { placeChoice, type AgentDraft, type Draft, type DraftReturn, type GroupDraft, type Placing } from "./drafts.ts";
 export { BodyLookPicker, BodyMixEditor, addToBodyMix, setBodyMix } from "./BodyMix.tsx";
 export { runInSlices, yieldToPage } from "./slices.ts";
 export { afterLayers, trackLayer, useLoading, type LoadLayer, type LoadState } from "./loading.ts";

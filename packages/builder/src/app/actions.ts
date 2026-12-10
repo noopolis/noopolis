@@ -8,7 +8,7 @@ import { hasLocalLauncher, restoreFolder } from "../simulation/export/index.ts";
 import { installWorldPackage, removeTransportPackage } from "../simulation/world/index.ts";
 import { togglePalette } from "../workbench/editor/index.ts";
 import { showStarter } from "../workbench/home/index.ts";
-import { changeAccess, createEditing, editPersonalTransport, editSimulation } from "../workbench/inspector/index.ts";
+import { changeAccess, createEditing, editPersonalTransport, editSimulation, placingOf } from "../workbench/inspector/index.ts";
 import { catalogAction, presetAction, saveAgent, useLibraryItem, type UseOptions } from "../workbench/library/index.ts";
 import { openUrl, setProjectEditor, type CanvasView, type InspectorTab } from "../workbench/shared/index.ts";
 import { openReplay } from "../workbench/timeline/index.ts";
@@ -18,7 +18,7 @@ import { saveView } from "./page-state.ts";
 import type { ActionOptions, Dispatch, Shell } from "./shell.ts";
 
 const views: readonly string[] = ["map", "3d", "split"];
-const tabs: readonly string[] = ["about", "live", "relations", "tools", "simulation", "routine", "memory"];
+const tabs: readonly string[] = ["about", "live", "relations", "tools", "simulation", "routine", "memory", "place", "members", "dynamics"];
 const isView = (id: string): id is CanvasView => views.includes(id);
 const isTab = (id: string): id is InspectorTab => tabs.includes(id);
 
@@ -270,6 +270,13 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         ui.zoom = 1;
         ui.autoFit = true;
         select(ui.focus);
+        break;
+      }
+      case "choose-place": {
+        // A group's Place tab: start or stop choosing its building on the map.
+        const team = current().teams.find((group) => group.id === id);
+        ui.placing = ui.placing?.id === id || !team ? null : placingOf(current(), team);
+        render(true);
         break;
       }
       case "tab":

@@ -12,6 +12,7 @@ import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/stree
 import { drawnStreetModel } from "../three/street-drawing.ts";
 import { cityFloorView, cutawayTarget, type StreetOverlay } from "./city-floor-view.ts";
 import { streetMapVisits } from "./street-map-visits.ts";
+import { streetPlaceChooser } from "./street-place-chooser.ts";
 import { cityTour, type CityTour } from "./city-tour.ts";
 import { createStreetPlaceFinder } from "./street-place-finder.ts";
 import { streetFollow } from "./street-follow.ts";
@@ -28,7 +29,6 @@ import { renderRatio } from "../../../shared/three/index.ts";
 import { mountMapCredit } from "./map-credit.ts";
 
 const still = { x: 0, y: 0 };
-
 // In steps: the drawn scene, the WebGL context and its buffer, then the controls with the first frame (nothing shows before it).
 export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions: shared, dressing }: WorldMount): MountSteps {
   // In steps: drawn scene, opening light, vertex buffer, WebGL context, then controls and first frame.
@@ -90,6 +90,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     }});
   // Any map building opens for a look inside; it lives while the view points at it.
   const visits = streetMapVisits(city, id => floors.forget(id)), floors = cityFloorView(space, ui, visits.owners(mesh), draw, signal, visitUnit, () => { closeInterior(); });
+  // A new group's building, chosen on the map itself (a real city's map only).
+  const chooser = city.visits ? streetPlaceChooser(space, project, signal, () => camera, visits.pick) : undefined;
   let camera: SceneCamera | undefined, worldFit = 1, overlay: StreetOverlay | null | undefined, target: StreetBuilding | undefined;
   // Buildings faded in front of a followed agent; clicks pass through them even when no floor is open.
   let fadedIds: ReadonlySet<string> | undefined;
@@ -390,7 +392,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       );
       return openPlace(placeId, roomKey);
     },
-    memory: painter.memory,
+    memory: painter.memory, choosePlace: (choice) => chooser?.set(choice),
     setLiveFrame(frame: Parameters<WorldView["setLiveFrame"]>[0], animate?: boolean): void { live.set(frame, animate, follow.sync); finder.refresh(); },
     dispose(): void { abort.abort(); minimap?.dispose(); finder.dispose(); live.dispose(); painter.dispose(); },
   };

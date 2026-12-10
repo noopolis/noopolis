@@ -6,7 +6,7 @@ import { skinOwner, validateSociety, type Society } from "@noopolis/model";
 import { layOutWorld } from "../../simulation/live/index.ts";
 import { DIRECT_BUILDING_KINDS, placeCityBuilding, type DirectBuildingKind } from "../../simulation/world/index.ts";
 import { LOOK_EVENT, streetDrawnProject, streetLayoutHeavy } from "../../worlds/contract/index.ts";
-import { loadedWorlds, loadWorlds, runInSlices, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
+import { loadedWorlds, loadWorlds, placeChoice, runInSlices, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
 import { previewPose, showWorldPreview, type WorldPreview } from "./world-preview.ts";
 import { WorldMarkup } from "./WorldMarkup.tsx";
@@ -45,8 +45,12 @@ export function WorldPane(input: WorldPaneProps): React.JSX.Element {
   const generation = (m?.generation ?? 0) + (keep || !m ? 0 : 1);
   // A focus that leaves the mounted skin tells the next world which branch it came from.
   const previousOwner = m && !keep && m.revision === revision && m.focus !== ui.focus && m.graph.owner !== owner ? m.graph.owner : null;
+  // A group choosing its building on the map makes the world a chooser, in this mount and every one after it.
+  const choice = React.useRef(placeChoice(ui));
+  choice.current = placeChoice(ui);
   const register = React.useCallback((mount: Mounted | null) => {
     current.current = mount;
+    mount?.graph.choosePlace(choice.current);
     onMount.current(mount);
   }, []);
   React.useLayoutEffect(() => {
@@ -60,6 +64,7 @@ export function WorldPane(input: WorldPaneProps): React.JSX.Element {
       mounted.graph.draw();
     }
     mounted.selected = ui.selected;
+    mounted.graph.choosePlace(choice.current);
   });
   return <WorldMount key={generation} {...props} generation={generation} previousOwner={previousOwner} register={register}
     current={() => current.current} />;

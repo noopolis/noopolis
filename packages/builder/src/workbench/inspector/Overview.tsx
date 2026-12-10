@@ -49,7 +49,7 @@ function Room({ s, r }: { s: Society; r: Outlet }): React.JSX.Element {
   );
 }
 
-function Distribution({ s, n, folder }: { s: Society; n: GraphNode; folder: FolderState | null | undefined }): React.JSX.Element | null {
+export function Distribution({ s, n, folder }: { s: Society; n: GraphNode; folder: FolderState | null | undefined }): React.JSX.Element | null {
   const scope = descendants(s, n.id);
   const groups: (Society | Team)[] = [s, ...s.teams].filter((g) => n === s || scope.has(g.id));
   const authored: Outlet[] = groups.flatMap((g) => roomSummaries(g.networks, g.id));

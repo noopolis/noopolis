@@ -149,3 +149,8 @@ export function mapBuildingChoice(project: Society, index: number): BuildingChoi
   };
   return { ...choice, ...addressed(map, streetNumbers(map, city.numbering), choice), distance: 0 };
 }
+
+/** The map building a place of a design stands in, once its layout is worked out (no layout is worked out here). */
+export function placedBuilding(project: Society, id: string): number | undefined {
+  return cityMapLaidOut(project) ? cityMapLayout(project).sites.get(id)?.building?.index : undefined;
+}

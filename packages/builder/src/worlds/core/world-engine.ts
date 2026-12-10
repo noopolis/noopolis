@@ -48,6 +48,13 @@ export interface WorldMount {
 // An observed frame from the live session. Engines draw it and keep no clock.
 export type LiveFrame = Readonly<Record<string, unknown>>;
 
+// Choosing a building of a real city's map for a new group: the view outlines and names the free building that suits
+// `want` under the pointer, and hands the one clicked to `pick` by its map index.
+export interface PlaceChoice {
+  want: "home" | "work";
+  pick(building: number): void;
+}
+
 export interface WorldView {
   draw(): void;
   resize(): void;
@@ -64,6 +71,8 @@ export interface WorldView {
   followAgent?(id: string, name?: string): boolean;
   // Flies the camera to a place or group and opens it, as the place finder does.
   visitPlace?(id: string): boolean;
+  // Starts choosing a building on the map, or stops with null.
+  choosePlace?(choice: PlaceChoice | null): void;
   // GPU geometries and textures a WebGL view still holds; both are zero once it is disposed.
   memory?(): { geometries: number; textures: number } | null;
 }
