@@ -4,6 +4,9 @@ import type { MapBox } from "./city-map-buildings.ts";
 import { pointInRing } from "./city-map-plane.ts";
 import type { Point2 } from "./street-path-types.ts";
 
+// Well past the nudge a clip outline's points get, so edges this far apart never cross.
+const BOX_SLACK = 1e-6;
+
 const cross = (o: Point2, a: Point2, b: Point2): number =>
   (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
 
@@ -108,9 +111,20 @@ function tracePieces(subject: readonly Point2[], clip: readonly Point2[]): Point
   const sLists: { t: number; node: Node }[][] = subject.map(() => []);
   const cLists: { u: number; node: Node }[][] = cRing.map(() => []);
   let crossings = 0;
+  // Only an outline edge whose box meets an edge's box can cross it, so a river bank thousands of points long is
+  // tested against a square's edges only where it passes them. The edges kept stay in order, so the crossings are
+  // found in the same order as testing them all.
+  const near = (a: Point2, b: Point2, edges: readonly number[]): number[] => edges.filter((j) => {
+    const c = cRing[j]!, d = cRing[(j + 1) % cRing.length]!;
+    return Math.max(c[0], d[0]) >= Math.min(a[0], b[0]) - BOX_SLACK && Math.min(c[0], d[0]) <= Math.max(a[0], b[0]) + BOX_SLACK
+      && Math.max(c[1], d[1]) >= Math.min(a[1], b[1]) - BOX_SLACK && Math.min(c[1], d[1]) <= Math.max(a[1], b[1]) + BOX_SLACK;
+  });
+  let l = Infinity, r = -Infinity, n = Infinity, f = -Infinity;
+  for (const [x, z] of subject) { l = Math.min(l, x); r = Math.max(r, x); n = Math.min(n, z); f = Math.max(f, z); }
+  const reach = near([l, n], [r, f], cRing.map((_, j) => j));
   for (let i = 0; i < subject.length; i++) {
     const a = subject[i]!, b = subject[(i + 1) % subject.length]!;
-    for (let j = 0; j < cRing.length; j++) {
+    for (const j of near(a, b, reach)) {
       const c = cRing[j]!, d = cRing[(j + 1) % cRing.length]!;
       const hit = segHit(a, b, c, d);
       if (!hit) continue;
