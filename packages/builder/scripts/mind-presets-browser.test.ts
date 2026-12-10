@@ -72,9 +72,9 @@ test("a starting memory picked in the Mind tab lands in the agent's memory list 
   await mind.getByRole("region", { name: "Voice", exact: true }).scrollIntoViewIfNeeded();
   await page.locator("#inspector").screenshot({ path: shot("mind-voice-memory-1440.png"), animations: "disabled" });
 
-  await page.getByRole("button", { name: "Open mind run" }).click();
-  await page.getByRole("button", { name: "Start mind run" }).click();
-  await page.getByRole("button", { name: "Close mind run" }).click();
+  // No run to start: the minds wake with these profile settings while the session plays.
+  const play = page.getByRole("button", { name: "Play live simulation" });
+  if (await play.count()) await play.click();
   const list = mind.getByRole("list", { name: "Memories", exact: true });
   await list.locator("[data-memory-id]").nth(3).waitFor({ timeout: 60000 });
   const listed = await list.locator(".mind-memory p").allInnerTexts();
