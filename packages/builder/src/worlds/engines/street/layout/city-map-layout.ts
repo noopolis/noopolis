@@ -88,7 +88,9 @@ export type MapLayoutPart = { layout: MapLayoutData } | { floors: Record<string,
 // One layout per design on each thread: the layout preview, the drawn view and anything else on the page share it,
 // and with it each building's floors, planned once. The data it was assembled from stays as it was worked out.
 let kept: { key: string; data: MapLayoutData; layout: MapLayout } | undefined;
-const keyOf = (project: Society): string => JSON.stringify(project);
+// Nothing in a layout reads how a design's people run, so the session's seating (every body on the browser runtime)
+// keeps the layout the page laid out.
+const keyOf = (project: Society): string => JSON.stringify(project, (key, value: unknown) => key === "runtime" ? undefined : value);
 const keptFor = (project: Society): typeof kept =>
   kept?.key === keyOf(project) && kept.layout.map === projectMap(project).map ? kept : undefined;
 
