@@ -1,6 +1,9 @@
-/* Settings > Providers, and the model choice the mind pickers share. */
-#dialog:has(.app-settings-form[data-settings-tab="providers"]) { width: min(46rem, calc(100% - 1.25rem)); }
-.app-settings-tabs { margin: 0 var(--space-4) var(--space-2); }
+/* Settings (one size for every tab, so switching never resizes the dialog), and the model choice the mind pickers share. */
+#dialog:has(.app-settings-form) { width: min(46rem, calc(100% - 1.25rem)); height: min(88dvh, 760px); }
+dialog .app-settings-form { height: 100%; }
+.app-settings-form .app-settings-body { align-content: start; }
+.app-settings-form .kicker { font-size: var(--text-xs); font-weight: var(--weight-strong); letter-spacing: var(--tracking-caps); color: var(--text-faint); }
+.app-settings-action { justify-self: start; }
 .providers-panel { display: grid; gap: var(--space-3); min-width: 0; }
 .providers-summary b { color: var(--text-strong); }
 .providers-gpu { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
@@ -11,12 +14,16 @@
 .providers-provider-head { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .providers-toggle { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .providers-row-name { display: grid; flex: 1; min-width: 0; }
+.providers-row-name b { font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--text-strong); }
+/* Found models scroll inside their own panel, never the whole dialog. */
+.providers-finder { display: grid; gap: var(--space-2); min-width: 0; }
+.providers-finder .providers-list { max-height: min(22rem, 40dvh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .providers-row-name small { color: var(--text-muted); font-size: var(--text-xs); }
 .providers-row .providers-progress, .providers-row .providers-error { flex-basis: 100%; }
 .providers-tag { padding: 0 var(--space-1); border: var(--border-width) solid var(--line-control); border-radius: var(--radius-pill); font-size: var(--text-xs); color: var(--text-muted); }
 dialog .providers-search, dialog .providers-form, .providers-install, .providers-key { display: flex; flex-direction: row; flex-wrap: wrap; gap: var(--space-1); min-width: 0; max-height: none; }
 .providers-key { flex: 1 1 14rem; flex-wrap: nowrap; }
-.providers-panel :is(input:not([type="checkbox"]), .providers-select), .providers-empty .button { min-height: 32px; min-width: 0; padding: 0 var(--space-2); border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-sm); background: var(--well); color: var(--ink-strong); font: inherit; }
+.providers-panel input:not([type="checkbox"]), .providers-select, .providers-empty .button { min-height: 32px; min-width: 0; padding: 0 var(--space-2); border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-sm); background: var(--well); color: var(--ink-strong); font: inherit; font-size: var(--text-sm); }
 .providers-search input, .providers-form input { flex: 1 1 10rem; }
 .providers-checklist { display: grid; gap: var(--space-1); max-height: 16rem; overflow-y: auto; }
 .providers-checklist label { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-size: var(--text-sm); }

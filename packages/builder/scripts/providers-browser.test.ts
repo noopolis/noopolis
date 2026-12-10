@@ -115,9 +115,11 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   await page.getByRole("checkbox", { name: "mock-chat" }).check();
   await page.getByRole("checkbox", { name: "mock-embed-text Embeddings" }).check();
   await page.locator(".providers-panel[data-providers-chat='1'][data-providers-embedding='1']").waitFor();
+  await page.locator("#dialog").screenshot({ path: shot("providers-endpoint-1280.png") });
+  await page.getByRole("tab", { name: "Memory" }).click();
   await page.getByRole("combobox", { name: "Memory search model" }).selectOption("mock/mock-embed-text");
   await page.locator("[data-memory-search='mock/mock-embed-text']").waitFor();
-  await page.locator("#dialog").screenshot({ path: shot("providers-endpoint-1280.png") });
+  await page.getByRole("tab", { name: "Providers" }).click();
 
   // A hosted key is tested, saved, and its models ticked.
   await page.getByRole("tab", { name: "Hosted" }).click();
