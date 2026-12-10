@@ -75,10 +75,11 @@ export const bundleSchema = z.object({
   things: z.record(z.string(), thingSchema).optional(),
   networks: z.union([z.array(z.enum(NETWORK_RECIPES)), z.string()]).optional(),
   staff: z.string().optional(),
-  stop: z.object({ lines: z.string() }).optional(),
+  /** A transit stop: the city's bus and train lines board and let riders off for this place. */
+  stop: z.boolean().optional(),
   capacity: numberish.optional(),
-  /** Set while the run cannot carry it out yet: the editor does not offer it. */
-  pending: z.string().optional(),
+  /** Set when the world adds it by itself (every city vehicle carries the vehicle bundle): the editor does not offer it. */
+  auto: z.string().optional(),
 });
 export type Bundle = z.infer<typeof bundleSchema>;
 

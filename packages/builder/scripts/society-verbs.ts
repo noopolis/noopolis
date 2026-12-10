@@ -19,6 +19,10 @@ export interface VerbOptions {
   phoneRoom: (a: string, b: string) => string;
   /** The agent walks or rides to a place. */
   goPlace: (agent: string, place: string) => void;
+  /** The agent walks to the stop serving where it stands and boards the line there. */
+  board: (agent: string, line: string, name: string) => void;
+  /** The agent gets off its vehicle at the stop it stands at. */
+  leave: (agent: string, stop: string) => void;
   /** A line for the run log: "hands cash 4 to Max". */
   acted: (agent: string, text: string) => void;
   /** A line said aloud, for the city's speech bubbles. */
@@ -134,6 +138,13 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
   const go: Handler = (params) => {
       const to = str(params, "to");
       const place = world.placeOf(agentId);
+      if (place?.setup.space === "vehicle") return "You are riding the " + place.name + ". Leave at a stop first.";
+      const line = world.linesAt(agentId).find((entry) => entry.name === world.find(world.linesAt(agentId).map((known) => known.name), to));
+      if (line) {
+        options.board(agentId, line.line, line.name);
+        world.log("board", { agent: agentId, line: line.line });
+        return "You walk to the stop for the " + line.name + " and wait for it.";
+      }
       const spot = place && world.find(place.setup.spots.map((entry) => entry.name), to);
       if (place && spot) {
         const agent = me();
@@ -158,8 +169,15 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
 
   const leave: Handler = () => {
       const place = world.placeOf(agentId);
-      if (!place) return "You are not inside anywhere.";
-      if (place.setup.space === "vehicle") return "Vehicles do not stop for you in this run yet.";
+      if (!place) return "You are on the move. Leave once you are inside a place or aboard.";
+      if (place.setup.space === "vehicle") {
+        const stop = world.stopNow(agentId);
+        Object.assign(me(), { leaving: true, stopSeen: stop ?? me().stopSeen });
+        world.log("leave", { agent: agentId, place: place.id, stop });
+        if (!stop) return "You get off at the next stop.";
+        options.leave(agentId, stop);
+        return "You get off at " + stop + ".";
+      }
       if (place.setup.space === "open" || me().outside) return "You are already outside.";
       Object.assign(me(), { spot: undefined, since: world.time(), outside: true, sitting: false });
       world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);

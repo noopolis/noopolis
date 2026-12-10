@@ -49,18 +49,15 @@ const starters: Bundle[] = [
     things: { chair: { label: "chair", actions: { sit: {}, stand: {} } } },
   },
   {
-    id: "transit-stop", name: "Transit stop", on: ["place"], needs: ["open-space"],
-    description: "Lines served, next arrivals shown, boarding from here.",
-    params: { lines: { type: "list", label: "Lines served", default: [] } },
-    stop: { lines: "{lines}" },
-    pending: "Boarding needs Simfile's board act.",
+    id: "transit-stop", name: "Transit stop", on: ["place"],
+    description: "The city's nearest bus and train stops serve this place: agents here board a line with go, and riders get off for it with leave.",
+    stop: true,
   },
   {
     id: "boardable-vehicle", name: "Boardable vehicle", on: ["place"], space: "vehicle",
-    description: "A room that moves along a line. Leave only at stops. Seats are limited.",
-    params: { capacity: { type: "number", label: "Seats", default: 40, min: 1, max: 400, step: 1 } },
-    capacity: "{capacity}", quiet: 0.8,
-    pending: "Boarding needs Simfile's board act.",
+    description: "A room that moves along its line. Riders hear each other as in a room and leave only at stops; seats come from the line.",
+    quiet: 0.8, rules: "Leave at a stop.",
+    auto: "Every bus and train of the city carries it.",
   },
   {
     id: "network-access", name: "Network access", on: ["place", "item"],
@@ -85,4 +82,4 @@ export const starterBundles: ReadonlyMap<string, Bundle> = new Map(starters.map(
 export const bundleById = (id: string): Bundle | undefined => starterBundles.get(id);
 
 /** The bundles the editor offers for a place or an item: none that the run cannot carry out yet. */
-export const offeredBundles = (on: "place" | "item"): Bundle[] => [...starterBundles.values()].filter((bundle) => bundle.on.includes(on) && !bundle.pending);
+export const offeredBundles = (on: "place" | "item"): Bundle[] => [...starterBundles.values()].filter((bundle) => bundle.on.includes(on) && !bundle.auto);

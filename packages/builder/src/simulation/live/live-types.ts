@@ -1,5 +1,6 @@
 // The shapes a live session exchanges: what the Simfile and Spawnfile browser engines report each tick,
 // the session input the builder prepares, and the frames the scene draws.
+import type { BodyAct } from "./live-acts.ts";
 import type { CompiledCrowdGroup, WeatherReading, ResolvedCorridorTable, RoadChange, TransitLineSpec } from "@noopolis/model";
 import type {
   FlowSample, LinkLoadSample, LiveAgentSentiment, LiveAgentVitals, LiveCrowdSample, LiveEconomySummary,
@@ -188,7 +189,7 @@ export type WorkerCommand =
   | { type: "record"; input: SessionInput; roadChanges?: RoadChange[] }
   | { type: "open"; input: SessionInput }
   | { type: "road"; id: string; closed: boolean }
-  | { type: "act"; acts: { actor: string; to: string; act_id: string }[] }
+  | { type: "act"; acts: BodyAct[] }
   | { type: "seek"; tick: number; restart?: boolean; fidelity?: LiveFidelity; targetMinute?: number }
   | { type: "cancel-seek" }
   | { type: "restart" | "loop" | "step" };

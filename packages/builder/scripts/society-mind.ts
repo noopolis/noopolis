@@ -16,9 +16,10 @@ import { networkRoom, networkRooms } from "./society-networks.ts";
 import { placeRoom, roomTalk, spokenLine } from "./society-talk.ts";
 import { verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
+import type { Transit } from "./society-transit.ts";
 
 export type SocietyEvent =
-  | { kind: "act"; agent: string; body: string; text: string; reason: string; beat: number; time: string; go?: { to: string; act_id: string } }
+  | { kind: "act"; agent: string; body: string; text: string; reason: string; beat: number; time: string; go?: BodyGo }
   | { kind: "voice"; agent: string; text: string; beat: number }
   | { kind: "say"; agent: string; place: string; where: string; text: string; beat: number }
   | { kind: "state"; phase: "running" | "idle"; holding: boolean; note: string };
@@ -46,7 +47,9 @@ export interface HistoryMessage { from: string; text: string; room: string }
 /** Where the world record lands in the run's export. */
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
 export interface AgentHistory { messages: HistoryMessage[]; contacts: string[] }
-export interface WorldObservation { time: string; minute: number; agents: (Whereabouts & { id: string })[] }
+/** A body act for the live world: walk to a place, board a line at the stop serving this place, or get off. */
+export type BodyGo = { act_id: string } & ({ to: string } | { action: "board"; line: string } | { action: "leave" });
+export interface WorldObservation { time: string; minute: number; agents: (Whereabouts & { id: string })[]; transit?: Transit }
 
 async function promptFor(session: PiSession, text: string): Promise<string> {
   let reply = "";
@@ -87,16 +90,23 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     void transport.send({ from: { type: "agent", id: agent }, target: { kind: "room", room_id: placeRoom(place) }, parts: [{ kind: "text", text }] }, { token: agent + "-token" }).catch(() => undefined);
   };
   let observed: WorldObservation | null = null;
+  let transit: Transit | undefined;
   const view: WorldView = {
     get time() { return observed?.time ?? ""; },
     get minute() { return observed?.minute ?? 0; },
     places: options.places,
     where: (id) => observed?.agents.find((agent) => agent.id === id) ?? { moving: false },
+    get transit() { return transit; },
+  };
+  /** Gets a rider off at the stop its vehicle stands at: a leave act for the live world. */
+  const leaveAt = (id: string, stop: string): void => {
+    const spec = agents.find((agent) => agent.id === id);
+    if (!stopped && spec) post({ kind: "act", agent: id, body: spec.body, text: "gets off at " + stop, reason: "its own decision", beat, time: view.time, go: { action: "leave", act_id: "mind-" + id + "-leave-" + beat } });
   };
 
   // The world layer: bundles at run time, spots, items, hearing. Wakes it asks for run on the next beat.
   const wakeNext = new Set<string>();
-  const world = createWorld({ seed: options.seed, agents, places: options.places.map(worldPlace), view, wake: (id) => { wakeNext.add(id); } });
+  const world = createWorld({ seed: options.seed, agents, places: options.places.map(worldPlace), view, wake: (id) => { wakeNext.add(id); }, leave: leaveAt });
   const decided = new Map<string, BodyAction>();
   // Each LLM body is a Daimon agent on the core turn loop, as in a local run: memory, causal stamps, turn traces and
   // raw training captures in its runtime home, all exportable with `files`.
@@ -112,6 +122,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const verbs = verbTools({
       mind, world, transport, networks, phoneRoom: roomOf,
       goPlace: (id, to) => { decided.set(id, { kind: "go", to, text: "walks to " + placeName(view, to), reason: "its own decision" }); },
+      board: (id, line, name) => { decided.set(id, { kind: "board", line, text: "walks to the stop for the " + name, reason: "its own decision" }); },
+      leave: leaveAt,
       acted: (id, text) => { if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its own decision", beat, time: view.time }); },
       said: (id, place, text) => { transcript(id, place, text); if (!stopped) post({ kind: "say", agent: id, place, where: placeName(view, place), text, beat }); },
       wake: (id) => { wakeNext.add(id); },
@@ -157,7 +169,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     if (last.get(spec.id) === action.text) return;
     last.set(spec.id, action.text);
     const from = placeName(view, view.where(spec.id).place ?? view.where(spec.id).to);
-    const go = action.kind === "go" ? { to: action.to, act_id: "mind-" + spec.id + "-" + at } : undefined;
+    const act_id = "mind-" + spec.id + "-" + at;
+    const go: BodyGo | undefined = action.kind === "go" ? { to: action.to, act_id } : action.kind === "board" ? { action: "board", line: action.line, act_id } : undefined;
     post({ kind: "act", agent: spec.id, body: spec.body, text: action.text, reason: action.reason, beat: at, time: view.time, ...(go && { go }) });
     if (spec.voice) void narrate(spec, action, at, from).catch((error: unknown) => state(scrub(error)));
   };
@@ -240,10 +253,13 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const first = !observed;
       const before = new Map(agents.map((agent) => [agent.id, world.of(agent.id).place]));
       observed = next;
+      transit = next.transit ?? transit;
       world.settle(before);
       for (const spec of agents) {
-        const now = world.of(spec.id).place;
-        if (!first && now && now !== before.get(spec.id) && !stopped) post({ kind: "act", agent: spec.id, body: spec.body, text: "arrives at " + placeName(view, now), reason: "the walk ended", beat, time: view.time });
+        const now = world.placeOf(spec.id);
+        if (first || !now || now.id === before.get(spec.id) || stopped) continue;
+        const text = now.setup.space === "vehicle" ? "rides the " + now.name : "arrives at " + now.name;
+        post({ kind: "act", agent: spec.id, body: spec.body, text, reason: "the walk ended", beat, time: view.time });
       }
       if (first) tick();
     },

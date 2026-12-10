@@ -8,6 +8,7 @@ import {
 } from "@noopolis/model";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { AgentMindSpec, MindPlace, WorldView } from "./society-bodies.ts";
+import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
 
 /** A place as the world layer runs it: its bundles resolved, its display kind and whether it is outdoors. */
 export interface WorldPlace extends MindPlace { setup: PlaceSetup; label: string }
@@ -33,6 +34,9 @@ export interface AgentState {
   seenSigns: Set<string>;
   waitingFor?: string | undefined;
   place?: string | undefined;
+  /** Asked to get off its vehicle at the next stop; the stop its vehicle last stood at. */
+  leaving?: boolean | undefined;
+  stopSeen?: string | undefined;
 }
 
 
@@ -45,6 +49,8 @@ export interface WorldOptions {
   view: WorldView;
   /** Wakes an agent before its next beat. */
   wake: (agentId: string, why: string) => void;
+  /** Gets a rider off at the stop its vehicle stands at. */
+  leave?: (agentId: string, stop: string) => void;
 }
 
 const norm = (text: string): string => text.trim().toLowerCase().replace(/^@/, "").replace(/^the\s+/, "").replace(/\s+/g, " ");
@@ -82,9 +88,26 @@ export function createWorld(options: WorldOptions) {
     return found;
   };
   const nameOf = (id: string): string => specs.get(id)?.name ?? id;
+  const transit = () => view.transit ?? NO_TRANSIT;
+  // Every bus and train is a room while riders are aboard: the vehicle bundle, named after its line.
+  const vehicles = new Map<string, WorldPlace>();
+  const vehicleOf = (riding: Riding): WorldPlace => {
+    const id = vehicleId(riding);
+    const known = vehicles.get(id);
+    if (known) return known;
+    const made = worldPlace({ id, name: lineNameOf(transit(), riding.line), kind: "work", label: "vehicle", bundles: [{ bundle: "boardable-vehicle" }] });
+    vehicles.set(id, made);
+    return made;
+  };
   const placeOf = (id: string): WorldPlace | undefined => {
     const where = view.where(id);
+    if (where.riding && aboard(where.riding)) return vehicleOf(where.riding);
     return where.moving || !where.place ? undefined : places.get(where.place);
+  };
+  /** The lines that board where an agent stands. */
+  const linesAt = (id: string): { line: string; name: string }[] => {
+    const where = view.where(id);
+    return where.place && !where.moving && !where.riding ? transit().lines[where.place] ?? [] : [];
   };
   const earshot = (id: string): Earshot => ({ spot: of(id).spot, outside: of(id).outside });
   /** Whether two agents stand next to each other: same place, same spot (or both just inside). */
@@ -112,6 +135,17 @@ export function createWorld(options: WorldOptions) {
     }
     making = making.filter((entry) => entry.ready > view.minute);
     offers = offers.filter((offer) => view.minute - offer.minute <= 2 && nextTo(offer.from, offer.to));
+    for (const [id, agent] of state) {
+      const riding = view.where(id).riding;
+      if (!riding || !aboard(riding)) { agent.leaving = false; agent.stopSeen = undefined; continue; }
+      const stop = leavableStop(riding);
+      if (!stop || stop === agent.stopSeen) continue;
+      agent.stopSeen = stop;
+      const name = stopNameOf(transit(), riding.line, stop);
+      log("stop", { agent: id, line: riding.line, stop: name });
+      if (agent.leaving) options.leave?.(id, name);
+      else if (agent.waitingFor && norm(agent.waitingFor) === norm(name)) { agent.waitingFor = undefined; options.wake(id, "at " + name); }
+    }
     for (const [id, agent] of state) {
       const goal = agent.waitingFor && /^\d{1,2}:\d{2}$/.test(agent.waitingFor) ? agent.waitingFor : undefined;
       if (goal && view.time >= goal.padStart(5, "0")) { agent.waitingFor = undefined; options.wake(id, "it is " + goal); }
@@ -185,11 +219,13 @@ export function createWorld(options: WorldOptions) {
   }
 
   /** What `go` reaches: spots here, then every other place by name. */
-  const goTargets = (id: string): { spots: string[]; places: string[] } => {
+  const goTargets = (id: string): { spots: string[]; places: string[]; lines: string[] } => {
     const here = placeOf(id);
+    if (aboard(view.where(id).riding)) return { spots: [], places: [], lines: [] };
     return {
       spots: here ? here.setup.spots.map((spot) => spot.name).filter((name) => name !== of(id).spot) : [],
       places: options.places.filter((place) => place !== here).map((place) => place.name),
+      lines: linesAt(id).map((entry) => entry.name),
     };
   };
 
@@ -206,7 +242,8 @@ export function createWorld(options: WorldOptions) {
     return {
       time: view.time,
       place: place && { name: place.name, kind: place.label },
-      walkingTo: where.moving ? options.places.find((entry) => entry.id === where.to)?.name : undefined,
+      walkingTo: where.riding && !aboard(where.riding) ? "the stop for the " + lineNameOf(transit(), where.riding.line)
+        : where.moving ? options.places.find((entry) => entry.id === where.to)?.name : undefined,
       spot: agent.spot ?? (agent.outside ? "door, outside" : undefined),
       rules: place?.setup.rules ?? "",
       people: people(id),
@@ -219,7 +256,9 @@ export function createWorld(options: WorldOptions) {
       news: { heard: unread.length - (called ? 1 : 0), notices: signs.length, posts: extra.posts, messages: extra.messages, called: called && (called.speaker ?? called.who) + " said: “" + called.text + "”" },
       spots: targets.spots,
       places: targets.places,
-      leaveTo: place && place.setup.space !== "open" && !agent.outside ? "the street" : undefined,
+      lines: targets.lines,
+      leaveTo: place?.setup.space === "vehicle" ? (leavableStop(where.riding) && stopNameOf(transit(), where.riding?.line ?? "", leavableStop(where.riding) ?? ""))
+        : place && place.setup.space !== "open" && !agent.outside ? "the street" : undefined,
       waiting: agent.waitingFor,
     };
   }
@@ -244,11 +283,17 @@ export function createWorld(options: WorldOptions) {
       ...left.filter((entry) => entry.place === place?.id && (entry.spot ?? "") === (agent.spot ?? "")).map((entry) => entry.item.label),
     ];
     const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);
-    return { fields: { "go.to": none([...go.spots, ...go.places]), "use.thing": none(Object.keys(byThing)), "hand.item": none(handable), "hand.to": none(near), "take.item": none(takable) }, dependent: { "use.action": { on: "thing", options: byThing } } };
+    return { fields: { "go.to": none([...go.spots, ...go.lines, ...go.places]), "use.thing": none(Object.keys(byThing)), "hand.item": none(handable), "hand.to": none(near), "take.item": none(takable) }, dependent: { "use.action": { on: "thing", options: byThing } } };
   }
 
   return {
-    state, handles, record, places, log, of, nameOf, placeOf, nextTo, isStaff, newId, speak, digest, signsInSight, wakeInput, targets, settle,
+    state, handles, record, places, log, of, nameOf, placeOf, linesAt, nextTo,
+    /** The stop a rider's vehicle stands at that it may get off at now, by name. */
+    stopNow: (id: string): string | undefined => {
+      const riding = view.where(id).riding;
+      const stop = leavableStop(riding);
+      return riding && stop ? stopNameOf(transit(), riding.line, stop) : undefined;
+    }, isStaff, newId, speak, digest, signsInSight, wakeInput, targets, settle,
     time: (): string => view.time,
     minute: (): number => view.minute,
     /** How many messages of a room an agent has read. */

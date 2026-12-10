@@ -17,7 +17,8 @@ export const agentMind = (society: Society, person: Person): AgentMind =>
 
 export interface MindEvent {
   kind: "act" | "voice" | "say" | "state";
-  go?: { to: string; act_id: string };
+  /** A body act for the live world: walk to a place, board a line, or get off at a stop. */
+  go?: { act_id: string; to?: string; action?: "go" | "board" | "leave"; line?: string };
   time?: string;
   agent?: string;
   text?: string;
@@ -38,8 +39,13 @@ export interface MindHistory {
 
 export interface MindMemory { id: string; text: string }
 
-export interface Whereabouts { id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number }
-interface LiveFrameNote { projectId: string; tick: number; time: string; agents: Whereabouts[] }
+export interface Whereabouts {
+  id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number;
+  riding?: { line: string; vehicle: string; board?: string; stop?: string; stage?: string };
+}
+/** The city's lines as a mind run sees them: those that board at each place, and every stop's name. */
+interface Transit { lines: Record<string, { line: string; name: string }[]>; stops: Record<string, Record<string, string>> }
+interface LiveFrameNote { projectId: string; tick: number; time: string; agents: Whereabouts[]; transit?: Transit | undefined }
 
 const frames = new Map<string, LiveFrameNote>();
 const running = new Set<string>();
@@ -62,9 +68,10 @@ const onFrame = (event: Event): void => {
   frames.set(note.projectId, note);
   for (const listener of frameListeners) listener(note);
   if (running.has(note.projectId)) {
-    workers.get(note.projectId)?.postMessage({ type: "society-world", observation: { time: note.time, minute: minuteOf(note.time), agents: note.agents } });
+    workers.get(note.projectId)?.postMessage({ type: "society-world", observation: observationOf(note) });
   }
 };
+const observationOf = (note: LiveFrameNote) => ({ time: note.time, minute: minuteOf(note.time), agents: note.agents, ...(note.transit && { transit: note.transit }) });
 
 /** Where an agent was on the last live frame, and at which tick. */
 export function liveWhereabouts(projectId: string, agentId: string): { tick: number; time: string; where: Whereabouts | undefined } | undefined {
@@ -213,7 +220,7 @@ export function startProfileRun(project: Society, options: { model: string; wait
     mindWorker(project.id).postMessage(message, [port]);
   } else mindWorker(project.id).postMessage(message);
   const note = frames.get(project.id);
-  if (note) workers.get(project.id)?.postMessage({ type: "society-world", observation: { time: note.time, minute: minuteOf(note.time), agents: note.agents } });
+  if (note) workers.get(project.id)?.postMessage({ type: "society-world", observation: observationOf(note) });
   return agents.length;
 }
 
