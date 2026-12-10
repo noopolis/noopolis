@@ -15,6 +15,8 @@ export interface TimelineTracksProps {
   jumpEstimateSec: number | null;
   seeking: boolean;
   onScrub(minute: number, setTarget: boolean): void;
+  /** Where a drag or click on the timeline let go. */
+  onDrop?(minute: number): void;
 }
 
 const SVG_W = 1000;
@@ -145,6 +147,7 @@ export function TimelineTracks({
   jumpEstimateSec,
   seeking,
   onScrub,
+  onDrop,
 }: TimelineTracksProps): React.JSX.Element {
   const areaRef = React.useRef<HTMLDivElement>(null);
   const railRef = React.useRef<HTMLDivElement>(null);
@@ -164,14 +167,19 @@ export function TimelineTracks({
       const m = minuteFromClientX(event.clientX, dragging.current.isRail ? railRef.current : areaRef.current);
       if (m !== null) onScrub(m, dragging.current.isRail || m > snapshot.horizonMinute);
     };
-    const onUp = (): void => { dragging.current.active = false; };
+    const onUp = (event: PointerEvent): void => {
+      if (!dragging.current.active) return;
+      dragging.current.active = false;
+      const m = minuteFromClientX(event.clientX, dragging.current.isRail ? railRef.current : areaRef.current);
+      if (m !== null) onDrop?.(m);
+    };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
     };
-  }, [onScrub, snapshot.horizonMinute]);
+  }, [onScrub, onDrop, snapshot.horizonMinute]);
 
   const startScrub = (event: React.PointerEvent, isRail: boolean): void => {
     const refEl = isRail ? railRef.current : areaRef.current;

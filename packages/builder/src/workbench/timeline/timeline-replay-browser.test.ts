@@ -1,0 +1,118 @@
+// Scrubbing the timeline back and letting go replays the recorded session: the world draws the tick that was live at
+// that time, with every agent where the live run had it, read-only, and Back to live returns to the untouched run.
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import type { Page } from "playwright-core";
+import { test } from "vitest";
+import { emptyWorkspace } from "@noopolis/model";
+import { amsterdamSociety } from "../../simulation/cities/index.ts";
+import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { painted } from "../../../scripts/time-driver.ts";
+import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
+
+const SHOT_DIR = process.env["NOOPOLIS_SHOT_DIR"];
+
+type Places = Record<string, string>;
+interface Seen { minute: number; agents: Places }
+declare global {
+  interface Window { __live: Record<number, Seen>; __replayed: Record<number, Places> }
+}
+
+// Where every agent is in a frame: its place, or the trip it is on and how far along.
+async function watchFrames(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const where = (agents: { id: string; place?: string; from?: string; to?: string; progress?: number }[]): Record<string, string> =>
+      Object.fromEntries(agents.map((a) => [a.id, a.place ?? `${a.from}>${a.to}@${a.progress}`]));
+    window.__live = {};
+    window.__replayed = {};
+    const Native = window.Worker;
+    window.Worker = class extends Native {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        this.addEventListener("message", ({ data }: MessageEvent) => {
+          if (options?.name === "Noopolis world" && data?.type === "frame" && !data.sought)
+            window.__live[data.frame.tick] = { minute: data.localMinute, agents: where(data.frame.agents) };
+          if (options?.name === "Noopolis session recording" && data?.found) {
+            const row = JSON.parse(data.found.line);
+            window.__replayed[row.tick] = where(row.frame.agents);
+          }
+        });
+      }
+    };
+  });
+}
+
+const paneTick = async (page: Page): Promise<number> => Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
+const dockTick = async (page: Page): Promise<number> => Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
+
+test("dropping the timeline in the past replays the recorded city, and Back to live returns to the run", { skip: !driver, timeout: 240_000 }, async (t) => {
+  const browser = await launchChrome();
+  t.onTestFinished(() => browser.close());
+  const project = amsterdamSociety();
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, offline: true });
+  await page.emulateMedia({ colorScheme: "dark" });
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  await watchFrames(page);
+  const url = new URL("../../../dist/offline.html?page=canvas&project=" + project.id + "#world", import.meta.url);
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
+  await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 90_000 });
+
+  // Morning, when the city moves: jump the live run to 07:00, let it go 60 ticks (15 minutes), then pause it.
+  await page.getByRole("button", { name: "Show session activity" }).click();
+  await page.locator(".activity-time-input").fill("07:00");
+  await page.locator(".activity-jump-btn").click();
+  await page.waitForFunction(() => {
+    const dock = document.querySelector<HTMLElement>(".live-dock");
+    return dock?.getAttribute("aria-busy") === "false" && /^07:0\d/.test(dock.querySelector(".live-time")?.textContent ?? "");
+  }, undefined, { timeout: 120_000 });
+  await page.getByRole("button", { name: "Close session panel" }).click();
+  const start = await dockTick(page);
+  const play = page.getByRole("button", { name: "Play live simulation" });
+  if (await play.count()) await play.click();
+  await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= n, start + 60, { timeout: 120_000 });
+  await page.getByRole("button", { name: "Pause live simulation" }).first().click();
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
+  await painted(page);
+  const live = await dockTick(page);
+  await page.getByRole("button", { name: "Expand timeline", exact: true }).click();
+  await page.locator(".timeline-drawer").waitFor({ state: "visible" });
+  await painted(page);
+  if (SHOT_DIR) { mkdirSync(SHOT_DIR, { recursive: true }); await page.screenshot({ path: path.join(SHOT_DIR, "replay-before-live.png") }); }
+
+  // The whole minute ten minutes back: drag the playhead there and let go.
+  const frames = await page.evaluate(() => window.__live);
+  const liveMinute = frames[live]!.minute;
+  const target = Math.floor(liveMinute) - 10;
+  const rail = (await page.locator(".tl-hero-rail-wrap").boundingBox())!;
+  const xOf = (minute: number): number => rail.x + rail.width * (minute + 0.1) / 1439;
+  await page.mouse.move(xOf(liveMinute), rail.y + rail.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(xOf(target + 4), rail.y + rail.height / 2, { steps: 4 });
+  await page.mouse.move(xOf(target), rail.y + rail.height / 2, { steps: 4 });
+  await page.mouse.up();
+
+  const banner = page.locator(".live-replay-banner");
+  await banner.waitFor({ state: "visible", timeout: 20_000 });
+  const tick = Number(await banner.getAttribute("data-replay-tick"));
+  const expected = Number(Object.keys(frames).find((key) => frames[Number(key)]!.minute === target));
+  assert.equal(tick, expected, `the replay shows the tick whose clock read ${target}`);
+  await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"]) === n, tick, { timeout: 20_000 });
+  const replayed = await page.evaluate((n) => window.__replayed[n], tick);
+  assert.deepEqual(replayed, frames[tick]!.agents, "every agent stands where the live run had it at that tick");
+  assert.notDeepEqual(frames[tick]!.agents, frames[live]!.agents, "the city moved on since, so the check means something");
+  assert.equal(await dockTick(page), live, "the live run waits at its own tick");
+  await painted(page);
+  if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, "replay-after-drop.png") });
+
+  // Playing the replay moves through the recording; Back to live returns to the run where it was.
+  await page.getByRole("button", { name: "Play replay" }).click();
+  await page.waitForFunction((n) => Number(document.querySelector(".live-replay-banner")?.getAttribute("data-replay-tick")) > n + 2, tick, { timeout: 30_000 });
+  await banner.getByRole("button", { name: "Back to live" }).click();
+  await banner.waitFor({ state: "detached" });
+  await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"]) === n, live, { timeout: 20_000 });
+  assert.equal(await paneTick(page), live);
+  assert.deepEqual(errors, []);
+});

@@ -273,3 +273,46 @@
     border-bottom: 1px solid var(--line-subtle);
   }
 }
+
+/* A replay of the recorded session: read-only, over the top of the world, with the way back to live. */
+.live-replay-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  padding: 6px 8px 6px 12px;
+  transform: translateX(-50%);
+  border: 1px solid var(--tl-panel-line);
+  border-radius: var(--radius-lg);
+  background: var(--tl-panel-bg);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(18px) saturate(1.15);
+  color: var(--ink-strong);
+  font: var(--weight-medium) 12px / 1.2 var(--mono);
+  pointer-events: auto;
+}
+.live-replay-tag { color: var(--tl-live); text-transform: uppercase; letter-spacing: 0.08em; }
+.live-replay-note { color: var(--ink-soft); white-space: nowrap; }
+.live-replay-play {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.live-replay-live {
+  padding: 5px 10px;
+  border: 1px solid var(--tl-live-line);
+  border-radius: var(--radius-sm);
+  background: var(--tl-live-soft);
+  color: var(--tl-live);
+  font: inherit;
+  cursor: pointer;
+}
+@media (max-width: 560px) { .live-replay-note { display: none; } }

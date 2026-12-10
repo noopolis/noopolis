@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { appendFile, mkdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "vitest";
+import { recordingLine } from "@noopolis/builder/live";
 import {
   findStagingDir,
   formatWorldFrameLine,
@@ -71,4 +72,11 @@ test("world frame lines round-trip, skip foreign shapes and leave a torn tail", 
   assert.deepEqual(parseWorldFrameLines(Buffer.from(body), Buffer.byteLength(formatWorldFrameLine(0, { tick: 0, agents: [] }))).lines.map((l) => l.tick), [2]);
   const small = await readLastWorldFrame(file, 40);
   assert.equal(small.line, undefined, "a tail too short for one whole line yields none");
+});
+
+test("a browser session recording line reads as a run folder's world frame line", () => {
+  const frame = { tick: 7, loop: 0, agents: [{ id: "ana", place: "cafe" }] };
+  const line = recordingLine({ frame, simTime: 105, localMinute: 481.75, events: [], messages: [], actResults: [] }) + "\n";
+  assert.deepEqual(parseWorldFrameLines(Buffer.from(line), 0).lines, [{ version: "noopolis.world-live-frame.v1", tick: 7, frame }]);
+  assert.match(line.slice(0, 120), /"tick":7/u);
 });

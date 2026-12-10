@@ -34,6 +34,9 @@ export interface TimelineDrawerProps {
   onToggleRun(): void;
   onSpeedChange(next: number): void;
   onSeekToMinute(targetMinute: number): void;
+  /** The recorded moment a replay shows, while one does. */
+  replayMinute?: number | undefined;
+  onBackToLive?(): void;
   onCancelSeek(): void;
   onCollapse(): void;
 }
@@ -51,6 +54,8 @@ export function TimelineDrawer({
   onToggleRun,
   onSpeedChange,
   onSeekToMinute,
+  replayMinute,
+  onBackToLive,
   onCancelSeek,
   onCollapse,
 }: TimelineDrawerProps): React.JSX.Element {
@@ -61,7 +66,7 @@ export function TimelineDrawer({
     if (seeking) setInspectMinute(null);
   }, [seeking]);
 
-  const displayMinute = inspectMinute ?? snapshot.currentMinute;
+  const displayMinute = inspectMinute ?? replayMinute ?? snapshot.currentMinute;
   const defaultTarget = React.useMemo(() => {
     const nextPreset = TIME_JUMP_PRESETS.find((p) => p.minute > snapshot.currentMinute + 20);
     return nextPreset ? nextPreset.minute : TIME_JUMP_PRESETS[2].minute;
@@ -97,6 +102,8 @@ export function TimelineDrawer({
     setInspectMinute(null);
     onSeekToMinute(minute);
   };
+  // Letting go in the past replays it from the recording; ahead of now it stays a target for Jump.
+  const handleDrop = (minute: number): void => { if (minute <= snapshot.horizonMinute) triggerJump(minute); };
 
   const peopleParts: string[] = [];
   if (people.hasProfileSplit) {
@@ -149,8 +156,8 @@ export function TimelineDrawer({
               );
             })}
           </div>
-          {inspectMinute !== null && !seeking && (
-            <button type="button" className="tl-live-return" onClick={() => setInspectMinute(null)}>
+          {(inspectMinute !== null || replayMinute !== undefined) && !seeking && (
+            <button type="button" className="tl-live-return" onClick={() => { setInspectMinute(null); if (replayMinute !== undefined) onBackToLive?.(); }}>
               Back to live ({formatTimeAt(snapshot.currentMinute)})
             </button>
           )}
@@ -201,6 +208,7 @@ export function TimelineDrawer({
           jumpEstimateSec={jumpEstSec}
           seeking={seeking}
           onScrub={handleScrub}
+          onDrop={handleDrop}
         />
 
         <aside className="tl-now-card" aria-label="Readout at playhead">
