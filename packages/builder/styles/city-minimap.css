@@ -5,7 +5,7 @@
   flex-direction: column;
 }
 .city-minimap[hidden] { display: none !important; }
-.map-panel[data-timeline-expanded="true"] .city-minimap,
+.map-panel:has(.timeline-drawer) .city-minimap,
 .shell.palette-open .city-minimap {
   display: none;
 }
