@@ -1,0 +1,106 @@
+// An open-ended live session. Simfile bounds one world to a fixed number of ticks, so a session with no length plays
+// in passes: each pass is a fresh world of `passTicks` ticks (whole days where the clock allows, so the time of day
+// carries on), seeded apart so no two days repeat, and the session shifts each pass's ticks and clock onto its own
+// count. Every pass holds about what a one-day session holds, so a long run keeps its memory bounded.
+import { mergeRoadChanges, type RoadChange } from "@noopolis/model";
+import { parse } from "yaml";
+import type { FrameVehicle, Journey, LiveSession, LiveStep, SessionInput, SessionSettings } from "./live-types.ts";
+
+/** The most ticks one Simfile browser world runs. */
+export const MAX_WORLD_TICKS = 100_000;
+
+/** The pass length of an open-ended session whose first pass needs `first` ticks: whole days up to Simfile's bound. */
+export function sessionPassTicks(first: number, minutesPerTick: number): number {
+  const day = 1440 / minutesPerTick;
+  if (!Number.isInteger(day) || day > MAX_WORLD_TICKS) return Math.min(MAX_WORLD_TICKS, Math.max(first, Math.ceil(day)));
+  return Math.min(Math.ceil(first / day), Math.floor(MAX_WORLD_TICKS / day)) * day;
+}
+
+/** The session's length in ticks, or undefined when it runs until paused or reset. */
+export const sessionLength = (settings: Pick<SessionSettings, "ticks" | "passTicks">): number | undefined =>
+  settings.passTicks ? undefined : settings.ticks;
+
+/**
+ * The input that records a session's run for download: an open-ended session records the ticks it has played,
+ * within its first pass (one Simfile world, so `simfile run --local` writes the same record).
+ */
+export function recordedInput(input: SessionInput, playedTicks: number): SessionInput {
+  const { passTicks, ...settings } = input.settings;
+  if (!passTicks) return input;
+  return { ...input, settings: { ...settings, ticks: Math.max(1, Math.min(passTicks, Math.floor(playedTicks))) } };
+}
+
+// The state each edited section was last left in, from the start of a new pass.
+function carriedRoadChanges(edits: readonly RoadChange[]): RoadChange[] {
+  const last = new Map<string, RoadChange>();
+  for (const change of edits) last.set(change.section, { ...change, tick: 0 });
+  return [...last.values()];
+}
+
+// A pass's step on the session's own count: its tick, clock and the ticks travellers and vehicles departed or stopped at.
+export function shiftStep(step: LiveStep, base: number, tickSeconds: number): LiveStep {
+  if (!base) return step;
+  const seconds = base * tickSeconds;
+  const journey = <T extends Journey>(item: T): T => item.departedAt === undefined ? item : { ...item, departedAt: item.departedAt + base };
+  const vehicle = (car: FrameVehicle): FrameVehicle => {
+    const moved = journey(car);
+    return car.dwellSince === undefined ? moved : { ...moved, dwellSince: car.dwellSince + base };
+  };
+  const { frame, sample } = step;
+  return {
+    ...step,
+    sample: { ...sample, tick: sample.tick + base, sim_time: sample.sim_time + seconds },
+    frame: {
+      ...frame, tick: frame.tick + base, agents: frame.agents.map(journey),
+      ...(frame.simTime !== undefined && { simTime: frame.simTime + seconds }),
+      ...(frame.vehicles && { vehicles: frame.vehicles.map(vehicle) }),
+    },
+  };
+}
+
+// A pass after the first draws its own seed from the session's, so each day plays out differently but the same way twice.
+function passSeed(input: SessionInput, pass: number): string {
+  const clock = (parse(input.world) as { clock?: { seed?: unknown } } | null)?.clock;
+  const seed = input.seed ?? (typeof clock?.seed === "string" && clock.seed ? clock.seed : "noopolis");
+  return seed + "#" + pass;
+}
+
+/** Plays `input` open-ended, opening each pass's world with `open`. */
+export function openPasses(input: SessionInput, passTicks: number, open: (pass: SessionInput) => LiveSession): LiveSession {
+  const tickSeconds = (input.minutesPerTick ?? 1 / 60) * 60;
+  const passInput = (pass: number): SessionInput =>
+    ({ ...input, ...(pass > 0 && { seed: passSeed(input, pass) }), settings: { ...input.settings, ticks: passTicks } });
+  let pass = 0, live = open(passInput(0)), edits: RoadChange[] = [];
+  const base = (): number => pass * passTicks;
+  // The pass that plays the next tick: once one has played all its ticks, the next starts with the roads as they were left.
+  const current = (): LiveSession => {
+    if (!live.done) return live;
+    live = open(passInput(++pass));
+    if (edits.length) live.scheduleNavigation(carriedRoadChanges(edits));
+    return live;
+  };
+  const shift = (step: LiveStep): LiveStep => shiftStep(step, base(), tickSeconds);
+  const seekCoarse = (target: number, loop?: number, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff?: boolean): LiveStep => {
+    const pass = current(), from = base();
+    // A seek stops at the end of this pass; the caller's next chunk carries on in the next.
+    const local = Math.min(passTicks, Math.max(pass.tick, Math.floor(target) - from));
+    return shift(pass.seekCoarse!(local, loop, onSample && ((step) => onSample(shift(step))), sampleEvery, handoff));
+  };
+  return {
+    step: (loop) => shift(current().step(loop)),
+    ...(live.seekCoarse && { seekCoarse }),
+    supportsCoarseSeek: live.supportsCoarseSeek,
+    get wasmCoreActive() { return live.wasmCoreActive; },
+    get warnings() { return live.warnings; },
+    get organization() { return live.organization; },
+    get tick() { return base() + live.tick; },
+    get done() { return false; },
+    scheduleNavigation(changes) {
+      const pass = current(), from = base();
+      edits = mergeRoadChanges(edits, changes);
+      return pass.scheduleNavigation(changes.map((change) => ({ ...change, tick: Math.max(0, change.tick - from) })));
+    },
+    act: (acts) => current().act(acts),
+    runRecord: () => live.runRecord(),
+  };
+}

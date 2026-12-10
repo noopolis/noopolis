@@ -15,6 +15,7 @@ import { addRoutines, decisionChoices, restoreParking } from "./live-routines.ts
 import { installSteeredAgents, withoutSteeredTrips } from "./live-steered.ts";
 import type { LiveDecision, LiveWorld } from "./live-routines.ts";
 import { liveStreets } from "./live-streets.ts";
+import { MAX_WORLD_TICKS, sessionPassTicks } from "./live-passes.ts";
 import type { SessionSettings, SessionTransport } from "./live-types.ts";
 
 const pretty = (value: unknown): string => JSON.stringify(value, null, 2) + "\n";
@@ -100,15 +101,17 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   if (path !== "Simfile") world.spawnfile = "../" + (world.spawnfile || "Spawnfile").replace(/^\.\//, "");
   const settings = project.liveSession || {};
   const daily = cityEnvironment(project) && (!project.worldFiles?.Simfile || (!authored && hasCityClock(world)));
+  // A session runs open-ended unless the design sets a length: `ticks` is then its first pass (see sessionPassTicks).
+  const limited = settings.ticks !== undefined;
   const ticks = settings.ticks ?? (daily ? Math.max(timing.ticks, Math.ceil(1440 / tickMinutes(world.clock))) : timing.ticks);
-  if (!Number.isSafeInteger(ticks) || ticks < 1 || ticks > 100000) throw Error("Use a session length of 1 to 100,000 ticks.");
+  if (!Number.isSafeInteger(ticks) || ticks < 1 || ticks > MAX_WORLD_TICKS) throw Error("Use a session length of 1 to 100,000 ticks.");
   const chance = settings.mode === "weighted" ? Number(settings.chance ?? 70) : 100;
   if (!Number.isFinite(chance) || chance < 0 || chance > 100) throw Error("Action chance must be between 0 and 100.");
   weighDecisions(decisions, chance);
   // The agenda's law changes and reports always happen: the action chance does not weigh them.
   const civicChanged = !worldOnly && installCivicVariables(world, project);
   for (const decision of worldOnly ? [] : civicDecisions(project)) {
-    if (decision.tick >= ticks) warnings.push("The agenda item " + decision.id.slice(6) + " at tick " + decision.tick + " comes after the session ends.");
+    if (limited && decision.tick >= ticks) warnings.push("The agenda item " + decision.id.slice(6) + " at tick " + decision.tick + " comes after the session ends.");
     decisions.push({ ...decision });
   }
   const explicitSpeed = typeof settings.speed === "number" && Number.isFinite(settings.speed) && settings.speed > 0
@@ -118,6 +121,7 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
     version: 1,
     world: path,
     ticks,
+    ...(!limited && { passTicks: sessionPassTicks(ticks, tickMinutes(world.clock)) }),
     ...(explicitSpeed !== undefined ? { speed: explicitSpeed } : {}),
     startMinute: settings.startMinute ?? timing.startMinute,
     warnings,

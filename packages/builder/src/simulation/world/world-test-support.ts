@@ -24,7 +24,12 @@ export interface TestWorld {
 }
 export const readWorld = (source: string | undefined): TestWorld => parse(must(source, "a Simfile"));
 
-export interface Engine { createSession(input: SessionInput): LiveSession }
+export interface Engine {
+  /** One world of the input's `ticks`, as `simfile run --local` plays it. */
+  createSession(input: SessionInput): LiveSession;
+  /** What the live dock plays: on and on when the design sets no length. */
+  playSession(input: SessionInput): LiveSession;
+}
 // The bundled browser engine, loaded from its module text the way the worker runs it.
 export async function loadEngine(): Promise<Engine> {
   const engine: Engine = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));

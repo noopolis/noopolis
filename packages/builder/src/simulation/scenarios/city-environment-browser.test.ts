@@ -33,7 +33,7 @@ test("the offline city editor saves daylight and weather independently and downl
   // A generated city draws its weather from the temperate climate.
   assert.equal(await field("Weather").inputValue(), "climate");
   assert.equal(await field("Day and night").inputValue(), "on");
-  assert.equal(await page.getByLabel("Session ticks").inputValue(), "17280"); // one day of 5 s ticks
+  assert.equal(await page.getByLabel("Stop after (ticks)").inputValue(), ""); // no length: the city plays on, day after day
   await field("Weather").selectOption("off");
   await save();
   await page.reload();
