@@ -73,16 +73,37 @@ async function open(society: Society, hash: string): Promise<{ page: Page; close
   return { page, close: () => browser.close() };
 }
 
-async function startRun(page: Page): Promise<void> {
+async function startRun(page: Page, wait = true): Promise<void> {
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
   const play = page.getByRole("button", { name: "Play live simulation" });
   if (await play.count()) await play.first().click();
   await page.getByRole("button", { name: "Open mind run" }).click();
   await page.locator("form[aria-label='Mind run']").waitFor();
   await page.getByRole("radio", { name: "Profiles" }).click();
-  // The clock waits while the agents think.
-  await page.locator("input[name=wait]").check();
+  // The clock waits while the agents think, unless the scene is a long ride.
+  if (wait) await page.locator("input[name=wait]").check();
   await page.getByRole("button", { name: "Start mind run" }).click();
+}
+
+/** The log keeps its last 30 lines; the page gathers every line it ever showed. */
+async function gather(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const lines = new Set<string>();
+    Object.assign(window, { mindLog: lines });
+    new MutationObserver(() => {
+      document.querySelectorAll("[data-mind-lines] li").forEach((line) => lines.add((line.textContent ?? "").replace(/\s+/g, " ")));
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+}
+
+/** Waits until the run's log showed every wanted text, and returns every line it showed. */
+async function seen(page: Page, want: string[]): Promise<string[]> {
+  const logged = (): Promise<string[]> => page.evaluate(() => [...(window as unknown as { mindLog: Set<string> }).mindLog]);
+  await page.waitForFunction((texts) => {
+    const log = [...(window as unknown as { mindLog: Set<string> }).mindLog];
+    return texts.every((text) => log.some((line) => line.includes(text)));
+  }, want, { timeout: 400000, polling: 500 }).catch(async (error: unknown) => { throw Error(String(error) + "\n" + (await logged()).join("\n")); });
+  return logged();
 }
 
 async function select(page: Page, id: string): Promise<void> {
@@ -112,31 +133,39 @@ test("a cafe scene: order, cash, a flat white made and taken, the gist on the te
   const { page, close } = await open(society, "world");
   t.onTestFinished(close);
   await startRun(page);
-  // The log keeps its last 30 lines; the page gathers every line it ever showed until the whole scene was seen.
-  await page.evaluate(() => {
-    const seen = new Set<string>();
-    Object.assign(window, { mindLog: seen });
-    new MutationObserver(() => {
-      document.querySelectorAll("[data-mind-lines] li").forEach((line) => seen.add((line.textContent ?? "").replace(/\s+/g, " ")));
-    }).observe(document.body, { childList: true, subtree: true, characterData: true });
-  });
+  await gather(page);
   const want = ["says at the counter: \u201c@max one flat white please\u201d", "holds out cash 4 to Max", "takes cash 4 from Dev",
     "makes a flat white at the espresso machine", "takes the flat white from the counter", "drinks the flat white", "talking at the counter"];
-  const logged = (): Promise<string[]> => page.evaluate(() => [...(window as unknown as { mindLog: Set<string> }).mindLog]);
-  await page.waitForFunction((texts) => {
-    const log = [...(window as unknown as { mindLog: Set<string> }).mindLog];
-    return texts.every((text) => log.some((line) => line.includes(text)));
-  }, want, { timeout: 400000, polling: 500 }).catch(async (error: unknown) => { throw Error(String(error) + "\n" + (await logged()).join("\n")); });
-  const log = await logged();
+  const log = await seen(page, want);
   assert.ok(log.filter((line) => line.includes("reads what it heard")).every((line) => !line.includes("one flat white please")), log.join("\n"));
-  // The whole activity list, unclipped by its scrolling panel.
-  await page.setViewportSize({ width: 1280, height: 2400 });
-  await page.evaluate(() => {
-    for (let node = document.querySelector<HTMLElement>("[data-mind-lines]"); node && node !== document.body; node = node.parentElement) {
-      Object.assign(node.style, { maxHeight: "none", height: "auto", overflow: "visible" });
-    }
-  });
-  await page.locator("[data-mind-lines]").screenshot({ path: shot("cafe-run.png") });
+  // Every line the run's activity log showed, in order, laid over the page for one picture (the log keeps only 30).
+  await page.evaluate((lines) => {
+    const sheet = document.createElement("section");
+    sheet.id = "cafe-log";
+    Object.assign(sheet.style, { position: "fixed", inset: "0 auto auto 0", width: "720px", zIndex: "99999", padding: "16px", background: "#14161b", color: "#d8dbe2", font: "13px/1.5 system-ui" });
+    for (const line of lines) sheet.append(Object.assign(document.createElement("div"), { textContent: line }));
+    document.body.append(sheet);
+  }, log);
+  await page.locator("#cafe-log").screenshot({ path: shot("cafe-run.png") });
+});
+
+test("a rider boards the city's bus at a stop place and gets off for another", { skip: !driver, timeout: 480000 }, async (t) => {
+  const society = await metropolis();
+  for (const id of ["home-3", "north-press"]) {
+    const team = society.teams.find((entry) => entry.id === id);
+    assert.ok(team);
+    team.bundles = [{ bundle: "room-with-rules" }, { bundle: "transit-stop" }];
+  }
+  const clara = society.people.find((person) => person.id === "clara-silva");
+  assert.ok(clara);
+  clara.instructions = script(["go", { to: "Bus line" }], ["leave", {}]);
+  setAgentMind(clara, { body: "llm" });
+  const { page, close } = await open(society, "world");
+  t.onTestFinished(close);
+  await startRun(page, false);
+  await gather(page);
+  await seen(page, ["walks to the stop for the Bus line", "rides the Bus line", "gets off at", "arrives at North Printshop"]);
+  await page.locator("[data-mind-lines]").screenshot({ path: shot("bus-run.png") });
 });
 
 test("the Bundles panel edits a place, previews its wake and saves a template; an agent holds items", { skip: !driver, timeout: 240000 }, async (t) => {

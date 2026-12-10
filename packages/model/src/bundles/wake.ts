@@ -33,6 +33,8 @@ export interface WakeInput {
   /** What `go` reaches from here: spots in this place, then places in the city. */
   spots: string[];
   places: string[];
+  /** The city's lines that board here: `go` to one boards it. */
+  lines?: string[] | undefined;
   /** Whether `leave` steps out (to the street, off a vehicle). */
   leaveTo?: string | undefined;
   waiting?: string | undefined;
@@ -84,7 +86,7 @@ function newsEntries(news: WakeNews): string[] {
   return [...(news.called ? [news.called] : []), ...(parts.length ? [parts.join(", ") + ". Use read."] : [])];
 }
 
-/** What a wake shows, before it is printed. Exits name what `go` and `leave` reach: "street (leave)", "counter (here)". */
+/** What a wake shows, before it is printed. Exits name what `go` and `leave` reach: "the street (leave)", "counter (here)", "Bus line (board)". */
 export function wakeParts(input: WakeInput): WakeParts {
   const where = input.place
     ? "You are in " + input.place.name + (input.place.kind ? " (" + input.place.kind + ")" : "") + (input.spot ? ", at the " + input.spot : "") + "."
@@ -98,7 +100,10 @@ export function wakeParts(input: WakeInput): WakeParts {
     holding: input.holding,
     reach: input.reach,
     news: newsEntries(input.news),
-    exits: [...(input.leaveTo ? [input.leaveTo + " (leave)"] : []), ...input.spots.map((spot) => spot + " (here)"), ...input.places],
+    exits: [
+      ...(input.leaveTo ? [input.leaveTo + " (leave)"] : []), ...input.spots.map((spot) => spot + " (here)"),
+      ...(input.lines ?? []).map((line) => line + " (board)"), ...input.places,
+    ],
   };
 }
 

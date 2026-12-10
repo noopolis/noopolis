@@ -208,11 +208,15 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   through `scripts/chat-adapter.ts` (Pi context to OpenAI chat). Browser models fill in one decision per turn
   (`scripts/chat-decision.ts`): an action and its fields, held to the tools' schemas by WebLLM's JSON schema mode or,
   on Transformers.js, by constrained choice (`scripts/transformers-guided.ts`); this turn's targets reach that grammar
-  as enums, so the prompt and the schemas never change. Every LLM body gets the same eight verbs (read, say, go,
-  leave, wait, use, hand, take: `scripts/society-verbs.ts`, `TOOLS_DESIGN.md` at the ecosystem root) over the world
-  layer (`scripts/society-world.ts`): each place's bundles, spots, items, offers and the hearing rule, with every
-  change in the world record (`organization/raw/noopolis/world.jsonl` in the run export), and its wake has the fixed
-  headings of `@noopolis/model` `bundles/wake.ts`. Voiced agents who share a place talk on the narrator's model, each
+  as enums, so the prompt and the schemas never change. Every LLM body gets Daimon's eight world verbs (read, say, go,
+  leave, wait, use, hand, take; contract `daimon.world-verbs.v1`, built by the payload's `createWorldVerbSpecs`) with
+  `scripts/society-verbs.ts` as the world port behind them, over the world layer (`scripts/society-world.ts`): each
+  place's bundles, spots, items, offers and the hearing rule, with every change in the world record
+  (`organization/raw/noopolis/world.jsonl` in the run export). The wake's values come from `@noopolis/model`
+  `bundles/wake.ts` and Daimon's `formatWorldWake` prints them. Riding (`scripts/society-transit.ts`): `go` to a line
+  listed under Exits boards it through Simfile's `affordance:board`, the vehicle is a room while aboard, and `leave`
+  gets off at the next stop that serves a place (`affordance:leave`); places with the transit-stop bundle get ride
+  routes to each other (`simulation/live/live-steered.ts`). Voiced agents who share a place talk on the narrator's model, each
   line answering what the speaker heard and said through the same hearing rule (`scripts/society-talk.ts`). Browser models run in one worker (`scripts/local-models-worker.ts`) that loads
   Transformers.js or WebLLM only when one of their models is installed or used; the engines are worker chunks of
   their own (`engine-*`), which the offline file imports from jsDelivr at the pinned versions instead of inlining,

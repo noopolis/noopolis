@@ -2,7 +2,7 @@ import { sampleWeather, sampleDaylight, mergeRoadChanges, type RoadChange } from
 import { parse } from "yaml";
 import { trackPrivateVehicles, vehicleDeclarations, type FleetWorld } from "./live-fleet.ts";
 import { stopFlowTracker } from "./live-stop-flows.ts";
-import { createActQueue, type GoRequest } from "./live-acts.ts";
+import { createActQueue, type BodyAct } from "./live-acts.ts";
 import { footObservation } from "./live-foot-observation.ts";
 import { recordRun } from "./live-record.ts";
 import type { BrowserEngines, BrowserOrganization, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveWeather,
@@ -32,7 +32,7 @@ export interface LiveSession {
   readonly done: boolean;
   scheduleNavigation(changes: RoadChange[]): string[];
   /** Moves a mind run asked for, applied on the next step. */
-  act(acts: readonly GoRequest[]): void;
+  act(acts: readonly BodyAct[]): void;
   /** On a session opened to record, after its last step: the Simfile run record, as `simfile run --local` writes it. */
   runRecord(): RecordFile[];
 }

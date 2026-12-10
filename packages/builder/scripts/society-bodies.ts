@@ -2,6 +2,7 @@
 // the world's own routine, so that body only reports it; every other body's go moves its walker.
 import type { Item, Senses } from "@noopolis/model";
 import { IN_WORLD } from "./in-world.ts";
+import type { Riding, Transit } from "./society-transit.ts";
 
 export type MindBody = "mechanical" | "llm";
 export type MindRules = "deterministic" | "stochastic";
@@ -30,7 +31,7 @@ export interface AgentMindSpec {
   soul?: string;
 }
 
-export interface Whereabouts { place?: string; to?: string; moving: boolean }
+export interface Whereabouts { place?: string; to?: string; moving: boolean; riding?: Riding | undefined }
 
 /** What a body sees of the live world: the clock, the places and where each agent is. */
 export interface WorldView {
@@ -38,10 +39,13 @@ export interface WorldView {
   minute: number;
   places: readonly MindPlace[];
   where(agentId: string): Whereabouts;
+  /** The city's lines, when the live world has any. */
+  transit?: Transit | undefined;
 }
 
 export type BodyAction =
   | { kind: "go"; to: string; text: string; reason: string }
+  | { kind: "board"; line: string; text: string; reason: string }
   | { kind: "wait"; text: string; reason: string }
   | { kind: "talk"; with: string; text: string; reason: string };
 

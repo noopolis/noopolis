@@ -20,7 +20,8 @@ export interface PlaceSetup {
   things: ThingSetup[];
   networks: NetworkRecipe[];
   staff: string[];
-  lines: string[];
+  /** The city's lines board and let riders off for this place. */
+  stop: boolean;
   capacity?: number;
   bundles: string[];
 }
@@ -125,7 +126,7 @@ export interface SetupOptions {
 
 /** One place's setup from its attached bundles, in order. Unknown bundle ids are skipped (checks report them). */
 export function placeSetup(attached: readonly AttachedBundle[], options: SetupOptions = {}): PlaceSetup {
-  const setup: PlaceSetup = { space: "room", quiet: QUIET.room, rules: "", spots: [], signs: [], things: [], networks: [], staff: [], lines: [], bundles: [] };
+  const setup: PlaceSetup = { space: "room", quiet: QUIET.room, rules: "", spots: [], signs: [], things: [], networks: [], staff: [], stop: false, bundles: [] };
   const rules: string[] = [];
   let staffed = false;
   for (const entry of attached) {
@@ -158,7 +159,7 @@ export function placeSetup(attached: readonly AttachedBundle[], options: SetupOp
     }
     for (const recipe of networksOf(bundle, params)) if (!setup.networks.includes(recipe)) setup.networks.push(recipe);
     if (bundle.staff) { staffed = true; const value = params[bundle.staff.slice(1, -1)]; if (isList(value)) setup.staff.push(...value); }
-    if (bundle.stop) setup.lines.push(...(wholeList(bundle.stop.lines, params) ?? []));
+    if (bundle.stop) setup.stop = true;
     const capacity = numberOf(bundle.capacity, params);
     if (capacity !== undefined) setup.capacity = capacity;
   }
