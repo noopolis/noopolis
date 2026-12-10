@@ -193,9 +193,12 @@ export function TimelineDrawer({
               {seekingLabel || "Jumping…"} · Stop here
             </ChipButton>
           ) : (
-            <ChipButton tone="gold" onClick={() => triggerJump(activeTarget)}>
-              Jump to {formatTimeAt(activeTarget)}{technical ? ` (${supportsCoarseSeek ? "coarse" : "step"} · ~${jumpEstSec.toFixed(1)}s)` : ""}
-            </ChipButton>
+            // A time picked on the rail, not one of the chips, jumps from here.
+            jumpTarget !== null && !TIME_JUMP_PRESETS.some((preset) => preset.minute === jumpTarget) && (
+              <ChipButton tone="gold" title={"Takes about " + Math.max(1, Math.round(jumpEstSec)) + " s"} onClick={() => triggerJump(activeTarget)}>
+                Jump to {formatTimeAt(activeTarget)}{technical ? ` (${supportsCoarseSeek ? "coarse" : "step"} · ~${jumpEstSec.toFixed(1)}s)` : ""}
+              </ChipButton>
+            )
           )}
           <button
             type="button"
