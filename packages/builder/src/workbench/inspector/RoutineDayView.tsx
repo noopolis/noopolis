@@ -233,10 +233,11 @@ export function RoutineDayView({ day, comparison, currentMinute, editableTrips }
                       <span>{block.kind === "commute" && block.mode ? block.mode : KIND_LABELS[block.kind]}</span>
                     </span>
                     <span className="routine-block-meta">
+                      {/* A trip leaves at its time and takes as long as the streets make it, so it shows no length. */}
                       <time className="routine-mono">
-                        {formatClock(block.startMinute)}-{formatClock(block.endMinute)}
+                        {block.kind === "commute" ? "Leaves " + formatClock(block.startMinute) : formatClock(block.startMinute) + "-" + formatClock(block.endMinute)}
                       </time>
-                      <span className="routine-dur">{formatSpan(block.startMinute, block.endMinute)}</span>
+                      {block.kind !== "commute" && <span className="routine-dur">{formatSpan(block.startMinute, block.endMinute)}</span>}
                       {editableTrips && block.tripId && (
                         <button
                           type="button"

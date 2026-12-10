@@ -1,9 +1,9 @@
 // An inline building picker: a select over the places of this world, grouped, never free text and never a modal,
 // so the profile and the group and agent panels can all offer the same choice.
 import * as React from "react";
-import type { Team } from "@noopolis/model";
-
-export interface PlaceGroup { label: string; places: Team[] }
+/** Anything with an id and a name: a group's building, a square, a park. */
+export interface PlaceOption { id: string; name: string }
+export interface PlaceGroup { label: string; places: readonly PlaceOption[] }
 
 export interface PlacePickerProps {
   id: string;
@@ -17,7 +17,7 @@ export interface PlacePickerProps {
 
 export function PlacePicker({ id, label, value, groups, empty, onPick }: PlacePickerProps): React.JSX.Element {
   const shown = groups.filter((group) => group.places.length > 0);
-  const options = (places: Team[]): React.JSX.Element[] => places.map((place) => <option key={place.id} value={place.id}>{place.name}</option>);
+  const options = (places: readonly PlaceOption[]): React.JSX.Element[] => places.map((place) => <option key={place.id} value={place.id}>{place.name}</option>);
   return (
     <select id={id} className="ds-inline" aria-label={label} value={value ?? ""} onChange={(event) => onPick(event.target.value)}>
       {empty !== undefined && <option value="">{empty}</option>}

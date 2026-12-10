@@ -25,7 +25,7 @@ export { openTextEditor, type TextEditorOptions } from "./TextEditor.tsx";
 export { editProject, setProjectEditor, type ProjectChange, type EditOptions } from "./project-edits.ts";
 export type * from "./view-state.ts";
 export type * from "./world-slot.ts";
-export { PlacePicker, type PlaceGroup, type PlacePickerProps } from "./PlacePicker.tsx";
+export { PlacePicker, type PlaceGroup, type PlaceOption, type PlacePickerProps } from "./PlacePicker.tsx";
 export { PublicTransportFields, type PublicTransportFieldsProps, type ServicePatch } from "./PublicTransportFields.tsx";
 export {
   createMentionResolver,

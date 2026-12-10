@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { dropNode, teamFields } from "./model.ts";
 import type { Person, Society, Team } from "./schema.ts";
-import { dailyPlan, livesAt, tripsOf, withDailyPlans, worksAt } from "./whereabouts.ts";
+import { dailyPlan, livesAt, setTrip, tripsOf, withDailyPlans, worksAt } from "./whereabouts.ts";
 import { settledState, settleSince, settleWhereabouts } from "./whereabouts-defaults.ts";
 
 const place = (id: string, name: string, extra: Partial<Team> = {}): Team => ({ ...teamFields(id, name, "jordaan", "gold"), ...extra });
@@ -107,4 +107,17 @@ test("a family added before any workplace takes a job and a school once they ope
   assert.equal(worksAt(s, mia)?.id, "school");
   assert.equal(worksAt(s, luis), undefined, "no job stays no job");
   assert.ok(tripsOf(s, ana).some((trip) => trip.to === "bakery"));
+});
+
+test("changing one leg of a derived day keeps the rest of the day", () => {
+  const s = city();
+  const ana = person("ana", ["moreno"], { work: "kanaal" });
+  s.people.push(ana);
+  const day = tripsOf(s, ana), first = day[0];
+  assert.ok(first && day.length >= 3);
+  setTrip(s, ana, { ...first, departure: "07:15" });
+  assert.equal(ana.trips?.length, day.length, "every other leg stays");
+  assert.equal(ana.trips?.[0]?.departure, "07:15");
+  setTrip(s, ana, null, "lunch");
+  assert.ok(!ana.trips?.some((trip) => trip.id === "lunch") && ana.trips?.some((trip) => trip.to === "moreno"), "removing lunch keeps the way home");
 });

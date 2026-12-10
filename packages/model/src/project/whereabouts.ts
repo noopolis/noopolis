@@ -107,3 +107,13 @@ export function withDailyPlans(s: Society): Society {
   });
   return changed ? { ...s, people } : s;
 }
+
+/**
+ * Puts `trip` into the person's own trips (replacing the one with its id), or with `trip` null removes the trip with
+ * `removeId`. A person still on its derived day takes that day as its own first, so one edit keeps the rest of it.
+ */
+export function setTrip(s: Society, person: Person, trip: Trip | null, removeId?: string): void {
+  const day = tripsOf(s, person).filter((each) => each.id !== removeId);
+  if (!trip) person.trips = day;
+  else person.trips = day.some((each) => each.id === trip.id) ? day.map((each) => (each.id === trip.id ? trip : each)) : [...day, trip];
+}

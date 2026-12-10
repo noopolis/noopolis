@@ -1,12 +1,13 @@
 // An agent's Routine tab (Day timeline + Month calendar + Special events + Crowd goals) and the trip form.
 import * as React from "react";
-import { TRAVEL_MODES, uid, validTrip, type Person, type Society, type Trip } from "@noopolis/model";
-import { Action, Card, Chip, Empty, Field, Icon, LinkButton, Note, PanelBody, Row, Section, SegmentedTabs, type TabOption } from "@noopolis/ui/react";
-import { confirmChange, modal, textValue } from "../shared/index.ts";
+import type { Person, Society } from "@noopolis/model";
+import { Action, Card, Chip, Empty, Icon, LinkButton, Note, PanelBody, Row, Section, SegmentedTabs, type TabOption } from "@noopolis/ui/react";
 import { subscribeAgentPov } from "./agent-pov.ts";
 import { buildRoutineCalendar, parseIsoDate } from "./routine-calendar.ts";
 import { getRoutineSessionSnapshot } from "./routine-session.ts";
 import { RoutineDayView, RoutineLiveCard } from "./RoutineDayView.tsx";
+import { TripEditor } from "./TripEditor.tsx";
+import { useTripEditing } from "./trip-editor.ts";
 import { RoutineLegend, RoutineMonthBar, RoutineMonthView } from "./RoutineMonthView.tsx";
 import type { RoutineWeekday } from "./routine-calendar-types.ts";
 
@@ -67,11 +68,16 @@ export function Routine({ society, person }: { society: Society; person: Person 
     setView("day");
   }
 
-  const addTrip = <Action action="new-trip" label="Add daily trip" icon="plus" className="button outline routine-add-btn" id={person.id} canvas />;
+  const editing = useTripEditing(person.id);
+  const editor = editing && <TripEditor key={person.id + "/" + (editing.tripId ?? "new")} society={society} person={person} tripId={editing.tripId} />;
+  const addTrip = model.editableTrips && !editing
+    ? <Action action="new-trip" label="Add daily trip" icon="plus" className="button outline routine-add-btn" id={person.id} canvas />
+    : undefined;
 
   if (model.mode === "goals-only") {
     return (
-      <PanelBody label="Routine" foot={model.editableTrips ? addTrip : undefined}>
+      <PanelBody label="Routine" foot={addTrip}>
+      {editor}
       <Section title={model.personKind === "crowd" ? "Crowd member goals" : "Goals"} label="Agent goals"
         action={model.originLabel ? <Chip tone="brand">{model.originLabel}</Chip> : undefined}>
         <Note>
@@ -145,7 +151,8 @@ export function Routine({ society, person }: { society: Society; person: Person 
   );
 
   return (
-    <PanelBody label="Routine" head={head} foot={model.editableTrips ? addTrip : undefined}>
+    <PanelBody label="Routine" head={head} foot={addTrip}>
+      {editor}
       <section className="routine-panel" data-view={view} aria-label="Routine calendar">
         {view === "day" && (
           <RoutineDayView day={activeDay} comparison={model.comparison} currentMinute={model.currentMinute} editableTrips={model.editableTrips} />
@@ -155,52 +162,5 @@ export function Routine({ society, person }: { society: Society; person: Person 
         )}
       </section>
     </PanelBody>
-  );
-}
-export function tripForm(p: Person, trip: Trip | null | undefined, persist: () => void): void {
-  const modes = [...new Set([...TRAVEL_MODES, trip?.mode].filter((m): m is string => !!m))];
-  const plain = { maxLength: null };
-  modal(
-    trip ? "Edit daily trip" : "New daily trip",
-    <>
-      <Field title="From" name="from" value={trip?.from || ""} required maxLength={120} />
-      <Field title="To" name="to" value={trip?.to || ""} required maxLength={120} />
-      <div className="trip-fields">
-        <Field title="Departure" name="departure" value={trip?.departure || "18:00"} type="time" required {...plain} />
-        <Field title="Travel minutes" name="minutes" value={trip?.minutes ?? 120} type="number" min="1" max="1440" required {...plain} />
-      </div>
-      <label className="field">
-        <span>Transport</span>
-        <select name="mode" aria-label="Transport" defaultValue={trip?.mode || "Walk"}>
-          {modes.map((m) => <option key={m}>{m}</option>)}
-        </select>
-      </label>
-      <Field title="Travel group (optional)" name="party" value={trip?.party || ""} placeholder="Shared name for people leaving together" {...plain} />
-      <Field title="Media along the way, separated by commas" name="channels" value={(trip?.channels || []).join(", ")}
-        placeholder="Public notices, word of mouth" {...plain} />
-    </>,
-    trip ? "Save trip" : "Add trip",
-    (f) => {
-      const party = textValue(f, "party");
-      const entry: Trip = {
-        id: trip?.id || uid("trip"),
-        from: textValue(f, "from"),
-        to: textValue(f, "to"),
-        departure: textValue(f, "departure"),
-        minutes: Number(textValue(f, "minutes")),
-        mode: textValue(f, "mode"),
-        ...(party ? { party } : {}),
-        channels: [...new Set(textValue(f, "channels").split(",").map((v) => v.trim()).filter(Boolean))],
-      };
-      if (!validTrip(entry)) throw new Error("Enter locations, a departure time and a duration between 1 and 1440 minutes.");
-      p.trips = trip ? (p.trips || []).map((t) => (t.id === trip.id ? entry : t)) : [...(p.trips || []), entry];
-      persist();
-    },
-    trip
-      ? () => confirmChange("Remove daily trip?", "This journey will be removed from the character's routine.", "Remove trip", () => {
-        p.trips = (p.trips || []).filter((t) => t.id !== trip.id);
-        persist();
-      })
-      : null,
   );
 }

@@ -7,13 +7,13 @@ import {
   uid, type GraphNode, type Person, type Relation, type Society, type Team,
 } from "@noopolis/model";
 import { blueprints, layouts, skins } from "../../worlds/contract/index.ts";
-import { confirmChange, editProject, pageUrl, sceneUrl, type ViewState } from "../shared/index.ts";
+import { confirmChange, pageUrl, sceneUrl, type ViewState } from "../shared/index.ts";
 import { confirmDraft } from "./draft-actions.ts";
 import { addPerson } from "./GroupMembers.tsx";
 import { placingOf, startGroup } from "./group-draft.ts";
 import { projectForm } from "./project-form.tsx";
 import { relationForm } from "./relation-form.tsx";
-import { tripForm } from "./Routine.tsx";
+import { openTripEditor } from "./trip-editor.ts";
 import { applyWorldEdit, districtWorldBlocked } from "./world-edit.ts";
 
 export interface EditingContext {
@@ -160,8 +160,8 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
       case "edit-trip": {
         const person = entity(s, ui.selected);
         if (!isPerson(person)) return;
-        // A trip changes only the run, so the world stays mounted.
-        tripForm(person, action === "edit-trip" ? person.trips?.find((t) => t.id === id) : null, () => editProject(() => undefined));
+        // Trips are edited in place in the Routine tab, where these buttons live, never in a dialog over the world.
+        openTripEditor(person.id, action === "edit-trip" ? id ?? null : null);
         break;
       }
       case "new-relation":

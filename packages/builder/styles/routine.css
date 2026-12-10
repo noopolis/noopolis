@@ -232,4 +232,8 @@
 
 .routine-footer { padding-top: 2px; }
 .routine-add-btn { width: 100%; }
-.trip-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* A daily trip edited in place at the top of the Routine tab. */
+.trip-editor { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
+.trip-editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.trip-editor-actions .trip-remove { margin-left: auto; }
