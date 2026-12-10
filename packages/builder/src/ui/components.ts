@@ -8,6 +8,9 @@ export { Choice, Field, SelectField, type Choices, type FieldProps, type SelectF
 export { Dropdown, type DropdownAction, type DropdownOption, type DropdownProps } from "./Dropdown.tsx";
 export { Modal, type ModalProps } from "./Modal.tsx";
 export { SegmentedTabs, type SegmentedTabsProps, type TabOption } from "./SegmentedTabs.tsx";
+export { Segmented, type SegmentedProps, type SegmentOption } from "./Segmented.tsx";
+export { SettingsRow, SettingsSection, type SettingsRowProps, type SettingsSectionProps } from "./Settings.tsx";
+export { DataTable, type DataTableProps, type TableColumn } from "./DataTable.tsx";
 export { CopyButton, type CopyButtonProps } from "./CopyButton.tsx";
 export { ToggleSwitch, type ToggleSwitchProps } from "./Switch.tsx";
 export { CodeEditor, type CodeEditorProps } from "./CodeEditor.tsx";

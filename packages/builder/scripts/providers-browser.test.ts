@@ -97,7 +97,7 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   assert.match(await quantization.innerText(), /q4f16 · 483 MB[\s\S]*q8 · 512 MB/);
   assert.equal(await quantization.inputValue(), "q4");
   await page.locator("#dialog").screenshot({ path: shot("providers-browser-1280.png") });
-  await page.getByRole("tab", { name: "WebLLM catalog" }).click();
+  await page.getByRole("combobox", { name: "Catalog" }).selectOption("webllm");
   await page.getByRole("searchbox", { name: "Search the WebLLM catalog" }).fill("qwen2.5 0.5b");
   await page.locator("[data-webllm-model='Qwen2.5-0.5B-Instruct-q4f16_1-MLC']", { hasText: "601 MB download" }).waitFor();
   await page.locator("#dialog").screenshot({ path: shot("providers-webllm-1280.png") });
@@ -113,7 +113,7 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   await page.getByRole("button", { name: "Connect" }).click();
   await page.locator("[data-endpoint='mock'][data-endpoint-models='2']").waitFor();
   await page.getByRole("checkbox", { name: "mock-chat" }).check();
-  await page.getByRole("checkbox", { name: "mock-embed-text Embeddings" }).check();
+  await page.getByRole("checkbox", { name: "mock-embed-text" }).check();
   await page.locator(".providers-panel[data-providers-chat='1'][data-providers-embedding='1']").waitFor();
   await page.locator("#dialog").screenshot({ path: shot("providers-endpoint-1280.png") });
   await page.getByRole("tab", { name: "Memory" }).click();

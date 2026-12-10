@@ -4,6 +4,7 @@
 @import "../src/ui/tokens.css";
 @import "./base.css";
 @import "./base-ui.css";
+@import "./base-settings.css";
 @import "./base-controls.css";
 @import "./workspace.css";
 @import "./map.css";
