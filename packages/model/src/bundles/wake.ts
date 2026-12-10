@@ -38,7 +38,6 @@ export interface WakeInput {
   waiting?: string | undefined;
 }
 
-const list = (entries: readonly string[]): string => (entries.length ? entries.join(", ") : "none");
 const plural = (n: number, one: string, many = one + "s"): string => n + " " + (n === 1 ? one : many);
 
 /** One person in the People line: "Max (staff, next to you, holds out flat white to you)". */
@@ -62,43 +61,62 @@ export function thingEntry(thing: ThingSetup, mayStaff: boolean): string {
 /** A held item in the Holding line, with what it can do: "flat white (drink)". */
 export const heldEntry = (item: Item): string => itemText(item) + (item.use ? " (" + item.use + ")" : "");
 
-function newsLine(news: WakeNews): string {
+/** The wake's values, the shape of Daimon's `WorldWake` (daimon.world-verbs.v1): Daimon prints them in a mind run. */
+export interface WakeParts {
+  time: string;
+  where: string;
+  rules: string[];
+  people: string[];
+  things: string[];
+  holding: string[];
+  reach: string[];
+  news: string[];
+  exits: string[];
+}
+
+function newsEntries(news: WakeNews): string[] {
   const parts = [
     ...(news.heard ? [plural(news.heard, "line") + " heard"] : []),
     ...(news.notices ? [plural(news.notices, "notice")] : []),
     ...news.posts.filter((post) => post.count > 0).map((post) => plural(post.count, "post") + " on " + post.network),
     ...(news.messages ? [plural(news.messages, "message") + " to your phone"] : []),
   ];
-  const called = news.called ? news.called + ". " : "";
-  return parts.length ? called + parts.join(", ") + ". Use read." : news.called ? news.called : "none";
+  return [...(news.called ? [news.called] : []), ...(parts.length ? [parts.join(", ") + ". Use read."] : [])];
 }
 
-function exitsLine(input: WakeInput): string {
-  const parts = [
-    ...(input.leaveTo ? ["Leave to " + input.leaveTo] : []),
-    ...(input.spots.length ? ["Spots here: " + input.spots.join(", ")] : []),
-    ...(input.places.length ? ["Places: " + input.places.join(", ")] : []),
-  ];
-  return parts.length ? parts.join(". ") + "." : "none";
-}
-
-/** The wake text, headings in fixed order. */
-export function wakeText(input: WakeInput): string {
+/** What a wake shows, before it is printed. Exits name what `go` and `leave` reach: "street (leave)", "counter (here)". */
+export function wakeParts(input: WakeInput): WakeParts {
   const where = input.place
     ? "You are in " + input.place.name + (input.place.kind ? " (" + input.place.kind + ")" : "") + (input.spot ? ", at the " + input.spot : "") + "."
     : input.walkingTo ? "You are on your way to " + input.walkingTo + "." : "You are outside.";
-  return [
-    input.time + ". " + where + (input.waiting ? " You are waiting for " + input.waiting + "." : ""),
-    "Rules: " + (input.rules.trim() || "none"),
-    "People: " + list(input.people.map((person) => personEntry(person, input.spot))),
-    "Things: " + list(input.things),
-    "Holding: " + list(input.holding),
-    "Reach: " + list(input.reach),
-    "New: " + newsLine(input.news),
-    "Exits: " + exitsLine(input),
-    "What do you do?",
-  ].join("\n");
+  return {
+    time: input.time,
+    where: where + (input.waiting ? " You are waiting for " + input.waiting + "." : ""),
+    rules: input.rules.trim() ? [input.rules.trim()] : [],
+    people: input.people.map((person) => personEntry(person, input.spot)),
+    things: input.things,
+    holding: input.holding,
+    reach: input.reach,
+    news: newsEntries(input.news),
+    exits: [...(input.leaveTo ? [input.leaveTo + " (leave)"] : []), ...input.spots.map((spot) => spot + " (here)"), ...input.places],
+  };
 }
+
+// Daimon's `formatWorldWake`, line for line, so the editor's preview shows what a run prints; a builder test holds the two equal.
+const clean = (values: readonly string[]): string[] => values.map((value) => value.replace(/\s+/gu, " ").trim()).filter((value) => value.length > 0);
+const sentence = (value: string): string => (/[.!?"]$/u.test(value) ? value : value + ".");
+const listed = (values: readonly string[]): string => (clean(values).length ? sentence(clean(values).join(", ")) : "none");
+const texts = (values: readonly string[]): string => (clean(values).length ? clean(values).map(sentence).join(" ") : "none");
+
+/** A wake printed under the contract's fixed headings, closing with the question. */
+export function formatWake(parts: WakeParts): string {
+  const values = [texts(parts.rules), listed(parts.people), listed(parts.things), listed(parts.holding), listed(parts.reach), texts(parts.news), listed(parts.exits)];
+  const opening = sentence(parts.time.trim()) + " " + sentence(parts.where.replace(/\s+/gu, " ").trim());
+  return [opening, ...WAKE_HEADINGS.map((heading, index) => heading + ": " + values[index]), "What do you do?"].join("\n");
+}
+
+/** The wake text, headings in fixed order. */
+export const wakeText = (input: WakeInput): string => formatWake(wakeParts(input));
 
 /** The things of a setup as the Things line prints them for an agent who is staff or not. */
 export const setupThings = (setup: PlaceSetup, staff: boolean): string[] => setup.things.map((thing) => thingEntry(thing, staff));

@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { wakeText } from "@noopolis/model";
+import { formatWake, wakeParts, wakeText } from "@noopolis/model";
 import { decisionSchema, decisionTools, readDecision } from "./chat-decision.ts";
 import type { AgentMindSpec, Whereabouts, WorldView } from "./society-bodies.ts";
-import type { MoltnetMessage } from "./society-payload.ts";
+import { loadMindModule } from "./mind-payload.ts";
+import { societyModule, type MoltnetMessage } from "./society-payload.ts";
 import { VERBS, verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 import { networkRoom } from "./society-networks.ts";
 
+const mind = societyModule(await loadMindModule() as unknown as Record<string, unknown>);
 const agent = (id: string, name: string, items: AgentMindSpec["items"] = []): AgentMindSpec => ({ id, name, body: "llm", rules: "deterministic", voice: false, home: "home", items });
 
 /** Brewed: Max behind the counter, Dev in front of it with cash and a phone, Gus on the terrace; a far park. */
@@ -36,15 +38,9 @@ function cafe() {
       rooms.set(sent.target.room_id, [...rooms.get(sent.target.room_id) ?? [], { from: { id: sent.from.id }, parts: sent.parts }]);
     },
   };
-  // TypeBox's shape: optional fields are left out of `required`.
-  const type = {
-    Object: (properties: object) => ({ type: "object", properties, required: Object.entries(properties).filter(([, field]: [string, { optional?: boolean }]) => !field.optional).map(([key]) => key) }),
-    String: (options?: object) => ({ type: "string", ...options }),
-    Optional: (schema: unknown) => ({ ...(schema as object), optional: true }),
-  };
   const networks = [{ id: "internet", recipe: "internet" as const, name: "Internet", places: ["cafe"], members: null }];
   const tools = (id: string) => verbTools({
-    type, world, transport, networks, phoneRoom: (a, b) => [a, b].sort().join("--"),
+    mind, world, transport, networks, phoneRoom: (a, b) => [a, b].sort().join("--"),
     goPlace: (who, to) => gone.push(who + " -> " + to), acted: (who, text) => log.push(who + " " + text), said: () => {}, wake: (who, why) => woken.push(who + ": " + why),
   }, id);
   const call = async (id: string, verb: string, params: object = {}): Promise<string> => {
@@ -74,10 +70,12 @@ async function scene() {
 }
 
 describe("the eight verbs in a cafe", () => {
-  it("gives every agent the same eight verbs with the same schemas", () => {
+  it("gives every agent Daimon's eight verbs with the contract's schemas", () => {
     const { tools } = cafe();
+    expect(mind.WORLD_VERBS_CONTRACT).toBe("daimon.world-verbs.v1");
     expect(tools("dev").map((tool) => tool.name)).toEqual([...VERBS]);
     expect(JSON.stringify(tools("dev").map((tool) => tool.parameters))).toBe(JSON.stringify(tools("gus").map((tool) => tool.parameters)));
+    for (const tool of tools("dev")) expect(JSON.parse(JSON.stringify(tool.parameters))).toEqual(mind.WORLD_VERB_SCHEMAS[tool.name as (typeof VERBS)[number]]);
   });
 
   it("orders at the counter, pays cash, makes a flat white that the customer takes and drinks", async () => {
@@ -125,7 +123,11 @@ describe("the eight verbs in a cafe", () => {
     expect(text).toContain("People: Dev Rao @dev (next to you), Gus @gus (at terrace 1 since 16:00)");
     expect(text).toContain("Things: espresso machine at the counter (staff only): make flat white, chair: sit or stand");
     expect(text).toContain("New: Dev Rao said: “@max one flat white please”");
-    expect(text.split("\n").map((row) => /^([A-Z]\w+):/.exec(row)?.[1]).filter(Boolean)).toEqual(["Rules", "People", "Things", "Holding", "Reach", "New", "Exits"]);
+    expect(text.split("\n").map((row) => /^([A-Z]\w+):/.exec(row)?.[1]).filter(Boolean)).toEqual(["Rules", "People", "Things", "Holding", "Reach", "New", "Exits"]);    // The editor's preview prints what Daimon prints in a run, and the wake keeps the contract's shape.
+    const parts = wakeParts(world.wakeInput("max", { reach: ["Internet"], posts: [{ network: "Internet", count: 2 }], messages: 1 }));
+    expect(formatWake(parts)).toBe(mind.formatWorldWake(parts));
+    expect(mind.parseWorldWake(text)).toBeDefined();
+    expect(mind.formatWorldWake({ time: "09:00", where: "You are outside." })).toBe(formatWake({ time: "09:00", where: "You are outside.", rules: [], people: [], things: [], holding: [], reach: [], news: [], exits: [] }));
   });
 
   it("hands a small model this turn's targets through the decoding grammar", async () => {

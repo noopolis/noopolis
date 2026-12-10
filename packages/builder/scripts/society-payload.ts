@@ -52,8 +52,20 @@ export interface SocietyModule {
   createAssistantMessageEventStream: () => EventStream;
   fauxAssistantMessage: (content: unknown) => unknown;
   streamSimple: StreamFn;
-  Type: { Object: (properties: object) => unknown; String: (options?: object) => unknown; Optional: (schema: unknown) => unknown };
+  Type: { Object: (properties: object, options?: object) => unknown; String: (options?: object) => unknown; Optional: (schema: unknown) => unknown };
+  /** Daimon's world verb contract (daimon.world-verbs.v1): the eight verb tools over a world port, and its wake. */
+  createWorldVerbSpecs: (input: { port: WorldVerbPort }) => WorldVerbSpec[];
+  WORLD_VERB_SCHEMAS: Readonly<Record<WorldVerbName, { properties?: Record<string, object>; required?: string[] }>>;
+  WORLD_VERBS_CONTRACT: string;
+  formatWorldWake: (wake: WorldWake) => string;
+  parseWorldWake: (text: string) => { opening: string; headings: Record<string, string> } | undefined;
 }
+
+export type WorldVerbName = "read" | "say" | "go" | "leave" | "wait" | "use" | "hand" | "take";
+export interface WorldVerbPort { act: (call: { verb: WorldVerbName } & Record<string, string>) => Promise<{ text: string }> }
+export interface WorldVerbSpec { name: WorldVerbName; label: string; description: string; execute: AgentTool["execute"] }
+/** The wake's values; Daimon prints them under its fixed headings. */
+export interface WorldWake { time: string; where: string; rules?: string[]; people?: string[]; things?: string[]; holding?: string[]; reach?: string[]; news?: string[]; exits?: string[] }
 
 const need = (raw: Record<string, unknown>, name: string): unknown => {
   if (raw[name] === undefined) throw Error("The mind payload has no " + name + ". Rebuild it with scripts/build-mind-payload.ts.");
@@ -86,6 +98,11 @@ export function societyModule(raw: Record<string, unknown>): SocietyModule {
     fauxAssistantMessage: need(raw, "fauxAssistantMessage") as SocietyModule["fauxAssistantMessage"],
     streamSimple: need(raw, "streamSimple") as StreamFn,
     Type: need(raw, "Type") as SocietyModule["Type"],
+    createWorldVerbSpecs: need(raw, "createWorldVerbSpecs") as SocietyModule["createWorldVerbSpecs"],
+    WORLD_VERB_SCHEMAS: need(raw, "WORLD_VERB_SCHEMAS") as SocietyModule["WORLD_VERB_SCHEMAS"],
+    WORLD_VERBS_CONTRACT: need(raw, "WORLD_VERBS_CONTRACT") as string,
+    formatWorldWake: need(raw, "formatWorldWake") as SocietyModule["formatWorldWake"],
+    parseWorldWake: need(raw, "parseWorldWake") as SocietyModule["parseWorldWake"],
   };
 }
 

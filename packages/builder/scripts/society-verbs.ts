@@ -1,5 +1,6 @@
-// The eight verbs (TOOLS_DESIGN.md section 1): read, say, go, leave, wait, use, hand, take. Same names, same argument
-// shapes, every turn, every agent. Only the targets change, and they live in the wake text, not in these schemas.
+// The eight verbs of Daimon's world verb contract (daimon.world-verbs.v1): read, say, go, leave, wait, use, hand, take.
+// Daimon owns their names, argument shapes and descriptions, the same every turn for every agent; this file is the
+// browser world's port behind them. Only the targets change, and they live in the wake text, not in the schemas.
 // Out of reach is an answer, not a missing tool: a verb that cannot happen says why in plain words.
 import { findItem, hasNeeds, isVolume, readItemRef, reachableNetworks, removeItem, type Item, type NetworkReach, type NetworkSpec } from "@noopolis/model";
 import type { AgentTool, MoltnetTransport, SocietyModule } from "./society-payload.ts";
@@ -10,7 +11,7 @@ export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take
 export type Verb = (typeof VERBS)[number];
 
 export interface VerbOptions {
-  type: SocietyModule["Type"];
+  mind: Pick<SocietyModule, "Type" | "createWorldVerbSpecs" | "WORLD_VERB_SCHEMAS">;
   world: World;
   transport: Pick<MoltnetTransport, "send" | "roomMessages">;
   networks: readonly NetworkSpec[];
@@ -26,16 +27,27 @@ export interface VerbOptions {
 }
 
 export type VerbTool = AgentTool & { label: string; description: string; parameters: unknown };
-const text = (value: string) => ({ content: [{ type: "text", text: value }], details: {} });
+type Handler = (params: Record<string, string>) => Promise<string> | string;
 const str = (params: object, key: string): string => {
   const value: unknown = (params as Record<string, unknown>)[key];
   return typeof value === "string" ? value.trim() : "";
 };
 const READ = 8;
 
+/** Pi validates tool arguments with TypeBox: the contract's plain JSON Schema, rebuilt with the payload's own Type. */
+function typeboxOf(T: SocietyModule["Type"], schema: { properties?: Record<string, object>; required?: string[] }): unknown {
+  const required = new Set(schema.required ?? []);
+  const properties = Object.fromEntries(Object.entries(schema.properties ?? {}).map(([name, property]) => {
+    const options: Record<string, unknown> = { ...property };
+    delete options["type"];
+    return [name, required.has(name) ? T.String(options) : T.Optional(T.String(options))];
+  }));
+  return T.Object(properties, { additionalProperties: false });
+}
+
 /** The eight verbs for one agent. Their schemas never change; the world decides what each call reaches. */
 export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
-  const { type: T, world, transport } = options;
+  const { world, transport } = options;
   const token = { token: agentId + "-token" };
   const me = () => world.of(agentId);
   const reach = (): NetworkReach[] => reachableNetworks(options.networks, { id: agentId, items: me().items }, world.placeOf(agentId) ? { place: world.placeOf(agentId)?.id, moving: false } : { moving: true });
@@ -49,18 +61,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
     const lines = page.messages.map((m) => (m.from?.id ? world.nameOf(m.from.id) : "Someone") + ": “" + m.parts.map((part) => part.text ?? "").join("") + "”");
     return { lines: lines.slice(from), total: lines.length };
   };
-  const tool = (name: Verb, label: string, description: string, parameters: unknown, run: (params: object) => Promise<string> | string): VerbTool => ({
-    name, label, description, parameters,
-    async execute(_id, params) {
-      const result = await run(params ?? {});
-      world.log("verb", { agent: agentId, verb: name, params, result });
-      return text(result);
-    },
-  });
-
-  const read = tool("read", "Read", "Everything new in reach since your last read: speech nearby, signs and notices here, networks you reach, messages to your phone. from: read further back in one source (here, signs, phone, or a network).",
-    T.Object({ from: T.Optional(T.String({ description: "One source to read further back." })) }),
-    async (params) => {
+  const read: Handler = async (params) => {
       const from = str(params, "from").toLowerCase();
       const agent = me();
       const out: string[] = [];
@@ -94,16 +95,9 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         }
       }
       return out.length ? out.join("\n") : from ? "Nothing in " + from + "." : "Nothing new.";
-    });
+    };
 
-  const say = tool("say", "Say", "Speak. Aloud where you stand by default. to: an @name. on: write instead, on a network you reach or on phone for a message to `to`. volume: whisper, normal or shout.",
-    T.Object({
-      text: T.String({ description: "What you say." }),
-      to: T.Optional(T.String({ description: "An @name." })),
-      on: T.Optional(T.String({ description: "A network you reach, or phone." })),
-      volume: T.Optional(T.String({ description: "whisper, normal or shout.", enum: ["whisper", "normal", "shout"] })),
-    }),
-    async (params) => {
+  const say: Handler = async (params) => {
       const said = str(params, "text");
       if (!said) return "Say something: text is empty.";
       const toName = str(params, "to");
@@ -135,11 +129,9 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       options.said(agentId, place.id, said);
       options.acted(agentId, (volume === "normal" ? "says" : volume === "shout" ? "shouts" : "whispers") + (me().spot ? " at the " + me().spot : "") + ": “" + said + "”");
       return heardBy.length ? "Said aloud. Within earshot: " + heardBy.map(world.nameOf).join(", ") + "." : "Said aloud. Nobody is close enough to hear.";
-    });
+    };
 
-  const go = tool("go", "Go", "Walk or ride to a place in the city, move to a spot in the room (counter, table 2), or step into something right here. The places and spots are listed under Exits.",
-    T.Object({ to: T.String({ description: "A place, a spot here, or something to step into." }) }),
-    (params) => {
+  const go: Handler = (params) => {
       const to = str(params, "to");
       const place = world.placeOf(agentId);
       const spot = place && world.find(place.setup.spots.map((entry) => entry.name), to);
@@ -162,11 +154,9 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         return "On the way to " + dest.name + ".";
       }
       return "No place or spot called " + to + ". Look under Exits for where you can go.";
-    });
+    };
 
-  const leave = tool("leave", "Leave", "Step out of the place you are inside: out of a building to the street, off a vehicle at a stop.",
-    T.Object({}),
-    () => {
+  const leave: Handler = () => {
       const place = world.placeOf(agentId);
       if (!place) return "You are not inside anywhere.";
       if (place.setup.space === "vehicle") return "Vehicles do not stop for you in this run yet.";
@@ -176,20 +166,16 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       world.log("leave", { agent: agentId, place: place.id });
       options.acted(agentId, "steps out of " + place.name);
       return "You step out of " + place.name + " onto the street.";
-    });
+    };
 
-  const wait = tool("wait", "Wait", "Stay put, optionally until something happens: a line, your @name, a time (16:30). You are woken when it does.",
-    T.Object({ for: T.Optional(T.String({ description: "What you wait for." })) }),
-    (params) => {
+  const wait: Handler = (params) => {
       const until = str(params, "for");
       me().waitingFor = until || undefined;
       world.log("wait", { agent: agentId, for: until });
       return until ? "You wait for " + until + "." : "You wait.";
-    });
+    };
 
-  const use = tool("use", "Use", "Do one of a thing's listed actions (make a flat white at the machine, sit at a chair, buy a ticket), or use something you hold (drink the coffee).",
-    T.Object({ thing: T.String({ description: "A thing here, or one you hold." }), action: T.String({ description: "One of its actions." }) }),
-    (params) => {
+  const use: Handler = (params) => {
       const thingName = str(params, "thing"), actionName = str(params, "action");
       const held = findItem(me().items, thingName);
       if (held?.use) {
@@ -221,11 +207,9 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       if (!action.takes) { world.addItem(agentId, item); return "You now hold " + item.label + "."; }
       world.making = [...world.making, { agent: agentId, place: place.id, spot: found.at ?? me().spot, item, ready: world.minute() + action.takes, action: action.name }];
       return "You start: " + action.name + ". It will be ready on the " + (found.at ?? "spot") + " in " + action.takes + " min.";
-    });
+    };
 
-  const hand = tool("hand", "Hand", "Hold out an item or money (cash 4) to someone next to you. It moves when they take it.",
-    T.Object({ item: T.String({ description: "What you hold out." }), to: T.String({ description: "An @name next to you." }) }),
-    (params) => {
+  const hand: Handler = (params) => {
       const near = [...world.state.keys()].filter((other) => other !== agentId && world.nextTo(agentId, other));
       if (!near.length) return "Nobody is close enough to hand that to.";
       const to = who(str(params, "to"));
@@ -242,11 +226,9 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       options.acted(agentId, "holds out " + shown + " to " + world.nameOf(to));
       options.wake(to, "offered " + shown);
       return "You hold out " + shown + " to " + world.nameOf(to) + ".";
-    });
+    };
 
-  const take = tool("take", "Take", "Take what someone holds out to you, or an item left on the spot or thing you stand at.",
-    T.Object({ item: T.String({ description: "What you take." }) }),
-    (params) => {
+  const take: Handler = (params) => {
       const want = readItemRef(str(params, "item")).label;
       const offer = world.offers.find((entry) => entry.to === agentId && findItem([entry.item], want) && world.nextTo(entry.from, agentId));
       if (offer) {
@@ -268,7 +250,20 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       world.log("take", { agent: agentId, item: lying.item.label, place: lying.place, spot: lying.spot });
       options.acted(agentId, "takes the " + lying.item.label + (lying.spot ? " from the " + lying.spot : ""));
       return "You take the " + lying.item.label + ".";
-    });
+    };
 
-  return [read, say, go, leave, wait, use, hand, take];
+  const handlers: Record<Verb, Handler> = { read, say, go, leave, wait, use, hand, take };
+  const port = {
+    async act(call: { verb: Verb } & Record<string, string>): Promise<{ text: string }> {
+      const { verb, ...params } = call;
+      const result = await handlers[verb](params);
+      world.log("verb", { agent: agentId, verb, params, result });
+      return { text: result };
+    },
+  };
+  return options.mind.createWorldVerbSpecs({ port }).map((spec) => ({
+    name: spec.name, label: spec.label, description: spec.description,
+    parameters: typeboxOf(options.mind.Type, options.mind.WORLD_VERB_SCHEMAS[spec.name]),
+    execute: (id, params) => spec.execute(id, params),
+  }));
 }
