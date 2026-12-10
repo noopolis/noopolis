@@ -91,3 +91,4 @@ export { gpuSupport, installModel, isModelCached, localModelsPort, removeModel, 
 export { addBrowserModel, InstallProgressBar, ModelChoice, RecommendedModel, useConfiguredModels, useInstall, type InstallState, type ModelChoiceProps } from "./ModelInstall.tsx";
 export { wornAtTick } from "./live-worn.ts";
 export { editLiveHolding, onReplayTick, readLiveHolding, replayTick, setReplayTick, type LiveHolding } from "./live-holding.ts";
+export { closeOpenInterior, useOpenInterior } from "./open-interior.ts";
