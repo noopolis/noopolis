@@ -13,7 +13,7 @@ test("a household moves into the home chosen for it, which then leaves the list"
   const homes = mapBuildingChoices(project, "home");
   assert.equal(homes.length, 60);
   assert.ok(homes.every((home, i) => i === 0 || home.distance >= homes[i - 1]!.distance), "nearest first");
-  const taken = new Set(cityMapLayout(project).sites.values().flatMap((site) => site.building ? [site.building.index] : []));
+  const taken = new Set([...cityMapLayout(project).sites.values()].flatMap((site) => site.building ? [site.building.index] : []));
   assert.ok(homes.every((home) => !taken.has(home.index)), "only free buildings");
   const chosen = homes[7]!;
   assert.match(buildingLabel(chosen), /^\S.* on \S/);

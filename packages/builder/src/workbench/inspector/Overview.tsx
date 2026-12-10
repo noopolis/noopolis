@@ -2,7 +2,7 @@
 import * as React from "react";
 import { children, descendants, entity, roomSummaries, tone, type GraphNode, type Person, type Society, type Team } from "@noopolis/model";
 import { Action, CanvasIcon, Kicker } from "@noopolis/ui/react";
-import { Avatar, groupIcon, type FolderState, type ViewState } from "../shared/index.ts";
+import { Avatar, editProject, groupIcon, type FolderState, type ViewState } from "../shared/index.ts";
 import { isDistrictGroup } from "./world-edit.ts";
 
 const isPerson = (n: GraphNode): n is Person => "teamIds" in n;
@@ -67,6 +67,29 @@ function Distribution({ s, n, folder }: { s: Society; n: GraphNode; folder: Fold
   );
 }
 
+// Which group this one is part of: the add form puts a group where it was added, and this moves it.
+function PartOf({ s, team }: { s: Society; team: Team }): React.JSX.Element | null {
+  if (team.id === s.rootGroupId) return null;
+  const inside = descendants(s, team.id);
+  const options = [...s.rootGroupId ? [] : [{ id: "", name: s.name }], ...s.teams.filter((group) => !inside.has(group.id))];
+  const move = (to: string): void => editProject((society) => {
+    const moved = society.teams.find((group) => group.id === team.id);
+    if (!moved) throw Error("This group is no longer in the project.");
+    moved.parentId = to || society.rootGroupId || null;
+    delete moved.position;
+    return "Moved " + moved.name + ".";
+  }, { redraw: true });
+  return (
+    <section className="part-of">
+      <label className="section-line"><Kicker>Part of</Kicker>
+        <select className="ds-inline" aria-label="Part of" value={team.parentId || s.rootGroupId || ""} onChange={(event) => move(event.currentTarget.value)}>
+          {options.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+        </select>
+      </label>
+    </section>
+  );
+}
+
 export function Overview({ s, n, folder, showInterior = false }: { s: Society; n: GraphNode; folder: FolderState | null | undefined; showInterior?: boolean }): React.JSX.Element {
   const team = isTeam(n) ? n : null;
   const members = children(s, n.id);
@@ -84,8 +107,10 @@ export function Overview({ s, n, folder, showInterior = false }: { s: Society; n
       <Distribution s={s} n={n} folder={folder} />
       <section>
         <div className="section-line"><Kicker>Members</Kicker><Action action="new-person" label="Add member" icon="plus" id={n.id} only canvas /></div>
-        {members.length ? members.map((m) => <MemberRow key={m.id} s={s} n={m} />) : <p>No members yet.</p>}
+        {members.length ? members.map((m) => <MemberRow key={m.id} s={s} n={m} />)
+          : <Action action="new-person" label="Add the first person" icon="plus" className="button outline" id={n.id} canvas />}
       </section>
+      {team && <PartOf s={s} team={team} />}
       {team && (
         <>
           {showInterior && !isDistrictGroup(team) && team.mapSymbol !== "park" && (
