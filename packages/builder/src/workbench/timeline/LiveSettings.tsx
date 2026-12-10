@@ -6,7 +6,8 @@ import {
   DEFAULT_STREET_TICK, DEFAULT_CLIMATE_DAY, TRAVEL_MODES, climatePresets, daylightState, defaultForecast, forecastState, simulationSource, tickMinutes, type Forecast, type SimWorld, type Society,
 } from "@noopolis/model";
 import { streetTrafficSetting } from "../../simulation/catalog/index.ts";
-import type { SessionInput } from "../../simulation/live/index.ts";
+import { MAX_WORLD_TICKS, type SessionInput } from "../../simulation/live/index.ts";
+import { Field } from "@noopolis/ui/react";
 import { applyWorldTransport, configureDaylight, configureWeather, readWorldTransport } from "../../simulation/world/index.ts";
 import { PublicTransportFields, type ServicePatch } from "../shared/index.ts";
 import { messageOf } from "./live-log.ts";
@@ -56,8 +57,9 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
         const chance = mode === "weighted" ? Number(val("chance")) : project.liveSession?.chance ?? 70;
         const session = { ...next.liveSession, mode, chance };
         next.liveSession = session;
-        if (Number(val("ticks")) !== input.settings.ticks || project.liveSession?.ticks !== undefined)
-          session.ticks = Number(val("ticks"));
+        // An empty length lets the session run until it is paused or reset.
+        if (val("ticks")) session.ticks = Number(val("ticks"));
+        else delete session.ticks;
         const anchors = Object.fromEntries(Object.keys(input.places).map(id => [id, val("anchor-" + id)]).filter(([, value]) => value));
         if (Object.keys(anchors).length) session.anchors = anchors;
         else delete session.anchors;
@@ -108,8 +110,8 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
   }
   return <form className="live-settings" data-section={section} onSubmit={save}>
     {shows("engine") && <><div className="live-fields"><label>Seed<input name="seed" required maxLength={160} defaultValue={input.seed} /></label>
-      <label>Session ticks<input name="ticks" type="number" min="1" max="100000" required defaultValue={input.settings.ticks} /></label></div>
-    <small>Each tick advances {world.clock.sim_per_tick || world.clock.tick} of simulated time. A full day is {Math.ceil(1440 / tickMinutes(world.clock)).toLocaleString()} ticks.</small></>}
+      <Field title="Stop after (ticks)" name="ticks" type="number" min={1} max={MAX_WORLD_TICKS} step={1} placeholder="Never" maxLength={null} value={project.liveSession?.ticks} /></div>
+    <small>Leave the length empty to keep the session running, day after day, until you pause or reset it. Each tick advances {world.clock.sim_per_tick || world.clock.tick} of simulated time. A full day is {Math.ceil(1440 / tickMinutes(world.clock)).toLocaleString()} ticks.</small></>}
     {shows("transit") && (services.buses.available || services.rail.available || services.buses.enabled || services.rail.mode) &&
       <fieldset className="public-transport-settings"><legend>Public transport</legend>
         <PublicTransportFields settings={services} patch={serviceChanges} update={patch => setServiceChanges(old => ({ ...old, ...patch }))} />

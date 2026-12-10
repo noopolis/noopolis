@@ -2,42 +2,25 @@ import { sampleWeather, sampleDaylight, mergeRoadChanges, type RoadChange } from
 import { parse } from "yaml";
 import { trackPrivateVehicles, vehicleDeclarations, type FleetWorld } from "./live-fleet.ts";
 import { stopFlowTracker } from "./live-stop-flows.ts";
-import { createActQueue, stoppedRiders, type BodyAct } from "./live-acts.ts";
+import { createActQueue, stoppedRiders } from "./live-acts.ts";
 import { footObservation } from "./live-foot-observation.ts";
 import { recordRun } from "./live-record.ts";
-import type { BrowserEngines, BrowserOrganization, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveWeather,
-  RecordFile, SessionInput, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
-export type { WorkerCommand, WorkerPort } from "./live-types.ts";
+import { openPasses } from "./live-passes.ts";
+import type { BrowserEngines, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveSession, LiveStep, LiveWeather,
+  SessionInput, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
+export type { LiveSession, LiveStep, WorkerCommand, WorkerPort } from "./live-types.ts";
 
 // sampleWeather returns the six levels as finite numbers and whatever the climate adds, or nothing.
 const frameWeather = (variables: Record<string, number>): LiveWeather | undefined => sampleWeather(variables);
 
-export interface LiveStep {
-  frame: LiveFrame;
-  sample: SimSample;
-  events: SimEvent[];
-  actions: unknown[];
-  messages: unknown[];
-  actResults: unknown[];
-  done: boolean;
-}
-export interface LiveSession {
-  step(loop?: number): LiveStep;
-  seekCoarse?(targetTick: number, loop?: number, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff?: boolean): LiveStep;
-  readonly wasmCoreActive: boolean;
-  readonly supportsCoarseSeek: boolean;
-  warnings: string[];
-  organization: BrowserOrganization | null;
-  readonly tick: number;
-  readonly done: boolean;
-  scheduleNavigation(changes: RoadChange[]): string[];
-  /** Moves a mind run asked for, applied on the next step. */
-  act(acts: readonly BodyAct[]): void;
-  /** On a session opened to record, after its last step: the Simfile run record, as `simfile run --local` writes it. */
-  runRecord(): RecordFile[];
+/** The session the dock plays: open-ended in passes when the design sets no length, else its `ticks`. */
+export function playLiveSession(input: SessionInput, engines: BrowserEngines): LiveSession {
+  const passTicks = input.settings.passTicks;
+  return passTicks ? openPasses(input, passTicks, (pass) => openLiveSession(pass, engines)) : openLiveSession(input, engines);
 }
 
-// Both clocks advance once per step. The scene only receives observations.
+// One Simfile world of `settings.ticks` ticks, as `simfile run --local` plays it. Both clocks advance once per step.
+// The scene only receives observations.
 export function openLiveSession(input: SessionInput, engines: BrowserEngines, wasmCore = true, record = false): LiveSession {
   const { world: source, worldFiles, manifests, seed, settings } = input;
   const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, wasmCore, ...(worldFiles && { files: worldFiles }), ...(record && { record }) });
@@ -231,7 +214,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
   let seekId = 0, lastSeekResult: LiveStep | null = null, seekingCoarse = false;
   function fresh(source: SessionInput | undefined, changes: RoadChange[]): LiveSession {
     if (!source) throw Error("Open a live simulation first.");
-    const take = openLiveSession(source, engines);
+    const take = playLiveSession(source, engines);
     if (changes.length) take.scheduleNavigation(changes);
     return take;
   }
@@ -282,7 +265,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
         input = data.input;
         edits = [];
         nextPass = null;
-        session = openLiveSession(input, engines);
+        session = playLiveSession(input, engines);
         loop = 0;
       } else if (data.type === "act") {
         current().act(data.acts);
@@ -341,7 +324,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
             const sliceEnd = Date.now() + 60;
             let result: LiveStep;
             if (live.seekCoarse && seekFidelity === "coarse") {
-              const maxTick = input?.settings.ticks ?? (target + 1);
+              const maxTick = input?.settings.passTicks ? target + 1 : input?.settings.ticks ?? (target + 1);
               const chunkEnd = Math.min(maxTick, target + 1, live.tick + Math.max(24, Math.ceil(span / 8)));
               const isFinal = chunkEnd >= target + 1 || chunkEnd >= maxTick;
               const sampleEvery = Math.max(1, Math.floor((chunkEnd - live.tick) / 3));

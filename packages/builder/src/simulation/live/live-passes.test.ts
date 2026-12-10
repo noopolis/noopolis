@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import type { RoadChange } from "@noopolis/model";
+import { MAX_WORLD_TICKS, openPasses, recordedInput, sessionLength, sessionPassTicks } from "./live-passes.ts";
+import type { LiveSession, LiveStep, SessionInput } from "./live-types.ts";
+
+const input: SessionInput = {
+  settings: { version: 1, world: "Simfile", ticks: 3, passTicks: 4, startMinute: 0, warnings: [] },
+  world: "clock: { seed: town }\n", manifests: {}, seed: undefined, organizationRoot: ".", publicVariables: [], places: {}, minutesPerTick: 1,
+};
+
+// A world of `ticks` ticks whose frames show one walker who left at its tick 0 and one bus standing since then.
+function fakePass(opened: SessionInput[], roads: RoadChange[][]): (pass: SessionInput) => LiveSession {
+  return (pass) => {
+    opened.push(pass);
+    let tick = 0;
+    const at = (to: number): LiveStep => ({
+      frame: { tick: to, loop: 0, simTime: to * 60, agents: [{ id: "a", departedAt: 0 }], vehicles: [{ id: "bus", dwellSince: 0 }] },
+      sample: { tick: to, sim_time: to * 60, variables: {}, occupancy: {}, transit: [] },
+      events: [], actions: [], messages: [], actResults: [], done: to + 1 >= pass.settings.ticks,
+    });
+    return {
+      step: () => at(tick++),
+      seekCoarse: (target) => { tick = target; return at(target - 1); },
+      supportsCoarseSeek: true, wasmCoreActive: false, warnings: [], organization: null,
+      get tick() { return tick; }, get done() { return tick >= pass.settings.ticks; },
+      scheduleNavigation: (changes) => { roads.push(changes); return []; },
+      act: () => {}, runRecord: () => [],
+    };
+  };
+}
+
+test("a pass is whole days up to Simfile's bound, or about a day when the tick does not divide one", () => {
+  assert.equal(sessionPassTicks(30, 1 / 60), 86400);
+  assert.equal(sessionPassTicks(17280, 5 / 60), 17280);
+  assert.equal(sessionPassTicks(20000, 5 / 60), 34560);
+  assert.equal(sessionPassTicks(30, 1), 1440);
+  assert.equal(sessionPassTicks(30, 0.5 / 60), MAX_WORLD_TICKS);
+  assert.equal(sessionPassTicks(30, 7 / 60), 12343);
+});
+
+test("an open-ended session has no length and records the ticks it played within its first pass", () => {
+  assert.equal(sessionLength(input.settings), undefined);
+  assert.equal(sessionLength({ ticks: 30 }), 30);
+  assert.deepEqual(recordedInput(input, 3).settings, { version: 1, world: "Simfile", ticks: 3, startMinute: 0, warnings: [] });
+  assert.equal(recordedInput(input, 99).settings.ticks, 4);
+  const limited = { ...input, settings: { version: 1, world: "Simfile", ticks: 3, startMinute: 0, warnings: [] } };
+  assert.equal(recordedInput(limited, 99), limited);
+});
+
+test("passes follow one another on one count, with their own seeds and the roads as they were left", () => {
+  const opened: SessionInput[] = [], roads: RoadChange[][] = [];
+  const session = openPasses(input, 4, fakePass(opened, roads));
+  session.step();
+  session.scheduleNavigation([{ tick: 1, section: "s1", closed: true }]);
+  const steps = Array.from({ length: 6 }, () => session.step());
+  assert.deepEqual(steps.map((step) => step.frame.tick), [1, 2, 3, 4, 5, 6]);
+  assert.ok(steps.every((step) => !step.done), "the last step of a pass does not end the session");
+  assert.equal(session.done, false);
+  assert.equal(session.tick, 7);
+  const sixth = steps.at(-1)!;
+  assert.equal(sixth.frame.simTime, 360);
+  assert.equal(sixth.sample.sim_time, 360);
+  assert.equal(sixth.frame.agents[0]?.departedAt, 4, "a departure is on the session's count");
+  assert.equal(sixth.frame.vehicles?.[0]?.dwellSince, 4);
+  assert.deepEqual(opened.map((pass) => [pass.seed, pass.settings.ticks]), [[undefined, 4], ["town#1", 4]]);
+  assert.deepEqual(roads, [[{ tick: 1, section: "s1", closed: true }], [{ tick: 0, section: "s1", closed: true }]]);
+  // A seek stops at the end of its pass and carries on in the next.
+  assert.equal(session.seekCoarse!(20).frame.tick, 7);
+  assert.equal(session.seekCoarse!(10).frame.tick, 9);
+  assert.equal(opened.length, 3);
+});

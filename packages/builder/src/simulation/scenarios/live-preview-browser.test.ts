@@ -109,7 +109,7 @@ test("offline World plays, records, edits and ends the same project that it down
   assert.ok(editedRows.every(r => r.sample.variables.printed === 0 && r.sample.variables.weather_rain === 0));
   assert.notDeepEqual(await picture(), storm);
   await button("Edit live session").click();
-  await page.getByLabel("Session ticks").fill("4");
+  await page.getByLabel("Stop after (ticks)").fill("4");
   await button("Apply and restart").click();
   await page.getByRole("region", { name: "Session settings" }).waitFor({ state: "hidden" });
   await page.locator('.live-dock[aria-busy="false"]').waitFor();
@@ -118,7 +118,7 @@ test("offline World plays, records, edits and ends the same project that it down
   assert.equal(await dock.getAttribute("data-live-tick"), "3");
   await page.reload();
   await button("Edit live session").click();
-  assert.equal(await page.getByLabel("Session ticks").inputValue(), "4");
+  assert.equal(await page.getByLabel("Stop after (ticks)").inputValue(), "4");
   const mode = page.getByLabel("Agent decisions", { exact: true });
   const actionChance = page.getByLabel("Chance of taking each scripted action (%)");
   await mode.selectOption("weighted");

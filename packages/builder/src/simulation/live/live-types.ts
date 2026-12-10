@@ -262,7 +262,14 @@ export interface SessionTransport {
 export interface SessionSettings {
   version: number;
   world: string;
+  /** The session's length when the design sets one; otherwise how long its first pass plays at least. */
   ticks: number;
+  /**
+   * Present on an open-ended session (no length set): it plays until paused or reset. Simfile bounds one world to a
+   * fixed number of ticks, so the world starts over every `passTicks` ticks (whole days where the clock allows), and
+   * the clock and the tick keep counting across passes.
+   */
+  passTicks?: number;
   speed?: number;
   startMinute: number;
   warnings: string[];
@@ -321,4 +328,30 @@ export interface SessionInput {
   cohortIds?: string[];
   groupMeta?: SessionGroupMeta;
   privateVehicles?: VehiclePlan | null;
+}
+
+// One step of a live session: the frame the scene draws and what the engines reported for it.
+export interface LiveStep {
+  frame: LiveFrame;
+  sample: SimSample;
+  events: SimEvent[];
+  actions: unknown[];
+  messages: unknown[];
+  actResults: unknown[];
+  done: boolean;
+}
+export interface LiveSession {
+  step(loop?: number): LiveStep;
+  seekCoarse?(targetTick: number, loop?: number, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff?: boolean): LiveStep;
+  readonly wasmCoreActive: boolean;
+  readonly supportsCoarseSeek: boolean;
+  warnings: string[];
+  organization: BrowserOrganization | null;
+  readonly tick: number;
+  readonly done: boolean;
+  scheduleNavigation(changes: RoadChange[]): string[];
+  /** Moves a mind run asked for, applied on the next step. */
+  act(acts: readonly BodyAct[]): void;
+  /** On a session opened to record, after its last step: the Simfile run record, as `simfile run --local` writes it. */
+  runRecord(): RecordFile[];
 }

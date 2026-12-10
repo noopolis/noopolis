@@ -57,6 +57,8 @@ export interface TimelineSnapshot {
   readonly startMinute: number;
   readonly currentMinute: number;
   readonly horizonMinute: number;
+  /** The day the session is on, from 1: past the first, the scale holds the last 24 hours and nothing ahead. */
+  readonly day: number;
   readonly currentFidelity: LiveFidelity;
   readonly hasWeather: boolean;
   readonly hasProfileSplit: boolean;
@@ -148,6 +150,7 @@ export class TimelineHistory {
   private lastTick = -1;
   private lastLoop = -1;
   private lastRain = false;
+  private day = 1;
   private hasWeatherSeen = false;
   private hasProfileSeen = false;
   private rev = 0;
@@ -163,6 +166,7 @@ export class TimelineHistory {
     this.lastTick = -1;
     this.lastLoop = -1;
     this.lastRain = false;
+    this.day = 1;
     this.hasWeatherSeen = false;
     this.hasProfileSeen = false;
     this.rev++;
@@ -185,6 +189,14 @@ export class TimelineHistory {
     if (this.lastTick < 0) {
       this.startMin = wrapMinute(input?.settings.startMinute ?? resolvedMinute);
       this.maxMin = resolvedMinute;
+    }
+
+    // A session that runs on past midnight starts the next day: the hours behind the clock are yesterday's.
+    const day = Math.floor(((input?.settings.startMinute ?? this.startMin) + frame.tick * (input?.minutesPerTick ?? 1)) / DAY_MINUTES) + 1;
+    if (day > this.day) {
+      this.day = day;
+      this.spansList = [];
+      this.maxMin = DAY_MINUTES;
     }
 
     const fidelity: LiveFidelity = overrideFidelity ?? frame.fidelity ?? (frame.seeking ? "coarse" : "full");
@@ -247,6 +259,7 @@ export class TimelineHistory {
       startMinute: this.startMin,
       currentMinute: this.curMin,
       horizonMinute: this.maxMin,
+      day: this.day,
       currentFidelity: this.curFid,
       hasWeather: this.hasWeatherSeen,
       hasProfileSplit: this.hasProfileSeen,
