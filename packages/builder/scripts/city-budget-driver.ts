@@ -9,7 +9,7 @@ import { launchChrome } from "./chrome-driver.ts";
 import { choosePlace } from "./place-finder-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
 import { painted } from "./time-driver.ts";
-import { mainThreadStalls, referenceWorkload } from "./workload-driver.ts";
+import { mainThreadStalls, referenceWorkload, sessionKept } from "./workload-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 declare global {
@@ -67,6 +67,7 @@ export async function assertLoadBudget(t: TestContext, project: Society, budget:
   assert.ok((cold.marks["map"] ?? Infinity) < budget.map * reference, "the first map drawn at " + runs(cold.marks["map"]));
   assert.ok((cold.marks["live"] ?? Infinity) < budget.live * reference, "the first live tick at " + runs(cold.marks["live"]));
 
+  await sessionKept(page);
   await page.goto(url);
   await page.locator(".orbit-pane[data-live-tick]").waitFor();
   await page.waitForFunction(() => "live" in (window.__marks ?? {}));

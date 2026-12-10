@@ -11,7 +11,7 @@ import { emptyWorkspace } from "@noopolis/model";
 import { amsterdamSociety } from "../src/simulation/cities/index.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
-import { budgetTimeout, mainThreadStalls, referenceWorkload } from "./workload-driver.ts";
+import { budgetTimeout, mainThreadStalls, referenceWorkload, sessionKept } from "./workload-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 const mapBudget = 55, liveBudget = 110;
@@ -63,6 +63,7 @@ test("Amsterdam draws its map and plays within budget, and a second visit plays 
   assert.ok((cold.marks["live"] ?? Infinity) < liveBudget * reference, "the first live tick at " + runs(cold.marks["live"]));
 
   // The saved workspace and the worker's cached session carry over.
+  await sessionKept(page);
   await page.goto(url);
   await page.locator(".orbit-pane[data-live-tick]").waitFor(ready);
   await page.waitForFunction(() => "live" in (window as unknown as { __marks: object }).__marks);
