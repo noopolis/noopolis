@@ -89,6 +89,7 @@
   width: 14px;
   height: 14px;
 }
+.ui-dropdown-option > small { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-faint); font-size: var(--text-xs); font-weight: var(--weight-regular); }
 .ui-dropdown-sep {
   margin: var(--space-1) 0;
   border: 0;
