@@ -1,0 +1,44 @@
+// A person in the people look dressed in a Clothing outfit (docs/clothing.md): each worn garment picks the shared
+// part the look already draws (a coat body, a brimmed hat, a shoulder bag), and the palette recolours what the garment
+// is made of. Nothing new is modelled per person, so a dressed crowd shares its parts like any other.
+import { packRgb, type Palette } from "../layout/index.ts";
+import type { Garment, Hat, Person } from "./look-person-traits.ts";
+import type { WornHead, WornLook, WornOuter } from "./worn-look.ts";
+
+// A headscarf is the look's own headscarf hair under no hat.
+const hats: Readonly<Record<WornHead, Hat>> = { hat: "brim", cap: "cap", hood: "beanie", headscarf: "none" };
+const outers: Readonly<Record<WornOuter, Garment>> = { coat: "coat", raincoat: "coat", cloak: "coat", jacket: "jacket" };
+// Outerwear with a colour of its own; a coat or jacket keeps the person's accent.
+const outerColors: Partial<Record<WornOuter, string>> = { raincoat: "#e2b43a", cloak: "#5b4a3c" };
+const shoeColors = { boots: "#4a3324", sandals: "#7a4f2e" } as const;
+// Palette slots (look-person-traits.ts): skin, hair, lower, accent, sleeve, shin, shoes, eyes.
+const SKIN = 0, LOWER = 2, ACCENT = 3, SLEEVE = 4, SHIN = 5, SHOES = 6;
+
+/** The body garment a look wears: outerwear first, then a tunic or skirt, else a plain top. */
+function bodyGarment(person: Person, look: WornLook): Garment {
+  if (look.outer) return outers[look.outer];
+  if (look.top === "tunic") return "dress";
+  if (look.legs === "skirt") return "skirt";
+  if (look.top === "sweater" || look.top === "shirt") return "fitted";
+  return person.garment;
+}
+
+/** `person` in the garments of `look`; slots the look leaves empty keep the person's own. */
+export function dressPerson(person: Person, look: WornLook): Person {
+  const garment = bodyGarment(person, look), palette: number[] = [...person.palette];
+  const set = (slot: number, hex: string): void => { palette[slot] = packRgb(hex); };
+  const outer = look.outer && outerColors[look.outer];
+  if (outer) set(ACCENT, outer);
+  if (garment === "coat" || garment === "jacket") palette[SLEEVE] = palette[ACCENT]!;
+  else if (look.top === "sweater" || look.top === "tunic") palette[SLEEVE] = packRgb(person.shirt);
+  if (look.legs === "shorts" || garment === "dress" || garment === "skirt") palette[SHIN] = palette[SKIN]!;
+  else if (look.legs === "trousers") palette[SHIN] = palette[LOWER]!;
+  if (look.feet === "boots" || look.feet === "sandals") set(SHOES, shoeColors[look.feet]);
+  const headscarf = look.head === "headscarf";
+  return {
+    ...person, garment, palette: palette as Palette,
+    ...(look.head && { hat: hats[look.head], ...(headscarf && { hair: "headscarf" as const }) }),
+    ...(look.carry === "bag" && { bag: "shoulder" as const }), ...(look.carry === "basket" && { bag: "tote" as const }),
+    ...(look.carry === "scarf" && { scarf: true }),
+  };
+}

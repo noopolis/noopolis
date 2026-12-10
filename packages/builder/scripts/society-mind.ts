@@ -2,7 +2,7 @@
 // through the eight verbs (society-verbs.ts) over the world layer (society-world.ts); a go to another place becomes a
 // Simfile `affordance:go` act on the city's own walker. The run never holds the city clock.
 // Model turns run on Daimon's browser session.
-import { reachableNetworks, wakeParts, type AttachedBundle, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
+import { reachableNetworks, wakeParts, type AttachedBundle, type Clothes, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
 import { bodyPrompt, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { agentMemory } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
@@ -25,7 +25,9 @@ export type SocietyEvent =
   | { kind: "act"; agent: string; body: string; text: string; reason: string; beat: number; time: string; go?: BodyGo }
   | { kind: "voice"; agent: string; text: string; beat: number }
   | { kind: "say"; agent: string; place: string; where: string; text: string; beat: number }
-  | { kind: "state"; phase: "running" | "idle"; note: string };
+  | { kind: "state"; phase: "running" | "idle"; note: string }
+  // A change of clothes in the world record, so the world view dresses the figure from that tick on.
+  | { kind: "worn"; agent: string; tick: number; clothes: Clothes };
 
 export interface SocietyOptions {
   agents: AgentMindSpec[];
@@ -118,6 +120,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const world = createWorld({ seed: options.seed, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id) => { wakeNext.add(id); }, clothing: options.clothing });
   // What each agent holds, wears and carries in cards: operator edits and the run's own changes, in the record.
   const holdings = trackHoldings(world, !!options.clothing);
+  const shareWorn = (): void => { for (const change of holdings.worn()) if (!stopped) post({ kind: "worn", ...change }); };
   const decided = new Map<string, BodyAction>();
   // Each LLM body is a Daimon agent on the core turn loop, as in a local run: memory, causal stamps, turn traces and
   // raw training captures in its runtime home, all exportable with `files`.
@@ -214,6 +217,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       if (!stopped) acted(spec, choice ?? { kind: "wait", text: reply || "stays put", reason: "its own decision" }, at);
     } finally {
       holdings.note();
+      shareWorn();
       state("thought");
     }
   };
@@ -263,6 +267,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     }
     talk?.(at);
     holdings.note();
+    shareWorn();
   };
   // Starting memories land before the first beat, so the first wake already recalls them.
   const marks = options.marks ?? browserMarks();
@@ -297,7 +302,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     /** An operator edit to an agent's holding, applied to the running world and recorded. */
     edit(agentId: string, edit: LiveEdit): Holding {
       if (!holdings.has(agentId)) throw Error("This agent is not in the run.");
-      return holdings.edit(agentId, edit);
+      const holding = holdings.edit(agentId, edit);
+      shareWorn();
+      return holding;
     },
     stop(): void { stopped = true; clearInterval(timer); state("stopped"); },
     /** Every LLM body's Daimon runtime home and Mneme ledger, at the paths a local run exports them. */

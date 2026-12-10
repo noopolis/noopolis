@@ -13,7 +13,7 @@ import { TimelineDrawer } from "./TimelineDrawer.tsx";
 import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
 import { SpeedMeter } from "./live-speed-meter.ts";
-import { attachComposedWorld, composedWorld, enrichLiveFrame, mindRunFiles, recordLiveFrame, trackLayer } from "../shared/index.ts";
+import { attachComposedWorld, composedWorld, enrichLiveFrame, mindRunFiles, recordLiveFrame, trackLayer, wornAtTick } from "../shared/index.ts";
 import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
@@ -146,8 +146,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   function show(frame: LiveFrame | null | undefined, animate?: boolean): void {
     if (!frame) { handle.current?.setLiveFrame(null, animate); return; }
     const preview = roads.current.preview, rt = frame.renderTick ?? frame.tick;
-    const base = sessionTraffic && !frame.traffic ? { ...frame, traffic: sessionTraffic } : frame;
-    handle.current?.setLiveFrame({ ...base, ...preview, rainTime: rt * timing.rainSecPerTick, cloudSecPerTick: timing.cloudSecPerTick, tickSeconds: timing.tickSeconds, skyEpoch: skyEpoch.current }, animate);
+    const base = sessionTraffic && !frame.traffic ? { ...frame, traffic: sessionTraffic } : frame, worn = wornAtTick(project.id, frame.tick);
+    handle.current?.setLiveFrame({ ...base, ...preview, ...(worn && { worn }), rainTime: rt * timing.rainSecPerTick, cloudSecPerTick: timing.cloudSecPerTick, tickSeconds: timing.tickSeconds, skyEpoch: skyEpoch.current }, animate);
   }
   // A composed run (or a sealed run opened for replay) draws the world: its frames replace the worker's, which waits.
   const composedMode = React.useSyncExternalStore(composedWorld.subscribe, () => composedWorld.get().mode);

@@ -48,3 +48,21 @@ export function drawScarf(m: MeshSink, f: Frame, overCoat: boolean, near: boolea
     [-.006, .82, 0, f.depth * .66, f.shoulder * .56]], paint, near ? 12 : 6, .8);
   m.box(f.depth * 1.08 + f.belly * .4 + .01, .58, .03, .022, .19, .045, paint);
 }
+
+const canopy = "#2e4a7a", shaft = "#2a2522";
+
+/** An umbrella in the right hand: open over the head in the rain, else furled and hanging by the leg. The open one is
+ * held close to the body, inside the walk's arm line, so it bobs with the walker instead of swinging. */
+export function drawUmbrella(m: MeshSink, f: Frame, open: boolean, near: boolean): void {
+  const sides = near ? 14 : 7;
+  if (!open) {
+    const z = f.armZ + .004;
+    limb(m, [.03, .42, z, .01], [.1, .01, z, .007], shaft, near ? 6 : 4);
+    limb(m, [.045, .34, z, .026], [.09, .09, z, .01], canopy, near ? 8 : 5);
+    return;
+  }
+  const top = f.headY + f.headR[1] + .2, z = f.tune - .02;
+  limb(m, [.06, .5, z, .01], [.02, top + .02, 0, .009], shaft, near ? 6 : 4);
+  shell(m, "y", [[.02, top - .1, 0, .5, .5], [.02, top - .02, 0, .36, .36], [.02, top + .03, 0, .14, .14], [.02, top + .045, 0, .02, .02]], canopy, sides, .9);
+  m.oval(.02, top - .1, 0, .5, .5, canopy, sides);
+}

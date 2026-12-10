@@ -6,6 +6,7 @@ import { cityMesh, materialRgb, type CityMesh } from "./city-mesh.ts";
 import { gaitKinds, robotSeatHeight, type BodyGait, type Palette } from "../layout/index.ts";
 import { finishLookMesh, horseCoats, idHash, lookMesh, paletteOf, pickOf, pigeonGreys, robotPaints, type LookDraw, type MeshSink } from "./look-kit.ts";
 import { personModel, type PersonPose } from "./look-people.ts";
+import { wornKey, type WornLook } from "./worn-look.ts";
 import { coffeeBot, deliveryBot, drone, robotDog, vacuumBot } from "./look-robots.ts";
 import { android, androidSeat, hexapod, patrolBot, tinBot, tinSeat } from "./look-robots-2.ts";
 import { duck, gull, horse, pigeon } from "./look-animals.ts";
@@ -30,6 +31,8 @@ export interface LookModel {
   palette: Palette;
   // Size against today's robot, on top of the body's own scale. A resting model must be drawn at exactly this size.
   scale: number;
+  // Drawn as a child.
+  child: boolean;
 }
 
 interface Built { mid: readonly CityMesh[]; near: readonly CityMesh[]; paint: string; palette: Palette; scale: number }
@@ -63,7 +66,7 @@ function rested(key: string, gait: BodyGait, draw: LookDraw, rest: Rest, how: Re
 const asIs: Resting = {}, machine: Resting = { pose: (draw, rest) => rest === "sleeping" ? onBack(draw) : draw };
 const creature: Resting = { reach: true };
 
-function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, child: boolean): Built {
+function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, child: boolean, worn?: WornLook): Built {
   const rest = pose === "standing" ? null : pose;
   const robot = (draw: LookDraw, gait: BodyGait, scale = 1, how: Resting = asIs): Built => {
     const paint = pickOf(robotPaints, id, 1);
@@ -74,7 +77,7 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
     : single(key, gait, (m, near) => draw(m, false, near), paint, scale, palette);
   switch (look) {
     case "person": {
-      const p = personModel(id, child, pose);
+      const p = personModel(id, child, pose, worn);
       return { mid: p.mid, near: p.near, paint: p.shirt, palette: p.palette, scale: p.scale };
     }
     case "coffee-bot": return robot(coffeeBot, [g.glide, 0], 1, machine);
@@ -120,14 +123,16 @@ function ink(hex: string): readonly [number, number, number] {
 const bodies = new Map<string, LookModel>();
 const maxBodies = 60000;
 
-/** The model of a body wearing a look, or undefined for today's robot. */
-export function lookModel(look: BodyLookId, id: string, pose: LookPose = "standing", child = false): LookModel | undefined {
+/** The model of a body wearing a look, or undefined for today's robot. A worn look (Clothing) dresses a person in its
+ * garments; other looks wear none. */
+export function lookModel(look: BodyLookId, id: string, pose: LookPose = "standing", child = false, worn?: WornLook): LookModel | undefined {
   if (look === "robot") return undefined;
-  const key = look + "|" + pose + (child ? "|c|" : "||") + id;
+  const dressed = look === "person" ? wornKey(worn) : "";
+  const key = look + "|" + pose + (child ? "|c|" : "||") + id + (dressed ? "|" + dressed : "");
   let model = bodies.get(key);
   if (!model) {
-    const b = build(look, id, pose, child), [mid = cityMesh(), ...parts] = b.mid;
-    model = { look, pose, mid, parts, near: b.near, ink: ink(b.paint), palette: b.palette, scale: b.scale };
+    const b = build(look, id, pose, child, dressed ? worn : undefined), [mid = cityMesh(), ...parts] = b.mid;
+    model = { look, pose, mid, parts, near: b.near, ink: ink(b.paint), palette: b.palette, scale: b.scale, child };
     if (bodies.size >= maxBodies) bodies.clear();
     bodies.set(key, model);
   }

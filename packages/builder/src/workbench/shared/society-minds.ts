@@ -5,6 +5,7 @@ import {
   agentBody, clothesOf, defaultBundles, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems,
   type AgentBody, type AgentRules, type AttachedBundle, type DressRules, type LiveEdit, type Person, type Society, type WeatherNow,
 } from "@noopolis/model";
+import { clearWorn, isWornChange, noteWorn } from "./live-worn.ts";
 import { localModelsPort } from "./local-models.ts";
 import { agentRunModel, modelRef, readProviders, runModel, type ProvidersState, type RunModel } from "./model-providers.ts";
 
@@ -117,6 +118,7 @@ export function mindWorker(projectId: string): Worker {
         else pending?.reject(Error(data.error ?? "The mind worker failed."));
         return;
       }
+      if (data.kind === "worn") { if (isWornChange(data)) noteWorn(projectId, data); return; }
       if (data.kind !== "act" && data.kind !== "voice" && data.kind !== "say" && data.kind !== "state") return;
       const event = data as MindEvent;
       if (event.kind === "act" && event.go && event.agent) window.dispatchEvent(new CustomEvent("noopolis-mind-go", { detail: { actor: event.agent, ...event.go } }));
@@ -242,6 +244,7 @@ export const startingMemoryOf = (project: Society): Record<string, string> =>
 /** Wakes every agent whose mind was set in its profile, except a model body with no model. The city clock never
  * waits for them. Returns how many woke and who has no model. */
 export function startProfileRun(project: Society): { started: number; missing: string[] } {
+  clearWorn(project.id);
   const { models, missing } = agentModels(project);
   const asleep = new Set(project.people.filter((person) => needsModel(project, person)).map((person) => person.id));
   const agents = profileRunAgents(project).filter((agent) => !asleep.has(agent.id));

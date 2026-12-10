@@ -8,7 +8,9 @@ import { frameKey, frameOf, personOf, seatContact } from "./look-person-traits.t
 import { drawBody, drawSleeper } from "./look-person-body.ts";
 import { restPlaced } from "./look-rest.ts";
 import { drawBeard, drawFace, drawGlasses, drawHair, drawHat, drawHead } from "./look-person-head.ts";
-import { drawBag, drawCane, drawScarf } from "./look-person-gear.ts";
+import { drawBag, drawCane, drawScarf, drawUmbrella } from "./look-person-gear.ts";
+import { dressPerson } from "./look-person-dress.ts";
+import type { WornLook } from "./worn-look.ts";
 
 export type PersonPose = "standing" | "seated" | "sleeping";
 
@@ -28,9 +30,10 @@ const still: BodyGait = [gaitKinds.person, 1];
 // Seated people are drawn in steps of height, so a crowd on chairs still shares its parts.
 const seatedScale = (scale: number): number => Math.round(scale * 20) / 20;
 
-/** The model of a person by id, in a pose. Seated, the thighs rest on the robot's seat; asleep, the head on its pillow. */
-export function personModel(id: string, child: boolean, pose: PersonPose): PersonModel {
-  const p = personOf(id, child), f = frameOf(p.build, p.age), body = frameKey(p.build, p.age), head = p.age === "child" ? "kid" : "adult";
+/** The model of a person by id, in a pose. Seated, the thighs rest on the robot's seat; asleep, the head on its pillow.
+ * A worn look (Clothing) dresses the person in its garments instead of their own. */
+export function personModel(id: string, child: boolean, pose: PersonPose, worn?: WornLook): PersonModel {
+  const own = personOf(id, child), p = worn ? dressPerson(own, worn) : own, f = frameOf(p.build, p.age), body = frameKey(p.build, p.age), head = p.age === "child" ? "kid" : "adult";
   const walk: BodyGait = [gaitKinds.person, f.tune], seated = pose === "seated";
   // Asleep under a blanket a person is drawn at the robot's size, which the bed is made for.
   const scale = pose === "sleeping" ? 1 : seated ? seatedScale(p.scale) : p.scale;
@@ -54,6 +57,9 @@ export function personModel(id: string, child: boolean, pose: PersonPose): Perso
       list.push(lookPart(`person/bag/${body}/${bag}/${level}`, walk, (m) => drawBag(m, f, bag, near, seated)));
     if (p.cane && !seated) list.push(lookPart(`person/cane/${body}/${level}`, walk, (m) => drawCane(m, f, near)));
     if (p.scarf) list.push(lookPart(`person/scarf/${body}/${p.garment === "coat"}/${level}`, walk, (m) => drawScarf(m, f, p.garment === "coat", near)));
+    const umbrella = worn?.carry === "umbrella-open" ? true : worn?.carry === "umbrella-furled" ? false : undefined;
+    if (umbrella !== undefined && !seated)
+      list.push(lookPart(`person/umbrella/${body}/${umbrella}/${level}`, umbrella ? still : walk, (m) => drawUmbrella(m, f, umbrella, near)));
     return list;
   };
   return { mid: parts(false), near: parts(true), shirt: p.shirt, palette: p.palette, scale };

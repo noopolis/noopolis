@@ -56,6 +56,20 @@ describe("live edits in a run", () => {
     expect(holdings.at("ana", 7)).toEqual(holdings.now("ana"));
   });
 
+  it("hands each change of clothes on once, at the tick it was made, whoever made it", () => {
+    const { world, clock, holdings } = town();
+    clock.tick = 4;
+    world.dress("ana", { wears: "umbrella" }, "wardrobe");
+    clock.tick = 6;
+    holdings.note();
+    expect(holdings.worn()).toEqual([{ agent: "ana", tick: 4, clothes: { top: "shirt", accessory: "umbrella" } }]);
+    clock.tick = 8;
+    holdings.edit("bo", { op: "wear", garment: "hat" });
+    expect(holdings.worn()).toEqual([{ agent: "bo", tick: 8, clothes: { top: "shirt", head: "hat" } }]);
+    expect(holdings.worn()).toEqual([]);
+    expect(town([], false).holdings.worn()).toEqual([]);
+  });
+
   it("refuses parts the city has not installed", () => {
     const { holdings } = town([], false);
     expect(holdings.now("ana")).toEqual({ items: expect.any(Array) });

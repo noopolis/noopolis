@@ -1,9 +1,9 @@
 import { openingDaylight, type Society } from "@noopolis/model";
-import { crowdCounts, liveSummary, normalizeLiveFrame } from "../../core/index.ts";
+import { crowdCounts, liveSummary, liveWorn, normalizeLiveFrame } from "../../core/index.ts";
 import {
   agentPose, robotEnamel, robotHardware, cityLighting, neutralLight, type CityLight, type SunContext, walkStepFromDistance,
 } from "../layout/index.ts";
-import type { LiveDaylight, LiveWeather, NormalizedLiveFrame } from "../../core/index.ts";
+import type { LiveDaylight, LiveWeather, NormalizedLiveFrame, WornNow } from "../../core/index.ts";
 import type { AgentPose, Located, Point3 } from "../layout/index.ts";
 import { neutralFace } from "./robot-avatars.ts";
 import { worldKpiPanel } from "./world-kpis.ts";
@@ -41,7 +41,8 @@ export interface LiveLayer {
   readonly lighting: CityLight;
   // The daylight the session opens with, which lights the world until its first frame.
   readonly opening: LiveDaylight | undefined;
-  readonly motion: { tick: number; minute: number | undefined; reducedMotion: boolean } | null;
+  // How the frame moves, and what its named agents wear (Clothing only), for the detailed bodies.
+  readonly motion: { tick: number; minute: number | undefined; reducedMotion: boolean; worn?: WornNow | undefined } | null;
   dispose(): void;
 }
 
@@ -106,7 +107,7 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
   const pane = space.closest<HTMLElement>(".orbit-pane") || space.parentElement || space;
   const names = new Map(project.people.map((p) => [p.id, p.name]));
   const stage = pane.closest<HTMLElement>(".map-stage");
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)"), dressed = liveWorn(project);
   let lighting = neutralLight;
   // Before the first live frame the world is lit as the session will open: its frame then changes nothing.
   const opening = openingDaylight(project);
@@ -254,7 +255,11 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
     get frame() { return frame; },
     get lighting() { return lighting; },
     opening,
-    get motion() { return frame && { tick: frame.renderTick, minute: frame.daylight?.minute ?? frame.localMinute, reducedMotion: reduced.matches }; },
+    get motion() {
+      if (!frame) return null;
+      const worn = dressed(frame);
+      return { tick: frame.renderTick, minute: frame.daylight?.minute ?? frame.localMinute, reducedMotion: reduced.matches, ...(worn && { worn }) };
+    },
     dispose() {
       clear();
       updateLighting(null);

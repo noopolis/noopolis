@@ -78,6 +78,8 @@ export interface TrafficPose {
   vehicleModel?: string | undefined;
   underground?: boolean | undefined;
   roomLight?: number | undefined;
+  // Set while the body is inside a building.
+  inside?: unknown;
 }
 
 // The robot a traffic instance draws in detail: a walker, or the rider of a bicycle, cart or horse.
@@ -384,6 +386,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       instance.canopy = { mesh: vehicleCanopyMesh(model, mode), alpha: .20 };
     }
     if (pose.roomLight) instance.roomLight = 1;
+    if (pose.inside) instance.indoors = true;
     if (pose.underground) instance.underground = true;
     if (pose.footFlow) instance.footFlow = pose.footFlow;
     if (pose.alpha !== undefined) instance.alpha = pose.alpha;
