@@ -15,11 +15,10 @@ import { drawnMetropolisScene as metropolisScene } from "../engines/street/index
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
 test("looks preview and save independently of the Metropolis layout", options, async t => {
   const page = await open(t);
-  await page.getByRole("button", { name: "New society", exact: true }).click();
-  await page.getByLabel("Society name").fill("Courtyard city");
-  await page.getByRole("combobox", { name: "World", exact: true }).selectOption("metropolis");
-  await page.getByRole("img", { name: "Metropolis preview of Dense Metropolis Grid" }).waitFor();
-  await page.getByRole("button", { name: "Create society", exact: true }).click();
+  await page.getByRole("button", { name: "New simulation", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Courtyard city");
+  await page.getByRole("radio", { name: "Metropolis", exact: true }).click();
+  await page.getByRole("button", { name: "Create simulation", exact: true }).click();
   const world = page.locator('.orbit-pane[data-skin="metropolis"]');
   await world.waitFor();
   await page.reload();
@@ -211,7 +210,8 @@ test("Show interior opens a building in a town with no houses", options, async (
 
 test("new projects, the Worlds palette and settings edit the saved design offline", options, async (t) => {
   const page = await open(t);
-  await page.getByRole("button", { name: "New organization", exact: true }).click();
+  await page.getByRole("button", { name: "New simulation", exact: true }).click();
+  await page.getByRole("button", { name: "Start an organization", exact: true }).click();
   await page.getByLabel("Organization name").fill("Test summit");
   await page.getByRole("combobox", { name: "World", exact: true }).selectOption("summit");
   await page.getByRole("img", { name: "World Summit preview of G7 Summit, Évian-les-Bains" }).waitFor();
@@ -274,9 +274,9 @@ test("new projects, the Worlds palette and settings edit the saved design offlin
   await page.locator('.orbit-pane[data-skin="hierarchy"]').waitFor();
   const home = new URL("../../../dist/offline.html", import.meta.url);
   await page.goto(home.href);
-  await page.getByRole("button", { name: "New society", exact: true }).click();
-  await page.getByRole("combobox", { name: "World", exact: true }).selectOption("hierarchy");
-  await page.getByRole("button", { name: "Create society", exact: true }).click();
+  await page.getByRole("button", { name: "New simulation", exact: true }).click();
+  await page.getByRole("radio", { name: "Hierarchy", exact: true }).click();
+  await page.getByRole("button", { name: "Create simulation", exact: true }).click();
   await page.locator('.orbit-pane[data-skin="hierarchy"]').waitFor();
 });
 

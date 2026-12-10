@@ -210,7 +210,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         const preset = projectTemplates(session.data).find((p) => p.id === id);
         if (!preset) throw Error("Choose a project preset.");
         const create = (template: typeof preset): void =>
-          openNew(projectFromTemplate(template, availableProjectName(session.data, template.name)));
+          openNew(projectFromTemplate(template, availableProjectName(session.data, options.name || template.name)));
         create(preset);
         break;
       }

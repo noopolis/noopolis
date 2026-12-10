@@ -172,3 +172,27 @@
 
 #blank-project > .field { display:grid; gap:var(--space-1); margin-top:var(--space-3); color:var(--text-muted); font-size:var(--text-sm); }
 #blank-project [name=sceneRenderer] { width:100%; min-height:var(--control-md); }
+
+/* New simulation: a name, then where it happens as a searchable picture grid, and the create row pinned below. */
+.starter-card.simulation-chooser { width: min(100%, 1040px); height: 100%; padding: 0; overflow: hidden; }
+.new-simulation-world .ui-cover-picker { flex: 1 0 auto; }
+.simulation-chooser > header { padding: var(--space-5) var(--space-5) 0; }
+#blank-project.new-simulation { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--space-4); min-height: 0; margin-top: var(--space-4); }
+.new-simulation > .project-name { margin-inline: var(--space-5); }
+.new-simulation-world {
+  flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; margin: 0; padding: 0 var(--space-5);
+  border: 0; overflow: auto; scrollbar-width: thin;
+}
+.new-simulation-world > legend {
+  padding: 0; margin-bottom: var(--space-2); font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--text-strong);
+}
+.new-simulation .ui-cover-search { position: sticky; top: 0; z-index: 1; padding-bottom: var(--space-2); background: var(--surface-panel); }
+.new-simulation > .create-actions {
+  flex: none; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-3) var(--space-5); border-top: var(--border-width) solid var(--line-subtle); background: var(--surface-chrome);
+}
+.create-other { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+.create-actions .button { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-md); }
+.empty-town-art {
+  background: var(--welcome-cards-start-card-paper) url("../src/assets/welcome-city.webp") center / 92% auto no-repeat;
+}

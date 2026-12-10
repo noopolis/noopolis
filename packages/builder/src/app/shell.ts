@@ -54,6 +54,8 @@ export interface ActionOptions {
   // The inspector tab a select opens on (data-tab).
   tab?: string | undefined;
   assetTarget?: string;
+  // The name a project started from a preset takes.
+  name?: string | undefined;
   // A tool access checkbox: the tool and whether it is on.
   key?: string;
   enabled?: boolean;

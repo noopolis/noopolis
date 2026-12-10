@@ -5,10 +5,9 @@ import { Action, Icon, PresetCard } from "@noopolis/ui/react";
 import type { ViewState } from "../shared/index.ts";
 import type { CreateProject, StartProjectProps } from "./StartProject.tsx";
 
+// One way to start: a simulation, blank unless a city or a ready-made one is picked in the form it opens.
 const starts = [
-  ["society", "New society", "Build a city of households and organizations."],
-  ["organization", "New organization", "Design teams, agents and how they work together."],
-  ["presets", "Use a preset", "Start with a newsroom, a summit or a whole neighborhood."],
+  ["society", "New simulation", "Start with an empty town, or pick a real city or a ready-made simulation."],
 ] as const;
 
 const ecosystem = {

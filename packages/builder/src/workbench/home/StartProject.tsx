@@ -1,19 +1,21 @@
 // The Projects page chooser: the blank project form, the preset chooser and the open-a-folder panel. It loads with
 // the workbench chunk, so the welcome choices draw without the catalog's presets and previews.
 import * as React from "react";
-import { blueprintRegistry, type Society } from "@noopolis/model";
+import type { Society } from "@noopolis/model";
 import {
-  isProjectKind, libraryKind, presetCoverId, presetStats, projectFromTemplate, projectKinds, placeExample, projectTemplates, sharedItems,
+  isProjectKind, libraryKind, presetCoverId, presetStats, projectFromTemplate, projectKinds, projectTemplates, sharedItems,
   type LibraryWorkspace, type ProjectKind,
 } from "../../simulation/catalog/index.ts";
 import { count } from "@noopolis/ui";
 import { Action, Icon, PresetCard } from "@noopolis/ui/react";
-import { blueprints, skins } from "../../worlds/contract/index.ts";
-import { SkinPreview, SocietyPreview, WorldCover, type ViewState } from "../shared/index.ts";
+import { skins } from "../../worlds/contract/index.ts";
+import { SocietyPreview, WorldCover, type ViewState } from "../shared/index.ts";
+import { NewSimulation } from "./NewSimulation.tsx";
 import { OpenFolder } from "./OpenFolder.tsx";
 
-// Creates a blank project: its name, kind and world (a world preset, which sets layout and skin, or a skin alone).
-export type CreateProject = (name: string, type: string, world: string) => void;
+// Creates a project: its name, kind and world (a world preset, which sets layout and skin, or a skin alone), or a
+// copy of a ready-made preset under that name.
+export type CreateProject = (name: string, type: string, world: string, template?: string) => void;
 
 const hints: Record<ProjectKind, string> = {
   society: "Bring organizations together in a shared world.",
@@ -21,23 +23,18 @@ const hints: Record<ProjectKind, string> = {
   team: "Build a team you can add to an organization or society.",
 };
 
-// The world presets that are not a real city's map.
-const madeUp = new Set(["city", "metropolis"]);
-
 const fieldValue = (form: HTMLFormElement, name: string): string => {
   const field = form.elements.namedItem(name);
-  return field instanceof HTMLInputElement || field instanceof HTMLSelectElement ? field.value : "";
+  return field instanceof HTMLInputElement ? field.value : "";
 };
 
 function BlankForm({ kind, onCreate }: { kind: ProjectKind; onCreate: CreateProject }): React.JSX.Element {
-  const [world, setWorld] = React.useState("");
-  const preset = blueprintRegistry.get(world);
   function submit(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     const form = event.currentTarget;
     const name = form.elements.namedItem("name");
     const placeholder = name instanceof HTMLInputElement ? name.placeholder : "";
-    onCreate(fieldValue(form, "name").trim() || placeholder, kind, fieldValue(form, "world"));
+    onCreate(fieldValue(form, "name").trim() || placeholder, kind, "");
   }
   return (
     <form id="blank-project" data-kind={kind} onSubmit={submit}>
@@ -46,22 +43,6 @@ function BlankForm({ kind, onCreate }: { kind: ProjectKind; onCreate: CreateProj
         {projectKinds[kind].name} name
         <input name="name" autoComplete="off" placeholder={"Untitled " + kind} maxLength={120} />
       </label>
-      {kind === "society" && <>
-        <label className="field">
-          <span>Where it happens</span>
-          <select name="world" value={world} onChange={e => setWorld(e.target.value)}>
-            <option value="">An empty town you fill lot by lot</option>
-            <optgroup label="A real city">
-              {blueprints.all.filter((each) => !madeUp.has(each.id)).map((each) => <option key={"preset:" + each.id} value={each.id}>{each.name}</option>)}
-            </optgroup>
-            <optgroup label="Made-up places">
-              {blueprints.all.filter((each) => madeUp.has(each.id) && each.id !== "city").map((each) => <option key={"preset:" + each.id} value={each.id}>{each.name}</option>)}
-              {skins.all.filter((each) => !blueprintRegistry.get(each.id)).map((each) => <option key={each.id} value={each.id}>{each.name}</option>)}
-            </optgroup>
-          </select>
-        </label>
-        <SkinPreview id={preset?.skin ?? world} layout={preset?.layout} findExample={placeExample} caption />
-      </>}
       <div className="create-actions">
         <button type="submit" className="button coral-action">
           <Icon name="plus" />
@@ -162,16 +143,18 @@ export function StartProject({ data, ui, onCreate }: StartProjectProps): React.J
   const type = isProjectKind(ui.start) ? ui.start : null;
   const openingFolder = ui.start === "folder";
   const starterType = isProjectKind(ui.starterType) ? ui.starterType : "society";
-  const starterTitle = type ? "New " + type : openingFolder ? "Open a folder" : "Choose a preset";
+  const starterTitle = type === "society" ? "New simulation" : type ? "New " + type : openingFolder ? "Open a folder" : "Choose a preset";
   return (
-    <section className={"starter-card" + (type || openingFolder ? "" : " preset-chooser")} aria-labelledby="starter-title">
+    <section className={"starter-card" + (type === "society" ? " simulation-chooser" : type || openingFolder ? "" : " preset-chooser")} aria-labelledby="starter-title">
       <header>
         <h1 id="starter-title" tabIndex={-1}>
           {starterTitle}
         </h1>
         <Action action="starter" id="welcome" label="Close chooser" icon="x" only />
       </header>
-      {type ? (
+      {type === "society" ? (
+        <NewSimulation data={data} onCreate={onCreate} />
+      ) : type ? (
         <BlankForm key={type} kind={type} onCreate={onCreate} />
       ) : openingFolder ? (
         <OpenFolder ui={ui} />

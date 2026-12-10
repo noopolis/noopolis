@@ -25,10 +25,10 @@ test("the offline world builder places homes, residents and transit, then reopen
     return data.societies.find(p => p.id === data.active);
   }, STORAGE);
   await page.goto(new URL("../../../dist/offline.html", import.meta.url).href);
-  await button("New society").click();
-  await page.getByLabel("Society name").fill("Union Square");
-  await page.getByRole("combobox", { name: "World", exact: true }).selectOption("metropolis");
-  await button("Create society").click();
+  await button("New simulation").click();
+  await page.getByLabel("Name", { exact: true }).fill("Union Square");
+  await page.getByRole("radio", { name: "Metropolis", exact: true }).click();
+  await button("Create simulation").click();
   await button("Edit world").click();
   await drawer.getByLabel("Houses", { exact: true }).fill("2");
   await drawer.getByLabel("Agents", { exact: true }).fill("6");
