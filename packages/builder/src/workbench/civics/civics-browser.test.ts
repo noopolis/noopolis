@@ -103,7 +103,8 @@ test("the outline edits roles, ranks, permissions and holders, and rules in the 
 
 test("a senator enacts a scheduled law: it shows in the history, the rulebook in force and the replay", options, async (t) => {
   const rome = registryDocument("society/rome");
-  rome.liveSession = { ...rome.liveSession, ticks: 24 };
+  // Cities open at 1x, 30 s a tick in Rome; at 60x each tick is the half second playToTick steps the clock by.
+  rome.liveSession = { ...rome.liveSession, ticks: 24, speed: 60 };
   if (rome.civics) rome.civics.agenda = [];
   const page = await open(t, rome, true);
   await page.locator('.orbit-pane[data-live-tick="0"]').waitFor();
