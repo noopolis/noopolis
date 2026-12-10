@@ -129,7 +129,14 @@ test("a cafe scene: order, cash, a flat white made and taken, the gist on the te
   }, want, { timeout: 400000, polling: 500 }).catch(async (error: unknown) => { throw Error(String(error) + "\n" + (await logged()).join("\n")); });
   const log = await logged();
   assert.ok(log.filter((line) => line.includes("reads what it heard")).every((line) => !line.includes("one flat white please")), log.join("\n"));
-  await page.locator("section[aria-label='Mind run']").screenshot({ path: shot("cafe-run.png") });
+  // The whole activity list, unclipped by its scrolling panel.
+  await page.setViewportSize({ width: 1280, height: 2400 });
+  await page.evaluate(() => {
+    for (let node = document.querySelector<HTMLElement>("[data-mind-lines]"); node && node !== document.body; node = node.parentElement) {
+      Object.assign(node.style, { maxHeight: "none", height: "auto", overflow: "visible" });
+    }
+  });
+  await page.locator("[data-mind-lines]").screenshot({ path: shot("cafe-run.png") });
 });
 
 test("the Bundles panel edits a place, previews its wake and saves a template; an agent holds items", { skip: !driver, timeout: 240000 }, async (t) => {
