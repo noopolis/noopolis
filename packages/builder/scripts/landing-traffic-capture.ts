@@ -8,6 +8,7 @@ export interface TrafficSample {
   y: number;
   depth: number;
   at: readonly number[];
+  heading?: number;
   stopped: boolean;
   service?: string;
 }
